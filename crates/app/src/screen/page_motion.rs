@@ -20,14 +20,12 @@ pub fn keep_moving() -> Option<Listener> {
         return None;
     }
     let window = page::window()?;
-    let is_reduced = window.match_media(REDUCED).ok().flatten()?.matches();
-    if !is_reduced {
-        return None;
-    }
+    // Also when the system asks for nothing yet, because a person can change that while the app runs.
     answer_with_no(&window);
     change_styles();
-    // A style file tells no parent that it is there, so this hears it on the way down.
-    Some(Listener::capture(&window, "load", |_| change_styles()))
+    // A style file tells no parent that it is there, so this hears it on the way down. The window is never told.
+    let document = page::document()?;
+    Some(Listener::capture(&document, "load", |_| change_styles()))
 }
 
 /// Every screen asks `matchMedia` with one text.

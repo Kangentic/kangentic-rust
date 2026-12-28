@@ -162,7 +162,7 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
     #[cfg(target_os = "linux")]
     if matches!(
         command,
-        Command::Open { .. } | Command::Empty | Command::PreviewWindow(_)
+        Command::Open { .. } | Command::Empty | Command::PreviewWindow(_) | Command::Live { .. }
     ) {
         // SAFETY: nothing above starts a thread.
         unsafe { window::choose_how_to_draw(&guard) };

@@ -11,8 +11,8 @@ use gtk::cairo::{Format, ImageSurface, Surface};
 use gtk::gdk::{EventButton, EventType, ModifierType};
 use gtk::glib::Propagation;
 use gtk::prelude::*;
+use image::RgbImage;
 use image::codecs::jpeg::JpegEncoder;
-use image::{RgbImage, imageops};
 use tauri::WebviewWindow;
 use tokio::sync::oneshot;
 use webkit2gtk::{SettingsExt as _, SnapshotOptions, SnapshotRegion, WebViewExt};
@@ -44,7 +44,7 @@ pub fn keep_moving() {
 }
 
 /// Whether this person can use a graphics card, with `/dev` given. WebKit draws through OpenGL without asking. Where there
-/// is no card, Mesa works that out on the processor, and 8 busy terminals dropped 4 of 5 frames.
+/// is no card, Mesa works that out on the processor, and 8 busy terminals dropped 43% of the frames.
 pub fn has_graphics_card(devices: &Path) -> bool {
     let opens = |device: &Path| File::options().read(true).write(true).open(device).is_ok();
     let cards = fs::read_dir(devices.join("dri")).into_iter().flatten().flatten();
@@ -219,17 +219,6 @@ fn part_of(drawn: Surface, width: f64, place: Place) -> Result<RgbImage, String>
         size(drawn.height())?,
         size(drawn.stride())? as usize,
     );
-    let mut whole = RgbImage::new(columns, rows);
-    drawn
-        .with_data(|bytes| {
-            for (row, line) in whole.rows_mut().zip(bytes.chunks_exact(stride)) {
-                for (pixel, drawn) in row.zip(line.as_chunks::<4>().0) {
-                    let [_, red, green, blue] = u32::from_ne_bytes(*drawn).to_be_bytes();
-                    pixel.0 = [red, green, blue];
-                }
-            }
-        })
-        .map_err(|error| error.to_string())?;
     let scale = f64::from(columns) / width.max(1.0);
     #[expect(
         clippy::cast_possible_truncation,
@@ -238,14 +227,23 @@ fn part_of(drawn: Surface, width: f64, place: Place) -> Result<RgbImage, String>
     )]
     let pixels = |length: f64| (length * scale).round().max(0.0) as u32;
     // A part that reaches out of the page is cut off there.
-    let part = imageops::crop_imm(
-        &whole,
-        pixels(place.x),
-        pixels(place.y),
-        pixels(place.width),
-        pixels(place.height),
+    let (left, top) = (pixels(place.x).min(columns), pixels(place.y).min(rows));
+    let mut part = RgbImage::new(
+        pixels(place.width).min(columns - left),
+        pixels(place.height).min(rows - top),
     );
-    Ok(part.to_image())
+    drawn
+        .with_data(|bytes| {
+            let lines = bytes.chunks_exact(stride).skip(top as usize);
+            for (row, line) in part.rows_mut().zip(lines) {
+                for (pixel, drawn) in row.zip(line.as_chunks::<4>().0.iter().skip(left as usize)) {
+                    let [_, red, green, blue] = u32::from_ne_bytes(*drawn).to_be_bytes();
+                    pixel.0 = [red, green, blue];
+                }
+            }
+        })
+        .map_err(|error| error.to_string())?;
+    Ok(part)
 }
 
 #[cfg(test)]

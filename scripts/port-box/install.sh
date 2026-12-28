@@ -114,6 +114,10 @@ fi
 if [ "$kind" = deb ]; then dpkg --install "$package" > /dev/null; else rpm --install --nosignature "$package"; fi
 say "installed $name again, with no network"
 check_sandbox
+# As an update does it: over the one that is there, whose scripts for a removal run too.
+if [ "$kind" = deb ]; then dpkg --install "$package" > /dev/null; else rpm --upgrade --replacepkgs --nosignature "$package"; fi
+say 'installed over itself'
+check_sandbox
 check_engines
 files > /tmp/files.txt
 

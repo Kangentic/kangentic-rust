@@ -89,6 +89,15 @@ async fn hears_sleep_and_shutdown_and_holds_them_up() {
 
     say(&login, "PrepareForSleep", false).await;
     assert_eq!(manager.next().await, Some(LoginNews::Wakes));
+    let second = asked(&mut locks, before_sleep).await;
+
+    // The second sleep waits as the first one did.
+    say(&login, "PrepareForSleep", true).await;
+    assert_eq!(manager.next().await, Some(LoginNews::Sleeps));
+    manager.go_on(LoginNews::Sleeps);
+    is_given_back(second).await;
+    say(&login, "PrepareForSleep", false).await;
+    assert_eq!(manager.next().await, Some(LoginNews::Wakes));
     let again = asked(&mut locks, before_sleep).await;
 
     // One that was called off is no news.

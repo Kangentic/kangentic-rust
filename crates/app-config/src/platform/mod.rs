@@ -5,7 +5,8 @@
 //! - `LoginManager` hears on Linux that the computer sleeps, wakes or shuts down.
 //! - [`show_minimized_inactive`] opens a window on the taskbar without taking the focus.
 //!
-//! The system calls are in one file per system, each behind a trait.
+//! The system calls are in one file per system. The first two are behind a trait, and a test over a real message bus plays
+//! the login manager.
 
 mod app_nap;
 #[cfg(target_os = "linux")]

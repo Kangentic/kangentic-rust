@@ -395,10 +395,26 @@ fn read_into(folder: &Path, above: &str, found: &mut Contents) -> io::Result<()>
                 Sha256::digest(leads_to.to_string_lossy().as_bytes()).into(),
             );
         } else {
-            found.insert(place, Sha256::digest(fs::read(entry.path())?).into());
+            let mut about = Sha256::new_with_prefix(fs::read(entry.path())?);
+            // A program that lost the right to run is another file.
+            about.update([u8::from(may_run(&entry.metadata()?))]);
+            found.insert(place, about.finalize().into());
         }
     }
     Ok(())
+}
+
+#[cfg(unix)]
+fn may_run(about: &fs::Metadata) -> bool {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    about.permissions().mode() & 0o111 != 0
+}
+
+/// Windows goes by the name.
+#[cfg(not(unix))]
+const fn may_run(_: &fs::Metadata) -> bool {
+    false
 }
 
 fn find_installers(folder: &Path, found: &mut Vec<PathBuf>) -> io::Result<()> {
@@ -439,10 +455,13 @@ fn check_installer(
         check_missing(opened, without_runtime)?;
     }
     println!(
-        "It has all {} files of the list, unchanged, and the program. Opened, it is at {}",
-        expected.len(),
-        opened.display()
+        "It has all {} files of the list, unchanged, and the program",
+        expected.len()
     );
+    // The image of macOS is closed again.
+    if !cfg!(target_os = "macos") {
+        println!("Opened, it is at {}", opened.display());
+    }
     Ok(())
 }
 
@@ -623,6 +642,22 @@ mod tests {
         );
         assert_eq!(to, "search/one.dll");
         assert_eq!(places.len(), 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_program_that_may_not_run_is_another_file() {
+        use std::os::unix::fs::PermissionsExt as _;
+
+        let folder = tempfile::tempdir().unwrap();
+        let program = folder.path().join("agent-hook");
+        fs::write(&program, "1").unwrap();
+        let with = |mode| {
+            fs::set_permissions(&program, fs::Permissions::from_mode(mode)).unwrap();
+            contents(folder.path()).unwrap()
+        };
+        assert_eq!(with(0o755), with(0o775));
+        assert_ne!(with(0o755), with(0o644));
     }
 
     #[test]

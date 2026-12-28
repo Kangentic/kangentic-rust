@@ -8,11 +8,13 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use js_sys::{Array, Object, Reflect};
+use futures_util::future::join_all;
+use js_sys::{Array, Object, Promise, Reflect};
 use kangentic_shared_content::artifacts::local_artifacts::MAX_ARTIFACT_FILE_BYTES;
 use kangentic_ui_common::page::{self, Listener};
 use kangentic_ui_kit::link::{ask_window, ask_window_for_bytes, tell_window};
 use serde_json::json;
+use wasm_bindgen::prelude::Closure;
 use wasm_bindgen::{JsCast as _, JsValue};
 use wasm_bindgen_futures::spawn_local;
 use web_sys::{
@@ -25,6 +27,8 @@ use crate::window_arguments::{computer, window_arguments};
 
 /// Where a file is, on the file itself. `file_paths.rs` reads it.
 const PATH: &str = "kangenticPath";
+
+const ADDRESSES: &str = "text/uri-list";
 
 const EVENTS: [&str; 5] = ["dragenter", "dragover", "dragleave", "drop", "paste"];
 
@@ -53,6 +57,8 @@ struct Heard {
     name: &'static str,
     target: EventTarget,
     about: DragEventInit,
+    /// Can be read only as it is let go.
+    addresses: String,
 }
 
 /// Hears them for as long as what comes back is kept. None where the browser gives the files itself.
@@ -90,7 +96,7 @@ pub fn path_of(file: &File) -> Option<String> {
 fn hides_files(carried: &DataTransfer) -> bool {
     let types = carried.types();
     let has = |kind: &str| types.includes(&kind.into(), 0);
-    has("text/uri-list") && !has("text/plain") && !has("Files")
+    has(ADDRESSES) && !has("text/plain") && !has("Files")
 }
 
 impl Giving {
@@ -106,6 +112,7 @@ impl Giving {
             name,
             target,
             about: about(event),
+            addresses: carried.get_data(ADDRESSES).unwrap_or_default(),
         };
         match name {
             "dragenter" => {
@@ -119,6 +126,7 @@ impl Giving {
                     name: "dragover",
                     target: heard.target.clone(),
                     about: heard.about.clone(),
+                    addresses: heard.addresses.clone(),
                 };
                 self.say(heard);
                 if self.say(over) {
@@ -212,6 +220,8 @@ impl Giving {
             if !was_taken {
                 giving.lets_paste_through.set(true);
                 if let Err(error) = tell_window("page_paste", &[]).await {
+                    // Then none comes, and the one after it is a new one.
+                    giving.lets_paste_through.set(false);
                     tracing::debug!(%error, "nothing is pasted");
                 }
             }
@@ -233,20 +243,40 @@ async fn drop_on(heard: Heard) {
 }
 
 /// The files with what is in them. No screen takes a larger one, and it says so by the size, so that is not read.
+///
+/// The window gives only the files of the last drag. So all are asked for at once.
 async fn read(given: &[GivenFile]) -> Vec<File> {
-    let mut files = Vec::new();
-    for file in given {
-        let bytes = if (1..=MAX_ARTIFACT_FILE_BYTES).contains(&file.size) {
-            // A folder has none, as in the original.
-            ask_window_for_bytes("given_file", &[("path", json!(file.path))])
+    let files = given.iter().map(|given| async move {
+        let bytes = if given.size <= MAX_ARTIFACT_FILE_BYTES {
+            // A folder has none, and nor has a file that this person may not read.
+            ask_window_for_bytes("given_file", &[("path", json!(given.path))])
                 .await
                 .ok()
         } else {
             None
         };
-        files.extend(made(file, bytes.as_ref()));
-    }
-    files
+        let file = made(given, bytes.as_ref())?;
+        if bytes.is_none() {
+            cannot_be_read(&file);
+        }
+        Some(file)
+    });
+    join_all(files).await.into_iter().flatten().collect()
+}
+
+/// Whoever reads it hears that it cannot be read, as of such a file in Chromium. Without this it would be an empty one.
+fn cannot_be_read(file: &File) {
+    let refuses = Closure::<dyn Fn() -> Promise>::new(|| {
+        Promise::reject(&js_sys::Error::new("The requested file could not be read"))
+    });
+    set_own(file, "arrayBuffer", &refuses.into_js_value());
+}
+
+fn set_own(file: &File, name: &str, value: &JsValue) {
+    let property = Object::new();
+    // Fail only on an object that is frozen, and these are new.
+    let _ = Reflect::set(&property, &"value".into(), value);
+    let _ = Reflect::define_property(file, &name.into(), &property);
 }
 
 fn made(given: &GivenFile, bytes: Option<&js_sys::Uint8Array>) -> Option<File> {
@@ -254,16 +284,10 @@ fn made(given: &GivenFile, bytes: Option<&js_sys::Uint8Array>) -> Option<File> {
     about.set_type(&given.media_type);
     let parts = bytes.map_or_else(Array::new, |bytes| Array::of1(bytes));
     let file = File::new_with_u8_array_sequence_and_options(&parts, &given.name, &about).ok()?;
-    let set = |name: &str, value: &JsValue| {
-        let property = Object::new();
-        // Fail only on an object that is frozen, and these are new.
-        let _ = Reflect::set(&property, &"value".into(), value);
-        let _ = Reflect::define_property(&file, &name.into(), &property);
-    };
-    set(PATH, &given.path.as_str().into());
+    set_own(&file, PATH, &given.path.as_str().into());
     if bytes.is_none() {
         #[expect(clippy::cast_precision_loss, reason = "a file is far smaller than 8 PiB")]
-        set("size", &(given.size as f64).into());
+        set_own(&file, "size", &(given.size as f64).into());
     }
     Some(file)
 }
@@ -282,7 +306,12 @@ fn dispatch(target: &EventTarget, event: Option<impl AsRef<Event>>) -> bool {
 }
 
 fn dispatch_drag(heard: &Heard, files: &[File]) -> bool {
-    heard.about.set_data_transfer(carrying(files).as_ref());
+    let carried = carrying(files);
+    // No file is a link that was offered without its text.
+    if let Some(carried) = carried.as_ref().filter(|_| files.is_empty()) {
+        let _ = carried.set_data(ADDRESSES, &heard.addresses);
+    }
+    heard.about.set_data_transfer(carried.as_ref());
     let event = DragEvent::new_with_event_init_dict(heard.name, &heard.about).ok();
     dispatch(&heard.target, event)
 }

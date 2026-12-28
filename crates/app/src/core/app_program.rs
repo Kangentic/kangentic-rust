@@ -71,6 +71,7 @@ use kangentic_workflow_core::app::Projects as _;
 use serde_json::Value;
 use tokio::runtime::Handle;
 use tokio::sync::{Notify, mpsc, watch};
+use tokio::task::JoinHandle;
 
 use super::awake::Awake;
 use super::browsers::BrowserUpkeep;
@@ -110,7 +111,6 @@ const SESSION_END_WAIT: Duration = Duration::from_secs(5);
 const POWER_WAIT: Duration = Duration::from_secs(1);
 
 /// How long the core waits until the window's program knows that the session ends.
-#[cfg(windows)]
 const WINDOW_WAIT: Duration = Duration::from_secs(1);
 
 /// Whether a page can draw with WebGL, which only a page can say. The browser gives no list of its features here.
@@ -264,8 +264,12 @@ struct CoreApp {
     starts_again: RefCell<Option<StartsAgain>>,
     quit: Quit,
     stop: Arc<Notify>,
+    /// [`AppProgram::end`] runs.
+    is_ending: Cell<bool>,
     /// The terminals have ended, and the program asks for the quit again.
     ends_now: Arc<Notify>,
+    /// Writes down until when this run was there.
+    checkpoint: RefCell<Option<JoinHandle<()>>>,
 }
 
 type StartsAgain = LocalBoxFuture<'static, Result<(), WindowError>>;
@@ -609,7 +613,8 @@ impl ProgramApp for CoreApp {
             Step::CheckpointRunUptime => {
                 // The end waits for it, so the last word is the one that says how the run ended.
                 let (uptime, now) = (Arc::clone(&self.uptime), self.now());
-                tokio::task::spawn_blocking(move || uptime.checkpoint(now));
+                let writes = tokio::task::spawn_blocking(move || uptime.checkpoint(now));
+                self.checkpoint.replace(Some(writes));
             }
             Step::NoteWake => self.browsers.note_wake(self.now()),
             Step::CheckForUpdatesAfterWake => {
@@ -1035,8 +1040,16 @@ impl ProgramApp for CoreApp {
     }
 
     fn quit(&self) {
-        if self.quit.has_begun() {
+        if self.is_ending.get() {
             self.ends_now.notify_one();
+        } else if self.quit.has_begun() {
+            // The system shuts down. The clean-up is done, and the core still serves.
+            let told = self.tell_window_that_the_session_ends();
+            let stop = Arc::clone(&self.stop);
+            OnTheDesk.spawn(Box::pin(async move {
+                told.await;
+                stop.notify_one();
+            }));
         } else if self.is_preview {
             // Its window asks this core to stop once it is closed. A core that went first would be started again.
             let (page, act) = (None, WindowAct::Close);
@@ -1072,6 +1085,31 @@ impl ProgramApp for CoreApp {
 
     fn drain_pty_exits(&self, report: PtyKillReport) -> LocalBoxFuture<'static, ()> {
         self.quit.drain(report)
+    }
+}
+
+impl CoreApp {
+    /// Asks at once, and is over when the window knows it, or after a while. A window that finds its core gone starts
+    /// another, whose run would then end without a reason.
+    fn tell_window_that_the_session_ends(&self) -> impl Future<Output = ()> + use<> {
+        let told = self.desktop.link.ask::<()>(WindowCall::SessionEnds);
+        async move {
+            match tokio::time::timeout(WINDOW_WAIT, told).await {
+                Ok(Ok(()) | Err(WindowError::NoWindow)) => {}
+                Ok(Err(error)) => tracing::warn!("[window] {error}"),
+                Err(_) => tracing::warn!("[window] nobody heard that the session ends"),
+            }
+        }
+    }
+
+    /// The computer sleeps only once the time is on the disk.
+    #[cfg(any(windows, target_os = "linux"))]
+    async fn checkpoint_is_written(&self) {
+        let writes = self.checkpoint.take();
+        if let Some(writes) = writes {
+            // Fails only when the write panicked, which has been told.
+            let _ = writes.await;
+        }
     }
 }
 
@@ -1125,7 +1163,9 @@ impl AppProgram {
             starts_again: RefCell::default(),
             quit: from.quit,
             stop: from.stop,
+            is_ending: Cell::default(),
             ends_now: Arc::default(),
+            checkpoint: RefCell::default(),
         });
         let is_dev = facts.is_dev;
         let began = Instant::now();
@@ -1256,6 +1296,7 @@ impl AppProgram {
                     LoginNews::ShutsDown => SystemEvent::ShutsDown,
                 };
                 if this.told_by_the_system(event) == QuitAnswer::GoOn {
+                    this.app.checkpoint_is_written().await;
                     manager.go_on(news);
                 }
             }
@@ -1294,17 +1335,15 @@ impl AppProgram {
                 };
                 match event {
                     SystemEvent::SessionEnds => {
-                        // A window that finds its core gone starts another, whose run would then end without a reason.
-                        let told = this.app.desktop.link.ask::<()>(WindowCall::SessionEnds);
+                        let told = this.app.tell_window_that_the_session_ends();
                         this.told_by_the_system(event);
-                        match tokio::time::timeout(WINDOW_WAIT, told).await {
-                            Ok(Ok(()) | Err(WindowError::NoWindow)) => {}
-                            Ok(Err(error)) => tracing::warn!("[window] {error}"),
-                            Err(_) => tracing::warn!("[window] nobody heard that the session ends"),
-                        }
+                        told.await;
                         this.app.stop.notify_one();
                     }
-                    _ => drop(this.told_by_the_system(event)),
+                    _ => {
+                        this.told_by_the_system(event);
+                        this.app.checkpoint_is_written().await;
+                    }
                 }
                 // Nobody waits any more when it took too long.
                 let _ = done.send(());
@@ -1342,6 +1381,7 @@ impl AppProgram {
 
     /// Ends what runs: the clean-up, and then the wait for the terminals.
     pub async fn end(&self) {
+        self.app.is_ending.set(true);
         if self.program.before_quit() == QuitAnswer::Hold {
             self.app.ends_now.notified().await;
         }

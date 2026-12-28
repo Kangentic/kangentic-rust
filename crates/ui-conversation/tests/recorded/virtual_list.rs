@@ -386,6 +386,23 @@ fn scrolls_as_the_library_does_in_webkit() {
     plays("virtual-list-in-webkit");
 }
 
+/// Else the pager would ask for the next page of history right away.
+#[test]
+fn the_reader_is_not_at_the_top_while_a_write_is_held_back() {
+    let mut host = Host::default();
+    host.world.estimates = vec![100.0; 40];
+    host.world.heights = vec![100.0; 40];
+    host.page.outer.set(300.0);
+    host.page.pixel.set(1.0);
+    let listed = |first: usize, turns: bool| json!({ "first": first, "count": 40 - first, "paged": true, "turns": turns });
+    host.step("list", &[listed(20, false)]);
+    host.step("frames", &[json!(5)]);
+    assert!(host.list.reader_offset(&host.page).abs() < 1.0);
+    host.step("list", &[listed(10, true)]);
+    assert!(host.page.offset().abs() < 1.0);
+    assert!((host.list.reader_offset(&host.page) - 1000.0).abs() < 1.0);
+}
+
 #[test]
 fn knows_webkit() {
     check("is-webkit", |case| {

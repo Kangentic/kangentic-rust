@@ -12,6 +12,7 @@ use kangentic_ui_helpers_text::page::Timers;
 use kangentic_ui_kit::link::ask_window;
 use serde_json::json;
 use wasm_bindgen::{JsCast as _, JsValue};
+use wasm_bindgen_futures::spawn_local;
 use web_sys::{EventTarget, File};
 
 use super::given_files::path_of;
@@ -31,9 +32,20 @@ fn ask_program(file: &File) -> LocalBoxFuture<'static, String> {
     let given = [
         ("name", json!(file.name())),
         ("size", json!(file.size())),
+        ("modified", json!(file.last_modified())),
         ("isPasted", json!(is_pasted)),
     ];
-    Box::pin(async move { ask_window("file_path", &given).await.unwrap_or_default() })
+    let (answers, answered) = oneshot::channel();
+    // At once, and not when somebody waits for it: the window knows only the last drop.
+    spawn_local(async move {
+        let path = ask_window("file_path", &given).await.unwrap_or_else(|error| {
+            tracing::debug!(%error, "the window does not say where a file is");
+            String::new()
+        });
+        // Nobody waits any more when the terminal has gone.
+        let _ = answers.send(path);
+    });
+    Box::pin(async move { answered.await.unwrap_or_default() })
 }
 
 /// Empty for a file that is on no disk, and where the browser cannot tell. It asks at once, so that the page may let go

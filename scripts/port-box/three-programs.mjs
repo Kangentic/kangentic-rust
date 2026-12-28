@@ -17,7 +17,7 @@ import { buildEnvironment, homeFolders, SCREEN, withoutNews } from '../port-benc
 import { copyHome, fillBoard, makeHome } from '../port-bench/seed.mjs';
 import { openWebKitWindow } from '../port-bench/webdriver.mjs';
 import { boxPageScript } from '../port-spec/box-page.mjs';
-import { startBoxWindow } from '../port-spec/box.mjs';
+import { isTestBox, startBoxWindow } from '../port-spec/box.mjs';
 import { buildOriginalProgram } from '../port-spec/programs.mjs';
 import { startServer } from '../port-spec/serve.mjs';
 
@@ -66,6 +66,7 @@ const pageOf = (evaluate) => ({
 
 /** Fills the board with Electron, and gives the three programs and what a home for one takes. */
 export async function openPrograms({ root: ROOT, executable, output, cards: CARDS }) {
+  if (!isTestBox()) throw new Error('These programs start in the test container only: node scripts/port-box.mjs window');
   const packageVersion = (file) => JSON.parse(fs.readFileSync(path.join(ROOT, file), 'utf8')).version;
   /** Started from a bare entry file, the original takes Electron's version for its own. */
   const VERSIONS = { electron: packageVersion('node_modules/electron/package.json'), webkit: packageVersion('package.json'), chromium: packageVersion('package.json') };

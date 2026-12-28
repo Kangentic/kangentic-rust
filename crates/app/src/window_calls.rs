@@ -429,6 +429,9 @@ impl WindowCalls {
             WindowAct::Show | WindowAct::ShowInactive | WindowAct::ShowMinimized => window.show(),
             WindowAct::Focus => window.set_focus(),
             WindowAct::Close => window.close(),
+            // Only the core asks for it of the main window, when the app quits. On macOS the program would stay.
+            #[cfg(target_os = "macos")]
+            WindowAct::Destroy if page.is_none() => window.destroy().map(|()| self.app.exit(0)),
             WindowAct::Destroy => window.destroy(),
             WindowAct::Reload => window.reload(),
             WindowAct::Flash => window.request_user_attention(Some(UserAttentionType::Critical)),

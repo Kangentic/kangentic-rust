@@ -169,7 +169,7 @@ pub use on_mac::SystemKeyring;
 mod on_linux {
     use std::collections::HashMap;
 
-    use secret_service::{EncryptionType, Error, SecretService};
+    use secret_service::{Collection, EncryptionType, Error, SecretService};
 
     use super::{BoardError, Keyring, async_trait, new_password};
 
@@ -188,7 +188,7 @@ mod on_linux {
     async fn find_or_make(app: &str) -> Result<Result<String, BoardError>, Error> {
         // As Chromium asks. The bus belongs to this person alone.
         let service = SecretService::connect(EncryptionType::Plain).await?;
-        let collection = service.get_default_collection().await?;
+        let collection = default_collection(&service).await?;
         if collection.is_locked().await? {
             collection.unlock().await?;
         }
@@ -214,6 +214,14 @@ mod on_linux {
             .create_item(&label, attributes, password.as_bytes(), false, "text/plain")
             .await?;
         Ok(Ok(password))
+    }
+
+    /// A person who never saved a password has none yet. The desktop asks them for the password of the new one.
+    async fn default_collection<'a>(service: &'a SecretService<'_>) -> Result<Collection<'a>, Error> {
+        match service.get_default_collection().await {
+            Err(Error::NoResult) => service.create_collection("Default keyring", "default").await,
+            found => found,
+        }
     }
 }
 
@@ -301,6 +309,19 @@ mod tests {
             for broken in [&b"v11"[..], b"v10short", b"v12aaaaaaaaaaaaaaaa", b"x"] {
                 assert!(later.decrypt(broken).await.is_err());
             }
+        }
+    }
+
+    /// Worked out with the ciphers of Node, from what Chromium says of the password, the rounds and the first block.
+    #[tokio::test]
+    async fn a_secret_is_the_one_that_other_ciphers_make() {
+        for (password, kind, expected) in [
+            (None, LINUX, "djEwgR3ThgarnJ76tPQlQLB5Qg=="),
+            (Some("cGFzc3dvcmQ="), LINUX, "djExE16t337T1P2vpe9HQpHHMw=="),
+            (Some("cGFzc3dvcmQ="), MACOS, "djEwLtrsgScAxLDH1GjxvAqNzw=="),
+        ] {
+            let secret = store(password, kind).encrypt("ghp_abc123").await.unwrap();
+            assert_eq!(STANDARD.encode(secret), expected);
         }
     }
 

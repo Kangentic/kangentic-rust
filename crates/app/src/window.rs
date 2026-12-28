@@ -243,13 +243,14 @@ fn window_drag(window: WebviewWindow) -> Result<(), String> {
 #[cfg(not(windows))]
 #[tauri::command(async)]
 fn clipboard_read(clipboard: State<'_, KeptClipboard>) -> String {
-    clipboard.read_text()
+    // On Linux the program that copied it is asked, for up to four seconds.
+    tokio::task::block_in_place(|| clipboard.read_text())
 }
 
 #[cfg(not(windows))]
 #[tauri::command(async)]
 fn clipboard_write(text: String, clipboard: State<'_, KeptClipboard>) -> Result<(), String> {
-    clipboard.write_text(text).map_err(|error| error.to_string())
+    tokio::task::block_in_place(|| clipboard.write_text(text)).map_err(|error| error.to_string())
 }
 
 /// The page has it in the place of `queryLocalFonts` (`screen/installed_fonts.rs`).

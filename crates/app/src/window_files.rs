@@ -5,13 +5,15 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::Mutex;
 #[cfg(target_os = "linux")]
-use std::sync::PoisonError;
+use std::sync::{MutexGuard, PoisonError};
+use std::time::UNIX_EPOCH;
 
 #[cfg(target_os = "linux")]
 use tauri::Manager as _;
 #[cfg(target_os = "linux")]
 use tauri::ipc::Response;
 use tauri::{State, WebviewWindow};
+use tokio::task::block_in_place;
 
 #[cfg(target_os = "linux")]
 use crate::messages::{Given, GivenFile};
@@ -33,8 +35,7 @@ pub fn tell_paths(window: &WebviewWindow) -> tauri::Result<()> {
 pub fn tell_paths(window: &WebviewWindow) -> tauri::Result<()> {
     let app = window.app_handle().clone();
     crate::webkit::remember_drops(window, move |files| {
-        let dropped = app.state::<DroppedFiles>();
-        *dropped.0.lock().unwrap_or_else(PoisonError::into_inner) = files;
+        *app.state::<DroppedFiles>().held() = files;
     })
 }
 
@@ -54,36 +55,43 @@ pub fn given_files(
     dropped: State<'_, DroppedFiles>,
     clipboard: State<'_, KeptClipboard>,
 ) -> Given {
-    let mut kept = dropped.0.lock().unwrap_or_else(PoisonError::into_inner);
-    if is_pasted {
-        *kept = clipboard.files();
-    }
-    let given = kept.iter().filter_map(|path| {
-        Some(GivenFile {
-            name: path.file_name()?.to_string_lossy().into_owned(),
-            path: path.to_string_lossy().into_owned(),
-            media_type: crate::webkit::media_type(path),
-            size: fs::metadata(path).ok()?.len(),
-        })
-    });
-    Given {
-        files: given.collect(),
-        text: if is_pasted {
-            clipboard.read_text()
+    // The program that copied them, or a disk far away, can take seconds. The lock is held by neither, because the main
+    // thread takes it when something is dragged.
+    block_in_place(|| {
+        let paths = if is_pasted {
+            let copied = clipboard.files();
+            dropped.held().clone_from(&copied);
+            copied
         } else {
-            String::new()
-        },
-    }
+            dropped.held().clone()
+        };
+        let given = paths.iter().filter_map(|path| {
+            Some(GivenFile {
+                name: path.file_name()?.to_string_lossy().into_owned(),
+                path: path.to_string_lossy().into_owned(),
+                media_type: crate::webkit::media_type(path),
+                size: fs::metadata(path).ok()?.len(),
+            })
+        });
+        Given {
+            files: given.collect(),
+            text: if is_pasted {
+                clipboard.read_text()
+            } else {
+                String::new()
+            },
+        }
+    })
 }
 
 /// What is in one of them. The page can ask for no other file.
 #[cfg(target_os = "linux")]
 #[tauri::command(async)]
 pub fn given_file(path: String, dropped: State<'_, DroppedFiles>) -> Result<Response, String> {
-    let kept = dropped.0.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    let kept = dropped.held().clone();
     let given = kept.iter().find(|given| given.to_string_lossy() == path);
     let given = given.ok_or("nobody gave this file")?;
-    fs::read(given)
+    block_in_place(|| fs::read(given))
         .map(Response::new)
         .map_err(|error| error.to_string())
 }
@@ -92,6 +100,14 @@ pub fn given_file(path: String, dropped: State<'_, DroppedFiles>) -> Result<Resp
 #[derive(Default)]
 pub struct DroppedFiles(Mutex<Vec<PathBuf>>);
 
+#[cfg(target_os = "linux")]
+impl DroppedFiles {
+    /// Only for a moment: the main thread waits for it.
+    fn held(&self) -> MutexGuard<'_, Vec<PathBuf>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
 /// Where a file is that the page got from a drop or from the clipboard. Empty for one that is on no disk, as in the
 /// original. The page learns only of files that a person gave it just now.
 #[tauri::command(async)]
@@ -99,6 +115,7 @@ pub struct DroppedFiles(Mutex<Vec<PathBuf>>);
 pub fn file_path(
     name: String,
     size: u64,
+    modified: f64,
     is_pasted: bool,
     dropped: State<'_, DroppedFiles>,
     clipboard: State<'_, KeptClipboard>,
@@ -110,10 +127,10 @@ pub fn file_path(
     };
     #[cfg(not(windows))]
     let given = if is_pasted {
-        clipboard.files()
+        block_in_place(|| clipboard.files())
     } else {
         #[cfg(target_os = "linux")]
-        let given = dropped.0.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        let given = dropped.held().clone();
         #[cfg(target_os = "macos")]
         let given = {
             let _ = &dropped.0;
@@ -121,16 +138,23 @@ pub fn file_path(
         };
         given
     };
-    path_among(&given, &name, size)
+    block_in_place(|| path_among(&given, &name, size, modified))
 }
 
-/// WebKit gives a folder a size of its own.
-fn path_among(given: &[PathBuf], name: &str, size: u64) -> String {
+/// WebKit gives a folder a size of its own. Of two files that are alike it is the one that was `modified` then, in ms.
+fn path_among(given: &[PathBuf], name: &str, size: u64, modified: f64) -> String {
     let is_it = |path: &&PathBuf| {
         path.file_name().is_some_and(|own| own.to_string_lossy() == name)
             && fs::metadata(path).is_ok_and(|about| about.is_dir() || about.len() == size)
     };
-    let found = given.iter().find(is_it);
+    let was_then = |path: &&PathBuf| {
+        let at = fs::metadata(path).and_then(|about| about.modified()).ok();
+        let since = at.and_then(|at| at.duration_since(UNIX_EPOCH).ok());
+        since.is_some_and(|since| (since.as_secs_f64() * 1000.0 - modified).abs() < 2.0)
+    };
+    let mut alike = given.iter().filter(is_it);
+    let first = alike.clone().next();
+    let found = alike.find(was_then).or(first);
     found.map_or_else(String::new, |path| path.to_string_lossy().into_owned())
 }
 
@@ -205,11 +229,20 @@ mod tests {
         fs::create_dir_all(place("other")).unwrap();
         fs::write(place("notes.txt"), "four").unwrap();
         fs::write(place("other/notes.txt"), "longer").unwrap();
-        let given = [place("notes.txt"), place("other/notes.txt"), place("other")];
-        let found = |name, size| path_among(&given, name, size);
+        fs::create_dir_all(place("third")).unwrap();
+        fs::write(place("third/notes.txt"), "five").unwrap();
+        let then = UNIX_EPOCH + std::time::Duration::from_millis(1_700_000_000_123);
+        let third = fs::File::options().write(true).open(place("third/notes.txt"));
+        third.unwrap().set_modified(then).unwrap();
+        let given = ["notes.txt", "other/notes.txt", "other", "third/notes.txt"].map(place);
+        let found_of = |name, size, modified| path_among(&given, name, size, modified);
+        let found = |name, size| found_of(name, size, 0.0);
         assert_eq!(found("notes.txt", 4), place("notes.txt").to_string_lossy());
         assert_eq!(found("notes.txt", 6), place("other/notes.txt").to_string_lossy());
         assert_eq!(found("other", 0), place("other").to_string_lossy());
+        // Two are alike but for the time.
+        let of_then = found_of("notes.txt", 4, 1_700_000_000_123.0);
+        assert_eq!(of_then, place("third/notes.txt").to_string_lossy());
         assert_eq!(found("notes.txt", 5), "");
         assert_eq!(found("image.png", 4), "");
     }

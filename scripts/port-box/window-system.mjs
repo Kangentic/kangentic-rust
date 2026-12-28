@@ -8,6 +8,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { sleep } from '../port-bench/cdp.mjs';
@@ -83,7 +84,13 @@ const sound = spawn('pulseaudio', ['-n', '--daemonize=no', '--exit-idle-time=-1'
 { stdio: ['ignore', fs.openSync(path.join(pictures, 'sound.log'), 'w'), fs.openSync(path.join(pictures, 'sound.log'), 'a')] });
 process.once('exit', () => sound.kill());
 await until('the sound server', () => fs.existsSync(soundServer));
-const env = { ...process.env, KANGENTIC_DATA_DIR: data, XDG_CONFIG_HOME: settings, PULSE_SERVER: `unix:${soundServer}`,
+/** A Wayland desktop that counts who comes to it, and shows nobody anything. */
+const waylandSocket = path.join(home, 'wayland');
+let waylandGuests = 0;
+const wayland = net.createServer((guest) => { waylandGuests += 1; guest.on('error', () => {}); guest.destroy(); });
+await new Promise((resolve) => { wayland.listen(waylandSocket, resolve); });
+wayland.unref();
+const env = { ...process.env, WAYLAND_DISPLAY: waylandSocket, XDG_SESSION_TYPE: 'wayland', KANGENTIC_DATA_DIR: data, XDG_CONFIG_HOME: settings, PULSE_SERVER: `unix:${soundServer}`,
   // One file for each process, to see where a sound that never starts has stopped.
   GST_DEBUG: '2,pulse*:4,webkit*:4', GST_DEBUG_NO_COLOR: '1', GST_DEBUG_FILE: path.join(pictures, 'gstreamer-%p.log') };
 
@@ -142,6 +149,7 @@ async function check(name, work) {
 
 await check('the window is one of X11, also beside a Wayland that is named', () => {
   assert.match(execFileSync('xprop', ['-id', window, 'WM_CLASS'], { encoding: 'utf8' }), /kangentic/i);
+  assert.equal(waylandGuests, 0, 'nobody asked the Wayland desktop');
 });
 
 await check('movement does not follow the system', async () => {
@@ -216,6 +224,22 @@ await check('the page hears the next press after the window was moved', async ()
   const at = await onScreen('[data-swimlane-name="To Do"]');
   x('mousemove', at.x, at.y, 'click', 1);
   await until('the press', () => page.evaluate(() => window.pressed.join() === 'pointerdown,pointerup'));
+});
+
+await check('a key presses a button after a click on the title bar', async () => {
+  const at = await onScreen(TITLE_BAR, 0.3);
+  x('mousemove', at.x, at.y, 'click', 1);
+  await sleep(500);
+  for (const [view, key] of [['backlog', 'Return'], ['board', 'space']]) {
+    await page.evaluate((id) => {
+      const button = document.querySelector(`[data-testid="${id}"]`);
+      window.clicks = 0;
+      button.addEventListener('click', () => { window.clicks += 1; }, { once: true });
+      button.focus();
+    }, `view-toggle-${view}`);
+    x('key', key);
+    await until(`${view} by ${key}`, () => page.evaluate(() => window.clicks === 1));
+  }
 });
 
 await check('its edge makes it wider', async () => {
@@ -316,6 +340,9 @@ await check('the font of the terminal is one of this computer', inSettings('Term
   console.log(`  ${names.length} fonts to choose, of ${all.size} here: ${names.slice(0, 6).join(', ')}`);
   assert.ok([...fixed].some((name) => names.includes(name)), `none of ${[...fixed].join(', ')}`);
   assert.deepEqual(names.filter((name) => ['Monospace', 'Sans', 'Serif'].includes(name)), []);
+  const uneven = [...all].filter((name) => /\b(Sans|Serif)\b/.test(name) && !/Mono/.test(name) && !fixed.has(name));
+  assert.ok(uneven.length > 0, 'this computer has a font whose letters differ in width');
+  assert.deepEqual(uneven.filter((name) => names.includes(name)), []);
 }));
 
 await check('a number field shows its arrows only under the mouse', inSettings('Terminal', async () => {
@@ -364,7 +391,13 @@ await check('the buttons at the side of the mouse reach the page as in Chromium'
     const all = await heard();
     assert.deepEqual([all[0], all.at(-1)], [`down ${own} ${held}`, `up ${own} 0`], all.join(', '));
     const moves = all.slice(1, -1);
-    assert.ok(moves.length > 0 && moves.every((one) => one.endsWith(` ${held}`)), all.join(', '));
+    assert.ok(moves.length > 0 && moves.every((one) => one.startsWith('move ') && one.endsWith(` ${held}`)), all.join(', '));
+    // GTK tells of the second press of a double click twice.
+    await page.evaluate(() => { window.sides.length = 0; });
+    x('click', '--repeat', 2, '--delay', 80, button);
+    await sleep(500);
+    const twice = (await heard()).filter((one) => !one.startsWith('move')).map((one) => one.split(' ')[0]);
+    assert.deepEqual(twice, ['down', 'up', 'down', 'up'], `button ${button} twice`);
   }
   // The field for a new shortcut takes one, and shows its name.
   const row = '[data-testid="settings-panel"] [data-testid="key-capture-input"]';
@@ -483,7 +516,8 @@ await check('the Command Terminal follows each pull on its edge', withHeard(asyn
       widths.push(await width());
     }
     const steps = widths.slice(1).map((one, index) => Math.round(one - widths[index]));
-    assert.ok(steps.every((step, index) => index === 0 || Math.abs(step - ways[index]) <= 3), JSON.stringify(widths));
+    assert.ok(steps[0] < 0 && steps[0] >= ways[0] - 3, JSON.stringify(widths));
+    assert.ok(steps.slice(1).every((step, index) => Math.abs(step - ways[index + 1]) <= 3), JSON.stringify(widths));
     assert.equal(await page.evaluate(() => getSelection().toString()), '');
     return widths.map(Math.round).join(', ');
   } finally {
@@ -509,6 +543,40 @@ await check('Paste of the menu puts the text in', async () => {
   await page.press({ key: 'Backspace' });
 });
 
+await check('a large photo that is pasted into a new task is made smaller', async () => {
+  const photo = path.join(home, 'photo.jpeg');
+  execFileSync('convert', ['-size', '4000x2000', 'plasma:fractal', '-attenuate', '0.4', '+noise', 'Gaussian', '-quality', '92', photo]);
+  const given = fs.statSync(photo).size;
+  assert.ok(given > 600 * 1024, `the photo has only ${given} bytes`);
+  const clipboard = spawn('xclip', ['-selection', 'clipboard', '-t', 'text/uri-list', '-loops', '0'], { stdio: ['pipe', 'ignore', 'ignore'] });
+  clipboard.stdin.end(`file://${encodeURI(photo)}\r\n`);
+  await until('the button for a task', () => page.evaluate(() => {
+    const button = [...document.querySelectorAll('[data-swimlane-name="To Do"] button')].find((one) => one.textContent.includes('Add task'));
+    button?.click();
+    return Boolean(button);
+  }));
+  try {
+    const field = await onScreen('[data-testid="new-task-dialog"] textarea');
+    x('mousemove', field.x, field.y, 'click', 1);
+    x('key', 'ctrl+v');
+    const seen = await page.waitFor(async () => {
+      const picture = document.querySelector('[data-testid="new-task-dialog"] img[alt]');
+      if (!picture?.naturalWidth) return null;
+      const { type, size } = await (await fetch(picture.src)).blob();
+      return { name: picture.alt, width: picture.naturalWidth, type, size };
+    }, undefined, { timeoutMs: 20_000, what: 'the picture in the dialog' });
+    assert.ok(seen.width < 4000 && seen.size < given, JSON.stringify({ given, ...seen }));
+    assert.ok(seen.type === 'image/webp' || seen.type === 'image/jpeg', seen.type);
+    return `${given} bytes to ${seen.size}, ${seen.type}, ${seen.name}`;
+  } finally {
+    await page.press({ key: 'Escape' });
+    await sleep(500);
+    // A dialog with something in it asks first.
+    await page.evaluate(() => [...document.querySelectorAll('button')].find((one) => one.textContent.trim() === 'Discard')?.click());
+    await until('no dialog', () => page.evaluate(() => !document.querySelector('[data-testid="new-task-dialog"]')));
+  }
+});
+
 const dropped = path.join(home, 'dropped file é.txt');
 fs.writeFileSync(dropped, 'twelve bytes');
 /** What a screen gets of the file: its name and its bytes, and where it is, as `screen/file_paths.rs` asks. */
@@ -527,6 +595,8 @@ const listen = () => page.evaluate(() => {
       const asked = { name: file.name, size: file.size, isPasted: kind === 'paste' };
       Promise.all([file.text(), file.kangenticPath ?? window.__TAURI__.core.invoke('file_path', asked)])
         .then(([text, where]) => window.given.push({ kind, name: file.name, type: file.type, text, where }));
+      // The screens read a file this way.
+      window.read = file.arrayBuffer().then((bytes) => `${bytes.byteLength} bytes`, () => 'cannot be read');
     }, true);
   }
   document.addEventListener('dragover', (event) => {
@@ -560,6 +630,26 @@ await check('a dropped file has its bytes and its path', async () => {
   }
 });
 
+await check('a dropped folder is no empty file', async () => {
+  const folder = path.join(home, 'a folder');
+  fs.mkdirSync(folder);
+  const source = spawn('python3', [path.join('scripts', 'port-box', 'drag-source.py'), folder], { stdio: 'inherit' });
+  try {
+    await until('the other window', () => {
+      try { return x('search', '--name', 'drag source') !== ''; } catch { return false; }
+    });
+    await sleep(300);
+    const other = placeOf(x('search', '--name', 'drag source'));
+    await page.evaluate(() => { window.read = null; });
+    await pull({ x: other.x + 60, y: other.y + 60 }, await onScreen('[data-board-lanes]', 0.4), 600);
+    await until('the folder', () => page.evaluate(() => window.read !== null));
+    assert.equal(await page.evaluate(() => window.read), 'cannot be read');
+  } finally {
+    source.kill();
+    await page.evaluate(() => { window.given.length = 0; });
+  }
+});
+
 await check('a pasted file has its bytes and its path', async () => {
   const clipboard = spawn('xclip', ['-selection', 'clipboard', '-t', 'text/uri-list', '-loops', '0'], { stdio: ['pipe', 'ignore', 'ignore'] });
   clipboard.stdin.end(`file://${encodeURI(dropped)}\r\n`);
@@ -577,7 +667,7 @@ await check('the page reads and writes the clipboard by itself', async () => {
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'from the page é');
 });
 
-await check('the page makes a picture smaller, and says what kind it wrote', async () => {
+await check('WebKit makes a picture smaller, and says what kind it wrote', async () => {
   // A pasted picture that is too large goes this way, and so do two pictures that are compared. A .bmp that is dropped on a
   // terminal is copied as PNG, because the agents do not read it. This one is a single red pixel.
   const bmp = [0x42, 0x4d, 58, 0, 0, 0, 0, 0, 0, 0, 54, 0, 0, 0, 40, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 24, 0, 0, 0, 0, 0, 4, 0, 0, 0,
@@ -601,7 +691,7 @@ await check('the page makes a picture smaller, and says what kind it wrote', asy
   return `asked for a WebP it wrote ${wrote.types[0]}`;
 });
 
-await check('a video in a board plays', async () => {
+await check('the page plays a video', async () => {
   const [, clip] = fs.readFileSync(path.join('tests', 'ui', 'artifact-viewer-page.spec.ts'), 'utf8').match(/^const WEBM_CLIP = '(.+)';$/m);
   // The clip of that test has three zero bytes too many in an empty part, so all after it is out of place. Chromium finds its way.
   const [broken, whole] = ['AQAAAAAAAFkAAAAA', 'AQAAAAAAAFkA'].map((text) => Buffer.from(text, 'base64'));
@@ -626,8 +716,10 @@ await check('a picture of a part of the page', async () => {
   const taken = await page.evaluate(() => {
     const { x: left, y: top, width, height } = document.querySelector('[data-swimlane-name="To Do"]').getBoundingClientRect();
     const params = JSON.stringify({ rect: { x: left, y: top, width, height } });
-    return window.__TAURI__.core.invoke('core_request', { name: 'window:captureRegion', params }).then((said) => ({ said, width, height }));
+    return window.__TAURI__.core.invoke('core_request', { name: 'window:captureRegion', params }).then((said) => ({ said, width, height, left, top }));
   });
+  const screen = path.join(pictures, 'part-on-screen.png');
+  execFileSync('import', ['-window', 'root', screen]);
   const given = JSON.parse(taken.said);
   const [, jpeg] = String(typeof given === 'string' ? given : Object.values(given ?? {}).find((one) => typeof one === 'string') ?? '').split(',');
   assert.ok(jpeg, `it gave ${taken.said.slice(0, 200)}`);
@@ -636,6 +728,14 @@ await check('a picture of a part of the page', async () => {
   const [width, height, colors] = execFileSync('identify', ['-format', '%w %h %k', file], { encoding: 'utf8' }).split(' ').map(Number);
   assert.ok(Math.abs(width - taken.width) <= 1 && Math.abs(height - taken.height) <= 1, `${width} x ${height}`);
   assert.ok(colors > 10, 'it is not empty');
+  // The same place on the screen, and one beside it. A picture of another part of the page is no nearer to the first.
+  const at = placeOf(window);
+  const [wide, high] = [width - 4, height - 4];
+  const differs = (aside) => Number(execFileSync('convert', ['(', file, '-crop', `${wide}x${high}+0+0`, '+repage', ')',
+    '(', screen, '-crop', `${wide}x${high}+${Math.round(at.x + taken.left) + aside}+${Math.round(at.y + taken.top)}`, '+repage', ')',
+    '-metric', 'RMSE', '-compare', '-format', '%[distortion]', 'info:'], { encoding: 'utf8' }));
+  const [here, beside] = [differs(0), differs(60)];
+  assert.ok(here < beside / 2, `it is not the part that was asked for: ${here} here, ${beside} beside it`);
   return `${width} x ${height}, ${colors} colors`;
 });
 

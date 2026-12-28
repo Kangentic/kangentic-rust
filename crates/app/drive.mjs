@@ -76,7 +76,7 @@ function watchPresses() {
   }).observe(document, { subtree: true, childList: true });
 }
 
-/** On Linux. What the page throws or says is written down by the page itself, because its driver passes none of it on. */
+/** On Linux. What the page throws is written down by the page itself, because its driver passes none of it on. */
 async function openWebKit() {
   const opened = await openWebKitWindow({ executable: program, env });
   const page = opened.page;

@@ -5,12 +5,16 @@
 //
 // window.mjs starts it, in the container only, on a message bus of its own.
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
-import { sleep } from '../port-bench/cdp.mjs';
+import { isTestBox } from '../port-spec/box.mjs';
+import { openKeyring } from './window.mjs';
+
+// It would write into the keyring of the person at this computer.
+if (!isTestBox()) throw new Error('This runs in the test container only: node scripts/port-box.mjs window secrets');
 
 const program = path.resolve(process.argv[2]);
 const electron = createRequire(import.meta.url)('electron');
@@ -60,19 +64,24 @@ function bothWays(where, env, tag) {
   }
 }
 
+/** What Electron begins a secret with there. */
+function tagOfElectron(there) {
+  const file = path.join(home, 'tag');
+  original.seal(there, 'Round trip tag', file);
+  const tag = fs.readFileSync(file).subarray(0, 3).toString();
+  console.log(`  Electron saves ${tag} with XDG_CURRENT_DESKTOP=${there.XDG_CURRENT_DESKTOP ?? ''}`);
+  return tag;
+}
+
 const env = { ...process.env, HOME: home, XDG_CURRENT_DESKTOP: 'GNOME' };
-const keyring = spawn('gnome-keyring-daemon', ['--foreground', '--unlock', '--components=secrets'], { env, stdio: ['pipe', 'ignore', 'inherit'] });
-// The password of the person's own keyring.
-keyring.stdin.end('test');
+const keyring = await openKeyring('inherit', env);
 try {
-  let isThere = false;
-  for (let turn = 0; turn < 100 && !isThere; turn += 1) {
-    await sleep(100);
-    const names = execFileSync('dbus-send', ['--session', '--print-reply', '--dest=org.freedesktop.DBus', '/', 'org.freedesktop.DBus.ListNames'], { env, encoding: 'utf8' });
-    isThere = names.includes('org.freedesktop.secrets');
-  }
-  assert.ok(isThere, 'the keyring is on the bus');
   bothWays('with a keyring', env, 'v11');
+  // Chromium asks which desktop this is before it asks for a keyring. What Electron does there is what counts.
+  for (const [where, desktop] of [['a keyring and no named desktop', undefined], ['a keyring and a desktop Chromium does not know', 'sway']]) {
+    const there = { ...env, XDG_CURRENT_DESKTOP: desktop };
+    bothWays(where, there, tagOfElectron(there));
+  }
 } finally {
   keyring.kill();
 }

@@ -36,9 +36,14 @@ fn side_bit(button: i16) -> Option<u16> {
     }
 }
 
+/// GTK tells of the second press of a double click twice, and the library passes both on. Nobody lets go of a button and
+/// presses it again within this time, so what comes sooner is the same press.
+const SAME_PRESS_MS: f64 = 50.0;
+
 #[derive(Default)]
 struct Side {
     held: Cell<u16>,
+    pressed_at: Cell<f64>,
     /// Those whose press the page took. As in a browser it then hears no mouse event of them.
     taken: Cell<u16>,
 }
@@ -87,6 +92,15 @@ impl Side {
         let Some(bit) = side_bit(told.button()) else {
             return;
         };
+        if is_press {
+            let since = event.time_stamp() - self.pressed_at.replace(event.time_stamp());
+            // One whose release got lost counts again.
+            if self.held.get() & bit != 0 && since < SAME_PRESS_MS {
+                event.prevent_default();
+                event.stop_immediate_propagation();
+                return;
+            }
+        }
         let others = told.buttons() & !bit;
         let name = match (is_press, others) {
             (true, 0) => "pointerdown",

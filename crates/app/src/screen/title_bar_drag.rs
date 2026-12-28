@@ -99,7 +99,12 @@ pub fn drag_by_title_bar() -> Option<Vec<Listener>> {
         let press = Rc::clone(&press);
         Listener::capture(&window, name, move |event| hear(&event, name, &press, is_mac))
     });
-    Some(listeners.into())
+    let mut listeners = Vec::from(listeners);
+    // What a key gives is no part of the press before it: a click, or the menu of the menu key.
+    listeners.push(Listener::capture(&window, "keydown", move |_| {
+        press.is_on.set(false)
+    }));
+    Some(listeners)
 }
 
 fn hear(event: &Event, name: &str, press: &Press, is_mac: bool) {
@@ -114,7 +119,9 @@ fn hear(event: &Event, name: &str, press: &Press, is_mac: bool) {
         press.from.set(None);
     }
     let is_move = name == "pointermove" || name == "mousemove";
-    if !press.is_on.get() || (is_move && event.buttons() & 1 == 0) {
+    // The page or a key made such a click, and no mouse.
+    let is_made = name == "click" && event.detail() == 0;
+    if !press.is_on.get() || is_made || (is_move && event.buttons() & 1 == 0) {
         return;
     }
     event.stop_immediate_propagation();

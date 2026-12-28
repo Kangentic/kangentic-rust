@@ -488,7 +488,7 @@ impl ListView {
         }
         // The original asks the element alone. While WebKit's wheel turns that is at the top still, although a page of
         // history came in above the reader, and the next page would be asked for right away.
-        let from_top = page.offset() + self.list.borrow().held_back();
+        let from_top = self.list.borrow().reader_offset(&page);
         let item = self.item_at_offset(from_top + 1.0);
         let row = item.and_then(|item| self.rows.borrow().get(item.index).cloned());
         paging

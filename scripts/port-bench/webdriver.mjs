@@ -170,7 +170,7 @@ export async function openWebKitWindow({ executable, args = [], env, cwd, log = 
   });
   const driver = new Driver(port);
   const before = new Set(processesOf(program).map(({ pid }) => pid));
-  const isWindow = (entry) => !before.has(entry.pid) && ['core', 'terminals', 'search-worker', 'embed-worker'].every((word) => entry.words[0] !== word);
+  const isWindow = (entry) => !before.has(entry.pid) && ['core', 'terminals', 'search-worker', 'embed-worker', 'dictation-worker'].every((word) => entry.words[0] !== word);
   const windows = () => processesOf(program).filter(isWindow);
   const kill = () => {
     for (const { pid } of windows()) process.kill(pid, 'SIGKILL');

@@ -47,7 +47,10 @@ pub trait Images {
 
     fn byte_length(&self, encoded: &Self::Encoded) -> f64;
 
-    /// A WebP file with this name.
+    /// What the browser wrote. One that cannot write a type gives a PNG without a word, as WebKit does for WebP.
+    fn media_type(&self, encoded: &Self::Encoded) -> String;
+
+    /// A file with this name.
     fn file(&self, encoded: Self::Encoded, name: &str) -> Result<Self::File, Self::Error>;
 }
 
@@ -64,14 +67,15 @@ fn rename_to_webp(original: &str) -> String {
     format!("{stem}.webp")
 }
 
-/// The name and the type of a file that should be WebP. A browser that cannot write it gives a PNG without a word, as a
-/// WebKit may, and an agent would be told that a PNG is a WebP.
+/// The name and the type of a file that should be WebP, and may be what the browser could write. An agent would else be
+/// told that a PNG is a WebP.
 fn named_as_written(webp_name: &str, given: &str) -> (String, &'static str) {
-    if given == "image/png" {
-        let stem = webp_name.strip_suffix(".webp").unwrap_or(webp_name);
-        return (format!("{stem}.png"), "image/png");
+    let stem = webp_name.strip_suffix(".webp").unwrap_or(webp_name);
+    match given {
+        "image/png" => (format!("{stem}.png"), "image/png"),
+        "image/jpeg" => (format!("{stem}.jpg"), "image/jpeg"),
+        _ => (webp_name.to_owned(), "image/webp"),
     }
-    (webp_name.to_owned(), "image/webp")
 }
 
 fn drawn_size(size: (f64, f64), long_edge: f64) -> ImageDimensions {
@@ -95,7 +99,7 @@ pub async fn compress<Tools: Images>(
     if is_left_alone {
         return None;
     }
-    match encode_smaller(images, outside, file, &media_type, &about.name).await {
+    match encode_smaller(images, outside, file, &media_type, about).await {
         Ok(smaller) => smaller,
         Err(error) => {
             tracing::error!(?error, "a pasted picture could not be made smaller");
@@ -122,21 +126,34 @@ async fn encode_smaller<Tools: Images>(
     outside: &dyn Outside,
     file: &Tools::File,
     media_type: &str,
-    name: &str,
+    about: &PastedFile,
 ) -> Result<Option<Tools::File>, Tools::Error> {
     let bitmap = images.decode(file).await?;
     let size = images.size(&bitmap);
-    if media_type == "image/png" && resize_target(size.0, size.1, IMAGE_LONG_EDGE_CAP).is_none() {
+    let is_resized = resize_target(size.0, size.1, IMAGE_LONG_EDGE_CAP).is_some();
+    if media_type == "image/png" && !is_resized {
         return Ok(None);
     }
     let size = drawn_size(size, IMAGE_LONG_EDGE_CAP);
     let [first, others @ ..] = QUALITY_LADDER;
-    let mut encoded = images.encode(&bitmap, size, "image/webp", Some(first)).await?;
+    let mut written_as = "image/webp";
+    let mut encoded = images.encode(&bitmap, size, written_as, Some(first)).await?;
+    // The original knows only a browser that writes WebP. A PNG has no quality, and one of a photo is larger than the
+    // photo. A JPEG has one, and nothing in it is see-through, which a JPEG would paint black.
+    let has_webp = images.media_type(&encoded) != "image/png";
+    if !has_webp && media_type == "image/jpeg" {
+        written_as = "image/jpeg";
+        encoded = images.encode(&bitmap, size, written_as, Some(first)).await?;
+    }
+    let has_quality = has_webp || written_as == "image/jpeg";
     for quality in others {
-        if images.byte_length(&encoded) <= TARGET_BYTES {
+        if !has_quality || images.byte_length(&encoded) <= TARGET_BYTES {
             break;
         }
-        encoded = images.encode(&bitmap, size, "image/webp", Some(quality)).await?;
+        encoded = images.encode(&bitmap, size, written_as, Some(quality)).await?;
+    }
+    if !has_webp && !is_resized && images.byte_length(&encoded) >= about.byte_length {
+        return Ok(None);
     }
     if images.byte_length(&encoded) > TARGET_BYTES {
         outside.add_toast(warning(
@@ -144,7 +161,11 @@ async fn encode_smaller<Tools: Images>(
             t!("It was still large after compression."),
         ));
     }
-    let name = if name.is_empty() { "image.webp" } else { name };
+    let name = if about.name.is_empty() {
+        "image.webp"
+    } else {
+        &about.name
+    };
     images.file(encoded, &rename_to_webp(name)).map(Some)
 }
 
@@ -211,6 +232,10 @@ impl Images for BrowserImages {
 
     fn byte_length(&self, encoded: &Blob) -> f64 {
         encoded.size()
+    }
+
+    fn media_type(&self, encoded: &Blob) -> String {
+        encoded.type_()
     }
 
     fn file(&self, encoded: Blob, name: &str) -> Result<File, JsValue> {
@@ -282,6 +307,8 @@ mod tests {
         size: Option<(f64, f64)>,
         /// The length each encoding comes out at, in turn.
         lengths: RefCell<Vec<f64>>,
+        /// WebKit does not.
+        writes_webp: bool,
         drawn: RefCell<Vec<(f64, f64, Option<f64>)>>,
     }
 
@@ -290,6 +317,7 @@ mod tests {
             Self {
                 size,
                 lengths: RefCell::new(lengths.iter().rev().copied().collect()),
+                writes_webp: true,
                 drawn: RefCell::default(),
             }
         }
@@ -298,7 +326,7 @@ mod tests {
     impl Images for Fake {
         type File = String;
         type Bitmap = (f64, f64);
-        type Encoded = f64;
+        type Encoded = (f64, &'static str);
         type Error = &'static str;
 
         async fn decode(&self, _: &String) -> Result<(f64, f64), &'static str> {
@@ -315,19 +343,28 @@ mod tests {
             size: ImageDimensions,
             media_type: &str,
             quality: Option<f64>,
-        ) -> Result<f64, &'static str> {
-            assert_eq!(media_type, "image/webp");
+        ) -> Result<(f64, &'static str), &'static str> {
+            let written = match media_type {
+                "image/webp" if self.writes_webp => "image/webp",
+                "image/jpeg" => "image/jpeg",
+                _ => "image/png",
+            };
+            assert!(self.writes_webp <= (media_type == "image/webp"));
             let drawn = (size.width.get(), size.height.get(), quality);
             self.drawn.borrow_mut().push(drawn);
-            Ok(self.lengths.borrow_mut().pop().unwrap_or_default())
+            Ok((self.lengths.borrow_mut().pop().unwrap_or_default(), written))
         }
 
-        fn byte_length(&self, encoded: &f64) -> f64 {
-            *encoded
+        fn byte_length(&self, encoded: &(f64, &'static str)) -> f64 {
+            encoded.0
         }
 
-        fn file(&self, _: f64, name: &str) -> Result<String, &'static str> {
-            Ok(name.to_owned())
+        fn media_type(&self, encoded: &(f64, &'static str)) -> String {
+            encoded.1.to_owned()
+        }
+
+        fn file(&self, encoded: (f64, &'static str), name: &str) -> Result<String, &'static str> {
+            Ok(named_as_written(name, encoded.1).0)
         }
     }
 
@@ -361,6 +398,40 @@ mod tests {
         let of = |given| named_as_written("shot.webp", given);
         assert_eq!(of("image/webp"), ("shot.webp".to_owned(), "image/webp"));
         assert_eq!(of("image/png"), ("shot.png".to_owned(), "image/png"));
+        assert_eq!(of("image/jpeg"), ("shot.jpg".to_owned(), "image/jpeg"));
+    }
+
+    #[test]
+    fn a_browser_without_webp_makes_no_picture_larger() {
+        let too_large = TARGET_BYTES + 1.0;
+        let run_one = |size, lengths: &[f64], media_type, name| {
+            let mut images = Fake::new(Some(size), lengths);
+            images.writes_webp = false;
+            let (file, toasts) = run(&images, media_type, name, LARGE);
+            let qualities: Vec<_> = images.drawn.borrow().iter().map(|drawn| drawn.2).collect();
+            (file, toasts.len(), qualities)
+        };
+        let (small, large) = ((1000.0, 800.0), (4000.0, 2000.0));
+        // A photo goes down the qualities as a JPEG. The first answer was a PNG.
+        let ladder = vec![Some(0.85), Some(0.85), Some(0.75)];
+        assert_eq!(
+            run_one(large, &[too_large, too_large, 1000.0], "image/jpeg", "photo.jpeg"),
+            (Some("photo.jpg".to_owned()), 0, ladder)
+        );
+        // What may be see-through stays a PNG, which has no quality to go down.
+        assert_eq!(
+            run_one(large, &[too_large], "image/png", "shot.png"),
+            (Some("shot.png".to_owned()), 1, vec![Some(0.85)])
+        );
+        assert_eq!(
+            run_one(small, &[1000.0], "image/bmp", "old.bmp"),
+            (Some("old.png".to_owned()), 0, vec![Some(0.85)])
+        );
+        // Nothing is won, so the file stays, and nobody is told.
+        assert_eq!(
+            run_one(small, &[too_large], "image/webp", "shot.webp"),
+            (None, 0, vec![Some(0.85)])
+        );
     }
 
     /// The cases of `tests/unit/image-compress.test.ts`.
