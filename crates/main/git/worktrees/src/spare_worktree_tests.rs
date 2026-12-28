@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::test_support::{
-    FakeWorktrees, FaultyDisk, Repository, fake_worktrees, git_in, origin_waits_until,
+    FakeWorktrees, FaultyDisk, LONG_ENOUGH, Repository, fake_worktrees, git_in, origin_waits_until,
 };
 use futures_util::FutureExt;
 use kangentic_git_core::error::PlainError;
@@ -1156,9 +1156,8 @@ async fn a_claim_that_is_called_off_during_the_fetch_leaves_the_spare_for_the_ne
         }
         signal.cancel();
     };
-    let limit = std::time::Duration::from_secs(60);
     let both = async { tokio::join!(fixture.pool.claim(claim), call_off) };
-    let (claimed, ()) = tokio::time::timeout(limit, both).await.unwrap();
+    let (claimed, ()) = tokio::time::timeout(LONG_ENOUGH, both).await.unwrap();
     fixture.repository.write("let-go", "");
     let Err(error) = claimed else {
         panic!("it was called off")

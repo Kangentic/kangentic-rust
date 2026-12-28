@@ -5,9 +5,9 @@
 
 use super::*;
 use crate::test_support::{
-    FakeWorktrees, FaultyDisk, Repository, Said, ScriptedRemote, TempFolder, fake_worktrees,
-    fake_worktrees_at_host, fake_worktrees_at_host_on, fake_worktrees_starting, git_in,
-    origin_waits_until, task, waits_until,
+    FakeWorktrees, FaultyDisk, LONG_ENOUGH, Repository, Said, ScriptedRemote, TempFolder,
+    fake_worktrees, fake_worktrees_at_host, fake_worktrees_at_host_on, fake_worktrees_starting,
+    git_in, origin_waits_until, task, waits_until,
 };
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::process::{
@@ -463,7 +463,7 @@ async fn wait_for(is_so: impl Fn() -> bool) {
             tokio::time::sleep(Duration::from_millis(5)).await;
         }
     };
-    let waited = tokio::time::timeout(Duration::from_secs(60), waiting).await;
+    let waited = tokio::time::timeout(LONG_ENOUGH, waiting).await;
     waited.unwrap();
 }
 
