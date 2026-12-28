@@ -42,10 +42,22 @@ const { values: options, positionals: [executable, out] } = parseArgs({
 const minutes = Number(options.minutes);
 if (!(minutes > 0)) throw new Error('--minutes has to be a number above 0');
 
+/** What is in a folder, however deep. One below it can go while it is read, and then it is read again. */
+function entriesOf(folder) {
+  for (let attempt = 0; fs.existsSync(folder); attempt += 1) {
+    try {
+      return fs.readdirSync(folder, { withFileTypes: true, recursive: true });
+    } catch (error) {
+      if (error.code !== 'ENOENT' || attempt === 4) throw error;
+    }
+  }
+  return [];
+}
+
 /** Bytes of the files in a folder whose name ends in one of these, however deep. */
 function bytesOf(folder, endings) {
   let bytes = 0;
-  for (const entry of fs.existsSync(folder) ? fs.readdirSync(folder, { withFileTypes: true, recursive: true }) : []) {
+  for (const entry of entriesOf(folder)) {
     if (!entry.isFile() || !endings.some((ending) => entry.name.endsWith(ending))) continue;
     // It can be gone since the list was read.
     bytes += fs.statSync(path.join(entry.parentPath, entry.name), { throwIfNoEntry: false })?.size ?? 0;
@@ -89,7 +101,7 @@ function takeSample(running, home) {
   };
 }
 
-/** What the browser counts in the page: its parts, who listens, its heap, and the memory beside it, which WebAssembly has. */
+/** What the browser counts in the page: its parts, who listens, its heap, and the buffers beside it. The memory of WebAssembly is in none of them. */
 async function lookIntoPage(page) {
   const { metrics } = await page.send('Performance.getMetrics');
   const heap = await page.send('Runtime.getHeapUsage');

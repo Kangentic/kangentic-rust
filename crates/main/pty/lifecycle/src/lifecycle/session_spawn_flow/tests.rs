@@ -604,7 +604,26 @@ fn a_shell_that_reads_gets_its_line_at_once() {
     assert_eq!(fakes.calls_of(&["pty.write"]), typed);
     // Nothing types it again when the time is over.
     fakes.main.advance(200);
-    assert!(fakes.calls_of(&["pty.write"]).len() <= 1);
+    assert!(fakes.calls_of(&["pty.write"]).is_empty());
+}
+
+/// Such a shell gets its line after 100 ms, whatever it says before.
+#[test]
+fn windows_and_hosts_type_the_line_when_the_original_does() {
+    let main = FakeMain::with_files(&[("/project/file", "")]);
+    let windows = FlowStory::new(main, Platform::Windows, "pwsh", true);
+    windows.host.starts.borrow_mut().push_back(Ok(1));
+    *windows.sessions.shell.borrow_mut() = Ok("pwsh".to_owned());
+    let mut there = on_host();
+    there["command"] = json!("claude");
+    for (fakes, input) in [(windows, json!({ "command": "claude" })), (fakes(), there)] {
+        fakes.start(request(&input), None).unwrap();
+        fakes.sessions.shell_reads.notify_one();
+        fakes.main.advance(99);
+        assert!(fakes.calls_of(&["pty.write"]).is_empty(), "{input}");
+        fakes.main.advance(1);
+        assert_eq!(fakes.calls_of(&["pty.write"]).len(), 1, "{input}");
+    }
 }
 
 #[test]

@@ -86,6 +86,8 @@ pub fn respond_workflow_agent_launch(
             .get_by_id(workflow_id)
             .map_err(Unexpected::from)?,
     };
+    // What comes next asks the app's thread, which may be waiting for it.
+    drop(database);
     let Some(workflow) = workflow else {
         let detail = format!("Project {project_id} has no workflow {workflow_id}.");
         return Ok(Reply::error(404, "unknown-workflow", &detail));

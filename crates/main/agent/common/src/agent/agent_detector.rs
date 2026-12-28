@@ -192,6 +192,15 @@ impl Detected {
 
 type Answer = SharedAnswer<Arc<Detected>>;
 
+/// What a look ahead brought.
+#[derive(Debug, Clone, Default)]
+struct Ahead {
+    /// The CLI it found.
+    found: Option<String>,
+    /// Those that no earlier launch had asked. What the store says of them is no remembered answer.
+    asked_first: Vec<String>,
+}
+
 /// Every map is by the path from Settings, or an empty text.
 #[derive(Default)]
 struct State {
@@ -207,8 +216,8 @@ struct State {
     /// Looks at the disk that run, each for an answer found before. The original looks without waiting, so
     /// whoever asks meanwhile waits for the look.
     looks: HashMap<String, (u64, SharedAnswer<()>)>,
-    /// The look before anybody used the agent, and whether it found a CLI. The first detection takes it.
-    ahead: HashMap<String, SharedAnswer<bool>>,
+    /// The look before anybody used the agent. The first detection takes what it found.
+    ahead: HashMap<String, SharedAnswer<Ahead>>,
     /// Starts that wait for an update, with the answer from before it.
     update_waits: HashMap<String, (u64, Arc<Detected>, Answer)>,
     started: u64,
@@ -530,10 +539,16 @@ impl Detector {
             }
             let (detector, own_key) = (Arc::clone(self), key.to_owned());
             let looking = share(async move {
-                let detected = detector
-                    .perform_detection(&own_key, &mut Walk::default())
-                    .await;
-                detected.info.found
+                let mut walk = Walk {
+                    asked_first: Some(Vec::new()),
+                    ..Walk::default()
+                };
+                let detected = detector.perform_detection(&own_key, &mut walk).await;
+                let found = detected.found_path().filter(|_| detected.info.found);
+                Ahead {
+                    found: found.map(str::to_owned),
+                    asked_first: walk.asked_first.unwrap_or_default(),
+                }
             });
             state.ahead.insert(key.to_owned(), looking.clone());
             looking
@@ -551,22 +566,17 @@ impl Detector {
         let (detector, own_key) = (Arc::clone(self), key.to_owned());
         let ahead = state.ahead.remove(key).filter(|_| !after_replacement);
         let answer = share(async move {
-            let looked_ahead = match ahead {
-                Some(looking) => looking.await,
-                None => false,
+            // Only the CLI that it found. All else may answer in another way by now, and is asked.
+            let found = match ahead {
+                Some(looking) => looking.await.found,
+                None => None,
             };
             let mut walk = Walk {
-                allow_remembered: looked_ahead,
-                looked_ahead,
+                of_this_launch: found.into_iter().collect(),
                 after_replacement,
                 ..Walk::default()
             };
-            let mut detected = detector.perform_detection(&own_key, &mut walk).await;
-            if walk.used_memory && !detected.info.found {
-                detected = detector
-                    .perform_detection(&own_key, &mut Walk::default())
-                    .await;
-            }
+            let detected = detector.perform_detection(&own_key, &mut walk).await;
             let was_remembered = {
                 let mut state = lock(&detector.state);
                 let is_current = generation == state.generation;
@@ -609,9 +619,13 @@ impl Detector {
         }
         let (id, generation) = (state.next_id(), state.generation);
         let (detector, own_key) = (Arc::clone(self), key.to_owned());
+        // A list waits for no look ahead that still runs.
+        let looked = state.ahead.get(key).and_then(|looking| looking.peek());
+        let of_this_launch = looked.map_or_else(Vec::new, |ahead| ahead.asked_first.clone());
         let answer = share(async move {
             let mut walk = Walk {
                 allow_remembered: true,
+                of_this_launch,
                 ..Walk::default()
             };
             let detected = detector.perform_detection(&own_key, &mut walk).await;

@@ -201,7 +201,7 @@ impl GitActions {
                 .is_ok_and(|run| !run.worked() && met_half_made_worktree(&run.stderr))
         };
         let fetched =
-            past_half_made_worktrees(None, met, || self.action_run(directory, &args)).await?;
+            past_half_made_worktrees(None, None, met, || self.action_run(directory, &args)).await?;
         if !fetched.worked() {
             return Ok(Some(match failure_of(step, &fetched) {
                 GitActionFailure::Agent { .. } => for_user(step, failure_line(&fetched)),

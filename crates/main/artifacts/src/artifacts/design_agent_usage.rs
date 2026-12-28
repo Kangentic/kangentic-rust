@@ -10,7 +10,7 @@ use kangentic_db_repositories::{
     DesignAgentUsageRepository, RecordDesignAgentUsageInput, RecordSessionUsageInput,
     UsageHistoryRepository,
 };
-use kangentic_shared_types::Session;
+use kangentic_shared_types::{Number, Session, SessionUsage};
 use rusqlite::Connection;
 
 use super::ArtifactError;
@@ -27,6 +27,15 @@ pub struct DesignAgentUsage {
     reporter: Arc<ChokepointReporter>,
     /// The effort each session was started with, for an agent that does not say what it runs at.
     started_effort: Mutex<HashMap<String, Option<String>>>,
+}
+
+/// What the session manager says of a session.
+struct Reading {
+    usage: SessionUsage,
+    task_id: String,
+    agent: Option<String>,
+    tool_call_count: Number,
+    compaction_count: Number,
 }
 
 impl DesignAgentUsage {
@@ -59,41 +68,58 @@ impl DesignAgentUsage {
 
     /// `captureDesignAgentUsage(sessionManager, repos, session)`. A failure is reported, and stops nothing.
     pub fn capture(&self, connection: &Connection, session: &Session) {
-        if let Err(error) = self.write(connection, session) {
+        let Some(reading) = self.read(session) else {
+            return;
+        };
+        if let Err(error) = self.write(connection, session, &reading) {
             report_stage(&self.reporter, &error, STAGE);
         }
     }
 
     /// `captureDesignAgentUsageInProject(sessionManager, session)`: for a caller that holds no database.
     pub fn capture_in_project(&self, session: &Session) {
-        let capture = |connection: &Connection| self.write(connection, session);
+        // Before the database is taken: the thread that answers may be waiting for it.
+        let Some(reading) = self.read(session) else {
+            return;
+        };
+        let capture = |connection: &Connection| self.write(connection, session, &reading);
         if let Err(error) = self.databases.in_existing(&session.project_id, capture) {
             report_stage(&self.reporter, &error, STAGE);
         }
     }
 
-    fn write(&self, connection: &Connection, session: &Session) -> Result<(), ArtifactError> {
+    /// `None` for a session that used nothing, or is no Design agent's.
+    fn read(&self, session: &Session) -> Option<Reading> {
         let task_id = session.design_agent_for.clone().flatten();
-        let (Some(usage), Some(task_id)) = (
-            self.sessions.usage(&session.id),
-            task_id.filter(|id| !id.is_empty()),
-        ) else {
-            return Ok(());
-        };
-        let agent = self.sessions.agent_name(&session.id);
+        Some(Reading {
+            usage: self.sessions.usage(&session.id)?,
+            task_id: task_id.filter(|id| !id.is_empty())?,
+            agent: self.sessions.agent_name(&session.id),
+            tool_call_count: self.sessions.tool_call_count(&session.id),
+            compaction_count: self.sessions.compaction_count(&session.id),
+        })
+    }
+
+    fn write(
+        &self,
+        connection: &Connection,
+        session: &Session,
+        reading: &Reading,
+    ) -> Result<(), ArtifactError> {
+        let Reading { usage, agent, .. } = reading;
+        let (tool_call_count, compaction_count) =
+            (reading.tool_call_count, reading.compaction_count);
         let started_effort = || {
             lock(&self.started_effort)
                 .get(&session.id)
                 .cloned()
                 .flatten()
         };
-        let effort = usage.model.effort.or_else(started_effort);
-        let tool_call_count = self.sessions.tool_call_count(&session.id);
-        let compaction_count = self.sessions.compaction_count(&session.id);
+        let effort = usage.model.effort.clone().or_else(started_effort);
         DesignAgentUsageRepository::new(connection, &SystemStamps).record(
             &RecordDesignAgentUsageInput {
                 session_id: session.id.clone(),
-                task_id,
+                task_id: reading.task_id.clone(),
                 conversation_id: session.agent_session_id.clone(),
                 agent: agent.clone(),
                 model_id: Some(usage.model.id.clone()),
@@ -125,10 +151,10 @@ impl DesignAgentUsage {
             total_output_tokens: usage.context_window.total_output_tokens,
             cumulative_duration_ms: Some(usage.cost.total_duration_ms),
             tool_call_count,
-            model_id: Some(usage.model.id),
-            model_display_name: Some(usage.model.display_name),
+            model_id: Some(usage.model.id.clone()),
+            model_display_name: Some(usage.model.display_name.clone()),
             compaction_count,
-            agent,
+            agent: agent.clone(),
             effort,
         })?;
         Ok(())

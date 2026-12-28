@@ -8,6 +8,7 @@
 
 use std::time::Duration;
 
+use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 use crate::error::GitError;
@@ -30,10 +31,20 @@ pub fn met_half_made_worktree(said: &str) -> bool {
     said.contains("bad object worktrees/")
 }
 
-/// Runs a fetch, and again while `met` says of its answer that it met such a worktree. Gives the last answer, also when
-/// `signal` calls it off in a pause.
+/// The same of a git that failed.
+#[must_use]
+pub fn failed_at_half_made_worktree<Said>(answer: &Result<Said, GitError>) -> bool {
+    answer
+        .as_ref()
+        .is_err_and(|error| met_half_made_worktree(&error.to_string()))
+}
+
+/// Runs a fetch, and again while `met` says of its answer that it met such a worktree. Gives the last answer. No try
+/// begins at `until` or later. When `signal` calls it off in a pause, the next fetch comes at once, and answers that it
+/// was called off.
 pub async fn past_half_made_worktrees<Answer, Running>(
     signal: Option<&CancellationToken>,
+    until: Option<Instant>,
     met: impl Fn(&Answer) -> bool,
     mut fetch: impl FnMut() -> Running,
 ) -> Answer
@@ -42,26 +53,28 @@ where
 {
     let mut answer = fetch().await;
     for pause in PAUSES {
-        if !met(&answer) {
+        if !met(&answer) || until.is_some_and(|until| Instant::now() + pause >= until) {
             break;
         }
         tracing::info!("[FETCH] met a worktree that git is still making, so it runs again");
         let waited = tokio::time::sleep(pause);
-        match signal {
-            Some(signal) => {
-                if signal.run_until_cancelled(waited).await.is_none() {
-                    break;
-                }
+        let is_called_off = match signal {
+            Some(signal) => signal.run_until_cancelled(waited).await.is_none(),
+            None => {
+                waited.await;
+                false
             }
-            None => waited.await,
-        }
+        };
         answer = fetch().await;
+        if is_called_off {
+            break;
+        }
     }
     answer
 }
 
 impl Git {
-    /// [`Git::run_git_with_timeout`] for a fetch. Each try has the whole time limit.
+    /// [`Git::run_git_with_timeout`] for a fetch. All tries together have the time limit.
     pub(crate) async fn run_fetch(
         &self,
         cwd: &str,
@@ -69,13 +82,16 @@ impl Git {
         options: GitSpawnOptions,
     ) -> Result<RunOutput, GitError> {
         let signal = options.signal.clone();
-        let met = |answer: &Result<RunOutput, GitError>| {
-            answer
-                .as_ref()
-                .is_err_and(|error| met_half_made_worktree(&error.to_string()))
-        };
-        past_half_made_worktrees(signal.as_ref(), met, || {
-            self.run_git_with_timeout(cwd, args, options.clone())
+        let until = Instant::now() + options.timeout;
+        let met = failed_at_half_made_worktree;
+        let mut whole = Some(options.timeout);
+        past_half_made_worktrees(signal.as_ref(), Some(until), met, || {
+            let left = || until.saturating_duration_since(Instant::now());
+            let options = GitSpawnOptions {
+                timeout: whole.take().unwrap_or_else(left),
+                ..options.clone()
+            };
+            self.run_git_with_timeout(cwd, args, options)
         })
         .await
     }
@@ -92,16 +108,20 @@ mod tests {
     const REFUSAL: &str =
         "fatal: bad object worktrees/half/HEAD\nerror: origin did not send all necessary objects";
 
+    fn refusal() -> RemoteGitResult {
+        RemoteGitResult {
+            code: 1,
+            stderr: REFUSAL.to_owned(),
+            ..RemoteGitResult::default()
+        }
+    }
+
     /// A git that refuses its first fetches so, and then does what it is asked.
     fn refuses(times: usize) -> (FakeGit, Arc<FakeRemote>) {
         let fake = fake_git();
         let remote = FakeRemote::answering_for(&fake.git, "");
         for _ in 0..times {
-            remote.answer(RemoteGitResult {
-                code: 1,
-                stderr: REFUSAL.to_owned(),
-                ..RemoteGitResult::default()
-            });
+            remote.answer(refusal());
         }
         remote.answer(RemoteGitResult::default());
         (fake, remote)
@@ -130,6 +150,13 @@ mod tests {
             .filter(|line| line.starts_with("fetch"))
             .count();
         assert_eq!(fetches, 2);
+        let fake = fake_git();
+        let remote = FakeRemote::answering_for(&fake.git, "");
+        remote.answer(RemoteGitResult::default());
+        remote.answer(refusal());
+        remote.answer(RemoteGitResult::default());
+        fake.git.fetch_all_remotes_if_stale("/p", false).await;
+        assert_eq!(remote.asked().len(), 3, "which repository, and two fetches");
     }
 
     #[tokio::test(start_paused = true)]
@@ -147,7 +174,10 @@ mod tests {
                 ..
             }
         ));
-        assert_eq!(remote.asked().len(), PAUSES.len() + 1);
+        let asked = remote.asked();
+        assert_eq!(asked.len(), PAUSES.len() + 1);
+        // The limit of 15 seconds is for all of them.
+        assert!(asked[0].ends_with("(15s)") && asked[4].ends_with("(13.3s)"));
     }
 
     #[tokio::test(start_paused = true)]
@@ -162,8 +192,15 @@ mod tests {
             tokio::time::sleep(PAUSES[0] / 2).await;
             signal.cancel();
         };
-        tokio::join!(fake.git.fetch_if_stale("/p", "main", options), calls_off);
+        let (fetched, ()) = tokio::join!(fake.git.fetch_if_stale("/p", "main", options), calls_off);
         assert_eq!(remote.asked().len(), 1);
+        assert!(matches!(
+            fetched.outcome,
+            FetchIfStaleOutcome::Failed {
+                reason: FetchFailureReason::Abort,
+                ..
+            }
+        ));
     }
 
     /// Holds the words of the git that is installed, and that the next try works once the worktree has its commit.

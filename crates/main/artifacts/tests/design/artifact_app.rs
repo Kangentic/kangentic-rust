@@ -173,6 +173,8 @@ pub struct FakeSessions {
     pub scrollback_reads: Mutex<Vec<Option<usize>>>,
     pub project_questions: Mutex<u32>,
     pub usage: Mutex<HashMap<String, SessionUsage>>,
+    /// Databases that nobody may hold while a session is asked what it used.
+    pub asked_without: Mutex<Option<Arc<FakeDatabases>>>,
     pub tool_calls: Mutex<u32>,
     /// What was done to the sessions, and each wait for an agent, in order.
     pub calls: Mutex<Vec<String>>,
@@ -199,6 +201,15 @@ impl FakeSessions {
         let mut row = session(id, PROJECT);
         change(&mut row);
         self.rows.lock().unwrap().insert(id.to_owned(), row);
+    }
+
+    fn assert_no_database_held(&self) {
+        if let Some(databases) = &*self.asked_without.lock().unwrap() {
+            assert!(
+                databases.connection.try_lock().is_ok(),
+                "a database is held"
+            );
+        }
     }
 
     fn log(&self, call: String) {
@@ -233,6 +244,7 @@ impl Sessions for FakeSessions {
     }
 
     fn agent_name(&self, session_id: &str) -> Option<String> {
+        self.assert_no_database_held();
         self.agents.lock().unwrap().get(session_id).cloned()
     }
 
@@ -377,14 +389,17 @@ impl DesignerSessions for FakeSessions {
     }
 
     fn usage(&self, session_id: &str) -> Option<SessionUsage> {
+        self.assert_no_database_held();
         self.usage.lock().unwrap().get(session_id).cloned()
     }
 
     fn tool_call_count(&self, _session_id: &str) -> Number {
+        self.assert_no_database_held();
         (*self.tool_calls.lock().unwrap()).into()
     }
 
     fn compaction_count(&self, _session_id: &str) -> Number {
+        self.assert_no_database_held();
         1.into()
     }
 }

@@ -464,6 +464,17 @@ fn writes_the_effort_the_agent_says_or_the_one_it_was_started_with() {
     assert_eq!(efforts.collect::<Vec<_>>(), expected);
 }
 
+/// The thread that answers for the sessions may wait for that database.
+#[test]
+fn asks_the_sessions_before_it_takes_the_database() {
+    let meter = Meter::new();
+    meter.reads("session-1", 2.0, 0, None);
+    *meter.sessions.asked_without.lock().unwrap() = Some(meter.databases.clone());
+    let session = designing("session-1", Some("conversation-1"));
+    meter.usage.capture_in_project(&session);
+    assert_eq!(meter.rows().len(), 1);
+}
+
 #[test]
 fn writes_only_what_a_design_agent_used() {
     let meter = Meter::new();

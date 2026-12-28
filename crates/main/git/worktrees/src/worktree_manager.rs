@@ -16,7 +16,9 @@ use kangentic_git_core::fetch_throttle::{FetchIfStaleOutcome, FetchOptions};
 use kangentic_git_core::git_client::GitClient;
 use kangentic_git_core::git_spawn::GitSpawnOptions;
 use kangentic_git_core::git_version::is_version_at_least;
-use kangentic_git_core::half_made_worktree::{met_half_made_worktree, past_half_made_worktrees};
+use kangentic_git_core::half_made_worktree::{
+    failed_at_half_made_worktree, past_half_made_worktrees,
+};
 use kangentic_git_core::ref_reader::RefReader;
 use kangentic_git_core::task_worktree_folder::{
     task_worktree_folder_for, task_worktree_path_for, worktrees_root_for,
@@ -1021,7 +1023,7 @@ impl WorktreeManager {
             is_version_at_least(version, SPARSE_SET_IN_WORKTREE_MIN_GIT_VERSION)
         });
         // Two that write the repository's settings at once would refuse each other. All after this is in the
-        // worktree's own. 0.74.0 keeps the others waiting to the end.
+        // worktree's own, as long as git takes them. 0.74.0 keeps the others waiting to the end.
         if shared.has_own_settings
             && is_new_enough
             && let Some(on_own_folder) = options.on_own_folder
@@ -1475,13 +1477,9 @@ impl WorktreeManager {
     /// When git cannot list them.
     pub async fn list_remote_branches(&self) -> Result<Vec<String>, WorktreeError> {
         // Offline, the ones known from before do.
-        let met = |answer: &Result<String, GitError>| {
-            answer
-                .as_ref()
-                .is_err_and(|error| met_half_made_worktree(&error.to_string()))
-        };
         let args = ["fetch", "--prune", "--no-auto-gc"];
-        let _ = past_half_made_worktrees(None, met, || self.git.raw(&args)).await;
+        let fetch = || self.git.raw(&args);
+        let _ = past_half_made_worktrees(None, None, failed_at_half_made_worktree, fetch).await;
         let listed = self
             .git
             .raw(&[

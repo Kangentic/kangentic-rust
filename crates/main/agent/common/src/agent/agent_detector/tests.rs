@@ -1341,6 +1341,48 @@ mod remembered {
     }
 
     #[tokio::test]
+    async fn a_first_start_takes_no_cli_the_look_ahead_did_not_find() {
+        const FIRST: &str = "/first/testcli";
+        let bench = a_cli();
+        bench.write(FIRST, "echo 0.9.0");
+        bench.prints(FIRST, "0.9.0");
+        bench.put_on_path("testcli", &[FIRST, CLI]);
+        bench.services.store.enable(STORE);
+        bench.detector(strict("testcli")).detect(None, LIVE).await;
+        // The first one is broken since, and the store still has its version.
+        let bench = relaunch(bench).await;
+        bench.answers(FIRST, exit_code(1, ""));
+        let detector = bench.detector(strict("testcli"));
+        detector.detect(None, AHEAD).await;
+        assert_eq!(*detector.detect(None, LIVE).await, found(CLI, "1.2.3"));
+    }
+
+    /// The original has no answer to remember there, so its list asks the CLI and knows it as one in use.
+    #[tokio::test]
+    async fn a_list_after_a_look_ahead_remembers_only_an_earlier_launch() {
+        const OTHER: &str = "/first/testcli";
+        let bench = a_cli();
+        bench.services.store.enable(STORE);
+        bench.write(OTHER, "another vendor");
+        bench.prints(OTHER, "usage: some other tool");
+        bench.put_on_path("testcli", &[OTHER, CLI]);
+        let detector = bench.detector(strict("testcli"));
+        detector.detect(None, AHEAD).await;
+        assert_eq!(*detector.detect(None, LIST).await, found(CLI, "1.2.3"));
+        assert_eq!(detector.live_found_paths(), [CLI]);
+        assert_eq!(bench.times_asked(), 2);
+
+        // The same after an update.
+        let bench = after_a_launch().await;
+        bench.write(CLI, "a new build of the CLI");
+        bench.prints(CLI, "1.3.0");
+        let detector = bench.detector(strict("testcli"));
+        detector.detect(None, AHEAD).await;
+        assert_eq!(*detector.detect(None, LIST).await, found(CLI, "1.3.0"));
+        assert_eq!(bench.times_asked(), 1);
+    }
+
+    #[tokio::test]
     async fn looks_ahead_only_where_the_answer_can_be_kept() {
         let bench = a_cli();
         let detector = bench.testcli();

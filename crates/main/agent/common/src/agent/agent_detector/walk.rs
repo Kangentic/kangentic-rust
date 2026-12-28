@@ -36,8 +36,10 @@ const REPLACED_NOT_CACHED_NOTE: &str = "The CLI found earlier changed on disk, a
 #[derive(Default)]
 pub(super) struct Walk {
     pub(super) allow_remembered: bool,
-    /// The answers in the store are of this launch.
-    pub(super) looked_ahead: bool,
+    /// CLIs whose answer in the store is of this launch, and as good as one asked for now.
+    pub(super) of_this_launch: Vec<String>,
+    /// For a look ahead: the CLIs it asked that the store had no answer of.
+    pub(super) asked_first: Option<Vec<String>>,
     /// Whether an answer of the store was taken.
     pub(super) used_memory: bool,
     pub(super) after_replacement: bool,
@@ -606,18 +608,29 @@ impl Detector {
         } else {
             None
         };
-        if walk.allow_remembered
+        let is_of_this_launch = walk
+            .of_this_launch
+            .iter()
+            .any(|path| path == candidate_path);
+        let takes_stored = walk.allow_remembered || is_of_this_launch;
+        if (takes_stored || walk.asked_first.is_some())
             && let Some(files_before) = &files_before
         {
             let stored = store
                 .remembered_probe(&self.probe_key(candidate_path))
-                .await;
-            if let Some(stored) = stored.filter(|stored| stored.files == *files_before) {
-                walk.used_memory = true;
+                .await
+                .filter(|stored| stored.files == *files_before);
+            if stored.is_none()
+                && let Some(asked_first) = &mut walk.asked_first
+            {
+                asked_first.push(candidate_path.to_owned());
+            }
+            if let Some(stored) = stored.filter(|_| takes_stored) {
+                walk.used_memory |= !is_of_this_launch;
                 return match stored.outcome {
                     RememberedProbeOutcome::Version { version, .. } => Ok(Answered {
                         version,
-                        remembered: !walk.looked_ahead,
+                        remembered: !is_of_this_launch,
                     }),
                     RememberedProbeOutcome::Failure { detail, .. } => Err(Unanswered {
                         reason: FailureReason::UnrecognizedOutput,

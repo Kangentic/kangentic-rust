@@ -856,9 +856,16 @@ fn assert_plays(label: &str, case: &Case, recorded: &Value, platform: Platform) 
     if recorded_lines.is_empty() {
         // The original comes too late for a terminal that ended in its 100 ms.
         lines.retain(|line| {
-            let until = line[0].as_f64().unwrap() + 100.0;
+            let at = line[0].as_f64().unwrap();
+            let starts = |entry: &&Value| {
+                entry[1] == "ask" && entry[2] == "spawn" && entry[3]["ptyId"] == line[2]["ptyId"]
+            };
+            let start = expected.iter().find(starts).unwrap();
             let ends = |entry: &Value| {
-                entry[0].as_f64() < Some(until) && entry[1] == "event" && entry[2] == "exit"
+                (at..at + 100.0).contains(&entry[0].as_f64().unwrap())
+                    && entry[1] == "event"
+                    && entry[2] == "exit"
+                    && entry[3] == start[3]["sessionId"]
             };
             !expected.iter().any(ends)
         });
@@ -942,6 +949,50 @@ fn what_the_terminal_host_tells_reaches_the_app() {
 #[test]
 fn an_agent_is_waited_for_and_stays_hidden_until_its_task_takes_it() {
     assert_all_play("manager-readiness", Platform::Linux);
+}
+
+/// The recordings allow both, at once and at the original's next look.
+#[test]
+fn what_the_host_tells_counts_in_that_moment_and_moves_no_look() {
+    let case = &super::load("manager-readiness")[3];
+    let trace = outputs_of("manager-readiness")[3]["engine"].clone();
+    let mut story: Story = case.argument(0);
+    story.steps.truncate(1);
+    let reads =
+        json!(["host", { "type": "pasteMode", "sessionId": "session-1", "bracketed": true }]);
+    let steps = [
+        json!(["wait", 40]),
+        reads.clone(),
+        json!(["call", "awaitInputReady", "session-1", 150]),
+        json!(["call", "awaitAltScreen", "session-1", 150]),
+        // Their time is over at 190 ms, and the original looks at 240.
+        json!(["wait", 155]),
+        reads,
+        json!(["wait", 5]),
+        json!(["host", { "type": "altScreen", "sessionId": "session-1", "inAltScreen": true }]),
+    ];
+    let steps = steps.map(|step| serde_json::from_value::<Step>(step).unwrap());
+    story.steps.extend(steps);
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_time()
+        .start_paused(true)
+        .build()
+        .unwrap();
+    let log = LocalSet::new().block_on(&runtime, async {
+        let trace = serde_json::from_value(trace).unwrap();
+        let player = Player::new(&story, case.argument(1), Platform::Linux, trace).await;
+        for step in &story.steps {
+            player.take(step).await;
+        }
+        rest().await;
+        player.fake.log.take()
+    });
+    let times = |is_wanted: fn(&Value) -> bool| -> Vec<f64> {
+        let wanted = log.iter().filter(|entry| is_wanted(entry));
+        wanted.map(|entry| entry[0].as_f64().unwrap()).collect()
+    };
+    assert_eq!(times(is_first_line), [40.0]);
+    assert_eq!(times(is_ready_answer), [200.0, 200.0]);
 }
 
 #[test]

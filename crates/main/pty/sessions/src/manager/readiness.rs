@@ -1,6 +1,7 @@
 //! Whether an agent is there to be shown and typed to, and sessions nobody may see yet.
 
 use std::cell::Cell;
+use std::pin::pin;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -120,6 +121,21 @@ impl SessionManager {
         self.in_alt_screen.borrow().get(session_id) == Some(&true)
     }
 
+    /// Waits until the original would look again, or until news make `is_ready` true. Whether it is. News of another
+    /// session moves no look.
+    async fn news_before_next_look(&self, is_ready: impl Fn() -> bool) -> bool {
+        let mut next_look = pin!(self.parts.main.sleep(ALT_SCREEN_POLL));
+        loop {
+            tokio::select! {
+                biased;
+                () = self.may_take_input.notified() => if is_ready() {
+                    return true;
+                },
+                () = &mut next_look => return is_ready(),
+            }
+        }
+    }
+
     /// `awaitAltScreen(sessionId, timeoutMs, signal)`. The original looks every 100 ms. Here the news itself ends the
     /// wait, and the look is for all else that ends it.
     pub fn await_alt_screen(
@@ -139,14 +155,13 @@ impl SessionManager {
         let signal = signal.unwrap_or_default();
         begin(&self.parts.main, async move {
             loop {
+                let is_ready = || manager.has_alt_screen(&id);
                 tokio::select! {
                     biased;
                     () = signal.cancelled() => return false,
-                    () = manager.may_take_input.notified() => {}
-                    () = manager.parts.main.sleep(ALT_SCREEN_POLL) => {}
-                }
-                if manager.has_alt_screen(&id) {
-                    return true;
+                    came = manager.news_before_next_look(is_ready) => if came {
+                        return true;
+                    }
                 }
                 if manager.now() >= deadline || !manager.has_terminal(&id) {
                     return false;
@@ -169,8 +184,10 @@ impl SessionManager {
         let (manager, id) = (self.clone(), session_id.to_owned());
         let deadline = self.now() + timeout.as_secs_f64() * 1000.0;
         begin(&self.parts.main, async move {
+            let is_ready =
+                || manager.has_alt_screen(&id) || manager.took_prompt.borrow().contains(&id);
             loop {
-                if manager.has_alt_screen(&id) || manager.took_prompt.borrow().contains(&id) {
+                if is_ready() {
                     return true;
                 }
                 let Some(session) = manager.registry.get(&id) else {
@@ -182,10 +199,8 @@ impl SessionManager {
                 if is_cancelled(signal.as_ref()) || manager.now() >= deadline {
                     return false;
                 }
-                tokio::select! {
-                    biased;
-                    () = manager.may_take_input.notified() => {}
-                    () = manager.parts.main.sleep(ALT_SCREEN_POLL) => {}
+                if manager.news_before_next_look(is_ready).await {
+                    return true;
                 }
             }
         })

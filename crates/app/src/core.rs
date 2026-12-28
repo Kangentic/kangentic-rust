@@ -141,7 +141,7 @@ use crate::messages::{AskBuild, AskFirstBoard, BoardCanBeUsed, StopCore};
 /// Runs until somebody asks it to stop. `build` is what it says when a window asks which build it is.
 pub fn run(guard: &RunGuard, build: String) -> std::result::Result<ExitCode, AppError> {
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
-    crate::memory_pools::share_memory_pools();
+    let shares_pools = crate::memory_pools::share_memory_pools();
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .worker_threads(2)
@@ -155,6 +155,11 @@ pub fn run(guard: &RunGuard, build: String) -> std::result::Result<ExitCode, App
         };
         let records = Records::new(guard, Handle::current());
         records.hear();
+        // Nobody writes the log down before this.
+        #[cfg(all(target_os = "linux", target_env = "gnu"))]
+        if !shares_pools {
+            tracing::warn!("[CORE] the allocator took no limit for its memory pools");
+        }
         let desk = DeskThread::start_with(guard, Handle::current(), &records)
             .map_err(AppError::io("the core cannot open its data folder"))?;
         mark("core-databases-open");

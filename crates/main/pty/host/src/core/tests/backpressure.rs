@@ -111,6 +111,34 @@ async fn a_window_without_a_port_takes_all_that_waits() {
     .await;
 }
 
+/// Each window counts by its own port, and a port may come after the window said what it shows.
+#[tokio::test(start_paused = true)]
+async fn a_port_takes_slices_only_of_what_its_own_window_shows() {
+    on_local_set(async {
+        const OTHER_WINDOW: u64 = 2;
+        let rig = rig();
+        let terminal = rig.spawn(json!({})).await;
+        rig.show(&["session-2"]).await;
+        let shows = json!({
+            "type": "setRendererFocus", "rendererId": OTHER_WINDOW, "sessionIds": ["session-1"],
+        });
+        rig.command(shows).await;
+        let pending = async |rig: &Rig| units(&rig.pipeline("session-1").await["pendingBytes"]);
+        rig.feed(&terminal, &"x".repeat(MEGABYTE)).await;
+        after(17).await;
+        assert_eq!(pending(&rig).await, 0);
+        let port = FakePort::default();
+        rig.handle
+            .attach_renderer_port(OTHER_WINDOW, port.host_end());
+        settle().await;
+        rig.feed(&terminal, &"x".repeat(MEGABYTE)).await;
+        after(17).await;
+        assert!(pending(&rig).await > 0);
+        assert!(!port.received().is_empty());
+    })
+    .await;
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_tapped_session_is_told_in_slices_too() {
     on_local_set(async {

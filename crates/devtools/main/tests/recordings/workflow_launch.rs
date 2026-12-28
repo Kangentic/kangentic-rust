@@ -2,6 +2,7 @@
 
 use std::sync::Mutex;
 
+use kangentic_config::databases::debug_assert_none_held;
 use kangentic_db_repositories::{WorkflowCreateInput, WorkflowRepository};
 use kangentic_devtools::reply::{Reply, Unexpected};
 use kangentic_devtools::workflow_launch::{
@@ -22,7 +23,9 @@ struct Start {
 }
 
 impl WorkflowAgentStart for Start {
+    // The app's own asks its thread in both, as the check here says.
     fn mcp_server(&self, project_id: &str, workflow_id: &str) -> Option<McpAddress> {
+        debug_assert_none_held();
         (!self.is_off).then(|| McpAddress {
             url: format!("http://127.0.0.1:5555/mcp/{project_id}/workflow-{workflow_id}"),
             token: "per-launch-token".to_owned(),
@@ -39,6 +42,7 @@ impl WorkflowAgentStart for Start {
         workflow: &Workflow,
         template: &str,
     ) -> Result<String, Unexpected> {
+        debug_assert_none_held();
         self.templates.lock().unwrap().push(template.to_owned());
         match self.fails {
             true => Err(Unexpected("database is locked".to_owned())),
