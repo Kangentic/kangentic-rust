@@ -143,6 +143,7 @@ use super::page_motion::keep_moving;
 use super::pieces::AppPieces;
 use super::pop_out::{follow_knowledge_graph, show_stores};
 use super::reload::reload_lists;
+use super::side_buttons::give_side_buttons;
 use super::system_menu::open_system_menu;
 use super::title_bar_drag::drag_by_title_bar;
 use crate::dev::IS_DEV;
@@ -905,6 +906,8 @@ pub fn the_app(connect: impl FnOnce() -> Rc<dyn CoreLink>) -> App {
         follow_imports(&app),
         // A window that was built ahead has no kind yet, and is never the main one.
         open_system_menu(start.pop_out.is_none() && start.warm_kind.is_none()),
+        // Before all others that hear the mouse.
+        give_side_buttons(),
         // All three before the title bar, which keeps the presses on it from everything after it.
         aim_keyboard_menu(),
         mark_focus_by_key(),

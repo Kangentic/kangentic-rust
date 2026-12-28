@@ -109,6 +109,8 @@ features = [
     "Node",
     "NodeList",
     "Performance",
+    "PointerEvent",
+    "PointerEventInit",
     "Storage",
     "Window",
     "console",

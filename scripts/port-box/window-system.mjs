@@ -340,6 +340,42 @@ await check('a number field shows its arrows only under the mouse', inSettings('
   assert.ok(away < 0.5 && under > 0.7, JSON.stringify({ away, under }));
 }));
 
+await check('the buttons at the side of the mouse reach the page as in Chromium', inSettings('Hotkeys', async () => {
+  const at = await onScreen('[data-testid="settings-panel"] h2');
+  x('mousemove', at.x, at.y);
+  await sleep(100);
+  await page.evaluate(() => {
+    window.sides = [];
+    for (const name of ['pointerdown', 'pointermove', 'pointerup']) {
+      window.addEventListener(name, (event) => window.sides.push(`${name.replace('pointer', '')} ${event.button} ${event.buttons}`), true);
+    }
+  });
+  const heard = () => page.evaluate(() => window.sides);
+  for (const [button, own, held] of [[8, 3, 8], [9, 4, 16]]) {
+    await page.evaluate(() => { window.sides.length = 0; });
+    x('mousedown', button);
+    await sleep(100);
+    x('mousemove', at.x + 5, at.y);
+    await sleep(100);
+    x('mousemove', at.x, at.y);
+    await sleep(100);
+    x('mouseup', button);
+    await until(`the end of button ${button}`, async () => (await heard()).some((one) => one.startsWith('up')));
+    const all = await heard();
+    assert.deepEqual([all[0], all.at(-1)], [`down ${own} ${held}`, `up ${own} 0`], all.join(', '));
+    const moves = all.slice(1, -1);
+    assert.ok(moves.length > 0 && moves.every((one) => one.endsWith(` ${held}`)), all.join(', '));
+  }
+  // The field for a new shortcut takes one, and shows its name.
+  const row = '[data-testid="settings-panel"] [data-testid="key-capture-input"]';
+  await onScreen(row);
+  const count = () => page.evaluate(() => (document.querySelector('[data-testid="settings-panel"]').textContent.match(/Back Click/g) ?? []).length);
+  const before = await count();
+  await page.evaluate((wanted) => document.querySelector(wanted).click(), row);
+  await sleep(200);
+  x('click', 8);
+  await until('the button as a shortcut', async () => await count() > before);
+}));
 await check('a menu under a field is as wide as the field', inSettings('Git', async () => {
   const field = await onScreen('[data-testid="branch-picker-input"]');
   x('mousemove', field.x, field.y, 'click', 1);
