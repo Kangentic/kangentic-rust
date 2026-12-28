@@ -1,6 +1,6 @@
 [package]
 name = "kangentic-agent-claude-sessions"
-description = "The second half of the Claude adapter, the Kilo and Ollama adapters, and the user's own notification sounds"
+description = "The second half of the Claude adapter, and the Kilo and Ollama adapters"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -43,7 +43,6 @@ sources = [
     "src/main/agent/adapters/ollama/capability-discovery.ts",
     "src/main/agent/adapters/ollama/index.ts",
     "src/main/agent/adapters/ollama/ollama-adapter.ts",
-    "src/main/notifications/custom-sound.ts",
 ]
 open = []
 

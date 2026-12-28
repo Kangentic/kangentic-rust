@@ -57,7 +57,7 @@ pub(crate) fn share<T: Clone + Send + Sync + 'static>(
 }
 
 /// Runs work that blocks, such as a look at the disk, on tokio's threads for it. It starts at once.
-pub(crate) fn blocking<T: Send + 'static>(
+pub fn blocking<T: Send + 'static>(
     work: impl FnOnce() -> T + Send + 'static,
 ) -> impl Future<Output = T> + Send + 'static {
     let running = tokio::task::spawn_blocking(work);

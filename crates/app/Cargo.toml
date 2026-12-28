@@ -129,6 +129,7 @@ kangentic-activity-tracking = { path = "../main/activity-engine/tracking" }
 kangentic-agent-bridge = { path = "../main/agent/bridge" }
 kangentic-agent-claude = { path = "../main/agent/adapters/claude/adapter" }
 kangentic-agent-claude-sessions = { path = "../main/agent/adapters/claude/sessions" }
+kangentic-notifications = { path = "../main/notifications" }
 kangentic-agent-common = { path = "../main/agent/common" }
 kangentic-agent-core = { path = "../main/agent/core" }
 kangentic-agent-launch = { path = "../main/agent/launch" }

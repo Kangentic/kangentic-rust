@@ -4,7 +4,7 @@ use std::fmt;
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_agent_claude_sessions::custom_sound::CustomSounds;
+use kangentic_notifications::custom_sound::CustomSounds;
 use kangentic_shared_domain::notifications::{
     COMMAND_TERMINAL_NOTIFICATION_TASK_ID, desktop_sound_plan, effective_notification_config,
     resolve_event_sound,
@@ -78,7 +78,7 @@ impl EventSounds for AppEventSounds {
         let Self { sounds, dialogs } = self.clone();
         Box::pin(async move {
             let mut failure = None;
-            let ask = async |dialog: kangentic_agent_claude_sessions::custom_sound::SoundDialog| {
+            let ask = async |dialog: kangentic_notifications::custom_sound::SoundDialog| {
                 let chosen = dialogs.show(OpenDialog {
                     choice: Choice::File,
                     title: None,

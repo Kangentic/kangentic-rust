@@ -31,7 +31,7 @@ futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 kangentic-accounts = { path = "../../accounts" }
 kangentic-activity-tracking = { path = "../../activity-engine/tracking" }
-kangentic-agent-claude-sessions = { path = "../../agent/adapters/claude/sessions" }
+kangentic-notifications = { path = "../../notifications" }
 kangentic-agent-common = { path = "../../agent/common" }
 kangentic-agent-core = { path = "../../agent/core" }
 kangentic-agent-launch = { path = "../../agent/launch" }

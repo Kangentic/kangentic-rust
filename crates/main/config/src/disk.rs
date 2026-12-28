@@ -174,6 +174,20 @@ impl From<DiskError> for io::Error {
     }
 }
 
+/// The error's text as Node writes it. `call` is Node's name for what was asked of the disk, with its paths.
+#[must_use]
+pub fn node_message(source: io::Error, call: &str) -> String {
+    let error = DiskError {
+        syscall: Syscall::Write,
+        path: PathBuf::new(),
+        target: None,
+        source,
+    };
+    let text = error.to_string();
+    let reason = text.strip_suffix("write").unwrap_or(&text);
+    format!("{reason}{call}")
+}
+
 /// The name Node gives a system error.
 #[must_use]
 pub fn errno_name(error: &io::Error) -> &'static str {

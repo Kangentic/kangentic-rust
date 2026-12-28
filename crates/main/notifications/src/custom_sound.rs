@@ -6,13 +6,13 @@ use std::io;
 use std::sync::Arc;
 
 use kangentic_agent_common::Platform;
+use kangentic_agent_common::blocking;
 use kangentic_agent_common::files::{EntryKind, Files};
+use kangentic_config::disk::node_message;
 use kangentic_i18n::t;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::notifications::{CUSTOM_SOUND_EXTENSIONS, CUSTOM_SOUND_MAX_BYTES};
 use kangentic_shared_types::{CustomSoundPick, NotificationEventKey, OrUnknown};
-
-use crate::{blocking, node_message};
 
 /// Why a sound was not read or taken.
 #[derive(Debug, thiserror::Error)]

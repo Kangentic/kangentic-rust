@@ -4614,6 +4614,7 @@ dependencies = [
  "kangentic-ipc-task-handlers",
  "kangentic-mobile-bridge",
  "kangentic-mobile-bridge-relay",
+ "kangentic-notifications",
  "kangentic-pop-out",
  "kangentic-pr",
  "kangentic-protocol",
@@ -5509,7 +5510,6 @@ dependencies = [
  "jiff",
  "kangentic-accounts",
  "kangentic-activity-tracking",
- "kangentic-agent-claude-sessions",
  "kangentic-agent-commands",
  "kangentic-agent-common",
  "kangentic-agent-core",
@@ -5526,6 +5526,7 @@ dependencies = [
  "kangentic-i18n",
  "kangentic-ipc-helpers",
  "kangentic-ipc-task-handlers",
+ "kangentic-notifications",
  "kangentic-pop-out",
  "kangentic-port-fixtures",
  "kangentic-pr",
@@ -5710,6 +5711,23 @@ dependencies = [
  "tracing",
  "url",
  "webpki-roots",
+]
+
+[[package]]
+name = "kangentic-notifications"
+version = "0.74.0"
+dependencies = [
+ "kangentic-agent-claude",
+ "kangentic-agent-common",
+ "kangentic-agent-launch",
+ "kangentic-config",
+ "kangentic-i18n",
+ "kangentic-port-fixtures",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "serde_json",
+ "thiserror 2.0.24",
+ "tokio",
 ]
 
 [[package]]

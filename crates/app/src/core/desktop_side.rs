@@ -5,7 +5,6 @@ use std::cell::OnceCell;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use kangentic_agent_claude_sessions::custom_sound::CustomSounds;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_automations::app::AutomationNotices;
@@ -25,6 +24,7 @@ use kangentic_ipc_session_handlers::system::dialogs::DialogMessages;
 use kangentic_ipc_session_handlers::system::notifications::{AppEventSounds, NotificationMessages};
 use kangentic_ipc_session_handlers::system::settings::AppBadge as RefreshedBadge;
 use kangentic_ipc_session_handlers::system::windows::{AppWindow, WindowMessages};
+use kangentic_notifications::custom_sound::CustomSounds;
 use kangentic_shared_domain::notifications::effective_notification_config;
 use kangentic_shared_types::{NotificationConfig, NotificationInput, Task};
 use kangentic_workflows::Workflows;

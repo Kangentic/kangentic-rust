@@ -1,4 +1,4 @@
-//! The second half of the Claude adapter, the Kilo and Ollama adapters, and the user's own notification sounds.
+//! The second half of the Claude adapter, and the Kilo and Ollama adapters.
 //!
 //! Each module is one file of the original, under the folder of its agent. [`adapter`] is what the app hands an
 //! adapter.
@@ -8,17 +8,14 @@
 
 pub mod adapter;
 pub mod claude;
-pub mod custom_sound;
 pub mod kilo;
 pub mod ollama;
 
-use std::io;
-use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use kangentic_agent_common::agent::cli_print::{in_current_chat, parse_json_line};
 use kangentic_agent_common::js_regex::JsRegex;
-use kangentic_config::disk::{DiskError, Syscall};
+use kangentic_config::disk::node_message;
 use kangentic_shared_domain::js;
 use serde_json::{Map, Value};
 use tokio::task::JoinHandle;
@@ -67,19 +64,6 @@ fn json_object(line: &str) -> Option<Map<String, Value>> {
     (js::trim(line) == without_json_spaces)
         .then(|| parse_json_line(line))
         .flatten()
-}
-
-/// The error's text as Node writes it. `call` is Node's name for what was asked of the disk, with its paths.
-fn node_message(source: io::Error, call: &str) -> String {
-    let error = DiskError {
-        syscall: Syscall::Write,
-        path: PathBuf::new(),
-        target: None,
-        source,
-    };
-    let text = error.to_string();
-    let reason = text.strip_suffix("write").unwrap_or(&text);
-    format!("{reason}{call}")
 }
 
 /// A pattern of the original, made once.
