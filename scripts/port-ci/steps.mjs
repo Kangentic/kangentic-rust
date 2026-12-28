@@ -134,6 +134,9 @@ export function clippySteps(crates) {
 /** Clippy for a few crates. The whole of it looks at the page too. */
 export const clippyOf = (those) => [cargo('clippy', ['clippy', ...chosen(those), '--all-targets', '--keep-going', ...DENY])];
 
+/** Some tests write commits in a folder of their own. A fresh computer has no name for them, and Git refuses to make one up. */
+const COMMITTER = { GIT_AUTHOR_NAME: 'Dev', GIT_AUTHOR_EMAIL: 'dev@example.com', GIT_COMMITTER_NAME: 'Dev', GIT_COMMITTER_EMAIL: 'dev@example.com' };
+
 /** What needs no build of the crates. `unitTests` are the names of the files in tests/unit. */
 export function checkSteps(crates, unitTests) {
   const wanted = [...REPO_TESTS, ...WORKFLOW_TESTS];
@@ -146,6 +149,6 @@ export function checkSteps(crates, unitTests) {
     node('the pages of docs/ name what is there', ['scripts/port-docs.mjs']),
     node('unit tests of the scripts, rules, docs and workflows', [
       'node_modules/vitest/vitest.mjs', 'run', ...tests.map((file) => `tests/unit/${file}`), '--testTimeout=60000', '--reporter=dot',
-    ]),
+    ], { environment: COMMITTER }),
   ];
 }

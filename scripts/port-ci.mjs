@@ -1,8 +1,10 @@
 // Runs one job of .github/workflows/rust-ci.yml. The same command plays a failed job again on a computer of a person.
 //
 //   node scripts/port-ci.mjs checks            format, licenses, and the tests of the scripts, rules, docs and workflows
-//   node scripts/port-ci.mjs clippy            for the programs, for the page, and with the tools for developers
-//   node scripts/port-ci.mjs tests <group>     the tests of a group of crates: screens or core. On Windows `screens` plays all recordings too
+//   node scripts/port-ci.mjs clippy [names]    for the programs, for the page, and with the tools for developers
+//   node scripts/port-ci.mjs tests <group> [names]
+//                                              the tests of a group of crates: screens or core. On Windows `screens` plays all recordings too.
+//                                              Names of crates leave out the others, and what is none of the group is passed over
 //   node scripts/port-ci.mjs page              builds the page of the screen tests, and puts it in dist/port-ci/page
 //   node scripts/port-ci.mjs screens <2/6>     the second of six parts of the screen tests, on that page
 //   node scripts/port-ci.mjs app-page          builds the app's own pages into dist/port-ci/app-page, for the end to end tests
@@ -151,9 +153,17 @@ async function appPage() {
 
 const crateSteps = (those) => [...clippyOf(those), ...testSteps(those), ...recordingSteps(those, hasRecorder)];
 
-function groupSteps(group) {
-  const all = crates();
-  return [...testSteps(cratesIn(group, all)), ...(group === PLAYS_RECORDINGS ? recordingSteps(all, hasRecorder) : [])];
+/** The names are those of a whole change, so a group can hold none of them. Then there is nothing to do, and it says so. */
+export function groupSteps(group, words, all, hasRecorderFor = hasRecorder) {
+  const wanted = words.length === 0 ? all : namedCrates(words, all);
+  const inGroup = cratesIn(group, wanted);
+  return [...(inGroup.length === 0 ? [] : testSteps(inGroup)), ...(group === PLAYS_RECORDINGS ? recordingSteps(wanted, hasRecorderFor) : [])];
+}
+
+function tests([group, ...words]) {
+  const steps = groupSteps(group, words, crates());
+  if (steps.length === 0) console.log(`== none of the named crates has a test in ${group}`);
+  return play(steps);
 }
 
 /** Its steps always end with an error, because every crate of ours is refused. What counts is that no library failed. */
@@ -196,8 +206,8 @@ function installRust() {
 
 const JOBS = {
   checks: () => play(checkSteps(crates(), fs.readdirSync(path.join(ROOT, 'tests', 'unit')))),
-  clippy: () => play(clippySteps(crates())),
-  tests: ([group]) => play(groupSteps(group)),
+  clippy: (words) => play(words.length === 0 ? clippySteps(crates()) : clippyOf(namedCrates(words, crates()))),
+  tests,
   crates: (words) => play(crateSteps(namedCrates(words, crates()))),
   page,
   'app-page': appPage,

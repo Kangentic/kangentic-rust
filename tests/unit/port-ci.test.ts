@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { chosenCommands, linuxPackages, play, rustVersion } from '../../scripts/port-ci.mjs';
+import { chosenCommands, groupSteps, linuxPackages, play, rustVersion } from '../../scripts/port-ci.mjs';
 import { conflictsIn } from '../../scripts/port-ci/desktop.mjs';
 import { judge, ONLY_CHOSEN, ONLY_ON_MAIN } from '../../scripts/port-ci/gate.mjs';
 import { brokenLibraries, librarySteps } from '../../scripts/port-ci/libraries.mjs';
@@ -228,6 +228,19 @@ describe('the commands of a job', () => {
   it('build without what only a quick rebuild needs, and let a caller change that', () => {
     expect(buildEnvironment({})).toMatchObject({ CARGO_INCREMENTAL: '0', CARGO_PROFILE_DEV_DEBUG: '0' });
     expect(buildEnvironment({ CARGO_BUILD_JOBS: '2' }).CARGO_BUILD_JOBS).toBe('2');
+  });
+
+  it('leave out the crates that nobody named, and give a group without any of them nothing to do', () => {
+    const named = (group: string, names: string[]): string[] => groupSteps(group, names, CRATES, () => false).map(words);
+    expect(named('core', ['main-git-core'])[0]).toContain('-p kangentic-main-git-core');
+    expect(named('core', ['main-git-core'])[0]).not.toContain('kangentic-app');
+    expect(named('screens', ['main-git-core'])).toEqual([]);
+    expect(named('screens', []).length).toBeGreaterThan(0);
+    expect(() => named('core', ['nothing'])).toThrow('There is no crate nothing');
+  });
+
+  it('give Git a name for the commits of the tests', () => {
+    expect(Object.keys(checkSteps(CRATES, ['port-ci.test.ts']).at(-1)!.environment)).toEqual(expect.arrayContaining(['GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_EMAIL']));
   });
 
   it('find a crate by its name and by its folder', () => {
