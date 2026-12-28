@@ -126,7 +126,7 @@ impl GitDetector {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{fake_git, printed};
+    use crate::test_support::{fake_git, printed, real_git};
     use kangentic_port_fixtures::load;
 
     #[test]
@@ -170,5 +170,14 @@ mod tests {
         detector.invalidate_cache();
         let missing = detector.detect().await;
         assert!(!missing.found && missing.path.is_none());
+    }
+
+    // runs-here: it starts only git, which names its version.
+    #[tokio::test]
+    async fn reads_the_version_of_a_real_git() {
+        let git = real_git();
+        let found = GitDetector::new(git.clone()).detect().await;
+        assert!(found.found && found.meets_minimum, "{found:?}");
+        assert_eq!(found.version, git.get_installed_git_version().await);
     }
 }

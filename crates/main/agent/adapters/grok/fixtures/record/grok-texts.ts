@@ -141,7 +141,7 @@ export default {
   'grok-history': { platform: linux, files: withCache, call: history, inputs: [...onCaches(histories), ...cacheNames.map((name): [string, string] => [name, lines(said('grok-4.6'), update({}, { totalTokens: 64_000 }))])] },
   'grok-model-names': { platform: linux, files: withCache, call: modelNames, inputs: [...onCaches(names), ...cacheNames.map((name): [string, string] => [name, 'grok-4.6'])] },
   'grok-command-model': { platform: linux, files: withCache, call: configured, inputs: onCaches(commands) },
-  'grok-injection': { call: spec, inputs: [[true, 'grok-4.6'], [false, 'x', true, 'high'], [true, 'a:b/c@d+e-f.g', true, 'high'], [true, 'a b', true, 'x;y'], [false, null], [true, null], [true, ''], [true, 'caf\u00e9']] as Parameters<typeof spec>[] },
+  'grok-injection': { call: spec, inputs: [[true, 'grok-4.6'], [false, 'x', true, 'high'], [true, 'a:b/c@d+e-f.g', true, 'high'], [true, 'a b', true, 'x;y'], [true, 'grok-4.6\n/quit', true, 'high\r/quit'], [true, 'grok-4.6\n', true, 'high\n'], [false, null], [true, null], [true, ''], [true, 'caf\u00e9']] as Parameters<typeof spec>[] },
   'grok-user-turn': { call: extractGrokUserTurn, inputs: each(turns) },
   'grok-text-content': { call: (content: unknown) => { const text = extractTextContent(content); return [text, text === null ? null : unwrapUserQuery(text)]; }, inputs: each(contents) },
   'grok-cleanup': { call: cleanGrokTranscript, inputs: each(cleanups) },

@@ -50,6 +50,7 @@ use crate::{SessionRefresh, WorkflowError, Workflows};
 const NOW: &str = "2026-12-23T09:08:07.654Z";
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct WorldProject {
     id: String,
     at: Option<String>,
@@ -57,6 +58,9 @@ struct WorldProject {
     hidden: bool,
     remote: Option<Value>,
     path: Option<String>,
+    /// It is gone from the disk.
+    #[serde(default)]
+    no_folder: bool,
 }
 
 #[derive(Default, Deserialize)]
@@ -285,6 +289,7 @@ impl FakeApp {
                     "end" => caller.end_agent(&id).await,
                     "endProject" => caller.end_agents_of_project(&id).await,
                     "forget" => caller.recovery().forget(&id),
+                    "resumeAgain" => drop(caller.resume_workflow("a", &id, "a test").await),
                     _ => panic!("no method {method}"),
                 }
             });
@@ -900,6 +905,7 @@ impl TestApp {
                 hidden: false,
                 remote: None,
                 path: None,
+                no_folder: false,
             }]
         });
         let mut databases = BTreeMap::new();
@@ -923,7 +929,8 @@ impl TestApp {
         let log = Rc::new(Log::default());
         let turns = Rc::new(Turns::new(std::mem::take(&mut world.turns)));
         let folders = Rc::new(MemoryFolders::new(turns.clone()));
-        for entry in world.projects.iter().flatten() {
+        let projects = world.projects.iter().flatten();
+        for entry in projects.filter(|entry| !entry.no_folder) {
             folders.0.borrow_mut().insert(project(entry).path);
         }
         folders.0.borrow_mut().extend(world.folders.iter().cloned());

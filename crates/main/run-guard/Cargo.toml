@@ -31,3 +31,4 @@ tempfile.workspace = true
 
 [target.'cfg(windows)'.dev-dependencies]
 junction.workspace = true
+windows = { workspace = true, features = ["Win32_Storage_FileSystem"] }

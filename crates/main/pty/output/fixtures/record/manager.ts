@@ -187,6 +187,8 @@ const written: ManagerEvent[][] = [
     ['data', 'a', '\x1b[!p'], ...reads, ['data', 'a', '\x1b[?2026h'], ['data', 'a', '\x1b[?1h'], ['scrollback', 'a'], ['data', 'a', '\x1bc'], ...reads],
   [init('a'), ...[...'a\x1b[?2004;1049hb\x1b[!px\x1b[?47;1047l\x1bc'].map((character): ManagerEvent => ['data', 'a', character]), ...reads],
   [init('a'), ['data', 'a', `\x1b[?${'1;'.repeat(30)}`], ['data', 'a', '1h'], ['data', 'a', `\x1b[?${'1;'.repeat(30)}1`], ['data', 'a', 'l'], ['scrollback', 'a'], ['data', 'a', `\x1b[?${'1;'.repeat(31)}`], ['data', 'a', '1l'], ['scrollback', 'a']],
+  // The codes that turned the modes on are long out of the ring, and one was turned off since.
+  [init('a'), ['data', 'a', '\x1b[?1;1000;1006;1004;2004h'], ['repeat', 'a', 'x', 786_432], ['data', 'a', '\x1b[?1004l'], ['repeat', 'a', 'y', 786_432], ['scrollback', 'a'], ['replay', 'a']],
   // An answer to input goes out at once, on the alternate screen only.
   [...drawn, ['input', 'a'], ['data', 'a', 'x'], ['wait', 17], ['data', 'a', '\x1b[?1049h'], ['wait', 2], ['wait', 240], ['data', 'a', 'late'], ['wait', 17], ['input', 'a'], ['late', 249], ['data', 'a', 'y'], ['wait', 1], ['late', 1], ['data', 'a', 'z'], ['wait', 17]],
   // More than one batch, with and without someone to send it to, and with an emoji across the end of a batch.

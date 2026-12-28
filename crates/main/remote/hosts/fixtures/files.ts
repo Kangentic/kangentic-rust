@@ -211,6 +211,8 @@ const syncRuns: Array<[string[], SyncStep[]]> = [
   // A release, and what it cannot put back.
   [[], [onHost(MCP, '1'), pull('a'), here(MCP, '2'), push('a'), remember('a', 'session-one'), onHost(MCP, 'theirs'), here(MCP, '1'), release('session-one')]], [[], [onHost(MCP, '1'), pull('a'), here(MCP, '2'), push('a'), remember('a', 'session-one'), here(MCP, '1'), fail('write', `${APP}/${MCP}`, 'not connected', { refusal: true }), release('session-one')]], [[], [release('nobody')]],
   [[], [{ do: 'spawn', as: 'none', of: null, session: 's' }, release('s')]], [[], [onHost(MCP, '1'), pull('a'), here(MCP, '2'), { do: 'spawn', as: 'spawn', of: 'a', session: 's' }, here(MCP, '1'), release('s')]], [[], [onHost(MCP, '1'), pull('a'), here(MCP, '2'), onHost(MCP, '3'), { do: 'spawn', as: 'spawn', of: 'a', session: 's' }, onHost(MCP, '1'), release('s')]],
+  // The next session after a release that did not reach the host.
+  [[], [onHost(MCP, '1'), pull('a'), here(MCP, '2'), push('a'), remember('a', 'session-one'), here(MCP, '1'), fail('write', `${APP}/${MCP}`, 'not connected', { refusal: true }), release('session-one'), pull('b'), here(MCP, '2'), push('b'), remember('b'), here(MCP, '1'), release('b')]],
   // The line of pushes for one file.
   [[], [pull('a', { project: [PLUGIN] }), here(PLUGIN, 'v1'), push('a'), remember('a'), here(PLUGIN, null), hold('remove'), release('a'), pull('b', { project: [PLUGIN] }), unhold('remove'), free, here(PLUGIN, 'v2'), push('b')]],
   [[], [pull('a', { project: [PLUGIN] }), here(PLUGIN, 'v1'), push('a'), remember('a'), here(PLUGIN, null), atOnce(release('a')), pull('b', { project: [PLUGIN] }), here(PLUGIN, 'v1'), push('b')]],

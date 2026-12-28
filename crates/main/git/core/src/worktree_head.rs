@@ -912,6 +912,29 @@ mod tests {
 
     // runs-here: it starts only git, in a repository of its own.
     #[tokio::test]
+    async fn compares_a_real_branch_with_others() {
+        const BRANCH: &str = "größe/日本";
+        let repository = Repository::new();
+        repository.commit_file("base");
+        repository.git(&["checkout", "-q", "-b", BRANCH]);
+        let own = repository.commit_file("own");
+        let (git, folder) = (real_git(), repository.path());
+        for (branch, tip, is_ahead, holds_it) in [
+            ("main", false, true, Some(false)),
+            (BRANCH, true, false, Some(true)),
+            ("nowhere", false, false, None),
+        ] {
+            let ahead = git.has_commits_ahead_of_base(&folder, branch, &own).await;
+            let held = git.is_sha_contained_in_ref(&folder, branch, &own).await;
+            assert_eq!((ahead, held), (is_ahead, holds_it), "{branch}");
+            let found = git.read_local_branch_sha(&folder, branch).await;
+            assert_eq!(found.as_ref() == Some(&own), tip, "{branch}");
+            assert_eq!(found.is_none(), branch == "nowhere");
+        }
+    }
+
+    // runs-here: it starts only git, in a repository of its own.
+    #[tokio::test]
     async fn lists_the_commits_since_one() {
         let repository = Repository::new();
         repository.commit_file("first");

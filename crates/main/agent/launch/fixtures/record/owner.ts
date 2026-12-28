@@ -63,6 +63,8 @@ const runs: Step[][] = [
   [ask, answered(says('yes')), { calls: [[second]] }],
   [ask, { calls: [[second]], later: 120_000 }, { calls: [[second]], later: 120_001 }, { calls: [[task('t3', 215)]], later: 120_001 }],
   [ask, { calls: [[mobile]] }],
+  // One more task runs by the time the owner has said yes to the first.
+  [ask, { calls: [[first, second]], reads: [[says('yes')]] }, { calls: [[first, second]], reads: [[says('yes', two)]] }],
   [ask, { calls: [[first]], conversation: 'c2', reads: [[says('yes')]] }],
   [{ calls: [[first]], conversation: null }, { calls: [[first]], conversation: '' }],
   [ask, { calls: [[first]], reads: [[]] }, answered(says('yes'))],

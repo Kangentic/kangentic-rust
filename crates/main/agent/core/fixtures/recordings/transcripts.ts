@@ -388,6 +388,8 @@ const read: Step[][] = [
   ...[1, 5, 7, 24].map((count): Step[] => [['write', 'c1', conversationText], ['wide', 'c1', count], ...everyRead('whole'), ['reply', 'whole', since(0)], ['append', 'c1', jsonl(says('last', 90, 'the very end'))], ['reply', 'whole', since(0)], ['trail', 'whole', 0]]),
   // Longer than a turn may be.
   [['write', 'c1', conversationText], ['wide', 'c1', 128], ['turn', 'whole', since(0)], ['wide', 'c1', 1], ['turn', 'whole', since(0)]],
+  // A first turn of more than 8 MB, whose reply is read from the end and whose messages of the user from the start.
+  [['write', 'c1', conversationText], ['wide', 'c1', 48], ['turn', 'whole', since(0, { opensConversation: true })], ['turn', 'whole', since(0)]],
   // One line that is longer than a window.
   [['write', 'c1', conversationText + jsonl(user('huge', 30, 'h'.repeat(600_000)), says('last', 31, 'after it'))], ...everyRead('whole')],
 ];

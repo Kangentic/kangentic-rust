@@ -141,6 +141,11 @@ async function runService(world: World, _setup: Setup, config: Config, steps: St
     else if (what === 'raw') endOf(first).arrives(Uint8Array.from(Buffer.from(second as string, 'hex')));
     else if (what === 'says-text') says(endOf(first), second as string);
     else if (what === 'says-goodbye') saysGoodbye(endOf(first));
+    // The settings change before the service gets to what the phone said.
+    else if (what === 'goodbye-and-config') {
+      saysGoodbye(endOf(first));
+      service.reconcile(second as Config);
+    }
     else if (what === 'asks') {
       requests += 1;
       saysMessage(endOf(first), { type: 'capability-request', requestId: `r${requests}`, verb: second as CapabilityVerb, payload: third as never });
@@ -253,6 +258,13 @@ const linkCases: Array<[World, Setup, Config, Step[]]> = [
     ['asks', 'phone-1', STREAM, { sessionId: 's1', action: 'unsubscribe' }], ['asks', 'phone-1', STREAM, { sessionId: 's2', action: 'unsubscribe' }], ['link', 'phone-2', 'reconnecting'], wait(3000), ['link', 'phone-2', 'connected'], wait(12_000), ['terminals', 's1']]],
   // The phone unpairs, alone or while it is unpaired here too.
   [world(), { ...both(BOARD), wakes: { 'phone-1': {}, 'phone-2': {} } }, ON, [...UP, answers('phone-2'), watches(), ['says-goodbye', 'phone-1'], ['devices'], changes(), ['says-goodbye', 'phone-2'], ['devices'], ['status'], wait(600)]],
+  // The end of an earlier connection comes late, and the phone stays.
+  [world(), one(BOARD), ON, [...UP, watches(), ['goodbye-and-config', 'phone-1', { ...ON, relayUrl: 'wss://other.example.com' }], ['devices'], answers(), ['says-goodbye', 'earlier phone-1'], ['link', 'earlier phone-1', 'reconnecting'], ['devices'], watches(), changes(), wait(600)]],
+  // A phone that is removed while it is away, or before it was ever there, does not come in later.
+  [world(), one(BOARD, STREAM), ON, [...UP, watches(), ['link', 'phone-1', 'reconnecting'], ['revoke', 'phone-1'], ['link', 'phone-1', 'connected'], changes(), ['config', ON], ['status'], ['devices'], wait(3000)]],
+  [world(), one(BOARD), ON, [['dials', 'waits'], ...START, ['revoke', 'phone-1'], ['dial-ends', 'phone-1', 'opens'], ['config', ON], ['status'], ['devices'], wait(3000)]],
+  // It is removed while its request is on its way.
+  [world({ seeds: {} }), one(BOARD, STREAM), ON, [...UP, opens(), ['revoke', 'phone-1'], ['gives', { text: 'Late', barrier: 5 }], ['terminals', 's1'], ['devices'], wait(600)]],
   // Nobody can read these.
   [world(), one(BOARD), ON, [
     ...UP, ['raw', 'phone-1', '07aa'], ['raw', 'phone-1', '00aabb'], ['raw', 'phone-1', '07aa'], ['raw', 'phone-1', '07aa'], wait(10_000), ['raw', 'phone-1', '07aa'], ['raw', 'phone-1', '07aa'], ['says-text', 'phone-1', '{"type":"new"}'],

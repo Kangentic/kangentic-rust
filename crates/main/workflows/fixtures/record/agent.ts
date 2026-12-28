@@ -45,6 +45,8 @@ const stalled = (taskId: string, column: string) => row('automation_runs', {
   id: `stall-${taskId}`, automation_id: 'x', automation_name: 'x', type: 'workflow_stalled', task_id: taskId, swimlane_id: column, trigger: 'turn_end', status: 'skipped', condition_reason: 'it stopped.', started_at: '2026-12-23T08:00:00.000Z',
 });
 
+const MIXED = 'Say "hi" to \'Zoë\' and `you`.\r\nIt costs 100% of $HOME & {{title}} \\ 日本語 🚀';
+
 const prompts: Array<[World, Call[]]> = [
   [
     {
@@ -94,8 +96,17 @@ const prompts: Array<[World, Call[]]> = [
     { projects: [{ id: 'a' }], unlisted: ['a'], rows: { a: [workflow('w', { state: 'draft', brief: 'B' })] } },
     [['first', 'a', 'w', TEMPLATE]],
   ],
+  // Quotes, what a shell reads, and other alphabets.
+  [
+    { projects: [{ id: 'a' }], rows: { a: [workflow('w', { state: 'draft', brief: MIXED })] } },
+    [['brief', 'a', 'w'], ['first', 'a', 'w', TEMPLATE], ['continue', 'a', 'w', TEMPLATE, 'not-resumed']],
+  ],
 ];
 
+/** A task of the workflow with a number of its own, so that the numbers of all other tasks stay. */
+const B_TESTING = id(12);
+const numbered = (taskId: string, number: number, values: Record<string, unknown>) =>
+  row('tasks', { id: taskId, title: `Task ${taskId}`, display_id: number, swimlane_id: TO_DO, position: 0, created_at: 't', updated_at: 't', workflow_id: 'w', ...values });
 const views: Array<[World, Call[]]> = [
   [
     {
@@ -164,6 +175,28 @@ const views: Array<[World, Call[]]> = [
     [['view', 'a', 'w']],
   ],
   [{ fails: ['project'], rows: { a: [workflow('w'), task('one', { workflow_id: 'w' }), workflow('d', { state: 'draft', draft_json: draft([planned('t1')]) })] } }, [['view', 'a', 'w'], ['view', 'a', 'd']]],
+  // Which waits are ahead: a route that is chosen leaves some out, a task that went on has passed some, and each board says what its own column is for.
+  [
+    {
+      projects: [{ id: 'a' }, { id: 'b' }],
+      rows: {
+        a: [
+          `UPDATE swimlanes SET description = 'A person tests it.' WHERE id = '${TESTING}'`,
+          automation('back', TESTING, { config_json: '{"targetColumn":"Executing"}', final_line: 'Blocked' }),
+          workflow('w'),
+          numbered('chosen', 1, { route_start_swimlane_id: EXECUTING, route_last_swimlane_id: TESTING, skipped_swimlane_ids: JSON.stringify([CODE_REVIEW]), wait_swimlane_ids: JSON.stringify([PLANNING, CODE_REVIEW, TESTING, MERGE]) }),
+          numbered('passed', 2, { swimlane_id: MERGE, wait_swimlane_ids: JSON.stringify([PLANNING, EXECUTING]) }),
+          numbered('planned', 3, { wait_swimlane_ids: JSON.stringify([PLANNING]) }),
+        ],
+        b: [
+          `UPDATE swimlanes SET description = 'The other team tests it' WHERE id = '${B_TESTING}'`,
+          automation('back', B_TESTING, { config_json: '{"targetColumn":"Executing"}', final_line: 'Blocked' }),
+          numbered('far', 4, { workflow_project_id: 'a', swimlane_id: B_TO_DO, wait_swimlane_ids: JSON.stringify([B_PLANNING]) }),
+        ],
+      },
+    },
+    [['view', 'a', 'w']],
+  ],
 ];
 
 const GRID = { cols: 80, rows: 24 };
@@ -278,6 +311,9 @@ const starts: Array<[World, Call[]]> = [
   [world({ during: { shell: [['pause', 'w']], spawn: [['sql', 'a', 'ALTER TABLE workflows RENAME TO w']] } }), [['open', 'a', 'w']]],
   [world({ during: { shell: [['end', 'w']] } }), [['open', 'a', 'w'], ['summary', 'w']]],
   [world({ during: { shell: [['endProject', 'a']] } }), [['open', 'a', 'w'], ['summary', 'w']]],
+  // It may read a project whose folder is gone by now.
+  [world({ projects: [{ id: 'a' }, { id: 'b' }, { id: 'c', noFolder: true }], agents: { planner: { readable: true } } }, [workflow('w', { state: 'draft', brief: 'B', agent_read_project_ids: '["c","b"]' })]), [['readable', 'a', 'w'], ['open', 'a', 'w']]],
+  [world({}, [workflow('w', { state: 'draft', brief: MIXED })]), [['open', 'a', 'w']]],
 ];
 
 const lives: Array<[World, Call[]]> = [
@@ -358,6 +394,11 @@ const lives: Array<[World, Call[]]> = [
   [
     world({ sessions: [running(), running({ id: 'older', status: 'exited' }), liveSession('far', 'v', { workflowId: 'v', projectId: 'b' }), liveSession('task', 't')], sessionAgents: { live: 'planner' }, folders: ['/a/.kangentic/sessions/w'] }, [kept()]),
     [['register'], ['endProject', 'a'], ['hasFolder', '/a/.kangentic/sessions/w'], ['endProject', 'none']],
+  ],
+  // It runs again with the project it was given, and then its row cannot be written. It is not started once more.
+  [
+    world({ projects: [{ id: 'a' }, { id: 'b' }], agents: { planner: { readable: true } }, sessions: [running()], sessionAgents: { live: 'planner' }, activity: { live: 'thinking' }, during: { spawn: [['sql', 'a', 'ALTER TABLE workflows RENAME TO w']] } }, [kept()]),
+    [['register'], ['ask', 'a', 'w', 'b'], ['activity', 'live', 'idle'], ['sql', 'a', 'ALTER TABLE w RENAME TO workflows'], ['summary', 'w'], ['activity', id(15), 'thinking'], ['activity', id(15), 'idle'], ['summary', 'w']],
   ],
 ];
 

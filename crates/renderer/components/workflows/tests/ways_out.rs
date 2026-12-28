@@ -41,7 +41,7 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_port_fixtures::load;
-use kangentic_shared_types::UpdatePhase;
+use kangentic_shared_types::{UpdatePhase, WorkflowStartedWaiter, WorkflowSummary};
 use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_window_manager::store::window_store::OpenWindow;
 use kangentic_ui_workflows::app::WorkflowsApp;
@@ -51,6 +51,9 @@ use kangentic_ui_workflows::workflow_back::{
     go_to_workflow_back_target, workflows_page_back_blocked,
 };
 use kangentic_ui_workflows::workflow_breadcrumb::WorkflowBackTarget;
+use kangentic_ui_workflows::workflow_dialogs::{
+    DeleteWorkflowDialog, StartWorkflowDialog, WaiterLine,
+};
 use kangentic_ui_workflows::workflow_origin::current_workflow_origin;
 use serde_json::{Value, json};
 
@@ -263,6 +266,71 @@ fn what_is_over_the_page_holds_the_way_back() {
         json!([while_open, workflows_page_back_blocked(app)])
     });
     assert_eq!(under_a_dialog, json!([true, false]));
+}
+
+/// The question before a start that resets two tasks, one of them on another board, and the one before a workflow
+/// with two tasks that never started is deleted.
+#[component]
+fn Questions() -> Element {
+    let main = use_hook(|| Rc::new(MainProcess::default()));
+    let state = json!({
+        "projects": { "projects": [], "currentProject": null },
+        "flowsPage": { "pageOpen": true },
+        "board": { "activeView": "backlog" },
+    });
+    let page = use_app_with(&state, Some(LocalTime::at(NOW)), &main);
+    use_walk_app(&page, &state, &json!({}), &main);
+    let summary = |state: &str| -> WorkflowSummary {
+        let summary = json!({
+            "workflow": {
+                "id": "w1", "title": "Two boards", "brief": null, "source_task_id": null, "state": state,
+                "draft": null, "color_slot": 1, "revision": 1, "created_at": "2026-01-01T00:00:00.000Z",
+                "started_at": null, "finished_at": null, "paused_at": null, "reopened_tasks": null,
+                "agent_name": null, "agent_session_id": null, "agent_cwd": null, "agent_cli_target": null,
+                "agent_read_project_ids": [], "plan_approval": null,
+            },
+            "taskCount": 5, "doneCount": 1, "inProgressCount": 0, "queuedCount": 0, "blockedCount": 0,
+            "neverStartedCount": 2, "boardTasks": {}, "agent": null, "stalledTasks": [], "hiddenBoards": [],
+            "pausedTasks": [],
+        });
+        serde_json::from_value(summary).expect("a summary")
+    };
+    let line = |task: Value, board: Option<&str>| {
+        let waiter: WorkflowStartedWaiter = serde_json::from_value(task).expect("a waiter");
+        WaiterLine::new(&waiter, board.map(str::to_owned))
+    };
+    rsx! {
+        StartWorkflowDialog {
+            summary: summary("draft"),
+            started_waiters: vec![
+                line(json!({ "projectId": "home", "taskId": "task-1", "displayId": 212 }), None),
+                line(json!({ "projectId": "mobile", "taskId": "task-2", "displayId": 7 }), Some("mobile")),
+            ],
+            source_task_label: None,
+            onconfirm: |()| {},
+            oncancel: |()| {},
+        }
+        DeleteWorkflowDialog { summary: summary("running"), onconfirm: |_| {}, oncancel: |()| {} }
+    }
+}
+
+/// The words are those of `WorkflowDialogs.tsx`.
+#[test]
+fn a_question_names_what_a_start_resets_and_a_delete_takes_no_more_unless_it_is_ticked() {
+    let mut page = VirtualDom::new(Questions);
+    page.rebuild_in_place();
+    let drawn = dioxus_ssr::render(&page);
+    for shown in [
+        "Resets 2 running tasks. Any progress will be lost.",
+        "Task #212",
+        "Task #7",
+        " (mobile)",
+        "Also delete its 2 tasks that never started",
+        // With the box ticked it would say that two others stay.
+        "Its 4 unfinished tasks stay where they are, as ordinary tasks.",
+    ] {
+        assert!(drawn.contains(shown), "{shown} is not in {drawn}");
+    }
 }
 
 #[test]

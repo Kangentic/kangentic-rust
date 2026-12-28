@@ -71,6 +71,8 @@
     {"input":["A.KEY"],"output":false},
     {"input":["x.tfvars"],"output":false},
     {"input":["x.tfstate.backup"],"output":true},
+    {"input":["infra/prod/terraform.tfstate"],"output":false},
+    {"input":["certs/live/SERVER.PEM"],"output":false},
     {"input":["main.rs"],"output":true},
     {"input":["src/monkey.ts"],"output":true},
     {"input":["a.Key"],"output":true},

@@ -54,7 +54,7 @@ const recognized = [
 ];
 
 const settings = '/p/.agent/settings.json';
-const settingsTexts = [undefined, '{"hooks":{"a":[1]},"z":1.0,"b":"\u00e9","2":[],"1":{}}', '{"hooks":{}}', '[1,2]', '"text"', '{"broken":', ''];
+const settingsTexts = [undefined, '{"hooks":{"a":[1]},"z":1.0,"b":"\u00e9","2":[],"1":{}}', '{"hooks":{}}', '[1,2]', '"text"', '{"broken":', '', '{\n  // mine\n  "z": 1,\n  "hooks": {"a": [1]}\n}\n'];
 const transforms: Record<string, (parsed: unknown) => unknown> = {
   keep: (parsed) => parsed,
   unchanged: () => null,

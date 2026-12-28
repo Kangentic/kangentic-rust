@@ -284,7 +284,7 @@ const byHand: Step[][] = (['team', 'local'] as const).map((name): Step[] => {
 
 const lists: Step[][] = [
   // What is read.
-  ...[[null, null], [text(settings), null], [text(settings), text(own)], [null, text({ ...own, stopScript: ' mine ' })], ['', ''], [`\uFEFF${text(settings)}`, `\uFEFF${text(own)}`], [text({ version: 1, defaultBaseBranch: 'x', stopScript: 5, profiles: 'x', shortcuts: {}, prompts: null, serve: 'x' }), text({ prompts: null, shortcuts: null })], ...unreadable.map((broken) => [broken, text(own)]), [text(settings), '[1]']]
+  ...[[null, null], [text(settings), null], [text(settings), text(own)], [null, text({ ...own, stopScript: ' mine ' })], ['', ''], [`\uFEFF${text(settings)}`, `\uFEFF${text(own)}`], [text({ version: 1, defaultBaseBranch: 'x', stopScript: 5, profiles: 'x', shortcuts: {}, prompts: null, serve: 'x' }), text({ prompts: null, shortcuts: null })], [text({ version: 1, profiles: { fast: { id: 'fast', name: 'Fast' } } }), text({ profiles: { own: { id: 'own' } } })], ...unreadable.map((broken) => [broken, text(own)]), [text(settings), '[1]']]
     .flatMap(([teamText, localText]): Step[][] => {
       const files = [['team', teamText], ['local', localText]].filter(([, content]) => content !== null).map(([name, content]): Step => ['file', name as Name, content as string]);
       return [[...files, ['call', 'read']], [['attach'], ...files, ['call', 'readActive'], ['call', 'read']]];
@@ -331,6 +331,8 @@ const lists: Step[][] = [
   [['file', 'team', small], ['file', 'local', local({}, { id: 'build', maxAgents: 3 })], ['call', 'applyConfig'], ['file', 'local', '{'], ['call', 'applyConfig'], ['call', 'writeBackForProject'], ['call', 'removeLocalColumn', 'build'], ['file', 'local', '{}'], ['call', 'applyConfig']],
   // A deleted column.
   ...both(['file', 'team', small], ['file', 'local', local({ later: 1 }, { id: 'build', maxAgents: 3 }, null, 'text', { name: 'No id' })], ['call', 'applyConfig'], ['call', 'removeLocalColumn', 'gone'], ['call', 'removeLocalColumn', 'build'], ['wait', 1100], ['call', 'writeBackForProject']),
+  // The team's file is opened again after a column was deleted: with what the user's own file said of it, and without.
+  ...both(['file', 'team', small], ['file', 'local', local({}, { id: 'build', name: 'Build', maxAgents: 3 })], ['call', 'applyConfig'], ['sql', "DELETE FROM swimlanes WHERE id = 'build'"], ['call', 'removeLocalColumn', 'build'], ['call', 'writeBackForProject'], ['call', 'applyConfig']),
   ...[null, '{}', '{ "columns": "text" }'].map((content): Step[] => [...(content === null ? [] : [['file', 'local', content] as Step]), ['call', 'removeLocalColumn', 'build']]),
 
   // Files that are applied and not written, or neither.

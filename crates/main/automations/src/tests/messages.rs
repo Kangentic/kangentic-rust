@@ -7,11 +7,11 @@ use std::rc::Rc;
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_launch::prompt::TemplateVars;
 use kangentic_database::Stamps;
 use kangentic_db_repositories::{HeldMessageCaller, TaskRepository};
 use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
+use kangentic_pty_sessions::typing::slash_command::is_slash_command;
 use kangentic_shared_types::{
     AutoCommandMode, ChangesCommentInput, SessionRecord, SessionRecordStatus, SessionStatus,
     SwimlaneRole, Task,
@@ -55,13 +55,12 @@ pub(super) struct World {
     pub(super) sql: Vec<String>,
 }
 
-/// Small rules that other tasks port.
+/// Small rules of other crates. Whether a message is a command is asked where the app asks it.
 struct TestRules;
 
 impl MessageRules for TestRules {
     fn is_slash_command(&self, message: &str) -> bool {
-        let head = JsRegex::new(r"^/[A-Za-z][\w:.-]*(?:\s|$)", "");
-        head.is_match(kangentic_shared_domain::js::trim_start(message))
+        is_slash_command(message)
     }
 
     fn longest_message(&self) -> usize {

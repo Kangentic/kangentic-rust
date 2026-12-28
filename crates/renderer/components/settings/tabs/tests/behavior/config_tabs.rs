@@ -540,6 +540,40 @@ fn the_large_field_edits_a_copy() {
     assert_eq!(value(&page, PROMPT), "Plan it small.");
 }
 
+#[test]
+fn closing_the_large_field_with_a_change_asks_first() {
+    const FIELD: &str = "workflow-agent-prompt-dialog-field";
+    const CLOSE: &str = "aria-label=Close dialog";
+    let question = "Closing now will discard your edits to the workflow agent prompt.";
+    let asks = |page: &TabPage| page.elements()[0].text.contains(question);
+    let mut page = TabPage::open("workflows", json!({}), json!({}));
+    page.click("workflow-agent-prompt-expand");
+    page.type_in(FIELD, "Plan it small.");
+    page.click(CLOSE);
+    assert!(asks(&page));
+    page.click("text:Keep editing");
+    assert!(!asks(&page));
+    assert_eq!(value(&page, FIELD), "Plan it small.");
+    page.click(CLOSE);
+    page.click("text:Discard");
+    assert!(page.find(FIELD).is_none());
+    assert!(page.asked().is_empty());
+}
+
+#[test]
+fn the_default_prompt_typed_again_is_not_kept_as_a_prompt_of_its_own() {
+    let page = TabPage::open("workflows", json!({}), json!({}));
+    let default = value(&page, PROMPT);
+    let own = json!({ "global": { "workflows": { "agentPrompt": "Three tasks." } } });
+    let mut page = TabPage::open("workflows", own, json!({}));
+    page.type_in(PROMPT, &default);
+    page.leave(PROMPT);
+    assert_eq!(
+        page.asked(),
+        [saved(json!({ "workflows": { "agentPrompt": null } }))]
+    );
+}
+
 const AGENT: &str = "workflow-agent-setting-agent";
 const AGENT_MENU: &str = "workflow-agent-setting-agent-toggle";
 const MODEL: &str = "workflow-agent-setting-model";

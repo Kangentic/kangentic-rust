@@ -282,12 +282,32 @@ const heldRecaps: Array<[World, Call[]]> = (['expired', 'return'] as const).map(
   // Only the end of the turn answers a recap, not the wait for its background work.
   [board([automation('a')]), [['recap', kind], IDLE, ['ended-held', { turnStartedAt: NOW_MS - 10 }], SETTLED, ['ended', { turnStartedAt: NOW_MS - 10, heldReported: true }], SETTLED, ['runs']]]);
 
+/** They come last too. */
+const switchedOff: Array<[World, Call[]]> = [
+  // A row that is switched off while the turn goes on.
+  [board([automation('a', { type: 'move_to_column' }), automation('b')], {}, { session: { activity: 'thinking' } }), [['sql', "UPDATE column_automations SET enabled = 0 WHERE id = 'a'"], IDLE, ...ENDED, ['runs']]],
+];
+const askedAgain: Array<[World, Call[]]> = [
+  // Its Condition was answered no, which the engine writes down as skipped. The next turn asks again.
+  [board([automation('a', { type: 'move_to_column', condition: 'Is it?' })], { check: [{ value: { ok: true, callId: 'call', answers: { a: { met: false, reason: 'Not yet', callId: 'call' } } } }, met('a')] }), [
+    ...ENDED, ['sql', `INSERT INTO automation_runs (id, automation_id, automation_name, type, task_id, swimlane_id, trigger, status, detail, started_at) VALUES ('no', 'a', 'Row a', 'move_to_column', 'task', ${REVIEW}, 'turn_end', 'skipped', 'Not yet', '2026-12-23T09:01:00.000Z')`], ...ENDED, ['runs'],
+  ]],
+];
+/** Nothing was ever heard of what the agent does. */
+const unheard: Array<[World, Call[]]> = [
+  [board([automation('a')], {}, { session: { activity: 'unknown' } }), [['ended'], ['tick', 120_000], ['runs']]],
+];
+/** What a pause does to a task: it calls off what its last turn set off, and then the task has no session. */
+const pausedWorkflow: Array<[World, Call[]]> = [
+  [board([automation('a', { type: 'move_to_column' })]), [['ended'], ['supersede'], ['sql', 'UPDATE tasks SET session_id = NULL'], SETTLED, ...ENDED, ['runs']]],
+];
+
 export default {
-  'turn-end-guards': { ...scenarios(app, guards), platform: 'linux' },
+  'turn-end-guards': { ...scenarios(app, [...guards, ...switchedOff, ...pausedWorkflow]), platform: 'linux' },
   'turn-end-visits': { ...scenarios(app, visits), platform: 'linux' },
-  'turn-end-rows': { ...scenarios(app, rows), platform: 'linux' },
+  'turn-end-rows': { ...scenarios(app, [...rows, ...askedAgain]), platform: 'linux' },
   'turn-end-stops': { ...scenarios(app, owners), platform: 'linux' },
-  'turn-end-waits': { ...scenarios(app, waits), platform: 'linux' },
+  'turn-end-waits': { ...scenarios(app, [...waits, ...unheard]), platform: 'linux' },
   'turn-end-reclaims': { ...scenarios(app, [...reclaims, ...reclaimedElsewhere]), platform: 'linux' },
   'turn-end-recaps': { ...scenarios(app, [...recapTurns, ...heldRecaps]), platform: 'linux' },
 };

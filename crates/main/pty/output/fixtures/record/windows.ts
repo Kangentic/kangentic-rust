@@ -321,7 +321,13 @@ export default {
   'windows-scan': {
     platform: 'win32', files,
     call: (computer: Computer, readCommit: boolean) => onReader(computer, async (reader) => shownScan(await reader.scan({ readCommit }))),
-    inputs: seeds(110, 700_000).map((next) => [randomComputer(next), next(3) === 0]),
+    inputs: [
+      ...seeds(110, 700_000).map((next): [Computer, boolean] => [randomComputer(next), next(3) === 0]),
+      // The app's own session cannot be read. Nobody can then be told to be the user's own.
+      [computerOf([madeProcess(700, { tag: TASK })], { ownSession: undefined }), false],
+      // A service runs under the same name in another session, and has the tag.
+      [computerOf([madeProcess(700, { tag: TASK }), madeProcess(701, { tag: TASK, session: 0 })]), false],
+    ] as Array<[Computer, boolean]>,
   },
   'windows-connections': {
     platform: 'win32', files,

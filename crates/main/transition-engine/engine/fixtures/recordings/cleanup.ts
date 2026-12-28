@@ -210,6 +210,12 @@ const SWEEPS: SweepScenario[] = [
     opens: [{ stopping: true, found: 'the host went away', twice: true }, { stopping: true, found: [left('waiting', 'failed')] }, { stopping: true }],
   },
   { sql: FINISHED, opens: [{ stopping: true, distros: null }, { stopping: true }] },
+  // Hundreds of finished tasks.
+  {
+    sql: [`WITH RECURSIVE numbers (number) AS (SELECT 1 UNION ALL SELECT number + 1 FROM numbers WHERE number < 300)
+      INSERT INTO tasks (id, title, swimlane_id, position, display_id, archived_at, created_at, updated_at) SELECT 'task-' || number, 'Old work', '${DONE}', number, number, printf('%04d', number), 't', 't' FROM numbers`],
+    opens: [{ stopping: true }],
+  },
 ];
 
 // ---------------------------------------------------------------- automation runs of an earlier run of the app
@@ -438,6 +444,13 @@ const BACKLOGS: BacklogScenario[] = [
     sql: [stale('one'), session('session-one', 'one'), "CREATE TRIGGER no_delete BEFORE DELETE ON sessions BEGIN SELECT RAISE(ABORT, 'locked'); END"],
     files: folderOf('session-one'),
   },
+  // The branch of a task that works has the name that a title in To Do gives.
+  {
+    sql: [taskRow('abcdefghijkl', { title: 'Fix the login' }), taskRow('working', { swimlane_id: EXECUTING, session_id: 's', worktree_path: `${WORKTREES}/6`, branch_name: 'fix-the-login-abcdefgh' })],
+    branches: { 'fix-the-login-abcdefgh': SHA },
+  },
+  // Git refuses to delete the branch of the first task.
+  { sql: [stale('one'), stale('two', { position: 1, display_id: 6 })], branches: { 'b-two': SHA } },
 ];
 
 export const recordings = {

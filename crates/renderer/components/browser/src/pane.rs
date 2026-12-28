@@ -874,9 +874,14 @@ impl Pane {
             return;
         };
         let rect = canvas.get_bounding_client_rect();
+        self.send_drawn(overlay.strokes(), (rect.width(), rect.height()));
+    }
+
+    /// [`send`](Self::send) with what is on the canvas, whose size is `overlay_size`.
+    pub fn send_drawn(&self, strokes: Vec<Stroke>, overlay_size: (f64, f64)) {
         let sent = Sent {
-            strokes: overlay.strokes(),
-            overlay_size: (rect.width(), rect.height()),
+            strokes,
+            overlay_size,
             // As they are when the user sends. What they write meanwhile is not in it.
             identity: self.identity(),
             note: if self.0.annotations.state().get().0.has_annotations() {

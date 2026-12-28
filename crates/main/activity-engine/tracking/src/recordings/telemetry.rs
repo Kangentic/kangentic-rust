@@ -511,7 +511,7 @@ fn traces(fixture: &str) -> Vec<Value> {
         .collect()
 }
 
-/// 69 stories. Besides the answers, this proves that every kind of call was made at least once, and that
+/// 74 stories. Besides the answers, this proves that every kind of call was made at least once, and that
 /// the telemetry was called again from inside its own calls.
 #[test]
 fn session_telemetry() {
@@ -555,6 +555,10 @@ fn session_telemetry() {
                 let answer = match step.method.as_str() {
                     "advance" => {
                         world.clock.advance(&timers, step.argument(0));
+                        Value::Null
+                    }
+                    "jump" => {
+                        world.clock.jump(step.argument(0));
                         Value::Null
                     }
                     "set" => {

@@ -114,6 +114,8 @@ const SENDS: [Script][] = [
   script([send('a', { from: 'b' }), send('a', { from: 'b' }), ['end', 'no'], ['end', 'no'], send('b', { from: 'a' }), ['end', null]], { open: true }),
   script([...Array.from({ length: 31 }, () => send('a')), send('d'), ['tick', 299_999], send('a'), ['tick', 1], send('a')]),
   script([send('a'), send('a'), send('a')], { limits: { maxSendsPerWindow: 2, windowMs: 90_000 } }),
+  // All senders to one session count together, and another session has a count of its own.
+  script([send('a', { from: 'b' }), send('a', { from: 'c' }), send('a', { from: 'd' }), send('a'), send('d', { from: 'b' })], { limits: { maxSendsPerWindow: 2 } }),
   script([['hold', 't1'], ['hold', 't1'], ['hold', 't1'], ['hold', 't2'], send('a'), ['sizes'], ['tick', 299_999], ['hold', 't1'], ['tick', 1], ['hold', 't3'], ['sizes'], ['hold', 't1']], { limits: { maxSendsPerWindow: 2 } }),
   script([send('a'), send('b', { when: 'idle' }), ['dispose'], ['sizes'], ['activity', 'b', 'idle'], ['read', 'a']]),
   script([send('a'), send('e'), send('b', { when: 'idle' }), ['activity', 'b', 'idle']], { recordFails: true }),

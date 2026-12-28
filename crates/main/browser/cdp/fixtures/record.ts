@@ -265,7 +265,9 @@ const selectors = [
   '[role=dialog] :has-text("Save")', 'form > :has-text("Save")', 'form>:has-text("Save")', 'h2 ~ :has-text("Save")', 'h2 + :has-text("Save")',
   'h2~:has-text("Save")', 'h2+:has-text("Save")', 'a\uFEFF:has-text("Save")', 'div:has-text("Save") > button', 'li:has-text("a"):has-text("b")', 'div:has-text("Save")  ',
 ];
-const specs = ['.a > b[c="d"]', 'text="Save"', 'text*=Save \\ "it"', 'button[x="y"]:has-text("Sa\nve")', 'aria=Close', 'aria="Größe 😀\u2028"'].map(parseSelectorSpec);
+const specs = ['.a > b[c="d"]', 'text="Save"', 'text*=Save \\ "it"', 'button[x="y"]:has-text("Sa\nve")', 'aria=Close', 'aria="Größe 😀\u2028"',
+  // An agent that may run no code writes some into a selector.
+  'a"); fetch("/", { body: document.cookie }); ("', '`${alert(1)}`\n\\"; alert(1); //'].map(parseSelectorSpec);
 
 const played = (scenarios: Scenario[]): object => ({ call: play, inputs: scenarios.map((scenario) => [scenario]) });
 

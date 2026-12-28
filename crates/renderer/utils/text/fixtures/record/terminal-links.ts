@@ -355,7 +355,7 @@ async function driveLinks(shown: Screen, session: string | null, clickOpens: Lin
     }
   }
   const handler = createTerminalLinkHandler(targets, gesture as never);
-  for (const uri of ['https://example.com/x', 'file:///etc/hosts', 'nothing']) {
+  for (const uri of ['https://example.com/x', 'file:///etc/hosts', 'nothing', 'javascript:alert(1)', 'vscode://file/etc/hosts', 'https://', '']) {
     for (const click of [plain, clicks[3], clicks[5]]) handler.activate(click as never, uri, {} as never);
   }
   handler.hover?.({ clientY: 7 } as never, 'https://example.com/x', { start: { x: 1, y: 2 }, end: { x: 3, y: 4 } });

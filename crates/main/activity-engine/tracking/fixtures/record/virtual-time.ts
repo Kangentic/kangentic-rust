@@ -13,6 +13,8 @@ const GLOBALS = ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] a
 
 export class VirtualTime {
   now = 0;
+  /** How far the time of day is ahead of the timers, which do not know that somebody set the clock. */
+  private ahead = 0;
   private nextId = 0;
   private timers: Timer[] = [];
 
@@ -56,9 +58,15 @@ export class VirtualTime {
     return true;
   }
 
+  /** Sets the time of day forward or back. No timer runs sooner or later for it. */
+  jump(milliseconds: number): void {
+    this.ahead += milliseconds;
+    this.moveTo(this.now);
+  }
+
   private moveTo(time: number): void {
     this.now = time;
-    mock.timers.setTime(time);
+    mock.timers.setTime(time + this.ahead);
   }
 
   install(): () => void {

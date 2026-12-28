@@ -18,7 +18,7 @@ import { rolled, type Dice } from '../../../activity-engine/tracking/fixtures/re
 const KINDS: ChartBucketKind[] = ['fiveMinutes', 'halfHour', 'hour', 'day', 'week'];
 const PERIODS: UsageTimePeriod[] = ['live', 'today', 'week', 'month', 'all'];
 const ZONES = {
-  utc: 'UTC', 'new-york': 'America/New_York', kolkata: 'Asia/Kolkata', 'lord-howe': 'Australia/Lord_Howe',
+  utc: 'UTC', 'new-york': 'America/New_York', kolkata: 'Asia/Kolkata', 'lord-howe': 'Australia/Lord_Howe', kathmandu: 'Asia/Kathmandu',
   santiago: 'America/Santiago',
 };
 const HOUR = 3_600_000;

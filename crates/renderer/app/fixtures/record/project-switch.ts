@@ -27,6 +27,8 @@ interface Loaded {
 
 const lanes = [swimlane('todo', { role: 'todo' }), swimlane('doing', { position: 1 })];
 const settings = (config: Data = {}): Step[] => [answer('config.get', config), answer('config.getGlobal', {})];
+/** The windows are read from the settings of all projects. */
+const saved = (config: Data): Step[] => [answer('config.get', config), answer('config.getGlobal', config)];
 const board = ({ tasks = [] }: Loaded = {}): Step[] => [
   answer('tasks.list', tasks), answer('swimlanes.list', lanes), answer('tasks.listArchivedPreview', { tasks: [], totalCount: 0, olderLabelCounts: [] }), answer('backlog.list', []),
 ];
@@ -87,6 +89,10 @@ const cases: Record<string, Step[]> = {
     ...start(), lay({ _pendingOpenTaskId: '', _pendingOpenConversation: '', _pendingScrollToTurnUuid: '' }), open('alpha'), ...settings({ lastActiveTaskByProject: { alpha: '' } }), ...sync([row]),
   ],
   'windows come back': [...start(alphaWindow), open('alpha'), ...loaded({ ...alpha, sessions: [row], config: alphaWindow }), open('beta'), ...loaded(beta), open('alpha')],
+  // The windows a start brings back ask for no resume, and the ones of a switch do.
+  'a start brings a window back and resumes nothing': [
+    ['mount'], ...saved(alphaWindow), open('alpha'), ...board(alpha), ...saved(alphaWindow), ...sync(), open('beta'), ...loaded(beta), open('alpha'),
+  ],
   'a window with no kind is one of a task': [...start({ workspaceByProject: { alpha: workspace({ taskId: 'a1' }) } }), open('alpha')],
   'a conversation does not hold the panel': [...start({ workspaceByProject: { alpha: workspace({ taskId: 's1', kind: 'conversation' }) } }), open('alpha'), ...loaded(alpha)],
   'conversations close at a switch': [

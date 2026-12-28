@@ -470,6 +470,42 @@ const written: Scenario[] = [
     ],
   },
   {
+    about: 'another project opens while a task is made, and while one is deleted',
+    board, sessions,
+    steps: [
+      { do: 'createTask', with: [{ title: 'New', description: '', swimlane_id: 'todo' }] },
+      { project: other },
+      { answer: 'tasks.create', value: taskRow({ id: 't9', title: 'New', position: 2 }) },
+      { project: home },
+      { do: 'deleteTask', with: ['t3'] },
+      { project: other },
+      { fail: 'tasks.delete', message: 'EBUSY: resource busy' },
+    ],
+  },
+  {
+    about: 'one task deleted from two places at once',
+    board, sessions,
+    steps: [
+      { do: 'deleteTask', with: ['t3'] },
+      { do: 'deleteTask', with: ['t3'] },
+      { answer: 'tasks.delete' },
+      { fail: 'tasks.delete', message: 'Task t3 not found' },
+    ],
+  },
+  {
+    about: 'another project opens before the question about To Do is answered',
+    board, sessions,
+    steps: [
+      { do: 'moveTask', with: [move('t3', 'todo', 0)] },
+      { answer: 'git.checkPendingChanges', value: unsaved },
+      { do: 'moveTask', with: [move('t4', 'todo')] },
+      { project: other },
+      { fail: 'git.checkPendingChanges', message: 'No git' },
+      { do: 'confirmPendingMove' },
+      { do: 'confirmPendingMove' },
+    ],
+  },
+  {
     about: 'a first task when the first run is over',
     steps: [
       { do: 'createTask', with: [{ title: 'New', description: '', swimlane_id: 'todo' }] },

@@ -136,6 +136,18 @@ async fn an_open_terminal_and_what_it_runs_are_never_reaped() {
             assert_eq!(stop(&rig, ROOT_PID).await["outcome"], "failed");
             assert_eq!(*lock(&table.killed), [5_000]);
 
+            // It is told to end, and is still there when another terminal opens.
+            let pty_id = if is_raw { 9 } else { 1 };
+            rig.command(json!({ "type": "kill", "ptyId": pty_id }))
+                .await;
+            after(1_000).await;
+            assert_eq!(terminal.count("kill"), 1);
+            rig.spawn(json!({ "ptyId": 2, "sessionId": "session-2" }))
+                .await;
+            *lock(&table.processes) = processes();
+            assert_eq!(reap(&rig).await["killedPids"], json!([5_000]));
+            assert_eq!(stop(&rig, ROOT_PID).await["outcome"], "failed");
+
             rig.exit(&terminal, 0).await;
             *lock(&table.processes) = processes();
             assert_eq!(

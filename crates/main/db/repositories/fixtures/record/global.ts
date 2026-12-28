@@ -108,7 +108,7 @@ export default {
     [
       threeProjects, ['list'], ['listIncludingHidden'], ['listHidden'], ['listOnHost', 'h-1'], ['listOnHost', 'h-2'], ['listOnHost', 'gone'],
       ['getById', 'p-2'], ['getById', 'p-3'], ['isHidden', 'p-1'], ['isHidden', 'p-3'], ['isHidden', 'gone'], ['getLastOpened'],
-      ['rename', 'p-3', 'Three'], ['rename', 'gone', 'x'], ['updatePath', 'p-1', '/moved/one'], ['updatePath', 'gone', '/moved/gone'],
+      ['rename', 'p-3', 'Three'], ['rename', 'p-1', 'Pr\u00fcfung "\u65e5\u672c" \u{1F680}'], ['rename', 'gone', 'x'], ['updatePath', 'p-1', '/moved/one'], ['updatePath', 'gone', '/moved/gone'],
       ['setRemote', 'p-1', { hostId: 'h-1', path: '/srv' }], ['setRemote', 'p-1', { hostId: 'h-1', path: '' }], ['setRemote', 'p-1', null], ['setRemote', 'gone', null],
       ['setDefaultAgent', 'p-1', 'gemini'], ['setDefaultModel', 'p-1', 'opus'], ['setDefaultModel', 'p-1', null], ['setDefaultEffort', 'p-1', 'low'], ['setDefaultEffort', 'p-1', null],
       ['setGroup', 'p-1', null], ['setGroup', 'p-1', 'g-2'], ['reorder', ['p-3', 'gone', 'p-1']], ['rememberRegisteredRoots'],

@@ -48,7 +48,7 @@ const MOMENTS = [
 ];
 
 const ZONES = {
-  utc: 'UTC', 'new-york': 'America/New_York', kolkata: 'Asia/Kolkata', 'lord-howe': 'Australia/Lord_Howe', santiago: 'America/Santiago',
+  utc: 'UTC', 'new-york': 'America/New_York', kolkata: 'Asia/Kolkata', 'lord-howe': 'Australia/Lord_Howe', santiago: 'America/Santiago', kathmandu: 'Asia/Kathmandu',
 };
 
 const cutoffAt = (_zone: string, now: number, period: UsageTimePeriod) => {

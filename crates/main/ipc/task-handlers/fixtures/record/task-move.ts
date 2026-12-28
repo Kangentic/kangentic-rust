@@ -337,6 +337,8 @@ function app(world: World, log: Log): Methods {
     now: (name: string, answer: unknown) => { world.answers = { ...world.answers, [name]: answer }; },
     execute: (project: string, statement: string) => { projectDbs.get(project)!.exec(statement); },
     close: (project: string) => { closeDatabase(project); },
+    /** Closes the open project, whose database stays. */
+    leave: () => { Object.assign(context, { currentProjectId: null, currentProjectPath: null }); },
     rows: rowsOf,
     move: (taskId: string, to: string, asked: Asked = {}) => taskMove.handleTaskMove(
       context, { taskId, targetSwimlaneId: to, targetPosition: asked.position } as Parameters<typeof taskMove.handleTaskMove>[1], asked.origin ?? 'renderer',
@@ -431,6 +433,8 @@ const BOARD: Array<[World, Call[]]> = [
   [world([card()]), [move(EXECUTING, { project: 'broken' }), ['moving', 't'], TO_WORK, PLACE]],
   // A stop that a row gave this visit.
   [world([card(), row('task_moves', { id: 'm', task_id: 't', from_swimlane_id: TO_DO, to_swimlane_id: PLANNING, origin: 'renderer', at: '2026-12-01T00:00:00.000Z' })]), [move(TO_DO), PLACE, MOVES]],
+  // The only card of its column, whose agent runs.
+  [busy(), [move(PLANNING), PLACE, MOVES, RECORDS]],
 ];
 
 const WORKFLOWS: Array<[World, Call[]]> = [
@@ -460,10 +464,16 @@ const RESETS: Array<[World, Call[]]> = [
   [busy({ 'kill-by-task': fails('The host is gone') }), [move(TO_DO), PLACE]],
   // Out of Done.
   [world([card({ swimlane_id: DONE, archived_at: 't', worktree_path: '/w/t' }), record('r', 't', { status: 'suspended', suspended_by: 'system', agent_session_id: 'c' })]), [move(TO_DO), PLACE, MOVES, RECORDS]],
+  // One whose automations are paused, which stay so.
+  ...[TO_DO, EXECUTING].map((to): [World, Call[]] => [world([card({ swimlane_id: DONE, archived_at: 't', automations_disabled: 1 })]), [move(to), ['rows', 'p', 'SELECT swimlane_id, archived_at, automations_disabled FROM tasks']]]),
   [busy({ 'clean-up': after(50) }), [move(TO_DO), TO_WORK, tick(50), PLACE]],
   [busy({ 'clean-up': after(50) }), [move(TO_DO), now('shutting-down', true), tick(50)]],
   // The project is removed meanwhile.
   [busy({ 'clean-up': after(50) }), [move(TO_DO), CLOSE, tick(50)]],
+  // The column has a name of the owner's.
+  [busy({}, { sql: [lane("name = 'Later'", TO_DO)] }), [move(TO_DO), PLACE]],
+  // The agent ends by itself while the card is dropped.
+  [busy({ 'clean-up': after(50) }), [move(TO_DO), execute("UPDATE sessions SET status = 'exited'"), now('sessions', []), tick(50), PLACE, RECORDS]],
 ];
 
 const USED = { model_id: 'claude-opus-4-1[1m]', permission_mode: 'plan', total_cost_usd: 1.234567, total_input_tokens: 10, total_output_tokens: 20, tool_call_count: 3, exited_at: '2026-12-01T00:01:00.400Z' };
@@ -480,6 +490,8 @@ const COMPLETIONS: Array<[World, Call[]]> = [
   [world([card(), running({ status: 'exited', agent_session_id: null })]), [move(DONE), RECORDS]],
   [world([card()]), [move(DONE), PLACE]],
   [world([card(), record('r', 't', { status: 'suspended', suspended_by: 'user', agent_session_id: 'c' })]), [move(DONE), RECORDS]],
+  // The conversation of a column with one of its own is newer, and stays as it is.
+  [busy({}, { sql: [record('review', 't', { status: 'exited', agent_session_id: 'c-review', isolated_swimlane_id: PLANNING, started_at: '2026-12-03T00:00:00.000Z' })] }), [move(DONE), PLACE, RECORDS]],
   // The agent moves its own task, so its turn ends first.
   [busy({ activity: { s: 'thinking' } }), [move(DONE, { origin: 'agent', agent: true, mover: 's' }), ['in-own-call', 's'], RECORDS, tick(30_000), ['in-own-call', 's'], RECORDS]],
   [busy({ activity: { s: 'idle' } }), [move(DONE, { origin: 'agent', mover: 's' }), ['in-own-call', 's'], execute("UPDATE sessions SET status = 'exited'"), tick(1500), ['in-own-call', 's'], RECORDS]],
@@ -678,6 +690,11 @@ const FAILURES: Array<[World, Call[]]> = [
   [world([card()], { start: { fails: 'No CLI', runs: 'DELETE FROM task_moves; DELETE FROM tasks' } }), [TO_WORK, PLACE]],
   [world([card()], { start: { fails: 'No CLI' }, 'remove-by-task': fails('The host is gone') }), [TO_WORK, PLACE]],
   [busy({ fate: restart('model'), start: { fails: 'No CLI' } }), [TO_WORK, PLACE]],
+  // Its project is closed meanwhile.
+  [world([card()], { worktree: after(50, fails('fatal: it exists already')) }), [move(EXECUTING, { open: true }), ['leave'], tick(50), PLACE, MOVES, ['moving', 't']]],
+  [world([card()], { start: after(50, { fails: 'No CLI' }) }), [move(EXECUTING, { open: true }), ['leave'], tick(50), PLACE, MOVES, ['moving', 't']]],
+  // The task goes with its project meanwhile.
+  [world([card()], { worktree: after(50, fails('fatal: it exists already')) }), [TO_WORK, execute('DELETE FROM task_moves; DELETE FROM tasks'), tick(50), PLACE]],
 ];
 
 const OVERTAKEN: Array<[World, Call[]]> = [

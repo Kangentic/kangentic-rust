@@ -17,6 +17,7 @@ import { authHeaders, openCodeMajorVersion, trimTrailingSlash } from '../../../.
 import type { OpenCodeRemoteMessageEntry } from '../../../../../../../src/main/agent/adapters/opencode/remote-client';
 import { mapOpenCodeV2Messages, openCodeV2AuthHeaders } from '../../../../../../../src/main/agent/adapters/opencode/remote-client-v2';
 import type { OpenCodeV2Message } from '../../../../../../../src/main/agent/adapters/opencode/remote-client-v2';
+import plugin from '../../../../../../../src/main/agent/adapters/opencode/plugin/kangentic-activity-v2.mjs';
 import type { AgentExecutionServerAuth, TranscriptEntry } from '../../../../../../../src/shared/types';
 import { insert, withStoreLater } from './database';
 
@@ -44,6 +45,14 @@ const inventories: [string, string][] = [
   [printed(models245), catalogs[0]], [printed(models245), ''], ['stub/stub-model\n', '{"kangenticOpenCodeCatalog":1,"models":[{"id":"stub/gone","name":"Gone","variants":["high"]}]}'], ['stub/a\nstub/b\nstub/c\nstub/missing', catalogs[catalogs.length - 1]],
   ['x/one\ny/one\nz/two', json({ kangenticOpenCodeCatalog: 1, models: [{ id: 'x/one', name: 'One' }, { id: 'y/one', name: 'One', variants: ['a'] }] })], ['', catalogs[0]],
 ];
+
+// What the plugin itself writes for models with a key in their settings.
+const KEY = 'key-of-the-user';
+const withKey = {
+  id: 'big-fast', modelID: 'big', providerID: 'keyed', name: 'Big', settings: { apiKey: KEY }, headers: { authorization: KEY }, limit: { context: 64000, note: KEY },
+  variants: [{ id: 'default', settings: { apiKey: KEY } }, { id: 'high', settings: { apiKey: KEY } }],
+};
+catalogs.push(json({ kangenticOpenCodeCatalog: 1, models: plugin.helpers.catalogEntries({ location: { directory: '/work' }, data: [withKey, { ...withKey, id: 'small', variants: [] }] }) }));
 
 const S = 'ses_2349b5c91ffeKd6qajuUTR4clq';
 const sessionIds = ['', S, '-x', '_x', 'a-b_C9', 'a b', 'é', 'a\n', 'a/b', 'x', '9', 'a.b', '--help'];

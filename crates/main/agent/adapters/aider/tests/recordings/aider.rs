@@ -186,6 +186,30 @@ fn sees_that_a_command_was_taken() {
     });
 }
 
+/// Aider writes its history a moment after it took the command, and the check asks more than once.
+#[test]
+fn sees_a_command_that_reached_the_history_late() {
+    let computer = Computer::with(FakeDisk::default(), Platform::Linux);
+    let aider = aider_on(&computer);
+    let sent: SubmissionContext = serde_json::from_value(json!({
+        "type": "command-injection",
+        "text": "/model openrouter/x",
+        "cwd": CWD,
+        "agentSessionId": ID,
+        "sentAt": RECORDED_AT_MS,
+        "mode": "submitted",
+    }))
+    .unwrap();
+    assert!(!aider.is_command_submitted(&sent));
+    let mut history = "#### an older prompt  \n".to_owned();
+    computer.disk.put_at(HISTORY, &history, RECORDED_AT_MS, 1);
+    assert!(!aider.is_command_submitted(&sent));
+    history += "\n#### /model openrouter/x  \n";
+    let later = RECORDED_AT_MS + 400;
+    computer.disk.put_at(HISTORY, &history, later, 1);
+    assert!(aider.is_command_submitted(&sent));
+}
+
 #[test]
 fn says_what_aider_can_do() {
     each_case("aider-facts", |case| {

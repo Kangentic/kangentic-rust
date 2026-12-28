@@ -428,6 +428,29 @@ async fn seeds_a_graph_of_made_up_conversations() {
     );
 }
 
+/// `seedKnowledgeGraph` looks for no graph that is there. Each press adds one, and the ones before it stay.
+#[tokio::test]
+async fn a_second_graph_comes_beside_the_first() {
+    let rig = Rig::new();
+    let project = rig.open("one");
+    let seed = options::<DevSeedKnowledgeGraphOptions>(
+        json!({ "documentCount": 7, "chunksPerDocument": 1, "embeddingBacklog": 0 }),
+    );
+    let query = "SELECT t.id, s.id, s.agent_session_id FROM sessions s JOIN tasks t ON t.id = s.task_id ORDER BY s.rowid";
+    rig.seeds.knowledge_graph(&seed).await.unwrap();
+    let first = rig.rows(&project.id, query);
+    rig.seeds.knowledge_graph(&seed).await.unwrap();
+    let both = rig.rows(&project.id, query);
+    let (first, both) = (first.as_array().unwrap(), both.as_array().unwrap());
+    assert_eq!((first.len(), both.len()), (7, 14));
+    assert_eq!(both[..7], first[..]);
+    let different = |column: usize| {
+        let ids: HashSet<&str> = both.iter().filter_map(|row| row[column].as_str()).collect();
+        ids.len()
+    };
+    assert_eq!([0, 1, 2].map(different), [6, 14, 14]);
+}
+
 /// The documents go to the project the seed began in. The graph is built for the one on screen by then.
 #[tokio::test]
 async fn builds_the_graph_of_the_project_that_is_open_after_the_write() {

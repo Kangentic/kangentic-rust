@@ -1,10 +1,11 @@
 //! What sessions leave behind: transcripts, messages, moves, Command Terminal conversations and costs.
 
 use kangentic_database::DatabaseKind::Project;
+use kangentic_database::global_in_memory;
 use kangentic_db_repositories::{
-    CommandTerminalHistoryRepository, HeldMessageCaller, MessageTarget,
-    SentSessionMessageRepository, TaskMoveRepository, TranscriptRepository, TurnWindow,
-    UsageHistoryRepository, UsageWindow,
+    CommandTerminalHistoryRepository, DevPortListeners, DevPortRepository, HeldMessageCaller,
+    MessageTarget, SentSessionMessageRepository, TaskMoveRepository, TaskRepository,
+    TranscriptRepository, TurnWindow, UsageHistoryRepository, UsageWindow, WorkflowHomeLinks,
 };
 use kangentic_shared_types::{Number, SentSessionMessageStatus};
 use serde::Deserialize;
@@ -187,6 +188,13 @@ fn usage_history() {
         let usage = UsageHistoryRepository::new(&world.connection, &world.stamps);
         match method {
             "recordSessionUsage" => return answer(usage.record_session_usage(&values.get(0))),
+            "deleteTask" => {
+                let global = global_in_memory(&world.stamps).unwrap();
+                let silent = DevPortListeners::default();
+                let ports = DevPortRepository::new(&global, &world.stamps, &silent, &world.asked);
+                let tasks = TaskRepository::new(&world.connection, &world.stamps);
+                return answer(tasks.delete(&values.text(0), ports, &WorkflowHomeLinks::default()));
+            }
             "updateGitStats" => {
                 return answer(usage.update_git_stats(&values.text(0), values.get(1)));
             }

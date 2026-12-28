@@ -180,6 +180,33 @@ mod tests {
     }
 
     #[test]
+    fn what_a_link_in_the_data_leads_to_stays() {
+        let home = tempfile::tempdir().unwrap();
+        let data = home.path().join("7-ab12-preview");
+        let outside = home.path().join("outside");
+        fs::create_dir(&outside).unwrap();
+        fs::write(outside.join("work.txt"), "work").unwrap();
+        fs::create_dir_all(data.join("projects")).unwrap();
+        let away = data.join("projects").join("away");
+        #[cfg(windows)]
+        junction::create(&outside, &away).unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&outside, &away).unwrap();
+        assert!(away.join("work.txt").exists());
+        take_away(&data).unwrap();
+        sweep(&data);
+        let left: Vec<_> = fs::read_dir(home.path())
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .collect();
+        assert_eq!(left, std::slice::from_ref(&outside));
+        assert_eq!(
+            fs::read_to_string(outside.join("work.txt")).unwrap(),
+            "work"
+        );
+    }
+
+    #[test]
     fn git_can_make_the_projects() {
         let home = tempfile::tempdir().unwrap();
         let guard = RunGuard::new(home.path()).unwrap();

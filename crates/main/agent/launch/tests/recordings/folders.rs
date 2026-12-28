@@ -302,6 +302,32 @@ fn hides_files_from_git() {
     });
 }
 
+/// All worktrees of a repository share one exclude file, and sessions start in them at the same moment.
+#[test]
+fn hides_files_from_git_once_when_sessions_start_together() {
+    for round in 0..200 {
+        let disk = FakeDisk::default();
+        disk.put("/p/.git/HEAD", "x");
+        disk.put("/p/.git/info/exclude", "mine\n");
+        let together = std::sync::Barrier::new(4);
+        std::thread::scope(|scope| {
+            for _ in 0..4 {
+                scope.spawn(|| {
+                    together.wait();
+                    ensure_local_git_excludes(&disk, LINUX, "/p", &PATTERNS);
+                });
+            }
+        });
+        let text = disk.files()["/p/.git/info/exclude"].clone();
+        let lines: Vec<&str> = text.lines().collect();
+        let [mine, marker, patterns @ ..] = lines.as_slice() else {
+            panic!("round {round}: {text}")
+        };
+        assert!(marker.starts_with("# kangentic:"), "round {round}: {text}");
+        assert_eq!((*mine, patterns), ("mine", &PATTERNS[..]), "round {round}");
+    }
+}
+
 /// A file that is there and cannot be read is never taken for an empty one.
 #[test]
 fn leaves_an_exclude_file_it_cannot_read() {

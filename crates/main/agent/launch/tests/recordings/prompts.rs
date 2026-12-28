@@ -280,6 +280,7 @@ fn reads_and_changes_the_prompts_of_a_project() {
     each_case("read-project-prompt-files", |case| {
         let host = Host::new(case.argument(0));
         case.assert_returns(&read_project_prompt_files(&host, "/mock/project"));
+        assert!(host.calls().is_empty(), "a read changes nothing");
     });
     each_case("apply-project-board-prompt-change", |case| {
         let change: BoardPromptChange = case.argument(1);

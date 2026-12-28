@@ -53,7 +53,7 @@ const badRuns: Reply[] = [
 const gitCalls: Array<[GitCall, Reply[]]> = [
   ...noAnswer.flatMap((reply): Array<[GitCall, Reply[]]> => [[run('status'), [reply]], [object(), [reply]], [file, [reply]], [{ do: 'fingerprint' }, [reply]], [count('a'), [reply]]]),
   ...badRuns.map((reply): [GitCall, Reply[]] => [run('status', '--porcelain=v1'), [reply]]),
-  [{ ...run('show', 'HEAD:a', '"; touch /tmp/x; "', '$(id)', ''), timeoutMs: 5000 } as GitCall, [{ prints: 12 }]], [run('log'), [{ prints: 0 }]], [run('log'), [{ prints: FIRST }]], [run('log'), [{ prints: 5, stdout: 'KG:code:1\nKG:err:b29wcw==\n' }]],
+  [{ ...run('show', 'HEAD:a', '"; touch /tmp/x; "', '$(id)', ''), timeoutMs: 5000 } as GitCall, [{ prints: 12 }]], [run('commit', '-m', 'it\'s "a" $(id)\n\nsecond line'), [{ prints: 0 }]], [run('log'), [{ prints: 0 }]], [run('log'), [{ prints: FIRST }]], [run('log'), [{ prints: 5, stdout: 'KG:code:1\nKG:err:b29wcw==\n' }]],
   // An answer in pieces.
   [run('log'), [{ prints: FIRST + 1 }, { holds: FIRST + 1 }]], [run('log'), [{ prints: FIRST + PULL }, { holds: FIRST + PULL }]], [run('log'), [{ prints: FIRST + PULL * 2 + 7 }, { holds: FIRST + PULL * 2 + 7 }]],
   [run('log'), [{ prints: FIRST + PULL * 2 }, { holds: FIRST + PULL * 2 }, { holds: FIRST + PULL * 2, atMost: 9 }]], [run('log'), [{ prints: FIRST + PULL * 2 }, { throws: 'the link is down' }]], [run('log'), [{ prints: FIRST + 9 }, said('KG:error:gone\n', { code: 3 })]],

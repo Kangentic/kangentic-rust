@@ -312,6 +312,96 @@ async fn begun(mut save: Pin<&mut impl Future>) {
     assert!(is_pending);
 }
 
+/// Takes a change on by one step, and waits until it can go on. The disk works on a thread of its own, so a change that is
+/// asked again at once has not moved.
+async fn has_ended_in_a_step(mut change: Pin<&mut impl Future>) -> bool {
+    let mut is_asked = false;
+    poll_fn(|context| {
+        if is_asked {
+            return Poll::Ready(false);
+        }
+        is_asked = true;
+        change.as_mut().poll(context).map(|_| true)
+    })
+    .await
+}
+
+/// `local-artifact-store.ts` does both in the turn of the artifact, so the later one never writes a list it read before the
+/// other's change.
+#[tokio::test]
+async fn a_version_deleted_during_a_save_stays_deleted_and_the_new_one_is_kept() {
+    // The delete is asked for after each step of the save, from before the first one to past the last.
+    let mut steps = 0;
+    loop {
+        let (_, first, second) = two_stores();
+        let saved = first.save_version(&new_page("Plan")).await.unwrap();
+        let id = saved.artifact.id;
+        first.save_version(&next_page(&id, "two")).await.unwrap();
+        let three = next_page(&id, "three");
+        let mut save = Box::pin(first.save_version(&three));
+        let mut has_ended = false;
+        for _ in 0..steps {
+            has_ended = has_ended_in_a_step(save.as_mut()).await;
+            if has_ended {
+                break;
+            }
+        }
+        let gone = [saved.version];
+        let rest = async {
+            if !has_ended {
+                save.await.unwrap();
+            }
+        };
+        let ((), deleted) = tokio::join!(rest, second.delete_versions("task-1", &id, &gone));
+        deleted.unwrap();
+        let kept = first.get("task-1", &id).await.unwrap().unwrap().versions;
+        let kept: Vec<f64> = kept.iter().map(|version| version.number.get()).collect();
+        assert_eq!(kept, [2.0, 3.0], "after {steps} steps of the save");
+        if has_ended {
+            break;
+        }
+        steps += 1;
+    }
+}
+
+/// `local-artifact-store.ts` deletes in the turn of the artifact too, so no save leaves half a folder behind.
+#[tokio::test]
+async fn an_artifact_deleted_during_a_save_leaves_nothing_of_itself() {
+    // The delete is asked for after each step of the save, from before the first one to past the last.
+    let mut steps = 0;
+    loop {
+        let (memory, first, second) = two_stores();
+        let id = first
+            .save_version(&new_page("Plan"))
+            .await
+            .unwrap()
+            .artifact
+            .id;
+        let two = next_page(&id, "two");
+        let mut save = Box::pin(first.save_version(&two));
+        let mut has_ended = false;
+        for _ in 0..steps {
+            has_ended = has_ended_in_a_step(save.as_mut()).await;
+            if has_ended {
+                break;
+            }
+        }
+        let rest = async {
+            if !has_ended {
+                // One that takes its turn after the delete is refused.
+                let _ = save.await;
+            }
+        };
+        let ((), deleted) = tokio::join!(rest, second.delete_artifact("task-1", &id));
+        deleted.unwrap();
+        assert_eq!(memory.tree().len(), 0, "after {steps} steps of the save");
+        if has_ended {
+            break;
+        }
+        steps += 1;
+    }
+}
+
 #[tokio::test]
 async fn a_change_that_is_given_up_while_it_waits_lets_nobody_past_the_running_one() {
     let (_, first, second) = two_stores();

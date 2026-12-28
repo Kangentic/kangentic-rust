@@ -27,12 +27,13 @@ use crate::{
 };
 use kangentic_activity_tracking::ActivityTotals;
 
-const ZONES: [(&str, &str); 5] = [
+const ZONES: [(&str, &str); 6] = [
     ("utc", "UTC"),
     ("new-york", "America/New_York"),
     ("kolkata", "Asia/Kolkata"),
     ("lord-howe", "Australia/Lord_Howe"),
     ("santiago", "America/Santiago"),
+    ("kathmandu", "Asia/Kathmandu"),
 ];
 
 fn zone(name: &str) -> TimeZone {

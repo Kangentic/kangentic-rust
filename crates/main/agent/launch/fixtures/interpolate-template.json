@@ -23,6 +23,8 @@
     {"input":[" {{spaces}}"],"output":["   x  ","  x  "]},
     {"input":["{{description}}"],"output":["",""]},
     {"input":[" {{description}} "],"output":["  ",""]},
+    {"input":["a {{keyword}} b"],"output":["a use {{title}} and {{task_xml}} b","a use {{title}} and {{task_xml}} b"]},
+    {"input":["{{title}} {{keyword}}"],"output":["Fix login use {{title}} and {{task_xml}}","Fix login use {{title}} and {{task_xml}}"]},
     {"input":["﻿{{title}}"],"output":["﻿Fix login","Fix login"]},
     {"input":["é {{title}} 🚀"],"output":["é Fix login 🚀","é Fix login 🚀"]},
     {"input":["{{unknown}}{{title}} {{unknown}}"],"output":["{{unknown}}Fix login {{unknown}}","Fix login"]},

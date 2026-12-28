@@ -75,6 +75,15 @@ const dictionaries = text({
   theme: 'forest',
 });
 
+// Maps with something to take out: a shortcut that is set back, a server that is removed, and windows side by side.
+const removable = text({
+  ...marks,
+  hotkeyOverrides: { one: 'Ctrl+1', two: 'Ctrl+2' },
+  agent: { executionServers: { opencode: { url: 'http://127.0.0.1:1', username: 'dev' }, later: { url: 'http://127.0.0.1:2' } } },
+  workspaceByProject: { one: { windows: [{ id: 'a' }, { id: 'b' }], tileTree: { type: 'split', axis: 'row', ratio: 0.5, first: { type: 'leaf', windowId: 'a' }, second: { type: 'leaf', windowId: 'b' } } } },
+  monitorWorkspace: { windows: [{ id: 'a' }, { id: 'b' }], tileTree: { type: 'split', axis: 'row', ratio: 0.5, first: { type: 'leaf', windowId: 'a' }, second: { type: 'leaf', windowId: 'b' } } },
+});
+
 // The prompts a project kept before they moved to its board files. Read, and cleaned, until a prompt changes.
 const olderPrompts = { order: ['two', 'gone', 'one'], custom: [{ id: 'one', name: ' One ', body: 'First', extra: 1 }, { id: 'two', name: 'Two', body: 'Second', icon: 'rocket' }, 5], builtIn: { name: 'Plan work', other: true } };
 
@@ -96,6 +105,8 @@ const projectSettings = [
   text({ agent: { cliPaths: { claude: null } }, backlog: { labelColors: { red: '#0f0' } } }),
   text({ boardPrompts: olderPrompts, theme: 'ember' }),
   text({ boardPrompts: null }),
+  // The name of a mode in older versions stays as it is here.
+  text({ agent: { permissionMode: 'bypass-permissions' } }),
 ];
 
 export default {
@@ -120,6 +131,9 @@ export default {
       [dictionaries, [{ backlog: { labelColors: {} }, terminal: { colors: { blue: '#00f' } } }]],
       [dictionaries, [{ collapsedColumnsByProject: { one: ['a'] }, monitorWorkspace: null, popOutBounds: {} }]],
       [dictionaries, [{ contextBar: { showModel: false } }, { git: { copyFiles: [] } }]],
+      [removable, [{ hotkeyOverrides: { two: 'Ctrl+2' } }, { hotkeyOverrides: {} }]],
+      [removable, [{ agent: { executionServers: { later: { url: 'http://127.0.0.1:2' } } } }, { agent: { executionServers: {} } }]],
+      [removable, [{ monitorWorkspace: { windows: [{ id: 'b' }], tileTree: { type: 'leaf', windowId: 'b' } } }, { workspaceByProject: { one: { windows: [{ id: 'b' }], tileTree: { type: 'leaf', windowId: 'b' } } } }] as never],
     ],
   },
 

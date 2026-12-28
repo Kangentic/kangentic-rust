@@ -104,6 +104,9 @@ const DEGRADES: Array<[Board, Step[]]> = [
   [board([task({ ...linked(9, { pr_state: 'draft', pr_merge_readiness: 'blocked' }), branch_name: 'work' })], [['number 9', { fails: 'transient', text: 'busy' }]]), [link({ scrollback: pull(9) }), link({ force: true, scrollback: pull(10) })]],
   [board([task({ branch_name: 'work' })], [on('work', { fails: 'sign-in', text: 'git.test' })]), [link()]],
   [board([task({ ...linked(7), branch_name: 'work', head_sha: B, worktree_path: WT })], [...checkout('work', A), ['number 7', { fails: 'unavailable', text: 'none' }], on('work', { fails: 'transient', text: 'busy' })]), [link()]],
+  // The address may be one of another repository, and the last one counts.
+  [board([task({ branch_name: 'work' })], [on('work', { fails: 'unavailable', text: 'gh is missing' })]), [link({ scrollback: `see ${pull(9, 'else/where')}` }), link({ force: true, scrollback: `${pull(10)} ${pull(11, 'else/where')}` })]],
+  [board([task({ ...linked(7), branch_name: 'work' })], [['number 7', { fails: 'sign-in', text: 'git.test' }], on('work', { fails: 'sign-in', text: 'git.test' })]), [link()]],
   // A defect is told to the developers. The link stays.
   [board([task({ ...linked(7), branch_name: 'work' })], [['number 7', broken('it broke')]]), [link({ scrollback: pull(9) })]],
   // The same reason is told once, and again after 32 others.
@@ -176,6 +179,8 @@ const PUSHES: Array<[Board, Step[]]> = [
 const EVERYTHING = linked(7, { pr_merge_readiness: 'ready', pr_head_sha: A, pr_head_branch: 'x', pr_head_repository: 'f/app', pr_maintainer_can_push: 0, pr_head_local_sha: A, pushed_branch: 'feature', head_sha: A });
 const RESETS: Array<[Board, Step[]]> = [
   [board([task({ ...EVERYTHING, branch_name: 'work' })]), [['forget', 't'], ['forget', 't']]],
+  // The end of the task writes its commit back after the link went, so the move forgets once more, with the task as it was.
+  [board([task({ ...EVERYTHING, branch_name: 'work' })]), [['forget', 't'], ['sql', `UPDATE tasks SET head_sha = '${B}', branch_name = NULL`], ['forget', 't', { ...EVERYTHING, pr_maintainer_can_push: false, branch_name: 'work' }]]],
   [board([task({ pushed_branch: 'feature' })]), [['forget', 't']]],
   [board([task({ pr_state: 'open' })]), [['forget', 't'], ['forget', 't', { worktree_path: WT }]]],
   [board([task({ pr_head_sha: A })]), [['forget', 't', { branch_name: 'work' }]]],

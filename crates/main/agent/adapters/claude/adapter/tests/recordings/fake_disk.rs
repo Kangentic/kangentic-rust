@@ -35,6 +35,8 @@ struct State {
 #[derive(Debug, Default)]
 pub struct FakeDisk {
     state: Mutex<State>,
+    /// What a look at a file says its mode is, for one that has a mode.
+    pub modes: Mutex<BTreeMap<String, u32>>,
 }
 
 /// The path as the files are kept, with no `/` at its end.
@@ -217,7 +219,9 @@ impl Files for FakeDisk {
         let state = self.call("stat", path)?;
         let path = state.resolved(path);
         if let Some(file) = state.files.get(&path) {
-            return Ok(stat_of(EntryKind::File, Some(file)));
+            let mut stat = stat_of(EntryKind::File, Some(file));
+            stat.mode = self.modes.lock().unwrap().get(&path).copied();
+            return Ok(stat);
         }
         if !state.has_folder(&path) {
             return error(ErrorKind::NotFound);

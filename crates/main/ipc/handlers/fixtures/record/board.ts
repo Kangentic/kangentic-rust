@@ -78,7 +78,7 @@ const ATTACHMENTS: Array<[World, Call[]]> = [
   [two([card()]), [
     say('attachment:list', 't'), add(1), add(2, { filename: 'notes.md', data: 'IyBO', media_type: 'text/markdown' }), add(null, { task_id: 'gone' }), ['files'], say('attachment:list', 't'),
     say('attachment:getDataUrl', id(15)), say('attachment:getDataUrl', 'gone'), say('attachment:open', id(15)), now('open-attachment', 'No app opens it'), say('attachment:open', id(16)), say('attachment:open', 'gone'),
-    ['drop', first], say('attachment:getDataUrl', id(15)), ['do', 'attachment:remove', 2, id(15)], ['do', 'attachment:remove', 1, id(16)], say('attachment:remove', 'gone'), ['files'], say('attachment:list', 't'),
+    say('attachment:getDataUrl', id(16)), ['drop', first], say('attachment:getDataUrl', id(15)), say('attachment:open', id(15)), ['do', 'attachment:remove', 2, id(15)], ['do', 'attachment:remove', 1, id(16)], say('attachment:remove', 'gone'), ['files'], say('attachment:list', 't'),
   ]],
   // How large it may be.
   [two([card()]), [['large', 13_981_014, ''], ['large', 13_981_015, ''], ['large', 13_981_016, ''], ['large', 13_981_014, '=='], ['large', 13_981_016, '='], ['large', 20_000_000, ''], ['files'],

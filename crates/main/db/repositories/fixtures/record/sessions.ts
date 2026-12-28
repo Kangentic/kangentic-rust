@@ -1,11 +1,13 @@
 // What sessions leave behind: transcripts, messages, moves, Command Terminal conversations and costs.
 import type Database from 'better-sqlite3';
 import { type CommandTerminalHistoryRow, CommandTerminalHistoryRepository } from '../../../../../../src/main/db/repositories/command-terminal-history-repository';
+import { resetGlobalDb } from '../../../../../../src/main/db/database';
 import { SentSessionMessageRepository } from '../../../../../../src/main/db/repositories/sent-session-message-repository';
 import { TaskMoveRepository } from '../../../../../../src/main/db/repositories/task-move-repository';
+import { TaskRepository } from '../../../../../../src/main/db/repositories/task-repository';
 import { TranscriptRepository } from '../../../../../../src/main/db/repositories/transcript-repository';
 import { UsageHistoryRepository } from '../../../../../../src/main/db/repositories/usage-history-repository';
-import { type Call, CODE_REVIEW, DONE, EXECUTING, PLANNING, TO_DO, id, projectCalls, row, session, task } from './harness';
+import { type Call, CODE_REVIEW, DONE, EXECUTING, PLANNING, TO_DO, id, projectCalls, row, session, task, withMethods } from './harness';
 
 const oldTranscript = (sessionId: string, transcript: string, size: number) =>
   row('session_transcripts', { session_id: sessionId, transcript, size_bytes: size, created_at: 'c', updated_at: 'u' });
@@ -44,6 +46,13 @@ const usage = (sessionRecordId: string, startedAt: string, values: object = {}) 
 const [DAY_1, DAY_2, DAY_3] = ['2026-12-01T10:00:00.000Z', '2026-12-02T10:00:00.000Z', '2026-12-03T10:59:59.999Z'];
 const turn = (turnId: string, sessionId: string | null, ts: number | null, values: object = {}) =>
   row('conversation_turn_usage', { turn_uuid: turnId, session_id: sessionId, ts, input_tokens: 10, output_tokens: 3, recorded_at: 't', ...values });
+const ledger = (db: Database.Database) => withMethods(new UsageHistoryRepository(db), {
+  // The task's dev server port goes too, in a global database of its own.
+  deleteTask: (_, taskId) => {
+    resetGlobalDb();
+    new TaskRepository(db).delete(taskId as string);
+  },
+});
 const SOME_USAGE: Call[] = [
   ['recordSessionUsage', usage('s-1', DAY_1)],
   ['recordSessionUsage', usage('s-2', DAY_2, { cumulativeCostUsd: 4, cumulativeDurationMs: 2500.5 })],
@@ -139,7 +148,7 @@ export default {
     [['sql', task('a'), move('m-1', 'a', EXECUTING, '1'), move('m-2', 'a', PLANNING, '1')], ['columnAt', 'a', '1']],
   ]),
 
-  'usage-history': projectCalls((db) => new UsageHistoryRepository(db), [
+  'usage-history': { files: {}, ...projectCalls(ledger, [
     [
       ['getUsageTotals', null], ['listUsageRollup', null], ['listUsageCostGroups', null, null, 3_600_000], ['listDesignAgentGroups', null, null, null, null],
       ...SOME_USAGE,
@@ -165,5 +174,10 @@ export default {
       ['sql', "UPDATE usage_history SET session_started_at = 'not a time' WHERE session_record_id = 's-3'"], ['listUsageCostGroups', null, null, 3_600_000],
       ['sql', 'DROP TABLE design_agent_usage'], ['listDesignAgentGroups', null, null, null, null],
     ],
-  ]),
+    // The task and its sessions go, and what they cost stays.
+    [
+      ['sql', task('t', { display_id: 1 }), session('s-1', 't'), session('s-2', 't')], ...SOME_USAGE, ['getUsageTotals', null],
+      ['sql', "DELETE FROM sessions WHERE task_id = 't'"], ['deleteTask', 't'], ['getUsageTotals', null], ['listUsageRollup', null],
+    ],
+  ]) },
 };

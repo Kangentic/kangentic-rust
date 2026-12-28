@@ -1,4 +1,4 @@
-//! What the tests here share: a git that is only a script. No program runs.
+//! What the tests here share: a git that is only a script, where no program runs, and the real one.
 
 pub(crate) mod agents;
 pub(crate) mod board;
@@ -8,13 +8,14 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use kangentic_agent_common::Platform;
+use kangentic_agent_common::agent::which::{ProgramLookup, look_up_on_path};
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::process::{
     Child, ChildEvent, ChildHandle, ExitStatus, NodeError, Processes, Signal, SignalError,
-    SignalTarget, SpawnOptions,
+    SignalTarget, SpawnOptions, SystemProcesses,
 };
-use kangentic_agent_common::shared::child_env::Environment;
+use kangentic_agent_common::shared::child_env::{Environment, process_environment};
 use kangentic_agent_common::telemetry::{HandledError, Telemetry};
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::restart_policy::UtilityRestartPolicy;
@@ -261,6 +262,43 @@ pub(crate) struct ScriptedGit {
     environments: Arc<Mutex<Vec<Environment>>>,
 }
 
+/// A git that starts its programs here.
+fn git_over(
+    processes: Arc<dyn Processes>,
+    environment: fn() -> Environment,
+    look_up: ProgramLookup,
+) -> Git {
+    let platform = Platform::current();
+    Git::new(GitParts {
+        off_main: Arc::new(OffMain::new(processes, platform, None)),
+        files: Arc::new(SystemFiles),
+        platform,
+        environment: Arc::new(environment),
+        current_directory: Arc::new(|| None),
+        look_up,
+        clock: Arc::new(StillClock),
+        reports: Arc::new(NoReports),
+        start_line_count_worker: Arc::new(|| Err(PlainError::new("the test has no worker"))),
+        line_count_policy: UtilityRestartPolicy::new(
+            line_count_policy_options(),
+            Arc::new(NoTelemetry),
+            Arc::default(),
+        ),
+        resolve_shell_launch: Arc::new(|command: &str| ShellLaunch {
+            file: command.to_owned(),
+            args: Vec::new(),
+            shell: true,
+        }),
+    })
+}
+
+/// The git of this computer.
+pub(crate) fn real_git() -> Git {
+    let environment = Arc::new(process_environment);
+    let look_up = look_up_on_path(Arc::new(SystemFiles), environment, Platform::current());
+    git_over(Arc::new(SystemProcesses), process_environment, look_up)
+}
+
 impl ScriptedGit {
     /// On this computer.
     pub fn local(script: impl Fn(&str) -> Answer + Send + Sync + 'static) -> Self {
@@ -276,28 +314,11 @@ impl ScriptedGit {
             lines: Arc::clone(&lines),
             environments: Arc::clone(&environments),
         };
-        let platform = Platform::current();
-        let git = Git::new(GitParts {
-            off_main: Arc::new(OffMain::new(Arc::new(processes), platform, None)),
-            files: Arc::new(SystemFiles),
-            platform,
-            environment: Arc::new(Environment::default),
-            current_directory: Arc::new(|| None),
-            look_up: Arc::new(|_program| Box::pin(async { Vec::new() })),
-            clock: Arc::new(StillClock),
-            reports: Arc::new(NoReports),
-            start_line_count_worker: Arc::new(|| Err(PlainError::new("the test has no worker"))),
-            line_count_policy: UtilityRestartPolicy::new(
-                line_count_policy_options(),
-                Arc::new(NoTelemetry),
-                Arc::default(),
-            ),
-            resolve_shell_launch: Arc::new(|command: &str| ShellLaunch {
-                file: command.to_owned(),
-                args: Vec::new(),
-                shell: true,
-            }),
-        });
+        let git = git_over(
+            Arc::new(processes),
+            Environment::default,
+            Arc::new(|_program| Box::pin(async { Vec::new() })),
+        );
         Self {
             git,
             lines,

@@ -683,3 +683,205 @@ impl HostRecovery for Recovery {
         }));
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use kangentic_activity_tracking::{SystemClock, Timers};
+    use kangentic_agent_launch::board_prompts::PromptFilesHost as _;
+    use kangentic_agent_launch::conversation::TranscriptAnchor;
+    use kangentic_automations::AbortSignal;
+    use kangentic_run_guard::RunGuard;
+    use kangentic_shared_types::{BoardPromptEntry, BoardPromptScope, OwnPromptEntry};
+    use serde_json::json;
+    use tempfile::TempDir;
+    use tokio::runtime::Handle;
+    use tokio::task::LocalSet;
+
+    use super::*;
+    use crate::core::agent_parts::AgentParts;
+    use crate::core::desktop::PageNumbers;
+    use crate::core::no_agents::NoAgents;
+
+    /// One Command Terminal, and what the state of its agent is.
+    struct OneTerminal {
+        session: Session,
+        is_writable: bool,
+        is_starting: bool,
+    }
+
+    impl AgentSessions for OneTerminal {
+        fn get(&self, session_id: &str) -> Option<Session> {
+            Some(self.session.clone()).filter(|session| session.id == session_id)
+        }
+
+        fn find_live_by_task(&self, task_id: &str) -> Option<Session> {
+            NoAgents.find_live_by_task(task_id)
+        }
+
+        fn is_writable(&self, _session_id: &str) -> bool {
+            self.is_writable
+        }
+
+        fn is_agent_starting(&self, _session_id: &str) -> bool {
+            self.is_starting
+        }
+
+        fn agent_name(&self, session_id: &str) -> Option<String> {
+            NoAgents.agent_name(session_id)
+        }
+
+        fn command_folder(&self, session_id: &str) -> Option<String> {
+            NoAgents.command_folder(session_id)
+        }
+
+        fn queues_paste_mid_turn(&self, session_id: &str) -> bool {
+            NoAgents.queues_paste_mid_turn(session_id)
+        }
+
+        fn is_in_bracketed_paste_mode(&self, session_id: &str) -> bool {
+            NoAgents.is_in_bracketed_paste_mode(session_id)
+        }
+
+        fn agent_launched(
+            &self,
+            session_id: &str,
+            timeout_ms: f64,
+            signal: &AbortSignal,
+        ) -> LocalBoxFuture<'static, bool> {
+            NoAgents.agent_launched(session_id, timeout_ms, signal)
+        }
+
+        fn agent_ready(&self, session_id: &str) -> LocalBoxFuture<'static, bool> {
+            NoAgents.agent_ready(session_id)
+        }
+
+        fn input_ready(
+            &self,
+            session_id: &str,
+            timeout_ms: f64,
+            signal: &AbortSignal,
+        ) -> LocalBoxFuture<'static, bool> {
+            NoAgents.input_ready(session_id, timeout_ms, signal)
+        }
+
+        fn read_pending_draft(
+            &self,
+            session_id: &str,
+        ) -> LocalBoxFuture<'static, Result<Option<String>, Failure>> {
+            NoAgents.read_pending_draft(session_id)
+        }
+
+        fn current_turn_anchor(&self, session_id: &str) -> Option<TranscriptAnchor> {
+            NoAgents.current_turn_anchor(session_id)
+        }
+    }
+
+    /// Notes the text of each paste, and whether it is one paste of a person.
+    #[derive(Default)]
+    struct Pasted(RefCell<Vec<(String, bool, bool)>>);
+
+    impl TerminalPaste for Pasted {
+        fn submit(
+            &self,
+            _session_id: &str,
+            content: &str,
+            options: PasteOptions,
+        ) -> LocalBoxFuture<'static, Result<(), Failure>> {
+            let paste = (
+                content.to_owned(),
+                options.bracketed,
+                options.is_from_person,
+            );
+            self.0.borrow_mut().push(paste);
+            Box::pin(async { Ok(()) })
+        }
+    }
+
+    /// The terminal `t` of the test project, which has one saved prompt, `p`.
+    struct Sending {
+        prompts: Prompts,
+        pasted: Rc<Pasted>,
+        _desk: Desk,
+        _folder: TempDir,
+    }
+
+    impl Sending {
+        async fn new(is_writable: bool, is_starting: bool) -> Self {
+            let folder = tempfile::tempdir().unwrap();
+            let guard = RunGuard::new(folder.path()).unwrap();
+            let timers = Rc::new(Timers::new(Rc::new(SystemClock::default())));
+            let made = async {
+                let desk = Desk::new(&guard, Handle::current(), timers).unwrap();
+                let agents = AgentParts::none(NoAgents);
+                let repos = Shared::new(&desk, PageNumbers::default(), agents).repos();
+                (desk, repos)
+            };
+            let (desk, repos) = LocalSet::new().run_until(made).await;
+            let project = desk.first_project().unwrap().unwrap();
+            let session = json!({
+                "id": "t", "taskId": "t", "projectId": project.id, "pid": null, "status": "running", "shell": "bash",
+                "cwd": project.path, "startedAt": "2026-01-01T00:00:00.000Z", "exitCode": null, "resuming": false,
+                "agentSessionId": null,
+                "transient": true,
+            });
+            let files = files_of(&desk);
+            let prompt = BoardPromptEntry::OwnPromptEntry(OwnPromptEntry {
+                id: "p".to_owned(),
+                name: "Say it".to_owned(),
+                message: "Look at {{title}}this.\nThen say it.".to_owned(),
+                icon: None,
+                is_as_edited: false,
+            });
+            files
+                .save_prompts(&project.path, BoardPromptScope::Team, &[prompt])
+                .unwrap();
+            let pasted = Rc::new(Pasted::default());
+            let prompts = Prompts {
+                files,
+                repos,
+                sessions: Rc::new(OneTerminal {
+                    session: serde_json::from_value(session).unwrap(),
+                    is_writable,
+                    is_starting,
+                }),
+                terminal: pasted.clone(),
+                paste_errors: Rc::new(NoAgents),
+            };
+            Self {
+                prompts,
+                pasted,
+                _desk: desk,
+                _folder: folder,
+            }
+        }
+
+        async fn refused(&self, session_id: &str, prompt_id: &str) -> String {
+            let sent = self.prompts.send(Some(session_id), Some(prompt_id)).await;
+            assert!(self.pasted.0.borrow().is_empty(), "nothing is pasted");
+            sent.unwrap_err().to_string()
+        }
+    }
+
+    #[tokio::test]
+    async fn a_saved_prompt_is_one_paste_without_the_variables_of_a_task() {
+        let sending = Sending::new(true, false).await;
+        let sent = sending.prompts.send(Some("t"), Some("p")).await.unwrap();
+        assert_eq!(sent.outcome, BoardPromptSendResultOutcome::Sent);
+        let pasted = "Look at this.\nThen say it.".to_owned();
+        assert_eq!(sending.pasted.0.take(), [(pasted, true, true)]);
+    }
+
+    #[tokio::test]
+    async fn a_saved_prompt_that_cannot_be_pasted_says_why() {
+        let starting = "That Command Terminal is still starting. Try again in a moment.";
+        for (is_writable, is_starting) in [(true, true), (false, false)] {
+            let sending = Sending::new(is_writable, is_starting).await;
+            assert_eq!(sending.refused("t", "p").await, starting);
+        }
+        let sending = Sending::new(true, false).await;
+        let removed = "That prompt is no longer saved in this project.";
+        assert_eq!(sending.refused("t", "gone").await, removed);
+        let ended = "That Command Terminal is no longer running.";
+        assert_eq!(sending.refused("other", "p").await, ended);
+    }
+}

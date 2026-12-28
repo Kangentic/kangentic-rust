@@ -228,6 +228,8 @@ mod tests {
         /// The answers of the next renames. None is one that works.
         renames: Vec<Option<io::ErrorKind>>,
         refuses_write: bool,
+        /// A write ends after half of the text.
+        breaks_off: bool,
         refuses_remove: bool,
         waited: Vec<u64>,
         removed: usize,
@@ -253,6 +255,16 @@ mod tests {
             if state.refuses_write {
                 return Err(DiskError {
                     syscall: Syscall::Open,
+                    path: path.to_path_buf(),
+                    target: None,
+                    source: io::ErrorKind::StorageFull.into(),
+                });
+            }
+            if state.breaks_off {
+                let half = String::from_utf8(content[..content.len() / 2].to_vec()).unwrap();
+                state.files.insert(text(path), half);
+                return Err(DiskError {
+                    syscall: Syscall::Write,
                     path: path.to_path_buf(),
                     target: None,
                     source: io::ErrorKind::StorageFull.into(),
@@ -387,6 +399,19 @@ mod tests {
         assert_eq!(state.removed, 2);
         drop(state);
         assert_eq!(rig.reported(), ["EACCES: rename failed"]);
+    }
+
+    #[test]
+    fn a_write_that_breaks_off_leaves_the_earlier_file_whole() {
+        let earlier = BTreeMap::from([("/data/state.json".to_owned(), "old".to_owned())]);
+        let rig = rig(State {
+            files: earlier.clone(),
+            breaks_off: true,
+            ..State::default()
+        });
+        assert!(!rig.write());
+        assert_eq!(rig.disk.0.lock().unwrap().files, earlier);
+        assert_eq!(rig.reported(), ["ENOSPC: write failed"]);
     }
 
     #[test]

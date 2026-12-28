@@ -142,6 +142,7 @@ fn plans(app: &TestApp, method: &str, values: &Values<'_>) -> Answer {
                 &plan(input),
             )?)
         }
+        "resolve" => workflow_json(&workflows.resolve_workflow("a", &values.text(0))?),
         "models" => {
             let tasks: Vec<PlannedTaskInput> = values.get(0);
             app.run(workflows.check_planned_models("a", &tasks))?;

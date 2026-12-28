@@ -195,6 +195,8 @@ const REPLY = ['**Verification.**', '- 174 of 174 passed.', '', 'Findings: appli
 const finalLines: [string, string | null][] = [
   ['Findings: applied', REPLY], ['Findings: applied', `${REPLY}.`], ['Findings: applied', `${REPLY}\n\`\`\``], ['Findings: applied', `${REPLY}\n\n---\n`], ['Findings: applied', REPLY.replace(/\n/g, '\r\n')],
   ['Findings: applied', `${REPLY}   \r\n\r\n  \r\n\r`], ['Findings: applied', `${REPLY} (3 of 3)`], ['!Design: waiting on you', REPLY], ['!Findings: applied', REPLY], ['Findings: applied', null], ['Findings: applied', ''],
+  // No reply is no line that a ! pattern lets through.
+  ['!Design: waiting on you', null], ['!Design: waiting on you', ''], ['!Design: waiting on you', '\n```\n'],
   ['Findings: applied', '\n  \n```\n---\n'], ['x', 'x'.repeat(300)], ['x', 'x'.repeat(120)], ['x', 'x'.repeat(121)], ['*', `one\r${'\u{1f600}'.repeat(3)} two\rthree`], ['*', `${'\u00e9'.repeat(118)}\u{1f600}\u{1f600}`],
 ];
 const userReads: [string, string[] | null, boolean, number | null][] = [

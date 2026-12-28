@@ -205,6 +205,8 @@ export const windowRecordings = {
       window(runs(), ['state', { sessions: [next({ resuming: true })] }], ['push', 'sessions.onExit', 'n1', 0, 'p', false]),
       window(runs(), ['state', { sessions: [] }], ['wait', 59_999], ['state', { sessions: [next()] }], ['wait', 60_000]),
       window(runs(), ['state', { sessions: [] }], ['wait', 60_000]),
+      // Too late: the window is gone, and what comes then does not bring it back.
+      window(runs(), ['state', { sessions: [] }], ['wait', 60_000], ['state', { sessions: [next()] }], ['wait', 60_000]),
       // The minute counts from when it went, whatever else changes meanwhile.
       window(runs(), ['state', { sessions: [] }], ['wait', 30_000], ['state', { sessions: [terminal(2)] }], ['wait', 30_000]),
       window(runs(), ['state', { sessions: [] }], ['wait', 30_000], ['state', { sessions: [terminal(1)] }], ['wait', 60_000]),

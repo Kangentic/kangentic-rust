@@ -359,6 +359,8 @@ const WORKTREES: Array<[CleanupWorld, Call[]]> = [
   [given({ head }), [away({ worktree_path: null }), away({ worktree_path: '' }), away({}, undefined, '')]],
   [given({ head }, {}, { open: { id: null, path: null } }), [away({}, undefined, null)]],
   ...['ours', 'not-ours', throws('The host does not answer')].map((ownership): [CleanupWorld, Call[]] => [given({ head, 'on-host': true, ownership, 'move-aside': true }), [away(), look]]),
+  // Nothing is checked out by name, so the card keeps the name it has.
+  [given({ head: { branch: null, sha: 'c0ffee' }, 'move-aside': true }), [away(), look]],
 ];
 
 const retry = (options: object = {}, taskId = TASK, path: string | null = '/app'): Call => ['retry', path, taskId, { caller: 'done_retry_recheck', ...options }];
@@ -416,6 +418,8 @@ const DELETED: Array<[CleanupWorld, Call[]]> = [
   [given({ head }), [remove(TASK, false), look, remove(TASK, null, null, null), look]],
   [given({ 'asked-ids': ['gone'] }), [remove('gone'), remove('gone', false), look]],
   [given({ 'end-design-agent': throws('It will not end') }), [remove(), look]],
+  // The folder is held, and stays. The card goes all the same.
+  ...[false, throws('The folder is held')].map((answer): [CleanupWorld, Call[]] => [given({ head, 'remove-worktree': answer }), [remove(), look]]),
   [given({ head, 'lock-task': after(10) }), [remove(), ['sql', 'DELETE FROM tasks'], ['tick', 10], look]],
   [given({ head, 'lock-task': after(10) }), [remove(), ['close'], ['tick', 10]]],
   [given({ head }), [['sql', "CREATE TRIGGER stay BEFORE DELETE ON tasks BEGIN SELECT RAISE(ABORT, 'The rows are kept'); END"], remove(), look]],

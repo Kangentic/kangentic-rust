@@ -7,7 +7,14 @@ use super::load;
 
 #[test]
 fn period_cutoff() {
-    for zone in ["utc", "new-york", "kolkata", "lord-howe", "santiago"] {
+    for zone in [
+        "utc",
+        "new-york",
+        "kolkata",
+        "lord-howe",
+        "santiago",
+        "kathmandu",
+    ] {
         for case in load(&format!("period-cutoff-{zone}")) {
             let time_zone = TimeZone::get(&case.argument::<String>(0)).unwrap();
             case.assert_returns(&compute_period_cutoff(

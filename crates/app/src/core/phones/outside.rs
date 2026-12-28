@@ -172,13 +172,18 @@ impl PhonesOutside {
     }
 
     fn pushes(&self) -> Arc<dyn ExpoPost> {
-        match std::env::var(PUSHES_OF_A_TEST) {
-            Ok(address) if is_this_computer(&address) => Arc::new(PushesOfATest {
-                http: Arc::clone(&self.http),
-                address,
-            }),
-            _ => Arc::new(ExpoPostOff),
-        }
+        pushes_to(&self.http, std::env::var(PUSHES_OF_A_TEST).ok())
+    }
+}
+
+/// Where the push messages go: to an address of this computer, or nowhere.
+fn pushes_to(http: &Arc<dyn Http>, address: Option<String>) -> Arc<dyn ExpoPost> {
+    match address {
+        Some(address) if is_this_computer(&address) => Arc::new(PushesOfATest {
+            http: Arc::clone(http),
+            address,
+        }),
+        _ => Arc::new(ExpoPostOff),
     }
 }
 
@@ -304,7 +309,56 @@ impl ProjectHosts for UploadHosts {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Mutex;
+
+    use async_trait::async_trait;
+    use kangentic_boards_shared::error::NetworkFailure;
+    use kangentic_boards_shared::outside::HttpResponse;
+
     use super::*;
+
+    /// A network that keeps the addresses it was asked for, and answers as the push service does.
+    #[derive(Default)]
+    struct Asked(Mutex<Vec<String>>);
+
+    #[async_trait]
+    impl Http for Asked {
+        async fn send(&self, request: HttpRequest) -> Result<HttpResponse, NetworkFailure> {
+            self.0.lock().unwrap().push(request.url);
+            Ok(HttpResponse::whole(200, Vec::new(), "{}"))
+        }
+    }
+
+    #[tokio::test]
+    async fn a_push_message_asks_nothing_of_the_network_without_an_address_of_this_computer() {
+        let asked = Arc::new(Asked::default());
+        let http: Arc<dyn Http> = asked.clone();
+        let post = |address: Option<&str>| {
+            pushes_to(&http, address.map(str::to_owned)).post(ExpoRequest {
+                url: "https://exp.host/--/api/v2/push/send",
+                method: "POST",
+                headers: [
+                    ("content-type", "application/json"),
+                    ("accept", "application/json"),
+                ],
+                body: "{}".to_owned(),
+            })
+        };
+        for address in [
+            None,
+            Some(""),
+            Some("https://exp.host/--/api/v2/push/send"),
+            Some("http://192.168.1.4:4100/push"),
+        ] {
+            // The rest of the app goes on as if it had left.
+            assert_eq!(post(address).await.unwrap().status, 200, "{address:?}");
+        }
+        assert!(asked.0.lock().unwrap().is_empty());
+
+        let here = "http://127.0.0.1:4100/push";
+        post(Some(here)).await.unwrap();
+        assert_eq!(*asked.0.lock().unwrap(), [here]);
+    }
 
     #[test]
     fn a_push_message_leaves_this_computer_for_nobody() {

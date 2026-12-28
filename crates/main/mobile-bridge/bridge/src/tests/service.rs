@@ -509,6 +509,13 @@ impl Stage {
                 let count = PhoneSessions::events(&*self.world).listener_count();
                 self.log.note(json!({ "listeners": count }));
             }
+            // The settings change before the service gets to what the phone said.
+            "goodbye-and-config" => {
+                let phone = self.relay.end(text(0));
+                phone.says(&[], FrameTag::Final);
+                self.background.run();
+                bridge.reconcile(read::<Config>(&values[1]).into());
+            }
             "dispose" => self.dispose(),
             _ => self.on_end(what, values),
         }

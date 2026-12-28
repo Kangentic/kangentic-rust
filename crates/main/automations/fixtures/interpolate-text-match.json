@@ -7,6 +7,7 @@
     {"input":["*Ready*",{"title":"Fix \"quotes\" & $(whoami); `rm`","labels":"a, b\n!c*","url":"https://example.com/a b?c=é&d","empty":"","agentReply":"Done *now*!","emoji":"🚀"}],"output":"*Ready*"},
     {"input":["",{}],"output":""},
     {"input":["{{agentReply}}|{{title}}",{"agentReply":"a\r\nb\r\n\r\nc","title":"d\re\n"}],"output":"{{agentReply}}|d e "},
-    {"input":["a\r\n{{title}}\r\nb",{"title":" \r\n "}],"output":"a\r\n    \r\nb"}
+    {"input":["a\r\n{{title}}\r\nb",{"title":" \r\n "}],"output":"a\r\n    \r\nb"},
+    {"input":["{{title}} {{url}}",{"title":"Use {{url}} in {{title}}","labels":"{{agentReply}}","url":"u","empty":"{{labels}}","agentReply":"It said {{title}}","emoji":""}],"output":"Use {{url}} in {{title}} u"}
   ]
 }

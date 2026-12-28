@@ -197,12 +197,15 @@ impl Timers {
 #[derive(Default)]
 pub(crate) struct ManualClock {
     elapsed: std::cell::Cell<Duration>,
+    /// How far the time of day is ahead of the timers, once somebody set it.
+    ahead_ms: std::cell::Cell<f64>,
 }
 
 #[cfg(test)]
 impl Clock for ManualClock {
     fn now_ms(&self) -> f64 {
-        f64::from(u32::try_from(self.elapsed.get().as_millis()).unwrap())
+        let elapsed = f64::from(u32::try_from(self.elapsed.get().as_millis()).unwrap());
+        elapsed + self.ahead_ms.get()
     }
 
     fn elapsed(&self) -> Duration {
@@ -212,6 +215,11 @@ impl Clock for ManualClock {
 
 #[cfg(test)]
 impl ManualClock {
+    /// Sets the time of day forward or back. No timer runs sooner or later for it.
+    pub(crate) fn jump(&self, milliseconds: f64) {
+        self.ahead_ms.set(self.ahead_ms.get() + milliseconds);
+    }
+
     /// The timers and the clock they run by.
     pub(crate) fn with_timers() -> (Rc<Self>, Rc<Timers>) {
         let clock = Rc::new(Self::default());

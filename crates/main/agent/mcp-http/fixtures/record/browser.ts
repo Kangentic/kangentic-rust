@@ -429,6 +429,12 @@ const CALLS: Case[] = [
   on('drop_files', { replies: FOUND, days: 2, host: { files: { '/home/dev/a.png': 'A', '/home/dev/huge': 'H' }, sizes: { '/home/dev/huge': 62_500_000 } }, files: { [`${CAPTURES}/drop-aaaaaa/0/kept.png`]: 'old', [`${CAPTURES}/other/0/kept.png`]: 'mine' } }, { selector: '.drop', paths: ['/home/dev/a.png', '/home/dev/gone', '/home/dev/huge'] }),
   on('drop_files', { replies: FOUND, host: { files: { '/home/dev/a.png': 'A' } }, files: { [`${CAPTURES}/drop-aaaaaa/0/kept.png`]: 'new' } }, { selector: '.drop', paths: ['/home/dev/a.png'] }),
   on('drop_files', { replies: FOUND, host: { gone: true } }, { selector: '.drop', paths: ['/a', '/b'] }), on('drop_files', { replies: FOUND, host: { down: true } }, { selector: '.drop', paths: ['/a'] }),
+  // Each tool that acts on the page or takes it elsewhere, with its switch off.
+  ...([
+    ['click', { selector: '.save' }], ['type', { selector: 'input', text: 'a' }], ['keypress', { keys: 'Enter' }], ['hover', { selector: '.menu' }], ['drag', { fromSelector: '.a', toSelector: '.b' }],
+    ['scroll', { deltaY: 600 }], ['select_option', { selector: 'select', value: 'nl' }], ['drop_files', { selector: '.drop', paths: ['/a file.png'] }], ['handle_dialog', { accept: true }],
+  ] as [string, Record<string, Json>][]).map(([tool, input]) => on(tool, { replies: FOUND, config: { allowInteraction: false } }, input)),
+  on('history', { history: { back: true }, config: { allowNavigation: false } }, { direction: 'back' }),
   on('history', { history: { back: true } }, { direction: 'back' }), on('history', { history: { forward: true, arrives: false } }, { direction: 'forward' }), on('history', { history: { back: true } }, { direction: 'forward' }), on('history', {}, { direction: 'back' }),
 
   on('throttle', {}, {}), on('throttle', {}, { network: 'slow-4g', cpuSlowdown: 4 }), on('throttle', {}, { latencyMs: 40, downloadKbps: 512, uploadKbps: 33.3 }),

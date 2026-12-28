@@ -376,8 +376,17 @@ async fn an_agent_does_in_the_browser_only_what_the_settings_allow() {
         }
         refused
     };
+    // What an agent is told of the browser when it connects.
+    let told = async || {
+        let hello = json!({ "protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": { "name": "trial", "version": "1" } });
+        let result = agent.asks("initialize", hello).await;
+        let instructions = result["instructions"].as_str().unwrap();
+        assert!(instructions.contains("PROJECT"), "{instructions}");
+        instructions.contains("kangentic_browser_open_pane")
+    };
     let switches = |interaction: bool, navigation: bool, eval: bool| json!({ "enabled": true, "allowInteraction": interaction, "allowNavigation": navigation, "allowEval": eval });
     assert_eq!(refused(json!({})).await, ["eval"]);
+    assert!(told().await);
     assert_eq!(
         refused(switches(true, true, true)).await,
         Vec::<&str>::new()
@@ -391,6 +400,7 @@ async fn an_agent_does_in_the_browser_only_what_the_settings_allow() {
     );
     let (text, _) = agent.call("kangentic_browser_query_dom", json!({})).await;
     assert!(text.contains("not found"), "{text}");
+    assert!(!told().await);
 
     // Only pages of this computer.
     let local =

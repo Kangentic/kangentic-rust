@@ -169,6 +169,8 @@ const stories: Step[][] = [
   [start('s1', ['hook']), wait(31), ['row', 's1', 'quiet'], ['remove', 's1'], wait(400)],
   [start('s1', ['output']), wait(31), ['remove', 's1'], wait(400)], [start('s1', ['output']), wait(31), ['data', 's1', LINE, ['output']], wait(400)],
   [start('s1', ['output']), wait(31), ['captured', 's1', 'hook'], ['captured', 's1', 'index'], wait(400)], [start('s1', ['output']), ['row', 's1', 'x'], ['captured', 's1', 'status_first'], wait(400)],
+  // The scan has ended with nothing when the hook names the id, just before nobody waits for it any more, and after that.
+  ...[299, 310].map((seconds): Step[] => [start('s1', ['hook', 'poll']), wait(seconds), ['row', 's1', 'x'], ['captured', 's1', 'hook'], wait(20), ['remove', 's1']]),
   [start('s1', null), wait(31)], [start('s1', []), wait(31)], [start('s1', ['output', 'known']), wait(31)], [start('s1', ['output']), ['clear', 's1'], ['clear', 's1'], wait(31)],
   [start('s1', ['output']), ['gone', 's1'], wait(31)], [start('s1', ['output']), ['reported', 's1'], wait(31), ['remove', 's1']],
   [start('s1', ['output']), wait(31), start('s1', ['output']), wait(268), wait(2), wait(400)], [start('s1', ['output']), wait(31), start('s1', null), wait(400)],

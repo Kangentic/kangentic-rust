@@ -490,6 +490,10 @@ const BRANCHES: Array<[GitWorld, Call[]]> = [
   [given({ sessions: [works('other-task-long-id')] }, {}, { open: { id: 'nowhere', path: '/x' } }), [checkout(custom)]],
   [given({ sessions: [works('terminal', { transient: true })] }), [checkout(custom)]],
   [given({ sessions: [works(TASK)] }), [checkout(custom)]],
+  // Two tasks switch at once. The agent of the first runs by the time the second gets its turn.
+  [given({ lock: { $each: [null, after(100)] } }), [checkout(custom, { heard: true }), checkout({ id: 'other-task-long-id', base_branch: 'release' }, { heard: true }), now('sessions', [works(TASK)]), ['tick', 100]]],
+  // Neither has an agent yet, so both switch.
+  [given({ lock: { $each: [null, after(100)] } }), [checkout(custom), checkout({ id: 'other-task-long-id', base_branch: 'release' }), ['tick', 100]]],
 ];
 
 const occupant = (directory: string, excluded: string | null = null): Call => ['occupant', directory, excluded];

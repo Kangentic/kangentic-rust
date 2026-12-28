@@ -3,8 +3,11 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use kangentic_agent_antigravity::antigravity::answer::{answer_args, user_message};
+use kangentic_agent_antigravity::antigravity::answer::{
+    answer_args, remove_conversation, user_message,
+};
 use kangentic_agent_antigravity::antigravity::capabilities::HelpFeatures;
+use kangentic_agent_antigravity::antigravity::data_paths::AntigravityData;
 use kangentic_agent_antigravity::antigravity::{AntigravityAdapter, OpenAnswerError};
 use kangentic_agent_antigravity::spawn::AnswerOptions;
 use kangentic_agent_common::Platform;
@@ -13,12 +16,16 @@ use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_launch::conversation::TranscriptPageRead;
 use kangentic_shared_types::SessionIdLoginEvidence;
 use serde_json::{Value, json};
+use tracing::field::{Field, Visit};
+use tracing::span::{Attributes, Id, Record};
+use tracing::{Event, Metadata, Subscriber};
 
 use crate::bench::{Bench, Run, Runs, failed, printed, variables};
 use crate::fake_disk::FakeDisk;
 use crate::support::first_page;
 
 const ID: &str = "edb1c8c1-50ba-4f3f-87eb-412d0e9d47c3";
+const OTHER: &str = "11111111-2222-4333-8444-555555555555";
 const HELP: &str = include_str!("../../../../../../../tests/fixtures/antigravity-help-1.6.3.txt");
 
 struct Agy {
@@ -426,6 +433,76 @@ async fn keeps_a_session_for_answers() {
     assert!(agy.has_removed_the_conversation().await);
 }
 
+/// A session that was opened ahead and never asked has a conversation in the user's list too.
+#[tokio::test(start_paused = true)]
+async fn removes_the_conversation_of_a_session_nobody_asked() {
+    let agy = agy(Platform::Linux);
+    agy.saves_a_conversation();
+    let session = agy
+        .adapter
+        .open_answer_session("/usr/bin/agy", "/answers", None, None)
+        .unwrap();
+    let run = agy.runs.next().await;
+    run.prints(&event("init", json!({ "cwd": "/answers" })));
+    // The held time only moves on once the line was read.
+    tokio::time::sleep(Duration::from_millis(1)).await;
+    assert!(agy.disk.files().contains_key(&agy.conversation_file()));
+    session.dispose();
+    assert!(agy.has_removed_the_conversation().await);
+    assert_eq!(run.written(), "");
+}
+
+/// The files agy keeps of one conversation.
+fn files_of(id: &str) -> [String; 4] {
+    let data = "/home/dev/.gemini/antigravity-cli";
+    [
+        format!("{data}/annotations/{id}.pbtxt"),
+        format!("{data}/brain/{id}/.system_generated/logs/transcript.jsonl"),
+        format!("{data}/conversations/{id}.db"),
+        format!("{data}/presence/{id}.lock"),
+    ]
+}
+
+/// Two conversations of the user's list, and where agy keeps them.
+fn with_two_conversations() -> (FakeDisk, AntigravityData) {
+    let disk = FakeDisk::default();
+    for file in [ID, OTHER].iter().flat_map(|id| files_of(id)) {
+        disk.put(&file, "");
+    }
+    let data = AntigravityData::new(Platform::Linux, "/home/dev", None);
+    (disk, data)
+}
+
+#[test]
+fn removes_no_conversation_but_its_own() {
+    let (disk, data) = with_two_conversations();
+    remove_conversation(&disk, &data, ID);
+    let left: Vec<String> = disk.files().into_keys().collect();
+    assert_eq!(left, files_of(OTHER));
+}
+
+/// The id is read from what agy prints and becomes part of the path of a folder that is removed with all in it.
+#[test]
+fn removes_nothing_for_an_id_that_is_no_id() {
+    let (disk, data) = with_two_conversations();
+    let before = disk.files();
+    let one_short = &ID[1..];
+    let with_a_folder = format!("{ID}/..");
+    for id in [
+        "",
+        ".",
+        "..",
+        "../..",
+        "../../..",
+        one_short,
+        &with_a_folder,
+    ] {
+        remove_conversation(&disk, &data, id);
+        assert_eq!(disk.count("remove"), 0, "{id}");
+        assert_eq!(disk.files(), before, "{id}");
+    }
+}
+
 #[tokio::test]
 async fn opens_no_session_in_a_distro_that_was_not_read() {
     let agy = agy(Platform::Windows);
@@ -529,6 +606,64 @@ async fn asks_whether_someone_is_signed_in() {
     let distro = serde_json::from_value(json!({ "kind": "wsl", "distro": "Ubuntu" })).unwrap();
     let elsewhere = adapter.login_evidence(Some("/agy"), Some(&distro)).await;
     assert_eq!(elsewhere, SessionIdLoginEvidence::Unknown);
+}
+
+/// Keeps every word of every line of the log.
+#[derive(Clone, Default)]
+struct Log(Arc<Mutex<Vec<String>>>);
+
+impl Visit for Log {
+    fn record_debug(&mut self, _field: &Field, value: &dyn std::fmt::Debug) {
+        self.0.lock().unwrap().push(format!("{value:?}"));
+    }
+}
+
+impl Subscriber for Log {
+    fn enabled(&self, _metadata: &Metadata<'_>) -> bool {
+        true
+    }
+
+    fn new_span(&self, _span: &Attributes<'_>) -> Id {
+        Id::from_u64(1)
+    }
+
+    fn record(&self, _span: &Id, _values: &Record<'_>) {}
+
+    fn record_follows_from(&self, _span: &Id, _follows: &Id) {}
+
+    fn event(&self, event: &Event<'_>) {
+        event.record(&mut self.clone());
+    }
+
+    fn enter(&self, _span: &Id) {}
+
+    fn exit(&self, _span: &Id) {}
+}
+
+/// agy prints the account's address when someone is signed in, and also beside an error.
+#[tokio::test]
+async fn logs_nothing_of_who_is_signed_in() {
+    let log = Log::default();
+    let _listens = tracing::subscriber::set_default(log.clone());
+    let bench = Bench::new(Platform::Linux, Environment::new());
+    let adapter = AntigravityAdapter::new(bench.services);
+    let features = HelpFeatures {
+        login_command: true,
+        ..HelpFeatures::default()
+    };
+    adapter.capabilities().note_help_features("/agy", features);
+    for answer in [
+        printed("dev@example.com"),
+        Err(failed(1, "dev@example.com", "dev@example.com: offline")),
+    ] {
+        bench.programs.answer(answer);
+        adapter.login_evidence(Some("/agy"), None).await;
+    }
+    assert_eq!(bench.programs.asked().len(), 2);
+    tracing::info!("the log is heard");
+    let heard = log.0.lock().unwrap().join("\n");
+    assert!(heard.contains("the log is heard"));
+    assert!(!heard.contains("dev@example.com"), "{heard}");
 }
 
 #[tokio::test]

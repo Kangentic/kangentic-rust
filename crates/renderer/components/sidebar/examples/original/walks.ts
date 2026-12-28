@@ -176,6 +176,7 @@ const parts: Walk[] = [
   small('profileName', 'new', { ...naming, mode: 'new', value: '' }, [
     { key: 'Enter' }, { type: ' simple ' }, { key: 'Enter' }, { key: 'Mod+s' }, { type: 'COMPLEX' }, { type: ' Third <b>one</b> ' }, { key: 'Enter' }, { key: 'Mod+s' }, { click: 'profile-name-confirm' }, { click: 'profile-name-cancel' },
   ]),
+  small('profileName', 'a taken name in other letters', { ...naming, mode: 'new', value: ' sIMPLE ' }),
   small('profileName', 'a taken name with a tag', { existingNames: ['<b>x</b>'], sourceName: 'Default', mode: 'duplicate', value: '<b>x</b>' }),
   small('profileName', 'duplicate', { ...naming, sourceName: 'Simple', mode: 'duplicate', value: 'Simple copy' }, [{ key: 'Escape' }, { wait: 300 }]),
   small('profileName', 'rename', { ...naming, mode: 'rename', value: 'Other' }),

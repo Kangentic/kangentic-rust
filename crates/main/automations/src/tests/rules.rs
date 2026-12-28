@@ -103,6 +103,7 @@ fn a_row_moves_a_task_to_the_same_column() {
     }
 }
 
+// runs-here: it fills in texts. The Shell it names says how a shell quotes, and starts nothing.
 #[test]
 fn a_rows_fields_are_filled_in() {
     for case in cases("interpolate-config") {

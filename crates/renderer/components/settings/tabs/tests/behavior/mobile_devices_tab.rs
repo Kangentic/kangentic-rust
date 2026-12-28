@@ -704,6 +704,35 @@ fn the_switches_make_a_level_or_custom() {
 }
 
 #[test]
+fn a_lower_level_in_the_dialog_takes_the_permissions_of_the_higher_one() {
+    let mut page = with_phone(json!({}));
+    page.click("mobile-device-edit");
+    page.click("edit-phone-access-view");
+    assert_eq!(text(&page, "edit-phone-count-control"), "0/9");
+    assert!(!page.is_checked("edit-phone-permission-interactive-terminal"));
+    page.click("edit-phone-save");
+    assert_eq!(
+        did(&page),
+        [json!(["mobile.setDeviceCapabilities", [PIXEL, VIEW]])]
+    );
+}
+
+#[test]
+fn a_second_press_of_save_writes_nothing_more() {
+    let mut page = with_phone(json!({}));
+    page.inside(|tabs| tabs.main.answers.borrow_mut().remove("mobile.renameDevice"));
+    page.click("mobile-device-edit");
+    page.type_in("edit-phone-name", "Renamed");
+    page.click("edit-phone-save");
+    assert!(page.get("edit-phone-save").is_disabled());
+    page.press("edit-phone-name", "Enter");
+    assert_eq!(
+        did(&page),
+        [json!(["mobile.renameDevice", [PIXEL, "Renamed"]])]
+    );
+}
+
+#[test]
 fn the_dialog_goes_with_its_phone_and_does_not_come_back() {
     let mut page = with_phone(json!({}));
     page.click("mobile-device-edit");
@@ -742,6 +771,22 @@ fn a_phone_is_revoked_after_a_question() {
     assert_eq!(did(&page), [json!(["mobile.revokeDevice", [PIXEL]])]);
     assert!(!says(&page, question));
     assert!(says(&page, "No devices paired yet."));
+}
+
+#[test]
+fn the_phone_that_was_named_is_revoked_when_the_list_changes_its_order() {
+    let phones = [
+        phone(PIXEL, "Pixel 9", json!({})),
+        phone("ffee", "Old phone", json!({})),
+    ];
+    let mut page = mobile(json!({}), &phones, json!({}));
+    page.click("mobile-device-revoke@1");
+    assert!(says(&page, "Revoke \"Old phone\""));
+    let [first, second] = phones;
+    answer(&page, &[second, first], json!({}));
+    push(&mut page, "mobile.onStateChanged", Value::Null);
+    page.click("text:Revoke");
+    assert_eq!(did(&page), [json!(["mobile.revokeDevice", ["ffee"]])]);
 }
 
 #[test]

@@ -444,7 +444,8 @@ fn use_requests(
     );
 }
 
-fn use_shortcuts(
+/// The keys of a pane.
+pub fn use_shortcuts(
     pane: &Pane,
     overlay: &DrawingOverlay,
     state: &PaneState,

@@ -66,6 +66,28 @@ fn an_event_lands_in_its_file_and_its_reply_on_stdout() {
 
 // runs-here: it starts only this crate's own hook program, which ends with its stdin.
 #[test]
+fn events_of_the_same_moment_are_each_a_whole_line() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let events = folder.path().join("events.jsonl");
+    let path = events.to_string_lossy();
+    std::thread::scope(|scope| {
+        for _ in 0..8 {
+            scope.spawn(|| {
+                let output = run("event-bridge", &[&path, "tool_end"], "{}");
+                assert_eq!(output.status.code(), Some(0));
+            });
+        }
+    });
+    let text = std::fs::read_to_string(&events).expect("the events");
+    let kinds: Vec<Value> = text
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).expect("one event")["type"].clone())
+        .collect();
+    assert_eq!(kinds, vec![json!("tool_end"); 8]);
+}
+
+// runs-here: it starts only this crate's own hook program, which ends with its stdin.
+#[test]
 fn a_status_lands_whole_and_prints_nothing() {
     let folder = tempfile::tempdir().expect("a folder");
     let status = folder.path().join("status.json");

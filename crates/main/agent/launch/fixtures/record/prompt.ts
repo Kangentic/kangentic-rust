@@ -33,10 +33,10 @@ const workflows = [
   { ...workflow, waitsFor: [blocker], blocks: [dependent], ownConversation: ['Testing'], planExitTo: 'Testing' },
 ];
 
-const vars = { title: 'Fix login', description: '', branchName: 'fix  login', twoLines: 'a \n b', dollars: '$& $1 $$', '7': 'seven', spaces: '  x  ' };
+const vars = { title: 'Fix login', description: '', branchName: 'fix  login', twoLines: 'a \n b', dollars: '$& $1 $$', '7': 'seven', spaces: '  x  ', keyword: 'use {{title}} and {{task_xml}}' };
 const templates = [
   '', 'plain', '{{title}}', '{{title}}: {{description}}', '{{unknown}} x', '{{ title }}', '{{title}', '{{{title}}}', '{{title}}{{title}}', 'a  \t b {{description}}  \t c', 'a {{description}} \n b', 'a {{description}} \r\n b', 'a \r b', '  lead {{title}} trail  ', '\n{{description}}\n\n{{title}}\n',
-  '{{branchName}}  {{twoLines}}', '{{dollars}}', '{{7}}', '{{spaces}} ', ' {{spaces}}', '{{description}}', ' {{description}} ', '\uFEFF{{title}}\u0085', 'é {{title}} 🚀', '{{unknown}}{{title}} {{unknown}}', '{{tïtle}}', '{{}}', 'x {{description}}\t\n{{description}} y',
+  '{{branchName}}  {{twoLines}}', '{{dollars}}', '{{7}}', '{{spaces}} ', ' {{spaces}}', '{{description}}', ' {{description}} ', 'a {{keyword}} b', '{{title}} {{keyword}}', '\uFEFF{{title}}\u0085', 'é {{title}} 🚀', '{{unknown}}{{title}} {{unknown}}', '{{tïtle}}', '{{}}', 'x {{description}}\t\n{{description}} y',
   '{{constructor}}', '{{toString}} {{__proto__}} {{hasOwnProperty}}', '{{valueOf}}{{isPrototypeOf}}{{propertyIsEnumerable}}{{toLocaleString}}{{__defineGetter__}}{{__defineSetter__}}{{__lookupGetter__}}{{__lookupSetter__}}',
 ];
 

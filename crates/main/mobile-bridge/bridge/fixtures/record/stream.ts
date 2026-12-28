@@ -172,6 +172,8 @@ const terminalCases: Array<[World, string[], Step[]]> = [
   [world({ desktopSizes: { s1: { cols: 120, rows: 40 } }, colsChange: true }), [TYPES], [resizes(50, 20), KEYS, ['now', { colsChange: false }], resizes(50, 30), RELEASES, KEYS, RELEASES, resizes(60, 20), ['leaves'], KEYS, LISTENERS]],
   [world({ desktopSizes: { s1: { cols: 120, rows: 40 } } }), [TYPES], [resizes(50, 20), emits('exit', 's9', 0), KEYS, emits('exit', 's1', 0), KEYS, LISTENERS]],
   [world(), [TYPES], [resizes(50, 20), RELEASES]],
+  // The desktop chose another size meanwhile, and that one comes back.
+  [world({ desktopSizes: { s1: { cols: 120, rows: 40 } } }), [TYPES], [resizes(50, 20), ['now', { desktopSizes: { s1: { cols: 90, rows: 25 } } }], RELEASES]],
   // Nothing runs in it.
   [world({ writable: [] }), [TYPES], [types({ data: 'x' }), ...(['queued', 'suspended', 'exited'] as const).flatMap((status): Step[] => [now(session('s1', 'a', { status })), types({ data: 'x' }), resizes(50, 20), RELEASES]), KEYS]],
 ];

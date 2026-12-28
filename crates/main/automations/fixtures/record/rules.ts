@@ -49,6 +49,8 @@ const route = (start: string | null, last: string | null, skipped: string[] = []
 const VARIABLES = {
   title: 'Fix "quotes" & $(whoami); `rm`', labels: 'a, b\n!c*', url: 'https://example.com/a b?c=é&d', empty: '', agentReply: 'Done *now*!', emoji: '\u{1f680}',
 };
+/** Values that say the name of another one, or of themselves. */
+const NAMES_OTHERS = { title: 'Use {{url}} in {{title}}', labels: '{{agentReply}}', url: 'u', empty: '{{labels}}', agentReply: 'It said {{title}}', emoji: '' };
 const TEXT = 'A {{title}} {{labels}} {{url}} {{empty}} {{agentReply}} {{emoji}} {{unknown}} {{ title }}';
 const everything: AutomationConfig = {
   url: `https://example.com/{{title}}?u={{url}}`, method: 'POST', body: TEXT, headers: { note: '{{title}}' }, message: TEXT, mode: 'deferred', command: TEXT, script: TEXT,
@@ -126,12 +128,12 @@ export default {
   },
   'interpolate-config': {
     call: (type: AutomationType, config: AutomationConfig, variables: Record<string, string>) => interpolateAutomationConfig(config, AUTOMATION_MANIFEST[type].fields, variables),
-    inputs: (Object.keys(AUTOMATION_MANIFEST) as AutomationType[]).flatMap((type) => [[type, everything, VARIABLES], [type, everything, {}], [type, {}, VARIABLES], [type, { url: '', message: '' }, VARIABLES]]),
+    inputs: (Object.keys(AUTOMATION_MANIFEST) as AutomationType[]).flatMap((type) => [[type, everything, VARIABLES], [type, everything, {}], [type, {}, VARIABLES], [type, { url: '', message: '' }, VARIABLES]]).concat((Object.keys(AUTOMATION_MANIFEST) as AutomationType[]).map((type) => [type, everything, NAMES_OTHERS])),
   },
   'interpolate-text-match': {
     call: interpolateTextMatch,
     inputs: [['Applied {{url}}', VARIABLES], ['{{title}}\n!{{labels}}', VARIABLES], ['{{agentReply}} {{unknown}}', VARIABLES], ['*Ready*', VARIABLES], ['', {}],
-      ['{{agentReply}}|{{title}}', { agentReply: 'a\r\nb\r\n\r\nc', title: 'd\re\n' }], ['a\r\n{{title}}\r\nb', { title: ' \r\n ' }]],
+      ['{{agentReply}}|{{title}}', { agentReply: 'a\r\nb\r\n\r\nc', title: 'd\re\n' }], ['a\r\n{{title}}\r\nb', { title: ' \r\n ' }], ['{{title}} {{url}}', NAMES_OTHERS]],
   },
   'column-message': {
     now, call: writes,

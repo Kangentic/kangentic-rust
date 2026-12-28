@@ -320,7 +320,9 @@ mod tests {
     use super::*;
     use crate::error::PlainError;
     use crate::remote_git::RemoteGitResult;
-    use crate::test_support::{FakeGit, FakeRemote, fake_git, fake_git_on};
+    use crate::test_support::{
+        FakeClock, FakeGit, FakeRemote, Repository, fake_git, fake_git_on, git_in, real_git_at,
+    };
     use kangentic_agent_common::Platform;
     use kangentic_agent_common::process::{ChildEvent, ExitStatus};
     use kangentic_port_fixtures::load;
@@ -579,5 +581,68 @@ mod tests {
         // A folder with no repository goes by its own name.
         remote.answer(refused("fatal: not a git repository"));
         assert_eq!(fake.git.last_all_remotes_fetch_at("/other").await, None);
+    }
+
+    /// The clock starts at 7.
+    fn real_git_at_seven() -> crate::git::Git {
+        let clock = FakeClock::default();
+        clock.set(7);
+        real_git_at(Arc::new(clock))
+    }
+
+    // runs-here: it starts only git, in repositories of its own, one a clone of the other.
+    #[tokio::test]
+    async fn fetches_a_real_branch_and_says_why_it_cannot() {
+        let origin = Repository::new();
+        origin.commit_file("base");
+        let clone = origin.clone_here();
+        let newest = origin.commit_file("newest");
+        let git = real_git_at_seven();
+        let folder = clone.path();
+        let fetch = async |branch: &str| {
+            let options = FetchOptions::default();
+            let fetched = git.fetch_if_stale(&folder, branch, options).await;
+            let reason = match fetched.outcome {
+                FetchIfStaleOutcome::Failed { reason, .. } => Some(reason),
+                _ => None,
+            };
+            (fetched.start_point, reason)
+        };
+        assert_eq!(fetch("main").await, ("origin/main".to_owned(), None));
+        assert_eq!(clone.git(&["rev-parse", "origin/main"]).trim(), newest);
+
+        let gone = Some(FetchFailureReason::BranchMissing);
+        assert_eq!(fetch("größe").await, ("größe".to_owned(), gone));
+        clone.git(&["remote", "set-url", "origin", &clone.at("no such folder")]);
+        git.clear_fetch_cache();
+        let no_remote = Some(FetchFailureReason::NoRemote);
+        assert_eq!(fetch("main").await, ("main".to_owned(), no_remote));
+    }
+
+    // runs-here: it starts only git, in repositories of its own, one a clone of the other.
+    #[tokio::test]
+    async fn refreshes_every_real_remote_for_all_worktrees() {
+        let origin = Repository::new();
+        origin.commit_file("base");
+        origin.git(&["branch", "over"]);
+        let clone = origin.clone_here();
+        clone.git(&["worktree", "add", "-q", "it's a größe", "-b", "task"]);
+        let worktree = clone.at("it's a größe");
+        origin.git(&["branch", "-D", "over"]);
+        let newest = origin.commit_file("newest");
+
+        let git = real_git_at_seven();
+        // One that fails leaves no mark, so the next one asks again.
+        clone.git(&["remote", "rename", "origin", "other"]);
+        clone.git(&["remote", "set-url", "other", &clone.at("no such folder")]);
+        git.fetch_all_remotes_if_stale(&worktree, true).await;
+        assert_eq!(git.last_all_remotes_fetch_at(&clone.path()).await, None);
+
+        clone.git(&["remote", "set-url", "other", &origin.path()]);
+        git.fetch_all_remotes_if_stale(&worktree, true).await;
+        assert_eq!(git.last_all_remotes_fetch_at(&clone.path()).await, Some(7));
+        let here = std::path::Path::new(&worktree);
+        assert_eq!(git_in(here, &["rev-parse", "other/main"]).trim(), newest);
+        assert_eq!(git_in(here, &["branch", "-r", "--list", "other/over"]), "");
     }
 }

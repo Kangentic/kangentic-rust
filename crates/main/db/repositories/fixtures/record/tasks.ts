@@ -145,6 +145,10 @@ export default {
       // Its sessions go first, as every caller sees to. The rest goes with the task.
       ['sql', 'DELETE FROM sessions', "INSERT INTO session_messages_sent (id, task_id, message, status, created_at) VALUES ('held', 'a', 'Hello', 'held', 't')"], ['delete', 'a'],
     ],
+    // What its sessions cost stays in the history, which the totals of a stretch of time read.
+    [
+      ['sql', task('a'), row('usage_history', { id: 'u', session_record_id: 's', recorded_at: 't', session_started_at: 't', total_cost_usd: 1.5 })], ['delete', 'a'],
+    ],
     // Artifacts.
     [
       board, ['applyArtifactChanges', 'gone', { add: [{ url: PAGE }] }], ['applyArtifactChanges', 'a', {}], ['applyArtifactChanges', 'a', { add: [{ url: PAGE, name: 'The page é🚀' }, { url: DRAWING }, { url: SITE, name: 'Site' }, { url: SPACED, name: 'Plan' }], source: 'user' }],

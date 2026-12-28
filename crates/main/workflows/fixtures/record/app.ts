@@ -75,7 +75,7 @@ export interface World {
    * or open when it is left out.
    * `remote` is the folder of a project on a host.
    */
-  projects?: Array<{ id: string; at?: 'closed' | 'shut' | 'gone' | 'unopened'; hidden?: boolean; remote?: { hostId: string; path: string }; path?: string }>;
+  projects?: Array<{ id: string; at?: 'closed' | 'shut' | 'gone' | 'unopened'; hidden?: boolean; remote?: { hostId: string; path: string }; path?: string; noFolder?: boolean }>;
   /** Projects with a database that the app no longer lists. */
   unlisted?: string[];
   rows?: Record<string, string[]>;
@@ -459,7 +459,8 @@ function appOf(world: World, log: unknown[], methods: Methods): App {
     columns: (projectId) => new SwimlaneRepository(db(projectId)).list(),
     session: (sessionId) => found(sessions.find((entry) => entry.id === sessionId), `session ${sessionId}`),
   };
-  for (const entry of [...listed, ...hidden]) fs.mkdirSync(entry.path, { recursive: true });
+  const withoutFolder = new Set((world.projects ?? []).filter((entry) => entry.noFolder).map((entry) => entry.id));
+  for (const entry of [...listed, ...hidden]) if (!withoutFolder.has(entry.id)) fs.mkdirSync(entry.path, { recursive: true });
   for (const folder of world.folders ?? []) fs.mkdirSync(folder, { recursive: true });
   return app;
 }

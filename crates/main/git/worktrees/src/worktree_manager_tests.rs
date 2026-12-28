@@ -255,6 +255,25 @@ async fn a_worktree_whose_folder_went_comes_back_with_its_commits() {
     assert_eq!((second.base_branch, second.fork_point_sha), (None, None));
 }
 
+/// `createWorktree` cuts a branch that is not there from the base, also for a task that had a worktree.
+#[tokio::test]
+async fn a_worktree_whose_branch_went_too_starts_again_from_the_base() {
+    let project = Project::new().await;
+    let first = project.create(&task(5)).await;
+    std::fs::remove_dir_all(&first.worktree_path).unwrap();
+    project.repository.git(&["worktree", "prune"]);
+    project.repository.git(&["branch", "-D", BRANCH]);
+    let base = project.repository.commit_file("second");
+    let mut again = task(5);
+    again.worktree_path = Some(first.worktree_path.clone());
+    again.branch_name = Some(first.branch_name.clone());
+    let second = project.create(&again).await;
+    assert_eq!(second.worktree_path, first.worktree_path);
+    assert_eq!(second.branch_name, BRANCH);
+    assert_eq!(head_of(&second.worktree_path), base);
+    assert_eq!(second.base_branch.as_deref(), Some("main"));
+}
+
 #[tokio::test]
 async fn a_branch_left_behind_counts_as_new_until_it_has_a_commit() {
     let project = Project::new().await;

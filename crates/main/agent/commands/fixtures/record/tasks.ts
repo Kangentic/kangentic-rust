@@ -180,7 +180,9 @@ const descriptions: Array<[string, Options]> = [
 ];
 
 export const tasks = {
-  'tasks-create': scenarios([[{ priorities: SCALE, profiles: PROFILES }, createSteps], [{ disk: DISK }, fileSteps('create_task', { title: 'Files', useWorktree: null })], [{ remote: HOST, host: null }, hostSteps('create_task', { title: 'Files', useWorktree: null })]]),
+  'tasks-create': scenarios([[{ priorities: SCALE, profiles: PROFILES }, createSteps], [{ disk: DISK }, fileSteps('create_task', { title: 'Files', useWorktree: null })], [{ remote: HOST, host: null }, hostSteps('create_task', { title: 'Files', useWorktree: null })],
+    // Only the app knows under which account a link was published.
+    [{}, [create({ artifacts: [{ url: FIGMA, name: 'Flow', accountId: 'acc', account_id: 'acc' }] })]]]),
   'tasks-update': scenarios([
     [{ priorities: SCALE, profiles: PROFILES, rows: { a: describedBy('Old') } }, updateSteps], [{ rows: { a: describedBy('') } }, planSteps], [{ rows: { a: describedBy('one two three') } }, editSteps], [{ rows: { a: describedBy('one two three four') } }, looseEdits], [NOTED, noteSteps],
     [{ rows: { a: [task('t1', 1), task('t2', 2, { artifacts: held(50) })] } }, artifactSteps], [{ disk: DISK, rows: { a: describedBy('') } }, [...fileSteps('update_task', { taskId: 't1' }), ...fileSteps('update_task', { taskId: 't2', title: 'With files' })]], [{ remote: HOST, host: null, rows: { a: describedBy('') } }, hostSteps('update_task', { taskId: 't1' })],
@@ -190,6 +192,8 @@ export const tasks = {
   'tasks-move': scenarios([[{ rows: { a: BOARD } }, within], [{ rows: { a: BOARD } }, across], [{ ...OWN, rows: { a: BOARD } }, own], [STALE, stale], [LIMITED, limited], [{ rows: { a: BOARD } }, [19_999, 19_998].map((units) => move({ column: 'Testing', message: long(units) + '\u{1F600}' }))], [{ rows: { a: BOARD } }, guard]]),
   'tasks-reorder': scenarios([[{ rows: { a: [...BOARD, ...MANY] } }, reorderSteps]]),
   'tasks-delete': scenarios([[DELETED, deleteSteps], [DELETED, [['remove_attachment', {}], detach(''), detach('nope'), detach('f1'), detach('f3'), detach('g1'), detach('f1'), detach(5), detach(0), detach(null)]]]),
-  'tasks-to-project': scenarios([[RELOCATED, relocateSteps], [{ rows: { a: [task('t1', 1)], b: [`UPDATE swimlanes SET name = 'Later' WHERE id = '${B_EXECUTING}'`] } }, [relocate({ taskId: 't1', column: 'later' })]]]),
+  'tasks-to-project': scenarios([[RELOCATED, relocateSteps], [{ rows: { a: [task('t1', 1)], b: [`UPDATE swimlanes SET name = 'Later' WHERE id = '${B_EXECUTING}'`] } }, [relocate({ taskId: 't1', column: 'later' })]],
+    // The other project takes no task.
+    [{ rows: { a: [task('t1', 1)], b: ["CREATE TRIGGER takes_none BEFORE INSERT ON tasks BEGIN SELECT RAISE(ABORT, 'The disk is full.'); END"] } }, [relocate({ taskId: 't1' })]]]),
   'updated-description': { call: computeUpdatedDescription, inputs: descriptions },
 };

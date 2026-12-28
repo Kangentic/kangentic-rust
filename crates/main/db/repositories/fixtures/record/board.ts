@@ -162,6 +162,11 @@ export default {
       ['createFromTask', 'Plain', 'D'], ['createFromTask', 'Linked', 'D', 3, ['a'], { externalId: '7', externalSource: 'github_issues', externalUrl: github(7).url, externalRepository: 'dev/repo' }],
       ['createFromTask', 'Given', 'D', 0, [], { externalId: null, externalSource: null, externalUrl: null }, [github(1)]], ['createFromTask', 'None', 'D', 0, [], { externalId: '7', externalSource: 'github_issues', externalUrl: github(7).url }, []],
     ],
+    // Many at once, whose places have gaps and are not in the order of the rows.
+    [
+      ['sql', ...Array.from({ length: 300 }, (_, index) => backlogItem(`m-${index}`, ((index * 7) % 300) * 2))],
+      ['bulkDelete', Array.from({ length: 290 }, (_, index) => `m-${index}`)], ['list'],
+    ],
   ]),
 
   automations: projectCalls(automations, [
@@ -202,6 +207,11 @@ export default {
       ['sql', automationRow('a-1', { type: 'move_to_column', config_json: '{"more":1,"targetColumn":" code REVIEW "}' }), automationRow('a-2', { type: 'move_to_column', config_json: 'broken' }), automationRow('a-3', { type: 'move_to_column' }),
         automationRow('a-4', { type: 'move_to_column', config_json: '{"targetColumn":5}' }), automationRow('a-5', { config_json: '{"targetColumn":"Code Review"}' }), automationRow('a-6', { type: 'move_to_column', config_json: '{"targetColumn":"Tests"}' })],
       ['renameColumn', 'Code Review', 'Revue "é🚀"'], ['renameColumn', '5', 'Five'], ['renameColumn', 'gone', 'x'],
+    ],
+    // Two rows take each other's name in one save.
+    [
+      ['replaceForColumn', PLANNING, [automation('Left', { id: 'l' }), automation('Right', { id: 'r' })]], ['at', '2026-12-24T00:00:00.000Z'],
+      ['replaceForColumn', PLANNING, [automation('Right', { id: 'l' }), automation('Left', { id: 'r' })]], ['listForColumn', PLANNING],
     ],
   ]),
   'column-name-key': { call: columnNameKey, inputs: [[' Code REVIEW\n'], ['\ufeffÉ\u00a0'], ['']] },

@@ -84,6 +84,10 @@ const saving = scenarios([
     save({ tasks: [{ key: ' one ', wait: [' code review ', 'MERGE', 'other'] }, { key: 'gone', wait: ['x'] }] }), save({ tasks: [{ key: 'one' }, { key: 'one', wait: ['Merge'] }] }), save({}, failed('read')), save({}, refused('read')),
     ...failing('save_workflow', { tasks: [] }, 'check-models', 'create'), ...failing('save_workflow', { tasks: [], workflow: 'w1' }, 'check-models', 'save'),
   ]],
+  // The colors of a plan that is refused are not kept.
+  [{ ...BOARD, flow: { create: { revision: 1, draft: draft('one') }, tasks: {} } }, [
+    ...[refused('create'), failed('check-models'), { flowFails: {} }].map((world) => entry({ labels: [{ name: 'z', color: '#111111' }] }, world)),
+  ]],
 ]);
 
 const reset = (number: number) => ({ taskId: `t${number}`, displayId: number, projectId: 'a' });

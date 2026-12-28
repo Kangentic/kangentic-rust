@@ -568,6 +568,36 @@ async fn reads_paths_git_quotes() {
     assert_eq!(sides, ("alpha\n".to_owned(), "alpha\nbeta\n".to_owned()));
 }
 
+/// A branch that was made on another branch shows its own work, as long as git knows where it was made.
+// runs-here: it starts only git, in a repository of its own.
+#[tokio::test]
+async fn shows_a_branch_from_where_it_was_made() {
+    let mut checkout = Checkout::new();
+    let repository = &checkout.repository;
+    repository.commit_file("base");
+    repository.git(&["checkout", "-q", "-b", "develop"]);
+    repository.commit_file("theirs");
+    repository.git(&["checkout", "-q", "-b", "größe/日本"]);
+    repository.write("it's a größe.txt", b"mine\n");
+    repository.git(&["add", "-A"]);
+    let mine = "A it's a größe.txt +1 -0".to_owned();
+    for scope in ["branch", "staged"] {
+        let (files, _) = checkout.list(json!({ "scope": scope })).await;
+        assert_eq!(files, std::slice::from_ref(&mine), "{scope}");
+    }
+
+    // With no branch git cannot tell, and all since `main` counts.
+    checkout.repository.git(&["checkout", "-q", "--detach"]);
+    let git = real_git_at(Arc::clone(&checkout.clock));
+    checkout.service = DiffService::new(git, checkout.repository.path());
+    let (files, _) = checkout.list(json!({ "scope": "branch" })).await;
+    assert_eq!(files, [mine, "A theirs.txt +1 -0".to_owned()]);
+
+    // A commit that is gone is a failure, and not a commit with no files.
+    let lost = checkout.input(json!({ "commitOid": "1".repeat(40) }));
+    assert!(checkout.service.get_diff_files(&lost).await.is_err());
+}
+
 // runs-here: it starts only git, in a repository of its own.
 #[tokio::test]
 async fn reads_a_range_from_its_commits_and_not_from_the_disk() {

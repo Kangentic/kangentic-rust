@@ -208,6 +208,8 @@ const PICKS: Array<[World, Call[]]> = [
   [given([card(), recordOf()], { sessions: [running('s', 't', { status: 'exited' })] }), [pick({ model: 'haiku' }), LINE]],
   [given([card(), recordOf({ status: 'queued' })], { sessions: [running('s', 't', { status: 'queued' })] }), [pick({ model: 'haiku' }), RECORDS, now('rebuild', true), pick({ effort: 'low' }), RECORDS]],
   [given([card(), sessionRow('s', 't')]), [pick({ model: 'haiku' })]],
+  // It has no conversation yet.
+  [given([card(), recordOf({ agent_session_id: null })]), [pick({ model: 'haiku' }), LINE, RECORDS]],
   // It does not come back, and two at once.
   [given([card(), recordOf()], { resume: { $throws: 'No such agent' }, 'board-changed': { $throws: 'A listener failed' } }), [pick({ model: 'haiku' }, 'p', { id: 1, gone: true }), LINE, RECORDS]],
   [given([card(), recordOf()], { suspend: after(10, null), resume: after(10, { session: 's' }) }), [pick({ model: 'haiku' }), pick({ effort: 'high' }), LINE, ['tick', 10], LINE, ['tick', 10], LINE]],
@@ -258,6 +260,8 @@ const EDITS: Array<[World, Call[]]> = [
   [given([card({ model_override: 'opus' }), recordOf(), card({ session_id: null }, 'free'), card({ session_id: 'nobody' }, 'lost'), card({ session_id: 'k', agent: 'keeps' }, 'kept'), recordOf({}, 'k', 'kept'), card({ session_id: 'n', agent: null }, 'plain'), card({ session_id: 'w' }, 'waits'), recordOf({ status: 'queued' }, 'w', 'waits'), card({ session_id: 'z' }, 'paused')], {
     sessions: [running(), running('k', 'kept'), running('n', 'plain'), running('w', 'waits', { status: 'queued' }), running('z', 'paused', { status: 'suspended' })], rebuild: true, suspend: after(10, null),
   }), [edit(model('opus'), model('haiku')), ['tick', 10], RECORDS]],
+  // Another edit leaves a session alone that runs with another model.
+  [given([card(), recordOf({ applied_model: 'haiku' })]), [edit({ ...model('opus'), permission_mode: 'default' }, { ...model('opus'), permission_mode: 'plan' }), TASKS]],
   // It moved, or has another session, before its turn came. Two edits are one restart after the other.
   ...[
     { resume: { session: 's' } }, {},

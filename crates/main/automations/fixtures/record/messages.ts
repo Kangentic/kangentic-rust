@@ -35,6 +35,7 @@ export interface GivenSession {
   bracketed?: boolean;
   agent?: string;
   folder?: string;
+  /** `unknown`: nothing was heard of it yet. */
   activity?: string;
   background?: boolean;
 }
@@ -80,7 +81,7 @@ export function terminal(world: World, log: Log) {
     getSessionCommandCwd: (id: string) => sessions[id]?.folder,
     pasteQueuesMidTurn: (id: string) => sessions[id]?.queues === true,
     bracketedPasteMode: (id: string) => sessions[id]?.bracketed ?? null,
-    getActivityCache: () => Object.fromEntries(Object.entries(sessions).map(([id, given]) => [id, given.activity ?? 'idle'])),
+    getActivityCache: () => Object.fromEntries(Object.entries(sessions).filter(([, given]) => given.activity !== 'unknown').map(([id, given]) => [id, given.activity ?? 'idle'])),
     isTurnHeldByBackgroundWork: (id: string) => sessions[id]?.background === true,
     awaitAgentLaunched: (id: string, timeoutMs: number, signal: AbortSignal) => wait('launched', [id, timeoutMs], signal),
     awaitAgentReady: (id: string) => wait('ready', [id]),
@@ -341,6 +342,8 @@ const heldMessages: Array<[World, Call[]]> = [
   [{ sessions: live }, [['recap', 'session', 'expired'], ['hand-over', 'session'], HOLD('One'), ['tick', 1_500], HOLD('Two'), ['tick', 1_500], ['rows']]],
   // The variables of a saved prompt cannot be read.
   [{}, [HOLD('Fix {{title}}', { template: true }), HOLD('And {{title}}'), ['settings-break'], ['claim'], ['rows']]],
+  // Thirty wait, more than a command takes, so the agent is told of all of them once its terminal is there.
+  [{ sessions: { session: { writable: false } } }, [...Array.from({ length: 30 }, (_none, index) => HOLD(`Message ${index + 1}: ${'look '.repeat(80)}`)), ['claim'], ['remainder', 'Go', 0, true, false, false], ['keys-done', 0, 'confirmed'], ['claim'], ['rows']]],
 ];
 
 const targets: Array<[World, Call[]]> = [
@@ -407,6 +410,8 @@ const deliveries: Array<[World, Call[]]> = [
   [SESSION, [['send', 'a\nb', 'deferred', false], ...Array.from({ length: 121 }, (): Call[] => [['tick', 1_000], ['output', 'session']]).flat(), ['tick', 1_500]]],
   // The length counts UTF-16 units.
   [SESSION, [['wait', '\u{1f600}'.repeat(500), 'immediate'], ['keys-done', 0, 'confirmed'], ['wait', '\u{1f600}'.repeat(501), 'immediate']]],
+  // A command with the paths of files is typed. A path at the start is no command.
+  [SESSION, [['wait', '/code-review C:/a.png\n/tmp/b.png', 'immediate'], ['keys-done', 0, 'confirmed'], ['wait', '/tmp/b.png\nC:/a.png', 'immediate']]],
 ];
 
 const ID = '00000000-0000-4000-8000-0000000000aa';
@@ -463,7 +468,7 @@ export default {
   'turn-end-passes': { ...scenarios(app, turnPasses), platform: 'linux' },
   'opening-message': {
     call: (lead: string | null, text: string | null) => { const { prompt, heldAfterTurn } = held.composeOpeningMessage(lead ?? undefined, text ?? undefined); return [prompt ?? null, heldAfterTurn]; },
-    inputs: [[null, null], ['  ', null], ['Go', ''], [null, 'Held'], [' \n', 'Held'], ['Go', 'Held'], [' /go now', 'Held'], ['/go', null], ['/ go', 'Held'], ['', '']],
+    inputs: [[null, null], ['  ', null], ['Go', ''], [null, 'Held'], [' \n', 'Held'], ['Go', 'Held'], [' /go now', 'Held'], ['/go', null], ['/ go', 'Held'], ['', ''], ['/code-review C:/a.png\n/tmp/b.png', 'Held'], ['/tmp/b.png', 'Held']],
   },
   'comment-payload': {
     call: buildChangesCommentPayload,

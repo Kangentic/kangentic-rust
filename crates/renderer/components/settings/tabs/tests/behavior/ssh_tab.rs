@@ -391,6 +391,20 @@ fn a_new_key_is_trusted_only_when_the_user_says_so() {
 }
 
 #[test]
+fn a_new_key_is_trusted_once_however_often_it_is_confirmed() {
+    let mut page = ssh(&[changed_key()], json!({}));
+    hold(&page, "ssh.trustNewKey");
+    page.click("ssh-host-trust-new-key");
+    did(&page);
+    page.click("ssh-trust-new-key-confirm");
+    assert!(page.get("ssh-trust-new-key-confirm").is_disabled());
+    page.click("ssh-trust-new-key-confirm");
+    assert_eq!(did(&page), [json!(["ssh.trustNewKey", ["h1", NEW_KEY]])]);
+    release(&mut page, "ssh.trustNewKey", host(json!({})));
+    assert!(!is_there(&page, "ssh-trust-new-key"));
+}
+
+#[test]
 fn a_new_key_that_cannot_be_read_opens_no_dialog() {
     let refused = json!({ "ssh.probeChangedKey": { "error": "ssh-keyscan: connection refused" } });
     let mut page = ssh(&[changed_key()], refused);

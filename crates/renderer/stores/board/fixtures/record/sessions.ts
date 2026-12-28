@@ -270,6 +270,19 @@ const written: Scenario[] = [
     ],
   },
   {
+    // The original keeps the one that comes late.
+    about: 'a Command Terminal that starts while its project is deleted',
+    sessions: everySession,
+    steps: [
+      { do: 'spawnTransientSession', with: ['slot-3'] },
+      { do: 'killTransientSessionForProject', with: ['project-1'] },
+      { answer: 'sessions.killTransient' },
+      { answer: 'sessions.killTransient' },
+      { project: null },
+      { answer: 'sessions.spawnTransient', value: spawned },
+    ],
+  },
+  {
     about: 'the branch changes while it is read',
     sessions: everySession,
     steps: [

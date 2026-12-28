@@ -366,4 +366,20 @@ mod tests {
             assert_eq!(graph.merge_base_hash.as_ref(), Some(&fork));
         }
     }
+
+    // runs-here: it starts only git, in a repository of its own.
+    #[tokio::test]
+    async fn keeps_letters_of_any_alphabet() {
+        let repository = Repository::new();
+        repository.git(&["config", "user.name", "Zoë 山田"]);
+        repository.commit_file("it's größer 日本");
+        let graph = real_git()
+            .get_commit_graph(&input(&repository.path()))
+            .await;
+        let commit = &graph.commits[0];
+        assert_eq!(
+            (commit.author_name.as_str(), commit.subject.as_str()),
+            ("Zoë 山田", "it's größer 日本")
+        );
+    }
 }

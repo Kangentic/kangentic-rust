@@ -5,6 +5,8 @@
     {"input":[false,"x",true,"high"],"output":["/effort high"]},
     {"input":[true,"a:b/c@d+e-f.g",true,"high"],"output":["/model a:b/c@d+e-f.g","/effort high"]},
     {"input":[true,"a b",true,"x;y"],"output":[]},
+    {"input":[true,"grok-4.6\n/quit",true,"high\r/quit"],"output":[]},
+    {"input":[true,"grok-4.6\n",true,"high\n"],"output":[]},
     {"input":[false,null],"output":[]},
     {"input":[true,null],"output":[]},
     {"input":[true,""],"output":[]},

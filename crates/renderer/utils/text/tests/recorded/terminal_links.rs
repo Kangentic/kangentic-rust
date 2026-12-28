@@ -614,7 +614,15 @@ fn puts_the_links_of_a_terminal_together() {
             targets,
             gesture: Some(gesture),
         };
-        for uri in ["https://example.com/x", "file:///etc/hosts", "nothing"] {
+        for uri in [
+            "https://example.com/x",
+            "file:///etc/hosts",
+            "nothing",
+            "javascript:alert(1)",
+            "vscode://file/etc/hosts",
+            "https://",
+            "",
+        ] {
             clicks.iter().for_each(|click| handler.activate(click, uri));
         }
         let range = CellRange {

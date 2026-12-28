@@ -180,6 +180,8 @@ const readiness: Story[] = [
   { agent: hooks, steps: [call('setMaxConcurrent', 1), spawn(ONE), other(TWO, { hiddenUntilAdopted: true, inputInAlternateScreen: true }), look(ONE, TWO)] },
   // A hidden one that is up answers when the time is over.
   { agent: hooks, steps: [spawn(ONE, { hiddenUntilAdopted: true }), call('awaitAgentReady', ONE, 5_000), upAndRunning(ONE), wait(4_000), look(), wait(2_000), look()] },
+  // The app ends before its task took the hidden one, just after its start and when it is no longer young.
+  ...[0, 13_000].map((after): Story => ({ agent: hooks, steps: [spawn(ONE, { hiddenUntilAdopted: true }), upAndRunning(ONE), wait(after), ['quit'], call('killAll', { allowGrace: true }), look(), wait(2_000), exit(ONE, 1), look()] })),
 ];
 
 /** Whether a launch worked, and what is told of one that did not. */
@@ -225,6 +227,8 @@ const launches: Story[] = [
   ...['kill', 'suspend'].map((end): Story => ({ agent: hooks, steps: [spawn(ONE), host(seen(ONE)), wait(40_000), host(line(ONE)), upAndRunning(ONE), other(TWO), host(seen(TWO)), wait(20_000), call(end, TWO, {}), wait(200), exit(TWO, 2, 0, 1), wait(5_000), look(ONE, TWO)] })),
   // Its hooks need node, which this computer has.
   ...[1_000, 300_000].map((after): Story => ({ agent: { ...hooks, hooksRunNode: true }, files: { '/usr/bin/node': '' }, steps: [spawn(ONE), host(seen(ONE), line(ONE)), wait(after), exit(ONE, 1, 1), wait(5_000), look()] })),
+  // Nobody is signed in, which another try does not change.
+  { agent: { ...hooks, setup: { failure: 'login_required', line: 'Log in' } }, answers: { getRawScrollback: [{ value: 'Log in' }] }, steps: [spawn(ONE, { reportsAgentStart: true }), host(seen(ONE), line(ONE)), wait(100), exit(ONE, 1, 1), wait(10), call('launchOutputClass', ONE), call('mayRetryLaunch', ONE), look()] },
 ];
 
 /** Focus, mounted panes, the grid a terminal rests at, and repaints. */
@@ -464,7 +468,7 @@ const starts: Story[] = [
   // The next session of a task takes the grid of one that was paused, and not of one that ended.
   ...[[exit(ONE, 1)], [call('suspend', ONE, {}), wait(3_000), exit(ONE, 1)], [call('kill', ONE), wait(3_000), exit(ONE, 1)]].map((end): Story => ({ agent: hooks, steps: [spawn(ONE), upAndRunning(ONE), call('resize', ONE, 100, 40), ...end, spawn(TWO), look(ONE, TWO)] })),
   // Grids nobody can read.
-  ...[{ cols: 1, rows: 40 }, { cols: 100, rows: 2 }, { cols: 2, rows: 40 }].map((restoredGrid): Story => ({ agent: hooks, steps: [spawn(ONE, { restoredGrid }), look()] })),
+  ...[{ cols: 1, rows: 40 }, { cols: 100, rows: 2 }, { cols: 2, rows: 40 }, { cols: 100, rows: 19 }, { cols: 100, rows: 20 }].map((restoredGrid): Story => ({ agent: hooks, steps: [spawn(ONE, { restoredGrid }), look()] })),
   // A Design agent whose shell ended by itself, which nobody has told of yet.
   { agent: { activity: 'hooks' }, steps: [spawn(ONE, DESIGN), host(seen(ONE), line(ONE)), wait(100), exit(ONE, 1, 3), call('noteDesignAgentExitedAtStart', ONE, false), wait(5_000), look()] },
   // The agent of a task and that of a Command Terminal say goodbye, here and on a host, and the shell stays.
@@ -550,6 +554,8 @@ const endings: Story[] = [
   },
   { agent: hooks, hostPid: 77, steps: [spawn(ONE), other(TWO), host(alt(TWO)), wait(13_000), spawn(THREE, { taskId: '00000003-0000-0000-0000-000000000000' }), call('killAll', { allowGrace: true }), look(ONE, TWO, THREE), wait(2_000), exit(THREE, 3), look(ONE, TWO, THREE)] },
   { agent: hooks, steps: [spawn(ONE), call('kill', ONE), call('killAll', {}), look()] },
+  // It ends while it pushes a branch.
+  { agent: hooks, steps: [spawn(ONE), upAndRunning(ONE), host(stream(ONE, [{ type: 'prompt' }, { type: 'tool_start', tool: 'Bash', toolId: 't-1', detail: 'git push origin work' }])), exit(ONE, 1), wait(1_000), look()] },
   // Names of a Command Terminal: one the app gave, one of a person, and none.
   ...[['fix the tests', 'fix the tests'], ['fix the tests', 'other'], ['  ', 'mine'], ['fix', null], ['fix', '  ']].map(([label, name]): Story => ({ agent: hooks, steps: [
     spawn(ONE, terminal), call('setCommandTerminalLabel', ONE, label), call('getCommandTerminalName', 'project-1', 'slot-1'), look(), call('renameCommandTerminal', ONE, name), look(), call('renameCommandTerminal', ONE, name), call('setCommandTerminalLabel', ONE, 'auto'), look(), call('getCommandTerminalName', 'project-1', 'slot-1'),
@@ -638,6 +644,8 @@ const windows: Story[] = [
   { agent: hooks, answers: { reapTaggedProcesses: [{ value: REAPED }] }, steps: [call('setShell', UBUNTU), spawn(ONE), upAndRunning(ONE), ['wsl', RUNNING, { prints: '5' }], reap([0, 1]), wait(100), reap([0]), wait(100), call('kill', ONE), wait(2_000), exit(ONE, 1), wait(100), look()] },
   // A task that starts again while the distros are listed is left out too.
   { agent: hooks, answers: { reapTaggedProcesses: [{ value: REAPED }] }, steps: [call('setShell', UBUNTU), ['wsl', { ...RUNNING, after: 5_000 }, { prints: '5' }], reap([0, 1]), wait(100), spawn(ONE), upAndRunning(ONE), wait(10_000), look()] },
+  // No process of the agent is seen. In a distro none ever is, so there it says nothing.
+  ...[UBUNTU, 'powershell.exe'].map((shell): Story => ({ agent: hooks, answers: { listProcesses: [SHELL_ONLY] }, steps: [call('setShell', shell), spawn(ONE), upAndRunning(ONE), host(stream(ONE, [{ type: 'prompt' }])), wait(130_000), look(), call('hasAgentLeft', ONE), wait(60_000), look()] })),
   // An agent in a distro is typed into when it ends, and only the clock can tell that it did not start.
   // Ended with no sign of its agent, whose processes can be seen from here or not.
   ...[UBUNTU, 'powershell.exe'].map((shell): Story => ({ agent: hooks, answers: { listProcesses: [{ value: [{ pid: 4001, ppid: 1000, comm: 'sh' }, { pid: 5000, ppid: 4001, comm: 'claude' }] }] }, steps: [call('setShell', shell), spawn(ONE), host(seen(ONE)), wait(100_000), call('kill', ONE), wait(100), exit(ONE, 1, 0, 1), wait(2_000), look()] })),

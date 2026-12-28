@@ -5,9 +5,10 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use indexmap::IndexSet;
+use kangentic_artifact_viewer::bridge::messages::git::FileHistory;
 use kangentic_shared_types::{
     AppConfig, AppConfigDiffFileSort, ChangesFileGroup, GitBranchSummaryResult, GitDiffFileEntry,
-    GitDiffStatus, GitResolveRefResultOkKind, Number,
+    GitDiffStatus, GitFileHistoryResult, GitResolveRefResultOkKind, Number,
 };
 use kangentic_ui_changes_list::changes_scope::{LiveChangesScope, to_live_scope};
 use kangentic_ui_changes_list::file_tree_panel::menus::{
@@ -28,7 +29,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::shared::{FakeApp, Queue};
-use crate::{cases, drawn};
+use crate::{Drawn, DrawnProps, cases, drawn, settle};
 
 fn entries(files: Vec<GitDiffFileEntry>) -> Vec<FileEntry> {
     files.into_iter().map(FileEntry::new).collect()
@@ -345,6 +346,43 @@ fn draws_the_menu_and_the_history_of_a_file() {
             }
         }));
     }
+}
+
+/// Git was asked, and knows no commit of the file.
+#[test]
+fn a_file_with_no_commit_has_an_empty_history() {
+    let work = Rc::new(Queue::default());
+    let fake = FakeApp::new(work.clone());
+    let none = GitFileHistoryResult {
+        commits: Vec::new(),
+    };
+    fake.core.answer(move |_: FileHistory| Ok(none.clone()));
+    let app = fake.app.clone();
+    let draw = move || {
+        let app = app.clone();
+        use_task_detail_app_provider(move || app);
+        rsx! {
+            FileHistoryPopover {
+                place: place("src/new.ts", GitDiffStatus::U, None, (10.0, 10.0)),
+                project_path: "/mock/project",
+                on_select_commit: |_| {},
+                on_close: |()| {},
+            }
+        }
+    };
+    let props = DrawnProps {
+        draw: Rc::new(draw),
+    };
+    let mut page = VirtualDom::new_with_props(Drawn, props);
+    page.rebuild_in_place();
+    assert!(dioxus_ssr::render(&page).contains("animate-spin"));
+    settle(&mut page);
+    work.run();
+    settle(&mut page);
+    assert_eq!(fake.core.asked().len(), 1);
+    let shows = dioxus_ssr::render(&page);
+    assert!(shows.contains("No history found"), "{shows}");
+    assert!(!shows.contains("animate-spin"), "{shows}");
 }
 
 fn file(path: &str, status: GitDiffStatus) -> FileEntry {

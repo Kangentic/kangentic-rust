@@ -42,7 +42,7 @@ const state = (members: object) => json({ agent_state: 'working', ...members });
 const events: [string, string | null, number][] = [
   ...[background, subagent].flatMap((text) => lines(text).map((line, index, all): [string, string | null, number] => [line, all[index - 1] ?? null, 1000 + index])),
   ['{', null, 1], ['[]', null, 1], ['{}', '{', 2], ['{}', null, 3], [state({ cycle_mode: 'plan' }), null, 4], [state({ cycle_mode: 'plan' }), state({ cycle_mode: 'plan' }), 5], [state({ cycle_mode: 'accept-edits' }), state({ cycle_mode: 'plan' }), 6], [state({}), state({ cycle_mode: 'plan' }), 7], [state({ cycle_mode: 5 }), state({ cycle_mode: 'plan' }), 8],
-  [state({ tool_confirmation_pending: true }), null, 9], [state({ tool_confirmation_pending: true }), state({ tool_confirmation_pending: true }), 10], [state({ tool_confirmation_pending: 'true' }), null, 11],
+  [state({ tool_confirmation_pending: true }), null, 9], [state({ tool_confirmation_pending: true }), state({ tool_confirmation_pending: true }), 10], [state({ tool_confirmation_pending: 'true' }), null, 11], [state({ tool_confirmation_pending: true }).slice(0, -2), state({ tool_confirmation_pending: true }), 11], [state({ tool_confirmation_pending: true }), state({ tool_confirmation_pending: true }).slice(0, -2), 11],
   ...[{ task_count: 0, subagents: [] }, { task_count: 1 }, { subagents: [{ status: 'running' }] }, { subagents: [{ status: 'done' }, null, 'running'] }, { subagents: 'x' }, {}].flatMap((now) => [null, { agent_state: 'idle' }, { agent_state: 'working' }, { agent_state: 'working', task_count: 2 }, { agent_state: 'idle', task_count: 2 }]
     .map((before): [string, string | null, number] => [json({ agent_state: 'idle', ...now }), before && json(before), 12])),
 ];

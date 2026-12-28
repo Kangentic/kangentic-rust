@@ -2,6 +2,7 @@
 
 use crate::support;
 
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use dioxus::prelude::*;
@@ -9,26 +10,33 @@ use futures_util::FutureExt as _;
 use futures_util::future::LocalBoxFuture;
 use kangentic_port_fixtures::load;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_types::{BrowserPickedElement, Number};
+use kangentic_shared_content::keybindings::combo_match::ComboKeyState;
+use kangentic_shared_types::{BrowserPaneVisibility, BrowserPickedElement, Number};
+use kangentic_ui_browser::annotations::annotation_bar::AnnotationBarCorner;
 use kangentic_ui_browser::annotations::annotation_layer_script::{
     AnnotationLayerRect, AnnotationLayerStatus,
 };
 use kangentic_ui_browser::annotations::use_browser_annotations::{
     AnnotationRowView, Annotations, AnnotationsInput, Marks, use_browser_annotations, viewport_of,
 };
+use kangentic_ui_browser::browser_pane::use_shortcuts;
 use kangentic_ui_browser::capture_composite::composite_capture;
 use kangentic_ui_browser::close_browser::{
     close_browser_for_dead_guest, close_browser_for_task, forget_url_of_closed_page,
 };
 use kangentic_ui_browser::guest_capture::{capture_guest_frame_with_retry, within_timeout};
+use kangentic_ui_browser::pane::{Pane, PaneElements, PaneError, PaneIdentity, PaneStart};
 use kangentic_ui_browser::use_browser_url::{BrowserUrls, PaneOwner, use_browser_url};
 use kangentic_ui_browser::use_drawing_overlay::{
     DrawPoint, DrawingCanvas, DrawingHost, DrawingOverlay, Pointer, Stroke, chorded_stroke_change,
 };
 use kangentic_ui_browser::webview_types::SCRIPT_TIMEOUT;
+use kangentic_ui_hooks::input::{Handler, InputEvent, InputKind, InputPage, InputTarget};
 use kangentic_ui_hooks::reactive::{Live, use_live};
+use kangentic_ui_hooks::use_keybinding::Shortcuts;
 use kangentic_ui_stores_board::window::Window as _;
 use kangentic_ui_stores_board::{Shared, start};
+use kangentic_ui_utils_board::keybindings::ComboEvent;
 use serde::Serialize;
 use serde_json::{Value, json};
 use support::{Scene, app, play, read};
@@ -214,6 +222,179 @@ fn a_host_that_gives_up_a_wait_is_asked_again() {
     // Any other failure means that the page is gone.
     scene.fail("guest.nextBadgeClick", CaughtError::default());
     assert_eq!(scene.heard(), Vec::<Value>::new());
+    scene.end();
+}
+
+fn pane(scene: &Rc<Scene>) -> Pane {
+    let app = app(scene);
+    let identity = PaneIdentity {
+        session_id: "session".to_owned(),
+        task_id: "task".to_owned(),
+        cwd: "/project".to_owned(),
+        project_id: Some("project".to_owned()),
+        visibility: BrowserPaneVisibility::Showing,
+    };
+    let start = PaneStart {
+        urls: BrowserUrls::new(app.clone(), identity.owner()),
+        identity,
+        elements: PaneElements::default(),
+        first_url: "http://localhost:5173/settings".to_owned(),
+        bar_corner: AnnotationBarCorner::default(),
+    };
+    Pane::new(app, scene.clone(), start)
+}
+
+/// The original sends only from a page with a canvas, so no recording has this.
+#[test]
+fn a_send_that_fails_keeps_every_mark() {
+    let scene = Rc::new(Scene::default());
+    let pane = pane(&scene);
+    let marks = || json!(pane.annotations().send_inputs(None));
+    let sends = || {
+        pane.send_drawn(Vec::new(), (800.0, 900.0));
+        scene.settle();
+        scene.answer("guest.capturePage", json!("data:image/png;base64,PAGE"));
+        scene.answer("guest.render", Value::Null);
+    };
+    let annotations = pane.annotations();
+    annotations.add_element(picked(&json!("#save")), "Make this wider");
+    let made = marks();
+    assert_eq!(made[0]["note"], "Make this wider");
+
+    sends();
+    assert!(pane.state().get().0.sending);
+    let gone = CaughtError {
+        message: "The agent is not running".to_owned(),
+        ..CaughtError::default()
+    };
+    scene.fail("browser.captureAndSend", gone);
+    let state = pane.state().get().0.clone();
+    let told = PaneError::Said("The agent is not running".to_owned());
+    assert_eq!((state.sending, state.error), (false, Some(told)));
+    assert_eq!(marks(), made);
+
+    // The next one lands, and takes them.
+    sends();
+    scene.answer("browser.captureAndSend", json!({ "filePath": "page.png" }));
+    assert_eq!(marks(), json!([]));
+    scene.end();
+}
+
+/// The keys of the whole app's page.
+#[derive(Default)]
+struct Keys {
+    last_id: Cell<u32>,
+    listeners: Rc<RefCell<Vec<(u32, Handler)>>>,
+}
+
+struct Pressed {
+    key: ComboKeyState,
+    is_taken: Cell<bool>,
+}
+
+impl InputEvent for Pressed {
+    fn input(&self) -> ComboEvent<'_> {
+        ComboEvent::Key(&self.key)
+    }
+    fn is_repeat(&self) -> bool {
+        false
+    }
+    fn time_stamp(&self) -> f64 {
+        0.0
+    }
+    fn prevent_default(&self) {
+        self.is_taken.set(true);
+    }
+    fn stop_propagation(&self) {}
+    /// It goes to no element of the pane.
+    fn page_event(&self) -> Option<&web_sys::Event> {
+        None
+    }
+}
+
+impl InputPage for Keys {
+    fn listen(
+        &self,
+        _: InputTarget,
+        kind: InputKind,
+        _: bool,
+        run: Handler,
+    ) -> kangentic_ui_stores::Subscription {
+        assert_eq!(kind, InputKind::KeyDown);
+        let id = self.last_id.get() + 1;
+        self.last_id.set(id);
+        self.listeners.borrow_mut().push((id, run));
+        let listeners = Rc::clone(&self.listeners);
+        kangentic_ui_stores::Subscription::new(move || {
+            listeners.borrow_mut().retain(|(known, _)| *known != id);
+        })
+    }
+}
+
+impl Keys {
+    /// Whether the pane took the key, with Ctrl held.
+    fn press(&self, key: &str) -> bool {
+        let pressed = Pressed {
+            key: ComboKeyState {
+                key: key.to_owned(),
+                code: String::new(),
+                ctrl_key: true,
+                meta_key: false,
+                alt_key: false,
+                shift_key: false,
+            },
+            is_taken: Cell::default(),
+        };
+        let listeners = self.listeners.borrow().clone();
+        listeners.iter().for_each(|(_, run)| run(&pressed));
+        pressed.is_taken.get()
+    }
+}
+
+#[derive(Clone)]
+struct KeyScene {
+    pane: Pane,
+    overlay: DrawingOverlay,
+    keys: Rc<Keys>,
+}
+
+#[component]
+fn PaneKeys() -> Element {
+    let scene = use_context::<KeyScene>();
+    use_context_provider(|| Shortcuts {
+        config: kangentic_ui_stores::Store::default(),
+        rebind: Rc::default(),
+        page: scene.keys.clone(),
+        is_mac: false,
+    });
+    let state = use_live(scene.pane.state());
+    let annotations = use_live(scene.pane.annotations().state());
+    use_shortcuts(&scene.pane, &scene.overlay, &state, &annotations);
+    rsx! {}
+}
+
+#[test]
+fn the_send_key_works_only_in_a_note() {
+    let scene = Rc::new(Scene::default());
+    let pane = pane(&scene);
+    pane.annotations()
+        .add_element(picked(&json!("#save")), "Make this wider");
+    // The mouse is over the pane, which is enough for its other keys.
+    pane.hover(true);
+    let shown = KeyScene {
+        overlay: DrawingOverlay::new(app(&scene), scene.clone(), scene.clone()),
+        keys: Rc::default(),
+        pane: pane.clone(),
+    };
+    let keys = Rc::clone(&shown.keys);
+    draw(&scene, VirtualDom::new(PaneKeys).with_root_context(shown));
+
+    assert!(!keys.press("Enter"));
+    assert!(keys.press("z"));
+    // The mark is gone, and nothing was sent: the note is still there.
+    let left = json!(pane.annotations().send_inputs(None));
+    assert_eq!(left[0]["note"], "Make this wider");
+    assert_eq!(left[0]["items"], json!([]));
     scene.end();
 }
 

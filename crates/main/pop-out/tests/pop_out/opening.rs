@@ -473,6 +473,23 @@ fn closes_the_windows_of_a_task() {
 }
 
 #[test]
+fn closes_a_window_of_a_task_whose_page_still_loads() {
+    let bench = Bench::new();
+    let descriptor = browser("project-1", "task-1");
+    let window = bench.open(descriptor.clone());
+    window.took();
+    // It is told about its end after the page has come.
+    window.closes_late.set(true);
+    assert_eq!(bench.manager.close_for_task("project-1", "task-1"), 1);
+    window.tell(WindowEvent::FinishedLoading);
+    window.tell(WindowEvent::ReadyToShow);
+    assert_eq!(window.took(), ["close"]);
+    window.tell(WindowEvent::Closed);
+    assert!(!bench.manager.has(&descriptor));
+    assert!(bench.manager.list_open_keys().is_empty());
+}
+
+#[test]
 fn saves_the_size_a_user_chose_and_not_an_agents() {
     let bench = Bench::new();
     let window = bench.open(file("a.tsx"));

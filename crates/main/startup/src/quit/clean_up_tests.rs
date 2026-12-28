@@ -259,6 +259,102 @@ fn run(quit: Quit) -> Value {
     })
 }
 
+/// The terminals, for which all that counts is what the disk says when their end begins.
+struct ReadsAtTheEnd {
+    sessions: Vec<Session>,
+    reader: Connection,
+    noted: RefCell<Vec<Value>>,
+}
+
+impl EndingSessions for ReadsAtTheEnd {
+    fn list(&self) -> Vec<Session> {
+        self.sessions.clone()
+    }
+
+    fn agent_never_ran(&self, _: &str) -> bool {
+        false
+    }
+
+    fn abandoned_launch_tags(&self, _: &str) -> Vec<Tags> {
+        Vec::new()
+    }
+
+    fn kill_all(&self, _: bool) -> PtyKillReport {
+        let noted = rows(&self.reader, &["status", "suspended_by"], "sessions");
+        self.noted.replace(noted);
+        PtyKillReport::default()
+    }
+
+    fn dispose(&self) {}
+}
+
+/// Another program holds the database when the quit begins. The system can end the app while the terminals close, and the next
+/// start still goes on with each agent.
+// runs-here: the terminals are a fake that only reads the database.
+#[test]
+fn every_agent_is_noted_on_the_disk_before_the_first_terminal_ends() {
+    const AGENTS: usize = 20;
+    const HELD_FOR: std::time::Duration = std::time::Duration::from_millis(100);
+    let folder = tempfile::tempdir().unwrap();
+    let guard = kangentic_run_guard::RunGuard::new(folder.path()).unwrap();
+    let stamps = Rc::new(CountedStamps::default());
+    let open = || kangentic_database::open_project(&guard, "p", None, &*stamps).unwrap();
+    let database = open();
+    for number in 0..AGENTS {
+        let statements = format!(
+            "INSERT INTO tasks (id, title, swimlane_id, position, created_at, updated_at, display_id, session_id)
+             SELECT 't-{number}', 't', id, 0, 't', 't', {number} + 1, 's-{number}' FROM swimlanes LIMIT 1;
+             INSERT INTO sessions (id, task_id, session_type, command, cwd, started_at, status, agent_session_id)
+             VALUES ('s-{number}', 't-{number}', 'claude_agent', 'claude', '/repo', 't', 'running', 'c-{number}');"
+        );
+        database.execute_batch(&statements).unwrap();
+    }
+    let session = |number| {
+        serde_json::from_value(json!({
+            "id": format!("s-{number}"), "taskId": format!("t-{number}"), "projectId": "p", "pid": 1,
+            "status": "running", "shell": "bash", "cwd": "/p", "startedAt": "t", "exitCode": null, "resuming": false,
+            "agentSessionId": null, "accountId": null,
+        }))
+        .unwrap()
+    };
+    let terminals = Rc::new(ReadsAtTheEnd {
+        sessions: (0..AGENTS).map(session).collect(),
+        reader: open(),
+        noted: RefCell::default(),
+    });
+    let app = Rc::new(App {
+        quit: Quit::default(),
+        databases: IndexMap::from([("p".to_owned(), Rc::new(database))]),
+        done: RefCell::default(),
+    });
+    let parts = CleanUpParts {
+        app: app.clone(),
+        sessions: terminals.clone(),
+        databases: app.clone(),
+        stamps: stamps.clone(),
+        browser: Rc::new(NoBrowser),
+        usage: app,
+        quit_cause: Arc::default(),
+        is_ephemeral: false,
+    };
+
+    let other = open();
+    other.execute_batch("BEGIN IMMEDIATE").unwrap();
+    let holding = std::thread::spawn(move || {
+        std::thread::sleep(HELD_FOR);
+        other.execute_batch("COMMIT").unwrap();
+    });
+    let options = CleanUpOptions {
+        allow_grace: true,
+        is_restart: false,
+    };
+    let _ = clean_up(&parts, options);
+    holding.join().unwrap();
+
+    let paused = json!({ "status": "suspended", "suspended_by": "system" });
+    assert_eq!(terminals.noted.take(), vec![paused; AGENTS]);
+}
+
 // runs-here: the sessions and the app are fakes, and `run` shares its name with a function the scan suspects
 #[test]
 fn cleans_up_as_the_original() {

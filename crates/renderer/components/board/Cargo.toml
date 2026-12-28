@@ -119,6 +119,7 @@ features = [
 [dev-dependencies]
 # What an example page needs to run by itself.
 dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
+dioxus-html = { workspace = true, features = ["serialize"] }
 dioxus-ssr.workspace = true
 kangentic-port-fixtures.workspace = true
 web-sys = { workspace = true, features = ["MouseEventInit", "PointerEventInit"] }

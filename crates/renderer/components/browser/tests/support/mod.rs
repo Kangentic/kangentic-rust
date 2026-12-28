@@ -142,6 +142,12 @@ impl Scene {
         self.settle();
     }
 
+    /// Answers a question with this.
+    pub fn answer(&self, name: &str, value: Value) {
+        self.settle_question(&json!(name), Ok(value));
+        self.settle();
+    }
+
     /// Lets go of the work, which holds the scene that holds it.
     pub fn end(&self) {
         self.dom.take();
@@ -287,6 +293,7 @@ impl CoreLink for MainProcess {
             browser::ClearTaskUrl::NAME => "browser.clearTaskUrl",
             browser::ClosePaneByUser::NAME => "browser.closePaneByUser",
             browser::CloseOffscreenSurface::NAME => "browser.closeOffscreenSurface",
+            browser::CaptureAndSend::NAME => "browser.captureAndSend",
             config::GetProjectOverrides::NAME => "config.getProjectOverrides",
             config::SetProjectOverrides::NAME => "config.setProjectOverrides",
             other => panic!("no play knows {other}"),
@@ -328,6 +335,7 @@ impl Webview for Scene {
         let (name, argument) = match script {
             MARK_CAPTURE_HOLD_SCRIPT => ("hold", ""),
             MARK_CAPTURE_RELEASE_SCRIPT => ("release", ""),
+            _ if script.contains("window.getSelection()") => ("selection", ""),
             _ => call.unwrap_or_else(|| panic!("no play knows {last}")),
         };
         // Only the hover leaves a page without a layer as it is. Every other call puts the layer in first.
@@ -336,7 +344,7 @@ impl Webview for Scene {
             script.starts_with("window."),
             "{name} does not begin as it should"
         );
-        if !matches!(name, "hold" | "release" | "afterPaint") {
+        if !matches!(name, "hold" | "release" | "afterPaint" | "selection") {
             let argument = (!argument.is_empty()).then(|| serde_json::from_str(argument).unwrap());
             return self.call(&format!("guest.{name}"), Vec::from_iter(argument));
         }

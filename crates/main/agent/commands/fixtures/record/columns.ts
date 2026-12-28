@@ -140,7 +140,9 @@ const conditions: unknown[] = [
 const finalLines: unknown[] = [null, '', ' Ready ', '!Ready', '!', 5, ['a'], { text: 'a' }, 'a\nb', 'z'.repeat(501)];
 
 export const columns = {
-  'columns-update': scenarios([[{ priorities: SCALE }, updateSteps], [{}, [executing({ firstMessageFilter: { priorities: ['Urgent', 'High'] } })]]]),
+  'columns-update': scenarios([[{ priorities: SCALE }, updateSteps], [{}, [executing({ firstMessageFilter: { priorities: ['Urgent', 'High'] } })]],
+    // A key that is spelled wrong.
+    [{}, [executing({ name: 'Lost', firstMessageFilter: { priorites: ['High'] } })]]]),
   'columns-create': scenarios([[{ priorities: SCALE }, createSteps], [{ rows: { a: ['UPDATE swimlanes SET role = NULL'] } }, noRoles], [{ rows: { a: ['DELETE FROM swimlane_transitions', 'DELETE FROM swimlanes'] } }, [create({ name: 'Only', position: 4 }), create({ name: 'Next' })]]]),
   'columns-delete': scenarios([[REMOVALS, removeSteps], [{ ...REMOVALS, fileRefusal: 'The file is broken.' }, [remove({ column: 'Planning' })]]]),
   automations: scenarios([[{ priorities: SCALE, rows: { a: [automation('r1', EXECUTING, { name: 'row', type: 'notify', trigger: 'enter', config_json: '{"title":"T"}' }), automation('r2', EXECUTING, { position: 0, enabled: 0 }), automation('r3', TESTING, { type: 'spawn_agent', trigger: 'enter', config_json: '{"promptTemplate":"Go"}' })] } }, setSteps],

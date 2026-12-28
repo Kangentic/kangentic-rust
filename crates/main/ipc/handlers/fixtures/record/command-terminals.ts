@@ -86,6 +86,8 @@ const checkouts: Array<[TerminalWorld, Call[]]> = [
   [world({ status: { files: [{ index: '?', working_dir: 'M' }] } }), [start()]],
   [world({ status: throws('no status') }), [start()]],
   [world({ 'check-out': throws('pathspec') }), [start({ branch: 'feature' }), start({ branch: 'feature', unattended: true })]],
+  // A hook fails after the switch.
+  [world({ head: each('main\n', 'trunk\n'), 'check-out': throws('hook failed') }), [start()]],
   [world({ head: throws('no repository') }), [start()]],
   [world({ head: each(throws('busy'), 'main') }), [start()]],
   // Nobody is there.
@@ -244,6 +246,8 @@ const lostWorld = (answers: Record<string, unknown> = {}, rows: string[] = [open
 const restoring: Array<[TerminalWorld, Call[]]> = [
   [world({}, {}, four), [['claim', 'p'], ['claim', 'p'], ['list', 'p'], ['start-restore', 'p'], ['live'], ['start-restore', 'p'], ['wait', 'p'], ['rows']]],
   [world({}, {}, [...four, open(OLDEST, 'slot-2', { updated_at: '2026-12-01T00:00:00.000Z' })]), [['list', 'p'], ['start-restore', 'p'], ['live'], ['rows']]],
+  // One whose model and effort were picked goes on with them, not with those of the project.
+  [world({}, { default_model: 'opus', default_effort: 'low' }, [open(ONE, 'slot-1', { model: 'sonnet', effort: 'max' })]), [['claim', 'p'], ['start-restore', 'p'], ['live'], ['rows']]],
   [world({ config: { agent: { autoResumeSessionsOnRestart: false } } }, {}, four), [['wait', 'p'], ['start-restore', 'p'], ['live']]],
   [world({ paths: ['/other'] }, {}, four), [['claim', 'p'], ['wait', 'p'], ['start-restore', 'p'], ['live']]],
   [world({}, {}, [stored(ONE)]), [['wait', 'p'], ['start-restore', 'p'], ['live']]],
@@ -254,6 +258,8 @@ const restoring: Array<[TerminalWorld, Call[]]> = [
   [world({}, {}, four), [['wait', 'p'], ['tick', 9999], ['tick', 1], ['start-restore', 'p'], ['wait', 'p']]],
   [world({ spawn: after(100) }, {}, [open(ONE, 'slot-1')]), [['start-restore', 'p'], ['wait', 'p'], ['list', 'p'], ['tick', 100], ['live']]],
   [world({ spawn: after(100) }, {}, [open(ONE, 'slot-1')]), [['start-restore', 'p'], ['forget', 'p'], ['wait', 'p'], ['tick', 100], ['live']]],
+  // Too many agents run already.
+  [world({ spawn: { status: 'queued' } }, {}, [open(ONE, 'slot-1')]), [['start-restore', 'p'], ['live'], ['rows'], ['slot-starting', 'p', 'slot-1']]],
   // The app quits between two of them.
   [world({ spawn: after(100) }, {}, [open(ONE, 'slot-1'), open(TWO, 'slot-2')]), [['start-restore', 'p'], now('shutting-down', true), ['tick', 100], ['live'], ['rows']]],
   // Only a part of its size is known.

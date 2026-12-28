@@ -463,6 +463,9 @@ const RESUMES: Story[] = [
   // A conversation that is gone.
   { sql: [elsewhere()], steps: [start()] },
   { sql: [elsewhere()], steps: [start({ resumePrompt: 'Go on.', prefix: 'Read the notes first.' })] },
+  // Nothing was ever said in it, so there is nothing to recap: it opens on the task.
+  { sql: [neverRan({ cli_target: JSON.stringify({ kind: 'wsl', distro: 'Ubuntu' }) })], steps: [start({ resumePrompt: 'Go on.', overrides: { owedOpening: 'Again: <owed>' } })] },
+  { sql: [elsewhere({ total_cost_usd: null })], steps: [start({ resumePrompt: 'Go on.', overrides: { owedOpening: 'Again: <owed>' } })] },
   { sql: [elsewhere({ isolated_swimlane_id: EXECUTING })], steps: [start({ resumePrompt: 'Go on.', overrides: { isolatedSwimlaneId: EXECUTING } })] },
   { sql: [elsewhere({ isolated_swimlane_id: EXECUTING })], steps: [start({ skipTemplate: true, overrides: { isolatedSwimlaneId: EXECUTING } })] },
   { sql: [elsewhere()], steps: [start({ overrides: { resumeOnly: true } })] },
@@ -519,6 +522,8 @@ const EARLY: Story[] = [
   { agent: BOXED, outside: { head: false, account: { id: 'account-1', kind: 'folder', env: {} } }, steps: [early({ overrides: { isolatedSwimlaneId: EXECUTING } }), start({ resumePrompt: 'Also look here.', overrides: { isolatedSwimlaneId: EXECUTING, carriedMessageJoinsTemplate: true } })] },
   { agent: BOXED, steps: [early(), start({ skipTemplate: true })] },
   { agent: BOXED, steps: [early(), start({ skipTemplate: true, resumePrompt: ' ' }), start()] },
+  // A long first message, all of it.
+  { agent: BOXED, sql: [`UPDATE tasks SET description = '${'word '.repeat(4_000)}end'`], steps: [early(), start({ overrides: { firstMessage: '{{description}}' } })] },
   // One that is not started.
   { steps: [early()] },
   { agent: BOXED, steps: [early({ agent: 'nobody' })] },

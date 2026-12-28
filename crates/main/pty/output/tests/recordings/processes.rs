@@ -91,6 +91,11 @@ impl Files for RecordedFiles<'_> {
 
 /// A scan as `shownScan` in the recorder writes it.
 pub fn shown_scan(scan: &ProcessScan) -> Value {
+    // The tag is all that a scan keeps of an environment. Each recorded one has another variable in it.
+    let kept = format!("{scan:?}");
+    for variable in ["PATH=", "HOME=", "TOKEN=", "P\\0A\\0T\\0H"] {
+        assert!(!kept.contains(variable), "{variable} is kept: {kept}");
+    }
     let shown = |scanned: &ScannedProcess| {
         let flags = [
             (scanned.environment_withheld, "withheld"),

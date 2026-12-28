@@ -1,6 +1,7 @@
 //! The file each plan hook reads, kept up to date. The cases of the original's `plan-approval-writer.test.ts`,
 //! `plan-approval-writer-fallbacks.test.ts` and `plan-approval-writer-missing-folder.test.ts`.
 
+use std::cell::RefCell;
 use std::collections::HashSet;
 use std::io::ErrorKind;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -14,12 +15,12 @@ use kangentic_shared_types::{
     BoardProfile, PermissionMode, PlanApproval, Project, Session, Swimlane, Task, Workflow,
     WorkflowDraft, WorkflowStepPlan,
 };
-use serde_json::json;
+use serde_json::{Value, json};
 use tokio::time::sleep;
 
 use crate::fake_disk::FakeDisk;
 use crate::outside::logged;
-use crate::plans::{Boards, Failure, planning};
+use crate::plans::{Boards, Failure, planning, workflow};
 
 /// The app as the writer sees it: one board, whose tasks have a plan column that goes on to `work`.
 struct App {
@@ -397,6 +398,26 @@ async fn writes_again_when_the_board_changes() {
     running.set_mode(PermissionMode::Auto);
     running.change_board().await;
     assert_eq!(running.writes("s1"), 3);
+}
+
+/// The pick of a task in a workflow is changed while its agent is planning.
+#[tokio::test(start_paused = true)]
+async fn follows_a_new_pick_of_a_workflow_task_while_its_agent_plans() {
+    let running = running();
+    let pick = |approval: PlanApproval| {
+        running.app.boards().tasks.get_mut()[0].1.plan_approval = Some(approval.into());
+    };
+    let started = workflow("running", None, Value::Null);
+    running.app.boards().workflow = RefCell::new(Some(started));
+    pick(PlanApproval::Automatic);
+    running.note("s1");
+    running.assert_file("s1", Some(APPROVING));
+    pick(PlanApproval::Manual);
+    running.change_board().await;
+    running.assert_file("s1", Some(DECLINING));
+    pick(PlanApproval::Automatic);
+    running.change_board().await;
+    running.assert_file("s1", Some(APPROVING));
 }
 
 /// A pass reads the board once for all its sessions. One that is written beside it has read a newer board.

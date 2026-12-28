@@ -126,6 +126,17 @@ pub(crate) async fn attachments_of_call(
     Some(prepared)
 }
 
+/// What one call holds with one more file, or why it does not take that one.
+fn held_with(held: usize, more: usize) -> Result<usize, String> {
+    let held = held + more;
+    if held > MAX_HELD_HOST_MEGABYTES * 1024 * 1024 {
+        return Err(format!(
+            "one call attaches at most {MAX_HELD_HOST_MEGABYTES}MB from a host"
+        ));
+    }
+    Ok(held)
+}
+
 /// `fetchHostAttachments`
 async fn fetch_from_host(requests: Vec<Request>, context: &CommandContext) -> PreparedAttachments {
     let mut prepared = PreparedAttachments::default();
@@ -146,20 +157,17 @@ async fn fetch_from_host(requests: Vec<Request>, context: &CommandContext) -> Pr
                     Err(error) => Err(error.message().to_owned()),
                     Ok(HostFileRead::TooLarge(size)) => Err(attachment_too_large_message(size)),
                     Ok(HostFileRead::Missing) => Err("no such file on the host".to_owned()),
-                    Ok(HostFileRead::Bytes(bytes))
-                        if held + bytes.len() > MAX_HELD_HOST_MEGABYTES * 1024 * 1024 =>
-                    {
-                        Err(format!(
-                            "one call attaches at most {MAX_HELD_HOST_MEGABYTES}MB from a host"
-                        ))
+                    Ok(HostFileRead::Bytes(bytes)) => {
+                        held_with(held, bytes.len()).map(|now_held| {
+                            held = now_held;
+                            bytes
+                        })
                     }
-                    Ok(HostFileRead::Bytes(bytes)) => Ok(bytes),
                 }
             }
         };
         match read {
             Ok(bytes) => {
-                held += bytes.len();
                 let file = attachment_from_bytes(&bytes, &file_path, filename.as_deref());
                 prepared.ready.push((file_path, Source::Read(file)));
             }
@@ -276,7 +284,18 @@ mod tests {
     use kangentic_db_repositories::{LocalAttachmentFiles, read_file_as_attachment};
     use serde_json::{Value, json};
 
-    use super::{read_failure, requests_of};
+    use super::{MAX_ATTACHMENT_BYTES, held_with, read_failure, requests_of};
+
+    /// The sizes alone, because files this large would take the memory that the limit is there to save.
+    #[test]
+    fn the_files_of_one_call_count_together() {
+        let largest = usize::try_from(MAX_ATTACHMENT_BYTES).unwrap();
+        let four = (0..4).try_fold(0, |held, _| held_with(held, largest));
+        assert_eq!(four, Ok(200 * 1024 * 1024));
+        let refused = "one call attaches at most 200MB from a host".to_owned();
+        assert_eq!(held_with(200 * 1024 * 1024, 1), Err(refused));
+        assert_eq!(held_with(200 * 1024 * 1024, 0), four);
+    }
 
     #[test]
     fn a_folder_on_a_real_disk_is_named_as_one() {

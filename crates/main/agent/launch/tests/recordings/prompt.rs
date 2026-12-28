@@ -194,6 +194,7 @@ fn vars() -> TemplateVars {
         ("dollars", "$& $1 $$"),
         ("7", "seven"),
         ("spaces", "  x  "),
+        ("keyword", "use {{title}} and {{task_xml}}"),
     ]
     .into_iter()
     .map(|(name, value)| (name.to_owned(), value.to_owned()))

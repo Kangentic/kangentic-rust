@@ -17,6 +17,7 @@ const filled: TaskTemplateContext = {
   move: { column: 'Testing', fromColumn: 'Executing', toColumn: null, trigger: 'enter' }, agentReply: 'Done.\n', designGuide: ' Use <design_guide> less. ',
   workflow: { title: 'Budgets', route: ['Planning', 'Done'], column: 'Planning', planExitTo: null, ownConversation: [], waitsFor: [], blocks: [] },
 };
+const manyLines = Array.from({ length: 120 }, (_, index) => `Line ${index + 1} of a long description, which says one thing the agent has to know.`).join('\n');
 const contexts: [TaskTemplateContext, string | null][] = [
   [base, null],
   [filled, null],
@@ -27,6 +28,7 @@ const contexts: [TaskTemplateContext, string | null][] = [
   [{ ...filled, task: task({ ...full, external_url: 'https://example.org/ENG-1' }) }, null],
   [{ ...base, task: task({ issue_links: issues.slice(0, 1), external_id: '', external_url: '', base_branch: '', branch_name: '', worktree_path: '', pr_url: '', pr_number: 0 }), defaultBaseBranch: '', devPort: 0, agentReply: null, designGuide: '', projectName: '' }, null],
   [{ ...base, defaultBaseBranch: 'trunk', move: { column: '', fromColumn: null, toColumn: 'Done', trigger: 'exit' } }, null],
+  [{ ...base, task: task({ title: 'Say {{description}}', description: manyLines }) }, null],
 ];
 
 export default {

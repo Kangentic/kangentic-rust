@@ -98,4 +98,5 @@ url.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
+kangentic-pty-sessions.workspace = true
 kangentic-remote-link.workspace = true

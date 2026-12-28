@@ -20,6 +20,8 @@
     {"input":["{\"agent_state\":\"working\",\"tool_confirmation_pending\":true}",null,9],"output":[{"ts":9,"type":"idle","detail":"permission","waitKind":"approval"}]},
     {"input":["{\"agent_state\":\"working\",\"tool_confirmation_pending\":true}","{\"agent_state\":\"working\",\"tool_confirmation_pending\":true}",10],"output":[]},
     {"input":["{\"agent_state\":\"working\",\"tool_confirmation_pending\":\"true\"}",null,11],"output":[]},
+    {"input":["{\"agent_state\":\"working\",\"tool_confirmation_pending\":tru","{\"agent_state\":\"working\",\"tool_confirmation_pending\":true}",11],"output":null},
+    {"input":["{\"agent_state\":\"working\",\"tool_confirmation_pending\":true}","{\"agent_state\":\"working\",\"tool_confirmation_pending\":tru",11],"output":[{"ts":11,"type":"idle","detail":"permission","waitKind":"approval"}]},
     {"input":["{\"agent_state\":\"idle\",\"task_count\":0,\"subagents\":[]}",null,12],"output":[{"ts":12,"type":"background_shell_end","detail":"background-work"}]},
     {"input":["{\"agent_state\":\"idle\",\"task_count\":0,\"subagents\":[]}","{\"agent_state\":\"idle\"}",12],"output":[]},
     {"input":["{\"agent_state\":\"idle\",\"task_count\":0,\"subagents\":[]}","{\"agent_state\":\"working\"}",12],"output":[{"ts":12,"type":"background_shell_end","detail":"background-work"}]},

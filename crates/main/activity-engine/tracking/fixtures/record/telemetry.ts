@@ -172,6 +172,7 @@ async function run(watchesShells: boolean, steps: Step[]) {
       calls = [];
       let answer: unknown = null;
       if (step[0] === 'advance') await time.advanceAsync(step[1] as number);
+      else if (step[0] === 'jump') time.jump(step[1] as number);
       else if (step[0] === 'set') Object.assign(facts, { [step[1] as string]: structuredClone(step[2]) });
       else answer = perform(step);
       await settle();
@@ -513,6 +514,16 @@ const SCENES: Step[][] = [
     ['processStatusUpdate', 'one', usage({ sessionId: 'agent-a', contextWindow: { ...usage().contextWindow, totalOutputTokens: 20 } })], LOOK,
     ['noteLinkRestored', ['one']], ['setIdleTimeout', 1], ['advance', 180_000],
   ],
+  // The link to a session's computer is back in the middle of a turn, and the silence before it does not count.
+  [
+    ['advance', 1000], ['initSession', 'one', PARSER, true], ['ingestEvents', 'one', [event('prompt', {}, 1000)], null], ['set', 'held', ['one']], ['advance', 200_000], LOOK,
+    ['set', 'held', []], ['noteLinkRestored', ['one']], ['advance', 5000], LOOK, ['advance', 174_000], LOOK, ['advance', 6000], LOOK,
+  ],
+  // The user sets the clock while a session waits to be paused for its silence.
+  ...[3_600_000, 90_000, -90_000, -3_600_000].map((by): Step[] => [
+    ['advance', 4_000_000], ['initSession', 'one', PARSER, false], ['initSession', 'two', PARSER, true], ['setIdleTimeout', 3], ['advance', 60_000], ['jump', by],
+    ...[1, 2, 3, 4].flatMap((): Step[] => [['advance', 60_000], LOOK]), ['restartIdleClock', 'one'], ['advance', 240_000], LOOK, ['advance', 4_000_000], LOOK,
+  ]),
   // Tokens show that an idle agent works, but not in its first second, and not while a hint says it rests.
   [
     ['advance', 1000], ['initSession', 'one', PARSER, false], ['restartIdleClock', 'one'], ['processStatusUpdate', 'one', usage({ sessionId: 'agent-a' })], ['advance', 500],

@@ -170,6 +170,68 @@ mod tests {
         assert_eq!(process.done.take(), ["tree", "exit 1"]);
     }
 
+    /// Holds the file for the number of the program that the hung app has started.
+    #[cfg(target_os = "linux")]
+    const HUNG_APP: &str = "KANGENTIC_TEST_HUNG_APP";
+
+    /// What the test below runs this program for once more: an app that has started a program and hangs.
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore = "needs the VM"]
+    fn hangs_until_it_ends_itself() {
+        use kangentic_agent_common::process::SystemProcesses;
+
+        let Some(file) = std::env::var_os(HUNG_APP) else {
+            return;
+        };
+        let started = std::process::Command::new("sleep").arg("300").spawn();
+        std::fs::write(file, started.unwrap().id().to_string()).unwrap();
+        let clock = ManualClock::at(0);
+        let timers = Timers::new(clock.clone());
+        let process = Rc::new(ThisProcess::new(Arc::new(SystemProcesses)));
+        start_hard_failsafe(&timers, process, Platform::current(), || {});
+        clock.pass(&timers, 6000);
+    }
+
+    /// The app of a desktop leads a group of its own, and one that a shell script started does not.
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore = "needs the VM"]
+    fn a_hung_app_ends_with_its_group_and_alone_when_it_leads_none() {
+        use std::os::unix::process::{CommandExt as _, ExitStatusExt as _};
+
+        let runs = |pid: &str| {
+            let command = std::fs::read(format!("/proc/{pid}/cmdline"));
+            command.is_ok_and(|command| !command.is_empty())
+        };
+        for leads_a_group in [true, false] {
+            let folder = tempfile::tempdir().unwrap();
+            let file = folder.path().join("program");
+            let mut app = std::process::Command::new(std::env::current_exe().unwrap());
+            app.args(["quit::failsafe::tests::hangs_until_it_ends_itself"])
+                .args(["--exact", "--ignored"])
+                .env(HUNG_APP, &file);
+            if leads_a_group {
+                app.process_group(0);
+            }
+            let ended = app.status().unwrap();
+            assert_eq!(ended.signal(), Some(9), "leads a group: {leads_a_group}");
+            let program = std::fs::read_to_string(&file).unwrap();
+            if leads_a_group {
+                // The signal went to both at once, and this one can take a moment longer.
+                let start = std::time::Instant::now();
+                while runs(&program) {
+                    assert!(start.elapsed().as_secs() < 30, "its program still runs");
+                    std::thread::sleep(std::time::Duration::from_millis(20));
+                }
+            } else {
+                assert!(runs(&program), "somebody else of that group was ended too");
+                let end = std::process::Command::new("kill").arg(&program).status();
+                assert!(end.unwrap().success());
+            }
+        }
+    }
+
     // The recorder refuses `child_process`, so this is read from the original.
     // runs-here: its process only takes notes, and `run` shares its name with a function the scan suspects
     #[test]

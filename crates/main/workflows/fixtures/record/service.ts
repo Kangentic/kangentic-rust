@@ -38,6 +38,7 @@ const methods: Methods = {
     const { workflow: resumed, ...rest } = await service.resumeWorkflow(app.context, 'a', id, 'a test');
     return { ...rest, workflow: workflowOf(resumed) };
   },
+  resumeAgain: (app: App, id: string) => service.resumeWorkflow(app.context, 'a', id, 'a test'),
   link: (app: App, id: string, input: Parameters<typeof service.linkTasks>[3]) => {
     const linked = service.linkTasks(app.context, 'a', id, input);
     return { link: linked.link, joined: linked.joined.map(taskOf) };
@@ -133,6 +134,10 @@ const PLANS: Array<[World, Call[]]> = [
   ]],
   // The plan cannot be stored, and the workflow made for it goes too.
   [drafts([`CREATE TRIGGER stops_update BEFORE UPDATE ON workflows BEGIN SELECT RAISE(ABORT, 'It is locked.'); END`]), [['createPlan', { title: 'New', tasks: [entry('x')], links: [] }]]],
+  // A plan that is refused makes no workflow.
+  [drafts(), [
+    ['createPlan', { title: 'Twice', tasks: [entry('x'), entry('x')], links: [] }], ['resolve', 'Twice'], ['createPlan', { title: 'Nothing', tasks: [entry('x')], links: [waits('x', 'q')] }], ['resolve', 'Nothing'],
+  ]],
 ];
 
 const DEFAULTS = { base_branch: null, use_worktree: null, run_mode: 'column_settings', profile_id: null, agent_override: null, model_override: null, effort_override: null, permission_mode: null };
@@ -269,6 +274,10 @@ const RESUMES: Array<[World, Call[]]> = [
   [running([inWorkflow('t1', 1, { swimlane_id: EXECUTING }), inWorkflow('t2', 2, { swimlane_id: TESTING }), asleep('user')], { sessions: [...resting('user'), liveSession('s2', 't2')] }), RESUME],
   [running([inWorkflow('t1', 1, { swimlane_id: EXECUTING }), asleep('system')], { sessions: resting('system') }), RESUME],
   [paused([inWorkflow('t1', 1)], { projects: [{ id: 'a' }, { id: 'b', hidden: true }], rows: { b: [inWorkflow('t6', 6, { swimlane_id: B_EXECUTING })] } }), RESUME],
+  // A column that starts a new conversation each time, and one with its own.
+  ...["session_spawn_strategy = 'always_spawn_new'", "session_target = 'isolated'"].map((values): [World, Call[]] => [lone({}, {}, [asleep('system'), `UPDATE swimlanes SET ${values} WHERE id = '${EXECUTING}'`]), RESUME]),
+  // Pressed again while its agents still come back.
+  [lone({}, { during: { 'resume-task': [['resumeAgain', 'w']] } }, [asleep('user')]), RESUME],
 ];
 
 // Changes to a workflow that has started.
@@ -278,6 +287,7 @@ export const members = (more: string[] = [], changes: World = {}, fields: Record
 ], { ...changes, rows: { b: [inWorkflow('t6', 6, { swimlane_id: B_TO_DO }), card('t7', 7, { swimlane_id: B_EXECUTING }), card('b1', 1, { swimlane_id: B_TO_DO }), ...(changes.rows?.b ?? [])] } }, fields);
 const linking = (blocker: string, blocked: string, more: Record<string, unknown> = {}): Call => ['link', 'w', { blocker, blocked, ...more }];
 const unlinking = (blocker: string, blocked: string, more: Record<string, unknown> = {}): Call => ['unlink', 'w', { blocker, blocked, ...more }];
+const STOPS_CHANGE = `CREATE TRIGGER stops_change BEFORE UPDATE ON tasks BEGIN SELECT RAISE(ABORT, 'The disk is full.'); END`;
 const LINKS: Array<[World, Call[]]> = [
   [members(), [
     linking('t2', '1'), linking('2', 't1'), linking('t1', 't4'), linking('t4', '1'), linking('1', '#1'), linking('1', '2'), linking('3', '1'), linking('99', '1'), linking('11', '1'), linking('12', '1'), linking('13', '1'), linking('1', '10'),
@@ -289,6 +299,9 @@ const LINKS: Array<[World, Call[]]> = [
   [members([], { rows: { b: [`DELETE FROM swimlanes WHERE role = 'done'`] } }), [linking('t7', '1')]],
   [members([], {}, { state: 'draft' }), [linking('1', '4'), unlinking('1', '4'), ['route', 'w', { task: '1' }], ['waits', 'w', 'a', 't1', []], ['routeIds', 'w', 'a', 't1', null, null, []], ['add', 'w', entry('x')]]],
   [members([`UPDATE tasks SET plan_approval = 'automatic', agent_override = 'writer' WHERE id = 't5'`, `UPDATE tasks SET plan_approval = 'manual' WHERE id = 't10'`]), [linking('10', '5')]],
+  // The card cannot be taken in: no link to it stays.
+  [members([STOPS_CHANGE]), [linking('10', '1'), ['sql', 'a', 'DROP TRIGGER stops_change'], unlinking('10', '1')]],
+  [members([], { rows: { b: [STOPS_CHANGE] } }), [linking('t7', '1'), ['sql', 'b', 'DROP TRIGGER stops_change'], unlinking('t7', '1')]],
 ];
 const routing = (named: string, more: Record<string, unknown> = {}): Call => ['route', 'w', { task: named, ...more }];
 const ROUTES: Array<[World, Call[]]> = [
@@ -335,6 +348,8 @@ const REMOVALS: Array<[World, Call[]]> = [
   [members([`UPDATE swimlanes SET role = NULL WHERE role = 'todo'`], {}, { state: 'paused' }), [sending('2')]],
   // Nobody helps a task that left.
   [helped, [['idle', 's2'], removing('2'), ['tick', 3_600_000]]],
+  // The card cannot be let go: it is a member without links, and can be removed again.
+  [members([...CHAIN, STOPS_CHANGE]), [removing('2'), unlinking('2', '1'), ['sql', 'a', 'DROP TRIGGER stops_change'], removing('2'), removing('2')]],
 ];
 const ran = session('old', 't4', { status: 'exited' });
 const DELETES: Array<[World, Call[]]> = [

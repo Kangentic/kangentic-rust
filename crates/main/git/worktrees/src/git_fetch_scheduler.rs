@@ -366,6 +366,19 @@ mod tests {
         assert_eq!(fixture.fake.reports.all(), [report]);
     }
 
+    /// The user turns it off, and the settings start the project again.
+    #[tokio::test(start_paused = true)]
+    async fn turned_off_while_it_waits_it_fetches_no_more() {
+        let fixture = Fixture::new(true, true);
+        fixture.start("p1").await;
+        fixture.wait(4 * MINUTE).await;
+        assert_eq!(fixture.sweeps(), 1);
+        fixture.app.is_on.store(false, Ordering::SeqCst);
+        fixture.start("p1").await;
+        fixture.wait(11 * MINUTE).await;
+        assert_eq!(fixture.sweeps(), 1, "the one of the start");
+    }
+
     #[tokio::test(start_paused = true)]
     async fn a_stop_ends_only_the_project_it_names() {
         let fixture = Fixture::new(true, true);

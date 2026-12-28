@@ -771,6 +771,33 @@ fn an_attempt_of_recovery_takes_its_turn() {
     assert_eq!(flow.steps().len(), 1);
 }
 
+/// A nudge that is typed before the verdict is in would tell an agent to go on whose task is done.
+#[test]
+fn an_attempt_of_recovery_waits_for_the_check_of_the_last_turn() {
+    let said = json!({ "text": SAID, "uuid": "u", "ts": VISIT + 60_000.0 });
+    let replies = json!({ "reply": [{ "after": 10, "value": said }] });
+    let flow = Flow::new(&[], &replies);
+    flow.will([judged(WorkflowStepVerdict::Done)]);
+    flow.app.runner.turn_ended(turn_with(&json!({})), false);
+    flow.bench.settle();
+    flow.bench.tick(1_500.0);
+    flow.bench.settle();
+    assert_eq!(flow.asked("reply").len(), 1);
+    flow.told();
+
+    flow.app
+        .runner
+        .attempt_recovery("project", "task", "session");
+    flow.bench.settle();
+    assert!(flow.told().is_empty());
+    assert!(flow.workflow().results.borrow().is_empty());
+
+    flow.bench.tick(10.0);
+    flow.bench.settle();
+    assert_eq!(flow.workflow().results.borrow().len(), 1);
+    assert_eq!(flow.told(), ["attempt task"]);
+}
+
 #[test]
 fn what_breaks_is_reported_with_its_stage() {
     let broken = || Err("It fell over".to_owned());

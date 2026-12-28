@@ -219,7 +219,7 @@ const records: Step[][] = [
     ...['summary.fingerprint', 'summary.candidates', 'summary.save', 'summary.forTask'].map((method) => call(method, { ...GONE, skip: [], rows: [], taskId: 't0' })),
     // A rebuild, and what it would do.
     call('index.rebuildPlan', { projectIds: ['p', 'gone', 'q'], choice: { agent: 'claude', model: 'opus', effort: null } }), call('index.rebuildPlan', { projectIds: ['p'], choice: { agent: 'codex', model: null, effort: null } }),
-    call('index.rebuild', { projectIds: ['gone', 'p', 'q'], choice: { agent: 'claude', model: 'opus', effort: null } }), query('SELECT task_id, input_hash FROM memory_task_summaries ORDER BY task_id'), query('SELECT corpus, status, source_mtime_ms, source_size FROM memory_index_state'),
+    call('index.rebuild', { projectIds: ['gone', 'p', 'q'], choice: { agent: 'claude', model: 'opus', effort: null } }), query('SELECT doc_id, seq, text FROM memory_chunks ORDER BY id'), query('SELECT task_id, input_hash FROM memory_task_summaries ORDER BY task_id'), query('SELECT corpus, status, source_mtime_ms, source_size FROM memory_index_state'),
     call('index.rebuild', { projectIds: ['p'], choice: null }), call('index.rebuild', { projectIds: [], choice: null }),
   ],
 ];

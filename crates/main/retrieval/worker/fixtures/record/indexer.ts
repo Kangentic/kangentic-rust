@@ -155,6 +155,11 @@ const cases: [Step[], number][] = [
     ['terminals', allowed], ['query', 'SELECT corpus, doc_id, status FROM memory_index_state ORDER BY doc_id'], COUNTS,
   ], 5000]),
   [[...several(30, (index) => terminal(`c${index}`, { ended_at: at(index) })), ['terminals', 999], ['terminals', 999], COUNTS, ['terminals', 999, 'elsewhere'], ['sql', 'DROP TABLE command_terminal_history'], ['terminals', 999]], 5000],
+  // The 25 newest cannot be read, and hold up none of the others.
+  [[
+    ...several(30, (index) => terminal(`c${index}`, { ended_at: at(index) })), ...several(30, (index): Step => ['file', `/t/c${index}.jsonl`, index < 5 ? turns(1) : 'THROW\n', 1]),
+    ['terminals', 999], ['query', 'SELECT status, COUNT(*) AS count FROM memory_index_state GROUP BY status ORDER BY status'], ['terminals', 999], ['query', 'SELECT status, COUNT(*) AS count FROM memory_index_state GROUP BY status ORDER BY status'], COUNTS,
+  ], 5000],
   // More of them gone than one page holds.
   ...[1, 22, 999].map((allowed): [Step[], number] => [[...several(23, (index): Step => ['sql', insert('memory_index_state', { corpus: 'command_terminal', doc_id: `d${String(index).padStart(2, '0')}`, session_id: `d${index}`, status: 'ok', indexed_at: NOW })]), ['terminals', allowed], COUNTS], 5000]),
   // Sessions that are gone.

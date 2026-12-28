@@ -217,6 +217,8 @@ const start = (name: string, cwd = '/p', more: object = {}): Step => ({ start: n
 const end = (name: string | null, cwd = '/p'): Step => ({ end: name, cwd });
 const lives: [Step[], string][] = [
   [[start('one'), start('two'), end('one')], ''], [[start('one'), start('two'), end('one'), end('one'), end('two')], ''], [[start('one'), start('two', '/q'), end('one')], ''], [[start('one', '/p', { mcp: true }), start('two'), end('two')], ''], [[start('one', '/p', { mcp: true }), end('one')], ''], [[end('none'), end(null)], ''], [[{ write: '/p/.gemini/settings.json', text: saved }, end(null)], ''], [[{ write: '/p/.gemini/settings.json', text: saved }, start('one'), end('one', '/p/')], ''],
+  // The user edits the settings between two starts.
+  [[{ write: '/p/.gemini/settings.json', text: saved }, start('one'), { write: '/p/.gemini/settings.json', text: pretty({ from: 'the user', theme: 'light' }) }, start('two')], ''],
   ...['x\n', '', 'untracked', 'missing'].flatMap((git): [Step[], string][] => [[[{ write: '/w/.gemini/settings.json', text: pretty({ from: 'worktree' }) }, { ready: '/w' }, start('one', '/w', { root: '/root' })], git], [[{ ready: '/w' }, start('one', '/w', { root: '/root' })], git]]),
 ];
 
@@ -299,7 +301,7 @@ const removals = (cwd: string, places: (CliPlace | null)[]): Removal[] => places
 ]);
 const removalFiles = (_cwd: string, _id: string, place: CliPlace | null, projects: unknown): Files => {
   const root = homeAt(place);
-  const chats = ['Shop', 'named'].flatMap((folder) => [`${CHAT}.jsonl`, `${CHAT}-2.json`, `${OTHER}.jsonl`, `${ID}/one.jsonl`, `${ID}.jsonl`, 'other-7d21b8e4.jsonl'].map((name) => [chatAt(root, folder, name), 'x']));
+  const chats = ['Shop', 'named'].flatMap((folder) => [`${CHAT}.jsonl`, `${CHAT}-2.json`, `${OTHER}.jsonl`, `${ID}/one.jsonl`, `${ID}.jsonl`, 'other-7d21b8e4.jsonl', 'session-2026-09-01T09-00-7d21b8e5.jsonl'].map((name) => [chatAt(root, folder, name), 'x']));
   return { ...Object.fromEntries(chats), ...(projects === null ? {} : { [`${root}/.gemini/projects.json`]: typeof projects === 'string' ? projects : JSON.stringify(projects) }) };
 };
 

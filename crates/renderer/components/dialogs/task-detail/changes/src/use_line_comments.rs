@@ -401,3 +401,39 @@ pub fn use_line_comments(
         field,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn shown(identity: &str, original: &str) -> Shown {
+        let content = serde_json::json!({
+            "text": { "original": original, "modified": "after\n", "language": "plaintext" },
+            "image": null,
+        });
+        Shown {
+            identity: identity.to_owned(),
+            content: Shared::new(serde_json::from_value(content).unwrap()),
+        }
+    }
+
+    #[test]
+    fn a_pick_goes_with_its_file_and_stays_when_the_text_of_it_changes() {
+        let lines = LinePick {
+            side: Side::Modified,
+            start: 1,
+            end: 1,
+        };
+        let picked = Picked {
+            pick: Shared::new(ActivePick {
+                lines,
+                anchor: 1,
+                zone: None,
+            }),
+            shown: shown("src/a.rs", "before\n"),
+        };
+        assert!(picked.still_stands(&shown("src/a.rs", "before\n")));
+        assert!(picked.still_stands(&shown("src/a.rs", "another\n")));
+        assert!(!picked.still_stands(&shown("src/b.rs", "before\n")));
+    }
+}

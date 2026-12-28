@@ -127,8 +127,14 @@ const CAPABLE: AgentFacts[] = [
 ];
 const spawn = (given: Given, discovered: Record<string, string[]> = {}, listing: 'answers' | 'fails' | 'hangs' = 'answers'): [Given, AgentFacts[], Record<string, string[]>, typeof listing] => [given, CAPABLE, discovered, listing];
 
+/** A key that is spelled wrong has to reach the command, which refuses it. An account id never does. */
+const ODD_KEYS: Input[] = [
+  ['kangentic_update_column', { column: 'Executing', firstMessageFilter: { priorites: ['High'] } }, {}, {}],
+  create({ artifacts: [{ url: 'https://a.example', accountId: 'acc', account_id: 'acc' }] }),
+];
+
 export default {
-  'task-calls': { call: called, inputs: [...CREATES, ...UPDATES, ...READS] },
+  'task-calls': { call: called, inputs: [...CREATES, ...UPDATES, ...READS, ...ODD_KEYS] },
   'task-relocations': { call: moved, inputs: MOVES },
   'agent-state-columns': { call: (state?: TaskAgentState) => columnWithAgentState('Column', state), inputs: [['running'], ['starting'], ['queued'], ['suspended'], ['none']] },
   'spawn-overrides': {

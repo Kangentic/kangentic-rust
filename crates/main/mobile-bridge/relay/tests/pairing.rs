@@ -326,6 +326,30 @@ async fn a_frame_that_does_not_prove_the_token_costs_the_phone_nothing() {
 }
 
 #[tokio::test]
+async fn a_second_phone_that_scans_the_same_code_gets_nowhere() {
+    let desktop = Desktop::new();
+    let token = desktop.start();
+    let first = Phone::with_token(&desktop, &token.token);
+    desktop.hears(&first.first_message("First Phone"));
+    assert_eq!(desktop.take_events(), [first.sas_event()]);
+
+    // The line reaches every listener, so the second phone gets one of its own.
+    desktop.phone_end.here.all.lock().unwrap().clear();
+    let second = Phone::with_token(&desktop, &token.token);
+    desktop.hears(&second.first_message("Second Phone"));
+    assert_eq!(desktop.take_events(), []);
+    assert!(second.confirm_cipher.lock().unwrap().is_none());
+
+    desktop.hears(&first.confirm());
+    let confirmed = PairingEvent::Confirmed {
+        device_id: first.device_id(),
+        display_name: "First Phone".to_owned(),
+    };
+    assert_eq!(desktop.take_events(), [confirmed]);
+    assert_eq!(desktop.enrolled.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
 async fn ignores_a_yes_that_does_not_open() {
     let desktop = Desktop::new();
     let token = desktop.start();

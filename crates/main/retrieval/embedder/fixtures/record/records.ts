@@ -49,7 +49,7 @@ const SOURCE = [
 
 const CODE_PATHS = [
   ...PATHS, 'package-lock.json', 'a/Cargo.lock', 'aCargo.lock', 'go.sum', 'x/go.sum', 'dist/a.js', 'adist/a.js', 'src/out/a.ts', 'out.ts', 'a/.next/b.js', 'a.min.js', 'a.MIN.js', 'a.min.css', 'a.PNG', 'a.jpeg', 'a.tif', 'a.woff', 'a.mp4', 'a.mp5', 'x.node',
-  'tests/a.ts', 'Test/a.ts', 'src/fixture/a.ts', 'a.test.ts', 'a.spec.TSX', 'a.test.ts2', 'spec', 'a/spec/b', 'a.json', 'a.yml', 'a.YAML', 'Cargo.toml', 'a.svg', '.env', 'a/.env.local', '.env/x', '.envrc', 'a/.npmrc', '.aws/credentials', 'x/.aws/credentials', 'credentials', 'id_rsa', 'a/id_ed25519', 'id_rsa.pub', 'cert.pem', 'A.KEY', 'x.tfvars', 'x.tfstate.backup', 'main.rs', 'src/monkey.ts', 'a.\u212Aey', 'a\nb.lock',
+  'tests/a.ts', 'Test/a.ts', 'src/fixture/a.ts', 'a.test.ts', 'a.spec.TSX', 'a.test.ts2', 'spec', 'a/spec/b', 'a.json', 'a.yml', 'a.YAML', 'Cargo.toml', 'a.svg', '.env', 'a/.env.local', '.env/x', '.envrc', 'a/.npmrc', '.aws/credentials', 'x/.aws/credentials', 'credentials', 'id_rsa', 'a/id_ed25519', 'id_rsa.pub', 'cert.pem', 'A.KEY', 'x.tfvars', 'x.tfstate.backup', 'infra/prod/terraform.tfstate', 'certs/live/SERVER.PEM', 'main.rs', 'src/monkey.ts', 'a.\u212Aey', 'a\nb.lock',
 ];
 
 const PLACES = [

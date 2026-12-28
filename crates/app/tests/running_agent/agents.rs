@@ -38,7 +38,7 @@ pub(super) fn also_in_the_agent(core: &AgentRun, line: &str) {
 }
 
 #[cfg(unix)]
-fn runs(process_id: u64) -> bool {
+pub(super) fn runs(process_id: u64) -> bool {
     fs::read(format!("/proc/{process_id}/cmdline")).is_ok_and(|command| !command.is_empty())
 }
 
@@ -100,7 +100,7 @@ pub(super) async fn found<T>(what: &str, look: impl AsyncFn() -> Option<T>) -> T
 
 /// The processes with the terminals of this core. Each core of a test works in a folder of its own.
 #[cfg(unix)]
-fn hosts_of(core: &AgentRun) -> Vec<String> {
+pub(super) fn hosts_of(core: &AgentRun) -> Vec<String> {
     let data = fs::canonicalize(core.folder.path().join("data")).unwrap();
     let processes = fs::read_dir("/proc").unwrap().filter_map(Result::ok);
     let is_host = |process: &Path| {

@@ -20,6 +20,7 @@ use kangentic_ui_common::backlog::priority_meter::{
 };
 use kangentic_ui_common::button_group::{ButtonGroup, ButtonGroupOption, ButtonGroupSize};
 use kangentic_ui_common::centered_spinner::CenteredSpinner;
+use kangentic_ui_common::column_picker::{ColumnPicker, ColumnPickerChoice};
 use kangentic_ui_common::count_badge::{
     CountBadge, CountBadgeSize, CountBadgeTone, CountBadgeVariant,
 };
@@ -541,6 +542,60 @@ fn a_column_shows_its_icon_when_the_catalog_has_come() {
         page.render_immediate(&mut NoOpMutations);
     }
     assert!(dioxus_ssr::render(&page).contains("lucide-made-up"));
+}
+
+/// A name another version saved, and a column that never had one.
+#[test]
+fn a_column_without_a_known_icon_is_a_dot_in_its_color() {
+    let mut page = VirtualDom::new(|| {
+        use_outside_provider(|| Rc::new(OneIcon));
+        let column = |icon: Option<&str>| ColumnIcon {
+            icon: icon.map(str::to_owned),
+            role: None,
+        };
+        rsx! {
+            ColumnGlyph { column: column(Some("nonsense")), size: 16.0, color: "#ff0000" }
+            ColumnGlyph { column: column(None), size: 16.0, color: "#00ff00" }
+        }
+    });
+    page.rebuild_in_place();
+    for _ in 0..4 {
+        page.wait_for_work().now_or_never();
+        page.render_immediate(&mut NoOpMutations);
+    }
+    let drawn = dioxus_ssr::render(&page);
+    assert_eq!(drawn.matches("column-glyph-dot").count(), 2, "{drawn}");
+    assert!(drawn.contains("#ff0000") && drawn.contains("#00ff00"));
+}
+
+/// Else the first column would show for a choice that points somewhere else.
+#[test]
+fn a_column_that_is_not_on_the_board_stays_chosen_and_says_so() {
+    let mut page = VirtualDom::new(|| {
+        use_outside_provider(|| Rc::new(Early));
+        use_core_provider(|| Core::new(FakeCore::default()));
+        let review = ColumnPickerChoice {
+            value: "Review".to_owned(),
+            name: "Review".to_owned(),
+            color: None,
+            icon: ColumnIcon {
+                icon: None,
+                role: None,
+            },
+        };
+        rsx! {
+            ColumnPicker {
+                value: "Shipped",
+                columns: vec![review],
+                onchange: |_| {},
+                test_id: "column",
+                aria_label: "Column",
+            }
+        }
+    });
+    page.rebuild_in_place();
+    let drawn = dioxus_ssr::render(&page);
+    assert!(drawn.contains("Shipped (not on this board)"), "{drawn}");
 }
 
 #[test]

@@ -55,6 +55,31 @@ fn reads_what_the_cli_lists() {
     }
 }
 
+/// The plugin is JavaScript that the app ships as it is, so its own words are recorded: `catalogEntries` of models whose
+/// settings, headers and variants hold a key.
+#[test]
+fn the_catalog_of_the_plugin_names_models_and_holds_no_key() {
+    let catalogs = load("opencode-catalogs").into_iter();
+    let written: Vec<String> = catalogs
+        .map(|case| case.argument(0))
+        .filter(|text: &String| text.contains("keyed/"))
+        .collect();
+    let [written] = &written[..] else {
+        unreachable!("one catalog of the plugin: {written:?}");
+    };
+    assert!(!written.contains("key-of-the-user"), "{written}");
+    let models = parse_open_code_catalog(written);
+    let models: Vec<_> = models
+        .iter()
+        .map(|model| (model.id.as_str(), model.variants.join(" ")))
+        .collect();
+    let expected = [("keyed/big-fast", "high"), ("keyed/small", "")];
+    assert_eq!(
+        models,
+        expected.map(|(id, variants)| (id, variants.to_owned()))
+    );
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Window {

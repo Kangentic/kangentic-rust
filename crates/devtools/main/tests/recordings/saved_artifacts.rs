@@ -332,6 +332,30 @@ async fn seeds_an_artifact_of_every_sample() {
     assert_eq!(indexed.len(), entries.len());
 }
 
+/// `seedArtifacts` looks for no set that is there. Each press adds one, and the ones before it stay.
+#[tokio::test]
+async fn a_second_seed_adds_a_set_beside_the_first() {
+    let stage = Stage::new();
+    let worktree = tempfile::tempdir().unwrap();
+    let samples = worktree.path().join("tests/fixtures/artifact-samples");
+    fs::create_dir_all(samples.join("board/v1")).unwrap();
+    fs::write(samples.join("board/v1/index.html"), "<p>1</p>").unwrap();
+    fs::write(samples.join("Notes.md"), "a").unwrap();
+    let mut seeds = stage.seeds(&Arc::new(App::default()));
+    seeds.worktree = worktree.path().to_string_lossy().into_owned();
+    let mut ids: Vec<Vec<String>> = Vec::new();
+    for count in [2.0, 4.0] {
+        let seeded = seeds.seed(&stage.project.id, &stage.board.task_id).await;
+        assert_eq!(seeded.unwrap().artifacts, count);
+        let held = stage.held().await;
+        ids.push(held.into_iter().map(|artifact| artifact.id).collect());
+    }
+    assert!(ids[0].iter().all(|id| ids[1].contains(id)));
+    ids[1].sort();
+    ids[1].dedup();
+    assert_eq!(ids[1].len(), 4);
+}
+
 /// The order is that of `seedArtifacts`: the files and then the folders, both from Z to A without regard to
 /// case, and the versions of a folder by their number.
 #[tokio::test]

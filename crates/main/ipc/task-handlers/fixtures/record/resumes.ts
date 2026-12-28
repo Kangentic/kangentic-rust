@@ -353,6 +353,10 @@ const STARTS: Array<[World, Call[]]> = [
   [world([card(), paused()], { sessions: [waiting()], reconcile: { $each: [null, { $throws: 'The rows cannot be read' }] } }), [['start', 't']]],
   [world([card(), paused()], { sessions: [waiting()], worktree: { $after: 50, $value: { $throws: 'fatal: not a git repository' } } }), [['start', 't'], ['tick', 50]]],
   [world([card(), paused()], { sessions: [waiting()], lock: { $each: [null, { $after: 50 }] } }), [['start', 't'], ['call-off', 't'], ['tick', 50]]],
+  // A second start comes while the first is slow, and waits for the task's lock.
+  [world([card()], { start: { $after: 50 }, lock: { $each: [null, { $after: 60 }] }, reconcile: { $each: [null, live('new')] } }), [['start', 't'], ['start', 't'], ['tick', 50], ['tick', 10]]],
+  // The computer's resume still makes the worktree.
+  [world([card(), paused()], { sessions: [waiting()], worktree: { $after: 50 } }), [RESUME, ['start', 't'], ['resuming', 't'], ['tick', 50], ['resuming', 't']]],
 ];
 
 const ASKED = { owner: true, sessions: [waiting()] };

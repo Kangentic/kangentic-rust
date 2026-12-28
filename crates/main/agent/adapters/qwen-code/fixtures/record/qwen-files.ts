@@ -112,7 +112,7 @@ const trusts = (system: System): Trust[] => {
   const slashed = folder.replaceAll('\\', '/');
   const variants = [folder, folder.toLowerCase(), `${slashed}//`, `${folder}x`, system === 'win32' ? '\\\\server\\share\\App' : '/shop/x/../App'];
   const settings = [null, '{', '[]', '{}', json({ security: null }), json({ security: { folderTrust: true } }), json({ security: { folderTrust: { enabled: false } } }), json({ security: { folderTrust: { enabled: 'true' } } })];
-  const lists = [null, '{', '[]', 'null', '{}', ...['TRUST_FOLDER', 'TRUST_PARENT', 'DO_NOT_TRUST', 'other', 5].map((level) => json({ '/other': 'DO_NOT_TRUST', [slashed]: level, '5': 'TRUST_FOLDER' })), json({ [folder]: 'TRUST_FOLDER', [`${slashed}/`]: 'TRUST_FOLDER', [slashed.toLowerCase()]: 'TRUST_FOLDER', [`${slashed}x`]: 'TRUST_FOLDER', App: 'TRUST_FOLDER', '/mnt/c/Shop/App/': 'TRUST_FOLDER' }), '{"/other":1e999}'];
+  const lists = [null, '{', '[]', 'null', '{}', ...['TRUST_FOLDER', 'TRUST_PARENT', 'DO_NOT_TRUST', 'other', 5].map((level) => json({ '/other': 'DO_NOT_TRUST', [slashed]: level, '5': 'TRUST_FOLDER' })), json({ [slashed.slice(0, -4)]: 'DO_NOT_TRUST' }), json({ [folder]: 'TRUST_FOLDER', [`${slashed}/`]: 'TRUST_FOLDER', [slashed.toLowerCase()]: 'TRUST_FOLDER', [`${slashed}x`]: 'TRUST_FOLDER', App: 'TRUST_FOLDER', '/mnt/c/Shop/App/': 'TRUST_FOLDER' }), '{"/other":1e999}'];
   const places: PlaceName[] = system === 'win32' ? ['here', 'distro', 'host'] : ['here'];
   return places.flatMap((at) => [
     ...settings.map((text): Trust => ['ensure', folder, at, text, null]), ...lists.map((text): Trust => ['ensure', folder, at, on, text]), ...variants.map((name): Trust => ['ensure', name, at, on, json({ [slashed]: 'TRUST_FOLDER' })]),

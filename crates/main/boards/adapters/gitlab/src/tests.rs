@@ -300,6 +300,29 @@ async fn a_server_saved_during_a_read_stays_known() {
     assert!(sites.contains(OWN) && sites.contains(COM), "{sites:?}");
 }
 
+/// GitLab refuses the old sign-in after the user has signed in again. The new one is not lost.
+#[tokio::test]
+async fn a_sign_in_that_lands_during_a_refused_renewal_stays() {
+    let mut reconnected = oauth();
+    reconnected["refreshToken"] = json!("refresh-reconnected");
+    let rig = Rig::new(&[oauth()], FakeHttp::default()).await;
+    let later = rig.outside.http.answer_later();
+    let renewal = tokio::spawn({
+        let accounts = rig.accounts.clone();
+        async move { accounts.fresh(credential(&oauth())).await }
+    });
+    while rig.urls().is_empty() {
+        tokio::task::yield_now().await;
+    }
+    let saved = rig.accounts.save(credential(&reconnected)).await;
+    saved.unwrap();
+    later
+        .send(answer(400, &json!({ "error": "invalid_grant" })))
+        .unwrap_or_else(|_| panic!("the renewal ended"));
+    assert!(renewal.await.unwrap().is_err());
+    assert_eq!(rig.saved().await, [credential(&reconnected)]);
+}
+
 /// From `gitlab-credential-scopes.test.ts`, as is the next one.
 #[tokio::test]
 async fn asks_again_for_the_scopes_only_after_a_while() {

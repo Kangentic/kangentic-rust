@@ -28,6 +28,8 @@ use crate::host_transport::{HostLauncher as _, HostNews, HostProcess};
 use crate::protocol::LogLevel;
 
 const PATIENCE: Duration = Duration::from_secs(30);
+/// How long a program of these tests keeps the thread of the terminals from going on.
+const HANGS_FOR: Duration = Duration::from_secs(20);
 const FLOOD_CHUNKS: u64 = 400;
 const FLOOD_CHUNK_BYTES: usize = 64 * 1024;
 
@@ -35,7 +37,8 @@ pub(super) async fn soon<T>(what: impl Future<Output = T>) -> T {
     timeout(PATIENCE, what).await.expect("it took too long")
 }
 
-/// A program that prints what is typed in brackets, ends on `exit`, and prints without a pause on `flood`.
+/// A program that prints what is typed in brackets, ends on `exit`, prints without a pause on `flood`, and takes nothing more
+/// on `hang`.
 struct Echo {
     flooded: Arc<AtomicU64>,
     output: RefCell<Option<mpsc::Sender<Vec<u8>>>>,
@@ -77,6 +80,7 @@ impl Terminal for Echo {
                     }
                 });
             }
+            "hang" => std::thread::sleep(HANGS_FOR),
             _ => self.print(&format!("[{data}]")),
         }
         Ok(())
@@ -451,6 +455,18 @@ async fn a_quit_waits_for_the_terminals_and_the_app_hears_them_end() {
     let (end, said, _) = rig.ended().await;
     assert_eq!(end, HostEnd::Quit);
     assert!(said.iter().any(|message| is_exit(message, 1)), "{said:?}");
+}
+
+/// Nobody else ends a host that hangs: it is a process of its own.
+#[tokio::test]
+async fn a_host_whose_terminals_hang_ends_at_the_limit_all_the_same() {
+    let mut rig = started().await;
+    rig.spawn("echo").await;
+    rig.command(json!({ "type": "write", "ptyId": 1, "data": "hang" }));
+    rig.command(json!({ "type": "shutdown", "exitWaitMs": 200 }));
+    let started = Instant::now();
+    assert_eq!(rig.ended().await.0, HostEnd::Quit);
+    assert!(started.elapsed() < HANGS_FOR / 2);
 }
 
 #[test]

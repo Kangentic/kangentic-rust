@@ -616,6 +616,34 @@ mod tests {
         assert!(is_dirty().await);
     }
 
+    // runs-here: it starts only git, in repositories of its own, one a clone of the other.
+    #[tokio::test]
+    async fn counts_a_real_branch_from_its_upstream() {
+        let origin = crate::test_support::Repository::new();
+        origin.commit_file("base");
+        let clone = origin.clone_here();
+        for name in ["one", "two"] {
+            clone.commit_file(name);
+        }
+        origin.commit_file("theirs");
+        clone.git(&["fetch", "-q"]);
+        let fake = crate::test_support::fake_worktrees(crate::test_support::FaultyDisk::default());
+        let mut project = Fixture::new(None, LISTED, |_| Said::Refuses).project;
+        project.path = clone.path();
+        let counts = async || {
+            let projects = std::slice::from_ref(&project);
+            let listing = fake
+                .worktrees
+                .enumerate_worktrees(projects, &paths_for, None);
+            let record = listing.await.remove(0).worktrees.remove(0);
+            [record.commits_ahead, record.commits_behind]
+                .map(|count| count.map(|count| count.get()))
+        };
+        assert_eq!(counts().await, [Some(2.0), Some(1.0)]);
+        clone.git(&["branch", "--unset-upstream"]);
+        assert_eq!(counts().await, [None, None]);
+    }
+
     #[tokio::test]
     async fn a_project_on_a_host_is_listed_by_the_paths_over_there() {
         // Git says `/data/repo` where the project says `/srv/repo`, and one worktree is elsewhere.

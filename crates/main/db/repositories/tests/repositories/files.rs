@@ -21,10 +21,12 @@ use crate::harness::{Answer, CRATE, Values, World, answer, replay, sure};
 pub struct Disk {
     files: RefCell<BTreeMap<String, Vec<u8>>>,
     folders: RefCell<BTreeSet<String>>,
-    /// A path that nobody may look at.
+    /// A path that nobody may look at or remove.
     refused: RefCell<Option<String>>,
     /// Only half of the next file finds room.
     is_full: Cell<bool>,
+    /// How many files were read.
+    reads: Cell<usize>,
 }
 
 impl Disk {
@@ -101,6 +103,7 @@ impl AttachmentFiles for Computer<'_> {
     }
 
     fn read(&self, path: &str) -> io::Result<Vec<u8>> {
+        self.disk.reads.set(self.disk.reads.get() + 1);
         let key = slashes(path);
         if let Some(bytes) = self.disk.files.borrow().get(&key) {
             return Ok(bytes.clone());
@@ -125,7 +128,11 @@ impl AttachmentFiles for Computer<'_> {
     }
 
     fn remove_file(&self, path: &str) -> io::Result<()> {
-        let removed = self.disk.files.borrow_mut().remove(&slashes(path));
+        let key = slashes(path);
+        if self.disk.refused.borrow().as_ref() == Some(&key) {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
+        let removed = self.disk.files.borrow_mut().remove(&key);
         removed.map(|_| ()).ok_or_else(|| missing("unlink", path))
     }
 
@@ -310,6 +317,43 @@ fn a_file_that_cannot_be_looked_at_has_not_moved() {
     assert_eq!(attachments.heal_moved_files("/new", &replace).unwrap(), 1);
 }
 
+/// Another program on Windows can hold a file open. The file stays then, as in 0.74.0, and nothing else does.
+#[test]
+fn a_file_that_cannot_be_removed_holds_up_no_other() {
+    let world = World::new(Project);
+    let sql = "INSERT INTO backlog_tasks (id, title, description, priority, labels, position, created_at, updated_at)
+               VALUES ('b', 'b', '', 0, '[]', 0, 't', 't')";
+    world.connection.execute_batch(sql).unwrap();
+    let computer = Computer {
+        disk: &world.disk,
+        windows: true,
+    };
+    let attachments = BacklogAttachmentRepository::new(&world.connection, &world.stamps, &computer);
+    let add = |filename: &str| {
+        let file = NewAttachment {
+            filename,
+            base64_data: "b25l",
+            media_type: "text/plain",
+        };
+        attachments.add("/repo", "b", file).unwrap()
+    };
+    let (alone, first, last) = (add("alone.txt"), add("first.txt"), add("last.txt"));
+    let hold = |path: &str| world.disk.refused.replace(Some(slashes(path)));
+
+    hold(&alone.file_path);
+    attachments.remove(&alone.id).unwrap();
+    let left = attachments.list("b").unwrap();
+    assert!(left.iter().all(|file| file.id != alone.id));
+    assert_eq!(left.len(), 2);
+
+    hold(&first.file_path);
+    attachments.delete_by_task_id("b").unwrap();
+    assert_eq!(attachments.list("b").unwrap().len(), 0);
+    let files = world.disk.files.borrow();
+    assert!(files.contains_key(&slashes(&first.file_path)));
+    assert!(!files.contains_key(&slashes(&last.file_path)));
+}
+
 /// The recorder's disk is never full. What was written stays there, as in 0.74.0, and no row names it.
 #[test]
 fn a_disk_that_fills_up_within_a_file_leaves_no_row() {
@@ -352,6 +396,7 @@ fn a_file_that_is_too_large() {
     let refused = read_file_as_attachment(&computer, "/big.bin", None);
     let text = "File too large (50MB). Maximum attachment size is 50MB.";
     assert!(matches!(refused, Err(RepositoryError::Refused(reason)) if reason == text));
+    assert_eq!(disk.reads.get(), 0, "its size is asked for first");
 }
 
 /// The real disk, in a folder of its own: the file is there after `add`, and all of it is gone after a delete.

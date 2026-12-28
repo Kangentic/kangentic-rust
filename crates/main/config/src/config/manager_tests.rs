@@ -706,6 +706,31 @@ async fn nobody_waits_for_a_slow_disk_to_read_what_was_saved() {
     assert_eq!(app.writer.writes.load(Ordering::Relaxed), before + 3);
 }
 
+#[tokio::test]
+async fn two_changes_of_other_keys_at_once_are_both_in_the_file() {
+    let app = app("win32");
+    let _ = app.settings.load();
+    let before = app.writer.writes.load(Ordering::Relaxed);
+    let slow = app.writer.slow.hold();
+    let save = |changes: Value| app.settings.save_later(&values::members(changes).unwrap());
+    let panel = save(json!({ "contextBar": { "showCost": false } }));
+    app.until(|| app.writer.writes.load(Ordering::Relaxed) == before + 1)
+        .await;
+    let window = save(json!({ "windowBounds": { "x": 1, "y": 2, "width": 900, "height": 700 } }));
+    let next = save(json!({ "contextBar": { "showShell": false } }));
+    drop(slow);
+    assert!(panel.await && window.await && next.await);
+    let saved = values::parse(&fs::read(app.paths.config_file()).unwrap()).unwrap();
+    assert_eq!(
+        [
+            &saved["contextBar"]["showCost"],
+            &saved["contextBar"]["showShell"],
+            &saved["windowBounds"]["width"],
+        ],
+        [&json!(false), &json!(false), &json!(900)]
+    );
+}
+
 /// The original reads on its one thread, so its recording cannot say this.
 #[tokio::test]
 async fn nobody_waits_for_a_slow_disk_to_read_a_projects_file() {

@@ -295,6 +295,32 @@ async fn never_reaches_a_repository_above_the_clone() {
     );
 }
 
+/// `createPreviewClone` checks the board's file out before it makes the project, whose first columns come from it.
+// runs-here: git is a closure here, and only the repository of the test is made with a real one.
+#[tokio::test]
+async fn takes_the_file_of_the_board_before_the_project_has_columns() {
+    let rig = Rig::new();
+    let checkouts = Arc::new(Mutex::new(Vec::new()));
+    let (seen, data) = (Arc::clone(&checkouts), rig.test.data.clone());
+    rig.answer(move |args| match args[0].as_str() {
+        "clone" => {
+            let folder = Path::new(args.last().unwrap()).join(".git");
+            fs::create_dir_all(folder).map_err(|error| error.to_string())
+        }
+        "checkout" => {
+            let projects = data.with_projects(|projects| projects.list()).unwrap();
+            let asked = (args.last().unwrap().clone(), projects.len());
+            seen.lock().unwrap().push(asked);
+            Ok(())
+        }
+        _ => Err("nothing else is asked".to_owned()),
+    });
+    rig.clones.create(&text(&rig.worktree)).await.unwrap();
+    let expected = [("kangentic.json".to_owned(), 0)];
+    assert_eq!(*checkouts.lock().unwrap(), expected);
+    assert_eq!(rig.projects().len(), 1);
+}
+
 // runs-here: git is a closure here, and only the repository of the test is made with a real one.
 #[tokio::test(start_paused = true)]
 async fn tries_a_clone_three_times_with_a_wait_between() {

@@ -3,6 +3,7 @@
 
 use std::path::PathBuf;
 
+use kangentic_artifact_viewer::bridge::messages::board_config;
 use kangentic_config::config::BoardConfigManager;
 use kangentic_shared_types::{Project, ProjectEnsureGitResult, ProjectPathProbe};
 
@@ -209,6 +210,53 @@ async fn a_project_that_moves_outside_is_refused_at_once() {
     };
     let refused = desktop.desk.ask(in_one_turn).await.unwrap();
     assert!(refused.contains("is not a project inside"), "{refused}");
+}
+
+// runs-here: the only process is git, in a temp folder
+#[tokio::test]
+async fn a_saved_prompt_goes_to_the_project_it_was_picked_in() {
+    // Another project may be open by the time the message arrives.
+    let desktop = start();
+    let first = desktop.current().await;
+    let other = desktop.made("other").await;
+    let columns = desktop
+        .send::<swimlanes::List>(json!({ "projectId": other.id }))
+        .await
+        .unwrap();
+    let input = json!({ "title": "one", "description": "", "swimlane_id": columns[0].id });
+    let task = desktop
+        .send::<task_messages::Create>(json!({ "input": input, "projectId": other.id }))
+        .await
+        .unwrap();
+    let prompt = json!({ "id": "p", "name": "Say it", "body": "Say it there.", "icon": "code" });
+    let change = json!({ "kind": "create", "prompt": prompt, "scope": "team" });
+    let asked = json!({ "projectPath": other.path, "change": change });
+    desktop
+        .send::<board_config::ApplyPromptChange>(asked)
+        .await
+        .unwrap();
+    let saved = desktop
+        .send::<board_config::GetPrompts>(json!({ "projectPath": other.path }))
+        .await
+        .unwrap();
+    let prompt_id = serde_json::to_value(saved).unwrap()["team"][0]["id"].clone();
+
+    assert_eq!(desktop.current().await.id, first.id);
+    let asked = json!({ "taskId": task.id, "promptId": prompt_id, "projectId": other.id });
+    desktop
+        .send::<task_messages::SendBoardPrompt>(asked)
+        .await
+        .unwrap();
+    let held = move |desk: &Desk| {
+        let in_project = |id: &str| -> i64 {
+            let sql = "SELECT COUNT(*) FROM session_messages_sent WHERE message = 'Say it there.'";
+            let project = desk.project(Some(id)).unwrap();
+            let count = project.database().query_row(sql, [], |row| row.get(0));
+            count.unwrap()
+        };
+        Ok([&first.id, &other.id].map(|id| in_project(id)))
+    };
+    assert_eq!(desktop.desk.ask(held).await.unwrap(), [0, 1]);
 }
 
 // runs-here: the only process is git, in a temp folder

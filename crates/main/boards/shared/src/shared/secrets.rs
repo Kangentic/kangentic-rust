@@ -161,6 +161,43 @@ impl SecretVault {
 mod tests {
     use super::*;
     use crate::testing::FakeSecretStore;
+    use std::sync::Mutex;
+    use tracing::field::{Field, Visit};
+    use tracing::span;
+
+    /// Keeps the message of each line of the log.
+    #[derive(Clone, Default)]
+    struct LogLines(Arc<Mutex<Vec<String>>>);
+
+    impl Visit for LogLines {
+        fn record_debug(&mut self, field: &Field, value: &dyn fmt::Debug) {
+            if field.name() == "message" {
+                self.0.lock().unwrap().push(format!("{value:?}"));
+            }
+        }
+    }
+
+    impl tracing::Subscriber for LogLines {
+        fn enabled(&self, _: &tracing::Metadata<'_>) -> bool {
+            true
+        }
+
+        fn new_span(&self, _: &span::Attributes<'_>) -> span::Id {
+            span::Id::from_u64(1)
+        }
+
+        fn record(&self, _: &span::Id, _: &span::Record<'_>) {}
+
+        fn record_follows_from(&self, _: &span::Id, _: &span::Id) {}
+
+        fn event(&self, event: &tracing::Event<'_>) {
+            event.record(&mut self.clone());
+        }
+
+        fn enter(&self, _: &span::Id) {}
+
+        fn exit(&self, _: &span::Id) {}
+    }
 
     fn plain(text: &str) -> String {
         format!("p{}", STANDARD.encode(text))
@@ -238,6 +275,23 @@ mod tests {
             Ok(secret("hello", true))
         );
         assert!(store.encrypted().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_secret_that_is_not_really_encrypted_says_so_in_the_log() {
+        let log = LogLines::default();
+        let _watching = tracing::subscriber::set_default(log.clone());
+        let written = || std::mem::take(&mut *log.0.lock().unwrap());
+
+        let (store, vault) = vault(true, "v10");
+        vault.encrypt("ghp_abc123").await.unwrap();
+        let fallback_key =
+            "no Linux secret store, so the secret is encrypted with the hardcoded fallback key";
+        assert_eq!(written(), [fallback_key]);
+        store.set(|state| state.available = false);
+        vault.encrypt("ghp_abc123").await.unwrap();
+        let plain_text = "no encryption on this computer, so the secret is saved unencrypted";
+        assert_eq!(written(), [plain_text]);
     }
 
     #[tokio::test]

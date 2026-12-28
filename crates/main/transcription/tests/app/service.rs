@@ -7,7 +7,8 @@ use std::time::Duration;
 
 use kangentic_shared_types::{
     DictationConfig, DictationEngineMode, DictationMode, DictationModelProgress,
-    DictationModelProgressStatus as Status, DictationStartOptions, DictationStartResult, Number,
+    DictationModelProgressStatus as Status, DictationRemoteEndpoint, DictationStartOptions,
+    DictationStartResult, Number,
 };
 use kangentic_transcription::client::DictationError;
 use kangentic_transcription::engines::FinalizeStep;
@@ -1130,6 +1131,39 @@ async fn a_slow_server_of_the_user_is_not_reported() {
     pass(FINALIZE_LIMIT + LATE_LIMIT).await;
     assert_eq!(stop.await.unwrap().unwrap(), "hello");
     assert_eq!(app.reported(), []);
+}
+
+/// `config_of` keeps this from the original: only the settings know the address, and a press does not pass it on.
+#[tokio::test(start_paused = true)]
+async fn a_press_on_a_cloud_service_names_no_server_and_ends_with_its_error() {
+    let app = app(&[NEMOTRON]);
+    let endpoint = DictationRemoteEndpoint {
+        url: Some("https://speech.test/v1".to_owned()),
+        api_key: None,
+        model: None,
+    };
+    let cloud = DictationConfig {
+        engine_mode: Some(DictationEngineMode::Remote.into()),
+        remote: Some(endpoint.clone()),
+        ..config(DictationMode::Custom)
+    };
+    app.service.prewarm(Some(cloud)).await;
+    assert_eq!(app.warmed()[0].remote, Some(endpoint));
+
+    let press = DictationStartOptions {
+        engine_mode: DictationEngineMode::Remote.into(),
+        ..options(Some(DictationMode::Custom))
+    };
+    let session = app.service.start(press).await.unwrap();
+    let session = session.dictation_session_id;
+    assert_eq!(app.created()[0].remote, None);
+
+    let stop = app.stop(&session, None);
+    settle().await;
+    let refusal = "No cloud endpoint configured. Set it under Settings > Dictation > Cloud.";
+    app.world.worker().refuses(refusal).await;
+    assert_eq!(stop.await.unwrap().unwrap_err().to_string(), refusal);
+    assert!(!app.service.is_active(&session));
 }
 
 #[test]

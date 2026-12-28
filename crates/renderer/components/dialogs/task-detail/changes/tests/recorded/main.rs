@@ -1,5 +1,13 @@
 //! What the crate answers, against recordings of the original.
 
+mod comment_field;
+#[expect(
+    clippy::unwrap_used,
+    reason = "an element that is not there fails its test"
+)]
+#[allow(dead_code, reason = "one field is used")]
+#[path = "../../../window/tests/recorded/drawn.rs"]
+mod drawn;
 mod logic;
 mod markup;
 mod pictures;

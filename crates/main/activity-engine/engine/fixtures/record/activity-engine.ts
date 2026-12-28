@@ -1,5 +1,5 @@
 // Stories about sessions, told to the original's activity engine. A story is a list of steps: a call on the engine,
-// `advance` for the clock, `held` for the sessions whose computer cannot be reached, and `during` for what the owner
+// `advance` for the clock, `jump` for a time of day that somebody sets, `held` for the sessions whose computer cannot be reached, and `during` for what the owner
 // does in the middle of a callback. Each step records its answer, the callbacks and what changed in the states.
 import { ActivityEngine } from '../../../../../../src/main/activity-engine/engine';
 import type { ActivityEngineOptions, SessionEngineState } from '../../../../../../src/main/activity-engine/engine';
@@ -56,6 +56,7 @@ function tell(options: ActivityEngineOptions, steps: Step[]): unknown {
     });
     function perform([method, ...values]: Step): unknown {
       if (method === 'advance') return time.advance(values[0] as number);
+      if (method === 'jump') return time.jump(values[0] as number);
       if (method === 'held') { held = values[0] as string[]; return null; }
       if (method === 'during') { during = { call: values[0] as string, steps: values[1] as Step[] }; return null; }
       // So many that their callbacks are only counted.
@@ -106,6 +107,7 @@ const stop = send('idle');
 const prompt = send('prompt');
 const hint = send('idle_hint');
 const wait = (milliseconds: number): Step => ['advance', milliseconds];
+const jump = (milliseconds: number): Step => ['jump', milliseconds];
 const on = (method: string, ...values: unknown[]): Step => [method, S, ...values];
 const init = on('initSession', false);
 const seeded = on('initSession', true);
@@ -157,6 +159,9 @@ const written: Step[][] = [
     'tool_selection_start', 'plan_approval_sent', 'tool_approval_sent', 'something_new'].flatMap((type) => [wait(3), send(type, { detail: 'x' })])],
   [init, prompt, hint, wait(400), prompt, start('t1'), hint, end('t1'), wait(1000), stop, wait(400), hint],
   [init, prompt, send('idle', { detail: 'timeout' }), wait(400), prompt, send('idle', { detail: 'prompt' }), wait(400)],
+  // The session goes while its turn is about to count as over.
+  [init, prompt, stop, wait(100), on('deleteSession'), wait(400)],
+  [init, prompt, stop, wait(100), on('deleteSession'), init, wait(400), prompt, stop, wait(400)],
   // Stops.
   [init, prompt, start('t1'), shell('bash_1'), subStart('a'), permission('Bash'), wait(5), send('interrupted', { detail: 'user' }), subStop('a'), prompt],
   [init, prompt, subStart('a'), send('turn_failed', { detail: 'overloaded' }), wait(5), prompt, send('turn_failed'), send('turn_failed', { detail: '' })],
@@ -213,6 +218,11 @@ const written: Step[][] = [
   // A turn that ended while a shell goes on.
   [init, wait(5), prompt, shell('bash_1'), stop, on('isTurnHeldByBackgroundWork'), stop, send('notification'), wait(5), prompt, shell('bash_2'), stop, shellEnd('bash_1'), shellEnd('bash_2'), wait(400)],
   [init, prompt, shell('bash_1'), hint, wait(5), stop, wait(5), send('idle', { detail: 'timeout' }), permission(), prompt, stop, shellEnd('bash_1'), wait(200), prompt, wait(400)],
+  // The turn ends between the start of a shell that holds nothing and its id. The flag inside a quoted argument counts too.
+  [init, prompt, start('t1', { detail: FLAG }), send('interrupted'), shell('bash_1', { toolId: 't1' }), wait(5), prompt, stop, wait(400), wait(30_000)],
+  [init, prompt, start('t1', { detail: FLAG }), on('forceIdle'), shell('bash_1', { toolId: 't1' }), prompt, stop, wait(400), wait(30_000)],
+  ...['sh -c "npm run dev --kangentic-no-activity-hold"', "sh -c 'npm run dev # --kangentic-no-activity-hold'", 'echo "--kangentic-no-activity-hold"', 'npm run dev -- --kangentic-no-activity-holder'].map((command) => (
+    [init, prompt, start('t1', { detail: command }), shell('bash_1', { toolId: 't1' }), shell(command), stop, wait(400), wait(30_000)])),
   // What the terminal prints.
   [seeded, ...repeat(4, () => [wait(100_000), on('markPtyOutput')]), wait(179_999), wait(1)],
   [seeded, hint, on('forceThinking', true), wait(20_000), on('markPtyOutput'), wait(9_999), wait(1)],
@@ -225,6 +235,17 @@ const written: Step[][] = [
   // The session's computer cannot be reached.
   [['held', [S]], seeded, wait(180_000), wait(4_999), wait(1), ['held', []], wait(5_000)],
   [['held', [S]], init, start('t1'), wait(300_000), wait(5_000), start('t2'), ['held', []], wait(300_000), wait(400)],
+  [init, prompt, ['held', [S]], wait(200_000), ['held', []], on('markThinkingSignal'), wait(5_000), wait(174_999), wait(1), wait(400)],
+  // Somebody sets the clock, or it was wrong until the computer reached the network.
+  ...[3_600_000, 170_000, -50_000, -3_600_000].flatMap((by): Step[][] => {
+    const later = [wait(1), wait(5_000), wait(120_000), wait(300_000), wait(3_600_000), wait(400), on('getStatsSnapshot')];
+    const first = wait(4_000_000);
+    return [
+      [first, seeded, wait(20_000), jump(by), ...later], [first, init, start('t1'), wait(20_000), jump(by), ...later], [first, init, prompt, subStart('a'), wait(20_000), jump(by), on('markPtyOutput'), ...later],
+      [first, init, prompt, shell('bash_1'), stop, wait(20_000), jump(by), ...later], [first, init, prompt, shell('npm run watch'), stop, wait(10_000), jump(by), on('markBackgroundShellsAlive'), ...later],
+      [first, init, prompt, stop, wait(100), jump(by), wait(299), ...later], [first, init, permission(), wait(20_000), jump(by), prompt, stop, ...later], [first, init, ['held', [S]], prompt, wait(200_000), jump(by), ['held', []], ...later],
+    ];
+  }),
   [init, ...repeat(60, (index) => [start(`t${index}`), end(`t${index}`)])],
   ...LIMITS.map(([steps, limit]) => [...steps, wait(limit - 1), wait(1), wait(399), wait(1)]),
 ];

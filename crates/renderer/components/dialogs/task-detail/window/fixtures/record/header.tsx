@@ -116,6 +116,8 @@ const barScenes: Step[][] = [
   ],
   // Its folder.
   [show({}, inWorktree(null)), click('branch-pill'), show({ projectPath: null }, inWorktree(null)), show({ projectPath: null, canShowShell: true }), show({ projectPath: '', canShowShell: true }), show({}, task({ worktree_path: '' })), click('branch-pill'), ['gone']],
+  // One with blanks and letters of other alphabets in its name.
+  [show({}, inWorktree(null, { worktree_path: 'C:\\work\\my app\\.kangentic\\worktrees\\ünï 日本' })), click('branch-pill'), ...pick('"Open worktree'), ['gone']],
   // Its conversation.
   [show(), ['answer', LIST, [past('s0')]], click('conversation-pill'), ['answer', LIST, [past('s0')]], ['conversation'], ['gone']],
   [show(), ['answer', LIST, []], show({}, task({ id: 'task-2' })), ['fail', LIST, 'gone'], show(), ['answer', LIST, [past('s0')]], show({ host: { projectId: 'p2' } }), ['answer', LIST, []], show({ host: { projectId: '' } }), ['answer', LIST, [past('s0')]], ['gone']],

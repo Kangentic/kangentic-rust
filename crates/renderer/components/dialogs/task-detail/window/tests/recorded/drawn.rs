@@ -202,7 +202,7 @@ impl Page {
 }
 
 /// Sends an event to an element with this name, and to what is around it. `at` says which of several.
-fn tell<Data: Any>(
+pub fn tell<Data: Any>(
     dom: &VirtualDom,
     event: &str,
     (name, at): (&str, u64),
@@ -263,9 +263,19 @@ pub fn drag(dom: &VirtualDom, name: &str, does: &str) {
 
 /// Presses a key in an element. What comes back says what the page did to the event.
 pub fn press_key(dom: &VirtualDom, name: &str, key: &str) -> Vec<&'static str> {
+    press_key_held(dom, name, key, false)
+}
+
+/// The same, with Shift held or not.
+pub fn press_key_held(
+    dom: &VirtualDom,
+    name: &str,
+    key: &str,
+    with_shift: bool,
+) -> Vec<&'static str> {
     let data = json!({
         "char_code": 0, "is_composing": false, "key": key, "key_code": 0, "code": "Unidentified", "alt_key": false,
-        "ctrl_key": false, "meta_key": false, "shift_key": false, "location": 0, "repeat": false, "which": 0,
+        "ctrl_key": false, "meta_key": false, "shift_key": with_shift, "location": 0, "repeat": false, "which": 0,
     });
     let data: SerializedKeyboardData = serde_json::from_value(data).unwrap();
     let event = tell(dom, "keydown", (name, 0), data);

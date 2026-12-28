@@ -21,7 +21,7 @@ use kangentic_db_repositories::TaskRepository;
 use kangentic_git_core::worktree_errors::ProjectFolderMissingError;
 use kangentic_git_worktrees::git_queue::GitWaitProgress;
 use kangentic_git_worktrees::remote_worktree::WorktreeNotOursError;
-use kangentic_ipc_helpers::app::{Agents, ServiceAgent};
+use kangentic_ipc_helpers::app::{Agents, OpenProject, ServiceAgent};
 use kangentic_ipc_helpers::exit_message_carry::CarriedExitMessages;
 use kangentic_ipc_helpers::live_session_fate::{LiveMove, LiveSessionFate};
 use kangentic_ipc_helpers::owed_message_delivery::{BackgroundMessages, OnMessageOutcome};
@@ -1110,6 +1110,7 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
         "now" => app.fake.now_answers(&values.text(0), values.get(1)),
         "execute" => app.fake.execute(&values.text(0), &values.text(1)),
         "close" => app.fake.close(&values.text(0)),
+        "leave" => OpenProject::close(&*app.fake),
         "rows" => return now(app.fake.rows(&values.text(0), &values.text(1))),
         "move" => {
             let moving = app.mover.move_task(request(app, values));

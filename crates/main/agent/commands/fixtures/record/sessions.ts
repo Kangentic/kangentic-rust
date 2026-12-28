@@ -142,6 +142,8 @@ const querySteps: Step[] = [
   query(), query(' '), query('SELECT id, title, labels, archived_at FROM tasks ORDER BY id'), query(' SELECT 1 AS one, 2.5 AS half, NULL AS none, \'a|b\\c\nd\' AS text ; '), query('SELECT id FROM tasks WHERE 0'), query('SELECT description FROM tasks WHERE id = \'t1\''), query('SELECT id, description FROM tasks ORDER BY id'),
   query('WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 150) SELECT i FROM n'), query('WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 100) SELECT i FROM n'), query('PRAGMA user_version'), query('SELECT 1 AS a, 2 AS a'), query('SELECT name FROM pragma_table_info(\'task_moves\') ORDER BY cid'), query('EXPLAIN QUERY PLAN SELECT 1'), query('SELECT 1e21 AS big, 1.0 AS whole, -0.5 AS less, 1e-7 AS small, 9007199254740991 AS most'),
   query('SELECT \'é😀\' AS "ключ", 1 AS "2", 3 AS "1"'), query('WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 101) SELECT i FROM n'), query('SELECT 9e999 AS most, -9e999 AS least'),
+  // No row past the first 101 is read: one of them cannot be.
+  query('WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 20000) SELECT abs(CASE WHEN i > 5000 THEN -9223372036854775807 - 1 ELSE i END) AS size FROM n'),
 ];
 
 const files = (params: Values, changes?: World): Step => ['get_session_files', params, changes];

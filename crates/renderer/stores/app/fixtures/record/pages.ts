@@ -120,6 +120,14 @@ const backlog: Scenario[] = [
       onBacklog('clearBacklogFilters'),
     ],
   },
+  {
+    about: 'items are put in order again before the first order is saved',
+    before: filled,
+    steps: [
+      { wait: 1500 },
+      onBacklog('reorderItems', ['c', 'a', 'b', 'd'], 'c'), { wait: 100 }, onBacklog('reorderItems', ['d', 'c', 'a', 'b'], 'd'), { answer: 'backlog.reorder' }, { answer: 'backlog.reorder' },
+    ],
+  },
 ];
 
 const element = 'an element';

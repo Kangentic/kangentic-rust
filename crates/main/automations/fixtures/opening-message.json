@@ -10,6 +10,8 @@
     {"input":[" /go now","Held"],"output":[" /go now",true]},
     {"input":["/go",null],"output":["/go",false]},
     {"input":["/ go","Held"],"output":["/ go\n\nHeld",false]},
-    {"input":["",""],"output":[null,false]}
+    {"input":["",""],"output":[null,false]},
+    {"input":["/code-review C:/a.png\n/tmp/b.png","Held"],"output":["/code-review C:/a.png\n/tmp/b.png",true]},
+    {"input":["/tmp/b.png","Held"],"output":["/tmp/b.png\n\nHeld",false]}
   ]
 }

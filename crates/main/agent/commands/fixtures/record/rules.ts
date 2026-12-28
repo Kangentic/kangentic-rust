@@ -64,6 +64,8 @@ export const rules = {
       [["UPDATE swimlanes SET is_archived = 1 WHERE role = 'done'"], 'done'], [["UPDATE swimlanes SET is_archived = 1 WHERE role = 'done'"], 'done', 'todo', { includeArchivedDone: true }],
       [["UPDATE swimlanes SET is_archived = 1 WHERE name = 'Testing'"], 'Testing', 'todo', { includeArchivedDone: true }],
       [["UPDATE swimlanes SET role = NULL"], null], [["UPDATE swimlanes SET role = NULL"], null, 'done'], [["UPDATE swimlanes SET name = 'ÉTÉ' WHERE name = 'Merge'"], 'été'],
+      // Two columns of one name: the first on the board.
+      [["UPDATE swimlanes SET name = 'TESTING' WHERE name = 'Merge'"], 'testing'], [["UPDATE swimlanes SET name = 'MERGE' WHERE name = 'Testing'"], 'merge'],
     ] as unknown as Array<[string[], string | null]>,
     now: NOW,
   },

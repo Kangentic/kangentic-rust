@@ -149,6 +149,8 @@ const quits: Quit[] = [
   { ...RUNNING, throws: STEPS, ephemeral: true, open: 'p' },
   { ...RUNNING, throws: ['killAll'], ephemeral: true, open: 'p' },
   { sql: { p: [...live('a', 'running'), ...live('b', 'running')] }, sessions: [shown('a'), shown('b')], throws: ['captureSession'] },
+  // Its task has a newer session, which has ended.
+  { sql: { p: [...live('a', 'running'), sessionRow('newer', 't-a', { status: 'exited', started_at: '2026-12-03T00:00:00.000Z', agent_session_id: 'c-newer' })] }, sessions: [shown('a')] },
 ];
 
 /** `refuses` are the ends that fail. `after` is how long the app still runs. */

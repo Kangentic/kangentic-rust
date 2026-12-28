@@ -137,6 +137,8 @@ const scenes: Array<[List, Step[]]> = [
   [usual, [['start', 'a1'], ['move', 'a1', 40, 330, 'u2', 320], ['end', 'a1', 40, 345, 'u2', 320]]],
   [usual, [['start', 'a1'], ['end', 'a1', 40, 240, 'group:E', 240]]],
   [usual, [['start', 'b2'], ['end', 'b2', 200, 160, 'b1', 160]]],
+  // A search hides `a2`, `b1` and `u1`. They keep their places when a row is dropped among the others.
+  [usual, [['start', 'b2'], ['collide', 45, { 'group:A': 0, a1: 40, 'group:B': 80, b2: 120, u2: 160 }], ['end', 'b2', 120, 45, 'a1', 40]]],
   // With no rect of the dragged row.
   [usual, [['start', 'a1'], ['move', 'a1', null, null, 'b1', 160], ['move', 'a1', null, 190, 'b2', 200], ['end', 'a1', null, null, 'b1', 160]]],
   // No groups at all.

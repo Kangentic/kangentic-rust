@@ -2,7 +2,7 @@
 //! that `fixtures/record/scenarios.ts` and `fixtures/record/debug.ts` write.
 
 #[path = "../examples/pages/app/mod.rs"]
-mod app;
+pub mod app;
 use crate::pieces;
 
 use std::fs;

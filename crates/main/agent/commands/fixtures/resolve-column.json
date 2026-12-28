@@ -19,6 +19,8 @@
     {"input":[["UPDATE swimlanes SET is_archived = 1 WHERE name = 'Testing'"],"Testing","todo",{"includeArchivedDone":true}],"output":{"error":"Column \"Testing\" not found. Available columns: To Do, Planning, Executing, Code Review, Merge, Done. (Backlog is not a board column - pass column: \"Backlog\" to create_task to create a backlog item.)"}},
     {"input":[["UPDATE swimlanes SET role = NULL"],null],"output":{"error":"No To Do column found on this board"}},
     {"input":[["UPDATE swimlanes SET role = NULL"],null,"done"],"output":{"error":"No Done column found on this board"}},
-    {"input":[["UPDATE swimlanes SET name = 'ÉTÉ' WHERE name = 'Merge'"],"été"],"output":["ÉTÉ",["To Do","Planning","Executing","Code Review","Testing","ÉTÉ"]]}
+    {"input":[["UPDATE swimlanes SET name = 'ÉTÉ' WHERE name = 'Merge'"],"été"],"output":["ÉTÉ",["To Do","Planning","Executing","Code Review","Testing","ÉTÉ"]]},
+    {"input":[["UPDATE swimlanes SET name = 'TESTING' WHERE name = 'Merge'"],"testing"],"output":["Testing",["To Do","Planning","Executing","Code Review","Testing","TESTING"]]},
+    {"input":[["UPDATE swimlanes SET name = 'MERGE' WHERE name = 'Testing'"],"merge"],"output":["MERGE",["To Do","Planning","Executing","Code Review","MERGE","Merge"]]}
   ]
 }

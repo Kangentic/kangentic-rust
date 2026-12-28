@@ -489,6 +489,8 @@ const RERUNS: Array<[World, Call[]]> = [
   [given([card(), auto('row', 'move_to_column', { column: 'Tests' }, { trigger: 'turn_end' })], { move: throws('The task left Executing before it could be moved.') }), [again()]],
   [given([card({ swimlane_id: TESTS }), auto('row', 'move_to_column', { column: 'Tests' }, { trigger: 'turn_end' })]), [again()]],
   [given([card({ swimlane_id: TESTS }), tells('row')]), [again()]],
+  // The task moved while the row waited for its turn.
+  [given([card(), auto('row', 'move_to_column', { column: 'Tests' }, { trigger: 'turn_end' })], { 'lock-task': after(20) }), [again(), sql(`UPDATE tasks SET swimlane_id = '${TESTS}'`), ['tick', 20], look]],
   // A condition nobody can check.
   [given([card(), tells('row', { condition: 'It is Friday' })], { config: { automation: { agent: null } } }), [again()]],
   [given([card(), tells('row', { condition: 'It is Friday' })], { agents: { claude: { answers: true } }, config: { automation: { agent: 'claude' } }, answer: 'C1: yes - it is' }), [again(), now('answer', 'C1: no - it is not'), again(), look]],
@@ -498,6 +500,9 @@ const spawn = (options: Options = {}): Call => ['spawn', options];
 const hold = (message = 'By the way.'): Call => ['hold', message];
 /** The ids of what a start makes: the first is the session's own. */
 const made = (count: number) => `00000000-0000-4000-8000-${String(count).padStart(12, '0')}`;
+/** The first message has a condition, and its answer comes late. */
+const asksFirst = [lane("first_message = 'Do it', first_message_condition = 'It is Friday'")];
+const late = { agents: { claude: { answers: true }, codex: {} }, config: { automation: { agent: 'claude' } }, answer: after(20, 'C1: yes - it is') };
 const STARTS: Array<[World, Call[]]> = [
   // Who starts none.
   [given([card({ swimlane_id: PLANNING }), lane('auto_spawn = 0', PLANNING)]), [spawn({ to: PLANNING }), spawn({ to: TO_DO, explicit: true }), spawn({ to: PLANNING, explicit: true }), look]],
@@ -576,6 +581,10 @@ const STARTS: Array<[World, Call[]]> = [
   [given([card()]), [['abort'], spawn({ signal: true })]],
   // The board names its own base branch.
   [given([card(), lane("first_message = 'From {{baseBranch}}'"), says('sent', 'Look at {{baseBranch}}')], { 'board-branch': 'develop' }), [spawn(), look]],
+  // The start is called off while the condition of the first message is asked.
+  [given([card(), ...asksFirst], late), [hold(), spawn({ signal: true }), ['abort'], ['tick', 20], look]],
+  // A task that starts from To Do, which has a row of its own.
+  [given([card({ swimlane_id: TO_DO }), lane('auto_spawn = 1', TO_DO), tells('told', { swimlane_id: TO_DO }), says('sent', 'Look', { swimlane_id: TO_DO, position: 1 })]), [spawn({ to: TO_DO }), spawn({ to: TO_DO, explicit: true }), look]],
 ];
 
 /** Messages that waited for the agent. */
@@ -618,6 +627,8 @@ const TYPED: Array<[World, Call[]]> = [
   [given(long(), { ...boxed, input: { $each: [false, after(50, false)] } }), [hold(), spawn(), ['tick', 50], look]],
   [given(long(), { ...boxed, input: { $each: [false, after(50), true] }, paste: throws('It is busy') }), [hold(), spawn(), ['tick', 50], look]],
   [given(long(), { ...boxed, input: { $each: [false, after(50), true] } }), [hold(), spawn({ signal: true }), ['abort'], ['tick', 50], look]],
+  // The person answers after ten minutes.
+  [given(long(), { ...boxed, input: { $each: [false, after(600_000), true] } }), [hold(), spawn(), ['tick', 599_999], look, ['tick', 1], look]],
   // It waits for a slot.
   [given([...long(), says('sent', '/review')], { ...boxed, spawns: 'queued' }), [hold(), spawn(), look, ['changed', made(10), 'running'], look]],
   [given(long(), { ...boxed, spawns: 'queued' }), [hold(), spawn(), ['gone', made(9)], look]],
@@ -671,6 +682,10 @@ const RECAPS: Array<[World, Call[]]> = [
 
 const codex = lane("agent_override = 'codex', handoff_context = 1");
 const worked = (values: Record<string, unknown> = {}) => [card({ agent: 'claude', ...values }), paused(), codex];
+/** What the other agent did in the task before. */
+const before = sessionRow('codex-old', TASK, {
+  session_type: 'codex_agent', cwd: '/p', status: 'suspended', started_at: '2026-11-01T00:00:00.000Z', suspended_at: '2026-11-02T00:00:00.000Z', suspended_by: 'system', agent_session_id: 'conversation-3', permission_mode: 'default',
+});
 /** Another agent goes on with the task. */
 const HANDOFFS: Array<[World, Call[]]> = [
   [given(worked()), [spawn(), look]],
@@ -693,6 +708,11 @@ const HANDOFFS: Array<[World, Call[]]> = [
   [given([...worked(), lane('first_message_enabled = 0'), says('sent', '/review')], { agents: { claude: {}, codex: { typesFreshPrompt: true } } }), [hold(), spawn(), look]],
   [given(worked()), [hold(), spawn(), ['outcome', 0, 'confirmed'], look]],
   [given([...worked(), sessionRow('gone', TASK, { session_type: 'codex_agent', cwd: '/p', status: 'suspended', started_at: '2026-11-01T00:00:00.000Z', suspended_at: '2026-11-02T00:00:00.000Z', suspended_by: 'system', agent_session_id: 'conversation-3', total_cost_usd: 1.5, cli_target: JSON.stringify({ kind: 'wsl', distro: 'Ubuntu' }) }), says('sent', 'Look')]), [hold(), spawn(), look]],
+  // The other agent goes on with its own conversation, and is told of the work since on its command line or by typing.
+  ...[{}, { typesResumePrompt: true }].flatMap((facts): Array<[World, Call[]]> => [
+    [given([...worked(), before], { agents: { claude: {}, codex: facts } }), [spawn(), look]],
+    [given([...worked(), before, says('sent', 'Look')], { agents: { claude: {}, codex: facts } }), [hold(), spawn(), look]],
+  ]),
   [given([...worked(), says('sent', 'Look')], { spawn: throws('No terminal') }), [hold(), spawn(), look]],
   [given([...worked(), "CREATE TRIGGER keep BEFORE INSERT ON handoffs BEGIN SELECT RAISE(ABORT, 'The handoffs are kept'); END"]), [spawn(), look]],
   [given([...worked(), "CREATE TRIGGER keep BEFORE UPDATE ON handoffs BEGIN SELECT RAISE(ABORT, 'The handoffs are kept'); END"]), [spawn(), look]],
@@ -705,6 +725,7 @@ const HANDOFFS: Array<[World, Call[]]> = [
   [given([...worked(), says('sent', '/review')], { spawns: 'queued' }), [spawn(), ['close'], ['outcome', 0, 'cancelled', { textReachedAgent: false }]]],
   [given([...worked(), says('sent', '/review')]), [spawn(), ['close'], ['outcome', 0, 'failed', { textReachedAgent: false }]]],
   ...['history', 'detect', 'spawn'].map((step): [World, Call[]] => [given([...worked(), says('sent', 'Look')], { [step]: after(20) }), [hold(), spawn({ signal: true }), ['abort'], ['tick', 20], look]]),
+  [given([...worked(), ...asksFirst], late), [hold(), spawn({ signal: true }), ['abort'], ['tick', 20], look]],
 ];
 
 const early = (options: Options = {}): Call => ['early', options];

@@ -31,7 +31,12 @@ struct Nowhere;
 impl Elsewhere for Nowhere {}
 
 fn app() -> ChangesApp {
-    let fake = FakeApp::new(Rc::new(Queue::default()));
+    app_over(Rc::default())
+}
+
+/// An app whose work waits in `work`.
+pub fn app_over(work: Rc<Queue>) -> ChangesApp {
+    let fake = FakeApp::new(work);
     ChangesApp::new(ChangesParts {
         core: Core::new(fake.core.clone()),
         window: fake.window.clone(),

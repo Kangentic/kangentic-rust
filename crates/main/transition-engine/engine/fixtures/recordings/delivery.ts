@@ -330,6 +330,10 @@ const SCHEDULES: Step[][] = [
   [['submission', 2_000, confirmed('go')], send('go'), ['idle', 350], ['wait', 1_000]],
   [['submission', 2_000, confirmed('go')], send('go'), ['idle', 1_000], ['wait', 50], ['abortIdle']],
   [['submission', 2_000, confirmed('go')], send('go'), ['idle', 0], ['abortIdle'], ['idle', 1_000]],
+  // The user types while a message waits: for the turn to end, for the agent to start, and behind another message.
+  [activity('thinking'), send('go', DEFERRED), ['draft', 'typed meanwhile'], activity('idle'), ['wait', 1_500]],
+  [['launching', 'session-1', true], send('go'), ['draft', 'typed meanwhile'], ['launched', 'session-1', true], ['wait', 1_500]],
+  [['submission', 100, confirmed('a')], send('a'), send('b'), ['draft', 'typed meanwhile'], ['wait', 100]],
 ];
 
 export const recordings = {

@@ -25,11 +25,14 @@ fn json(value: impl Serialize) -> Value {
 #[derive(Default)]
 struct HandClock {
     elapsed: Cell<Duration>,
+    /// How far the time of day is ahead of the timers, once somebody set it.
+    ahead_ms: Cell<f64>,
 }
 
 impl Clock for HandClock {
     fn now_ms(&self) -> f64 {
-        f64::from(u32::try_from(self.elapsed.get().as_millis()).unwrap())
+        let elapsed = f64::from(u32::try_from(self.elapsed.get().as_millis()).unwrap());
+        elapsed + self.ahead_ms.get()
     }
 
     fn elapsed(&self) -> Duration {
@@ -94,6 +97,10 @@ impl Teller {
         let second = step.get(2);
         match method.as_str() {
             "advance" => self.advance(read(step.get(1))),
+            "jump" => {
+                let by: f64 = read(step.get(1));
+                self.clock.ahead_ms.set(self.clock.ahead_ms.get() + by);
+            }
             "held" => *self.held.borrow_mut() = read(step.get(1)),
             "subagents" => {
                 for index in 0..read::<u32>(step.get(1)) {

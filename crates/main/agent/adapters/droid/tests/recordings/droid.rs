@@ -373,6 +373,28 @@ fn a_folder_that_cannot_be_moved_does_not_stop_the_others() {
     );
 }
 
+/// `mergeDirectoryInto` of `relocation-utils.ts`: the file that cannot be moved stays where it was, and so does its folder.
+#[test]
+fn a_session_that_cannot_be_moved_is_kept_in_the_old_folder() {
+    let computer = linux();
+    let disk = &computer.disk;
+    let sessions = "/home/dev/.factory/sessions";
+    let (old, new) = (format!("{sessions}/-p-old"), format!("{sessions}/-p-new"));
+    disk.put(&format!("{old}/a.jsonl"), "a");
+    disk.put(&format!("{old}/b.jsonl"), "b");
+    disk.put(&format!("{new}/c.jsonl"), "c");
+    disk.fail(
+        "rename",
+        &format!("{old}/b.jsonl"),
+        ErrorKind::PermissionDenied,
+    );
+    droid(&computer).on_project_relocated("/p/old", "/p/new");
+    let kept: Vec<(String, String)> = disk.files().into_iter().collect();
+    let expected = [(&new, "a"), (&new, "c"), (&old, "b")]
+        .map(|(folder, name)| (format!("{folder}/{name}.jsonl"), name.to_owned()));
+    assert_eq!(kept, expected);
+}
+
 const MCP_FILE: &str = "/work/.factory/mcp.json";
 
 /// A session with the app's MCP server, in `/work`.

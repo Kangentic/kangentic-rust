@@ -475,6 +475,8 @@ export const recordings = {
       [task(), lane(), { ...PROJECT, default_agent: null }],
       [task({ agent_override: 'codex' }), lane(), { ...PROJECT, default_agent: null }],
       [task(), lane(), { ...PROJECT, default_agent: 'codex', default_effort: null }],
+      // The task has its own agent, and the column's model is one of another.
+      [task({ agent_override: 'claude' }), lane({ agent_override: 'codex', model_override: 'gpt', effort_override: 'low' }), PROJECT],
     ] as Array<[Task, Swimlane | null, SpawnPreambleProjectDefaults | null]>,
   },
   'is-resume-eligible': {
@@ -516,6 +518,8 @@ export const recordings = {
       intent([own('one'), own('two', { isolated_swimlane_id: 'lane-1', started_at: '2026-12-02T00:00:00.000Z' })]),
       intent([own('one'), own('two', { isolated_swimlane_id: 'lane-1', started_at: '2026-12-02T00:00:00.000Z' })], { isolatedSwimlaneId: 'lane-1' }),
       intent([own('one')], { isolatedSwimlaneId: 'lane-1' }),
+      // Too few rows for an agent, and just enough.
+      ...[19, 20].map((rows) => intent([own('one', { status: 'suspended', last_pty_cols: 120, last_pty_rows: rows })])),
     ] as Array<[string[] | null, Omit<SpawnIntentOptions, 'sessionRepo'>]>,
   },
   'text-left-to-type': {

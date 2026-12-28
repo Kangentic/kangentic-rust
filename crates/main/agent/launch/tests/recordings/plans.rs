@@ -44,7 +44,7 @@ pub struct Boards {
     profiles: Vec<BoardProfile>,
     pub columns: Vec<Swimlane>,
     pub tasks: RefCell<Vec<(String, Task)>>,
-    workflow: RefCell<Option<Workflow>>,
+    pub workflow: RefCell<Option<Workflow>>,
     /// Projects whose database does not open.
     pub unread: HashSet<&'static str>,
     /// Projects whose database is gone once the tasks were read.
@@ -375,7 +375,7 @@ fn recorded() -> PlanInput {
     cases[0].argument(0)
 }
 
-fn workflow(state: &str, legacy: Option<&str>, draft: Value) -> Workflow {
+pub fn workflow(state: &str, legacy: Option<&str>, draft: Value) -> Workflow {
     serde_json::from_value(json!({
         "id": "w1", "title": "Two boards", "brief": null, "source_task_id": null, "state": state, "draft": draft,
         "color_slot": 1, "revision": 1, "created_at": "2026-08-01T00:00:00.000Z", "started_at": null,

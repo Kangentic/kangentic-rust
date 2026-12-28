@@ -234,6 +234,9 @@ const PROMOTES: Array<[World, Call[]]> = [
   // Its project was removed meanwhile.
   [two([item('i')], { ...SLOW, spawn: after(10, { $throws: 'aborted' }) }), [promote(['i'], EXECUTING), ...ticks(2), ['close', 'p'], ...ticks(1)]],
   [two([item('i')], SLOW), [promote(['i'], EXECUTING), say('backlog:demote', { taskId: id(15) }), ...ticks(1), TASKS, ITEMS]],
+  // The second one is moved, or goes back, while the first one starts. Its own start has not begun, so nothing stops it.
+  [two([item('i'), item('j')], SLOW), [promote(['i', 'j'], EXECUTING), ['sql', `UPDATE tasks SET swimlane_id = '${PLANNING}' WHERE id = '${id(17)}'`], ...ticks(6), TASKS]],
+  [two([item('i'), item('j')], SLOW), [promote(['i', 'j'], EXECUTING), say('backlog:demote', { taskId: id(17) }), ...ticks(6), TASKS, ITEMS]],
   // It joined a workflow, so it stays and its agent starts.
   [two([item('i')], SLOW), [promote(['i'], EXECUTING), now('workflow', 'Release'), say('backlog:demote', { taskId: id(15) }), ...ticks(4), TASKS, ITEMS]],
   // It is called off while something else holds the task.

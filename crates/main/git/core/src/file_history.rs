@@ -92,5 +92,8 @@ mod tests {
         assert_eq!(subjects("new.txt", None).await, ["rename it", "add it"]);
         assert_eq!(subjects("new.txt", Some(1.0)).await, ["rename it"]);
         assert!(subjects("none.txt", None).await.is_empty());
+        // Git fails where there is no repository.
+        std::fs::remove_dir_all(repository.at(".git")).unwrap();
+        assert!(subjects("new.txt", None).await.is_empty());
     }
 }

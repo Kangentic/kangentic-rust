@@ -293,11 +293,19 @@ pub async fn compress_image(input: &File, long_edge: f64, quality: f64) -> Resul
         .await
 }
 
+/// The picture as PNG, no larger than an agent takes.
+async fn encode_as_png<Tools: Images>(
+    images: &Tools,
+    file: &Tools::File,
+) -> Result<Tools::Encoded, Tools::Error> {
+    let bitmap = images.decode(file).await?;
+    let size = drawn_size(images.size(&bitmap), IMAGE_LONG_EDGE_CAP);
+    images.encode(&bitmap, size, "image/png", None).await
+}
+
 /// The bytes of the picture as PNG, or `None` when the browser cannot read it.
 pub async fn encode_image_file_as_png(input: &File) -> Option<Vec<u8>> {
-    let bitmap = BrowserImages.decode(input).await.ok()?;
-    let size = drawn_size(BrowserImages.size(&bitmap), IMAGE_LONG_EDGE_CAP);
-    let encoded = BrowserImages.encode(&bitmap, size, "image/png", None).await;
+    let encoded = encode_as_png(&BrowserImages, input).await;
     let bytes = JsFuture::from(encoded.ok()?.array_buffer()).await.ok()?;
     Some(Uint8Array::new(&bytes).to_vec())
 }
@@ -521,6 +529,17 @@ mod tests {
             toasts,
             [("Image sent at lower quality".to_owned(), Some(message))]
         );
+    }
+
+    /// `encodeImageFileAsPng` draws at `IMAGE_LONG_EDGE_CAP`, so the work does not grow with the picture.
+    #[test]
+    fn a_very_large_dropped_picture_is_drawn_small_as_a_png() {
+        let mut images = Fake::new(Some((40_000.0, 20_000.0)), &[1.0]);
+        images.writes_webp = false;
+        let name = "scan.bmp".to_owned();
+        let encoded = encode_as_png(&images, &name).now_or_never();
+        assert_eq!(encoded, Some(Ok((1.0, "image/png"))));
+        assert_eq!(*images.drawn.borrow(), [(2000.0, 1000.0, None)]);
     }
 
     #[test]

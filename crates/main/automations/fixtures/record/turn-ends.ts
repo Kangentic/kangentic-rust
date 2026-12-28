@@ -189,6 +189,8 @@ const reads: Array<[World, Call[]]> = [
     ['owners-call', null], ['owners-call', ''], ['owners-call', 'terminal'], ['owners-call', 'gone'], ['owners-call', 'idle'],
   ]],
   [{ sessions: { session: { anchor: ANCHOR } }, sql: [SESSION()], replies: { user: [user(['Mine']), user([]), {}, user(['Go'])] } }, [['owners-call', 'session'], ['owners-call', 'session'], ['owners-call', 'session'], ['typed', 'session', 'Go'], ['owners-call', 'session']]],
+  // A column with its own conversation, beside the task's main one.
+  [{ sql: [SESSION({ agent_session_id: 'of-the-column', started_at: 'a' }), OTHER('main', { agent_session_id: 'of-the-task', status: 'suspended', started_at: 'b' })], replies: { reply: [reply('Done')] } }, [['final-reply', TURN]]],
 ];
 
 const T = Date.parse('2026-12-23T08:00:00.000Z');

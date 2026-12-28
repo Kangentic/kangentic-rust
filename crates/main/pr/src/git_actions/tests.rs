@@ -1,5 +1,7 @@
 //! The git actions against what `fixtures/record-targets.ts` recorded.
 
+mod real_git;
+
 use std::path::Path;
 use std::sync::Arc;
 

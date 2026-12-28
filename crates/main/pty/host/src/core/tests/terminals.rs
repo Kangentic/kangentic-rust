@@ -74,6 +74,39 @@ async fn the_transcript_is_written_before_the_exit_is_told() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn what_a_running_program_printed_is_written_within_30_seconds() {
+    on_local_set(async {
+        let rig = rig();
+        let terminal = rig.spawn(json!({})).await;
+        rig.feed(&terminal, "a little").await;
+        after(29_000).await;
+        assert_eq!(rig.transcripts.text(), "");
+        // Nothing more is printed and nobody asks.
+        after(1_500).await;
+        assert_eq!(rig.transcripts.text(), "a little");
+        rig.feed(&terminal, " more").await;
+        after(30_500).await;
+        assert_eq!(rig.transcripts.text(), "a little more");
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_task_that_takes_the_id_of_a_command_terminal_keeps_its_transcript() {
+    on_local_set(async {
+        let rig = rig();
+        let terminal = rig.spawn(json!({ "transient": true })).await;
+        rig.feed(&terminal, "typed in private").await;
+        rig.exit(&terminal, 0).await;
+        let terminal = rig.spawn(json!({ "ptyId": 2 })).await;
+        rig.feed(&terminal, "of the task").await;
+        rig.exit(&terminal, 0).await;
+        assert_eq!(rig.transcripts.text(), "of the task");
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
 async fn the_app_can_have_a_transcript_written_while_the_program_runs() {
     on_local_set(async {
         let rig = rig();
