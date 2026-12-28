@@ -2,7 +2,8 @@
 //
 //   node scripts/port-coverage.mjs                    totals per folder
 //   node scripts/port-coverage.mjs --left src/main/git   the files under a folder no crate covers
-//   node scripts/port-coverage.mjs --check            fail on a wrong path or a file claimed twice
+//   node scripts/port-coverage.mjs --check            fail on a wrong path, a file claimed twice, a crate that covers what lies in
+//                                                     another folder, and a stand-in for a library that needs the app
 //   node scripts/port-coverage.mjs --open             what crates still take from a task that had not landed
 //
 // A crate declares its originals in its own Cargo.toml, so no two tasks edit the same list:
@@ -15,6 +16,51 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { misplaced, needsTheApp, nested, strays } from './port-places.mjs';
+
+const SMALL = 'small, and a crate of its own costs more building time than it helps anybody to find it';
+/** Crates that cover originals from outside the folder their place stands for: [crate, originals, why]. */
+const ELSEWHERE = [
+  ['agent-codex', ['src/main/agent/handoff'], 'the adapters use it, and it cleans the transcripts of Codex'],
+  ['agent-common', ['src/main/shared', 'src/main/utility-process', 'src/main/terminal-links'], 'every adapter is built from them'],
+  ['agent-launch', ['src/main/accounts', 'src/main/board-prompts', 'src/main/issue-links', 'src/main/plan-approval', 'src/main/running-work-approval'], 'the crate is what surrounds a start, and each part is small'],
+  ['artifact-viewer', ['src/preload'], 'its page is the one that needs a bridge'],
+  ['automations', ['src/main/background-calls', 'src/main/changes-comments', 'src/main/held-messages', 'src/main/stop-script'], 'small, and automations run them'],
+  ['boards-github-issues', ['src/main/boards/adapters/github-common', 'src/main/boards/adapters/github-projects'], 'both use the one client.rs'],
+  ['config', ['src/main/db', 'src/main/projects/project-paused-tasks.ts'], 'a circle: the manager of the boards uses the open databases, and those use the settings'],
+  ['config', ['src/main/platform'], SMALL],
+  ['git-worktrees', ['src/main/project-ownership', 'src/main/search/search-core.ts'], SMALL],
+  ['ipc-handlers', ['src/main/notifications', 'src/main/ipc'], 'a circle: they use the app of this crate'],
+  ['ipc-handlers', ['src/main/i18n'], SMALL],
+  ['ipc-task-handlers', ['src/main/fs/directory-move.ts'], SMALL],
+  ['pr', ['src/main/git-actions'], 'a circle: the delivery uses its errors, and it uses the links of a pull request'],
+  ['pty-host', ['src/main/dev-ports/dev-port-allocator.ts'], SMALL],
+  ['pty-lifecycle', ['src/main/pty'], 'what a terminal goes through, over several small folders of the original'],
+  ['remote-link', ['src/main/remote'], 'both ends of the one link'],
+  ['retrieval-embedder', ['src/main/retrieval'], 'what is embedded is made beside the embedder'],
+  ['retrieval-index', ['src/main/shell-pane/shell-pane-service.ts'], SMALL],
+  ['retrieval-worker', ['src/main/retrieval'], 'what the worker runs'],
+  ['ui-artifacts', ['src/renderer/components/language', 'src/renderer/components/onboarding'], SMALL],
+  ['ui-backlog', ['src/renderer/components/trello'], 'a circle: the list of the imports uses its dialog, and that uses the backlog'],
+  ['ui-backlog', ['src/renderer/components/asana', 'src/renderer/components/icons', 'src/renderer/components/issue-links', 'src/renderer/components/jira'], SMALL],
+  ['ui-board', ['src/renderer/components/debug'], SMALL],
+  ['ui-board-manager', ['src/renderer/components/dialogs/BoardManagerDialog.tsx'], 'the dialog of this folder lies beside it'],
+  ['ui-changes-list', ['src/renderer/components/dictation'], SMALL],
+  ['ui-common', ['src/renderer/hooks/useOverlayPhase.ts', 'src/renderer/i18n', 'src/renderer/utils/swimlane-icons.tsx'], SMALL],
+  ['ui-completed-tasks', ['src/renderer/components/dialogs/CompletedTasksDialog.tsx'], 'the dialog of this folder lies beside it'],
+  ['ui-conversation', ['src/renderer/components/announcements', 'src/renderer/components/layout'], 'a crate that compiles by itself already'],
+  ['ui-hooks', ['src/renderer/audio', 'src/renderer/lib'], SMALL],
+  ['ui-sidebar', ['src/renderer/i18n'], SMALL],
+  ['ui-task-detail', ['src/renderer/components/dialogs/git', 'src/renderer/components/linear'], SMALL],
+  ['ui-terminal', ['src/renderer/components/monitor', 'src/renderer/components/shared', 'src/renderer/components/shell-pane'], 'a crate that compiles by itself already'],
+  ['ui-utils-text', ['src/renderer/addons/fit-addon.ts'], SMALL],
+  ['ui-workflows', ['src/renderer/components/search', 'src/renderer/components/updates'], SMALL],
+];
+/** Crates whose place says no more than `src/main` or `src/renderer`, so the check would allow them everything below it. */
+const WIDE = {
+  startup: 'the order of a start, which lies in single files of src/main',
+  'ui-app': 'the root of the page, and hooks that would be a circle in renderer/hooks',
+};
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const originals = new Set(execFileSync('git', ['-C', root, 'ls-files', '-z', '--', 'src', 'packages'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
@@ -76,6 +122,19 @@ if (process.argv.includes('--open')) {
     }
   }
   console.log(`covered ${sum('doneLines')} of ${sum('lines')} lines (${(sum('doneLines') / sum('lines') * 100).toFixed(2)}%), ${done.size} of ${originals.size} files, ${partial.size} partial`);
+}
+if (process.argv.includes('--check')) {
+  const full = (name) => `kangentic-${name}`;
+  const crates = metadata.packages.map(({ name, manifest_path: manifest, metadata: own, dependencies }) => ({
+    name, place: path.relative(root, path.dirname(manifest)).replaceAll('\\', '/'), sources: own?.port?.sources ?? [], dependencies,
+  }));
+  problems.push(...misplaced(crates, originals, {
+    exceptions: Object.fromEntries(ELSEWHERE.flatMap(([name, places, why]) => places.map((place) => [`${full(name)} ${place}`, why]))),
+    wide: Object.fromEntries(Object.entries(WIDE).map(([name, why]) => [full(name), why])),
+  }));
+  const files = execFileSync('git', ['-C', root, 'ls-files', '-z', '--', 'crates'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\0').filter(Boolean);
+  problems.push(...strays(files, crates), ...nested(crates));
+  problems.push(...needsTheApp(crates, { texts: [full('i18n')], forTests: [full('port-fixtures'), full('speed-kit')] }));
 }
 if (problems.length > 0) {
   console.error(problems.map((problem) => `port-coverage: ${problem}`).join('\n'));

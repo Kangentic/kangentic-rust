@@ -222,7 +222,13 @@ mod tests {
     }
 
     /// What only the page has. Its questions wait in `first_link.rs`.
-    const OF_THE_PAGE: [&str; 4] = ["screen", "root.rs", "first_board.rs", "first_link.rs"];
+    const OF_THE_PAGE: [&str; 5] = [
+        "screen",
+        "screen.rs",
+        "root.rs",
+        "first_board.rs",
+        "first_link.rs",
+    ];
 
     /// What starts work, or another program.
     const STARTS: [&str; 4] = ["spawn(", "spawn_local(", "spawn_blocking(", "Command::new("];

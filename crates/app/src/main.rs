@@ -4,13 +4,13 @@
 //! - `cargo run -p kangentic-app -- live` opens it with live updates: save a screen and it changes.
 //! - `cargo run -p kangentic-app -- live --pages <crate>` shows the example pages of one screen crate.
 //! - `cargo run -p kangentic-app --features devtools -- preview` opens it in the background with live updates, on data that goes when it
-//!   ends. `preview --stop` ends it. See `preview/mod.rs`.
+//!   ends. `preview --stop` ends it. See `preview.rs`.
 //! - `cargo run -p kangentic-app -- screens` builds the screens a program holds, to look at and to check.
 //! - `cargo run -p kangentic-app -- screens --small` builds them as a package has them. It takes minutes longer.
 //! - `cargo run -p kangentic-app -- screens --names` keeps the names of their functions, for a profile.
 //! - `cargo run -p kangentic-app -- package` builds the installer of this system, with those screens. See `package.rs`.
 //! - `cargo run -p kangentic-app -- clean` gives back the disk that builds take, in all worktrees. `--dry-run` only says
-//!   how much, and `--here` takes only this worktree. See `clean/mod.rs`.
+//!   how much, and `--here` takes only this worktree. See `clean.rs`.
 //! - `cargo run -p kangentic-app -- stop` asks the core to end. It goes on when the window closes.
 //!
 //! With `--features devtools` each of them has the tools for developers, `package` left out.
