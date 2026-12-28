@@ -346,7 +346,10 @@ mod tests {
 
 /// A desktop of its own, whose service for notices does what a person does.
 #[cfg(all(test, target_os = "linux"))]
-#[expect(clippy::unwrap_used, reason = "a test, which clippy knows only by a bare cfg(test)")]
+#[expect(
+    clippy::unwrap_used,
+    reason = "a test, which clippy knows only by a bare cfg(test)"
+)]
 mod on_a_desktop {
     use std::collections::HashMap;
     use std::process::Command;
