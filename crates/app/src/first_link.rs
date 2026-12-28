@@ -11,7 +11,9 @@ use std::rc::Rc;
 use std::task::{Context, Poll, Waker};
 
 use kangentic_core_link::{JoinFrom, Request, TerminalId, Topic};
-use kangentic_ui_kit::link::{Answer, CoreLink, Following, Joined, RawUpdate, TerminalUpdate};
+use kangentic_ui_kit::link::{
+    Answer, CoreLink, Following, Given, Joined, RawAnswer, RawUpdate, TerminalUpdate,
+};
 use kangentic_ui_stores_board::board::ARCHIVED_PREVIEW_LIMIT;
 use serde_json::{Value, json};
 
@@ -76,7 +78,7 @@ impl State {
     }
 
     /// The answer that is there already. Each is given once: a second question wants to know what is new.
-    async fn take(&self, name: &str, params: &Value) -> Option<Value> {
+    async fn take(&self, name: &str, params: &Value) -> Option<Given> {
         // Without pushes the page could not know that an answer is out of date.
         if !self.follows.get() {
             return None;
@@ -90,7 +92,8 @@ impl State {
         let place = ready
             .iter()
             .position(|one| one.name == name && one.params == *params)?;
-        Some(ready.swap_remove(place).answer)
+        let answer: Box<str> = ready.swap_remove(place).answer.into();
+        Some(Given::Json(answer.into_string().into_bytes()))
     }
 
     fn let_through(&self) {
@@ -116,8 +119,8 @@ struct Held {
     state: Rc<State>,
     number: u64,
     /// Sends it. Empty once it has gone.
-    send: Option<Box<dyn FnOnce() -> Answer>>,
-    answer: Option<Answer>,
+    send: Option<Box<dyn FnOnce() -> RawAnswer>>,
+    answer: Option<RawAnswer>,
 }
 
 impl Held {
@@ -133,7 +136,7 @@ impl Held {
 }
 
 impl Future for Held {
-    type Output = <Answer as Future>::Output;
+    type Output = <RawAnswer as Future>::Output;
 
     fn poll(mut self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
         if let Some(answer) = &mut self.answer {
@@ -230,11 +233,11 @@ impl<Link: CoreLink + 'static> FirstLink<Link> {
             state: Rc::default(),
             spawn: Rc::new(spawn),
         };
-        let asked = first.link.request(AskFirstBoard::NAME, json!({}));
+        let asked = first.link.request_raw(AskFirstBoard::NAME, json!({}));
         let (waiting, gate) = (Rc::clone(&first.state), first.gate());
         (first.spawn)(Box::pin(async move {
             let answer = match asked.await {
-                Ok(answer) => serde_json::from_value(answer).map_err(|error| error.to_string()),
+                Ok(answer) => answer.read().map_err(|failure| failure.message),
                 Err(failure) => Err(failure.message),
             };
             match answer {
@@ -266,7 +269,7 @@ impl<Link: CoreLink + 'static> FirstLink<Link> {
         }
     }
 
-    fn hold(&self, name: &'static str, params: Value) -> Answer {
+    fn hold(&self, name: &'static str, params: Value) -> RawAnswer {
         let number = self.state.last_held.get() + 1;
         self.state.last_held.set(number);
         self.state.held.borrow_mut().push_back((number, name, None));
@@ -274,7 +277,7 @@ impl<Link: CoreLink + 'static> FirstLink<Link> {
         Box::pin(Held {
             state: Rc::clone(&self.state),
             number,
-            send: Some(Box::new(move || link.request(name, params))),
+            send: Some(Box::new(move || link.request_raw(name, params))),
             answer: None,
         })
     }
@@ -282,9 +285,14 @@ impl<Link: CoreLink + 'static> FirstLink<Link> {
 
 impl<Link: CoreLink + 'static> CoreLink for FirstLink<Link> {
     fn request(&self, name: &'static str, params: Value) -> Answer {
+        let answer = self.request_raw(name, params);
+        Box::pin(async move { answer.await?.read() })
+    }
+
+    fn request_raw(&self, name: &'static str, params: Value) -> RawAnswer {
         let state = &self.state;
         if state.can_be_used.get() && state.held.borrow().is_empty() {
-            return self.link.request(name, params);
+            return self.link.request_raw(name, params);
         }
         if !may_ask_early(name) {
             return self.hold(name, params);
@@ -293,7 +301,7 @@ impl<Link: CoreLink + 'static> CoreLink for FirstLink<Link> {
         Box::pin(async move {
             match state.take(name, &params).await {
                 Some(answer) => Ok(answer),
-                None => link.request(name, params).await,
+                None => link.request_raw(name, params).await,
             }
         })
     }
@@ -343,6 +351,7 @@ mod tests {
     use kangentic_artifact_viewer::bridge::messages::{config, sessions, tasks};
     use kangentic_core_link::Failure;
     use kangentic_ui_kit::link::FakeCore;
+    use serde_json::value::to_raw_value;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicU32, Ordering};
     use std::task::Wake;
@@ -402,7 +411,7 @@ mod tests {
                 answers: vec![Ready {
                     name: tasks::List::NAME.to_owned(),
                     params: json!({ "swimlaneId": null }),
-                    answer: json!("from the first board"),
+                    answer: to_raw_value("from the first board").unwrap(),
                 }],
             })
         });

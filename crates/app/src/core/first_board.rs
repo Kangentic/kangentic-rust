@@ -6,6 +6,7 @@ use kangentic_artifact_viewer::bridge::messages::{
 };
 use kangentic_core_link::Request;
 use kangentic_ipc_handlers::register_all::messages::Answering;
+use serde_json::value::to_raw_value;
 
 use crate::messages::Ready;
 use crate::start_list::FINISHED_ON_FIRST_BOARD;
@@ -27,7 +28,7 @@ fn ready<R: Request>(core: &impl Asks, asked: R) -> Reading {
         Some(Ready {
             name: R::NAME.to_owned(),
             params: params.ok()?,
-            answer: serde_json::to_value(answer).ok()?,
+            answer: to_raw_value(&answer).ok()?,
         })
     })
 }

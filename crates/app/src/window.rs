@@ -21,7 +21,9 @@ use kangentic_startup::windows::{
     DEV_PROCESS_APP_ID, saved_window_bounds, window_background_color,
 };
 use serde::Deserialize;
-use tauri::ipc::{CapabilityBuilder, Channel, Invoke, InvokeBody, InvokeError, InvokeResponseBody};
+use tauri::ipc::{
+    CapabilityBuilder, Channel, Invoke, InvokeBody, InvokeError, InvokeResponseBody, Response,
+};
 use tauri::webview::PageLoadEvent;
 use tauri::{
     App, Manager, State, Theme, Url, UserAttentionType, WebviewUrl, WebviewWindow, Window,
@@ -94,9 +96,21 @@ fn refusal(failure: &Failure) -> String {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct Asked {
     name: String,
     params: String,
+    /// The page's own link takes the answer as bytes, and everybody else as text.
+    #[serde(default)]
+    in_bytes: bool,
+}
+
+/// An answer as the page wants it.
+fn answered(json: String, in_bytes: bool) -> InvokeResponseBody {
+    if in_bytes {
+        return InvokeResponseBody::Raw(json.into_bytes());
+    }
+    InvokeResponseBody::Json(serde_json::Value::from(json).to_string())
 }
 
 /// What the page asks of its own window. The core has no window, so this program answers, as the original's main
@@ -140,12 +154,18 @@ fn request(pages: &Pages, invoke: Invoke) {
             .reject(refusal(&Failure::new("LinkError", "the window is closing")));
     };
     match asked {
-        Ok(Asked { name, params }) => {
+        Ok(Asked {
+            name,
+            params,
+            in_bytes,
+        }) => {
             if let Some(answer) =
                 answer_for_window(&invoke.message.webview_ref().window_ref(), &name, &params)
             {
                 match answer {
-                    Ok(json) => invoke.resolver.resolve(json),
+                    Ok(json) => invoke
+                        .resolver
+                        .resolve(Response::new(answered(json, in_bytes))),
                     Err(why) => invoke.resolver.reject(refusal(&Failure::new("Error", why))),
                 }
                 return;
@@ -158,6 +178,7 @@ fn request(pages: &Pages, invoke: Invoke) {
             invoke.resolver.respond_async(async move {
                 answer
                     .await
+                    .map(|json| Response::new(answered(json, in_bytes)))
                     .map_err(|failure| InvokeError::from(refusal(&failure)))
             });
         }

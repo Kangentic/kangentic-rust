@@ -21,6 +21,7 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_core_link::{Failure, JoinFrom, Request, TerminalId, Topic, Update};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -31,6 +32,27 @@ pub use window::{WindowLink, ask_window, ask_window_for_bytes, tell_window};
 
 /// An answer, or why there is none.
 pub type Answer = Pin<Box<dyn Future<Output = Result<Value, Failure>>>>;
+
+/// An answer as it came. [`Core::request`] reads it once, straight into its type.
+pub enum Given {
+    Json(Vec<u8>),
+    Value(Value),
+}
+
+impl Given {
+    /// # Errors
+    /// `LinkError` when it is of another type, or no JSON.
+    pub fn read<T: DeserializeOwned>(self) -> Result<T, Failure> {
+        let read = match self {
+            Self::Json(text) => serde_json::from_slice(&text),
+            Self::Value(value) => serde_json::from_value(value),
+        };
+        read.map_err(|error| unreadable(&error))
+    }
+}
+
+/// As [`Answer`], not read yet.
+pub type RawAnswer = Pin<Box<dyn Future<Output = Result<Given, Failure>>>>;
 
 /// What a followed state sends, before it has a type.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -43,6 +65,11 @@ pub enum RawUpdate {
 /// One way to reach the core. The app has [`WindowLink`]. A plain browser and tests have [`FakeCore`].
 pub trait CoreLink {
     fn request(&self, name: &'static str, params: Value) -> Answer;
+    /// The same question, for whoever reads the answer itself. A link that passes questions on passes this one on too.
+    fn request_raw(&self, name: &'static str, params: Value) -> RawAnswer {
+        let answer = self.request(name, params);
+        Box::pin(async move { answer.await.map(Given::Value) })
+    }
     fn follow(&self, topic: &'static str, hear: Box<dyn FnMut(RawUpdate)>) -> Following;
     /// It never calls `hear` before it returns, because what hears it needs the [`Joined`].
     ///
@@ -91,8 +118,7 @@ impl Core {
     /// In the words of the core. It is `LinkError` when the message itself could not be read or written.
     pub async fn request<R: Request>(&self, request: &R) -> Result<R::Answer, Failure> {
         let params = serde_json::to_value(request).map_err(|error| unreadable(&error))?;
-        let answer = self.0.request(R::NAME, params).await?;
-        serde_json::from_value(answer).map_err(|error| unreadable(&error))
+        self.0.request_raw(R::NAME, params).await?.read()
     }
 
     /// Hears the whole state first, and then every change.

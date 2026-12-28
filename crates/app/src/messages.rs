@@ -8,6 +8,7 @@ use kangentic_core_link::Failure;
 use kangentic_core_link::{Request, Topic};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use serde_json::value::RawValue;
 
 /// Everything the original's main process sends a window by itself, on one line and in its order.
 ///
@@ -116,7 +117,7 @@ impl Request for PageHears {
     type Answer = ();
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FirstBoard {
     /// How many pushes the core had sent before it read any of this. A page that has heard of another one asks
@@ -126,12 +127,13 @@ pub struct FirstBoard {
 }
 
 /// A message, and its answer.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Ready {
     pub name: String,
     pub params: Value,
-    pub answer: Value,
+    /// Whoever asks reads it.
+    pub answer: Box<RawValue>,
 }
 
 /// Asks the core to end by itself, once what it is writing is written. No page asks for that.

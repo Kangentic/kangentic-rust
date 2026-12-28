@@ -6,7 +6,9 @@ use std::rc::Rc;
 use kangentic_artifact_viewer::bridge::messages::sessions::SetFocused;
 use kangentic_core_link::{JoinFrom, Request as _, TerminalId};
 use kangentic_ui_app::session_line::HostLine;
-use kangentic_ui_kit::link::{Answer, CoreLink, Following, Joined, RawUpdate, TerminalUpdate};
+use kangentic_ui_kit::link::{
+    Answer, CoreLink, Following, Joined, RawAnswer, RawUpdate, TerminalUpdate,
+};
 use kangentic_ui_stores_board::screen::Screens;
 use serde_json::Value;
 
@@ -42,6 +44,13 @@ impl CoreLink for InView {
             self.shown.asked(&params);
         }
         self.core.request(name, params)
+    }
+
+    fn request_raw(&self, name: &'static str, params: Value) -> RawAnswer {
+        if name == SetFocused::NAME {
+            self.shown.asked(&params);
+        }
+        self.core.request_raw(name, params)
     }
 
     fn follow(&self, topic: &'static str, hear: Box<dyn FnMut(RawUpdate)>) -> Following {

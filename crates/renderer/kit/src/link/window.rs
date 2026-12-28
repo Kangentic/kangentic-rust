@@ -10,7 +10,9 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 
 use super::terminal::Utf8;
-use super::{Answer, CoreLink, Following, Joined, RawUpdate, TerminalEnds, TerminalUpdate};
+use super::{
+    Answer, CoreLink, Following, Given, Joined, RawAnswer, RawUpdate, TerminalEnds, TerminalUpdate,
+};
 
 #[wasm_bindgen]
 extern "C" {
@@ -116,9 +118,25 @@ fn read<T: serde::de::DeserializeOwned>(answer: &JsValue) -> Result<T, Failure> 
 
 impl CoreLink for WindowLink {
     fn request(&self, name: &'static str, params: Value) -> Answer {
+        let answer = self.request_raw(name, params);
+        Box::pin(async move { answer.await?.read() })
+    }
+
+    /// The answer comes as bytes. As text it would be written into a second JSON, read by the browser and copied.
+    fn request_raw(&self, name: &'static str, params: Value) -> RawAnswer {
         Box::pin(async move {
-            let members = [("name", name.into()), ("params", params.to_string().into())];
-            read(&call("core_request", &members).await?)
+            let members = [
+                ("name", name.into()),
+                ("params", params.to_string().into()),
+                ("inBytes", true.into()),
+            ];
+            let answer = call("core_request", &members).await?;
+            Ok(Given::Json(match answer.as_string() {
+                // A window that stands in for the app's.
+                Some(text) => text.into_bytes(),
+                // Tauri gives a list of numbers where the browser cannot fetch from the program.
+                None => Uint8Array::new(&answer).to_vec(),
+            }))
         })
     }
 
