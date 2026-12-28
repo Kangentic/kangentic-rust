@@ -234,7 +234,8 @@ test('deleting the open project opens the next one in its own theme, and deletin
 
     await deleteThroughSidebar(nextId);
     // The theme is not looked at here: 0.74.0 sometimes keeps the one of the last project.
-    expect(await page.evaluate(() => window.electronAPI.projects.list())).toEqual([]);
+    // The row leaves the sidebar before the core has deleted the project.
+    await expect.poll(() => page.evaluate(() => window.electronAPI.projects.list()), { timeout: 15_000 }).toEqual([]);
   } finally {
     await closeApp(app);
     cleanupTempProject(`${suite}-next`);

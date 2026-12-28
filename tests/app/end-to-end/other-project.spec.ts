@@ -117,9 +117,12 @@ test('the projects that are not open get their agents back, and a gone or foreig
     fs.writeFileSync(otherDatabase, '');
     const markerPath = path.join(foreignDir, '.kangentic', 'project-owner.json');
     fs.writeFileSync(markerPath, JSON.stringify({ token: 'of-another-copy', database: otherDatabase, projectPath: foreignDir }));
-    // A folder of no task, old enough to be cleared. In the project that is this app's own it has to go.
+    // A folder of no task, old enough to be cleared. In the project that is this app's own it has to go. The task's own
+    // folder beside it, as an attachment leaves one, is what lets the app claim a project: a quit deletes the folders of
+    // the sessions. So only the marker keeps the other project's.
     const old = new Date(Date.now() - 60 * 60 * 1000);
-    const [orphan, ownOrphan] = [foreignDir, hiddenDir].map((folder) => {
+    const [orphan, ownOrphan] = [[foreignDir, foreign.taskId], [hiddenDir, hidden.taskId]].map(([folder, taskId]) => {
+      fs.mkdirSync(path.join(folder, '.kangentic', 'tasks', taskId), { recursive: true });
       const place = path.join(folder, '.kangentic', 'tasks', 'not-on-this-board');
       fs.mkdirSync(place, { recursive: true });
       fs.writeFileSync(path.join(place, 'kept.txt'), 'kept');
