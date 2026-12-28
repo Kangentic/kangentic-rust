@@ -10,7 +10,7 @@ use crate::error::BoardError;
 ///
 /// JavaScript also takes half of an emoji, as `"\ud83d"`. A text here cannot hold one, so it becomes
 /// U+FFFD. `serde_json` refuses it, and with it everything else in the text.
-pub(crate) fn parse_json(text: &str) -> Result<Value, BoardError> {
+pub fn parse_json(text: &str) -> Result<Value, BoardError> {
     serde_json::from_str(text).or_else(|error| {
         without_halves(text)
             .and_then(|text| serde_json::from_str(&text).ok())
@@ -45,22 +45,22 @@ fn without_halves(text: &str) -> Option<String> {
 }
 
 /// The text of a field.
-pub(crate) fn text(value: &Value) -> String {
+pub fn text(value: &Value) -> String {
     value.as_str().unwrap_or_default().to_owned()
 }
 
 /// The text of a field that has one with something in it.
-pub(crate) fn filled(value: &Value) -> Option<&str> {
+pub fn filled(value: &Value) -> Option<&str> {
     value.as_str().filter(|text| !text.is_empty())
 }
 
 /// The number of a field.
-pub(crate) fn number(value: &Value) -> Option<Number> {
+pub fn number(value: &Value) -> Option<Number> {
     value.as_f64().map(Number::new)
 }
 
 /// `value[key]`, which fails in JavaScript when `value` is nothing.
-pub(crate) fn field<'answer>(value: &'answer Value, key: &str) -> Result<&'answer Value, BoardError> {
+pub fn field<'answer>(value: &'answer Value, key: &str) -> Result<&'answer Value, BoardError> {
     if value.is_null() {
         return Err(read_into("null", key));
     }
@@ -68,7 +68,7 @@ pub(crate) fn field<'answer>(value: &'answer Value, key: &str) -> Result<&'answe
 }
 
 /// `value[key]`, where the value itself can be missing, and so can the field.
-pub(crate) fn field_of<'answer>(
+pub fn field_of<'answer>(
     value: Option<&'answer Value>,
     key: &str,
 ) -> Result<Option<&'answer Value>, BoardError> {
@@ -85,7 +85,7 @@ fn read_into(nothing: &str, key: &str) -> BoardError {
 }
 
 /// `value[key]`, for a list the original goes through.
-pub(crate) fn list<'answer>(value: &'answer Value, key: &str) -> Result<&'answer [Value], BoardError> {
+pub fn list<'answer>(value: &'answer Value, key: &str) -> Result<&'answer [Value], BoardError> {
     field(value, key)?
         .as_array()
         .map(Vec::as_slice)

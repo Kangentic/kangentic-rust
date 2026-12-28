@@ -15,8 +15,8 @@ use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use kangentic_agent_common::shared::abort_utils::AbortError;
 use kangentic_automations::AbortSignal;
-use kangentic_boards_shared::board_registry::BoardRegistry;
-use kangentic_boards_shared::boards::own_url_parsers;
+use kangentic_boards_registry::board_registry::BoardRegistry;
+use kangentic_boards_registry::boards::own_url_parsers;
 use kangentic_boards_shared::error::BoardError;
 use kangentic_boards_shared::outside::Clock;
 use kangentic_boards_shared::shared::adapter::{

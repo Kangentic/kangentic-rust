@@ -156,6 +156,12 @@ kangentic-artifacts = { path = "../main/artifacts" }
 kangentic-automations = { path = "../main/automations" }
 kangentic-boards-shared = { path = "../main/boards/shared" }
 kangentic-boards-jira = { path = "../main/boards/adapters/jira" }
+kangentic-boards-github-issues = { path = "../main/boards/adapters/github-issues" }
+kangentic-boards-import-script = { path = "../main/boards/adapters/import-script" }
+kangentic-boards-linear = { path = "../main/boards/adapters/linear" }
+kangentic-boards-obsidian = { path = "../main/boards/adapters/obsidian" }
+kangentic-boards-registry = { path = "../main/boards/registry" }
+kangentic-boards-trello = { path = "../main/boards/adapters/trello" }
 kangentic-monitor = { path = "../main/monitor" }
 kangentic-browser-cdp = { path = "../main/browser/cdp" }
 kangentic-browser-pane = { path = "../main/browser/pane" }

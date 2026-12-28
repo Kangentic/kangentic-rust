@@ -15,7 +15,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use indexmap::IndexMap;
 use kangentic_automations::AbortController;
-use kangentic_boards_shared::board_registry::BoardRegistry;
+use kangentic_boards_registry::board_registry::BoardRegistry;
 use kangentic_boards_shared::outside::Clock;
 use kangentic_boards_shared::shared::source_store::{ProjectOverrides, SourceUrlParsers};
 use kangentic_database::write_transaction;

@@ -30,7 +30,8 @@ pub const BITBUCKET_SEAL_INFO: &str = "kangentic-bitbucket-oauth-v1";
 pub const LOWEST_SERVICE_PORT: u16 = 1024;
 
 const PUBLIC_KEY_BYTES: usize = 65;
-const IV_BYTES: usize = 12;
+/// The length of the number that is new for each payload.
+pub const IV_BYTES: usize = 12;
 const TAG_BYTES: usize = 16;
 
 /// A payload that is not for this attempt, or was changed on the way.
@@ -205,28 +206,10 @@ pub fn read_sealed_callback(
 }
 
 #[cfg(test)]
-pub(crate) mod tests {
+mod tests {
     use super::*;
+    use crate::seal::seal;
     use kangentic_port_fixtures::load;
-    use serde_json::Value;
-
-    /// What the website does with a state: `helpers/kangentic-token-service.ts`.
-    pub(crate) fn seal(plaintext: &str, state: &str, info: &str) -> String {
-        let state: Value = serde_json::from_slice(&decode_base64_url(state).unwrap()).unwrap();
-        let bytes = |key: &str| decode_base64_url(state[key].as_str().unwrap()).unwrap();
-        let ours = SecretKey::try_generate().unwrap();
-        let shared = ours.diffie_hellman(&PublicKey::from_sec1_bytes(&bytes("pub")).unwrap());
-        let mut key = [0; 32];
-        Hkdf::<Sha256>::new(Some(&bytes("nonce")), shared.raw_secret_bytes())
-            .expand(info.as_bytes(), &mut key)
-            .unwrap();
-        let iv: [u8; IV_BYTES] = random_bytes().unwrap();
-        let sealed = Aes256Gcm::new_from_slice(&key)
-            .unwrap()
-            .encrypt(&Nonce::from(iv), plaintext.as_bytes())
-            .unwrap();
-        encode_base64_url(&[&ours.public_key().to_sec1_bytes()[..], &iv, &sealed].concat())
-    }
 
     /// Payloads Node sealed for a known key, the good and the bad.
     #[test]

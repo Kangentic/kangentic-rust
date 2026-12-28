@@ -25,7 +25,7 @@ struct Reads<T> {
 }
 
 /// The reads of the last seconds, by what was read. A read that failed is not kept.
-pub(crate) struct Recent<T>(Arc<Mutex<Reads<T>>>);
+pub struct Recent<T>(Arc<Mutex<Reads<T>>>);
 
 impl<T> Default for Recent<T> {
     fn default() -> Self {
@@ -38,7 +38,7 @@ impl<T> Default for Recent<T> {
 
 impl<T: Send + Sync + 'static> Recent<T> {
     /// The read of the last seconds, or a new one.
-    pub(crate) async fn get_or_read(
+    pub async fn get_or_read(
         &self,
         key: &str,
         read: impl Future<Output = Result<T, BoardError>> + Send + 'static,
@@ -54,7 +54,7 @@ impl<T: Send + Sync + 'static> Recent<T> {
     }
 
     /// A new read, which the next [`get_or_read`](Self::get_or_read) answers with.
-    pub(crate) async fn read(
+    pub async fn read(
         &self,
         key: &str,
         read: impl Future<Output = Result<T, BoardError>> + Send + 'static,

@@ -1,0 +1,34 @@
+[package]
+name = "kangentic-boards-import-script"
+description = "Importing what a script of the user prints"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/main/boards/adapters/import-script/adapter.ts",
+    "src/main/boards/adapters/import-script/index.ts",
+    "src/main/boards/adapters/import-script/parse-output.ts",
+    "src/main/boards/adapters/import-script/runner.ts",
+]
+open = []
+
+[lints]
+workspace = true
+
+[dependencies]
+async-trait = "0.1"
+jiff.workspace = true
+kangentic-boards-shared = { path = "../../shared" }
+kangentic-shared-domain = { path = "../../../../shared/domain" }
+kangentic-shared-types = { path = "../../../../shared/types" }
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

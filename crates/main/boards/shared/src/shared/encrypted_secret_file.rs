@@ -113,7 +113,7 @@ impl EncryptedSecretFile {
 
     /// [`write`](Self::write), and then `after`, before anything else can change the file. It does not run
     /// when the text cannot be encrypted, because then the file is still the old one.
-    pub(crate) async fn write_and(
+    pub async fn write_and(
         &self,
         plaintext: &str,
         after: impl FnOnce() + Send + 'static,
@@ -152,13 +152,13 @@ impl EncryptedSecretFile {
     }
 
     /// Whether the file is there.
-    pub(crate) async fn exists(&self) -> Result<bool, BoardError> {
+    pub async fn exists(&self) -> Result<bool, BoardError> {
         let file = self.clone();
         blocking(move || file.files.exists(&file.names.path)).await
     }
 
     /// Copies the file beside itself, with `suffix` after its name.
-    pub(crate) async fn copy_aside(&self, suffix: String) -> Result<(), BoardError> {
+    pub async fn copy_aside(&self, suffix: String) -> Result<(), BoardError> {
         let file = self.clone();
         blocking(move || {
             let mut aside = file.names.path.clone().into_os_string();
@@ -170,13 +170,13 @@ impl EncryptedSecretFile {
     }
 
     /// Deletes the file.
-    pub(crate) async fn remove(&self) -> Result<(), BoardError> {
+    pub async fn remove(&self) -> Result<(), BoardError> {
         self.remove_if(|| true, || {}).await
     }
 
     /// Deletes the file if it `may_go`, and then runs `after`, also when it could not be deleted. Nothing
     /// else can change the file from the question to the end.
-    pub(crate) async fn remove_if(
+    pub async fn remove_if(
         &self,
         may_go: impl FnOnce() -> bool + Send + 'static,
         after: impl FnOnce() + Send + 'static,

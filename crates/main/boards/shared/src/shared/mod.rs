@@ -12,7 +12,7 @@ pub mod mapping;
 pub mod network_error;
 pub mod pkce;
 pub mod rate_limit;
-pub(crate) mod recent;
+pub mod recent;
 pub mod reports;
 pub mod sealed_token;
 pub mod secrets;

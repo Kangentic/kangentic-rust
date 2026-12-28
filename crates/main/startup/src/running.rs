@@ -47,7 +47,7 @@ use kangentic_artifacts::server::ArtifactServers;
 use kangentic_automations::stop_script::StopScripts;
 use kangentic_boards_jira::bitbucket::BitbucketAccounts;
 use kangentic_boards_jira::gitlab::GitLabAccounts;
-use kangentic_boards_shared::sign_in_keep_alive::SignInKeepAlive;
+use kangentic_boards_registry::sign_in_keep_alive::SignInKeepAlive;
 use kangentic_browser_sessions::idle_sweep::IdleBrowserSweep;
 use kangentic_browser_sessions::jar_sweep::{SavedJars, sweep_orphaned_jars};
 use kangentic_browser_sessions::lanes::LaneManager;

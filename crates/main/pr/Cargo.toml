@@ -60,6 +60,7 @@ kangentic-artifacts = { path = "../artifacts" }
 kangentic-automations = { path = "../automations" }
 kangentic-boards-shared = { path = "../boards/shared" }
 kangentic-boards-jira = { path = "../boards/adapters/jira" }
+kangentic-boards-github-issues = { path = "../boards/adapters/github-issues" }
 kangentic-database = { path = "../db/database" }
 kangentic-db-repositories = { path = "../db/repositories" }
 kangentic-diagnostics = { path = "../diagnostics" }

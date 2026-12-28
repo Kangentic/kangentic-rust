@@ -26,11 +26,11 @@ use kangentic_analytics::analytics::usage::{
 use kangentic_analytics::outside as analytics;
 use kangentic_automations::changes_comments::ChangesComments;
 use kangentic_automations::{AutomationAgent, BackgroundCalls};
+use kangentic_boards_github_issues::{GitHubClient, GitHubParts};
 use kangentic_boards_jira::Programs;
 use kangentic_boards_jira::azure_devops::{AzureDevOpsClient, AzureParts};
 use kangentic_boards_jira::bitbucket::BitbucketAccounts;
 use kangentic_boards_jira::gitlab::GitLabAccounts;
-use kangentic_boards_shared::github::{GitHubClient, GitHubParts};
 use kangentic_boards_shared::outside::{self as boards, SystemHttp};
 use kangentic_boards_shared::shared::secrets::SecretVault;
 use kangentic_boards_shared::shared::service_parts::ServiceParts;

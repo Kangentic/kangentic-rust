@@ -4842,8 +4842,14 @@ dependencies = [
  "kangentic-artifact-viewer",
  "kangentic-artifacts",
  "kangentic-automations",
+ "kangentic-boards-github-issues",
+ "kangentic-boards-import-script",
  "kangentic-boards-jira",
+ "kangentic-boards-linear",
+ "kangentic-boards-obsidian",
+ "kangentic-boards-registry",
  "kangentic-boards-shared",
+ "kangentic-boards-trello",
  "kangentic-browser-cdp",
  "kangentic-browser-pane",
  "kangentic-browser-pane-link",
@@ -5075,6 +5081,43 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-boards-github-issues"
+version = "0.74.0"
+dependencies = [
+ "async-trait",
+ "fancy-regex 0.22.0",
+ "indexmap",
+ "jiff",
+ "kangentic-boards-shared",
+ "kangentic-i18n",
+ "kangentic-port-fixtures",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "regex",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "url",
+]
+
+[[package]]
+name = "kangentic-boards-import-script"
+version = "0.74.0"
+dependencies = [
+ "async-trait",
+ "jiff",
+ "kangentic-boards-shared",
+ "kangentic-port-fixtures",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "regex",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "kangentic-boards-jira"
 version = "0.74.0"
 dependencies = [
@@ -5102,6 +5145,70 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-boards-linear"
+version = "0.74.0"
+dependencies = [
+ "async-trait",
+ "futures-util",
+ "indexmap",
+ "jiff",
+ "kangentic-boards-shared",
+ "kangentic-i18n",
+ "kangentic-port-fixtures",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokio",
+ "tracing",
+ "url",
+]
+
+[[package]]
+name = "kangentic-boards-obsidian"
+version = "0.74.0"
+dependencies = [
+ "async-trait",
+ "base64 0.23.1",
+ "jiff",
+ "kangentic-boards-shared",
+ "kangentic-browser-cdp",
+ "kangentic-i18n",
+ "kangentic-port-fixtures",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "regex",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "unicode-normalization",
+ "url",
+]
+
+[[package]]
+name = "kangentic-boards-registry"
+version = "0.74.0"
+dependencies = [
+ "async-trait",
+ "indexmap",
+ "jiff",
+ "kangentic-boards-github-issues",
+ "kangentic-boards-import-script",
+ "kangentic-boards-linear",
+ "kangentic-boards-obsidian",
+ "kangentic-boards-shared",
+ "kangentic-boards-trello",
+ "kangentic-port-fixtures",
+ "kangentic-shared-types",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "kangentic-boards-shared"
 version = "0.74.0"
 dependencies = [
@@ -5110,7 +5217,6 @@ dependencies = [
  "async-trait",
  "base64 0.23.1",
  "cbc",
- "fancy-regex 0.22.0",
  "futures-util",
  "getrandom 0.4.4",
  "hkdf",
@@ -5119,7 +5225,6 @@ dependencies = [
  "hyper-util",
  "indexmap",
  "jiff",
- "kangentic-browser-cdp",
  "kangentic-i18n",
  "kangentic-port-fixtures",
  "kangentic-shared-content",
@@ -5136,14 +5241,37 @@ dependencies = [
  "serde_json",
  "sha1 0.11.0",
  "sha2",
- "tempfile",
  "thiserror 2.0.24",
  "tokio",
  "tracing",
- "unicode-normalization",
  "url",
  "uuid",
  "windows 0.101.0",
+]
+
+[[package]]
+name = "kangentic-boards-trello"
+version = "0.74.0"
+dependencies = [
+ "aes-gcm",
+ "async-trait",
+ "futures-util",
+ "hkdf",
+ "indexmap",
+ "jiff",
+ "kangentic-boards-shared",
+ "kangentic-i18n",
+ "kangentic-port-fixtures",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "p256",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokio",
+ "tracing",
+ "url",
 ]
 
 [[package]]
@@ -5655,7 +5783,10 @@ dependencies = [
  "kangentic-artifacts",
  "kangentic-automations",
  "kangentic-boards-jira",
+ "kangentic-boards-linear",
+ "kangentic-boards-registry",
  "kangentic-boards-shared",
+ "kangentic-boards-trello",
  "kangentic-browser-pane",
  "kangentic-browser-sessions",
  "kangentic-config",
@@ -6049,6 +6180,7 @@ dependencies = [
  "kangentic-analytics",
  "kangentic-artifacts",
  "kangentic-automations",
+ "kangentic-boards-github-issues",
  "kangentic-boards-jira",
  "kangentic-boards-shared",
  "kangentic-database",
@@ -6576,7 +6708,7 @@ dependencies = [
  "kangentic-artifacts",
  "kangentic-automations",
  "kangentic-boards-jira",
- "kangentic-boards-shared",
+ "kangentic-boards-registry",
  "kangentic-browser-pane",
  "kangentic-browser-sessions",
  "kangentic-config",

@@ -17,7 +17,7 @@ use crate::shared::source_store::SourceUrlParsers;
 use crate::trello::{TrelloAdapter, TrelloClient};
 use crate::{github, import_script, linear, obsidian, trello};
 
-/// What the boards in this crate need.
+/// What the boards that are made here need.
 pub struct OwnBoards {
     /// Shared by both GitHub sources, and by pull requests.
     pub github: Arc<GitHubClient>,
@@ -37,7 +37,7 @@ pub struct OwnBoards {
     pub script_hosts: Arc<dyn ScriptHosts>,
 }
 
-/// The boards of `boards-jira`.
+/// The boards that are made elsewhere.
 pub struct OtherBoards {
     /// Azure DevOps.
     pub azure_devops: Arc<dyn BoardAdapter>,
@@ -86,7 +86,7 @@ pub fn board_registry(
     Ok(registry)
 }
 
-/// How the links of the boards in this crate are read. The other boards add theirs.
+/// How the links of the boards that are made here are read. The other boards add theirs.
 #[must_use]
 pub fn own_url_parsers() -> SourceUrlParsers {
     let mut parsers = SourceUrlParsers::default();
@@ -110,8 +110,8 @@ mod tests {
 
     use super::*;
     use crate::board_registry::tests::NamedAdapter;
+    use crate::fake_scripts::FakeScripts;
     use crate::github::GitHubParts;
-    use crate::import_script::tests::FakeScripts;
     use crate::obsidian::SystemVaultFiles;
     use crate::testing::{FakeCommands, FakeHttp, FixedClock, RecordedReports, ServiceRig};
 

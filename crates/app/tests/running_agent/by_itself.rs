@@ -346,7 +346,7 @@ async fn a_worktree_is_made_ahead_of_time_and_the_next_task_takes_it() {
 #[cfg(unix)]
 fn write_gh_with_issues(folder: &Path) {
     use std::os::unix::fs::PermissionsExt as _;
-    let file = "../main/boards/shared/fixtures/github-import.json";
+    let file = "../main/boards/adapters/github-issues/fixtures/github-import.json";
     let recorded = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(file)).unwrap();
     let recorded: Value = serde_json::from_str(&recorded).unwrap();
     let issues = &recorded["cases"][0]["input"][2][0];

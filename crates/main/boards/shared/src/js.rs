@@ -8,7 +8,7 @@ use base64::engine::general_purpose::{GeneralPurpose, GeneralPurposeConfig};
 use base64::engine::{DecodePaddingMode, general_purpose::URL_SAFE_NO_PAD};
 use jiff::Timestamp;
 use kangentic_shared_domain::js;
-pub(crate) use kangentic_shared_domain::js::{
+pub use kangentic_shared_domain::js::{
     SPACE, decode_uri_component, encode_uri_component, is_space, length, parse_int, trim,
 };
 use regex::Regex;
@@ -16,11 +16,11 @@ use regex::Regex;
 use crate::js_date::{CYCLE_MS, LAST_MS};
 
 /// JavaScript's `\S`.
-pub(crate) const NOT_SPACE: &str =
+pub const NOT_SPACE: &str =
     r"[^\t\n\x0B\x0C\r \u{A0}\u{1680}\u{2000}-\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}]";
 
 /// `Number(text)`. `None` for `NaN`.
-pub(crate) fn to_number(text: &str) -> Option<f64> {
+pub fn to_number(text: &str) -> Option<f64> {
     static DECIMAL: LazyLock<Regex> =
         LazyLock::new(|| pattern(r"^[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"));
     let text = trim(text);
@@ -63,7 +63,7 @@ pub fn to_iso_string(milliseconds: i64) -> Option<String> {
 }
 
 /// `Buffer.from(text, 'base64')`: either alphabet, up to the first `=`, passing over anything else.
-pub(crate) fn decode_base64(text: &str) -> Vec<u8> {
+pub fn decode_base64(text: &str) -> Vec<u8> {
     let mut digits: String = text
         .chars()
         .take_while(|character| *character != '=')
@@ -90,12 +90,12 @@ const FORGIVING: GeneralPurpose = GeneralPurpose::new(
 );
 
 /// `bytes.toString('base64url')`
-pub(crate) fn encode_base64_url(bytes: &[u8]) -> String {
+pub fn encode_base64_url(bytes: &[u8]) -> String {
     URL_SAFE_NO_PAD.encode(bytes)
 }
 
 /// A pattern of the original, which is a constant.
-pub(crate) fn pattern(source: &str) -> Regex {
+pub fn pattern(source: &str) -> Regex {
     #[expect(
         clippy::expect_used,
         reason = "the patterns are constants, and the tests use every one"

@@ -66,8 +66,9 @@ impl CallbackQuery {
             .map(|(_, value)| value.as_str())
     }
 
-    #[cfg(test)]
-    pub(crate) fn from_pairs(pairs: &[(&str, &str)]) -> Self {
+    /// The query with these values, in this order.
+    #[must_use]
+    pub fn from_pairs(pairs: &[(&str, &str)]) -> Self {
         Self(
             pairs
                 .iter()

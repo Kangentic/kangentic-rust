@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use kangentic_agent_common::files::SystemFiles;
-use kangentic_boards_shared::github::{GitHubClient, GitHubParts};
+use kangentic_boards_github_issues::{GitHubClient, GitHubParts};
 use kangentic_git_core::Git;
 
 use super::{GitHubConnector, GitHubConnectorParts};

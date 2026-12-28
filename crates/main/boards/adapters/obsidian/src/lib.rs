@@ -9,8 +9,15 @@ mod markdown_text;
 mod notes;
 mod reader;
 #[cfg(test)]
+#[expect(dead_code, reason = "other crates use more of it")]
+#[path = "../../../shared/src/testing.rs"]
+mod testing;
+#[cfg(test)]
 mod tests;
 mod vault;
+
+// The modules name these as `crate::error`.
+use kangentic_boards_shared::{answer, error, js, outside, shared};
 
 use regex::Regex;
 

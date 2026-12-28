@@ -1,0 +1,46 @@
+[package]
+name = "kangentic-boards-obsidian"
+description = "Importing notes and checkboxes from an Obsidian vault"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/main/boards/adapters/obsidian/adapter.ts",
+    "src/main/boards/adapters/obsidian/checklist-mapper.ts",
+    "src/main/boards/adapters/obsidian/embeds.ts",
+    "src/main/boards/adapters/obsidian/frontmatter.ts",
+    "src/main/boards/adapters/obsidian/index.ts",
+    "src/main/boards/adapters/obsidian/markdown-text.ts",
+    "src/main/boards/adapters/obsidian/note-mapper.ts",
+    "src/main/boards/adapters/obsidian/url-parser.ts",
+    "src/main/boards/adapters/obsidian/vault-item.ts",
+    "src/main/boards/adapters/obsidian/vault-reader.ts",
+    "src/main/boards/adapters/obsidian/vault.ts",
+]
+open = []
+
+[lints]
+workspace = true
+
+[dependencies]
+async-trait = "0.1"
+base64.workspace = true
+kangentic-boards-shared = { path = "../../shared" }
+kangentic-browser-cdp = { path = "../../../browser/cdp" }
+kangentic-i18n = { path = "../../../../shared/i18n" }
+kangentic-shared-domain = { path = "../../../../shared/domain" }
+kangentic-shared-types = { path = "../../../../shared/types" }
+regex.workspace = true
+serde.workspace = true
+unicode-normalization = "0.1"
+url.workspace = true
+
+[dev-dependencies]
+jiff.workspace = true
+kangentic-port-fixtures.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

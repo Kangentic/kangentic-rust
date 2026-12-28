@@ -4,7 +4,7 @@ use std::sync::LazyLock;
 
 use indexmap::IndexMap;
 use kangentic_agent_common::js_regex::JsRegex;
-use kangentic_boards_shared::github::GhStatusCheck;
+use kangentic_boards_github_issues::GhStatusCheck;
 use kangentic_shared_types::{PRCheck, PRCheckStatus};
 use url::{Position, Url};
 

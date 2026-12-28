@@ -47,7 +47,7 @@ impl InOrder {
 /// Something that is looked for until it is found. Callers that wait together share one search, also when it
 /// finds nothing, and the next caller searches again.
 #[derive(Debug)]
-pub(crate) struct OnceFound<T> {
+pub struct OnceFound<T> {
     found: OnceCell<T>,
     failures: AtomicU64,
 }
@@ -62,7 +62,7 @@ impl<T> Default for OnceFound<T> {
 }
 
 impl<T> OnceFound<T> {
-    pub(crate) async fn get_or_find(&self, search: impl Future<Output = Option<T>>) -> Option<&T> {
+    pub async fn get_or_find(&self, search: impl Future<Output = Option<T>>) -> Option<&T> {
         let failures = self.failures.load(Ordering::SeqCst);
         let once = || async move {
             // The search this caller waited for has failed.
@@ -78,7 +78,7 @@ impl<T> OnceFound<T> {
 }
 
 /// Starts work that runs to its end even when nobody waits for it any more.
-pub(crate) fn to_the_end<T: Send + 'static>(
+pub fn to_the_end<T: Send + 'static>(
     work: impl Future<Output = Result<T, BoardError>> + Send + 'static,
 ) -> impl Future<Output = Result<T, BoardError>> + Send + 'static {
     let running = tokio::spawn(work);
@@ -92,7 +92,7 @@ pub async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'stat
         .map_err(|error| unfinished(&error))
 }
 
-pub(crate) fn unfinished(error: &tokio::task::JoinError) -> BoardError {
+pub fn unfinished(error: &tokio::task::JoinError) -> BoardError {
     BoardError::Other(format!("the work did not finish: {error}"))
 }
 

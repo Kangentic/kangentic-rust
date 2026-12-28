@@ -9,7 +9,7 @@ use kangentic_agent_launch::issue_links::{
 };
 use kangentic_analytics::analytics::handled_report::{ErrorReports as _, ReportDetails};
 use kangentic_boards_jira::gitlab::GitLabAccounts;
-use kangentic_boards_shared::board_registry::BoardRegistry;
+use kangentic_boards_registry::board_registry::BoardRegistry;
 use kangentic_boards_shared::error::BoardError;
 use kangentic_boards_shared::shared::adapter::IssueLookupResult;
 use kangentic_config::databases::Databases;

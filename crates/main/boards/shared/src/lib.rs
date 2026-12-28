@@ -1,26 +1,21 @@
-//! Importing issues from other boards.
+//! What the boards have in common that issues are imported from. Each board is a crate of its own.
 //!
-//! [`shared`] is what every board uses, also those in other crates: the [`BoardAdapter`], sign-ins in the
+//! [`shared`] is what every board uses: the [`BoardAdapter`], sign-ins in the
 //! browser, encrypted files and downloads. [`outside`] is what the app hands in.
 //!
 //! [`BoardAdapter`]: shared::adapter::BoardAdapter
 
-mod answer;
-pub mod board_registry;
-pub mod boards;
+pub mod answer;
 pub mod error;
-pub mod github;
-pub mod import_script;
 pub mod js;
 pub mod js_date;
 pub mod keyring_secret_store;
-pub mod linear;
-pub mod obsidian;
 pub mod outside;
-pub mod shared;
-pub mod sign_in_keep_alive;
 #[cfg(test)]
+mod seal;
+pub mod shared;
+#[cfg(test)]
+#[expect(dead_code, reason = "other crates use more of it")]
 mod testing;
-pub mod trello;
 #[cfg(windows)]
 pub mod windows_secret_store;

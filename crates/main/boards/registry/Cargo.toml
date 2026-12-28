@@ -1,0 +1,37 @@
+[package]
+name = "kangentic-boards-registry"
+description = "Every board that issues are imported from, and the daily renewal of their sign-ins"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/main/boards/board-registry.ts",
+    "src/main/boards/index.ts",
+    "src/main/boards/sign-in-keep-alive.ts",
+]
+open = []
+
+[lints]
+workspace = true
+
+[dependencies]
+indexmap.workspace = true
+kangentic-boards-github-issues = { path = "../adapters/github-issues" }
+kangentic-boards-import-script = { path = "../adapters/import-script" }
+kangentic-boards-linear = { path = "../adapters/linear" }
+kangentic-boards-obsidian = { path = "../adapters/obsidian" }
+kangentic-boards-shared = { path = "../shared" }
+kangentic-boards-trello = { path = "../adapters/trello" }
+kangentic-shared-types = { path = "../../../shared/types" }
+tokio.workspace = true
+
+[dev-dependencies]
+async-trait = "0.1"
+jiff.workspace = true
+kangentic-port-fixtures.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

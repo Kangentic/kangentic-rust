@@ -1,0 +1,47 @@
+[package]
+name = "kangentic-boards-trello"
+description = "Importing cards from Trello"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/main/boards/adapters/trello/adapter.ts",
+    "src/main/boards/adapters/trello/client.ts",
+    "src/main/boards/adapters/trello/constants.ts",
+    "src/main/boards/adapters/trello/credential-store.ts",
+    "src/main/boards/adapters/trello/index.ts",
+    "src/main/boards/adapters/trello/ipc-handlers.ts",
+    "src/main/boards/adapters/trello/mapper.ts",
+    "src/main/boards/adapters/trello/oauth.ts",
+    "src/main/boards/adapters/trello/url-parser.ts",
+]
+open = []
+
+[lints]
+workspace = true
+
+[dependencies]
+async-trait = "0.1"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+indexmap.workspace = true
+kangentic-boards-shared = { path = "../../shared" }
+kangentic-i18n = { path = "../../../../shared/i18n" }
+kangentic-shared-domain = { path = "../../../../shared/domain" }
+kangentic-shared-types = { path = "../../../../shared/types" }
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+aes-gcm = "0.11"
+hkdf = "0.13"
+jiff.workspace = true
+kangentic-port-fixtures.workspace = true
+p256 = { version = "0.14", features = ["ecdh"] }
+sha2.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

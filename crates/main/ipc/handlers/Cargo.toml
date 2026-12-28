@@ -64,6 +64,9 @@ kangentic-artifacts = { path = "../../artifacts" }
 kangentic-automations = { path = "../../automations" }
 kangentic-boards-shared = { path = "../../boards/shared" }
 kangentic-boards-jira = { path = "../../boards/adapters/jira" }
+kangentic-boards-linear = { path = "../../boards/adapters/linear" }
+kangentic-boards-registry = { path = "../../boards/registry" }
+kangentic-boards-trello = { path = "../../boards/adapters/trello" }
 kangentic-browser-pane = { path = "../../browser/pane" }
 kangentic-browser-sessions = { path = "../../browser/sessions" }
 kangentic-core-link.workspace = true

@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use kangentic_boards_shared::github::{GhPrListItem, GhStatusCheck};
+use kangentic_boards_github_issues::{GhPrListItem, GhStatusCheck};
 use kangentic_shared_types::PRMergeReadiness;
 
 /// `ViewerBypass`: whether the user may merge past the rules of a branch.

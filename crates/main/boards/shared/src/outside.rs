@@ -43,7 +43,7 @@ impl Clock for SystemClock {
 }
 
 /// Bytes nobody can guess, from the operating system.
-pub(crate) fn random_bytes<const COUNT: usize>() -> Result<[u8; COUNT], BoardError> {
+pub fn random_bytes<const COUNT: usize>() -> Result<[u8; COUNT], BoardError> {
     let mut bytes = [0; COUNT];
     getrandom::fill(&mut bytes).map_err(|error| BoardError::Other(error.to_string()))?;
     Ok(bytes)

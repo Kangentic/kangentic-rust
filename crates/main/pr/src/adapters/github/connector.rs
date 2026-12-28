@@ -7,7 +7,7 @@ use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::Files;
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_common::shared::temp_text_file::with_temp_text_file;
-use kangentic_boards_shared::github::{
+use kangentic_boards_github_issues::{
     GhNamedRepository, GhPlace, GhPrListItem, GhRulesetBypassMode, GitHubClient, NewPullRequest,
 };
 use kangentic_git_core::Git;

@@ -8,8 +8,8 @@ use kangentic_boards_jira::asana::AsanaConnection;
 use kangentic_boards_jira::bitbucket::BitbucketConnection;
 use kangentic_boards_jira::gitlab::GitLabConnection;
 use kangentic_boards_jira::jira::JiraConnection;
-use kangentic_boards_shared::linear::LinearConnection;
-use kangentic_boards_shared::trello::TrelloConnection;
+use kangentic_boards_linear::LinearConnection;
+use kangentic_boards_trello::TrelloConnection;
 
 use super::{Answers, Has, later, now};
 use crate::app::Failure;

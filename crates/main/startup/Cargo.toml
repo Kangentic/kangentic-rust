@@ -69,8 +69,8 @@ kangentic-ipc-task-handlers = { path = "../ipc/task-handlers" }
 kangentic-ipc-helpers = { path = "../ipc/helpers" }
 kangentic-artifacts = { path = "../artifacts" }
 kangentic-automations = { path = "../automations" }
-kangentic-boards-shared = { path = "../boards/shared" }
 kangentic-boards-jira = { path = "../boards/adapters/jira" }
+kangentic-boards-registry = { path = "../boards/registry" }
 kangentic-browser-pane = { path = "../browser/pane" }
 kangentic-browser-sessions = { path = "../browser/sessions" }
 kangentic-database = { path = "../db/database" }
