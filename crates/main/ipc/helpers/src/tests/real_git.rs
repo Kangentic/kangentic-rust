@@ -1,7 +1,7 @@
 //! The app's own worktrees behind `task_git`, on a real repository in a temp folder. What a task's start does with
 //! them is in `task_git.rs`, and what their functions answer is proven in `kangentic-git-worktrees`.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::process::Command;
 use std::rc::Rc;
@@ -328,6 +328,34 @@ fn a_worktree_tells_its_progress_before_its_answer() {
         told.borrow().last().map(String::as_str),
         Some("creating-worktree")
     );
+}
+
+/// What the manager says on its own thread is heard before its answer. The first worktree of a project never says it.
+// runs-here: the only process is git, in a temp folder
+#[test]
+fn a_later_worktree_says_when_only_its_own_folder_is_left() {
+    let project = Project::new();
+    let said = Rc::new(Cell::new(0));
+    run(async {
+        let manager = project.worktrees().manager(&project.path).await.unwrap();
+        let config = WorktreeGitConfig {
+            worktrees_enabled: true,
+            default_base_branch: "main".to_owned(),
+        };
+        for (id, times) in [("aaaa1111", 0), ("bbbb2222", 1)] {
+            let mut task = a_task();
+            task.id = id.to_owned();
+            task.worktree_folder = Some(id.to_owned());
+            let hear = Rc::clone(&said);
+            let told = Told {
+                on_own_folder: Some(Rc::new(move || hear.set(hear.get() + 1))),
+                ..Told::default()
+            };
+            let made = manager.ensure(&task, &config, told).await.unwrap();
+            assert!(matches!(made, EnsureWorktreeResult::Created(_)), "{made:?}");
+            assert_eq!(said.get(), times, "{id}");
+        }
+    });
 }
 
 /// A worktree that is being made holds up nobody who works in the project's folder. A switch of its branch does.

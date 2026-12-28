@@ -378,6 +378,7 @@ impl WorktreeStart {
             signal: self.options.signal.clone(),
             on_progress: self.options.on_progress.clone(),
             on_fetch_outcome: None,
+            on_own_folder: None,
         }
     }
 
@@ -493,13 +494,23 @@ impl WorktreeStart {
             label: format!("create-worktree:{}", self.short_id()),
             on_wait_progress: self.options.on_wait_progress.clone(),
         };
-        let _held = worktrees.lock(&self.project_path, request).await?;
+        let turn = Rc::new(RefCell::new(Some(
+            worktrees.lock(&self.project_path, request).await?,
+        )));
+        let turn_so_far = turn.clone();
+        let told = Told {
+            on_own_folder: Some(Rc::new(move || drop(turn_so_far.take()))),
+            ..told
+        };
         let config = WorktreeGitConfig {
             worktrees_enabled: enabled,
             default_base_branch: self.config.default_base_branch.clone(),
         };
         let task = self.task.borrow().clone();
-        manager.ensure(&task, &config, told).await
+        let ensured = manager.ensure(&task, &config, told).await;
+        // Whatever is left of it. A folder that is there already, or an error, ends the turn here.
+        turn.take();
+        ensured
     }
 
     fn look_for_drift(&self) {

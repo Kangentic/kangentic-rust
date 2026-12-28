@@ -56,6 +56,8 @@ use crate::worktrees::Worktrees;
 
 /// The first git whose `sparse-checkout set` takes `--no-cone`. An older one stores it as a pattern.
 const SPARSE_SET_NO_CONE_MIN_GIT_VERSION: &str = "2.35.0";
+/// The first git whose `sparse-checkout set` leaves the repository's own settings alone once worktrees may have theirs.
+const SPARSE_SET_IN_WORKTREE_MIN_GIT_VERSION: &str = "2.36.0";
 const MAX_CHECKOUT_WORKERS: usize = 8;
 const INIT_SCRIPT_PROGRESS_HEARTBEAT: Duration = Duration::from_secs(30);
 
@@ -73,6 +75,8 @@ pub struct CreationOptions<'a> {
     pub verified_start_point: Option<&'a str>,
     /// Told how the fetch of the base went.
     pub on_fetch_outcome: Option<&'a (dyn Fn(&FetchIfStaleOutcome) + Send + Sync)>,
+    /// Told once all that is left touches only the new folder. The project's next job of git may begin then.
+    pub on_own_folder: Option<&'a (dyn Fn() + Send + Sync)>,
     /// What the caller has read of the project's refs. Nothing is asked twice then.
     pub refs: Option<&'a RefReader<'a>>,
 }
@@ -149,6 +153,15 @@ pub struct WorktreeSetup {
 pub(crate) struct StartPoint {
     pub name: String,
     pub commit: String,
+}
+
+/// What the repository's own settings say already. A new worktree writes there what is missing.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct SharedSettings {
+    /// Windows takes long file names.
+    has_long_paths: bool,
+    /// A worktree may have settings of its own.
+    has_own_settings: bool,
 }
 
 /// A worktree that is being made.
@@ -541,12 +554,12 @@ impl WorktreeManager {
         };
         if let Some(known) = known_start {
             let start_point = self.make_beside_the_fetch(&tree, &known, base_branch, from_base);
-            let (start_point, has_long_paths) = start_point.await?;
+            let (start_point, shared) = start_point.await?;
             tracing::info!(
                 "[WORKTREE] Created worktree (new branch): {branch_name} from {start_point}"
             );
             let (configured, fork_point_sha) = tokio::join!(
-                self.configure_new_worktree(&worktree_path, base_branch, has_long_paths),
+                self.configure_new_worktree(&worktree_path, base_branch, shared, options),
                 self.branch_tip(branch_name)
             );
             configured?;
@@ -574,7 +587,7 @@ impl WorktreeManager {
                 let tip = refs.peel(&format!("refs/heads/{branch_name}")).await;
                 tip.is_some() && refs.peel(&start_point).await == tip
             };
-        let has_long_paths = self.make_tree(&tree, &start_point, options).await?;
+        let shared = self.make_tree(&tree, &start_point, options).await?;
         if has_branch {
             tracing::info!("[WORKTREE] Created worktree (existing branch): {branch_name}");
         } else {
@@ -592,7 +605,7 @@ impl WorktreeManager {
             }
         };
         let (configured, fork_point_sha) = tokio::join!(
-            self.configure_new_worktree(&worktree_path, base_branch, has_long_paths),
+            self.configure_new_worktree(&worktree_path, base_branch, shared, options),
             fork_point_sha
         );
         configured?;
@@ -605,13 +618,13 @@ impl WorktreeManager {
         })
     }
 
-    /// Clears the folder and checks the worktree out in it. Whether git uses long paths here already.
+    /// Clears the folder and checks the worktree out in it. What the repository's settings said meanwhile.
     async fn make_tree(
         &self,
         tree: &NewTree<'_>,
         start_point: &str,
         options: CreationOptions<'_>,
-    ) -> Result<bool, WorktreeError> {
+    ) -> Result<SharedSettings, WorktreeError> {
         let NewTree { task, path, .. } = *tree;
         options.throw_if_aborted()?;
         let reuses_empty_folder = if self.worktrees.exists(path).await {
@@ -652,10 +665,10 @@ impl WorktreeManager {
             signal: options.signal,
         };
         let adding = self.worktrees.add_worktree(&self.git, add);
-        let (added, has_long_paths) = tokio::join!(adding, self.has_long_paths());
+        let (added, shared) = tokio::join!(adding, self.shared_settings());
         added.map_err(|error| self.worktrees.with_path_length_cause(error, path))?;
         log_create_step("worktree-add", started_at, "");
-        Ok(has_long_paths)
+        Ok(shared)
     }
 
     /// Where a task starts as far as this computer knows, when origin still has to be asked. `None` when nothing
@@ -700,7 +713,7 @@ impl WorktreeManager {
         known: &StartPoint,
         base_branch: &str,
         options: CreationOptions<'_>,
-    ) -> Result<(String, bool), WorktreeError> {
+    ) -> Result<(String, SharedSettings), WorktreeError> {
         options.progress("creating-worktree");
         let (made, start_point) = tokio::join!(
             self.make_tree(tree, &known.name, options),
@@ -726,8 +739,8 @@ impl WorktreeManager {
                 return Err(called_off);
             }
         };
-        let has_long_paths = match made {
-            Ok(has_long_paths) => has_long_paths,
+        let shared = match made {
+            Ok(shared) => shared,
             Err(error) => {
                 self.point_branch_at(branch_name, &start_point, refs).await;
                 return Err(error);
@@ -750,7 +763,7 @@ impl WorktreeManager {
             self.remove_branch(branch_name).await;
             self.make_tree(tree, &start_point, options).await?;
         }
-        Ok((start_point, has_long_paths))
+        Ok((start_point, shared))
     }
 
     /// Sets a task's new branch to the start that the fetch gave, whatever is in its folder. A failure is only logged.
@@ -968,21 +981,25 @@ impl WorktreeManager {
         Ok(start_point)
     }
 
-    /// Whether the repository's own settings let git use long paths already, as an earlier worktree left them.
-    async fn has_long_paths(&self) -> bool {
-        let asked = [
-            "config",
-            "--local",
-            "--type=bool",
-            "--get",
-            "core.longpaths",
-        ];
-        self.worktrees.platform().is_windows()
-            && self
-                .git
-                .raw(&asked)
-                .await
-                .is_ok_and(|said| js::trim(&said) == "true")
+    /// Asked beside the checkout, so nothing waits for it.
+    async fn shared_settings(&self) -> SharedSettings {
+        let names = r"^(core\.longpaths|extensions\.worktreeconfig)$";
+        let asked = ["config", "--local", "--type=bool", "--get-regexp", names];
+        // Git fails when it has neither.
+        let said = self.git.raw(&asked).await.unwrap_or_default();
+        // The last one counts, as for git.
+        let is_on = |name: &str| {
+            let mut values = said
+                .lines()
+                .filter_map(|line| line.trim_end().split_once(' '));
+            values
+                .rfind(|(key, _)| *key == name)
+                .is_some_and(|(_, value)| value == "true")
+        };
+        SharedSettings {
+            has_long_paths: is_on("core.longpaths"),
+            has_own_settings: is_on("extensions.worktreeconfig"),
+        }
     }
 
     /// `configureNewWorktree(worktreePath, baseBranch)`
@@ -990,15 +1007,27 @@ impl WorktreeManager {
         &self,
         worktree_path: &str,
         base_branch: &str,
-        has_long_paths: bool,
+        shared: SharedSettings,
+        options: CreationOptions<'_>,
     ) -> Result<(), WorktreeError> {
         let started_at = Instant::now();
         let git = self.worktrees.git().git_at(worktree_path).await?;
-        if self.worktrees.platform().is_windows() && !has_long_paths {
+        if self.worktrees.platform().is_windows() && !shared.has_long_paths {
             // The worktree works without it, except for long file names.
             let _ = git.raw(&["config", "core.longpaths", "true"]).await;
         }
         let version = self.worktrees.git().get_installed_git_version().await;
+        let is_new_enough = version.as_deref().is_some_and(|version| {
+            is_version_at_least(version, SPARSE_SET_IN_WORKTREE_MIN_GIT_VERSION)
+        });
+        // Two that write the repository's settings at once would refuse each other. All after this is in the
+        // worktree's own. 0.74.0 keeps the others waiting to the end.
+        if shared.has_own_settings
+            && is_new_enough
+            && let Some(on_own_folder) = options.on_own_folder
+        {
+            on_own_folder();
+        }
         if let Err(error) = exclude_commands(&git, version.as_deref()).await {
             tracing::warn!(
                 "[WORKTREE] Sparse-checkout not available (worktrees need git 2.26+), skipping: {error}"
@@ -1057,14 +1086,14 @@ impl WorktreeManager {
             signal: options.signal,
         };
         let adding = self.worktrees.add_worktree(&self.git, add);
-        let (added, has_long_paths) = tokio::join!(adding, self.has_long_paths());
+        let (added, shared) = tokio::join!(adding, self.shared_settings());
         added.map_err(|error| self.worktrees.with_path_length_cause(error, &worktree_path))?;
         log_create_step(
             "worktree-add",
             started_at,
             &format!(" (spare, detached at {start_point})"),
         );
-        self.configure_new_worktree(&worktree_path, base_branch, has_long_paths)
+        self.configure_new_worktree(&worktree_path, base_branch, shared, options)
             .await?;
         Ok(worktree_path)
     }

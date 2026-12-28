@@ -47,6 +47,8 @@ pub struct Told {
     pub signal: Option<CancellationToken>,
     pub on_progress: Option<OnProgress>,
     pub on_fetch_outcome: Option<OnFetchOutcome>,
+    /// Told once what is left touches only the new worktree, so that the project's next job of git may begin.
+    pub on_own_folder: Option<Rc<dyn Fn()>>,
 }
 
 /// A place in the line of a project's git work.

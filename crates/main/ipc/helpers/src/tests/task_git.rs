@@ -460,8 +460,14 @@ impl ProjectWorktrees for FakeManager {
         let made = self.worktrees.work("ensure", asked);
         say(told.on_progress.as_ref(), "creating-worktree");
         self.worktrees.tell_base_fetch(told.on_fetch_outcome);
+        // The original keeps its turn to the end, so no recording has this.
+        let leaves_early = self.worktrees.fake.quiet("own-folder", "").unwrap_or(false);
         Box::pin(async move {
             let made = made.await?;
+            if let Some(on_own_folder) = told.on_own_folder.filter(|_| leaves_early) {
+                on_own_folder();
+                self.worktrees.fake.bench.log(json!(["own-folder-done"]));
+            }
             Ok(match made["reason"].as_str() {
                 Some("reused") => EnsureWorktreeResult::Skipped(WorktreeSkip::Reused),
                 Some(_) => {
@@ -1065,6 +1071,40 @@ fn replays_how_a_task_gets_its_worktree_and_branch() {
     }
     let on_windows = |bench: &Rc<Bench>, world| app(bench, world, Platform::Windows);
     replay("directory-occupants-windows", on_windows, call);
+}
+
+/// The project's next job of git begins before the rest of this worktree is done, and nothing else changes.
+#[test]
+fn a_start_leaves_its_turn_when_only_its_own_folder_is_left() {
+    let case = cases("task-worktrees").into_iter().find(|case| {
+        let world: Value = case.argument(0);
+        world["answers"]["ensure"]["worktreePath"].is_string()
+    });
+    let world: Value = case.unwrap().argument(0);
+    let start = |leaves_early: bool| {
+        let mut world = world.clone();
+        world["answers"]["own-folder"] = json!(leaves_early);
+        let bench = Bench::new();
+        let app = app(
+            &bench,
+            serde_json::from_value(world).unwrap(),
+            Platform::Linux,
+        );
+        let Answer::Later(started) = app.ensure(&Values::of(&[json!("/app"), json!({})])) else {
+            unreachable!()
+        };
+        bench.spawn(Box::pin(async move { drop(started.await.unwrap()) }));
+        bench.settle();
+        (bench.events(), app.look())
+    };
+    let ((in_turn, left), (mut early, left_early)) = (start(false), start(true));
+    let place =
+        |events: &[Value], name: &str| events.iter().position(|event| event[0] == name).unwrap();
+    let done = place(&early, "own-folder-done");
+    assert!(place(&early, "unlock") < done, "{early:?}");
+    early.remove(done);
+    assert_eq!(early, in_turn);
+    assert_eq!(left_early, left);
 }
 
 /// The recorded starts that get no worktree, once with their turn in the queue and once without it.

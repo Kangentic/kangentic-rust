@@ -34,6 +34,7 @@ pub(crate) const BRIEF: Duration = Duration::from_secs(5);
 enum Telling {
     Progress(String),
     Fetch(FetchIfStaleOutcome),
+    OwnFolder,
 }
 
 impl Told {
@@ -49,6 +50,11 @@ impl Told {
                     on_fetch_outcome(outcome);
                 }
             }
+            Telling::OwnFolder => {
+                if let Some(on_own_folder) = &self.on_own_folder {
+                    on_own_folder();
+                }
+            }
         }
     }
 
@@ -61,10 +67,12 @@ impl Told {
         let progress = |phase: &str| send(&sender, Telling::Progress(phase.to_owned()));
         let fetched =
             |outcome: &FetchIfStaleOutcome| send(&sender, Telling::Fetch(outcome.clone()));
+        let own_folder = || send(&sender, Telling::OwnFolder);
         let options = CreationOptions {
             on_progress: Some(&progress),
             signal: self.signal.as_ref(),
             on_fetch_outcome: Some(&fetched),
+            on_own_folder: Some(&own_folder),
             ..CreationOptions::default()
         };
         relayed(messages, |telling| self.tell(&telling), work(options)).await

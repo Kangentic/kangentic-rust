@@ -571,6 +571,61 @@ async fn a_start_that_was_called_off_leaves_no_branch_in_a_folder_that_stays() {
     );
 }
 
+/// The first worktree writes the repository's own settings, so it keeps its turn. Of a later one all that is left after
+/// the checkout is in its own folder: somebody else holds those settings here, and nothing is missing in the end.
+#[tokio::test]
+async fn a_later_worktree_leaves_its_turn_once_it_is_checked_out() {
+    let project = Project::new().await;
+    project
+        .repository
+        .write(".claude/commands/deploy.md", "deploy");
+    project.repository.commit("commands");
+    let left_with = Mutex::new(Vec::new());
+    let make = async |task: Task, tree: &str| {
+        let on_own_folder = || {
+            let has = |file: &str| project.repository.exists(&format!("{tree}/{file}"));
+            let is_checked_out = has("first.txt") && has(".claude/commands/deploy.md");
+            left_with.lock().unwrap().push(is_checked_out);
+            project.repository.write(".git/config.lock", "");
+        };
+        let options = CreationOptions {
+            on_own_folder: Some(&on_own_folder),
+            ..CreationOptions::default()
+        };
+        let on = config(true, "main");
+        created(
+            project
+                .manager
+                .ensure_worktree(&task, &on, options)
+                .await
+                .unwrap(),
+        )
+    };
+    make(task(5), TREE).await;
+    assert_eq!(*left_with.lock().unwrap(), Vec::<bool>::new());
+
+    let mut second = task(6);
+    second.id = "bbbb2222-0000-4000-8000-000000000000".to_owned();
+    let made = make(second, ".kangentic/worktrees/6").await;
+    assert_eq!(*left_with.lock().unwrap(), [true]);
+    assert!(
+        !project
+            .repository
+            .exists(".kangentic/worktrees/6/.claude/commands")
+    );
+    let base = git_in(
+        &made.worktree_path,
+        &["config", "--worktree", "kangentic.baseBranch"],
+    );
+    assert_eq!(base.trim(), "main");
+    assert_eq!(git_in(&made.worktree_path, &["status", "--porcelain"]), "");
+    assert_eq!(
+        made.fork_point_sha,
+        Some(head_of(&project.repository.path()))
+    );
+    assert!(project.fake.reports.all().is_empty());
+}
+
 /// It was called off while origin was asked. The next start makes the worktree as if there had been none.
 #[tokio::test]
 async fn a_start_that_was_called_off_during_the_fetch_can_be_made_again() {
@@ -949,7 +1004,12 @@ async fn a_checkout_that_cannot_note_its_base_goes_on() {
     let tree = fake.host_folder("tree");
     let manager = fake.worktrees.manager(&tree).await.unwrap();
     manager
-        .configure_new_worktree(&tree, "main", false)
+        .configure_new_worktree(
+            &tree,
+            "main",
+            SharedSettings::default(),
+            CreationOptions::default(),
+        )
         .await
         .unwrap();
     let notes = commands(&remote, "config --worktree").len();
