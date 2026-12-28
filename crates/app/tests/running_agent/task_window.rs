@@ -211,6 +211,8 @@ impl AgentRun {
     }
 }
 
+/// A repository that is made beside a running core gets `--template=`: the core writes `info/exclude` at once, and Git would
+/// refuse to copy its own over it.
 pub(super) fn git_in(folder: &str, words: &[&str]) {
     let git = Command::new("git")
         .args(["-c", "user.name=test", "-c", "user.email=test@example.invalid"])
@@ -384,7 +386,10 @@ async fn the_conversation_of_a_running_agent_is_read_as_it_grows() {
 async fn a_command_terminal_resets_a_running_task_once_the_owner_says_yes() {
     let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
     let project = core.send::<projects::GetCurrent>(json!({})).await.unwrap();
-    git_in(&project.path, &["init", "--quiet", "--initial-branch=main"]);
+    git_in(
+        &project.path,
+        &["init", "--quiet", "--template=", "--initial-branch=main"],
+    );
     git_in(
         &project.path,
         &["commit", "--quiet", "--allow-empty", "-m", "First"],
@@ -431,7 +436,10 @@ async fn a_command_terminal_resets_a_running_task_once_the_owner_says_yes() {
 async fn agents_come_back_when_the_program_of_the_terminals_ends() {
     let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
     let project = core.send::<projects::GetCurrent>(json!({})).await.unwrap();
-    git_in(&project.path, &["init", "--quiet", "--initial-branch=main"]);
+    git_in(
+        &project.path,
+        &["init", "--quiet", "--template=", "--initial-branch=main"],
+    );
     git_in(
         &project.path,
         &["commit", "--quiet", "--allow-empty", "-m", "First"],
@@ -487,7 +495,10 @@ async fn agents_come_back_when_the_program_of_the_terminals_ends() {
 async fn a_command_terminal_gets_a_saved_prompt_until_it_is_closed() {
     let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
     let project = core.send::<projects::GetCurrent>(json!({})).await.unwrap();
-    git_in(&project.path, &["init", "--quiet", "--initial-branch=main"]);
+    git_in(
+        &project.path,
+        &["init", "--quiet", "--template=", "--initial-branch=main"],
+    );
     git_in(
         &project.path,
         &["commit", "--quiet", "--allow-empty", "-m", "First"],
@@ -542,7 +553,7 @@ async fn github_is_asked_through_its_own_program() {
     let project = core.send::<projects::GetCurrent>(json!({})).await.unwrap();
     // Nobody answers there, so nothing of this reaches the real host.
     for words in [
-        &["init", "--quiet"][..],
+        &["init", "--quiet", "--template="][..],
         &["config", "http.proxy", "http://127.0.0.1:9"],
         &["remote", "add", "origin", "https://github.com/owner/repo.git"],
     ] {
@@ -632,7 +643,10 @@ async fn a_column_with_sessions_of_its_own_leaves_the_conversation_of_the_task_a
 async fn a_long_first_message_arrives_whole_once_the_setup_script_is_done() {
     let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
     let project = core.send::<projects::GetCurrent>(json!({})).await.unwrap();
-    git_in(&project.path, &["init", "--quiet", "--initial-branch=main"]);
+    git_in(
+        &project.path,
+        &["init", "--quiet", "--template=", "--initial-branch=main"],
+    );
     git_in(
         &project.path,
         &["commit", "--quiet", "--allow-empty", "-m", "First"],

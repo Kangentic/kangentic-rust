@@ -352,7 +352,7 @@ async fn the_failed_checks_of_a_pull_request_are_typed_into_the_agent() {
     let project = core.send::<projects::GetCurrent>(json!({})).await.unwrap();
     // Nobody answers there, so nothing of this reaches the real host.
     for words in [
-        &["init", "--quiet"][..],
+        &["init", "--quiet", "--template="][..],
         &["config", "http.proxy", "http://127.0.0.1:9"],
         &["remote", "add", "origin", "https://github.com/owner/repo.git"],
     ] {
