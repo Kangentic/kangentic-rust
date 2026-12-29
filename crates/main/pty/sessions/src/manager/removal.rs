@@ -46,7 +46,7 @@ impl SessionManager {
             .main
             .with_files(move |files| files.remove_tree(&directory));
         async move {
-            // What is left of it is swept later.
+            // The session is over, and what is left of its folder only costs its space.
             let _ = removed.await;
         }
     }

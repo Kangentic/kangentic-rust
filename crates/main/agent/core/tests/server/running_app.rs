@@ -306,11 +306,16 @@ impl Served {
 
     /// Posts a message to an address of the server.
     pub async fn post(&self, address: &str, body: &str) -> Answer {
+        self.post_to(&format!("/mcp/{address}"), body).await
+    }
+
+    /// Posts to a target as it stands in the first line of a request.
+    pub async fn post_to(&self, target: &str, body: &str) -> Answer {
         let server = self.server.address();
         let host = server.base_url.strip_prefix("http://").unwrap();
         let (host, _) = host.split_once('/').unwrap();
         let head = format!(
-            "POST /mcp/{address} HTTP/1.1\r\nHost: {host}\r\nX-Kangentic-Token: {}\r\nConnection: close\r\n\
+            "POST {target} HTTP/1.1\r\nHost: {host}\r\nX-Kangentic-Token: {}\r\nConnection: close\r\n\
              Accept: application/json, text/event-stream\r\nContent-Type: application/json\r\n\
              Content-Length: {}\r\n\r\n",
             server.token,

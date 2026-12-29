@@ -320,7 +320,7 @@ impl LineCountClient {
             code: relayed.error_code.map(ErrorCode::Text),
             errno: relayed.errno.map(Number::from),
             syscall: relayed.syscall,
-            stack: None,
+            ..CaughtError::default()
         };
         let facts = Facts {
             error,

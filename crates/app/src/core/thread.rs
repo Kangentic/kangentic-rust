@@ -28,7 +28,7 @@ use kangentic_diagnostics::host_memory_census::ReportedCensus;
 use kangentic_diagnostics::ipc_recorder::SAFE_CHANNELS;
 use kangentic_ipc_handlers::ipc_context::Registration;
 use kangentic_ipc_handlers::register_all::listeners;
-use kangentic_ipc_handlers::register_all::messages::{Answering, Answers, link_failure};
+use kangentic_ipc_handlers::register_all::messages::{Answering, Answers};
 use kangentic_ipc_helpers::app::OpenProject as _;
 use kangentic_ipc_helpers::task_write_announce::SenderPage;
 use kangentic_run_guard::RunGuard;
@@ -433,9 +433,10 @@ impl DeskThread {
                 return Some(Box::pin(std::future::ready(Err(refused.into()))));
             }
             let answering = handlers.ask(page, asked)?;
-            Some(Box::pin(async move {
-                answering.await.map_err(|error| link_failure(&*error))
-            }))
+            let reports = Rc::clone(&desk.message_reports);
+            Some(Box::pin(
+                async move { reports.run(R::NAME, answering).await },
+            ))
         })
     }
 
@@ -467,6 +468,7 @@ impl DeskThread {
         page: SenderPage,
         asked: R,
     ) -> impl Future<Output = std::result::Result<R::Answer, Failure>> + Send + use<R> {
+        use kangentic_ipc_handlers::register_all::messages::link_failure;
         self.begin(R::NAME, None, move |desk, _| {
             let mut registry = Registry::default();
             desk.developer.answer_as_a_preview(&mut registry);

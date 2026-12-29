@@ -3,7 +3,7 @@
 use kangentic_i18n::Message;
 use kangentic_port_fixtures::Case;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_types::UpdatePhase;
+use kangentic_shared_types::{SeenByCore, UpdatePhase};
 use kangentic_ui_hooks::commit_graph_layout::layout_commit_graph;
 use kangentic_ui_hooks::format_bytes::format_bytes;
 use kangentic_ui_hooks::ipc_error::{
@@ -50,6 +50,20 @@ fn reads_the_error_of_a_failed_call() {
             ipc_failure_toast_fields_or(&caught(case), reason.as_deref(), sentence.as_deref());
         json!({ "message": fields.message, "reported": fields.reported })
     });
+}
+
+#[test]
+fn a_toast_says_reported_only_for_what_the_core_sent() {
+    let was_reported = |seen| {
+        ipc_error_was_reported(&CaughtError {
+            message: "No board".to_owned(),
+            seen,
+            ..CaughtError::default()
+        })
+    };
+    assert!(was_reported(SeenByCore::Reported));
+    assert!(!was_reported(SeenByCore::Seen));
+    assert!(!was_reported(SeenByCore::No));
 }
 
 #[test]

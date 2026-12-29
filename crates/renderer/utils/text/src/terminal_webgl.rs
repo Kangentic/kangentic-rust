@@ -411,10 +411,7 @@ impl Attachment {
         let fallback = CaughtError {
             name: Some("WebglFallbackError".to_owned()),
             message: "A terminal fell back to the DOM renderer".to_owned(),
-            code: None,
-            errno: None,
-            syscall: None,
-            stack: None,
+            ..CaughtError::default()
         };
         let facts = IndexMap::from([
             ("failure".to_owned(), failure.code().into()),

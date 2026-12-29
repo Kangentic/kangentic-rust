@@ -12,7 +12,7 @@ use kangentic_shared_content::error_reporting::handled_error_copy::{
 };
 use kangentic_shared_types::{
     ActivityState, AppConfig, NotificationConfig, NotificationEventKey, NotificationSound,
-    PopOutDescriptor, Session, SpawnTransientSessionResult,
+    PopOutDescriptor, SeenByCore, Session, SpawnTransientSessionResult,
 };
 use kangentic_ui_utils_board::Registration;
 use kangentic_ui_utils_board::after_sign_in_saved::{SignInHost, after_sign_in_saved};
@@ -45,6 +45,32 @@ fn reporting() -> (RendererFailures, Rc<RefCell<Vec<RendererFailure>>>) {
     let sent = Rc::clone(&reports);
     failures.set_sink(Some(Rc::new(move |report| sent.borrow_mut().push(report))));
     (failures, reports)
+}
+
+/// Else one failure of the core is in the reports twice.
+#[test]
+fn a_failure_the_core_has_seen_is_not_reported_again() {
+    let (failures, reports) = reporting();
+    for (operation, seen) in [
+        ("seen", SeenByCore::Seen),
+        ("reported", SeenByCore::Reported),
+        ("only_here", SeenByCore::No),
+    ] {
+        let error = CaughtError {
+            name: Some("Error".to_owned()),
+            seen,
+            ..CaughtError::default()
+        };
+        failures.report_renderer_failure(
+            "board",
+            operation,
+            &error,
+            HandledErrorContexts::default(),
+        );
+    }
+    let reports = reports.borrow();
+    let operations: Vec<_> = reports.iter().map(|report| report.tags.op).collect();
+    assert_eq!(operations, ["only_here"]);
 }
 
 #[test]

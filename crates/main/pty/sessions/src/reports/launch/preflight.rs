@@ -170,6 +170,12 @@ pub fn is_remote_link_refusal(error: &Caught) -> bool {
     })
 }
 
+/// Whether a start that ended before it had a terminal failed for a reason that is no fault of the app.
+#[must_use]
+pub fn is_expected_before_start(error: &Caught) -> bool {
+    is_remote_link_refusal(error) || is_plain_setup_script_exit(error)
+}
+
 const SETUP_SCRIPT_ERROR_NAME: &str = "WorktreeSetupScriptError";
 
 /// `isPlainSetupScriptExit(error)`: the project's own script said no.
@@ -417,9 +423,7 @@ impl LaunchReporter {
             return;
         }
         let caught = error.map(|error| &error.caught);
-        if caught
-            .is_some_and(|error| is_remote_link_refusal(error) || is_plain_setup_script_exit(error))
-        {
+        if caught.is_some_and(is_expected_before_start) {
             tracing::warn!("{start} expected=yes");
             count();
             return;

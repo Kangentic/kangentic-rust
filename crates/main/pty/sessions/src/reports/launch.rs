@@ -38,7 +38,8 @@ use kangentic_shared_content::error_reporting::user_configuration_error::{
 use kangentic_shared_types::{AgentStartupScreen, LaunchStartPath, StoredCliTarget};
 
 pub use preflight::{
-    PreflightError, PreflightFailure, caught_remote, describe_timeout, is_remote_link_refusal,
+    PreflightError, PreflightFailure, caught_remote, describe_timeout, is_expected_before_start,
+    is_remote_link_refusal,
 };
 pub use session_id::{CaptureChecks, Check, OutputReadMoment};
 

@@ -257,10 +257,7 @@ fn a_start_that_throws_fails_in_plain_words_and_is_reported() {
     let thrown = CaughtError {
         name: Some("Error".to_owned()),
         message: decorated.to_owned(),
-        code: None,
-        errno: None,
-        syscall: None,
-        stack: None,
+        ..CaughtError::default()
     };
     let mut page = Page::new();
     let (later, running) = page.run();

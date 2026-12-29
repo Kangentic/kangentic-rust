@@ -139,6 +139,17 @@ async fn a_request_whose_projects_cannot_be_read_fails_and_is_reported() {
     assert_eq!(served.log.take(), [report]);
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn an_address_nobody_can_read_fails_and_is_reported() {
+    let served = Served::start(&running()).await;
+    let answer = served.post_to("//[bad", HELLO).await;
+    assert_eq!(answer.status, 500, "{}", answer.body);
+    let report = json!({
+        "reporter": "mcp_request", "error": "TypeError", "tags": { "stage": "request" }, "detailTags": {},
+    });
+    assert_eq!(served.log.take(), [report]);
+}
+
 /// The Knowledge Graph shows the searches of an answer, so they have to carry the chat they are of.
 #[tokio::test(flavor = "multi_thread")]
 async fn tells_the_knowledge_graph_what_an_answer_searched_for() {

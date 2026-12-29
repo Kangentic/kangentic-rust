@@ -600,13 +600,36 @@ impl Hearing {
             }
             failed_polls = 0;
             for event in events {
-                // One this app does not know is passed over.
-                if let Ok(event) = serde_json::from_value(event) {
-                    self.handle(event);
+                match event_of(event) {
+                    Ok(Some(event)) => self.handle(event),
+                    Ok(None) => {}
+                    // One event that failed must not cost the ones after it.
+                    Err(error) => {
+                        let ids = &self.viewer.app.ids;
+                        ids.report_failure("artifacts", "viewer_event", &error);
+                    }
                 }
             }
         }
     }
+}
+
+/// What the page tells. `None` for a kind of event that this app does not know.
+fn event_of(event: Value) -> Result<Option<ViewerEvent>, CaughtError> {
+    let Some(kind) = event["type"].as_str().map(str::to_owned) else {
+        return Ok(None);
+    };
+    serde_json::from_value(event).map(Some).or_else(|error| {
+        let error = error.to_string();
+        if error.starts_with(&format!("unknown variant `{kind}`")) {
+            return Ok(None);
+        }
+        Err(CaughtError {
+            name: Some("TypeError".to_owned()),
+            message: error,
+            ..CaughtError::default()
+        })
+    })
 }
 
 /// Shows a version, and says why when it cannot.

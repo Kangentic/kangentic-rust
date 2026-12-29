@@ -74,9 +74,8 @@ impl From<&NodeError> for CaughtError {
             name: Some(error.name.to_owned()),
             message: error.message.clone(),
             code: error.code.map(|code| ErrorCode::Text(code.to_owned())),
-            errno: None,
             syscall: error.syscall.map(str::to_owned),
-            stack: None,
+            ..Self::default()
         }
     }
 }

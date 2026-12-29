@@ -14,14 +14,20 @@ use std::process::Command;
 
 use kangentic_agent_common::telemetry::{HandledError, Telemetry as _};
 use kangentic_analytics::analytics::handled_report::{self, ReportLevel};
+use kangentic_artifact_viewer::bridge::messages::{swimlanes, tasks};
 use kangentic_artifacts::artifacts::domain_report::MessageReports as _;
 use kangentic_browser_pane::{ProcessFailure, ProcessFailureReason, ProcessKind};
 use kangentic_config::outside::{self as settings, HandledReport, ReportTags};
 use kangentic_crash_reports::{Kind, Record, Spool};
 use kangentic_db_repositories::{FailureLog as _, ProjectRoots as _, SoftAccess};
+use kangentic_ipc_helpers::app::OpenProject as _;
+use kangentic_ipc_helpers::task_write_announce::SenderPage;
+use kangentic_shared_types::SeenByCore;
 
 use super::super::outside::{FoldersOfReports, Log, SilentTelemetry};
 use super::super::pushes::Pushes;
+use super::super::services::TOOL_SERVER;
+use super::super::thread::DeskThread;
 use super::*;
 use stand_in::StandIn;
 
@@ -398,6 +404,65 @@ async fn every_part_of_the_core_sees_one_state_of_the_run() {
         &*reports.handled
     ));
     assert!(ShutdownState::is_shutting_down(&**around));
+}
+
+/// The database refuses every new task, with a text of the user.
+fn refuse_new_tasks(desk: &Desk) -> super::super::desk::Result<()> {
+    let project = desk.open_now.id().unwrap();
+    let refuses = format!(
+        "CREATE TRIGGER refuses BEFORE INSERT ON tasks BEGIN SELECT RAISE(ABORT, '{OF_THE_USER}'); END"
+    );
+    let database = desk.databases.project(&project)?;
+    database.execute_batch(&refuses).unwrap();
+    Ok(())
+}
+
+// runs-here: it starts only this test program again, which ends by itself, and it listens on no address
+#[tokio::test(flavor = "multi_thread")]
+async fn a_message_and_a_service_that_fail_in_a_whole_core_arrive_once_each() {
+    let test = "a_message_and_a_service_that_fail_in_a_whole_core_arrive_once_each";
+    let Some(played) = alone(test) else {
+        return;
+    };
+    played.reports.publish();
+    played.reports.start(None);
+    let folder = tempfile::tempdir().unwrap();
+    let guard = RunGuard::new(folder.path()).unwrap();
+    // An address that no computer has, because it is kept for examples.
+    let settings = serde_json::json!({ "mcpServer": { "bindAddress": "192.0.2.1" } });
+    let file = guard.data_dir().join("config.json");
+    std::fs::write(file, settings.to_string()).unwrap();
+    let desk = DeskThread::start(&guard, Handle::current()).unwrap();
+    let page = || SenderPage {
+        id: 1,
+        is_destroyed: false,
+    };
+    let columns = desk.answer(page(), swimlanes::List { project_id: None });
+    let column = columns.await.unwrap().remove(0).id;
+    desk.ask(refuse_new_tasks).await.unwrap();
+    for _ in 0..2 {
+        let input = serde_json::json!({ "title": "one", "description": "", "swimlane_id": column });
+        let asked = serde_json::json!({ "input": input, "projectId": null });
+        let asked: tasks::Create = serde_json::from_value(asked).unwrap();
+        let failure = desk.answer(page(), asked).await.unwrap_err();
+        assert!(failure.message.contains(OF_THE_USER), "{failure:?}");
+        assert_eq!(failure.seen, SeenByCore::Reported);
+    }
+    desk.start_service(TOOL_SERVER);
+    let sources = || {
+        let arrived = played.arrived().into_iter();
+        let sources = arrived.map(|event| event["tags"]["source"].as_str().unwrap().to_owned());
+        sources.collect::<Vec<_>>()
+    };
+    let both = async {
+        while sources().len() < 2 {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    };
+    let both = tokio::time::timeout(IN_TIME, both).await;
+    assert!(both.is_ok(), "{:?}", sources());
+    desk.finish().await;
+    assert_eq!(sources(), ["ipc_handler", "mcp_server_start"]);
 }
 
 // runs-here: it starts only this test program again, which ends by itself

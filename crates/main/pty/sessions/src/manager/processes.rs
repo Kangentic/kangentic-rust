@@ -23,7 +23,7 @@ use kangentic_shared_types::LeftoverStopOutcome;
 use tokio::sync::oneshot;
 
 use super::launches::milliseconds;
-use super::{SessionManager, caught};
+use super::{SessionManager, caught, late_answer};
 use crate::reports::logged;
 use crate::reports::task_reap::{
     TaskReapCaller, TaskReapFailure, TaskReapFailureSettlement, TaskReapFailureToSettle,
@@ -259,7 +259,9 @@ impl SessionManager {
         Box::pin(async move {
             let mark = manager.parts.host_gap.mark();
             let (send_late, late) = oneshot::channel();
-            let on_late = Box::new(move |result| drop(send_late.send(result)));
+            let reporter = manager.parts.reporter.clone();
+            let on_late =
+                Box::new(move |answer| drop(send_late.send(late_answer(&reporter, answer))));
             let asked = manager.parts.host.transport().reap_tagged_processes(
                 request.clone(),
                 TASK_REAP_TIMEOUT,
@@ -269,7 +271,7 @@ impl SessionManager {
                 let (manager, request) = (manager.clone(), request.clone());
                 let (on_late_entries, route) = (on_late_entries.clone(), route.clone());
                 async move {
-                    if let Ok(result) = late.await {
+                    if let Ok(Some(result)) = late.await {
                         manager
                             .settle_late_reap(
                                 request,
@@ -501,13 +503,14 @@ impl SessionManager {
             started_at_ms: None,
             main_pid: self.parts.main_pid,
         };
-        let (send_late, late) = oneshot::channel::<StopProcessResult>();
-        let on_late = Box::new(move |result| drop(send_late.send(result)));
+        let (send_late, late) = oneshot::channel::<Option<StopProcessResult>>();
+        let reporter = self.parts.reporter.clone();
+        let on_late = Box::new(move |answer| drop(send_late.send(late_answer(&reporter, answer))));
         let transport = self.parts.host.transport();
         let asked = transport.stop_reported_process(request, TASK_REAP_TIMEOUT, Some(on_late));
         let waits = self.clone();
         self.parts.main.spawn(async move {
-            if let Ok(result) = late.await {
+            if let Ok(Some(result)) = late.await {
                 waits.note_stop_result(&result, mark);
                 tracing::info!(
                     "[TASK-REAP] a stop that timed out finished later: {}",
@@ -549,11 +552,15 @@ impl SessionManager {
             started_at_ms: Some(started_at_ms),
             main_pid: self.parts.main_pid,
         };
-        let on_late = Box::new(move |result: StopProcessResult| {
-            tracing::info!(
-                "[REAPER] a worktree holder stop that timed out finished later: {} (pid={pid})",
-                result.outcome.as_str()
-            );
+        let reporter = self.parts.reporter.clone();
+        let on_late = Box::new(move |answer| {
+            let result: Option<StopProcessResult> = late_answer(&reporter, answer);
+            if let Some(result) = result {
+                tracing::info!(
+                    "[REAPER] a worktree holder stop that timed out finished later: {} (pid={pid})",
+                    result.outcome.as_str()
+                );
+            }
         });
         let transport = self.parts.host.transport();
         let asked =

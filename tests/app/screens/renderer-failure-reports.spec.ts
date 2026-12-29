@@ -1123,6 +1123,14 @@ test.describe('failure reports from the renderer, on a running task', () => {
       }
     });
 
+    if (!IS_ORIGINAL) await test.step('an event that nobody can read reports viewer_event, and the event after it is still heard', async () => {
+      const pick = { type: 'pick', pickId: 1, board: 0, boardTitle: { text: USER_TEXT }, frameUrl: '', x: 1, y: 1 };
+      const unknown = { type: 'of-a-later-version', text: USER_TEXT };
+      await loadViewer({ polls: [[unknown, pick, failedEvent('not_found')]] });
+      await expect(failure).toContainText("This version's files are gone.");
+      await expectOneReport(page, artifacts('viewer_event', 'TypeError'));
+    });
+
     await test.step('a poll that fails while the viewer is there is asked again, and reports viewer_events_lost only once it keeps failing', async () => {
       await loadViewer({ polls: ['throw', 'throw', [failedEvent('not_found')]] });
       await expect(failure).toContainText("This version's files are gone.");

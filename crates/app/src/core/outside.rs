@@ -19,7 +19,6 @@ use kangentic_config::config::FileWatching;
 use kangentic_config::outside::{ErrorReports, HandledReport, ReportLevel, ReportTags};
 use kangentic_db_repositories::{FailureLog, ProjectRoots, SoftAccess};
 use kangentic_ipc_handlers::main_thread::MainThread as DeskThread;
-use kangentic_ipc_helpers::spawn_failure::{LaunchReports, PreflightFailure};
 use kangentic_pty_lifecycle::main_thread::MainThread;
 use kangentic_pty_lifecycle::readers::file_watcher::{FileWatcher, FileWatcherOptions};
 use kangentic_shared_content::error_reporting::handled_error_copy::{
@@ -100,12 +99,6 @@ impl handled_report::ErrorReports for LogUntilQuit {
 
     fn is_shutting_down(&self) -> bool {
         self.0.is_set()
-    }
-}
-
-impl LaunchReports for Log {
-    fn preflight(&self, failure: PreflightFailure<'_>) {
-        tracing::error!("[launch] {}: {}", failure.cause, failure.error);
     }
 }
 

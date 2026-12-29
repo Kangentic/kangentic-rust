@@ -22,6 +22,9 @@ use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_agent_launch::launch::{
     ShimLauncher, TurnMessageReading, can_read_turn_user_messages,
 };
+use kangentic_analytics::analytics::handled_report::{
+    ChokepointDetails, ChokepointReporter, ErrorReports,
+};
 use kangentic_automations::adapters::{RunScriptAdapter, SystemWebhooks, WebhookAdapter};
 use kangentic_automations::app::Failure;
 use kangentic_automations::stop_script::{
@@ -51,7 +54,9 @@ use kangentic_ipc_helpers::task_windows::SessionBrowsers;
 use kangentic_pty_lifecycle::spawn::agent_start_refused::AgentStartRefusedError;
 use kangentic_pty_output::process_tag::reap::TaskProbe;
 use kangentic_pty_sessions::manager::{SessionManager, StartError, TaskOfReap};
-use kangentic_pty_sessions::reports::launch::{LaunchReporter, PreflightError, PreflightFailure};
+use kangentic_pty_sessions::reports::launch::{
+    LaunchReporter, PreflightError, PreflightFailure, is_expected_before_start,
+};
 use kangentic_pty_sessions::typing::slash_command::is_slash_command;
 use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls, call};
 use kangentic_retrieval_index::remote_targets::{RemoteTargets, collect_remote_targets};
@@ -70,7 +75,7 @@ use super::desk::{Desk, DeskError, Result};
 use super::git::{GitSide, NoUsage, Writers};
 use super::live::LiveAgents;
 use super::live_typing::{TokenOf, milliseconds};
-use super::outside::Log;
+use super::outside::LogUntilQuit;
 use super::shared::{OnTheDesk, Shared};
 use super::spawn_helper::spawn_helper;
 use super::starting::Starting;
@@ -127,7 +132,9 @@ impl StartSide {
         }
         let launches: Rc<dyn LaunchReports> = match from.live {
             Some(live) => Rc::new(Reported(Rc::clone(&live.side.launches))),
-            None => Rc::new(Log),
+            None => Rc::new(BeforeAgents::new(Arc::new(LogUntilQuit(Arc::clone(
+                &desk.quitting,
+            ))))),
         };
         let git = task_git(desk, shared, from.git, &launches);
         let live = match from.live.zip(stop_scripts) {
@@ -446,6 +453,36 @@ impl LaunchReports for Reported {
     }
 }
 
+/// The same where no agent starts. A task's folder can still fail to be made there.
+struct BeforeAgents(ChokepointReporter);
+
+impl BeforeAgents {
+    fn new(reports: Arc<dyn ErrorReports>) -> Self {
+        let reporter = ChokepointReporter::new("agent_launch", reports);
+        Self(reporter.only(|error| !is_expected_before_start(error)))
+    }
+}
+
+impl LaunchReports for BeforeAgents {
+    fn preflight(&self, failure: spawn_failure::PreflightFailure<'_>) {
+        tracing::error!("[launch] {}: {}", failure.cause, failure.error);
+        let tags = [("stage", "preflight"), ("cause", failure.cause)];
+        let details = ChokepointDetails {
+            tags: tags
+                .map(|(name, word)| (name.to_owned(), word.to_owned()))
+                .into(),
+            // The words of `LaunchReporter`, so that both are one kind of failure.
+            fingerprint: Some(
+                ["agent-launch", "preflight", failure.cause]
+                    .map(str::to_owned)
+                    .into(),
+            ),
+            ..ChokepointDetails::default()
+        };
+        self.0.report(&caught(failure.error), details);
+    }
+}
+
 /// `retrievalClient`, for the two questions about a turn.
 struct WorkerTranscripts {
     calls: Arc<dyn RetrievalCalls>,
@@ -517,5 +554,60 @@ impl TurnTranscripts for WorkerTranscripts {
             locates_session_history_file: true,
             reads_queued_user_messages: adapter.has(Feature::ReadsQueuedUserMessages),
         }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io;
+    use std::sync::Mutex;
+
+    use kangentic_analytics::analytics::caught::Caught;
+    use kangentic_analytics::analytics::handled_report::ReportDetails;
+    use kangentic_git_core::worktree_errors::{ScriptEnd, WorktreeSetupScriptError};
+    use kangentic_git_worktrees::WorktreeError;
+    use kangentic_shared_types::LaunchStartPath;
+
+    use super::*;
+
+    /// Keeps the source, the stage and the cause of each report.
+    #[derive(Default)]
+    struct Kept(Mutex<Vec<String>>);
+
+    impl ErrorReports for Kept {
+        fn report_handled_error(&self, _error: &Caught, details: ReportDetails) -> bool {
+            let words = ["source", "stage", "cause"].map(|name| details.tags[name].as_str());
+            self.0.lock().unwrap().push(words.join(" "));
+            true
+        }
+
+        fn is_shutting_down(&self) -> bool {
+            false
+        }
+    }
+
+    #[test]
+    fn a_start_that_fails_where_no_agent_runs_is_reported_once_and_a_script_that_said_no_is_not() {
+        let kept = Arc::new(Kept::default());
+        let launches = BeforeAgents::new(kept.clone());
+        let fails = |error: &(dyn Error + 'static)| {
+            launches.preflight(spawn_failure::PreflightFailure {
+                cause: "worktree",
+                error,
+                agent: None,
+                start_path: LaunchStartPath::Board,
+                already_counted: false,
+            });
+        };
+        let said_no = ScriptEnd {
+            exit_code: Some(3),
+            ..ScriptEnd::default()
+        };
+        let refused = WorktreeSetupScriptError::new("no", said_no, None);
+        fails(&WorktreeError::from(Box::new(refused)));
+        assert!(kept.0.lock().unwrap().is_empty());
+        fails(&io::Error::from(io::ErrorKind::PermissionDenied));
+        fails(&io::Error::from(io::ErrorKind::PermissionDenied));
+        assert_eq!(*kept.0.lock().unwrap(), ["agent_launch preflight worktree"]);
     }
 }

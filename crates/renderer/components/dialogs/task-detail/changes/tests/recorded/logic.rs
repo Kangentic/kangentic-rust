@@ -125,10 +125,7 @@ fn side_reads((line_count, scroll_top, visible): RecordedSide) -> SideReads {
         Value::String(name) => Err(CaughtError {
             name: (name != "!").then_some(name),
             message: "Illegal value for lineNumber".to_owned(),
-            code: None,
-            errno: None,
-            syscall: None,
-            stack: None,
+            ..CaughtError::default()
         }),
         visible => {
             let ranges: Vec<(usize, usize)> = serde_json::from_value(visible).unwrap_or_default();
