@@ -98,6 +98,8 @@ interface SeedExtras {
    * minute clock's rounding cannot move it).
    */
   liveSessions?: Array<{ taskId: string; activity: 'thinking' | 'permission' }>;
+  /** Executing has this name in place of its own. */
+  longColumnName?: string;
 }
 
 function seedScript(seed: Seed, sidebarWidth: number, iconlessColumn: string | null = null, extras: SeedExtras = {}): string {
@@ -210,6 +212,7 @@ function seedScript(seed: Seed, sidebarWidth: number, iconlessColumn: string | n
         state.swimlanes.push(Object.assign({}, swimlane, { id: 'lane-' + index, position: index, created_at: seededAt }));
       });
       ${iconlessColumn ? `state.swimlanes.forEach(function (lane) { if (lane.name === ${JSON.stringify(iconlessColumn)}) lane.icon = null; });` : ''}
+      ${extras.longColumnName ? `state.swimlanes.forEach(function (lane) { if (lane.name === 'Executing') lane.name = ${JSON.stringify(extras.longColumnName)}; });` : ''}
       ${JSON.stringify(tasks)}.forEach(function (row, index) {
         state.tasks.push({
           id: 't' + row[0], display_id: row[0], title: row[1], description: 'Planned by the workflow agent.',
@@ -244,6 +247,7 @@ async function launch(seed: Seed, options: { width?: number; sidebarWidth?: numb
     pausedSessions: options.pausedSessions,
     projectName: options.projectName,
     liveSessions: options.liveSessions,
+    longColumnName: options.longColumnName,
   }));
   await gotoVite(page, VITE_URL);
   await page.locator('[data-swimlane-name="To Do"]').waitFor({ state: 'visible', timeout: 15000 });
@@ -1364,6 +1368,65 @@ test.describe('Workflows inspector', () => {
       await expect(card(page, 't414')).toBeVisible();
       expect(await page.evaluate(() => (window as unknown as { __unhandledRejections: string[] }).__unhandledRejections)).toEqual([]);
       expect(pageErrors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('Delete from the menu of a card on another board names that board', async () => {
+    const { browser, page } = await launch('across-boards', { skipDeleteConfirm: true });
+    try {
+      await page.evaluate(() => {
+        const deleteWindow = window as unknown as { __deletes: Array<[string, string | undefined]> };
+        deleteWindow.__deletes = [];
+        const deleteTask = window.electronAPI.tasks.delete;
+        window.electronAPI.tasks.delete = (taskId: string, projectId?: string) => {
+          deleteWindow.__deletes.push([taskId, projectId]);
+          return deleteTask(taskId, projectId);
+        };
+      });
+      await card(page, 't420').click({ button: 'right' });
+      await byTestId(page, 'workflow-card-menu').locator('[data-testid="context-delete-task"]').click();
+      await expect.poll(() => page.evaluate(() => (window as unknown as { __deletes: unknown }).__deletes))
+        .toEqual([['t420', OTHER_PROJECT_ID]]);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('Open on board for a project that will not open leaves no task waiting to open', async () => {
+    const { browser, page } = await launch('across-boards');
+    try {
+      const pendingTask = () => page.evaluate(() => (
+        window as unknown as { __zustandStores: { session: { getState: () => { _pendingOpenTaskId: string | null } } } }
+      ).__zustandStores.session.getState()._pendingOpenTaskId);
+      // The project's open is held, so the task is seen waiting before it fails.
+      await page.evaluate(() => {
+        const openWindow = window as unknown as { __refuseOpen: () => void };
+        window.electronAPI.projects.open = () => new Promise((_resolve, reject) => {
+          openWindow.__refuseOpen = () => reject(new Error('The project folder is locked'));
+        });
+      });
+      await card(page, 't420').click({ button: 'right' });
+      await byTestId(page, 'workflow-card-menu-open-on-board').click();
+      await expect.poll(pendingTask).toBe('t420');
+      await page.evaluate(() => (window as unknown as { __refuseOpen: () => void }).__refuseOpen());
+      await expect.poll(pendingTask).toBeNull();
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('a column name too long for the route is cut, and its tip has all of it', async () => {
+    const longName = 'Executing every remaining step of the plan before anybody looks at the result';
+    const { browser, page } = await launch('running', { longColumnName: longName });
+    try {
+      await card(page, 't414').click();
+      const row = page.locator('[data-testid="workflow-route-row"]').filter({ hasText: longName });
+      const name = row.getByText(longName, { exact: true });
+      expect(await name.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeGreaterThan(20);
+      await name.hover();
+      await expect(page.locator('[data-tooltip]')).toHaveText(longName);
     } finally {
       await browser.close();
     }

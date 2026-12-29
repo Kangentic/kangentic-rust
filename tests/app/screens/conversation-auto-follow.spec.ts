@@ -32,7 +32,7 @@
  * per-test timeout, so the test opts into `test.slow()` (see
  * changes-panel-lazy-retry.spec.ts for the same pattern/rationale).
  */
-import { test, expect, chromium, type Browser, type Page } from '@playwright/test';
+import { test, expect, chromium, type Browser, type Locator, type Page } from '@playwright/test';
 import path from 'node:path';
 import { waitForViteReady, gotoVite } from './helpers';
 
@@ -50,7 +50,7 @@ const TASK_TITLE = 'Auto Follow Target Task';
 // scrollable regardless of row-height estimation drift.
 const SEED_ENTRY_COUNT = 70;
 
-function preConfig(): string {
+function preConfig(endsWithCard: boolean): string {
   return `
     window.__mockPreConfigure(function (state) {
       var ts = new Date().toISOString();
@@ -74,6 +74,16 @@ function preConfig(): string {
           uuid: 'turn-conv-autofollow-' + i,
           ts: nowMs + i,
           text: 'AUTO_FOLLOW_SEED_ROW_' + i + ' - filler text long enough to take real vertical space so the container genuinely overflows the viewport and the tail can be scrolled away from.',
+        });
+      }
+      if (${endsWithCard}) {
+        seedEntries.push({
+          kind: 'assistant', uuid: 'turn-conv-autofollow-card', ts: nowMs + ${SEED_ENTRY_COUNT}, model: 'claude-opus-4-8',
+          blocks: [{ type: 'tool_use', id: 'tool-conv-autofollow', name: 'Read', input: { file: 'notes.txt' } }],
+        });
+        seedEntries.push({
+          kind: 'tool_result', uuid: 'turn-conv-autofollow-card-result', ts: nowMs + ${SEED_ENTRY_COUNT} + 1, toolUseId: 'tool-conv-autofollow',
+          content: Array.from({ length: 12 }, function (_, line) { return 'CARD_LINE_' + line; }).join('\\n'), isError: false,
         });
       }
       window.__autoFollowSeedEntries = seedEntries;
@@ -100,13 +110,13 @@ function preConfig(): string {
   `;
 }
 
-async function launch(): Promise<{ browser: Browser; page: Page }> {
+async function launch({ endsWithCard = false } = {}): Promise<{ browser: Browser; page: Page }> {
   await waitForViteReady();
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
   const page = await context.newPage();
   await page.addInitScript({ path: MOCK_SCRIPT });
-  await page.addInitScript(preConfig());
+  await page.addInitScript(preConfig(endsWithCard));
   await gotoVite(page, VITE_URL);
   await page.waitForLoadState('load');
   await page.waitForSelector('text=Kangentic', { timeout: 15000 });
@@ -178,6 +188,16 @@ async function appendLiveEntries(page: Page, sessionId: string, taskId: string, 
   );
 }
 
+/** The furthest place the list reaches in the next 30 frames. A smooth scroll has not moved yet when it begins. */
+const furthestScrollTop = (scrollContainer: Locator) => scrollContainer.evaluate(async (element) => {
+  let furthest = element.scrollTop;
+  for (let frame = 0; frame < 30; frame += 1) {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    furthest = Math.max(furthest, element.scrollTop);
+  }
+  return furthest;
+});
+
 test.describe('Conversation auto-follow gate', () => {
   test('a live append follows the tail when at the bottom, but leaves scroll position alone when scrolled away from it', async () => {
     // Two live-poll ticks (2500ms each) push this past the UI project's
@@ -242,16 +262,36 @@ test.describe('Conversation auto-follow gate', () => {
       // deleted `isAtBottomRef` gate would auto-scroll to the new tail here
       // and hide the pill. That scroll is smooth, so it has not moved yet when
       // the height grows. Watch the position across frames, not once.
-      const furthestScrollTop = await scrollContainer.evaluate(async (el) => {
-        let furthest = el.scrollTop;
-        for (let frame = 0; frame < 30; frame += 1) {
-          await new Promise((resolve) => requestAnimationFrame(resolve));
-          furthest = Math.max(furthest, el.scrollTop);
-        }
-        return furthest;
-      });
-      expect(furthestScrollTop).toBe(0);
+      expect(await furthestScrollTop(scrollContainer)).toBe(0);
       await expect(jumpToLatestPill).toBeVisible();
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('opening a card at the tail leaves the scroll position alone', async () => {
+    const { browser, page } = await launch({ endsWithCard: true });
+    try {
+      await openConversationBlurred(page, SESSION_ID);
+      const targetWindow = page.getByTestId('conversation-window').filter({ hasText: TASK_TITLE });
+      const scrollContainer = targetWindow.getByTestId('conversation-scroll-container');
+      const toggle = targetWindow.getByTestId('conversation-tool-toggle');
+      const jumpToLatestPill = targetWindow.getByTestId('conversation-jump-to-latest');
+      await expect(toggle).toBeVisible();
+      await expect(jumpToLatestPill).toHaveCount(0);
+      const placeBefore = await furthestScrollTop(scrollContainer);
+      expect(placeBefore).toBeGreaterThan(0);
+
+      // Not a real click: a mouse over the window, or the focus in it, stops the view from following at all.
+      await toggle.dispatchEvent('click');
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      await expect(targetWindow.getByText('CARD_LINE_0')).toBeVisible();
+      expect(await furthestScrollTop(scrollContainer)).toBe(placeBefore);
+      // The card grew past the lower edge, so a view that went to the end would have moved.
+      const hiddenBelow = await scrollContainer.evaluate(
+        (element) => element.scrollHeight - element.clientHeight - element.scrollTop,
+      );
+      expect(hiddenBelow).toBeGreaterThan(50);
     } finally {
       await browser.close();
     }

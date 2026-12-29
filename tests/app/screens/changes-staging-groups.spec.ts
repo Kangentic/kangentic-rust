@@ -9,7 +9,7 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
 import { chromium, type Browser } from '@playwright/test';
 import path from 'node:path';
-import { waitForViteReady, gotoVite, waitForDiffToSettle, VITE_URL, openCommandTerminal } from './helpers';
+import { waitForViteReady, gotoVite, waitForDiffToSettle, settleFrames, VITE_URL, openCommandTerminal } from './helpers';
 
 const MOCK_SCRIPT = path.join(__dirname, 'mock-electron-api.js');
 const PROJECT_ID = 'proj-staging';
@@ -136,6 +136,35 @@ test.describe('Changes panel: staging in the Working view', () => {
     await expect.poll(async () => (await stageCalls(page)).at(-1)?.input).toEqual({ paths: 'all', staged: false });
     await expect(dialog.getByTestId('changes-section-row')).toHaveCount(1);
     await expect(dialog.getByTestId('changes-section-row')).toHaveAttribute('data-group', 'changes');
+    await page.context().close();
+  });
+
+  test('a late answer for the staged half of a file is not drawn over its unstaged half', async () => {
+    interface HeldRead { __mockGitFileContentDeferred?: boolean; __mockGitFileContentResolve?: () => void }
+    const stagedHalf = { ...file('src/util.ts', 'M'), modified: 'one\nstaged\n' };
+    const { page, dialog } = await openChanges({ stagedFiles: [file('src/auth.ts', 'A'), stagedHalf] });
+    // The first staged file opens by itself. Its own read is over before one is held.
+    await expect(row(dialog, 'src/auth.ts', 'staged')).toHaveAttribute('data-selected', 'true');
+    await waitForDiffToSettle(page);
+    // Monaco draws the removed lines of an inline diff in a `view-lines` of their own, with no role.
+    const shownText = dialog.locator('.editor.modified .view-lines[role="presentation"]');
+
+    await page.evaluate(() => { (window as unknown as HeldRead).__mockGitFileContentDeferred = true; });
+    await rowButton(dialog, 'src/util.ts', 'staged').click();
+    await expect.poll(() => page.evaluate(() => typeof (window as unknown as HeldRead).__mockGitFileContentResolve)).toBe('function');
+    await rowButton(dialog, 'src/util.ts', 'changes').click();
+    await expect(row(dialog, 'src/util.ts', 'changes')).toHaveAttribute('data-selected', 'true');
+    await expect(dialog.getByTestId('changes-stage-button')).toHaveText('Stage file');
+    await page.evaluate(() => (window as unknown as HeldRead).__mockGitFileContentResolve?.());
+    await settleFrames(page);
+    await waitForDiffToSettle(page);
+    await expect(shownText).toContainText('three');
+    await expect(shownText).not.toContainText('staged');
+
+    // The staged row still opens its own half.
+    await rowButton(dialog, 'src/util.ts', 'staged').click();
+    await expect(shownText).toContainText('staged');
+    await expect(shownText).not.toContainText('three');
     await page.context().close();
   });
 

@@ -314,6 +314,8 @@ const ROUTES: Array<[World, Call[]]> = [
   [members(), [
     ['waits', 'w', 'a', 't1', [PLANNING]], ['waits', 'w', 'a', 't1', [PLANNING, TESTING, TESTING]], ['waits', 'w', 'a', 't1', []], ['waits', 'w', 'a', 't2', [PLANNING]], ['waits', 'w', 'a', 't2', [TESTING]], ['waits', 'w', 'a', 't2', [EXECUTING]], ['waits', 'w', 'a', 't3', [PLANNING]],
     ['waits', 'w', 'a', 't1', [DONE]], ['waits', 'w', 'a', 't1', ['nowhere']], ['waits', 'w', 'b', 't6', []], routing('4', { wait: ['Planning'], routeLast: 'Testing' }), routing('4', { routeLast: null }), ['sql', 'a', `UPDATE swimlanes SET plan_approval = 'automatic'`], ['waits', 'w', 'a', 't2', [PLANNING]],
+    // The plans go on by themselves, so a wait at the plan makes the task's own approval manual. A task in Done is refused.
+    ['waits', 'w', 'a', 't3', [PLANNING]], ['waits', 'w', 'a', 't1', [PLANNING, TESTING]], routing('4', { wait: ['Planning'] }),
   ]],
   [members(), [
     ['routeIds', 'w', 'a', 't1', EXECUTING, MERGE, [TESTING]], ['routeIds', 'w', 'a', 't1', MERGE, EXECUTING, []], ['routeIds', 'w', 'a', 't2', null, PLANNING, []], ['routeIds', 'w', 'a', 't2', null, TESTING, [MERGE]], ['routeIds', 'w', 'a', 't3', null, null, []], ['routeIds', 'w', 'b', 't6', null, null, []],

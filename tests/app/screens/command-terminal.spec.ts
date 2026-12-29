@@ -4653,6 +4653,29 @@ test.describe('Command Terminal', () => {
       }
     });
 
+    test('after a swap, one terminal stopped and one added keep the order, with the new one last', async () => {
+      // Three terminals and a drag, as in the tests around it.
+      test.setTimeout(45000);
+      const { browser, page } = await launchWithState(multiTerminalPreConfig());
+      try {
+        await openThree(page);
+        const tallBox = await frameOf(page, 'slot-1').boundingBox();
+        if (!tallBox) throw new Error('no frame');
+        await pressOnHeader(page, 'slot-3');
+        await page.mouse.move(tallBox.x + tallBox.width / 2, tallBox.y + tallBox.height / 2, { steps: 8 });
+        await expect(page.getByTestId('command-terminal-swap-float')).toBeVisible();
+        await page.mouse.up();
+        await expect.poll(() => readingOrder(page), { timeout: 3000 }).toEqual(['slot-3', 'slot-2', 'slot-1']);
+
+        await page.locator('[data-command-slot="slot-2"]').getByTestId('command-bar-terminate-button').click();
+        await page.getByTestId('command-terminal-new').click();
+        // The new one takes the free place of the second, and still comes last.
+        await expect.poll(() => readingOrder(page), { timeout: 5000 }).toEqual(['slot-3', 'slot-1', 'slot-2']);
+      } finally {
+        await browser.close();
+      }
+    });
+
     test('Escape mid-drag puts everything back, refit, and swaps nothing', async () => {
       // Opens three terminals and waits out two resize settles before it presses Escape. On
       // CI's loaded UI shard that setup alone ran 14.8 s and then 15.0 s on the retry, and the
@@ -5050,6 +5073,20 @@ test.describe('Command Terminal', () => {
         await typeEarlierQuery(page, 'Conversation 1');
         await expect(page.getByTestId('command-terminal-earlier-indexing-off')).toHaveText('Indexing is off, so conversation text was not searched');
         await expect(page.getByTestId('command-terminal-earlier-row')).toHaveCount(1);
+      } finally {
+        await browser.close();
+      }
+    });
+
+    test('says that indexing is off also when no name matches, beside the empty state', async () => {
+      const { browser, page } = await launchWithState(earlierPreConfig(earlierEntries(3)));
+      try {
+        await openWithOneTerminal(page);
+        await seedSearch(page, { __mockCommandTerminalHistoryIndexingOff: true });
+        await typeEarlierQuery(page, 'zzz');
+        await expect(page.getByTestId('command-terminal-earlier-empty')).toContainText('No conversations match');
+        await expect(page.getByTestId('command-terminal-earlier-indexing-off')).toHaveText('Indexing is off, so conversation text was not searched');
+        await expect(page.getByTestId('command-terminal-earlier-row')).toHaveCount(0);
       } finally {
         await browser.close();
       }

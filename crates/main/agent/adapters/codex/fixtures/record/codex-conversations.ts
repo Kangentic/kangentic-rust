@@ -76,6 +76,7 @@ const chunks: string[][] = [
   [call('a', 'other', {}), output('a', RUNNING)], [call('a', undefined, {}), output('a', RUNNING)], [call('', 'other', {}), output('', RUNNING)], [call(5, 'other', {}), output(5, RUNNING)], [output('never', RUNNING)], [output(undefined, RUNNING)], [call('a', 'exec_command', 'no json'), output('a', RUNNING)], [call('a', 'exec_command', '[]'), output('a', RUNNING)],
   ...[88, '88', '', 1.5, -3, 1e21, null, true, undefined].map((sessionId) => [call('w', 'write_stdin', { session_id: sessionId }), output('w', EXITED)]), [call('w', 'write_stdin', { session_id: 88 }), output('w', RUNNING)], [call('w', 'write_stdin', { session_id: 88 }), output('w', 'Process exited with code -1\r\nOutput:\r\n')], [call('w', 'exec_command', { session_id: 88 }), output('w', EXITED)],
   ...['Output:\nProcess running with session ID 88\n', 'Process running with session ID 88\n', 'x\nProcess running with session ID 88 \nOutput:\n', 'Process running with session ID 88\r\nOutput:\r\n', 'Process running with session ID 88\nOutput: x\n', 'Process running with session ID 1\nProcess running with session ID 2\nOutput:\n', 'Process running with session ID 88\u2028Output:', '', 5, null].map((text) => [output('a', text)]),
+  [lines(line('turn_context', { model: 'first' }), '{"type":"turn_context","payload":{"mod', line('some_new_record', { model: 'x' }), line('turn_context', { model: 'after' }))],
   [...manyCalls.slice(0, 512), output('c0', RUNNING)], [...manyCalls, output('c0', RUNNING), output('c1', RUNNING)], [...manyCalls.slice(0, 512), call('c0', 'other', {}), call('new', 'other', {}), output('c0', RUNNING), output('c1', RUNNING)],
 ];
 
@@ -98,6 +99,7 @@ const timesAndOutputs = lines(
   JSON.stringify({ type: 'response_item', payload: { type: 'message', role: 'user', content: 'no time' } }), ...outputsOf('function_call_output'), ...outputsOf('custom_tool_call_output'),
 );
 const transcripts = [null, '', ...fixtures, shape.replaceAll('\n', '\r\n'), everyItem, everyItem.trimEnd(), timesAndOutputs];
+const twoAnswers = lines(said('assistant', 'first'), used(), said('assistant', 'second'), used({}, 11));
 const ROLLOUT = `${TODAY}/rollout-2026-01-01T00-00-00-${ID}.jsonl`;
 const withRollout = (text: string | null): Record<string, string> => (text === null ? {} : { [ROLLOUT]: text });
 const pagesOf = onDisk(async (_text: string | null, maxBytes: number) => {
@@ -211,7 +213,8 @@ export default {
       setParseWindowBytesForTests();
       return plain(inTypeOrder(entries));
     }),
-    inputs: transcripts.flatMap((text) => [null, 3000, 700].map((bytes) => [text, bytes])) as [string | null, number | null][],
+    // In the last one the read begins inside the first answer, so the first record is of a response that was left out.
+    inputs: [...transcripts.flatMap((text) => [null, 3000, 700].map((bytes) => [text, bytes])), [twoAnswers, Buffer.byteLength(twoAnswers) - 40]] as [string | null, number | null][],
   },
   'codex-transcript-pages': { platform: 'linux', now: NOW, files: (text: string | null) => withRollout(text), call: pagesOf, inputs: [null, '', shape, backgroundSession, everyItem].flatMap((text) => [900, 100_000].map((bytes) => [text, bytes])) as [string | null, number][] },
   'codex-patch-paths': { call: transcript.patchFilePaths, inputs: each([patch, '', '*** Update File: ', '*** Update File:  a', ' *** Update File: a', '*** Update File: a\r*** Add File: b', '*** Move to: x\u2028*** Add File: y', '*** Rename File: a', '*** Update File: a\n\n\n']) },

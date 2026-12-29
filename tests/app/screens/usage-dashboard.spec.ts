@@ -1013,6 +1013,38 @@ test.describe('usage dashboard', () => {
     }
   });
 
+  test('the Background legend keeps long translated job names in its card at the smallest window', async () => {
+    const russian = `window.__mockPreConfigure(function (state) {
+      state.config.displayLanguage = 'ru';
+      state.config.hasAnsweredLanguageSuggestion = true;
+      return { currentProjectId: '${PROJECT_A}' };
+    });`;
+    const { browser, page } = await launchWithState(twoProjectPreConfig() + russian);
+    try {
+      await page.setViewportSize({ width: 964, height: 600 });
+      await page.locator('[data-swimlane-name="To Do"]').waitFor({ state: 'visible', timeout: 15000 });
+      await openDashboard(page);
+      await page.locator('[data-testid="stats-period-group"] button').last().click();
+      const job = page.locator('[data-testid="background-job-task_summary"]');
+      await expect(job).toBeVisible({ timeout: 10000 });
+      // The control: the names are the translated ones.
+      await expect(job).not.toContainText('Task summaries');
+      await expect(job).toContainText(/[а-я]/);
+      // They do not fit on one line, so the legend stands in columns.
+      await expect(page.locator('[data-testid="background-legend"]')).toHaveAttribute('data-legend-columns', /^[1-4]$/);
+      await expect.poll(() => page.locator('[data-testid="background-card"]').evaluate((cardElement) => {
+        const cardBox = cardElement.getBoundingClientRect();
+        const entries = Array.from(cardElement.querySelectorAll('[data-testid="background-legend"] > *'));
+        return entries.length === 0 ? Infinity : Math.max(...entries.map((entry) => {
+          const box = entry.getBoundingClientRect();
+          return Math.max(0, box.right - cardBox.right, cardBox.left - box.left);
+        }));
+      })).toBeLessThan(1);
+    } finally {
+      await browser.close();
+    }
+  });
+
   test('the Design agents card and the Cost subline say how much of the totals the Design agents spent, and Live shows neither (#1453)', async () => {
     const { browser, page } = await launchWithState(twoProjectPreConfig());
     try {

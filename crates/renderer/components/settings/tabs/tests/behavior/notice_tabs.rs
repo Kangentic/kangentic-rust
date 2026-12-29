@@ -53,6 +53,33 @@ fn each_switch_saves_its_own_part() {
     );
 }
 
+/// Each row reads its own event: with one event off, the switch of that row alone is off.
+#[test]
+fn a_row_shows_no_event_but_its_own() {
+    let events = [
+        "onAgentIdle",
+        "onAgentCrash",
+        "onPlanComplete",
+        "onWorkflowComplete",
+        "onWorkflowStalled",
+        "onSpawnStalled",
+    ];
+    for (part, channel) in [("toasts", "toast"), ("desktop", "desktop")] {
+        for off in events {
+            let mut switches = json!({});
+            for event in events {
+                switches[event] = json!(event != off);
+            }
+            let mut own = json!({});
+            own[part] = switches;
+            let page = notices(own, json!({}));
+            let shown =
+                events.map(|event| page.is_checked(&format!("notify-channel-{event}-{channel}")));
+            assert_eq!(shown, events.map(|event| event != off), "{part} {off}");
+        }
+    }
+}
+
 #[test]
 fn a_sound_is_chosen_and_heard_once() {
     let mut page = notices(json!({ "sounds": { "onAgentIdle": "rise" } }), json!({}));

@@ -347,6 +347,25 @@ fn a_theme_nobody_knows_has_no_color_to_pick() {
 }
 
 #[test]
+fn a_font_can_be_typed_when_the_fonts_cannot_be_listed() {
+    const FONT: &str = "terminal-font-family";
+    let mut page = TabPage::open("terminal", json!({ "fonts": [] }), json!({}));
+    page.asked();
+    page.type_in(FONT, "Fira Code");
+    assert_eq!(
+        page.asked()[0],
+        saves_terminal(json!({ "fontFamily": "Fira Code" }))
+    );
+    assert_eq!(value(&page, FONT), "Fira Code");
+}
+
+#[test]
+fn a_saved_font_that_is_not_installed_still_shows() {
+    let page = terminal(json!({ "fontFamily": "Gone Mono" }), false);
+    assert_eq!(value(&page, "terminal-font-family"), "Gone Mono");
+}
+
+#[test]
 fn the_cursor_is_saved() {
     let mut page = terminal(json!({}), false);
     page.click("text:Underline");

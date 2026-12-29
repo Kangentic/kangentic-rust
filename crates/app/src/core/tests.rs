@@ -26,6 +26,7 @@ use crate::messages::{AppPushes, AskFirstBoard, SentPush};
 use crate::start_list::FIRST_BOARD;
 
 mod account_messages_asked;
+mod agents_asked;
 mod artifact_messages_asked;
 mod board_messages;
 mod developer_asked;
@@ -33,6 +34,7 @@ mod diagnostic_messages_asked;
 mod dictation_asked;
 pub mod git_messages;
 mod held_thread;
+mod hosts_asked;
 mod original;
 mod panes_asked;
 mod program_asked;
@@ -42,6 +44,8 @@ mod search_messages;
 mod system_messages_asked;
 mod task_messages_asked;
 mod tool_server_asked;
+mod typing_asked;
+mod waiting;
 mod window_asked;
 mod workflow_messages;
 

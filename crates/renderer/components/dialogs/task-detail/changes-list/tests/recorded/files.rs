@@ -440,6 +440,8 @@ fn heads_the_files_by_status_and_by_group() {
         rows(Some(&staged), "deleted", false),
         ["# Changes 1", "src/", "src/deleted.ts"]
     );
+    // The query is looked for in the whole path, so a part of a folder finds the file too.
+    assert_eq!(rows(None, "SRC/add", true), ["# A 1", "src/added.ts"]);
 }
 
 #[test]

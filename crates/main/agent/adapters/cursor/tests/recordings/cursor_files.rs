@@ -19,7 +19,7 @@ use crate::computer::{
 };
 use crate::fake_disk::FakeDisk;
 use crate::inputs::{Launch, pages_of};
-use crate::outside::{answered, logged};
+use crate::outside::{answered, logged, printed};
 use crate::{each_case, finish};
 
 const CLI: &str = "/usr/bin/cursor-agent";
@@ -176,6 +176,31 @@ fn names_a_model_by_the_list_of_the_cli() {
             "shown": adapter.usage_from_output(&format!("{init}\n")),
         }));
     });
+}
+
+/// A session says its model by the name people read. That is no id, so it is never a row of its own to pick.
+#[test]
+fn a_name_a_session_showed_is_not_added_to_the_models() {
+    let computer = Computer::with_programs(LINUX, FakeDisk::default(), |run| {
+        printed(if run.contains("--list-models") {
+            "composer-2 - Composer 2\ngpt-5.3-codex-high - Codex 5.3 High\n"
+        } else {
+            "--model <model>"
+        })
+    });
+    let adapter = CursorAdapter::new(computer.services());
+    let listed = finish(adapter.discover_capabilities(CLI, false));
+    let ids = ["composer-2", "gpt-5.3-codex-high"].map(str::to_owned);
+    assert_eq!(listed.models.as_deref(), Some(&ids[..]));
+    for (name, id) in [
+        ("Codex 5.3 High", "gpt-5.3-codex-high"),
+        ("Grok 9 Fast", "Grok 9 Fast"),
+    ] {
+        let init = json!({ "type": "system", "subtype": "init", "model": name });
+        let usage = adapter.usage_from_output(&format!("{init}\n")).unwrap();
+        assert_eq!(usage.model.unwrap().id, id);
+    }
+    assert_eq!(finish(adapter.discover_capabilities(CLI, false)), listed);
 }
 
 /// `more` of the recording.

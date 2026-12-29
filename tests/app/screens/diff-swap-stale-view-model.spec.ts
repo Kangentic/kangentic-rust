@@ -14,7 +14,7 @@
  * than that, so it does not stand in for it.
  */
 import { test, expect, type Page } from '@playwright/test';
-import { loadApp, collectPageErrors } from './helpers';
+import { loadApp, collectPageErrors, scrollModifiedToBottom } from './helpers';
 
 const IS_ORIGINAL = process.env.PORT_SPEC_PROGRAM !== 'port';
 
@@ -271,6 +271,36 @@ test.describe('Diff view model across a content swap (Sentry DESKTOP-22)', () =>
     await hold(page);
     await openPanel(page);
     await swapUnderAHeldAnswer(page);
+    expect(await errors()).toEqual([]);
+  });
+});
+
+test('a file whose comparison takes too long is drawn anyway, and leaves nothing of its end in a shorter one', async ({ page }) => {
+  const errors = await open(page);
+  await openPanel(page);
+  await expect.poll(() => markedLines(page)).toEqual([START_MARK]);
+  const area = page.getByTestId('diff-editor-area');
+
+  await test.step('the veil gives way while there is still no comparison', async () => {
+    await hold(page);
+    await showFile(page, LONG_FILE);
+    await waitForHeldLongFile(page);
+    await expect(area.locator('[data-diff-veil]')).toHaveAttribute('data-diff-veil', 'timed-out');
+    await expect(area.locator('.monaco-diff-editor').first()).toHaveCSS('opacity', '1');
+    expect(await markedLines(page)).toEqual([]);
+  });
+
+  await test.step('from its last line to a file of ten lines', async () => {
+    await scrollModifiedToBottom(page);
+    await expect(drawnLine(page, 'shared line 400')).toBeInViewport();
+    await letNewThrough(page);
+    await showFile(page, SHORT_FILE);
+    await expect.poll(() => markedLines(page)).toEqual([SHORT_MARK]);
+    await expect(drawnLine(page, SHORT_MARK)).toBeInViewport();
+    // None of the lines past the end of the short file.
+    await expect(area.locator('.editor.modified .view-line').filter({ hasText: /line.\d{3}/ })).toHaveCount(0);
+    await releaseOld(page);
+    expect(await markedLines(page)).toEqual([SHORT_MARK]);
     expect(await errors()).toEqual([]);
   });
 });

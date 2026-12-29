@@ -69,11 +69,20 @@ struct Recorded {
     trace: Trace,
     sleeps: Arc<AtomicU32>,
     before_sleep: Arc<Mutex<Option<BeforeSleep>>>,
+    /// What each step of the layout takes. Nothing in a recording.
+    layout_step_ms: u32,
 }
 
 impl Recorded {
     fn note(&self, entry: Value) {
         self.trace.lock().unwrap().push(entry);
+    }
+
+    /// All neighbors are known, and the points have no place yet.
+    fn is_laying_out(&self) -> bool {
+        let trace = self.trace.lock().unwrap();
+        let told = trace.iter().rfind(|entry| entry[0] == "at");
+        told.is_some_and(|told| *told == json!(["at", "placing", 0.5]))
     }
 
     fn timer(&self) -> SyncWorkTimer {
@@ -88,6 +97,9 @@ impl Recorded {
 
 impl WorkClock for Recorded {
     fn now(&self) -> f64 {
+        if self.layout_step_ms > 0 && self.is_laying_out() {
+            self.timeline.advance(self.layout_step_ms.into());
+        }
         self.timeline.now()
     }
 
@@ -317,6 +329,30 @@ async fn a_pass_builds_the_map_of_the_original_in_its_order() {
     tokio::task::LocalSet::new()
         .run_until(replay("map-pass"))
         .await;
+}
+
+/// So a map of thousands of points leaves turns to whoever else asks the worker.
+#[tokio::test]
+async fn the_layout_rests_between_its_steps() {
+    let laid_out = async {
+        // The first recorded pass over 60 conversations.
+        let steps: Vec<Vec<Value>> = recorded("map-pass").swap_remove(5).argument(0);
+        let mut world = World::new();
+        world.clock.layout_step_ms = 5;
+        for step in &steps {
+            world.step(step[0].as_str().unwrap(), &step[1..]).await;
+        }
+        let trace = world.clock.trace.lock().unwrap();
+        let place = |share: f64| {
+            let told = json!(["at", "placing", share]);
+            trace.iter().position(|entry| *entry == told).unwrap()
+        };
+        let rests = &trace[place(0.5)..place(0.75)];
+        rests.iter().filter(|entry| entry[0] == "sleep").count()
+    };
+    let rests = tokio::task::LocalSet::new().run_until(laid_out).await;
+    // The layout has 200 steps, and 12 ms are over after at most three of them.
+    assert!(rests > 60, "{rests} rests");
 }
 
 #[tokio::test]

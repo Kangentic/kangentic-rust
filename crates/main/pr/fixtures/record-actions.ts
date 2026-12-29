@@ -99,6 +99,8 @@ export default {
     // One at a time in a folder, and the next one after a failure.
     [{ tasks: [task()], answers: git(status('work', CHANGED), ['git add', { stderr: 'odd' }, '']) }, [commit('feat: a'), commit('feat: a')]],
     [{ tasks: [task()], answers: git(status('work', CHANGED), PUBLISHED, ['> create', { number: 7, after: 500 }]) }, [create(), commit('feat: a'), ['wait', 1_000]]],
+    // A Command Terminal works in the folder of a task without a worktree.
+    [{ tasks: [task()], answers: git(status('work', CHANGED), PUBLISHED, ['> create', { number: 7, after: 500 }]), sessions: [terminal()] }, [create(), commit('feat: a', false, TERMINAL), ['wait', 1_000], commit('feat: a', false, TERMINAL)]],
   ]),
   'action-checkout': recording([
     [{ tasks: [task()], answers: [['status --porcelain', { stderr: 'fatal: not a git repository', exitCode: 128 }]] }, [commit('a'), PUSH]],

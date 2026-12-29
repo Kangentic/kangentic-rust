@@ -409,7 +409,8 @@ const ARTIFACT: &str = "art000000001";
 fn artifact_of(input: &Value) -> LocalArtifact {
     let saved_at = "2026-01-01T00:00:00.000Z";
     let mut artifact = json!({
-        "id": ARTIFACT, "taskId": TASK, "name": "Checkout & \"co\"", "kind": input["kind"], "original": null,
+        "id": ARTIFACT, "taskId": TASK, "name": "Checkout & \"co\"", "kind": input["kind"],
+        "original": input["original"],
         "versions": [
             { "number": 1, "savedAt": "", "bytes": 1 },
             { "number": 2, "savedAt": saved_at, "bytes": 1 },

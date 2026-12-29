@@ -273,6 +273,35 @@ test.describe('spawn stall: waiting label + notification', () => {
     }
   });
 
+  test('a move back to To Do takes the stall toast away', async () => {
+    const { browser, page } = await launchWithState(true);
+    try {
+      await page.locator('[data-swimlane-name="Planning"]').waitFor({ state: 'visible', timeout: 15000 });
+      await seedSpawnProgress(page, TASK_ID, 'Waiting...');
+      await page.clock.fastForward(STALL_THRESHOLD_MS + 500);
+      const toast = page.getByTestId('toast').filter({ hasText: 'Still preparing' });
+      await expect(toast).toBeVisible({ timeout: 5000 });
+
+      // What a drop on the column does.
+      await page.evaluate(async (taskId) => {
+        const { board } = (window as unknown as {
+          __zustandStores: {
+            board: {
+              getState: () => {
+                moveTask: (input: { taskId: string; targetSwimlaneId: string; targetPosition: number }) => Promise<unknown>;
+              };
+            };
+          };
+        }).__zustandStores;
+        await board.getState().moveTask({ taskId, targetSwimlaneId: 'lane-stall-to-do', targetPosition: 0 });
+      }, TASK_ID);
+      await expect(page.locator(`[data-swimlane-name="To Do"] [data-task-id="${TASK_ID}"]`)).toBeVisible();
+      await expect(toast).toHaveCount(0, { timeout: 3000 });
+    } finally {
+      await browser.close();
+    }
+  });
+
   // -------------------------------------------------------------------------
   // Gap 5: non-queue label wording - when the active progress label is
   // 'Fetching latest...' (not a queue-wait), the toast message must describe

@@ -157,6 +157,12 @@ async fn asks_for_models_and_levels_apart() {
         (found.get("models"), &found["effortLevels"]),
         (None, &levels)
     );
+    // So it is for a CLI that named no levels before: with no daemon the list fails, and the help still answers.
+    let fresh = discover("/fresh/ollama", failed(), printed(HELP)).await;
+    assert_eq!(
+        (fresh.get("models"), &fresh["effortLevels"]),
+        (None, &levels)
+    );
     // A help that cannot be read keeps the levels of an earlier one, and one that names none does not.
     assert_eq!(discover(CLI, printed(LIST), failed()).await, whole);
     // Another CLI has levels of its own.

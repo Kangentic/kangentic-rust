@@ -13,6 +13,7 @@ use super::page::{self, tell, with};
 use super::{asks, owned, path_text, text};
 use crate::link::{Answer, PaneId, PopupStart, Question};
 use crate::loads::navigation_error;
+use crate::rights::prompt_kinds;
 
 wrap_client! {
     pub(super) struct PageClient {
@@ -609,24 +610,6 @@ fn answer_dialog(pane: PaneId, question: Question, callback: Option<&mut Jsdialo
     1
 }
 
-/// Chromium's bits for what a page asks (`cef_permission_request_types_t`).
-const PROMPTS: [(u32, PermissionKind); 14] = [
-    (1 << 2, PermissionKind::Camera),
-    (1 << 4, PermissionKind::ClipboardRead),
-    (1 << 7, PermissionKind::LocalFonts),
-    (1 << 8, PermissionKind::Geolocation),
-    (1 << 12, PermissionKind::Microphone),
-    (1 << 13, PermissionKind::Midi),
-    (1 << 14, PermissionKind::MultipleDownloads),
-    (1 << 15, PermissionKind::Notifications),
-    (1 << 23, PermissionKind::WindowManagement),
-    (1 << 24, PermissionKind::FileAccess),
-    (1 << 28, PermissionKind::OtherSensors),
-    (1 << 25, PermissionKind::Unknown),
-    (1 << 26, PermissionKind::Unknown),
-    (1 << 27, PermissionKind::Unknown),
-];
-
 /// Where Chromium remembers its answer to each of them.
 const REMEMBERED: [(u32, ContentSettingTypes); 13] = [
     (1 << 2, ContentSettingTypes::MEDIASTREAM_CAMERA),
@@ -649,15 +632,6 @@ pub(super) fn remembered(requested: u32) -> impl Iterator<Item = ContentSettingT
         .into_iter()
         .filter(move |(bit, _)| requested & bit != 0)
         .map(|(_, kind)| kind)
-}
-
-fn prompt_kinds(requested: u32) -> Vec<PermissionKind> {
-    let known = PROMPTS.iter().filter(|(bit, _)| requested & bit != 0);
-    let mut kinds: Vec<_> = known.map(|(_, kind)| *kind).collect();
-    if kinds.is_empty() {
-        kinds.push(PermissionKind::Unknown);
-    }
-    kinds
 }
 
 /// Chromium's bits for sound and pictures (`cef_media_access_permission_types_t`).

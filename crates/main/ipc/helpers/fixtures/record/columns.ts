@@ -174,6 +174,9 @@ const QUEUES: Array<[World, Call[]]> = [
   [{ projects: [{ id: 'p', name: 'Sample app', path: '/p' }], sql: { p: [limit(EXECUTING, 1), limit(TESTS, 2), taskRow('late', { display_id: 1, position: 9, swimlane_id: EXECUTING }), taskRow('early', { display_id: 2, position: 5, swimlane_id: EXECUTING }), taskRow('low', { display_id: 3, position: 4, swimlane_id: EXECUTING }), taskRow('top', { display_id: 4, position: 1, swimlane_id: EXECUTING }), taskRow('elsewhere', { display_id: 5, swimlane_id: TESTS }), taskRow('free', { display_id: 6 })] },
     answers: { queued: [start('late'), start('free'), start('early'), start('elsewhere', 'p', { transient: true }), start('gone')], holders: [holder('low'), holder('top'), holder('early'), holder('elsewhere'), holder('top', 'q')] } },
   [['queue'], now('queued', [start('early', 'closed')]), ['queue'], now('queued', [start('early', 'nowhere')]), ['queue']]],
+  // A paused card lies ahead of the one that waits.
+  [{ projects: [{ id: 'p', name: 'Sample app', path: '/p' }], sql: { p: [limit(EXECUTING, 1), taskRow('paused', { display_id: 1, position: 0, swimlane_id: EXECUTING }), sessionRow('s-paused', 'paused', { status: 'suspended' }), taskRow('waits', { display_id: 2, position: 1, swimlane_id: EXECUTING }), taskRow('works', { display_id: 3, position: 2, swimlane_id: EXECUTING })] },
+    answers: { queued: [start('waits')], holders: [holder('works')] } }, [['queue']]],
   ...Array.from({ length: 25 }, (_, index) => lineByChance(index + 1)),
 ];
 

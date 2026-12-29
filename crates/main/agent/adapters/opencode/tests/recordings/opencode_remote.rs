@@ -952,6 +952,25 @@ async fn reads_the_models_once_for_everyone_who_waits() {
     assert_eq!(cache.inventory_of(CLI), None);
 }
 
+#[tokio::test]
+async fn reads_the_models_of_each_cli_for_itself() {
+    let cache = OpenCodeModelInventoryCache::default();
+    let (send, receive) = oneshot::channel();
+    let first = cache.inventory_for(CLI, true, || async { receive.await.unwrap() });
+    let second = async {
+        settle().await;
+        let models = || async { Some(inventory(&["b/two"])) };
+        let answer = cache.inventory_for("/other/opencode", true, models);
+        // It waits for no other program's list.
+        let answer = tokio::time::timeout(Duration::from_secs(10), answer).await;
+        send.send(Some(inventory(&["a/one"]))).unwrap();
+        answer.unwrap()
+    };
+    let (first, second) = tokio::join!(first, second);
+    assert_eq!(first.as_deref(), Some(&inventory(&["a/one"])));
+    assert_eq!(second.as_deref(), Some(&inventory(&["b/two"])));
+}
+
 fn in_distro(distro: &str, cli: &str) -> CliTarget {
     let target = distro_target(cli);
     let CliPlace::Wsl(mut place) = target.place().clone() else {

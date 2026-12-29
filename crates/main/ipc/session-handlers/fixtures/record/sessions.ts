@@ -332,6 +332,10 @@ const MESSAGES: Array<[World, Call[]]> = [
   [{ ...OPEN, answers: { 'link-pr': { $each: [{ status: 'linked', task: null, message: 'Linked' }, { status: 'unchanged', task: null }, { status: 'not-found', task: null, message: 'None' }, failed('No network')] } } }, [
     send('task:resolvePr', 't'), ['from', { id: 2 }, 'task:resolvePr', 't', 'q'], send('task:resolvePr', 't', null), send('task:resolvePr', 't'), send('task:resolvePr', 't', ''),
   ]],
+  // The same path, printed by two sessions that work in two folders.
+  [{ ...OPEN, answers: { 'path-context': { $by: { a: CONTEXT, b: { ...CONTEXT, commandCwd: '/p/.kangentic/worktrees/1' } } }, 'present-paths': [true], 'reveal-path': true } }, ['a', 'b', 'a'].flatMap((id): Call[] => [
+    send('session:resolveLinkPaths', id, ['x.ts']), send('session:revealLinkPath', id, 'x.ts'),
+  ])],
 ];
 
 // The pages: their terminals' ports, and what is shown to them at once or a little later.

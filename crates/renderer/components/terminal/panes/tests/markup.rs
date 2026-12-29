@@ -12,6 +12,7 @@ use std::panic::AssertUnwindSafe;
 use std::path::Path;
 use std::rc::Rc;
 
+use dioxus::core::NoOpMutations;
 use dioxus::prelude::*;
 use jiff::tz::TimeZone;
 use kangentic_i18n::Locale;
@@ -223,4 +224,42 @@ fn the_model_and_the_effort_draw_as_in_the_original() {
 #[test]
 fn the_other_parts_of_the_bar_draw_as_in_the_original() {
     draws_as_the_original("draw-parts");
+}
+
+/// What a component shows from now on, in place of what it began with.
+static NEXT: GlobalSignal<Option<Value>> = Signal::global(|| None);
+
+#[component]
+fn Changes(first: Value) -> Element {
+    let scenario = NEXT.read().clone().unwrap_or(first);
+    rsx! { Shows { scenario } }
+}
+
+/// An agent gives a waiting task another model while its window is open.
+#[test]
+fn the_bar_of_a_waiting_task_follows_a_change_of_its_model() {
+    let name = "draw-parts";
+    let cases = load(env!("CARGO_MANIFEST_DIR"), name).into_iter();
+    let cases: Vec<(Value, Vec<String>)> = cases
+        .map(|case| case.argument(0))
+        .zip(originals(name))
+        .collect();
+    let with_model = |model: &str| {
+        let mut cases = cases.iter();
+        let found = cases.find(|(scenario, _)| {
+            scenario["component"] == "QueuedContextBar"
+                && scenario["props"]["task"]["model_override"] == model
+        });
+        found.expect("a bar with this model").clone()
+    };
+    let (first, original) = with_model("claude-opus-5-5");
+    let mut page = VirtualDom::new_with_props(Changes, ChangesProps { first });
+    page.rebuild_in_place();
+    let drawn = |page: &VirtualDom| shown(&pieces(&dioxus_ssr::render(page)));
+    assert_eq!(drawn(&page), shown(&original));
+
+    let (next, original) = with_model("unnamed-model");
+    page.in_scope(ScopeId::ROOT, || *NEXT.write() = Some(next));
+    page.render_immediate(&mut NoOpMutations);
+    assert_eq!(drawn(&page), shown(&original));
 }

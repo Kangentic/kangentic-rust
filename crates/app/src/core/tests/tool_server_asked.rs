@@ -514,6 +514,28 @@ async fn a_check_that_comes_before_the_server_waits_for_it() {
     desktop.desk.finish().await;
 }
 
+/// The address is one for documents, so no computer has it. Who starts an agent waits for the same as the check does.
+// runs-here: the system refuses to listen on that address, and no process starts
+#[tokio::test]
+async fn a_server_that_cannot_listen_holds_up_nothing_and_the_check_says_why() {
+    let desktop = start_without(services::TOOL_SERVER);
+    let nowhere = json!({ "config": { "mcpServer": { "bindAddress": "203.0.113.1" } } });
+    desktop.send::<config::Set>(nowhere).await.unwrap();
+    desktop.desk.start_service(services::TOOL_SERVER);
+    let checking = desktop.send::<CheckConnection>(json!({ "options": null }));
+    let checked = tokio::time::timeout(Duration::from_secs(60), checking).await;
+    assert!(checked.is_ok(), "whoever needs the server waits for ever");
+    let checked = checked.unwrap().unwrap();
+    let McpConnectionCheck::NotConnected { error, .. } = checked else {
+        panic!("it listens on an address that is not here: {checked:?}");
+    };
+    assert!(error.contains("203.0.113.1"), "{error}");
+
+    desktop.create("Goes on", "To Do").await;
+    assert_eq!(desktop.titles("To Do").await, ["Goes on"]);
+    desktop.desk.finish().await;
+}
+
 // runs-here: it listens on 127.0.0.1 alone, and starts no process
 #[tokio::test]
 async fn the_page_reaches_the_server_and_a_stranger_does_not() {

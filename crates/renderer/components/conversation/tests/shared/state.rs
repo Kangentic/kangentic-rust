@@ -77,6 +77,7 @@ impl FakeLayout {
         });
         app.board.set(|board| {
             put! { state => board.tasks => "tasks"; }
+            put! { state => board.archived_tasks => "archivedTasks"; }
             put! { state => board.swimlanes => "swimlanes"; }
             put! { state =>
                 board.active_view => "activeView";

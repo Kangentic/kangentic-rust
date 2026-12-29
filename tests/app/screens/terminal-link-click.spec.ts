@@ -475,6 +475,36 @@ test('with the setting on the Kangentic browser, a click loads it there and the 
   }
 });
 
+test('a link that was already printed opens where the setting says at the click', async () => {
+  const { browser, page } = await launch();
+  try {
+    await drawFirstRow(page, URL_TEXT);
+    await focusTerminal(page);
+    await pointAtFirstRow(page);
+    await waitForLinkUnderPointer(page);
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect.poll(() => openedExternally(page)).toEqual([URL_TEXT]);
+
+    await page.evaluate(async () => {
+      await window.electronAPI.config.set({ linkClickTarget: 'kangentic' });
+      const stores = (window as unknown as {
+        __zustandStores: { config: { getState: () => { loadConfig: () => Promise<void> } } };
+      }).__zustandStores;
+      await stores.config.getState().loadConfig();
+    });
+    await focusTerminal(page);
+    await pointAtFirstRow(page);
+    await waitForLinkUnderPointer(page);
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(page.getByTestId('browser-url-input')).toHaveValue(URL_TEXT, { timeout: 10000 });
+    expect(await openedExternally(page)).toEqual([URL_TEXT]);
+  } finally {
+    await browser.close();
+  }
+});
+
 test('with the setting on the Kangentic browser, a Ctrl+click opens the default browser', async () => {
   const { browser, page } = await launch({ linkClickTarget: 'kangentic' });
   try {

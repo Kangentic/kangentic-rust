@@ -36,6 +36,9 @@
  *    lasts the full window past the LAST switch. This case runs on a paused fake clock, so it
  *    does not race the real 250ms window.
  *
+ * One more opens, closes and opens the panel again inside one slide. The timer of the close, which
+ * takes the terminal out, must not live on: it would take out the terminal the last opening built.
+ *
  * Two more pin how much room the collapsed panel takes (8 and 9), and two pin that the panel and
  * sidebar keep the sizes the user dragged (10 and 11):
  *
@@ -645,6 +648,57 @@ test.describe('terminal panel reveal', () => {
       await page.locator('button[aria-label="Expand terminal panel"]').click();
       await expect(page.locator(SESSION_PANE)).toBeAttached({ timeout: 5000 });
       expect(await readPaneAdditions(page)).toBeGreaterThanOrEqual(1);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('a panel opened, closed and opened again inside one slide builds one terminal and keeps it', async () => {
+    // The page's timers stand still while the slides run on, so the timer of the close can only ring
+    // after the last opening has built its terminal.
+    const { browser, page } = await launch({ fakeClock: true });
+    try {
+      const container = page.locator(PANEL_CONTAINER);
+      await expect(container).toHaveClass(/transition-\[height\]/, { timeout: 5000 });
+      await page.locator('button[aria-label="Collapse terminal panel"]').click();
+      await page.locator(SESSION_PANE).waitFor({ state: 'detached', timeout: 5000 });
+      await waitForNoHeightTransition(page);
+      await page.clock.pauseAt(new Date(Date.now() + 1000));
+      await installPaneAdditionRecorder(page);
+
+      // All three presses in one task, so no frame moves the slide on between them.
+      const steps = await page.evaluate(async () => {
+        const panelContainer = document.querySelector<HTMLElement>('[data-testid="terminal-panel-container"]');
+        if (!panelContainer) throw new Error('panel container not rendered');
+        const seen: Array<{ collapsed: string | undefined; sliding: boolean }> = [];
+        for (const name of ['Expand', 'Collapse', 'Expand']) {
+          const button = document.querySelector<HTMLElement>(`button[aria-label="${name} terminal panel"]`);
+          if (!button) throw new Error(`${name} control not rendered`);
+          button.click();
+          await Promise.resolve();
+          seen.push({
+            collapsed: panelContainer.dataset.collapsed,
+            sliding: panelContainer.getAnimations().some(
+              (animation) => 'transitionProperty' in animation && animation.transitionProperty === 'height',
+            ),
+          });
+        }
+        return seen;
+      });
+      // The panel has not moved when it is closed again, so there is nothing to slide back.
+      expect(steps).toEqual([
+        { collapsed: 'false', sliding: true },
+        { collapsed: 'true', sliding: false },
+        { collapsed: 'false', sliding: true },
+      ]);
+
+      await expect(page.locator(SESSION_PANE)).toBeAttached({ timeout: 5000 });
+      await waitForNoHeightTransition(page);
+      // Past every timer the three presses set.
+      await page.clock.runFor(1000);
+      await expect(page.locator(`${SESSION_PANE} .xterm`)).toHaveCount(1);
+      await expect(container).toHaveAttribute('data-collapsed', 'false');
+      expect(await readPaneAdditions(page)).toBe(1);
     } finally {
       await browser.close();
     }

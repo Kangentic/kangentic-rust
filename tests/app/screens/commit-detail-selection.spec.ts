@@ -326,6 +326,39 @@ test.describe('Changes panel: restored commit selection', () => {
     await restorePage.keyboard.press('Control+Shift+W');
     await expect(dialog).not.toBeVisible({ timeout: 8000 });
   });
+
+  test('a saved commit that a rebase took away says why nothing shows, and the x leads back to the files', async () => {
+    const gone = '0123456789abcdef';
+    const saved = `changesSelectedCommit: '${RESTORE_COMMIT_OID}'`;
+    expect(restorePreConfig).toContain(saved);
+    const { browser: goneBrowser, page: gonePage } = await launchWithState(restorePreConfig.replace(saved, `changesSelectedCommit: '${gone}'`));
+    try {
+      await gonePage.evaluate((hash) => {
+        window.__mockGitDiff = {
+          files: [{ path: 'src/working.ts', status: 'M', insertions: 1, deletions: 0, original: '', modified: 'a', language: 'typescript' }],
+          totalInsertions: 1, totalDeletions: 0,
+        } as unknown as typeof window.__mockGitDiff;
+        const diffFiles = window.electronAPI.git.diffFiles;
+        window.electronAPI.git.diffFiles = async (input) => {
+          if (input.commitOid === hash) throw new Error('fatal: bad object');
+          return diffFiles(input);
+        };
+      }, gone);
+      await gonePage.getByText('Commit Detail Restore Task').first().click();
+      const dialog = gonePage.locator('[data-testid="task-detail-dialog"]');
+      await gonePage.locator('[data-testid="changes-toggle"]').click();
+      const bar = dialog.locator('[data-testid="commit-selection-bar"]');
+      await expect(bar.locator('[data-testid="commit-selection-hash"]')).toHaveText(gone.slice(0, 7));
+      await expect(dialog.getByText('fatal: bad object')).toBeVisible();
+
+      await bar.locator('[data-testid="commit-selection-close"]').click();
+      await expect(bar).toHaveCount(0);
+      await expect(dialog.locator('[data-testid="changes-file-tree"]')).toContainText('working.ts');
+      await expect(dialog.getByText('fatal: bad object')).toHaveCount(0);
+    } finally {
+      await goneBrowser.close();
+    }
+  });
 });
 
 // ─── Empty-commit scoped message ────────────────────────────────────────────
@@ -699,4 +732,89 @@ test.describe('Changes panel: file-content cache key isolation across commit sel
     await cachePage.keyboard.press('Control+Shift+W');
     await expect(dialog).not.toBeVisible({ timeout: 8000 });
   });
+});
+
+// ─── A slow read, and the same path in another scope ───────────────────────
+//
+// What a person loses: they pick a file, and the pane jumps back to the one before it, or shows a file as it is in
+// the other scope.
+
+const BRANCH_FILES = `
+  window.__mockGitDiffByScope = {
+    branch: {
+      files: [
+        { path: '${PATH_A}', status: 'M', insertions: 3, deletions: 3, original: 'old alpha branch', modified: 'export const marker = "ALPHA_BRANCH_MARKER";', language: 'typescript' },
+        { path: '${PATH_B}', status: 'M', insertions: 3, deletions: 3, original: 'old beta branch', modified: 'export const marker = "BETA_BRANCH_MARKER";', language: 'typescript' },
+      ],
+    },
+  };
+`;
+
+interface HeldReadWindow {
+  __mockGitFileContentDeferred?: boolean;
+  __mockGitFileContentResolve?: () => void;
+}
+
+/** The next read of a file has no answer until `releaseRead`. */
+async function holdNextRead(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const host = window as unknown as HeldReadWindow;
+    host.__mockGitFileContentResolve = undefined;
+    host.__mockGitFileContentDeferred = true;
+  });
+}
+
+async function waitForHeldRead(page: Page): Promise<void> {
+  await expect.poll(() => page.evaluate(() => typeof (window as unknown as HeldReadWindow).__mockGitFileContentResolve)).toBe('function');
+}
+
+/** Lets the held read answer, and gives the page two frames to draw what it makes of it. */
+async function releaseRead(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    (window as unknown as HeldReadWindow).__mockGitFileContentResolve?.();
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+}
+
+test('a read that answers late never replaces the file picked after it, and a path is kept apart by scope', async () => {
+  const { browser: ownBrowser, page: ownPage } = await launchWithState(cachePreConfig + BRANCH_FILES);
+  try {
+    const shown = () => getModifiedEditorValue(ownPage);
+    await ownPage.locator('[data-swimlane-name="Code Review"]').locator('text=Commit Detail Cache Task').first().click();
+    await ownPage.locator('[data-testid="task-detail-dialog"]').waitFor({ state: 'visible', timeout: 8000 });
+
+    await test.step('the first file answers after the second was picked', async () => {
+      await holdNextRead(ownPage);
+      // The first file of the list opens by itself.
+      await ownPage.locator('[data-testid="changes-toggle"]').click();
+      await waitForHeldRead(ownPage);
+      await fileRowButton(ownPage, PATH_B).click();
+      await expect.poll(shown, { timeout: 8000 }).toContain('BETA_UNCOMMITTED_MARKER');
+
+      await releaseRead(ownPage);
+      expect(await shown()).toContain('BETA_UNCOMMITTED_MARKER');
+      // The late answer did come: it is what the first file shows at once now, while it is read again.
+      await fileRowButton(ownPage, PATH_A).click();
+      await expect.poll(shown, { timeout: 8000 }).toContain('ALPHA_UNCOMMITTED_MARKER');
+    });
+
+    await test.step('a file seen in Branch still shows as Working once it is picked there', async () => {
+      await ownPage.locator('[data-testid="changes-scope-branch"]').click();
+      await expect.poll(shown, { timeout: 8000 }).toContain('ALPHA_BRANCH_MARKER');
+      await fileRowButton(ownPage, PATH_B).click();
+      await expect.poll(shown, { timeout: 8000 }).toContain('BETA_BRANCH_MARKER');
+      await ownPage.locator('[data-testid="changes-scope-working"]').click();
+      await expect.poll(shown, { timeout: 8000 }).toContain('BETA_UNCOMMITTED_MARKER');
+
+      // The new read is held, so what shows is what was kept.
+      await holdNextRead(ownPage);
+      await fileRowButton(ownPage, PATH_A).click();
+      await waitForHeldRead(ownPage);
+      await expect.poll(shown, { timeout: 8000 }).not.toContain('BETA_UNCOMMITTED_MARKER');
+      expect(await shown()).toContain('ALPHA_UNCOMMITTED_MARKER');
+      await releaseRead(ownPage);
+    });
+  } finally {
+    await ownBrowser.close();
+  }
 });

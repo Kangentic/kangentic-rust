@@ -20,14 +20,14 @@ import type { Project, ProjectGroup } from '../../../../../../src/shared/types';
 /** Id, group, position. */
 type ProjectRow = [string, string | null, number];
 type GroupRow = [string, number];
-interface List { projects: ProjectRow[]; groups: GroupRow[] }
+interface List { projects: ProjectRow[]; groups: GroupRow[]; /** The ids of the collapsed groups. */ folded?: string[] }
 
 const projectOf = ([id, group_id, position]: ProjectRow): Project => ({
   id, name: id, path: `/mock/${id}`, github_url: null, default_agent: 'claude', default_model: null, default_effort: null, group_id, position,
   last_opened: '2026-12-07T00:00:00.000Z', created_at: '2026-12-07T00:00:00.000Z',
 });
-const groupOf = ([id, position]: GroupRow): ProjectGroup => ({ id, name: id, position, is_collapsed: false });
-const rowsOf = ({ projects, groups }: List) => [projects.map(projectOf), groups.map(groupOf)] as const;
+const groupOf = ([id, position]: GroupRow, folded: string[]): ProjectGroup => ({ id, name: id, position, is_collapsed: folded.includes(id) });
+const rowsOf = ({ projects, groups, folded = [] }: List) => [projects.map(projectOf), groups.map((group) => groupOf(group, folded))] as const;
 const grouped = (list: List) => {
   const grouping = groupSidebarProjects(...rowsOf(list));
   return { grouping, containers: sidebarContainers(grouping) };
@@ -47,6 +47,8 @@ const lists: List[] = [
   { projects: [['a1', 'gone', 0], ['u1', null, 1], ['b1', 'B', 2]], groups: [['B', 0]] },
   // Out of order, with equal positions, and with a group id of no letters.
   { projects: [['b2', 'B', 9], ['u2', '', 7], ['a2', 'A', 3], ['a1', 'A', 3], ['u1', null, 1], ['b1', 'B', -1]], groups: [['B', 5], ['A', 5], ['C', 1.5]] },
+  // The keys go through a collapsed group too, where it stands.
+  { ...usual, folded: ['A', 'E'] },
 ];
 
 const span = (top: number, height = 40): VerticalSpan => ({ top, height });

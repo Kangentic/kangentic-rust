@@ -392,6 +392,31 @@ test.describe('toast behavior', () => {
   });
 });
 
+test('with Animations off a timed toast stays for its time and then closes', async () => {
+  const { browser, page } = await launchPage();
+  try {
+    await page.evaluate(() => document.documentElement.classList.add('no-motion'));
+    // The page itself takes the time between the two, so a slow computer cannot shorten it.
+    await page.evaluate(() => {
+      const timed = window as unknown as { __toastShownFor: number | null };
+      timed.__toastShownFor = null;
+      let shownAt: number | null = null;
+      new MutationObserver(() => {
+        const isShown = document.querySelector('[data-testid="toast"]') !== null;
+        if (isShown && shownAt === null) shownAt = performance.now();
+        if (!isShown && shownAt !== null && timed.__toastShownFor === null) timed.__toastShownFor = performance.now() - shownAt;
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+    await raiseToast(page, { title: 'Short', message: 'Closes by itself.', durationMs: 2_000 });
+    await expect(page.getByTestId('toast')).toBeVisible();
+    const shownFor = () => page.evaluate(() => (window as unknown as { __toastShownFor: number | null }).__toastShownFor);
+    await expect.poll(shownFor, { timeout: 15_000 }).not.toBeNull();
+    expect(await shownFor()).toBeGreaterThan(1_800);
+  } finally {
+    await browser.close();
+  }
+});
+
 test.describe('toasts in a pop-out window', () => {
   test('a toast raised in the detached Agent Monitor shows there', async () => {
     await waitForViteReady();

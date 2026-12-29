@@ -506,6 +506,11 @@ mod tests {
             "there is no job for its data folder"
         );
         let holder = PreviewJobHolder::new(&guard).unwrap();
+        // What Windows says of the job itself: all in it end with it, and nothing leaves it.
+        assert_eq!(
+            limits_of(&holder.job),
+            Some(JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE)
+        );
         assert_eq!(
             missing(PreviewJob::here(&guard)),
             "this program is not in the job of its data folder"
@@ -516,6 +521,36 @@ mod tests {
         ));
         drop(holder);
         assert!(JobName::of(&guard).open().is_none());
+    }
+
+    /// Windows would cut the name, and two previews could then share one job.
+    #[test]
+    fn a_folder_too_long_for_a_name_gets_no_job() {
+        let folder = tempfile::tempdir().unwrap();
+        let part = "a".repeat(LONGEST_NAME / 2);
+        let guard = guard(&folder.path().join(&part).join(&part));
+        let refused = PreviewJobHolder::new(&guard).unwrap_err();
+        assert!(matches!(refused, JobError::NameTooLong), "{refused}");
+    }
+
+    #[test]
+    fn a_name_that_windows_does_not_take_makes_no_job() {
+        let name = JobName(HSTRING::from(r"Local\one\more"));
+        let refused = PreviewJobHolder::named(&name).unwrap_err();
+        assert!(matches!(refused, JobError::Refused(_)), "{refused}");
+    }
+
+    #[test]
+    fn a_preview_waits_until_the_one_before_it_is_gone() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = guard(folder.path());
+        let before = PreviewJobHolder::new(&guard).unwrap();
+        let ends = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(150));
+            drop(before);
+        });
+        assert!(PreviewJobHolder::new(&guard).is_ok());
+        ends.join().unwrap();
     }
 
     // runs-here: every end is refused, and the process it asks about is this test itself.

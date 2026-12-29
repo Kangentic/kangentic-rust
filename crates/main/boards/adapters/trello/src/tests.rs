@@ -2,7 +2,7 @@
 //! saved sign-in is from its own tests, because its files are Electron's.
 
 use std::collections::HashSet;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use kangentic_port_fixtures::{Case, load};
 use kangentic_shared_types::{
@@ -170,6 +170,36 @@ fn reads_small_things_as_the_original_does() {
     for case in cases("trello-url") {
         let parsed = (URL_PARSER.parse)(&case.argument::<String>(0));
         case.assert_result(&parsed.map(|board| (URL_PARSER.build_label)(&board)));
+    }
+}
+
+/// `Only this page's cards are looked up`
+#[tokio::test]
+async fn looks_up_the_cards_of_the_shown_page_alone() {
+    let cards: Value = (0..5)
+        .map(|index| json!({ "id": format!("6731f2a0{index:016x}"), "name": "Card" }))
+        .collect();
+    let rig = Rig::answering([(200, json!([])), (200, cards)]).await;
+    rig.trello.credential().await.unwrap();
+    let adapter = TrelloAdapter::new(rig.trello.clone());
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    for page in [1, 2] {
+        let heard = Arc::clone(&asked);
+        let find: FindImported = Arc::new(move |_, ids: &[String]| {
+            heard.lock().unwrap().push(ids.to_vec());
+            Ok(HashSet::new())
+        });
+        let input =
+            json!({ "source": "trello", "repository": "AbC123xy", "page": page, "perPage": 2 });
+        let input = serde_json::from_value(input).unwrap();
+        let shown = adapter.fetch(&input, find, None).await.unwrap();
+        let shown: Vec<String> = shown
+            .issues
+            .into_iter()
+            .map(|issue| issue.external_id)
+            .collect();
+        assert_eq!(shown.len(), 2);
+        assert_eq!(asked.lock().unwrap().split_off(0), [shown]);
     }
 }
 

@@ -36,6 +36,7 @@ const texts: Record<string, string> = {
   advisor: advisorTurn,
   'tool use': toolUse,
   'not a record': 'no json\n42\nnull\n[1]\n"x"\n\n{}\n{"type":7}\n{"type":"user"}\n{"type":"user","message":[]}\n{"type":"summary","summary":"s"}\n{"type":"system","subtype":"other"}\n{"type":"assistant","message":{}}\n{"type":"user","message":{"content":7}}\n',
+  'a broken line between two': `${user('before')}{"type":"user","mess\n${user('after')}`,
   'half an emoji': '{"type":"user","uuid":"u","timestamp":"2026-10-04T22:52:20Z","message":{"content":"a\\ud83d"}} \r\n',
   times: ['2026-10-04T22:52:20.123Z', '2026-10-04', 'soon', '', 7, null].map((timestamp) => user('hi', { timestamp })).join('') + line({ type: 'user', message: { content: 'no time, no id' } }) + user('x', { uuid: 7 }),
   'user texts': [

@@ -188,6 +188,8 @@ const cases: Case[] = [
   ...pages.map((state): Case => ['AnnouncementsPage', state]),
   ...welcomes.map((state): Case => ['WelcomeScreen', state]),
   ...layouts.map(([state, answers]): Case => ['AppLayout', state, undefined, answers]),
+  // An archived task keeps its column, and is no task of the board any more.
+  ['StatusBar', { project: P, tasks: [task()], archivedTasks: [task({ id: 'old' }), task({ id: 'older' })], swimlanes: LANES }],
 ];
 
 const readiness: WelcomeReadinessInput[] = [null, { found: false }, { found: true }].flatMap((gitInfo) => [false, true].flatMap((agentListLoaded) => [

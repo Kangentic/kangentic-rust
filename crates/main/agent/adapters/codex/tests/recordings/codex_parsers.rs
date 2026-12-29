@@ -94,6 +94,34 @@ fn finds_the_config_of_each_computer() {
     });
 }
 
+/// The recordings give a distro and this computer the same folder. Here each has its own.
+#[test]
+fn a_distro_has_a_codex_home_of_its_own() {
+    let set = |folder: &str| -> Environment {
+        [("CODEX_HOME".to_owned(), folder.to_owned())]
+            .into_iter()
+            .collect()
+    };
+    let mut computer = Computer::with(FakeDisk::default(), Platform::Windows);
+    computer.machine.environment = Arc::new(move || set(r"D:\codex-here"));
+    let config = |variables: &Environment| {
+        let target = target_with("wsl", "codex", Platform::Windows, variables).unwrap();
+        config_toml_path(&computer.machine, Some(target.place()))
+    };
+    assert_eq!(
+        config(&set("/home/dev/codex-there")),
+        r"\\wsl.localhost\Ubuntu\home\dev\codex-there\config.toml"
+    );
+    assert_eq!(
+        config(&Environment::new()),
+        r"\\wsl.localhost\Ubuntu\home\dev\.codex\config.toml"
+    );
+    assert_eq!(
+        config_toml_path(&computer.machine, None),
+        r"D:\codex-here\config.toml"
+    );
+}
+
 #[test]
 fn lists_the_permission_modes() {
     each_case("codex-permissions", |case| {

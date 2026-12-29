@@ -364,3 +364,64 @@ impl TurnEndHost for AroundTurn {
         );
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use kangentic_activity_tracking::{SystemClock, Timers};
+    use kangentic_db_repositories::TaskRepository;
+    use kangentic_ipc_handlers::board::ProfilesOfBoardFiles;
+    use kangentic_run_guard::RunGuard;
+    use serde_json::json;
+    use tokio::runtime::Handle;
+    use tokio::task::LocalSet;
+
+    use super::*;
+    use crate::core::agent_parts::AgentParts;
+    use crate::core::desktop::PageNumbers;
+    use crate::core::no_agents::NoAgents;
+
+    /// A task whose plan is approved goes there. Without a column it stays.
+    #[tokio::test]
+    async fn an_approved_plan_goes_to_the_column_that_the_board_names() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let works = async {
+            let timers = Rc::new(Timers::new(Rc::new(SystemClock::default())));
+            let desk = Desk::new(&guard, Handle::current(), timers).unwrap();
+            let project = desk.first_project().unwrap().unwrap();
+            let (task, [planning, testing, to_do]) = {
+                let board = desk.databases.project(&project.id).unwrap();
+                let names = "UPDATE swimlanes SET plan_exit_target_id =
+                    (SELECT id FROM swimlanes WHERE name = 'Testing') WHERE name = 'Planning'";
+                assert_eq!(board.execute(names, []).unwrap(), 1);
+                let columns = SwimlaneRepository::new(&board, &SystemStamps);
+                let columns = columns.list().unwrap();
+                let ids = ["Planning", "Testing", "To Do"].map(|name| {
+                    let column = columns.iter().find(|column| column.name == name);
+                    column.unwrap().id.clone()
+                });
+                let input = json!({ "title": "A plan", "description": "", "swimlane_id": ids[0] });
+                let input = serde_json::from_value(input).unwrap();
+                let task = TaskRepository::new(&board, &SystemStamps).create(input);
+                (task.unwrap(), ids)
+            };
+
+            let shared = Shared::new(&desk, PageNumbers::default(), AgentParts::none(NoAgents));
+            let around = AroundTurn {
+                projects: shared.projects.clone(),
+                profiles: Rc::new(ProfilesOfBoardFiles(Rc::new(desk.board_files.clone()))),
+                progress: SpawnProgress::new(Rc::clone(&desk.timers), Rc::new(|_, _| {})),
+                failures: Rc::new(AutomationFailureNotices::new(Rc::clone(&desk.timers))),
+                window: shared.window.clone(),
+            };
+            let target = |from: &str| {
+                let path = Some(project.path.as_str());
+                let target = around.plan_exit_target(&project.id, path, &task, from);
+                target.unwrap()
+            };
+            assert_eq!(target(&planning), Some(testing));
+            assert_eq!(target(&to_do), None);
+        };
+        LocalSet::new().run_until(works).await;
+    }
+}

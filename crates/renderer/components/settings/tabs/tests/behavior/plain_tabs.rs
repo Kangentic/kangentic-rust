@@ -272,13 +272,8 @@ fn each_switch_saves_its_own_setting() {
                 .rev()
                 .fold(json!(!was), |value, key| json!({ key: value }));
             assert_eq!(page.asked()[0], saved(change), "{id}");
-            if let Some(shown) = page.find(&row) {
-                assert_eq!(
-                    shown.attribute("aria-checked") == Some("true"),
-                    !was,
-                    "{id}"
-                );
-            }
+            // A switch hides only the ones below it, so the one that was clicked is always still there.
+            assert_eq!(page.is_checked(&row), !was, "{id}");
         }
     }
 }

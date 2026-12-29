@@ -572,6 +572,47 @@ test('a common term stops at the highlight limit and says so', async () => {
   }
 });
 
+test('the count goes with an emptied field and with an emptied terminal', async () => {
+  const sessionId = `sess-find-stale-${RUN_ID}`;
+  const { browser, page } = await terminalWithOutput(sessionId, 'needle\r\n');
+  const noMatches = page.getByTestId('terminal-find-no-matches');
+  try {
+    await page.keyboard.press('ControlOrMeta+f');
+    await test.step('an emptied field shows neither a count nor that nothing was found', async () => {
+      await findInput(page).fill('needle');
+      await expect(findCount(page)).toHaveText('1 of 1');
+      await findInput(page).fill('');
+      await expect(findCount(page)).toHaveText('');
+      await expect(page.getByTestId('terminal-find-older')).toBeDisabled();
+      await expect(noMatches).toHaveCount(0);
+    });
+    await test.step('an emptied terminal shows that nothing is found any more', async () => {
+      await findInput(page).fill('needle');
+      await expect(findCount(page)).toHaveText('1 of 1');
+      await fireSessionData(page, sessionId, CLEAR_TERMINAL);
+      await expect(noMatches).toBeVisible();
+      await expect(findCount(page)).toHaveText('');
+    });
+  } finally {
+    await browser.close();
+  }
+});
+
+test('letters outside ASCII are found in either case, and counted', async () => {
+  const sessionId = `sess-find-letters-${RUN_ID}`;
+  const { browser, page } = await terminalWithOutput(sessionId, 'ÜBERSICHT übersicht 日本語 end\r\n');
+  try {
+    await page.keyboard.press('ControlOrMeta+f');
+    await findInput(page).fill('Übersicht');
+    await expect(findCount(page)).toHaveText(/ of 2$/);
+    await findInput(page).fill('日本語');
+    await expect(findCount(page)).toHaveText('1 of 1');
+    expect(await copySelectedMatch(page)).toBe('日本語');
+  } finally {
+    await browser.close();
+  }
+});
+
 test('the count catches up once a stream of output pauses', async () => {
   const sessionId = `sess-find-stream-${RUN_ID}`;
   const { browser, page } = await terminalWithOutput(sessionId, 'needle\r\n');

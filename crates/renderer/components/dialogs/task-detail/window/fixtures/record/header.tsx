@@ -143,6 +143,8 @@ const barScenes: Step[][] = [
   [show({ canShowChanges: true, projectPath: null }), ['wait', 0], show({ canShowChanges: true, projectPath: '' }), ['wait', 0], ['gone']],
   // Two shortcuts of one name.
   [show({ headerShortcuts: twins }), show({ headerShortcuts: twins, isSessionActive: true }), OPEN, show({ headerShortcuts: twins }), ['gone']],
+  // A name with quotes, and an icon that nobody has.
+  [show({ headerShortcuts: [{ label: `Say "it's <b>"`, icon: 'no-such-icon', command: `echo "it's"`, source: 'team' }] }), click(`shortcut-pill-say-"it's-<b>"`), OPEN, ['gone']],
 ];
 
 const [TARGETS] = [[lane('planning', 1, { name: 'Planning', color: '#3b82f6' }), lane('review', 3, { name: 'Review', color: '#f59e0b', icon: 'wrench' })]];
@@ -202,6 +204,10 @@ const menuScenes: Step[][] = [
   [show({ canShowChanges: true }, inWorktree(null)), ...known(state({ unpushedCommitCount: 2, aheadOfBaseCount: 2 })), OPEN, show({ canShowChanges: true, isArchived: true }, inWorktree(null)), ['gone']],
   [
     show({ canShowChanges: true }, withPr({ worktree_path: '/mock/wt' })), ...known(state({ pushRepository: 'friend/repo', pushTarget: 'their-fix', pullRequestAhead: true })), OPEN, click('kebab-git-pull-pull-request'), ['answer', 'git.pullPullRequest', { outcome: 'done' }], ['toasts'], CLOSED, ['gone'],
+  ],
+  // Its agent still runs, then it has stopped.
+  [
+    ['sessions', [running]], show({ canShowChanges: true }, withPr({ worktree_path: '/mock/wt' })), ...known(state({ pullRequestAhead: true })), OPEN, ['sessions', [paused]], ['gone'],
   ],
   [show({ canShowChanges: true, isArchived: true }), ...known(state()), OPEN, ['gone']],
 ];

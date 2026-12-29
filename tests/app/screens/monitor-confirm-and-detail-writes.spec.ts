@@ -196,6 +196,69 @@ test.describe('Agent Monitor row menu confirm branches', () => {
     }
   });
 
+  // Red: Cancel settles the question as Delete does, so the ticked box is saved
+  // and the task goes, or the next Delete runs without a question.
+  test('a ticked Don\'t ask again followed by Cancel keeps the task and asks again next time', async () => {
+    const taskId = 'task-mc-ask-cancel';
+    const { browser, page } = await launch({
+      tasks: [{ id: taskId, displayId: 70, title: 'Kept after the box was ticked', lane: 'Executing' }],
+    });
+    try {
+      await openMonitor(page);
+      await (await openRowMenu(page, taskId)).getByTestId('context-delete-task').click();
+      const dialog = byTestId(page, 'delete-task-dialog');
+      await expect(dialog).toBeVisible();
+      const dontAskAgain = dialog.getByRole('checkbox', { name: 'Don\'t ask again' });
+      await dontAskAgain.check();
+      await expect(dontAskAgain).toBeChecked();
+      await dialog.getByRole('button', { name: 'Cancel' }).click();
+      await expect(dialog).toHaveCount(0);
+
+      // The question comes again, with its box empty.
+      await (await openRowMenu(page, taskId)).getByTestId('context-delete-task').click();
+      await expect(dialog).toBeVisible();
+      await expect(dontAskAgain).not.toBeChecked();
+      expect(await persistedSkipDeleteConfirm(page)).toBe(false);
+      expect(await storedSkipDeleteConfirm(page)).toBe(false);
+      expect(await deleteCallCount(page, taskId)).toBe(0);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  // Red: the dialog answers Enter and lets the key go on to the focused button,
+  // which the browser then clicks as well.
+  test('Enter on the focused button of the Backlog dialog answers once', async () => {
+    const taskId = 'task-mc-backlog-enter';
+    const { browser, page } = await launch({
+      tasks: [{ id: taskId, displayId: 71, title: 'Sent once by Enter', lane: 'Executing', worktree: true }],
+    });
+    try {
+      await openMonitor(page);
+      await (await openRowMenu(page, taskId)).getByTestId('context-send-to-backlog').click();
+      const confirm = byTestId(page, 'send-to-backlog-dialog-confirm');
+      await confirm.focus();
+      await expect(confirm).toBeFocused();
+      await page.evaluate(() => {
+        window.addEventListener('keydown', (event) => {
+          (window as unknown as { __enterKey?: KeyboardEvent }).__enterKey = event;
+        }, { capture: true, once: true });
+      });
+      await page.keyboard.press('Enter');
+      await expect(byTestId(page, 'send-to-backlog-dialog')).toHaveCount(0);
+
+      // The dialog is gone after the first answer, so the count alone cannot show a second click.
+      const enter = await page.evaluate(() => {
+        const event = (window as unknown as { __enterKey?: KeyboardEvent }).__enterKey;
+        return { key: event?.key, stopped: event?.defaultPrevented };
+      });
+      expect(enter).toEqual({ key: 'Enter', stopped: true });
+      expect(await demoteCalls(page)).toEqual([{ taskId, projectId: PROJECT_ID }]);
+    } finally {
+      await browser.close();
+    }
+  });
+
   // Red: the resync runs only on the success path, ahead of the `.catch`. The
   // rejection skips it, so the card stays in To Do on the board although main
   // already moved it. Swapping `.finally` for a plain `.then` after the `.catch`

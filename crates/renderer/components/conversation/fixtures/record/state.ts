@@ -123,6 +123,8 @@ const scenes: Step[][] = [
   [['show', {}], ['answer', GET, running()], ['answer', ROUTE, route], ['wait', 2500], ['answer', GET, { unchanged: true, revision: 1 }], ['wait', 2500], ['wait', 2500], ['answer', GET, delta({ upserts: [[10, added]] })], ['answer', ROUTE, route],
     ['wait', 2500], ['answer', GET, delta({ revision: 3, baseRevision: 2, length: 11 })], ['wait', 2500], ['answer', GET, delta({ revision: 9, baseRevision: 8, length: 11 })], ['wait', 2500], ['fail', GET, 'gone'], ['wait', 2500], ['answer', GET, running({ revision: 9, entries: talk(12) })], ['answer', ROUTE, route],
     ['wait', 2500], ['answer', GET, whole({ revision: 9, entries: talk(12) })], ['wait', 9000]],
+  // The answer that says that the agent ended brings its last turns.
+  [['show', {}], ['answer', GET, running()], ['answer', ROUTE, route], ['wait', 2500], ['answer', GET, whole({ revision: 2, entries: talk(12) })], ['answer', ROUTE, route], ['wait', 9000]],
   // An agent that another part of the app knows to run, and an answer after it ended.
   [['show', { live: [] }], ['answer', GET, whole()], ['answer', ROUTE, route], ['wait', 9000], ['show', { live: ['t1'] }], ['wait', 2500], ['show', { live: [] }], ['answer', GET, running({ revision: 5 })], ['show', { live: ['t1', 't2'] }], ['wait', 2500], ['show', { live: [] }], ['fail', GET, 'late'], ['wait', 5000]],
   // Isolated columns, a saved copy and a queued session.

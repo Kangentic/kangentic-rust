@@ -33,7 +33,7 @@ const updateSteps: Step[] = [
   update({ title: long(199) + '\u{1F600}', description: long(9_999) + '\u{1F600}' }, { staged: [] }), update({ itemId: 5, title: 'x' }), update({ itemId: 0, title: 'x' }),
 ];
 const promoteSteps: Step[] = [
-  ['promote_backlog', {}], promote([]), promote(['nope']), promote(['nope', 'i4'], 'Nowhere'), promote(['i4'], 'Done'), promote(['nope', 'i4', 'i4', 'gone']), promote(['i1', 'i2'], ' executing '), promote(['i3']),
+  ['promote_backlog', {}], promote([]), promote(['nope']), promote(['nope', 'i4'], 'Nowhere'), promote(['i4'], 'Done'), promote(['nope', 'i4', 'i4', 'gone']), promote(['i1', 'i2'], ' executing '), promote(['i1', 'i2'], 'executing'), promote(['i3']),
 ];
 const hostFiles: World = { host: { listening: [], files: { '/home/dev/a.txt': 'host' } } };
 const onHost = [{ filePath: '/home/dev/a.txt' }, { filePath: '/home/dev/b.txt' }];

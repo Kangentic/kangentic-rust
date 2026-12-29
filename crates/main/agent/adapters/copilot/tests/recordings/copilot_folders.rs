@@ -9,8 +9,10 @@ use kangentic_agent_common::files::Files;
 use kangentic_agent_copilot::copilot::*;
 use kangentic_agent_copilot::{SpawnCommandOptions, TranscriptSource};
 use kangentic_agent_launch::conversation::{TranscriptPageRead, TranscriptPageReadRequest};
+use kangentic_shared_domain::conversation::build_results_by_use_id;
 use kangentic_shared_types::{
-    PermissionMode, TranscriptPageDirection, TranscriptPageUnavailableReason,
+    PermissionMode, TranscriptBlock, TranscriptEntry, TranscriptPageDirection,
+    TranscriptPageUnavailableReason,
 };
 use serde_json::{Value, json};
 
@@ -463,6 +465,60 @@ fn counts_the_tokens_and_the_tools_of_a_session() {
     assert_eq!(copilot_transcript_usage(machine, file), None);
     assert!(copilot_transcript_tool_counts(machine, file).is_none());
     assert_eq!(copilot_transcript_usage(machine, "/none"), None);
+}
+
+/// Pages that are joined again are the whole conversation, and a call finds its result on the next page.
+#[test]
+fn a_call_and_its_result_may_lie_on_two_pages() {
+    const CALL: &str = "00000000-0000-4000-8000-000000000010";
+    let computer = Computer::new(LINUX, FakeDisk::default());
+    let adapter = CopilotAdapter::new(computer.services());
+    let file = "/reported/events.jsonl";
+    computer.disk.put(file, SUCCESS);
+    let mut request = TranscriptPageReadRequest {
+        direction: TranscriptPageDirection::After,
+        cursor: Some("j:0".to_owned()),
+        position: None,
+        until_position: None,
+        // As much as the call and what comes before it.
+        max_bytes: 1_700,
+        source_token: None,
+        probe: false,
+    };
+    let mut pages: Vec<Vec<TranscriptEntry>> = Vec::new();
+    loop {
+        let read = adapter.read_transcript_page(ID, "C:/p", &request, None, Some(file));
+        let TranscriptPageRead::Page(page) = read else {
+            panic!("the conversation has no page {}", pages.len());
+        };
+        request.cursor = Some(page.end_cursor);
+        pages.push(page.entries);
+        if page.reached_end {
+            break;
+        }
+        assert!(pages.len() < 10, "the pages never end");
+    }
+    let has_call = |entry: &TranscriptEntry| {
+        let TranscriptEntry::Assistant { blocks, .. } = entry else {
+            return false;
+        };
+        let mut calls = blocks.iter().filter_map(|block| match block {
+            TranscriptBlock::ToolUse { id, .. } => Some(id.as_str()),
+            _ => None,
+        });
+        calls.any(|id| id == CALL)
+    };
+    let call_page = pages.iter().position(|page| page.iter().any(has_call));
+    let result_page = pages
+        .iter()
+        .position(|page| build_results_by_use_id(page).contains_key(CALL));
+    assert_eq!((call_page, result_page), (Some(0), Some(1)));
+
+    let joined = pages.concat();
+    let results = build_results_by_use_id(&joined);
+    assert_eq!(results[CALL].content, "Sanitized result content.");
+    let whole = adapter.parse_transcript(ID, "C:/p", None, Some(file));
+    assert_eq!(joined, whole.entries);
 }
 
 /// `the Copilot adapter's transcript` of the original's tests: which file each reader takes.

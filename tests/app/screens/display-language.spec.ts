@@ -166,6 +166,25 @@ test.describe('Settings > Language', () => {
     }
   });
 
+  test('a filter that no language has leaves the field and no row, and the next one lists again', async () => {
+    const { browser, page } = await launch({ shippedLocales: ['en', 'zh-CN', 'fr'] });
+    try {
+      await openLanguageTab(page);
+      const field = page.getByTestId('display-language');
+      const options = page.getByRole('option');
+      await field.fill('fr');
+      await expect(options).toHaveText(['Français (fr)']);
+      await field.fill('klingon');
+      await expect(options).toHaveCount(0);
+      await expect(field).toBeVisible();
+      await expect(field).toHaveValue('klingon');
+      await field.fill('zh');
+      await expect(options).toHaveText(['中文(简体) (zh-cn)']);
+    } finally {
+      await browser.close();
+    }
+  });
+
   test('filters on the parenthesised code, which only the option detail carries', async () => {
     // '(zh' is in no label ('English', 'Français', the Chinese names) and in no
     // option value ('zh-CN'), so only the detail clause of Combobox's filter
@@ -203,6 +222,27 @@ test.describe('Settings > Language', () => {
 
       await expect(dialog).toHaveCount(0);
       await expect(page.getByTestId('display-language')).toHaveValue('English');
+      expect(await restartRequests(page)).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('Escape on the restart question leaves the current language picked', async () => {
+    const { browser, page } = await launch({ shippedLocales: ['en', 'fr'] });
+    try {
+      await openLanguageTab(page);
+      await openPicker(page);
+      await page.getByTestId('display-language-option-fr').click();
+      const dialog = page.getByTestId('language-restart-confirm');
+      await expect(dialog).toBeVisible();
+      await expect(page.getByTestId('display-language')).toHaveValue('English');
+
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      await openPicker(page);
+      await expect(page.getByTestId('display-language-option-en')).toHaveAttribute('aria-selected', 'true');
+      await expect(page.getByTestId('display-language-option-fr')).toHaveAttribute('aria-selected', 'false');
       expect(await restartRequests(page)).toEqual([]);
     } finally {
       await browser.close();
@@ -376,6 +416,30 @@ test.describe('the first-launch language suggestion', () => {
       await expect.poll(() => answeredSuggestion(page)).toBe(true);
       const info = await page.evaluate(() => window.electronAPI.language.getInfo());
       expect(info.suggestion).toBeNull();
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('leaving with it still open records no answer', async () => {
+    const { browser, page } = await launch({ shippedLocales: ['en', 'zh-CN'], suggestion: 'zh-CN' });
+    try {
+      const toast = page.getByTestId('toast').filter({ hasText: '中文(简体)' });
+      await expect(toast).toHaveCount(1);
+      await flushFrames(page);
+      expect(await answeredSuggestion(page)).toBe(false);
+
+      // The mock forgets its settings with the page, so what the page saves on its way out is kept beside it.
+      await page.evaluate(() => {
+        const save = window.electronAPI.config.set;
+        window.electronAPI.config.set = (partial: Parameters<typeof save>[0]) => {
+          if ('hasAnsweredLanguageSuggestion' in partial) sessionStorage.setItem('answered-while-leaving', 'yes');
+          return save(partial);
+        };
+      });
+      await page.reload();
+      await expect(toast).toHaveCount(1);
+      expect(await page.evaluate(() => sessionStorage.getItem('answered-while-leaving'))).toBeNull();
     } finally {
       await browser.close();
     }

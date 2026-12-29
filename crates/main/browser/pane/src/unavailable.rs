@@ -70,7 +70,12 @@ mod tests {
             panes.create(&profile, setup).await.err(),
             Some(PaneError::Unavailable)
         );
+        assert_eq!(panes.browser_version(), None);
         assert_eq!(panes.saved_profiles(), Ok(Vec::new()));
+        // A task that is deleted deletes its jar, and that must not fail for want of a browser.
+        assert_eq!(panes.clear_profile(&profile).await, Ok(()));
+        assert_eq!(panes.delete_profile(&profile).await, Ok(()));
+        assert_eq!(panes.processes().await, Ok(Vec::new()));
         assert_eq!(panes.shut_down().await, Ok(()));
     }
 }

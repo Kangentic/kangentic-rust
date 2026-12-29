@@ -32,11 +32,14 @@
  *      more faithful than dispatching `terminal-panel-resize`, which for this
  *      dialog's `immediatePanelResize` config only fits/flushes and never
  *      reaches a scrollback reload at all.
+ *
+ * A third test looks at the "Starting agent" cover over a new agent: what the agent printed under it
+ * is dropped there, and stands in the terminal once the cover is gone.
  */
 import { test, expect } from '@playwright/test';
 import { chromium, type Browser, type Page } from '@playwright/test';
 import path from 'node:path';
-import { waitForViteReady, gotoVite } from './helpers';
+import { fireSessionData, waitForViteReady, gotoVite, TERMINAL_TEXT_LAUNCH_ARGS } from './helpers';
 
 // Each test launches its own page/goto, so the file can fan out across UI workers.
 test.describe.configure({ mode: 'parallel' });
@@ -112,9 +115,9 @@ function basePreConfigScript(fixture: SessionFixture): string {
   `;
 }
 
-async function launchWithState(extraScript: string): Promise<{ browser: Browser; page: Page }> {
+async function launchWithState(extraScript: string, args: string[] = []): Promise<{ browser: Browser; page: Page }> {
   await waitForViteReady(VITE_URL);
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({ headless: true, args });
   const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
   const page = await context.newPage();
 
@@ -317,6 +320,52 @@ test.describe('TerminalTab replay veil', () => {
 
       // (c, after) Still absent once the second reload has fully settled.
       await expect(veil).toHaveCount(0);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('what an agent prints under its "Starting agent" cover is in the terminal once the cover is gone', async () => {
+    const fixture: SessionFixture = {
+      projectId: 'proj-launch-cover',
+      taskId: 'task-launch-cover',
+      sessionId: 'sess-launch-cover',
+      taskTitle: 'Launch Cover Task',
+      laneIdPrefix: 'lane-launch-cover',
+    };
+    // The main process keeps what an agent prints, and answers with it. The page tells it how much it took.
+    const keptOutputScript = `
+      window.__keptOutput = '';
+      window.electronAPI.sessions.getScrollback = async function () { return window.__keptOutput; };
+      window.__takenBytes = 0;
+      window.electronAPI.sessions.ackData = function (sessionId, bytes) { window.__takenBytes += bytes; };
+    `;
+    const { browser, page } = await launchWithState(basePreConfigScript(fixture) + keptOutputScript, TERMINAL_TEXT_LAUNCH_ARGS);
+    try {
+      const dialog = await openTaskDialog(page, 'Code Review', fixture.taskTitle);
+      const cover = dialog.locator('[data-testid="launch-overlay"]');
+      const rows = dialog.locator('.xterm-rows');
+      await expect(cover).toBeVisible();
+      // The terminal stands ready under the cover, so only the lift can bring the text into it.
+      await expect(rows).toBeAttached();
+      await expect(dialog.locator('[data-testid="terminal-replay-veil"]')).toHaveCount(0);
+
+      const printed = 'printed under the cover';
+      await page.evaluate((text) => { (window as unknown as { __keptOutput: string }).__keptOutput = text; }, `${printed}\r\n`);
+      await fireSessionData(page, fixture.sessionId, `${printed}\r\n`);
+      await expect
+        .poll(() => page.evaluate(() => (window as unknown as { __takenBytes: number }).__takenBytes))
+        .toBeGreaterThanOrEqual(printed.length);
+      await expect(cover).toBeVisible();
+      await expect(rows).not.toContainText(printed);
+
+      await page.evaluate((id) => {
+        (window as unknown as { __mockFireFirstOutput: (sessionId: string) => void }).__mockFireFirstOutput(id);
+      }, fixture.sessionId);
+      await expect(cover).toHaveCount(0);
+      await expect(rows).toContainText(printed);
+      // Once, and not a second time from the live output.
+      expect((await rows.innerText()).split(printed).length - 1).toBe(1);
     } finally {
       await browser.close();
     }

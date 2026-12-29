@@ -54,6 +54,8 @@ declare global {
         | { type: 'command-terminal-state'; projectId: string; slot: string; state: { open?: boolean } & Record<string, unknown> }
       >;
       seedTaskUrl: (taskId: string, url: string) => void;
+      /** Seed a size an agent set, so that a pane mounted later finds it. */
+      seedViewportOverride: (webContentsId: number, override: unknown) => void;
       /** Seed a Command Terminal Browser layout, as main's command-terminal-browser-store holds it. */
       seedCommandTerminalState: (projectId: string, slot: string, state: { open?: boolean } & Record<string, unknown>) => void;
       /** Every saved Command Terminal Browser layout, keyed `<projectId>::<slot>`. */

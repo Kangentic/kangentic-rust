@@ -6,6 +6,7 @@ use kangentic_agent_launch::launch::SummarizeSlots;
 use kangentic_agent_launch::terminal_namer::*;
 use kangentic_shared_types::{Session, SessionEvent};
 use serde_json::{Value, json};
+use tokio::sync::Notify;
 
 use crate::finish;
 
@@ -172,6 +173,71 @@ fn keeps_the_title_when_no_name_comes() {
         host.title = title;
         assert_eq!(calls_for(host, &calls, &[prompt("find flags")]), NAMED[..2]);
     }
+}
+
+/// A host with any number of terminals. The answer to the prompt "first" comes after that to another one.
+#[derive(Default)]
+struct SlowFirst {
+    first_may_end: Notify,
+    labels: Arc<Mutex<Vec<(String, String)>>>,
+}
+
+impl TerminalNamerHost for SlowFirst {
+    type Agent = ();
+    type Failure = String;
+
+    fn session(&self, session_id: &str) -> Option<Session> {
+        Some(terminal(&json!({ "id": session_id })))
+    }
+
+    fn set_label(&self, session_id: &str, label: &str) {
+        let named = (session_id.to_owned(), label.to_owned());
+        self.labels.lock().unwrap().push(named);
+    }
+
+    async fn resolve_naming_agent(&self, _: Option<&str>) -> Result<Option<()>, String> {
+        Ok(Some(()))
+    }
+
+    fn rate_limit(&self) -> f64 {
+        60.0
+    }
+
+    fn now_ms(&self) -> i64 {
+        0
+    }
+
+    async fn run_naming_call(
+        &self,
+        _: &(),
+        prompt: &str,
+        _: Option<&str>,
+    ) -> Result<Option<String>, String> {
+        if prompt == "first" {
+            self.first_may_end.notified().await;
+        } else {
+            self.first_may_end.notify_one();
+        }
+        Ok(Some(format!("Name of {prompt}")))
+    }
+}
+
+#[test]
+fn each_terminal_gets_its_own_name_when_two_are_asked_for_at_once() {
+    let host = SlowFirst::default();
+    let labels = Arc::clone(&host.labels);
+    let namer = CommandTerminalNamer::new(host, Arc::default());
+    let first = namer.on_event("term-1", &prompt("first")).unwrap();
+    let second = namer.on_event("term-2", &prompt("second")).unwrap();
+    finish(async { tokio::join!(namer.name(first), namer.name(second)) });
+    let named = |id: &str, label: &str| (id.to_owned(), label.to_owned());
+    assert_eq!(
+        *labels.lock().unwrap(),
+        [
+            named("term-2", "Name of second"),
+            named("term-1", "Name of first")
+        ]
+    );
 }
 
 #[test]

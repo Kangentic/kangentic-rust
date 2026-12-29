@@ -318,6 +318,34 @@ test('Ctrl+Enter in a note sends the annotations and starts no row, where plain 
   await expect(page.locator('[data-testid="annotation-composer"]')).toHaveCount(0);
 });
 
+test('Ctrl+Enter pressed again while a Send is in flight sends nothing twice', async () => {
+  await openPane();
+  await selectElements([{ selector: '#save', name: 'Save' }]);
+  const note = page.locator('[data-testid="annotation-note-1"]');
+  await note.fill('Only once');
+  const sends = () => page.evaluate(() => window.__mockBrowser?.getCaptureCalls().length);
+
+  await page.evaluate(() => window.__mockBrowser?.holdCaptureUntilReleased());
+  try {
+    await note.press('Control+Enter');
+    await expect.poll(sends).toBe(1);
+    await expect(page.locator('[data-testid="browser-send"]')).toBeDisabled();
+    await note.press('Control+Enter');
+  } finally {
+    await page.evaluate(() => window.__mockBrowser?.releaseCapture());
+  }
+
+  await expect(page.locator('[data-testid="annotation-composer"]')).toHaveCount(0);
+
+  // The next one goes the same way, so it arrives after whatever the second press sent.
+  await selectElements([{ selector: '#next', name: 'Next' }]);
+  await note.fill('The next one');
+  await note.press('Control+Enter');
+  await expect(page.locator('[data-testid="annotation-composer"]')).toHaveCount(0);
+  const calls = await page.evaluate(() => window.__mockBrowser?.getCaptureCalls() ?? []) as Array<{ annotations: Array<{ note: string }> }>;
+  expect(calls.map((call) => call.annotations.map((annotation) => annotation.note))).toEqual([['Only once'], ['The next one']]);
+});
+
 test('an annotation added while a Send is in flight survives the Send', async () => {
   await openPane();
   await selectElements([{ selector: '#first', name: 'First' }]);

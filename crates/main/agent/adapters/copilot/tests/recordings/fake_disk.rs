@@ -17,6 +17,8 @@ struct FakeFile {
     bytes: Vec<u8>,
     changed_at_ms: i64,
     inode: u64,
+    /// Once open, only its first part can be read.
+    ends_early: bool,
 }
 
 #[derive(Debug)]
@@ -141,6 +143,7 @@ impl FakeDisk {
             bytes: bytes.as_ref().to_vec(),
             changed_at_ms,
             inode,
+            ends_early: false,
         };
         self.state.lock().unwrap().files.insert(key(path), file);
     }
@@ -177,7 +180,8 @@ impl FakeDisk {
         self.state.lock().unwrap().lists_backwards = true;
     }
 
-    /// Lets one kind of call about a path fail: `stat`, `read`, `list`, `write`, `rename` or `remove`.
+    /// Lets one kind of call about a path fail: `stat`, `read`, `list`, `write`, `rename` or `remove`. With `read on`
+    /// a file opens, and all after the first part of it fails.
     pub fn fail(&self, call: &'static str, path: &str, kind: ErrorKind) {
         self.fail_times(call, path, kind, None);
     }
@@ -237,6 +241,9 @@ impl OpenFile for FakeFile {
     }
 
     fn read_at(&self, position: u64, length: usize) -> io::Result<Vec<u8>> {
+        if self.ends_early && position > 0 {
+            return error(ErrorKind::Other);
+        }
         let start = usize::try_from(position).unwrap().min(self.bytes.len());
         let end = start.saturating_add(length).min(self.bytes.len());
         Ok(self.bytes[start..end].to_vec())
@@ -330,6 +337,7 @@ impl Files for FakeDisk {
             bytes: contents.to_vec(),
             changed_at_ms: RECORDED_AT_MS,
             inode: 1,
+            ends_early: false,
         };
         state.files.insert(path, file);
         Ok(())
@@ -440,8 +448,10 @@ impl FileTimes for FakeDisk {
 
 impl Disk for FakeDisk {
     fn open(&self, path: &str) -> io::Result<Box<dyn OpenFile>> {
+        let ends_early = self.call("read on", path).is_err();
         let state = self.call("read", path)?;
-        Ok(Box::new(state.file(path)?.clone()))
+        let file = state.file(path)?.clone();
+        Ok(Box::new(FakeFile { ends_early, ..file }))
     }
 
     fn entries_in(&self, folder: &str) -> io::Result<Vec<(String, EntryKind)>> {

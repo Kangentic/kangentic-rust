@@ -579,6 +579,26 @@ test.describe('Column automations', () => {
     await expect(header).not.toHaveAccessibleDescription(/run here|runs here/);
   });
 
+  test('the header tip counts a row that an agent added', async () => {
+    await refreshAutomationStore('Merge');
+    const header = page.locator('[data-swimlane-name="Merge"] [data-testid="swimlane-header"]');
+    await expect(header).not.toHaveAccessibleDescription(/run here|runs here/);
+
+    await seedColumn('Merge', [
+      { name: 'From an agent', type: 'run_script', trigger: 'enter', config: { script: 'echo 1' } },
+    ]);
+    await page.evaluate(async () => {
+      const lane = (await window.electronAPI.swimlanes.list()).find((swimlane) => swimlane.name === 'Merge');
+      const target = window as unknown as {
+        __mockFireSwimlaneUpdatedByAgent: (id: string, name: string, projectId: string | null) => void;
+        __zustandStores: { project: { getState: () => { currentProject: { id: string } | null } } };
+      };
+      const projectId = target.__zustandStores.project.getState().currentProject?.id ?? null;
+      target.__mockFireSwimlaneUpdatedByAgent(lane?.id ?? '', 'Merge', projectId);
+    });
+    await expect(header).toHaveAccessibleDescription(/1 automation runs here: 1 on enter/);
+  });
+
   // 9 ─ A copy is independent ────────────────────────────────────────────────
 
   test('copying a row from another column leaves the original alone', async () => {
@@ -607,6 +627,66 @@ test.describe('Column automations', () => {
     const original = await readColumnRows('Code Review');
     expect(original.map((entry) => entry.name)).toEqual(['Shared step']);
     expect(original[0].config.script).toBe('echo shared');
+  });
+
+  test('the picker copies one row twice under two names, and offers no copies on a board without rows', async () => {
+    const openPicker = () => dialog().locator('[data-testid="column-automation-add"][data-trigger="enter"]').click();
+    const picker = page.locator('[data-testid="column-automation-picker"]');
+
+    await test.step('no other rows: the types alone', async () => {
+      await openColumn('Executing');
+      await openPicker();
+      await expect(picker.locator('[data-testid="column-automation-picker-type"]').first()).toBeVisible();
+      await expect(picker.getByText('New automation')).toBeVisible();
+      await expect(picker.getByText('Copy existing')).toHaveCount(0);
+      await picker.locator('[data-testid="column-automation-picker-filter"]').press('Escape');
+      await expect(picker).toHaveCount(0);
+      await cancelManager();
+    });
+
+    await test.step('the same row twice: two names', async () => {
+      await seedColumn('Code Review', [
+        { name: 'Shared step', type: 'run_script', trigger: 'enter', config: { script: 'echo shared' } },
+      ]);
+      await openColumn('Executing');
+      const rows = dialog().locator('[data-testid="column-automation-row"]');
+      for (const count of [1, 2]) {
+        await openPicker();
+        await picker.locator('[data-testid="column-automation-picker-copy"][data-name="Shared step"]').click();
+        await expect(rows).toHaveCount(count);
+      }
+      await expect(row('Shared step')).toHaveCount(1);
+      await saveManager();
+      const names = (await readColumnRows('Executing')).map((entry) => entry.name);
+      expect(names[0]).toBe('Shared step');
+      expect(new Set(names).size).toBe(2);
+    });
+  });
+
+  test('a column whose agent reports no turn end offers nothing to add at a turn end', async () => {
+    const setTurnEnd = (overrides: Record<string, unknown>) => page.evaluate(async (next) => {
+      const target = window as unknown as {
+        __mockAgentListOverrides?: Record<string, unknown>;
+        __zustandStores: { config: { getState: () => { loadAgentList: () => Promise<void> } } };
+      };
+      target.__mockAgentListOverrides = next;
+      await target.__zustandStores.config.getState().loadAgentList();
+    }, overrides);
+    const add = (trigger: string) => dialog().locator(`[data-testid="column-automation-add"][data-trigger="${trigger}"]`);
+
+    await openColumn('Executing');
+    await expect(add('turn_end')).toBeVisible();
+    await cancelManager();
+    try {
+      await setTurnEnd({ claude: { reportsTurnEnd: false } });
+      await openColumn('Executing');
+      await expect(add('enter')).toBeVisible();
+      await expect(dialog().locator('[data-testid="column-automation-group"][data-trigger="turn_end"] [data-testid="column-automation-group-blocked"]')).toBeVisible();
+      await expect(add('turn_end')).toHaveCount(0);
+      await cancelManager();
+    } finally {
+      await setTurnEnd({});
+    }
   });
 
   test('a copy row carries the same marks as the row in its own column', async () => {
@@ -1386,6 +1466,23 @@ test.describe('The built-in Send first message row', () => {
     // The row itself no longer opens the editor.
     await builtIn().locator('[data-testid="column-first-message-sentence"]').click();
     await expect(firstMessageDialog()).toHaveCount(0);
+  });
+
+  test('Reset and Save leave no message of its own on the column', async () => {
+    await openColumn('Executing');
+    await builtIn().locator('[data-testid="column-first-message-edit"]').click();
+    await firstMessageDialog().locator('[data-testid="first-message-message"]').click();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('/opsx-apply ');
+    await firstMessageDialog().locator('[data-testid="first-message-done"]').click();
+    await saveManager();
+    await expect.poll(() => readLane('Executing')).toEqual({ first_message_enabled: true, first_message: '/opsx-apply ' });
+
+    await openColumn('Executing');
+    await builtIn().locator('[data-testid="column-first-message-reset"]').click();
+    await saveManager();
+    // Not the default's text, which would then stay when a later version changes the default.
+    await expect.poll(() => readLane('Executing')).toEqual({ first_message_enabled: true, first_message: null });
   });
 
   test('rewords in its own dialog, resets from its row, and saves on the column', async () => {

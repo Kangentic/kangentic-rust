@@ -1,6 +1,7 @@
 //! What a transaction tells its watchers: the after-commit cases of
 //! `tests/unit/transaction-helper.test.ts`, and the same for the lock observer and the timer. The watchers are
-//! set for the whole process, so these tests are a program of their own and take turns.
+//! set for the whole process, so these tests are a program of their own and take turns. One test of the opening is
+//! here too, because it asks the timer whether the open waited.
 #![expect(
     clippy::unwrap_used,
     reason = "a helper of a test fails it by panicking"
@@ -10,9 +11,10 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use kangentic_database::{
-    TransactionSpan, set_after_commit_hook, set_transaction_timer, set_write_hold_observer,
-    write_transaction,
+    DatabaseError, OpenFailure, OpenStage, SystemStamps, TransactionSpan, open_project,
+    set_after_commit_hook, set_transaction_timer, set_write_hold_observer, write_transaction,
 };
+use kangentic_run_guard::RunGuard;
 use rusqlite::Connection;
 
 static TURN: Mutex<()> = Mutex::new(());
@@ -151,6 +153,59 @@ fn a_wait_for_the_lock_is_not_a_hold() {
         watching.told(&["db:lock-wait"]),
         ["db:lock-wait", "db:transaction"]
     );
+}
+
+/// Opens a project whose tables another program changes meanwhile, and holds the lock for `hold`. `None` when the
+/// open came so late that it did not wait for the lock.
+fn opened_during(
+    watching: &Watching,
+    change: &str,
+    hold: Duration,
+) -> Option<Result<(), OpenFailure>> {
+    let folder = tempfile::tempdir().unwrap();
+    let guard = RunGuard::new(folder.path()).unwrap();
+    let open = || open_project(&guard, "board", None, &SystemStamps).map(drop);
+    open().unwrap();
+    let other = Connection::open(folder.path().join("projects").join("board.db")).unwrap();
+    other
+        .execute_batch("DROP INDEX idx_sessions_status; BEGIN IMMEDIATE")
+        .unwrap();
+    other.execute_batch(change).unwrap();
+    watching.told(&[]);
+    let opened = std::thread::scope(|scope| {
+        let opener = scope.spawn(open);
+        std::thread::sleep(hold);
+        other.execute_batch("COMMIT").unwrap();
+        opener.join().unwrap()
+    });
+    let told = std::mem::take(&mut *watching.told.lock().unwrap());
+    let waited = |(name, took): &Told| name == "db:lock-wait" && *took >= LONG;
+    told.iter().any(waited).then_some(opened)
+}
+
+/// Another program can change the tables after they were compared. The open waits for its lock, and then has to
+/// compare them again. An open that waited had compared them before the change was there.
+#[test]
+fn tables_that_change_while_the_file_is_opened_are_compared_again() {
+    let watching = Watching::new();
+    watching.time();
+    for (change, opens) in [
+        ("CREATE INDEX idx_sessions_status ON sessions(status)", true),
+        ("DROP TABLE task_issue_links", false),
+    ] {
+        // A busy computer opens late, so the lock is held longer until the open waits for it.
+        let opened = [100, 400, 1_600, 3_200]
+            .into_iter()
+            .find_map(|hold| opened_during(&watching, change, Duration::from_millis(hold)));
+        match opened.expect("an open that waited for the lock") {
+            Ok(()) => assert!(opens, "{change}"),
+            Err(failed) => {
+                assert!(!opens, "{change}: {failed}");
+                assert!(matches!(failed.error, DatabaseError::OtherTables { .. }));
+                assert_eq!(failed.stage, OpenStage::Migrate);
+            }
+        }
+    }
 }
 
 /// The search worker's hook writes too, so none may run while a lock on the watchers is held.

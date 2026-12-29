@@ -695,3 +695,28 @@ async fn asks_the_host_of_a_project_that_is_on_one() {
         assert!(agent.looked_for.lock().unwrap().is_empty());
     }
 }
+
+struct SilentHost;
+
+#[async_trait]
+impl HostPrograms for SilentHost {
+    async fn has(&self, _program: &str) -> Result<bool, ArtifactError> {
+        Err(ArtifactError::Refused(
+            "The host did not answer.".to_owned(),
+        ))
+    }
+}
+
+/// `A host that could not answer is a no, and the Design agent stays unset.`
+#[tokio::test]
+async fn a_host_that_does_not_answer_has_no_agent() {
+    let agents = FakeAgents::default();
+    let there = agents.add("there", publisher(found(true), Some("there-cli")));
+    let settings = FakeSettings::new(None);
+    let projects = FakeProjects::default();
+    choose_first_design_agent(&projects, &*settings, &agents, Some(&SilentHost))
+        .await
+        .unwrap();
+    assert!(settings.saved.lock().unwrap().is_empty());
+    assert!(there.looked_for.lock().unwrap().is_empty());
+}

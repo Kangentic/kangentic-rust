@@ -171,6 +171,8 @@ export const logic = (drawn: (element: ReactElement) => string) => ({
       // The open project first, then the larger ones, and two as large in the order they were chosen.
       parts({ scope: ['p2', 'p3', 'gone', 'p1'], scopeSnapshots: { p1: OPEN, p2: snapshot('p2', projection('b', 5, 3), { stale: true }), p3: snapshot('p3', projection('c', 9, 2), { building: true }), gone: snapshot('gone', projection('d', 5, 1), { semanticAvailable: false }) } }),
       parts({ openProjectId: null, scope: ['p2', 'p1', 'p3'], scopeSnapshots: { p1: OPEN, p2: snapshot('p2', projection('b', 4, 3)), p3: null } }),
+      // Taken out of the scope while its map was built. The map that came all the same is no island.
+      parts({ scope: ['p1', 'p2'], scopeSnapshots: { p1: OPEN, p2: snapshot('p2', projection('b', 5, 3)), p3: snapshot('p3', projection('c', 9, 2)) } }),
     ],
   },
   'open-settings': {

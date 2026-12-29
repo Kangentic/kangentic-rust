@@ -148,6 +148,41 @@ test('dragging a worktree-backed card warms the remote fetch for its worktree, a
   await expect.poll(() => readPrefetchCalls(), { timeout: 2000 }).toEqual([worktreePath]);
 });
 
+test('the card follows the pointer while the remotes are still being fetched', async () => {
+  const worktreeTaskId = await getTaskIdByTitle(WORKTREE_TASK);
+  await page.evaluate(() => {
+    const held = window as unknown as { __prefetch: typeof window.electronAPI.git.prefetchRemotes; __prefetchAsked: number };
+    held.__prefetch = window.electronAPI.git.prefetchRemotes;
+    held.__prefetchAsked = 0;
+    window.electronAPI.git.prefetchRemotes = () => {
+      held.__prefetchAsked += 1;
+      return new Promise(() => {});
+    };
+  });
+  try {
+    const box = await page.locator(`[data-task-id="${worktreeTaskId}"]`).boundingBox();
+    if (!box) throw new Error('The card has no place');
+    const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(start.x + 12, start.y, { steps: 3 });
+    const overlay = page.locator('.drag-overlay').filter({ hasText: WORKTREE_TASK });
+    await expect(overlay).toBeVisible({ timeout: 2000 });
+    expect(await page.evaluate(() => (window as unknown as { __prefetchAsked: number }).__prefetchAsked)).toBe(1);
+
+    const before = await overlay.boundingBox();
+    await page.mouse.move(start.x + 132, start.y + 60, { steps: 6 });
+    await expect.poll(async () => ((await overlay.boundingBox())?.x ?? 0) - (before?.x ?? 0)).toBeGreaterThan(90);
+    await page.mouse.move(start.x, start.y, { steps: 6 });
+    await page.mouse.up();
+    await expect(page.locator('.drag-overlay')).toHaveCount(0, { timeout: 3000 });
+  } finally {
+    await page.evaluate(() => {
+      window.electronAPI.git.prefetchRemotes = (window as unknown as { __prefetch: typeof window.electronAPI.git.prefetchRemotes }).__prefetch;
+    });
+  }
+});
+
 test('a rejecting prefetchRemotes does not break the drag: the drop still lands and nothing surfaces', async () => {
   // handleDragStart calls prefetchRemotes fire-and-forget with `.catch(() => {})`
   // because the comment there says the call "cannot fail the drag". Force the
@@ -182,6 +217,8 @@ test('a rejecting prefetchRemotes does not break the drag: the drop still lands 
   // No unhandled rejection or uncaught exception surfaced from the fire-and-
   // forget prefetch call.
   expect(getPageErrors()).toEqual([]);
+  // Nor does the user hear of it, as with a remote that asks for a password.
+  await expect(page.getByTestId('toast')).toHaveCount(0);
 
   await page.evaluate(() => {
     delete (window as unknown as { __mockPrefetchRemotesShouldReject?: boolean }).__mockPrefetchRemotesShouldReject;

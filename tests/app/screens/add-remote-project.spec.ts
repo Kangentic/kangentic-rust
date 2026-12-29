@@ -202,6 +202,72 @@ test('marks a remote project with its host, and warns above the board only while
   await expect(strip).toHaveCount(0);
 });
 
+test('Reconnect is off while it tries, so the host is asked once', async () => {
+  await addHost('Build server');
+  await addRemoteProject(`reconnect-${Date.now()}`);
+  await page.evaluate(async () => {
+    const held = window as unknown as {
+      __mockSshHosts?: unknown; __mockFireSshHostsChanged: () => void; __reconnect: typeof window.electronAPI.ssh.reconnectHost;
+      __reconnectAsked: number; __answerReconnect: () => void;
+    };
+    held.__reconnect = window.electronAPI.ssh.reconnectHost;
+    held.__reconnectAsked = 0;
+    window.electronAPI.ssh.reconnectHost = async (...asked) => {
+      held.__reconnectAsked += 1;
+      await new Promise<void>((resolve) => { held.__answerReconnect = resolve; });
+      return held.__reconnect(...asked);
+    };
+    const hosts = await window.electronAPI.ssh.listHosts();
+    held.__mockSshHosts = hosts.map((status) => ({ ...status, state: 'unreachable' }));
+    held.__mockFireSshHostsChanged();
+  });
+  try {
+    const strip = page.locator('[data-testid="host-degraded-strip"]');
+    const reconnect = strip.locator('[data-testid="host-degraded-reconnect"]');
+    await expect(reconnect).toBeEnabled();
+    await reconnect.click();
+    await expect(reconnect).toBeDisabled();
+    await reconnect.click({ force: true });
+
+    // The host stays away, so the button is there again once the answer is in.
+    await page.evaluate(() => (window as unknown as { __answerReconnect: () => void }).__answerReconnect());
+    await expect(reconnect).toBeEnabled();
+    expect(await page.evaluate(() => (window as unknown as { __reconnectAsked: number }).__reconnectAsked)).toBe(1);
+  } finally {
+    await page.evaluate(() => {
+      const held = window as unknown as { __mockSshHosts?: unknown; __reconnect: typeof window.electronAPI.ssh.reconnectHost };
+      window.electronAPI.ssh.reconnectHost = held.__reconnect;
+      delete held.__mockSshHosts;
+    });
+  }
+});
+
+test('a press on the host mark still opens the project when the host drops before the release', async () => {
+  await addHost('Build server');
+  const pressed = await addRemoteProject(`pressed-${Date.now()}`);
+  const current = await addRemoteProject(`current-${Date.now()}`);
+  await expect(current).toHaveAttribute('data-active', 'true');
+  const chip = pressed.locator('[data-testid="project-host-chip"]');
+  await expect(chip).toHaveAttribute('data-host-state', 'connected');
+  try {
+    await chip.hover();
+    await page.mouse.down();
+    await page.evaluate(async () => {
+      const hosts = await window.electronAPI.ssh.listHosts();
+      (window as unknown as Record<string, unknown>).__mockSshHosts = hosts.map((status) => ({ ...status, state: 'unreachable' }));
+      (window as unknown as { __mockFireSshHostsChanged: () => void }).__mockFireSshHostsChanged();
+    });
+    // The icon under the pointer is another one before the button comes up.
+    await expect(chip).toHaveAttribute('data-host-state', 'unreachable');
+    await page.mouse.up();
+    await expect(pressed).toHaveAttribute('data-active', 'true');
+  } finally {
+    await page.evaluate(() => {
+      delete (window as unknown as Record<string, unknown>).__mockSshHosts;
+    });
+  }
+});
+
 test('removing the host in Settings takes its projects out of the sidebar', async () => {
   await addHost('Build server');
   const projectName = `gone-${Date.now()}`;
@@ -599,6 +665,43 @@ test.describe('the Directory field', () => {
 
     await expect(field).toHaveValue('~/notes');
   });
+});
+
+test('Cancel while the host still checks the folder adds no project', async () => {
+  await addHost('Build server');
+  await page.evaluate(() => {
+    const held = window as unknown as { __probe: typeof window.electronAPI.ssh.probeRemoteFolder; __answerProbe?: () => void };
+    held.__probe = window.electronAPI.ssh.probeRemoteFolder;
+    window.electronAPI.ssh.probeRemoteFolder = async (...asked) => {
+      await new Promise<void>((resolve) => { held.__answerProbe = resolve; });
+      return held.__probe(...asked);
+    };
+  });
+  try {
+    await clickAddProject(page);
+    await page.locator('[data-testid="add-project-host"]').click();
+    const form = page.locator('[data-testid="add-remote-project"]');
+    const folder = `/srv/cancelled-${Date.now()}`;
+    await form.locator('[data-testid="add-remote-project-folder"]').fill(folder);
+    await form.locator('[data-testid="add-remote-project-submit"]').click();
+    const isAsked = () => page.evaluate(() => Boolean((window as unknown as { __answerProbe?: () => void }).__answerProbe));
+    await expect.poll(isAsked).toBe(true);
+
+    await form.locator('[data-testid="add-remote-project-cancel"]').click();
+    await expect(form).toHaveCount(0);
+    // The answer comes, and the page draws twice with it.
+    await page.evaluate(async () => {
+      (window as unknown as { __answerProbe: () => void }).__answerProbe();
+      for (let frame = 0; frame < 2; frame += 1) await new Promise((resolve) => requestAnimationFrame(resolve));
+    });
+
+    expect(await projectPaths()).not.toContain(folder);
+  } finally {
+    await page.evaluate(() => {
+      window.electronAPI.ssh.probeRemoteFolder =
+        (window as unknown as { __probe: typeof window.electronAPI.ssh.probeRemoteFolder }).__probe;
+    });
+  }
 });
 
 test('shows a host that cannot be reached as its own reason, never as a missing folder', async () => {

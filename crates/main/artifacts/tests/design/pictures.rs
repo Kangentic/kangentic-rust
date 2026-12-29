@@ -432,6 +432,22 @@ async fn a_thread_that_takes_too_long_is_told_to_stop() {
     answer.send(Ok(picture(1))).unwrap();
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn a_picture_that_hangs_holds_up_no_later_one() {
+    let (threads, jobs) = threads(Duration::from_millis(20), LONG);
+    let given_up = threads.decode(vec![1]).await;
+    assert_eq!(given_up, Err(PictureThreadError::Timeout));
+    let (_, _, hanging) = jobs.recv_timeout(LONG).unwrap();
+    // The first thread still runs. The next one has its turn, and gives up as well.
+    let next = tokio::time::timeout(LONG, threads.decode(vec![2])).await;
+    assert_eq!(next, Ok(Err(PictureThreadError::Timeout)));
+    let (job, _, answer) = jobs.recv_timeout(LONG).unwrap();
+    assert_eq!(job.bytes, [2]);
+    for answer in [hanging, answer] {
+        answer.send(Ok(picture(1))).unwrap();
+    }
+}
+
 #[tokio::test]
 async fn the_real_work_makes_a_png_of_a_bitmap() {
     let decoder = Arc::new(FakeDecoder);

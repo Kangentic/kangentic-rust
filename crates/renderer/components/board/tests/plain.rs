@@ -31,6 +31,7 @@ use kangentic_ui_board::toolbar_collapse::{
     ToolbarCollapseClasses, choose_collapse_step, collapse_step_attributes,
 };
 use kangentic_ui_board::workflow_links_geometry::{link_paths, link_ports};
+use kangentic_ui_common::pr_link::pr_host_mark_id;
 use kangentic_ui_common::toolbar_search_filter::ToolbarControlCollapse;
 use kangentic_ui_hooks::datetime::LocalTime;
 use serde::Deserialize;
@@ -183,6 +184,13 @@ fn a_title_has_its_mark() {
             "stalled": is_stall_flagged(&state, is_on),
             "card": shown,
         }));
+    }
+}
+
+#[test]
+fn a_pull_request_has_the_mark_of_its_own_host() {
+    for case in load(env!("CARGO_MANIFEST_DIR"), "pr-host-mark") {
+        case.assert_returns(&pr_host_mark_id(&case.argument::<String>(0)));
     }
 }
 

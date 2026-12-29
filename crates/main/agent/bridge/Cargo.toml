@@ -58,6 +58,9 @@ tokio.workspace = true
 
 [dev-dependencies]
 jiff.workspace = true
+# The network of an adapter, for a computer in a test.
+kangentic-boards-shared.workspace = true
 kangentic-library-features = { workspace = true, features = ["tests"] }
+rusqlite.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true

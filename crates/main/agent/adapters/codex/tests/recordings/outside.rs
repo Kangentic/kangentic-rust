@@ -65,7 +65,7 @@ impl Runs {
     }
 }
 
-/// For [`failed`]: a run that does not end.
+/// For [`failed`] and [`host_hangs`]: a run that does not end.
 pub const HANGS: &str = "hangs";
 
 /// Runs of programs that `answer` answers, from the program and its arguments.
@@ -300,6 +300,14 @@ impl Host {
     }
 }
 
+/// A command of a host that never answers.
+pub fn host_hangs() -> NodeError {
+    NodeError {
+        message: HANGS.to_owned(),
+        code: None,
+    }
+}
+
 /// A host that cannot be reached.
 pub fn host_gone() -> NodeError {
     NodeError {
@@ -345,6 +353,9 @@ impl SshPlaceFiles for Host {
     fn run_command(&self, request: HostCommandRequest) -> HostAnswer<'_, HostCommandResult> {
         let answer = (self.reply)(&request);
         self.asked.lock().unwrap().push(request);
+        if matches!(&answer, Err(error) if error.message == HANGS) {
+            return std::future::pending().boxed();
+        }
         std::future::ready(answer).boxed()
     }
 

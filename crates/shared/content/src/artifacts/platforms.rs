@@ -1412,6 +1412,36 @@ mod tests {
         }
     }
 
+    /// Eight times the text takes about eight times as long, and 64 times when a part of the scan reads all of
+    /// it again for each link. The best of three runs counts, because the computer has other work too.
+    #[test]
+    fn eight_times_the_hostile_markdown_takes_about_eight_times_as_long() {
+        let figma = "https://www.figma.com/design/AbC123xyz/My-File";
+        let took = |text: &str| {
+            let started = std::time::Instant::now();
+            assert_eq!(find_named_artifact_links(text, false).len(), 1);
+            started.elapsed()
+        };
+        for (repeated, end) in [
+            ("```\n", format!("[x]({figma})")),
+            ("`a\n\n", format!("[x]({figma})")),
+            ("``a` ", format!("[x]({figma})")),
+            ("[a](", figma.to_owned()),
+            ("[a]: ", format!("{figma} [a]")),
+            ("[a [b] ", format!("]({figma})")),
+            ("> ", format!("[1]: {figma}\n[x][1]")),
+        ] {
+            let text = |count: usize| format!("{}{end}", repeated.repeat(count));
+            let (short, long) = (text(5_000), text(40_000));
+            let short = (0..3).map(|_| took(&short)).min().unwrap();
+            let is_linear = (0..3).any(|_| took(&long) < short * 24);
+            assert!(
+                is_linear,
+                "{repeated:?} eight times as often: {short:?} before"
+            );
+        }
+    }
+
     #[test]
     fn knows_a_private_host() {
         for case in load(CRATE, "is-private-host") {

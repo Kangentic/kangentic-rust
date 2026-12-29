@@ -44,6 +44,8 @@
     {"input":["\u001b]7501;state=blocked:app=codex:id=startup/trust\u001b\\\u001b]7501;state=blocked:app=codex:id=startup/hooks\u001b\\\u001b]7501;state=clear:id=startup/trust\u001b\\"],"output":{"dialog":"hooks_review","screen":"hooks_review","setup":null,"missing":false,"notice":null}},
     {"input":["\u001b]7501;state=blocked:app=codex:id=startup/trust\u001b\\\u001b]7501;state=clear:id=startup/trust\u001b\\"],"output":{"dialog":null,"screen":null,"setup":null,"missing":false,"notice":null}},
     {"input":["\u001b]7501;state=blocked:app=codex:id=startup/other\u001b\\"],"output":{"dialog":null,"screen":null,"setup":null,"missing":false,"notice":null}},
-    {"input":["\u001b]7501;state=idle\u001b\\\u001b]7501;id=startup/trust\u001b\\"],"output":{"dialog":null,"screen":null,"setup":null,"missing":false,"notice":null}}
+    {"input":["\u001b]7501;state=idle\u001b\\\u001b]7501;id=startup/trust\u001b\\"],"output":{"dialog":null,"screen":null,"setup":null,"missing":false,"notice":null}},
+    {"input":["PS C:\\repo> codex login status\r\nNot logged in\r\nPS C:\\repo> "],"output":{"dialog":null,"screen":null,"setup":null,"missing":false,"notice":null}},
+    {"input":["\u001b[?1049h\u001b[2;3HNot logged in"],"output":{"dialog":null,"screen":null,"setup":null,"missing":false,"notice":null}}
   ]
 }

@@ -60,6 +60,9 @@ const loadOn = (platform: 'win32' | 'darwin' | 'linux') => ({
     [text({ ...marks, terminal: { fontSize: 20 }, agent: {}, sidebar: null })],
     [text({ ...marks, boardPrompts: { actions: [] }, theme: 'forest' })],
     [text({ ...marks, theme: 'forest', agent: { cliPaths: { claude: 'a' } }, hotkeyOverrides: { one: 'Ctrl+1' } })],
+    [text({ ...marks, agent: { autoResumeSessionsOnRestart: false }, stopLeftoverProcesses: false })],
+    // A Design agent that was cleared stays cleared at the next start.
+    [text({ ...marks, artifacts: { designAgent: { agent: null, model: null, effort: null } } })],
   ],
 });
 
@@ -134,6 +137,9 @@ export default {
       [removable, [{ hotkeyOverrides: { two: 'Ctrl+2' } }, { hotkeyOverrides: {} }]],
       [removable, [{ agent: { executionServers: { later: { url: 'http://127.0.0.1:2' } } } }, { agent: { executionServers: {} } }]],
       [removable, [{ monitorWorkspace: { windows: [{ id: 'b' }], tileTree: { type: 'leaf', windowId: 'b' } } }, { workspaceByProject: { one: { windows: [{ id: 'b' }], tileTree: { type: 'leaf', windowId: 'b' } } } }] as never],
+      // Two keys that nothing reads any more.
+      [text({ ...marks, boardLayout: 'vertical', terminal: { showPreview: true } }), [{ theme: 'ember' }]],
+      [small, [{ stopLeftoverProcesses: false }, { agent: { autoResumeSessionsOnRestart: false } }]],
     ],
   },
 
@@ -172,6 +178,7 @@ export default {
       [{ git: {}, agent: {} }],
       [{ git: { stopScript: 'x', initScript: null }, agent: { permissionMode: 'plan', idleTimeoutMinutes: 1 }, sidebar: { width: 1 } }],
       [{ themeDark: 'a', themeLight: 'b', themeFollowsSystem: false, theme: 'c', git: { prBypassCountsAsReady: true, worktreesEnabled: false } }],
+      [{ theme: 'ember', browser: { defaultUrl: 'http://127.0.0.1:3000' }, importSources: [{ id: 'one', source: 'trello' }], agent: { permissionMode: 'plan', execution: { opencode: { workingDirectory: '/home/dev/app' } } } }],
     ],
   },
 

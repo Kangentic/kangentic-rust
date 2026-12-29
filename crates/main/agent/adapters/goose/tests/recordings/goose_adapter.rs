@@ -267,7 +267,39 @@ fn quotes_a_relay_with_a_space_for_gooses_own_splitter() {
     assert!(command(spaced, "bash").contains(flag));
     let apostrophe = "/opt/dev's apps/hook";
     assert!(!command(apostrophe, "powershell").contains("--with-extension"));
-    assert!(command(apostrophe, "bash").contains("--with-extension"));
+    let flag = r#"--with-extension 'kangentic:"/opt/dev'\''s apps/hook" mcp-relay-bridge'"#;
+    let command = command(apostrophe, "bash");
+    assert!(command.contains(flag), "{command}");
+}
+
+/// Goose ends a launch that brings a name its session has, so the relay the session saved is not passed again.
+#[test]
+fn a_resume_leaves_the_relay_its_session_saved_alone() {
+    let bench = Bench::new(Platform::Linux, variables([("GOOSE_PATH_ROOT", "/goose")]));
+    bench.disk.put("/goose/data/sessions/sessions.db", "");
+    let extension = json!({
+        "type": "stdio", "name": "kangentic", "cmd": "/app/kangentic-hook", "args": ["mcp-relay-bridge"],
+    });
+    let saved = json!({ "enabled_extensions.v0": { "extensions": [extension] } });
+    *bench.databases.0.lock().unwrap() = vec![
+        "CREATE TABLE sessions (id TEXT PRIMARY KEY, name TEXT, extension_data TEXT)".to_owned(),
+        format!("INSERT INTO sessions VALUES ('1', '{NAME}', '{saved}')"),
+    ];
+    let adapter = GooseAdapter::new(bench.services);
+    let resumed = SpawnOptions {
+        resume: true,
+        shell: Some("bash"),
+        ..with_tools(FOLDER)
+    };
+    // The program it was saved with is gone, so the session gets one it can start.
+    let command = adapter.build_command(&resumed).unwrap();
+    assert!(
+        command.contains("--with-extension 'kangentic_2:"),
+        "{command}"
+    );
+    bench.disk.put("/app/kangentic-hook", "");
+    let command = adapter.build_command(&resumed).unwrap();
+    assert!(!command.contains("--with-extension"), "{command}");
 }
 
 fn session<'a>(pty_session_id: &'a str, name: &'a str) -> SpawnOptions<'a> {

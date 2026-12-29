@@ -355,6 +355,48 @@ mod tests {
         assert!(!gone.exists() && kept.exists());
     }
 
+    /// A browser that has just ended still holds its files for a moment.
+    #[test]
+    fn a_folder_goes_once_its_files_are_let_go() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let profiles = tempfile::tempdir().unwrap();
+        let gone = profiles.path().join("gone");
+        std::fs::create_dir(&gone).unwrap();
+        let mut only_here = std::fs::OpenOptions::new();
+        only_here.write(true).create(true).share_mode(0);
+        let held = only_here.open(gone.join("Cookies")).unwrap();
+        let lets_go = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(150));
+            drop(held);
+        });
+        assert_eq!(remove_folder(&gone), Ok(()));
+        assert!(!gone.exists());
+        lets_go.join().unwrap();
+    }
+
+    /// The numbers are those of WebView2's own pages.
+    #[test]
+    fn a_process_of_the_browser_is_told_by_its_number() {
+        let kinds = [0, 1, 2, 3, 4, 5].map(|kind| process_kind(COREWEBVIEW2_PROCESS_KIND(kind)));
+        use ProcessKind::{Browser, Gpu, Other, Page, Utility};
+        assert_eq!(kinds, [Browser, Page, Utility, Other, Gpu, Other]);
+    }
+
+    #[test]
+    fn an_error_of_windows_keeps_its_number_and_its_words() {
+        const DENIED: windows::core::HRESULT =
+            windows::core::HRESULT(0x8007_0005_u32.cast_signed());
+        let from_windows = PaneError::from(windows::core::Error::from_hresult(DENIED));
+        let from_a_file = PaneError::from(io::Error::from_raw_os_error(5));
+        for (error, number) in [(from_windows, DENIED.0), (from_a_file, 5)] {
+            let PaneError::System { code, message } = error else {
+                panic!("{error:?}");
+            };
+            assert_eq!(code, number);
+            assert!(!message.is_empty());
+        }
+    }
+
     #[test]
     fn a_resolved_path_is_written_the_plain_way() {
         for (resolved, plain) in [

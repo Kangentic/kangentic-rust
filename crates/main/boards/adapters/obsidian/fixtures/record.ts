@@ -67,6 +67,12 @@ export default {
     files: vault,
     inputs: ['C:/Vaults/Work', 'C:/Vaults/Work/Projects', 'C:\\Vaults\\Work\\Notes\\', 'C:/Vaults/Work/Projects/../Meta/.', 'C:/Vaults/Work/Gone', 'C:/Outside', 'C:/Broken', 'C:/Nested', 'C:/Nested/Inner', 'C:/Nested/b.md'].flatMap((folder): Array<[string, VaultItemKind]> => [[folder, 'notes'], [folder, 'checklist']]),
   },
+  // Properties that are never closed. The note is in the list all the same.
+  'obsidian-broken-note': {
+    call: async (folder: string, kind: VaultItemKind) => outcomeOf(() => readVaultItems(folder, kind)),
+    files: { 'C:/Vaults/Work/.obsidian/app.json': '{}', 'C:/Vaults/Work/Open.md': text('---', 'title: x', 'no closing fence'), 'C:/Vaults/Work/Whole.md': 'whole' },
+    inputs: [['C:/Vaults/Work', 'notes']] as Array<[string, VaultItemKind]>,
+  },
   'obsidian-adapter': {
     call: adapterCall,
     files: vault,

@@ -1025,6 +1025,22 @@ mod tests {
     }
 
     #[test]
+    fn a_place_saved_on_a_larger_screen_is_moved_inside_a_smaller_one() {
+        let saved = place(0.6, 0.7, 0.5, 0.5);
+        let rect = |left, top, width, height| PixelRect {
+            left,
+            top,
+            width,
+            height,
+        };
+        let floor = size(630.0, 200.0);
+        let inside = to_pixels(&saved, size(800.0, 500.0), floor);
+        assert_eq!(inside, rect(170.0, 250.0, 630.0, 250.0));
+        let too_small = to_pixels(&saved, size(600.0, 150.0), floor);
+        assert_eq!(too_small, rect(0.0, 0.0, 600.0, 150.0));
+    }
+
+    #[test]
     fn a_new_shape_keeps_its_place_and_the_one_before_it() {
         use CommandTerminalPanelShape::{One, Two};
         let (first, second) = (place(0.1, 0.1, 0.5, 0.5), place(0.0, 0.1, 0.9, 0.5));

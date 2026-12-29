@@ -243,6 +243,8 @@ const added: ManagerEvent[][] = [
   [init('a'), ['data', 'a', '\x1b[?1002;1003;1015;1016h'], ['scrollback', 'a'], ['data', 'a', '\x1b[?1003;1015l'], ['scrollback', 'a']],
   // A cut while a resize waits for its repaint, which moves the place the wait looks from.
   [init('a'), ['data', 'a', CLEAR], ['repeat', 'a', 'x', 700_000], ['resize', 'a', 90, 30], ['settle', 'a'], ['repeat', 'a', 'y', 100_000], ['data', 'a', CLEAR], ['wait', 20], ['sums', 'a']],
+  // A full screen program prints more than one flush takes just after a key. The rest of it waits for the timer.
+  [...drawn, ['data', 'a', '\x1b[?1049h'], ['wait', 20], ['input', 'a'], ['repeat', 'a', 'x', 600_000], ['wait', 1], ['wait', 1], ['wait', 1], ['wait', 16], ['wait', 20]],
   // A ring whose middle is not the same everywhere, before and after a cut.
   [init('a'), ...Array.from({ length: 30 }, (_, line): ManagerEvent[] => [['repeat', 'a', `${line} é \x1b[${line}m`, 4_000], ['sums', 'a']]).flat()],
 ];

@@ -286,7 +286,7 @@ async fn waits_for_what_a_cli_can_do() {
 
     // It lets the launch go at the bound, and the read runs on.
     settle(&["/bin/agent"]).await;
-    assert_eq!(started.elapsed(), SPAWN_DISCOVERY_SETTLE);
+    assert_eq!(started.elapsed(), Duration::from_secs(8));
 
     // Two launches wait for the one read.
     let answer = async {

@@ -245,6 +245,34 @@ test.describe('useAgentDrivenInvalidation - current project push does not dirty 
   });
 });
 
+test.describe('a push while the Column Manager is open', () => {
+  test('an agent renames columns, and the name being typed there stays', async ({ page }) => {
+    await open(page);
+    await page.locator('[data-swimlane-name="Planning"]').getByText('Planning', { exact: true }).click();
+    const manager = page.getByTestId('board-manager-dialog');
+    const name = manager.getByTestId('board-manager-name');
+    await expect(name).toHaveValue('Planning');
+    await name.fill('Typed by hand');
+
+    await page.evaluate((projectId) => {
+      const pageWindow = window as unknown as PushWindow;
+      const { swimlanes } = pageWindow.__seed;
+      const rename = (from: string, to: string) => {
+        const index = swimlanes.findIndex((swimlane) => swimlane.name === from);
+        swimlanes[index] = { ...swimlanes[index], name: to };
+        pageWindow.__mockFireSwimlaneUpdatedByAgent(swimlanes[index].id, to, projectId);
+      };
+      rename('Planning', 'Planned By Agent');
+      rename('Executing', 'Built By Agent');
+    }, PROJECT_A_ID);
+
+    // The column nobody typed in shows that the change arrived in the dialog.
+    await expect(manager.locator('[data-testid="board-manager-tab"][data-tab-name="Built By Agent"]')).toBeVisible();
+    await expect(page.locator('[data-swimlane-name="Planned By Agent"]')).toBeAttached();
+    await expect(name).toHaveValue('Typed by hand');
+  });
+});
+
 test.describe('Cross-project shortcuts isolation via warm cache', () => {
   // A narrow task window folds the shortcut buttons into its menu.
   test.use({ viewport: { width: 1920, height: 1080 } });

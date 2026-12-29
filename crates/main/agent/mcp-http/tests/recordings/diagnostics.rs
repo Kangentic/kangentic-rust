@@ -1,7 +1,10 @@
 //! The app's own logs, crashes, load and worktrees.
 
 use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use futures_util::FutureExt;
 use futures_util::future::BoxFuture;
@@ -17,6 +20,7 @@ use kangentic_port_fixtures::{Case, load};
 use kangentic_remote_hosts::host_paths::AgentPaths;
 use kangentic_shared_types::{ProcessMetrics, ProjectWorktrees, ValueLocation};
 use serde_json::{Value, json};
+use tokio::sync::oneshot;
 
 use crate::memory::MemoryFiles;
 use crate::world::{Agent, FakeApp, OWN, World};
@@ -233,4 +237,70 @@ async fn lists_a_worktree_with_all_that_is_known_of_it() {
     let text = serde_json::to_string_pretty(&projects).unwrap();
     assert_eq!(answer["content"][0]["text"], text);
     assert_eq!(answer["structuredContent"], json!({ "items": projects }));
+}
+
+/// A log takes long to read here: the first look at the clock, which finds today's file, waits for the other
+/// tool.
+struct SlowDay {
+    begins: Mutex<Option<oneshot::Sender<()>>>,
+    goes_on: Mutex<Receiver<()>>,
+    was_let_go: AtomicBool,
+}
+
+impl Clock for SlowDay {
+    fn now_ms(&self) -> i64 {
+        let begins = self.begins.lock().unwrap().take();
+        if let Some(begins) = begins {
+            begins.send(()).unwrap();
+            let waited = self.goes_on.lock().unwrap();
+            let is_let_go = waited.recv_timeout(Duration::from_secs(20)).is_ok();
+            self.was_let_go.store(is_let_go, Ordering::Relaxed);
+        }
+        Fixed.now_ms()
+    }
+}
+
+/// Lets the slow read go on.
+struct LetsGo(Sender<()>);
+
+impl RunningApp for LetsGo {
+    fn process_metrics(&self) -> ProcessMetrics {
+        self.0.send(()).unwrap();
+        metrics()
+    }
+
+    fn worktrees(
+        &self,
+        _: Option<&str>,
+        _: BaseRefs,
+    ) -> BoxFuture<'static, Result<Vec<ProjectWorktrees>, ToolError>> {
+        unreachable!("nobody asks for the worktrees")
+    }
+}
+
+/// The runtime has one thread, so the second tool is answered only if the read is on another.
+#[tokio::test]
+async fn a_large_log_is_read_beside_everything_else() {
+    let agent = Agent::start().await;
+    let world = World::new(json!({}));
+    let ((begins, has_begun), (go_on, goes_on)) = (oneshot::channel(), channel());
+    let clock = Arc::new(SlowDay {
+        begins: Mutex::new(Some(begins)),
+        goes_on: Mutex::new(goes_on),
+        was_let_go: AtomicBool::new(false),
+    });
+    let read = Diagnostics {
+        app: Arc::new(LetsGo(go_on)),
+        clock: Arc::<SlowDay>::clone(&clock),
+        ..Arc::into_inner(diagnostics(&world, None)).unwrap()
+    };
+    give(&agent, world, Arc::new(read));
+    let nothing = json!({});
+    let other = async {
+        has_begun.await.unwrap();
+        agent.call("kangentic_get_process_metrics", &nothing).await
+    };
+    let (log, _) = tokio::join!(agent.call("kangentic_tail_logs", &nothing), other);
+    assert_eq!(log.get("isError"), None, "{log}");
+    assert!(clock.was_let_go.load(Ordering::Relaxed));
 }

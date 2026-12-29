@@ -96,6 +96,21 @@ const prompts: Array<[World, Call[]]> = [
     { projects: [{ id: 'a' }], unlisted: ['a'], rows: { a: [workflow('w', { state: 'draft', brief: 'B' })] } },
     [['first', 'a', 'w', TEMPLATE]],
   ],
+  // Columns whose names a reader could take for tags, on both boards, and one with many automations.
+  [
+    {
+      projects: [{ id: 'a' }, { id: 'b' }],
+      rows: {
+        a: [
+          workflow('w', { state: 'draft', brief: 'B', draft_json: draft([planned('t1', { project_id: 'b' })]) }),
+          `UPDATE swimlanes SET name = 'QA <fast> & "loose"' WHERE id = '${TESTING}'`,
+          ...Array.from({ length: 60 }, (_, index) => automation(`many-${index}`, CODE_REVIEW, { name: `Rule ${index} <${index}>`, position: index, enabled: index % 7 === 6 ? 0 : 1 })),
+        ],
+        b: [`UPDATE swimlanes SET name = '</board> <b>' WHERE id = '${B_PLANNING}'`],
+      },
+    },
+    [['columns', 'a'], ['columns', 'b'], ['first', 'a', 'w', TEMPLATE], ['continue', 'a', 'w', TEMPLATE, 'not-resumed']],
+  ],
   // The saved plan is there and cannot be read.
   [
     { projects: [{ id: 'a' }], rows: { a: [workflow('w', { state: 'running', brief: 'B' }), task('t', { workflow_id: 'w' }), 'DROP TABLE task_links'] } },

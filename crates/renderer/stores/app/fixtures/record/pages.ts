@@ -325,6 +325,11 @@ const usage: Scenario[] = [
     ],
   },
   {
+    about: 'the settings hold a period of a newer version',
+    settings: { usageStatsPeriod: 'live' },
+    steps: [{ do: 'config.loadConfig' }, { settings: { usageStatsPeriod: 'decade' } }, onUsage('open'), figures(stats(1)), costKnown, week, figures(stats(2)), close],
+  },
+  {
     about: 'twenty numbers are kept',
     steps: [
       onUsage('open'), figures(stats(0)),

@@ -13,6 +13,7 @@
     {"input":["Your session has expired. Run `grok login` to sign in again. Now."],"output":null},
     {"input":["He said: Your session has expired. Run `grok login` to sign in again."],"output":null},
     {"input":["your session has expired. run `grok login` to sign in again."],"output":null},
-    {"input":["Your session has expired. Run `grok login` to sign in again"],"output":null}
+    {"input":["Your session has expired. Run `grok login` to sign in again"],"output":null},
+    {"input":["You are not authenticated."],"output":null}
   ]
 }

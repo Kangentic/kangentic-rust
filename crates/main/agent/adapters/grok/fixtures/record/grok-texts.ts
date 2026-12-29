@@ -45,7 +45,7 @@ const accountFacts = (home: string | null) => on(() => {
 const sentences = [
   'Not signed in. Run `grok login` to authenticate (or `grok login --device-code` if no browser is available).', 'Headless mode requires a grok.com session. Run `grok login` to sign in, or use `grok agent stdio` for API-key access.', 'Your session has expired. Run `grok login` to sign in again.', 'Your auth token is invalid or expired. Run `grok login` to re-authenticate.', 'Your GROK_DEPLOYMENT_KEY is invalid or expired. Please contact a team admin.',
 ];
-const failures = ['', 'hello', ...sentences, `\x1b[31m${sentences[0]}\x1b[0m\r\n`, `x\n${sentences[2]}\ny`, `${sentences[2]} Now.`, `He said: ${sentences[2]}`, sentences[2].toLowerCase(), sentences[2].slice(0, -1)];
+const failures = ['', 'hello', ...sentences, `\x1b[31m${sentences[0]}\x1b[0m\r\n`, `x\n${sentences[2]}\ny`, `${sentences[2]} Now.`, `He said: ${sentences[2]}`, sentences[2].toLowerCase(), sentences[2].slice(0, -1), 'You are not authenticated.'];
 
 // A screen, in the parts it arrives in. Each of the two parsers of a case has a state of its own.
 const cache = (models: unknown) => JSON.stringify({ models });

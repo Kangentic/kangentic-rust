@@ -716,6 +716,36 @@ fn a_development_build_plays_a_low_spell() {
 }
 
 #[test]
+fn a_played_spell_and_a_real_one_do_not_end_each_other() {
+    let lines = Lines::default();
+    let _logged = lines.listen();
+    let source = fake_windows(0.5);
+    let memory = HostMemory::new(source.clone(), HandClock::new(), true);
+    let options = HostMemoryOptions {
+        processes: Arc::new(Processes(Vec::new())),
+        live_session_count: Box::new(|| None),
+        on_spell_start: Box::new(|_| {}),
+        on_sample: Box::new(|_| {}),
+    };
+    let mut spells = LowMemorySpells::default();
+    let mut said = |is_played: bool, gigabytes: f64| {
+        *source.counters.lock().unwrap() = commit_left(gigabytes);
+        memory.set_simulated_low(is_played);
+        memory.tick(&mut spells, &options);
+        lines.take("[host-memory]")
+    };
+    let line = "[host-memory] Memory reads low: 0.5 GB left of 38.0 GB.";
+    assert_eq!(said(false, 0.5), [line]);
+    let still_low = [(true, 0.5), (false, 0.5), (true, 20.0)];
+    for (is_played, gigabytes) in still_low {
+        assert!(said(is_played, gigabytes).is_empty());
+    }
+    let ended = said(false, 20.0);
+    assert_eq!(ended.len(), 1, "{ended:?}");
+    assert!(ended[0].starts_with("[host-memory] Memory recovered"));
+}
+
+#[test]
 fn puts_census_sums_into_words() {
     for case in load("census-buckets") {
         let value = case.argument::<f64>(0);

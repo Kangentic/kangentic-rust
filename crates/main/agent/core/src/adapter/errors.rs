@@ -232,6 +232,38 @@ mod tests {
         io::ErrorKind::PermissionDenied.into()
     }
 
+    /// An error that holds another one is reported as that one.
+    #[test]
+    fn an_error_that_passes_on_another_keeps_its_class_and_code() {
+        let missing = NodeError {
+            message: "spawn agent ENOENT".to_owned(),
+            code: Some("ENOENT".to_owned()),
+        };
+        let held = || ClaudeJsonLockError::Held {
+            lock_path: "/s/lock".to_owned(),
+        };
+        let code = |caught: &Caught| caught.error().code.clone();
+        let no_program = Some(ErrorCode::Text("ENOENT".to_owned()));
+        assert_eq!(code(&missing.caught()), no_program);
+        assert_eq!(
+            code(&CliPrintError::PromptFile(missing).caught()),
+            no_program
+        );
+        assert_eq!(code(&CliPrintError::ChatEnded.caught()), None);
+        assert_eq!(code(&CliRunError::NoConnection.caught()), None);
+
+        let lock = ClaudeTrustError::Lock(held()).caught();
+        assert_eq!(lock.error().name.as_deref(), Some("ClaudeJsonLockError"));
+        let refused = ClaudeTrustError::Refused {
+            path: "/s/trust".to_owned(),
+            source: denied(),
+        };
+        let refused = refused.caught();
+        assert_eq!(refused.error().name.as_deref(), Some("Error"));
+        let cause = refused.cause().map(|cause| cause.error().code.clone());
+        assert_eq!(cause, Some(Some(ErrorCode::Text("EACCES".to_owned()))));
+    }
+
     /// The class and the code a report gets, and whether it is one at all.
     #[test]
     fn an_error_has_the_class_and_the_code_of_the_original() {

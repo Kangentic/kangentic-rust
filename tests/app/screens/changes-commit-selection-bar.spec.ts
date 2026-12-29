@@ -262,7 +262,16 @@ test.describe('Changes rail: commit selection bar', () => {
 
       const filter = page.getByPlaceholder('Filter files...');
       await filter.click();
+      // A filter that finds nothing says so: an empty list would read as a commit with no files.
+      const tree = page.locator('[data-testid="changes-file-tree"]');
+      const fileRows = tree.locator('[data-testid="changes-file-row"]');
+      await expect(fileRows).not.toHaveCount(0);
+      await filter.fill('no-file-has-this-name');
+      await expect(tree.getByText('No matching files')).toBeVisible();
+      await expect(fileRows).toHaveCount(0);
       await filter.fill('committed');
+      await expect(tree.getByText('No matching files')).toHaveCount(0);
+      await expect(fileRows).not.toHaveCount(0);
       // The panel yields to a focused text field, so the field has to hold focus when the key lands.
       await expect(filter).toBeFocused();
       await page.keyboard.press('Escape');

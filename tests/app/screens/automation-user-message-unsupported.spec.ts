@@ -21,6 +21,7 @@ test.beforeAll(async () => {
       await target.addInitScript(() => {
         (window as unknown as { __mockAgentListOverrides: Record<string, unknown> }).__mockAgentListOverrides = {
           claude: { reportsUserMessages: false },
+          codex: { found: true, reportsUserMessages: true, reportsTurnEnd: true },
         };
       });
     },
@@ -49,6 +50,28 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   await browser?.close();
+});
+
+test('the row follows the agent picked for its column, before anything is saved', async () => {
+  await page.locator('[data-swimlane-name="Executing"]').locator('text=Executing').click();
+  const manager = page.locator('[data-testid="board-manager-dialog"]');
+  await expect(manager).toBeVisible({ timeout: 3000 });
+  const row = manager.locator('[data-testid="column-automation-row"][data-name="On to Code Review"]');
+  const pickAgent = async (name: string) => {
+    await manager.locator('input[data-testid="column-agent-override"]').click();
+    await page.locator(`[data-testid="column-agent-override-option-${name}"]`).click();
+  };
+
+  await expect(row).toHaveAttribute('data-can-run', 'false');
+  await pickAgent('codex');
+  await expect(row).toHaveAttribute('data-can-run', 'true');
+  await expect(row.locator('[data-testid="column-automation-enabled"]')).toBeEnabled();
+  await pickAgent('claude');
+  await expect(row).toHaveAttribute('data-can-run', 'false');
+
+  await manager.getByRole('button', { name: 'Cancel' }).click();
+  await page.locator('button', { hasText: 'Discard' }).click();
+  await expect(manager).toHaveCount(0);
 });
 
 test('a row on the user\'s message is shown off where the agent cannot report one, with the reason', async () => {

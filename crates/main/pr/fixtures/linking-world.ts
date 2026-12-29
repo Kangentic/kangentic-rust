@@ -33,6 +33,7 @@ import { PRCreateError, PRResolverTransientError, PRResolverUnavailableError, PR
 import { setOffMainCliSpawner, type CliChildProcess } from '../../../../src/main/utility-process/off-main-cli';
 import { setOffMainExecutor } from '../../../../src/main/utility-process/off-main-exec';
 import type { GitActionTarget } from '../../../../src/shared/git/git-work-state';
+import { stripAnsiControlCodes } from '../../../../src/shared/terminal/ansi-strip';
 import type { Project, Session, Task } from '../../../../src/shared/types';
 import { folderInMemory, outcomeOf, START, type Step } from './outside';
 
@@ -175,8 +176,9 @@ export async function playBoard(board: Board, steps: Step[]): Promise<unknown[]>
     name: 'Git',
     matchesRemote: (urls) => urls.some((url) => url.includes('git.test')),
     matchesCommand: (command) => command.includes('open-pull'),
+    // Without the control codes, as the real platforms do.
     extract: (text) => {
-      const found = [...text.matchAll(/https:\/\/git\.test\/[\w/-]+\/pull\/(\d+)/g)].at(-1);
+      const found = [...stripAnsiControlCodes(text).matchAll(/https:\/\/git\.test\/[\w/-]+\/pull\/(\d+)/g)].at(-1);
       return found ? { url: found[0], number: Number(found[1]) } : null;
     },
     pullRequestRepository: (url) => /^https:\/\/git\.test\/(.+)\/pull\/\d+$/.exec(url)?.[1] ?? null,

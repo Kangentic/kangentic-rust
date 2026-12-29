@@ -20,6 +20,7 @@ const VITE_URL = `http://localhost:${process.env.PLAYWRIGHT_VITE_PORT || '5173'}
 const PROJECT_ID = 'proj-card-pill-settings';
 const LABELLED_TASK_ID = 'task-pill-settings-labelled';
 const DONE_TASK_ID = 'task-pill-settings-done';
+const CROWDED_TASK_ID = 'task-pill-settings-crowded';
 const BACKLOG_TITLE = 'Backlog item with pills';
 
 function seedScript(deleteKeys: boolean): string {
@@ -64,13 +65,42 @@ function seedScript(deleteKeys: boolean): string {
 `;
 }
 
-async function openBoard(deleteKeys: boolean): Promise<{ browser: Browser; page: Page }> {
+/** A card with far too much on it, whose paused session gives it a footer. */
+const CROWDED_SCRIPT = `
+  window.__mockPreConfigure(function (state) {
+    var timestamp = new Date().toISOString();
+    var lane = state.swimlanes.find(function (candidate) { return candidate.name === 'Code Review'; });
+    var labels = [];
+    for (var index = 1; index <= 20; index += 1) labels.push('label number ' + index);
+    labels[4] = 'one-label-with-no-place-to-break-it-that-is-wider-than-any-column-of-the-board-could-be';
+    state.tasks.push({
+      id: '${CROWDED_TASK_ID}', display_id: 2003,
+      title: 'A title that goes on and on '.repeat(12) + 'x'.repeat(300),
+      description: '', swimlane_id: lane.id, position: 0, agent: 'claude', session_id: 'sess-crowded',
+      worktree_path: null, branch_name: null, pr_number: null, pr_url: null, base_branch: null,
+      archived_at: null, labels: labels, priority: 3, created_at: timestamp, updated_at: timestamp,
+    });
+    state.sessions.push({
+      id: 'sess-crowded', taskId: '${CROWDED_TASK_ID}', projectId: '${PROJECT_ID}', pid: null, status: 'suspended',
+      shell: 'bash', cwd: '/mock/card-pill-settings', startedAt: timestamp, exitCode: null, suspendedBy: 'user',
+    });
+  });
+`;
+
+async function openBoard(
+  deleteKeys: boolean,
+  options: { deviceScaleFactor?: number; extraSeed?: string } = {},
+): Promise<{ browser: Browser; page: Page }> {
   await waitForViteReady(VITE_URL);
   const launched = await chromium.launch({ headless: true });
-  const context = await launched.newContext({ viewport: { width: 1920, height: 1080 } });
+  const context = await launched.newContext({
+    viewport: { width: 1920, height: 1080 },
+    deviceScaleFactor: options.deviceScaleFactor ?? 1,
+  });
   const opened = await context.newPage();
   await opened.addInitScript({ path: MOCK_SCRIPT });
   await opened.addInitScript(seedScript(deleteKeys));
+  if (options.extraSeed) await opened.addInitScript(options.extraSeed);
   await gotoVite(opened, VITE_URL);
   await opened.waitForSelector('text=Kangentic', { timeout: 15000 });
   await opened.locator(`[data-task-id="${LABELLED_TASK_ID}"]`).waitFor({ state: 'visible', timeout: 15000 });
@@ -197,6 +227,62 @@ test('the Priority and Labels switches write their own keys, and only cards obey
       await expect(row.locator('[data-testid="priority-pill"]')).toHaveCount(1);
       await expect(row.locator('[data-testid="backlog-labels"]')).toContainText('bug');
       await expect(row.locator('[data-testid="backlog-labels"]')).toContainText('ui');
+    });
+  } finally {
+    await browser.close();
+  }
+});
+
+test('at 125 percent scaling the meter stays even, and a long title and twenty labels stay inside the card', async () => {
+  const scaling = 1.25;
+  const { browser, page } = await openBoard(false, { deviceScaleFactor: scaling, extraSeed: CROWDED_SCRIPT });
+  try {
+    await test.step('every bar and gap of the meter is a whole number of the screen\'s pixels', async () => {
+      const bars = card(page, LABELLED_TASK_ID).locator('[data-testid="priority-meter"] > span');
+      await expect(bars).not.toHaveCount(0);
+      const boxes = await bars.evaluateAll((elements) => elements.map((element) => {
+        const box = element.getBoundingClientRect();
+        return { left: box.left, width: box.width };
+      }));
+      expect(boxes.length).toBeGreaterThan(1);
+      const gaps = boxes.slice(1).map((box, index) => box.left - boxes[index].left - boxes[index].width);
+      for (const length of [...boxes.map((box) => box.width), ...gaps]) {
+        const screenPixels = length * scaling;
+        expect(screenPixels).toBeGreaterThan(0.9);
+        // The browser itself lays out in parts of a 64th of a pixel.
+        expect(Math.abs(screenPixels - Math.round(screenPixels))).toBeLessThan(0.05);
+      }
+    });
+
+    await test.step('the crowded card is as wide as any other, and holds its labels and its footer', async () => {
+      const crowded = card(page, CROWDED_TASK_ID);
+      await expect(crowded.locator('[data-testid="status-bar"]')).toBeVisible();
+      const measured = await crowded.evaluate((element) => {
+        const boxOf = (target: Element) => {
+          const box = target.getBoundingClientRect();
+          return { left: box.left, right: box.right, top: box.top, bottom: box.bottom, width: box.width };
+        };
+        const one = (selector: string) => boxOf(element.querySelector(selector) as Element);
+        return {
+          card: boxOf(element),
+          title: one('[data-card-title-row]'),
+          labels: [...(element.querySelector('[data-testid="task-pills"]') as Element).children].map(boxOf),
+          footer: one('[data-testid="status-bar"]'),
+          lane: boxOf(element.closest('[data-swimlane-name]') as Element),
+          otherLane: boxOf(document.querySelector('[data-swimlane-name="Testing"]') as Element),
+        };
+      });
+      expect(measured.labels).toHaveLength(20);
+      expect(Math.abs(measured.lane.width - measured.otherLane.width)).toBeLessThan(2);
+      expect(measured.card.right).toBeLessThanOrEqual(measured.lane.right + 1);
+      for (const part of [measured.title, measured.footer, ...measured.labels]) {
+        expect(part.left).toBeGreaterThanOrEqual(measured.card.left - 1);
+        expect(part.right).toBeLessThanOrEqual(measured.card.right + 1);
+        expect(part.bottom).toBeLessThanOrEqual(measured.card.bottom + 1);
+      }
+      // The labels take rows of their own, and the footer comes below all of them.
+      expect(measured.footer.top).toBeGreaterThanOrEqual(Math.max(...measured.labels.map((label) => label.bottom)) - 1);
+      expect(measured.title.bottom).toBeLessThanOrEqual(Math.min(...measured.labels.map((label) => label.top)) + 1);
     });
   } finally {
     await browser.close();

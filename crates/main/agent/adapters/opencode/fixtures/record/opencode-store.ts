@@ -96,7 +96,7 @@ const realRows = (table: Table) => (rows245[table] as Record<string, unknown>[])
 const captured = [...V2, V2_PARTS, ...realRows('session_v2'), ...realRows('session_message'), ...realRows('session_part')];
 
 const stores: [string[], string][] = [
-  [v1, S], [v2, S], [v2Inline, S], [v2Order, S], [both(9999), S], [both(4000), S], [both(5000), S], [[...v1, ...V2], S], [[...V1, ...v2], S], [v1, 'missing'], [V1, S], [[], S],
+  [v1, S], [v2, S], [v2Inline, S], [v2Order, S], [both(9999), S], [both(4000), S], [both(5000), S], [[...both(9999), message2('msg_late', 'user', 8, 99_000, { text: 'Later.' })], S], [[...v1, ...V2], S], [[...V1, ...v2], S], [v1, 'missing'], [V1, S], [[], S],
   [V1.slice(0, 2).concat(v1Rows.filter((row) => row.startsWith('INSERT INTO message'))), S], [['CREATE TABLE message (id TEXT)'], S], ...real.map((id): [string[], string] => [captured, id]),
 ];
 

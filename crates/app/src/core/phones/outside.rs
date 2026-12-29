@@ -318,8 +318,10 @@ mod tests {
     use async_trait::async_trait;
     use kangentic_boards_shared::error::NetworkFailure;
     use kangentic_boards_shared::outside::HttpResponse;
+    use kangentic_run_guard::RunGuard;
 
     use super::*;
+    use crate::core::thread::DeskThread;
 
     /// A network that keeps the addresses it was asked for, and answers as the push service does.
     #[derive(Default)]
@@ -362,6 +364,43 @@ mod tests {
         let here = "http://127.0.0.1:4100/push";
         post(Some(here)).await.unwrap();
         assert_eq!(*asked.0.lock().unwrap(), [here]);
+    }
+
+    /// An agent on a host cannot open a path of this computer. And a copy that failed has to say so, or the phone shows a
+    /// file as sent that the agent never finds.
+    #[tokio::test]
+    async fn an_upload_for_a_project_on_a_host_goes_there_or_says_why_not() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let desk = DeskThread::start(&guard, Handle::current()).unwrap();
+        let open = desk.ask(|desk| Ok((desk.hosts.clone(), desk.first_project()?.unwrap().path)));
+        let (hosts, project) = open.await.unwrap();
+        let hosts = UploadHosts(hosts);
+        let project = PathBuf::from(project);
+        let upload = project.join(".kangentic").join("uploads").join("a.txt");
+        assert_eq!(hosts.path_on_host(&project, &upload), None);
+        assert_eq!(hosts.copy_to_host(&project, &upload).await.unwrap(), None);
+
+        let puts_on_host = desk.ask(|desk| {
+            let sql = "INSERT INTO ssh_hosts (id, name, destination, created_at)
+                       VALUES ('h', 'Box', 'dev@box', 't');
+                       UPDATE projects SET remote_host_id = 'h', remote_path = '/srv/work';";
+            let database = desk.databases.global().unwrap();
+            database.execute_batch(sql).unwrap();
+            Ok(())
+        });
+        puts_on_host.await.unwrap();
+        assert_eq!(
+            hosts.path_on_host(&project, &upload).as_deref(),
+            Some("/srv/work/.kangentic/uploads/a.txt")
+        );
+        // The core of a test reaches no host.
+        let failed = hosts.copy_to_host(&project, &upload).await.unwrap();
+        assert_eq!(
+            failed.as_deref(),
+            Some("this project's host is not available")
+        );
+        desk.finish().await;
     }
 
     #[test]

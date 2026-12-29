@@ -4,13 +4,15 @@
 use std::collections::HashSet;
 use std::io::Result as IoResult;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::mpsc::{Receiver, channel};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use kangentic_browser_cdp::file_url;
 use kangentic_port_fixtures::{Case, load};
 use kangentic_shared_types::{FileAttachmentRef, ImportFetchInput, Number};
 use serde_json::json;
+use tokio::sync::oneshot;
 
 use super::checklist::{task_priority_name, task_title};
 use super::embeds::{VaultIndex, embed_targets, resolve_embed};
@@ -183,7 +185,8 @@ mod recorded_vaults {
     #[tokio::test]
     async fn reads_a_vault_as_the_original_does() {
         let files = |case: &Case| Arc::new(RecordedFiles(case.files().clone()));
-        for case in cases("obsidian-items") {
+        let items = cases("obsidian-items");
+        for case in items.into_iter().chain(cases("obsidian-broken-note")) {
             let kind = kind_of(&case.argument::<String>(1));
             let read = read_vault_items(&*files(&case), &case.argument::<String>(0), kind);
             case.assert_returns(&outcome(read.map(to_json)));
@@ -399,6 +402,67 @@ async fn one_read_answers_for_five_seconds() {
     );
     tokio::time::sleep(Duration::from_millis(5_001)).await;
     assert_eq!(sandbox.ids(&adapter).await, ["Notes/a.md", "Notes/b.md"]);
+}
+
+/// Tells when its note is read, and reads it only once the test has said so.
+struct SlowNote {
+    files: SystemVaultFiles,
+    begins: Mutex<Option<oneshot::Sender<()>>>,
+    goes_on: Mutex<Receiver<()>>,
+}
+
+impl VaultFiles for SlowNote {
+    fn is_folder(&self, path: &Path) -> bool {
+        self.files.is_folder(path)
+    }
+
+    fn is_file(&self, path: &Path) -> bool {
+        self.files.is_file(path)
+    }
+
+    fn entries(&self, folder: &Path) -> IoResult<Vec<VaultEntry>> {
+        self.files.entries(folder)
+    }
+
+    fn stats(&self, file: &Path) -> IoResult<VaultFileStats> {
+        self.files.stats(file)
+    }
+
+    fn read(&self, file: &Path) -> IoResult<Vec<u8>> {
+        if file.ends_with("slow.md") {
+            let begins = self.begins.lock().unwrap().take();
+            begins.unwrap().send(()).unwrap();
+            let goes_on = self.goes_on.lock().unwrap();
+            let is_let_go = goes_on.recv_timeout(Duration::from_secs(20));
+            is_let_go.map_err(std::io::Error::other)?;
+        }
+        self.files.read(file)
+    }
+
+    fn real_path(&self, path: &Path) -> IoResult<PathBuf> {
+        self.files.real_path(path)
+    }
+}
+
+/// The runtime has one thread, so the note is let go only if the vault is read on another.
+#[tokio::test]
+async fn a_vault_is_read_beside_everything_else() {
+    let sandbox = Sandbox::new();
+    sandbox.write("slow.md", "a");
+    let ((begins, has_begun), (go_on, goes_on)) = (oneshot::channel(), channel());
+    let files = Arc::new(SlowNote {
+        files: SystemVaultFiles,
+        begins: Mutex::new(Some(begins)),
+        goes_on: Mutex::new(goes_on),
+    });
+    let adapter = adapter(VaultItemKind::Notes, files, FakeHttp::default());
+    let other = async {
+        has_begun.await.unwrap();
+        // Nobody listens any more when the read waited in vain.
+        let _ = go_on.send(());
+    };
+    let (ids, ()) = tokio::join!(sandbox.ids(&adapter), other);
+    assert_eq!(ids, ["slow.md"]);
 }
 
 #[tokio::test]

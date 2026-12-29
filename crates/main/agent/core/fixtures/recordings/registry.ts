@@ -80,6 +80,12 @@ const STARTS: object[] = [
   { account: { id: 'a1', agent: 'x', kind: 'folder', env: { AGENT_HOME: '/accounts/1' } } },
 ];
 
+/** A status as Claude writes one. */
+const STATUS = JSON.stringify({
+  model: { id: 'model-1', display_name: 'Model 1' }, cost: { total_cost_usd: 1.5, total_duration_ms: 10 },
+  context_window: { used_percentage: 40, context_window_size: 200_000, total_input_tokens: 80_000, total_output_tokens: 10, current_usage: { input_tokens: 80_000, output_tokens: 10, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } },
+});
+
 export const recordings = {
   'adapter-commands': {
     platform: 'linux',
@@ -116,6 +122,20 @@ export const recordings = {
       return members;
     },
     inputs: [...agentRegistry.list(), 'nobody', 'constructor'].map((name) => [name]),
+  },
+  'runtime-parts': {
+    call: (name: string, status: string) => {
+      const { statusFile, sessionId, sessionHistory } = agentRegistry.getOrThrow(name).runtime;
+      return {
+        statusFile: statusFile !== undefined,
+        readsStatus: (statusFile?.parseStatus(status) ?? null) !== null,
+        fromHook: sessionId?.fromHook !== undefined,
+        fromOutput: sessionId?.fromOutput !== undefined,
+        fromFilesystem: sessionId?.fromFilesystem !== undefined,
+        sessionHistory: sessionHistory !== undefined,
+      };
+    },
+    inputs: agentRegistry.list().map((name) => [name, STATUS]),
   },
   'adapter-answers': {
     call: (name: string) => {

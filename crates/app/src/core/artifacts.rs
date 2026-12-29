@@ -633,9 +633,58 @@ impl store::HeldMessages for HeldOnTheDesk {
 mod tests {
     use std::cell::Cell;
 
+    use kangentic_core_link::{Role, Services, Update, Window, claim};
+    use kangentic_run_guard::RunGuard;
     use tokio::time::Instant;
 
     use super::*;
+    use crate::core::window_link::News;
+    use crate::window_messages::{Happened, Standing, WindowAsks, WindowHappened, WindowStands};
+
+    /// The end of a publish is told in a notice when no window on the screen shows its button.
+    // runs-here: the window's program is a connection of this test
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_window_that_is_minimized_or_crashed_shows_nothing() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let (link, mut news) = WindowLink::new(Arc::new(kangentic_browser_pane::UnavailablePanes));
+        let mut services = Services::new();
+        link.register(&mut services).unwrap();
+        let gone = link.clone();
+        services.on_window_gone(move |window| gone.connection_ended(window));
+        let claim = claim(&guard, Role::Core).unwrap();
+        tokio::spawn(claim.serve(services, std::future::pending()));
+        let program = Window::connect(&guard, Role::Core).await.unwrap();
+        let mut asks = program.follow::<WindowAsks>().await.unwrap();
+        assert!(matches!(asks.next().await.unwrap(), Update::Whole { .. }));
+
+        let numbers = PageNumbers::default();
+        numbers.main.store(1, Ordering::Relaxed);
+        let views = Views {
+            pushes: Pushes::default(),
+            link,
+            numbers,
+        };
+        for minimized in [true, false] {
+            let now = Standing {
+                minimized,
+                ..Standing::default()
+            };
+            let stands = WindowStands { page: None, now };
+            program.request(&stands).await.unwrap();
+            assert_eq!(views.is_on_screen(1), !minimized);
+        }
+
+        drop((asks, program));
+        let closed = News::Happened(WindowHappened {
+            page: None,
+            what: Happened::Closed,
+        });
+        let ends = async { while news.recv().await.unwrap() != closed {} };
+        let ended = tokio::time::timeout(Duration::from_secs(30), ends).await;
+        assert!(ended.is_ok(), "nobody hears that the window is gone");
+        assert!(!views.is_on_screen(1));
+    }
 
     #[tokio::test(start_paused = true)]
     async fn a_file_that_is_open_elsewhere_is_moved_when_it_is_closed() {

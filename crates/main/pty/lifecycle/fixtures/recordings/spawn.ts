@@ -129,6 +129,8 @@ const spawnEnvironments: [Environment, Environment | undefined, string[]][] = [
   [{ CLAUDECODE: '1', NO_COLOR: '1' }, { OTHER: 'kept' }, ['NO_COLOR']], [{ CLAUDECODE: '1', NO_COLOR: '1' }, undefined, ['SOMETHING_ELSE']], [{ NO_COLOR: '1' }, { CLAUDECODE: '1' }, []], [{ NO_COLOR: '1' }, {}, []], [{ CLAUDECODE: '1' }, { NO_COLOR: '1' }, []], [{ NO_COLOR: '1' }, { CLAUDECODE: '' }, []],
   [{ CLAUDE_CODE_ALT_SCREEN_FULL_REPAINT: '0', CLAUDE_CODE_SCROLL_SPEED: '5' }, undefined, []], [{}, { CLAUDE_CODE_SCROLL_SPEED: '5', ANTHROPIC_API_KEY: 'sk-test', CLAUDE_CODEX: 'kept', CLAUDE_CODE_: 'gone' }, []],
   [{ CHROME_CRASHPAD_PIPE_NAME: 'pipe' }, { OTHER: 'kept' }, []], [{}, { chrome_crashpad_pipe_name: 'pipe' }, []],
+  // A key in the user's own environment reaches the agent.
+  [{ ANTHROPIC_API_KEY: 'sk-test', OPENAI_API_KEY: 'sk-test' }, { OTHER: 'kept' }, []],
 ];
 
 const cwds = ['/home/dev/project', '\\\\server\\share\\project', '\\\\server\\share\\%TEMP%', '\\\\server\\share\\[x]', 'C:\\Users\\dev\\[foo]\\bar', "C:\\Users\\dev\\[o'brien]\\bar", 'C:\\Users\\dev\\[Bob\u2019s]\\bar', 'C:\\Users\\dev\\project', 'C:\\Users\\dev\\only]'];

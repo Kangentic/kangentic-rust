@@ -182,6 +182,7 @@ const directories = ['/a', '/b c', "/it's", 'C:\\', 'C:\\x y\\'];
 const launches: Partial<SpawnCommandOptions>[] = [
   {}, ...(['plan', 'dontAsk', 'acceptEdits', 'auto', 'bypassPermissions'] as const).map((permissionMode) => ({ permissionMode })), { sessionId: ID }, { sessionId: 'a b', resume: true, prompt: 'go' }, { sessionId: '', resume: true }, { resume: true, nonInteractive: true }, { nonInteractive: true, prompt: 'go' }, { prompt: '' }, { model: ' gemini-2.5-pro ', effort: 'high' }, { model: '  ' }, { model: 'a b' }, { readableDirectories: directories, model: 'm', prompt: 'x' }, { agentPath: "C:\\Program Files\\it's\\gemini.exe" },
   { prompt: 'Fix the "login" page\nand `this` $HOME 100% it\'s \\ done!' }, { nonInteractive: true, prompt: '"q"' },
+  { readableDirectories: ['/a', '/b', '/c', '/d', '/e', '/f', '/g'], prompt: 'x' }, { prompt: '--yolo' }, { nonInteractive: true, prompt: '--yolo' },
 ];
 const shells = [undefined, '', 'bash', 'powershell', 'cmd', 'fish', 'nu', 'C:\\Program Files\\Git\\bin\\bash.exe', 'wsl -d Ubuntu'];
 const builds = launches.flatMap((given) => shells.map((shell): Build => [shell === undefined ? given : { ...given, shell }, null, null]));

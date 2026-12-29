@@ -849,3 +849,37 @@ async fn writes_down_a_message_that_waited_when_its_session_ends_anywhere() {
     let sent = sent_messages(&world).unwrap();
     assert_eq!(sent.last().unwrap()["status"], "failed", "{sent:?}");
 }
+
+/// Tells of each time it is read. A wait reads it as it begins and as it ends.
+struct Told(tokio::sync::mpsc::UnboundedSender<()>);
+
+impl Clock for Told {
+    fn now_ms(&self) -> i64 {
+        let _ = self.0.send(());
+        NOW
+    }
+}
+
+#[tokio::test]
+async fn a_wait_ends_when_its_client_takes_it_back() {
+    let agent = Agent::start().await;
+    let world = World::new(cases("steering-calls")[0].argument(2));
+    let app = json!({
+        "sessions": {
+            "own": { "task": TASK, "project": OWN },
+            "mate": { "project": OWN, "state": "thinking" },
+        },
+        "live": { "22222222-0000-4000-8000-000000000002": "mate" },
+    });
+    let (tools, _) = steering_tools_of(&app, &world.log, DesignRole::Unset, Some("own".to_owned()));
+    let (told, mut reads) = tokio::sync::mpsc::unbounded_channel();
+    give(&agent, &world, tools, Arc::new(Told(told)));
+    let wait = json!({ "taskId": "2", "since": NOW });
+    let _connection = agent
+        .call_and_take_back("kangentic_wait_for_turn", &wait)
+        .await;
+    reads.recv().await.unwrap();
+    // The wait would go on for 45 seconds, because the agent is busy.
+    let ended = tokio::time::timeout(Duration::from_secs(20), reads.recv()).await;
+    assert_eq!(ended, Ok(Some(())));
+}

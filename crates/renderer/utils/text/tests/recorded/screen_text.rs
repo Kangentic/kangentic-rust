@@ -149,6 +149,8 @@ fn picks_colors() {
     for case in cases("progress-color") {
         case.assert_returns(&progress_color(case.argument(0)));
     }
+    // A recording cannot hold a value that is no number. The original's own test says green.
+    assert_eq!(progress_color(f64::NAN), "var(--kng-active)");
     for case in cases("readable-text") {
         let color: String = case.argument(0);
         case.assert_returns(&json!({

@@ -322,6 +322,19 @@ test.describe('Project Relocation', () => {
     await expect(page.getByRole('heading', { name: 'Project Folder Not Found' })).toBeHidden();
   });
 
+  test('missing-path push shows its dialog with the sidebar folded too', async () => {
+    await page.getByTestId('sidebar-collapse-button').click();
+    await expect(page.getByTestId('sidebar-area')).toHaveAttribute('data-open', 'false');
+
+    await page.evaluate(async () => {
+      const projects = await window.electronAPI.projects.list();
+      (window as unknown as { __mockFireProjectPathMissing: (id: string) => void }).__mockFireProjectPathMissing(projects[0].id);
+    });
+
+    await expect(page.getByTestId('project-path-missing-dialog')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Locate Folder...' })).toBeVisible();
+  });
+
   test('Locate Folder toasts success only when the guarded re-open actually lands', async () => {
     // ProjectPathMissingDialog's handleLocate only calls openProject itself
     // when the missing-path project differs from the one already current

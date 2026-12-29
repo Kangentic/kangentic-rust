@@ -147,7 +147,7 @@ function app(world: World, all: Log): Methods {
       ensureTrust: async () => undefined,
       locateSessionHistoryFile: async (id: string, cwd: string, place: { kind: string } | null, transcript: string | null) => (await fake.later('history', name, id, cwd, place?.kind ?? null, transcript)) ?? null,
       buildCommand: (options: SpawnCommandOptions) => {
-        const tools = options.mcpServerUrl === undefined ? [] : [options.mcpServerUrl, options.mcpServerToken];
+        const tools = options.mcpServerUrl === undefined ? [] : [options.mcpServerUrl, options.mcpServerToken, ...(options.mcpServerEnabled === true ? [] : [options.mcpServerEnabled ?? null])];
         fake.ask('build', name, options.resume ? 'resume' : 'new', options.sessionId ?? null, options.prompt ?? null, options.model ?? null, options.effort ?? null, options.permissionMode, ...tools);
         return `${name} run`;
       },
@@ -757,6 +757,8 @@ const EARLY: Array<[World, Call[]]> = [
   [given([], setup({ initScript: ' npm ci ' })), [['mode', '/p'], ['mode', null], ['mode', ''], ['setup-note', '/p', '/w']]],
   [given([], setup({ initScript: ' ' })), [['mode', '/p']]],
   [given([], { ...setup({ initScript: ' npm ci ', holdPromptForInitScript: false }), 'in-flight': { $by: { '/w': true } } }), [['mode', '/p'], ['setup-note', '/p', '/w'], ['setup-note', '/p', '/x'], ['setup-note', '/p', null], ['setup-note', null, '/w']]],
+  // The app's tools are switched off, and the agent is told so.
+  [given([card()], { tools: 'http://127.0.0.1:1/mcp', config: { mcpServer: { enabled: false } } }), [spawn()]],
 ];
 
 const start = (options: object = {}, swimlaneId = EXECUTING, projectId = 'p'): Call => ['auto', swimlaneId, options, projectId];
@@ -777,6 +779,8 @@ const AUTOS: Array<[World, Call[]]> = [
   [given([card()], running), [start()]],
   [given([card(), lane('auto_spawn = 0')], { ensure: tree }), [start(), start({ explicitStart: true })]],
   [given([card()], { ensure: after(20, tree) }), [start(), sql(`UPDATE tasks SET swimlane_id = '${PLANNING}'`), ['tick', 20], look]],
+  // A model is picked while the worktree is made.
+  [given([card()], { ensure: after(20, tree) }), [start(), sql("UPDATE tasks SET model_override = 'opus'"), ['tick', 20], look]],
   // It fails.
   [given([card()], { ensure: throws('git is broken') }), [start({ startPath: 'workflow' }), look]],
   [given([card()], { ensure: after(20, tree) }), [start(), ['abort-resume'], ['tick', 20], look]],

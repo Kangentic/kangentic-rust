@@ -277,6 +277,27 @@ async fn stops_nothing_that_is_no_running_preview() {
     assert_eq!(rig.files.left().len(), 8);
 }
 
+/// One beside the file of a launcher that is gone, and one by itself.
+#[tokio::test(start_paused = true)]
+async fn leaves_the_stop_file_of_a_preview_that_is_gone_as_it_is() {
+    let rig = rig();
+    let old = [
+        (file(WORKTREE, 5174, "pid"), "4242\n"),
+        (file(WORKTREE, 5174, "stop"), "2026-01-01T00:00:00.000Z"),
+        (file(WORKTREE, 5175, "stop"), "worktree-removal"),
+    ];
+    for (path, text) in &old {
+        rig.files.write(path, text.as_bytes()).unwrap();
+    }
+    assert_eq!(rig.stop().await, []);
+    assert_eq!(rig.clock.since_start(), 0);
+    let left = rig.files.left();
+    assert_eq!(left.len(), old.len());
+    for (path, text) in &old {
+        assert_eq!(left[path], *text);
+    }
+}
+
 #[tokio::test(start_paused = true)]
 async fn leaves_one_that_never_answers_to_the_reap() {
     let rig = rig()

@@ -282,6 +282,12 @@ const STORIES: Array<[Settings, Step[]]> = [
   [{}, [['init'], ['ask'], ['check-ends', fails()], ['stop'], ['pass', 60_000], ['check-ends']]],
   // The versions were known, and the next look for a newer one fails.
   [{}, [['init'], ['web', { json: releases }], ['history'], ...READY.slice(1), ['web', { status: 403 }], ['history'], ['history']]],
+  // A later check does not take the reason off the page, and offers no restart.
+  [{}, [...READY, error(READ_ONLY), ['ask'], ['checking-for-update'], ['update-not-available'], ['check-ends'], ['install']]],
+  // Both downloads fail, and the check 15 minutes later downloads again.
+  [{}, [...READY.slice(0, 5), ['download-ends', fails()], ['pass', 30_000], ['download-ends', fails()], ['pass', 15 * 60_000 - 30_000], ...READY.slice(2)]],
+  // The setting is turned off while the download runs.
+  [{}, [...READY.slice(0, 5), ['setting', false], ...READY.slice(5), ['idle', 5000], ['pass', 60_000], ['pending']]],
 ];
 
 const MAC_ONLY: Array<[Settings, Step[]]> = [
@@ -292,6 +298,8 @@ const MAC_ONLY: Array<[Settings, Step[]]> = [
   [{}, [['init'], error(SIGNATURE), ['program-ends', fails('Command failed', { stderr: 'code object is not signed at all', code: 1 })]]],
   [{ files: { ...manifest('darwin'), '/elsewhere': '' } }, [['init'], ['idle', 5000]]],
   [{ locked: true }, [...READY, ['unpacked'], ['idle', 5000], ['pass', 60_000], ['install']]],
+  // The signature is refused while a restart is on offer, and a later check finds the same update.
+  [{}, [...READY, error(SIGNATURE), ['program-ends', { stdout: '', stderr: 'Signature=adhoc\n' }], ['install'], ['ask'], ['checking-for-update'], found('0.75.0'), ['check-ends'], landed('0.75.0'), ['install']]],
 ];
 
 const sudo = (code: number | string | null, more: Record<string, unknown> = {}): Step => ['program-ends', fails('Command failed: sudo -n true', { code, killed: false, ...more })];

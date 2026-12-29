@@ -234,6 +234,14 @@ test.describe('ChangesPanel - fetchFiles overlapping-fetch guard', () => {
     await settleFrames(page);
     expect((await getAllCalls(page)).length).toBe(2);
 
+    // One half of the pair answers. The two groups are drawn from one reading, so nothing shows
+    // before the other half is there: a file staged between the two would be in neither.
+    const workingCall = (await getAllCalls(page)).findIndex((call) => call.scope === 'working');
+    await resolveDiffFilesCall(page, workingCall);
+    await settleFrames(page);
+    await expect(page.locator('[data-testid="changes-file-row"]')).toHaveCount(0);
+    expect((await getAllCalls(page)).length).toBe(2);
+
     // Now change scope while the ORIGINAL fetch is still in flight - a third
     // trigger of fetchFiles's call site, again just coalesced into the same
     // pending flag.
@@ -247,14 +255,13 @@ test.describe('ChangesPanel - fetchFiles overlapping-fetch guard', () => {
     // fetch was in flight, and nothing else asks for one.
     expect((await getAllCalls(page)).length).toBe(2);
 
-    // Resolve the in-flight pair. The fetch's `finally` sees the pending flag
+    // Resolve the other half. The fetch's `finally` sees the pending flag
     // and fires exactly ONE rerun - through fetchFilesRef, so it picks up the
     // CURRENT (branch) scope, not the 'working' scope captured when the
     // original call was queued - despite THREE triggers (two watch fires + the
     // scope change) having landed while it was in flight. Branch has no
     // groups, so the rerun is a single call.
-    await resolveDiffFilesCall(page, 0);
-    await resolveDiffFilesCall(page, 1);
+    await resolveDiffFilesCall(page, 1 - workingCall);
     await expect.poll(async () => (await getAllCalls(page)).length, { timeout: 8000 }).toBe(3);
     const fetchFilesCalls = await getFetchFilesCalls(page);
     expect(fetchFilesCalls.map((call) => call.scope)).toEqual(['working', 'branch']);

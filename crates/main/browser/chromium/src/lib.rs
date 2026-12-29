@@ -22,6 +22,8 @@ mod in_app;
 mod link;
 #[cfg(any(feature = "engine", test))]
 mod loads;
+#[cfg(any(feature = "engine", test))]
+mod rights;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

@@ -9,12 +9,18 @@ use serde_json::Value;
 
 const PIN: &str = "chromium.json";
 const LOCK: &str = "../../../../Cargo.lock";
+const CONTROLS: &str = "type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'";
 
 fn main() {
     println!("cargo::rerun-if-changed=build.rs");
     println!("cargo::rerun-if-changed={PIN}");
     println!("cargo::rerun-if-env-changed=CEF_PATH");
     let given = |name: &str| env::var(name).unwrap_or_default();
+    // The examples open a window of Tauri, which starts on Windows only with this. See `../pane/build.rs`.
+    if given("CARGO_CFG_TARGET_OS") == "windows" && given("CARGO_CFG_TARGET_ENV") == "msvc" {
+        println!("cargo::rustc-link-arg-examples=/MANIFEST:EMBED");
+        println!("cargo::rustc-link-arg-examples=/MANIFESTDEPENDENCY:{CONTROLS}");
+    }
     // `types-only` links nothing.
     if given("CARGO_FEATURE_ENGINE").is_empty() || !given("CARGO_FEATURE_TYPES_ONLY").is_empty() {
         return;

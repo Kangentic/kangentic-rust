@@ -21,7 +21,7 @@ const SNAPSHOT_MIN_INTERVAL_MS: f64 = 30_000.0;
 const SNAPSHOT_BYTES_PER_SECOND: f64 = 200_000.0;
 
 /// Writes what a program prints to a file, and swaps it in when it is another text.
-const SNAPSHOT_SCRIPT: &str = r#"target=$1; shift
+pub(super) const SNAPSHOT_SCRIPT: &str = r#"target=$1; shift
 mask=$(umask); umask 077
 mkdir -p "${target%/*}" || exit 70
 staged="$target.$$.tmp"

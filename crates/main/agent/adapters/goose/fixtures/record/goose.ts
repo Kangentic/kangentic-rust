@@ -120,7 +120,7 @@ const exported = ['', 'not json', '[]', 'null', '{"id":"20261105_1"}', '{"conver
 
 const environments: [Record<string, string>, NodeJS.Platform, string][] = [
   [{ GOOSE_PATH_ROOT: '/opt/goose' }, 'linux', '/home/dev'], [{ GOOSE_PATH_ROOT: ' /opt/goose ' }, 'darwin', '/Users/dev'], [{ GOOSE_PATH_ROOT: 'relative' }, 'linux', '/home/dev'], [{ GOOSE_PATH_ROOT: ' ' }, 'linux', '/home/dev'],
-  [{ XDG_DATA_HOME: '/data', XDG_CONFIG_HOME: '/cfg' }, 'darwin', '/Users/dev'], [{ XDG_DATA_HOME: 'data', XDG_CONFIG_HOME: '' }, 'linux', '/home/dev'], [{}, 'linux', '/home/dev'],
+  [{ XDG_DATA_HOME: '/data', XDG_CONFIG_HOME: '/cfg' }, 'darwin', '/Users/dev'], [{ XDG_DATA_HOME: 'data', XDG_CONFIG_HOME: '' }, 'linux', '/home/dev'], [{}, 'linux', '/home/dev'], [{}, 'darwin', '/Users/dev'],
   [{ APPDATA: 'C:\\Users\\dev\\AppData\\Roaming' }, 'win32', 'C:\\Users\\dev'], [{}, 'win32', 'C:\\Users\\dev'], [{ APPDATA: '  ' }, 'win32', 'C:\\Users\\dev'], [{ APPDATA: 'relative' }, 'win32', 'C:\\Users\\dev'],
   [{ GOOSE_PATH_ROOT: 'D:\\goose', APPDATA: 'C:\\x' }, 'win32', 'C:\\Users\\dev'], [{ GOOSE_PATH_ROOT: '/goose' }, 'win32', 'C:\\Users\\dev'], [{ XDG_DATA_HOME: '/data' }, 'win32', 'C:\\Users\\dev'],
 ];

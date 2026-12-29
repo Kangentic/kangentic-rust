@@ -102,6 +102,17 @@ fn a_search_for_nothing_but_spaces_is_none() {
     assert_eq!(panel.tabs_found(), Some(0));
 }
 
+/// Three of the four tabs that know the word are of a project, so with none open one is left, and the panel stays there.
+#[test]
+fn a_search_finds_no_setting_of_a_project_while_none_is_open() {
+    let mut panel = Panel::open_after(&saved(), |app| fill(app, &["alpha"], None));
+    assert_eq!(panel.open_tab(), "accounts");
+    panel.search("worktree");
+    assert_eq!(panel.tabs_found(), Some(1));
+    panel.search("");
+    assert_eq!(panel.open_tab(), "notifications");
+}
+
 /// The heading over what a tab has is a button that goes there and ends the search.
 #[test]
 fn a_heading_of_what_was_found_goes_to_its_tab() {

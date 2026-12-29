@@ -191,6 +191,61 @@ fn settle(dom: &mut VirtualDom) -> Vec<dioxus::core::ElementId> {
     listeners.collect()
 }
 
+fn click(dom: &VirtualDom, button: dioxus::core::ElementId) {
+    set_event_converter(Box::new(SerializedHtmlEventConverter));
+    let data = PlatformEventData::new(Box::new(SerializedMouseData::default()));
+    let event = Event::new(Rc::new(data) as Rc<dyn std::any::Any>, true);
+    dom.runtime().handle_event("click", event, button);
+}
+
+/// Each try that fails is one report, and no try starts by itself. Once the data is good again, a try shows it.
+#[test]
+fn a_panel_reports_each_try_once_and_shows_its_content_once_it_works() {
+    let core = FakeCore::default();
+    let given = core.clone();
+    let mut dom = VirtualDom::new_with_props(
+        move |()| {
+            let core = given.clone();
+            use_core_provider(move || Core::new(core));
+            use_outside_provider(|| Rc::new(Development));
+            rsx! {
+                PanelErrorBoundary { panel: "Terminal", Terminal {} }
+            }
+        },
+        (),
+    );
+    dom.rebuild_in_place();
+    settle(&mut dom);
+    dom.in_scope(ScopeId::ROOT, || *IS_BROKEN.write() = true);
+    let mut retry = *settle(&mut dom).last().expect("a button");
+    let reports = || {
+        let asked = core.asked().into_iter();
+        asked
+            .filter(|(name, _)| *name == "analytics:trackRendererError")
+            .count()
+    };
+    assert_eq!(reports(), 1);
+
+    for tries in 2..=3 {
+        click(&dom, retry);
+        // The button that is drawn anew listens anew.
+        retry = settle(&mut dom).last().copied().unwrap_or(retry);
+        let html = dioxus_ssr::render(&dom);
+        assert!(html.contains("no such column"), "{html}");
+        assert_eq!(reports(), tries);
+    }
+
+    dom.in_scope(ScopeId::ROOT, || *IS_BROKEN.write() = false);
+    click(&dom, retry);
+    settle(&mut dom);
+    let html = dioxus_ssr::render(&dom);
+    assert!(
+        html.contains("A terminal") && !html.contains("panel-error-boundary"),
+        "{html}"
+    );
+    assert_eq!(reports(), 3);
+}
+
 /// The case of `tests/ui/root-boundary-releases-focus.spec.ts`. It breaks the window with a value that the port's
 /// types have not.
 #[test]
@@ -228,10 +283,7 @@ fn try_again_mounts_the_window_anew_and_its_terminals_tell_the_core() {
     let [_reload, try_again, _restart] = buttons[..] else {
         panic!("three buttons, not {buttons:?}");
     };
-    set_event_converter(Box::new(SerializedHtmlEventConverter));
-    let data = PlatformEventData::new(Box::new(SerializedMouseData::default()));
-    let event = Event::new(Rc::new(data) as Rc<dyn std::any::Any>, true);
-    dom.runtime().handle_event("click", event, try_again);
+    click(&dom, try_again);
     settle(&mut dom);
     let html = dioxus_ssr::render(&dom);
     assert!(

@@ -358,6 +358,15 @@ fn the_end_of_a_large_file_starts_at_a_whole_line() {
     // With no line end in it, all that was read stays.
     std::fs::write(&path, "one line, no end...").unwrap();
     assert_eq!(read(6), tail("end...", true));
+    // A letter of two bytes on the cut. With no line end what is left of it reads as Node reads half a letter.
+    std::fs::write(&path, "né\nsecond\nthird\n..").unwrap();
+    assert_eq!(read(17), tail("second\nthird\n..", true));
+    std::fs::write(&path, "one line, not é end").unwrap();
+    let half = read(5);
+    assert_eq!(
+        (half.content.as_str(), half.truncated),
+        ("\u{FFFD} end", true)
+    );
     let none = path_of("none");
     let missing = on_one_thread(read_bounded_tail(&ThisDisk, &none, 5)).unwrap_err();
     let expected = format!("ENOENT: no such file or directory, stat '{none}'");

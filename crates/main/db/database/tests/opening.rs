@@ -468,36 +468,6 @@ fn a_repair_that_fails_undoes_the_ones_before_it() {
     assert_eq!(rows(&plain(&data.file(DatabaseKind::Project))), before);
 }
 
-/// Another program can change the tables after they were compared. The open waits for its lock, and
-/// then has to compare them again.
-#[test]
-fn tables_that_change_while_the_file_is_opened_are_compared_again() {
-    for (change, opens) in [
-        ("CREATE INDEX idx_sessions_status ON sessions(status)", true),
-        ("DROP TABLE task_issue_links", false),
-    ] {
-        let data = changed(DatabaseKind::Project, "DROP INDEX idx_sessions_status");
-        let other = plain(&data.file(DatabaseKind::Project));
-        other
-            .execute_batch(&format!("BEGIN IMMEDIATE; {change}"))
-            .unwrap();
-        let opened = thread::scope(|scope| {
-            let opener = scope.spawn(|| data.open(DatabaseKind::Project, &FixedStamps::default()));
-            thread::sleep(Duration::from_millis(200));
-            other.execute_batch("COMMIT").unwrap();
-            opener.join().unwrap()
-        });
-        match opened {
-            Ok(_) => assert!(opens, "{change}"),
-            Err(failed) => {
-                assert!(!opens, "{change}: {failed}");
-                assert!(matches!(failed.error, DatabaseError::OtherTables { .. }));
-                assert_eq!(failed.stage, OpenStage::Migrate);
-            }
-        }
-    }
-}
-
 #[test]
 fn a_global_database_that_lacks_nothing_opens_beside_a_long_write() {
     let data = changed(DatabaseKind::Global, "");

@@ -722,3 +722,19 @@ impl IndexedSessions for SessionsAfar {
         });
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use kangentic_artifacts::artifacts::outside::Sessions as _;
+    use kangentic_ipc_session_handlers::app_thread::app_thread;
+
+    use super::*;
+
+    /// Whoever asks from another thread must not wait for sessions that the end of the app took away.
+    #[tokio::test]
+    async fn sessions_that_are_gone_have_no_text_and_nothing_to_wait_for() {
+        let gone = SessionsAfar(app_thread().0);
+        assert_eq!(gone.raw_scrollback("s", Some(100)).await.unwrap(), "");
+        assert!(gone.remote_transcript_settled("s").is_none());
+    }
+}

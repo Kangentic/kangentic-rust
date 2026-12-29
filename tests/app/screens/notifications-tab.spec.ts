@@ -78,6 +78,44 @@ test('the sound menu opens past the clip, closes on Escape and on a click outsid
   });
 });
 
+test('long translated event names leave each sound control inside the card at the smallest window', async () => {
+  // A page of its own, because the language is set as it loads.
+  const translated = await launchPage({
+    beforeLoad: async (target) => {
+      await target.setViewportSize({ width: 964, height: 600 });
+      await target.addInitScript(`window.__mockPreConfigure(function (state) {
+        var seededAt = new Date().toISOString();
+        state.config.displayLanguage = 'ru';
+        state.config.hasAnsweredLanguageSuggestion = true;
+        state.projects.push({
+          id: 'proj-notices', name: 'Notices', path: '/mock/notices', github_url: null, default_agent: 'claude',
+          last_opened: seededAt, created_at: seededAt,
+        });
+        state.DEFAULT_SWIMLANES.forEach(function (lane, index) {
+          state.swimlanes.push(Object.assign({}, lane, { id: 'lane-' + index, position: index, created_at: seededAt }));
+        });
+        return { currentProjectId: 'proj-notices' };
+      });`);
+    },
+  });
+  try {
+    await translated.page.getByTestId('settings-button').click();
+    await translated.page.getByTestId('settings-tab-notifications').click();
+    const idleRow = translated.page.getByTestId('setting-row-notifications.onAgentIdle');
+    await expect(idleRow).toContainText(/[а-я]/);
+    const sounds = translated.page.locator('button[data-testid^="notify-sound-on"]');
+    await expect(sounds).toHaveCount(6);
+    const past = await sounds.evaluateAll((controls) => controls.map((control) => {
+      const row = control.closest('[data-testid^="setting-row-notifications."]');
+      if (!row) throw new Error('a sound control outside of its row');
+      return control.getBoundingClientRect().right - row.getBoundingClientRect().right;
+    }));
+    for (const pixels of past) expect(pixels).toBeLessThan(1);
+  } finally {
+    await translated.browser.close();
+  }
+});
+
 test('a refused file shows why under the row, keeps the earlier choice, and clears on the next pick', async () => {
   // Chime first: the default is Off, which a wrongly saved Custom would also not read as.
   await trigger().click();

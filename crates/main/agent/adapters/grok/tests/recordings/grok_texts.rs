@@ -243,6 +243,16 @@ fn calls_the_app_from_its_hooks() {
     assert_constant("grok-hooks-build", &hooks);
 }
 
+/// PowerShell may run them on Windows, and it would put the value of a variable in the place of `$x`.
+#[test]
+fn keeps_a_dollar_sign_in_the_path_of_the_app_on_windows() {
+    let hook = AgentHook::new("C:/$x/agent-hook.exe", WINDOWS);
+    let hooks = json!(build_grok_hooks(&GrokHookCall::Program(&hook)).unwrap());
+    let stop = hooks["Stop"][0]["hooks"][0]["command"].as_str().unwrap();
+    let program = r#"C:"/"'$'"x/agent-hook.exe" event-bridge "#;
+    assert!(stop.starts_with(program), "{stop}");
+}
+
 #[test]
 fn says_what_grok_can_do() {
     let remote_files = GrokAdapter::REMOTE_FILES;

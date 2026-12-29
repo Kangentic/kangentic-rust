@@ -21,7 +21,8 @@ const VITE_URL = `http://localhost:${process.env.PLAYWRIGHT_VITE_PORT || '5173'}
 
 const FIXES = Array.from({ length: 8 }, (_, index) => `- Fix number ${index + 1}.`).join('\n');
 const PULL_REQUEST_URL = 'https://github.com/Kangentic/kangentic/pull/965';
-const PENDING_NOTES = `## Breaking changes\n- A source is removed.\n## Features\n- A new page. ([#965](${PULL_REQUEST_URL}))\n## Fixes\n${FIXES}\n## Other\n- Docs caught up.`;
+const RELEASES_PAGE_URL = 'https://github.com/Kangentic/kangentic/releases';
+const PENDING_NOTES =`## Breaking changes\n- A source is removed.\n## Features\n- A new page. ([#965](${PULL_REQUEST_URL}))\n## Fixes\n${FIXES}\n## Other\n- Docs caught up.`;
 
 const READY: UpdateStatus = {
   phase: 'ready',
@@ -309,6 +310,9 @@ test('the page closes for every other rail page, Escape yields to Settings, and 
 
     await test.step('earlier releases list ten rows of the twelve older ones', async () => {
       await expect(page.getByTestId('earlier-release')).toHaveCount(10);
+      // The other two are behind the link.
+      await page.getByTestId('older-releases-link').click();
+      await expect.poll(() => page.evaluate(() => window.__openedExternalUrls ?? [])).toEqual([RELEASES_PAGE_URL]);
     });
 
     await test.step('the header switch and Settings > Behavior show one Automatic updates value', async () => {
@@ -374,6 +378,39 @@ test('a release list that fails to load says so and the page still shows its own
     await expect(page.getByTestId('earlier-release')).toHaveCount(0);
     await expect(page.getByTestId('updates-version')).toHaveText('Kangentic 0.2.0');
     await expect(page.getByTestId('updates-hero').getByTestId('release-section')).toHaveCount(4);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('while the release list is on its way its place says so, and the page shows its own notes', async () => {
+  const { browser, page } = await launchPage({
+    beforeLoad: async (target) => {
+      await target.addInitScript((status) => {
+        window.__mockUpdateStatus = status;
+        window.electronAPI.updater.getReleaseHistory = () => new Promise(() => {});
+      }, READY);
+    },
+  });
+  try {
+    await page.getByTestId('update-available-button').click();
+    await expect(page.getByTestId('earlier-releases-loading')).toBeVisible();
+    await expect(page.getByTestId('earlier-releases-error')).toHaveCount(0);
+    await expect(page.getByTestId('updates-version')).toHaveText('Kangentic 0.2.0');
+    await expect(page.getByTestId('updates-hero').getByTestId('release-section')).toHaveCount(4);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('a build with no updater says updates are off, offers no check, and still lists the releases', async () => {
+  const { browser, page } = await bootWith({ phase: 'idle', passwordRequired: false, supported: false }, HISTORY);
+  try {
+    await page.getByTestId('update-available-button').click();
+    await expect(page.getByTestId('updates-status-pill')).toHaveText('Updates off in this build');
+    await expect(page.getByTestId('updates-check')).toHaveCount(0);
+    await expect(page.getByTestId('earlier-release').first()).toBeVisible();
+    await expect(page.getByTestId('earlier-releases-error')).toHaveCount(0);
   } finally {
     await browser.close();
   }

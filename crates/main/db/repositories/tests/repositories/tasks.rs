@@ -1,13 +1,19 @@
 //! The tasks of a board.
 
+use std::sync::mpsc;
+use std::time::Duration;
+
 use kangentic_database::DatabaseKind::Project;
-use kangentic_database::global_in_memory;
+use kangentic_database::{SystemStamps, global_in_memory, project_in_memory};
 use kangentic_db_repositories::{
     DevPortListeners, DevPortRepository, ExclusiveFields, NewWorktree, RequestedExclusiveFields,
     TaskOverrides, TaskRepository, WorkflowHomeLinks, apply_profile_exclusivity,
 };
 use kangentic_port_fixtures::load;
-use kangentic_shared_types::{LocalArtifactSummary, Number, TaskWorkflowMembership};
+use kangentic_shared_types::{
+    LocalArtifactSummary, Number, TaskCreateInput, TaskWorkflowMembership,
+};
+use rusqlite::Connection;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
@@ -209,4 +215,64 @@ fn profile_exclusivity() {
             requested,
         ));
     }
+}
+
+/// Two agents create a task at the same moment, each on a connection of its own.
+#[test]
+fn gives_two_tasks_made_at_once_a_number_each() {
+    let folder = std::env::temp_dir().join(format!("kangentic-two-tasks-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let file = folder.join("board.db");
+    let board = project_in_memory(&SystemStamps).unwrap();
+    board
+        .execute("VACUUM INTO ?1", [file.to_str().unwrap()])
+        .unwrap();
+    let column: String = board
+        .query_row("SELECT id FROM swimlanes LIMIT 1", [], |row| row.get(0))
+        .unwrap();
+    let input = |title: &str| -> TaskCreateInput {
+        let input = json!({ "title": title, "description": "", "swimlane_id": column });
+        serde_json::from_value(input).unwrap()
+    };
+    let (first_input, second_input) = (input("first"), input("second"));
+
+    let first = Connection::open(&file).unwrap();
+    first.pragma_update(None, "journal_mode", "WAL").unwrap();
+    let mut second = Connection::open(&file).unwrap();
+    let (waits, is_waiting) = mpsc::channel();
+    let asks_again = move |count: i32| {
+        let _ = waits.send(());
+        std::thread::sleep(Duration::from_millis(1));
+        count < 20_000
+    };
+    second.busy_handler(Some(asks_again)).unwrap();
+
+    // The first one has its number and is not done yet when the second one asks.
+    first.execute_batch("BEGIN IMMEDIATE").unwrap();
+    let one = TaskRepository::new(&first, &SystemStamps)
+        .create(first_input)
+        .unwrap();
+    let creates = std::thread::spawn(move || {
+        TaskRepository::new(&second, &SystemStamps)
+            .create(second_input)
+            .unwrap()
+    });
+    let has_waited = is_waiting.recv_timeout(Duration::from_secs(10)).is_ok();
+    first.execute_batch("COMMIT").unwrap();
+    let two = creates.join().unwrap();
+    assert!(has_waited);
+    assert_eq!((one.display_id.get(), two.display_id.get()), (1.0, 2.0));
+
+    let titles: Vec<_> = TaskRepository::new(&first, &SystemStamps)
+        .list(None)
+        .unwrap()
+        .into_iter()
+        .map(|task| (task.title, task.display_id.get()))
+        .collect();
+    assert_eq!(
+        titles,
+        [("first".to_owned(), 1.0), ("second".to_owned(), 2.0)]
+    );
+    drop(first);
+    std::fs::remove_dir_all(&folder).unwrap();
 }

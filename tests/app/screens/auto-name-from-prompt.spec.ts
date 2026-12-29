@@ -175,6 +175,41 @@ test.describe('NewTaskDialog - Name from prompt button', () => {
     await page.locator('button:has-text("Discard")').click();
   });
 
+  test('an answer that comes after the dialog closed fills no new task and shows no toast', async () => {
+    type SummarizeWindow = Window & { __mockAgentSummarize?: () => Promise<unknown>; __answerSummarize?: () => void };
+    const answers = [
+      { ok: true, title: 'A title that came late' },
+      { ok: false, reason: 'the agent gave no title' },
+    ];
+    try {
+      for (const answer of answers) {
+        await page.evaluate((late) => {
+          const target = window as SummarizeWindow;
+          target.__answerSummarize = undefined;
+          target.__mockAgentSummarize = () => new Promise((resolve) => { target.__answerSummarize = () => resolve(late); });
+        }, answer);
+        await openNewTaskDialog();
+        await page.locator('textarea').first().fill('a task whose dialog closes first');
+        await page.getByTestId('name-from-prompt-button').click();
+        await expect.poll(() => page.evaluate(() => typeof (window as SummarizeWindow).__answerSummarize)).toBe('function');
+        await page.locator('button:has-text("Cancel")').click();
+        await page.locator('button:has-text("Discard")').click();
+
+        await openNewTaskDialog();
+        await page.evaluate(async () => {
+          (window as SummarizeWindow).__answerSummarize?.();
+          // The answer goes through promises, and what it changes is drawn in the frames after them.
+          for (let frames = 0; frames < 5; frames += 1) await new Promise((resolve) => { requestAnimationFrame(resolve); });
+        });
+        await expect(page.locator('input[placeholder="Task title"]')).toHaveValue('');
+        await expect(page.locator('[data-testid="toast"]').filter({ hasText: "Couldn't generate title" })).toHaveCount(0);
+        await page.keyboard.press('Escape');
+      }
+    } finally {
+      await page.evaluate(() => { (window as SummarizeWindow).__mockAgentSummarize = undefined; });
+    }
+  });
+
   test('button is hidden when no Automation agent is set', async () => {
     // Naming runs only on the Automation agent, so with none chosen the button
     // is gone even though the project's default agent (Claude) can summarize.

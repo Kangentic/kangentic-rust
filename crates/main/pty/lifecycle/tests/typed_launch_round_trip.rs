@@ -133,7 +133,11 @@ fn bash() -> Option<PathBuf> {
 // runs-here: bash only runs a program that writes its arguments to a file
 #[test]
 fn bash_reads_a_long_command_from_its_launcher() {
-    let Some(bash) = bash() else { return };
+    let Some(bash) = bash() else {
+        // Cargo hides what a passing test prints with `eprintln!`, so this writes past it.
+        let _ = writeln!(std::io::stderr(), "SKIPPED: this computer has no bash");
+        return;
+    };
     let rig = Rig::new("two  spaces, it's $HOME");
     let prompt = format!("{}\nsecond line, café 日本語 \u{1F389}", long_prompt());
     let agent = text(&rig.agent).replace('\\', "/");

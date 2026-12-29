@@ -636,6 +636,123 @@ test.describe('Search Palette', () => {
     }
   });
 
+  test('a cleared box shows no hit of the text before it', async () => {
+    const { browser, page } = await launchWithState(preConfigWithSearchHits());
+    try {
+      await page.locator('[data-swimlane-name="To Do"]').waitFor({ state: 'visible', timeout: 15000 });
+      await page.keyboard.press('Control+Shift+F');
+      const input = page.getByTestId('search-palette-input');
+      await input.fill('auth');
+      await expect(page.getByTestId('search-palette-result')).toHaveCount(5);
+      await input.fill('');
+      await expect(page.getByTestId('search-palette-result')).toHaveCount(0);
+      await expect(page.getByTestId('search-palette-ask')).toHaveCount(0);
+      await expect(page.getByTestId('search-palette')).toContainText('Type to find by title, description, or tool call.');
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('a search that fails says so, and the palette stops searching', async () => {
+    const { browser, page } = await launchWithState(preConfigWithSearchHits());
+    try {
+      await page.locator('[data-swimlane-name="To Do"]').waitFor({ state: 'visible', timeout: 15000 });
+      await page.evaluate(() => {
+        window.electronAPI.search.everything = () => Promise.reject(new Error('The index is locked'));
+      });
+      await page.keyboard.press('Control+Shift+F');
+      await page.getByTestId('search-palette-input').fill('auth');
+      const toast = page.getByTestId('toast').filter({ hasText: 'Search failed' });
+      await expect(toast).toBeVisible();
+      await expect(toast.getByTestId('toast-body')).toHaveText('The index is locked.');
+      await expect(page.getByTestId('search-no-matches')).toBeVisible();
+      await expect(page.getByTestId('search-searching')).toHaveCount(0);
+      await expect(page.getByTestId('search-palette').locator('.animate-spin')).toHaveCount(0);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('a hit whose task is gone opens no window', async () => {
+    const { browser, page } = await launchWithState(preConfigWithSearchHits());
+    try {
+      const getPageErrors = collectPageErrors(page);
+      await page.locator('[data-swimlane-name="To Do"]').waitFor({ state: 'visible', timeout: 15000 });
+      // The index still names a task that somebody deleted since.
+      await page.evaluate(() => {
+        const search = window.electronAPI.search.everything;
+        window.electronAPI.search.everything = async (request) => (await search(request))
+          .filter((hit) => hit.kind === 'task')
+          .map((hit) => ({ ...hit, taskId: 'task-deleted' }));
+      });
+      await page.keyboard.press('Control+Shift+F');
+      await page.getByTestId('search-palette-input').fill('auth');
+      await page.locator('[data-result-kind="task"]').click();
+      await expect(page.getByTestId('search-palette')).toHaveCount(0);
+      await expect.poll(() => page.evaluate(() => (window as unknown as {
+        __zustandStores: { session: { getState: () => { detailTaskId: string | null } } };
+      }).__zustandStores.session.getState().detailTaskId)).toBe('task-deleted');
+      await drawnAndSettled(page);
+      await expect(page.locator('[data-testid^="window-frame-"]')).toHaveCount(0);
+      await expect(page.getByTestId('task-detail-dialog')).toHaveCount(0);
+      // The board is still there to be used, and a task that is there opens as ever.
+      await page.locator(`[data-task-id="${TASK_ID}"]`).click();
+      await expect(page.getByTestId('task-detail-dialog')).toBeVisible();
+      expect(getPageErrors()).toHaveLength(0);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('a live conversation that belongs to no task opens the viewer, not a task', async () => {
+    const { browser, page } = await launchWithState(preConfigWithSearchHits(true));
+    try {
+      await page.locator('[data-swimlane-name="To Do"]').waitFor({ state: 'visible', timeout: 15000 });
+      await page.evaluate(() => {
+        const search = window.electronAPI.search.everything;
+        window.electronAPI.search.everything = async (request) => (await search(request))
+          .map((hit) => (hit.kind === 'conversation' ? { ...hit, taskId: null, taskTitle: null } : hit));
+      });
+      await page.keyboard.press('Control+Shift+F');
+      await page.getByTestId('search-palette-input').fill('auth');
+      await page.locator('[data-result-kind="conversation"]').click();
+      await expect(page.getByTestId('conversation-window')).toBeVisible({ timeout: 5000 });
+      expect(await page.evaluate(() => {
+        const session = (window as unknown as {
+          __zustandStores: { session: { getState: () => { detailTaskId: string | null; conversationSessionId: string | null } } };
+        }).__zustandStores.session.getState();
+        return { detailTaskId: session.detailTaskId, conversationSessionId: session.conversationSessionId };
+      })).toEqual({ detailTaskId: null, conversationSessionId: SESSION_ID });
+      await expect(page.getByTestId('task-detail-dialog')).toHaveCount(0);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('the Ask row goes to the Knowledge Graph\'s own window when it has one', async () => {
+    const { browser, page } = await launchWithState(preConfigNoSearchHits());
+    try {
+      await page.locator('[data-swimlane-name="To Do"]').waitFor({ state: 'visible', timeout: 15000 });
+      const graphCalls = () => page.evaluate(() => (window as unknown as {
+        __mockPopOut: { getCalls: () => { type: string; kind: string }[] };
+      }).__mockPopOut.getCalls().filter((call) => call.kind === 'knowledge-graph').map((call) => call.type));
+      await page.evaluate(() => {
+        (window as unknown as { __mockFirePopOutChanged: (keys: string[]) => void }).__mockFirePopOutChanged(['knowledge-graph']);
+      });
+      expect(await graphCalls()).toEqual([]);
+      await page.keyboard.press('Control+Shift+F');
+      await page.getByTestId('search-palette-input').fill('how many adapters did we add');
+      await expect(page.getByTestId('search-palette-ask')).toHaveAttribute('aria-selected', 'true');
+      await page.keyboard.press('Enter');
+      await expect(page.getByTestId('search-palette')).toHaveCount(0);
+      await expect.poll(graphCalls).toEqual(['focus']);
+      await drawnAndSettled(page);
+      await expect(page.getByTestId('knowledge-graph-page')).toHaveCount(0);
+    } finally {
+      await browser.close();
+    }
+  });
+
   // ---------- Keyword only (no per-search toggle) -------
 
   test('has no per-search mode toggle', async () => {

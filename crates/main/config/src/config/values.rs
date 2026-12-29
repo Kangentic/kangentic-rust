@@ -162,4 +162,38 @@ mod tests {
         assert_eq!(config.agent.max_concurrent_sessions, 8.0);
         assert_eq!(config.card_density, AppConfig::default().card_density);
     }
+
+    #[test]
+    fn a_text_as_the_size_of_the_letters_reads_as_the_default() {
+        let mut values = platform_defaults(platform_name());
+        let default = typed(&values).unwrap().terminal.font_size;
+        let terminal = values["terminal"].as_object_mut().unwrap();
+        terminal.insert("fontSize".to_owned(), json!("big"));
+        terminal.insert("fontFamily".to_owned(), json!("Fira Code"));
+        let config = app_config(&values);
+        assert_eq!(config.terminal.font_size, default);
+        assert_eq!(config.terminal.font_family, "Fira Code");
+    }
+
+    #[test]
+    fn a_rail_with_a_text_for_its_width_has_the_width_it_starts_with() {
+        let mut values = platform_defaults("linux");
+        let saved = json!({ "width": "wide", "collapsed": true });
+        values.insert("commandTerminalRail".to_owned(), saved);
+        let rail = app_config(&values).command_terminal_rail;
+        assert_eq!(rail.width.get(), 300.0);
+        assert!(rail.collapsed);
+    }
+
+    #[test]
+    fn a_damaged_layout_of_the_monitor_reads_as_none() {
+        for damaged in [json!("text"), json!({ "windows": 5, "tileTree": null })] {
+            let mut values = platform_defaults("linux");
+            values.insert("monitorWorkspace".to_owned(), damaged);
+            values.insert("sidebarVisible".to_owned(), json!(false));
+            let config = app_config(&values);
+            assert_eq!(config.monitor_workspace, None);
+            assert!(!config.sidebar_visible);
+        }
+    }
 }

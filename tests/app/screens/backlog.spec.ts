@@ -130,6 +130,58 @@ test.describe('Backlog View', () => {
     await browser.close();
   });
 
+  test('a search finds an item in any letter case, also outside ASCII', async () => {
+    const { browser, page } = await launchPage();
+    await createProject(page, 'backlog-test');
+    await page.locator('[data-testid="view-toggle-backlog"]').click();
+    for (const title of ['Fix Login Bug', 'Änderung der Übersicht']) {
+      await page.locator('[data-testid="new-backlog-task-btn"]').click();
+      await page.locator('[data-testid="backlog-task-title"]').fill(title);
+      await page.locator('[data-testid="create-backlog-task-btn"]').click();
+      await page.locator('[data-testid="new-backlog-task-dialog"]').waitFor({ state: 'hidden', timeout: 3000 });
+    }
+
+    const rows = page.locator('[data-testid="backlog-task-row"]');
+    await expect(rows).toHaveCount(2);
+    for (const [query, title] of [['fIX lOGIN', 'Fix Login Bug'], ['änderung', 'Änderung der Übersicht'], ['ÜBERSICHT', 'Änderung der Übersicht']]) {
+      await page.locator('[data-testid="backlog-search"]').fill(query);
+      await expect(rows).toHaveCount(1);
+      await expect(rows).toContainText(title);
+    }
+
+    await browser.close();
+  });
+
+  test('a tick at don\'t ask again that is cancelled keeps the item and the question', async () => {
+    const { browser, page } = await launchPage();
+    await createProject(page, 'backlog-test');
+    await page.locator('[data-testid="view-toggle-backlog"]').click();
+    await page.locator('[data-testid="new-backlog-task-btn"]').click();
+    await page.locator('[data-testid="backlog-task-title"]').fill('Keep me');
+    await page.locator('[data-testid="create-backlog-task-btn"]').click();
+    await page.locator('[data-testid="new-backlog-task-dialog"]').waitFor({ state: 'hidden', timeout: 3000 });
+
+    const row = page.locator('[data-testid="backlog-task-row"]');
+    const question = page.getByRole('heading', { name: 'Delete backlog task' });
+    const tick = page.locator('label', { hasText: "Don't ask again" }).locator('input[type="checkbox"]');
+    const askToDelete = async () => {
+      await page.locator('[data-testid="backlog-row-menu-btn"]').click();
+      await page.locator('[data-testid="context-delete-item"]').click();
+    };
+    await askToDelete();
+    await tick.check();
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(question).toHaveCount(0);
+    await expect(row).toHaveCount(1);
+
+    await askToDelete();
+    await expect(question).toBeVisible();
+    await expect(tick).not.toBeChecked();
+    await expect(row).toHaveCount(1);
+
+    await browser.close();
+  });
+
   test('can delete a backlog task', async () => {
     const { browser, page } = await launchPage();
     await createProject(page, 'backlog-test');
@@ -143,6 +195,8 @@ test.describe('Backlog View', () => {
     await page.locator('[data-testid="new-backlog-task-dialog"]').waitFor({ state: 'hidden', timeout: 3000 });
 
     await expect(page.locator('text=Delete me')).toBeVisible();
+    const count = page.locator('[data-testid="view-toggle-backlog-count"]');
+    await expect(count).toHaveText('1');
 
     // Delete from the row's menu
     await page.locator('[data-testid="backlog-row-menu-btn"]').click();
@@ -153,6 +207,38 @@ test.describe('Backlog View', () => {
 
     // Item should be gone
     await expect(page.locator('text=Delete me')).not.toBeVisible();
+    // The last item takes the count of the tab with it.
+    await expect(count).toHaveCount(0);
+
+    await browser.close();
+  });
+
+  test('the toolbar counts and deletes a ticked row that the search hides, and no other', async () => {
+    const { browser, page } = await launchPage();
+    await createProject(page, 'backlog-test');
+    await page.locator('[data-testid="view-toggle-backlog"]').click();
+    for (const title of ['Fix login bug', 'Add dark mode', 'Refactor the API']) {
+      await page.locator('[data-testid="new-backlog-task-btn"]').click();
+      await page.locator('[data-testid="backlog-task-title"]').fill(title);
+      await page.locator('[data-testid="create-backlog-task-btn"]').click();
+      await page.locator('[data-testid="new-backlog-task-dialog"]').waitFor({ state: 'hidden', timeout: 3000 });
+    }
+    const rows = page.locator('[data-testid="backlog-task-row"]');
+    for (const title of ['Fix login bug', 'Add dark mode']) {
+      await rows.filter({ hasText: title }).locator('[data-testid="backlog-task-checkbox"]').click();
+    }
+
+    await page.locator('[data-testid="backlog-search"]').fill('login');
+    await expect(rows).toHaveCount(1);
+    const toolbar = page.locator('[data-testid="backlog-bulk-toolbar"]');
+    await expect(toolbar).toContainText('2 selected');
+    await toolbar.locator('[data-testid="bulk-delete-btn"]').click();
+    await page.locator('button:has-text("Delete")').last().click();
+    await expect(toolbar).toHaveCount(0);
+
+    await page.locator('[data-testid="backlog-search"]').fill('');
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText('Refactor the API');
 
     await browser.close();
   });
@@ -690,6 +776,30 @@ test.describe('Backlog Search and Filter', () => {
     // Also ensure the search input is cleared in the DOM (the store setState above
     // drives the controlled input, but give React one tick to re-render).
     await expect(page.locator('[data-testid="backlog-search"]')).toHaveValue('', { timeout: 2000 });
+  });
+
+  test('a color that an agent gives a label shows in the open backlog at once', async () => {
+    const colorBug = (color: string) => page.evaluate(async (next) => {
+      const target = window as unknown as {
+        electronAPI: { config: {
+          get: () => Promise<{ backlog: { labelColors: Record<string, string> } }>;
+          set: (partial: Record<string, unknown>) => Promise<void>;
+        } };
+        __mockFireLabelColorsChanged: () => void;
+      };
+      const { labelColors } = (await target.electronAPI.config.get()).backlog;
+      await target.electronAPI.config.set({ backlog: { labelColors: { ...labelColors, bug: next } } });
+      target.__mockFireLabelColorsChanged();
+    }, color);
+    const label = page.locator('[data-testid="backlog-task-row"]').filter({ hasText: 'Fix login bug' }).getByText('bug', { exact: true });
+    await expect(label).toHaveCSS('color', 'rgb(239, 68, 68)');
+    try {
+      await colorBug('#22c55e');
+      await expect(label).toHaveCSS('color', 'rgb(34, 197, 94)');
+    } finally {
+      await colorBug('#ef4444');
+    }
+    await expect(label).toHaveCSS('color', 'rgb(239, 68, 68)');
   });
 
   // ---------- Gap 1: search matches DESCRIPTION ---------------------------

@@ -224,6 +224,8 @@ const SCHEDULER: Array<[Board, Step[]]> = [
   [board(two(), [['number 1', { number: 1 }, { number: 1, after: 500, ready: 'ready' }], ['number 2', { number: 2 }]], auto), [['start', 'p'], ['wait', 120_100], ['delete project'], ['wait', 1_000]]],
   // The repolls of a sweep know their project.
   [board(each([linked(1, { pr_merge_readiness: 'running' })]), [['number 1', { number: 1, ready: 'running' }]], auto), [['start', 'p'], ['wait', 31_000]]],
+  // Another project is opened in the middle of a sweep. It goes on, and writes to the board it began with.
+  [board(two(), [['number 1', { number: 1, state: 'draft', after: 500 }], ['number 2', { number: 2, state: 'merged' }]], auto), [['start', 'p'], ['open', 'q'], ['wait', 1_000], ['wait', 600_000]]],
 ];
 
 const boards = (inputs: Array<[Board, Step[]]>) => ({ call: playBoard, inputs, ...setting });

@@ -1,6 +1,7 @@
 //! Compares the monitor with the original. The databases and the sessions answer from the recorded input.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -212,6 +213,8 @@ fn bundles_what_a_tasks_details_need() {
 struct FakeSessions {
     ids: Mutex<Vec<&'static str>>,
     screens: Mutex<HashMap<String, Vec<String>>>,
+    /// How often a screen was read.
+    reads: AtomicUsize,
     listeners: Mutex<Vec<UnboundedSender<SessionSignal>>>,
 }
 
@@ -244,13 +247,9 @@ impl MonitorSessions for FakeSessions {
     }
 
     async fn output_peek(&self, session_id: &str) -> Result<Vec<String>, BoardError> {
-        Ok(self
-            .screens
-            .lock()
-            .unwrap()
-            .get(session_id)
-            .cloned()
-            .unwrap_or_default())
+        let lines = self.screens.lock().unwrap().get(session_id).cloned();
+        self.reads.fetch_add(1, Ordering::SeqCst);
+        Ok(lines.unwrap_or_default())
     }
 
     fn signals(&self) -> UnboundedReceiver<SessionSignal> {
@@ -327,8 +326,13 @@ impl Rig {
         self.settle().await;
     }
 
-    async fn wait(&self, intervals: u32) {
-        tokio::time::sleep(SAMPLE_INTERVAL * intervals + Duration::from_millis(1)).await;
+    /// `PEEK_SAMPLE_INTERVAL_MS` of the original is 500.
+    async fn wait(&self, intervals: u64) {
+        self.wait_ms(500 * intervals + 1).await;
+    }
+
+    async fn wait_ms(&self, milliseconds: u64) {
+        tokio::time::sleep(Duration::from_millis(milliseconds)).await;
         self.settle().await;
     }
 
@@ -347,12 +351,16 @@ async fn lines_never_overtake_newer_ones() {
     };
     let (entered, has_entered) = std::sync::mpsc::channel();
     let sent = Arc::new(Mutex::new(Vec::new()));
-    let changes = sent.clone();
+    let (changes, reader) = (sent.clone(), sessions.clone());
     let changed = move |peeks: IndexMap<String, Vec<String>>| {
         let line = peeks["a"][0].clone();
         if line == "old" {
             entered.send(()).unwrap();
-            // Long enough for the newer line to pass, if it could.
+            // The newer line was read, so nothing but the lock keeps it from passing.
+            while reader.reads.load(Ordering::SeqCst) < 2 {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            // Long enough for it to pass, if it could.
             std::thread::sleep(Duration::from_millis(100));
         }
         changes.lock().unwrap().push(line);
@@ -442,7 +450,10 @@ async fn sends_a_change_once_for_each_interval() {
     for _ in 0..50 {
         rig.print("a");
     }
-    rig.wait(1).await;
+    // Not before the half second is over.
+    rig.wait_ms(490).await;
+    assert!(rig.sent().is_empty());
+    rig.wait_ms(11).await;
     assert_eq!(rig.sent(), [json!({ "a": ["alpha 2"] })]);
     // The same lines are not sent again.
     for _ in 0..5 {

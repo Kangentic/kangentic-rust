@@ -17,7 +17,7 @@ use kangentic_pty_lifecycle::lifecycle::session_id_manager::{
 use tokio::task::LocalSet;
 
 #[derive(Default)]
-struct Sessions(RefCell<Vec<String>>);
+pub struct Sessions(pub RefCell<Vec<String>>);
 
 impl SessionIdHost for Sessions {
     fn has_agent_session_id(&self, _: &str) -> bool {
@@ -77,13 +77,13 @@ impl SessionIdStrategy for Agent {
     }
 }
 
-fn start(sessions: &Rc<Sessions>, agent: &Agent) -> Rc<SessionIdManager> {
+pub fn start(sessions: &Rc<Sessions>, agent: &dyn AgentParser, cwd: &str) -> Rc<SessionIdManager> {
     let timers = Rc::new(Timers::new(Rc::new(SystemClock::default())));
     let manager = SessionIdManager::new(timers, sessions.clone(), Platform::current());
     manager.init(SessionIdStart {
         session_id: "one",
         agent_parser: Some(agent),
-        cwd: "project",
+        cwd,
         agent_name: "an-agent",
         has_known_agent_session_id: false,
         cli_target: None,
@@ -112,7 +112,7 @@ async fn a_search_hears_of_its_session_from_the_thread_of_the_sessions() {
                     free.map(str::to_owned)
                 })
             }));
-            let _manager = start(&sessions, &agent);
+            let _manager = start(&sessions, &agent, "project");
             let told = async {
                 while sessions.0.borrow().is_empty() {
                     tokio::time::sleep(Duration::from_millis(5)).await;
@@ -147,7 +147,7 @@ fn a_search_ends_with_the_sessions() {
                 None
             })
         }));
-        let _manager = start(&sessions, &agent);
+        let _manager = start(&sessions, &agent, "project");
         while has_begun.try_recv().is_err() {
             tokio::time::sleep(Duration::from_millis(5)).await;
         }

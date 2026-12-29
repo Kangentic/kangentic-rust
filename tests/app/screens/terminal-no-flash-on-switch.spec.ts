@@ -17,6 +17,10 @@
  *      clears it once settled; a switch to a project with NO persisted windows never arms it.
  *   2. Consumption: AppLayout collapses the panel (data-collapsed) when the flag is armed for the
  *      project now shown, and ignores a stale arm for a different project.
+ *
+ * Three more look at every frame of a real switch: the panel stays shut while the windows of the new
+ * project answer late, it shuts at once and does not slide, and a running agent's terminal comes back
+ * without its "Starting agent" cover.
  */
 import { test, expect } from '@playwright/test';
 import { chromium, type Browser, type Page } from '@playwright/test';
@@ -134,7 +138,7 @@ const preConfigScript = `
   });
 `;
 
-async function launch(): Promise<{ browser: Browser; page: Page }> {
+async function launch(extraScript = ''): Promise<{ browser: Browser; page: Page }> {
   await waitForViteReady(VITE_URL);
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
@@ -145,6 +149,7 @@ async function launch(): Promise<{ browser: Browser; page: Page }> {
   await page.addInitScript(`window.__mockConfigOverrides = ${WORKSPACE_OVERRIDES};`);
   await page.addInitScript({ path: MOCK_SCRIPT });
   await page.addInitScript(preConfigScript);
+  if (extraScript) await page.addInitScript(extraScript);
   await gotoVite(page, VITE_URL);
   await page.waitForLoadState('load');
   await page.waitForSelector('text=Kangentic', { timeout: 15000 });
@@ -207,7 +212,167 @@ async function setPendingProjectId(page: Page, projectId: string | null): Promis
   }, projectId);
 }
 
+const PANEL_CONTAINER = '[data-testid="terminal-panel-container"]';
+const SESSION_B_ID = 'sess-flash-b';
+/** The strip a shut panel leaves is 36px high. An open panel is far higher. */
+const SHUT_HEIGHT_LIMIT = 42;
+
+// B has a running agent too, so without its restore arm the panel would stand open there. Its backlog
+// is read only once the test says so, and its windows come back after that.
+const lateProjectBScript = `
+  window.__mockPreConfigure(function (state) {
+    var ts = new Date().toISOString();
+    state.sessions.push({
+      id: '${SESSION_B_ID}', taskId: '${TASK_B_ID}', projectId: '${PROJECT_B_ID}', pid: 9998, status: 'running',
+      shell: 'bash', cwd: '/mock/${PROJECT_B_ID}', startedAt: ts, exitCode: null,
+    });
+    state.tasks.push({
+      id: '${TASK_B_ID}', display_id: 2, title: 'Flash B Task', description: '', swimlane_id: 'lane-flash-executing',
+      position: 1, agent: 'claude', session_id: '${SESSION_B_ID}', worktree_path: null, branch_name: null,
+      pr_number: null, pr_url: null, base_branch: null, archived_at: null, created_at: ts, updated_at: ts,
+    });
+    return { currentProjectId: '${PROJECT_A_ID}' };
+  });
+  (function () {
+    var originalList = window.electronAPI.backlog.list;
+    window.electronAPI.backlog.list = async function () {
+      if (window.__heldBacklog) await window.__heldBacklog;
+      return originalList.apply(this, arguments);
+    };
+  })();
+`;
+
+interface PanelFrame { collapsed: string | null; height: number; sessions: string[]; windows: number }
+interface PanelRecording { frames: PanelFrame[]; slides: number }
+
+/**
+ * Switches the project, and writes down the panel in each frame from then on, and each slide of its height.
+ * The recorder starts before the switch, in the same task, so no frame of the new project is missed.
+ */
+async function switchAndRecordPanel(page: Page, projectId: string): Promise<void> {
+  await page.evaluate(({ targetId, containerSelector }) => {
+    const recording: PanelRecording = { frames: [], slides: 0 };
+    (window as unknown as { __panelRecording: PanelRecording }).__panelRecording = recording;
+    document.addEventListener('transitionrun', (event) => {
+      if (event.propertyName === 'height' && event.target instanceof Element && event.target.matches(containerSelector)) {
+        recording.slides += 1;
+      }
+    }, true);
+    const sample = (): void => {
+      const container = document.querySelector(containerSelector);
+      if (container) {
+        recording.frames.push({
+          collapsed: container.getAttribute('data-collapsed'),
+          height: Math.round(container.getBoundingClientRect().height),
+          sessions: Array.from(container.querySelectorAll('[data-testid="terminal-session-tab"]'))
+            .map((tab) => tab.getAttribute('data-session-id') ?? ''),
+          windows: document.querySelectorAll('[data-testid="task-detail-dialog"]').length,
+        });
+      }
+      requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+    const { project } = (window as unknown as {
+      __zustandStores: {
+        project: { getState: () => { projects: Array<{ id: string }> }; setState: (partial: object) => void };
+      };
+    }).__zustandStores;
+    const target = project.getState().projects.find((candidate) => candidate.id === targetId);
+    if (!target) throw new Error('Project not found in store: ' + targetId);
+    project.setState({ currentProject: target });
+  }, { targetId: projectId, containerSelector: PANEL_CONTAINER });
+}
+
+async function readPanelRecording(page: Page): Promise<PanelRecording> {
+  return page.evaluate(() => (window as unknown as { __panelRecording: PanelRecording }).__panelRecording);
+}
+
 test.describe('terminal panel - no flash on project switch', () => {
+  test('a project whose task window comes back late never shows an open panel before it', async () => {
+    const { browser, page } = await launch(lateProjectBScript);
+    try {
+      const container = page.locator(PANEL_CONTAINER);
+      await expect(container).toHaveAttribute('data-collapsed', 'false');
+      await expect.poll(() => panelHeight(page)).toBeGreaterThan(SHUT_HEIGHT_LIMIT);
+      await page.evaluate(() => {
+        const holder = window as unknown as { __heldBacklog?: Promise<void>; __releaseBacklog: () => void };
+        holder.__heldBacklog = new Promise<void>((resolve) => { holder.__releaseBacklog = resolve; });
+      });
+
+      await switchAndRecordPanel(page, PROJECT_B_ID);
+      const ofB = async () => (await readPanelRecording(page)).frames.filter((frame) => frame.sessions.includes(SESSION_B_ID));
+      // The agent of B has its tab, and its window is still to come. Only the wait for it holds the panel shut.
+      await expect.poll(async () => (await ofB()).filter((frame) => frame.windows === 0).length).toBeGreaterThan(5);
+      await page.evaluate(() => (window as unknown as { __releaseBacklog: () => void }).__releaseBacklog());
+      await expect(page.locator('[data-testid="task-detail-dialog"]')).toBeVisible();
+      await expect(page.locator('[data-testid="terminal-panel-empty"]')).toHaveAttribute('data-state', 'detached');
+
+      const open = (await ofB()).filter((frame) => frame.collapsed !== 'true' || frame.height > SHUT_HEIGHT_LIMIT);
+      expect(open).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('a switch to a project with no agent shuts the panel in one step and does not slide it', async () => {
+    const { browser, page } = await launch();
+    try {
+      // Past its first frame the panel slides when a person folds it, so a slide is possible here.
+      await expect(page.locator(PANEL_CONTAINER)).toHaveClass(/transition-\[height\]/);
+      await expect.poll(() => panelHeight(page)).toBeGreaterThan(SHUT_HEIGHT_LIMIT);
+
+      await switchAndRecordPanel(page, PROJECT_C_ID);
+      await expect(page.locator('[data-testid="terminal-panel-empty"]')).toHaveAttribute('data-state', 'no-sessions');
+      // The class is back once the switch is over, and a slide would have run by then.
+      await expect(page.locator(PANEL_CONTAINER)).toHaveClass(/transition-\[height\]/);
+
+      const { frames, slides } = await readPanelRecording(page);
+      const ofC = frames.filter((frame) => frame.sessions.length === 0);
+      expect(ofC.length).toBeGreaterThan(0);
+      expect(ofC.filter((frame) => frame.height > 1)).toEqual([]);
+      expect(slides).toBe(0);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('a running agent\'s terminal comes back from another project without its cover', async () => {
+    // The main process saw this agent on screen, so every list it sends names it.
+    const { browser, page } = await launch(`window.__mockFirstOutputSessions = { '${SESSION_A_ID}': true };`);
+    try {
+      const pane = page.locator(`[data-testid="terminal-session-pane"][data-session-id="${SESSION_A_ID}"]`);
+      const cover = page.locator('[data-testid="launch-overlay"]');
+      await expect(pane.locator('.xterm-screen')).toBeVisible();
+      await expect(cover).toHaveCount(0);
+      await page.evaluate(() => {
+        const holder = window as unknown as { __coversSeen: number };
+        holder.__coversSeen = 0;
+        new MutationObserver((records) => {
+          for (const record of records) {
+            for (const added of Array.from(record.addedNodes)) {
+              if (!(added instanceof Element)) continue;
+              const selector = '[data-testid="launch-overlay"]';
+              if (added.matches(selector) || added.querySelector(selector)) holder.__coversSeen += 1;
+            }
+          }
+        }).observe(document.body, { childList: true, subtree: true });
+      });
+
+      await switchToProject(page, PROJECT_C_ID);
+      await expect(pane).toHaveCount(0);
+      await expect(page.locator('[data-testid="terminal-panel-empty"]')).toHaveAttribute('data-state', 'no-sessions');
+      await switchToProject(page, PROJECT_A_ID);
+
+      // The terminal is a new one, and it has shown what it replays.
+      await expect(pane.locator('.xterm-screen')).toBeVisible();
+      await expect(pane.locator('[data-testid="terminal-replay-veil"]')).toHaveCount(0);
+      await expect(cover).toHaveCount(0);
+      expect(await page.evaluate(() => (window as unknown as { __coversSeen: number }).__coversSeen)).toBe(0);
+    } finally {
+      await browser.close();
+    }
+  });
+
   test('cold switch to a project with persisted detail windows arms then clears the collapse flag', async () => {
     const { browser, page } = await launch();
     try {

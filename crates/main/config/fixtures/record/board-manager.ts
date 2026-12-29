@@ -519,6 +519,8 @@ const fullLists: Step[][] = [
   ...both(['file', 'team', small], ['call', 'applyConfig'], ['sql', edit], ['full', true], saveAny, ['call', 'removeLocalColumn', 'build'], ['full', false], saveAny),
   [['attach'], ['file', 'team', small], ['call', 'applyConfigOnOpen'], ['full', true], ['call', 'setDefaultBaseBranch', 'x'], ['call', 'setShortcuts', [{ id: 's', label: 'S', command: 's' }], 'team'], ['call', 'setShortcuts', [{ id: 's', label: 'S', command: 's' }], 'local'], save, ['full', false], ['call', 'readActive'], ['file', 'team', team({}, build)], ['changed', 'team'], ['wait', 1100], ['changed', 'team']],
   [['remote'], ['host', small], ['attach'], ['file', 'local', local({}, { id: 'build', maxAgents: 3 })], ['call', 'readyForReconcile'], ['call', 'applyConfigOnOpen'], ['sql', "UPDATE swimlanes SET max_agents = 4 WHERE id = 'build'"], ['full', true], save, ['full', false], save],
+  // A file that was broken and is whole again.
+  [['attach'], ['file', 'team', small], ['call', 'applyConfigOnOpen'], ['file', 'local', '['], ['changed', 'local'], ['call', 'getLastWarnings'], ['file', 'local', local({}, { id: 'build', maxAgents: 3 })], ['changed', 'local'], ['call', 'getLastWarnings']],
 ];
 
 export default {

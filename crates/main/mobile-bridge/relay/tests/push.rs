@@ -810,7 +810,7 @@ async fn asks_expo_as_the_original_does() {
 }
 
 #[tokio::test]
-async fn the_only_real_sender_sends_nothing_and_answers_as_delivered() {
+async fn a_message_that_is_dropped_counts_as_delivered() {
     let channel = ExpoWakeChannel::new(Arc::new(ExpoPostOff));
     let message = json!({ "token": "t", "blob": "b", "priority": "high" });
     assert_eq!(

@@ -294,6 +294,31 @@ test.describe('Artifacts view', () => {
     await page.getByTestId('artifacts-view-toggle').click();
     await expect(page.getByTestId('artifacts-view')).toBeVisible();
     await expect(page.getByTestId('artifacts-intro')).toHaveCount(0);
+
+    await test.step('it is kept in the settings of this computer, not in the project\'s own', async () => {
+      const [ofComputer, ofProject] = await page.evaluate(async () => [
+        (await window.electronAPI.config.getGlobal()).artifactsIntroSeen,
+        (await window.electronAPI.config.getProjectOverridesByPath('/mock/artifacts-view'))?.artifactsIntroSeen ?? null,
+      ]);
+      expect(ofComputer).toBe(true);
+      expect(ofProject).toBeNull();
+    });
+
+    await test.step('the card goes also when the file of the settings cannot be written', async () => {
+      await page.evaluate(async () => {
+        await window.electronAPI.config.set({ artifactsIntroSeen: false });
+        const target = window as unknown as {
+          __mockConfigSetPersisted?: boolean;
+          __zustandStores: { config: { getState: () => { loadConfig: () => Promise<void> } } };
+        };
+        await target.__zustandStores.config.getState().loadConfig();
+        target.__mockConfigSetPersisted = false;
+      });
+      await expect(page.getByTestId('artifacts-intro-card')).toBeVisible();
+      await page.getByTestId('artifacts-intro-dismiss').click();
+      await expect(page.getByTestId('artifacts-intro')).toHaveCount(0);
+      await expect(page.getByTestId('artifacts-view')).toBeVisible();
+    });
   });
 
   test('each overview open copies again only a link Original with no version yet', async () => {
@@ -1764,6 +1789,22 @@ test.describe('Artifacts view', () => {
     await expect(page.getByTestId('artifact-pill')).toContainText('example.com');
     await page.getByTestId('artifacts-view-back').click();
     await expect(cards).toHaveCount(3);
+  });
+
+  test('New canvas stays in reach beside many artifacts with long names', async () => {
+    test.setTimeout(45_000);
+    const many = Array.from({ length: 60 }, (_, index) => ({
+      ...LOCAL_ARTIFACTS['task-art'][0], id: `art-${index}`, name: `Sample ${index} ${'with a name that goes on and on '.repeat(6)}`,
+    }));
+    const page = await openTaskWindow({ 'task-art': many });
+    await page.getByTestId('artifacts-view-toggle').click();
+    await expect(page.getByTestId('artifacts-view-card')).toHaveCount(60);
+    const newCanvas = page.getByTestId('artifacts-view-new-canvas');
+    await expect(newCanvas).toBeInViewport({ ratio: 0.99 });
+    // The list is longer than the view, so what stands at its end is out of reach.
+    await expect(page.getByTestId('artifacts-view-card').last()).not.toBeInViewport();
+    await newCanvas.click();
+    await expect(page.getByTestId('artifact-pill')).toContainText('Untitled canvas');
   });
 
   test('the overview is a canvas: it opens fitted, zooms, pans, and a drag opens no card', async () => {

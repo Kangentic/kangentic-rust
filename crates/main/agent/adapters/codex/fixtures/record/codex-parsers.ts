@@ -65,6 +65,8 @@ const startupTexts = [
   ...publishedScreens.screens.flatMap(({ lines }) => [lines.join('\r\n'), drawn(lines)]),
   drawn(['› Reply with the single word ok.', 'gpt-6-luna · 100% left']), drawn(['› why does Codex ask "Trust this folder? Codex can read, edit, and run files here"']), drawn(['Codex just got an upgrade. Introducing GPT New.', 'enter/esc confirm · ctrl + c quit']), drawn(['Hooks need review', 'Trust all and continue']),
   `${blocked('id=startup/trust')}${blocked('id=startup/hooks')}${status('state=clear:id=startup/trust')}`, `${blocked('id=startup/trust')}${status('state=clear:id=startup/trust')}`, blocked('id=startup/other'), `${status('state=idle')}${status('id=startup/trust')}`,
+  // `codex login status` prints this in a session that works.
+  'PS C:\\repo> codex login status\r\nNot logged in\r\nPS C:\\repo> ', drawn(['Not logged in']),
 ];
 const startupScreens: AgentStartupScreen[] = ['trust_prompt', 'hooks_review', 'model_migration'];
 const trusts = ['confirmed', 'not_confirmed', 'unread', 'read_failed', 'stale', 'setup_failed', 'no_hooks', null] as StartupScreenFacts['hookTrust'][];

@@ -689,6 +689,19 @@ async fn fills_the_pane_when_only_a_width_is_given() {
     assert_eq!((outcome.pane_height_fill, outcome.note), (1.0, None));
 }
 
+/// The user makes the pane wider, and the agent asks for the same size again.
+#[tokio::test(start_paused = true)]
+async fn fits_the_layout_into_the_pane_as_it_is_now() {
+    let mut pane = docked();
+    pane.shows(measured(1920.0, 1080.0));
+    pane.apply(to(1920.0, 1080.0)).await;
+    assert_eq!(pane.zoom(), 740.0 / 1920.0);
+
+    pane.entry.widget_size = Some(size(960.0, 749.0));
+    pane.apply(to(1920.0, 1080.0)).await;
+    assert_eq!(pane.zoom(), 960.0 / 1920.0);
+}
+
 #[tokio::test(start_paused = true)]
 async fn says_when_the_user_sees_only_a_part() {
     let pane = docked();

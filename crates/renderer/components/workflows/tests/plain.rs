@@ -29,6 +29,7 @@ use kangentic_ui_workflows::release_notes_sections::{
     parse_release_sections, release_section_counts, section_key_for_heading,
 };
 use kangentic_ui_workflows::update_state::update_state_tip;
+use kangentic_ui_workflows::workflow_agent_pane::workflow_agent_pane_width;
 use kangentic_ui_workflows::workflow_aria_labels::{moved_text, node_description, port_label};
 use kangentic_ui_workflows::workflow_breadcrumb::{
     BREADCRUMB_STEP_COUNT, FirstCrumbInput, breadcrumb_name_room, breadcrumb_step_attributes,
@@ -67,6 +68,18 @@ fn keys(tasks: &[&WorkflowViewTask]) -> Vec<String> {
 
 fn keyed(names: &[&str]) -> HashSet<String> {
     names.iter().map(|name| (*name).to_owned()).collect()
+}
+
+/// Somebody can write any number into the settings file by hand.
+#[test]
+fn the_agent_pane_keeps_a_width_it_can_be_read_in() {
+    let usual = [None, Some(f64::NAN), Some(f64::INFINITY)].map(workflow_agent_pane_width);
+    assert_eq!(usual, [560.0; 3]);
+    let wide = [2000.0, 961.0, 960.0].map(|stored| workflow_agent_pane_width(Some(stored)));
+    assert_eq!(wide, [960.0; 3]);
+    let narrow = [360.0, 359.0, 0.0].map(|stored| workflow_agent_pane_width(Some(stored)));
+    assert_eq!(narrow, [360.0; 3]);
+    assert_eq!(workflow_agent_pane_width(Some(612.6)), 613.0);
 }
 
 #[test]

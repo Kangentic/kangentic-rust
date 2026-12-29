@@ -1,12 +1,14 @@
 //! What the menus of the fields hold for a typed text, beside the originals' menus. `fixtures/record/menus.ts` has
 //! the same options, fonts and models.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::panic::AssertUnwindSafe;
 use std::rc::Rc;
 
 use dioxus::core::NoOpMutations;
 use dioxus::prelude::*;
+use dioxus_html::SerializedFormData;
 use kangentic_port_fixtures::{Case, load};
 use kangentic_shared_types::ModelAliasOption;
 use kangentic_ui_common::outside::{Outside, use_outside_provider};
@@ -18,6 +20,7 @@ use kangentic_ui_utils_board::format_tokens::{DisplayNames, build_offered_ids_by
 use serde_json::json;
 
 use crate::drawn;
+use crate::send::send;
 
 /// An app around it that does nothing.
 struct Quiet;
@@ -194,6 +197,36 @@ fn a_typed_name_becomes_the_id_of_an_offered_model() {
     for typed in ["opus", "Gemini 2.5", ""] {
         assert_eq!(id(typed), None, "{typed}");
     }
+}
+
+/// A computer whose fonts cannot be listed: the field has no menu, and takes a typed name all the same.
+#[test]
+fn a_font_is_typed_where_none_is_listed() {
+    let heard = Rc::new(RefCell::new(Vec::<String>::new()));
+    let hears = Rc::clone(&heard);
+    let draws = Draws(Rc::new(move || {
+        let hears = Rc::clone(&hears);
+        rsx! {
+            FontCombobox {
+                value: "",
+                onchange: move |font: String| hears.borrow_mut().push(font),
+                fonts: Vec::new(),
+                test_id: "font",
+            }
+        }
+    }));
+    let mut page = VirtualDom::new_with_props(Shows, ShowsProps { draws });
+    page.rebuild_in_place();
+    let typed = SerializedFormData::new("Fira Code".to_owned(), Vec::new());
+    send(&page, ("data-testid", "font"), "input", typed);
+    page.render_immediate(&mut NoOpMutations);
+
+    assert_eq!(*heard.borrow(), ["Fira Code"]);
+    let html = dioxus_ssr::render(&page);
+    assert!(
+        html.contains("Fira Code") && !html.contains("No fonts match"),
+        "{html}"
+    );
 }
 
 #[test]

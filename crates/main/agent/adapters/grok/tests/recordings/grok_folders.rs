@@ -622,6 +622,28 @@ fn reads_the_login_of_a_home() {
     );
 }
 
+/// Cursor installs a program `agent` too, so that name is never asked for, whatever it would say.
+#[test]
+fn takes_no_program_named_agent() {
+    let disk = FakeDisk::default();
+    disk.put("/home/dev/.grok/bin/agent", "#!");
+    disk.put("/usr/bin/agent", "#!");
+    let computer = Computer::with_programs(LINUX, disk, |_| printed("grok 1.0.45\n"));
+    let mut services = computer.services();
+    let asked: Arc<Mutex<Vec<String>>> = Arc::default();
+    let asks = Arc::clone(&asked);
+    let detection = Arc::get_mut(&mut services.detection).unwrap();
+    detection.look_up = Arc::new(move |name| {
+        let found = (name == "agent").then(|| "/usr/bin/agent".to_owned());
+        asks.lock().unwrap().push(name);
+        Box::pin(std::future::ready(Vec::from_iter(found)))
+    });
+    let adapter = GrokAdapter::new(services);
+    let info = crate::finish(adapter.detect(None, DetectOptions::default()));
+    assert_eq!((info.found, info.path.as_deref()), (false, None));
+    assert_eq!(*asked.lock().unwrap(), ["grok"]);
+}
+
 /// `cursor-grok-binary-collision.test.ts` and `detector.ts`: another program with the name `grok` is not Grok Build,
 /// and Grok's own folder is looked in when `PATH` has none.
 #[test]

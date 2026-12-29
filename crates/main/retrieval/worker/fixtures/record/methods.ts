@@ -408,6 +408,11 @@ const reads: Step[][] = [
     call('transcript.locate', { ...NOBODY, request: { sessionId: 's0', turnUuid: 'a2' } }), call('transcript.locate', { ...NOBODY, request: { sessionId: 's0', turnUuid: 'nobody', turnTs: null, chunkId: null, requestKey: 'view' } }), call('transcript.locate', { ...NOBODY, request: { sessionId: 's1', turnUuid: 'x', turnTs: 11, chunkId: 1 } }), call('transcript.locate', { ...NOBODY, ...GONE, request: { sessionId: 's0', turnUuid: 'a2' } }),
     call('transcript.timeline', { ...NOBODY, request: { conversationId: 's0' } }), call('transcript.timeline', { ...NOBODY, request: { conversationId: 'nobody', requestKey: 'view' } }), call('transcript.timeline', { ...NOBODY, ...GONE, request: { conversationId: 's0' } }),
   ],
+  // Gone while a viewer has it open.
+  [
+    ...seeded, call('archive.session', { ...NOBODY, sessionId: 's0' }), call('transcript.task', READ), ['file', '/t/c0.jsonl', null],
+    call('transcript.task', { ...READ, knownRevision: 1 }), call('transcript.task', READ), ['file', '/t/c0.jsonl', turns(2, 70)], call('transcript.task', { ...READ, knownRevision: 1 }),
+  ],
   // An agent that reads its own pages.
   [
     ...seeded, sql(session('w', 'w0', { session_type: 'whole_agent' })), ['file', '/t/w0.jsonl', turns(3, 5)],

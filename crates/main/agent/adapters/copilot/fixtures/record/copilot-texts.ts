@@ -27,6 +27,8 @@ const streams: string[][] = [
   [`  ${update('a').trim()}  \r\n`], [update('b').trim()], [update('b').trim(), '\n'], ['x'.repeat(32 * 1024), `\n${update('gpt-5-mini')}`], [`{"type":"session.tools_updated","pad":"${'x'.repeat(8300)}`, `","data":{"model":"lost"}}\n`], [`{"type":"session.tools_updated","pad":"${'x'.repeat(8000)}`, `","data":{"model":"kept"}}\n`], [change('a') + ended({ totalApiDurationMs: 1 }) + change('b') + ended({ totalApiDurationMs: 2 })],
   ...labels.map((label) => [`Model: ${label} (medium)`]), ['GPT-5 mini', 'GPT-5 mini', update('gpt-5')], [ended({ totalApiDurationMs: 7 }).trim() + ' GPT-5 mini\n'], [`${ended({ totalApiDurationMs: 7 })}GPT-5 mini`],
   ['\x1b[25;1H ~\\shop [\u2387 main%] GPT-5 mini (medium) '], ['\x1bPsome dcs payload\x1b\\ GPT-5 mini (medium) '], ['\x1b= \x1b> Claude Sonnet 4.6 ready'], ['\x07Status: GPT-5\x7fmini'], ['GPT-5\x1b[1m mini'], ['GPT-5\x1b]0;title\x07 mini'], ['GPT-5\x1b]8;;x\x1b\\ mini'], ['GPT-5\x1b[?25l mini'], ['GPT-5\nmini'], ['GPT-5\x1b[>1u mini'], ['Claude\u00a0Sonnet 4.6'],
+  // A status bar that comes in two parts, and words of the conversation before it.
+  ['~/shop [main] GPT-5 ', 'mini (medium)', '~/shop [main] GPT-5 mini (medium)'], ['Ask Claude Sonnet 4.6 about it', '~/shop [main] GPT-5 mini (medium)'],
 ];
 
 // Copilot's own words while it answers a question.

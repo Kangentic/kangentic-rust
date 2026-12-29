@@ -25,7 +25,9 @@ use kangentic_shared_types::{AppConfig, Task};
 use kangentic_transition_engine::cleanup_outside::{LeftoverSweep, SessionEnds};
 use kangentic_transition_engine::project_rows::ProjectRows;
 use kangentic_transition_engine::session_disk::SessionDisk;
+use kangentic_workflows::WorkflowError;
 use kangentic_workflows::agent_app::{Background, Settings};
+use kangentic_workflows::service_app::TaskRemovals;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use tokio::runtime::Runtime;
@@ -35,7 +37,8 @@ use super::fake_disk::FakeDisk;
 use super::task_git::{FakeWorktrees, GitWorld, with_changes};
 use super::terminals::{FakeAgents, FakeHold};
 use super::world::FakeApp;
-use crate::app::{Failure, TaskLock, TaskLocks};
+use crate::app::{Agents as _, Failure, TaskLock, TaskLocks};
+use crate::command_terminal_background_session::BackgroundStops as _;
 use crate::leftover_process_reports::{LeftoverProcessReports, REPORT_MAX_WAIT, REPORT_QUIET};
 use crate::reap_verdict::ReapVerdict;
 use crate::session_folders::FolderRemoval;
@@ -45,8 +48,8 @@ use crate::task_cleanup::outside::{
 };
 use crate::task_cleanup::removed_worktrees::RemovedWorktrees;
 use crate::task_cleanup::{
-    CleanupOptions, DONE_REMOVAL_RETRY_SCHEDULE, DoneRemovalRetries, DoneRetry, ProjectOfTask,
-    ReapOptions, TaskCleanup, WorktreeDeletion,
+    AccountStops, CleanupOptions, DONE_REMOVAL_RETRY_SCHEDULE, DoneRemovalRetries, DoneRetry,
+    ProjectOfTask, ReapOptions, TaskCleanup, WorktreeDeletion,
 };
 use crate::task_delete::{
     AskedTaskIds, TaskArtifacts, TaskDeletion, WorkflowNews, drain_auto_name_asked_ids,
@@ -818,6 +821,55 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
         other => panic!("no method {other}"),
     }
     Answer::Nothing
+}
+
+/// A workflow takes its tasks along when it is deleted, but none that an agent began on meanwhile. The answers are
+/// those of the recording `task-deletions`.
+#[test]
+fn a_workflow_deletes_a_task_only_while_it_may_go() {
+    let columns = "id, title, swimlane_id, position, created_at, updated_at, display_id";
+    let column = "00000000-0000-4000-8000-000000000007";
+    let row = format!(
+        "INSERT INTO tasks ({columns}) VALUES ('{TASK}', 'Fix it', '{column}', 0, 't', 't', 12)"
+    );
+    let world = json!({
+        "open": { "id": "p", "path": "/app" },
+        "projects": [{ "id": "p", "path": "/app" }, { "id": "nowhere", "path": "/nowhere" }],
+        "sql": { "p": [row] },
+    });
+    let world = serde_json::from_value(world).unwrap();
+    let app = app(&Bench::new(), world, Platform::Linux);
+    let delete = |project: &str, may_go: bool| {
+        let only_if = |task: &Task| task.id == TASK && may_go;
+        let deleting = TaskRemovals::delete(&app.deletion, project, None, TASK, &only_if);
+        deleting.now_or_never().unwrap()
+    };
+    assert!(!delete("p", false).unwrap());
+    let left = app.ending.fake.rows("p", "SELECT title FROM tasks");
+    assert_eq!(left, json!([{ "title": "Fix it" }]));
+    let failed = delete("nowhere", true).unwrap_err();
+    assert!(matches!(failed, WorkflowError::Repository(_)), "{failed:?}");
+    assert_eq!(failed.to_string(), "no such table: tasks");
+}
+
+/// Without accounts there is only the app's own login, and the agent's answer is the answer.
+#[test]
+fn a_background_session_is_stopped_on_the_apps_own_login() {
+    let world = json!({ "answers": { "agents": { "$by": {
+        "keeps": { "stops": true }, "ends": { "stops": false },
+    } } } });
+    let world: GitWorld = serde_json::from_value(world).unwrap();
+    let agents = FakeAgents(world.into_app(&Bench::new()).0);
+    let stops = AccountStops(Arc::default());
+    let is_stopped = |agent: &str, conversation: &str| {
+        let agent = agents.get(agent).unwrap();
+        let stopping = stops.stop(&*agent, conversation, "/bin/agent", None);
+        let stopped = stopping.now_or_never().unwrap();
+        stopped.unwrap()
+    };
+    assert!(is_stopped("keeps", "held"));
+    assert!(!is_stopped("keeps", "gone"));
+    assert!(!is_stopped("ends", "held"));
 }
 
 #[test]
