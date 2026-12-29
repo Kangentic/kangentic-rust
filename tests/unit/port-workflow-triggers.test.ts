@@ -3,11 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { WORKFLOWS_DIR, readWorkflow } from './helpers/read-workflow';
 
-// Two workflows in this repo start by themselves, the check of the Rust app and the caches it reads, and none that publishes, signs or writes runs here at
+// Three workflows in this repo start by themselves, the check of the Rust app, the caches it reads and the long tests of the night, and none that publishes, signs or writes runs here at
 // all. The one exception to the second is a scan that writes its results to this repo's own page.
 //
 // The workflows came with the desktop repo. There they run on pushes, pull requests, comments and a
-// schedule, and two of them publish packages. Here a push has to start those two alone, also
+// schedule, and two of them publish packages. Here a push has to start the first two alone, also
 // once GitHub Actions is on.
 //
 // The `port-` in this file's name matters: scripts/port-check.mjs runs these tests for a branch that
@@ -34,6 +34,10 @@ const MAY_START_BY_ITSELF: Record<string, { triggers: string[]; reason: string }
   'rust-cache.yml': {
     triggers: ['push'],
     reason: 'Fills the caches of main that the check reads. It was a part of that check, and has no secret either.',
+  },
+  'rust-nightly.yml': {
+    triggers: ['schedule'],
+    reason: 'What is too long for a pull request, on main by night. It reads and never writes, and has no secret.',
   },
 };
 

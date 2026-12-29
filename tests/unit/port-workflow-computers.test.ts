@@ -9,7 +9,7 @@ import { WORKFLOWS_DIR, readWorkflow } from './helpers/read-workflow';
 // passes unread. Tier: Unit.
 
 /** To add one, look in GitHub's list of the standard runners for public repositories. `-large` and `-xlarge` are never in it. */
-const STANDARD = ['ubuntu-24.04', 'ubuntu-24.04-arm', 'windows-latest', 'windows-2025', 'macos-latest', 'macos-26-intel'];
+const STANDARD = ['ubuntu-24.04', 'ubuntu-24.04-arm', 'windows-latest', 'windows-2025', 'macos-latest', 'macos-15', 'macos-26-intel'];
 
 const workflowNames = (): string[] => fs.readdirSync(WORKFLOWS_DIR).filter((name) => /\.ya?ml$/.test(name)).sort();
 
