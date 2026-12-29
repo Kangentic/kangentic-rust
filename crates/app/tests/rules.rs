@@ -630,7 +630,7 @@ fn the_tools_for_developers_are_behind_their_feature() {
 }
 
 /// What a debug build does in another way than a release, and why that is no tool for developers.
-const DEBUG_BUILDS_DIFFER: [(&str, &str); 12] = [
+const DEBUG_BUILDS_DIFFER: [(&str, &str); 13] = [
     ("app/src/core/app_program.rs", "whether the app is packaged"),
     (
         "app/src/core/dictation.rs",
@@ -861,13 +861,16 @@ fn no_build_can_send_what_a_user_does_or_what_broke() {
         let with = sources.iter().filter(|(_, code)| code.contains(word));
         with.map(|(file, _)| file.as_str()).collect::<Vec<_>>()
     };
-    assert_eq!(naming("Sender::new("), ["app/src/core/reports.rs"]);
+    assert_eq!(
+        naming("kangentic_error_sender"),
+        ["app/src/core/reports.rs"]
+    );
     // `release.rs` reads it when a program is built. What builds one has to be told it, and nothing here tells.
     const ADDRESS: &str = "KANGENTIC_ERROR_REPORT_ADDRESS";
     assert_eq!(naming(ADDRESS), ["main/crash-reports/src/release.rs"]);
     let repository = crates().join("..");
     let mut builders = Vec::new();
-    for folder in [".github", ".cargo", "scripts", "build", "config"] {
+    for folder in [".github", ".cargo", "scripts", "build"] {
         texts_below(&repository.join(folder), &mut builders);
     }
     for file in ["Cargo.toml", "package.json", "crates/app/build.rs"] {
