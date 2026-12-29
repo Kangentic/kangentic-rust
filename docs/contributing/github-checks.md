@@ -13,6 +13,8 @@ sources:
   - resource: scripts/port-ci/screens.mjs
   - resource: scripts/port-ci/libraries.mjs
   - resource: scripts/port-ci/only-libraries.rs
+  - resource: scripts/port-ci/ours.mjs
+  - resource: scripts/port-ci/page-compiler.rs
   - resource: scripts/port-ci/desktop.mjs
   - resource: scripts/port-ci/meter.mjs
   - resource: scripts/port-ci/watch.mjs
@@ -35,14 +37,16 @@ The file says where a job runs and what it waits for. What the job does is one c
 | Format, licenses, scripts and docs | `node scripts/port-ci.mjs checks`, then `desktop` | |
 | Clippy | `node scripts/port-ci.mjs clippy` | |
 | Tests, two groups on Linux and on Windows | `node scripts/port-ci.mjs tests screens`, or `core` | |
+| Recordings, in two parts | `node scripts/port-ci.mjs recordings 1/2` | |
 | Page of the screen tests | `node scripts/port-ci.mjs page` | |
-| Pages of the app | `node scripts/port-ci.mjs app-page` | |
+| Page of the app | `node scripts/port-ci.mjs app-page` | |
+| Page for canvases, and its tests | `node scripts/port-ci.mjs canvas-page`, then `canvases` | |
 | Container, tests that start agents | `node scripts/port-box.mjs ignored` | |
 | Screens, in parts | `node scripts/port-ci.mjs screens 1/6` | the page |
-| Container, end to end | `node scripts/port-box.mjs specs end-to-end` | the pages of the app |
+| End to end, in parts | `node scripts/port-ci.mjs end-to-end 1/5` | the page of the app and the one for canvases |
 | Rust app | `node scripts/port-ci/gate.mjs` | all |
 
-`page` and `app-page` need Linux, because their tools are fetched for Linux. On another system `node scripts/port-spec.mjs <file>`
+`page`, `app-page` and `canvas-page` need Linux, because their tools are fetched for Linux. On another system `node scripts/port-spec.mjs <file>`
 and `cargo run -p kangentic-app -- screens` build the same pages.
 
 - **`Rust app` is the one check a merge needs.** It asks each job how it ended. A job that `What to play` asked for and that was skipped
@@ -52,8 +56,8 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
   then says the memory, disk and minutes it used. A computer of GitHub has 4 processors, 16 GB of memory and at least 80 GB of free disk.
 - **Tests that start agents or end processes run in the container only,** on GitHub as anywhere else. No command of `port-ci.mjs`
   passes `--ignored` on.
-- **The recordings of the original are played again on Windows only,** by the job of the group `screens`. They were made there, and the
-  original answers some questions differently on Linux. The tests of the crates compare with the recordings on both.
+- **The recordings of the original are played again on Windows only.** They were made there, and the original answers some questions
+  differently on Linux. The tests of the crates compare with the recordings on both. These jobs compile nothing.
 - **The merge with the desktop repo never fails.** It warns with the names of the files in conflict.
 - **No test gets a second try.**
 - **`node scripts/port-ci/watch.mjs pr <number>` waits for the checks,** and `run <run-id>` for one run. It says each result once and ends on
@@ -82,33 +86,45 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
 when none does, so a new crate needs no entry. Each job compiles its own group: with the outside libraries from the cache that is less
 work than one job that compiles everything and hands gigabytes of test programs to the others.
 
-## How the screen tests are split
+## How the screen and end to end tests are split
 
 By seconds and not by number of files, with the cut of `scripts/ui-shard-plan.mjs`. The seconds are in `scripts/port-ci/seconds.json`. They
 come from a computer of a person until there is a run on GitHub. Replace them then, because another computer gets the proportions
-wrong. Each screen job keeps its times for a week as
-`screens-<n>`. Get all their `cases.jsonl` files and write the list anew, in a shell that fills in the `*`, such as Bash:
+wrong. Each of these jobs keeps its times for a week as
+`screens-<n>` or `end-to-end-<n>`. Get all their `cases.jsonl` files and write the list anew, in a shell that fills in the `*`, such as Bash:
 
 ```
-node scripts/port-ci.mjs seconds screens-*/cases.jsonl
+node scripts/port-ci.mjs seconds screens-*/cases.jsonl end-to-end-*/cases.jsonl
 ```
 
 Do that when one part takes a quarter longer than the others. A file that the list does not know is weighed by its number of cases.
 
 ## The caches
 
-- **Only a push to `main` saves one.** The job `libraries` does, on Linux and on Windows. A pull request cannot read what another one
-  saved, so a cache saved there would only take room of the 10 GB.
-- **It holds the outside libraries and none of our crates.** A stand-in for the compiler refuses our crates
-  (`scripts/port-ci/only-libraries.rs`), so Cargo builds what lies below them and nothing else.
-- **Its name has the system, its version, the lockfile and the scripts that say how to build.** With another lockfile a job begins with
-  the newest one of `main` and compiles what differs.
+| Cache | What is in it | Made anew when |
+|---|---|---|
+| `rust-libraries-<system>` | `target` with the outside libraries and none of our crates | the lockfile, the features or how they are built changed |
+| `rust-ours-<system>` | what the compiler answered for each of our libraries | any crate changed |
+| `rust-ours-pages` | the same for the page, outside libraries included | any crate changed |
+| `port-box-image` | the image of the test container | `scripts/port-box/setup.sh` or `docker.mjs` changed |
+
+- **Only a push to `main` saves them,** in the jobs `Compiled before` and `Image of the test container`. A pull request cannot read what
+  another one saved, so a cache saved there would only take room of the 10 GB. A run by hand with `caches` fills those of its own branch.
+- **A job takes the newest one of `main` when the very one is not there,** and compiles what differs.
+- **`sccache` asks its folder before it asks the compiler.** So a pull request compiles the crates it changed and those above them, and takes
+  the rest as `main` compiled it. Programs and tests are never kept, because each is linked and large.
+- **A stand-in for the compiler** (`scripts/port-ci/only-libraries.rs`) refuses our crates when the first cache is made, and our programs
+  when the second is. So Cargo builds what lies below them and nothing else.
+- **`dx` calls the compiler by itself,** past the setting that names `sccache`. `scripts/port-ci/page-compiler.rs` stands in the path as
+  `rustc` and asks `sccache`.
+- **All of Linux compiles in `/box/work/source`,** the folder the test container has, because an answer of the compiler can name the folder it
+  was made in. That way one cache serves the container and the jobs beside it.
 
 ## Starting a part by hand
 
 `/run-on-github` does this from a branch without a pull request, waits for the run and says what failed.
 
-The workflow takes `run` (`everything`, `crates`, `screens`, `container` or `end-to-end`), `names` for the crates or files, and
+The workflow takes `run` (`everything`, `crates`, `screens`, `container`, `end-to-end` or `caches`), `names` for the crates or files, and
 `system` for crates. A word in `id` names the run, and runs of one branch with different words go side by side. `crates` and `screens` need at least one name, and for the others no name means all. A run by hand ends on the
 check `Everything, by hand` or `Chosen part only`, so it can never pass for the check of a pull request.
 
