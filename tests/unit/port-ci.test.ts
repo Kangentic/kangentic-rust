@@ -196,7 +196,7 @@ describe('the workflow file', () => {
     expect(copiesOf(jobOf('lint'))).toBe(2);
     expect(cacheJobs.map(({ id }) => id)).toEqual(['compiled', 'compiled-pages', 'image']);
     expect(jobsIn(partWorkflow).map(({ id }) => id)).toEqual(['linux', 'windows', 'new-lines']);
-    expect(jobsIn(nightlyWorkflow).map(({ id }) => id)).toEqual(['unit-tests-macos', 'lines-linux', 'lines-windows', 'lines', 'breaks', 'electron-unit-tests', 'electron-ui-tests', 'electron-e2e-tests']);
+    expect(jobsIn(nightlyWorkflow).map(({ id }) => id)).toEqual(['unit-tests-macos', 'lines-linux', 'lines-windows', 'lines', 'breaks', 'electron-unit-tests', 'electron-ui-tests', 'electron-e2e-tests', 'web-demo']);
     expect(jobsIn(installerWorkflow).map(({ id }) => id)).toEqual(['allowed', 'pages', 'linux', 'others']);
   });
 

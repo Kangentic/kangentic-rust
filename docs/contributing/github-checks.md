@@ -112,17 +112,17 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
   because each system compiles lines that the other does not. The last job joins both line by line and fails when the share is below `LEAST_SHARE` in
   `scripts/port-lines.mjs`, or when one of the two counts is missing or from another commit. A line in `tests/app/lines-not-run.json` counts as run. The
   number only goes up: the job says when it can be raised. New lines are held before that, by `port-check.mjs` in Code Review.
-
 - **`Breaks`** takes the crate that grew most in the last day, leaves out screens, breaks its three largest changed files in one place after the other,
   and plays its tests each time. A break that no test noticed is a notice at the job and no failure. `node scripts/port-box.mjs mutants <crate>`
   does it for any crate.
 - **`Electron`** plays the frozen app's own unit tests, and the shared specs of `tests/app/` on that app. Its code never changes, and the specs, the
   helpers and the packages do. A spec that no longer tells what 0.74.0 does fails only here.
+- **`Web Demo`** builds the demo of the website and plays its tests in a browser. It puts nothing online.
 
 ## The installers
 
 `rust-installers.yml` runs by hand only. It builds the installers of Windows, macOS and Linux, opens each and compares its files with
-the list. Nobody signs them, and they stay at the run for a week. The page is built once, on Linux, and handed to Windows and macOS.
+the list. Nobody signs them, and they stay at the run for a week. A job on Linux builds the page for Windows and macOS.
 The program comes in parts there, because as one piece it needs 12 to 16 GB to build and the Macs of GitHub have 7. It starts a little later so.
 
 It asks for whom they are:
@@ -130,8 +130,8 @@ It asks for whom they are:
 - **`trial`** builds from any commit.
 - **`users`** builds only from a commit of `main` on which a whole run of `rust-ci.yml` and one of `rust-nightly.yml` passed. So every level
   passed on that commit, and the share of lines held. The green check of a pull request does not count, because it leaves out what the pull request
-  cannot break. `scripts/port-ci/may-ship.mjs` asks GitHub, and says no when a run is missing, is not over or cannot be read. When `main` moved between the two runs
-  of a night, start both by hand on the commit first.
+  cannot break. `scripts/port-ci/may-ship.mjs` asks GitHub, and says no when a run is missing, is not over or cannot be read. GitHub starts a run by hand only on
+  the newest commit of `main`. So when a night left one of the two out, start both by hand, and then this one before anything else lands.
 
 ## Which crate is in which group
 

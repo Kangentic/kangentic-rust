@@ -6,9 +6,9 @@ run-name: ${{ inputs.id && format('Rust app, by night ({0})', inputs.id) || '' }
 # counts which part of the code the tests run at all, and fails when that is less than before.
 #
 # It breaks code that landed in the last day, to see whether a test notices. And it plays the Electron app's tests on that app: its code is
-# frozen, but the specs, the test helpers and the packages are not.
+# frozen, but the specs, the test helpers and the packages are not. Last, the web demo is built and opened in a browser.
 #
-# It costs two of the five macOS computers of the account and 14 others, at an hour when nobody waits for one.
+# It costs two of the five macOS computers of the account and 15 others, at an hour when nobody waits for one.
 on:
   schedule:
     - cron: '53 3 * * *'
@@ -217,3 +217,24 @@ jobs:
           npm: container
       - name: Test
         run: node scripts/port-ci.mjs electron-end-to-end ${{ matrix.part }}/4
+
+  # The page that the website shows. It has the compiler and the tools for a page, for the day its screens are those of the Rust app.
+  # Nothing is put online here.
+  web-demo:
+    name: Web Demo
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up
+        uses: ./.github/actions/rust-setup
+        with:
+          rust: 'true'
+          packages: 'true'
+          page-tools: 'true'
+          browser: 'true'
+      - name: Build
+        run: npm run build:demo
+      - name: Test
+        run: npm run test:demo -- --fail-on-flaky-tests
