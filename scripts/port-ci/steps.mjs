@@ -45,6 +45,8 @@ export function cratesOf(packages, root) {
     pageIsBuiltFrom: member.dependencies.filter((one) => one.path && one.kind !== 'dev' && !NOT_IN_PAGE.test(one.target ?? '')).map(({ name }) => name),
     hasLibrary: member.targets.some(({ kind }) => kind.includes('lib')),
     examples: member.targets.filter((target) => target.kind.includes('example') && !target['required-features']).map(({ name }) => name),
+    // Cargo builds one that asks for a feature too, when its crate has that feature by itself.
+    otherExamples: member.targets.filter((target) => target.kind.includes('example') && target['required-features']).map(({ name }) => name),
     testPrograms: member.targets.filter(({ kind, test }) => test && !kind.includes('example')).length,
   }));
 }
@@ -138,7 +140,7 @@ export function recordingSteps(crates, hasRecorder, platform = process.platform)
  * too, and all of them would be written to one file at once. So one that two of them have is left out, and no test can rely on it.
  */
 export function examplesToBuild(those) {
-  const all = those.flatMap(({ examples }) => examples);
+  const all = those.flatMap(({ examples, otherExamples = [] }) => [...examples, ...otherExamples]);
   const isAlone = (name) => all.indexOf(name) === all.lastIndexOf(name);
   return those.filter(({ drawsScreens }) => !drawsScreens).flatMap(({ examples }) => examples.filter(isAlone));
 }
