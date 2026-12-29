@@ -6,7 +6,7 @@
 use std::cell::RefCell;
 use std::ffi::OsString;
 use std::fs::{self, File, OpenOptions};
-use std::io::Write;
+use std::io::{self, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitCode, ExitStatus, Stdio};
@@ -42,6 +42,9 @@ use crate::shipped::{VIEWER_FOLDER, beside_this_program};
 
 /// The app of the task gives a preview 1500 ms to say that it heard the stop.
 const LOOK_FOR_STOP: Duration = Duration::from_millis(250);
+/// What the app of the task writes into the stop file when it removes the worktree next. The app writes it in
+/// `kangentic_devtools::preview::stop`.
+const FOR_WORKTREE_REMOVAL: &str = "worktree-removal";
 const LOOK_AGAIN: Duration = Duration::from_millis(100);
 /// How long a new core may take until it answers. The one before it ends first, which can take 15 s by itself.
 const CORE_ANSWERS: Duration = Duration::from_secs(40);
@@ -176,9 +179,7 @@ fn hold_together(
             "the data stays until the next preview, because its core may still run: {error}"
         )),
     }
-    if let Err(error) = data::start_sweeper() {
-        log.say(&format!("the data stays until the next preview: {error}"));
-    }
+    sweep_after(&stop, log, data::start_sweeper);
     Ok(has_ended(files, log, exit_code))
 }
 
@@ -218,6 +219,17 @@ fn empty_for(kind: Kind, data: &Path) -> std::io::Result<()> {
     data::make_empty(data)
 }
 
+/// Has the data deleted. The program that does it is this one, so it would hold a worktree that is removed next. Then the
+/// next preview deletes it.
+fn sweep_after(stop: &Stop, log: &Log, start: impl FnOnce() -> io::Result<()>) {
+    if stop.is_worktree_leaving() {
+        return log.say("The worktree is being removed, so the next preview deletes the data.");
+    }
+    if let Err(error) = start() {
+        log.say(&format!("the data stays until the next preview: {error}"));
+    }
+}
+
 /// Asks the core of this data folder to end, and waits until it has. The window has asked it already, unless it crashed.
 fn end_core(data: &Path) -> Result<(), AppError> {
     let guard = RunGuard::new(data)?;
@@ -246,26 +258,40 @@ impl Log {
 }
 
 /// Hears the stop on a thread of its own, because the app of the task does not wait for a build.
-struct Stop(Arc<AtomicBool>);
+struct Stop {
+    asked: Arc<AtomicBool>,
+    /// The end of the task asked, and removes the worktree next.
+    worktree_leaves: Arc<AtomicBool>,
+}
 
 impl Stop {
     fn watch(files: Files) -> Self {
         let asked = Arc::new(AtomicBool::new(false));
-        let heard = Arc::clone(&asked);
+        let worktree_leaves = Arc::new(AtomicBool::new(false));
+        let (heard, leaves) = (Arc::clone(&asked), Arc::clone(&worktree_leaves));
         #[cfg(unix)]
         hear_signals(&files, &asked);
         thread::spawn(move || {
             while !files.stop().exists() {
                 thread::sleep(LOOK_FOR_STOP);
             }
+            let why = fs::read_to_string(files.stop()).unwrap_or_default();
+            leaves.store(why.trim() == FOR_WORKTREE_REMOVAL, Ordering::Relaxed);
             say_stopping(&files);
             heard.store(true, Ordering::Relaxed);
         });
-        Self(asked)
+        Self {
+            asked,
+            worktree_leaves,
+        }
     }
 
     fn is_asked(&self) -> bool {
-        self.0.load(Ordering::Relaxed)
+        self.asked.load(Ordering::Relaxed)
+    }
+
+    fn is_worktree_leaving(&self) -> bool {
+        self.worktree_leaves.load(Ordering::Relaxed)
     }
 }
 
@@ -1029,16 +1055,44 @@ mod tests {
         let worktree = tempfile::tempdir().unwrap();
         let files = Files::new(worktree.path(), 5174);
         files.make_folders().unwrap();
+        let stop = stopped_for(&files, "1767000000000");
+        assert!(stop.is_asked());
+        let said = fs::read_to_string(files.stopping()).unwrap();
+        assert_eq!(said, std::process::id().to_string());
+    }
+
+    /// Asks for a stop, and waits as long as the app of the task does.
+    fn stopped_for(files: &Files, why: &str) -> Stop {
         let stop = Stop::watch(files.clone());
         assert!(!stop.is_asked());
-        fs::write(files.stop(), "worktree-removal").unwrap();
+        fs::write(files.stop(), why).unwrap();
         let end = Instant::now() + Duration::from_millis(1500);
         while !stop.is_asked() && Instant::now() < end {
             thread::sleep(Duration::from_millis(20));
         }
-        assert!(stop.is_asked());
-        let said = fs::read_to_string(files.stopping()).unwrap();
-        assert_eq!(said, std::process::id().to_string());
+        stop
+    }
+
+    #[test]
+    fn nothing_is_started_in_a_worktree_that_is_removed_next() {
+        for (why, starts) in [("worktree-removal", false), ("1767000000000", true)] {
+            let worktree = tempfile::tempdir().unwrap();
+            let files = Files::new(worktree.path(), 5174);
+            files.make_folders().unwrap();
+            let stop = stopped_for(&files, why);
+            let log = Log {
+                file: Arc::new(File::create(worktree.path().join("log")).unwrap()),
+                from: Instant::now(),
+            };
+            let mut started = false;
+            sweep_after(&stop, &log, || {
+                started = true;
+                Err(io::ErrorKind::NotFound.into())
+            });
+            assert_eq!(started, starts, "{why}");
+            let said = fs::read_to_string(worktree.path().join("log")).unwrap();
+            assert!(said.contains("next preview"), "{said}");
+        }
     }
 
     /// Emptying it would take the boards of whoever works in the app.
