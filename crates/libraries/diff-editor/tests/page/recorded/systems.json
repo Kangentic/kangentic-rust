@@ -1,0 +1,290 @@
+{
+ "Linux > its keys and what it copies": {
+  "Control+End": {
+   "places": [
+    60,
+    18,
+    60,
+    18
+   ],
+   "text": ""
+  },
+  "Control+Home": {
+   "places": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "text": ""
+  },
+  "Control+Shift+ArrowRight": {
+   "places": [
+    1,
+    1,
+    1,
+    4
+   ],
+   "text": "let"
+  },
+  "Control+a": {
+   "places": [
+    1,
+    1,
+    60,
+    18
+   ],
+   "text": "let item_0 = 0;\n// see https://example.com/a/b?q=1\nlet item_2 = 2;\nlet item_3 = 3;\nlet item_4 = 4;\nlet item_5 = 5;\nlet item_6 = 6;\nlet item_7 = 7;\nlet item_8 = 8;\nlet item_9 = 9;\nlet item_10 = 10;\nlet item_11 = 11;\nlet item_12 = 12;\nlet item_13 = 13;\nlet item_14 = 14;\nlet item_15 = 15;\nlet item_16 = 16;\nlet item_17 = 17;\nlet item_18 = 18;\nlet item_19 = 19;\nlet item_20 = 20;\nlet item_21 = 21;\nlet item_22 = 22;\nlet item_23 = 23;\nlet item_24 = 24;\nlet item_25 = 25;\nlet item_26 = 26;\nlet item_27 = 27;\nlet item_28 = 28;\nlet item_29 = 29;\nlet item_30 = 30;\nlet item_31 = 31;\nlet item_32 = 32;\nlet item_33 = 33;\nlet item_34 = 34;\nlet item_35 = 35;\nlet item_36 = 36;\nlet item_37 = 37;\nlet item_38 = 38;\nlet item_39 = 39;\nlet item_40 = 40;\nlet item_41 = 41;\nlet item_42 = 42;\nlet item_43 = 43;\nlet item_44 = 44;\nlet item_45 = 45;\nlet item_46 = 46;\nlet item_47 = 47;\nlet item_48 = 48;\nlet item_49 = 49;\nlet item_50 = 50;\nlet item_51 = 51;\nlet item_52 = 52;\nlet item_53 = 53;\nlet item_54 = 54;\nlet item_55 = 55;\nlet item_56 = 56;\nlet item_57 = 57;\nlet item_58 = 58;\nlet item_59 = 59;"
+  },
+  "copied": "let item_0 = 0;\n// see https://example.com/a/b?q=1\nlet item_2 = 2;\nlet item_3 = 3;\nlet item_4 = 4;\nlet item_5 = 5;\nlet item_6 = 6;\nlet item_7 = 7;\nlet item_8 = 8;\nlet item_9 = 9;\nlet item_10 = 10;\nlet item_11 = 11;\nlet item_12 = 12;\nlet item_13 = 13;\nlet item_14 = 14;\nlet item_15 = 15;\nlet item_16 = 16;\nlet item_17 = 17;\nlet item_18 = 18;\nlet item_19 = 19;\nlet item_20 = 20;\nlet item_21 = 21;\nlet item_22 = 22;\nlet item_23 = 23;\nlet item_24 = 24;\nlet item_25 = 25;\nlet item_26 = 26;\nlet item_27 = 27;\nlet item_28 = 28;\nlet item_29 = 29;\nlet item_30 = 30;\nlet item_31 = 31;\nlet item_32 = 32;\nlet item_33 = 33;\nlet item_34 = 34;\nlet item_35 = 35;\nlet item_36 = 36;\nlet item_37 = 37;\nlet item_38 = 38;\nlet item_39 = 39;\nlet item_40 = 40;\nlet item_41 = 41;\nlet item_42 = 42;\nlet item_43 = 43;\nlet item_44 = 44;\nlet item_45 = 45;\nlet item_46 = 46;\nlet item_47 = 47;\nlet item_48 = 48;\nlet item_49 = 49;\nlet item_50 = 50;\nlet item_51 = 51;\nlet item_52 = 52;\nlet item_53 = 53;\nlet item_54 = 54;\nlet item_55 = 55;\nlet item_56 = 56;\nlet item_57 = 57;\nlet item_58 = 58;\nlet item_59 = 59;"
+ },
+ "a Mac > the command key moves, finds and follows links": {
+  "Meta+ArrowDown": {
+   "places": [
+    60,
+    18,
+    60,
+    18
+   ],
+   "text": ""
+  },
+  "Meta+ArrowUp": {
+   "places": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "text": ""
+  },
+  "Meta+ArrowRight": {
+   "places": [
+    1,
+    16,
+    1,
+    16
+   ],
+   "text": ""
+  },
+  "Meta+Shift+ArrowLeft": {
+   "places": [
+    1,
+    16,
+    1,
+    1
+   ],
+   "text": "let item_0 = 0;"
+  },
+  "Alt+ArrowRight": {
+   "places": [
+    1,
+    4,
+    1,
+    4
+   ],
+   "text": ""
+  },
+  "Control+e": {
+   "places": [
+    1,
+    16,
+    1,
+    16
+   ],
+   "text": ""
+  },
+  "Meta+a": {
+   "places": [
+    1,
+    1,
+    60,
+    18
+   ],
+   "text": "let item_0 = 0;\n// see https://example.com/a/b?q=1\nlet item_2 = 2;\nlet item_3 = 3;\nlet item_4 = 4;\nlet item_5 = 5;\nlet item_6 = 6;\nlet item_7 = 7;\nlet item_8 = 8;\nlet item_9 = 9;\nlet item_10 = 10;\nlet item_11 = 11;\nlet item_12 = 12;\nlet item_13 = 13;\nlet item_14 = 14;\nlet item_15 = 15;\nlet item_16 = 16;\nlet item_17 = 17;\nlet item_18 = 18;\nlet item_19 = 19;\nlet item_20 = 20;\nlet item_21 = 21;\nlet item_22 = 22;\nlet item_23 = 23;\nlet item_24 = 24;\nlet item_25 = 25;\nlet item_26 = 26;\nlet item_27 = 27;\nlet item_28 = 28;\nlet item_29 = 29;\nlet item_30 = 30;\nlet item_31 = 31;\nlet item_32 = 32;\nlet item_33 = 33;\nlet item_34 = 34;\nlet item_35 = 35;\nlet item_36 = 36;\nlet item_37 = 37;\nlet item_38 = 38;\nlet item_39 = 39;\nlet item_40 = 40;\nlet item_41 = 41;\nlet item_42 = 42;\nlet item_43 = 43;\nlet item_44 = 44;\nlet item_45 = 45;\nlet item_46 = 46;\nlet item_47 = 47;\nlet item_48 = 48;\nlet item_49 = 49;\nlet item_50 = 50;\nlet item_51 = 51;\nlet item_52 = 52;\nlet item_53 = 53;\nlet item_54 = 54;\nlet item_55 = 55;\nlet item_56 = 56;\nlet item_57 = 57;\nlet item_58 = 58;\nlet item_59 = 59;"
+  },
+  "copied": "let item_0 = 0;\n// see https://example.com/a/b?q=1\nlet item_2 = 2;\nlet item_3 = 3;\nlet item_4 = 4;\nlet item_5 = 5;\nlet item_6 = 6;\nlet item_7 = 7;\nlet item_8 = 8;\nlet item_9 = 9;\nlet item_10 = 10;\nlet item_11 = 11;\nlet item_12 = 12;\nlet item_13 = 13;\nlet item_14 = 14;\nlet item_15 = 15;\nlet item_16 = 16;\nlet item_17 = 17;\nlet item_18 = 18;\nlet item_19 = 19;\nlet item_20 = 20;\nlet item_21 = 21;\nlet item_22 = 22;\nlet item_23 = 23;\nlet item_24 = 24;\nlet item_25 = 25;\nlet item_26 = 26;\nlet item_27 = 27;\nlet item_28 = 28;\nlet item_29 = 29;\nlet item_30 = 30;\nlet item_31 = 31;\nlet item_32 = 32;\nlet item_33 = 33;\nlet item_34 = 34;\nlet item_35 = 35;\nlet item_36 = 36;\nlet item_37 = 37;\nlet item_38 = 38;\nlet item_39 = 39;\nlet item_40 = 40;\nlet item_41 = 41;\nlet item_42 = 42;\nlet item_43 = 43;\nlet item_44 = 44;\nlet item_45 = 45;\nlet item_46 = 46;\nlet item_47 = 47;\nlet item_48 = 48;\nlet item_49 = 49;\nlet item_50 = 50;\nlet item_51 = 51;\nlet item_52 = 52;\nlet item_53 = 53;\nlet item_54 = 54;\nlet item_55 = 55;\nlet item_56 = 56;\nlet item_57 = 57;\nlet item_58 = 58;\nlet item_59 = 59;",
+  "finding": {
+   "widget": {
+    "classes": "editor-widget find-widget visible",
+    "hidden": "false",
+    "box": "470 4 412 33",
+    "value": "",
+    "selected": [
+     0,
+     0
+    ],
+    "placeholder": "Find",
+    "invalid": null,
+    "disabled": false,
+    "height": 23,
+    "field": "empty input",
+    "frame": "idle monaco-inputbox synthetic-focus",
+    "lit": "monaco-findInput",
+    "count": "No results",
+    "title": "",
+    "toggles": [
+     "Match Case (⌥⌘C) false 0 codicon codicon-case-sensitive monaco-custom-toggle",
+     "Match Whole Word (⌥⌘W) false 0 codicon codicon-whole-word monaco-custom-toggle",
+     "Use Regular Expression (⌥⌘R) false 0 codicon codicon-regex monaco-custom-toggle",
+     "Find in Selection (⌥⌘L) false 0 codicon codicon-find-selection monaco-custom-toggle"
+    ],
+    "buttons": [
+     "Previous Match (⇧Enter) true -1 button codicon codicon-find-previous-match disabled",
+     "Next Match (Enter) true -1 button codicon codicon-find-next-match disabled",
+     "Close (Escape) false 0 button codicon codicon-widget-close"
+    ]
+   },
+   "options": null,
+   "message": null,
+   "marks": [],
+   "said": [
+    "No results found"
+   ],
+   "focus": "modified textarea.empty.input Find",
+   "selection": {
+    "places": [
+     1,
+     1,
+     60,
+     18
+    ],
+    "text": "let item_0 = 0;\n// see https://example.com/a/b?q=1\nlet item_2 = 2;\nlet item_3 = 3;\nlet item_4 = 4;\nlet item_5 = 5;\nlet item_6 = 6;\nlet item_7 = 7;\nlet item_8 = 8;\nlet item_9 = 9;\nlet item_10 = 10;\nlet item_11 = 11;\nlet item_12 = 12;\nlet item_13 = 13;\nlet item_14 = 14;\nlet item_15 = 15;\nlet item_16 = 16;\nlet item_17 = 17;\nlet item_18 = 18;\nlet item_19 = 19;\nlet item_20 = 20;\nlet item_21 = 21;\nlet item_22 = 22;\nlet item_23 = 23;\nlet item_24 = 24;\nlet item_25 = 25;\nlet item_26 = 26;\nlet item_27 = 27;\nlet item_28 = 28;\nlet item_29 = 29;\nlet item_30 = 30;\nlet item_31 = 31;\nlet item_32 = 32;\nlet item_33 = 33;\nlet item_34 = 34;\nlet item_35 = 35;\nlet item_36 = 36;\nlet item_37 = 37;\nlet item_38 = 38;\nlet item_39 = 39;\nlet item_40 = 40;\nlet item_41 = 41;\nlet item_42 = 42;\nlet item_43 = 43;\nlet item_44 = 44;\nlet item_45 = 45;\nlet item_46 = 46;\nlet item_47 = 47;\nlet item_48 = 48;\nlet item_49 = 49;\nlet item_50 = 50;\nlet item_51 = 51;\nlet item_52 = 52;\nlet item_53 = 53;\nlet item_54 = 54;\nlet item_55 = 55;\nlet item_56 = 56;\nlet item_57 = 57;\nlet item_58 = 58;\nlet item_59 = 59;"
+   },
+   "scrolls": []
+  },
+  "over a link": {
+   "card": {
+    "hovers": [
+     {
+      "box": "538 -9 165 26",
+      "rows": [
+       "538 -9 165 26 Follow link (cmd + click)"
+      ],
+      "links": [
+       "546 -4 56 16 Follow link | https://example.com/a/b?q=1 | https://example.com/a/b?q=1"
+      ],
+      "code": []
+     }
+    ],
+    "messages": [],
+    "marks": [
+     "100 21 162 12 detected-link mtk1",
+     "537 18 162 18 cdr hoverHighlight",
+     "537 21 162 12 detected-link mtk1"
+    ]
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [
+    "No results found"
+   ],
+   "selection": [
+    1,
+    1,
+    60,
+    18
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "with the key": {
+   "card": {
+    "hovers": [
+     {
+      "box": "538 -9 165 26",
+      "rows": [
+       "538 -9 165 26 Follow link (cmd + click)"
+      ],
+      "links": [
+       "546 -4 56 16 Follow link | https://example.com/a/b?q=1 | https://example.com/a/b?q=1"
+      ],
+      "code": []
+     }
+    ],
+    "messages": [],
+    "marks": [
+     "100 21 162 12 detected-link mtk1",
+     "537 18 162 18 cdr hoverHighlight",
+     "537 21 162 12 detected-link-active mtk1"
+    ]
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [
+    "No results found"
+   ],
+   "selection": [
+    1,
+    1,
+    60,
+    18
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "followed": [
+   "moved",
+   "compared",
+   "pressed modified elsewhere",
+   "pressed modified elsewhere",
+   "followed https://example.com/a/b?q=1"
+  ],
+  "a search for what is selected": {
+   "widget": {
+    "classes": "editor-widget find-widget visible",
+    "hidden": "false",
+    "box": "470 4 412 33",
+    "value": "https",
+    "selected": [
+     5,
+     5
+    ],
+    "placeholder": "Find",
+    "invalid": null,
+    "disabled": false,
+    "height": 23,
+    "field": "input",
+    "frame": "idle monaco-inputbox",
+    "lit": "monaco-findInput",
+    "count": "1 of 1",
+    "title": "",
+    "toggles": [
+     "Match Case (⌥⌘C) false 0 codicon codicon-case-sensitive monaco-custom-toggle",
+     "Match Whole Word (⌥⌘W) false 0 codicon codicon-whole-word monaco-custom-toggle",
+     "Use Regular Expression (⌥⌘R) false 0 codicon codicon-regex monaco-custom-toggle",
+     "Find in Selection (⌥⌘L) false -1 codicon codicon-find-selection disabled monaco-custom-toggle"
+    ],
+    "buttons": [
+     "Previous Match (⇧Enter) false 0 button codicon codicon-find-previous-match",
+     "Next Match (Enter) false 0 button codicon codicon-find-next-match",
+     "Close (Escape) false 0 button codicon codicon-widget-close"
+    ]
+   },
+   "options": null,
+   "message": null,
+   "marks": [
+    "537 18 30 18 cdr findMatch"
+   ],
+   "said": [
+    "1 of 1 found for 'https'"
+   ],
+   "focus": "modified div.native-edit-context",
+   "selection": {
+    "places": [
+     2,
+     12,
+     2,
+     12
+    ],
+    "text": ""
+   },
+   "scrolls": [
+    0,
+    33,
+    1113
+   ]
+  }
+ }
+}

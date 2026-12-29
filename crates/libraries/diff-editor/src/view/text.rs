@@ -65,20 +65,19 @@ impl Text {
     }
 
     fn with_tab_size(lines: Vec<Vec<u16>>, text: &str, tab_size: usize) -> Self {
-        // A unit takes at least one byte, so most texts need no count.
-        let length = if text.len() > LONGEST {
-            text.encode_utf16().count()
-        } else {
-            0
-        };
-        let is_long = lines.len() > MOST_LINES;
         let returns = text.bytes().filter(|byte| *byte == b'\r').count();
-        Self {
+        let read = Self {
             has_returns: returns * 2 > lines.len() - 1,
             lines,
             tab_size,
-            is_huge: is_long || length > LONGEST,
+            is_huge: false,
+            is_past_links: false,
+        };
+        let length = read.length();
+        Self {
+            is_huge: read.count() > MOST_LINES || length > LONGEST,
             is_past_links: length > LONGEST_WITH_LINKS,
+            ..read
         }
     }
 
@@ -120,17 +119,16 @@ impl Text {
     }
 
     /// The place after so many units: `getPositionAt`. One in the middle of a line's end counts as a column past it.
+    /// There is no place past the end, so nobody asks for one.
     #[must_use]
     pub fn place_at(&self, offset: usize) -> Position {
-        let mut rest = offset;
-        for (index, line) in self.lines.iter().enumerate() {
-            let whole = line.len() + self.line_end().len();
-            if rest < whole {
-                return Position::new(index + 1, rest + 1);
-            }
-            rest -= whole;
+        let (mut line, mut rest) = (1, offset);
+        let whole = |line| self.line(line).len() + self.line_end().len();
+        while line < self.count() && rest >= whole(line) {
+            rest -= whole(line);
+            line += 1;
         }
-        self.end()
+        Position::new(line, rest + 1)
     }
 
     #[must_use]

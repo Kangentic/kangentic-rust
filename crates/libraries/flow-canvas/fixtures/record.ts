@@ -1,5 +1,5 @@
-// The arithmetic of the canvas library, asked of the library itself.
-import { PanOnScrollMode, Position, calcAutoPan, getBezierPath, getNodesInside, getOverlappingArea, getViewportForBounds, pointToRendererPoint, rendererPointToPoint } from '@xyflow/system';
+// What the canvas library answers, asked of the library itself. Whole gestures are in gestures.ts.
+import { PanOnScrollMode, Position, calcAutoPan, getBezierPath, getHandlePosition, getNodesBounds, getNodesInside, getOverlappingArea, getViewportForBounds, oppositePosition, pointToRendererPoint, rendererPointToPoint } from '@xyflow/system';
 import type { HandleType, InternalNodeBase, Rect, Transform, XYPosition } from '@xyflow/system';
 import { interpolateZoom } from 'd3-interpolate';
 import { select } from 'd3-selection';
@@ -7,6 +7,7 @@ import { zoom, zoomIdentity } from 'd3-zoom';
 import { createPanOnScrollHandler } from '../../../../node_modules/@xyflow/system/src/xypanzoom/eventhandler';
 import { getD3Transition } from '../../../../node_modules/@xyflow/system/src/xypanzoom/utils';
 import { getClosestHandle } from '../../../../node_modules/@xyflow/system/src/xyhandle/utils';
+import gestures from './gestures';
 
 interface View { x: number; y: number; zoom: number }
 interface Size { width: number; height: number }
@@ -57,11 +58,13 @@ const touching = [card('a', 0, 0), card('b', 256, 0), card('c', 512, 0)];
 const stacked = [card('a', 0, 0), card('b', 352, 0), card('c', 352, 0)];
 // Its port sticks out further than cards are looked for.
 const far: Card[] = [card('a', 0, 0), { key: 'b', rect: rect(800, 0, 256, 100), handles: [port('target', -400, 44)] }];
+// Its port is far above it, where the card is looked for just as far.
+const high: Card[] = [card('a', 0, 0), { key: 'b', rect: rect(352, 200, 256, 100), handles: [port('target', -6, -200)] }];
 const reaches: [XYPosition, Card[]][] = [
   ...[at(352, 50), at(332, 50), at(331.999, 50), at(340, 66), at(340, 66.1), at(352, 130.25), at(256, 50), at(0, 50), at(608, 50), at(150, 50)].map((point): [XYPosition, Card[]] => [point, apart]),
   ...[at(256, 50), at(250, 52), at(512, 50)].flatMap((point) => [touching, [...touching].reverse()].map((cards): [XYPosition, Card[]] => [point, cards])),
   ...[at(352, 50), at(608, 50), at(360, 40)].flatMap((point) => [stacked, [...stacked].reverse()].map((cards): [XYPosition, Card[]] => [point, cards])),
-  [at(406, 50), far], [at(531, 50), far], [at(0, 0), []],
+  [at(406, 50), far], [at(531, 50), far], [at(0, 0), []], [at(358, 10), high],
 ];
 
 interface Turn { deltaX: number; deltaY: number; deltaMode: number; ctrlKey: boolean; shiftKey: boolean }
@@ -99,13 +102,23 @@ const sides = [Position.Left, Position.Right];
 const ends = [[at(0, 0), at(96, 0)], [at(256, 49), at(704, 210.5)], [at(300, 10), at(-20.25, 5)], [at(5, 5), at(5, 5)]];
 
 export default {
+  ...gestures,
+  'flow-opposite': { call: (side: Position) => oppositePosition[side], inputs: sides.map((side) => [side]) },
+  'flow-bounds': {
+    call: (boxes: Rect[]) => getNodesBounds(boxes.map((box, index) => ({ id: String(index), position: at(box.x, box.y), data: {}, measured: { width: box.width, height: box.height } }))),
+    inputs: [[bounds[0]], bounds, [...bounds].reverse(), [rect(-5, 7, 0, 0), rect(3, -2.5, 1, 1)]].map((boxes) => [boxes]),
+  },
   'flow-fit': {
     call: (box: Rect, size: Size, maxZoom: number) => getViewportForBounds(box, size.width, size.height, 0.5, maxZoom, '6.5%'),
     inputs: bounds.flatMap((box) => sizes.flatMap((size) => [1, 2].map((maxZoom) => [box, size, maxZoom]))),
   },
   'flow-auto-pan': {
     call: (point: XYPosition, size: Size) => { const [x, y] = calcAutoPan(point, size); return { x, y }; },
-    inputs: points.flatMap((point) => sizes.map((size) => [point, size])),
+    inputs: [
+      ...points.flatMap((point) => sizes.map((size) => [point, size])),
+      // Where the edge begins, and a little beyond it.
+      ...[at(960, 560), at(960.5, 560.5), at(40, 40), at(39.5, 39.5)].map((point) => [point, { width: 1000, height: 600 }]),
+    ],
   },
   'flow-points': {
     call: (point: XYPosition, seen: View) => ({ canvas: pointToRendererPoint(point, transformOf(seen)), screen: rendererPointToPoint(point, transformOf(seen)) }),
@@ -116,6 +129,11 @@ export default {
     call: (source: XYPosition, sourcePosition: Position, target: XYPosition, targetPosition: Position) => (
       getBezierPath({ sourceX: source.x, sourceY: source.y, sourcePosition, targetX: target.x, targetY: target.y, targetPosition })[0]),
     inputs: ends.flatMap(([source, target]) => sides.flatMap((one) => sides.map((other) => [source, one, target, other]))),
+  },
+  // Where a line meets a port of a card.
+  'flow-line-end': {
+    call: (handle: Port, place: XYPosition) => getHandlePosition({ internals: { positionAbsolute: place } } as InternalNodeBase, { ...handle, nodeId: 'a' }, handle.position),
+    inputs: [port('source', 250, 44), port('target', -6, 44), { ...port('target', 3.5, 10), width: 7, height: 9 }].flatMap((handle) => [at(0, 0), at(17.5, -30.25)].map((place) => [handle, place])),
   },
   // A link starts at the way out of the first card.
   'flow-closest-port': {
@@ -138,5 +156,9 @@ export default {
     inputs: [rect(0, 0, 256, 100), rect(-256, 0, 256, 100), rect(-255.5, -99.5, 256, 100), rect(1280, 0, 256, 100), rect(1279.5, 719.5, 256, 100), rect(2801, 40, 256, 100), rect(-3000, -3000, 9000, 9000)].flatMap((box) => (
       views.flatMap((seen) => sizes.map((size): [Rect, View, Size] => [box, seen, size])))),
   },
-  'flow-glide': { call: glide, inputs: views.flatMap((from) => views.flatMap((to) => sizes.map((size) => [from, to, size]))) },
+  'flow-glide': { call: glide, inputs: [
+    ...views.flatMap((from) => views.flatMap((to) => sizes.map((size) => [from, to, size]))),
+    // The middle stays where it is, or goes so little that it counts as staying.
+    [view(0, 0, 1), view(-640, -360, 2), sizes[0]], [view(-640, -360, 2), view(0, 0, 1), sizes[0]], [view(0, 0, 1), view(6e-7, 6e-7, 1), sizes[0]],
+  ] },
 };

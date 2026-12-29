@@ -223,23 +223,24 @@ mod tests {
     /// A pattern Rust cannot read would never match, and say nothing.
     #[test]
     fn every_grammar_and_every_pattern_in_it_can_be_read() {
-        for language in languages()
-            .iter()
-            .filter(|language| !["json", "plaintext"].contains(&language.id.as_str()))
-        {
-            let recorded = recorded_for(&language.id).expect("a language with no recording");
-            let grammar = Grammar::compile(&language.id, &recorded["grammar"]).expect("a grammar");
-            assert_eq!(
-                grammar.unreadable(),
-                Vec::<String>::new(),
-                "{}",
-                language.id
-            );
-            let has_word = recorded["configuration"]["wordPattern"].is_string();
-            let settings = LanguageId::new(&language.id).settings();
-            assert_eq!(settings.word.is_some(), has_word, "{}", language.id);
-            let has_markers = recorded["configuration"]["markers"].is_object();
-            assert_eq!(settings.markers.is_some(), has_markers, "{}", language.id);
-        }
+        let id_of = |language: &'static Language| language.id.as_str();
+        let ids = languages().iter().map(id_of);
+        // Unoptimized, all of them one after the other take twelve seconds.
+        std::thread::scope(|scope| {
+            for id in ids.filter(|id| !["json", "plaintext"].contains(id)) {
+                scope.spawn(move || can_be_read(id));
+            }
+        });
+    }
+
+    fn can_be_read(id: &str) {
+        let recorded = recorded_for(id).expect("a language with no recording");
+        let grammar = Grammar::compile(id, &recorded["grammar"]).expect("a grammar");
+        assert_eq!(grammar.unreadable(), Vec::<String>::new(), "{id}");
+        let has_word = recorded["configuration"]["wordPattern"].is_string();
+        let settings = LanguageId::new(id).settings();
+        assert_eq!(settings.word.is_some(), has_word, "{id}");
+        let has_markers = recorded["configuration"]["markers"].is_object();
+        assert_eq!(settings.markers.is_some(), has_markers, "{id}");
     }
 }

@@ -21,3 +21,4 @@ thiserror.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
+serde_json.workspace = true

@@ -1,6 +1,14 @@
 {
   "sources": ["src/renderer/utils/markdown-alert-kinds.ts","src/renderer/utils/markdown-document-pipeline.ts","src/renderer/utils/markdown-paste-html.ts","src/renderer/utils/strip-markdown.ts"],
   "cases": [
+    {"input":["<table><tfoot><tr><td>a</table>"],"output":"<table><tfoot><tr><td>a</td></tr></tfoot></table>"},
+    {"input":["<table><tfoot><tr><td>a<tbody><tr><th>b</table>"],"output":"<table><tfoot><tr><td>a</td></tr></tfoot><tbody><tr><th>b</th></tr></tbody></table>"},
+    {"input":["<svg><table><tr><th>a</table></svg>"],"output":"| a |\n| --- |"},
+    {"input":["<noscript><b>bold</b> text</noscript> after"],"output":"**bold** text\n\nafter"},
+    {"input":["<pre>x <b> y </b> z</pre>"],"output":"x ** y ** z"},
+    {"input":["<pre>x <b> y</b><i>z </i> <u> w</u></pre>"],"output":"x ** y**_z _  w"},
+    {"input":["<pre>x<b> y </b>z</pre>"],"output":"x **y** z"},
+    {"input":["<pre>x <b>\n y \n</b> z</pre>"],"output":"x **\n y \n** z"},
     {"input":["<meta charset='utf-8'><!--StartFragment--><div class=\"markdown-body\" style=\"box-sizing: border-box;\"><p dir=\"auto\" style=\"margin-top: 0px; margin-bottom: 16px;\">The <a href=\"https://example.com/docs\" rel=\"nofollow\">resolver</a> drops the <code class=\"notranslate\" style=\"padding: 0.2em 0.4em;\">cwd</code> argument.</p><ul dir=\"auto\" style=\"padding-left: 2em; margin-bottom: 16px;\"><li style=\"margin-top: 0.25em;\">Reproduces on <strong>Windows</strong> only.</li><li style=\"margin-top: 0.25em;\">Not reproducible under CI.</li></ul></div><!--EndFragment-->"],"output":"The [resolver](https://example.com/docs) drops the `cwd` argument.\n\n*   Reproduces on **Windows** only.\n*   Not reproducible under CI."},
     {"input":[""],"output":""},
     {"input":[" "],"output":""},
@@ -88,6 +96,14 @@
     {"input":["<button> x </button> y"],"output":"x y"},
     {"input":["<p>a <img src=\"x\"> b</p>"],"output":"a ![](x) b"},
     {"input":["<p>a <input> b</p>"],"output":"a  b"},
-    {"input":["x<pre> a </pre> y"],"output":"x\n\n a \n\ny"}
+    {"input":["x<pre> a </pre> y"],"output":"x\n\n a \n\ny"},
+    {"input":["<table><thead><tr><th>a</th>\f<th>b</th></tr></thead></table>"],"output":null},
+    {"input":["<table><tr><td><style>a<b</style><xmp>&amp;</xmp></td></tr></table>"],"output":"<table><tbody><tr><td><style>a<b</style><xmp>&amp;</xmp></td></tr></tbody></table>"},
+    {"input":["<table><tr><td><svg><a xlink:href=\"x\" xml:lang=\"y\">s</a></svg></td></tr></table>"],"output":"<table><tbody><tr><td><svg><a xlink:href=\"x\" xml:lang=\"y\">s</a></svg></td></tr></tbody></table>"},
+    {"input":["<b>x <img src=\"i\"></b> y"],"output":"**x ![](i)** y"},
+    {"input":["<b>x  <img src=\"i\"></b> y"],"output":"**x  ![](i)**  y"},
+    {"input":["x <img src=\"i\"> <b> <img src=\"j\">z</b>"],"output":"x ![](i) **![](j)z**"},
+    {"input":["<div>a <input></div> "],"output":"a"},
+    {"input":["<p>a</p> <b> </b> "],"output":"a"}
   ]
 }

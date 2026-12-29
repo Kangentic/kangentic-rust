@@ -117,12 +117,7 @@ impl<List: Rows> MeasuredRows<List> {
         }
         let max_offset = (total + self.trailing - self.outer).max(0.0);
         let offset = self.offset.min(max_offset);
-        // Of rows of no height this finds another one than the original does.
-        let starts = self.layout.starts();
-        let first = match starts.binary_search_by(|start| start.total_cmp(&offset)) {
-            Ok(index) => index,
-            Err(index) => index.saturating_sub(1),
-        };
+        let first = self.layout.row_at(offset)?;
         let last = self.layout.last_above(first, offset + self.outer);
         Some(DrawnRows { first, last })
     }
@@ -169,19 +164,24 @@ impl<List: Rows> MeasuredRows<List> {
         self.drawn_end
     }
 
-    /// The element is in the page, and scrolls to where the list was. Like every method below that answers, it says
-    /// whether to draw again.
+    /// The element is in the page, at its top. Like every method below that answers, it says whether to draw again.
     pub fn attach(&mut self, outer: f64, scroller: &impl Scroller) -> bool {
-        self.attach_at(outer, self.offset, scroller)
+        self.attach_at(outer, 0.0, scroller)
     }
 
-    /// The element is in the page, scrolled to `offset`.
+    /// The element is in the page, scrolled to `offset`. A scroll of the element before it is over.
     pub fn attach_at(&mut self, outer: f64, offset: f64, scroller: &impl Scroller) -> bool {
+        self.is_scrolling = false;
+        self.direction = None;
+        self.clamped = None;
+        self.trailing = 0.0;
         self.offset = offset;
         self.outer = outer;
+        // The library looks before it knows what the element scrolls beyond the rows, and again after.
+        let is_new = self.note();
         self.write(offset, scroller);
         self.read_trailing(scroller);
-        self.note()
+        self.note() || is_new
     }
 
     /// The element has another height.

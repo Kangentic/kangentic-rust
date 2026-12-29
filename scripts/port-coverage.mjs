@@ -137,7 +137,7 @@ if (process.argv.includes('--check')) {
   }));
   const files = execFileSync('git', ['-C', root, 'ls-files', '-z', '--', 'crates'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\0').filter(Boolean);
   problems.push(...strays(files, crates), ...nested(crates));
-  problems.push(...needsTheApp(crates, { helpers: [full('shared-domain'), full('shared-types')], forTests: [full('port-fixtures'), full('speed-kit')] }));
+  problems.push(...needsTheApp(crates, { helpers: [full('shared-domain'), full('shared-types')], forTests: [full('page-counters'), full('port-fixtures'), full('speed-kit')] }));
 }
 if (problems.length > 0) {
   console.error(problems.map((problem) => `port-coverage: ${problem}`).join('\n'));

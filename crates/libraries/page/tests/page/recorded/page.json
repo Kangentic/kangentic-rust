@@ -1,0 +1,302 @@
+{
+ "a listener that ends itself, and one that holds the wheel": {
+  "once": [
+   "once"
+  ],
+  "an event of the window is in no element": [
+   "within false"
+  ],
+  "held": [
+   "offsets 0 0 0 0"
+  ],
+  "free": [
+   "offsets 50 0 0 0"
+  ]
+ },
+ "a menu closes for a press outside and for Escape": {
+  "closed, it hears nothing": [],
+  "open": 1,
+  "inside": [
+   [],
+   1
+  ],
+  "outside": [
+   [
+    "outside"
+   ],
+   0
+  ],
+  "escape": [
+   [
+    "escape"
+   ],
+   0
+  ]
+ },
+ "a stopped event, and one that was said no to": {
+  "stops": [
+   "prevented false",
+   "document first",
+   "stops"
+  ],
+  "passes": [
+   "prevented false",
+   "document first",
+   "passes",
+   "outer",
+   "document, within false"
+  ],
+  "prevents": [
+   "prevented true",
+   "document first",
+   "outer",
+   "document, within false"
+  ],
+  "native": [
+   "prevented true",
+   "document first",
+   "outer",
+   "document, within false"
+  ],
+  "inside": [
+   "document first",
+   "document, within true"
+  ],
+  "counted by a listener": "5",
+  "after the listeners are gone": []
+ },
+ "a text field says when its selection is another": {
+  "the caret of a new one": [
+   0,
+   0
+  ],
+  "a key elsewhere": [],
+  "held": [],
+  "dragged": [],
+  "let go": [
+   "selected 3 10"
+  ],
+  "ArrowRight": [
+   "selected 10 10"
+  ],
+  "ArrowLeft": [
+   "selected 9 9"
+  ],
+  "Shift+ArrowRight": [
+   "selected 9 10"
+  ],
+  "Shift": [],
+  "Home": [
+   "selected 0 0"
+  ],
+  "Home 2": [],
+  "End": [
+   "selected 10 10"
+  ],
+  "x": [
+   "selected 11 11"
+  ],
+  "Backspace": [
+   "selected 10 10"
+  ],
+  "Control+a": [
+   "selected 0 36"
+  ],
+  "Control+a 2": [],
+  "set by the page": [],
+  "told by the document": [
+   "selected 2 4"
+  ],
+  "right button": [
+   "selected 6 6"
+  ],
+  "left": [],
+  "another field": [],
+  "back": [],
+  "a key after it": [
+   "selected 6 6"
+  ]
+ },
+ "a timer with a very large number can be called off": {
+  "called off": "",
+  "rung": "rang\n",
+  "ticks and no frame": "tick 1\ntick 2\ntick 3\n"
+ },
+ "an effect that draws again waits for the others of its drawing": {
+  "drawn": [
+   "echoing starts 1 0",
+   "inner starts 1",
+   "echoing ends 1 0",
+   "echoing starts 1 1"
+  ],
+  "changed": [
+   "echoing ends 1 1",
+   "inner ends 1",
+   "echoing starts 2 1",
+   "inner starts 2",
+   "echoing ends 2 1",
+   "echoing starts 2 2"
+  ]
+ },
+ "each kind of event is the one of the browser": {
+  "wheel": [
+   "wheel WheelEvent"
+  ],
+  "press": [
+   "pointerdown PointerEvent",
+   "mousedown MouseEvent",
+   "focus FocusEvent"
+  ],
+  "drag": [
+   "dragstart DragEvent"
+  ],
+  "key": [
+   "keydown KeyboardEvent",
+   "input InputEvent"
+  ],
+  "paste": [
+   "paste ClipboardEvent"
+  ],
+  "animation": [
+   "animationstart AnimationEvent"
+  ]
+ },
+ "elements, scrolling and animations": {
+  "at the start": [
+   "items item-1 item-2 item-3 item-4 item-5",
+   "offsets 0 0 0 0"
+  ],
+  "scrolled": [
+   "offsets 21 33 21 33",
+   "offsets 180 33 21 33",
+   "offsets 180 33 21 33"
+  ],
+  "start times": [
+   0,
+   0
+  ]
+ },
+ "on a screen with more points than pixels > an offset has its fraction": {
+  "offsets": [
+   "offsets 21 10 21 10"
+  ]
+ },
+ "sizes that change": {
+  "at the start": [
+   "sizes box=44 scroller=100"
+  ],
+  "taller": [
+   "sizes box=84.5"
+  ],
+  "without the sizes": [
+   "a size changed"
+  ],
+  "until it stops": [
+   "a size changed"
+  ]
+ },
+ "the effect of a component runs after those of the components in it": {
+  "drawn": [
+   "inner starts 1",
+   "inner starts 101",
+   "outer starts 1"
+  ],
+  "changed": [
+   "inner ends 1",
+   "inner ends 101",
+   "outer ends 1",
+   "inner starts 2",
+   "inner starts 102",
+   "outer starts 2"
+  ],
+  "another number": []
+ },
+ "the effects of a component start and end in the order of React": {
+  "own": [
+   "first starts 1",
+   "second starts 1",
+   "both starts 1 1"
+  ],
+  "draw-again": [],
+  "first": [
+   "first ends 1",
+   "both ends 1 1",
+   "first starts 2",
+   "both starts 2 1"
+  ],
+  "second": [
+   "second ends 1",
+   "both ends 2 1",
+   "second starts 2",
+   "both starts 2 2"
+  ],
+  "both-of-them": [
+   "first ends 2",
+   "second ends 2",
+   "both ends 2 2",
+   "first starts 3",
+   "second starts 3",
+   "both starts 3 3"
+  ],
+  "nothing": [
+   "first ends 3",
+   "second ends 3",
+   "both ends 3 3"
+  ],
+  "own 2": [
+   "first starts 3",
+   "second starts 3",
+   "both starts 3 3"
+  ],
+  "nothing 2": [
+   "first ends 3",
+   "second ends 3",
+   "both ends 3 3"
+  ]
+ },
+ "the page loads again": {
+  "it asked for itself": 1
+ },
+ "the window, the keyboard and the selection of the page": {
+  "the clock and an element that is kept": [
+   "right true",
+   "kept box"
+  ],
+  "asked": [
+   "window 1000 700",
+   "focused BODY",
+   "focused field"
+  ],
+  "style": "user-select: none;",
+  "told": [
+   "unselectable false",
+   "unselectable true",
+   "unselectable false"
+  ]
+ },
+ "timers, frames and ticks, and those that are called off": {
+  "later": [
+   "rang"
+  ],
+  "called off": [
+   "a number true"
+  ],
+  "called off by its number": [],
+  "frames": [
+   "frame",
+   "next frame"
+  ],
+  "a frame called off": [],
+  "ticks": [
+   "tick 1",
+   "tick 2",
+   "tick 3"
+  ]
+ },
+ "what a gone component does comes before the effects of the next one": {
+  "told": [
+   "left, and the next one is there",
+   "arrived"
+  ]
+ }
+}

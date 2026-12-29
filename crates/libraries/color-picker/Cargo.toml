@@ -21,3 +21,8 @@ kangentic-page.workspace = true
 kangentic-shared-domain.workspace = true
 wasm-bindgen.workspace = true
 web-sys.workspace = true
+
+[dev-dependencies]
+dioxus-ssr.workspace = true
+kangentic-page-counters.workspace = true
+kangentic-port-fixtures.workspace = true

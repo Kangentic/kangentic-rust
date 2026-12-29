@@ -205,9 +205,6 @@ fn tokenize_part(
             Ok(LineState::Json(state))
         }
         (Some(Support::Grammar(grammar)), LineState::Grammar(stack)) => {
-            if text.len() >= LONGEST_LINE && text.encode_utf16().count() >= LONGEST_LINE {
-                return plain(collector);
-            }
             let mut lexer = Lexer {
                 known,
                 language,

@@ -1,18 +1,13 @@
-//! The port beside what `fixtures/record.ts` recorded of Recharts. What is drawn of it is compared
-//! where whole charts are drawn: `crates/renderer/components/stats/tests/drawn/`.
-
-#![expect(
-    clippy::expect_used,
-    reason = "a case that does not read as expected fails its test"
-)]
+//! The parts of a chart beside what `fixtures/record.ts` recorded of Recharts.
 
 use kangentic_charts::layout::{Bar, Bars, Line, LinePoint, RingLayout, Sectors, Size, Slice};
 use kangentic_charts::motion::{Motion, Moves, RING_BEGIN_MS, ease_out};
+use kangentic_charts::number::{between, round4, text};
 use kangentic_charts::pointing::{ChartKey, Field, Pointing, Spot, tip_place};
 use kangentic_charts::shapes::{Area, Point, area_under, bar_outline, line, sector};
 use kangentic_charts::ticks::{Keep, fixed_ticks, labels_that_fit, nice_ticks};
 use kangentic_port_fixtures::Case;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 fn load(recording: &str) -> Vec<Case> {
@@ -42,18 +37,25 @@ fn axes_have_the_same_ticks() {
 }
 
 #[test]
-fn the_same_labels_show() {
+fn the_same_labels_show_and_no_more_are_measured() {
+    #[derive(Serialize)]
+    struct Labels {
+        shown: Vec<(usize, f64)>,
+        measured: Vec<usize>,
+    }
     for case in load("chart-labels") {
         let (places, sizes): (Vec<f64>, Vec<f64>) = (case.argument(0), case.argument(1));
         let keep = match case.argument::<String>(4).as_str() {
             "preserveEnd" => Keep::End,
             _ => Keep::StartAndEnd,
         };
+        let mut measured = Vec::new();
         let shown = labels_that_fit(&places, case.argument(2), case.argument(3), keep, |index| {
+            measured.push(index);
             sizes[index]
         });
-        let shown: Vec<_> = shown.iter().map(|shown| (shown.index, shown.at)).collect();
-        case.assert_returns(&shown);
+        let shown = shown.iter().map(|shown| (shown.index, shown.at)).collect();
+        case.assert_returns(&Labels { shown, measured });
     }
 }
 
@@ -294,6 +296,23 @@ fn a_click_beside_the_plot_shows_no_bucket() {
     assert_eq!(left.seen(3).at, Some(Point { x: 100.0, y: 20.0 }));
 }
 
+/// `tests/page/heard.spec.ts` does the same with the chart of Recharts.
+#[test]
+fn the_keyboard_comes_back_to_the_bucket_it_left() {
+    let spots = [10.0, 20.0, 30.0].map(|x| Point { x, y: 5.0 });
+    let on_second = Pointing::default()
+        .then(|now| now.focused(&spots))
+        .then(|now| now.pressed(ChartKey::Right, &spots));
+    assert_eq!(on_second.seen(3).index, Some(1));
+    let left = on_second.then(Pointing::blurred);
+    assert_eq!(left.seen(3).index, None);
+    // It does not show again by itself.
+    let back = left.then(|now| now.focused(&spots));
+    assert_eq!(back.seen(3).index, None);
+    let one_on = back.then(|now| now.pressed(ChartKey::Right, &spots));
+    assert_eq!(one_on.seen(3).index, Some(2));
+}
+
 #[test]
 fn escape_hides_a_tooltip_until_it_moves() {
     let spots = [10.0, 20.0].map(|x| Point { x, y: 5.0 });
@@ -346,9 +365,30 @@ fn a_motion_takes_the_same_time() {
         }
         assert_eq!(motion.draw().0, 0.0);
         let times: Vec<f64> = case.argument(1);
-        let drawn = play(&mut motion, &times).into_iter().map(digits12);
+        let drawn = times.into_iter().map(|time| {
+            motion.frame(time);
+            // A page that draws again hands in what it shows once more, and the way goes on.
+            motion.go_to(&Number(1.0), true);
+            let is_entrance = motion.is_entrance();
+            let progress = motion.progress();
+            let Number(drawn) = motion.draw();
+            assert_eq!(progress, drawn);
+            // The first way lasts until its end was drawn once.
+            assert!(is_entrance || drawn == 1.0);
+            assert_eq!(motion.is_entrance(), drawn != 1.0);
+            digits12(drawn)
+        });
         case.assert_returns(&drawn.collect::<Vec<_>>());
     }
+}
+
+/// JavaScript writes a -0 as 0.
+#[test]
+fn a_number_that_rounds_to_nothing_has_no_sign() {
+    assert_eq!(round4(-0.0).to_string(), "0");
+    assert_eq!(round4(-0.000_01).to_string(), "0");
+    assert_eq!(between(0.0, -0.000_01, 1.0).to_string(), "0");
+    assert_eq!(text(-0.0), "0");
 }
 
 /// `AnimatedItems.js` keys a motion by what it is given, and a ring is given all of its props.

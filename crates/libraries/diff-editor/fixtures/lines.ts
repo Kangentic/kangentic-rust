@@ -23,8 +23,8 @@ import { containsRTL, isBasicASCII } from '../../../../node_modules/monaco-edito
 
 /** Where a piece ends, and the number of its color. */
 type Token = [end: number, color: number];
-/** The character for a space, whether there is a narrow arrow, and whether each blank is a span. */
-type Signs = [dot: number, halfArrow: boolean, eachByItself: boolean];
+/** The character for a space, whether there is a narrow arrow, whether each blank is a span, and whether all characters have one width. */
+type Signs = [dot: number, halfArrow: boolean, eachByItself: boolean, isMonospace?: boolean];
 /** From, to, class, and monaco's number for the kind: 0 regular, 1 before, 2 after, 3 regular that changes the letter spacing. */
 type Decoration = [start: number, end: number, className: string, kind: number];
 /** The last is how wide it is, in ems, when its characters do not say it. */
@@ -45,7 +45,7 @@ function draw(text: string, tokens: Token[], decorations: Decoration[], indent: 
   const isAscii = isBasicASCII(text);
   const inline = decorations.map(([start, end, className, kind]) => new LineDecoration(start + 1, end + 1, className, kind));
   const { html, characterMapping, containsForeignElements } = renderViewLine2(new RenderLineInput(
-    true, signs?.[1] ?? true, text, false, isAscii, !isAscii && containsRTL(text), indent, lineTokens(text, tokens), inline, tabSize, startVisibleColumn, 7, ...dotWidths(signs), longest ?? -1, signs ? 'boundary' : 'none', showsControlCharacters, keepsWords, null, null, 14,
+    signs?.[3] ?? true, signs?.[1] ?? true, text, false, isAscii, !isAscii && containsRTL(text), indent, lineTokens(text, tokens), inline, tabSize, startVisibleColumn, 7, ...dotWidths(signs), longest ?? -1, signs ? 'boundary' : 'none', showsControlCharacters, keepsWords, null, null, 14,
   ));
   const offsets = Array.from({ length: characterMapping.length }, (_, offset) => offset);
   const places = offsets.map((offset) => characterMapping.getDomPosition(offset + 1));
@@ -142,7 +142,14 @@ const drawn = TEXTS.flatMap((text, index) => [
 ]) as Parameters<typeof draw>[];
 
 // As a line that stays at the top is drawn: only cut after a space.
-drawn.push(...['word '.repeat(24), 'x'.repeat(130), `${'a '.repeat(30)}${'x'.repeat(80)}`, `${'x'.repeat(60)} ${'y'.repeat(70)} z`].map((text) => [text, [[text.length, 3]], [], 0, 4, 0, 500, true, null, true] as Parameters<typeof draw>));
+drawn.push(...['word '.repeat(24), 'x'.repeat(130), `${'a '.repeat(30)}${'x'.repeat(80)}`, `${'x'.repeat(60)} ${'y'.repeat(70)} z`, `${'x'.repeat(60)} `].map((text) => [text, [[text.length, 3]], [], 0, 4, 0, 500, true, null, true] as Parameters<typeof draw>));
+
+// In a font whose characters have many widths.
+drawn.push(...[...TEXTS, '      six\t\tand   \t', '          ', '\t \t  \t', '日   本 \t語      '].flatMap((text, index) => [
+  [text, tokensFor(index, text), [], 0, 4, 0, 10000, true, [0xB7, false, false, false]],
+  [text, tokensFor(index + 3, text), decorationsFor(index * 5, text, 3), 0, 2, 0, 10000, true, [0x2E31, true, false, false]],
+  [text, tokensFor(index + 60, text), decorationsFor(index * 11, text, 2).filter(([, , , kind]) => kind === 0), 0, 3, 1, 10000, true, [0xB7, false, true, false]],
+]) as Parameters<typeof draw>[]);
 
 /** A line too long to be drawn whole: `start`, and that many more characters. */
 const drawStart = (start: string, more: number) => draw(start + 'x'.repeat(more), [[start.length + more, 2]], [], 0, 4, 0, start.length, true).html;

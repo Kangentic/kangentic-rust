@@ -117,10 +117,9 @@ impl Parser {
             return;
         }
         let name = element.tag_name.to_lowercase();
+        // `<svg>` itself is read as HTML here, because the sanitizer keeps nothing of it.
         let space = match self.builder.current_element() {
             Some(current) if current.name.ns == ns!(svg) => Space::Svg,
-            Some(current) if current.name.ns == ns!(mathml) => Space::Html,
-            _ if name == "svg" => Space::Svg,
             _ => Space::Html,
         };
         let attributes = to_attributes(space, &element.properties)
@@ -214,6 +213,7 @@ enum Content {
 ///   html5ever does not expect a start tag or a comment there.
 /// - The line break right after `<pre>` or `<textarea>` is dropped. parse5 also drops the one after
 ///   `<pre><code>` when that `code` came from markdown, not from HTML in it. html5ever does not.
+/// - A table's parts end each other in two more places. See [`Builder::ends_first`].
 struct Builder {
     tree: TreeBuilder<Handle, Sink>,
     content: Cell<Content>,
@@ -253,7 +253,12 @@ impl Builder {
         }
         match (self.content.get(), &token) {
             (Content::Markup, TagToken(tag)) => match self.in_select(tag) {
-                InSelect::Keep => self.send(token),
+                InSelect::Keep => {
+                    if let Some(part) = self.ends_first(tag) {
+                        self.send(self::tag(EndTag, part, Vec::new()));
+                    }
+                    self.send(token);
+                }
                 InSelect::Drop => {}
                 InSelect::Close => self.close_select(),
                 InSelect::CloseFirst => {
@@ -345,14 +350,46 @@ impl Builder {
         })
     }
 
+    /// The part of a table parse5 ends before it reads this tag, where html5ever drops the tag:
+    ///
+    /// - A row, for the end of a `tbody`, `tfoot` or `thead` that is not open.
+    /// - A `thead` in no table, for what ends a `tbody` there.
+    fn ends_first(&self, tag: &Tag) -> Option<LocalName> {
+        let is_section = matches!(&*tag.name, "tbody" | "tfoot" | "thead");
+        let ends_section = match tag.kind {
+            StartTag => is_section || matches!(&*tag.name, "caption" | "col" | "colgroup"),
+            EndTag => is_section || &*tag.name == "table",
+        };
+        if !ends_section {
+            return None;
+        }
+        let open = self.open_elements();
+        let table = open
+            .iter()
+            .rposition(|name| matches!(&**name, "table" | "template"));
+        let in_table = table.is_some_and(|table| open[table] == local_name!("table"));
+        let parts = &open[table.map_or(0, |table| table + 1)..];
+        let is_open = |part: &str| parts.iter().any(|name| &**name == part);
+        if tag.kind == EndTag && is_section {
+            let in_row = parts.last() == Some(&local_name!("tr"));
+            return (in_row && !is_open(&tag.name)).then_some(local_name!("tr"));
+        }
+        let in_loose_head = !in_table && is_open("thead") && !is_open("tbody") && !is_open("tfoot");
+        in_loose_head.then_some(local_name!("thead"))
+    }
+
+    fn open_elements(&self) -> Vec<LocalName> {
+        let open = OpenElements::default();
+        self.tree.trace_handles(&open);
+        open.0.into_inner()
+    }
+
     /// What parse5's "in select" and "in select in table" modes do with a tag.
     fn in_select(&self, tag: &Tag) -> InSelect {
         if !self.tree.sink.has_select.get() {
             return InSelect::Keep;
         }
-        let open = OpenElements::default();
-        self.tree.trace_handles(&open);
-        let open = open.0.into_inner();
+        let open = self.open_elements();
         let Some(select) = open
             .iter()
             .rposition(|name| *name == local_name!("select") || *name == local_name!("template"))
@@ -417,7 +454,7 @@ fn is_table_tag(name: &LocalName) -> bool {
     )
 }
 
-/// The names of the open elements a `<select>` depends on, outermost first.
+/// The names of the open elements a `<select>` or a part of a table depends on, outermost first.
 #[derive(Default)]
 struct OpenElements(RefCell<Vec<LocalName>>);
 
@@ -455,19 +492,19 @@ fn to_nodes(nodes: &[Slot], children: &[usize], depth: usize) -> Result<Vec<Node
     // A loop, for an iterator chain takes several times the stack for each level.
     let mut result = Vec::with_capacity(children.len());
     for child in children.iter().filter_map(|&child| nodes.get(child)) {
-        result.push(match &child.kind {
-            Kind::Text(value) => Node::text(value),
-            Kind::Comment(value) => Node::Comment {
+        match &child.kind {
+            Kind::Text(value) => result.push(Node::text(value)),
+            Kind::Comment(value) => result.push(Node::Comment {
                 value: value.clone(),
-            },
+            }),
             Kind::Element {
                 name, attributes, ..
             } => {
                 let children = to_nodes(nodes, &child.children, depth + 1)?;
-                to_element(name, attributes, children)?
+                result.push(to_element(name, attributes, children)?);
             }
-            Kind::Document => continue,
-        });
+            Kind::Document => {}
+        }
     }
     Ok(result)
 }
@@ -492,7 +529,7 @@ fn to_element(
     for attribute in attributes {
         let local = &attribute.name.local;
         let name = match &attribute.name.prefix {
-            Some(prefix) if !prefix.is_empty() => Cow::Owned(format!("{prefix}:{local}")),
+            Some(prefix) => Cow::Owned(format!("{prefix}:{local}")),
             _ => Cow::Borrowed(&**local),
         };
         add_attribute(space, &mut properties, &name, &attribute.value);
@@ -509,6 +546,7 @@ fn parse_selector(selector: &str) -> (&str, Properties) {
     let mut properties = Properties::new();
     let mut tag_name = None;
     let mut previous = None;
+    let mut classes = Vec::new();
     for part in selector.split_inclusive(['#', '.']) {
         let next = part
             .chars()
@@ -522,16 +560,28 @@ fn parse_selector(selector: &str) -> (&str, Properties) {
                     properties.insert("id".to_owned(), value.into());
                 }
                 Some(_) => {
-                    let classes = properties
-                        .entry("className".to_owned())
-                        .or_insert_with(|| PropertyValue::List(Vec::new()));
-                    if let PropertyValue::List(classes) = classes {
-                        classes.push(ListItem::Text(value.to_owned()));
-                    }
+                    classes.push(ListItem::Text(value.to_owned()));
+                    let classes = PropertyValue::List(classes.clone());
+                    properties.insert("className".to_owned(), classes);
                 }
             }
         }
         previous = next.or(previous);
     }
     (tag_name.unwrap_or("div"), properties)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{DOCUMENT, Sink, to_nodes};
+
+    /// A page is in no element, so nothing is drawn for one.
+    #[test]
+    fn a_page_inside_a_page_is_left_out() {
+        let sink = Sink::new();
+        assert_eq!(
+            to_nodes(&sink.nodes.borrow(), &[DOCUMENT], 0),
+            Ok(Vec::new())
+        );
+    }
 }

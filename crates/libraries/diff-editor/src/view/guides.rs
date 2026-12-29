@@ -84,17 +84,6 @@ impl Depths<'_> {
     }
 }
 
-/// How many guides each of these lines has.
-#[must_use]
-pub fn guides(text: &Text, off_side: bool, first: usize, last: usize) -> Vec<usize> {
-    let mut depths = Depths {
-        text,
-        off_side,
-        blanks: None,
-    };
-    (first..=last).map(|line| depths.level(line)).collect()
-}
-
 /// The block a line is in, looked for between two lines.
 #[must_use]
 pub fn active_guide(

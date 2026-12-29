@@ -27,8 +27,6 @@ const ESCAPED_CLOSE: &str = "\0C";
 
 /// What one part of a path is held against.
 enum Matcher {
-    /// `**`
-    Globstar,
     Text(String),
     /// Whether it takes a character as one, which only the flag `u` does. Without it `?` takes a unit of UTF-16.
     Pattern(Box<Regex>, bool),
@@ -41,7 +39,8 @@ pub struct GlobError(String);
 
 /// A glob, ready to be matched against many paths.
 pub struct Glob {
-    patterns: Vec<Vec<Matcher>>,
+    /// Each pattern as what stands between its `**`: one list when it has none.
+    patterns: Vec<Vec<Vec<Matcher>>>,
 }
 
 impl Glob {
@@ -50,19 +49,15 @@ impl Glob {
     /// # Errors
     /// When JavaScript refuses the expression it becomes.
     pub fn new(glob: &str, ignore_case: bool) -> Result<Self, GlobError> {
-        let mut seen = HashSet::new();
-        let expanded = expand_braces(glob)?.into_iter();
-        let parts = expanded
-            .filter(|pattern| seen.insert(pattern.clone()))
-            .map(|pattern| slash_split(&pattern))
-            .collect();
-        let patterns = merge_patterns(resolve_dots(parts))
+        let patterns = patterns_of(glob)?
             .iter()
             .map(|parts| {
-                parts
-                    .iter()
-                    .map(|part| Matcher::new(part, ignore_case))
-                    .collect()
+                let sections = parts.split(|part| part == "**");
+                let matchers = |section: &[String]| {
+                    let parts = section.iter();
+                    parts.map(|part| Matcher::new(part, ignore_case)).collect()
+                };
+                sections.map(matchers).collect()
             })
             .collect::<Result<_, _>>()?;
         Ok(Self { patterns })
@@ -76,6 +71,17 @@ impl Glob {
             .iter()
             .any(|pattern| match_path(&file, pattern))
     }
+}
+
+/// The parts of each pattern a glob becomes.
+fn patterns_of(glob: &str) -> Result<Vec<Vec<String>>, GlobError> {
+    let mut seen = HashSet::new();
+    let expanded = expand_braces(glob)?.into_iter();
+    let parts = expanded
+        .filter(|pattern| seen.insert(pattern.clone()))
+        .map(|pattern| slash_split(&pattern))
+        .collect();
+    Ok(merge_patterns(resolve_dots(parts)))
 }
 
 /// Each unit of UTF-16 as a character. One of two units becomes two private ones. So does one that Rust takes
@@ -115,17 +121,18 @@ fn slash_split(pattern: &str) -> Vec<String> {
     parts
 }
 
+/// What a part becomes. In an expression without the flag `u` each unit of UTF-16 is a character.
+fn pattern_of(part: &str) -> PartPattern {
+    match PartPattern::of(&as_utf16(part)) {
+        of_units @ PartPattern::Expression { unicode: false, .. } => of_units,
+        _ => PartPattern::of(part),
+    }
+}
+
 impl Matcher {
     /// `parse(pattern)`
     fn new(part: &str, ignore_case: bool) -> Result<Self, GlobError> {
-        if part == "**" {
-            return Ok(Self::Globstar);
-        }
-        let mut pattern = PartPattern::of(&as_utf16(part));
-        if !matches!(pattern, PartPattern::Expression { unicode: false, .. }) {
-            pattern = PartPattern::of(part);
-        }
-        let (source, unicode) = match pattern {
+        let (source, unicode) = match pattern_of(part) {
             PartPattern::Text(text) => return Ok(Self::Text(text)),
             PartPattern::Expression { source, unicode } => (source, unicode),
         };
@@ -158,16 +165,11 @@ impl Matcher {
 
     fn matches(&self, part: &str) -> bool {
         match self {
-            Self::Globstar => false,
             Self::Text(text) => text == part,
             // With no limit set, the only error left is one of memory.
             Self::Pattern(regex, true) => regex.is_match(part).unwrap_or(false),
             Self::Pattern(regex, false) => regex.is_match(&as_utf16(part)).unwrap_or(false),
         }
-    }
-
-    fn is_globstar(&self) -> bool {
-        matches!(self, Self::Globstar)
     }
 }
 
@@ -220,22 +222,19 @@ fn balanced(text: &str) -> Option<(&str, &str, &str)> {
     let mut opens = Vec::new();
     // The widest pair that closed while an earlier `{` stayed open.
     let mut widest: Option<(usize, usize)> = None;
-    let first_open = text.find('{')?;
-    for (at, character) in text.char_indices().skip_while(|(at, _)| *at < first_open) {
-        match character {
-            '{' => opens.push(at),
-            '}' => {
-                if let Some(open) = opens.pop() {
-                    if opens.is_empty() {
-                        widest = Some((open, at));
-                        break;
-                    }
-                    if widest.is_none_or(|(left, _)| open < left) {
-                        widest = Some((open, at));
-                    }
-                }
+    for (at, character) in text.char_indices() {
+        if character == '{' {
+            opens.push(at);
+        } else if character == '}'
+            && let Some(open) = opens.pop()
+        {
+            if opens.is_empty() {
+                widest = Some((open, at));
+                break;
             }
-            _ => {}
+            if widest.is_none_or(|(left, _)| open < left) {
+                widest = Some((open, at));
+            }
         }
     }
     let (open, close) = widest?;
@@ -248,14 +247,12 @@ fn comma_parts(text: &str) -> Vec<String> {
         return text.split(',').map(str::to_owned).collect();
     };
     let mut parts: Vec<String> = before.split(',').map(str::to_owned).collect();
-    if let Some(last) = parts.last_mut() {
-        last.push_str(&format!("{{{inside}}}"));
-        if !after.is_empty() {
-            let mut rest = comma_parts(after).into_iter();
-            last.push_str(&rest.next().unwrap_or_default());
-            parts.extend(rest);
-        }
-    }
+    let last = parts.pop().unwrap_or_default();
+    // Without a text after it, that is one empty part.
+    let mut rest = comma_parts(after).into_iter();
+    let joined = rest.next().unwrap_or_default();
+    parts.push(format!("{last}{{{inside}}}{joined}"));
+    parts.extend(rest);
     parts
 }
 
@@ -282,11 +279,8 @@ fn expand(text: &str, is_top: bool) -> Result<Vec<String>, GlobError> {
     let middles = match sequence {
         Some(sequence) => sequence,
         None if !inside.contains(',') => {
-            let closes_later = after.match_indices(',').any(|(at, _)| {
-                let rest = &after[at + 1..];
-                !rest.starts_with(',') && rest.contains('}')
-            });
-            if closes_later {
+            let after_comma = after.split_once(',').map(|(_, rest)| rest);
+            if after_comma.is_some_and(|rest| rest.contains('}')) {
                 return expand(&format!("{before}{{{inside}{ESCAPED_CLOSE}{after}"), true);
             }
             return Ok(vec![text.to_owned()]);
@@ -515,11 +509,11 @@ fn merge(left: &[String], right: &[String]) -> Option<Vec<String>> {
 
 // The match.
 
-fn match_path(file: &[&str], pattern: &[Matcher]) -> bool {
-    if pattern.iter().any(Matcher::is_globstar) {
-        match_globstar(file, pattern)
+fn match_path(file: &[&str], pattern: &[Vec<Matcher>]) -> bool {
+    if let [head, between @ .., tail] = pattern {
+        match_globstar(file, head, between, tail)
     } else {
-        match_parts(file, pattern)
+        pattern.iter().all(|parts| match_parts(file, parts))
     }
 }
 
@@ -538,10 +532,12 @@ fn stops_globstar(part: &str) -> bool {
 }
 
 /// `#matchGlobstar`
-fn match_globstar(file: &[&str], pattern: &[Matcher]) -> bool {
-    let mut between = pattern.split(Matcher::is_globstar);
-    let head = between.next().unwrap_or_default();
-    let tail = between.next_back().unwrap_or_default();
+fn match_globstar(
+    file: &[&str],
+    head: &[Matcher],
+    between: &[Vec<Matcher>],
+    tail: &[Matcher],
+) -> bool {
     if file.len() < head.len() + tail.len() {
         return false;
     }
@@ -549,14 +545,13 @@ fn match_globstar(file: &[&str], pattern: &[Matcher]) -> bool {
     if !match_parts(&file[..head.len()], head) || !match_parts(&file[end..], tail) {
         return false;
     }
-    let between: Vec<&[Matcher]> = between.collect();
     if between.is_empty() {
         let middle = &file[head.len()..end];
         let is_open = !middle.iter().any(|part| stops_globstar(part));
         return is_open && !(middle.is_empty() && tail.is_empty());
     }
     // How many parts the sections before each one have.
-    let lengths = between.iter().map(|section| section.len());
+    let lengths = between.iter().map(Vec::len);
     let before: Vec<usize> = lengths
         .scan(0, |sum, length| {
             let before = *sum;
@@ -618,7 +613,10 @@ mod tests {
     /// Node matches without regard to case on Windows and macOS, where the recordings are made.
     #[test]
     fn answers_as_node_does() {
-        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "matches-glob") {
+        for case in ["matches-glob", "random-globs"]
+            .iter()
+            .flat_map(|name| kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), name))
+        {
             let (glob, paths): (String, Vec<String>) = (case.argument(0), case.argument(1));
             let matched: Vec<String> = match Glob::new(&glob, true) {
                 Ok(glob) => {
@@ -628,6 +626,43 @@ mod tests {
                 Err(error) => vec![error.to_string()],
             };
             case.assert_returns(&matched);
+        }
+    }
+
+    #[test]
+    fn makes_the_same_patterns() {
+        for name in ["patterns", "random-patterns"] {
+            for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), name) {
+                let glob: String = case.argument(0);
+                case.assert_returns(&patterns_of(&glob).unwrap());
+            }
+        }
+    }
+
+    /// Many a slip in an expression changes what only few names show. Two spots are written another way for Rust: `&` and
+    /// `~` in a class have a `\` before them, and a class of everything is no `[^]`.
+    #[test]
+    fn makes_the_same_expressions() {
+        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "expressions") {
+            let part: String = case.argument(0);
+            let made = match pattern_of(&part) {
+                PartPattern::Text(text) => serde_json::json!(text),
+                PartPattern::Expression { source, unicode } => {
+                    let units: Vec<u16> = source
+                        .chars()
+                        .flat_map(
+                            |character| match u32::from(character).checked_sub(0xF_0000) {
+                                Some(unit) => vec![u16::try_from(unit).unwrap()],
+                                None => character.encode_utf16(&mut [0; 2]).to_vec(),
+                            },
+                        )
+                        .collect();
+                    let source = String::from_utf16(&units).unwrap();
+                    let source = source.replace(r"\&", "&").replace(r"\~", "~");
+                    serde_json::json!([source.replace(r"[\s\S]", "[^]"), unicode])
+                }
+            };
+            case.assert_returns(&made);
         }
     }
 

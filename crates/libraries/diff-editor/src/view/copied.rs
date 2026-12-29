@@ -164,10 +164,7 @@ impl Colors {
     fn of(&self, number: u16) -> String {
         let index = usize::from(number).checked_sub(1);
         let color = index.and_then(|index| self.0.colors().get(index));
-        color.map_or_else(
-            || "#000000".to_owned(),
-            |color| format!("#{}", color.to_lowercase()),
-        )
+        format!("#{}", color.map_or("000000", |color| color).to_lowercase())
     }
 
     /// `getInlineStyleFromMetadata`
@@ -260,8 +257,6 @@ impl LineWriter {
             0x26 => "&amp;",
             0 => "&#00;",
             0xFEFF | 0x2028 | 0x2029 | 0x85 => "\u{FFFD}",
-            // With no semicolon after it, as in the original.
-            0xD => "&#8203",
             _ => {
                 content.push(unit);
                 self.was_space = false;

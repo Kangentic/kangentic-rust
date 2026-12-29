@@ -65,9 +65,7 @@ pub(super) fn protect(output: &str, text: &str, addresses: &mut Vec<String>) -> 
                 from = address.end + 1;
                 result.take_out(&scan[address], start, addresses);
             } else {
-                from = scan[start..]
-                    .find('>')
-                    .map_or(scan.len(), |at| start + at + 1);
+                from = scan[start..].find('>').map_or(scan.len(), |at| start + at);
             }
         }
         return result.finish();
@@ -100,10 +98,9 @@ pub(super) fn protect(output: &str, text: &str, addresses: &mut Vec<String>) -> 
     };
     let mut inline_code = InlineCode::default();
     let mut from = 0;
-    while from <= last_candidate {
-        let Some(event) = next_context(&scan, from).filter(|&event| event <= last_candidate) else {
-            break;
-        };
+    while from <= last_candidate
+        && let Some(event) = next_context(&scan, from).filter(|&event| event <= last_candidate)
+    {
         if let Some(boundary) = scan[from..event].rfind(empty_line) {
             from += boundary + empty_line.len() - 1;
         }

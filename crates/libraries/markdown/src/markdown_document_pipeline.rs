@@ -58,7 +58,7 @@ static ALERT_MARKER: LazyLock<Option<Regex>> =
 
 /// Turns every blockquote that opens with an alert marker into the alert's `div`, marker removed. The
 /// screen draws its icon and title from `dataAlert`.
-pub fn mark_github_alerts(nodes: &mut [Node]) {
+fn mark_github_alerts(nodes: &mut [Node]) {
     for node in nodes {
         if let Node::Element(element) = node {
             if element.tag_name == "blockquote" {
@@ -70,12 +70,11 @@ pub fn mark_github_alerts(nodes: &mut [Node]) {
 }
 
 fn convert_alert(blockquote: &mut Element) {
-    let first = blockquote.children.iter().position(|child| match child {
-        Node::Element(_) => true,
-        Node::Text { .. } => !child.is_blank_text(),
-        Node::Comment { .. } | Node::Raw { .. } => false,
-    });
-    let Some(first) = first else { return };
+    // The sanitizer has left no comment and no raw HTML.
+    let mut children = blockquote.children.iter();
+    let Some(first) = children.position(|child| !child.is_blank_text()) else {
+        return;
+    };
     let Some(Node::Element(paragraph)) = blockquote.children.get_mut(first) else {
         return;
     };

@@ -110,6 +110,20 @@ fn leaves_a_very_long_line_without_colors() {
 }
 
 #[test]
+fn reads_texts_that_end_too_soon_as_monaco_does() {
+    for case in load(FOLDER, "odd-lines") {
+        let language = LanguageId::new(&case.argument::<String>(0));
+        let lines: Vec<String> = case.argument(1);
+        let lines = lines.iter().map(String::as_str);
+        let read = each_line(OPENED, language, lines, |tokens| written(language, &tokens));
+        let read = read
+            .into_iter()
+            .map(|(line, found)| (line, found.unwrap_or_else(|| "stuck".to_owned())));
+        case.assert_returns(&read.collect::<Vec<_>>());
+    }
+}
+
+#[test]
 fn json_inside_a_text_has_no_colors_before_a_json_file_was_opened() {
     for case in load(FOLDER, "tokens-without-json") {
         let language = LanguageId::new(&case.argument::<String>(0));
@@ -155,10 +169,12 @@ fn a_theme_colors_each_kind_of_token_as_monaco_does() {
         let theme = theme(&case.argument::<String>(0));
         let kinds: Vec<String> = case.argument(1);
         let metadata = kinds.iter().map(|kind| number(theme.style_of(kind), false));
+        let classes = kinds.iter().map(|kind| theme.style_of(kind).class_name());
         let colors = theme.colors().iter().map(|color| format!("#{color}"));
         case.assert_returns(&json!({
             "colors": colors.collect::<Vec<_>>(),
             "metadata": metadata.collect::<Vec<_>>(),
+            "classes": classes.collect::<Vec<_>>(),
         }));
     }
 }

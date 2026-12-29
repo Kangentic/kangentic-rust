@@ -29,9 +29,6 @@ impl Kinds<'_> {
     fn boolean(self) -> bool {
         self.0.contains('b')
     }
-    fn overloaded_boolean(self) -> bool {
-        self.0.contains('o')
-    }
     fn number(self) -> bool {
         self.0.contains('n')
     }
@@ -206,8 +203,10 @@ fn primitive(info: &Info<'_>, value: &str) -> PropertyValue {
     {
         return PropertyValue::Number(number.into());
     }
-    let is_flag = info.kinds.boolean() || info.kinds.overloaded_boolean();
-    if is_flag && (value.is_empty() || value.to_lowercase() == info.property.to_lowercase()) {
+    // `download` and `hidden` are flags too when they are empty. The sanitizer keeps neither.
+    if info.kinds.boolean()
+        && (value.is_empty() || value.to_lowercase() == info.property.to_lowercase())
+    {
         return PropertyValue::Flag(true);
     }
     value.into()

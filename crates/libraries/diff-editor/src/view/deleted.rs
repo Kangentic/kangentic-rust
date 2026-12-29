@@ -149,16 +149,12 @@ fn tokens_between(
     from: usize,
     to: usize,
 ) -> Vec<(usize, TokenStyle)> {
-    let mut found = Vec::new();
-    for (end, style) in tokens {
-        if *end > from {
-            found.push(((*end).min(to) - from, *style));
-        }
-        if *end >= to {
-            break;
-        }
-    }
-    found
+    let first = tokens.partition_point(|(end, _)| *end <= from);
+    let last = tokens.partition_point(|(end, _)| *end < to);
+    let between = tokens.iter().take(last + 1).skip(first);
+    between
+        .map(|(end, style)| ((*end).min(to) - from, *style))
+        .collect()
 }
 
 #[must_use]

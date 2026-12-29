@@ -93,7 +93,17 @@ mod tests {
             ("0x1F", Some(31.0)),
             ("0x200000000000011", Some(144_115_188_075_855_904.0)),
             ("0b101", Some(5.0)),
+            (
+                "0x1000000000000000000000000000000000000000",
+                Some(2.0_f64.powi(156)),
+            ),
+            (
+                "0x1000000000000000000000000000000000000001",
+                Some(2.0_f64.powi(156)),
+            ),
             ("-Infinity", Some(f64::NEG_INFINITY)),
+            ("Infinity", Some(f64::INFINITY)),
+            ("+Infinity", Some(f64::INFINITY)),
             ("inf", None),
             ("nan", None),
             ("-0x1", None),

@@ -250,25 +250,17 @@ impl<'text> Page<'text> {
     }
 
     fn down(self, place: Position, goal: i64, rows: usize) -> (Position, i64) {
-        const TRIES: usize = 10;
+        // The original tries further down when an injected text takes the place back up. Only one that a cursor cannot
+        // stand behind does that, and the app has none.
         let count = self.rows.count();
         let last = Position::new(count, self.last_column(count));
-        let mut tried = 0;
-        loop {
-            let from = Position::new(place.line + tried, place.column);
-            let moved = self.vertical(
-                from,
-                goal,
-                Some(from.line + rows),
-                Side::AfterInjected,
-                from == last,
-            );
-            let is_further = self.rows.settled(moved.0, Side::Either).line > place.line;
-            tried += 1;
-            if is_further || tried > TRIES || place.line + tried >= count {
-                return moved;
-            }
-        }
+        self.vertical(
+            place,
+            goal,
+            Some(place.line + rows),
+            Side::AfterInjected,
+            place == last,
+        )
     }
 }
 

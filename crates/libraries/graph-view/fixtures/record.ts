@@ -26,8 +26,11 @@ export type Step =
 
 interface Setting { area: Area; dollyToCursor: boolean; maxDistance: number }
 
-const round = (value: number): number => Math.round(value * 1e6) / 1e6 + 0;
-const triple = ({ x, y, z }: Vector3): Triple => [round(x), round(y), round(z)];
+type Round = (value: number) => number;
+const round: Round = (value) => Math.round(value * 1e6) / 1e6 + 0;
+const triple = ({ x, y, z }: Vector3, keep: Round = round): Triple => [keep(x), keep(y), keep(z)];
+/** For what the test compares with a little room. */
+const exact: Round = (value) => value;
 
 class Heard {
   readonly listeners: Array<[string, (event: unknown) => void]> = [];
@@ -53,13 +56,19 @@ class Canvas extends Heard {
   setAttribute(): void {}
 }
 
-function play(setting: Setting, steps: Step[]): unknown[] {
+interface After { events: string[]; moved: boolean | null; active: boolean; position: Triple; target: Triple; camera: Triple; rotation: number[]; zoom: number }
+
+function install(library: typeof CameraControls = CameraControls): void {
   class Rect { constructor(public x = 0, public y = 0, public width = 0, public height = 0) {} get left(): number { return this.x; } get top(): number { return this.y; } }
   (globalThis as unknown as { DOMRect: unknown }).DOMRect = Rect;
-  CameraControls.install({ THREE: { Vector2, Vector3, Vector4, Quaternion, Matrix4, Spherical, Box3, Sphere, Raycaster } });
+  library.install({ THREE: { Vector2, Vector3, Vector4, Quaternion, Matrix4, Spherical, Box3, Sphere, Raycaster } });
+}
+
+function play(setting: Setting, steps: Step[], keep: Round = round, Library: typeof CameraControls = CameraControls): After[] {
+  install(Library);
   const canvas = new Canvas(setting.area);
   const camera = new PerspectiveCamera(45, setting.area.width / setting.area.height, 0.1, 4000);
-  const controls = new CameraControls(camera, canvas as unknown as HTMLElement);
+  const controls = new Library(camera, canvas as unknown as HTMLElement);
   controls.minDistance = 1;
   controls.maxDistance = setting.maxDistance;
   controls.smoothTime = 0.18;
@@ -112,13 +121,37 @@ function play(setting: Setting, steps: Step[]): unknown[] {
       events,
       moved,
       active: controls.active,
-      position: triple(controls.getPosition(new Vector3())),
-      target: triple(controls.getTarget(new Vector3())),
-      camera: triple(camera.position),
-      rotation: [round(x), round(y), round(z), round(w)],
-      zoom: round(camera.zoom),
+      position: triple(controls.getPosition(new Vector3()), keep),
+      target: triple(controls.getTarget(new Vector3()), keep),
+      camera: triple(camera.position, keep),
+      rotation: [keep(x), keep(y), keep(z), keep(w)],
+      zoom: keep(camera.zoom),
     };
   });
+}
+
+/** The same play with all that was told and every seventh place, so that a long one stays short to keep. */
+function playShortly(setting: Setting, steps: Step[]): unknown {
+  const all = play(setting, steps, exact);
+  return {
+    told: all.map(({ events, moved, active }) => `${events.join(' ')}|${moved}|${active}`),
+    places: all.filter((_, index) => index % 7 === 6 || index === all.length - 1)
+      .map(({ position, target, camera, rotation, zoom }) => [...position, ...target, ...camera, ...rotation, zoom]),
+  };
+}
+
+/** The library asks once, when it loads, whether it runs on a Mac. So this is a second copy of it. */
+async function playOnMac(setting: Setting, steps: Step[]): Promise<After[]> {
+  Object.defineProperty(globalThis.navigator, 'platform', { value: 'MacIntel', configurable: true });
+  const { default: Mac } = await import('../../../../node_modules/camera-controls/dist/camera-controls.module.js?mac') as { default: typeof CameraControls };
+  return play(setting, steps, round, Mac);
+}
+
+function defaults(): unknown {
+  install();
+  const controls = new CameraControls(new PerspectiveCamera(45, 1, 0.1, 4000));
+  const { minDistance, smoothTime, draggingSmoothTime, dollyToCursor } = controls;
+  return { minDistance, hasFarthest: Number.isFinite(controls.maxDistance), smoothTime, draggingSmoothTime, dollyToCursor };
 }
 
 const AREA: Area = { x: 40, y: 60, width: 1200, height: 700 };
@@ -208,10 +241,153 @@ function pick(positions: number[], position: Triple, at: [number, number], thres
   return raycaster.intersectObject(new Points(geometry), false).map((hit) => hit.index ?? -1);
 }
 
+/** Input of its own for what is made at random. PORT_SAMPLES makes a long run of it. */
+const SAMPLES = Number(process.env.PORT_SAMPLES ?? 12);
+let state = 20261228;
+const random = (): number => { state = (state * 1664525 + 1013904223) >>> 0; return state / 4294967296; };
+const between = (low: number, high: number): number => Math.round((low + random() * (high - low)) * 1000) / 1000;
+const whole = (low: number, high: number): number => Math.floor(low + random() * (high - low + 1));
+const oneOf = <Item>(items: Item[]): Item => items[whole(0, items.length - 1)];
+const place = (reach = 90): Triple => [between(-reach, reach), between(-reach, reach), between(-reach, reach)];
+const list = <Item>(count: number, make: (index: number) => Item): Item[] => Array.from({ length: count }, (_, index) => make(index));
+const someArea = (): Area => ({ x: between(-200, 300), y: between(-200, 300), width: between(20, 2400), height: between(20, 1500) });
+
+/** Steps in any order, on a canvas that gets another size on the way. */
+function changing(): [Setting, Step[]] {
+  const steps = mixed(whole(1, 1e9), whole(20, 140));
+  for (let count = whole(0, 3); count > 0; count -= 1) steps.splice(whole(1, steps.length), 0, { do: 'area', area: someArea() });
+  return [{ area: someArea(), dollyToCursor: random() < 0.8, maxDistance: oneOf([600, 600, 150, 30]) }, steps];
+}
+
+type Offset = [number, number, number, number, number, number];
+interface Shape { fov: number; aspect: number; near: number; far: number; zoom: number }
+
+/** A camera whose part of a larger picture is set, and taken away again. */
+function camera(shape: Shape, offset: Offset | null, clears: boolean, position: Triple, target: Triple, points: Triple[], at: [number, number]): unknown {
+  const made = new PerspectiveCamera(shape.fov, shape.aspect, shape.near, shape.far);
+  made.zoom = shape.zoom;
+  made.updateProjectionMatrix();
+  if (offset) made.setViewOffset(...offset);
+  if (clears) made.clearViewOffset();
+  made.position.set(...position);
+  made.lookAt(...target);
+  made.updateMatrixWorld();
+  const raycaster = new Raycaster();
+  raycaster.setFromCamera(new Vector2(...at), made);
+  const clip = new Matrix4().multiplyMatrices(made.projectionMatrix, made.matrixWorldInverse);
+  return {
+    aspect: made.aspect,
+    fov: made.getEffectiveFOV(),
+    projection: made.projectionMatrix.elements,
+    inverse: made.projectionMatrixInverse.elements,
+    view: made.matrixWorldInverse.elements,
+    clip: clip.elements,
+    short: [...new Float32Array(clip.elements)],
+    points: points.map((point) => triple(new Vector3(...point).project(made), exact)),
+    direction: triple(made.getWorldDirection(new Vector3()), exact),
+    ray: [triple(raycaster.ray.origin, exact), triple(raycaster.ray.direction, exact)],
+  };
+}
+
+function someCamera(): Parameters<typeof camera> {
+  const full: [number, number] = [between(50, 3000), between(50, 2000)];
+  const offset: Offset = [...full, between(-300, 300), between(-300, 300), oneOf([full[0], between(20, 3000)]), oneOf([full[1], between(20, 2000)])];
+  const position = place();
+  return [
+    { fov: between(5, 120), aspect: between(0.1, 6), near: between(0.01, 3), far: between(10, 5000), zoom: oneOf([1, 1, between(0.01, 9)]) },
+    random() < 0.7 ? offset : null, random() < 0.3, position,
+    // Straight from above and below, from where it is, and else any place.
+    oneOf([place(), place(), place(), [position[0], between(-90, 90), position[2]], position]), list(4, () => place(200)), [between(-1, 1), between(-1, 1)],
+  ];
+}
+
+/** From a turn to its matrix and back. */
+function turned(turn: [number, number, number, number]): number[] {
+  const matrix = new Matrix4().makeRotationFromQuaternion(new Quaternion(...turn));
+  return new Quaternion().setFromRotationMatrix(matrix).toArray();
+}
+
+function someTurn(): [number, number, number, number] {
+  const turn = new Quaternion(between(-1, 1), between(-1, 1), between(-1, 1), oneOf([0, between(-1, 1), between(-0.1, 0.1)])).normalize();
+  return [turn.x, turn.y, turn.z, turn.w];
+}
+
+const NUMBERS = [0, 1, -1, 5.5, 70, -90, 1e6, Number.NaN, Number.POSITIVE_INFINITY];
+function somePick(): Parameters<typeof pick> {
+  const flat = random() < 0.2;
+  const points = list(whole(0, 60), () => (flat ? [between(-60, 60), 0, 0] : place(60))).flat();
+  // One that is no place at all.
+  if (random() < 0.15 && points.length > 0) points[whole(0, points.length - 1)] = oneOf(NUMBERS);
+  // Two in one place come in their own order.
+  if (points.length > 6) points.splice(3, 3, ...points.slice(0, 3));
+  return [points, place(130), [between(-1, 1), between(-1, 1)], oneOf([2.2, 2.2, 0, 15, 60])];
+}
+
+const DIGITS = '0123456789abcdefABCDEF';
+const hex = (count: number): string => list(count, () => DIGITS[whole(0, DIGITS.length - 1)]).join('');
+/** One of the two forms a canvas writes, and what is nearly one. The forms three.js reads besides them are not made here. */
+function someColor(): [string] {
+  if (random() < 0.4) return [`${oneOf(['#', '#', '#', '', ' #', '##'])}${oneOf([hex(6), hex(6), hex(6), hex(5), hex(7), hex(8), hex(1), '', `+${hex(5)}`, `-${hex(5)}`, `${hex(5)}g`, `${hex(5)} `, `${hex(4)}é`])}`];
+  const part = (): string => `${oneOf(['', '', ' ', '  '])}${oneOf([`${whole(0, 255)}`, `${whole(0, 255)}`, `${whole(0, 255)}`, `${whole(0, 255)}`, '256', '0007', '99999999999999999999', '+7', '-7', '1.5', '', 'x'].slice(0, oneOf([4, 4, 7, 12])))}${oneOf(['', '', ' '])}`;
+  const alpha = oneOf(['', '', ',0.5', ', 1', ', .25 ', ', 0.', ', .', ', 1e-7', ', -1', ', x', ',', ', 1, 1', ', 5.', ', 0.5.5']);
+  return [`${oneOf(['rgb', 'rgba', 'rgba', 'rgba', 'RGBA', 'rgbaa', 'xrgb', ''])}${oneOf(['(', '(', '(', '(', ' (', ''])}${list(oneOf([3, 3, 3, 3, 2, 4]), part).join(',')}${alpha}${oneOf([')', ')', ')', '', ')x', '))'])}`];
+}
+
 const cloud = Array.from({ length: 600 }, (_, index) => Math.round(Math.sin(index * 12.9898) * 43758.5453 % 1 * 50000) / 1000);
 const rounded = ({ r, g, b }: Color): Triple => [round(r), round(g), round(b)];
 
 export default {
+  'controls-defaults': { call: defaults, inputs: [[]] },
+  'controls-mac': {
+    call: playOnMac,
+    inputs: [
+      [SETTING, [START, wheel(-240), ...frames(4), wheel(3, 900, 200, false, true), ...frames(4), wheel(-90, 500, 300, true), ...frames(4), wheel(2, 500, 300, true, true), ...frames(4)]],
+    ],
+  },
+  'controls-random': {
+    call: playShortly,
+    inputs: [
+      // A pointer that is not down moves and goes, straight from above with no frame in between, and a fly that gets a nearer end at full speed.
+      [SETTING, [START, { do: 'down', pointer: pointer(300, 300) }, { do: 'move', pointer: pointer(420, 300, 1, 'mouse', 9) }, ...frames(1), { do: 'up', pointer: pointer(420, 300, 0, 'mouse', 9) }, { do: 'move', pointer: pointer(420, 320) }, ...frames(3), { do: 'up', pointer: pointer(420, 320, 0) }, ...frames(2)]],
+      [SETTING, [{ do: 'look', position: [0, 90, 0], target: [0, 0, 0], animate: false }, wheel(-300, 900, 200), ...frames(9)]],
+      [SETTING, [START, { do: 'look', position: [160, 45, 110], target: [102, -3, 5], animate: true }, ...frames(8), { do: 'look', position: [90, 45, 110], target: [32, -3, 5], animate: true }, ...frames(9)]],
+      ...list(17, (count): [Setting, Step[]] => [SETTING, [
+        START, { do: 'look', position: [160, 45, 110], target: [102, -3, 5], animate: true }, ...frames(4),
+        { do: 'look', position: [60 + count * 2, 45, 110], target: [2 + count * 2, -3, 5], animate: true }, ...frames(2, 0.05),
+      ]]),
+      // A canvas of one pixel. One without any size nobody can press on.
+      [SETTING, [START, { do: 'area', area: { x: 0, y: 0, width: 1, height: 1 } }, { do: 'down', pointer: pointer(0, 0) }, { do: 'move', pointer: pointer(3, 4) }, ...frames(3), { do: 'up', pointer: pointer(30, 40, 0) }, wheel(-100), ...frames(3)]],
+      ...list(SAMPLES, changing),
+    ],
+  },
+  camera: { call: camera, inputs: list(SAMPLES * 3, someCamera) },
+  turns: { call: turned, inputs: [[[1, 0, 0, 0]], [[0, 1, 0, 0]], [[0, 0, 1, 0]], [[0, 0, 0, 1]], ...list(SAMPLES * 5, () => [someTurn()])] },
+  'looking-at': {
+    call: (eye: Triple, target: Triple, up: Triple): number[] => new Matrix4().lookAt(new Vector3(...eye), new Vector3(...target), new Vector3(...up)).elements,
+    inputs: [
+      [[0, 0, 9], [0, 0, 0], [0, 0, 1]], [[0, 0, -9], [0, 0, 0], [0, 0, -1]], [[0, 9, 0], [0, 0, 0], [0, 1, 0]], [[9, 0, 0], [0, 0, 0], [1, 0, 0]],
+      [[1, 2, 3], [1, 2, 3], [0, 1, 0]], ...list(SAMPLES, () => [place(), place(), oneOf([[0, 1, 0], place(1)])]),
+    ],
+  },
+  inverse: {
+    call: (elements: number[]): number[] => new Matrix4().fromArray(elements).invert().elements,
+    inputs: [[list(16, () => 0)], [list(16, (index) => index)], [list(16, () => 1)], ...list(SAMPLES, () => [list(16, () => between(-9, 9))])],
+  },
+  'pick-random': { call: pick, inputs: list(SAMPLES * 5, somePick) },
+  'css-color-random': {
+    call: (css: string): Triple | null => {
+      const color = new Color().setRGB(-1, -1, -1).setStyle(css);
+      return color.r === -1 ? null : rounded(color);
+    },
+    inputs: [
+      ['#+12345'], ['#12345g'], ['rgba(+1, 2, 3, 1)'], ['rgb(1,2,3)'], ['rgb(300, 256, 255)'], ['rgba(1, 2, 3, 0.5) and more'], ['rgba(1, 2, 3'], ['rgb(1, 2)'], ['rgba(1, 2, 3, 4, 5)'],
+      ['rgba(99999999999, 0, 0, 1)'], ['rgba(1, 2, 3, 1e-7)'], ['\u05d0\u05d1'], [`#${'0'.repeat(5000)}`], ...list(SAMPLES * 20, someColor),
+    ],
+  },
+  'hsl-random': {
+    call: (hue: number, saturation: number, lightness: number): Triple => new Color().setHSL(hue, saturation, lightness).toArray() as Triple,
+    inputs: list(SAMPLES * 5, () => [between(-3, 3), between(-0.2, 1.2), between(-0.2, 1.2)]),
+  },
   controls: {
     call: play,
     inputs: [
@@ -238,6 +414,15 @@ export default {
         START, ...frames(2), { do: 'down', pointer: pointer(300, 300) }, ...frames(1), { do: 'down', pointer: pointer(500, 300) }, ...frames(1),
         { do: 'move', pointer: pointer(520, 300, 3) }, ...frames(2), { do: 'up', pointer: pointer(520, 300, 0) }, ...frames(10),
       ]],
+      // The release that never came was of another button, so the library goes on holding both.
+      ...([[2, 4], [4, 2], [1, 2], [2, 2]] as [number, number][]).map(([first, second]): [Setting, Step[]] => [SETTING, [
+        START, ...frames(2), { do: 'down', pointer: pointer(300, 300, first) }, ...frames(1), { do: 'down', pointer: pointer(500, 300, second) }, ...frames(1),
+        { do: 'up', pointer: pointer(500, 300, 0) }, ...frames(1), { do: 'move', pointer: pointer(540, 330, second) }, ...frames(2), { do: 'up', pointer: pointer(540, 330, 0) }, ...frames(2),
+      ]]),
+      // It turns round a point beside the middle of the picture, above it, and before it.
+      ...([[10, 0, 0], [0, 10, 0], [0, 0, 10], [0.01, 0, 0]] as Triple[]).map((point): [Setting, Step[]] => [SETTING, [
+        { do: 'look', position: [0, 0, 50], target: [0, 0, 0], animate: false }, ...frames(2), { do: 'orbit', point }, ...frames(3), ...drag(1).slice(4),
+      ]]),
       // A fly, a drag into it, and a second fly before the first is over.
       [SETTING, [START, ...frames(3), { do: 'look', position: [-40, 30, 60], target: [10, 0, 0], animate: true }, ...frames(20), ...drag(1).slice(7)]],
       [SETTING, [START, { do: 'look', position: [-40, 30, 60], target: [10, 0, 0], animate: true }, ...frames(10), { do: 'look', position: [80, 5, 9], target: [0, 9, 0], animate: true }, ...frames(120)]],

@@ -35,7 +35,7 @@ pub fn swatches(text: &Text, language: &str) -> Vec<Swatch> {
         "css" | "scss" | "less" => in_styles(text, language != "css"),
         // Its colors come from a schema, and no file has one.
         "json" => Vec::new(),
-        _ => in_any_text(text),
+        _ => (FORMS.as_ref()).map_or_else(Vec::new, |forms| in_any_text(text, forms)),
     }
 }
 
@@ -103,10 +103,7 @@ static FORMS: LazyLock<Option<Forms>> = LazyLock::new(|| {
     })
 });
 
-fn in_any_text(text: &Text) -> Vec<Swatch> {
-    let Some(forms) = &*FORMS else {
-        return Vec::new();
-    };
+fn in_any_text(text: &Text, forms: &Forms) -> Vec<Swatch> {
     let mut found = Vec::new();
     for (index, units) in text.lines().iter().enumerate() {
         // Most lines have none, and need not become text for that.
@@ -118,10 +115,8 @@ fn in_any_text(text: &Text) -> Vec<Swatch> {
         }
         let line = String::from_utf16_lossy(units);
         let (mut read, mut column) = (0, 1);
-        for captures in forms.start.captures_iter(&line) {
-            let Some(whole) = captures.get(0) else {
-                continue;
-            };
+        let found_here = forms.start.captures_iter(&line);
+        for (whole, captures) in found_here.filter_map(|found| Some((found.get(0)?, found))) {
             let color = match (captures.get(1), captures.get(2)) {
                 (Some(name), Some(values)) => from_call(forms, name.as_str(), values.as_str()),
                 _ => stands_alone(&line, whole.range())

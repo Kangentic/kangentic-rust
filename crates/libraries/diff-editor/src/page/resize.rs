@@ -3,10 +3,11 @@
 
 use std::rc::Weak;
 
-use super::diff::{INLINE_UP_TO, State, act};
+use super::diff::{State, act};
 use super::listen::Order;
 use super::timer::Timer;
 use super::{Error, window};
+use crate::view::shape::Resize;
 
 /// How long after the last change of its size it still counts as the same, in milliseconds.
 const REST: i32 = 200;
@@ -14,40 +15,35 @@ const REST: i32 = 200;
 /// A size that is changing.
 #[derive(Default)]
 pub(super) struct Resizing {
-    /// How wide it was before.
-    from: Option<f64>,
-    by_pointer: bool,
-    /// How often the window changed its size. Once is no drag.
-    window_changes: usize,
-    is_down: bool,
+    pub size: Resize,
     ending: Option<Timer>,
 }
 
 impl State {
     pub(super) fn listen_to_resizes(&mut self) -> Result<(), Error> {
         let window = window()?;
-        self.listen(
+        self.hear(
             &window,
             "resize",
             Order::Usual,
             |state, _: &web_sys::Event| {
-                state.resizing.window_changes += 1;
+                state.resizing.size.window_changes += 1;
                 state.end_resizing_later()
             },
-        )?;
+        );
         for name in ["mousedown", "touchstart"] {
-            self.listen(&window, name, Order::First, |state, _: &web_sys::Event| {
-                state.resizing.is_down = true;
+            self.hear(&window, name, Order::First, |state, _: &web_sys::Event| {
+                state.resizing.size.is_down = true;
                 Ok(())
-            })?;
+            });
         }
         for name in ["mouseup", "touchend", "touchcancel"] {
-            self.listen(&window, name, Order::First, |state, _: &web_sys::Event| {
-                if state.resizing.is_down {
+            self.hear(&window, name, Order::First, |state, _: &web_sys::Event| {
+                if state.resizing.size.is_down {
                     state.resizing = Resizing::default();
                 }
                 Ok(())
-            })?;
+            });
         }
         Ok(())
     }
@@ -56,7 +52,7 @@ impl State {
         let itself = Weak::clone(&self.itself);
         self.resizing.ending = Some(Timer::after(REST, move || {
             act(&itself, |state| {
-                if state.resizing.is_down {
+                if state.resizing.size.is_down {
                     return state.end_resizing_later();
                 }
                 state.resizing = Resizing::default();
@@ -68,23 +64,10 @@ impl State {
 
     /// Decides whether it stays inline at a new width: `setWidth`.
     pub(super) fn see_width(&mut self, old: f64, new: f64) -> Result<(), Error> {
-        let mut by_hand_from = None;
         if old.total_cmp(&new).is_ne() {
-            let resizing = &mut self.resizing;
-            let from = *resizing.from.get_or_insert(old);
-            resizing.by_pointer |= resizing.is_down;
-            if resizing.by_pointer || resizing.window_changes > 1 {
-                by_hand_from = Some(from);
-            }
+            let stays = self.resizing.size.stays_inline(old, new, &self.options);
+            self.stays_inline = stays.unwrap_or(self.stays_inline);
             self.end_resizing_later()?;
-        }
-        if new <= INLINE_UP_TO {
-            self.stays_inline = false;
-        } else if by_hand_from.is_some_and(|from| from <= INLINE_UP_TO)
-            && self.options.is_side_by_side
-            && self.options.is_inline_when_narrow
-        {
-            self.stays_inline = true;
         }
         Ok(())
     }

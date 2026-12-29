@@ -7,12 +7,15 @@ use std::collections::HashMap;
 use std::fmt::Write;
 
 use comrak::nodes::{
-    AstNode, ListType, NodeCodeBlock, NodeLink, NodeList, NodeValue, TableAlignment,
+    AstNode, LineColumn, ListType, NodeCodeBlock, NodeLink, NodeList, NodeTaskItem, NodeValue,
+    TableAlignment,
 };
 use comrak::{Arena, Options, parse_document};
 
-use crate::markdown_autolinks::{Piece, link_addresses};
+use crate::markdown_autolinks::{Piece, link_addresses, still_open};
 use crate::markdown_document_pipeline::{Element, ListItem, Node, Properties, PropertyValue};
+use crate::markdown_marks::Marked;
+use crate::markdown_ticks::with_unclosed_escaped;
 
 /// How deep the text is read. What lies deeper is one text. A page draws fewer levels than this, and a list has
 /// two elements for each, so a document stays below the 500 elements at which `document_nodes` gives up. The
@@ -25,14 +28,20 @@ const MAX_DEPTH: usize = 200;
 pub fn markdown_nodes(markdown: &str, id_prefix: &str) -> Vec<Node> {
     let arena = Arena::new();
     let markdown = markdown.replace('\0', "\u{fffd}");
-    let root = parse_document(&arena, &markdown, &options());
+    let mut marked = Marked::new(&markdown);
+    let mut root = parse_document(&arena, &marked.text, &options());
+    if let Some(escaped) = with_unclosed_escaped(root, &marked.text, &lines(&marked.text)) {
+        marked.text = escaped.into();
+        root = parse_document(&arena, &marked.text, &options());
+    }
     let mut reader = Reader {
         id_prefix,
         definitions: HashMap::new(),
         order: Vec::new(),
         counts: HashMap::new(),
         depth: 0,
-        lines: lines(&markdown),
+        lines: lines(&marked.text),
+        marked: &marked,
         is_in_link: false,
     };
     for node in root.descendants() {
@@ -46,6 +55,7 @@ pub fn markdown_nodes(markdown: &str, id_prefix: &str) -> Vec<Node> {
         nodes.push(Node::text("\n"));
         nodes.push(footer);
     }
+    marked.clean_all(&mut nodes);
     nodes
 }
 
@@ -73,6 +83,7 @@ struct Reader<'nodes> {
     depth: usize,
     /// The lines of the text, each with what ends it.
     lines: Vec<&'nodes str>,
+    marked: &'nodes Marked<'nodes>,
     is_in_link: bool,
 }
 
@@ -98,7 +109,8 @@ impl<'nodes> Reader<'nodes> {
                     continue;
                 }
                 NodeValue::Link(link) => {
-                    if let Some((before, linked, after)) = self.address_in_text(child, link) {
+                    if let Some((before, linked, after)) = self.address_in_text(child, link, &text)
+                    {
                         text.push_str(&before);
                         if let Some((url, shown)) = linked {
                             self.push_text(&mut nodes, &mut text, &mut follows_break);
@@ -130,7 +142,8 @@ impl<'nodes> Reader<'nodes> {
         if text.is_empty() {
             return;
         }
-        let text = std::mem::take(text);
+        let mut text = std::mem::take(text);
+        self.marked.clean(&mut text);
         let pieces = if self.is_in_link {
             vec![Piece::Text(text)]
         } else {
@@ -167,8 +180,8 @@ impl<'nodes> Reader<'nodes> {
         &self,
         node: &'nodes AstNode<'nodes>,
         link: &NodeLink,
+        text_before: &str,
     ) -> Option<AddressInText> {
-        const TRAIL: [char; 12] = [']', '~', '!', '"', '\'', '*', ',', '.', ':', ';', '?', '_'];
         let start = node.data().sourcepos.start;
         let line = self.lines.get(start.line.checked_sub(1)?)?;
         if matches!(
@@ -177,10 +190,7 @@ impl<'nodes> Reader<'nodes> {
         ) {
             return None;
         }
-        let shown = match &node.first_child()?.data().value {
-            NodeValue::Text(shown) => shown.to_string(),
-            _ => return None,
-        };
+        let shown = plain_text(node);
         let prefix = link.url.strip_suffix(shown.as_str())?;
         if shown
             .get(..4)
@@ -195,11 +205,18 @@ impl<'nodes> Reader<'nodes> {
                     .any(|known| protocol.ends_with(known))
         });
         if let Some((protocol, address)) = mail {
+            // comrak counts a bracket that closes none against this one, and the reader of the original links nothing in it.
+            if still_open(0, text_before) > 0 {
+                return Some((shown, None, String::new()));
+            }
             let (email, after) = address.split_at(address.find('/').unwrap_or(address.len()));
             let linked = (format!("mailto:{email}"), email.to_owned());
             return Some((format!("{protocol}:"), Some(linked), after.to_owned()));
         }
-        let (address, after) = shown.split_at(shown.trim_end_matches(TRAIL).len());
+        // Where the brackets of a link or picture around it end, so does the address.
+        let ends = ["](", "]["].iter().filter_map(|end| shown.find(end));
+        let end = ends.min().unwrap_or(shown.len());
+        let (address, after) = shown.split_at(without_trail(&shown[..end]).len());
         Some((
             String::new(),
             Some((format!("{prefix}{address}"), address.to_owned())),
@@ -219,9 +236,7 @@ impl<'nodes> Reader<'nodes> {
             NodeValue::Emph => element("em", self.all(node)),
             NodeValue::FootnoteReference(reference) => self.footnote_reference(&reference.name),
             NodeValue::Heading(heading) => element(heading_tag(heading.level), self.all(node)),
-            NodeValue::HtmlBlock(html) => {
-                raw(html.literal.strip_suffix('\n').unwrap_or(&html.literal))
-            }
+            NodeValue::HtmlBlock(html) => raw(without_line_end(&html.literal)),
             NodeValue::HtmlInline(html) => raw(html),
             NodeValue::Image(image) => picture(image, plain_text(node)),
             NodeValue::LineBreak => return vec![element("br", Vec::new()), Node::text("\n")],
@@ -249,31 +264,26 @@ impl<'nodes> Reader<'nodes> {
         for item in node.children() {
             let mut parts = self.all(item);
             let mut checked = None;
-            if let NodeValue::TaskItem(task) = &item.data().value {
-                match parts.first_mut() {
-                    Some(Node::Element(first))
-                        if first.tag_name == "p" && !first.children.is_empty() =>
-                    {
-                        checked = Some(task.symbol.is_some());
-                        if let Some(Node::Text { value }) = first.children.first_mut() {
-                            // The line break after the box is not part of the text.
-                            *value = value.trim_start_matches(['\r', '\n']).to_owned();
-                            if value.is_empty() {
-                                first.children.remove(0);
-                            }
+            if let NodeValue::TaskItem(task) = &item.data().value
+                && let Some(Node::Element(first)) = task_paragraph(&mut parts, item, task)
+            {
+                let shown = format!("[{}]", task.symbol.unwrap_or(' '));
+                // Nothing after the brackets, or something right behind them: they are none of a box.
+                let is_text =
+                    first.children.is_empty() || self.goes_on(task.symbol_sourcepos.start);
+                match first.children.first_mut() {
+                    Some(Node::Text { value }) if is_text => value.insert_str(0, &shown),
+                    _ if is_text => first.children.insert(0, Node::text(shown)),
+                    // The line break after a box is not part of the text, but for half of a `\r\n`.
+                    Some(Node::Text { value }) if value.starts_with(['\r', '\n']) => {
+                        value.remove(0);
+                        if value.is_empty() {
+                            first.children.remove(0);
                         }
                     }
-                    // Nothing after it: the box is a text.
-                    first => {
-                        let shown = Node::text(format!("[{}]", task.symbol.unwrap_or(' ')));
-                        match first {
-                            Some(Node::Element(first)) if first.tag_name == "p" => {
-                                first.children.push(shown)
-                            }
-                            _ => parts.insert(0, element("p", vec![shown])),
-                        }
-                    }
+                    _ => {}
                 }
+                checked = (!is_text).then_some(task.symbol.is_some());
             }
             has_task |= checked.is_some();
             items.push(list_item(parts, checked, !list.tight));
@@ -288,6 +298,14 @@ impl<'nodes> Reader<'nodes> {
         }
         let tag_name = if is_ordered { "ol" } else { "ul" };
         element_with(tag_name, properties, wrap(items, true))
+    }
+
+    /// Whether something other than a space follows the brackets around the mark at `place`.
+    fn goes_on(&self, place: LineColumn) -> bool {
+        let line = place.line.checked_sub(1);
+        let line = line.and_then(|line| self.lines.get(line));
+        let after = line.and_then(|line| line.as_bytes().get(place.column + 1));
+        after.is_some_and(|after| !b" \t\r\n".contains(after))
     }
 
     fn table(&mut self, node: &'nodes AstNode<'nodes>, alignments: &[TableAlignment]) -> Node {
@@ -354,17 +372,16 @@ impl<'nodes> Reader<'nodes> {
     fn footer(&mut self) -> Option<Node> {
         let mut contents = Vec::new();
         // A footnote can refer to one more.
-        while let Some(id) = self.order.get(contents.len()) {
-            let definition = self.definitions.get(id).copied();
-            contents.push(definition.map(|definition| self.all(definition)));
+        while let Some(id) = self.order.get(contents.len()).cloned() {
+            // comrak names none that has no definition.
+            let definition = self.definitions.get(&id).copied();
+            let content = definition.map(|definition| self.all(definition));
+            contents.push((id, content.unwrap_or_default()));
         }
         let mut items = Vec::new();
-        for (index, content) in contents.into_iter().enumerate() {
-            let (Some(mut content), Some(id)) = (content, self.order.get(index)) else {
-                continue;
-            };
-            let count = self.counts.get(id).copied().unwrap_or_default();
-            let id = normalize_uri(id);
+        for (index, (id, mut content)) in contents.into_iter().enumerate() {
+            let count = self.counts.get(&id).copied().unwrap_or_default();
+            let id = normalize_uri(&id);
             let mut back = self.back_references(index, count, &id);
             match content.last_mut() {
                 Some(Node::Element(tail)) if tail.tag_name == "p" => {
@@ -501,26 +518,34 @@ fn is_paragraph(node: &Node) -> bool {
     matches!(node, Node::Element(element) if element.tag_name == "p")
 }
 
-/// `list-item.js`. `loose` puts each paragraph of the item in a `p`.
+/// The paragraph the box of a task stands in. comrak takes it away when it holds nothing else, and then a later
+/// one is the first.
+fn task_paragraph<'parts, 'nodes>(
+    parts: &'parts mut Vec<Node>,
+    item: &'nodes AstNode<'nodes>,
+    task: &NodeTaskItem,
+) -> Option<&'parts mut Node> {
+    let line = task.symbol_sourcepos.start.line;
+    let first = item.first_child();
+    if first.is_none_or(|first| first.data().sourcepos.start.line > line) {
+        parts.insert(0, element("p", Vec::new()));
+    }
+    parts.first_mut()
+}
+
+/// `list-item.js`. An item with a box begins with a paragraph. `loose` puts each paragraph of the item in a `p`.
 fn list_item(mut parts: Vec<Node>, checked: Option<bool>, loose: bool) -> Node {
     let mut properties = Properties::new();
-    if let Some(is_checked) = checked {
+    if let Some(is_checked) = checked
+        && let Some(Node::Element(paragraph)) = parts.first_mut()
+    {
         let checkbox = Properties::from_iter([
             ("type".to_owned(), "checkbox".into()),
             ("checked".to_owned(), PropertyValue::Flag(is_checked)),
             ("disabled".to_owned(), PropertyValue::Flag(true)),
         ]);
-        if !parts.first().is_some_and(is_paragraph) {
-            parts.insert(0, element("p", Vec::new()));
-        }
-        if let Some(Node::Element(paragraph)) = parts.first_mut() {
-            if !paragraph.children.is_empty() {
-                paragraph.children.insert(0, Node::text(" "));
-            }
-            paragraph
-                .children
-                .insert(0, element_with("input", checkbox, Vec::new()));
-        }
+        let children = [element_with("input", checkbox, Vec::new()), Node::text(" ")];
+        paragraph.children.splice(0..0, children);
         properties.insert("className".to_owned(), names(&["task-list-item"]));
     }
     let ends_in_line_break = parts
@@ -552,16 +577,19 @@ fn code_block(code: &NodeCodeBlock) -> Node {
             names(&[&format!("language-{language}")]),
         );
     }
-    let mut value = code.literal.clone();
-    if value == "\n" {
-        // One empty line is an empty text for remark.
-        value.clear();
-    } else if !value.is_empty() && !value.ends_with('\n') {
-        // The text ended before the block was closed.
+    // One empty line is an empty text for remark. The last line of the others ends in `\n`, whatever stood there.
+    let mut value = without_line_end(&code.literal).to_owned();
+    if !value.is_empty() {
         value.push('\n');
     }
     let code = element_with("code", properties, vec![Node::text(value)]);
     element("pre", vec![code])
+}
+
+/// The text without the line break at its end.
+fn without_line_end(text: &str) -> &str {
+    let text_before = text.strip_suffix('\n').unwrap_or(text);
+    text_before.strip_suffix('\r').unwrap_or(text_before)
 }
 
 fn heading_tag(level: u8) -> &'static str {
@@ -679,4 +707,20 @@ fn names(names: &[&str]) -> PropertyValue {
             .map(|name| ListItem::Text((*name).to_owned()))
             .collect(),
     )
+}
+
+/// An address up to where only punctuation follows. A bracket that closes one in it is a part of it, but only when it
+/// comes first: `(x)` and `(x`, never `(x.)`.
+fn without_trail(address: &str) -> &str {
+    const TRAIL: [char; 13] = [
+        ']', '~', '!', '"', '\'', ')', '*', ',', '.', ':', ';', '?', '_',
+    ];
+    let end = address.trim_end_matches(TRAIL).len();
+    let (known, trail) = address.split_at(end);
+    let open = known
+        .matches('(')
+        .count()
+        .saturating_sub(known.matches(')').count());
+    let closing = trail.bytes().take(open).take_while(|&byte| byte == b')');
+    &address[..end + closing.count()]
 }

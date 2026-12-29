@@ -1,7 +1,17 @@
 //! The unchanged lines that are hidden, and how many of them were shown again. A port of the part of
-//! `diffEditorViewModel.js` behind `hideUnchangedRegions`.
+//! `diffEditorViewModel.js` behind `hideUnchangedRegions`, and of what `hideUnchangedRegionsFeature.js` decides.
 
-use crate::ranges::{Change, LineRange};
+use std::rc::Rc;
+
+use super::overlays::{Decoration, Look};
+use super::pane::ROW_HEIGHT;
+use super::wrap::as_float;
+use crate::ranges::{Change, LineRange, Position, Range};
+
+/// `revealLineCount`
+const SHOWN_AT_ONCE: usize = 20;
+/// Further than this a press is a drag, in pixels.
+const DRAG_FROM: f64 = 2.0;
 
 /// Unchanged lines that can be hidden. `top` and `bottom` count the lines shown again at its two ends.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -19,6 +29,70 @@ pub struct Fold {
 pub enum End {
     Top,
     Bottom,
+}
+
+/// Whether an end of a fold can go up, and whether it can go down.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Moves {
+    pub up: bool,
+    pub down: bool,
+}
+
+impl Moves {
+    /// The classes that give the pointer its look.
+    #[must_use]
+    pub fn classes(self) -> &'static str {
+        match (self.up, self.down) {
+            (true, true) => " canMoveTop canMoveBottom",
+            (true, false) => " canMoveTop",
+            (false, true) => " canMoveBottom",
+            (false, false) => "",
+        }
+    }
+}
+
+/// An end of a fold that is held with the mouse.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HeldEnd {
+    /// Its place in the list.
+    pub fold: usize,
+    pub end: End,
+    /// Where it was pressed, down the window.
+    from: f64,
+    /// How many lines were shown there when it was pressed.
+    count: usize,
+    has_moved: bool,
+}
+
+impl HeldEnd {
+    /// How many lines are to be shown at the end now that the mouse is `down` the window.
+    pub fn count_at(&mut self, down: f64) -> usize {
+        let distance = down - self.from;
+        self.has_moved |= distance.abs() > DRAG_FROM;
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a window has far fewer rows"
+        )]
+        let rows = (distance / as_float(ROW_HEIGHT) + 0.5).floor() as isize;
+        self.count.saturating_add_signed(match self.end {
+            End::Top => rows,
+            End::Bottom => -rows,
+        })
+    }
+
+    /// Whether what is below the fold stays where it is when this is let go.
+    #[must_use]
+    pub fn keeps_below(&self) -> bool {
+        self.end == End::Bottom && !self.has_moved
+    }
+
+    /// Lets go of the fold. One that was pressed and not moved shows some more lines.
+    pub fn finish(&self, fold: &mut Fold) {
+        fold.dragged = None;
+        if !self.has_moved {
+            fold.show_more(self.end, SHOWN_AT_ONCE);
+        }
+    }
 }
 
 /// From which end a hidden line is shown.
@@ -55,6 +129,33 @@ impl Fold {
     #[must_use]
     pub fn modified_lines(&self) -> LineRange {
         LineRange::of_length(self.modified, self.count)
+    }
+
+    /// All of its lines, in the original and in the changed text.
+    #[must_use]
+    pub fn lines(&self) -> [LineRange; 2] {
+        [self.original_lines(), self.modified_lines()]
+    }
+
+    /// Those that are hidden, in both texts.
+    #[must_use]
+    pub fn hidden(&self) -> [LineRange; 2] {
+        [self.hidden_original(), self.hidden_modified()]
+    }
+
+    #[must_use]
+    pub fn moves(&self, end: End) -> Moves {
+        let has_hidden = self.hidden_count() > 0;
+        match end {
+            End::Top => Moves {
+                up: self.top > 0,
+                down: has_hidden,
+            },
+            End::Bottom => Moves {
+                up: has_hidden,
+                down: self.bottom > 0,
+            },
+        }
     }
 
     #[must_use]
@@ -244,6 +345,52 @@ impl Folds {
         self.folds.as_mut()?.get_mut(index)
     }
 
+    /// The folds to show in a changed text of so many lines. One that is all of the text does not count.
+    #[must_use]
+    pub fn shown(&self, count: usize) -> &[Fold] {
+        match self.all() {
+            [fold] if fold.modified == 1 && fold.count == count => &[],
+            folds => folds,
+        }
+    }
+
+    pub fn change(&mut self, index: usize, change: impl FnOnce(&mut Fold)) {
+        if let Some(fold) = self.get_mut(index) {
+            change(fold);
+        }
+    }
+
+    /// The first line below a fold, in both texts.
+    #[must_use]
+    pub fn below(&self, index: usize) -> [usize; 2] {
+        let fold = self.all().get(index);
+        fold.map_or([1, 1], |fold| fold.lines().map(|lines| lines.end))
+    }
+
+    /// Takes hold of an end of a fold that was pressed at a height of the window.
+    pub fn hold(&mut self, index: usize, end: End, from: f64) -> Option<HeldEnd> {
+        let fold = self.get_mut(index)?;
+        fold.dragged = Some(end);
+        let count = match end {
+            End::Top => fold.top,
+            End::Bottom => fold.bottom,
+        };
+        Some(HeldEnd {
+            fold: index,
+            end,
+            from,
+            count,
+            has_moved: false,
+        })
+    }
+
+    /// Whether so many lines at the lower end of a fold are what it shows there already.
+    #[must_use]
+    pub fn shows_below(&self, index: usize, count: usize) -> bool {
+        let fold = self.all().get(index);
+        fold.is_none_or(|fold| count.min(fold.count - fold.top) == fold.bottom)
+    }
+
     /// The folds of a new comparison. Lines that were shown again before it stay shown.
     pub fn update(
         &mut self,
@@ -354,5 +501,179 @@ impl Folds {
                 fold.hide_modified(*range);
             }
         }
+    }
+}
+
+/// Unchanged lines have a look of their own, and a sign to hide them again when they are all shown. `index` is 0 for the
+/// original text and 1 for the changed one.
+#[must_use]
+pub fn marks_of(folds: &[Fold], index: usize) -> Vec<Decoration> {
+    let lines = Rc::new(Look {
+        class: Some("diff-unchanged-lines".into()),
+        is_whole_line: true,
+        ..Look::default()
+    });
+    let sign = Rc::new(Look {
+        glyph_class: Some("fold-unchanged codicon codicon-fold".into()),
+        ..Look::default()
+    });
+    let all = folds.iter().map(|fold| {
+        let range = fold.lines()[index];
+        Decoration {
+            range: Range::new(
+                Position::new(range.start, 1),
+                Position::new(range.end - 1, usize::MAX),
+            ),
+            look: Rc::clone(&lines),
+        }
+    });
+    let open = folds.iter().filter(|fold| fold.is_open()).map(|fold| {
+        let start = Position::new(fold.lines()[index].start, 1);
+        Decoration {
+            range: Range::new(start, start),
+            look: Rc::clone(&sign),
+        }
+    });
+    all.chain(open).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Two folds. The first shows three lines above and none below.
+    fn folds() -> Folds {
+        let mut first = Fold::new(5, 6, 30);
+        first.top = 3;
+        Folds {
+            folds: Some(vec![first, Fold::new(50, 52, 10)]),
+            is_same: false,
+        }
+    }
+
+    fn held(end: End) -> Option<HeldEnd> {
+        folds().hold(0, end, 100.0)
+    }
+
+    #[test]
+    fn a_held_end_shows_a_line_more_for_each_row() {
+        let counts = |end| {
+            let mut held = held(end)?;
+            // A row is 18 pixels high, and the next one counts from its middle on.
+            let places = [100.0, 108.9, 109.0, 127.0, 91.0, 90.9, 63.0, 0.0];
+            Some(places.map(|down| held.count_at(down)))
+        };
+        assert_eq!(counts(End::Top), Some([3, 3, 4, 5, 3, 2, 1, 0]));
+        assert_eq!(counts(End::Bottom), Some([0, 0, 0, 0, 0, 1, 2, 6]));
+    }
+
+    #[test]
+    fn a_held_end_that_moved_shows_no_more_lines_when_it_is_let_go() {
+        let let_go = |end, places: &[f64]| {
+            let mut all = folds();
+            let mut held = all.hold(0, end, 100.0)?;
+            let was_dragged = all.all()[0].dragged;
+            for place in places {
+                held.count_at(*place);
+            }
+            all.change(0, |fold| held.finish(fold));
+            let fold = all.all()[0];
+            assert_eq!((was_dragged, fold.dragged), (Some(end), None));
+            Some((held.keeps_below(), fold.top, fold.bottom))
+        };
+        assert_eq!(let_go(End::Top, &[]), Some((false, 23, 0)));
+        assert_eq!(let_go(End::Top, &[102.0, 98.0]), Some((false, 23, 0)));
+        assert_eq!(let_go(End::Top, &[102.1, 100.0]), Some((false, 3, 0)));
+        assert_eq!(let_go(End::Bottom, &[]), Some((true, 3, 20)));
+        assert_eq!(let_go(End::Bottom, &[97.9, 100.0]), Some((false, 3, 0)));
+    }
+
+    #[test]
+    fn a_fold_that_is_not_there_changes_nothing() {
+        let mut all = folds();
+        assert_eq!(all.hold(2, End::Top, 1.0), None);
+        all.change(2, Fold::show_all);
+        assert_eq!(all, folds());
+        assert_eq!(all.below(2), [1, 1]);
+        assert!(all.shows_below(2, 7));
+        all.change(1, Fold::show_all);
+        assert_eq!((all.all()[0].bottom, all.all()[1].bottom), (0, 10));
+    }
+
+    #[test]
+    fn says_which_lines_are_below_a_fold_and_shown_at_its_end() {
+        let mut all = folds();
+        assert_eq!((all.below(0), all.below(1)), ([35, 36], [60, 62]));
+        assert_eq!([0, 1].map(|count| all.shows_below(0, count)), [true, false]);
+        all.change(0, |fold| fold.show_at(End::Bottom, 40));
+        // There are only 27 left, so more than that is the same.
+        let shows = [26, 27, 28].map(|count| all.shows_below(0, count));
+        assert_eq!(shows, [false, true, true]);
+    }
+
+    #[test]
+    fn one_fold_of_a_whole_text_is_not_shown() {
+        let of = |original, modified, count| Folds {
+            folds: Some(vec![Fold::new(original, modified, count)]),
+            is_same: false,
+        };
+        assert_eq!(of(1, 1, 40).shown(40), &[]);
+        assert_eq!(of(3, 1, 40).shown(40), &[]);
+        assert_eq!(of(1, 1, 40).shown(41).len(), 1);
+        assert_eq!(of(1, 2, 40).shown(40).len(), 1);
+        assert_eq!(folds().shown(30).len(), 2);
+        assert_eq!(Folds::default().shown(0), &[]);
+    }
+
+    #[test]
+    fn an_end_moves_where_there_are_lines_to_show_or_hide() {
+        let of = |top, bottom| {
+            let mut fold = Fold::new(1, 1, 10);
+            (fold.top, fold.bottom) = (top, bottom);
+            [End::Top, End::Bottom].map(|end| fold.moves(end).classes())
+        };
+        assert_eq!(of(0, 0), [" canMoveBottom", " canMoveTop"]);
+        assert_eq!(
+            of(2, 3),
+            [" canMoveTop canMoveBottom", " canMoveTop canMoveBottom"]
+        );
+        assert_eq!(of(10, 0), [" canMoveTop", ""]);
+        assert_eq!(of(0, 10), ["", " canMoveBottom"]);
+    }
+
+    #[test]
+    fn marks_all_lines_of_a_fold_and_signs_an_open_one() {
+        let mut all = folds();
+        all.change(1, Fold::show_all);
+        let marks = |index| {
+            let marks = marks_of(all.all(), index).into_iter();
+            let words = marks.map(|Decoration { range, look }| {
+                assert_eq!(look.is_whole_line, look.class.is_some());
+                let class = look.class.as_ref().or(look.glyph_class.as_ref());
+                let class = class.map_or("", |class| class);
+                format!(
+                    "{class} {}:{}-{}:{}",
+                    range.start.line, range.start.column, range.end.line, range.end.column
+                )
+            });
+            words.collect::<Vec<_>>()
+        };
+        let far = usize::MAX;
+        assert_eq!(
+            marks(0),
+            [
+                format!("diff-unchanged-lines 5:1-34:{far}"),
+                format!("diff-unchanged-lines 50:1-59:{far}"),
+                "fold-unchanged codicon codicon-fold 50:1-50:1".to_owned(),
+            ]
+        );
+        assert_eq!(
+            marks(1),
+            [
+                format!("diff-unchanged-lines 6:1-35:{far}"),
+                format!("diff-unchanged-lines 52:1-61:{far}"),
+                "fold-unchanged codicon codicon-fold 52:1-52:1".to_owned(),
+            ]
+        );
     }
 }

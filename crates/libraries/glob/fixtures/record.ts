@@ -1,5 +1,7 @@
 import '../../mcp-server/fixtures/no-builtin-modules';
 import path from 'node:path';
+// The minimatch that Node 24 carries is not handed out. This one is of the same version 10.2.
+import { AST, Minimatch } from '../../../../node_modules/app-builder-lib/node_modules/minimatch/dist/esm/index.js';
 
 /** The paths a glob matches, or what Node says of a glob it refuses. */
 const matching = (glob: string, paths: string[]): string[] => {
@@ -7,6 +9,20 @@ const matching = (glob: string, paths: string[]): string[] => {
     return paths.filter((candidate) => path.matchesGlob(candidate, glob));
   } catch (error) {
     return [(error as Error).message];
+  }
+};
+
+/** The parts of each pattern a glob becomes. Two patterns that stay apart match as one that covers both, so the matches do not tell. */
+const patternsOf = (glob: string): string[][] =>
+  new Minimatch(glob, { nocase: true, nonegate: true, nocomment: true, optimizationLevel: 2, platform: 'linux' }).globParts;
+
+/** The expression of one part with whether it has the flag `u`, or its text when it is only a name. Nothing when it is refused. */
+const expressionOf = (part: string): [string, boolean] | string | null => {
+  try {
+    const made = AST.fromGlob(part, { nocase: true, nocaseMagicOnly: true }).toMMPattern();
+    return typeof made === 'string' ? made : [(made as RegExp & { _src: string })._src, made.unicode];
+  } catch {
+    return null;
   }
 };
 
@@ -48,6 +64,17 @@ const GLOBS = [
   'a+*', 'a.?', '^*', '$*', '(*', '*)', '*|', '*]', '*}', '😀*', '?.txt', '??.txt', '[😀]*', 'É', '[é]', 'é*', 'ß*', 'a *', '* b', '#*',
 ];
 
+/**
+ * Texts and folders in a place of their own: `$` before a brace in a brace, a step that is no number, `.` and `..`, and two
+ * choices of which one covers the other.
+ */
+const MORE_GLOBS = [
+  '{${a,b}}', '{1..3..x}', 'a/./b', 'a//b', '../../b', '../a', '**/../b', '**/../a/b', '{a,**/a}/b', '{**/a,a}/b', '{*/b,a/*}', '{a/*,*/b}', '{*/b,a/b}', '', '/', './', './.',
+  '{{{a,b},c}', '{**/a/b,a/**/b}', '{a/**/b,**/a/b}', 'a/../**', 'a/../**/b', 'c/a/../**', '**/./../a/b', '**/.././b',
+  // A bracket right at the start of a class does not end it, so what looks like a group behind it is letters.
+  '[]+(a)]b', '[!]+(a)]b', '[^]@(a|b)]', '[!a]+(b)', '[a]+(b)', '[a!]+(b)',
+];
+
 /** One letter that another has as its capital or its small form in some rules and not in those of an expression. */
 const SAME_LETTERS = [
   's', 'S', '\u017f', 'k', 'K', '\u212a', '\u00e5', '\u00c5', '\u212b', '\u03c9', '\u03a9', '\u2126', '\u00df', '\u1e9e', '\u03b8', '\u0398',
@@ -58,16 +85,78 @@ const SAME_LETTERS = [
 const deepGlob = (count: number): string => `${'**/a/'.repeat(count)}**/b`;
 const deepPath = (count: number): string => `${'a/'.repeat(count)}b`;
 
+/** The same numbers in every run. */
+let state = 20_251_228;
+const below = (limit: number): number => {
+  state = (Math.imul(state, 1_103_515_245) + 12_345) >>> 0;
+  return Math.floor((state / 2 ** 32) * limit);
+};
+const pick = <Item>(items: Item[]): Item => items[below(items.length)];
+
+const LETTERS = ['a', 'b', 'c', '.', 'A', '-', '😀', 'é'];
+/** Marks that mean something in a glob, often where they mean nothing. A step of zero would keep Node busy for seconds. */
+const MARKS = ['*', '**', '?', '[', ']', '!', '^', '{', '}', ',', '(', ')', '|', '@(', '!(', '+(', '*(', '?(', '/', '/', '/**/', '..', './', '../', '$', '{1..3}', '{a,b}', '[a-c]', '[[:alpha:]]'];
+const randomGlob = (): string => Array.from({ length: 1 + below(9) }, () => pick(below(2) === 0 ? LETTERS : MARKS)).join('');
+/** A glob with no loose ends: its groups and braces close. */
+const madeGlob = (depth: number): string => {
+  const inner = () => (depth > 0 ? madeGlob(depth - 1) : pick(LETTERS));
+  return Array.from({ length: 1 + below(3) }, () => pick([
+    () => pick(LETTERS), () => pick(['*', '?', '**']), () => '/', () => `${pick(['@', '!', '+', '*', '?'])}(${inner()}|${inner()})`,
+    () => `${pick(['@', '!', '+', '*', '?'])}(${inner()})`, () => `{${inner()},${inner()}}`, () => `[${pick(['', '!'])}${pick(LETTERS)}${pick(LETTERS)}]`,
+  ])()).join('');
+};
+const KINDS = ['@', '!', '+', '*', '?'];
+/** Groups in groups, also with choices that are empty, and with what a group has around it. */
+const randomPart = (depth: number): string => Array.from({ length: pick([0, 1, 1, 1, 2, 2, 3]) }, () => {
+  if (depth > 0 && below(2) === 0) return `${pick(KINDS)}(${Array.from({ length: pick([1, 1, 2, 3]) }, () => randomPart(depth - 1)).join('|')}${pick([')', ')', ')', ')', ')', ')', ')', ''])}`;
+  return pick(['a', 'b', '.', '..', '.a', '*', '**', '?', '[ab]', '[a]', '[!.]', '[.a]', '[[:digit:]]', '[', ')', '|', '&', '~']);
+}).join('');
+const PARTS = ['a', 'a', 'b', 'b', '*', '*', '**', '**', '.a', '..', '.', ''];
+/** Two or three patterns that are often alike. */
+const randomBraces = (): string => {
+  const first = Array.from({ length: 1 + below(4) }, () => pick(PARTS));
+  const other = () => (below(4) === 0 ? Array.from({ length: 1 + below(4) }, () => pick(PARTS)) : first.flatMap((part) => pick([[part], [part], [pick(PARTS)], ['**', part]])));
+  return `{${[first, ...Array.from({ length: 1 + below(2) }, other)].map((parts) => parts.join('/')).join(',')}}`;
+};
+const randomPath = (): string => Array.from({ length: 1 + below(5) }, () => pick(['a', 'b', 'c', 'ab', '.a', 'a.b', '😀', 'A', 'é', '@(a'])).join('/');
+
+/**
+ * A long run: PORT_SAMPLES=20000 node scripts/port-record.mjs crates/libraries/glob/fixtures/record.ts, then the tests of the crate, then
+ * record without it, because only the small sample is committed.
+ */
+const SAMPLES = Number(process.env.PORT_SAMPLES ?? 300);
+
 export default {
+  // Without the empty glob and those that are refused.
+  patterns: { call: patternsOf, inputs: [...GLOBS, ...MORE_GLOBS].filter((glob) => glob !== '' && !matching(glob, ['a'])[0]?.startsWith('Invalid')).map((glob) => [glob]) },
+  'random-globs': {
+    call: matching,
+    inputs: Array.from({ length: SAMPLES }, (_, index) => [index % 2 === 0 ? randomGlob() : madeGlob(2), Array.from({ length: 12 }, randomPath)]),
+  },
   'matches-glob': {
     call: matching,
     inputs: [
       ...GLOBS.map((glob) => [glob, PATHS]),
       ...SAME_LETTERS.flatMap((letter) => [[`${letter}*`, SAME_LETTERS], [`[${letter}]`, SAME_LETTERS]]),
+      ...MORE_GLOBS.map((glob) => [glob, [...PATHS, '../../b', '../a', '${a,b}', '{${a,b}}', '{1..3..x}', '', '/']]),
       ['{1..3..-1}', ['1', '2', '3', '4']],
+      ['{2..2}', ['0', '1', '2', '3', '4']],
+      ['{-1..1}', ['-1', '-0', '0', '1']],
+      ['{-01..1}', ['-01', '-1', '000', '00', '0', '001', '01', '1']],
+      // An empty choice: at the top it is none, but for the backslash of a sequence, and further in it is one.
+      ...['{,a}', '{Z..a}', '{,}', 'x{{,a},b}', '{{,a},b}'].map((glob) => [glob, ['', 'a', 'b', 'Z', 'x', 'xa', 'xb']]),
+      // Braces that never close. The widest pair counts.
+      ...['{{a,b}{b,c}', '{{{a,b}}', '{{{a,b}}{b,c}', '{{a,b},c'].map((glob) => [glob, ['{ab', '{ac', '{bb', '{bc', '{{a}', '{{b}', '{{a}b', '{{b}c', '{a', '{b', '{{a,b}b', '{a,c', '{b,c']]),
       ['a{0..2..0}', ['a0']],
       // More `**` than Node goes through.
       ...[199, 200, 201].map((count) => [deepGlob(count), [deepPath(count - 1), deepPath(count), deepPath(count + 1)]]),
     ],
+  },
+  'random-patterns': { call: patternsOf, inputs: Array.from({ length: SAMPLES }, () => [randomBraces()]) },
+  // The path of a glob that is refused is in `matches-glob`.
+  expressions: {
+    call: expressionOf,
+    inputs: [...new Set([...[...GLOBS, ...MORE_GLOBS].flatMap((glob) => glob.split('/')), ...Array.from({ length: SAMPLES * 2 }, () => randomPart(3))])]
+      .filter((part) => expressionOf(part) !== null).map((part) => [part]),
   },
 };

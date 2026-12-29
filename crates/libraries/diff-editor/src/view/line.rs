@@ -36,9 +36,9 @@ pub struct LineDecoration {
     pub class: Rc<str>,
 }
 
-/// How blanks at the ends of a line, and more than one in a row, are shown in the line itself. `renderWhitespace:
-/// 'boundary'` in a font whose characters all have one width.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// How blanks at the ends of a line, and more than one in a row, are shown in the line itself: `renderWhitespace:
+/// 'boundary'`.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SpaceSigns {
     /// The character for a space.
     pub dot: u16,
@@ -46,6 +46,9 @@ pub struct SpaceSigns {
     pub half_arrow: bool,
     /// Whether each blank is a span, because the dot is not as wide as a space.
     pub each_by_itself: bool,
+    /// The width of a space in pixels, in a font whose characters have many widths. The blanks of each indent are then a
+    /// span that is as wide as they are.
+    pub space_width: Option<f64>,
 }
 
 /// What a line is drawn from.
@@ -379,6 +382,8 @@ fn with_blanks(
         }
     };
     let (mut index, mut was_blank) = (0, false);
+    // How far the piece at hand has come in the indent it is in.
+    let mut in_indent = whole(input.start_visible_column) % input.tab_size;
     for offset in input.indent..length {
         let unit = text[offset];
         let is_outside = offset < first || offset > last;
@@ -395,12 +400,19 @@ fn with_blanks(
         // Text from right to left breaks when it is cut.
         let is_blank = is_blank && (is_outside || !parts[index].right_to_left);
         if was_blank {
-            if !is_blank {
+            let is_next_indent = signs.space_width.is_some() && in_indent >= input.tab_size;
+            if !is_blank || is_next_indent {
                 blanks_to(&mut result, offset);
+                in_indent %= input.tab_size;
             }
         } else if offset == parts[index].end || (is_blank && offset > input.indent) {
             result.push(parts[index].ending_at(offset));
+            in_indent %= input.tab_size;
         }
+        in_indent = match unit {
+            TAB => input.tab_size,
+            _ => in_indent + 1 + usize::from(is_full_width(unit)),
+        };
         was_blank = is_blank;
         while offset == parts[index].end && index + 1 < parts.len() {
             index += 1;
@@ -512,6 +524,7 @@ pub fn draw_line(mut input: LineInput<'_>) -> DrawnLine {
     };
     let mut writer = Writer {
         input: &input,
+        has_foreign: foreign.before || foreign.after,
         html: Vec::with_capacity(length * 4),
         places: Places {
             places: vec![Place::default(); length + 1],
@@ -613,6 +626,7 @@ fn size_of(count: usize) -> String {
 
 struct Writer<'input> {
     input: &'input LineInput<'input>,
+    has_foreign: bool,
     html: Vec<u16>,
     places: Places,
     offset: usize,
@@ -654,7 +668,12 @@ impl Writer<'_> {
                 push_text(&mut self.html, "style=\"unicode-bidi:isolate\" ");
             }
             push_text(&mut self.html, "class=\"");
-            push_text(&mut self.html, &part.class);
+            if let Some(width) = self.width_of(part) {
+                push_text(&mut self.html, "mtkz\" style=\"width:");
+                push_text(&mut self.html, &format!("{width}px"));
+            } else {
+                push_text(&mut self.html, &part.class);
+            }
             push_text(&mut self.html, "\">");
             while self.offset < part.end {
                 self.set_place(self.offset, index - displaced, character);
@@ -683,10 +702,36 @@ impl Writer<'_> {
         }
     }
 
+    /// How wide a span of blanks is made, where the signs in it are not as wide as the blanks.
+    fn width_of(&self, part: &Part) -> Option<f64> {
+        let space_width = self.input.space_signs?.space_width?;
+        if !part.is_blank || (self.has_foreign && part.class != "mtkw") {
+            return None;
+        }
+        let mut column = self.visible_column;
+        let mut columns = 0.0;
+        for offset in self.offset..part.end {
+            let width = if self.input.text[offset] == TAB {
+                self.columns_of_tab_at(column).trunc()
+            } else {
+                1.0
+            };
+            columns += width;
+            if offset >= self.input.indent {
+                column += width;
+            }
+        }
+        Some(space_width * columns)
+    }
+
     fn columns_of_tab(&self) -> f64 {
+        self.columns_of_tab_at(self.visible_column)
+    }
+
+    fn columns_of_tab_at(&self, column: f64) -> f64 {
         #[expect(clippy::cast_precision_loss, reason = "a tab size is at most 8")]
         let tab_size = self.input.tab_size as f64;
-        tab_size - self.visible_column % tab_size
+        tab_size - column % tab_size
     }
 
     /// The sign for a space or a tab.

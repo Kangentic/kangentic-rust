@@ -102,9 +102,13 @@ pub(super) async fn breathe() {
 /// Lets the page do what is waiting: a key, a scroll, or a frame when it is time for one. Without any of those it comes
 /// back at once, where [`breathe`] would let half of the time go by.
 pub(super) async fn take_turns() {
-    if let Ok(message) = message() {
-        JsFuture::from(message).await.ok();
-    }
+    // It never fails, and then the work goes on at once.
+    turn().await.ok();
+}
+
+async fn turn() -> Result<(), Error> {
+    JsFuture::from(message()?).await?;
+    Ok(())
 }
 
 fn frame() -> Result<Promise, Error> {

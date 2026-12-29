@@ -1,0 +1,22 @@
+{
+  "sources": [],
+  "cases": [
+    {"input":["(a)(?=b)|(c)","","ab a cab"],"output":{"places":[[0,1],[5,6],[5,6],[5,6],[5,6],[5,6],[6,7],null,null],"groups":["a","a",null]}},
+    {"input":["a(?!b)","","ab a cab"],"output":{"places":[[3,4],[3,4],[3,4],[3,4],null,null,null,null,null],"groups":["a"]}},
+    {"input":["\\D+","","ab12c3"],"output":{"places":[[0,2],[1,2],[4,5],[4,5],[4,5],null,null],"groups":["ab"]}},
+    {"input":["\\x41\\x2e","","xA.A"],"output":{"places":[[1,3],[1,3],null,null,null],"groups":["A."]}},
+    {"input":["[\\x41-\\x43]+","i","xAbcd"],"output":{"places":[[1,4],[1,4],[2,4],[3,4],null,null],"groups":["Abc"]}},
+    {"input":["a[\\b]","","aba\bb"],"output":{"places":[[2,4],[2,4],[2,4],null,null,null],"groups":["a\b"]}},
+    {"input":["a\\0","","aba\u0000b"],"output":{"places":[[2,4],[2,4],[2,4],null,null,null],"groups":["a\u0000"]}},
+    {"input":["a[]|b","","aab"],"output":{"places":[[2,3],[2,3],[2,3],null],"groups":["b"]}},
+    {"input":["a[^]","","xa\nb"],"output":{"places":[[1,3],[1,3],null,null,null],"groups":["a\n"]}},
+    {"input":["\\bif\\b(?= )","","elif if iff if "],"output":{"places":[[5,7],[5,7],[5,7],[5,7],[5,7],[5,7],[12,14],[12,14],[12,14],[12,14],[12,14],[12,14],[12,14],null,null,null],"groups":["if"]}},
+    {"input":["a{,2}b{1,2}","","aabba{,2}bb"],"output":{"places":[[4,11],[4,11],[4,11],[4,11],[4,11],null,null,null,null,null,null,null],"groups":["a{,2}bb"]}},
+    {"input":["\\x4g","","x4g D"],"output":{"places":[[0,3],null,null,null,null,null],"groups":["x4g"]}},
+    {"input":["\\u12z","","u12z"],"output":{"places":[[0,4],null,null,null,null],"groups":["u12z"]}},
+    {"input":["[\\xg]+","","xgxa"],"output":{"places":[[0,3],[1,3],[2,3],null,null],"groups":["xgx"]}},
+    {"input":["[a-\\d]+","","a-1b"],"output":{"places":[[0,3],[1,3],[2,3],null,null],"groups":["a-1"]}},
+    {"input":["[+-\\x2e]+","","a+,-./"],"output":{"places":[[1,5],[1,5],[2,5],[3,5],[4,5],null,null],"groups":["+,-."]}},
+    {"input":["[a-]+","","b-a"],"output":{"places":[[1,3],[1,3],[2,3],null],"groups":["-a"]}}
+  ]
+}

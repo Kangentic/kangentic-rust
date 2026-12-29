@@ -25,6 +25,18 @@ fn finds_the_links_of_a_text() {
     }
 }
 
+/// `_MODEL_SYNC_LIMIT`: 50 MB, and the ends of the lines count too. No recording has a text that long.
+#[test]
+fn looks_for_no_links_in_a_text_past_50_million() {
+    let limit = 50 * 1024 * 1024;
+    let link = "http://a.example\n";
+    let longest = Text::new(&format!("{link}{}", " ".repeat(limit - link.len())));
+    assert_eq!(longest.length(), limit);
+    assert_eq!(links(&longest, "plaintext", ADDRESS).len(), 1);
+    let past = Text::new(&format!("{link}{}", " ".repeat(limit - link.len() + 1)));
+    assert_eq!(links(&past, "plaintext", ADDRESS), []);
+}
+
 /// The title of what is told of a link, and what the browser may know of it. Monaco exports neither `getHoverMessage` nor
 /// what draws it, so no recording reaches them. These are the answers of their code, run by itself.
 #[test]

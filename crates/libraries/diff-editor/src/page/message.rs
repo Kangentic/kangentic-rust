@@ -104,12 +104,13 @@ impl SideView {
         let pane = &self.pane;
         let place = pane.rows().to_rows(pane.text(), place, BreakSide::Right);
         let visible = pane.visible();
-        if !(visible.first..=visible.last).contains(&place.line) {
-            return Ok(None);
-        }
-        let measured = self.reader().pieces(place.line, place.column, place.column);
-        let Some(left) = measured.and_then(|measured| Some(measured.pieces.first()?.left.round()))
-        else {
+        // A row in view can be measured.
+        let is_visible = (visible.first..=visible.last).contains(&place.line);
+        let measured = is_visible
+            .then(|| self.reader().pieces(place.line, place.column, place.column))
+            .flatten();
+        let left = measured.and_then(|measured| Some(measured.pieces.first()?.left.round()));
+        let Some(left) = left else {
             return Ok(None);
         };
         let rect = self.editor.element.get_bounding_client_rect();
@@ -144,7 +145,7 @@ impl State {
             if has_edit_context {
                 let context = EditContext::new()?;
                 js_sys::Reflect::set(&input, &"editContext".into(), &context)?;
-                self.listen(
+                self.hear(
                     &context,
                     "textupdate",
                     Order::Usual,
@@ -154,13 +155,13 @@ impl State {
                         }
                         Ok(())
                     },
-                )?;
+                );
                 for name in ["compositionstart", "compositionend"] {
-                    self.listen(&context, name, Order::Usual, move |state, _: &PageEvent| {
+                    self.hear(&context, name, Order::Usual, move |state, _: &PageEvent| {
                         state.refuse_edit(side)
-                    })?;
+                    });
                 }
-                self.listen(
+                self.hear(
                     &input,
                     "beforeinput",
                     Order::Usual,
@@ -174,10 +175,10 @@ impl State {
                         }
                         Ok(())
                     },
-                )?;
+                );
             } else {
                 // The original only ever ran where there is one. The keys say nearly the same.
-                self.listen(
+                self.hear(
                     &input,
                     "keydown",
                     Order::Usual,
@@ -189,23 +190,33 @@ impl State {
                         }
                         Ok(())
                     },
-                )?;
+                );
             }
-            self.listen(
-                &input,
-                "paste",
-                Order::Usual,
-                move |state, event: &ClipboardEvent| {
-                    event.prevent_default();
-                    let pasted = event
-                        .clipboard_data()
-                        .and_then(|data| data.get_data("text/plain").ok());
-                    if pasted.is_some_and(|pasted| !pasted.is_empty()) {
-                        state.refuse_edit(side)?;
-                    }
-                    Ok(())
-                },
-            )?;
+        }
+        // Without a selection of its own the browser sends a paste to the page, as it does a copy.
+        let page = document()?;
+        self.hear(
+            &page,
+            "paste",
+            Order::First,
+            |state, event: &ClipboardEvent| state.refuse_paste(event),
+        );
+        Ok(())
+    }
+
+    fn refuse_paste(&mut self, event: &ClipboardEvent) -> Result<(), Error> {
+        let Some(side) = BOTH
+            .into_iter()
+            .find(|side| self.sides[at(*side)].is_focused)
+        else {
+            return Ok(());
+        };
+        event.prevent_default();
+        let pasted = event
+            .clipboard_data()
+            .and_then(|data| data.get_data("text/plain").ok());
+        if pasted.is_some_and(|pasted| !pasted.is_empty()) {
+            self.refuse_edit(side)?;
         }
         Ok(())
     }
@@ -276,12 +287,12 @@ impl State {
             }
         };
         let (timed, faded) = (ends(), ends());
-        let listener = Listener::new(
+        let listener = Listener::on(
             &shown.node.0.element,
             "animationend",
             Order::Usual,
             move |_: &PageEvent| faded(),
-        )?;
+        );
         self.telling[at(side)].fading = Some(Fading {
             _node: shown.node,
             _timer: Timer::after(FADED, timed)?,
@@ -299,16 +310,11 @@ impl State {
         self.telling[at(side)].leaving = Some(Timer::after(0, move || {
             act(&itself, move |state| {
                 state.telling[at(side)].leaving = None;
-                let Some(shown) = &state.telling[at(side)].shown else {
-                    return Ok(());
-                };
                 let active: Option<Element> = document()?.active_element();
-                let holds_focus = shown
-                    .node
-                    .0
-                    .element
-                    .contains(active.as_ref().map(JsCast::unchecked_ref));
-                if shown.is_under_mouse || holds_focus {
+                let active = active.as_ref().map(JsCast::unchecked_ref);
+                let stays =
+                    |shown: &Shown| shown.is_under_mouse || shown.node.0.element.contains(active);
+                if state.telling[at(side)].shown.as_ref().is_some_and(stays) {
                     return Ok(());
                 }
                 state.close_message(side)

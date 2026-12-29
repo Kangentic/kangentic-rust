@@ -10,20 +10,21 @@ use web_sys::{
 
 use super::bar::{BarView, Direction};
 use super::diff::{BOTH, Event, Inner, Side, State, act, at};
-use super::font::Platform;
 use super::listen::{Listener, Order};
 use super::node::Node;
 use super::side::SideView;
-use super::target::{AtZone, Pointer, Target};
+use super::target::{Pointer, Target};
 use super::timer::{Frame, Timer};
 use super::{Error, document, now, window};
 use crate::ranges::{Position, Range};
 use crate::view::cursor::{Press, Selection, Shown};
 use crate::view::cursors::Held;
-use crate::view::pane::{ACROSS_BAR, DOWN_BAR, ROW_HEIGHT};
-use crate::view::press::{Presses, speed_outside};
+use crate::view::font::Platform;
+use crate::view::pane::{ACROSS_BAR, DOWN_BAR};
+use crate::view::press::{self, Edge, Presses};
 use crate::view::scroll::{Reveal, Room, float, round, whole};
-use crate::view::wrap::as_float;
+use crate::view::shape::{sash_left, width_for_texts};
+use crate::view::target::{AtZone, zone_at};
 
 pub(super) const LEFT_BUTTON: i16 = 0;
 const MIDDLE_BUTTON: i16 = 1;
@@ -54,18 +55,16 @@ impl Watch {
         inner: &Weak<Inner>,
         element: &Element,
         (pointer, buttons): (i32, u16),
-        moved: fn(&mut State, &PointerEvent) -> Result<(), Error>,
-        ended: fn(&mut State) -> Result<(), Error>,
-    ) -> Result<Self, Error> {
+        moved: impl Fn(&mut State, &PointerEvent) -> Result<(), Error> + Copy + 'static,
+        ended: impl Fn(&mut State) -> Result<(), Error> + Copy + 'static,
+    ) -> Self {
         // The browser refuses when the button is up again already. Then the window hears the pointer.
-        let target: EventTarget = if element.set_pointer_capture(pointer).is_ok() {
-            element.clone().into()
-        } else {
-            window()?.into()
-        };
+        let is_kept = element.set_pointer_capture(pointer).is_ok();
+        let window = window().ok().filter(|_| !is_kept);
+        let target = window.map_or_else(|| element.clone().into(), EventTarget::from);
         let (on_move, on_end) = (Weak::clone(inner), Weak::clone(inner));
         let listeners = vec![
-            Listener::new(
+            Listener::on(
                 &target,
                 "pointermove",
                 Order::Usual,
@@ -79,21 +78,21 @@ impl Watch {
                         moved(state, &event)
                     });
                 },
-            )?,
-            Listener::new(
+            ),
+            Listener::on(
                 &target,
                 "pointerup",
                 Order::Usual,
                 move |_: &PointerEvent| {
                     act(&on_end, ended);
                 },
-            )?,
+            ),
         ];
-        Ok(Self {
+        Self {
             element: element.clone(),
             pointer,
             _listeners: listeners,
-        })
+        }
     }
 }
 
@@ -101,21 +100,6 @@ impl Drop for Watch {
     fn drop(&mut self) {
         // It was let go already when this fails.
         self.element.release_pointer_capture(self.pointer).ok();
-    }
-}
-
-/// On which side of the text the mouse is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Edge {
-    Above,
-    Below,
-    Left,
-    Right,
-}
-
-impl Edge {
-    fn is_upright(self) -> bool {
-        matches!(self, Self::Above | Self::Below)
     }
 }
 
@@ -148,18 +132,12 @@ struct Selecting {
     held: Held,
     /// Where the mouse is across the window.
     across: f64,
+    /// Since when it is outside.
     outside: Option<(Outside, f64)>,
     frame: Option<Frame>,
     height: i64,
     _watch: Watch,
     _keys: Listener,
-}
-
-/// A slider that is being dragged.
-struct Sliding {
-    side: Side,
-    direction: Direction,
-    _watch: Watch,
 }
 
 /// Something that makes a part wider, while it is being dragged.
@@ -189,7 +167,7 @@ impl Grip {
         let window = window()?;
         let (on_move, on_end) = (Weak::clone(inner), Weak::clone(inner));
         let listeners = vec![
-            Listener::new(
+            Listener::on(
                 &window,
                 "mousemove",
                 Order::Usual,
@@ -198,8 +176,8 @@ impl Grip {
                     let across = f64::from(event.client_x());
                     act(&on_move, move |state| moved(state, across));
                 },
-            )?,
-            Listener::new(
+            ),
+            Listener::on(
                 &window,
                 "mouseup",
                 Order::Usual,
@@ -207,7 +185,7 @@ impl Grip {
                     stop(event);
                     act(&on_end, ended);
                 },
-            )?,
+            ),
         ];
         head.append_child(&look.element)?;
         for_each_frame(|frame| frame.class_list().add_1("pointer-events-disabled").ok())?;
@@ -226,22 +204,23 @@ impl Drop for Grip {
     }
 }
 
-/// The bar between the texts, while it is being dragged.
-struct Splitting {
-    from: f64,
-    sash_left: f64,
-    _grip: Grip,
-}
-
 #[derive(Default)]
 pub(super) struct Mouse {
     /// The pointer that went down last. A press does not say which it is.
     pointer: i32,
     presses: [Presses; 2],
     selecting: Option<Selecting>,
-    sliding: Option<Sliding>,
-    splitting: Option<Splitting>,
+    /// A slider that is being dragged.
+    sliding: Option<Watch>,
+    /// The bar between the texts, while it is being dragged.
+    splitting: Option<Grip>,
     hovering: Option<Timer>,
+}
+
+impl Mouse {
+    fn selecting(&mut self) -> Result<&mut Selecting, Error> {
+        self.selecting.as_mut().ok_or(Error::Missing("selection"))
+    }
 }
 
 pub(super) fn target_of(event: &PageEvent) -> Option<Element> {
@@ -261,11 +240,8 @@ impl SideView {
         }
     }
 
-    /// Past a zone it goes on in the direction the selection was started from: `_helpPositionJumpOverViewZone`.
     fn past_zone(&self, zone: &AtZone) -> Option<Position> {
-        let (before, after) = (zone.before?, zone.after?);
-        let anchor = self.pane.selection_in_rows().anchor;
-        Some(if before < anchor { before } else { after })
+        zone.past(self.pane.selection_in_rows().anchor)
     }
 
     /// How many columns are left of the mouse: `_getMouseColumn`. The place it is on says so, but not at the end of a
@@ -281,55 +257,42 @@ impl SideView {
 
     /// `_getPositionOutsideEditor`
     fn outside(&self, pointer: &Pointer) -> Option<Outside> {
-        let bottom = pointer.top + pointer.height;
         let sizes = self.pane.sizes();
+        let room = press::Room {
+            down: pointer.down,
+            across: pointer.own_across,
+            top: pointer.top,
+            height: pointer.height,
+            left: float(sizes.margin),
+            right: float(sizes.width - DOWN_BAR),
+        };
+        let (edge, distance) = room.outside()?;
         let position = float(self.pane.down().position());
-        let columns = self.columns_at(pointer, None);
-        let over_zone = |height: f64| self.zone_at(height).and_then(|zone| self.past_zone(&zone));
-        if pointer.down < pointer.top {
-            let distance = pointer.top - pointer.down;
-            let height = (position - distance).max(0.0);
-            let place = over_zone(height).unwrap_or_else(|| Position::new(self.row_at(height), 1));
-            return Some(Outside {
-                edge: Edge::Above,
-                distance,
-                place,
-                columns,
-            });
-        }
-        let height = position + pointer.own_down;
-        if pointer.down > bottom {
-            let place = over_zone(height).unwrap_or_else(|| self.end_of_row(self.row_at(height)));
-            return Some(Outside {
-                edge: Edge::Below,
-                distance: pointer.down - bottom,
-                place,
-                columns,
-            });
-        }
-        let (left, right) = (float(sizes.margin), float(sizes.width - DOWN_BAR));
-        if pointer.own_across <= left {
-            return Some(Outside {
-                edge: Edge::Left,
-                distance: left - pointer.own_across,
-                place: Position::new(self.row_at(height), 1),
-                columns,
-            });
-        }
-        (pointer.own_across >= right).then(|| Outside {
-            edge: Edge::Right,
-            distance: pointer.own_across - right,
-            place: self.end_of_row(self.row_at(height)),
-            columns,
+        let height = if edge == Edge::Above {
+            (position - distance).max(0.0)
+        } else {
+            position + pointer.own_down
+        };
+        let zone = zone_at(&self.pane, height).filter(|_| edge.is_upright());
+        let row = self.row_at(height);
+        let place = match edge {
+            Edge::Above | Edge::Left => Position::new(row, 1),
+            Edge::Below | Edge::Right => self.end_of_row(row),
+        };
+        Some(Outside {
+            edge,
+            distance,
+            place: zone.and_then(|zone| self.past_zone(&zone)).unwrap_or(place),
+            columns: self.columns_at(pointer, None),
         })
     }
 
     /// `_findMousePosition`
-    fn find(&self, pointer: &Pointer, element: Option<&Element>) -> Option<Found> {
+    fn find(&self, pointer: &Pointer, target: impl FnOnce() -> Target) -> Option<Found> {
         if let Some(outside) = self.outside(pointer) {
             return Some(Found::Outside(outside));
         }
-        let target = self.target(pointer, element);
+        let target = target();
         let past_zone = match &target {
             Target::Zone(zone) => self.past_zone(zone),
             _ => None,
@@ -352,10 +315,10 @@ impl SideView {
 }
 
 impl State {
-    pub(super) fn listen_to_mouse(&mut self) -> Result<(), Error> {
+    pub(super) fn listen_to_mouse(&mut self) {
         for side in BOTH {
             let editor = self.side(side).editor.element.clone();
-            self.listen(
+            self.hear(
                 &editor,
                 "pointerdown",
                 Order::Usual,
@@ -363,8 +326,8 @@ impl State {
                     state.mouse.pointer = event.pointer_id();
                     Ok(())
                 },
-            )?;
-            self.listen(
+            );
+            self.hear(
                 &editor,
                 "mousedown",
                 Order::Usual,
@@ -372,8 +335,8 @@ impl State {
                     state.press_sign(side, event)?;
                     state.mouse_down(side, event)
                 },
-            )?;
-            self.listen(
+            );
+            self.hear(
                 &editor,
                 "mousemove",
                 Order::Usual,
@@ -395,8 +358,8 @@ impl State {
                     state.move_sign(side, event, &target)?;
                     state.hover(side, event, (&pointer, &target))
                 },
-            )?;
-            self.listen(
+            );
+            self.hear(
                 &editor,
                 "mouseup",
                 Order::Usual,
@@ -405,8 +368,8 @@ impl State {
                     state.release_link(side, event)?;
                     state.mouse_up(side, event)
                 },
-            )?;
-            self.listen(
+            );
+            self.hear(
                 &editor,
                 "pointerup",
                 Order::Usual,
@@ -414,19 +377,19 @@ impl State {
                     state.stop_selecting();
                     Ok(())
                 },
-            )?;
-            self.listen(
+            );
+            self.hear(
                 &editor,
                 "contextmenu",
                 Order::Usual,
                 move |state, event: &MouseEvent| state.right_click(side, event),
-            )?;
+            );
             for direction in [Direction::Across, Direction::Down] {
-                self.listen_to_bar(side, direction)?;
+                self.listen_to_bar(side, direction);
             }
         }
         let overview = self.overview_element();
-        self.listen(
+        self.hear(
             &overview,
             "pointerdown",
             Order::Usual,
@@ -441,8 +404,8 @@ impl State {
                     Ok(())
                 }
             },
-        )?;
-        self.listen_to_sash()
+        );
+        self.listen_to_sash();
     }
 
     // On a text
@@ -501,17 +464,12 @@ impl State {
             Target::Zone(zone) => is_handled && takes_press(zone),
             _ => false,
         };
-        if starts {
+        let found = starts.then(|| view.find(pointer, || *target)).flatten();
+        if let Some(found) = found {
             event.prevent_default();
             self.focus(side)?;
             let on_numbers = matches!(target, Target::Numbers(_));
-            return self.start_selecting(
-                side,
-                event,
-                pointer,
-                target_of(event).as_ref(),
-                on_numbers,
-            );
+            return self.start_selecting(side, event, pointer.across, found, on_numbers);
         }
         if matches!(
             target,
@@ -527,16 +485,13 @@ impl State {
         &mut self,
         side: Side,
         event: &MouseEvent,
-        pointer: &Pointer,
-        element: Option<&Element>,
+        across: f64,
+        found: Found,
         on_numbers: bool,
     ) -> Result<(), Error> {
         let view = self.side(side);
         let lines = view.lines_element().clone();
         let height = view.pane.sizes().height;
-        let Some(found) = view.find(pointer, element) else {
-            return Ok(());
-        };
         let (place, on_injected, columns) = match found {
             Found::Inside {
                 place,
@@ -556,7 +511,7 @@ impl State {
             selects: event.shift_key(),
             on_injected,
         };
-        self.press(side, press, held, true);
+        self.press(side, press, held, true)?;
         if let Some(selecting) = &mut self.mouse.selecting {
             // Another button went down as well.
             (selecting.count, selecting.on_numbers, selecting.held) = (count, on_numbers, held);
@@ -571,10 +526,10 @@ impl State {
                 state.stop_selecting();
                 Ok(())
             },
-        )?;
+        );
         let itself = Weak::clone(&self.itself);
         let page = document()?;
-        let keys = Listener::new(
+        let keys = Listener::on(
             &page,
             "keydown",
             Order::First,
@@ -587,13 +542,13 @@ impl State {
                     });
                 }
             },
-        )?;
+        );
         self.mouse.selecting = Some(Selecting {
             side,
             count,
             on_numbers,
             held,
-            across: pointer.across,
+            across,
             outside: None,
             frame: None,
             height,
@@ -604,15 +559,11 @@ impl State {
     }
 
     fn go_on_selecting(&mut self, event: &PointerEvent) -> Result<(), Error> {
-        let Some(selecting) = &self.mouse.selecting else {
-            return Ok(());
-        };
-        let view = &self.sides[at(selecting.side)];
+        let side = self.mouse.selecting()?.side;
+        let view = &self.sides[at(side)];
         let pointer = view.pointer(event);
-        let found = view.find(&pointer, None);
-        let Some(selecting) = &mut self.mouse.selecting else {
-            return Ok(());
-        };
+        let found = view.find(&pointer, || view.target(&pointer, None));
+        let selecting = self.mouse.selecting()?;
         selecting.across = pointer.across;
         selecting.held = held(event, selecting.held.middle, selecting.held.columns);
         match found {
@@ -634,33 +585,42 @@ impl State {
             }) => {
                 selecting.outside = None;
                 selecting.frame = None;
-                self.select_to(place, is_injected, columns, true);
-                Ok(())
+                self.select_to(place, is_injected, columns, true)
             }
         }
     }
 
-    fn select_to(&mut self, place: Position, on_injected: bool, columns: i64, follows: bool) {
-        if let Some(selecting) = &mut self.mouse.selecting {
-            selecting.held.columns = columns;
-            let press = Press {
-                place,
-                count: selecting.count,
-                on_numbers: selecting.on_numbers,
-                selects: true,
-                on_injected,
-            };
-            let (side, held) = (selecting.side, selecting.held);
-            self.press(side, press, held, follows);
-        }
+    fn select_to(
+        &mut self,
+        place: Position,
+        on_injected: bool,
+        columns: i64,
+        follows: bool,
+    ) -> Result<(), Error> {
+        let selecting = self.mouse.selecting()?;
+        selecting.held.columns = columns;
+        let press = Press {
+            place,
+            count: selecting.count,
+            on_numbers: selecting.on_numbers,
+            selects: true,
+            on_injected,
+        };
+        let (side, held) = (selecting.side, selecting.held);
+        self.press(side, press, held, follows)
     }
 
     /// Takes a press, and scrolls to the cursor when it `follows`.
-    fn press(&mut self, side: Side, press: Press, held: Held, follows: bool) {
+    fn press(&mut self, side: Side, press: Press, held: Held, follows: bool) -> Result<(), Error> {
         let view = self.side(side);
         let before = view.pane.cursors().clone();
         let shown = view.pane.press(press, held);
-        let has_moved = !view.pane.cursors().are_same_in_text(&before);
+        if !view.pane.cursors().are_same_in_text(&before) {
+            self.see_move(side);
+        }
+        // A cursor in a hidden line shows it, and only then its row is known.
+        self.follow_cursors()?;
+        let view = self.side(side);
         let at = |place: Position| Range::new(place, place);
         match shown {
             Shown::No => {}
@@ -677,10 +637,8 @@ impl State {
             }
             _ => {}
         }
-        if has_moved {
-            self.see_move(side);
-        }
         self.wants_frame = true;
+        Ok(())
     }
 
     pub(super) fn is_selecting(&self) -> bool {
@@ -703,47 +661,28 @@ impl State {
 
     fn scroll_on_later(&mut self) -> Result<(), Error> {
         let itself = Weak::clone(&self.itself);
-        if let Some(selecting) = &mut self.mouse.selecting {
-            selecting.frame = Some(Frame::next(move || act(&itself, Self::scroll_on))?);
-        }
+        self.mouse.selecting()?.frame = Some(Frame::next(move || act(&itself, Self::scroll_on))?);
         Ok(())
     }
 
     /// Scrolls a bit further, and selects up to there: `_execute` of the two operations.
     fn scroll_on(&mut self) -> Result<(), Error> {
-        let Some(selecting) = &mut self.mouse.selecting else {
-            return Ok(());
-        };
-        let Some((outside, since)) = &mut selecting.outside else {
-            return Ok(());
-        };
+        let selecting = self.mouse.selecting()?;
+        let (side, across) = (selecting.side, selecting.across);
+        let outside = selecting.outside.as_mut();
+        let (outside, since) = outside.ok_or(Error::Missing("place outside"))?;
         let elapsed = (now() - *since) / 1000.0;
         *since += elapsed * 1000.0;
-        let (
-            side,
-            across,
-            Outside {
-                edge,
-                distance,
-                place,
-                columns,
-            },
-        ) = (selecting.side, selecting.across, *outside);
+        let Outside {
+            edge,
+            distance,
+            place,
+            columns,
+        } = *outside;
         let pane = self.pane(side);
         let sizes = pane.sizes();
-        // Rows, or characters.
-        let (unit, view) = if edge.is_upright() {
-            (as_float(ROW_HEIGHT), sizes.height)
-        } else {
-            (pane.font().full, sizes.content)
-        };
-        let mut moved = speed_outside(distance / unit, float(view) / unit) * elapsed * unit;
-        if !edge.is_upright() {
-            moved *= 0.5;
-        }
-        if matches!(edge, Edge::Above | Edge::Left) {
-            moved = -moved;
-        }
+        let view = (float(sizes.height), float(sizes.content));
+        let moved = edge.moved(distance, elapsed, view, pane.font().full);
         if edge.is_upright() {
             let position = whole(float(pane.down().position()) + moved);
             self.scroll(side, None, Some(position));
@@ -763,7 +702,7 @@ impl State {
             let columns = i64::try_from(column).unwrap_or(1) - 1;
             (Position::new(place.line, column), false, columns)
         };
-        self.select_to(place, is_injected, columns, false);
+        self.select_to(place, is_injected, columns, false)?;
         self.scroll_on_later()
     }
 
@@ -777,12 +716,7 @@ impl State {
     ) -> (Position, bool, i64) {
         let view = self.side(side);
         let visible = view.pane.visible();
-        let is_above = edge == Edge::Above;
-        let (row, is_at_end) = if is_above {
-            (visible.first, visible.first == 1)
-        } else {
-            (visible.last, visible.last == view.pane.rows().count())
-        };
+        let (row, is_at_end) = edge.row(&visible, view.pane.rows().count());
         let text = view.pointer_at(across, 0.0);
         // The original keeps free of the lower bar even when there is none.
         let pointer = view.pointer_at(across, text.top + text.height - float(ACROSS_BAR) - 0.1);
@@ -797,18 +731,18 @@ impl State {
                 let within = Some(place).filter(|_| !matches!(target, Target::Zone(_)));
                 (place, false, view.columns_at(&pointer, within))
             }
-            _ if is_above => (Position::new(row, 1), false, columns),
+            _ if edge == Edge::Above => (Position::new(row, 1), false, columns),
             _ => (view.end_of_row(row), false, columns),
         }
     }
 
     // On a scrollbar
 
-    fn listen_to_bar(&mut self, side: Side, direction: Direction) -> Result<(), Error> {
+    fn listen_to_bar(&mut self, side: Side, direction: Direction) {
         let bar = self.side(side).bar(direction);
         let (node, slider) = (bar.node.element.clone(), bar.slider.element.clone());
         let own = node.clone();
-        self.listen(
+        self.hear(
             &node,
             "pointerdown",
             Order::Usual,
@@ -819,8 +753,8 @@ impl State {
                     Ok(())
                 }
             },
-        )?;
-        self.listen(
+        );
+        self.hear(
             &slider,
             "pointerdown",
             Order::Usual,
@@ -831,13 +765,13 @@ impl State {
                 }
                 Ok(())
             },
-        )?;
-        self.listen(&slider, "click", Order::Usual, |_, event: &MouseEvent| {
+        );
+        self.hear(&slider, "click", Order::Usual, |_, event: &MouseEvent| {
             if event.button() == LEFT_BUTTON {
                 event.stop_propagation();
             }
             Ok(())
-        })
+        });
     }
 
     /// Scrolls to where the bar was pressed, and drags on from there.
@@ -881,9 +815,7 @@ impl State {
         direction: Direction,
         event: &PointerEvent,
     ) -> Result<(), Error> {
-        let Some(element) = target_of(event) else {
-            return Ok(());
-        };
+        let element = target_of(event).ok_or(Error::Missing("slider"))?;
         let axis = match direction {
             Direction::Across => self.pane(side).across(),
             Direction::Down => self.pane(side).down(),
@@ -896,24 +828,17 @@ impl State {
             &self.itself,
             &element,
             (event.pointer_id(), event.buttons()),
-            Self::slide,
-            Self::stop_sliding,
-        )?;
-        self.mouse.sliding = Some(Sliding {
-            side,
-            direction,
-            _watch: watch,
-        });
+            move |state, event| {
+                state.slide(side, direction, event);
+                Ok(())
+            },
+            move |state| state.stop_sliding(side, direction),
+        );
+        self.mouse.sliding = Some(watch);
         self.show_bars(side)
     }
 
-    fn slide(&mut self, event: &PointerEvent) -> Result<(), Error> {
-        let Some(Sliding {
-            side, direction, ..
-        }) = self.mouse.sliding
-        else {
-            return Ok(());
-        };
+    fn slide(&mut self, side: Side, direction: Direction, event: &PointerEvent) {
         let is_windows = self.platform == Platform::Windows;
         let (across, down) = (f64::from(event.client_x()), f64::from(event.client_y()));
         let position = self
@@ -923,35 +848,29 @@ impl State {
         if let Some(position) = position {
             self.scroll_along(side, direction, position);
         }
-        Ok(())
     }
 
-    fn stop_sliding(&mut self) -> Result<(), Error> {
-        if let Some(Sliding {
-            side, direction, ..
-        }) = self.mouse.sliding.take()
-        {
-            self.side(side).bar(direction).end_drag();
-            self.hide_bars_later(side)?;
-        }
-        Ok(())
+    fn stop_sliding(&mut self, side: Side, direction: Direction) -> Result<(), Error> {
+        self.mouse.sliding = None;
+        self.side(side).bar(direction).end_drag();
+        self.hide_bars_later(side)
     }
 
     // On the bar between the texts
 
-    fn listen_to_sash(&mut self) -> Result<(), Error> {
+    fn listen_to_sash(&mut self) {
         let sash = self.sash.element.clone();
-        self.listen(
+        self.hear(
             &sash,
             "mousedown",
             Order::Usual,
             |state, event: &MouseEvent| state.start_splitting(event),
-        )?;
-        self.listen(&sash, "dblclick", Order::Usual, |state, _: &MouseEvent| {
+        );
+        self.hear(&sash, "dblclick", Order::Usual, |state, _: &MouseEvent| {
             state.split = None;
             state.lay_out_again()
-        })?;
-        self.listen(
+        });
+        self.hear(
             &sash,
             "mouseenter",
             Order::Usual,
@@ -968,8 +887,8 @@ impl State {
                 }
                 Ok(())
             },
-        )?;
-        self.listen(
+        );
+        self.hear(
             &sash,
             "mouseleave",
             Order::Usual,
@@ -977,32 +896,22 @@ impl State {
                 state.mouse.hovering = None;
                 Ok(state.sash.element.class_list().remove_1("hover")?)
             },
-        )
+        );
     }
 
     fn start_splitting(&mut self, event: &MouseEvent) -> Result<(), Error> {
         stop(event);
-        let grip = Grip::new(
-            &self.itself,
-            self.platform,
-            Self::split_at,
-            Self::stop_splitting,
-        )?;
+        // Where the bar goes when the mouse is at the left edge of the window.
+        let from = sash_left(self.size.0, self.split) - f64::from(event.client_x());
+        let moved = move |state: &mut Self, across: f64| state.split_at(from + across);
+        let grip = Grip::new(&self.itself, self.platform, moved, Self::stop_splitting)?;
         self.sash.element.class_list().add_1("active")?;
-        self.mouse.splitting = Some(Splitting {
-            from: f64::from(event.client_x()),
-            sash_left: self.sash_left(),
-            _grip: grip,
-        });
+        self.mouse.splitting = Some(grip);
         Ok(())
     }
 
-    fn split_at(&mut self, across: f64) -> Result<(), Error> {
-        let Some(splitting) = &self.mouse.splitting else {
-            return Ok(());
-        };
-        let place = splitting.sash_left + across - splitting.from;
-        self.split = Some(place / self.width_for_texts());
+    fn split_at(&mut self, left: f64) -> Result<(), Error> {
+        self.split = Some(left / width_for_texts(self.size.0));
         self.lay_out_again()
     }
 

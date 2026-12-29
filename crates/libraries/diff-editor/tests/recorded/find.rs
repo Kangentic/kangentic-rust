@@ -220,6 +220,7 @@ pub const FONT: Font = Font {
         dot: 0xB7,
         half_arrow: true,
         each_by_itself: false,
+        space_width: None,
     },
     is_linux: false,
 };

@@ -141,7 +141,8 @@ The numbers and the other workflows named here are those of the Electron app's C
 - **Gap (the Rust app):** a test of another crate that ran a line and is gone is not noticed until that line's crate is counted again.
 - **Script (the Rust app):** `node scripts/port-safety.mjs` fails on a file below `tests/` that no program has, because its tests would never run.
 - **Gap (the Rust app):** the page has no counters. So new lines of a crate that draws a screen are not held, and the tests of the
-  screens have to show them. Lines of `crates/libraries/` are not held either, until the card for their tests turns it on in `isHeld`.
+  screens have to show them. Lines of `crates/libraries/` are held by
+  `node scripts/port-own-parts.mjs`, which counts the tests in a part's page too.
 - **Gap (the Rust app):** a new function that no run compiled is named and does not fail, because it may be for another system or for
   the tools of developers. A generic one that nobody uses looks the same.
 - **By hand (the Rust app):** `node scripts/port-box.mjs mutants <crate>` breaks the code in the container, one place at a time, and

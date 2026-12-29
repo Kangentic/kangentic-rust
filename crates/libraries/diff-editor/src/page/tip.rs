@@ -76,7 +76,7 @@ impl State {
                 let across = at_mouse.then(|| f64::from(event.client_x()));
                 state.show_tip(side, &own, text(&own), across)
             },
-        )?;
+        );
         let own = target.clone();
         let left = self.listener(
             target,
@@ -94,8 +94,8 @@ impl State {
                 }
                 Ok(())
             },
-        )?;
-        Ok([over, left])
+        );
+        Ok([over?, left?])
     }
 
     fn show_tip(
@@ -122,10 +122,8 @@ impl State {
             .then(|| Node::new("div", "workbench-hover-pointer"));
         let mut arrow = arrow.transpose()?;
         let with_arrow = if arrow.is_some() { " with-pointer" } else { "" };
-        let mut hover = Node::new(
-            "div",
-            &format!("monaco-hover{fades} workbench-hover compact{with_arrow}"),
-        )?;
+        let class = format!("monaco-hover{fades} workbench-hover compact{with_arrow}");
+        let mut hover = Node::new("div", &class)?;
         hover.attribute("tabindex", "0")?;
         hover.attribute("role", "tooltip")?;
         let mut area = Node::new("div", "monaco-scrollable-element ")?;
@@ -239,7 +237,7 @@ impl State {
         let hover = hover.clone();
         let (page, window) = (document()?, window()?);
         Ok(vec![
-            Listener::new(
+            Listener::on(
                 &page,
                 "mousedown",
                 Order::Usual,
@@ -251,13 +249,13 @@ impl State {
                         pressed();
                     }
                 },
-            )?,
-            Listener::new(target, "click", Order::Usual, move |_: &MouseEvent| {
+            ),
+            Listener::on(target, "click", Order::Usual, move |_: &MouseEvent| {
                 clicked()
-            })?,
-            Listener::new(&window, "blur", Order::Usual, move |_: &web_sys::Event| {
+            }),
+            Listener::on(&window, "blur", Order::Usual, move |_: &web_sys::Event| {
                 left()
-            })?,
+            }),
         ])
     }
 }

@@ -7,11 +7,21 @@
 //!
 //! - [`geometry`] is the arithmetic, with no page.
 //! - [`state`] has the cards, the place of the canvas and the link that is being drawn.
-//! - `gestures` is what the mouse, the wheel, a finger and a frame do to them.
+//! - `panning`, `dragging`, `linking` and `keys` work out what a pointer or a key does to them, with no page either.
+//! - `gestures` hears the mouse, the wheel, the fingers, the keys and the frames in the page.
 //! - [`view`] draws them.
 
+#[cfg(test)]
+mod broken;
+mod dragging;
 pub mod geometry;
 mod gestures;
+mod keys;
+mod linking;
+mod panning;
+#[cfg(test)]
+mod played;
+mod pointers;
 pub mod state;
 mod styles;
 mod touches;

@@ -137,9 +137,8 @@ impl Lexer<'_> {
     ) -> Result<Stack, Stuck> {
         let end = self.end_of_embedded(text, &stack.state())?;
         let Some(end) = end else {
-            if let Some(embedded) = &mut stack.embedded {
-                embedded.state = self.hand_over(text, base, has_end_of_line, embedded)?;
-            }
+            let embedded = stack.embedded.as_mut().ok_or(Stuck)?;
+            embedded.state = self.hand_over(text, base, has_end_of_line, embedded)?;
             return Ok(stack);
         };
         if end > 0
@@ -225,7 +224,7 @@ impl Lexer<'_> {
         };
         // The rules have to be asked once even on an empty line.
         let mut is_first = true;
-        while is_first || position < line.len() {
+        'pieces: while is_first || position < line.len() {
             let start = position;
             let depth = stack.states.len();
             let waiting = groups.len();
@@ -263,68 +262,72 @@ impl Lexer<'_> {
                 groups: std::mem::take(&mut groups_of.groups),
             };
             let at_end = position == line.len();
-            while let Action::Choose(choice) = action {
-                action = choice
-                    .choose(self.grammar, &matched, &state, at_end)
-                    .unwrap_or(&self.grammar.default_action);
-            }
-
             let mut entering = None;
-            let outcome = match action {
-                Action::Give(outcome) => outcome,
-                Action::Do(step) => {
-                    match &step.embedded {
-                        Some(Embedded::Leave) => {
-                            stack.embedded.take().ok_or(Stuck)?;
-                        }
-                        Some(Embedded::Enter(_)) if stack.embedded.is_some() => return Err(Stuck),
-                        Some(Embedded::Enter(language)) => {
-                            entering = Some(self.grammar.filled(language, &matched, &state));
-                        }
-                        None => {}
+            let outcome = loop {
+                break match action {
+                    Action::Choose(choice) => {
+                        action = choice
+                            .choose(self.grammar, &matched, &state, at_end)
+                            .unwrap_or(&self.grammar.default_action);
+                        continue;
                     }
-                    if step.go_back > 0 {
-                        position = back(line, position, step.go_back);
-                    }
-                    if let Some(template) = &step.switch_to {
-                        let next = self.next_state(template, &matched, &state)?;
-                        stack.replace(next);
-                    } else {
-                        match &step.next {
-                            Some(Next::Push) if depth >= MAX_STACK => return Err(Stuck),
-                            Some(Next::Push) => stack.states.push(Arc::clone(&state)),
-                            Some(Next::Pop) if depth <= 1 => return Err(Stuck),
-                            Some(Next::Pop) => {
-                                stack.states.pop();
+                    Action::Give(outcome) => outcome,
+                    Action::Do(step) => {
+                        match &step.embedded {
+                            Some(Embedded::Leave) => {
+                                stack.embedded.take().ok_or(Stuck)?;
                             }
-                            Some(Next::PopAll) => stack.states.truncate(1),
-                            Some(Next::To(template)) => {
-                                let next = self.next_state(template, &matched, &state)?;
-                                stack.states.push(Arc::from(next));
+                            Some(Embedded::Enter(_)) if stack.embedded.is_some() => {
+                                return Err(Stuck);
+                            }
+                            Some(Embedded::Enter(language)) => {
+                                entering = Some(self.grammar.filled(language, &matched, &state));
                             }
                             None => {}
                         }
+                        if step.go_back > 0 {
+                            position = back(line, position, step.go_back);
+                        }
+                        if let Some(template) = &step.switch_to {
+                            let next = self.next_state(template, &matched, &state)?;
+                            stack.replace(next);
+                        } else {
+                            match &step.next {
+                                Some(Next::Push) if depth >= MAX_STACK => return Err(Stuck),
+                                Some(Next::Push) => stack.states.push(Arc::clone(&state)),
+                                Some(Next::Pop) if depth <= 1 => return Err(Stuck),
+                                Some(Next::Pop) => {
+                                    stack.states.pop();
+                                }
+                                Some(Next::PopAll) => stack.states.truncate(1),
+                                Some(Next::To(template)) => {
+                                    let next = self.next_state(template, &matched, &state)?;
+                                    stack.states.push(Arc::from(next));
+                                }
+                                None => {}
+                            }
+                        }
+                        &step.outcome
                     }
-                    &step.outcome
-                }
-                Action::Groups(actions) => {
-                    // Every character has to be in a group, and the groups have to follow each other.
-                    let total = matched.groups[1..]
-                        .iter()
-                        .try_fold(0, |total, group| group.map(|group| total + group.len()));
-                    if !groups.is_empty()
-                        || matched.groups.len() != actions.len() + 1
-                        || total != Some(piece.len())
-                    {
-                        return Err(Stuck);
+                    Action::Groups(actions) => {
+                        // Every character has to be in a group, and the groups have to follow each other.
+                        let total = matched.groups[1..]
+                            .iter()
+                            .try_fold(0, |total, group| group.map(|group| total + group.len()));
+                        if !groups.is_empty()
+                            || matched.groups.len() != actions.len() + 1
+                            || total != Some(piece.len())
+                        {
+                            return Err(Stuck);
+                        }
+                        let of_actions =
+                            matched.groups[1..].iter().map(|group| group.unwrap_or(""));
+                        groups.extend(actions.iter().zip(of_actions).rev());
+                        position -= piece.len();
+                        groups_of = matched;
+                        continue 'pieces;
                     }
-                    let of_actions = matched.groups[1..].iter().map(|group| group.unwrap_or(""));
-                    groups.extend(actions.iter().zip(of_actions).rev());
-                    position -= piece.len();
-                    groups_of = matched;
-                    continue;
-                }
-                Action::Choose(_) => return Err(Stuck),
+                };
             };
             let filled;
             let outcome = match outcome {
@@ -354,17 +357,18 @@ impl Lexer<'_> {
                 groups_of = matched;
                 continue;
             }
-            if length > 0 && start < text.len() {
-                let kind = match outcome {
-                    Outcome::Kind(kind) => Arc::clone(kind),
-                    Outcome::Brackets(ending) => {
-                        self.grammar.bracket_kind(piece, ending).ok_or(Stuck)?
-                    }
-                    Outcome::Again | Outcome::Template(_) => Arc::from(""),
-                };
+            let kind = match outcome {
+                Outcome::Kind(kind) => Some(Arc::clone(kind)),
+                Outcome::Brackets(ending) => {
+                    Some(self.grammar.bracket_kind(piece, ending).ok_or(Stuck)?)
+                }
+                // Nothing of the line was read, and the language that starts here reads it.
+                Outcome::Again | Outcome::Template(_) => None,
+            };
+            if let Some(kind) = kind
+                && start < text.len()
+            {
                 self.collector.emit(self.offsets.at(base + start), &kind);
-            } else if let Outcome::Brackets(ending) = outcome {
-                self.grammar.bracket_kind(piece, ending).ok_or(Stuck)?;
             }
             if let Some(name) = entering {
                 let rest = (position < line.len())
@@ -424,4 +428,56 @@ fn back(line: &str, position: usize, count: usize) -> usize {
         reached = index;
     }
     reached
+}
+
+#[cfg(test)]
+mod tests {
+    use kangentic_port_fixtures::load;
+    use serde_json::Value;
+
+    use super::*;
+    use crate::tokens::Offsets;
+
+    fn read(grammar: &'static Grammar, lines: &[String]) -> Vec<(String, String)> {
+        let mut stack = Stack::start(grammar);
+        let mut found = Vec::new();
+        for line in lines {
+            let mut collector = Collector::default();
+            let mut lexer = Lexer {
+                known: Known { json: true },
+                language: LanguageId::default(),
+                grammar,
+                offsets: &Offsets::new(line),
+                collector: &mut collector,
+            };
+            let written = match lexer.read(line, 0, true, stack.clone()) {
+                Ok(next) => {
+                    stack = next;
+                    let written = collector.tokens.iter().map(|token| {
+                        let name = token.language.name();
+                        let other = if name.is_empty() { "" } else { "@" };
+                        format!("{}:{}{other}{name}", token.offset, token.kind)
+                    });
+                    written.collect::<Vec<_>>().join(" ")
+                }
+                Err(Stuck) => "stuck".to_owned(),
+            };
+            found.push((line.clone(), written));
+        }
+        found
+    }
+
+    /// What no language of monaco's asks of a grammar.
+    #[test]
+    fn reads_with_a_grammar_of_our_own_as_monaco_does() {
+        for case in load(env!("CARGO_MANIFEST_DIR"), "made-up-grammars") {
+            let lines: Vec<String> = case.argument(1);
+            match Grammar::compile("made-up", &case.argument::<Value>(0)) {
+                Ok(grammar) => {
+                    case.assert_returns(&read(Box::leak(Box::new(grammar)), &lines));
+                }
+                Err(_) => case.assert_returns(&"refused"),
+            }
+        }
+    }
 }

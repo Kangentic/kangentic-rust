@@ -1,0 +1,9 @@
+{
+  "sources": [],
+  "cases": [
+    {"input":[[{"x":0,"y":0,"width":256,"height":150}]],"output":{"x":0,"y":0,"width":256,"height":150}},
+    {"input":[[{"x":0,"y":0,"width":256,"height":150},{"x":-300,"y":40.5,"width":4000,"height":900},{"x":12,"y":-7,"width":900,"height":640.25},{"x":0,"y":0,"width":608,"height":5000},{"x":10000,"y":10000,"width":1100,"height":600}]],"output":{"x":-300,"y":-7,"width":11400,"height":10607}},
+    {"input":[[{"x":10000,"y":10000,"width":1100,"height":600},{"x":0,"y":0,"width":608,"height":5000},{"x":12,"y":-7,"width":900,"height":640.25},{"x":-300,"y":40.5,"width":4000,"height":900},{"x":0,"y":0,"width":256,"height":150}]],"output":{"x":-300,"y":-7,"width":11400,"height":10607}},
+    {"input":[[{"x":-5,"y":7,"width":0,"height":0},{"x":3,"y":-2.5,"width":1,"height":1}]],"output":{"x":-5,"y":-2.5,"width":9,"height":9.5}}
+  ]
+}

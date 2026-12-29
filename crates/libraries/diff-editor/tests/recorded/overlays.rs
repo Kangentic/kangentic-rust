@@ -8,7 +8,7 @@ use kangentic_diff_editor::view::coloring::Coloring;
 use kangentic_diff_editor::view::cursor::Selection;
 use kangentic_diff_editor::view::line::SpaceSigns;
 use kangentic_diff_editor::view::overlays::{
-    Decoration, Frame, Look, Measure, Measured, Piece, RulerColor, SelectionEdges, Widths,
+    Decoration, Frame, Look, Measure, Measured, Piece, RulerColor, SelectionEdges, Widths, joined,
     marks_in_view,
 };
 use kangentic_diff_editor::view::pane::{Font, Owner, Pane, PaneOptions};
@@ -21,7 +21,7 @@ use serde_json::json;
 
 const WIDTH: f64 = 6.6;
 
-/// Rows as wide as their columns. Every eleventh has its characters in two pieces.
+/// Rows as wide as their columns. Every eleventh has its characters in two pieces, and every seventh begins further right.
 struct Columns {
     /// How many columns of a long row are drawn, when not all are.
     drawn_to: Option<usize>,
@@ -39,7 +39,8 @@ impl Measure for Columns {
                 is_past_end: true,
             });
         }
-        let (left, width) = (pixels(from - 1), pixels(to - from));
+        let start = if row.is_multiple_of(7) { 40.0 } else { 0.0 };
+        let (left, width) = (pixels(from - 1) + start, pixels(to - from));
         let pieces = if row.is_multiple_of(11) && to - from > 3 {
             let half = width / 2.0;
             vec![
@@ -106,10 +107,31 @@ fn draws_several_selections_as_monaco_does() {
     draws_as_recorded("overlays-of-several", false);
 }
 
+#[test]
+fn draws_no_indent_of_a_cursor_that_never_moved_as_monaco_does() {
+    draws_as_recorded("overlays-before-a-cursor", false);
+}
+
 /// The number of an empty last line is dimmed there.
 #[test]
 fn draws_behind_and_beside_the_rows_as_monaco_does_on_linux() {
     draws_as_recorded("overlays-on-linux", true);
+}
+
+#[test]
+fn pieces_that_touch_become_one_as_in_monaco() {
+    for case in load(env!("CARGO_MANIFEST_DIR"), "joined-pieces") {
+        let pieces: Vec<(f64, f64)> = case.argument(0);
+        let pieces = pieces
+            .into_iter()
+            .map(|(left, width)| Piece { left, width })
+            .collect();
+        let joined: Vec<_> = joined(pieces)
+            .iter()
+            .map(|piece| (piece.left, piece.width))
+            .collect();
+        case.assert_returns(&joined);
+    }
 }
 
 fn draws_as_recorded(recording: &str, is_linux: bool) {
@@ -171,6 +193,10 @@ fn draws_as_recorded(recording: &str, is_linux: bool) {
                     last,
                     lines: &lines.iter().collect::<Vec<_>>(),
                     selections: &selections,
+                    guided_row: case
+                        .argument::<Option<bool>>(8)
+                        .unwrap_or(true)
+                        .then_some(selections[0].cursor.line),
                     current_line: rows.row(selections[0].cursor.line).line,
                     decorations: &marks_in_view(&marks, &text, &rows, first, last),
                     widths: Widths {
@@ -210,6 +236,7 @@ fn wrapped_pane() -> Pane {
             dot: 0xB7,
             half_arrow: true,
             each_by_itself: false,
+            space_width: None,
         },
         is_linux: false,
     };
@@ -223,6 +250,37 @@ fn wrapped_pane() -> Pane {
     pane.set_size(35 + 10 + 14 + 2 + 11 * 7, 400);
     assert_eq!(pane.sizes().wraps_at, Some(10));
     pane
+}
+
+#[test]
+fn the_indent_of_the_cursor_stands_out_from_its_first_move_on() {
+    let coloring = || Coloring::new(Known::default(), LanguageId::new("plaintext"), Theme::Dark);
+    let is_active = |pane: &mut Pane| {
+        let view = pane.visible();
+        let rows: Vec<_> = (view.first..=view.last)
+            .map(|row| pane.draw_row(row, &[]))
+            .collect();
+        let shown: Vec<_> = rows.iter().map(|row| &row.shown).collect();
+        let overlays = pane.draw_overlays(&view, &shown, &[], &mut Columns { drawn_to: None });
+        assert!(overlays.content.concat().contains("core-guide-indent"));
+        overlays.content.concat().contains("indent-active")
+    };
+    let text = "one\n    two\n    three\nfour";
+    let at = |line, column| Selection {
+        anchor: Position::new(line, column),
+        cursor: Position::new(line, column),
+    };
+    let mut pane = wrapped_pane();
+    pane.replace(text, coloring());
+    assert!(!is_active(&mut pane));
+    pane.select(at(1, 1));
+    assert!(!is_active(&mut pane), "it was there already");
+    pane.select(at(2, 1));
+    assert!(is_active(&mut pane));
+    pane.select(at(1, 1));
+    assert!(is_active(&mut pane), "it came back");
+    pane.replace(text, coloring());
+    assert!(!is_active(&mut pane));
 }
 
 proptest! {

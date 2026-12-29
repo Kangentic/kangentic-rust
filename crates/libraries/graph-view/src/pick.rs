@@ -10,7 +10,9 @@ use crate::math::{Ray, Sphere, vectors};
 #[must_use]
 pub fn points_near(ray: &Ray, positions: &[f32], around: &Sphere, threshold: f64) -> Vec<usize> {
     let reach = around.radius + threshold;
-    if ray.distance_squared(around.center) > reach * reach {
+    // Asked this way around, a radius that is no number finds nothing, as in three.js.
+    let is_near = ray.distance_squared(around.center) <= reach * reach;
+    if !is_near {
         return Vec::new();
     }
     let mut hits: Vec<(f64, usize)> = vectors(positions)

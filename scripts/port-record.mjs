@@ -201,7 +201,8 @@ function run(platform) {
     // A computer of GitHub plays four at once and needs over two minutes for the longest.
     timeout: 600_000,
     cwd: SAME_FOLDER,
-    env: { SystemRoot: process.env.SystemRoot, TZ: 'UTC', LANG: 'en_US.UTF-8', PORT_RECORD_PLATFORM: platform },
+    // PORT_SAMPLES: how much random input a recorder makes, for a long run that is not committed.
+    env: { SystemRoot: process.env.SystemRoot, TZ: 'UTC', LANG: 'en_US.UTF-8', PORT_RECORD_PLATFORM: platform, ...(process.env.PORT_SAMPLES && { PORT_SAMPLES: process.env.PORT_SAMPLES }) },
   });
   if (result.status !== 0) fail(`nothing was recorded (exit ${result.status}):\n${result.stderr || result.error}`);
   return result.stdout;

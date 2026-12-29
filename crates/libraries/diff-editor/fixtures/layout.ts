@@ -449,7 +449,7 @@ const ordered = [['a\nb\nc\nd', 'new\nb0\na\nb\nc\nd', added], ['old\na\nb\nc\nd
 
 const spaced = ['', ' ', 'a', 'a b  c', '  a\tb ', '\t\ta', '   ', 'a  ', 'a ', '日本  語 ', '    deep   text '].flatMap((text, index) => [false, true].flatMap((goesOn) => [1, 3].filter((first) => first === 1 || text.length > 4).map((first) => {
   const width = index % 2 === 0 ? 6.58984375 : 7;
-  return [text, first, goesOn, index % 3 === 0 ? 4 : 10000, width, 18, Array.from(text, (_, offset) => (index === 10 && offset === 6 ? null : Math.round(offset * width)))] as const;
+  return [text, first, goesOn, index % 3 === 0 ? 4 : 10000, width, 18, Array.from(text, (_, offset) => (index === 10 && (offset === 6 || offset === 9) ? null : Math.round(offset * width)))] as const;
 })));
 
 const DEEP = 'a {\n  b {\n\n    c(\n      d,\n \n    )\n  }\n\n\n  e {\n    long line of words that wraps {\n      f\n    }\n\n  }\n\n}\n\n';

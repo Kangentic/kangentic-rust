@@ -45,19 +45,6 @@ impl Rows {
         self.count_again();
     }
 
-    /// Breaks one line in another way. Says whether that changed the number of its rows.
-    pub fn wrap_line(&mut self, line: usize, breaks: Option<Breaks>) -> bool {
-        let count = self.rows_of(line);
-        if let Some(place) = self.breaks.get_mut(line.wrapping_sub(1)) {
-            *place = breaks;
-        }
-        let is_changed = self.rows_of(line) != count;
-        if is_changed {
-            self.count_again();
-        }
-        is_changed
-    }
-
     /// Hides these lines and shows all others. Says whether that changed anything.
     pub fn hide(&mut self, ranges: &[LineRange]) -> bool {
         let ranges = joined(ranges);

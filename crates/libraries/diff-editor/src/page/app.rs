@@ -314,9 +314,12 @@ impl DiffEditor {
         self.act(move |state| state.restore(&saved));
     }
 
-    /// Hides the lines again that were hidden in a view, and no others.
+    /// Hides the lines again that were hidden in a view, and no others. As the app does it with the original, all the
+    /// rest goes back to where it is, and that shows a hidden line with a cursor in it.
     pub fn restore_folds(&self, folds: Vec<LineRange>) {
-        self.act(move |state| state.restore_folds(&folds));
+        let mut view = self.save_view();
+        view.folds = Some(folds);
+        self.restore_view(view);
     }
 
     /// Whether there is a bar for hidden lines.

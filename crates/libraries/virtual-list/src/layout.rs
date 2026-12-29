@@ -86,6 +86,23 @@ impl Layout {
         self.starts[index] + moved.map(|(_, change)| change).sum::<f64>()
     }
 
+    /// The row at `offset`. `None` when there is no row. Between rows of no height it decides as the original does.
+    pub fn row_at(&self, offset: f64) -> Option<usize> {
+        let (mut low, mut end) = (0, self.starts.len());
+        while low < end {
+            let middle = usize::midpoint(low, end - 1);
+            let start = self.starts[middle];
+            if start < offset {
+                low = middle + 1;
+            } else if start > offset {
+                end = middle;
+            } else {
+                return Some(middle);
+            }
+        }
+        (!self.starts.is_empty()).then(|| low.saturating_sub(1))
+    }
+
     /// The last row that starts above `bottom`, from the row `first` on.
     pub fn last_above(&self, first: usize, bottom: f64) -> usize {
         let last_row = self.starts.len() - 1;

@@ -69,7 +69,8 @@ kangentic-port-fixtures.workspace = true
 
 It needs one line under `[workspace.dependencies]` of the root `Cargo.toml`, `kangentic-<name> = { path = "crates/<place>" }`, and
 one under `members` when no `*` there takes its folder in. A part that stands in for a JavaScript library goes to
-`crates/libraries/`. The rule for those is in `rust-port.md`.
+`crates/libraries/`. The rule for those is in `rust-port.md`: each of its lines is run by a test of its own, and
+`node scripts/port-own-parts.mjs <part>` names the ones that are not.
 
 A function another unfinished task owns goes under
 `open = [{ name = "...", from = "src/..." }]`, and your code takes it as a trait or a closure.

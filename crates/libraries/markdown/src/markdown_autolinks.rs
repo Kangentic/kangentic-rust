@@ -1,8 +1,5 @@
 //! The addresses in a text that the reader of Markdown left as text: `transformGfmAutolinkLiterals` of
 //! `mdast-util-gfm-autolink-literal`. It links more than the reader does, such as `"https://a.example"`.
-//!
-//! One pass in front is not from there. The reader of the original links `http://localhost:3000`, and comrak
-//! only a host with a full stop.
 
 use std::sync::LazyLock;
 
@@ -15,10 +12,10 @@ pub(crate) enum Piece {
     Link { url: String, shown: String },
 }
 
-type Replace = fn(text: &str, found: &Captures<'_>) -> Option<Vec<Piece>>;
+/// The last argument says whether a bracket is open before what was found. Outside of one the reader of the original has
+/// linked the mail address behind `mailto:` and `xmpp:` by itself, before this looks for them with their protocol.
+type Replace = fn(text: &str, found: &Captures<'_>, in_bracket: bool) -> Option<Vec<Piece>>;
 
-static PLAIN_HOST: LazyLock<Regex> =
-    LazyLock::new(|| pattern(r"([hH][tT][tT][pP][sS]?://)([^\t\n\r <]+)"));
 static URL: LazyLock<Regex> = LazyLock::new(|| {
     pattern(
         r"([hH][tT][tT][pP][sS]?://|[wW][wW][wW])([0-9A-Za-z_-]*\.[0-9A-Za-z_.-]*)([^\t\n\r ]*)",
@@ -44,17 +41,22 @@ fn pattern(source: &str) -> Regex {
 /// The text in pieces, with each address in it as a link.
 pub(crate) fn link_addresses(text: &str) -> Vec<Piece> {
     let mut pieces = vec![Piece::Text(text.to_owned())];
-    let passes: [(&Regex, Replace); 5] = [
-        (&PLAIN_HOST, find_plain_host),
+    let passes: [(&Regex, Replace); 4] = [
         (&URL, find_url),
         (&XMPP, find_xmpp),
         (&MAILTO, find_mailto),
         (&EMAIL, find_email),
     ];
     for (regex, replace) in passes {
-        let split = |piece| match piece {
-            Piece::Text(text) => find_and_replace(text, regex, replace),
-            link @ Piece::Link { .. } => vec![link],
+        let mut open = 0;
+        let split = |piece| {
+            let brackets_before = open;
+            let (Piece::Text(shown) | Piece::Link { shown, .. }) = &piece;
+            open = still_open(open, shown);
+            match piece {
+                Piece::Text(text) => find_and_replace(text, regex, replace, brackets_before),
+                link @ Piece::Link { .. } => vec![link],
+            }
         };
         pieces = pieces.into_iter().flat_map(split).collect();
     }
@@ -62,12 +64,20 @@ pub(crate) fn link_addresses(text: &str) -> Vec<Piece> {
 }
 
 /// `findAndReplace` for one text.
-fn find_and_replace(text: String, regex: &Regex, replace: Replace) -> Vec<Piece> {
+fn find_and_replace(
+    text: String,
+    regex: &Regex,
+    replace: Replace,
+    brackets_before: usize,
+) -> Vec<Piece> {
     let mut pieces = Vec::new();
     let (mut start, mut from) = (0, 0);
+    let (mut open, mut counted) = (brackets_before, 0);
     while let Some(found) = regex.captures_at(&text, from) {
         let Some(whole) = found.get(0) else { break };
-        if let Some(replaced) = replace(&text, &found) {
+        open = still_open(open, &text[counted..whole.start()]);
+        counted = whole.start();
+        if let Some(replaced) = replace(&text, &found, open > 0) {
             add(
                 &mut pieces,
                 Piece::Text(text[start..whole.start()].to_owned()),
@@ -116,43 +126,7 @@ fn before<'text>(text: &'text str, found: &Captures<'_>) -> &'text str {
     &text[..found.get(0).map_or(0, |whole| whole.start())]
 }
 
-/// `tokenizeProtocolAutolink` of `micromark-extension-gfm-autolink-literal`, for a host without a full stop.
-fn find_plain_host(text: &str, found: &Captures<'_>) -> Option<Vec<Piece>> {
-    let (protocol, rest) = (group(found, 1), group(found, 2));
-    let mut address = rest.to_owned();
-    loop {
-        let (shorter, _) = split_url(address.trim_end_matches(['*', '_', '~']));
-        if shorter.len() == address.len() {
-            break;
-        }
-        address = shorter;
-    }
-    let after_host = address.trim_start_matches(|character| {
-        character == '-' || !(is_space(character) || is_punctuation(character))
-    });
-    let is_host = !address.starts_with('-')
-        && after_host.len() < address.len()
-        && !after_host.starts_with(['.', '_']);
-    let before = before(text, found);
-    let is_in_bracket = before.matches('[').count() > before.matches(']').count();
-    if !is_host
-        || is_in_bracket
-        || before.ends_with(|previous: char| previous.is_ascii_alphabetic())
-    {
-        return None;
-    }
-    let shown = format!("{protocol}{address}");
-    let trail = rest[address.len()..].to_owned();
-    Some(vec![
-        Piece::Link {
-            url: shown.clone(),
-            shown,
-        },
-        Piece::Text(trail),
-    ])
-}
-
-fn find_url(text: &str, found: &Captures<'_>) -> Option<Vec<Piece>> {
+fn find_url(text: &str, found: &Captures<'_>, _in_bracket: bool) -> Option<Vec<Piece>> {
     let (protocol, domain, path) = (group(found, 1), group(found, 2), group(found, 3));
     let previous = before(text, found).chars().next_back();
     let is_www = !protocol.ends_with('/');
@@ -174,7 +148,7 @@ fn find_url(text: &str, found: &Captures<'_>) -> Option<Vec<Piece>> {
     Some(vec![Piece::Link { url, shown }, Piece::Text(trail)])
 }
 
-fn find_xmpp(text: &str, found: &Captures<'_>) -> Option<Vec<Piece>> {
+fn find_xmpp(text: &str, found: &Captures<'_>, in_bracket: bool) -> Option<Vec<Piece>> {
     let (name, label) = (group(found, 1), group(found, 2));
     // The pattern takes a full stop only in front of a letter or digit.
     let resource = group(found, 3);
@@ -187,7 +161,8 @@ fn find_xmpp(text: &str, found: &Captures<'_>) -> Option<Vec<Piece>> {
     let after = &text[before(text, found).len() + shown.len()..];
     let is_resource = resource.is_empty()
         || (resource.ends_with(|end: char| end.is_ascii_alphabetic()) && !after.starts_with('@'));
-    if follows_name(before(text, found), true) || !is_label(label) || !is_resource {
+    let before = before(text, found);
+    if !in_bracket || follows_name(before, true) || !is_label(label) || !is_resource {
         return None;
     }
     Some(vec![Piece::Link {
@@ -196,9 +171,10 @@ fn find_xmpp(text: &str, found: &Captures<'_>) -> Option<Vec<Piece>> {
     }])
 }
 
-fn find_mailto(text: &str, found: &Captures<'_>) -> Option<Vec<Piece>> {
+fn find_mailto(text: &str, found: &Captures<'_>, in_bracket: bool) -> Option<Vec<Piece>> {
     let (name, label) = (group(found, 1), group(found, 2));
-    if follows_name(before(text, found), true) || !is_label(label) {
+    let before = before(text, found);
+    if !in_bracket || follows_name(before, true) || !is_label(label) {
         return None;
     }
     let shown = format!("mailto:{name}@{label}");
@@ -208,14 +184,16 @@ fn find_mailto(text: &str, found: &Captures<'_>) -> Option<Vec<Piece>> {
     }])
 }
 
-fn find_email(text: &str, found: &Captures<'_>) -> Option<Vec<Piece>> {
+fn find_email(text: &str, found: &Captures<'_>, in_bracket: bool) -> Option<Vec<Piece>> {
     let (name, label) = (group(found, 1), group(found, 2));
     let before = before(text, found);
-    let follows_protocol = ["mailto:", "xmpp:"].iter().any(|protocol| {
-        before.strip_suffix(protocol).is_some_and(|before| {
-            !before.ends_with(|previous: char| previous == '@' || previous.is_ascii_alphanumeric())
-        })
-    });
+    let follows_protocol = in_bracket
+        && ["mailto:", "xmpp:"].iter().any(|protocol| {
+            before.strip_suffix(protocol).is_some_and(|before| {
+                !before
+                    .ends_with(|previous: char| previous == '@' || previous.is_ascii_alphanumeric())
+            })
+        });
     if follows_name(before, false) || follows_protocol || !is_label(label) {
         return None;
     }
@@ -224,6 +202,15 @@ fn find_email(text: &str, found: &Captures<'_>) -> Option<Vec<Piece>> {
         url: format!("mailto:{shown}"),
         shown,
     }])
+}
+
+/// How many brackets are open behind the text, with `open` of them before it. One that closes none counts for nothing.
+pub(crate) fn still_open(open: usize, text: &str) -> usize {
+    text.chars().fold(open, |open, character| match character {
+        '[' => open + 1,
+        ']' => open.saturating_sub(1),
+        _ => open,
+    })
 }
 
 /// Whether a character that can be part of a name stands in front.
@@ -263,12 +250,12 @@ fn split_url(url: &str) -> (String, String) {
 }
 
 /// `unicodeWhitespace`
-fn is_space(character: char) -> bool {
+pub(crate) fn is_space(character: char) -> bool {
     character == '\u{feff}' || (character.is_whitespace() && character != '\u{85}')
 }
 
 /// `unicodePunctuation`. The original looks at half of an emoji, which is none.
-fn is_punctuation(character: char) -> bool {
+pub(crate) fn is_punctuation(character: char) -> bool {
     let mut buffer = [0; 4];
     character.len_utf16() == 1 && PUNCTUATION.is_match(character.encode_utf8(&mut buffer))
 }

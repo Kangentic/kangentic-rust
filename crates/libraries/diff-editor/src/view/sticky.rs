@@ -149,18 +149,16 @@ fn least_indented(found: &[(usize, usize, usize)]) -> Vec<(usize, usize, usize)>
 /// Puts blocks into the ones around them. They come by their first line.
 #[must_use]
 pub fn nested(blocks: &[(usize, usize)]) -> Vec<Block> {
-    fn close(open: &mut Vec<Block>, whole: &mut Vec<Block>) {
-        if let Some(block) = open.pop() {
-            match open.last_mut() {
-                Some(around) => around.inside.push(block),
-                None => whole.push(block),
-            }
+    fn close(block: Block, open: &mut [Block], whole: &mut Vec<Block>) {
+        match open.last_mut() {
+            Some(around) => around.inside.push(block),
+            None => whole.push(block),
         }
     }
     let (mut open, mut whole): (Vec<Block>, Vec<Block>) = (Vec::new(), Vec::new());
     for (first, last) in blocks {
-        while open.last().is_some_and(|around| around.last < *last) {
-            close(&mut open, &mut whole);
+        while let Some(block) = open.pop_if(|around| around.last < *last) {
+            close(block, &mut open, &mut whole);
         }
         open.push(Block {
             first: *first,
@@ -168,8 +166,8 @@ pub fn nested(blocks: &[(usize, usize)]) -> Vec<Block> {
             inside: Vec::new(),
         });
     }
-    while !open.is_empty() {
-        close(&mut open, &mut whole);
+    while let Some(block) = open.pop() {
+        close(block, &mut open, &mut whole);
     }
     whole
 }

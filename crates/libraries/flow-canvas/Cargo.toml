@@ -5,8 +5,9 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
-description = "A canvas that pans and zooms, with cards to move and lines to draw between them"
+# All tests are one program: tests/main.rs names them.
 autotests = false
+description = "A canvas that pans and zooms, with cards to move and lines to draw between them"
 
 # No original in `src/` is ported here. It stands in for @xyflow/react 13.1.0 and @xyflow/system 1.0.2.
 [package.metadata.port]
@@ -14,10 +15,6 @@ sources = []
 
 [lints]
 workspace = true
-
-[[test]]
-name = "all"
-path = "tests/main.rs"
 
 [dependencies]
 dioxus.workspace = true
@@ -30,6 +27,15 @@ web-sys.workspace = true
 
 [dev-dependencies]
 dioxus-ssr.workspace = true
+kangentic-page-counters.workspace = true
 kangentic-port-fixtures.workspace = true
 kangentic-shared-domain.workspace = true
 serde_json.workspace = true
+
+# It does not build for a page.
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+proptest.workspace = true
+
+[[test]]
+name = "all"
+path = "tests/main.rs"

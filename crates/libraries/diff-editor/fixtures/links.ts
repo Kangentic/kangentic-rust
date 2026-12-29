@@ -50,6 +50,7 @@ lines.html'>f</a><form action="/go?x=y"><button formaction=other.html><input src
 
 const inputs = [
   [PLAIN, 'plaintext'], [PLAIN, 'html'], [HTML, 'html'], [HTML, 'handlebars'], [HTML, 'typescript'], ['', 'html'], ['<', 'html'], ['<a href', 'html'], ['<a href=', 'html'], ['</', 'html'], ['< a href="x.html">', 'html'], ['<!-- x', 'html'],
+  ...['</ a href="x.html">', '<script type=text/html><a href="x.html">x</a></script>', '<script type=module><a href="x.html">x</a></script>', '<a href=/>x', '<a href=>x', '<a href="', "<a href='", '<a href="a.html?">b</a><a href="a.html#">c</a><a href="a.html?#">d</a><a href="a.html?#e">e</a>'].map((text) => [text, 'html']),
   ...['html', 'typescript', 'markdown', 'json', 'handlebars', 'razor'].flatMap((id) => samplesFor(id, null).map((lines) => [lines.join('\n'), id])),
 ] as [string, string][];
 

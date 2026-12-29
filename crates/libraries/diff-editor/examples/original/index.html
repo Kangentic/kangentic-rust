@@ -2,12 +2,12 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <title>The original's diff editor</title>
-    <!-- What the original's UI tests put in place of Electron. -->
+    <title>Monaco's diff editor</title>
+    <link rel="icon" href="data:," />
+    <!-- What the original's UI tests put in place of Electron. The setup of monaco reports its errors through it. -->
     <script src="/tests/ui/mock-electron-api.js"></script>
   </head>
-  <body class="bg-surface text-fg overflow-hidden">
-    <div id="root"></div>
-    <script type="module" src="./main.tsx"></script>
+  <body>
+    <script type="module" src="./main.ts"></script>
   </body>
 </html>

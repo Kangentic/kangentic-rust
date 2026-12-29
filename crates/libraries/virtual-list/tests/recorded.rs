@@ -1,5 +1,4 @@
 //! The list beside the library of the original, in a page made of numbers: `fixtures/record.ts`.
-#![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
 
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
@@ -8,7 +7,7 @@ use std::rc::Rc;
 
 use kangentic_port_fixtures::Case;
 use kangentic_virtual_list::virtual_list::{
-    ListOptions, ListRows, ScrollPage, VirtualList, is_webkit,
+    ListOptions, ListRow, ScrollPage, VirtualList, is_webkit,
 };
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -24,6 +23,11 @@ struct World {
     outer: f64,
     /// The page scrolls in steps of this size.
     pixel: f64,
+    /// How far the element scrolls beyond the rows.
+    #[serde(default)]
+    tail: f64,
+    /// How long a frame takes, when it is not `FRAME_MS`.
+    tick: Option<f64>,
 }
 
 #[derive(Deserialize, Default, Clone)]
@@ -39,24 +43,24 @@ struct Listed {
     turns: bool,
 }
 
-#[derive(Default)]
-struct Rows(Vec<(usize, String, f64)>);
+struct Row {
+    number: usize,
+    key: String,
+    estimate: f64,
+}
 
-impl ListRows for Rows {
-    fn count(&self) -> usize {
-        self.0.len()
+impl ListRow for Row {
+    fn key(&self) -> &str {
+        &self.key
     }
-    fn key(&self, index: usize) -> &str {
-        &self.0[index].1
-    }
-    fn estimated_height(&self, index: usize) -> f64 {
-        self.0[index].2
+    fn estimated_height(&self) -> f64 {
+        self.estimate
     }
 }
 
 /// Rows that are the same only as long as nobody made new ones.
 #[derive(Default, Clone)]
-struct Shared(Rc<Rows>);
+struct Shared(Rc<Vec<Rc<Row>>>);
 
 impl PartialEq for Shared {
     fn eq(&self, other: &Self) -> bool {
@@ -65,9 +69,9 @@ impl PartialEq for Shared {
 }
 
 impl Deref for Shared {
-    type Target = Rows;
+    type Target = Vec<Rc<Row>>;
 
-    fn deref(&self) -> &Rows {
+    fn deref(&self) -> &Vec<Rc<Row>> {
         &self.0
     }
 }
@@ -80,7 +84,7 @@ fn check(fixture: &str, check: impl Fn(&Case)) {
 }
 
 fn read<T: DeserializeOwned>(value: &Value) -> T {
-    serde_json::from_value(value.clone()).unwrap()
+    serde_json::from_value(value.clone()).expect("as the recorder writes it")
 }
 
 /// The element that scrolls.
@@ -89,6 +93,7 @@ struct Page {
     pixel: Cell<f64>,
     outer: Cell<f64>,
     content: Cell<f64>,
+    tail: Cell<f64>,
     top: Cell<f64>,
     glide: Cell<Option<f64>>,
     has_scrolled: Cell<bool>,
@@ -132,7 +137,8 @@ impl Page {
 
 impl ScrollPage for Page {
     fn max_offset(&self) -> f64 {
-        self.content.get().max(self.outer.get()) - self.outer.get()
+        let height = self.content.get() + self.tail.get();
+        height.max(self.outer.get()) - self.outer.get()
     }
 
     fn offset(&self) -> f64 {
@@ -153,7 +159,7 @@ fn number(value: f64) -> Value {
     json!(kangentic_shared_types::Number::new(value))
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum Waiting {
     Frame,
     FrameAtTop,
@@ -167,6 +173,8 @@ struct Host {
     listed: Listed,
     rows: Shared,
     page: Page,
+    /// Whether the view tells of the wheel, which it does in WebKit alone.
+    hears_wheel: bool,
     is_attached: bool,
     must_draw: bool,
     /// The first and the last row of the last drawing, and where each row between them stood in it.
@@ -197,15 +205,24 @@ impl Host {
             self.stood = stood;
         }
         self.must_draw |= asks.redraw;
-        self.waiting
-            .extend(asks.frame_at_top.then_some(Waiting::FrameAtTop));
-        self.waiting.extend(asks.frame.then_some(Waiting::Frame));
+        if asks.frame_at_top {
+            self.wait_for(Waiting::FrameAtTop);
+        }
+        if asks.frame {
+            self.wait_for(Waiting::Frame);
+        }
         if asks.wheel_rest {
             self.wheel_rests_at = Some(self.now + RESTS_AFTER_MS);
         }
         if asks.measure {
             self.news = self.nodes.iter().map(|(row, _)| *row).collect();
         }
+    }
+
+    /// Only the last call of a kind comes. One that was asked for before the element went comes too.
+    fn wait_for(&mut self, next: Waiting) {
+        self.waiting.retain(|waiting| *waiting != next);
+        self.waiting.push(next);
     }
 
     fn places(&mut self, first: usize, last: usize) -> (usize, usize, Vec<Option<f64>>) {
@@ -224,6 +241,13 @@ impl Host {
         self.list.set_rows(self.rows.clone(), options);
         let drawn = self.list.drawn_rows();
         let start = drawn.and_then(|drawn| self.list.drawn_item(drawn.first));
+        if let Some(drawn) = drawn {
+            // Where the view stops a row is no longer one the library would draw.
+            for index in 0..self.rows.len() {
+                let is_drawn = (drawn.first..=drawn.last).contains(&index);
+                assert_eq!(self.list.drawn_item(index).is_some(), is_drawn, "{index}");
+            }
+        }
         self.stood = drawn.map(|drawn| self.places(drawn.first, drawn.last));
         let total = self.list.total_size();
         self.page.note(json!([
@@ -238,7 +262,7 @@ impl Host {
         let drawn: BTreeMap<usize, usize> = drawn
             .map(|drawn| {
                 (drawn.first..=drawn.last)
-                    .map(|index| (self.rows.0.0[index].0, index))
+                    .map(|index| (self.rows[index].number, index))
                     .collect()
             })
             .unwrap_or_default();
@@ -262,7 +286,7 @@ impl Host {
             self.list
                 .attach(self.page.outer.get(), self.page.top.get(), &self.page);
         }
-        if std::mem::take(&mut self.listed.turns) {
+        if std::mem::take(&mut self.listed.turns) && self.hears_wheel {
             self.list.wheel_turned(&self.page);
         }
         self.list.after_draw(&self.page);
@@ -279,7 +303,7 @@ impl Host {
     }
 
     fn frame(&mut self) {
-        self.now += FRAME_MS;
+        self.now += self.world.tick.unwrap_or(FRAME_MS);
         if self.rests_at.is_some_and(|at| at <= self.now) {
             self.rests_at = None;
             self.list.scrolled(self.page.top.get(), false, &self.page);
@@ -313,7 +337,8 @@ impl Host {
         let changed: Vec<(usize, f64)> = news
             .iter()
             .filter_map(place)
-            .map(|(row, index)| (*index, self.world.heights[*row]))
+            // The view rounds what its size watch tells, where the library does it itself.
+            .map(|(row, index)| (*index, self.world.heights[*row].round()))
             .collect();
         self.list.measured(&changed, &self.page);
         self.draw_all();
@@ -325,15 +350,20 @@ impl Host {
                 self.listed = read(&values[0]);
                 let rows = self.listed.first..self.listed.first + self.listed.count;
                 let rows = rows.filter(|row| !self.listed.gone.contains(row));
-                let rows = rows.map(|row| (row, format!("row-{row}"), self.world.estimates[row]));
-                self.rows = Shared(Rc::new(Rows(rows.collect())));
+                let rows = rows.map(|number| Row {
+                    number,
+                    key: format!("row-{number}"),
+                    estimate: self.world.estimates[number],
+                });
+                self.rows = Shared(Rc::new(rows.map(Rc::new).collect()));
                 self.draw();
                 self.draw_all();
             }
             "user" | "push" => {
                 self.page.glide.set(None);
-                self.page
-                    .move_to(self.page.top.get() + values[0].as_f64().unwrap());
+                self.page.move_to(
+                    self.page.top.get() + values[0].as_f64().expect("as the recorder writes it"),
+                );
                 if name == "user" {
                     self.frame();
                 }
@@ -348,7 +378,6 @@ impl Host {
                 self.page.top.set(0.0);
                 self.page.has_scrolled.set(false);
                 (self.rests_at, self.wheel_rests_at) = (None, None);
-                self.waiting.clear();
             }
             "back" => {
                 self.list
@@ -363,15 +392,18 @@ impl Host {
                 self.world.estimates[row] = read(&values[1]);
             }
             "wheel" => {
-                self.list.wheel_turned(&self.page);
+                if self.hears_wheel {
+                    self.list.wheel_turned(&self.page);
+                }
                 self.draw_all();
                 self.page.glide.set(None);
-                self.page
-                    .move_to(self.page.top.get() + values[0].as_f64().unwrap());
+                self.page.move_to(
+                    self.page.top.get() + values[0].as_f64().expect("as the recorder writes it"),
+                );
                 self.frame();
             }
             "bounce" => {
-                let beyond = values[0].as_f64().unwrap();
+                let beyond = values[0].as_f64().expect("as the recorder writes it");
                 self.page.glide.set(None);
                 let end = if beyond < 0.0 {
                     0.0
@@ -382,7 +414,8 @@ impl Host {
                 self.page.has_scrolled.set(true);
                 self.frame();
             }
-            "frames" => (0..values[0].as_u64().unwrap()).for_each(|_| self.frame()),
+            "frames" => (0..values[0].as_u64().expect("as the recorder writes it"))
+                .for_each(|_| self.frame()),
             "end" => {
                 self.list
                     .scroll_to_end(values[0] == true, self.now, &self.page);
@@ -428,7 +461,10 @@ fn scrolls_as_the_library_does_in_webkit() {
 /// Else the pager would ask for the next page of history right away.
 #[test]
 fn the_reader_is_not_at_the_top_while_a_write_is_held_back() {
-    let mut host = Host::default();
+    let mut host = Host {
+        hears_wheel: true,
+        ..Host::default()
+    };
     host.world.estimates = vec![100.0; 40];
     host.world.heights = vec![100.0; 40];
     host.page.outer.set(300.0);
@@ -440,6 +476,62 @@ fn the_reader_is_not_at_the_top_while_a_write_is_held_back() {
     host.step("list", &[listed(10, true)]);
     assert!(host.page.offset().abs() < 1.0);
     assert!((host.list.reader_offset(&host.page) - 1000.0).abs() < 1.0);
+}
+
+/// The page can tell of a row before the list was drawn with it, or after it is gone.
+#[test]
+fn a_row_can_be_told_of_too_early_and_too_late() {
+    let mut host = Host::default();
+    host.world.estimates = vec![100.0; 40];
+    host.world.heights = vec![100.0; 40];
+    host.page.outer.set(300.0);
+    host.page.pixel.set(1.0);
+    host.step("list", &[json!({ "first": 0, "count": 3 })]);
+    host.list.row_mounted(3, 500.0, &host.page);
+    host.list.measured(&[(3, 500.0)], &host.page);
+    assert!((host.list.total_size() - 300.0).abs() < f64::EPSILON);
+    let row = |number: usize| Row {
+        number,
+        key: format!("row-{number}"),
+        estimate: 100.0,
+    };
+    let rows = Shared(Rc::new((0..6).map(row).map(Rc::new).collect()));
+    host.list.set_rows(rows, ListOptions::default());
+    host.list.measured(&[(5, 70.0)], &host.page);
+    assert!((host.list.total_size() - 570.0).abs() < f64::EPSILON);
+}
+
+/// The view shows no list while there is no row, so nobody can ask for its end. The library would remember it.
+#[test]
+fn a_list_with_no_rows_has_no_end_to_go_to() {
+    let mut host = Host::default();
+    host.page.outer.set(300.0);
+    host.page.pixel.set(1.0);
+    host.step("list", &[json!({ "count": 0 })]);
+    host.page.lines.take();
+    host.step("end", &[json!(false)]);
+    assert_eq!(host.page.lines.take(), Vec::<Value>::new());
+    assert!(host.waiting.is_empty());
+}
+
+/// The rows the list did not measure while it glided are measured, also when it glided twice before anybody asked.
+#[test]
+fn what_the_list_asks_for_stays_asked_until_it_is_taken() {
+    let mut host = Host::default();
+    host.world.estimates = vec![100.0; 40];
+    host.world.heights = vec![100.0; 40];
+    host.page.outer.set(300.0);
+    host.page.pixel.set(1.0);
+    host.step("list", &[json!({ "count": 40 })]);
+    host.step("frames", &[json!(12)]);
+    assert!(!host.list.take_asks().measure);
+    for _ in 0..2 {
+        host.list.scroll_to_end(true, host.now, &host.page);
+        host.list.detach();
+        host.list.attach(300.0, 0.0, &host.page);
+    }
+    assert!(host.list.take_asks().measure);
+    assert!(!host.list.take_asks().measure);
 }
 
 #[test]
@@ -454,14 +546,16 @@ fn plays(name: &str) {
     check(name, |case| {
         let mut host = Host {
             world: case.argument(0),
+            hears_wheel: name == "virtual-list-in-webkit",
             ..Host::default()
         };
         host.page.outer.set(host.world.outer);
         host.page.pixel.set(host.world.pixel);
+        host.page.tail.set(host.world.tail);
         let steps: Vec<Vec<Value>> = case.argument(1);
         let answers = steps.iter().map(|step| {
-            let (name, values) = step.split_first().unwrap();
-            host.step(name.as_str().unwrap(), values);
+            let (name, values) = step.split_first().expect("as the recorder writes it");
+            host.step(name.as_str().expect("as the recorder writes it"), values);
             json!([
                 number(host.page.top.get()),
                 number(host.list.offset()),

@@ -2,6 +2,7 @@
 
 use dioxus::core::{Attribute, AttributeValue};
 
+use crate::js;
 use crate::markdown_document_pipeline::{Element as Node, ListItem, PropertyValue};
 
 /// How React writes a value of a property.
@@ -13,7 +14,7 @@ enum Kind {
     Flag,
     /// As text, `true` included.
     Data,
-    /// Only a number, and only from 1 when `true`.
+    /// Only what JavaScript takes for a number, and only from 1 when `true`.
     Number(bool),
 }
 
@@ -43,7 +44,7 @@ const ATTRIBUTES: &[(&str, &str, Kind)] = &[
     ("noShade", "noshade", Text), ("noWrap", "nowrap", Text), ("open", "open", Flag),
     ("prompt", "prompt", Text), ("readOnly", "readonly", Flag), ("rev", "rev", Text),
     ("rowSpan", "rowspan", Number(false)), ("rows", "rows", Number(true)), ("rules", "rules", Text),
-    ("scope", "scope", Text), ("selected", "selected", Flag), ("shape", "shape", Text),
+    ("scope", "scope", Text), ("selected", "selected", Text), ("shape", "shape", Text),
     ("size", "size", Number(true)), ("span", "span", Number(true)), ("src", "src", Text),
     ("srcSet", "srcset", Text), ("start", "start", Number(false)), ("summary", "summary", Text),
     ("tabIndex", "tabindex", Text), ("title", "title", Text), ("type", "type", Text),
@@ -72,7 +73,12 @@ pub fn attributes(node: &Node, without: &[&str]) -> Vec<Attribute> {
         let Some((_, name, kind)) = known else {
             continue;
         };
-        if let Some(value) = written(*kind, property, value) {
+        let kind = match (property.as_str(), node.tag_name.as_str()) {
+            // It is a state of a box, and a plain attribute of anything else.
+            ("checked", tag_name) if tag_name != "input" => Text,
+            _ => *kind,
+        };
+        if let Some(value) = written(kind, property, value) {
             attributes.push(Attribute::new(name, value, None, false));
         }
     }
@@ -110,13 +116,20 @@ fn text_of(property: &str, value: &PropertyValue) -> String {
 
 fn written(kind: Kind, property: &str, value: &PropertyValue) -> Option<AttributeValue> {
     let text = text_of(property, value);
+    if property == "src" && text.is_empty() {
+        // The browser would load the page itself.
+        return None;
+    }
     match (kind, value) {
         (Flag, PropertyValue::Flag(false)) => None,
         (Flag, PropertyValue::Text(text)) if text.is_empty() => None,
         (Flag, _) => Some(AttributeValue::Bool(true)),
-        (Text | Number(_), PropertyValue::Flag(_)) => None,
+        (Text, PropertyValue::Flag(_)) => None,
         (Number(from_one), _) => {
-            let number: f64 = text.trim().parse().ok()?;
+            let number = match value {
+                PropertyValue::Flag(flag) => f64::from(*flag),
+                _ => js::number(&text)?,
+            };
             (!from_one || number >= 1.0).then_some(AttributeValue::Text(text))
         }
         (Text | Data, _) => Some(AttributeValue::Text(text)),

@@ -491,10 +491,12 @@ impl Find {
             if within.start <= target.start && target.end <= within.end {
                 target
             } else {
+                // Whatever has one match has one from every place.
                 look(match way {
                     Way::Next => target.end,
                     Way::Previous => target.start,
-                })?
+                })
+                .unwrap_or(target)
             }
         };
         let found = self.found.as_mut()?;
@@ -716,8 +718,8 @@ impl Find {
         Some(session)
     }
 
-    /// `_beginSessionIfNeeded`. Returns whether there is a session now.
-    fn need_session(&mut self, pane: &Pane, is_in_text: bool) -> bool {
+    /// `_beginSessionIfNeeded`. Returns the session there is now.
+    fn need_session(&mut self, pane: &Pane, is_in_text: bool) -> Option<&mut Session> {
         if self.session.is_none()
             && let Some(session) = self.start_session(pane, is_in_text)
         {
@@ -729,7 +731,7 @@ impl Find {
             self.change(pane, change, false);
             self.session = Some(session);
         }
-        self.session.is_some()
+        self.session.as_mut()
     }
 
     /// Adds a cursor at the next place of what is selected: `addSelectionToNextFindMatch`. Once it is selected,
@@ -753,10 +755,7 @@ impl Find {
                 ..Several::default()
             };
         }
-        if !self.need_session(pane, is_in_text) {
-            return Several::default();
-        }
-        let Some(session) = &mut self.session else {
+        let Some(session) = self.need_session(pane, is_in_text) else {
             return Several::default();
         };
         let word = session.word.take();
@@ -780,13 +779,11 @@ impl Find {
         let search = if is_by_pattern {
             self.search()
         } else {
-            if !self.need_session(pane, is_in_text) {
+            let Some(session) = self.need_session(pane, is_in_text) else {
                 return Several::default();
-            }
-            self.session.as_ref().and_then(|session| {
-                let Matching { case, whole_words } = session.matching;
-                Search::new(&session.text, case, whole_words)
-            })
+            };
+            let Matching { case, whole_words } = session.matching;
+            Search::new(&session.text, case, whole_words)
         };
         let found = search.map(|search| matches_in(&search, text, &self.scopes, usize::MAX));
         let mut found = found.unwrap_or_default();

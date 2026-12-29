@@ -41,6 +41,8 @@ struct PressStep {
     goes_on: bool,
     held: String,
     across: i64,
+    #[serde(default)]
+    injected: bool,
 }
 
 fn selection([anchor_line, anchor, line, column]: [usize; 4]) -> Selection {
@@ -129,7 +131,7 @@ fn moves_several_cursors_as_monaco_does() {
                         count: press.count,
                         on_numbers: press.numbers,
                         selects: press.goes_on,
-                        on_injected: false,
+                        on_injected: press.injected,
                     };
                     let (pressed, how) = cursors.pressed(page, press, held, block);
                     cursors = pressed;
@@ -247,6 +249,7 @@ fn goes_back_to_what_was_selected_as_monaco_does() {
                 dot: 0xB7,
                 half_arrow: true,
                 each_by_itself: false,
+                space_width: None,
             },
             is_linux: false,
         };

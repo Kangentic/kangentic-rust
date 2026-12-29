@@ -14,11 +14,11 @@ pub(super) fn add_styles() {
     if document.get_element_by_id(STYLES_ID).is_some() {
         return;
     }
-    let (Some(head), Ok(style)) = (document.head(), document.create_element("style")) else {
-        return;
-    };
-    style.set_id(STYLES_ID);
-    style.set_text_content(Some(STYLES));
+    let style = document.create_element("style").ok();
     // Fails only for an element that cannot be in a head.
-    let _ = head.append_child(&style);
+    let _ = document.head().zip(style).map(|(head, style)| {
+        style.set_id(STYLES_ID);
+        style.set_text_content(Some(STYLES));
+        head.append_child(&style)
+    });
 }

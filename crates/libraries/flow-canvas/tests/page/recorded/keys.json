@@ -1,0 +1,7574 @@
+{
+ "Enter, Space and Escape on a card": {
+  "Enter, not chosen": {
+   "view": [
+    239,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     0,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "one",
+   "told": [
+    [
+     "measured",
+     "one=50",
+     "two=50",
+     "three=50"
+    ],
+    [
+     "key",
+     "Enter",
+     "false"
+    ]
+   ]
+  },
+  "Space, not chosen": {
+   "view": [
+    239,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     0,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "one",
+   "told": [
+    [
+     "key",
+     "Space",
+     "true"
+    ]
+   ]
+  },
+  "Escape, not chosen": {
+   "view": [
+    239,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     0,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "one",
+   "told": [
+    [
+     "key",
+     "Escape",
+     "false"
+    ]
+   ]
+  },
+  "Enter, chosen": {
+   "view": [
+    239,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selected selectable draggable",
+     0,
+     0,
+     77,
+     50,
+     "1000",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "one",
+   "told": [
+    [
+     "key",
+     "Enter",
+     "false"
+    ]
+   ]
+  },
+  "Space, chosen": {
+   "view": [
+    239,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selected selectable draggable",
+     0,
+     0,
+     77,
+     50,
+     "1000",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "one",
+   "told": [
+    [
+     "key",
+     "Space",
+     "true"
+    ]
+   ]
+  },
+  "Escape, chosen": {
+   "view": [
+    239,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selected selectable draggable",
+     0,
+     0,
+     77,
+     50,
+     "1000",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "BODY",
+   "told": [
+    [
+     "key",
+     "Escape",
+     "false"
+    ]
+   ]
+  }
+ },
+ "Escape and a lost window while something is held": {
+  "a card: Escape": {
+   "view": [
+    239,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable dragging",
+     0,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "one",
+   "told": [
+    [
+     "measured",
+     "one=50",
+     "two=50",
+     "three=50"
+    ],
+    [
+     "start"
+    ],
+    [
+     "key",
+     "Escape",
+     "false"
+    ]
+   ]
+  },
+  "a card: another window": {
+   "view": [
+    239,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable dragging",
+     0,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "one",
+   "told": []
+  },
+  "a card: let go": {
+   "view": [
+    239,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     10,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      88.72,
+      21,
+      153.61,
+      21,
+      153.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "one",
+   "told": [
+    [
+     "stop",
+     "one",
+     10,
+     0
+    ]
+   ]
+  },
+  "the canvas: Escape": {
+   "view": [
+    259,
+    285,
+    1
+   ],
+   "pane": "draggable dragging",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     10,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      88.72,
+      21,
+      153.61,
+      21,
+      153.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "BODY",
+   "told": [
+    [
+     "key",
+     "Escape",
+     "false"
+    ]
+   ]
+  },
+  "the canvas: another window": {
+   "view": [
+    259,
+    285,
+    1
+   ],
+   "pane": "draggable dragging",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     10,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      88.72,
+      21,
+      153.61,
+      21,
+      153.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "BODY",
+   "told": []
+  },
+  "the canvas: let go": {
+   "view": [
+    259,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     10,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      88.72,
+      21,
+      153.61,
+      21,
+      153.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "BODY",
+   "told": []
+  },
+  "a link: Escape": {
+   "view": [
+    259,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     10,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      88.72,
+      21,
+      153.61,
+      21,
+      153.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": [
+    "one",
+    null,
+    86.22,
+    21,
+    "right",
+    500,
+    620,
+    500,
+    620,
+    "left",
+    null,
+    null,
+    null,
+    null
+   ],
+   "drawing": [
+    [
+     "g",
+     "",
+     null,
+     null,
+     null
+    ],
+    [
+     "path",
+     "",
+     [
+      86.22,
+      21,
+      163.61,
+      21,
+      163.61,
+      335,
+      241,
+      335
+     ],
+     null,
+     null
+    ]
+   ],
+   "ports": [
+    [
+     "1-one-null-source",
+     "nodrag nopan way-out source connectable connectablestart connectableend connectingfrom"
+    ]
+   ],
+   "linking": "one",
+   "ready": "true",
+   "said": "",
+   "focus": "one",
+   "told": [
+    [
+     "key",
+     "Escape",
+     "false"
+    ]
+   ]
+  },
+  "a link: another window": {
+   "view": [
+    259,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     10,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      88.72,
+      21,
+      153.61,
+      21,
+      153.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": [
+    "one",
+    null,
+    86.22,
+    21,
+    "right",
+    500,
+    620,
+    500,
+    620,
+    "left",
+    null,
+    null,
+    null,
+    null
+   ],
+   "drawing": [
+    [
+     "g",
+     "",
+     null,
+     null,
+     null
+    ],
+    [
+     "path",
+     "",
+     [
+      86.22,
+      21,
+      163.61,
+      21,
+      163.61,
+      335,
+      241,
+      335
+     ],
+     null,
+     null
+    ]
+   ],
+   "ports": [
+    [
+     "1-one-null-source",
+     "nodrag nopan way-out source connectable connectablestart connectableend connectingfrom"
+    ]
+   ],
+   "linking": "one",
+   "ready": "true",
+   "said": "",
+   "focus": "one",
+   "told": []
+  },
+  "a link: the mouse comes back": {
+   "view": [
+    259,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     10,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      88.72,
+      21,
+      153.61,
+      21,
+      153.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": [
+    "one",
+    null,
+    86.22,
+    21,
+    "right",
+    550,
+    620,
+    550,
+    620,
+    "left",
+    null,
+    null,
+    null,
+    null
+   ],
+   "drawing": [
+    [
+     "g",
+     "",
+     null,
+     null,
+     null
+    ],
+    [
+     "path",
+     "",
+     [
+      86.22,
+      21,
+      188.61,
+      21,
+      188.61,
+      335,
+      291,
+      335
+     ],
+     null,
+     null
+    ]
+   ],
+   "ports": [
+    [
+     "1-one-null-source",
+     "nodrag nopan way-out source connectable connectablestart connectableend connectingfrom"
+    ]
+   ],
+   "linking": "one",
+   "ready": "true",
+   "said": "",
+   "focus": "one",
+   "told": []
+  },
+  "a link: let go": {
+   "view": [
+    259,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     10,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      88.72,
+      21,
+      153.61,
+      21,
+      153.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "one",
+   "told": []
+  }
+ },
+ "a press that no release followed": {
+  "a second press on the canvas": {
+   "view": [
+    259,
+    285,
+    1
+   ],
+   "pane": "draggable dragging",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     0,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "BODY",
+   "told": [
+    [
+     "measured",
+     "one=50",
+     "two=50",
+     "three=50"
+    ]
+   ]
+  },
+  "the canvas": {
+   "view": [
+    289,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     0,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     9
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "BODY",
+   "told": []
+  },
+  "a second press on a card": {
+   "view": [
+    289,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable dragging",
+     0,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     9
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "BODY",
+   "told": [
+    [
+     "start"
+    ]
+   ]
+  },
+  "a card": {
+   "view": [
+    289,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     0,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     9
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "BODY",
+   "told": [
+    [
+     "start"
+    ],
+    [
+     "stop",
+     "one",
+     0,
+     0
+    ]
+   ]
+  }
+ },
+ "the arrow keys move the chosen card": {
+  "it is not chosen": {
+   "view": [
+    239,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     0,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "one",
+   "told": [
+    [
+     "measured",
+     "one=50",
+     "two=50",
+     "three=50"
+    ],
+    [
+     "key",
+     "ArrowRight",
+     "false"
+    ]
+   ]
+  },
+  "right": {
+   "view": [
+    239,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selected selectable draggable",
+     5,
+     0,
+     77,
+     50,
+     "1000",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      83.72,
+      21,
+      151.11,
+      21,
+      151.11,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "Moved right to 5, 0.",
+   "focus": "one",
+   "told": [
+    [
+     "key",
+     "ArrowRight",
+     "true"
+    ]
+   ]
+  },
+  "left, below zero": {
+   "view": [
+    239,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selected selectable draggable",
+     -5,
+     0,
+     77,
+     50,
+     "1000",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      73.72,
+      21,
+      146.11,
+      21,
+      146.11,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "Moved left to -5, 0.",
+   "focus": "one",
+   "told": [
+    [
+     "key",
+     "ArrowLeft",
+     "true"
+    ],
+    [
+     "key",
+     "ArrowLeft",
+     "true"
+    ]
+   ]
+  },
+  "up": {
+   "view": [
+    239,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selected selectable draggable",
+     -5,
+     -5,
+     77,
+     50,
+     "1000",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      73.72,
+      16,
+      146.11,
+      16,
+      146.11,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "Moved up to -5, -5.",
+   "focus": "one",
+   "told": [
+    [
+     "key",
+     "ArrowUp",
+     "true"
+    ]
+   ]
+  },
+  "down, to zero": {
+   "view": [
+    239,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selected selectable draggable",
+     -5,
+     0,
+     77,
+     50,
+     "1000",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      73.72,
+      21,
+      146.11,
+      21,
+      146.11,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "Moved down to -5, 0.",
+   "focus": "one",
+   "told": [
+    [
+     "key",
+     "ArrowDown",
+     "true"
+    ]
+   ]
+  },
+  "down": {
+   "view": [
+    239,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selected selectable draggable",
+     -5,
+     5,
+     77,
+     50,
+     "1000",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      73.72,
+      26,
+      146.11,
+      26,
+      146.11,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "Moved down to -5, 5.",
+   "focus": "one",
+   "told": [
+    [
+     "key",
+     "ArrowDown",
+     "true"
+    ]
+   ]
+  },
+  "with Shift": {
+   "view": [
+    239,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selected selectable draggable",
+     15,
+     5,
+     77,
+     50,
+     "1000",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      93.72,
+      26,
+      156.11,
+      26,
+      156.11,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "Moved right to 15, 5.",
+   "focus": "one",
+   "told": [
+    [
+     "key",
+     "Shift",
+     "false"
+    ],
+    [
+     "key",
+     "ArrowRight",
+     "true"
+    ]
+   ]
+  },
+  "with Ctrl": {
+   "view": [
+    239,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selected selectable draggable",
+     15,
+     10,
+     77,
+     50,
+     "1000",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      93.72,
+      31,
+      156.11,
+      31,
+      156.11,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "Moved down to 15, 10.",
+   "focus": "one",
+   "told": [
+    [
+     "key",
+     "Control",
+     "true"
+    ],
+    [
+     "key",
+     "ArrowDown",
+     "true"
+    ]
+   ]
+  },
+  "other keys": {
+   "view": [
+    239,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selected selectable draggable",
+     15,
+     10,
+     77,
+     50,
+     "1000",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      93.72,
+      31,
+      156.11,
+      31,
+      156.11,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "Moved down to 15, 10.",
+   "focus": "two",
+   "told": [
+    [
+     "key",
+     "a",
+     "false"
+    ],
+    [
+     "key",
+     "Home",
+     "false"
+    ],
+    [
+     "key",
+     "Tab",
+     "false"
+    ]
+   ]
+  },
+  "a fixed card": {
+   "view": [
+    239,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "selected selectable",
+     15,
+     10,
+     77,
+     50,
+     "1000",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      93.72,
+      31,
+      156.11,
+      31,
+      156.11,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "Moved down to 15, 10.",
+   "focus": "one",
+   "told": [
+    [
+     "key",
+     "ArrowRight",
+     "false"
+    ]
+   ]
+  },
+  "from between two pixels": {
+   "view": [
+    234.43,
+    269.17,
+    0.88
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selected selectable draggable",
+     -20.59,
+     -14.92,
+     77,
+     50,
+     "1000",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      58.13,
+      6.08,
+      138.32,
+      6.08,
+      138.32,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     4.92
+    ],
+    [
+     4.35
+    ],
+    [
+     17.65
+    ],
+    [
+     17.65
+    ],
+    [
+     -8.83,
+     -8.83
+    ],
+    [
+     0.53
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "Moved left to -20, -14.",
+   "focus": "one",
+   "told": [
+    [
+     "key",
+     "Control",
+     "true"
+    ],
+    [
+     "start"
+    ],
+    [
+     "stop",
+     "one",
+     -15.59,
+     -14.92
+    ],
+    [
+     "key",
+     "ArrowLeft",
+     "true"
+    ]
+   ]
+  }
+ },
+ "the keys in what a card has in it": {
+  "chosen": {
+   "view": [
+    257.5,
+    263.5,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "fields",
+     "nopan selected selectable draggable",
+     0,
+     0,
+     485,
+     55,
+     "1000",
+     "visible"
+    ],
+    [
+     "closed",
+     "nopan selectable draggable",
+     0,
+     120,
+     94,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "日本 א",
+     "nopan selectable draggable",
+     300,
+     120,
+     101,
+     53,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [],
+   "dots": [
+    [
+     17.5
+    ],
+    [
+     3.5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "fields",
+   "told": [
+    [
+     "measured",
+     "one=50",
+     "two=50",
+     "three=50"
+    ],
+    [
+     "measured",
+     "fields=55",
+     "closed=50",
+     "日本",
+     "א=53"
+    ],
+    [
+     "click",
+     "fields"
+    ]
+   ]
+  },
+  "ArrowRight in input": {
+   "view": [
+    257.5,
+    263.5,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "fields",
+     "nopan selected selectable draggable",
+     0,
+     0,
+     485,
+     55,
+     "1000",
+     "visible"
+    ],
+    [
+     "closed",
+     "nopan selectable draggable",
+     0,
+     120,
+     94,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "日本 א",
+     "nopan selectable draggable",
+     300,
+     120,
+     101,
+     53,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [],
+   "dots": [
+    [
+     17.5
+    ],
+    [
+     3.5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "INPUT",
+   "told": [
+    [
+     "key",
+     "ArrowRight",
+     "false"
+    ]
+   ]
+  },
+  "Space in input": {
+   "view": [
+    257.5,
+    263.5,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "fields",
+     "nopan selected selectable draggable",
+     0,
+     0,
+     485,
+     55,
+     "1000",
+     "visible"
+    ],
+    [
+     "closed",
+     "nopan selectable draggable",
+     0,
+     120,
+     94,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "日本 א",
+     "nopan selectable draggable",
+     300,
+     120,
+     101,
+     53,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [],
+   "dots": [
+    [
+     17.5
+    ],
+    [
+     3.5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "INPUT",
+   "told": [
+    [
+     "key",
+     "Space",
+     "false"
+    ]
+   ]
+  },
+  "Escape in input": {
+   "view": [
+    257.5,
+    263.5,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "fields",
+     "nopan selected selectable draggable",
+     0,
+     0,
+     485,
+     55,
+     "1000",
+     "visible"
+    ],
+    [
+     "closed",
+     "nopan selectable draggable",
+     0,
+     120,
+     94,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "日本 א",
+     "nopan selectable draggable",
+     300,
+     120,
+     101,
+     53,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [],
+   "dots": [
+    [
+     17.5
+    ],
+    [
+     3.5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "INPUT",
+   "told": [
+    [
+     "key",
+     "Escape",
+     "false"
+    ]
+   ]
+  },
+  "Enter in input": {
+   "view": [
+    257.5,
+    263.5,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "fields",
+     "nopan selected selectable draggable",
+     0,
+     0,
+     485,
+     55,
+     "1000",
+     "visible"
+    ],
+    [
+     "closed",
+     "nopan selectable draggable",
+     0,
+     120,
+     94,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "日本 א",
+     "nopan selectable draggable",
+     300,
+     120,
+     101,
+     53,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [],
+   "dots": [
+    [
+     17.5
+    ],
+    [
+     3.5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "INPUT",
+   "told": [
+    [
+     "key",
+     "Enter",
+     "false"
+    ]
+   ]
+  },
+  "ArrowRight in .inner": {
+   "view": [
+    257.5,
+    263.5,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "fields",
+     "nopan selected selectable draggable",
+     5,
+     0,
+     485,
+     55,
+     "1000",
+     "visible"
+    ],
+    [
+     "closed",
+     "nopan selectable draggable",
+     0,
+     120,
+     94,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "日本 א",
+     "nopan selectable draggable",
+     300,
+     120,
+     101,
+     53,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [],
+   "dots": [
+    [
+     17.5
+    ],
+    [
+     3.5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "Moved right to 5, 0.",
+   "focus": "BUTTON",
+   "told": [
+    [
+     "key",
+     "ArrowRight",
+     "true"
+    ]
+   ]
+  },
+  "Space in .inner": {
+   "view": [
+    257.5,
+    263.5,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "fields",
+     "nopan selected selectable draggable",
+     5,
+     0,
+     485,
+     55,
+     "1000",
+     "visible"
+    ],
+    [
+     "closed",
+     "nopan selectable draggable",
+     0,
+     120,
+     94,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "日本 א",
+     "nopan selectable draggable",
+     300,
+     120,
+     101,
+     53,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [],
+   "dots": [
+    [
+     17.5
+    ],
+    [
+     3.5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "Moved right to 5, 0.",
+   "focus": "BUTTON",
+   "told": [
+    [
+     "key",
+     "Space",
+     "false"
+    ],
+    [
+     "click",
+     "fields"
+    ]
+   ]
+  },
+  "Escape in .inner": {
+   "view": [
+    257.5,
+    263.5,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "fields",
+     "nopan selected selectable draggable",
+     5,
+     0,
+     485,
+     55,
+     "1000",
+     "visible"
+    ],
+    [
+     "closed",
+     "nopan selectable draggable",
+     0,
+     120,
+     94,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "日本 א",
+     "nopan selectable draggable",
+     300,
+     120,
+     101,
+     53,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [],
+   "dots": [
+    [
+     17.5
+    ],
+    [
+     3.5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "Moved right to 5, 0.",
+   "focus": "BUTTON",
+   "told": [
+    [
+     "key",
+     "Escape",
+     "false"
+    ]
+   ]
+  },
+  "Enter in .inner": {
+   "view": [
+    257.5,
+    263.5,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "fields",
+     "nopan selected selectable draggable",
+     5,
+     0,
+     485,
+     55,
+     "1000",
+     "visible"
+    ],
+    [
+     "closed",
+     "nopan selectable draggable",
+     0,
+     120,
+     94,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "日本 א",
+     "nopan selectable draggable",
+     300,
+     120,
+     101,
+     53,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [],
+   "dots": [
+    [
+     17.5
+    ],
+    [
+     3.5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "Moved right to 5, 0.",
+   "focus": "BUTTON",
+   "told": [
+    [
+     "key",
+     "Enter",
+     "false"
+    ],
+    [
+     "click",
+     "fields"
+    ]
+   ]
+  },
+  "ArrowRight in .nokey": {
+   "view": [
+    257.5,
+    263.5,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "fields",
+     "nopan selected selectable draggable",
+     5,
+     0,
+     485,
+     55,
+     "1000",
+     "visible"
+    ],
+    [
+     "closed",
+     "nopan selectable draggable",
+     0,
+     120,
+     94,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "日本 א",
+     "nopan selectable draggable",
+     300,
+     120,
+     101,
+     53,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [],
+   "dots": [
+    [
+     17.5
+    ],
+    [
+     3.5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "Moved right to 5, 0.",
+   "focus": "SPAN",
+   "told": [
+    [
+     "key",
+     "ArrowRight",
+     "false"
+    ]
+   ]
+  },
+  "Space in .nokey": {
+   "view": [
+    257.5,
+    263.5,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "fields",
+     "nopan selected selectable draggable",
+     5,
+     0,
+     485,
+     55,
+     "1000",
+     "visible"
+    ],
+    [
+     "closed",
+     "nopan selectable draggable",
+     0,
+     120,
+     94,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "日本 א",
+     "nopan selectable draggable",
+     300,
+     120,
+     101,
+     53,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [],
+   "dots": [
+    [
+     17.5
+    ],
+    [
+     3.5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "Moved right to 5, 0.",
+   "focus": "SPAN",
+   "told": [
+    [
+     "key",
+     "Space",
+     "false"
+    ]
+   ]
+  },
+  "Escape in .nokey": {
+   "view": [
+    257.5,
+    263.5,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "fields",
+     "nopan selected selectable draggable",
+     5,
+     0,
+     485,
+     55,
+     "1000",
+     "visible"
+    ],
+    [
+     "closed",
+     "nopan selectable draggable",
+     0,
+     120,
+     94,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "日本 א",
+     "nopan selectable draggable",
+     300,
+     120,
+     101,
+     53,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [],
+   "dots": [
+    [
+     17.5
+    ],
+    [
+     3.5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "Moved right to 5, 0.",
+   "focus": "SPAN",
+   "told": [
+    [
+     "key",
+     "Escape",
+     "false"
+    ]
+   ]
+  },
+  "Enter in .nokey": {
+   "view": [
+    257.5,
+    263.5,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "fields",
+     "nopan selected selectable draggable",
+     5,
+     0,
+     485,
+     55,
+     "1000",
+     "visible"
+    ],
+    [
+     "closed",
+     "nopan selectable draggable",
+     0,
+     120,
+     94,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "日本 א",
+     "nopan selectable draggable",
+     300,
+     120,
+     101,
+     53,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [],
+   "dots": [
+    [
+     17.5
+    ],
+    [
+     3.5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "Moved right to 5, 0.",
+   "focus": "SPAN",
+   "told": [
+    [
+     "key",
+     "Enter",
+     "false"
+    ]
+   ]
+  }
+ },
+ "when Space is held": {
+  "it is not": {
+   "view": [
+    239,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     0,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "BODY",
+   "told": [
+    [
+     "measured",
+     "one=50",
+     "two=50",
+     "three=50"
+    ]
+   ]
+  },
+  "it is": {
+   "view": [
+    249,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     0,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     9
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "BODY",
+   "told": [
+    [
+     "key",
+     "Space",
+     "true"
+    ]
+   ]
+  },
+  "it goes on": {
+   "view": [
+    259,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     0,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "BODY",
+   "told": [
+    [
+     "key",
+     "Space",
+     "true"
+    ]
+   ]
+  },
+  "no more": {
+   "view": [
+    259,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     0,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "BODY",
+   "told": []
+  },
+  "Shift and then Space": {
+   "view": [
+    259,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     0,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "BODY",
+   "told": [
+    [
+     "key",
+     "Shift",
+     "false"
+    ],
+    [
+     "key",
+     "Space",
+     "false"
+    ]
+   ]
+  },
+  "Shift is let go": {
+   "view": [
+    259,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     0,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "BODY",
+   "told": []
+  },
+  "Shift, Space is let go": {
+   "view": [
+    259,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     0,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "BODY",
+   "told": []
+  },
+  "Space and then Shift": {
+   "view": [
+    269,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     0,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     9
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "BODY",
+   "told": [
+    [
+     "key",
+     "Space",
+     "true"
+    ],
+    [
+     "key",
+     "Shift",
+     "false"
+    ]
+   ]
+  },
+  "Space and then Shift, let go": {
+   "view": [
+    269,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     0,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     9
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "BODY",
+   "told": []
+  },
+  "Alt and then Space": {
+   "view": [
+    269,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     0,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     9
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "BODY",
+   "told": [
+    [
+     "key",
+     "Alt",
+     "false"
+    ],
+    [
+     "key",
+     "Space",
+     "false"
+    ]
+   ]
+  },
+  "Alt is let go": {
+   "view": [
+    269,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     0,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     9
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "BODY",
+   "told": []
+  },
+  "Alt, Space is let go": {
+   "view": [
+    269,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     0,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     9
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "BODY",
+   "told": []
+  },
+  "Space and then Alt": {
+   "view": [
+    279,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     0,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "BODY",
+   "told": [
+    [
+     "key",
+     "Space",
+     "true"
+    ],
+    [
+     "key",
+     "Alt",
+     "false"
+    ]
+   ]
+  },
+  "Space and then Alt, let go": {
+   "view": [
+    279,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     0,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "BODY",
+   "told": []
+  },
+  "Control and then Space": {
+   "view": [
+    279,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     0,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "BODY",
+   "told": [
+    [
+     "key",
+     "Control",
+     "true"
+    ],
+    [
+     "key",
+     "Space",
+     "false"
+    ]
+   ]
+  },
+  "Control is let go": {
+   "view": [
+    279,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     0,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "BODY",
+   "told": []
+  },
+  "Control, Space is let go": {
+   "view": [
+    279,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     0,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "BODY",
+   "told": []
+  },
+  "Space and then Control": {
+   "view": [
+    289,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     0,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     9
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "BODY",
+   "told": [
+    [
+     "key",
+     "Space",
+     "true"
+    ],
+    [
+     "key",
+     "Control",
+     "false"
+    ]
+   ]
+  },
+  "Space and then Control, let go": {
+   "view": [
+    289,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     0,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     9
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "BODY",
+   "told": []
+  },
+  "a and then Space": {
+   "view": [
+    289,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     0,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     9
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "BODY",
+   "told": [
+    [
+     "key",
+     "a",
+     "false"
+    ],
+    [
+     "key",
+     "Space",
+     "false"
+    ]
+   ]
+  },
+  "a is let go": {
+   "view": [
+    289,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     0,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     9
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "BODY",
+   "told": []
+  },
+  "a, Space is let go": {
+   "view": [
+    289,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     0,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     9
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "BODY",
+   "told": []
+  },
+  "Space and then a": {
+   "view": [
+    299,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     0,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "BODY",
+   "told": [
+    [
+     "key",
+     "Space",
+     "true"
+    ],
+    [
+     "key",
+     "a",
+     "false"
+    ]
+   ]
+  },
+  "Space and then a, let go": {
+   "view": [
+    299,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     0,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "BODY",
+   "told": []
+  },
+  "blur lets go of it": {
+   "view": [
+    299,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     0,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "BODY",
+   "told": [
+    [
+     "key",
+     "Space",
+     "true"
+    ]
+   ]
+  },
+  "contextmenu lets go of it": {
+   "view": [
+    299,
+    285,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "one",
+     "nopan selectable draggable",
+     0,
+     0,
+     77,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "two",
+     "nopan selectable draggable",
+     220,
+     80,
+     97,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "three",
+     "nopan selectable draggable",
+     440,
+     0,
+     82,
+     50,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [
+    [
+     "one-two",
+     "own nopan inactive",
+     [
+      78.72,
+      21,
+      148.61,
+      21,
+      148.61,
+      101,
+      218.5,
+      101
+     ]
+    ],
+    [
+     "two-three",
+     "nopan inactive",
+     [
+      318.98,
+      101,
+      378.74,
+      101,
+      378.74,
+      21,
+      438.5,
+      21
+     ]
+    ]
+   ],
+   "dots": [
+    [
+     19
+    ],
+    [
+     5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "BODY",
+   "told": [
+    [
+     "key",
+     "Space",
+     "true"
+    ]
+   ]
+  },
+  "in input": {
+   "view": [
+    257.5,
+    263.5,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "fields",
+     "nopan selectable draggable",
+     0,
+     0,
+     485,
+     55,
+     "0",
+     "visible"
+    ],
+    [
+     "closed",
+     "nopan selectable draggable",
+     0,
+     120,
+     94,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "日本 א",
+     "nopan selectable draggable",
+     300,
+     120,
+     101,
+     53,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [],
+   "dots": [
+    [
+     17.5
+    ],
+    [
+     3.5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "INPUT",
+   "told": [
+    [
+     "measured",
+     "fields=55",
+     "closed=50",
+     "日本",
+     "א=53"
+    ],
+    [
+     "key",
+     "Space",
+     "false"
+    ]
+   ]
+  },
+  "in input, let go": {
+   "view": [
+    257.5,
+    263.5,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "fields",
+     "nopan selectable draggable",
+     0,
+     0,
+     485,
+     55,
+     "0",
+     "visible"
+    ],
+    [
+     "closed",
+     "nopan selectable draggable",
+     0,
+     120,
+     94,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "日本 א",
+     "nopan selectable draggable",
+     300,
+     120,
+     101,
+     53,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [],
+   "dots": [
+    [
+     17.5
+    ],
+    [
+     3.5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "INPUT",
+   "told": []
+  },
+  "in .inner": {
+   "view": [
+    267.5,
+    263.5,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "fields",
+     "nopan selectable draggable",
+     0,
+     0,
+     485,
+     55,
+     "0",
+     "visible"
+    ],
+    [
+     "closed",
+     "nopan selectable draggable",
+     0,
+     120,
+     94,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "日本 א",
+     "nopan selectable draggable",
+     300,
+     120,
+     101,
+     53,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [],
+   "dots": [
+    [
+     7.5
+    ],
+    [
+     3.5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "BUTTON",
+   "told": [
+    [
+     "key",
+     "Space",
+     "false"
+    ]
+   ]
+  },
+  "in .inner, let go": {
+   "view": [
+    267.5,
+    263.5,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "fields",
+     "nopan selected selectable draggable",
+     0,
+     0,
+     485,
+     55,
+     "1000",
+     "visible"
+    ],
+    [
+     "closed",
+     "nopan selectable draggable",
+     0,
+     120,
+     94,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "日本 א",
+     "nopan selectable draggable",
+     300,
+     120,
+     101,
+     53,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [],
+   "dots": [
+    [
+     7.5
+    ],
+    [
+     3.5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "BUTTON",
+   "told": [
+    [
+     "click",
+     "fields"
+    ]
+   ]
+  },
+  "in .nokey": {
+   "view": [
+    267.5,
+    263.5,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "fields",
+     "nopan selected selectable draggable",
+     0,
+     0,
+     485,
+     55,
+     "1000",
+     "visible"
+    ],
+    [
+     "closed",
+     "nopan selectable draggable",
+     0,
+     120,
+     94,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "日本 א",
+     "nopan selectable draggable",
+     300,
+     120,
+     101,
+     53,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [],
+   "dots": [
+    [
+     7.5
+    ],
+    [
+     3.5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "SPAN",
+   "told": [
+    [
+     "key",
+     "Space",
+     "false"
+    ]
+   ]
+  },
+  "in .nokey, let go": {
+   "view": [
+    267.5,
+    263.5,
+    1
+   ],
+   "pane": "draggable",
+   "cards": [
+    [
+     "fields",
+     "nopan selected selectable draggable",
+     0,
+     0,
+     485,
+     55,
+     "1000",
+     "visible"
+    ],
+    [
+     "closed",
+     "nopan selectable draggable",
+     0,
+     120,
+     94,
+     50,
+     "0",
+     "visible"
+    ],
+    [
+     "日本 א",
+     "nopan selectable draggable",
+     300,
+     120,
+     101,
+     53,
+     "0",
+     "visible"
+    ]
+   ],
+   "lines": [],
+   "dots": [
+    [
+     7.5
+    ],
+    [
+     3.5
+    ],
+    [
+     20
+    ],
+    [
+     20
+    ],
+    [
+     -10,
+     -10
+    ],
+    [
+     0.6
+    ]
+   ],
+   "link": null,
+   "drawing": [],
+   "ports": [],
+   "linking": null,
+   "ready": "true",
+   "said": "",
+   "focus": "SPAN",
+   "told": []
+  }
+ }
+}

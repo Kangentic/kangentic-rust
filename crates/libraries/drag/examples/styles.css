@@ -1,0 +1,15 @@
+html { min-height: 100%; }
+html, body { margin: 0; font: 14px/20px sans-serif; }
+#tell { position: fixed; right: 0; bottom: 30px; }
+#controls { position: fixed; right: 0; bottom: 0; }
+.frame { position: relative; box-sizing: border-box; width: 640px; margin: 30px; }
+.columns { display: flex; gap: 16px; align-items: flex-start; }
+.column { box-sizing: border-box; width: 180px; flex: none; }
+.head { height: 30px; background: Canvas; }
+.grip { width: 20px; height: 20px; }
+.list { box-sizing: border-box; padding: 8px; width: 180px; min-height: 60px; }
+.list.across { display: flex; gap: 8px; width: auto; }
+.list:not(.across) > .item + .item { margin-top: 8px; }
+.item, .copy { box-sizing: border-box; border: 1px solid gray; background: Canvas; user-select: none; }
+.item { flex: none; }
+.item button, .item input { display: block; box-sizing: border-box; width: 40px; height: 16px; padding: 0; }

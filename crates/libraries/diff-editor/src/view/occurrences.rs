@@ -123,15 +123,18 @@ fn word_in(stretch: &[u16], first: usize, column: usize, pattern: &JsRegex) -> O
     Some(at(found.start)..at(found.end))
 }
 
-/// The word at a place, by what the language there calls a word: `getWordAtPosition`.
+/// The word at a place, by what the language there calls a word: `getWordAtPosition`. For a place outside of the text
+/// it looks at the nearest one, and the word still has to reach the column that was asked for.
 #[must_use]
 pub fn word_at(text: &Text, coloring: &Coloring, place: Position) -> Option<Range> {
+    let asked = place.column - 1;
+    let place = text.valid(place);
     let line = text.line(place.line);
     let offset = place.column - 1;
     let find = |(stretch, language): (Span<usize>, LanguageId)| {
         let pattern = language.settings().word.as_ref().or(USUAL_WORD.as_ref())?;
         let word = word_in(&line[stretch.clone()], stretch.start, place.column, pattern)?;
-        (word.start <= offset && offset <= word.end).then_some(word)
+        (word.start <= asked && asked <= word.end).then_some(word)
     };
     let (own, before) = coloring.stretches_at(text, place.line, offset);
     let word = find(own).or_else(|| before.and_then(find))?;
@@ -144,7 +147,7 @@ fn content(text: &Text, range: Range) -> String {
     String::from_utf16_lossy(&line[range.start.column - 1..range.end.column - 1])
 }
 
-/// The word to mark for a selection, when it is within one: `_run`.
+/// The word to mark for a selection, when it is within one: `_run`. The selection can be of a text that is gone.
 #[must_use]
 pub fn word_to_mark(text: &Text, coloring: &Coloring, selection: Selection) -> Option<Range> {
     let Range { start, end } = selection.range();
@@ -152,7 +155,7 @@ pub fn word_to_mark(text: &Text, coloring: &Coloring, selection: Selection) -> O
         return None;
     }
     let word = word_at(text, coloring, start)?;
-    (word.start <= start && end <= word.end).then_some(word)
+    (word.start.column <= start.column && end.column <= word.end.column).then_some(word)
 }
 
 /// Every place a word stands.
@@ -188,12 +191,11 @@ pub(super) fn are_same_texts(text: &Text, selections: &[Selection], in_case: boo
         let read = text.between(selection.range(), "\n");
         if in_case { read } else { read.to_lowercase() }
     };
-    let Some((first, others)) = selections.split_first() else {
-        return true;
-    };
-    let first = read(first);
-    let mut others = others.iter();
-    others.all(|other| !other.range().is_empty() && read(other) == first)
+    selections.split_first().is_none_or(|(first, others)| {
+        let first = read(first);
+        let mut others = others.iter();
+        others.all(|other| !other.range().is_empty() && read(other) == first)
+    })
 }
 
 /// Every place a text stands but the selections: `_setState`.

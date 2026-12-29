@@ -45,6 +45,24 @@ pub enum PointerKind {
     Pen,
 }
 
+impl PointerKind {
+    /// `name` is an event's `pointerType`. One that a browser does not know is empty, and counts as a pen.
+    #[must_use]
+    pub fn named(name: &str) -> Self {
+        match name {
+            "mouse" => Self::Mouse,
+            "touch" => Self::Touch,
+            _ => Self::Pen,
+        }
+    }
+}
+
+/// Whether `platform`, the browser's `navigator.platform`, is a Mac's.
+#[must_use]
+pub fn is_mac_platform(platform: &str) -> bool {
+    platform.contains("Mac")
+}
+
 /// `buttons` is the event's: 1 for the left, 2 for the right, 4 for the middle.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Pointer {
@@ -555,7 +573,7 @@ impl Controls {
         delta: f64,
         asleep: impl FnOnce(&mut Self, &mut Camera),
     ) -> bool {
-        let still_to_go = self.glide(delta);
+        let is_there = self.glide(delta);
         self.follow_cursor(camera);
         if camera.zoom != self.now.zoom {
             camera.zoom = self.now.zoom;
@@ -569,9 +587,7 @@ impl Controls {
         if updated && !self.updated_last_time {
             self.has_rested = false;
         } else if updated {
-            if still_to_go < REST_THRESHOLD {
-                self.has_rested = true;
-            }
+            self.has_rested |= is_there;
         } else if self.updated_last_time {
             asleep(self, camera);
         }
@@ -581,8 +597,8 @@ impl Controls {
         updated
     }
 
-    /// Takes each part a step toward its end, and gives the farthest that one had to go.
-    fn glide(&mut self, delta: f64) -> f64 {
+    /// Takes each part a step toward its end, and says whether all of them were as good as there before.
+    fn glide(&mut self, delta: f64) -> bool {
         let theta = self.end.around.theta - self.now.around.theta;
         let phi = self.end.around.phi - self.now.around.phi;
         let radius = self.end.around.radius - self.now.around.radius;
@@ -646,8 +662,7 @@ impl Controls {
             theta, phi, radius, target.x, target.y, target.z, offset.x, offset.y, offset.z, zoom,
         ]
         .into_iter()
-        .map(f64::abs)
-        .fold(0.0, f64::max)
+        .all(|left| left.abs() < REST_THRESHOLD)
     }
 
     /// Moves the target so that an approach goes to where the pointer was.
@@ -723,7 +738,8 @@ fn step(now: &mut f64, end: f64, velocity: &mut f64, time: f64, delta: f64) -> b
     let change = *now - end;
     let moved = (*velocity + rate * change) * delta;
     *velocity = (*velocity - rate * moved) * kept;
-    let next = end + (change + moved) * kept;
+    // Not `end` itself: the last digit decides below whether it is past the end.
+    let next = (*now - change) + (change + moved) * kept;
     // Never past the end.
     if (end - *now > 0.0) == (next > end) {
         *velocity = 0.0;
@@ -751,13 +767,9 @@ fn step_vector(
     let change = *now - end;
     let moved = (*velocity + change * rate) * delta;
     *velocity = (*velocity - moved * rate) * kept;
-    let next = end + (change + moved) * kept;
-    if left.dot(next - end) > 0.0 {
-        *velocity = Vector3::ZERO;
-        *now = end;
-    } else {
-        *now = next;
-    }
+    // It can go past the end and come back. The library means to stop it there, as `step` does, but it looks at the
+    // place it has just written and not at the one before.
+    *now = (*now - change) + (change + moved) * kept;
     true
 }
 

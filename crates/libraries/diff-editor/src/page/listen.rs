@@ -28,12 +28,22 @@ pub(super) struct Listener {
 }
 
 impl Listener {
+    /// The same as [`Listener::on`], for a caller that hands errors on.
     pub(super) fn new<E: JsCast>(
         target: &EventTarget,
         name: &'static str,
         order: Order,
         run: impl FnMut(&E) + 'static,
     ) -> Result<Self, Error> {
+        Ok(Self::on(target, name, order, run))
+    }
+
+    pub(super) fn on<E: JsCast>(
+        target: &EventTarget,
+        name: &'static str,
+        order: Order,
+        run: impl FnMut(&E) + 'static,
+    ) -> Self {
         let run = RefCell::new(run);
         let run = Closure::<dyn Fn(web_sys::Event)>::new(move |event: web_sys::Event| {
             // Where a listener moves the focus, the browser tells it of that before it is done. It knows already.
@@ -47,17 +57,18 @@ impl Listener {
         if order == Order::Holding {
             options.set_passive(false);
         }
-        target.add_event_listener_with_callback_and_add_event_listener_options(
+        // It only fails for what is no function.
+        let _ = target.add_event_listener_with_callback_and_add_event_listener_options(
             name,
             run.as_ref().unchecked_ref(),
             &options,
-        )?;
-        Ok(Self {
+        );
+        Self {
             target: target.clone(),
             name,
             is_first: order == Order::First,
             run,
-        })
+        }
     }
 }
 

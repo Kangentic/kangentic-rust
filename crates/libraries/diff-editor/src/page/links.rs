@@ -7,13 +7,13 @@ use web_sys::{KeyboardEvent, MouseEvent};
 
 use super::Error;
 use super::diff::{BOTH, Event, Side, State, act, at};
-use super::font::Platform;
 use super::marks::marks;
 use super::mouse::target_of;
 use super::target::Target;
 use super::timer::Timer;
 use crate::ranges::{Position, Range};
 use crate::view::cursor::Selection;
+use crate::view::font::Platform;
 use crate::view::links::{Leads, Link, leads, links};
 use crate::view::overlays::Look;
 use crate::view::pane::Owner;
@@ -55,11 +55,7 @@ impl State {
     fn show_links(&mut self) -> Result<(), Error> {
         for side in BOTH {
             let pane = self.pane(side);
-            let found = if pane.text().is_past_links() {
-                Vec::new()
-            } else {
-                links(pane.text(), pane.coloring().language().name(), ADDRESS)
-            };
+            let found = links(pane.text(), pane.coloring().language().name(), ADDRESS);
             let linking = &mut self.linking[at(side)];
             (linking.links, linking.active) = (found, None);
             self.mark_links(side);
@@ -175,6 +171,8 @@ impl State {
                 let view = self.side(side);
                 let place = view.pane.text().valid(place);
                 view.pane.select(Selection::at(place));
+                self.follow_cursors()?;
+                let view = self.side(side);
                 let row = view.pane.cursor_in_rows();
                 view.reveal(Range::new(row, row), Reveal::Center, Room::Usual, true);
                 self.wants_frame = true;

@@ -148,6 +148,16 @@ async function readWords(text: string, language: string, lines: number[]) {
   return { words, marked };
 }
 
+/** Where the word of an older text stands in this one. The place it had can lie outside. */
+async function readWordsBeyond(text: string, places: [number, number][]) {
+  const model = modelOf(text);
+  const provider = new TextualDocumentHighlightProvider();
+  return Promise.all(places.map(async ([lineNumber, column]) => {
+    const found = await provider.provideDocumentHighlights(model, { lineNumber, column });
+    return found.map((highlight: { range: PlainRange }) => numbersOf(highlight.range));
+  }));
+}
+
 type Numbers = [number, number, number, number];
 
 /** The two brackets in a box for each group of cursors, and whether the ruler has them too. */
@@ -198,7 +208,7 @@ function markSame(text: string, matchCase: boolean, wholeWord: boolean, selectio
 
 export const CODE = 'import { first, second as other } from "./some-module";\n\n/** What it does. */\nexport function call(value: string[]) {\n\tif (value.length > 0 && other(value[0])) {\n\t\treturn `a ${first(\'b c\')} d` + "" + \'x\';\n\t}\n  // (a comment)  with -> signs\n\treturn { a: [1, 2], b: "c)" };\n}\n';
 export const SIGNS = 'e\u0301te\u0301 a\u200db \u{1F468}\u200d\u{1F469}\u200d\u{1F467} x\n\t\u{1F1E6}\u{1F1F9}\u{1F1E9}\u{1F1EA}\u{1F1EB} flags\n\ud55c\uad6d\uc5b4 \u1112\u1161\u11ab\u1100\u1161 \u65e5\u672c\u8a9e word\n  \u2764\ufe0f \u{1F44D}\u{1F3FD} \u0e01\u0e33 \u0915\u094d\u0937\u093f end\n\u0600a \u200b \u0301x alone\n\n\t\t\n  a\tb\tc';
-const moved = Array.from({ length: 90 }, (_, index) => {
+const moved = Array.from({ length: 140 }, (_, index) => {
   const next = counter(index + 700);
   const kind = index % 3;
   const text = [code(index + 700, 12).join('\n'), CODE, SIGNS][kind];
@@ -220,7 +230,7 @@ const moved = Array.from({ length: 90 }, (_, index) => {
     if (which === 18) return ['select', ...place(), ...place()];
     return next(2) === 0 ? ['bracket'] : ['hide', next(3) === 0 ? [] : [[2, 4], ...(next(2) ? [[6, 8]] : [])] as [number, number][]];
   });
-  return [text, kind === 1 ? 'typescript' : 'plaintext', [null, 20, 34][Math.floor(index / 3) % 3], index % 4 === 1 ? [1, 5, 7] : [], steps] as const;
+  return [text, kind === 1 ? 'typescript' : 'plaintext', index < 90 ? [null, 20, 34][Math.floor(index / 3) % 3] : [8, 10, 12][index % 3], index % 4 === 1 || index >= 90 ? [1, 5, 7] : [], steps] as const;
 });
 
 // Every place of a text, pressed twice.
@@ -232,6 +242,7 @@ const copies = [
   ...(['vs', 'vs-dark'] as const).map((theme) => [CODE, 'typescript', theme, 'ui-monospace, SFMono-Regular, "Courier New", monospace', [[1, 1, 11, 1], [4, 1, 4, 1], [5, 3, 6, 12], [6, 25, 6, 20], [2, 1, 2, 1], [8, 1, 9, 1]]] as const),
   ['a\tb  c   d\r\n\t\t& <x>\u0085\r\n\t \u65e5\tz \u2028', 'markdown', 'vs-dark', 'Some Font', [[1, 1, 3, 9], [1, 3, 2, 4], [2, 2, 2, 5], [3, 4, 1, 2]]] as const,
   ['**a** *b*\nc\r', 'markdown', 'vs', 'Plain', [[1, 1, 2, 2], [2, 1, 2, 1]]] as const,
+  ['a\u0000b \u0000', 'markdown', 'vs', 'Plain', [[1, 1, 1, 6]]] as const,
   ['a\rb', 'plaintext', 'vs', 'a/b', [[1, 1, 2, 2]]] as const, ['# a', 'markdown', 'vs', 'a/b', [[1, 1, 1, 4]]] as const,
 ].map(([text, language, theme, family, selections]) => [text, language, theme, family, selections as [number, number, number, number][]] as const);
 
@@ -257,12 +268,22 @@ const groups: Numbers[][] = [[...NESTED_PLACES].reverse(), [[2, 4, 2, 4], [1, 1,
 const speeds = [true, false].flatMap((isUpright) => [[18, 540], [18, 60], [14, 900]].flatMap(([unit, view]) => [0, 10, 1.5 * unit, 1.5 * unit + 1, 3 * unit, 3 * unit + 1, 400].map((distance) => [isUpright, unit, view, distance] as const)));
 const REPEATS = Array.from({ length: 700 }, () => 'ab ab').join('\n');
 
+// Words from right to left between quotes, which a second press leaves alone.
+pressed.push(['x = "\u05d0\u05d1"', 'typescript', null, [], [5, 6, 7, 8, 9].flatMap((column): Step[] => [['press', 1, column, 1, false, false], ['press', 1, column, 2, false, false]])]);
+
+// Signs of two units, and characters that nothing is drawn for beside those that hold on to the next one.
+pressed.push(['\u{1F680}\u{1F680} \u{1F1E9}\u0007\u0600\u0007x\u0600\u{1F680}', 'plaintext', null, [], (['right', 'left'] as const).flatMap((key) => Array.from({ length: 12 }, (): Step => ['key', key, false]))]);
+// They are as wide as two columns on the way up and down.
+pressed.push(['\u{1F680}\u{1F680} \u{1F6F0}abc\nabcdefghijkl\n\u{1F680}abcdefgh', 'plaintext', null, [], Array.from({ length: 9 }, (_, index): Step[] => [['press', 1 + (index % 2) * 2, index + 1, 1, false, false], ['key', index % 2 === 0 ? 'down' : 'up', false], ['key', 'down', false], ['key', 'up', false]]).flat()]);
+
 export default {
   'words': { call: readWords, inputs: words },
+  'words-beyond': { call: readWordsBeyond, inputs: ['', 'one', 'one two\nthree one', 'one\n', 'a \u{1F468}b one\n  one'].map((text) => [text, [1, 2, 3, 9].flatMap((line) => Array.from({ length: 14 }, (_, index) => [line, index + 1] as [number, number]))] as const) },
   'framed-brackets': { call: frameBrackets, inputs: [CODE, NESTED].map((text) => [text, 'typescript', [...everyPlace(text), [1, 1, 1, 4], [1, 3, 1, 2]]] as [string, string, [number, number, number, number][]]) },
   'framed-for-several': { call: frameForSeveral, inputs: [[NESTED, 'typescript', groups.slice(0, 2)], [CODE, 'typescript', groups.slice(2)]] as [string, string, Numbers[][]][] },
   'drag-speeds': { call: dragSpeed, inputs: speeds },
   'same-texts': { call: markSame, inputs: [...same, [REPEATS, false, false, [[1, 1, 1, 3], [600, 4, 600, 6]]] as const, [`${'x'.repeat(201)} ${'x'.repeat(201)}`, false, false, [[1, 1, 1, 201], [1, 1, 1, 202]]] as const] },
   'moved-cursor': { call: moveCursor, inputs: [...moved, ...pressed] },
   'copied': { call: copySelection, inputs: copies },
+  'copied-on-a-mac': { call: copySelection, inputs: copies.slice(0, 1), platform: 'darwin' as const },
 };

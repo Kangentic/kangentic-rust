@@ -1,0 +1,16 @@
+{
+  "sources": [],
+  "cases": [
+    {"input":["Consolas, 'Courier New', monospace"],"output":"Consolas, 'Courier New', monospace, 'Droid Sans Mono', monospace"},
+    {"input":["Menlo, Monaco, 'Courier New', monospace"],"output":"Menlo, Monaco, 'Courier New', monospace, 'Droid Sans Mono', monospace"},
+    {"input":["'Droid Sans Mono', monospace"],"output":"'Droid Sans Mono', monospace"},
+    {"input":["monospace"],"output":"monospace, 'Droid Sans Mono', monospace"},
+    {"input":["JetBrains Mono"],"output":"\"JetBrains Mono\", 'Droid Sans Mono', monospace"},
+    {"input":["A+B"],"output":"\"A+B\", 'Droid Sans Mono', monospace"},
+    {"input":["\"Cascadia Mono\", Consolas"],"output":"\"Cascadia Mono\", Consolas, 'Droid Sans Mono', monospace"},
+    {"input":["'One Name'"],"output":"'One Name', 'Droid Sans Mono', monospace"},
+    {"input":["one, two"],"output":"one, two, 'Droid Sans Mono', monospace"},
+    {"input":["0xProto"],"output":"0xProto, 'Droid Sans Mono', monospace"},
+    {"input":[""],"output":", 'Droid Sans Mono', monospace"}
+  ]
+}

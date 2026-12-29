@@ -36,6 +36,17 @@ const KINDS: [DecorationKind; 4] = [
     DecorationKind::AffectingLetterSpacing,
 ];
 
+fn space_signs(case: &Case) -> Option<SpaceSigns> {
+    let signs: Vec<Value> = case.argument::<Option<_>>(8)?;
+    let is_true = |index: usize| signs.get(index).and_then(Value::as_bool).unwrap_or(true);
+    Some(SpaceSigns {
+        dot: signs[0].as_u64().and_then(|dot| dot.try_into().ok())?,
+        half_arrow: is_true(1),
+        each_by_itself: is_true(2),
+        space_width: (!is_true(3)).then_some(7.0),
+    })
+}
+
 fn draw(case: &Case) -> DrawnLine {
     let decorations: Vec<(usize, usize, String, usize)> = case.argument(2);
     let decorations = decorations
@@ -56,13 +67,7 @@ fn draw(case: &Case) -> DrawnLine {
         longest: case.argument(6),
         shows_control_characters: case.argument(7),
         keeps_words: case.argument::<Option<bool>>(9).unwrap_or(false),
-        space_signs: case.argument::<Option<(u16, bool, bool)>>(8).map(
-            |(dot, half_arrow, each_by_itself)| SpaceSigns {
-                dot,
-                half_arrow,
-                each_by_itself,
-            },
-        ),
+        space_signs: space_signs(case),
     })
 }
 

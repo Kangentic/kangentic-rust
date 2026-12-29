@@ -85,6 +85,15 @@ impl Viewport {
     }
 
     #[must_use]
+    pub fn moved_by(self, movement: Point) -> Self {
+        Self {
+            x: self.x + movement.x,
+            y: self.y + movement.y,
+            zoom: self.zoom,
+        }
+    }
+
+    #[must_use]
     pub fn css_transform(self) -> String {
         let [x, y, zoom] = [self.x, self.y, self.zoom].map(Number::new);
         format!("translate({x}px, {y}px) scale({zoom})")
@@ -210,6 +219,26 @@ impl Wheel {
             y: viewport.y + viewport.zoom * shift(delta_y),
             zoom: viewport.zoom,
         }
+    }
+
+    /// What it does to a canvas under `pointer`: it zooms with Ctrl or the key for it, and else moves it. A pinch on a
+    /// touchpad says Ctrl with no key. `None` when the key is held and the zoom is at its end.
+    #[must_use]
+    pub fn turned(
+        &self,
+        viewport: Viewport,
+        pointer: Point,
+        is_zoom_key_held: bool,
+        is_mac: bool,
+    ) -> Option<Viewport> {
+        if !self.ctrl_key && !is_zoom_key_held {
+            return Some(self.panned(viewport, is_mac));
+        }
+        let zoom = self.zoomed(viewport.zoom, is_mac);
+        #[expect(clippy::float_cmp, reason = "the library compares them like this")]
+        let is_same = zoom == viewport.zoom;
+        (!is_zoom_key_held || !is_same)
+            .then(|| Viewport::holding(zoom, pointer, viewport.to_canvas(pointer)))
     }
 }
 

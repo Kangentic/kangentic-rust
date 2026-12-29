@@ -236,13 +236,12 @@ fn scan_word(
     };
     let mut equal_length = shared(&word, mapping);
     while let Some(next) = equal.front().copied() {
-        if !next.first.intersects(&word.first) && !next.second.intersects(&word.second) {
-            break;
-        }
-        let (Some(first_word), Some(second_word)) = (
-            first.word_at(next.first.start),
-            second.word_at(next.second.start),
-        ) else {
+        let meets = next.first.intersects(&word.first) || next.second.intersects(&word.second);
+        // It starts with the same character in both texts, so it starts in a word in both or in none.
+        let words = first
+            .word_at(next.first.start)
+            .zip(second.word_at(next.second.start));
+        let Some((first_word, second_word)) = words.filter(|_| meets) else {
             break;
         };
         let other = SequenceDiff::new(first_word, second_word);

@@ -182,6 +182,7 @@ kangentic-mobile-bridge-relay = { path = "crates/main/mobile-bridge/relay" }
 kangentic-monitor = { path = "crates/main/monitor" }
 kangentic-notifications = { path = "crates/main/notifications" }
 kangentic-page = { path = "crates/libraries/page" }
+kangentic-page-counters = { path = "crates/port-tools/page-counters" }
 kangentic-page-patch = { path = "crates/port-tools/page-patch" }
 kangentic-pixelmatch = { path = "crates/libraries/pixelmatch" }
 kangentic-pop-out = { path = "crates/main/pop-out" }

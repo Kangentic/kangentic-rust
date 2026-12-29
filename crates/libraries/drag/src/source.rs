@@ -28,6 +28,15 @@ impl Source {
         self.now
     }
 
+    pub fn first(&self) -> Rect {
+        self.first
+    }
+
+    /// How far `rect` is from where the item was picked up.
+    pub fn shift_to(&self, rect: Rect) -> Point {
+        Point::new(rect.left - self.first.left, rect.top - self.first.top)
+    }
+
     /// The first reading after the screen is drawn for the drag. Moves count from there.
     pub fn drawn(&mut self, rect: Rect) {
         self.first = rect;
@@ -46,10 +55,7 @@ impl Source {
 
     /// How far the page has moved it since the first reading.
     pub fn shift(&self) -> Point {
-        Point::new(
-            self.now.left - self.first.left,
-            self.now.top - self.first.top,
-        )
+        self.shift_to(self.now)
     }
 
     /// What its lists scrolled since the last reading that was news. The original counts from the first scroll

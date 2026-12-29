@@ -344,24 +344,19 @@ fn lay_out(room: f64, size: f64, after: f64, before: f64) -> (f64, bool) {
 #[derive(Clone, Copy)]
 enum Rounding {
     Nearest,
-    NearestEnd,
+    /// Of the end, which is here.
+    NearestEnd(f64),
     Start,
-    End,
 }
 
 /// `getDevicePixelAlignmentOffset`
-fn pixel_offset(position: f64, ratio: f64, rounding: Rounding, size: f64, end: Option<f64>) -> f64 {
+fn pixel_offset(position: f64, ratio: f64, rounding: Rounding, size: f64) -> f64 {
     let tolerance = ratio.max(1.0) * NEAR_PIXEL;
     let device = position * ratio;
-    let nearest = round(device);
     let target = match rounding {
-        Rounding::NearestEnd if end.is_none() && (nearest - device).abs() <= tolerance => {
-            return 0.0;
-        }
-        Rounding::NearestEnd => round(end.unwrap_or(position + size) * ratio) - round(size * ratio),
+        Rounding::NearestEnd(end) => round(end * ratio) - round(size * ratio),
         Rounding::Start => (device + tolerance).floor(),
-        Rounding::End => (device - tolerance).ceil(),
-        Rounding::Nearest => nearest,
+        Rounding::Nearest => round(device),
     };
     if (target - device).abs() <= tolerance {
         0.0
@@ -378,25 +373,23 @@ fn on_pixels(start: f64, (size, drawn): (f64, f64), anchor: Anchor, room: f64, r
     let is_beside = is_before || start + NEAR >= anchor_end;
     let ends_with_anchor =
         (start + size - anchor_end).abs() <= NEAR && (start - anchor.start).abs() > NEAR;
-    let first = if is_before || (!is_beside && ends_with_anchor) {
-        Rounding::NearestEnd
+    // A menu before its anchor ends where that starts, because it is put there.
+    let first = if is_before {
+        Rounding::NearestEnd(anchor.start)
+    } else if !is_beside && ends_with_anchor {
+        Rounding::NearestEnd(anchor_end)
     } else {
         Rounding::Nearest
     };
-    let edge = if is_before { anchor.start } else { anchor_end };
-    let end = ((start + size - edge).abs() <= NEAR).then_some(edge);
-    let more = if is_beside {
-        &[][..]
-    } else {
-        &[Rounding::Start, Rounding::End][..]
-    };
+    // The original then tries the pixel after it, which is never needed: the one before is always in the window.
+    let more = (!is_beside).then_some(Rounding::Start);
     let fits = |offset: &f64| {
         (*offset >= 0.0 || start + offset >= -0.001)
             && (*offset <= 0.0 || start + drawn + offset <= room + 0.001)
     };
-    let mut offsets = std::iter::once(&first)
+    let mut offsets = std::iter::once(first)
         .chain(more)
-        .map(|rounding| pixel_offset(start, ratio, *rounding, drawn, end));
+        .map(|rounding| pixel_offset(start, ratio, rounding, drawn));
     start + offsets.find(fits).unwrap_or(0.0)
 }
 

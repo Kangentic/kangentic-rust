@@ -5,6 +5,7 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
+autotests = false
 description = "Dragging by mouse and by keyboard, with sorting and scrolling"
 
 # No original does this. It stands in for `@dnd-kit`.
@@ -25,5 +26,15 @@ wasm-bindgen.workspace = true
 web-sys.workspace = true
 
 [dev-dependencies]
+dioxus-ssr.workspace = true
+kangentic-page-counters.workspace = true
 kangentic-port-fixtures.workspace = true
 serde_json.workspace = true
+
+# It does not build for a page.
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+proptest.workspace = true
+
+[[test]]
+name = "all"
+path = "tests/main.rs"

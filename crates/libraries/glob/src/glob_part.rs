@@ -251,10 +251,8 @@ impl Tree {
 
     /// Whether the group took over what its choice holds.
     fn flatten_choice(&mut self, node: usize, index: usize, choice: usize) -> bool {
-        let Some(kind) = self.nodes[node].kind else {
-            return false;
-        };
-        let Some((inner, inner_kind)) = self.only_group_of(choice) else {
+        let held = self.nodes[node].kind.zip(self.only_group_of(choice));
+        let Some((kind, (inner, inner_kind))) = held else {
             return false;
         };
         let takes_all = self.nodes[node].pieces.len() == 1;
@@ -344,16 +342,10 @@ impl Tree {
         self.is_end(parent) && (self.nodes[node].kind.is_none() || is_last)
     }
 
-    /// `toString()`
+    /// `toString()`, for a group that makes an empty source. So there is no text in it, only empty groups.
     fn text_of(&self, node: usize) -> String {
-        let pieces: Vec<String> = self.nodes[node]
-            .pieces
-            .iter()
-            .map(|piece| match piece {
-                Piece::Text(text) => text.clone(),
-                Piece::Group(group) => self.text_of(*group),
-            })
-            .collect();
+        let groups = self.groups_of(node).into_iter();
+        let pieces: Vec<String> = groups.map(|group| self.text_of(group)).collect();
         match self.nodes[node].kind {
             Some(kind) => format!("{kind}({})", pieces.join("|")),
             None => pieces.concat(),
@@ -387,7 +379,6 @@ impl Tree {
         let written = &self.nodes[node];
         let is_open = |at: usize| matches!(source.as_bytes().get(at), Some(b'[' | b'.'));
         let start = match written.pieces.as_slice() {
-            [Piece::Text(text)] if text == "." || text == ".." => "",
             [Piece::Text(_), ..] if is_start => {
                 if (allows_dot && is_open(0))
                     || (source.starts_with(r"\.") && is_open(2))

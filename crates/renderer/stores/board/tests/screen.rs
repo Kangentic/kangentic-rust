@@ -263,14 +263,8 @@ fn effects_end_before_any_starts_and_can_wait_for_the_children() {
     NAME.set("b".to_owned());
     dom.mark_dirty(ScopeId::APP);
     settle(&mut dom);
-    let ends = ["end last a", "end first a", "end second a"];
-    let starts = [
-        "start first b",
-        "start second b",
-        "end a",
-        "start b",
-        "start last b",
-    ];
+    let ends = ["end first a", "end second a", "end a", "end last a"];
+    let starts = ["start first b", "start second b", "start b", "start last b"];
     assert_eq!(heard(), [&ends[..], &starts[..]].concat());
 }
 

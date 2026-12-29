@@ -2,7 +2,8 @@
 //! does meanwhile. Parts of `quickAccess.js`, `editorNavigationQuickAccess.js`, `gotoLineQuickAccess.js`,
 //! `helpQuickAccess.js`, `quickInput.js` and `quickInputList.js`. Monaco translates none of its texts here.
 //!
-//! Left out: the list of all commands, which is empty here, and the names in a file, which come from the language workers.
+//! Left out: the list of all commands, so `>` finds nothing here where Monaco lists them, and the names in a file,
+//! which come from the language workers.
 
 use std::fmt::Write as _;
 
@@ -280,13 +281,10 @@ impl QuickBox {
                 value = format!("{prefix}{rest}");
             }
         }
-        let is_same = was_open && self.value == value;
         let old = self.is_open.then(|| self.clone());
         self.begin(topic, value);
-        if !is_same {
-            let end = units(&self.value);
-            self.selection = Some((if keeps_typed { end } else { prefix.len() }, end));
-        }
+        let end = units(&self.value);
+        self.selection = Some((if keeps_typed { end } else { prefix.len() }, end));
         self.update(text);
         self.end(old, true);
     }
@@ -378,7 +376,8 @@ impl QuickBox {
         match self.topic {
             Topic::Line | Topic::Offset => self.look_for_place(text),
             Topic::Name => self.items = vec![labeled(NO_NAMES)],
-            Topic::Command => self.items = Vec::new(),
+            // One to choose from a list brings its list by itself, and does not come here.
+            Topic::Command | Topic::Choice => self.items = Vec::new(),
             Topic::Help => {
                 let all = HELP.into_iter();
                 self.items = all
@@ -391,7 +390,6 @@ impl QuickBox {
                     })
                     .collect();
             }
-            Topic::Choice => {}
         }
         self.chosen = None;
         self.filter();
@@ -457,11 +455,6 @@ impl QuickBox {
     pub fn set_room(&mut self, room: i64) {
         self.room = room;
         self.scroll_to(self.top);
-    }
-
-    #[must_use]
-    pub fn room(&self) -> i64 {
-        self.room
     }
 
     #[must_use]
@@ -582,9 +575,7 @@ impl QuickBox {
 
     fn choose(&mut self, item: usize, stays: bool, text: &Text) {
         (self.has_chosen, self.chosen) = (true, Some(item));
-        let Some(Item { goes_to, opens, .. }) = self.items.get(item) else {
-            return;
-        };
+        let Item { goes_to, opens, .. } = &self.items[item];
         let (goes_to, opens) = (*goes_to, *opens);
         match self.topic {
             Topic::Line | Topic::Offset => {
@@ -782,12 +773,8 @@ impl QuickBox {
     }
 
     fn write_row(&self, markup: &mut String, index: usize, system: System) {
-        let (Some(row), count) = (self.rows.get(index), self.rows.len()) else {
-            return;
-        };
-        let Some(item) = self.items.get(row.item) else {
-            return;
-        };
+        let (row, count) = (&self.rows[index], self.rows.len());
+        let item = &self.items[row.item];
         let told = item.told.as_ref().unwrap_or(&item.label);
         let told = told.replace('&', "&amp;").replace('"', "&quot;");
         let focused = if self.focused == Some(index) {

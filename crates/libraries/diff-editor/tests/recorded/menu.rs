@@ -200,6 +200,7 @@ fn copies_from_deleted_lines_what_monaco_copies() {
                 dot: 0xB7,
                 half_arrow: true,
                 each_by_itself: false,
+                space_width: None,
             }),
         });
         let places: [(usize, Option<usize>, usize); 2] = case.argument(3);

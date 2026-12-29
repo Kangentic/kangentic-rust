@@ -25,6 +25,7 @@ wasm-bindgen-futures.workspace = true
 web-sys.workspace = true
 
 [dev-dependencies]
+kangentic-page-counters.workspace = true
 kangentic-port-fixtures.workspace = true
 
 # It does not build for the page, which the example page does.

@@ -1,28 +1,14 @@
 import type { Root } from 'hast';
 import { html } from 'property-information';
-import remarkGfm from 'remark-gfm';
-import remarkParse from 'remark-parse';
-import remarkRehype from 'remark-rehype';
 import { unified } from 'unified';
 import { isMarkdownAlertKind, MARKDOWN_ALERT_KINDS } from '../../../../../src/renderer/utils/markdown-alert-kinds';
 import { DOCUMENT_REHYPE_PLUGINS } from '../../../../../src/renderer/utils/markdown-document-pipeline';
+import { markdownNodes, plain } from './markdown-nodes';
 import { droppedFromSlugs, propertyTable } from './markdown-tables';
 import { randomTexts, type Random } from './random';
 
-/** The nodes without positions and `quirksMode`, which the port leaves out. */
-function plain(node: unknown): unknown {
-  if (Array.isArray(node)) return node.map(plain);
-  const { position: _position, data: _data, ...rest } = node as Record<string, unknown>;
-  if (Array.isArray(rest.children)) rest.children = rest.children.map(plain);
-  return rest;
-}
-
 /** What react-markdown hands the rehype plugins for a document. */
-function toNodes(markdown: string): unknown {
-  const processor = unified().use(remarkParse).use(remarkGfm)
-    .use(remarkRehype, { clobberPrefix: '', allowDangerousHtml: true });
-  return plain((processor.runSync(processor.parse(markdown)) as Root).children);
-}
+const toNodes = (markdown: string) => markdownNodes(markdown, true);
 
 function documentNodes(children: Root['children']): unknown {
   const tree = unified().use(DOCUMENT_REHYPE_PLUGINS).runSync({ type: 'root', children } as never) as unknown as Root;
@@ -75,13 +61,33 @@ const written = [
   '<a href="1">a<a href="2">b</a>', '<ruby>a<rt>b<rp>c</ruby>', '<button><button>x</button>', '<h1>a<h2>b</h1>', '<li>a<li>b',
   '<form><form><input></form>', '<b><p>x</b>y</p>', '<nobr>a<nobr>b', '<a><table><a>x</table>', '<frameset><frame></frameset>', '', '\n',
   '<div><p.note#top class="wide">x</p.note></div>', '<div>\n<template.x><b>hi</b></template.x>\n</div>', '<div><template#x>a</template#x></div>',
+  // A break and an empty line where only a part of the text is markup.
+  'a <math><mi>x  \ny</mi><annotation-xml encoding="text/html">x  \ny</annotation-xml><mo>  \nz</mo></math>', '```\n\nx\n```', 'x <title></b></i></p> y </title> z', 'x <title></font></i></p> y </title> z', 'x <title></b></h1></p> y </title> z', 'x <title></div></b></p> y </title> z',
+  '<table><tr><td><select><option>a</th>b</td><td>c</table>', '<table><tr><td><select><option>a</table>b', '<select><option>a</td>b</select>',
+  // Parts of a table that end each other, in a table and in none.
+  '<tr></thead>a', '<tr></tbody>a', '<thead></table>a', '<tbody></table>a', '<table><tr></thead>a<td>b</table>', '<table><tr><td>a</thead>b<td>c</table>', '<table><thead><tr><td>a<caption>b</table>', '<svg><a xmlns="x" xml:lang="y">a</a></svg>', '<table><thead><tr></tfoot>a</thead><tr><td>b</table>', '<thead><tr><td>a<tbody>b</td>c</tbody>d',
+  '<thead><caption>a</caption>b', '<thead><col>a<tr>b</tr>', '<table><thead><caption>a</caption><tr><td>b</table>', '<thead><tr><tfoot>a</tfoot>b', '<tr>a<thead>b',
+  '<div><p..a>two dots</p..a><p.#a>both</p.#a><.a>none</.a><p.>one</p.></div>', '> <!-- c --> [!NOTE]\n> x', '<blockquote>\n<!-- c -->\n<p>[!NOTE]\nx</p></blockquote>',
+  '<svg><path stroke-dasharray="1, 2 3"/></svg>', '<p datafoo-bar="1" dataFoo="2" data-1a="3" data-a-1-b="4" data-="5" data-é="6">x</p>',
   '<div><svg><template.x><desc>hi</desc></template.x></svg></div>', '<pre><!doctype html>\nx</pre>', '<ol start="0x200000000000011"><li>a</ol>',
+  // What MathML and SVG take as HTML again. Only there is `<![CDATA[` a comment.
+  '<math><annotation-xml encoding="text/html"><![CDATA[a]]></annotation-xml></math>b', '<math><annotation-xml encoding="Application/XHTML+xml"><![CDATA[a]]></annotation-xml></math>b', '<math><annotation-xml encoding="text/plain"><![CDATA[a]]></annotation-xml></math>b',
+  '<math><annotation-xml name="text/html"><![CDATA[a]]></annotation-xml></math>b', '<math><semantics encoding="text/html"><![CDATA[a]]></semantics></math>b', '<svg><annotation-xml encoding="text/html"><![CDATA[a]]></annotation-xml></svg>b', '<svg><textarea>\na</textarea></svg>b',
+  // Names that are nearly those of data.
+  '<section abcd-footnotes data-é class="footnotes">a</section>', '<section dataéfootnotes>a</section>', '<a href="x" download hidden>a</a>',
 ];
 
 /** Nodes no markdown becomes, but a plugin could make. */
 const handMade = [
+  [{ type: 'raw', value: '\ufeff<b>x</b>' }],
+  [{ type: 'raw', value: '<math>' }, { type: 'element', tagName: 'svg', properties: { strokeDashArray: 1 }, children: [{ type: 'element', tagName: 'a', properties: { xLinkHref: 'x', tabIndex: 1 }, children: [] }] }],
   [{ type: 'raw', value: '<textarea>' }, { type: 'text', value: 'a' }, { type: 'comment', value: 'c' }, { type: 'text', value: 'b' }, { type: 'raw', value: '</textarea>' }],
   [{ type: 'element', tagName: 'p', properties: { accept: ['a', ''] }, children: [] }],
+  [
+    { type: 'element', tagName: 'input', properties: { checked: 0, multiple: 1, disabled: false, value: 0 }, children: [] },
+    { type: 'element', tagName: 'td', properties: { colSpan: 2, coords: [1, 2.5], headers: [], id: 7 }, children: [] },
+    { type: 'element', tagName: 'p', properties: { coords: [1, 2.5], checked: '', open: 'x', id: 7, ariaDescribedBy: [3, 'b'], accept: [4, 'b'] }, children: [] },
+  ],
 ];
 
 const tags = ['a', 'b', 'i', 'em', 'code', 'strong', 'p', 'div', 'span', 'h1', 'h2', 'h3', 'ul', 'ol', 'li', 'table', 'tbody', 'tr', 'td', 'th',
@@ -110,6 +116,6 @@ export default {
   'markdown-document-nodes': { call: documentNodes, inputs: [...written.map(toNodes), ...handMade].map((nodes) => [nodes]) },
   'markdown-document-nodes-random': {
     call: documentNodes,
-    inputs: randomTexts(21, 250, 14, piece).map((markdown) => [toNodes(markdown)]),
+    inputs: randomTexts(21, Number(process.env.PORT_SAMPLES ?? 250), 14, piece).map((markdown) => [toNodes(markdown)]),
   },
 };

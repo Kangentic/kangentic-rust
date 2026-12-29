@@ -1,0 +1,27 @@
+[package]
+name = "kangentic-page-counters"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+description = "Hands out which lines of a part ran in a page. For the example pages of crates/libraries only"
+
+# No original does this.
+[package.metadata.port]
+sources = []
+
+[lints]
+workspace = true
+
+# `scripts/port-page-tests.mjs` turns it on. It needs a clang that compiles for wasm, so no other build does.
+[features]
+counters = ["dep:minicov"]
+
+[dependencies]
+kangentic-library-features.workspace = true
+# 0.3.9 writes the format of a newer LLVM than the one of Rust 1.93, whose tools read it.
+minicov = { version = "=0.3.8", optional = true }
+wasm-bindgen.workspace = true
+
+[dev-dependencies]
+kangentic-library-features = { workspace = true, features = ["tests"] }

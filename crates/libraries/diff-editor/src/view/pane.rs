@@ -17,6 +17,7 @@ use super::line::{
 use super::overlays::{
     Decoration, Frame, Marks, Measure, Overlays, RulerColor, SelectionEdges, Widths, marks_in_view,
 };
+use super::reveal::RevealAcross;
 use super::rows::Rows;
 use super::scroll::{
     Axis, Reveal, Room, fits_across, fits_down, reveal_across, reveal_down, round, whole,
@@ -144,6 +145,8 @@ pub struct Pane {
     /// The line the main cursor was in when it last moved. Lines that are hidden or shown under it do not change this,
     /// which the original only looks at when it hears of the cursor.
     current_line: usize,
+    /// Whether the main cursor ever moved. The indent it is in does not stand out before.
+    has_moved: bool,
     /// The first row that was drawn last, and how far below its top the view starts. None once it was scrolled.
     drawn_from: Option<(usize, i64)>,
     sticky_lines: usize,
@@ -179,6 +182,7 @@ impl Pane {
             cursors: Cursors::default(),
             before: VecDeque::new(),
             current_line: 1,
+            has_moved: false,
             drawn_from: None,
             sticky_lines: 0,
             injections: BTreeMap::new(),
@@ -201,6 +205,7 @@ impl Pane {
         self.cursors = Cursors::default();
         self.before.clear();
         self.current_line = 1;
+        self.has_moved = false;
         self.drawn_from = None;
         self.injections.clear();
         self.injected.clear();
@@ -233,14 +238,6 @@ impl Pane {
             self.wrap();
             self.size_scroll();
         }
-    }
-
-    pub fn set_font(&mut self, font: Font) {
-        let kept = self.kept_place();
-        self.font = font;
-        self.widest = 0;
-        self.measure();
-        self.go_back_to(kept);
     }
 
     /// How many rows at the top can be covered by lines that stand still.
@@ -363,6 +360,7 @@ impl Pane {
     fn put_cursors(&mut self, cursors: Cursors) {
         self.cursors = cursors;
         self.current_line = self.rows.row(self.cursor_in_rows().line).line;
+        self.has_moved = true;
     }
 
     /// Notes what is selected now, to go back to it later.
@@ -565,12 +563,6 @@ impl Pane {
     /// Selects several at once. The first is the main one, and those that touch become one.
     pub fn select_several(&mut self, selections: impl IntoIterator<Item = Selection>) {
         self.set_cursors(self.cursors.selected(self.page(), selections));
-    }
-
-    /// The main cursor.
-    #[must_use]
-    pub fn cursor(&self) -> &Cursor {
-        self.cursors.main()
     }
 
     #[must_use]
@@ -790,23 +782,28 @@ impl Pane {
         (top, bottom, free)
     }
 
-    /// Whether some rows can all be seen at once.
-    #[must_use]
-    pub fn fits(&self, range: Range) -> bool {
-        let (top, bottom, free) = self.heights_of(range, Room::Usual);
-        fits_down(
-            self.down,
-            i64::try_from(ROW_HEIGHT).unwrap_or(0),
-            top,
-            bottom,
-            free,
-        )
+    /// Scrolls down to all cursors, unless they are too far apart to be seen at once. Then this gives nothing, and else
+    /// what each has selected: `revealAllCursors`.
+    pub fn reveal_cursors(&mut self) -> Option<Vec<Range>> {
+        let selections = self.cursors.iter().map(Cursor::selection_in_rows);
+        let pieces: Vec<Range> = selections.map(|selection| selection.range()).collect();
+        let first = pieces.iter().map(|range| range.start).min()?;
+        let last = pieces.iter().map(|range| range.end).max()?;
+        let all = Range::new(first, last);
+        let (top, bottom, free) = self.heights_of(all, Room::Usual);
+        let height = i64::try_from(ROW_HEIGHT).unwrap_or(0);
+        if !fits_down(self.down, height, top, bottom, free) {
+            return None;
+        }
+        self.reveal_rows(all, Reveal::Near, Room::Usual);
+        Some(pieces)
     }
 
-    /// Whether what is between two places across can all be seen at once.
-    #[must_use]
-    pub fn fits_across(&self, left: f64, right: f64, room: i64) -> bool {
-        fits_across(self.across, room, left, right)
+    /// Scrolls across to what was asked for, now that it is known where it is. Several pieces have to fit.
+    pub fn reveal_edges(&mut self, reveal: &RevealAcross, (left, right): (f64, f64), room: i64) {
+        if reveal.pieces.len() == 1 || fits_across(self.across, room, left, right) {
+            self.reveal_across(left, right, room, reveal.by_mouse);
+        }
     }
 
     /// The same for a range that is given in rows.
@@ -898,9 +895,9 @@ impl Pane {
         let shown = self.rows.shown_line(&self.text, place, &tokens);
         let mut decorations = shown.decorations.clone();
         let length = shown.text.len();
-        let mut add = |range: Range, kind: DecorationKind, class: &Rc<str>| {
+        let mut add = |range: Range, class: &Rc<str>| {
             let is_here = range.start.line <= row && row <= range.end.line;
-            if !is_here || (range.is_empty() && kind == DecorationKind::Regular) {
+            if !is_here || range.is_empty() {
                 return;
             }
             let start = if range.start.line == row {
@@ -916,26 +913,17 @@ impl Pane {
             decorations.push(LineDecoration {
                 start: start - 1,
                 end,
-                kind,
+                kind: DecorationKind::Regular,
                 class: Rc::clone(class),
             });
         };
         for (range, class) in self.bracket_marks(place.line) {
             let range = self.rows.range_to_rows(&self.text, range, Side::Right);
-            add(range, DecorationKind::Regular, &class);
+            add(range, &class);
         }
         for mark in marks {
             if let Some(class) = &mark.look.inline_class {
-                add(mark.range, DecorationKind::Regular, class);
-            }
-            if let Some(class) = &mark.look.before_class
-                && mark.range.start.line == row
-            {
-                add(
-                    Range::new(mark.range.start, mark.range.start),
-                    DecorationKind::Before,
-                    class,
-                );
+                add(mark.range, class);
             }
         }
         let line = draw_line(LineInput {
@@ -999,6 +987,7 @@ impl Pane {
             last: view.last,
             lines,
             selections: &selections,
+            guided_row: self.has_moved.then(|| self.cursor_in_rows().line),
             current_line: self.current_line,
             decorations: marks,
             widths: Widths {
