@@ -237,6 +237,37 @@ fn difference(port: &str, original: &str) -> Option<String> {
     ))
 }
 
+/// At 60 by 36 the axes take all of it. Recharts draws no area there, as `a chart follows the size of its place`
+/// of `kangentic-charts` recorded.
+#[test]
+fn a_line_without_room_draws_neither_a_line_nor_a_dot() {
+    let drawn = |width: f64, height: f64, count: u32| {
+        let points: Vec<_> = (0..count)
+            .map(|at| serde_json::json!({ "x": at, "y": 9 }))
+            .collect();
+        let input: Input = serde_json::from_value(serde_json::json!({
+            "name": "a line", "width": width, "height": height,
+            "chart": "area", "points": points, "y": "plain", "x": "hour",
+        }))
+        .expect("a case of a chart");
+        let start = ChartStart {
+            size: size_of(&input),
+            pointing: Pointing::default(),
+            tip: None,
+            text_size: Rc::new(|_: &str| (10.0, 10.0)),
+        };
+        draw(&input, start)
+    };
+    for (count, shown) in [(1, "recharts-area-dot"), (24, "recharts-area-curve")] {
+        assert!(drawn(400.0, 180.0, count).contains(shown), "{count} points");
+        let without_room = drawn(60.0, 36.0, count);
+        assert!(
+            !without_room.contains("recharts-area"),
+            "{count} points: {without_room}"
+        );
+    }
+}
+
 #[test]
 fn the_charts_draw_what_the_original_drew() {
     let file = concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/drawn/charts.json");
