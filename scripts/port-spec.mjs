@@ -246,6 +246,8 @@ const VIEWER_SPEC = 'ui/artifact-viewer-page.spec.ts';
 /** Builds the port's page for canvases, and gives back what tells the spec where it lies. */
 function viewerFor(files, isOriginal) {
   if (isOriginal || !files.includes(VIEWER_SPEC)) return {};
+  // Another computer can have built it.
+  if (process.env.PORT_SPEC_VIEWER) return { PORT_SPEC_VIEWER: process.env.PORT_SPEC_VIEWER };
   const folder = path.join(ROOT, 'dist', 'port-spec', 'viewer');
   const { status } = spawnSync('cargo', ['run', '-p', 'kangentic-artifact-viewer', '--example', 'build-page', '--', folder], {
     cwd: ROOT, stdio: ['ignore', 'inherit', 'inherit'], windowsHide: true,

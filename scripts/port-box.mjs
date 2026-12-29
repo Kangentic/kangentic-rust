@@ -24,6 +24,7 @@
 //   node scripts/port-box.mjs tools [checks]   asks the port and the original the same and compares the answers:
 //                                             scripts/port-tools-compare.mjs, which lists the checks
 //   node scripts/port-box.mjs shell            a shell in the container, to look around
+//   node scripts/port-box.mjs image <file>     takes the image from this file, or makes it and puts it there
 //
 // It plays the last commit of this checkout, so commit first. Two runs go side by side, each with a container and a
 // volume of its own, and a third one waits. `bench` and the parts of `window` that measure run alone. A second run also
@@ -37,6 +38,8 @@
 // A computer of GitHub has less, so .github/workflows/rust-ci.yml sets these. Without them all is as above:
 //   PORT_BOX_PROCESSORS, PORT_BOX_MEMORY  what the container may use, such as 4 and 12g
 //   PORT_BOX_FREE       how many GB have to be free before a run starts, and 0 for a computer that has nothing else to do
+//   PORT_BOX_JOBS       how many compilers run at once, where that is not three
+//   PORT_BOX_WORK       /box/work, when that folder of the computer itself is the one of the container. On GitHub only
 //   PORT_BOX_PAGES      a folder with the pages of `cargo run -p kangentic-app -- screens`, built elsewhere
 //
 // After every run, and every few minutes of one, it lets Docker's machine give its file cache back to Windows:
@@ -61,7 +64,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SETUP = path.join(ROOT, 'scripts', 'port-box', 'setup.sh');
 const GIGABYTE = 1024 ** 3;
 
-const USAGE = 'port-box: use test [crate], ignored [crate], lines [crate], mutants <crate> [files], specs [groups or files] [--original] [--without-name] [--quick] [--small] [--screens] [--webkit], window [parts] [--oldest-webkit], package, install [deb|rpm], bench [steps] [--rounds=3] [--profile], tools [checks] or shell. test, ignored and specs take --devtools, and the first two --oldest-git or --newest-git';
+const USAGE = 'port-box: use test [crate], ignored [crate], lines [crate], mutants <crate> [files], specs [groups or files] [--original] [--without-name] [--quick] [--small] [--screens] [--webkit], window [parts] [--oldest-webkit], package, install [deb|rpm], image <file>, bench [steps] [--rounds=3] [--profile], tools [checks] or shell. test, ignored and specs take --devtools, and the first two --oldest-git or --newest-git';
 
 /** The tools for developers of the app, which any other build has none of. */
 const TOOLS = '--devtools';
@@ -101,6 +104,7 @@ export function readArguments([what, ...rest]) {
   if (what === 'tools') return { what, inside: words };
   if (what === 'bench' && words.length <= 1 && words.every((word) => /^\d+(,\d+)*$/.test(word))) return { what, inside: [...words, ...switches], profiles: switches.includes('--profile') };
   if ((what === 'shell' || what === 'package') && words.length === 0) return { what, inside: [] };
+  if (what === 'image' && words.length === 1) return { what, inside: [], file: words[0] };
   if (what === 'install' && words.length <= 1 && words.every((word) => Object.hasOwn(INSTALL_BASES, word))) {
     return { what, inside: words.length > 0 ? words : Object.keys(INSTALL_BASES) };
   }
@@ -231,9 +235,15 @@ async function main() {
   const inFolder = (name) => path.join(folder, name);
   const files = { setup: inFolder('setup.sh'), bundle: inFolder('source.bundle'), head: inFolder('head.txt'), found: inFolder('results.txt') };
   let hasResults = false;
+  const makeImage = async (asked) => {
+    console.log(`== making the image ${image}, once`);
+    fs.writeFileSync(files.setup, setup);
+    if (await docker.inContainer(asked) !== 0) throw new Error('port-box: the image could not be made. The reason is above');
+  };
   const stopWatching = machine.watch();
   try {
     if (wishes.what === 'install') return await install(docker, wishes.inside, { folder, output });
+    if (wishes.what === 'image') return await keptImage(docker, image, { file: path.resolve(wishes.file), make: () => makeImage(containers({ image, commit, wishes, files }).setup) });
     if (wishes.what === 'window') files.pictures = inFolder('window');
     if (wishes.what === 'package') files.packages = inFolder('packages');
     if (wishes.what === 'lines') files.lines = inFolder('lines.json');
@@ -250,12 +260,7 @@ async function main() {
       if (!isClean() || git('rev-parse', 'HEAD') !== commit) throw new Error('port-box: the files changed while the page was built. Start again');
     }
     const asked = containers({ image, commit, wishes, files });
-    if (!docker.hasImage(image)) {
-      console.log(`== making the image ${image}, once`);
-      fs.writeFileSync(files.setup, setup);
-      const status = await docker.inContainer(asked.setup);
-      if (status !== 0) throw new Error('port-box: the image could not be made. The reason is above');
-    }
+    if (!docker.hasImage(image)) await makeImage(asked.setup);
 
     console.log(`== playing commit ${commit}`);
     git('bundle', 'create', '--quiet', files.bundle, 'HEAD');
@@ -303,6 +308,19 @@ async function main() {
     if (memory && hasResults) fs.appendFileSync(results, `${memory}\n`);
     removeFolder();
   }
+}
+
+/** Takes the image from a file. When that has another one, or is not there, the image is made and the file is written. */
+export async function keptImage(docker, image, { file, make, exists = fs.existsSync }) {
+  if (!docker.hasImage(image) && exists(file)) {
+    docker.load(file);
+    console.log(docker.hasImage(image) ? `== the image ${image} came from the file` : `== the file has another image than ${image}`);
+    if (docker.hasImage(image)) return 0;
+  }
+  if (!docker.hasImage(image)) await make();
+  docker.save(image, file);
+  console.log(`== the image ${image} is in the file`);
+  return 0;
 }
 
 /** Tries the packages that `package` left, each on its own system. */

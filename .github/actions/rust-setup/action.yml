@@ -13,6 +13,12 @@ inputs:
   libraries:
     description: 'The label of the system, such as ubuntu-24.04, to begin with the outside libraries that main compiled there.'
     default: ''
+  ours:
+    description: 'What to take of our own crates from the last run on main, such as ubuntu-24.04, windows-2025 or pages. The compiler is asked only for the rest.'
+    default: ''
+  image:
+    description: "'true' for a job that plays the test container. Its image comes from main."
+    default: 'false'
   page-tools:
     description: "'true' for a job that builds a page."
     default: 'false'
@@ -23,6 +29,20 @@ inputs:
 runs:
   using: composite
   steps:
+    # A compiled library can name the folder it was built in. So the jobs that compile stand where the test container does, and all of
+    # Linux shares one cache. GitHub's own folder shows the same files. The user has the number of the one in the container.
+    - name: The place of the test container
+      if: runner.os == 'Linux' && (inputs.rust == 'true' || inputs.libraries != '' || inputs.ours != '')
+      shell: bash
+      run: |
+        sudo mkdir -p /box/work
+        sudo chown -R "$(id -u):$(id -g)" /box
+        mv "$GITHUB_WORKSPACE" /box/work/source
+        mkdir "$GITHUB_WORKSPACE"
+        sudo mount --bind /box/work/source "$GITHUB_WORKSPACE"
+        echo "PORT_CI_ROOT=/box/work/source" >> "$GITHUB_ENV"
+        echo "PORT_BOX_WORK=/box/work" >> "$GITHUB_ENV"
+        echo "CARGO_HOME=/box/work/cargo" >> "$GITHUB_ENV"
     - name: Node
       uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
@@ -52,9 +72,36 @@ runs:
         path: |
           ~/.cargo/registry/index
           ~/.cargo/registry/cache
+          /box/work/cargo/registry/index
+          /box/work/cargo/registry/cache
           target
         key: rust-libraries-${{ inputs.libraries }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/port-tools/library-features/Cargo.toml', '.cargo/config.toml', 'scripts/port-box/setup.sh', 'scripts/port-ci/steps.mjs', 'scripts/port-ci/libraries.mjs') }}
         restore-keys: rust-libraries-${{ inputs.libraries }}-
+    # The last one of main has every crate that this branch left as it was.
+    - name: Our own crates, as main compiled them
+      if: inputs.ours != ''
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: dist/port-ci/sccache
+        key: rust-ours-${{ inputs.ours }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/**', '.cargo/config.toml', 'scripts/port-box/setup.sh', 'scripts/port-ci/*.mjs', 'scripts/port-ci/only-libraries.rs') }}
+        restore-keys: rust-ours-${{ inputs.ours }}-
+    - name: What keeps them
+      if: inputs.ours != ''
+      shell: bash
+      run: node scripts/port-ci.mjs sccache
+    - name: Image of the test container
+      if: inputs.image == 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: dist/port-ci/image.tar
+        key: port-box-image-${{ hashFiles('scripts/port-box/setup.sh', 'scripts/port-box/docker.mjs') }}
+    - name: Load it
+      if: inputs.image == 'true'
+      shell: bash
+      run: node scripts/port-box.mjs image dist/port-ci/image.tar
+      env:
+        PORT_BOX_FREE: 0
+        PORT_BOX_PROCESSORS: 4
     - name: Tools that build a page
       if: inputs.page-tools == 'true'
       shell: bash

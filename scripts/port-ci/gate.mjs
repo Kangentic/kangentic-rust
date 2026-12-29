@@ -10,7 +10,7 @@ import { isEntrypoint } from '../lib/is-entrypoint.mjs';
 /** The job that says which of the others run. */
 export const PLAN = 'plan';
 /** Runs on a push to `main` only. It says nothing about the code, so when it failed its run is red and not this. */
-export const ONLY_ON_MAIN = ['libraries'];
+export const ONLY_ON_MAIN = ['libraries', 'kept-pages', 'kept-image'];
 /** Jobs that run when somebody asked for a part. */
 export const ONLY_CHOSEN = ['chosen-linux', 'chosen-windows'];
 
