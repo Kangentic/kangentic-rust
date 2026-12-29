@@ -44,9 +44,9 @@ permissions:
   contents: read
 
 # A new push ends the older run of its branch. On `main` the older one goes on, because it can be the one that fills the cache. One
-# that still waits there gives its place to the newest.
+# that still waits there gives its place to the newest. Runs by hand with different words in `id` go side by side.
 concurrency:
-  group: rust-ci-${{ github.event_name }}-${{ github.ref }}
+  group: rust-ci-${{ github.event_name }}-${{ github.ref }}-${{ inputs.id }}
   cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
