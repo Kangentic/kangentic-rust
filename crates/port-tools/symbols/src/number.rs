@@ -9,6 +9,7 @@ use pdb_addr2line::pdb::PDB;
 use uuid::Uuid;
 
 use crate::error::{SymbolsError, of_file, unreadable};
+use crate::linker_map::{self, SYMBOL_FILE_START};
 use crate::page;
 
 /// How a PDB begins.
@@ -16,13 +17,15 @@ const PDB_START: &[u8] = b"Microsoft C/C++ MSF 7.00";
 /// How a page of wasm begins.
 pub const PAGE_START: &[u8] = b"\0asm";
 
-/// The number of a program, a PDB, a file of `objcopy` or `dsymutil`, or a page.
+/// The number of a program, a PDB, a symbol file, a file of `objcopy` or `dsymutil`, or a page.
 pub fn number_of(path: &Path) -> Result<String, SymbolsError> {
     let data = fs::read(path).map_err(of_file(path))?;
     let found = if data.starts_with(PDB_START) {
         of_pdb(&data).map_err(|error| unreadable(path, error))?
     } else if data.starts_with(PAGE_START) {
         page::number(&data)
+    } else if data.starts_with(SYMBOL_FILE_START) {
+        linker_map::number(&data)
     } else {
         of_program(&data).map_err(|error| unreadable(path, error))?
     };

@@ -83,7 +83,7 @@ pub fn run(
     }
     let release = Release::begin(checkout, &target)?;
     let mut hook = hook_program(checkout);
-    release.tell(&mut hook);
+    release.tell_compiler(&mut hook, HOOK_PROGRAM);
     finish(hook, "cargo")?;
     let made = made_folder(&target);
     empty_folder(&made)?;
@@ -156,7 +156,7 @@ pub fn run(
     let bundles = target.join(PROFILE).join("bundle");
     empty_folder(&bundles)?;
     let mut bundler = tools.bundler(checkout, &settings);
-    release.tell(&mut bundler);
+    release.tell_bundler(&mut bundler);
     finish(bundler, "tauri")?;
     let mut installers = Vec::new();
     find_installers(&bundles, &mut installers)

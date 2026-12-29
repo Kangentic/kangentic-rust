@@ -17,6 +17,9 @@ const DEVTOOLS_MARK: &str = "devtools.txt";
 /// `src/live.rs` leaves the number of a small page there, which ties it to its file with names.
 const PAGE_NUMBER: &str = "page-number.txt";
 
+/// `src/package/names.rs` says here where the linker writes the functions of a program for users, and their addresses.
+const LINKER_MAP: &str = "KANGENTIC_LINKER_MAP";
+
 /// Tauri's own, and that the program knows Windows 10. Without it Windows makes no see-through window inside another one,
 /// which the color over a page is that an agent drives (`browser-pane/src/windows/tint.rs`). Electron's says it too.
 const MANIFEST: &str = r#"<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
@@ -66,6 +69,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     }
     println!("cargo::rerun-if-changed=screens");
+    println!("cargo::rerun-if-env-changed={LINKER_MAP}");
+    if let Ok(map) = env::var(LINKER_MAP) {
+        println!("cargo::rustc-link-arg-bins=/MAP:{map}");
+    }
     let folder = env::var("CARGO_MANIFEST_DIR").map_err(io::Error::other)?;
     let page = Path::new(&folder).join("screens").join("index.html");
     if !page.exists() {

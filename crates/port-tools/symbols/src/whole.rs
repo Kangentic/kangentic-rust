@@ -12,6 +12,7 @@ use pdb_addr2line::ContextPdbData;
 use pdb_addr2line::pdb::PDB;
 
 use crate::error::{SymbolsError, of_file, unreadable};
+use crate::linker_map::{SYMBOL_FILE_START, functions_at};
 use crate::page::plain;
 
 /// One function at a place. A place has several where the compiler put one into another, the innermost first.
@@ -25,6 +26,17 @@ pub struct Named {
 /// What stands at each of these places, counted from where the program starts in memory.
 pub fn names_at(names: &Path, places: &[u64]) -> Result<Vec<Vec<Named>>, SymbolsError> {
     let data = fs::read(names).map_err(of_file(names))?;
+    if data.starts_with(SYMBOL_FILE_START) {
+        let file = std::str::from_utf8(&data).map_err(|error| unreadable(names, error))?;
+        let named = functions_at(file, places).into_iter().map(|function| {
+            let function = function.map(|name| Named {
+                function: plain(&name),
+                line: None,
+            });
+            function.into_iter().collect()
+        });
+        return Ok(named.collect());
+    }
     if names.extension().is_some_and(|end| end == "pdb") {
         in_pdb(&data, places).map_err(|error| unreadable(names, error))
     } else {
@@ -32,15 +44,19 @@ pub fn names_at(names: &Path, places: &[u64]) -> Result<Vec<Vec<Named>>, Symbols
     }
 }
 
-/// Whether the file has lines of code in it, and not only the names that every program has.
-pub fn has_lines(names: &Path) -> Result<bool, SymbolsError> {
+/// Whether the file can name the functions of a stack. A PDB without lines names only what comes from libraries in C.
+pub fn names_functions(names: &Path) -> Result<bool, SymbolsError> {
     let data = fs::read(names).map_err(of_file(names))?;
+    if data.starts_with(SYMBOL_FILE_START) {
+        return Ok(data.windows(8).any(|part| part == b"\nPUBLIC "));
+    }
     if names.extension().is_some_and(|end| end == "pdb") {
         return pdb_has_lines(&data).map_err(|error| unreadable(names, error));
     }
     let file = object::File::parse(&*data).map_err(|error| unreadable(names, error))?;
     let lines = file.section_by_name(".debug_line");
-    Ok(lines.is_some_and(|lines| lines.size() > 0))
+    let has_lines = lines.is_some_and(|lines| lines.size() > 0);
+    Ok(has_lines || !file.symbol_map().symbols().is_empty())
 }
 
 fn pdb_has_lines(data: &[u8]) -> Result<bool, pdb_addr2line::Error> {

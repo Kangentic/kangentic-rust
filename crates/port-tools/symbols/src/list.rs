@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::error::{SymbolsError, of_file, unreadable};
 use crate::number::number_of;
 use crate::page::Functions;
-use crate::whole::has_lines;
+use crate::whole::names_functions;
 
 const LIST: &str = "symbols.json";
 
@@ -63,7 +63,7 @@ impl Symbols {
     }
 }
 
-/// Fails unless each of the needed programs has its names here, of the same build and with lines in them.
+/// Fails unless each of the needed programs has its names here, of the same build and with functions in them.
 pub fn check(folder: &Path, needed: &[String]) -> Result<Symbols, SymbolsError> {
     let list = Symbols::read(folder)?;
     let mut faults = Vec::new();
@@ -115,7 +115,7 @@ fn faults_of(folder: &Path, entry: &Entry) -> Vec<String> {
 
 fn has_what_it_is_for(entry: &Entry, names: &Path) -> Result<bool, SymbolsError> {
     if entry.name != PAGE {
-        return has_lines(names);
+        return names_functions(names);
     }
     let page = fs::read(names).map_err(of_file(names))?;
     let functions = Functions::read(&page).map_err(|error| unreadable(names, error))?;

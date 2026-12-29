@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::error::{SymbolsError, of_file, unreadable};
+use crate::linker_map::symbol_file;
 use crate::list::{Entry, PAGE, Symbols};
 use crate::number::{PAGE_START, number_of, pdb_of};
 use crate::page;
@@ -80,9 +81,14 @@ fn keep_program(
         "windows" => {
             fs::copy(program, &kept).map_err(of_file(program))?;
             let names = pdb_of(program)?;
-            let built = program.with_file_name(&names);
-            fs::copy(&built, folder.join(&names)).map_err(of_file(&built))?;
-            names
+            let map = program.with_extension("map");
+            if map.is_file() {
+                keep_functions(program, &map, folder, &names)?
+            } else {
+                let built = program.with_file_name(&names);
+                fs::copy(&built, folder.join(&names)).map_err(of_file(&built))?;
+                names
+            }
         }
         "macos" => {
             // Cargo has it made while the parts of the program are still there.
@@ -91,7 +97,12 @@ fn keep_program(
             let built = program
                 .with_file_name(&whole)
                 .join("Contents/Resources/DWARF");
-            let names = first_file(&built).map_err(of_file(&built))?;
+            // Without debug info there is none. The program itself still names its functions.
+            let names = if built.is_dir() {
+                first_file(&built).map_err(of_file(&built))?
+            } else {
+                program.to_path_buf()
+            };
             fs::create_dir_all(folder.join(&inside)).map_err(of_file(folder))?;
             let to = format!("{inside}/{file}");
             fs::copy(&names, folder.join(&to)).map_err(of_file(&names))?;
@@ -140,6 +151,25 @@ fn keep_program(
         names,
         number: number_of(&kept)?,
     })
+}
+
+/// Makes a symbol file of the linker's list, in place of a PDB that has no names in it.
+fn keep_functions(
+    program: &Path,
+    map: &Path,
+    folder: &Path,
+    pdb: &str,
+) -> Result<String, SymbolsError> {
+    let data = fs::read(program).map_err(of_file(program))?;
+    // A name of a library can be in any alphabet.
+    let listed = fs::read(map).map_err(of_file(map))?;
+    let listed = String::from_utf8_lossy(&listed);
+    let file = symbol_file(&listed, &data, &number_of(program)?, pdb)
+        .map_err(|why| unreadable(map, why))?;
+    let names = Path::new(pdb).with_extension("sym");
+    let to = folder.join(&names);
+    fs::write(&to, file).map_err(of_file(&to))?;
+    Ok(names.to_string_lossy().into_owned())
 }
 
 fn first_file(folder: &Path) -> io::Result<PathBuf> {

@@ -16,6 +16,9 @@ use crate::live::{PAGE_NAMES, PAGE_NUMBER, SYMBOLS_TOOL, cargo, finish, plain};
 /// `crash-reports/src/release.rs` puts it into every report.
 const COMMIT: &str = "KANGENTIC_BUILD_COMMIT";
 
+/// `build.rs` hands it to the linker.
+const LINKER_MAP: &str = "KANGENTIC_LINKER_MAP";
+
 /// The app's program, which the bundler builds.
 const APP: &str = "kangentic-app";
 
@@ -70,6 +73,26 @@ impl Release {
             command.env("CARGO_PROFILE_SHIP_SPLIT_DEBUGINFO", "packed");
         }
         command.env("CARGO_ENCODED_RUSTFLAGS", without_folders(&self.checkout));
+    }
+
+    /// Where the linker lists the functions of a program with their addresses, beside the program. A release has no debug info,
+    /// because the build then needs more memory than most computers have. On Linux and macOS the program itself has that list.
+    fn linker_map(&self, name: &str) -> Option<PathBuf> {
+        cfg!(windows).then(|| self.built(name).with_extension("map"))
+    }
+
+    /// The same as [`Release::tell`], for the bundler.
+    pub fn tell_bundler(&self, bundler: &mut Command) {
+        self.tell(bundler);
+        bundler.envs(self.linker_map(APP).map(|map| (LINKER_MAP, map)));
+    }
+
+    /// The same as [`Release::tell`], for the build of a small program. Its last words go to the compiler.
+    pub fn tell_compiler(&self, compiler: &mut Command, name: &str) {
+        self.tell(compiler);
+        if let Some(map) = self.linker_map(name) {
+            compiler.args(["-C", &format!("link-arg=/MAP:{}", map.display())]);
+        }
     }
 
     /// Where Cargo puts a program of this name.
