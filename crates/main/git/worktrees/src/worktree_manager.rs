@@ -560,11 +560,10 @@ impl WorktreeManager {
             tracing::info!(
                 "[WORKTREE] Created worktree (new branch): {branch_name} from {start_point}"
             );
-            let (configured, fork_point_sha) = tokio::join!(
-                self.configure_new_worktree(&worktree_path, base_branch, shared, options),
-                self.branch_tip(branch_name)
-            );
-            configured?;
+            self.configure_new_worktree(&worktree_path, base_branch, shared, options)
+                .await?;
+            // Not beside the settings: git once gave no commit while they were written, on Windows.
+            let fork_point_sha = self.branch_tip(branch_name).await;
             return Ok(WorktreeCreateResult {
                 branch_name: branch_name.to_owned(),
                 worktree_path,
@@ -598,19 +597,13 @@ impl WorktreeManager {
             );
         }
         let is_cut_here = !has_branch || is_at_start_point;
-        // The settings do not move the branch, so both are read and written at once.
-        let fork_point_sha = async {
-            if is_cut_here {
-                self.branch_tip(branch_name).await
-            } else {
-                None
-            }
+        self.configure_new_worktree(&worktree_path, base_branch, shared, options)
+            .await?;
+        let fork_point_sha = if is_cut_here {
+            self.branch_tip(branch_name).await
+        } else {
+            None
         };
-        let (configured, fork_point_sha) = tokio::join!(
-            self.configure_new_worktree(&worktree_path, base_branch, shared, options),
-            fork_point_sha
-        );
-        configured?;
         Ok(WorktreeCreateResult {
             branch_name: branch_name.to_owned(),
             worktree_path,
@@ -1160,11 +1153,8 @@ impl WorktreeManager {
         base_branch: &str,
     ) -> Result<Option<String>, WorktreeError> {
         let git = self.worktrees.git().git_at(spare_path).await?;
-        let ((), tip) = tokio::join!(
-            self.note_base_branch(&git, base_branch),
-            self.branch_tip(branch_name)
-        );
-        Ok(tip)
+        self.note_base_branch(&git, base_branch).await;
+        Ok(self.branch_tip(branch_name).await)
     }
 
     async fn commit_of(&self, reference: &str) -> Option<String> {
