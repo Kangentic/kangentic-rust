@@ -50,6 +50,66 @@ fn reads_what_the_programs_print() {
     }
 }
 
+const PIECES_OF_A_LIST: [&str; 30] = [
+    "\n 41 5000 node x.js",
+    "\n 5000 1 sh",
+    "[{\"ProcessId\":41,\"ParentProcessId\":5000,\"CommandLine\":\"x\"}]",
+    "{\"ProcessId\":5000}",
+    "[",
+    "]",
+    "{",
+    "}",
+    "[{",
+    "},{",
+    "}]",
+    ",",
+    ":",
+    "\"",
+    "\\",
+    "\"ProcessId\":",
+    "\"ProcessId\":",
+    "\"ParentProcessId\":",
+    "\"CommandLine\":",
+    "\"CreationDate\":",
+    "\"/Date(17)/\"",
+    "41",
+    "5000",
+    "99999999999",
+    "-7",
+    "null",
+    " ",
+    "\n",
+    "\u{1}",
+    "node x.js",
+];
+
+proptest::proptest! {
+    #![proptest_config(proptest::prelude::ProptestConfig::with_cases(5_000))]
+
+    /// A process is ended by its number. So a list that is cut or mixed up may lose some, and never gives a number
+    /// that it does not hold.
+    #[test]
+    fn a_broken_list_of_processes_gives_no_number_that_is_not_in_it(
+        pieces in proptest::collection::vec(proptest::sample::select(&PIECES_OF_A_LIST[..]), 0..24),
+        noise in proptest::collection::vec(proptest::num::u8::ANY, 0..12),
+    ) {
+        let text = pieces.concat() + &String::from_utf8_lossy(&noise);
+        let held: HashSet<&str> = text.split(|character: char| !character.is_ascii_digit()).collect();
+        let is_held = |pid: u32| held.contains(pid.to_string().as_str());
+        let rows = [parse_process_rows_from_json(&text), parse_process_rows_from_ps(&text)].concat();
+        for row in rows {
+            proptest::prop_assert!(is_held(row.pid) && (row.ppid == 0 || is_held(row.ppid)), "{row:?} of {text}");
+        }
+        for pid in parse_live_pids_from_json(&text) {
+            proptest::prop_assert!(is_held(pid), "{pid} of {text}");
+        }
+        // Of a line `ps` prints, the number it starts with counts.
+        for pid in parse_live_pids_from_ps(&text) {
+            proptest::prop_assert!(is_held(pid), "{pid} of {text}");
+        }
+    }
+}
+
 #[test]
 fn follows_parents_and_reads_command_lines() {
     let folder = env!("CARGO_MANIFEST_DIR");

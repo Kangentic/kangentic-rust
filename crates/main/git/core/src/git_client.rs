@@ -529,11 +529,12 @@ mod tests {
     use crate::git_command_error::GitFailureCause;
     use crate::git_worktree_report::facts_of;
     use crate::remote_git::RemoteGitResult;
-    use crate::test_support::{FakeRemote, Repository, fake_git, fake_git_on, printed, real_git};
+    use crate::test_support::{
+        FakeRemote, Repository, fake_git, fake_git_on, load_all, printed, real_git,
+    };
     use crate::worktree_errors::is_users_to_fix;
     use kangentic_agent_common::Platform;
     use kangentic_agent_common::utility_process::off_main_exec::ExecOutput;
-    use kangentic_port_fixtures::load;
     use kangentic_shared_content::error_reporting::handled_error_copy::ErrorCode;
     use serde_json::{Value, json};
 
@@ -564,7 +565,7 @@ mod tests {
 
     #[test]
     fn takes_apart_what_diff_prints() {
-        for case in load(env!("CARGO_MANIFEST_DIR"), "diff-stat-summary") {
+        for case in load_all(&["diff-stat-summary", "random-stat"]) {
             case.assert_returns(&stat_as_json(&parse_diff_stat_summary(
                 &case.argument::<String>(0),
             )));
@@ -588,11 +589,31 @@ mod tests {
             let expected = found.as_ref().map(|_| (group(1).unwrap(), group(2).unwrap(), group(3).unwrap_or("")));
             proptest::prop_assert_eq!(trimmed(stat_text_line(&line)), trimmed(expected));
         }
+
+        /// Git writes names as the bytes they are, and a pipe can break anywhere. No reader fails on that.
+        #[test]
+        fn any_bytes_are_read_as_something(bytes in proptest::collection::vec(
+            proptest::prop_oneof![proptest::num::u8::ANY, proptest::sample::select(&b"\"\\\0\n\r\t |=>{}RMD?+-0123abcdef\x1f"[..])], 0..120,
+        )) {
+            let text = String::from_utf8_lossy(&bytes);
+            let blamed = format!("{} 1 1\n{text}", "a".repeat(40));
+            let _ = crate::blame::parse_blame_porcelain(&blamed);
+            let _ = crate::git_quoted_path::unquote_git_path(&format!("\"{text}\""));
+            let _ = crate::git_quoted_path::unquote_git_stat_path(&text);
+            let _ = crate::git_object_reader::parse_object_header(&text);
+            let _ = crate::git_version::parse_git_version(&text);
+            let lines = 1 + bytes.iter().filter(|byte| **byte == b'\n').count();
+            proptest::prop_assert!(crate::file_history::parse_file_history_log(&text).len() <= lines);
+            proptest::prop_assert!(crate::commit_graph::parse_commit_graph_log(&text).len() <= lines);
+            proptest::prop_assert!(parse_diff_stat_summary(&text).files.len() <= lines);
+            let entries = 1 + bytes.iter().filter(|byte| **byte == 0).count();
+            proptest::prop_assert!(parse_status_summary(&text).files.len() <= entries);
+        }
     }
 
     #[test]
     fn takes_apart_what_status_prints() {
-        for case in load(env!("CARGO_MANIFEST_DIR"), "status-summary") {
+        for case in load_all(&["status-summary", "random-status"]) {
             let summary = parse_status_summary(&case.argument::<String>(0));
             let files: Vec<Value> = summary
                 .files

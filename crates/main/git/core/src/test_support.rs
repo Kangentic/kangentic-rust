@@ -908,3 +908,9 @@ pub(crate) fn git_in(folder: &Path, args: &[&str]) -> String {
     );
     String::from_utf8(output.stdout).unwrap()
 }
+
+/// The cases of several recordings, one after the other.
+pub fn load_all(fixtures: &[&str]) -> Vec<kangentic_port_fixtures::Case> {
+    let load = |fixture: &&str| kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), fixture);
+    fixtures.iter().flat_map(load).collect()
+}

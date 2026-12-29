@@ -55,12 +55,11 @@ impl Git {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{Repository, real_git};
-    use kangentic_port_fixtures::load;
+    use crate::test_support::{Repository, load_all, real_git};
 
     #[test]
     fn reads_what_log_prints() {
-        for case in load(env!("CARGO_MANIFEST_DIR"), "file-history") {
+        for case in load_all(&["file-history", "random-file-history"]) {
             case.assert_returns(&parse_file_history_log(&case.argument::<String>(0)));
         }
     }
