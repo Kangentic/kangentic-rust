@@ -1,4 +1,5 @@
 // The menu that monaco-editor opens beside deleted lines. It has one for the lines that stay at the top too, which closes in the event that opens it.
+import { mock } from 'node:test';
 import './monaco-languages';
 import { FONT, rowsOf } from './layout';
 import { onPage, type PlainElement, PlainMouseEvent, whileOnPage } from './markup';
@@ -41,7 +42,14 @@ const { Emitter } = monaco;
 const KEYS: Record<string, number> = { Enter: 13, Escape: 27, Space: 32, PageUp: 33, PageDown: 34, End: 35, Home: 36, ArrowUp: 38, ArrowDown: 40, KeyA: 65, Tab: 9 };
 /** Until a menu hears that a button goes up, and a bit more. */
 const LISTENS_AFTER = 130;
-const wait = (time: number) => new Promise((resolve) => { setTimeout(resolve, time); });
+// The menu goes by its timers, and on a busy computer a step takes longer than one of them. So the clock of those is held, and
+// moves only between the steps. What the menu puts off with `window.setTimeout` is not held: each of those runs before the
+// timer that is waited for here, because it is due first.
+const later = setTimeout;
+const wait = async (time: number) => {
+  mock.timers.tick(time);
+  await new Promise((resolve) => { later(resolve, 1); });
+};
 
 type Step =
   /** The pointer on the zone of the lines or beside it, this far down the window. */
@@ -55,6 +63,7 @@ interface Delegate { getAnchor(): unknown; render(view: PlainElement): { dispose
 /** Shows menus in a page and reads them after each step. */
 function play(openers: (services: { showContextMenu(delegate: unknown): void }, page: Page, clipboard: { writeText(text: string): Promise<void> }) => { sign: PlainElement; move(isOn: boolean, down: number): void }, steps: Step[]) {
   return whileOnPage({ width: 1000, height: 800 }, async (page) => {
+    mock.timers.enable({ apis: ['setTimeout'] });
     const written: string[] = [];
     const input = page.createElement('textarea');
     page.body.append(input);
@@ -104,6 +113,7 @@ function play(openers: (services: { showContextMenu(delegate: unknown): void }, 
       });
     }
     open?.close();
+    mock.timers.reset();
     return answers;
   });
 }
