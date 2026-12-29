@@ -3,9 +3,10 @@
 use crate::common;
 
 use std::collections::HashMap;
-use std::future::pending;
+use std::future::{pending, poll_fn};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::task::Poll;
 use std::time::Duration;
 
 use common::{Add, Added, Core, DataFolder, soon};
@@ -394,19 +395,16 @@ async fn requests_start_in_the_order_they_were_sent() {
     let numbers = Arc::new(SharedState::<Added>::new(Vec::new()));
     let _core = Core::start(&guard, Role::Core, adding(&numbers));
     let window = Window::connect(&guard, Role::Core).await.unwrap();
-    // Sent without waiting for an answer. Polling each once sends it.
+    // Sent without waiting for an answer. Polling each once sends it, and a fast core has then answered already.
     let requests: Vec<_> = (0..50).map(Add).collect();
-    let mut waiting: Vec<_> = requests
-        .iter()
-        .map(|add| Box::pin(window.request(add)))
-        .collect();
-    std::future::poll_fn(|context| {
-        for request in &mut waiting {
-            assert!(request.as_mut().poll(context).is_pending());
+    let mut waiting = Vec::new();
+    for add in &requests {
+        let mut request = Box::pin(window.request(add));
+        match poll_fn(|context| Poll::Ready(request.as_mut().poll(context))).await {
+            Poll::Ready(answer) => drop(answer.unwrap()),
+            Poll::Pending => waiting.push(request),
         }
-        std::task::Poll::Ready(())
-    })
-    .await;
+    }
     for request in waiting {
         soon(request).await.unwrap();
     }
