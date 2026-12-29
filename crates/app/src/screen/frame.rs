@@ -8,15 +8,7 @@ use kangentic_ui_kit::use_core;
 use super::app::use_app;
 use super::heard::TROUBLE;
 use crate::messages::AskBuild;
-
-/// Once a project is open there is something to see, whatever the start said.
-fn nothing_to_see(
-    trouble: Option<String>,
-    no_core: Option<String>,
-    has_project: bool,
-) -> Option<String> {
-    trouble.or(no_core).filter(|_| !has_project)
-}
+use crate::nothing_to_see::nothing_to_see;
 
 /// Says why there is nothing to see: the core has no project to open, or there is no core.
 #[component]
@@ -52,18 +44,5 @@ pub fn Page() -> Element {
     rsx! {
         AppLayout {}
         Trouble {}
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::nothing_to_see;
-
-    #[test]
-    fn the_text_over_the_board_goes_once_a_project_is_open() {
-        let [start, core] = ["the start", "no core"].map(|why| Some(why.to_owned()));
-        assert_eq!(nothing_to_see(start.clone(), core.clone(), false), start);
-        assert_eq!(nothing_to_see(None, core.clone(), false), core);
-        assert_eq!(nothing_to_see(start, core, true), None);
     }
 }

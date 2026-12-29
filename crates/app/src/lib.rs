@@ -8,6 +8,7 @@ mod first_board;
 mod first_link;
 mod menu_click;
 mod messages;
+mod nothing_to_see;
 // The screens call into it. Only the app starts the page's lines and reports, so the rest stands idle here.
 #[allow(
     dead_code,

@@ -44,6 +44,8 @@ mod window_arguments;
 
 #[cfg(any(target_family = "wasm", test))]
 mod first_link;
+#[cfg(any(target_family = "wasm", test))]
+mod nothing_to_see;
 
 #[cfg(target_family = "wasm")]
 mod first_board;
