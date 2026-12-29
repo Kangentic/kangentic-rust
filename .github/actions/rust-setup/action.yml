@@ -83,7 +83,7 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: dist/port-ci/sccache
-        key: rust-ours-${{ inputs.ours }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/**', '.cargo/config.toml', 'scripts/port-box/setup.sh', 'scripts/port-ci/*.mjs', 'scripts/port-ci/only-libraries.rs') }}
+        key: rust-ours-${{ inputs.ours }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/**', '.cargo/config.toml', 'scripts/port-box/setup.sh', 'scripts/port-ci/steps.mjs', 'scripts/port-ci/libraries.mjs', 'scripts/port-ci/*.rs') }}
         restore-keys: rust-ours-${{ inputs.ours }}-
     - name: What keeps them
       if: inputs.ours != ''

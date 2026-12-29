@@ -1,16 +1,17 @@
 import { describe, it, expect, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { chosen, chosenCommands, groupSteps, linuxPackages, play, run, rustVersion } from '../../scripts/port-ci.mjs';
+import { chosen, chosenCommands, groupSteps, linuxPackages, play, recordingPart, run, rustVersion } from '../../scripts/port-ci.mjs';
 import { annotate, annotation } from '../../scripts/port-ci/annotate.mjs';
 import { conflictsIn } from '../../scripts/port-ci/desktop.mjs';
 import { judge, main as endGate, ONLY_CHOSEN, ONLY_ON_MAIN, PLAN } from '../../scripts/port-ci/gate.mjs';
-import { brokenLibraries, librarySteps } from '../../scripts/port-ci/libraries.mjs';
+import { brokenCrates, brokenLibraries, librarySteps, ownSteps } from '../../scripts/port-ci/libraries.mjs';
 import { groupMemory, openMeter } from '../../scripts/port-ci/meter.mjs';
 import { JOBS as PLANNED } from '../../scripts/port-ci/plan.mjs';
-import { BUILDS_ITS_PAGE, screenShards, screenSpecs, secondsFrom } from '../../scripts/port-ci/screens.mjs';
-import { buildEnvironment, checkSteps, clippySteps, cratesIn, cratesOf, GROUPS, groupOf, groupsOf, namedCrates, PLAYS_RECORDINGS, recordingSteps, testSteps } from '../../scripts/port-ci/steps.mjs';
-import { DX_VERSION, TAILWIND_VERSION } from '../../scripts/port-ci/tools.mjs';
+import { BUILDS_ITS_PAGE, programShards, programSpecs, screenShards, screenSpecs, secondsFrom } from '../../scripts/port-ci/screens.mjs';
+import { buildEnvironment, checkSteps, clippySteps, cratesIn, cratesOf, GROUPS, groupOf, groupsOf, namedCrates, PROGRAMS, recordingSteps, testSteps } from '../../scripts/port-ci/steps.mjs';
+import { DX_VERSION, SCCACHE, TAILWIND_VERSION } from '../../scripts/port-ci/tools.mjs';
+import { EMPTY_PAGE } from '../../scripts/port-spec/build-page.mjs';
 import { readWorkflow } from './helpers/read-workflow';
 
 // The jobs of rust-ci.yml, and the scripts that hold what each one does. The YAML is read as text, because no YAML parser is a
@@ -57,7 +58,8 @@ const CRATES = [
 describe('the workflow file', () => {
   it('is read whole', () => {
     expect(jobs.map(({ id }) => id)).toEqual([
-      'plan', 'libraries', 'checks', 'clippy', 'tests', 'page', 'app-page', 'screens', 'container', 'end-to-end', 'chosen-linux', 'chosen-windows', 'gate',
+      'plan', 'libraries', 'kept-pages', 'kept-image', 'checks', 'clippy', 'tests', 'recordings', 'page', 'app-page', 'canvases', 'screens', 'container', 'end-to-end',
+      'chosen-linux', 'chosen-windows', 'gate',
     ]);
     expect(copiesOf(jobOf('tests'))).toBe(4);
   });
@@ -97,7 +99,7 @@ describe('the workflow file', () => {
     const first = onPullRequest.filter(({ needs }) => needs.every((id) => id === PLAN));
     const [, together, later, account] = /^# Jobs at once: (\d+) start together, and (\d+) more wait .* The account has (\d+) /m.exec(workflow)!.map(Number);
     expect([count(first), count(onPullRequest) - count(first)]).toEqual([together, later]);
-    expect(count(onPullRequest) * 3, 'three pull requests at once no longer fit').toBeLessThanOrEqual(account);
+    expect(count(onPullRequest) * 2, 'two pull requests at once no longer fit').toBeLessThanOrEqual(account);
   });
 
   it('runs every job after a skipped one all the same', () => {
@@ -117,24 +119,37 @@ describe('the workflow file', () => {
   });
 
   it('hands the chosen crates to the jobs that take them', () => {
-    for (const id of ['clippy', 'tests']) expect(jobOf(id).body, id).toContain('CRATES: ${{ needs.plan.outputs.crates }}');
-    expect(workflow.match(/CRATES: /g)).toHaveLength(2);
+    for (const id of ['clippy', 'tests', 'recordings']) expect(jobOf(id).body, id).toContain('CRATES: ${{ needs.plan.outputs.crates }}');
+    expect(workflow.match(/CRATES: /g)).toHaveLength(3);
   });
 
   it('reads the cache under the name that main saved it with', () => {
-    const files = (text: string): string[] => [...text.matchAll(/^ *key: rust-libraries-.*?(hashFiles\(.*\))/gm)].map((match) => match[1]);
-    expect(files(workflow)).toHaveLength(1);
-    expect(files(setupAction)).toEqual(files(workflow));
-    for (const [, name] of files(workflow)[0].matchAll(/'([^']+)'/g)) expect(fs.existsSync(path.join(ROOT, name)), name).toBe(true);
+    for (const [kind, times] of [['rust-libraries', 1], ['rust-ours', 2], ['port-box-image', 1]] as const) {
+      const files = (text: string): string[] => [...text.matchAll(new RegExp(`^ *key: ${kind}-.*?(hashFiles\\(.*\\))`, 'gm'))].map((match) => match[1]);
+      expect(files(workflow), kind).toHaveLength(times);
+      expect(files(setupAction), kind).toHaveLength(1);
+      expect(new Set([...files(workflow), ...files(setupAction)]).size, kind).toBe(1);
+      for (const [, name] of files(setupAction)[0].matchAll(/'([^']+)'/g)) expect(fs.existsSync(path.join(ROOT, name.replace(/\*.*$/, ''))), name).toBe(true);
+    }
     // And of the same folders, which are part of the name for GitHub.
-    const folders = [...`${workflow}\n${setupAction}`.matchAll(/^ *path: \|\n((?: +[~\w].*\n)+?)(?= +(?:key|restore-keys):)/gm)].map((match) => match[1].replace(/^ +/gm, ''));
+    const folders = [...`${workflow}\n${setupAction}`.matchAll(/^ *path: \|\n((?: +[~/\w].*\n)+?)(?= +(?:key|restore-keys):)/gm)].map((match) => match[1].replace(/^ +/gm, ''));
     expect(folders).toHaveLength(3);
     expect(new Set(folders).size).toBe(1);
   });
 
+  it('takes under each name only what a job of main keeps under it', () => {
+    const kept = ['ubuntu-24.04', 'windows-2025', 'pages', '$' + '{{ matrix.os }}'];
+    const taken = [...workflow.matchAll(/^ {10}(?:ours|libraries): (.*)$/gm)].map((match) => match[1]).filter((name) => !name.includes('steps.cache') && !name.includes('inputs.'));
+    expect(taken.length).toBeGreaterThan(8);
+    expect(taken.filter((name) => !kept.includes(name))).toEqual([]);
+  });
+
+  it('gives the container a folder without the token of GitHub', () => {
+    for (const id of ['container', 'end-to-end']) expect(jobOf(id).body, id).toContain('persist-credentials: false');
+  });
+
   it('saves a cache on main only', () => {
-    expect(jobs.filter(({ body }) => /cache\/save@|uses: actions\/cache@/.test(body)).map(({ id }) => id)).toEqual(['libraries']);
-    expect(jobOf('libraries').condition).toBe("github.event_name == 'push'");
+    expect(jobs.filter(({ body }) => /cache\/save@|uses: actions\/cache@/.test(body)).map(({ id }) => id)).toEqual(ONLY_ON_MAIN);
     expect(setupAction).not.toContain('cache/save@');
   });
 });
@@ -153,7 +168,8 @@ describe('the check that a merge needs', () => {
   });
 
   it('knows which jobs do not always run', () => {
-    for (const id of ONLY_ON_MAIN) expect(jobOf(id).condition).toBe("github.event_name == 'push'");
+    // By hand they fill the caches of that branch, which no other one sees.
+    for (const id of ONLY_ON_MAIN) expect(jobOf(id).condition, id).toBe("github.event_name == 'push' || inputs.run == 'caches'");
     for (const id of ONLY_CHOSEN) expect(jobOf(id).condition).toContain("github.event_name == 'workflow_dispatch'");
   });
 
@@ -265,12 +281,20 @@ describe('the commands of a job', () => {
 
   it('play the recordings where they were made, under a home that none of them names', () => {
     expect(recordingSteps(CRATES, () => true, 'linux')).toEqual([]);
-    expect(Object.keys(GROUPS)).toContain(PLAYS_RECORDINGS);
     const recordings = recordingSteps([CRATES[2]], () => true, 'win32');
     expect(recordings).toHaveLength(1);
     expect(recordings[0].args).toEqual(['scripts/port-record.mjs', 'crates/main/git/core/fixtures/record.ts', '--check']);
     expect(recordings[0].environment.HOME).toBe(recordings[0].environment.USERPROFILE);
     expect(path.basename(recordings[0].environment.HOME)).toBe('port-ci-nobody');
+  });
+
+  it('play each recording in one part, and only those of the named crates', () => {
+    const part = (which: string, names: string[] = []): string[] => recordingPart(which, names, CRATES, () => true, 'win32').map(words);
+    const both = [...part('1/2'), ...part('2/2')];
+    expect([...both].sort()).toEqual(recordingSteps(CRATES, () => true, 'win32').map(words).sort());
+    expect(new Set(both).size).toBe(CRATES.length);
+    expect([...part('1/2', ['app']), ...part('2/2', ['app'])]).toEqual([expect.stringContaining('crates/app/fixtures/record.ts')]);
+    expect(jobOf('recordings').body).toMatch(/part: \[1, 2\][\s\S]*matrix\.part \}\}\/2\n/);
   });
 
   it('take the tests of the scripts and the workflows, and none of the frozen app', () => {
@@ -296,7 +320,7 @@ describe('the commands of a job', () => {
   });
 
   it('leave out the crates that nobody named, and give a group without any of them nothing to do', () => {
-    const named = (group: string, names: string[]): string[] => groupSteps(group, names, CRATES, () => false).map(words);
+    const named = (group: string, names: string[]): string[] => groupSteps(group, names, CRATES).map(words);
     expect(named('core', ['main-git-core'])[0]).toContain('-p kangentic-main-git-core');
     expect(named('core', ['main-git-core'])[0]).not.toContain('kangentic-app');
     expect(named('screens', ['main-git-core'])).toEqual([]);
@@ -350,7 +374,9 @@ describe('what a person asks for', () => {
 
   it('is offered by the workflow', () => {
     const options = /options: \[(everything.*)\]/.exec(workflow)![1].split(', ').slice(1);
-    for (const run of options) expect(chosenCommands({ RUN: run, NAMES: 'one' }).length, run).toBeGreaterThan(0);
+    // The jobs of main fill the caches, and no command here.
+    expect(options).toContain('caches');
+    for (const run of options.filter((name) => name !== 'caches')) expect(chosenCommands({ RUN: run, NAMES: 'one' }).length, run).toBeGreaterThan(0);
   });
 });
 
@@ -376,6 +402,40 @@ describe('the outside libraries', () => {
   });
 });
 
+describe('our own crates', () => {
+  it('are compiled in the words of the jobs and of the container', () => {
+    const built = (platform: string): string[] => ownSteps(CRATES, platform).map(({ args }) => args.join(' '));
+    expect(built('linux')).toContain('build --workspace --tests --keep-going');
+    expect(built('linux')).toContain(`build ${PROGRAMS.map((name) => `-p ${name}`).join(' ')} --keep-going`);
+    expect([...built('linux'), ...built('win32')].every((text) => text.startsWith('build '))).toBe(true);
+    const inside = read('scripts/port-box/inside.mjs');
+    expect(inside).toContain("...PROGRAMS.flatMap((name) => ['-p', name])");
+    expect(inside).toContain("args: ['build', ...selected, '--tests', '--keep-going']");
+  });
+
+  it('are broken when one of them does not compile, and not when a program is refused', () => {
+    const refused = 'error: no program is built here\nerror: could not compile `kangentic-app` (bin "kangentic-app") due to 1 error\nerror: could not compile `kangentic-app` (lib test)\n';
+    const broken = (text: string, status: number | null = 101): string[] => brokenCrates({ status, text });
+    expect(broken(refused)).toEqual([]);
+    expect(broken(`${refused}error: could not compile \`kangentic-app\` (lib) due to 2 errors\n`)).toEqual(['kangentic-app']);
+    expect(broken(`${refused}error: failed to run custom build command for \`kangentic-i18n v0.74.0\`\n`)).toEqual(['kangentic-i18n']);
+    expect(broken('error: failed to parse the lockfile\n')).toEqual(['the build itself']);
+    expect(broken(refused, null)).toEqual(['the build itself']);
+  });
+});
+
+describe('the parts of the end to end tests', () => {
+  const total = Number(/part: \[(.*)\]/.exec(jobOf('end-to-end').body)![1].split(', ').length);
+
+  it('hold each file once, and are as many as the job says', () => {
+    const files = programShards(ROOT, total).flatMap((shard: { files: string[] }) => shard.files);
+    expect(files.length).toBeGreaterThan(50);
+    expect([...files].sort()).toEqual([...programSpecs(ROOT)].sort());
+    expect(files.every((file) => file.startsWith('e2e/'))).toBe(true);
+    expect(jobOf('end-to-end').body).toContain(`matrix.part }}/${total}\n`);
+  });
+});
+
 describe('the parts of the screen tests', () => {
   const total = Number(/shardIndex: \[(.*)\]/.exec(jobOf('screens').body)![1].split(', ').length);
 
@@ -393,7 +453,7 @@ describe('the parts of the screen tests', () => {
   it('are weighed by the last time of each file', () => {
     const line = (spec: string, ...times: number[]): string => JSON.stringify({ spec, cases: times.map((ms) => ({ ms })) });
     expect(secondsFrom([`${line('ui/b.spec.ts', 9000)}\n${line('e2e/c.spec.ts', 1)}\n`, `${line('ui/a.spec.ts', 1000, 250)}\n${line('ui/b.spec.ts', 2000)}`]))
-      .toEqual({ files: { 'ui/a.spec.ts': { seconds: 1.3, tests: 2 }, 'ui/b.spec.ts': { seconds: 2, tests: 1 } } });
+      .toEqual({ files: { 'e2e/c.spec.ts': { seconds: 0, tests: 1 }, 'ui/a.spec.ts': { seconds: 1.3, tests: 2 }, 'ui/b.spec.ts': { seconds: 2, tests: 1 } } });
   });
 });
 
@@ -411,6 +471,9 @@ describe('what the computers of GitHub get', () => {
     const live = read('crates/app/src/live.rs');
     expect(live).toContain(`const DX_VERSION: &str = "${DX_VERSION}";`);
     expect(live).toContain(`const TAILWIND_VERSION: &str = "${TAILWIND_VERSION}";`);
+    // The page of the app is built here without the app, so what that adds to it is in both.
+    expect(live).toContain(`const EMPTY_PAGE: &str = ${JSON.stringify(EMPTY_PAGE)};`);
+    for (const { sha256 } of Object.values(SCCACHE)) expect(sha256).toMatch(/^[0-9a-f]{64}$/);
   });
 });
 
