@@ -2,6 +2,8 @@
 # beside such a folder has a line of its own here.
 [workspace]
 resolver = "3"
+# Code of others that we changed. It keeps its own style, and its README says where it is from.
+exclude = ["vendor"]
 members = [
     "crates/app",
     "crates/artifact-viewer",
@@ -146,6 +148,7 @@ kangentic-boards-registry = { path = "crates/main/boards/registry" }
 kangentic-boards-shared = { path = "crates/main/boards/shared" }
 kangentic-boards-trello = { path = "crates/main/boards/adapters/trello" }
 kangentic-browser-cdp = { path = "crates/main/browser/cdp" }
+kangentic-browser-page = { path = "crates/libraries/browser-page" }
 kangentic-browser-pane = { path = "crates/main/browser/pane" }
 kangentic-browser-pane-link = { path = "crates/main/browser/pane-link" }
 kangentic-browser-sessions = { path = "crates/main/browser/sessions" }

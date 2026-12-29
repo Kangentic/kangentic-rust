@@ -1,0 +1,274 @@
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
+
+use _rustwright::{RustwrightPage, RwError, decode_wire_value};
+use serde_json::{Value, json};
+
+use crate::browser::{ContextOptions, fonts};
+use crate::keyboard::Hands;
+use crate::{Error, Result};
+
+/// What a single command of the browser may take. Nothing that waits for a page is a single command.
+pub(crate) const COMMAND: Duration = Duration::from_secs(30);
+
+/// The pauses between two looks, in milliseconds. The last one stays.
+const PAUSES: [u64; 5] = [0, 20, 50, 100, 100];
+
+/// Waits before the next look, and says whether there is time for one.
+pub(crate) fn sleep_until_next_look(turn: usize, end: Instant) -> bool {
+    let left = end.saturating_duration_since(Instant::now());
+    let pause = Duration::from_millis(PAUSES[turn.min(PAUSES.len() - 1)]);
+    std::thread::sleep(pause.min(left));
+    !left.is_zero()
+}
+
+fn millis(limit: Duration) -> Option<f64> {
+    // 0 would be no limit at all.
+    Some((limit.as_secs_f64() * 1000.0).max(1.0))
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Button {
+    Left,
+    Middle,
+    Right,
+}
+
+impl Button {
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Left => "left",
+            Self::Middle => "middle",
+            Self::Right => "right",
+        }
+    }
+
+    pub(crate) fn part(self) -> i64 {
+        match self {
+            Self::Left => 1,
+            Self::Right => 2,
+            Self::Middle => 4,
+        }
+    }
+}
+
+/// What the page is told about the screen and the wishes of its user.
+#[derive(Clone, Debug)]
+pub struct Media {
+    /// `screen` or `print`, or nothing for what it is.
+    pub media: String,
+    pub color_scheme: String,
+    pub reduced_motion: String,
+    pub forced_colors: String,
+    pub contrast: String,
+}
+
+impl Default for Media {
+    fn default() -> Self {
+        Self {
+            media: String::new(),
+            color_scheme: "light".to_owned(),
+            reduced_motion: "no-preference".to_owned(),
+            forced_colors: "none".to_owned(),
+            contrast: "no-preference".to_owned(),
+        }
+    }
+}
+
+/// A page. All copies are the same one, and `close` closes it.
+#[derive(Clone)]
+pub struct Page {
+    engine: RustwrightPage,
+    hands: Arc<Mutex<Hands>>,
+    scale: f64,
+}
+
+impl Page {
+    /// Sets the page up before it loads anything.
+    pub(crate) fn new(engine: RustwrightPage, options: &ContextOptions) -> Result<Self> {
+        let page = Self {
+            engine,
+            hands: Arc::default(),
+            scale: options.device_scale_factor,
+        };
+        page.send("Page.setFontFamilies", fonts())?;
+        page.set_viewport_size(options.viewport.0, options.viewport.1)?;
+        page.emulate_media(&Media::default())?;
+        if let Some(locale) = &options.locale {
+            page.send(
+                "Emulation.setUserAgentOverride",
+                json!({ "userAgent": "", "acceptLanguage": locale }),
+            )?;
+            page.send("Emulation.setLocaleOverride", json!({ "locale": locale }))?;
+        }
+        Ok(page)
+    }
+
+    pub(crate) fn engine(&self) -> &RustwrightPage {
+        &self.engine
+    }
+
+    pub(crate) fn hands(&self) -> MutexGuard<'_, Hands> {
+        self.hands.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Sends a command of the DevTools protocol, for what has no function here.
+    pub fn send(&self, method: &str, params: Value) -> Result<Value> {
+        Ok(self.engine.send_command(method, params, COMMAND)?)
+    }
+
+    /// Hands each line that the page writes to its console to the listener: its kind, such as `error`, and its words.
+    pub fn on_console(&self, listener: impl Fn(&str, &str) + Send + 'static) -> Result<()> {
+        self.engine
+            .on_protocol_event(&["Runtime.consoleAPICalled"], move |_, event| {
+                let words = |value: &Value| match &value["value"] {
+                    Value::String(words) => words.clone(),
+                    Value::Null => ["description", "unserializableValue", "subtype", "type"]
+                        .iter()
+                        .find_map(|part| value[*part].as_str())
+                        .unwrap_or_default()
+                        .to_owned(),
+                    plain => plain.to_string(),
+                };
+                let parts = event["args"].as_array().map(Vec::as_slice);
+                let text: Vec<String> = parts.unwrap_or_default().iter().map(words).collect();
+                listener(event["type"].as_str().unwrap_or_default(), &text.join(" "));
+            });
+        Ok(self.engine.arm_console_capture()?)
+    }
+
+    /// Hands each error that no script of the page caught to the listener.
+    pub fn on_page_error(&self, listener: impl Fn(&str) + Send + 'static) -> Result<()> {
+        self.engine
+            .on_protocol_event(&["Runtime.exceptionThrown"], move |_, event| {
+                let details = &event["exceptionDetails"];
+                let thrown = &details["exception"];
+                let text = [&thrown["description"], &thrown["value"], &details["text"]]
+                    .into_iter()
+                    .find_map(Value::as_str)
+                    .unwrap_or_default();
+                // The lines of the stack name files of the build.
+                listener(text.split("\n    at ").next().unwrap_or_default());
+            });
+        Ok(self.engine.arm_console_capture()?)
+    }
+
+    /// Runs before the scripts of each page that is loaded from now on, in the order they were added.
+    pub fn add_init_script(&self, script: &str) -> Result<()> {
+        self.send(
+            "Page.addScriptToEvaluateOnNewDocument",
+            json!({ "source": script }),
+        )
+        .map(drop)
+    }
+
+    /// Loads an address, and waits until the page has all it asked for.
+    pub fn goto(&self, url: &str, limit: Duration) -> Result<()> {
+        self.engine.goto(url, Some("load"), millis(limit), None)?;
+        Ok(())
+    }
+
+    pub fn reload(&self, limit: Duration) -> Result<()> {
+        self.engine.reload(Some("load"), limit)?;
+        Ok(())
+    }
+
+    pub fn set_content(&self, html: &str) -> Result<()> {
+        let write = "(html) => new Promise((resolve) => {
+          document.open();
+          document.write(html);
+          addEventListener('load', () => resolve(), { once: true });
+          document.close();
+        })";
+        self.evaluate(write, &json!(html), COMMAND).map(drop)
+    }
+
+    /// The answer of a function that runs in the page and gets this value.
+    pub fn evaluate(&self, function: &str, argument: &Value, limit: Duration) -> Result<Value> {
+        let wire = self
+            .engine
+            .evaluate(function, Some(&argument.to_string()), millis(limit))?;
+        Ok(serde_json::from_str(&decode_wire_value(&wire)?).map_err(RwError::from)?)
+    }
+
+    /// Waits until the function says something true, looking at each frame the page draws.
+    pub fn wait_for_function(
+        &self,
+        function: &str,
+        argument: &Value,
+        limit: Duration,
+    ) -> Result<()> {
+        let end = Instant::now() + limit;
+        // Some frames at a time, so that a page that loads anew in between is no end.
+        let look = format!(
+            "async (argument) => {{
+              const look = ({function}\n);
+              for (let frame = 0; frame < 30; frame += 1) {{
+                if (await look(argument)) return true;
+                await new Promise((resolve) => requestAnimationFrame(resolve));
+              }}
+              return false;
+            }}"
+        );
+        for turn in 0.. {
+            let left = end.saturating_duration_since(Instant::now());
+            let answer = self.evaluate(&look, argument, left.max(Duration::from_millis(1)));
+            match answer {
+                Ok(answer) if answer == true => return Ok(()),
+                Ok(_) => {}
+                Err(Error::Engine(error)) => match *error {
+                    RwError::Timeout(_) => break,
+                    RwError::ExecutionContextDestroyed | RwError::EvaluationNotDispatched => {}
+                    error => return Err(error.into()),
+                },
+                Err(error) => return Err(error),
+            }
+            if !sleep_until_next_look(turn.min(1), end) {
+                break;
+            }
+        }
+        Err(Error::Timeout {
+            limit: limit.as_millis(),
+            reason: "the function said nothing true".to_owned(),
+        })
+    }
+
+    pub fn set_viewport_size(&self, width: u32, height: u32) -> Result<()> {
+        self.send(
+            "Emulation.setDeviceMetricsOverride",
+            json!({
+                "mobile": false,
+                "width": width,
+                "height": height,
+                "screenWidth": width,
+                "screenHeight": height,
+                "deviceScaleFactor": self.scale,
+                "screenOrientation": { "angle": 0, "type": "landscapePrimary" },
+            }),
+        )
+        .map(drop)
+    }
+
+    pub fn emulate_media(&self, how: &Media) -> Result<()> {
+        let features = json!([
+            { "name": "prefers-color-scheme", "value": how.color_scheme },
+            { "name": "prefers-reduced-motion", "value": how.reduced_motion },
+            { "name": "forced-colors", "value": how.forced_colors },
+            { "name": "prefers-contrast", "value": how.contrast },
+        ]);
+        let media = json!({ "media": how.media, "features": features });
+        self.send("Emulation.setEmulatedMedia", media).map(drop)
+    }
+
+    /// A picture of what is in the window, as PNG.
+    pub fn screenshot(&self, limit: Duration) -> Result<Vec<u8>> {
+        let limit = millis(limit);
+        Ok(self
+            .engine
+            .screenshot(None, None, None, limit, Some("png"), None, None)?)
+    }
+
+    pub fn close(&self) -> Result<()> {
+        Ok(self.engine.close(millis(COMMAND), false)?)
+    }
+}

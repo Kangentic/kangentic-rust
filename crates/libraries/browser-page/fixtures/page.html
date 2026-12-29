@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<title>Elements that are easy to judge wrongly</title>
+<style>
+  body { margin: 0; font: 16px/20px monospace; }
+  section { padding: 4px; }
+  .off { display: none; }
+  .unseen { visibility: hidden; }
+  .clear { opacity: 0; }
+  .flat { width: 0; height: 0; overflow: hidden; }
+  .reader { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+  .before::before { content: "Drawn "; }
+  .after::after { content: " and more"; }
+  .box { width: 200px; height: 60px; overflow: auto; }
+  .cover { position: relative; width: 120px; height: 40px; }
+  .cover > * { position: absolute; inset: 0; }
+  @keyframes along { from { transform: translateX(0); } to { transform: translateX(300px); } }
+  @keyframes crawl { from { transform: translateX(0); } to { transform: translateX(20px); } }
+  .moving { animation: along 3s linear infinite; }
+  .crawling { animation: crawl 60s linear infinite; }
+</style>
+
+<section id="names">
+  <div id="part-one">First  part</div>
+  <div id="part-two" class="off">hidden part</div>
+  <div id="part-three">Outer <span class="off">not said</span> <b>bold</b></div>
+  <div id="part-label" aria-label="From the label">its text</div>
+  <div id="part-picture"><img alt="A drawing" src="data:,"> beside it</div>
+  <button id="plain">Save <span aria-hidden="true">x</span></button>
+  <button id="upper">SAVE ALL</button>
+  <button id="labelled" aria-labelledby="part-one part-two">ignored</button>
+  <button id="labelled-self" aria-label="Remove" aria-labelledby="labelled-self part-one">x</button>
+  <button id="labelled-nobody" aria-labelledby="nobody">Its own text</button>
+  <button id="aria" aria-label="  Close  the window " title="Closes it">X</button>
+  <button id="aria-empty" aria-label="">Text stays</button>
+  <button id="titled" title="Only a title"></button>
+  <button id="both" title="And a title">Text first</button>
+  <button id="svg"><svg width="10" height="10"><title>Drawn name</title></svg></button>
+  <button id="svg-hidden"><svg width="10" height="10" aria-hidden="true"><title>Not said</title></svg> Run</button>
+  <button id="picture"><img alt="Settings" src="data:,"></button>
+  <button id="nested"><span aria-label="Inner label">inner text</span> <i>after</i></button>
+  <button id="blocks"><div>One</div><div>Two</div></button>
+  <button id="inline"><span>One</span><span>Two</span></button>
+  <button id="reader-text"><span class="reader">Only for readers</span></button>
+  <button id="unseen-text"><span class="unseen">unseen</span> seen</button>
+  <button id="styled" class="before">after</button>
+  <button id="holds-input">Every <input value="5" aria-label="Count"> minutes</button>
+  <a id="link" href="#x">A link</a>
+  <a id="no-link">No link</a>
+  <label for="for-label">Its label</label><input id="for-label">
+  <label id="around">Your name <input id="inside-label" placeholder="hint" value="typed"></label>
+  <label>First</label><label for="two-labels">One</label><label for="two-labels">Two</label><input id="two-labels">
+  <input id="placeholder" placeholder="Only a hint">
+  <input id="title-and-hint" placeholder="hint" title="A title">
+  <input id="check" type="checkbox" aria-describedby="nobody part-one">
+  <label><input id="check-inside" type="checkbox" checked> Agree</label>
+  <input id="submit" type="submit"><input id="button-value" type="button" value="Go">
+  <select id="select" aria-label="Size"><option id="option-one">Small</option><option id="option-two" label="Large one">inner</option></select>
+  <textarea id="area" title="Notes"></textarea>
+  <img id="image" alt="A picture" src="data:,"><img id="image-empty" alt="" src="data:,"><img id="image-title" title="Titled" src="data:,">
+  <h2 id="heading">A <em>heading</em></h2>
+  <div id="role-heading" role="heading" aria-level="3">Level three</div>
+  <fieldset id="fieldset"><legend>Its legend</legend><input></fieldset>
+  <table id="table"><caption>Its caption</caption><tr id="row"><th id="column">Name</th><td id="cell">Value</td></tr></table>
+  <ul id="list" aria-label="Things"><li id="item">Item <button>in it</button></li></ul>
+  <nav id="nav" aria-label="Main">x</nav><main id="main">m</main><section id="region" aria-label="Part">r</section><section id="no-region">r</section>
+  <div id="dialog" role="dialog" aria-labelledby="dialog-title"><h3 id="dialog-title">Delete task</h3></div>
+  <div id="switch" role="switch" aria-checked="true" tabindex="0">Stay awake</div>
+  <div id="tab" role="tab" aria-selected="true">General</div><div id="tab-off" role="tab" aria-selected="false">Other</div>
+  <div id="menu" role="menu"><div id="menu-item" role="menuitem">Copy <kbd>C</kbd></div></div>
+  <div id="tree-item" role="option" aria-selected="false">Choice</div>
+  <div id="progress" role="progressbar" aria-valuenow="4" aria-label="Done"></div>
+  <span id="plain-span" aria-label="On a span">s</span><div id="plain-div">d</div>
+  <button id="presentation" role="presentation">Nothing</button>
+  <summary id="summary">Alone</summary><details id="details"><summary id="summary-inside">More</summary>text</details>
+</section>
+
+<section id="more-names">
+  <button id="n-inner-title"><span title="Title inside"></span></button>
+  <button id="n-inner-image"><img title="Titled image" src="data:,"> kept</button>
+  <button id="n-inner-labelled"><span aria-labelledby="part-one">not this</span> end</button>
+  <button id="n-inner-select">Every <select><option>one</option><option selected>two</option></select> days</button>
+  <button id="n-inner-slider">At <span role="slider" aria-valuenow="7" aria-valuetext="seven">x</span></button>
+  <button id="n-inner-textbox">Name <span role="textbox">written</span></button>
+  <button id="n-inner-check"><input type="checkbox"> choose</button>
+  <button id="n-inner-svg"><svg aria-label="Drawn" width="5" height="5"></svg> now</button>
+  <button id="n-inner-list"><ul><li>a</li><li>b</li></ul></button>
+  <button id="n-inner-hidden"><span hidden>not</span>yes<span style="display: none">no</span></button>
+  <button id="n-inner-contents"><span style="display: contents">within</span></button>
+  <button id="n-inline-block"><span style="display: inline-block">One</span><span style="display: inline-block">Two</span></button>
+  <button id="n-flex" style="display: flex"><span>One</span><span>Two</span></button>
+  <button id="n-break">One<br>Two</button>
+  <button id="n-after" class="after">this</button>
+  <button id="n-spaces" aria-label="   " title="From the title">  </button>
+  <button id="n-loop" aria-labelledby="n-loop-other">x</button><span id="n-loop-other" aria-labelledby="n-loop">other</span>
+  <button id="n-by-control" aria-labelledby="inside-label">x</button>
+  <button id="n-by-hidden" aria-labelledby="n-hidden-tree">x</button><div id="n-hidden-tree" class="off">a <span class="off">b</span> <span aria-hidden="true">c</span></div>
+  <button id="n-by-aria-hidden" aria-labelledby="n-aria-hidden">x</button><div id="n-aria-hidden" aria-hidden="true">kept <i>all</i></div>
+  <button id="n-expanded" aria-expanded="true" aria-haspopup="menu" aria-pressed="false">Menu</button>
+  <a id="n-link-image" href="#y"><img alt="Home" src="data:,"></a>
+  <div id="n-tab" role="tab">Files <button aria-label="Close tab">x</button></div>
+  <div id="n-menu-check" role="menuitemcheckbox" aria-checked="true"><svg width="5" height="5"></svg>Show all</div>
+  <div id="n-row" role="row"><span role="gridcell">first</span><span role="gridcell">second</span></div>
+  <div id="n-group" role="group" aria-label="Tools">g</div><div id="n-status" role="status">Saved</div><div id="n-alert" role="alert">Broken</div>
+  <div id="n-tooltip" role="tooltip">Tip</div><div id="n-img" role="img" aria-label="Chart">c</div><div id="n-textbox" role="textbox" aria-label="Written" contenteditable>t</div>
+  <div id="n-combobox" role="combobox" aria-expanded="false" tabindex="0">chosen</div><div id="n-listbox" role="listbox" aria-label="Choices"><div role="option" aria-selected="true">c</div></div>
+  <label id="n-label-select">Kind <select id="n-in-label-select"><option>a</option></select> of it</label>
+  <label for="n-switch">Switch label</label><button id="n-switch" role="switch" aria-checked="false">inner</button>
+  <label for="n-both">Label text</label><input id="n-both" aria-label="Aria text" title="Title text">
+  <label for="n-hidden-label" class="off">Hidden label</label><input id="n-hidden-label">
+  <input id="n-image" type="image" alt="Go on"><input id="n-reset" type="reset"><input id="n-number" type="number" aria-label="Number" value="3"><input id="n-range" type="range" title="Range">
+  <figure id="n-figure">f<figcaption>Its caption</figcaption></figure><output id="n-output">4</output><meter id="n-meter" title="Meter"></meter>
+  <svg id="n-svg" width="5" height="5" aria-label="An svg"></svg><svg id="n-svg-title" width="5" height="5"><title>Svg title</title></svg>
+  <h3 id="n-heading-button">Part <button>Fold</button></h3><p id="n-paragraph" aria-label="On a paragraph">p</p><em id="n-emphasis" aria-label="On em">e</em><code id="n-code" title="On code">c</code>
+</section>
+
+<section id="descriptions">
+  <button id="d-one" aria-describedby="part-one">b</button>
+  <button id="d-hidden" aria-describedby="part-two">b</button>
+  <button id="d-children" aria-describedby="part-three">b</button>
+  <button id="d-label" aria-describedby="part-label">b</button>
+  <button id="d-picture" aria-describedby="part-picture">b</button>
+  <button id="d-two" aria-describedby="part-one part-three">b</button>
+  <button id="d-nobody" aria-describedby="nobody" title="A title" aria-description="A description">b</button>
+  <button id="d-empty" aria-describedby="" title="A title">b</button>
+  <button id="d-own" aria-description="Written on it" title="A title">b</button>
+  <button id="d-own-empty" aria-description="" title="A title">b</button>
+  <button id="d-title" title="A  title">b</button>
+  <button id="d-name-title" title="Is the name"></button>
+  <button id="d-self" aria-describedby="d-self">its own text</button>
+  <button id="d-input" aria-describedby="inside-label">b</button>
+  <button id="d-aria-hidden" aria-describedby="n-aria-hidden">b</button>
+  <button id="d-hidden-tree" aria-describedby="n-hidden-tree">b</button>
+  <button id="d-blocks" aria-describedby="blocks">b</button><button id="d-select" aria-describedby="v-select">b</button>
+  <button id="d-labelled" aria-describedby="labelled">b</button><button id="d-nested" aria-describedby="nested">b</button>
+  <table><caption id="d-caption">A caption</caption></table><input id="d-placeholder" placeholder="A hint" title="A title too">
+</section>
+
+<section id="seen">
+  <div id="s-off" class="off">off</div><div class="off"><i id="s-off-parent">in it</i></div>
+  <div id="s-unseen" class="unseen">unseen <b id="s-seen-in-unseen" style="visibility: visible">seen</b></div>
+  <div id="s-clear" class="clear">clear</div><div id="s-flat" class="flat">flat</div>
+  <div id="s-empty"></div><div id="s-empty-high" style="height: 5px"></div>
+  <div id="s-contents" style="display: contents">text of it</div><div id="s-contents-empty" style="display: contents"></div>
+  <div class="flat"><p id="s-in-flat">clipped</p></div>
+  <details><summary>closed</summary><p id="s-in-closed">closed text</p></details>
+  <input id="s-hidden-input" type="hidden"><br id="s-break">
+  <div style="content-visibility: hidden"><p id="s-skipped">skipped</p></div>
+  <div hidden="until-found"><p id="s-until-found">found later</p></div>
+</section>
+
+<section id="states">
+  <button id="e-off" disabled>off</button><button id="e-aria" aria-disabled="true">aria</button>
+  <fieldset disabled><legend><button id="e-legend">in legend</button></legend><button id="e-fieldset">in fieldset</button></fieldset>
+  <div aria-disabled="true"><button id="e-aria-parent">in aria</button><span id="e-aria-span">s</span></div>
+  <input id="e-read" readonly value="read"><input id="e-off-input" disabled value="v"><div id="e-editable" contenteditable>e</div>
+  <label id="e-label-off">L <input disabled></label><label id="e-label-read">L <input readonly value="r"></label><label id="e-label-text">L <input value="in it"></label>
+  <button disabled><span id="e-in-off">in off</span></button><div role="button" aria-disabled="true"><span id="e-in-role-off">in role off</span></div>
+  <label id="e-label-check">L <input type="checkbox" checked></label><span role="checkbox" aria-checked="true"><i id="e-in-check">c</i></span>
+  <div inert><button id="e-inert">inert</button></div><div id="e-role-read" role="textbox" aria-readonly="true">r</div><div id="e-role-text" role="textbox">r</div>
+  <select><option id="e-option" disabled>o</option></select>
+  <input id="c-mixed" type="checkbox"><input id="c-radio" type="radio" checked><div id="c-role" role="checkbox" aria-checked="mixed">m</div>
+  <input id="v-text" value="  two  spaces "><textarea id="v-area">lines</textarea>
+  <select id="v-select"><option value="a">A</option><option value="b" selected>B</option></select>
+  <input id="v-empty"><div id="v-empty-div">  </div><div id="v-empty-child"><i></i></div>
+</section>
+
+<section id="texts">
+  <p id="t-spaces">  Two   words
+     here </p>
+  <p id="t-nested">Outer <b id="t-inner">inner</b> end</p>
+  <p id="t-shy">soft&shy;hyphen</p><p id="t-nbsp">hard&nbsp;space</p><p id="t-zero">zero&#8203;width</p>
+  <p id="t-off">seen <span class="off">off</span></p>
+  <p id="t-upper" style="text-transform: uppercase">small</p>
+  <p id="t-quote">say "hi" &gt;&gt; there's</p>
+  <p id="t-script"><script>var insideScript;</script>text</p>
+  <ul id="t-list"><li>one</li><li>two</li><li>twenty two</li></ul>
+  <div class="many a">1</div><div class="many  b">2</div><div class="many a b">3</div>
+  <div id="host"></div>
+</section>
+
+<section id="focus">
+  <button id="f-button">f</button><div id="f-host"></div><div id="f-none">not for focus</div>
+</section>
+
+<section id="scrolled">
+  <div id="box" class="box"><p id="b-first">first</p><div style="height: 300px"></div><p id="b-last">scrolled out of the box</p></div>
+  <div id="half" style="position: fixed; left: 600px; bottom: -50px; width: 100px; height: 100px">half</div>
+  <div id="beside" style="position: absolute; left: -300px; width: 100px; height: 20px">left of the window</div>
+  <div id="no-size" style="width: 0; height: 20px"></div>
+</section>
+
+<section id="ready">
+  <div class="cover"><button id="r-covered">covered</button><div id="r-lid"></div></div>
+  <div class="cover"><button id="r-through">through</button><div style="pointer-events: none"></div></div>
+  <div class="cover"><button id="r-no-events" style="pointer-events: none">no events</button></div>
+  <button id="r-moving" class="moving">moving</button><button id="r-crawling" class="crawling">crawling</button>
+  <label id="r-label"><input id="r-in-label" type="checkbox"> label</label>
+  <button id="r-child"><svg width="60" height="20"><rect width="60" height="20"></rect></svg></button>
+  <button id="r-off" disabled>off</button>
+  <a id="r-lines" href="#lines" style="display: inline-block; width: 120px"><span id="r-wrapped">a text that goes over some lines</span></a>
+</section>
+
+<section id="fills">
+  <input id="i-text" value="old"><input id="i-number" type="number" value="1"><input id="i-date" type="date"><input id="i-range" type="range"><input id="i-color" type="color">
+  <textarea id="i-area">old lines</textarea><div id="i-rich" contenteditable>old <b id="i-rich-part">rich</b></div><label id="i-label">L <input id="i-in-label" value="old"></label>
+  <input id="i-short" maxlength="3"><input id="i-check" type="checkbox"><input id="i-pass" type="password"><form id="i-form"><input id="i-in-form"><button>send</button></form>
+  <select id="i-select"><option value="a">First</option><option value="b">Second  one</option><option value="c" disabled>Third</option></select>
+  <select id="i-many" multiple><option>x</option><option>y</option></select><div id="i-focus" tabindex="0">keys</div>
+</section>
+
+<div style="height: 1500px"></div>
+<section id="far"><button id="far-one">far one</button><div style="height: 300px"></div><button id="far-two">far two</button></section>
+<div style="height: 1500px"></div>
+
+<script>
+  document.getElementById('host').attachShadow({ mode: 'open' }).innerHTML = '<button id="in-shadow">In the shadow</button><slot></slot>';
+  document.getElementById('f-host').attachShadow({ mode: 'open' }).innerHTML = '<input id="f-in-shadow">';
+  document.getElementById('c-mixed').indeterminate = true;
+</script>
+</html>

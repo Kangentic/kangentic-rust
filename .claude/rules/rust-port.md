@@ -54,6 +54,8 @@ test proves. Porting one piece, step by step, is `.claude/skills/port-module/SKI
   the last release is over 12 months old.
   Such a library stays when it is finished (a set of types, a binding), and else we write that part ourselves.
 - A license `cargo tools licenses` clears. Take a package as published, never a fork or a patch.
+  The one exception is `vendor/rustwright-core`, the engine of the screen tests: `vendor/README.md` says what we changed and how it
+  gets back to its project. Only `crates/libraries/browser-page` calls it, and no program of the app has it.
 - `[workspace.dependencies]` first, and one library per job. A new one goes in the commit body with its numbers.
 - When nothing passes, write the small part you need. Never write a cipher, a hash or a key exchange:
   end on `Needs owner:`.
