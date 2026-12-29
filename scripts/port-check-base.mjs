@@ -4,13 +4,20 @@
 // that is the same as in one of them, with everything it is built from, passes again. So the check compares with the one
 // that leaves fewer crates to look at. After a rebase or a review that is often the last pass.
 
-/** The crates that changed, and every crate that depends on one of them. */
-export function affectedBy({ changed, members, everything = false }) {
-  const affected = new Set([...members].filter(([, { folder }]) => everything || changed.some((file) => file.startsWith(`${folder}/`))).map(([name]) => name));
+/** The crates with one of these files. */
+export const cratesWith = (files, members) => new Set([...members].filter(([, { folder }]) => files.some((file) => file.startsWith(`${folder}/`))).map(([name]) => name));
+
+/**
+ * The crates that changed, and every crate that depends on one of them. With `own`, the crates of a branch, no other than those. One of
+ * them that did not change itself is still in when it depends on one that did: `changed` may be only what is new since the last pass.
+ */
+export function affectedBy({ changed, members, everything = false, own }) {
+  const affected = everything ? new Set(members.keys()) : cratesWith(changed, members);
   for (let size = -1; size !== affected.size;) {
     size = affected.size;
     for (const [name, { dependsOn }] of members) if (dependsOn.some((dependency) => affected.has(dependency))) affected.add(name);
   }
+  if (own) for (const name of affected) if (!own.has(name)) affected.delete(name);
   return affected;
 }
 

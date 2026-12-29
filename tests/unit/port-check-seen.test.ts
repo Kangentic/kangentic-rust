@@ -95,6 +95,18 @@ describe('port-check-seen', { timeout: 60_000 }, () => {
     expect(lastGood(root, { files })?.owed).toBeUndefined();
   });
 
+  it('never takes a pass of the changed crates alone for a pass of all, nor the other way round', () => {
+    const files = filesNow(root);
+    rememberPass(root, { files, mergeBase: 'a', onlyOwn: true });
+    expect(passedAt(root, { files, mergeBase: 'a', onlyOwn: true })).toBeDefined();
+    expect(passedAt(root, { files, mergeBase: 'a' })).toBeUndefined();
+    expect(lastGood(root, { files })).toBeUndefined();
+
+    rememberPass(root, { files, mergeBase: 'a' }, ['app']);
+    expect(lastGood(root, { files, onlyOwn: true })?.owed).toBeUndefined();
+    expect(lastGood(root, { files })?.owed).toEqual(['app']);
+  });
+
   it('knows nothing where git cannot say', () => {
     fs.rmSync(path.join(root, '.git'), { recursive: true, force: true });
     expect(filesNow(root)).toBeUndefined();

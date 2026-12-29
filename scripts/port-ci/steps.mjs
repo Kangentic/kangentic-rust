@@ -149,6 +149,8 @@ export function checkSteps(crates, unitTests) {
     node('licenses', ['scripts/port-licenses.mjs']),
     node('coverage claims', ['scripts/port-coverage.mjs', '--check']),
     node('the pages of docs/ name what is there', ['scripts/port-docs.mjs']),
+    // A checkout on GitHub has no branch called main, only the one of the server.
+    node('each row of the plan has its test', ['scripts/port-tests-plan.mjs', 'check', 'origin/main']),
     node('unit tests of the scripts, rules, docs and workflows', [
       'node_modules/vitest/vitest.mjs', 'run', ...tests.map((file) => `tests/unit/${file}`), '--testTimeout=60000', '--reporter=dot',
     ], { environment: COMMITTER }),
