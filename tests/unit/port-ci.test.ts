@@ -413,6 +413,12 @@ describe('the groups of crates', () => {
     expect(names('1/1')).toHaveLength(CRATES.length);
     expect(names('1/2', { ...Object.fromEntries(CRATES.map(({ name }) => [name, 1])), 'kangentic-app': 100 })).toEqual(['kangentic-app']);
     expect(() => names('4/3')).toThrow('outside 1 to 3');
+    // The app is compiled when all others are, so it weighs more than its tests and stands alone.
+    const [app] = CRATES.filter(({ name }) => name === 'kangentic-app');
+    const same = [app, { ...app, name: 'kangentic-ui-one' }, { ...app, name: 'kangentic-ui-other' }];
+    const commands = groupSteps('screens', [], same, { part: '1/2', known: Object.fromEntries(same.map(({ name }) => [name, 10])) }).map(({ args }) => args.join(' ')).join('\n');
+    expect(commands).toContain('-p kangentic-app');
+    expect(commands).not.toContain('-p kangentic-ui-');
     // One that is not known weighs as much as the average, and not nothing.
     expect(partOf(['a', 'b', 'c'], '1/2', { a: 10, b: 10 })).toEqual(['a', 'c']);
   });

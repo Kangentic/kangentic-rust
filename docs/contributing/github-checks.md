@@ -96,7 +96,8 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
 when none does, so a new crate needs no entry. The third group, `tools`, is the app once more with its tools for developers. Each job
 compiles what it tests: with the caches that is less work than one job that compiles everything and hands gigabytes of test programs to
 the others. The matrix of the workflow says into how many parts a group is cut. The cut goes by the seconds in
-`scripts/port-ci/seconds.json`, plus a few for linking each program, and Windows gets more parts because it links slower.
+`scripts/port-ci/seconds.json`, plus a few for linking each program, and Windows gets more parts because it links slower. The app has 160
+seconds more, because it is compiled when all others are. On Windows that makes it a part of its own.
 
 ## What the end to end parts get ready
 

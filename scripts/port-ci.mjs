@@ -194,11 +194,15 @@ function endToEnd(words) {
 
 const crateSteps = (those) => [...clippyOf(those), ...testSteps(those), ...recordingSteps(those, hasRecorder)];
 
+/** What compiling the app takes on Windows, on top of its tests. It is compiled when all it is built from is, with nothing left to do beside it. */
+const APP_COMPILE_SECONDS = 160;
+
 /** The names are those of a whole change, so a group can hold none of them. Then there is nothing to do, and it says so. */
 export function groupSteps(group, words, all, { part = '1/1', known = {} } = {}) {
   const asked = new Set((words.length === 0 ? all : namedCrates(words, all)).map(({ name }) => name));
   if (group === TOOLS_GROUP) return asked.has(APP) ? toolsSteps() : [];
-  const those = cratesInPart(cratesIn(group, all), part, known).filter(({ name }) => asked.has(name));
+  const weights = { ...known, [APP]: (known[APP] ?? 0) + APP_COMPILE_SECONDS };
+  const those = cratesInPart(cratesIn(group, all), part, weights).filter(({ name }) => asked.has(name));
   const withTools = new Set(toolsSteps().map(({ label }) => label));
   return those.length === 0 ? [] : testSteps(those).filter(({ label }) => !withTools.has(label));
 }
