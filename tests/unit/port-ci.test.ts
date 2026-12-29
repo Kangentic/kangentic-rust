@@ -303,6 +303,9 @@ describe('the commands of a job', () => {
     expect(steps[0].stopsTheRest).toBe(true);
     expect(steps.map(words).filter((text) => text.includes('--example '))).toEqual([expect.stringContaining('--example helper')]);
     expect(steps.map(words).join('\n')).not.toContain('--example page');
+    // Two of one name would be written to the same file at the same time, which Windows refuses.
+    const twins = ['crates/libraries/a', 'crates/libraries/b'].map((folder) => crate(folder, { examples: ['page', path.basename(folder)] }));
+    expect(testSteps(twins).map(words).find((text) => text.includes('--example '))).toMatch(/ --example a --example b$/);
     expect(() => testSteps([])).toThrow();
   });
 

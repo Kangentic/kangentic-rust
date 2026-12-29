@@ -57,7 +57,16 @@ runs:
       run: |
         # On a line of its own, because a command that fails inside another one stops nothing.
         packages=$(node scripts/port-ci.mjs packages)
-        sudo apt-get update -qq
+        # A slow server once held a job for 25 minutes. After two minutes it begins again, and keeps what it has.
+        fetch() {
+          for try in 1 2 3; do
+            if sudo timeout -k 5 120 apt-get "$@"; then return 0; fi
+            echo "apt-get $1 failed or took over two minutes, try $try of 3"
+          done
+          return 1
+        }
+        fetch update -qq
+        fetch install -y -qq --no-install-recommends --download-only $packages
         sudo apt-get install -y -qq --no-install-recommends $packages
     - name: Compiler
       if: inputs.rust == 'true'

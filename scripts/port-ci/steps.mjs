@@ -133,12 +133,20 @@ export function recordingSteps(crates, hasRecorder, platform = process.platform)
     .map((file) => node(`recordings of ${file.slice('crates/'.length, -'/fixtures/record.ts'.length)}`, ['scripts/port-record.mjs', file, '--check'], { besideOthers: true, environment: { HOME: NOBODY, USERPROFILE: NOBODY } }));
 }
 
+/**
+ * The examples that a test may start. Those of a screen crate are pages. And two of the same name would be written to one file, both at
+ * once, so no test can rely on one of them.
+ */
+export function examplesToBuild(those) {
+  const names = those.filter(({ drawsScreens }) => !drawsScreens).flatMap((crate) => crate.examples);
+  return names.filter((name) => names.indexOf(name) === names.lastIndexOf(name));
+}
+
 /** `--keep-going`, so one crate that does not compile hides no other. */
 export function testSteps(those) {
   if (those.length === 0) throw new Error('There is no crate to test');
   const names = chosen(those);
-  // The examples of a screen crate are pages, and all of them would be written to the same file.
-  const examples = those.filter(({ drawsScreens }) => !drawsScreens).flatMap((crate) => crate.examples);
+  const examples = examplesToBuild(those);
   const hasApp = those.some(({ name }) => name === APP);
   return [
     cargo('compile', ['build', ...names, '--tests', '--keep-going'], { stopsTheRest: true }),

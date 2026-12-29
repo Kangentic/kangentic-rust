@@ -2,6 +2,7 @@
 //!
 //! `sccache` takes each variable that begins with `CARGO_` for a part of the question. Some say only how Cargo was called: which
 //! crates somebody named, or whether its text has colors. The compiler answers the same with and without them, so they are left out.
+//! Cargo sets two of them only for the crates that a command names, `CARGO_PRIMARY_PACKAGE` and `CARGO_SBOM_PATH`.
 //!
 //! For our own crates of a page Cargo starts `dx` in place of the compiler. `dx` writes down what it was asked, and starts the `rustc`
 //! that it finds first. `sccache` takes `dx` for a compiler that it does not know, and stops. So this program starts `dx` without
@@ -63,7 +64,12 @@ fn main() -> ExitCode {
 
 /// What a profile says reaches the compiler as arguments.
 fn says_only_how_cargo_was_called(name: &str) -> bool {
-    ["CARGO_PRIMARY_PACKAGE", "CARGO_INCREMENTAL"].contains(&name)
+    [
+        "CARGO_PRIMARY_PACKAGE",
+        "CARGO_SBOM_PATH",
+        "CARGO_INCREMENTAL",
+    ]
+    .contains(&name)
         || ["CARGO_TERM_", "CARGO_NET_", "CARGO_PROFILE_"]
             .iter()
             .any(|start| name.starts_with(start))
