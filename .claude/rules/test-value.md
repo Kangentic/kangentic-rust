@@ -39,8 +39,8 @@ fail, the level that shows it, and the tests that prove it.
   itself: a new file gets its `mod` line there. A test that sets something for the whole process, such as a language or a watcher,
   is a program of its own under `[[test]]`.
 - **Each line is run by a test.** `node scripts/port-lines.mjs` counts. A line no test can run stands in
-  `tests/app/lines-not-run.json` with its function and the reason. A line that is run is not yet a line that is checked. So a test
-  that only runs lines does not get added.
+  `tests/app/lines-not-run.json` with its function (`*` for a whole file) and the reason. A line that is run is not yet a line that is checked. So a test
+  that only runs lines does not get added. An `impl Debug` that lists its fields and decides nothing is left out, as a derived one is.
 - **What can be foreseen has a test. Sentry is for the rest.** Each place that reports or handles an error is a failure somebody
   foresaw. Its test makes that failure, and checks what the user sees and what is kept.
 - **A fault from a user's computer first gets a test that fails,** then its fix. The test and its row stay.

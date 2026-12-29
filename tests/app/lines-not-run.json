@@ -84,6 +84,27 @@
     "reason": "Only a core that runs agents gets here, and that one runs in the container."
   },
   {
+    "file": "crates/app/src/core/no_agents.rs",
+    "function": "*",
+    "kind": "cannot-happen",
+    "most": 368,
+    "reason": "It answers for the agents where the port may start none, which may_start.rs decides, so nobody who has the app meets it. An answer that a test of the core needs is run there. It goes when the port may start agents everywhere."
+  },
+  {
+    "file": "crates/app/src/core/no_design_agent.rs",
+    "function": "*",
+    "kind": "cannot-happen",
+    "most": 28,
+    "reason": "It answers for the agents where the port may start none, which may_start.rs decides, so nobody who has the app meets it. An answer that a test of the core needs is run there. It goes when the port may start agents everywhere."
+  },
+  {
+    "file": "crates/app/src/core/no_workflow_agents.rs",
+    "function": "*",
+    "kind": "cannot-happen",
+    "most": 303,
+    "reason": "It answers for the agents where the port may start none, which may_start.rs decides, so nobody who has the app meets it. An answer that a test of the core needs is run there. It goes when the port may start agents everywhere."
+  },
+  {
     "file": "crates/app/src/core/outside.rs",
     "function": "Log::degraded",
     "kind": "cannot-happen",
@@ -246,17 +267,94 @@
   },
   {
     "file": "crates/main/browser/chromium/src/app_side/process.rs",
-    "function": "exit_code",
+    "function": "*",
     "kind": "container",
-    "most": 4,
-    "reason": "It waits for the end of a real Chromium."
+    "most": 47,
+    "reason": "It starts the program that draws the pages and reads its end. The example chromium_pane_check plays it in the container. What the app does when it ends has tests in desk/tests.rs."
+  },
+  {
+    "file": "crates/main/browser/chromium/src/app_side/window/win32.rs",
+    "function": "*",
+    "kind": "other-system",
+    "most": 145,
+    "reason": "No package for Windows has Chromium. Only the checks that compare it with WebView2 build this there. Where a hole is cut has tests in window.rs."
+  },
+  {
+    "file": "crates/main/browser/chromium/src/app_side/window/x11.rs",
+    "function": "*",
+    "kind": "container",
+    "most": 203,
+    "reason": "It makes windows on a real X server. The example chromium_pane_check plays it in the container. Where a hole is cut has tests in window.rs."
+  },
+  {
+    "file": "crates/main/browser/pane/src/lib.rs",
+    "function": "browser_panes",
+    "kind": "library",
+    "most": 9,
+    "reason": "It gives panes in a browser of their own, which only the checks ask for. It talks to a live WebView2 in a real window. The example pane_check of this crate plays its panes on Windows, by hand."
+  },
+  {
+    "file": "crates/main/browser/pane/src/windows.rs",
+    "function": "*",
+    "kind": "library",
+    "most": 144,
+    "reason": "It talks to a live WebView2 in a real window. The example pane_check of this crate plays its panes on Windows, by hand. Its folders, paths and names have tests here."
+  },
+  {
+    "file": "crates/main/browser/pane/src/windows/app_browser.rs",
+    "function": "*",
+    "kind": "library",
+    "most": 71,
+    "reason": "It talks to a live WebView2 in a real window. The example pane_check of this crate plays its panes on Windows, by hand. What is deleted at a start lies in deleted.rs, which has tests."
+  },
+  {
+    "file": "crates/main/browser/pane/src/windows/browser.rs",
+    "function": "*",
+    "kind": "library",
+    "most": 314,
+    "reason": "It talks to a live WebView2 in a real window. The example pane_check of this crate plays its panes on Windows, by hand. Which browser waits for which lies in turns.rs, which has tests."
   },
   {
     "file": "crates/main/browser/pane/src/windows/events.rs",
-    "function": "certificate_requested",
+    "function": "*",
     "kind": "library",
-    "most": 15,
-    "reason": "Only WebView2 calls it, for a live page whose server asks for a client certificate, and the certificate has to be in the Windows store, so a person plays it by hand. What it decides is certificate_answer, which has a test."
+    "most": 400,
+    "reason": "It talks to a live WebView2 in a real window. The example pane_check of this crate plays its panes on Windows, by hand. How it names what WebView2 says has tests here."
+  },
+  {
+    "file": "crates/main/browser/pane/src/windows/own_page.rs",
+    "function": "*",
+    "kind": "library",
+    "most": 152,
+    "reason": "It talks to a live WebView2 in a real window. The example pane_check of this crate plays its panes on Windows, by hand. What no agent may do to the app's own page has a test here."
+  },
+  {
+    "file": "crates/main/browser/pane/src/windows/pane.rs",
+    "function": "*",
+    "kind": "library",
+    "most": 520,
+    "reason": "It talks to a live WebView2 in a real window. The example pane_check of this crate plays its panes on Windows, by hand. What it decides lies in turns.rs, waiting.rs and geometry.rs, which have tests."
+  },
+  {
+    "file": "crates/main/browser/pane/src/windows/protocol_calls.rs",
+    "function": "*",
+    "kind": "library",
+    "most": 95,
+    "reason": "It talks to a live WebView2 in a real window. The example pane_check of this crate plays its panes on Windows, by hand. How an answer is read lies in protocol.rs, which has tests."
+  },
+  {
+    "file": "crates/main/browser/pane/src/windows/tint.rs",
+    "function": "*",
+    "kind": "library",
+    "most": 92,
+    "reason": "It talks to a live WebView2 in a real window. The example pane_check of this crate plays its panes on Windows, by hand. How a color comes and goes has tests here."
+  },
+  {
+    "file": "crates/main/browser/pane/src/windows/window.rs",
+    "function": "*",
+    "kind": "library",
+    "most": 113,
+    "reason": "It talks to a live WebView2 in a real window. The example pane_check of this crate plays its panes on Windows, by hand. Where a hole is cut lies in geometry.rs, which has tests."
   },
   {
     "file": "crates/main/crash-reports/src/modules.rs",
@@ -481,5 +579,54 @@
     "kind": "container",
     "most": 3,
     "reason": "Only the process that fork made comes to these lines, and its counts are lost. Every terminal the tests start in the container goes through them."
+  },
+  {
+    "file": "crates/main/run-guard/src/fence/windows.rs",
+    "function": "Fence::hold_tree",
+    "kind": "other-system",
+    "most": 3,
+    "reason": "It answers for a program inside the job, which may be ended then. Windows ends programs here, so no test on a developer's computer runs it. `cargo run -p kangentic-run-guard --example prove-fence` does, on Windows, with copies of itself inside and outside of a job."
+  },
+  {
+    "file": "crates/main/run-guard/src/fence/windows.rs",
+    "function": "Held::end",
+    "kind": "other-system",
+    "most": 3,
+    "reason": "Windows ends programs here, so no test on a developer's computer runs it. `cargo run -p kangentic-run-guard --example prove-fence` does, on Windows, with copies of itself inside and outside of a job."
+  },
+  {
+    "file": "crates/main/run-guard/src/fence/windows.rs",
+    "function": "PreviewJobHolder::take_in",
+    "kind": "other-system",
+    "most": 4,
+    "reason": "Windows ends programs here, so no test on a developer's computer runs it. `cargo run -p kangentic-run-guard --example prove-fence` does, on Windows, with copies of itself inside and outside of a job."
+  },
+  {
+    "file": "crates/main/run-guard/src/fence/windows.rs",
+    "function": "Tree::end",
+    "kind": "other-system",
+    "most": 46,
+    "reason": "Windows ends programs here, so no test on a developer's computer runs it. `cargo run -p kangentic-run-guard --example prove-fence` does, on Windows, with copies of itself inside and outside of a job."
+  },
+  {
+    "file": "crates/main/run-guard/src/fence/windows.rs",
+    "function": "end_open",
+    "kind": "other-system",
+    "most": 10,
+    "reason": "Windows ends programs here, so no test on a developer's computer runs it. `cargo run -p kangentic-run-guard --example prove-fence` does, on Windows, with copies of itself inside and outside of a job."
+  },
+  {
+    "file": "crates/main/run-guard/src/fence/windows.rs",
+    "function": "is_in_job_of",
+    "kind": "other-system",
+    "most": 8,
+    "reason": "The program has to be in the job of a preview itself. Windows ends programs here, so no test on a developer's computer runs it. `cargo run -p kangentic-run-guard --example prove-fence` does, on Windows, with copies of itself inside and outside of a job."
+  },
+  {
+    "file": "crates/main/run-guard/src/lib.rs",
+    "function": "live_data_dirs",
+    "kind": "other-system",
+    "most": 4,
+    "reason": "The names of a Mac. They compile everywhere, and only a Mac takes this way."
   }
 ]

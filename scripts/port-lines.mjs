@@ -11,7 +11,7 @@
 //   node scripts/port-lines.mjs --list                says what is wrong with the list itself
 //   node scripts/port-lines.mjs --clean               deletes the build of all crates with counters, tens of GB
 //
-// The list is tests/app/lines-not-run.json: file, function, how many lines, kind and reason. Every other line needs a test.
+// The list is tests/app/lines-not-run.json: file, function (* for the whole file), how many lines, kind and reason. Every other line needs a test.
 //
 // What a run saw is kept in dist/port-lines/<name>.json, with a mark of each file's content. Once a file changes, its part no longer
 // counts. So the runs of this computer and of the container (`port-box.mjs lines`) are joined line by line, and a run of a few

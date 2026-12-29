@@ -126,6 +126,12 @@ function typeOf(header) {
   return /^[\s&]*(?:mut\s+|dyn\s+)?(?:\w+\s*::\s*)*(\w+)/.exec(target)?.[1];
 }
 
+/**
+ * The body of an `impl Debug` that lists its own fields and decides nothing, which is all that `derive(Debug)` writes. The counters
+ * leave out what is derived, so this goes too. One that reckons or picks something stays, such as one that shows only the names of headers.
+ */
+const LISTS_FIELDS = /^\w+\s*\.debug_(?:struct|tuple)\([^()]*(?:\(\$?\w+\))?\)(?:\s*\.field\([\s,]*&self(?:\.\w+)+\s*,?\s*\))*\s*\.finish(?:_non_exhaustive)?\(\)$|^\w+\.write_str\(\s*\)$/;
+
 /** Every function with a body: its name as `Type::name`, its lines, and the lines of the body. The outer one comes first. */
 export function functionsIn(text) {
   const code = blank(text);
@@ -141,7 +147,7 @@ export function functionsIn(text) {
   };
   const blocks = [...code.matchAll(/\b(?:impl|trait)\b[^{;]*\{/g)].map((match) => {
     const open = match.index + match[0].length - 1;
-    return { open, end: afterBraces(code, open), type: typeOf(match[0].slice(0, -1)) };
+    return { open, end: afterBraces(code, open), type: typeOf(match[0].slice(0, -1)), isDebug: /\bDebug\s+for\b/.test(match[0]) };
   });
   const macros = [...code.matchAll(/\bmacro_rules!\s*\w+\s*\{/g)].map((match) => [match.index, afterBraces(code, match.index + match[0].length - 1)]);
   return [...code.matchAll(/\bfn\s+(\w+)/g)].flatMap((match) => {
@@ -154,8 +160,9 @@ export function functionsIn(text) {
     }
     if (code[open] !== '{') return [];
     const end = afterBraces(code, open);
-    const type = blocks.findLast((block) => block.open < match.index && match.index < block.end)?.type;
-    return [{ name: type ? `${type}::${match[1]}` : match[1], first: line(match.index), last: line(end - 1), isEmpty: code.slice(open + 1, end - 1).trim() === '' }];
+    const block = blocks.findLast((one) => one.open < match.index && match.index < one.end);
+    const body = code.slice(open + 1, end - 1).trim();
+    return [{ name: block?.type ? `${block.type}::${match[1]}` : match[1], first: line(match.index), last: line(end - 1), isEmpty: body === '', listsFields: block?.isDebug === true && LISTS_FIELDS.test(body) }];
   });
 }
 
@@ -206,15 +213,17 @@ export const fromRanges = (text) => text.split(',').filter(Boolean).flatMap((ran
 export function joinRuns(code, runs) {
   return new Map([...code].map(([file, { text, isTest }]) => {
     const functions = functionsIn(text);
+    const printers = functions.filter(({ listsFields }) => listsFields);
+    const isCounted = (line) => !isTest(line) && !printers.some(({ first, last }) => line >= first && line <= last);
     const run = new Set();
     const open = new Set();
     for (const seen of runs.map((files) => files.get(file)).filter(Boolean)) {
-      for (const line of seen.run) if (!isTest(line)) run.add(line);
-      for (const line of seen.open) if (!isTest(line)) open.add(line);
+      for (const line of seen.run) if (isCounted(line)) run.add(line);
+      for (const line of seen.open) if (isCounted(line)) open.add(line);
     }
     for (const line of run) open.delete(line);
     const known = [...run, ...open];
-    const notSeen = functions.filter(({ first, last, isEmpty }) => !isEmpty && !isTest(first) && !known.some((line) => line >= first && line <= last));
+    const notSeen = functions.filter(({ first, last, isEmpty, listsFields }) => !isEmpty && !listsFields && !isTest(first) && !known.some((line) => line >= first && line <= last));
     return [file, { run, open: [...open].sort((left, right) => left - right).map((line) => ({ line, name: functionAt(functions, line) })), notSeen, names: new Set([NO_FUNCTION, ...functions.map(({ name }) => name)]) }];
   }));
 }
@@ -223,7 +232,9 @@ export const KINDS = ['container', 'other-system', 'page', 'cannot-happen', 'lib
 
 /**
  * Holds the lines nothing runs against the list of `tests/app/lines-not-run.json`: `{ file, function, most, kind, reason }`. `most` is how many
- * lines of that function may be open, so a new one beside them is found. Gives what is left, and what is wrong with the list.
+ * lines of that function may be open, so a new one beside them is found. `function: '*'` speaks for a whole file whose functions all have the
+ * same reason, and counts all of its open lines but those of a function with an entry of its own. Gives what is left, and what is wrong
+ * with the list.
  */
 export function withoutListed(joined, list) {
   const problems = [];
@@ -235,12 +246,13 @@ export function withoutListed(joined, list) {
     if (!entry.reason?.trim()) problems.push(`${where}: it needs a reason`);
     if (!Number.isInteger(entry.most) || entry.most < 1) problems.push(`${where}: most is how many lines may be open`);
     if (!joined.has(entry.file)) problems.push(`${where}: there is no such file with code of the app`);
-    else if (!joined.get(entry.file).names.has(entry.function)) problems.push(`${where}: there is no such function`);
+    else if (entry.function !== '*' && !joined.get(entry.file).names.has(entry.function)) problems.push(`${where}: there is no such function`);
   }
   if (listed.size < list.length) problems.push('a function is in the list twice');
   for (const [file, { open }] of joined) {
     const byName = Map.groupBy(open, ({ name }) => name);
-    const kept = [...byName].filter(([name, lines]) => lines.length > (listed.get(`${file} ${name}`)?.most ?? 0)).flatMap(([, lines]) => lines);
+    const unlisted = [...byName].filter(([name, lines]) => lines.length > (listed.get(`${file} ${name}`)?.most ?? 0)).flatMap(([, lines]) => lines);
+    const kept = unlisted.length > (listed.get(`${file} *`)?.most ?? 0) ? unlisted : [];
     if (kept.length > 0) left.set(file, kept);
   }
   return { left, problems };
