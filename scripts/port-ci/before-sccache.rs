@@ -4,6 +4,9 @@
 //! crates somebody named, or whether its text has colors. The compiler answers the same with and without them, so they are left out.
 //! Cargo sets two of them only for the crates that a command names, `CARGO_PRIMARY_PACKAGE` and `CARGO_SBOM_PATH`.
 //!
+//! Cargo writes the words into a file and says `@file` when Windows does not take that many, as for `web-sys`. `sccache` reads the
+//! file and then starts the compiler with all the words, which Windows refuses again. So those go to the compiler alone.
+//!
 //! For our own crates of a page Cargo starts `dx` in place of the compiler. `dx` writes down what it was asked, and starts the `rustc`
 //! that it finds first. `sccache` takes `dx` for a compiler that it does not know, and stops. So this program starts `dx` without
 //! `sccache`, and lies in the first folder of `PATH` as `rustc` too, where it puts `sccache` before the real one.
@@ -24,20 +27,24 @@ fn main() -> ExitCode {
         eprintln!("error: PORT_CI_SCCACHE is not set");
         return ExitCode::from(2);
     };
+    let has_too_many_words = words
+        .iter()
+        .any(|word| word.as_encoded_bytes().starts_with(b"@"));
+    let is_for_dx = words.first().is_some_and(|program| is_called(program, "dx"));
     let mut command = Command::new(&keeper);
-    for (name, _) in std::env::vars_os() {
-        if name.to_str().is_some_and(says_only_how_cargo_was_called) {
-            command.env_remove(name);
-        }
-    }
     if is_called(&own_name, "rustc") {
         let Some(compiler) = std::env::var_os(REAL_COMPILER) else {
             eprintln!("error: {REAL_COMPILER} is not set");
             return ExitCode::from(2);
         };
-        command.arg(compiler).args(&words);
+        if has_too_many_words {
+            command = Command::new(compiler);
+        } else {
+            command.arg(compiler);
+        }
+        command.args(&words);
     } else if let [dx, compiler, rest @ ..] = words.as_slice()
-        && is_called(dx, "dx")
+        && is_for_dx
     {
         let Some(folders) = with_own_folder_first() else {
             eprintln!("error: this program does not find its own folder");
@@ -49,8 +56,18 @@ fn main() -> ExitCode {
             .args(rest)
             .env("PATH", folders)
             .env(REAL_COMPILER, compiler);
+    } else if let [compiler, rest @ ..] = words.as_slice()
+        && has_too_many_words
+    {
+        command = Command::new(compiler);
+        command.args(rest);
     } else {
         command.args(&words);
+    }
+    for (name, _) in std::env::vars_os() {
+        if !is_for_dx && name.to_str().is_some_and(says_only_how_cargo_was_called) {
+            command.env_remove(name);
+        }
     }
     match command.status() {
         Ok(status) if status.success() => ExitCode::SUCCESS,

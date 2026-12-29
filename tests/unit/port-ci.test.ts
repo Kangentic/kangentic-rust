@@ -1,10 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { chosen, chosenCommands, groupSteps, linuxPackages, play, recordingPart, run, rustVersion } from '../../scripts/port-ci.mjs';
 import { annotate, annotation } from '../../scripts/port-ci/annotate.mjs';
-import { dropUnused } from '../../scripts/port-ci/before-sccache.mjs';
+import { dropUnused, makeFront } from '../../scripts/port-ci/before-sccache.mjs';
 import { conflictsIn } from '../../scripts/port-ci/desktop.mjs';
 import { judge, main as endGate, ONLY_CHOSEN, ONLY_ON_MAIN, PLAN } from '../../scripts/port-ci/gate.mjs';
 import { brokenLibraries, librarySteps, ownSteps } from '../../scripts/port-ci/libraries.mjs';
@@ -87,6 +88,23 @@ describe('the answers of the compiler', () => {
     expect(fs.existsSync(path.join(folder, 'o', 'old'))).toBe(true);
     fs.rmSync(folder, { recursive: true, force: true });
   });
+
+  it('are asked for without what says only how Cargo was called, and not at all when the words are in a file', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'port-ci-front-'));
+    fs.mkdirSync(path.join(root, 'scripts', 'port-ci'), { recursive: true });
+    fs.copyFileSync(path.join(ROOT, 'scripts/port-ci/before-sccache.rs'), path.join(root, 'scripts', 'port-ci', 'before-sccache.rs'));
+    const front = makeFront(root);
+    const says = path.join(root, 'says.mjs');
+    fs.writeFileSync(says, 'console.log(JSON.stringify([process.argv.slice(2), Object.keys(process.env).filter((name) => name.startsWith("CARGO_T"))]));');
+    const cargo = { CARGO_TERM_COLOR: 'always', CARGO_TARGET_TMPDIR: 'x' };
+    const ask = (keeper: string, words: string[]) => spawnSync(front, words, { encoding: 'utf8', env: { ...process.env, ...cargo, PORT_CI_SCCACHE: keeper } });
+    // Node stands for sccache, and then for the compiler.
+    expect(JSON.parse(ask(process.execPath, [says, '--test']).stdout)).toEqual([['--test'], ['CARGO_TARGET_TMPDIR']]);
+    const noKeeper = path.join(root, 'no-such-program');
+    expect(JSON.parse(ask(noKeeper, [process.execPath, says, '@words']).stdout)[0]).toEqual(['@words']);
+    expect(ask(noKeeper, [process.execPath, says, 'words']).status).not.toBe(0);
+    fs.rmSync(root, { recursive: true, force: true });
+  }, 60_000);
 
   it('are looked through before each save', () => {
     const saves = jobs.filter(({ body }) => /cache\/save@[\s\S]*path: dist\/port-ci\/sccache/.test(body));
