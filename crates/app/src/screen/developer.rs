@@ -7,7 +7,9 @@ use std::sync::Arc;
 
 use dioxus::prelude::*;
 use dioxus::subsecond;
+use futures_channel::oneshot;
 use futures_util::future::LocalBoxFuture;
+use kangentic_artifact_viewer::bridge::window_start::WindowStart;
 use kangentic_devtools_screens::actions::{StoreActions, use_dev_actions_provider};
 use kangentic_devtools_screens::app::use_devtools_app_provider;
 use kangentic_devtools_screens::renderer::install::DevtoolsBootstrap;
@@ -23,6 +25,7 @@ use kangentic_ui_stores_board::screen::ask;
 use kangentic_ui_utils_board::dev_restart::{DevRestart, DevRestartHost};
 use kangentic_ui_utils_board::open::{PersistentToastInput, TimedToastInput, Toasts};
 use kangentic_ui_utils_board::page::Spawn;
+use kangentic_ui_utils_text::page::Timers;
 use serde_json::Value;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
@@ -70,7 +73,8 @@ impl DevRestartHost for Host {
 pub fn dev_build(
     core: &Core,
     stores: &AppStores,
-    preview_task_title: Option<String>,
+    timers: &Rc<dyn Timers>,
+    start: WindowStart,
 ) -> Option<DevBuild> {
     IS_DEV.then(|| {
         let host = Host {
@@ -78,10 +82,14 @@ pub fn dev_build(
             core: core.clone(),
         };
         let restart = Rc::new(DevRestart::new(Rc::new(host), ipc_failure_toast_fields));
-        stores.spawn(Box::pin(hear_what_is_stale(Rc::clone(&restart))));
+        // The program answers one window. The notice is in the main one alone, and a window that was built ahead is never that.
+        if start.pop_out.is_none() && start.warm_kind.is_none() {
+            let heard = hear_what_is_stale(Rc::clone(&restart), Rc::clone(timers));
+            stores.spawn(Box::pin(heard));
+        }
         DevBuild {
             restart,
-            preview_task_title,
+            preview_task_title: start.preview_task_title,
         }
     })
 }
@@ -89,25 +97,44 @@ pub fn dev_build(
 /// Where the program that builds the app says what a restart would bring (`preview/front.rs`).
 const STALE: &str = "/_kangentic/stale";
 
+/// A question can fail while the computer sleeps, in an app that runs all day.
+const ASK_AGAIN_MS: f64 = 5000.0;
+
 /// `kangentic:main-stale` of the original's development script. The first question is its query, so a window that opens late hears
-/// it too. Each later one is answered once the list is another one. It ends where nobody answers: in a window whose page
-/// comes from the program itself, and in one that has asked again since.
-async fn hear_what_is_stale(restart: Rc<DevRestart<Host>>) {
+/// it too. Each later one is answered once the list is another one, or after a while with the same. It ends where nobody has an
+/// answer: in a window whose page comes from the program itself, and in one that has asked again since.
+async fn hear_what_is_stale(restart: Rc<DevRestart<Host>>, timers: Rc<dyn Timers>) {
     let mut asks = STALE.to_owned();
-    while let Some(said) = answer_of(&asks).await {
+    loop {
+        let Some(answer) = fetched(&asks).await else {
+            let (rings, rang) = oneshot::channel::<()>();
+            timers.set_timeout(ASK_AGAIN_MS, Box::new(move || drop(rings)));
+            let _ = rang.await;
+            continue;
+        };
+        let Some(said) = json_of(answer).await else {
+            return;
+        };
         let Some(names) = said.get("bundles").and_then(Value::as_array) else {
             return;
         };
         let names: Vec<&str> = names.iter().filter_map(Value::as_str).collect();
-        asks = format!("{STALE}?{}", names.join(","));
-        restart.take_main_stale(&said);
+        let known = format!("{STALE}?{}", names.join(","));
+        if known != asks {
+            asks = known;
+            restart.take_main_stale(&said);
+        }
     }
 }
 
-/// `None` when it is no JSON.
-async fn answer_of(address: &str) -> Option<Value> {
+/// `None` when nothing came back at all.
+async fn fetched(address: &str) -> Option<JsValue> {
     let asked = web_sys::window()?.fetch_with_str(address);
-    let answer = JsFuture::from(asked).await.ok()?;
+    JsFuture::from(asked).await.ok()
+}
+
+/// `None` when it is no JSON.
+async fn json_of(answer: JsValue) -> Option<Value> {
     let answer: web_sys::Response = answer.dyn_into().ok()?;
     if !answer.ok() {
         return None;

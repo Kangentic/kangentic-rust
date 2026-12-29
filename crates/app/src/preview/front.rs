@@ -47,6 +47,9 @@ pub const SHOWN: &str = "/_kangentic/shown";
 /// `scripts/dev.js`. It names the list that it knows after the `?`, and the answer comes once there is another one.
 pub const STALE: &str = "/_kangentic/stale";
 
+/// After this a question gets the same list once more. A browser gives up on one that has no answer for minutes.
+const SAYS_IT_AGAIN: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 50 });
+
 /// Which page a window has loaded. Every window gets it with the page itself.
 const COOKIE_NAME: &str = "kangentic-page";
 
@@ -287,7 +290,7 @@ async fn answer(
     file_answer(&page, &path, wants_page).await
 }
 
-/// The list, once it is another one than the page knows. A page that knows none gets it at once.
+/// The list, once it is another one than the page knows, or after a while. A page that knows none gets it at once.
 async fn stale_answer(
     shared: &Shared,
     known: Option<&str>,
@@ -299,6 +302,7 @@ async fn stale_answer(
         names = said.wait_for(|names| known != Some(names.join(",").as_str())) => {
             names.map(|names| names.clone())
         }
+        () = tokio::time::sleep(SAYS_IT_AGAIN) => Ok(shared.stale.borrow().clone()),
         _ = later.changed() => return empty(StatusCode::CONFLICT),
     };
     let Ok(names) = names else {
@@ -772,6 +776,9 @@ mod tests {
             assert!(waits.await.unwrap().contains("409"));
             front.say_stale(&[]);
             assert!(last.await.unwrap().ends_with(r#"{"bundles":[]}"#));
+            // Before the browser gives up on it.
+            let same = ask("/_kangentic/stale?").await.unwrap();
+            assert!(same.ends_with(r#"{"bundles":[]}"#));
         });
     }
 

@@ -745,7 +745,8 @@ fn layout_of(ground: &Ground, stores: &AppStores) -> LayoutApp {
         dev: dev_build(
             &ground.core,
             stores,
-            ground.page.window_start().preview_task_title,
+            &ground.timers,
+            ground.page.window_start(),
         ),
         elsewhere: Rc::new(ground.links.clone()),
     })
