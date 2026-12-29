@@ -975,7 +975,7 @@ async fn a_prune_that_fails_after_a_move_is_not_the_moves_failure() {
     );
 }
 
-/// The second round fails for another reason, and at once.
+/// The second round fails for another reason.
 #[tokio::test(start_paused = true)]
 async fn a_report_has_the_error_of_the_last_round_and_the_time_of_both() {
     let project = Scripted::new().await;
@@ -992,6 +992,32 @@ async fn a_report_has_the_error_of_the_last_round_and_the_time_of_both() {
         report.contains("errno=ENOSPC") && report.contains("timed_out=true"),
         "{report}"
     );
+}
+
+/// The folder goes at once in the second round, and only git's note of it stays.
+#[tokio::test(start_paused = true)]
+async fn a_report_says_that_the_first_round_had_no_time_left_when_the_second_had() {
+    for is_held_at_first in [true, false] {
+        let project = Scripted::playing(|line| {
+            let refused = ["worktree remove", "worktree prune"];
+            if refused.iter().any(|command| line.contains(command)) {
+                Said::Refuses
+            } else {
+                Said::Prints(String::new())
+            }
+        })
+        .await;
+        if is_held_at_first {
+            project.hold("EBUSY");
+        }
+        let disk = project.disk.clone();
+        let heal = move || disk.heal();
+        project.fake.processes.reaps(vec![reaped()], heal);
+        assert!(!project.remove(&WorktreeRemovalOptions::default()).await);
+        let reports = project.fake.reports.all();
+        let expected = format!("timed_out={is_held_at_first}");
+        assert!(reports[0].contains(&expected), "{}", reports[0]);
+    }
 }
 
 /// Only a refusal of a folder itself is one nobody can explain.
