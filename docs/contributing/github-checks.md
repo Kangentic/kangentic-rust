@@ -46,10 +46,10 @@ The file says where a job runs and what it waits for. What the job does is one c
 | Lint, for the programs and for the page | `node scripts/port-ci.mjs clippy programs`, or `page` | |
 | Linux Unit and Windows Unit, three groups in parts | `node scripts/port-ci.mjs tests core 1/5`, or `screens` or `tools` | |
 | Electron Parity, in parts, the longest first | `node scripts/port-ci.mjs recordings 1/3` | |
-| Build UI (for UI tests) | `node scripts/port-ci.mjs page`, then `original` | |
+| Build UI (for UI tests) | `node scripts/port-ci.mjs page`, and `original` when `main` has none | |
 | Build App (for E2E tests) | `node scripts/port-ci.mjs programs` | |
-| Build UI (for E2E tests) | `node scripts/port-ci.mjs app-page`, then `canvas-page` | |
-| Agent Test, in the container, in two parts | `node scripts/port-box.mjs ignored 1/2` | |
+| Build UI (for E2E tests) | `node scripts/port-ci.mjs app-pages`, which is `app-page` and `canvas-page` at once | |
+| Agent Test, in the container, in three parts | `node scripts/port-box.mjs ignored 1/3` | |
 | UI Test, in parts | `node scripts/port-ci.mjs screens 1/12` | the UI test page and the app pages |
 | E2E Test, in parts | `node scripts/port-ci.mjs end-to-end 1/8` | all three that build |
 | Rust app | `node scripts/port-ci/gate.mjs` | all |
@@ -111,9 +111,10 @@ A part compiles nothing. It loads the image of the container, takes four artifac
   compiles them itself, as it does on your computer, and in a run by hand.
 - **The page of the app,** from a job of its own. The tests play it from its folder, in Chromium beside the real core, and never open the
   window of the program. So these programs have no page inside, and both are built at the same time.
-- **The page for canvases,** from the same job. The screen tests have a file for it, and take the same artifact.
-- **The frozen Electron code,** built into `.vite/build` by the job of the UI test page, which ends first. The helpers of the tests do not
-  start without it. Nothing in it changes, and each part took a minute to build it.
+- **The page for canvases,** from the same job. The screen tests have a file for it, and take the same artifact. Both pages are built at once, each in
+  a target folder of its own, because Cargo lets one build at a time into a folder.
+- **The frozen Electron code,** in `.vite/build`, from the job of the UI test page. The helpers of the tests do not start without it. `main` keeps it
+  in a cache, and the job builds it when what it is made of is not the same.
 
 ## How the tests are split
 
@@ -156,6 +157,7 @@ of the screen tests comes beside the npm packages too, with a Playwright of its 
 | `rust-libraries-<system>` | `target` with the outside libraries and none of our crates | the lockfile, the features or how they are built changed |
 | `rust-ours-<system>` | what the compiler answered for each of our libraries | any crate changed |
 | `rust-ours-pages` | the same for the page, outside libraries included | any crate changed |
+| `electron-code` | the frozen Electron code as `scripts/build.js` builds it | its sources, scripts, packages or settings changed |
 | `port-box-image` | the image of the test container | `scripts/port-box/setup.sh` or `docker.mjs` changed |
 | `linux-packages` | the files of the Linux packages | `scripts/port-box/setup.sh` or GitHub's computers changed |
 

@@ -12,7 +12,7 @@ run-name: ${{ inputs.id && format('Rust app ({0})', inputs.id) || '' }}
 # scripts/tested-tree.mjs looks for it to spare `main` a second run of the same files.
 #
 # One short job says which of the others a pull request needs (scripts/port-ci/plan.mjs). These are the numbers when it needs all.
-# Jobs at once: 24 start together, and 20 more wait for the three that build. The account has 60 for all its repositories, so the
+# Jobs at once: 26 start together, and 20 more wait for the three that build. The account has 60 for all its repositories, so the
 # first jobs of two pull requests run side by side. This is the one place with these numbers, and tests/unit/port-ci.test.ts counts them.
 #
 # Standard computers only, by their plain names: those cost nothing in a public repo, and a larger one is billed there too.
@@ -152,9 +152,7 @@ jobs:
           - group: core
             part: 2/2
           - group: screens
-            part: 1/2
-          - group: screens
-            part: 2/2
+            part: 1/1
           - group: tools
             part: 1/1
     steps:
@@ -184,19 +182,23 @@ jobs:
         # Windows links slower, so it gets more parts. The parts of a group are cut by seconds.
         include:
           - group: core
+            part: 1/5
+          - group: core
+            part: 2/5
+          - group: core
+            part: 3/5
+          - group: core
+            part: 4/5
+          - group: core
+            part: 5/5
+          - group: screens
             part: 1/4
-          - group: core
+          - group: screens
             part: 2/4
-          - group: core
+          - group: screens
             part: 3/4
-          - group: core
+          - group: screens
             part: 4/4
-          - group: screens
-            part: 1/3
-          - group: screens
-            part: 2/3
-          - group: screens
-            part: 3/3
           - group: tools
             part: 1/1
     steps:
@@ -237,7 +239,7 @@ jobs:
           CRATES: ${{ needs.plan.outputs.recorded }}
 
   # The page of the screen tests, and a build of the frozen Electron code. The helpers of the end to end tests start only with that one
-  # there, for the port too. It is built here because this job ends before the other two that build.
+  # there, for the port too.
   build-ui-page:
     name: Build UI (for UI tests)
     needs: [plan]
@@ -264,7 +266,15 @@ jobs:
           if-no-files-found: error
           # A job that is played again finds the files of its first try under this name.
           overwrite: true
+      # It never changes, so `main` keeps it. This builds it only when there is none.
+      - name: Get the frozen Electron code of main
+        id: original
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .vite/build
+          key: electron-code-${{ hashFiles('src/**', 'packages/**', 'scripts/**/*.js', 'package.json', 'package-lock.json', 'tsconfig.json', 'vite.config.mts', 'lingui.config.ts') }}
       - name: Build the frozen Electron code
+        if: steps.original.outputs.cache-hit != 'true'
         run: node scripts/port-ci.mjs original
       - name: Keep the frozen Electron code
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -310,7 +320,8 @@ jobs:
           # A job that is played again finds the files of its first try under this name.
           overwrite: true
 
-  # The page of the app, and the one for canvases, which has a file of the screen tests as well.
+  # The page of the app, and the one for canvases, which has a file of the screen tests as well. Both at once: the first one compiles one
+  # crate after the other for its last minute, and leaves three processors with nothing to do.
   build-app-pages:
     name: Build UI (for E2E tests)
     needs: [plan]
@@ -326,8 +337,8 @@ jobs:
           rust: 'true'
           ours: pages
           page-tools: 'true'
-      - name: Build the app page
-        run: node scripts/port-ci.mjs app-page
+      - name: Build both pages
+        run: node scripts/port-ci.mjs app-pages
       - name: Keep the app page
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -337,8 +348,6 @@ jobs:
           if-no-files-found: error
           # A job that is played again finds the files of its first try under this name.
           overwrite: true
-      - name: Build the canvas page
-        run: node scripts/port-ci.mjs canvas-page
       - name: Keep the canvas page
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -390,7 +399,7 @@ jobs:
 
   # What starts agents or ends processes. The guards of the app let that happen in this container only, on GitHub as anywhere else.
   agent-tests:
-    name: Agent Test (${{ matrix.part }}/2)
+    name: Agent Test (${{ matrix.part }}/3)
     needs: [plan]
     if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"agent-tests"') }}
     runs-on: ubuntu-24.04
@@ -398,7 +407,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2]
+        part: [1, 2, 3]
     env:
       PORT_BOX_PROCESSORS: 4
       PORT_BOX_MEMORY: 12g
@@ -420,7 +429,7 @@ jobs:
           image: 'true'
           npm: container
       - name: Test
-        run: node scripts/port-box.mjs ignored ${{ matrix.part }}/2
+        run: node scripts/port-box.mjs ignored ${{ matrix.part }}/3
 
   # Each part gets the programs ready, so it compiles nothing and takes no cache but the image. The container's checkout is this one.
   e2e-tests:
