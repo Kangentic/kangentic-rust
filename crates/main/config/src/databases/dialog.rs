@@ -142,10 +142,14 @@ impl<Windows: DialogWindows> GlobalDatabaseDialog<Windows> {
     /// # Errors
     /// The last failure, when the user chose to quit, or why the dialog could not be shown. The start must not go
     /// on then.
+    ///
+    /// Meanwhile a failed read shows no dialog of its own. A window can be there already and ask.
     pub async fn ensure_readable(&self) -> Result<(), Box<dyn Error + Send + Sync>> {
+        self.notified.store(true, Ordering::Release);
         let mut is_retry = false;
         loop {
             let Err(error) = self.open(is_retry).await else {
+                self.notified.store(false, Ordering::Release);
                 return Ok(());
             };
             tracing::error!("[db] Global database is unreadable at startup: {error}");

@@ -6,6 +6,7 @@ tags: [database, sqlite, wal, storage]
 sources:
   - resource: crates/main/config/src/databases/open.rs
   - resource: crates/main/config/src/databases/dialog.rs
+  - resource: crates/app/src/core/database_dialog.rs
   - resource: crates/main/config/src/databases/soft.rs
   - resource: crates/main/config/src/databases/lock_probe.rs
   - resource: crates/main/config/src/config/data_folder.rs
@@ -119,6 +120,10 @@ link, an invalid character). Retry closes the cached connection and opens the fi
 works, the dialog can come again for a later failure, and the page loads the project list again. Quit
 closes the app. There is one dialog for as long as the database cannot be read, and none under
 `NODE_ENV=test`.
+
+The start asks the same way before it goes on. The window is there by then, with no project in it. So after a
+Retry that works the core opens the last project and has the page load again. After Quit the window closes
+before the core ends (`crates/app/src/core/database_dialog.rs`).
 
 Writes are never softened: a change that swallows its failure reports a success that did not happen
 (see `.claude/rules/project-scoped-ipc.md`).

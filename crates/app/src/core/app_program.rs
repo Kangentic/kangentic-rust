@@ -80,7 +80,7 @@ use uuid::Uuid;
 
 use super::awake::Awake;
 use super::browsers::BrowserUpkeep;
-use super::database_dialog::tell_of_failures;
+use super::database_dialog::DatabaseDialog;
 use super::desk::Desk;
 use super::desktop::Desktop;
 use super::developer::Developer;
@@ -130,7 +130,12 @@ const LANGUAGES: &str = "[...navigator.languages]";
 
 /// `NODE_ENV` is `test`, as the original's end to end tests start the app.
 pub fn is_test() -> bool {
-    cfg!(test) || std::env::var("NODE_ENV").is_ok_and(|mode| mode == "test")
+    cfg!(test) || is_played()
+}
+
+/// Nobody is there to answer a dialog. A test of this crate answers it itself.
+pub fn is_played() -> bool {
+    std::env::var("NODE_ENV").is_ok_and(|mode| mode == "test")
 }
 
 fn lossy(argument: OsString) -> String {
@@ -270,8 +275,7 @@ struct CoreApp {
     counts_sessions: RefCell<Vec<Subscription>>,
     /// The threads of the core. The desk has one of its own, which nothing may hold up.
     runtime: Handle,
-    /// Has a database that cannot be read shown to the person.
-    tells_of_database_failures: Box<dyn Fn()>,
+    database_dialog: DatabaseDialog,
     descriptor_probe: RefCell<Option<DescriptorTableProbe>>,
     webgl: Webgl,
     /// Asked of a page once somebody wants to know.
@@ -701,7 +705,7 @@ impl ProgramApp for CoreApp {
                     .start_idle_sweep(move || app_config(&configs.load()).close_idle_browsers);
             }
             Step::DestroyLanes => self.browsers.destroy_lanes(),
-            Step::SetGlobalDatabaseFailureNotifier => (self.tells_of_database_failures)(),
+            Step::SetGlobalDatabaseFailureNotifier => self.database_dialog.tell_of_failures(),
             Step::ArmWindowReload => self.reports.crash_notices.arm_window_reload(),
             Step::StopHostMemorySampler => drop(self.memory_sampler.take()),
             Step::InstallDevtools => self.developer.install(program)?,
@@ -876,9 +880,9 @@ impl ProgramApp for CoreApp {
         Ok(())
     }
 
-    /// Without it there is no core.
     fn ensure_global_database_readable(&self) -> kangentic_startup::program::Later<()> {
-        done(Ok(()))
+        let (projects, messages) = (self.projects.clone(), self.messages.clone());
+        Box::pin(self.database_dialog.ensure_readable(projects, messages))
     }
 
     /// `SERVICES` has it.
@@ -1247,7 +1251,7 @@ impl AppProgram {
             memory_sampler: RefCell::default(),
             counts_sessions: RefCell::default(),
             runtime: desk.runtime.clone(),
-            tells_of_database_failures: Box::new(tell_of_failures(desk, &from.stop)),
+            database_dialog: DatabaseDialog::new(desk, &from.stop),
             descriptor_probe: RefCell::default(),
             webgl: webgl.clone(),
             languages: RefCell::default(),

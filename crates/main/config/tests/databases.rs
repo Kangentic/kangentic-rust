@@ -561,6 +561,31 @@ async fn a_start_asks_until_the_database_opens_or_the_user_quits() {
 }
 
 #[tokio::test]
+async fn a_page_that_reads_while_the_start_asks_brings_no_second_dialog() {
+    let screen = screen(
+        WindowsState {
+            all: vec!["main"],
+            presses: presses(&[QUIT, QUIT]),
+            ..WindowsState::default()
+        },
+        false,
+    );
+    assert!(screen.dialog.ensure_readable().await.is_err());
+    // The app is on its way out.
+    screen.notify(Some("main")).await;
+    assert_eq!(screen.shown().len(), 1);
+
+    let broken = fs::read(screen.app.databases.paths().global_database()).unwrap();
+    screen.repair();
+    screen.dialog.ensure_readable().await.unwrap();
+    // A failure after a good start speaks again.
+    screen.app.databases.reset_global();
+    fs::write(screen.app.databases.paths().global_database(), broken).unwrap();
+    screen.notify(Some("main")).await;
+    assert_eq!(screen.shown().len(), 2);
+}
+
+#[tokio::test]
 async fn a_folder_that_cannot_be_made_is_named_in_its_own_words() {
     let screen = screen(
         WindowsState {
