@@ -22,8 +22,9 @@ use super::front::Heard;
 
 /// To `dx`, whatever happens in the public folder of the app needs a build. The app has no such folder.
 const BUILDS: &str = "crates/app/public";
-/// Something in the folder of a crate, for the build to compile that crate.
-const COMPILES: &str = ".compile-again";
+/// Something in the folder of a crate, for the build to compile that crate. `dx` watches what is in that folder when it starts,
+/// and not the folder itself.
+const COMPILES: &str = "src/.compile-again";
 
 /// `dx` begins right after the patch before. After this long it has missed what it was asked.
 const ASKS_AGAIN: Duration = Duration::from_secs(15);
@@ -142,7 +143,8 @@ mod tests {
 
     const BOARD: &str = "crates/board/src/lane.rs";
 
-    /// A checkout with one crate for screens, and somebody who hears what `dx` would.
+    /// A checkout with one crate for screens, and somebody who hears what `dx` would: the folder of the app, the one above
+    /// each other crate, and all that lies in a crate.
     fn checkout() -> (
         tempfile::TempDir,
         Uncompiled,
@@ -168,10 +170,13 @@ mod tests {
             }
         })
         .unwrap();
-        for name in ["crates/app", "crates/board"] {
-            watcher
-                .watch(&at.join(name), RecursiveMode::NonRecursive)
-                .unwrap();
+        for (name, mode) in [
+            ("crates/app", RecursiveMode::NonRecursive),
+            ("crates", RecursiveMode::NonRecursive),
+            ("crates/board/src", RecursiveMode::Recursive),
+            ("crates/board/Cargo.toml", RecursiveMode::Recursive),
+        ] {
+            watcher.watch(&at.join(name), mode).unwrap();
         }
         let uncompiled = Uncompiled::new(at);
         (folder, uncompiled, heard, watcher)
