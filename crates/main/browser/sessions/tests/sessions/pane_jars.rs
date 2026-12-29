@@ -236,6 +236,37 @@ async fn a_cookie_of_this_run_outlives_the_jars_last_page() {
     assert!(world.panes.at(3).sent("Network.setCookie").is_empty());
 }
 
+/// The browser can refuse to take one back, or not answer in time. The next page of the jar tries it again.
+#[tokio::test(start_paused = true)]
+async fn a_cookie_that_was_not_put_back_is_not_forgotten() {
+    let world = PaneWorld::new();
+    let empty = Ok(json!({ "cookies": [] }));
+    answers(&world, "Network.getAllCookies", empty);
+    answers(&world, "Network.setCookie", Ok(json!({ "success": true })));
+    let host = Arc::clone(&world.app) as Arc<dyn HiddenPageHost>;
+    let jars = PaneCookieJars::new(Arc::clone(&world.pages), host);
+    jars.jar(JAR).set(details()).await.unwrap();
+    let sent = world.panes.at(0).sent("Network.setCookie");
+    sleep(Duration::from_secs(6)).await;
+
+    // Each of these pages has no cookie, and what it holds is read after the try.
+    let refusals = [
+        ("Network.setCookie", Err(PaneError::PageCrashed)),
+        ("Network.setCookie", Ok(json!({ "success": false }))),
+        ("Network.setCookie", Ok(json!({ "success": true }))),
+    ];
+    for (place, (method, answer)) in refusals.into_iter().enumerate() {
+        answers(&world, method, answer);
+        jars.jar(JAR).cookies().await.unwrap();
+        assert_eq!(world.panes.at(place + 1).sent(method), sent, "{place}");
+        sleep(Duration::from_secs(6)).await;
+    }
+
+    // The last page took it, and then its site took it out. It stays out.
+    jars.jar(JAR).cookies().await.unwrap();
+    assert!(world.panes.at(4).sent("Network.setCookie").is_empty());
+}
+
 /// The page of a task comes a moment after the first question about its jar. No hidden page is opened beside it.
 #[tokio::test(start_paused = true)]
 async fn a_jar_whose_page_is_on_its_way_is_asked_through_that_page() {

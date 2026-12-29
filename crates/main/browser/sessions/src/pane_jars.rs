@@ -102,6 +102,8 @@ struct Jars {
     helpers: Mutex<HashMap<ProfileName, Arc<Helper>>>,
     /// The cookies with no end, as last seen in each jar.
     session_cookies: Mutex<HashMap<ProfileName, Vec<CookieDetails>>>,
+    /// Those of them that the browser dropped and has not taken back yet.
+    missing: Mutex<HashMap<ProfileName, Vec<CookieDetails>>>,
 }
 
 pub struct PaneCookieJars(Arc<Jars>);
@@ -114,6 +116,7 @@ impl PaneCookieJars {
             host,
             helpers: Mutex::default(),
             session_cookies: Mutex::default(),
+            missing: Mutex::default(),
         }))
     }
 
@@ -121,7 +124,7 @@ impl PaneCookieJars {
     /// that this program opens itself.
     pub async fn put_back(&self, partition: &str, page: &PanePage) {
         if let Ok(profile) = profile_of(partition) {
-            // Past the limit the page opens without the rest, and its user signs in again.
+            // Past the limit the page opens without the rest. The next page of the jar tries them again.
             let _ = timeout(
                 COOKIE_LIMIT,
                 self.0.put_back(&profile, page.pane().as_ref()),
@@ -134,6 +137,7 @@ impl PaneCookieJars {
     pub fn forget(&self, partition: &str) {
         if let Ok(profile) = profile_of(partition) {
             lock(&self.0.session_cookies).remove(&profile);
+            lock(&self.0.missing).remove(&profile);
         }
     }
 }
@@ -181,14 +185,19 @@ impl Jars {
         Use::new(self, helper)
     }
 
-    /// Reads the cookies out of an answer, and keeps the ones with no end.
+    /// Reads the cookies out of an answer, and keeps the ones with no end. One that could not be put back is not in the
+    /// answer, and is kept too.
     fn saw(&self, profile: ProfileName, answer: &Value) -> Result<Vec<Cookie>, CookieJarError> {
         let cookies =
             read_cookies(answer).ok_or_else(|| jar_error("the browser sent no cookies"))?;
         let of_this_run = cookies
             .iter()
             .filter(|cookie| cookie.expiration_date.is_none());
-        let of_this_run = of_this_run.filter_map(as_details).collect();
+        let mut of_this_run: Vec<_> = of_this_run.filter_map(as_details).collect();
+        if let Some(missing) = lock(&self.missing).get_mut(&profile) {
+            missing.retain(|lost| !of_this_run.iter().any(|other| is_same_cookie(other, lost)));
+            of_this_run.extend(missing.iter().cloned());
+        }
         lock(&self.session_cookies).insert(profile, of_this_run);
         Ok(cookies)
     }
@@ -222,7 +231,7 @@ impl Jars {
             },
         );
         let created = created.await.map_err(jar_error)?;
-        // Past the limit the jar is used without the rest, and its user signs in again.
+        // Past the limit the jar is used without the rest. Its next page tries them again.
         let _ = timeout(COOKIE_LIMIT, self.put_back(profile, created.as_ref())).await;
         Ok(Arc::clone(pane.insert(created)))
     }
@@ -233,6 +242,7 @@ impl Jars {
         let Some(kept) = kept.filter(|kept| !kept.is_empty()) else {
             return;
         };
+        lock(&self.missing).insert(profile.clone(), kept.clone());
         let answer = match pane.send(None, READ_COOKIES, json!({})).await {
             Ok(answer) => answer,
             Err(error) => {
@@ -245,12 +255,24 @@ impl Jars {
         let mut refused = 0;
         for cookie in kept {
             if !there.iter().any(|other| is_same_cookie(other, &cookie)) {
-                let put = pane.send(None, "Network.setCookie", write_cookie(cookie));
-                refused += usize::from(put.await.is_err());
+                let written = write_cookie(cookie.clone());
+                let put = pane.send(None, "Network.setCookie", written).await;
+                if !put.is_ok_and(|answer| answer["success"] == true) {
+                    refused += 1;
+                    continue;
+                }
             }
+            self.is_there(profile, &cookie);
         }
         if refused > 0 {
             tracing::warn!("[browser] {refused} cookies of this run were not put back");
+        }
+    }
+
+    /// The browser has the cookie, so it is not missing.
+    fn is_there(&self, profile: &ProfileName, cookie: &CookieDetails) {
+        if let Some(missing) = lock(&self.missing).get_mut(profile) {
+            missing.retain(|other| !is_same_cookie(other, cookie));
         }
     }
 }
@@ -404,8 +426,10 @@ impl CookieJar for PaneCookieJar {
             if answer.await?["success"] != true {
                 return Err(jar_error("the browser refused the cookie"));
             }
+            let profile = profile?;
+            jars.is_there(&profile, &details);
             let mut kept = lock(&jars.session_cookies);
-            let kept = kept.entry(profile?).or_default();
+            let kept = kept.entry(profile).or_default();
             kept.retain(|other| !is_same_cookie(other, &details));
             if details.expiration_date.is_none() {
                 kept.push(details);
