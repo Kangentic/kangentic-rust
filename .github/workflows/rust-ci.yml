@@ -4,12 +4,7 @@ run-name: ${{ inputs.id && format('Rust app, {0} ({1})', inputs.run, inputs.id) 
 # The whole check of the Rust app. Each job is one command of scripts/port-ci.mjs or scripts/port-box.mjs, which runs on a computer
 # of a person too. So this file says where and in which order, and the scripts say what.
 #
-# It starts by hand only. These lines go under `on:` when pull requests are in use, and `pull_request_target` never does: it
-# would hand the code of a stranger a token that may write.
-#   pull_request:
-#     branches: [main]
-#   push:
-#     branches: [main]
+# `pull_request_target` never goes under `on:`. It would hand the code of a stranger a token that may write.
 #
 # `Rust app` is the one check that a merge needs. Its name stays. .claude/skills/pull-request/ waits for it, and
 # scripts/tested-tree.mjs looks for it to spare `main` a second run of the same files.
@@ -19,6 +14,10 @@ run-name: ${{ inputs.id && format('Rust app, {0} ({1})', inputs.run, inputs.id) 
 #
 # Standard computers only, by their plain names: those cost nothing in a public repo, and a larger one is billed there too.
 on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       run:
@@ -123,7 +122,7 @@ jobs:
           # The scan reads the commits of the pull request.
           fetch-depth: 0
       - name: What the commits show to everybody
-        if: github.event_name == 'pull_request' && hashFiles('scripts/public-scan.mjs') != ''
+        if: github.event_name == 'pull_request'
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}

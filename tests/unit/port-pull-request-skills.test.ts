@@ -96,6 +96,23 @@ describe('the skills that talk to GitHub', () => {
   });
 });
 
+// How many cards can work side by side depends on it: a whole check takes in every crate that uses a changed one.
+describe('what a card checks on this computer', () => {
+  it.each([
+    'AGENTS.md', 'kangentic.json', '.claude/skills/code-review/SKILL.md', '.claude/skills/port-module/SKILL.md',
+    '.claude/skills/scaffold-feature/SKILL.md',
+  ])('%s asks for the changed crates alone', (file) => {
+    const calls = fs.readFileSync(path.resolve(__dirname, '../..', file), 'utf8').match(/node scripts\/port-check\.mjs[^`]*/g) ?? [];
+    expect(calls.length).toBeGreaterThan(0);
+    for (const call of calls) expect(call).toMatch(/ --own$/);
+  });
+});
+
+it('fails a pull request when the scan of its commits is gone', () => {
+  const workflow = fs.readFileSync(path.resolve(__dirname, '../../.github/workflows/rust-ci.yml'), 'utf8');
+  expect(workflow).toMatch(/if: github\.event_name == 'pull_request'\r?\n(?: +\S.*\r?\n)+? +run: node scripts\/public-scan\.mjs/);
+});
+
 describe('the readers', () => {
   it('find a command without the repository, over two lines too', () => {
     expect(withoutRepository('Run `gh pr view <pr>\n  --json state`, then `gh pr checks`.')).toEqual(['gh pr view <pr> --json state']);

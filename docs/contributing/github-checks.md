@@ -17,9 +17,9 @@ sources:
 ---
 # Checks on GitHub
 
-`.github/workflows/rust-ci.yml` checks the whole Rust app. For now it starts by hand only, and the board still tests on this
-computer ([board test gate](board-test-gate.md)). The lines that start it for a pull request and for `main` stand in the file as a
-comment.
+`.github/workflows/rust-ci.yml` checks the whole Rust app for each pull request. On a push to `main` it fills the
+caches, and it tests again only when no pull request tested the same files. The [board test gate](board-test-gate.md) says who opens the
+pull request and who merges it.
 
 The file says where a job runs and what it waits for. What the job does is one command of `scripts/port-ci.mjs` or
 `scripts/port-box.mjs`, and that command does the same on your computer.
