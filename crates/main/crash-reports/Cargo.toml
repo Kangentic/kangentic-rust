@@ -1,0 +1,52 @@
+[package]
+name = "kangentic-crash-reports"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+description = "Writes down how a program of the app ended, for the core to report"
+autotests = false
+
+# The original leaves this to the SDK and to the crash handler inside Electron.
+[package.metadata.port]
+sources = []
+
+[lints]
+workspace = true
+
+[dependencies]
+# The addresses of a stack. The standard library gives only its text.
+backtrace = "0.3"
+crash-handler = "0.8"
+minidump-writer = "0.15"
+# Reads the number that ties a program to its file with names.
+object = { version = "0.41", default-features = false, features = ["elf", "macho", "pe", "read_core", "std"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# The mailbox between a program that crashed and the one that reads it. The two above are built on it.
+crash-context = "0.8"
+
+[target.'cfg(windows)'.dependencies.windows]
+workspace = true
+features = ["Win32_Foundation", "Win32_System_LibraryLoader"]
+
+[dev-dependencies]
+# Reads a dump as the reporter does.
+kangentic-analytics.workspace = true
+kangentic-run-guard.workspace = true
+tempfile.workspace = true
+
+# A program that crashes in the way it is asked to. The tests start it, and so does whoever tries this on another system.
+[[example]]
+name = "crash"
+
+[[test]]
+name = "all"
+path = "tests/main.rs"

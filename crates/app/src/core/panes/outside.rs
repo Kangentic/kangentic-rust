@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
 use futures_util::future::LocalBoxFuture;
+use kangentic_analytics::analytics::renderer_classification::BROWSER_GUEST_RENDERER_NAME;
 use kangentic_browser_pane::{PopupRequest, ProcessFailure};
 use kangentic_browser_pane_link::window_of_page;
 use kangentic_browser_sessions::annotation_drafts::AnnotationDrafts;
@@ -102,6 +103,7 @@ impl HiddenPageHost for HiddenInMain {
     }
 
     fn page_failed(&self, failure: &ProcessFailure, url: &str) {
-        self.pushes.page_failed(failure, url);
+        self.pushes
+            .page_failed(BROWSER_GUEST_RENDERER_NAME, failure, url);
     }
 }

@@ -286,7 +286,7 @@ impl RegistrationApp for ToolsHere {
 pub struct CoreItself {
     pub projects: AppProjects,
     pub worktrees: Worktrees,
-    pub descriptors: DescriptorTable,
+    pub descriptors: Arc<DescriptorTable>,
     pub clock: SystemMeasuringClock,
     pub started: Instant,
     pub processes: ProcessesOfTheApp,

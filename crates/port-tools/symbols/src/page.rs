@@ -1,0 +1,175 @@
+//! The page's part: a page of wasm with the names of its functions, and the same page without them.
+
+use std::collections::BTreeMap;
+use std::ops::Range;
+
+use sha2::{Digest as _, Sha256};
+use uuid::Uuid;
+use wasmparser::{BinaryReader, KnownCustom, Name, NameSectionReader, Parser, Payload};
+
+/// The section in which the server looks for a page's number.
+const NUMBER_SECTION: &str = "build_id";
+const CUSTOM: u8 = 0;
+/// The first bytes of a page: what it is, and its version.
+const HEADER: usize = 8;
+
+/// The number of a page that has one.
+pub fn number(page: &[u8]) -> Option<String> {
+    let mut found = None;
+    for payload in Parser::new(0).parse_all(page) {
+        if let Payload::CustomSection(section) = payload.ok()?
+            && section.name() == NUMBER_SECTION
+        {
+            // Its length stands before it.
+            let id = section.data().get(1..17)?;
+            found = Some(Uuid::from_slice(id).ok()?.to_string());
+        }
+    }
+    found
+}
+
+/// The functions of a page, by their number and by their place in the file.
+pub struct Functions {
+    names: BTreeMap<u32, String>,
+    /// The number of the first function that has code here. Those before it come from the browser.
+    first: u32,
+    code: Vec<Range<usize>>,
+}
+
+impl Functions {
+    pub fn read(page: &[u8]) -> wasmparser::Result<Self> {
+        let mut functions = Self {
+            names: BTreeMap::new(),
+            first: 0,
+            code: Vec::new(),
+        };
+        for payload in Parser::new(0).parse_all(page) {
+            match payload? {
+                Payload::ImportSection(imports) => {
+                    for import in imports.into_imports() {
+                        if matches!(import?.ty, wasmparser::TypeRef::Func(_)) {
+                            functions.first += 1;
+                        }
+                    }
+                }
+                Payload::CodeSectionEntry(body) => functions.code.push(body.range()),
+                Payload::CustomSection(section) => {
+                    if let KnownCustom::Name(names) = section.as_known() {
+                        functions.read_names(names)?;
+                    }
+                }
+                _ => {}
+            }
+        }
+        Ok(functions)
+    }
+
+    fn read_names(&mut self, names: NameSectionReader<'_>) -> wasmparser::Result<()> {
+        for part in names {
+            if let Name::Function(functions) = part? {
+                for function in functions {
+                    let function = function?;
+                    self.names.insert(function.index, plain(function.name));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub fn has_names(&self) -> bool {
+        !self.names.is_empty()
+    }
+
+    pub fn at_number(&self, number: u32) -> Option<&str> {
+        self.names.get(&number).map(String::as_str)
+    }
+
+    /// The function that holds this byte of the file, and how far into it that is.
+    pub fn at_place(&self, place: u64) -> Option<(&str, u64)> {
+        let place = usize::try_from(place).ok()?;
+        let at = self
+            .code
+            .binary_search_by(|body| {
+                if body.end <= place {
+                    std::cmp::Ordering::Less
+                } else if body.start > place {
+                    std::cmp::Ordering::Greater
+                } else {
+                    std::cmp::Ordering::Equal
+                }
+            })
+            .ok()?;
+        let number = self.first + u32::try_from(at).ok()?;
+        let start = self.code.get(at)?.start;
+        Some((self.at_number(number)?, (place - start) as u64))
+    }
+}
+
+/// A name as it is written in the code.
+pub fn plain(name: &str) -> String {
+    format!("{:#}", rustc_demangle::demangle(name))
+}
+
+/// A page in two copies with one number and the same code.
+pub struct Divided {
+    pub number: String,
+    pub shipped: Vec<u8>,
+    pub with_names: Vec<u8>,
+}
+
+/// Takes all out of a page that only tools read, and gives both copies a number that comes from their code. None when it is no
+/// page, or has no names to keep.
+pub fn divide(page: &[u8]) -> Option<Divided> {
+    if !Functions::read(page).ok()?.has_names() {
+        return None;
+    }
+    let mut shipped = page.get(..HEADER)?.to_vec();
+    let mut with_names = shipped.clone();
+    for section in sections(page)? {
+        if section.kind != CUSTOM {
+            shipped.extend(section.whole);
+        }
+        with_names.extend(section.whole);
+    }
+    let hash = Sha256::digest(&shipped);
+    let id = Uuid::from_slice(hash.get(..16)?).ok()?;
+    for copy in [&mut shipped, &mut with_names] {
+        copy.extend(number_section(id));
+    }
+    Some(Divided {
+        number: id.to_string(),
+        shipped,
+        with_names,
+    })
+}
+
+/// The kind, the length, the name with its length, and the number with its length. Each length is below 128, and so one byte.
+fn number_section(id: Uuid) -> Vec<u8> {
+    let mut content = vec![NUMBER_SECTION.len() as u8];
+    content.extend(NUMBER_SECTION.as_bytes());
+    content.push(16);
+    content.extend(id.as_bytes());
+    let mut section = vec![CUSTOM, content.len() as u8];
+    section.extend(content);
+    section
+}
+
+struct Section<'a> {
+    kind: u8,
+    whole: &'a [u8],
+}
+
+fn sections(page: &[u8]) -> Option<Vec<Section<'_>>> {
+    let body = page.get(HEADER..)?;
+    let mut reader = BinaryReader::new(body, 0);
+    let mut found = Vec::new();
+    while !reader.eof() {
+        let start = reader.current_position();
+        let kind = reader.read_u8().ok()?;
+        let length = reader.read_var_u32().ok()?;
+        reader.read_bytes(length as usize).ok()?;
+        let whole = body.get(start..reader.current_position())?;
+        found.push(Section { kind, whole });
+    }
+    Some(found)
+}

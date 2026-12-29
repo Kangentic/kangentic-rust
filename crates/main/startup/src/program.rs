@@ -53,7 +53,7 @@ pub use boot::Prepared;
 pub use failures::{DatabaseFailures, UncaughtErrors, UncaughtSource};
 pub use graphics::{GraphicsMode, resolve_graphics_mode};
 pub use launch::{LaunchArguments, ProgramFacts};
-pub use window::{WindowEvent, WindowEvents};
+pub use window::{WindowEvent, WindowEvents, renderer_gone_message};
 
 use crate::quit::clean_up::StepError;
 use crate::quit::routes::BeforeQuit;

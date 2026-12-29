@@ -40,6 +40,8 @@ members = [
     "crates/main/boards/shared",
     "crates/main/browser/*",
     "crates/main/config",
+    "crates/main/crash-reports",
+    "crates/main/error-sender",
     "crates/main/db/*",
     "crates/main/design-serve",
     "crates/main/diagnostics",
@@ -152,6 +154,7 @@ kangentic-chromium-pane = { path = "crates/main/browser/chromium" }
 kangentic-color-picker = { path = "crates/libraries/color-picker" }
 kangentic-config = { path = "crates/main/config" }
 kangentic-core-link = { path = "crates/shared/core-link" }
+kangentic-crash-reports = { path = "crates/main/crash-reports" }
 kangentic-database = { path = "crates/main/db/database" }
 kangentic-db-repositories = { path = "crates/main/db/repositories" }
 kangentic-design-serve = { path = "crates/main/design-serve" }
@@ -160,6 +163,7 @@ kangentic-devtools-screens = { path = "crates/devtools/screens" }
 kangentic-diagnostics = { path = "crates/main/diagnostics" }
 kangentic-diff-editor = { path = "crates/libraries/diff-editor" }
 kangentic-drag = { path = "crates/libraries/drag" }
+kangentic-error-sender = { path = "crates/main/error-sender" }
 kangentic-flow-canvas = { path = "crates/libraries/flow-canvas" }
 kangentic-git-core = { path = "crates/main/git/core" }
 kangentic-git-worktrees = { path = "crates/main/git/worktrees" }
@@ -386,6 +390,10 @@ opt-level = 3
 [profile.dev.package.wasmparser]
 opt-level = 3
 
+# Its test reads its own names, and the test container builds without any.
+[profile.dev.package.kangentic-symbols]
+debug = "line-tables-only"
+
 # Every crate uses this one and few tasks edit it. Its cache for quick rebuilds took 2 to 4 GB in each worktree.
 [profile.dev.package.kangentic-shared-types]
 incremental = false
@@ -406,6 +414,8 @@ opt-level = 3
 inherits = "release"
 codegen-units = 1
 lto = true
+# With `debug = "line-tables-only"` the stacks of reports would have functions and lines, and the last step of `package` asks for them.
+# It took over 34 GB of memory in place of some 12, so it is out until there is a cheaper way.
 
 # The screens a release window holds.
 [profile.wasm-release]
@@ -413,7 +423,8 @@ inherits = "release"
 codegen-units = 1
 lto = true
 opt-level = "s"
-strip = true
+# It keeps the names of the functions. `screens --small` takes them out as its last step, and keeps the page with them.
+strip = "debuginfo"
 
 # The same screens for a look or a test. It leaves out the linker's optimizer, which goes through every crate again on
 # one thread and took 355 of 634 seconds.
@@ -421,6 +432,7 @@ strip = true
 inherits = "wasm-release"
 codegen-units = 16
 lto = "off"
+strip = true
 
 # That one with the names of its functions, for a profile. `dx` reads only here whether it takes them out.
 [profile.wasm-names]

@@ -43,7 +43,7 @@ use tokio::sync::mpsc::UnboundedReceiver;
 use super::app_program::facts;
 use super::developer::Developer;
 use super::hosts::HostsLater;
-use super::outside::{DeskWatcher, Log, NoReports, WatchedFiles};
+use super::outside::{DeskWatcher, FoldersOfReports, Log, WatchedFiles};
 use super::paths::plain;
 use super::pushes::Pushes;
 use super::shared::{AppProjects, OpenNow};
@@ -309,8 +309,13 @@ impl Desk {
         work: impl FnOnce(&ProjectRepository<'_>) -> std::result::Result<T, RepositoryError>,
     ) -> Result<T> {
         let global = self.databases.global()?;
-        let projects =
-            ProjectRepository::new(&*global, &SystemStamps, &self.dev_ports, &NoReports, &Log);
+        let projects = ProjectRepository::new(
+            &*global,
+            &SystemStamps,
+            &self.dev_ports,
+            &FoldersOfReports,
+            &Log,
+        );
         Ok(work(&projects)?)
     }
 
@@ -331,7 +336,7 @@ pub fn priority_levels(databases: Arc<Databases>, configs: ConfigManager) -> Pri
         let global = databases.global()?;
         let dev_ports = DevPortListeners::default();
         let projects =
-            ProjectRepository::new(&*global, &SystemStamps, &dev_ports, &NoReports, &Log);
+            ProjectRepository::new(&*global, &SystemStamps, &dev_ports, &FoldersOfReports, &Log);
         let Some(project) = projects.get_by_id(project_id)? else {
             return Ok(None);
         };

@@ -293,9 +293,12 @@ impl WindowCalls {
     async fn wait_for(&self, call: WindowCall) -> Done {
         match call {
             WindowCall::PickPath(pick) => json(self.pick(pick).await?),
-            WindowCall::ShowMessage(message) => json(self.show_message(message).await?),
+            WindowCall::ShowMessage(message) => {
+                let window = self.window(message.page)?;
+                json(show_message(&self.app, window, message).await?)
+            }
             WindowCall::ShowNotice(notice) => json(system::show_notice(notice, self.app_id).await?),
-            WindowCall::TryKeys(keys) => json(self.on_main(move || try_keys(&keys)).await??),
+            WindowCall::TryKeys(keys) => json(on_main(&self.app, move || try_keys(&keys)).await??),
             WindowCall::RunScript { page, script } => self.run_script(page, script).await,
             WindowCall::Capture { page, place } => {
                 let jpeg = system::capture(&self.window(page)?, place).await?;
@@ -320,48 +323,15 @@ impl WindowCalls {
         self.pages.window(&self.app, page)
     }
 
-    /// Runs something on the thread that has the windows.
-    async fn on_main<T: Send + 'static>(
-        &self,
-        work: impl FnOnce() -> T + Send + 'static,
-    ) -> Result<T, Error> {
-        let (tell, told) = oneshot::channel();
-        self.app
-            .run_on_main_thread(move || drop(tell.send(work())))?;
-        Ok(told.await?)
-    }
-
     async fn pick(&self, pick: PickPath) -> Result<Vec<String>, Error> {
         let window = self.window(None)?;
         // macOS makes a dialog on that thread alone.
-        let choosing = self.on_main(move || choose(&window, pick)).await?;
+        let choosing = on_main(&self.app, move || choose(&window, pick)).await?;
         let chosen = choosing.await;
         Ok(chosen
             .map(|file| file.path().to_string_lossy().into_owned())
             .into_iter()
             .collect())
-    }
-
-    async fn show_message(&self, message: ShownMessage) -> Result<usize, Error> {
-        let window = self.window(message.page)?;
-        #[cfg(windows)]
-        {
-            let parent = window.hwnd()?.0 as isize;
-            let showing =
-                tokio::task::spawn_blocking(move || message_box::show(Some(parent), &message));
-            Ok(showing.await??)
-        }
-        #[cfg(not(windows))]
-        {
-            let last = message.buttons.last().cloned();
-            let showing = self.on_main(move || message_box(&window, message)).await?;
-            Ok(match showing.await {
-                // Escape presses the last one.
-                MessageDialogResult::Cancel | MessageDialogResult::No => 1,
-                MessageDialogResult::Custom(name) if Some(&name) == last.as_ref() => 1,
-                _ => 0,
-            })
-        }
     }
 
     /// The core ends and its databases are closed before the next one looks for them.
@@ -494,6 +464,46 @@ impl WindowCalls {
             }
         })?;
         Ok(serde_json::from_str(&told.await?)?)
+    }
+}
+
+/// Runs something on the thread that has the windows.
+async fn on_main<T: Send + 'static>(
+    app: &AppHandle,
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Result<T, Error> {
+    let (tell, told) = oneshot::channel();
+    app.run_on_main_thread(move || drop(tell.send(work())))?;
+    Ok(told.await?)
+}
+
+/// Shows it over this window, whatever page it names. Gives the button that was pressed.
+#[cfg_attr(
+    windows,
+    expect(unused_variables, reason = "Windows shows it from any thread")
+)]
+pub async fn show_message(
+    app: &AppHandle,
+    window: WebviewWindow,
+    message: ShownMessage,
+) -> Result<usize, Error> {
+    #[cfg(windows)]
+    {
+        let parent = window.hwnd()?.0 as isize;
+        let showing =
+            tokio::task::spawn_blocking(move || message_box::show(Some(parent), &message));
+        Ok(showing.await??)
+    }
+    #[cfg(not(windows))]
+    {
+        let last = message.buttons.last().cloned();
+        let showing = on_main(app, move || message_box(&window, message)).await?;
+        Ok(match showing.await {
+            // Escape presses the last one.
+            MessageDialogResult::Cancel | MessageDialogResult::No => 1,
+            MessageDialogResult::Custom(name) if Some(&name) == last.as_ref() => 1,
+            _ => 0,
+        })
     }
 }
 

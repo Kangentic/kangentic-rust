@@ -11,6 +11,7 @@ use kangentic_remote_link::error::RemoteError;
 use kangentic_run_guard::RunGuard;
 use tokio::runtime::Handle;
 use tokio::sync::{mpsc, watch};
+use tokio::task::spawn_blocking;
 use tokio::time::{Instant, sleep, timeout_at};
 
 use super::{HostPid, NextNews, OutboxItem, TellHost};
@@ -31,11 +32,11 @@ pub struct LauncherParts {
     /// Starts the program of the host with `core-link`'s `start_detached`, and gives its process id.
     pub start: Box<dyn Fn() -> io::Result<u32> + Send + Sync>,
     pub is_alive: Arc<dyn Fn(u32) -> bool + Send + Sync>,
+    /// What the host with this number ended with, asked once its link is lost. It may wait a moment for the end.
+    pub exit_code: Arc<dyn Fn(u32) -> Option<i64> + Send + Sync>,
 }
 
 /// Starts hosts, each a process that the app reaches through `core-link`.
-///
-/// The exit code of such a process is not known here, so [`HostNews::Exited`] comes without one.
 pub struct LinkLauncher {
     parts: Arc<LauncherParts>,
 }
@@ -57,13 +58,20 @@ impl HostLauncher for LinkLauncher {
         let (wanted, mut is_wanted) = watch::channel(true);
         let (parts, stderr) = (Arc::clone(&self.parts), stderr.clone());
         self.parts.runtime.spawn(async move {
-            tokio::select! {
-                () = converse(&parts, pid, queue, &stderr, &hear) => {}
+            let is_lost = tokio::select! {
+                () = converse(&parts, pid, queue, &stderr, &hear) => true,
                 // An error means that the app let go of the host.
-                _ = is_wanted.wait_for(|is_wanted| !is_wanted) => {}
-            }
+                _ = is_wanted.wait_for(|is_wanted| !is_wanted) => false,
+            };
+            let code = if is_lost {
+                let exit_code = Arc::clone(&parts.exit_code);
+                // A panic there says nothing about the host.
+                spawn_blocking(move || exit_code(pid)).await.ok().flatten()
+            } else {
+                None
+            };
             stderr.mark_stream_ended();
-            hear(HostNews::Exited(None));
+            hear(HostNews::Exited(code));
         });
         Ok(Arc::new(LinkedHost {
             pid,

@@ -14,6 +14,7 @@ use wasm_bindgen_futures::spawn_local;
 
 use crate::first_board;
 use crate::first_link::FirstLink;
+use crate::page_log::hear_panics;
 use crate::screen::use_app_provider;
 
 #[wasm_bindgen]
@@ -48,6 +49,7 @@ pub fn launch(page: fn() -> Element) {
 
 #[component]
 pub fn Root() -> Element {
+    use_hook(hear_panics);
     let gate = Rc::new(Cell::new(None));
     // In a plain browser nothing answers, and each request says so.
     let app = use_app_provider(|| match WindowLink::new() {

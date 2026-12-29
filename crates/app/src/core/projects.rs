@@ -278,7 +278,7 @@ fn parts(
         design_agents: sides.designs.map(|side| Arc::clone(&side.agents)),
     });
     let cleanup = board.deletion.cleanup.clone();
-    let reports_sent = Rc::new(NothingSent(shared.reports.clone()));
+    let reports_sent = Rc::new(Told(shared.reports.clone()));
     let relocation = ProjectRelocation {
         platform,
         open: shown.clone(),
@@ -701,10 +701,10 @@ impl UsageCounts for NoUsage {
     fn milestone(&self, _milestone: OnboardingMilestone) {}
 }
 
-/// Nothing leaves this computer, so no report was sent.
-struct NothingSent(Rc<ChokepointReports>);
+/// Reports, and says whether anything went out.
+struct Told(Rc<ChokepointReports>);
 
-impl SentReports for NothingSent {
+impl SentReports for Told {
     fn report_and_tell(
         &self,
         source: &'static str,
@@ -712,8 +712,9 @@ impl SentReports for NothingSent {
         tags: FixedTags<'_>,
         detail_tags: FixedTags<'_>,
     ) -> bool {
-        self.0.report(source, &**error, tags, detail_tags);
-        false
+        let error = caught(&**error);
+        self.0.report(source, &error, tags, detail_tags);
+        error.was_sent()
     }
 }
 

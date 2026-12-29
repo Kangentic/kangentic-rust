@@ -23,7 +23,9 @@ use kangentic_ui_stores_board::screen::ask;
 use kangentic_ui_utils_board::dev_restart::{DevRestart, DevRestartHost};
 use kangentic_ui_utils_board::open::{PersistentToastInput, TimedToastInput, Toasts};
 use kangentic_ui_utils_board::page::Spawn;
+use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::spawn_local;
+use web_sys::CustomEvent;
 
 use super::app::App;
 use crate::dev::IS_DEV;
@@ -98,10 +100,30 @@ fn use_word_after_a_patch() {
     });
 }
 
+/// The page panics when a developer sends this event to its window, with the event's text as the words of the panic. The
+/// programs of the app have `failures/on_purpose.rs` for it.
+const FAILS: &str = "kangentic-fail-now";
+
+#[expect(clippy::panic, reason = "that is what it is for")]
+fn use_failure_on_purpose() {
+    use_hook(|| {
+        let fails = Closure::<dyn Fn(CustomEvent)>::new(|event: CustomEvent| {
+            panic!("{}", event.detail().as_string().unwrap_or_default());
+        });
+        if let Some(window) = web_sys::window() {
+            // It fails for no event of the browser.
+            let _ = window.add_event_listener_with_callback(FAILS, fails.as_ref().unchecked_ref());
+        }
+        // It listens as long as the page lives.
+        fails.forget();
+    });
+}
+
 /// Gives the tools' screens what they show and do.
 pub fn provide_devtools(app: &App) {
     if IS_DEV {
         use_word_after_a_patch();
+        use_failure_on_purpose();
     }
     let Some(devtools) = &app.screens.devtools else {
         return;

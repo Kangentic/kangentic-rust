@@ -11,7 +11,7 @@ use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_ui_app::app_window::{BrowserStorePage, StorePage as _};
 use kangentic_ui_app::browser_page::{BrowserPage, deep_stack};
 use kangentic_ui_app::diff_viewer::DiffViewers;
-use kangentic_ui_app::error_reporting::{ErrorReporting, NoErrorService};
+use kangentic_ui_app::error_reporting::ErrorReporting;
 use kangentic_ui_changes::app::{ChangesApp, ChangesParts, WindowReports};
 use kangentic_ui_changes::diff_content::BrowserImages;
 use kangentic_ui_changes::diff_render_options::viewer_theme;
@@ -35,9 +35,10 @@ pub fn changes_app(
     configs: Configs,
     around: &Rc<PageAround>,
     failures: Rc<RendererFailures>,
+    reporting: ErrorReporting,
 ) -> ChangesApp {
     let viewers = DiffViewers::new(
-        ErrorReporting::new(Rc::new(NoErrorService)),
+        reporting.clone(),
         Rc::new(BrowserPage),
         |error| BrowserStorePage.leave_unhandled(error),
         deep_stack,
@@ -49,7 +50,7 @@ pub fn changes_app(
         images: Rc::new(BrowserImages),
         scrolls: DiffScrollMemory::default(),
         elsewhere: Rc::new(WindowReports {
-            reporting: ErrorReporting::new(Rc::new(NoErrorService)),
+            reporting,
             funnel: viewers.errors,
             failures,
         }),

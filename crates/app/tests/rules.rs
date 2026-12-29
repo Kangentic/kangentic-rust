@@ -641,6 +641,10 @@ const DEBUG_BUILDS_DIFFER: [(&str, &str); 12] = [
     ("app/src/core/search.rs", "whether the app is packaged"),
     ("app/src/main.rs", "a release opens no console"),
     (
+        "main/crash-reports/src/release.rs",
+        "whether the app is packaged",
+    ),
+    (
         "app/src/place.rs",
         "the core and a preview run from copies, so Cargo can replace the program",
     ),
@@ -678,6 +682,75 @@ fn debug_builds_differ_only_where_somebody_said_why() {
         listed.collect(),
         "a tool for developers asks `IS_DEV`. All else goes on the list with its reason"
     );
+}
+
+/// Each program and page that users have, with the file and the call by which it hears its own panics.
+const PROGRAMS: [(&str, &str, &str); 3] = [
+    ("app/src/main.rs", "app/src/main.rs", "failures::hear("),
+    (
+        "main/agent/core/src/bin/agent-hook.rs",
+        "main/agent/core/src/hook/program.rs",
+        "Hook::of_small_program(",
+    ),
+    (
+        "main/browser/chromium/src/bin/kangentic-chromium.rs",
+        "main/browser/chromium/src/helper/system.rs",
+        "Hook::of_small_program(",
+    ),
+];
+
+/// Those that report nothing, and why.
+const REPORT_NOTHING: [(&str, &str); 2] = [
+    (
+        "artifact-viewer/src/main.rs",
+        "a page in a Browser pane, and the original reports nothing of one",
+    ),
+    (
+        "main/remote/host-program/src/main.rs",
+        "it runs on another computer and writes its last words there, as the original's does",
+    ),
+];
+
+/// `rust-error-reports.md`: a program that hears nothing of its own failures leaves no trace of them.
+#[test]
+fn every_program_hears_its_own_panics() {
+    let sources: BTreeMap<_, _> = all_sources().into_iter().collect();
+    let programs = sources
+        .keys()
+        .filter(|file| file.ends_with("/src/main.rs") || file.contains("/src/bin/"))
+        .filter(|file| !file.starts_with("port-tools/"))
+        .map(String::as_str);
+    let listed = PROGRAMS.iter().map(|(file, ..)| *file);
+    let listed = listed.chain(REPORT_NOTHING.iter().map(|(file, _)| *file));
+    assert_eq!(
+        programs.collect::<BTreeSet<_>>(),
+        listed.collect(),
+        "a new program hears its panics, or goes on the list with its reason"
+    );
+    for (program, file, call) in PROGRAMS {
+        assert!(sources[file].contains(call), "{program} hears nothing");
+    }
+}
+
+/// The window refuses a command that `build.rs` does not name or its page has no permission for. Only a log line says so.
+#[test]
+fn the_page_may_use_every_command_of_its_window() {
+    let window = code_of(&read("app/src/window.rs"));
+    let build = code_of(&read("app/build.rs"));
+    let (_, handler) = window.split_once("generate_handler![").unwrap();
+    let (commands, _) = handler.split_once("\n    ];").unwrap();
+    let commands: Vec<&str> = commands
+        .lines()
+        .map(|line| line.trim().trim_end_matches(','))
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .filter_map(|line| line.rsplit("::").next())
+        .collect();
+    assert!(commands.len() > 15, "{commands:?}");
+    for command in commands {
+        let permission = format!("\"allow-{}\"", command.replace('_', "-"));
+        assert!(build.contains(&format!("\"{command}\"")), "{command}");
+        assert!(window.contains(&permission), "{command}");
+    }
 }
 
 /// The manifests below a folder. No crate lies inside another.

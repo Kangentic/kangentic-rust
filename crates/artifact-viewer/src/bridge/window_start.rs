@@ -8,7 +8,8 @@ use kangentic_shared_domain::i18n::read_locale_argument;
 use kangentic_shared_domain::pop_out::{POPOUT_ARG_PREFIX, POPOUT_WARM_ARG_PREFIX};
 use kangentic_shared_types::{PopOutAdoption, PopOutDescriptor, PopOutKind};
 
-const ERROR_REPORTING_ARGUMENT: &str = "--kangentic-error-reporting";
+/// The window's errors go into the reports.
+pub const ERROR_REPORTING_ARGUMENT: &str = "--kangentic-error-reporting";
 const EPHEMERAL_ARGUMENT: &str = "--kangentic-ephemeral";
 const PREVIEW_TASK_TITLE_PREFIX: &str = "--kangentic-preview-task-title=";
 

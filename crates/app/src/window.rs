@@ -10,6 +10,7 @@ use std::{fs, io};
 use std::{thread, time::Duration};
 
 use kangentic_artifact_viewer::bridge::messages::window::FlashFrame;
+use kangentic_artifact_viewer::bridge::window_start::ERROR_REPORTING_ARGUMENT;
 #[cfg(windows)]
 use kangentic_browser_pane::AppBrowser;
 use kangentic_core_link::{Failure, JoinFrom, Request, SnapshotOf, TerminalId};
@@ -39,6 +40,7 @@ use crate::displays::{as_displays, desks, place, put_at};
 #[cfg(windows)]
 use crate::displays::{corner_for, restore_at, work_area_of};
 use crate::error::AppError;
+use crate::failures;
 #[cfg(windows)]
 use crate::first_look::prefers_dark;
 use crate::last_word::{self, wait_for_last_word};
@@ -46,6 +48,7 @@ use crate::marks::mark;
 use crate::messages::AskFirstBoard;
 use crate::only_window::{self, Start};
 use crate::opened_later::{OPEN_PAGE, WAITS_ARGUMENT};
+use crate::page_recovery::{self, PageRecovery};
 #[cfg(windows)]
 use crate::pages::browser_arguments;
 use crate::pages::{ALL_BESIDE, Behind, MAIN, Opening, Pages, color};
@@ -525,7 +528,8 @@ fn open_and_stay(
         window_files::file_path,
         window_panes::pane_place,
         window_menu::system_menu,
-        last_word::window_left
+        last_word::window_left,
+        page_recovery::page_panicked
     ];
     #[cfg(target_os = "linux")]
     webkit::before_windows();
@@ -539,6 +543,7 @@ fn open_and_stay(
         .manage(Arc::clone(&pages))
         .manage(KeptClipboard::default())
         .manage(DroppedFiles::default())
+        .manage(PageRecovery::default())
         .invoke_handler(move |invoke| {
             if invoke.message.command() == "core_request" {
                 request(&asks, invoke);
@@ -662,7 +667,8 @@ fn show(
         .permission("allow-file-path")
         .permission("allow-pane-place")
         .permission("allow-system-menu")
-        .permission("allow-window-left");
+        .permission("allow-window-left")
+        .permission("allow-page-panicked");
     #[cfg(not(windows))]
     let may_ask = may_ask
         .permission("allow-clipboard-read")
@@ -737,6 +743,9 @@ fn show(
     let mut arguments = vec![locale_argument(guard)];
     if is_preview {
         arguments.push(preview::EPHEMERAL_ARGUMENT.to_owned());
+    }
+    if failures::are_heard() {
+        arguments.push(ERROR_REPORTING_ARGUMENT.to_owned());
     }
     if how.waits {
         arguments.push(WAITS_ARGUMENT.to_owned());

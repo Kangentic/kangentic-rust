@@ -7,7 +7,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, UNIX_EPOCH};
 
-use kangentic_core_link::{LinkError, Role, Window, find_or_start, start_detached};
+use kangentic_core_link::{LinkError, Role, Window, find_or_start, start_watched};
+use kangentic_crash_reports::ProgramName;
 use kangentic_run_guard::RunGuard;
 
 use super::app_program::CARRIES_ON;
@@ -86,7 +87,8 @@ impl CoreProgram {
         if let Some(name) = crate::webkit::variable_of_the_window() {
             command.env_remove(name);
         }
-        start_detached(&mut command)?;
+        let (_, ending) = start_watched(&mut command)?;
+        crate::failures::watch(ProgramName::Core, ending);
         Ok(())
     }
 }

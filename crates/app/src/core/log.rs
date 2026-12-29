@@ -39,6 +39,7 @@ use super::git::NoUsage;
 use super::may_start::MayStart;
 use super::outside::Log;
 use super::paths::plain;
+use super::reports::Reports;
 use super::shared::{OnTheDesk, OpenNow};
 use crate::place::is_named;
 
@@ -56,6 +57,7 @@ type Later = Arc<OnceLock<Made>>;
 pub struct Records {
     pub diagnostics: Arc<Diagnostics>,
     pub host_memory: Arc<HostMemory>,
+    pub reports: Arc<Reports>,
     made: Later,
 }
 
@@ -110,6 +112,7 @@ impl Records {
         let folder = plain(guard.data_dir());
         // The window has no version of these.
         let unknown = || "unknown".to_owned();
+        let reports = Reports::new(guard, runtime.clone());
         let diagnostics = Diagnostics::new(DiagnosticsOptions {
             files: Arc::new(SystemFiles),
             runtime,
@@ -149,12 +152,14 @@ impl Records {
         Self {
             diagnostics: Arc::new(diagnostics),
             host_memory,
+            reports,
             made,
         }
     }
 
     /// Hears every line and every panic from now on. Call it once, in the process that has the claim on the folder.
     pub fn hear(&self) {
+        self.reports.publish();
         let mirror = Mirror(Arc::clone(&self.diagnostics));
         // Fails when this process logs somewhere already, and then that goes on.
         let _ =
@@ -169,6 +174,7 @@ impl Records {
 
     /// From now on the files are those of the project that is open, and the settings are asked.
     pub fn follow(&self, desk: &Desk) {
+        self.reports.follow(desk);
         // Only the first desk of a process is followed, and there is one.
         let _ = self.made.set(Made {
             open: desk.open_now.clone(),
@@ -192,8 +198,9 @@ impl Records {
         ))
     }
 
-    /// Writes what still waits. For a process that ends now.
+    /// Writes what still waits, and sends the last reports. For a process that ends now.
     pub fn end(&self) {
+        self.reports.end();
         self.diagnostics.queue.drain();
     }
 }

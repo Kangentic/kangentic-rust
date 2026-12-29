@@ -71,6 +71,7 @@ use super::desk::Desk;
 use super::git::GitSide;
 use super::outside::{Log, SilentTelemetry};
 use super::pushes::Pushes;
+use super::reports;
 use super::shared::{OnTheDesk, Shared};
 use super::starting::Starting;
 use super::window_link::WindowLink;
@@ -354,7 +355,9 @@ impl RetrievalApp for AroundTheWorker {
         false
     }
 
-    fn note_app_nap_failure(&self) {}
+    fn note_app_nap_failure(&self) {
+        reports::note_app_nap_failure();
+    }
 
     fn first_run_after_update(&self) -> FirstRunAfterUpdate {
         FirstRunAfterUpdate::Unknown
@@ -364,8 +367,12 @@ impl RetrievalApp for AroundTheWorker {
         LagMonitor::global().record_relayed_sync_span(label, ms);
     }
 
-    /// Only an error report says how long it was, and the port sends none.
-    fn record_write_hold(&self, _held_ms: f64) {}
+    /// A report of a busy database says how long it was.
+    fn record_write_hold(&self, held_ms: f64) {
+        if let Some(reports) = reports::here() {
+            reports.write_holds.record(held_ms, SystemClock.now_ms());
+        }
+    }
 }
 
 /// Those who follow every board from threads of their own.

@@ -96,7 +96,8 @@ impl From<SpawnError> for PreflightError {
 }
 
 /// The error, and the one it was made from, as a report reads them.
-pub(super) fn caught_remote(error: &RemoteError) -> Caught {
+#[must_use]
+pub fn caught_remote(error: &RemoteError) -> Caught {
     let cause = error.cause.as_deref().map(caught_remote);
     let error = CaughtError {
         name: Some(error.name.clone()),

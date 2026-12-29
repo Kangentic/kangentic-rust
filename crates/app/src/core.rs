@@ -43,6 +43,7 @@ mod live_sessions;
 mod live_typing;
 mod log;
 mod may_start;
+mod memory_census;
 mod moves;
 mod naming;
 mod news;
@@ -72,6 +73,7 @@ mod pull_requests;
 mod pushes;
 mod quit;
 mod removed_worktrees;
+mod reports;
 mod repository_config;
 mod search;
 mod services;
@@ -114,7 +116,7 @@ use kangentic_run_guard::RunGuard;
 use tokio::runtime::Handle;
 
 pub use self::agents::home_folder;
-pub use self::app_program::{CARRIES_ON, is_test};
+pub use self::app_program::{CARRIES_ON, facts, is_test};
 pub use self::desk::app_paths;
 pub use self::dictation::become_dictation_worker;
 pub use self::may_start::{MayNotStart, MayStart};
@@ -147,7 +149,8 @@ pub fn run(guard: &RunGuard, build: String) -> std::result::Result<ExitCode, App
         .worker_threads(2)
         .build()
         .map_err(AppError::io("the core cannot start its threads"))?;
-    runtime.block_on(async {
+    let mut is_broken = false;
+    let ended = runtime.block_on(async {
         // Before anything is opened, because only the one that has the claim may write.
         let claim = match claim(guard, Role::Core) {
             Err(LinkError::AlreadyRunning { .. }) => return Ok(ExitCode::SUCCESS),
@@ -160,16 +163,25 @@ pub fn run(guard: &RunGuard, build: String) -> std::result::Result<ExitCode, App
         if !shares_pools {
             tracing::warn!("[CORE] the allocator took no limit for its memory pools");
         }
+        records.reports.send_earlier_failures().await;
         let desk = DeskThread::start_with(guard, Handle::current(), &records)
-            .map_err(AppError::io("the core cannot open its data folder"))?;
+            .map_err(AppError::io("the core cannot open its data folder"))
+            .inspect_err(|_| records.end())?;
         mark("core-databases-open");
         #[cfg(windows)]
         desk.keep_one_ready(WaitingWindow::new(guard, build.clone(), Handle::current()));
         let served = serve(claim, &desk, build).await;
         records.end();
         served?;
+        is_broken = desk.is_broken();
         Ok(ExitCode::SUCCESS)
-    })
+    });
+    if is_broken {
+        // What it still had under way waits for a thread that is gone.
+        runtime.shutdown_background();
+        return Ok(ExitCode::FAILURE);
+    }
+    ended
 }
 
 async fn serve(

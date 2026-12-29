@@ -1,17 +1,33 @@
 use std::io;
 use std::os::windows::io::{AsRawHandle, RawHandle};
 use std::os::windows::process::CommandExt;
-use std::process::Command;
+use std::process::{Child, Command};
+use std::time::Duration;
 
 use windows::Win32::Foundation::{HANDLE, HANDLE_FLAG_INHERIT, HANDLE_FLAGS, SetHandleInformation};
 use windows::Win32::System::JobObjects::IsProcessInJob;
 use windows::Win32::System::Threading::{
-    CREATE_BREAKAWAY_FROM_JOB, CREATE_NEW_PROCESS_GROUP, CREATE_NO_WINDOW,
+    CREATE_BREAKAWAY_FROM_JOB, CREATE_NEW_PROCESS_GROUP, CREATE_NO_WINDOW, WaitForSingleObject,
 };
 
 use super::Detached;
 
-pub(super) fn spawn_free(command: &mut Command) -> io::Result<Detached> {
+pub(super) struct Ending(Child);
+
+impl Ending {
+    pub(super) fn code_within(&mut self, patience: Duration) -> Option<i32> {
+        let patience = u32::try_from(patience.as_millis()).unwrap_or(u32::MAX);
+        // SAFETY: the child keeps its handle open during the call.
+        unsafe { WaitForSingleObject(HANDLE(self.0.as_raw_handle()), patience) };
+        self.0.try_wait().ok().flatten()?.code()
+    }
+
+    pub(super) fn code(mut self) -> Option<i32> {
+        self.0.wait().ok()?.code()
+    }
+}
+
+pub(super) fn spawn_free(command: &mut Command) -> io::Result<(Detached, Ending)> {
     keep_own_output();
     let detached = CREATE_NEW_PROCESS_GROUP.0 | CREATE_NO_WINDOW.0;
     let child = match command
@@ -28,10 +44,11 @@ pub(super) fn spawn_free(command: &mut Command) -> io::Result<Detached> {
     let mut in_job = true.into();
     // SAFETY: `child` keeps its handle open during the call, and `in_job` receives the answer.
     let asked = unsafe { IsProcessInJob(HANDLE(child.as_raw_handle()), None, &raw mut in_job) };
-    Ok(Detached {
+    let started = Detached {
         pid: child.id(),
         free_of_job: asked.is_ok() && !in_job.as_bool(),
-    })
+    };
+    Ok((started, Ending(child)))
 }
 
 /// Windows gives a new process every handle marked for it, whatever its own output is set to. This

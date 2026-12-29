@@ -1,0 +1,133 @@
+---
+type: Reference
+title: Error reports of the Rust app
+description: "How a failure of the Rust app becomes a report: which program writes what down and where, how the core sends it, what each kind of failure arrives as, what is never in a report, the limits against a flood, the switches, the files that turn addresses into names, and how to try it against a stand-in server."
+tags: [sentry, crashes, rust, privacy]
+sources:
+  - resource: crates/main/crash-reports/src/lib.rs
+  - resource: crates/main/crash-reports/src/panics.rs
+  - resource: crates/main/crash-reports/src/native.rs
+  - resource: crates/main/crash-reports/src/dump.rs
+  - resource: crates/main/crash-reports/src/record.rs
+  - resource: crates/main/crash-reports/src/release.rs
+  - resource: crates/main/crash-reports/src/spool.rs
+  - resource: crates/main/crash-reports/src/switches.rs
+  - resource: crates/main/error-sender/src/courier.rs
+  - resource: crates/main/error-sender/src/events.rs
+  - resource: crates/main/error-sender/src/flood.rs
+  - resource: crates/main/error-sender/src/unsent.rs
+  - resource: crates/main/error-sender/src/words.rs
+  - resource: crates/app/src/failures.rs
+  - resource: crates/app/src/failures/on_purpose.rs
+  - resource: crates/app/src/page_recovery.rs
+  - resource: crates/app/src/window_crashes.rs
+  - resource: crates/app/src/core/reports.rs
+  - resource: crates/app/src/screen/reports.rs
+  - resource: crates/app/src/package/names.rs
+  - resource: crates/port-tools/symbols/src/main.rs
+  - resource: scripts/port-symbols.mjs
+---
+# Error reports of the Rust app
+
+What is reported, what is skipped and how a report is grouped is decided as in 0.74.0, and [Error reporting](error-reporting.md) has it. The code of
+those decisions is `crates/main/analytics`. This page is about what is different: the app is several programs, most of them
+without a network, and a panic or a crash ends one of them.
+
+## From a failure to the server
+
+1. **Each program writes down how it failed.** Its first act is to install a hook (`crates/main/crash-reports`). A panic becomes a small JSON file in
+   `crash-records/` of the data folder. A crash below Rust becomes one with a dump beside it.
+2. **The core sends.** `crates/main/error-sender` holds the Sentry SDK, and no other code of the app speaks to that server. It starts with the services, after
+   the board can be used. When a record of an earlier run waits, it starts at once on a thread of its own. So a crash during
+   the start arrives with the next one.
+3. **The file goes when the server has taken it.** A report keeps its id, so a second try is no second report. What the server
+   did not take waits on the disk, at most 30 of them.
+
+A failure that the code caught skips the first step. It goes from `Log` in `core/outside.rs` to the core's one `ErrorReporting`.
+
+A core that crashes in its first minute, twice in a row, waits up to 3 s at its next start for the reports to go out. Otherwise nobody would hear of a
+core that never lives long enough to send.
+
+## What each failure arrives as
+
+| Failure | Message | Level | Tags |
+|---|---|---|---|
+| A panic in any program | `Panicked at <file>:<line>` | fatal when it ends the program, else error | `program`, `thread`, `part` |
+| A crash below Rust | none, the server names it after the dump | fatal | `program`, `exit.code`, `event.environment` = `native` |
+| A program that ended and could not say why | `The program <name> ended with code <code>` | fatal | `program` |
+| A panic of the page | `Panicked at <file>:<line>` | fatal | `part` |
+| An error in the page that nothing caught | `An error in the page that nothing caught` | error | |
+| A part of the page that failed and was replaced | `Handled render failure: <Name>` | error | `boundary`, `panel` |
+| The process of the app's page crashed | `'renderer' process crashed` | fatal | `exit.reason` |
+| That process ended in another way | `'renderer' process exited with '<reason>'` | fatal, and warning for `abnormal-exit` | `exit.reason` |
+| A page of a Browser pane crashed | `A Browser pane page crashed` | warning | `exit.reason` |
+| A failure that the code handled | `Handled <source> failure: <Name>` | as in 0.74.0 | as in 0.74.0 |
+
+`part` is the crate that the place lies in. A panic is grouped by its place. In 0.74.0 the parts of the app that are a crate here were
+one bundle, so a report could not name one.
+
+**After a panic the page is dead,** because WebAssembly cannot go on. The window loads itself again and opens where it was: the same project, view and
+windows (`screen/place_again.rs`). When it fails twice in a minute it stays as it is, and a dialog of the system says to restart the app. Text that was typed
+and not saved is lost. In 0.74.0 React kept the rest of the window alive.
+
+## What no program can catch in itself
+
+- On Windows `abort`, which is also how Rust ends when there is no memory left. Whoever started the program sees its exit code and
+  writes the record. For the window's own process nobody does.
+- On Linux an end by the system for lack of memory. 0.74.0 does not hear of that one either.
+
+## What is never in a report
+
+- **The words of a panic or of an error.** They can quote a title or a path. The place in the code is sent instead.
+- **A message that the app did not write.** 0.74.0 sends the message of some errors as the system or a server worded it: a terminal that did not
+  start, an update, a database. Here `words.rs` has a list of how the app's own messages begin. Every other becomes
+  `Handled <source> failure: <Name>`, with its stack.
+- **What a worker printed before it ended.** The report has the number of lines.
+- **The name of a file that is not the app's.** A frame in one is called `elsewhere`.
+- **The memory of the program.** `dump.rs` writes a new dump and copies only what is on its list: the registers, the loaded files by name, and stacks in which each word
+  that is no address became `0defaced0defaced`. The command line and the environment, which Linux puts into a dump, are not on it.
+- **A page of a Browser pane.** Chromium's processes write no dump, because their memory holds the user's pages.
+- **The computer's name, the user's name and any folder.** Project folders are replaced as in 0.74.0.
+
+## A flood
+
+One failure a thousand times is one report, and a second one with the tag `repeated` that has the count. The count goes out with the next start.
+A crash with a dump is always a report of its own, because each dump can show another place.
+A run sends 100 reports. After them comes one that says how many more there were. A program writes down 100 records and 10 dumps, and
+30 kinds of panics.
+
+## Switches
+
+Nothing is sent, and no hook, folder or dump is made, unless the build was given an address. `KANGENTIC_TELEMETRY=0` and
+`KANGENTIC_ERROR_REPORTING=0` turn all of it off, and what already waited is deleted. As in 0.74.0 a build that is no release reports only with
+`KANGENTIC_ERROR_REPORTING=1`.
+
+Whoever builds a release gives the address in `KANGENTIC_ERROR_REPORT_ADDRESS`. `package` adds the commit by itself.
+
+## The names of a release
+
+**Not there yet:** `[profile.ship]` makes no debug info, because the build then took over 34 GB of memory. So `check` and `upload` refuse the programs of a
+release, and `package` ends with that error. What is written here is how it works once they have lines.
+
+An installed program holds addresses and no names. `package` puts the files with the names into `target/ship/symbols/<version>-<commit>/`: a PDB on Windows, a dSYM on
+macOS, the ELF with its names on Linux, and the page with the names of its functions. The numbers that tie each to its program stand in
+`symbols.json` there. Keep that folder for as long as people use the release.
+
+- `node scripts/port-symbols.mjs check [folder]` fails when a program of this system has no names.
+- `node scripts/port-symbols.mjs names <report> [folder]` turns a report into functions and lines on this computer. It takes a saved
+  event or a dump.
+- `node scripts/port-symbols.mjs upload [folder]` sends the files to the server of the reports. It refuses to run without
+  `KANGENTIC_SENTRY_UPLOAD=1`, `KANGENTIC_SENTRY_TOKEN`, `KANGENTIC_SENTRY_ORG` and `KANGENTIC_SENTRY_PROJECT`, or when a file is missing.
+
+WebKit, which draws the page on Linux and macOS, gives the number of a function and no address. The server cannot name those. `names` can.
+
+## Trying it
+
+A build with `devtools` can be told to send to a server on this computer, and to fail on purpose:
+
+1. Start any server on `127.0.0.1` that answers Sentry's envelopes with `{"id": "..."}`.
+2. `node scripts/port-preview.mjs --env KANGENTIC_ERROR_REPORTING=1 --env KANGENTIC_ERROR_REPORT_STAND_IN=http://<32 hex digits>@127.0.0.1:<port>/1`
+3. Write one word into `fail-now/<program>` of the preview's data folder: `panic`, `a-thousand-panics`, `access`, `full-stack`, `abort` or `exit`.
+   The programs and the ways are in `crates/app/src/failures/on_purpose.rs`. The page panics on the window's event `kangentic-fail-now`.
+
+`crates/app/tests/running_agent/failures.rs` does the same in the test container.

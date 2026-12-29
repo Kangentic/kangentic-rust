@@ -2,12 +2,12 @@
 
 use std::collections::HashSet;
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use kangentic_agent_launch::issue_links::{
     IssueLinkHost, IssueLinkStage, IssueLinkTitles, IssueRemote, IssueTitleRefresher,
 };
-use kangentic_analytics::analytics::handled_report::{ErrorReports as _, ReportDetails};
+use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter};
 use kangentic_boards_gitlab::GitLabAccounts;
 use kangentic_boards_registry::board_registry::BoardRegistry;
 use kangentic_boards_shared::error::BoardError;
@@ -26,6 +26,10 @@ use kangentic_shared_types::ExternalSource;
 use super::board::BoardSide;
 use super::git::GitSide;
 use super::outside::Log;
+
+/// `issueLinkReporter`: one for all who link an issue, because each failure is told once a run.
+static REPORTER: LazyLock<ChokepointReporter> =
+    LazyLock::new(|| ChokepointReporter::new("issue_link", Arc::new(Log)));
 
 /// The boards, the sign-ins and the remotes, for whoever links an issue.
 #[derive(Clone)]
@@ -79,10 +83,9 @@ impl IssueLinkHost for IssueHost {
     }
 
     fn report(&self, stage: IssueLinkStage, failure: BoardError) {
-        let mut details = ReportDetails::default();
+        let mut details = ChokepointDetails::default();
         let mut tag =
             |name: &str, value: &str| details.tags.insert(name.to_owned(), value.to_owned());
-        tag("source", "issue_link");
         match stage {
             IssueLinkStage::ServersWarm => tag("stage", "servers_warm"),
             IssueLinkStage::Lookup(tracker) => {
@@ -90,7 +93,7 @@ impl IssueLinkHost for IssueHost {
                 tag("tracker", tracker.as_str())
             }
         };
-        Log.report_handled_error(&caught(&failure), details);
+        REPORTER.report(&caught(&failure), details);
     }
 }
 

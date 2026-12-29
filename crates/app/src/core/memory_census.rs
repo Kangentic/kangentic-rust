@@ -1,50 +1,28 @@
-//! Who holds the computer's memory, asked on demand. The process with the terminals counts it, and only on Windows.
+//! Who holds the computer's memory, asked when it runs low and by a developer. The process with the terminals counts it,
+//! and only on Windows.
 
-use std::path::Path;
 use std::sync::Arc;
 
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_analytics::analytics::run_state::Tags;
+use kangentic_config::config::atomic_write_json;
 use kangentic_config::databases::Databases;
+use kangentic_config::disk::LocalDisk;
 use kangentic_diagnostics::clock::SystemMeasuringClock;
 use kangentic_diagnostics::host_memory_census::{
     CensusReports, CensusTaskStanding, HostMemoryCensusOptions, HostMemoryCensusRequester,
     HostMemoryCensusSendRecord, HostMemoryCensusTaker, classify_task_across_open_projects,
 };
-use kangentic_diagnostics::process_metrics::AppProcesses;
 use kangentic_ipc_handlers::register_all::messages::caught;
 use kangentic_pty_host::client::transport::HostTransport;
-use kangentic_shared_types::ProcessMetricsProcess;
+use kangentic_pty_host::host_transport::UtilityHostTransport;
 
-use super::sessions::SessionsForTools;
-use crate::core::tools_here::CoreItself;
+use super::process_list::ProcessesOfTheApp;
 
-/// A census that a developer asks for is reported nowhere.
-struct SendsNothing;
-
-impl CensusReports for SendsNothing {
-    fn report(&self, _: &Tags) -> bool {
-        false
-    }
-
-    fn keep_on_scope(&self, _: &Tags) {}
-
-    fn report_failure(&self, _: &Caught) {}
-}
-
-struct OwnProcesses(Arc<CoreItself>);
-
-impl AppProcesses for OwnProcesses {
-    fn list(&self) -> Vec<ProcessMetricsProcess> {
-        self.0.processes.list()
-    }
-}
-
-fn requester(sessions: Option<&SessionsForTools>) -> Option<HostMemoryCensusRequester> {
-    let host = Arc::clone(&sessions?.host);
+fn requester(host: Option<&Arc<UtilityHostTransport>>) -> Option<HostMemoryCensusRequester> {
+    let host = Arc::clone(host?);
     host.host_pid()?;
     Some(Arc::new(move |request, patience| {
         let host: &dyn HostTransport = &*host;
@@ -64,28 +42,33 @@ fn standing(databases: &Databases, task_id: &str) -> Result<CensusTaskStanding, 
 }
 
 pub fn census(
-    sessions: Option<SessionsForTools>,
-    itself: &Arc<CoreItself>,
+    host: Option<Arc<UtilityHostTransport>>,
     agents: &Arc<AgentRegistry>,
     databases: &Arc<Databases>,
-    config_dir: &Path,
+    reports: Arc<dyn CensusReports>,
 ) -> HostMemoryCensusTaker {
+    let last_sent = databases
+        .paths()
+        .config_dir()
+        .join("host-memory-census.json");
     let (agents, databases) = (Arc::clone(agents), Arc::clone(databases));
     HostMemoryCensusTaker::new(HostMemoryCensusOptions {
         platform: Platform::current(),
-        requester: Box::new(move || requester(sessions.as_ref())),
-        processes: Arc::new(OwnProcesses(Arc::clone(itself))),
+        requester: Box::new(move || requester(host.as_ref())),
+        processes: Arc::new(ProcessesOfTheApp::default()),
         agent_process_names: Box::new(move || {
             let names = agents.agent_process_names().into_iter();
             names.map(str::to_owned).collect()
         }),
         classify: Box::new(move |task_id| standing(&databases, task_id)),
-        reports: Arc::new(SendsNothing),
-        // Only a report writes it, and none is sent.
+        reports,
+        // Only a report that went out writes it.
         send_record: HostMemoryCensusSendRecord::new(
             Arc::new(SystemFiles),
-            Box::new(|_, _| Ok(())),
-            &config_dir.join("host-memory-census.json").to_string_lossy(),
+            Box::new(|path, value| {
+                atomic_write_json(&LocalDisk, path, value).map_err(|error| error.source)
+            }),
+            &last_sent.to_string_lossy(),
         ),
         clock: Arc::new(SystemMeasuringClock::default()),
     })

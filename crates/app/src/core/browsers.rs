@@ -69,6 +69,7 @@ use super::panes::outside::{BrowserFiles, Downloads, HiddenInMain, OwnersOfJars}
 use super::panes::popups::Popups;
 use super::panes::shown::{NewsOfGuests, PanesAhead, ShownPanes, ViewersInWindows};
 use super::panes::windows::{Places, WindowsOfBrowser};
+use super::reports;
 use super::shared::{OnTheDesk, Shared};
 use super::thread::Registry;
 use crate::window_messages::Happened;
@@ -204,7 +205,8 @@ impl BrowserSide {
         let input = Arc::new(AgentInputSignal::new(runtime.clone()));
         let queues = Arc::new(GuestDriveQueues::new(runtime.clone()));
         let crashes = Arc::<GuestCrashes>::default();
-        let wake = Arc::<WakeClock>::default();
+        let wake = reports::here().map(|reports| Arc::clone(&reports.wake));
+        let wake = wake.unwrap_or_default();
         let passkeys = Arc::new(PasskeyGuard::new(Arc::clone(&input), Arc::clone(&reports)));
         let driver = Arc::new(PaneDriver::new(PaneDriverParts {
             guests: Arc::clone(&guests),
