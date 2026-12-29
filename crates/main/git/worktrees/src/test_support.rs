@@ -92,8 +92,11 @@ impl TempFolder {
         std::fs::symlink_metadata(self.at(relative)).is_ok()
     }
 
+    /// In the order of the alphabet. Linux lists a folder in one of its own.
     pub fn names_in(&self, relative: &str) -> Vec<String> {
-        SystemFiles.names_in(&self.at(relative)).unwrap()
+        let mut names = SystemFiles.names_in(&self.at(relative)).unwrap();
+        names.sort_unstable();
+        names
     }
 
     pub fn set_read_only(&self, relative: &str) {

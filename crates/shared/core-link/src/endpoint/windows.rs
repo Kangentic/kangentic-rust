@@ -265,11 +265,29 @@ mod tests {
     use windows::Win32::Security::Authorization::ConvertSecurityDescriptorToStringSecurityDescriptorW;
     use windows::Win32::Security::DACL_SECURITY_INFORMATION;
 
+    /// The access list of a descriptor in the words of Windows, which has short ones for some accounts.
+    fn access_text(descriptor: &Descriptor) -> String {
+        let mut text = PWSTR::null();
+        // SAFETY: as in `sid_text`.
+        unsafe {
+            ConvertSecurityDescriptorToStringSecurityDescriptorW(
+                descriptor.0,
+                SDDL_REVISION_1,
+                DACL_SECURITY_INFORMATION,
+                &raw mut text,
+                None,
+            )
+            .unwrap();
+            let copied = text.to_string().unwrap();
+            LocalFree(Some(HLOCAL(text.0.cast::<c_void>())));
+            copied
+        }
+    }
+
     /// The access list Windows holds for an open pipe.
     fn access_list(stream: &NamedPipeClient) -> String {
         let mut descriptor = PSECURITY_DESCRIPTOR::default();
-        let mut text = PWSTR::null();
-        // SAFETY: as in `owner_of` and `sid_text`.
+        // SAFETY: as in `owner_of`.
         unsafe {
             let handle = HANDLE(stream.as_raw_handle());
             GetSecurityInfo(
@@ -284,19 +302,8 @@ mod tests {
             )
             .ok()
             .unwrap();
-            let held = Descriptor(descriptor);
-            ConvertSecurityDescriptorToStringSecurityDescriptorW(
-                held.0,
-                SDDL_REVISION_1,
-                DACL_SECURITY_INFORMATION,
-                &raw mut text,
-                None,
-            )
-            .unwrap();
-            let copied = text.to_string().unwrap();
-            LocalFree(Some(HLOCAL(text.0.cast::<c_void>())));
-            copied
         }
+        access_text(&Descriptor(descriptor))
     }
 
     #[tokio::test]
@@ -310,7 +317,8 @@ mod tests {
             let client = client.unwrap();
             let list = access_list(&client);
             // FA is every right a pipe has, which GA turns into.
-            assert_eq!(list, format!("D:P(A;;FA;;;{})", current_user().unwrap()));
+            let only_us = format!("D:P(A;;FA;;;{})", current_user().unwrap());
+            assert_eq!(list, access_text(&Descriptor::parse(&only_us).unwrap()));
             drop(server);
         }
     }

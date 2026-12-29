@@ -502,7 +502,9 @@ test.describe('Dictation in a pop-out window', () => {
       await page.locator('[data-testid="task-detail-dialog"]').waitFor({ state: 'visible', timeout: 10000 });
       const pane = page.locator('[data-testid="browser-pane"]');
       if (!(await pane.isVisible().catch(() => false))) {
-        await page.locator('[data-testid="browser-toggle"]').click();
+        // By its shortcut. With the wider letters of Linux the button moves into the menu of the header.
+        const isMac = await page.evaluate(() => (window as unknown as { __mockPlatform?: string }).__mockPlatform === 'darwin');
+        await page.keyboard.press(isMac ? 'Meta+Shift+B' : 'Control+Shift+B');
       }
       await waitForPane(page);
 

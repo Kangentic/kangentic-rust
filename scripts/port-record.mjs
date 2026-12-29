@@ -198,7 +198,8 @@ function run(platform) {
   const result = spawnSync(process.execPath, ['--permission', `--allow-fs-read=${workFolder}${path.sep}*`, bundle], {
     encoding: 'utf8',
     maxBuffer: 256 * 1024 * 1024,
-    timeout: 120_000,
+    // A computer of GitHub plays four at once and needs over two minutes for the longest.
+    timeout: 600_000,
     cwd: SAME_FOLDER,
     env: { SystemRoot: process.env.SystemRoot, TZ: 'UTC', LANG: 'en_US.UTF-8', PORT_RECORD_PLATFORM: platform },
   });
