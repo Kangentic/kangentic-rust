@@ -15,6 +15,7 @@ use kangentic_analytics::analytics::umami::{PropValue, UmamiProps};
 use kangentic_analytics::analytics::usage::UsageEvents;
 use kangentic_config::databases::OpenStep;
 use kangentic_database::DatabaseKind;
+use kangentic_diagnostics::crash_capture::MainFailure;
 use kangentic_diagnostics::stream_error::is_benign_stream_write_error;
 
 use crate::quit::ShutdownFlag;
@@ -47,17 +48,29 @@ pub(super) fn app_error(source: &str, message: &str) -> UmamiProps {
     ])
 }
 
-/// Counts and logs the errors that reach the end. It is asked from any thread, a panic hook included.
+/// Writes the crash record of an error that nobody caught.
+pub type CrashRecords = Arc<dyn Fn(MainFailure, &str) + Send + Sync>;
+
+/// Counts, logs and writes down the errors that reach the end. It is asked from any thread, a panic hook included.
 #[derive(Clone)]
 pub struct UncaughtErrors {
     usage: Arc<dyn UsageEvents>,
     shutdown: Arc<ShutdownFlag>,
+    crashes: CrashRecords,
 }
 
 impl UncaughtErrors {
     #[must_use]
-    pub fn new(usage: Arc<dyn UsageEvents>, shutdown: Arc<ShutdownFlag>) -> Self {
-        Self { usage, shutdown }
+    pub fn new(
+        usage: Arc<dyn UsageEvents>,
+        shutdown: Arc<ShutdownFlag>,
+        crashes: CrashRecords,
+    ) -> Self {
+        Self {
+            usage,
+            shutdown,
+            crashes,
+        }
     }
 
     /// `isSuppressibleUncaughtError(error)`. A console that nobody reads is no defect, and while the app quits its pipes
@@ -83,6 +96,16 @@ impl UncaughtErrors {
             UncaughtSource::Exception => tracing::error!("[APP] Uncaught exception: {error}"),
             UncaughtSource::Rejection => tracing::error!("[APP] Unhandled rejection: {error}"),
             UncaughtSource::Startup => tracing::error!("[APP] Startup failed: {error}"),
+        }
+        // The start catches its own failure, so that one is no crash.
+        match source {
+            UncaughtSource::Exception => {
+                (self.crashes)(MainFailure::UncaughtException, &error.to_string());
+            }
+            UncaughtSource::Rejection => {
+                (self.crashes)(MainFailure::UnhandledRejection, &error.to_string());
+            }
+            UncaughtSource::Startup => {}
         }
         if !self.shutdown.is_set() {
             let message = sanitize_error_message(&error.to_string());

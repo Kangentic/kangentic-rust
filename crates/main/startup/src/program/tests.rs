@@ -13,6 +13,7 @@ use kangentic_analytics::js::iso_time;
 use kangentic_config::databases::OpenStep;
 use kangentic_database::DatabaseKind;
 use kangentic_devtools::server::app::NativeMenuKind;
+use kangentic_diagnostics::crash_capture::MainFailure;
 use kangentic_diagnostics::gpu_health::{
     FeatureStatus, GpuEscalationRecord, read_pending_gpu_escalation,
 };
@@ -795,6 +796,7 @@ impl Runs {
             usage: notes.clone(),
             reports: notes.clone(),
             shutdown: shutdown.clone(),
+            crashes: Arc::new(|_, _| {}),
             quit_cause: quit_cause.clone(),
             gate: gate.clone(),
             startup_timer: Arc::new(StartupTimer::new(true, 0.0, Box::new(|| 0.0))),
@@ -1660,7 +1662,11 @@ fn a_restart_that_fails_after_the_save_is_told() {
 fn a_write_to_a_closed_console_is_no_error() {
     let notes = Notes::default();
     let shutdown = Arc::new(ShutdownFlag::default());
-    let errors = UncaughtErrors::new(Arc::new(notes.clone()), shutdown.clone());
+    let errors = UncaughtErrors::new(
+        Arc::new(notes.clone()),
+        shutdown.clone(),
+        Arc::new(|_, _| {}),
+    );
     let closed = std::io::Error::from(std::io::ErrorKind::BrokenPipe);
     errors.report(UncaughtSource::Exception, &closed, true);
     assert!(notes.take().is_empty());
@@ -1669,6 +1675,32 @@ fn a_write_to_a_closed_console_is_no_error() {
     shutdown.set();
     errors.report(UncaughtSource::Exception, &closed, false);
     assert!(notes.take().is_empty());
+}
+
+#[test]
+fn an_error_nobody_caught_leaves_a_crash_record() {
+    let written = Arc::new(Mutex::new(Vec::new()));
+    let crashes = Arc::clone(&written);
+    let errors = UncaughtErrors::new(
+        Arc::new(Notes::default()),
+        Arc::default(),
+        Arc::new(move |failure, message: &str| {
+            crashes.lock().unwrap().push((failure, message.to_owned()));
+        }),
+    );
+    let failed = std::io::Error::other("no such column");
+    errors.report(UncaughtSource::Exception, &failed, false);
+    errors.report(UncaughtSource::Rejection, &failed, false);
+    // The start says so in a window, and is over.
+    errors.report(UncaughtSource::Startup, &failed, false);
+    let closed = std::io::Error::from(std::io::ErrorKind::BrokenPipe);
+    errors.report(UncaughtSource::Rejection, &closed, true);
+    let expected = [
+        MainFailure::UncaughtException,
+        MainFailure::UnhandledRejection,
+    ]
+    .map(|failure| (failure, "no such column".to_owned()));
+    assert_eq!(*written.lock().unwrap(), expected);
 }
 
 #[test]

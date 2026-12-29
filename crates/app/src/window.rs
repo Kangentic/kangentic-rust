@@ -820,7 +820,7 @@ fn show(
     let is_open = opens.subscribe();
     let answers = Arc::new(Once::new());
     let (once, of_core) = (Arc::clone(&answers), Arc::clone(pages));
-    let next = how.keeps_one_ready.then(|| KeepOneReady {
+    let next = how.keeps_one_ready.then_some(KeepOneReady {
         kind: OpenKind {
             unfocused,
             names_folder: how.names_folder,
