@@ -184,8 +184,8 @@ pub const OWN_WORK: &[(&str, usize, &str)] = &[
     ),
     (
         "core/live_sessions.rs",
-        4,
-        "two starts of a session, and two reads of one, each after a question",
+        5,
+        "two starts of a session, and two reads of one, each after a question, and the end of a program that kept a worktree from being removed",
     ),
     (
         "core/live_typing.rs",
@@ -360,6 +360,11 @@ pub const OWN_WORK: &[(&str, usize, &str)] = &[
         "page_recovery.rs",
         1,
         "the end of a page that panicked, which waits for the core to read its last words",
+    ),
+    (
+        "pages.rs",
+        1,
+        "what waits for the core's answer once the browser has lost a part of itself",
     ),
     (
         "preview/children.rs",
