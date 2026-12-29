@@ -2,11 +2,17 @@
 //
 // Where they have to be fetched, the first server is the one next to the computer. It has been so slow that nothing came within two
 // minutes, and asking it again changed nothing. So the next try leaves it out, and the servers of Ubuntu follow.
+//
+// Kept files need no server. One job still stood for 32 minutes before the first of them was unpacked, and said nothing. So that step
+// may ask no server, says what it waits for, and begins again after a while. Only then are the packages fetched.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const SECONDS = [60, 120, 240];
+/** Unpacking all of them takes 40 seconds. */
+const KEPT_SECONDS = [90, 90];
+const FROM_KEPT = ['-y', '-q', '--no-install-recommends', '--no-download'];
 const QUIET = ['-y', '-qq', '--no-install-recommends'];
 const FETCHED = '/var/cache/apt/archives';
 const SERVERS = '/etc/apt/apt-mirrors.txt';
@@ -34,8 +40,13 @@ export function installPackages(packages, folder, run = shown) {
   // By their place, so apt asks no server for them.
   const kept = debsIn(folder).map((file) => (file.startsWith('/') ? file : `./${file}`));
   if (kept.length > 0) {
-    if (run(['apt-get', 'install', ...QUIET, ...kept]) === 0) return `${kept.length} from the cache`;
-    console.log('The kept files could not be installed, so all are fetched');
+    for (const seconds of KEPT_SECONDS) {
+      if (run(['timeout', '-k', '5', String(seconds), 'apt-get', 'install', ...FROM_KEPT, ...kept]) === 0) return `${kept.length} from the cache`;
+      console.log(`The kept files could not be installed within ${seconds} seconds`);
+      // It may have been stopped between two packages, and apt does nothing before that is finished.
+      run(['dpkg', '--configure', '-a']);
+    }
+    console.log('So all are fetched');
   }
   fetchAll(packages, run);
   if (run(['apt-get', 'install', ...QUIET, ...packages]) !== 0) throw new Error('The packages could not be installed');

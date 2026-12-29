@@ -198,9 +198,16 @@ export function recordingPart(part, words, all, { hasRecorderFor = hasRecorder, 
   return recordingSteps(words.length === 0 ? all : namedCrates(words, all), hasRecorderFor, platform).filter((step) => inPart.has(nameOf(step)));
 }
 
+/** They run beside each other, and one of three minutes that begins last holds the job alone. One nobody has timed goes first. */
+export const longestFirst = (steps, known) => {
+  const seconds = ({ label }) => known[label.replace(/^recordings of /, '')] ?? Infinity;
+  return [...steps].sort((one, other) => (seconds(one) === seconds(other) ? 0 : seconds(other) - seconds(one)));
+};
+
 function recordings([part, ...words]) {
   if (process.platform !== 'win32') throw new Error('The recordings were made on Windows, and only there they come out the same');
-  const steps = recordingPart(part, words, crates(), { known: readSeconds(ROOT).recordings });
+  const { recordings: known } = readSeconds(ROOT);
+  const steps = longestFirst(recordingPart(part, words, crates(), { known }), known);
   if (steps.length === 0) console.log(`== none of the named crates has a recording in part ${part}`);
   return play(steps);
 }

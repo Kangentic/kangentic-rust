@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { chosen, chosenCommands, groupSteps, linuxPackages, play, recordingPart, run, rustVersion } from '../../scripts/port-ci.mjs';
+import { chosen, chosenCommands, groupSteps, linuxPackages, longestFirst, play, recordingPart, run, rustVersion } from '../../scripts/port-ci.mjs';
 import { annotate, annotation } from '../../scripts/port-ci/annotate.mjs';
 import { dropUnused, makeFront } from '../../scripts/port-ci/before-sccache.mjs';
 import { conflictsIn } from '../../scripts/port-ci/desktop.mjs';
@@ -131,7 +131,17 @@ describe('the Linux packages', () => {
     const { asked, run: answer } = answering(() => false);
     expect(installPackages(['xvfb'], folder, answer)).toBe('1 from the cache');
     expect(asked).toHaveLength(1);
-    expect(asked[0]).toMatch(/^apt-get install .*xvfb\.deb$/);
+    // It may ask no server and has a limit, because one job stood there for half an hour.
+    expect(asked[0]).toMatch(/^timeout -k 5 \d+ apt-get install .*--no-download .*xvfb\.deb$/);
+  }));
+
+  it('are tried once more when they took too long, and what was cut off is finished first', () => withFolder(['xvfb.deb'], (folder) => {
+    let tries = 0;
+    const { asked, run: answer } = answering((text) => text.startsWith('timeout ') && ++tries === 1);
+    expect(installPackages(['xvfb'], folder, answer)).toBe('1 from the cache');
+    expect(asked[1]).toBe('dpkg --configure -a');
+    expect(asked[2]).toBe(asked[0]);
+    expect(asked).toHaveLength(3);
   }));
 
   it('are fetched when none is kept or the kept ones do not fit, and leave out a server that is slow', () => withFolder(['old.deb'], (folder) => {
@@ -141,7 +151,7 @@ describe('the Linux packages', () => {
       return text.includes('old.deb') || (text.startsWith('timeout ') && isSlow);
     });
     expect(installPackages(['xvfb'], folder, answer)).toBe('fetched');
-    expect(asked.map((text) => text.replace(/ -.*? /g, ' '))[1]).toContain('apt-get update');
+    expect(asked.find((text) => text.startsWith('timeout ') && !text.includes('old.deb'))).toContain('apt-get update');
     expect(asked.filter((text) => text.startsWith('sed '))).toEqual(['sed -i /azure/d /etc/apt/apt-mirrors.txt']);
     expect(asked.at(-1)).toMatch(/^apt-get install .* xvfb$/);
   }));
@@ -165,7 +175,7 @@ describe('the workflow file', () => {
       'plan', 'libraries', 'kept-pages', 'kept-image', 'checks', 'clippy', 'tests', 'recordings', 'page', 'app-page', 'canvases', 'screens', 'container', 'end-to-end',
       'chosen-linux', 'chosen-windows', 'gate',
     ]);
-    expect(copiesOf(jobOf('tests'))).toBe(10);
+    expect(copiesOf(jobOf('tests'))).toBe(15);
     expect(copiesOf(jobOf('clippy'))).toBe(2);
   });
 
@@ -204,7 +214,9 @@ describe('the workflow file', () => {
     const first = onPullRequest.filter(({ needs }) => needs.every((id) => id === PLAN));
     const [, together, later, account] = /^# Jobs at once: (\d+) start together, and (\d+) more wait .* The account has (\d+) /m.exec(workflow)!.map(Number);
     expect([count(first), count(onPullRequest) - count(first)]).toEqual([together, later]);
-    expect(count(onPullRequest) * 2, 'two pull requests at once no longer fit').toBeLessThanOrEqual(account);
+    // Those that wait for a page begin when the short ones of the others are over.
+    expect(together * 2, 'the first jobs of two pull requests no longer fit').toBeLessThanOrEqual(account);
+    expect(together + later, 'one pull request leaves no room for another').toBeLessThanOrEqual(45);
   });
 
   it('runs every job after a skipped one all the same', () => {
@@ -430,7 +442,12 @@ describe('the commands of a job', () => {
     expect([...both].sort()).toEqual(recordingSteps(CRATES, () => true, 'win32').map(words).sort());
     expect(new Set(both).size).toBe(CRATES.length);
     expect([...part('1/2', ['app']), ...part('2/2', ['app'])]).toEqual([expect.stringContaining('crates/app/fixtures/record.ts')]);
-    expect(jobOf('recordings').body).toMatch(/part: \[1, 2\][\s\S]*matrix\.part \}\}\/2\n/);
+    expect(jobOf('recordings').body).toMatch(/part: \[1, 2, 3\][\s\S]*matrix\.part \}\}\/3\n/);
+  });
+
+  it('begin with the longest recording, and with one that nobody has timed', () => {
+    const steps = ['a', 'b', 'c', 'd'].map((name) => ({ label: `recordings of ${name}` }));
+    expect(longestFirst(steps, { a: 1, b: 200, d: 30 }).map(({ label }) => label.slice(-1))).toEqual(['c', 'b', 'd', 'a']);
   });
 
   it('take the tests of the scripts and the workflows, and none of the frozen app', () => {
