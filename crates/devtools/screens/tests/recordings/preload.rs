@@ -103,6 +103,7 @@ fn listening() -> (ComponentWalker, DefaultGuard) {
         now: || NOW,
     });
     let subscriber = tracing_subscriber::registry().with(walker.layer());
+    kangentic_port_fixtures::keep_every_line();
     let guard = tracing::subscriber::set_default(subscriber);
     (walker, guard)
 }

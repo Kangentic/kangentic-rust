@@ -539,6 +539,7 @@ pub fn play(
     act: impl Fn(&str, &[Value]),
 ) -> Vec<Vec<Value>> {
     WARNED.set(Some(Rc::clone(window)));
+    kangentic_port_fixtures::keep_every_line();
     let answers: Vec<Vec<Value>> = tracing::subscriber::with_default(Warnings, || {
         let answer = |step: &Vec<Value>| {
             let (name, values) = step.split_first().unwrap();

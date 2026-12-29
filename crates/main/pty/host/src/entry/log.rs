@@ -120,6 +120,7 @@ mod tests {
     async fn sends_the_lines_of_the_app_and_writes_the_errors_to_stderr_too() {
         let outbox = Arc::<Outbox>::default();
         let subscriber = tracing_subscriber::registry().with(HostLog(Arc::clone(&outbox)));
+        kangentic_port_fixtures::keep_every_line();
         tracing::subscriber::with_default(subscriber, || {
             tracing::info!("[pty-host] {} terminals", 2);
             tracing::debug!("not sent");

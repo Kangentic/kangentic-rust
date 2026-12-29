@@ -507,6 +507,7 @@ fn play_scripts(fixture: &str) {
                 "Command Terminal ",
             ],
         };
+        kangentic_port_fixtures::keep_every_line();
         tracing::subscriber::with_default(lines, || {
             for step in case.argument::<Vec<Vec<Value>>>(2) {
                 stage.step(step[0].as_str().unwrap(), &step[1..]);

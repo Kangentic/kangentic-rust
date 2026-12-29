@@ -334,6 +334,7 @@ fn a_trace_span_of_the_app_is_timed_like_work() {
         move |label| heard.lock().unwrap().push(label.map(str::to_owned))
     })));
     let subscriber = tracing_subscriber::registry().with(SpanTimingLayer::new(monitor.clone()));
+    kangentic_port_fixtures::keep_every_line();
     tracing::subscriber::with_default(subscriber, || {
         let outer = tracing::trace_span!(target: "kangentic_pty_output::buffer", "pty:flush");
         outer.in_scope(|| {

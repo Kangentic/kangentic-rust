@@ -83,6 +83,7 @@ mod tests {
         let sent = Arc::new(Mutex::new(Vec::new()));
         let list = Arc::clone(&sent);
         let log = WorkerLog(Arc::new(move |message| lock(&list).push(message)));
+        kangentic_port_fixtures::keep_every_line();
         tracing::subscriber::with_default(tracing_subscriber::registry().with(log), || {
             tracing::info!("[retrieval-worker] {} projects", 2);
             tracing::debug!("not sent");

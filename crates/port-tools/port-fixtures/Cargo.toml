@@ -14,3 +14,4 @@ workspace = true
 kangentic-library-features = { workspace = true, features = ["tests"] }
 serde.workspace = true
 serde_json.workspace = true
+tracing.workspace = true

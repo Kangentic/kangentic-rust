@@ -330,6 +330,7 @@ impl Subscriber for Lines {
 fn logs_the_arguments_that_arrived() {
     for case in cases("tool-call-logs") {
         let (log, notices) = (Log::default(), ToolArgumentNotices::new());
+        kangentic_port_fixtures::keep_every_line();
         tracing::subscriber::with_default(Lines(log.clone()), || {
             log_mcp_tool_arguments(&case.argument(0), Some(&notices));
         });

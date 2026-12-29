@@ -143,6 +143,7 @@ impl Bench {
 
     fn with(platform: Platform, change: impl FnOnce(&mut DetectionServices)) -> Self {
         let lines = Arc::new(Mutex::new(Vec::new()));
+        kangentic_port_fixtures::keep_every_line();
         let logging = tracing::subscriber::set_default(LogLines(Arc::clone(&lines)));
         let files = Arc::new(MemoryFiles::default());
         let script = Arc::new(Mutex::new(Script::default()));

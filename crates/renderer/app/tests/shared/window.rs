@@ -85,6 +85,7 @@ impl<S: Subscriber> Layer<S> for Errors {
 /// Runs work, and writes each error it logs into `log`, as `console.error` does in a recording.
 pub fn hearing_errors<Answer>(log: &Log, work: impl FnOnce() -> Answer) -> Answer {
     HEARD.set(Rc::clone(log));
+    kangentic_port_fixtures::keep_every_line();
     let answer =
         tracing::subscriber::with_default(tracing_subscriber::registry().with(Errors), work);
     HEARD.take();

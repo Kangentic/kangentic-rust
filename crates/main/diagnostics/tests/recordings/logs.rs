@@ -167,6 +167,7 @@ fn an_event_of_the_app_becomes_a_line() {
     let (mirror, printed) = mirror(&disk, None, true);
     let error = std::io::Error::other("disk gone");
     let error: &(dyn std::error::Error + 'static) = &error;
+    kangentic_port_fixtures::keep_every_line();
     tracing::subscriber::with_default(tracing_subscriber::registry().with(mirror), || {
         tracing::error!(target: "kangentic_app", error, attempts = 2, name = "x y", "[X] failed: {}", 1);
         tracing::info!(target: "kangentic_app::board", "moved");

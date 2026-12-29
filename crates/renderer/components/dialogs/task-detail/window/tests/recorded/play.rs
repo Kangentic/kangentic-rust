@@ -189,6 +189,7 @@ pub fn check(fixture: &str, played: Played) {
         println!("{fixture} case {index}");
         let mut stand = Stand::new(Subject::Hook(played));
         let log = Log(Arc::clone(&stand.stage.scene.lines));
+        kangentic_port_fixtures::keep_every_line();
         let answers: Vec<Value> = tracing::subscriber::with_default(log, || {
             let mut is_gone = false;
             let answers = steps.iter().map(|step| {
@@ -242,6 +243,7 @@ pub fn check_drawn(fixture: &str, shown: Shown) {
         stand.stage.listen();
         let log = Log(Arc::clone(&scene.lines));
         let mut original = Vec::new();
+        kangentic_port_fixtures::keep_every_line();
         tracing::subscriber::with_default(log, || {
             for (number, (step, answer)) in steps.iter().zip(recorded.output).enumerate() {
                 let name = step
