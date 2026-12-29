@@ -78,6 +78,7 @@ fn refuses_other_browsers_as_the_original() {
 
 #[test]
 fn keeps_a_design_agent_in_its_folders_as_the_original() {
+    kangentic_port_fixtures::work_on_the_drive_of_the_recorder();
     for case in recorded("hook-design-edit") {
         let (spec, input): (String, String) = (case.argument(0), case.argument(1));
         case.assert_returns(&Bridges.design_edit(&spec, &input));

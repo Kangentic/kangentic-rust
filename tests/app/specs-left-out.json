@@ -151,6 +151,18 @@
     "proof": "The scene `Not on screen, and nothing to ask` in crates/renderer/hooks/fixtures/record/data.ts, for the recording `git-work-state`."
   },
   {
+    "file": "ui/settings-panel.spec.ts",
+    "case": "Settings Panel > Terminal tab font size keeps its draft while the store steps through several in-flight commits",
+    "reason": "It waits until the page holds each size as its write lands. The port shows a changed setting before it is saved, so the page holds the last size from the start.",
+    "proof": "\"the last size typed shows at once, and an earlier write that lands does not bring its own back\" in tests/app/screens/settings-shown-before-saved.rust.spec.ts plays the same with the order of this app."
+  },
+  {
+    "file": "ui/settings-panel.spec.ts",
+    "case": "Settings Panel > Terminal tab font size drops commits the store has already passed, so a later outside change to one is not hidden",
+    "reason": "It waits until the page holds the first size when its write lands. The port shows a changed setting before it is saved, so the page holds the second one by then.",
+    "proof": "\"a change from outside to a size typed earlier shows in the field\" in tests/app/screens/settings-shown-before-saved.rust.spec.ts plays the same with the order of this app."
+  },
+  {
     "file": "ui/task-detail-changes-image-diff.spec.ts",
     "case": "Changes panel image view > a Diff view that mounts twice for one image pair runs one comparison, not two",
     "reason": "It counts what the original posts to a Web Worker, or makes that worker fail. The port compares two pictures on the page and has no worker.",
@@ -276,6 +288,12 @@
     "page": "ship",
     "reason": "It reads the log of the terminal through `window.__kangenticTerminalTrace`, which only a development page has. The page of the specs is built as the app that ships.",
     "proof": "The recording `footprint-drag` in crates/renderer/window-manager/tests/recorded/gestures.rs has an outer edge whose button is found up, the size it had reached written down as a layout change, and the next drag of the same edge."
+  },
+  {
+    "file": "ui/theme-swatch-grid.spec.ts",
+    "case": "Theme swatch grid > toggling follow system, then committing a tile before the toggle write lands, does not strand the app on the tile preview",
+    "reason": "It expects that the page does not follow the system yet when the tile is picked, so the theme goes to the setting without a pair. The port shows the switch as on at once, and the theme goes to the dark one of the pair.",
+    "proof": "\"a tile picked before the follow switch is saved becomes the dark theme of the pair\" in tests/app/screens/settings-shown-before-saved.rust.spec.ts plays the same with the order of this app."
   },
   {
     "file": "ui/window-reveal-grid-width.spec.ts",

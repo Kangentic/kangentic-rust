@@ -19,7 +19,7 @@
 //!
 //! `serve` is the host of a running app whose core may start no agent. The app's window finds it in that data folder and
 //! shows its terminals. `scripts/port-bench/played.mjs --host` starts it, and tells it on its input what to do.
-#![expect(clippy::unwrap_used, reason = "a measuring program")]
+#![cfg_attr(windows, expect(clippy::unwrap_used, reason = "a measuring program"))]
 
 #[cfg(windows)]
 mod replay {
