@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { changedBetween, filesNow, lastGood, passedAt, rememberPass } from '../../scripts/port-check-seen.mjs';
 
-// Each test starts git many times, which takes seconds while other builds run.
+// Each test starts git many times, which takes seconds while other builds run. The limit of the tests is not the hook's.
 describe('port-check-seen', { timeout: 60_000 }, () => {
   let root: string;
   const git = (...args: string[]): string => execFileSync('git', ['-C', root, '-c', 'user.name=dev', '-c', 'user.email=dev@example.com', ...args], { encoding: 'utf8' }).trim();
@@ -19,7 +19,7 @@ describe('port-check-seen', { timeout: 60_000 }, () => {
     git('add', '--all');
     git('commit', '--quiet', '-m', 'one');
     fs.mkdirSync(path.join(root, 'target'));
-  });
+  }, 60_000);
 
   afterEach(() => {
     fs.rmSync(root, { recursive: true, force: true });

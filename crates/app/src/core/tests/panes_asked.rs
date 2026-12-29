@@ -679,8 +679,9 @@ async fn a_pane_takes_the_page_that_was_made_while_its_jar_was_filled() {
             .await
     };
     let made = || app.browser.made.lock().unwrap().clone();
+    // The jar can be filled before the page is there.
     ensure().await.unwrap();
-    assert_eq!(made().len(), 1);
+    until("a page is made ahead", || made().len() == 1).await;
     assert!(app.open(1).await);
     assert!(app.has(1).await);
     assert_eq!((made().len(), made()[0].is_closed()), (1, false));
@@ -693,7 +694,7 @@ async fn a_pane_takes_the_page_that_was_made_while_its_jar_was_filled() {
 
     // One that has ended meanwhile is no use.
     ensure().await.unwrap();
-    assert_eq!(made().len(), 2);
+    until("the next is made ahead", || made().len() == 2).await;
     made()[1].close();
     until("the core knows it", || app.knows_all_ends()).await;
     assert!(app.open(2).await);
@@ -702,7 +703,7 @@ async fn a_pane_takes_the_page_that_was_made_while_its_jar_was_filled() {
 
     // And one that nobody asks for goes with the page of the app.
     ensure().await.unwrap();
-    assert_eq!(made().len(), 4);
+    until("one more is made ahead", || made().len() == 4).await;
     assert!(!made()[3].is_closed());
     let (page, what) = (None, Happened::StartedLoading);
     app.window
