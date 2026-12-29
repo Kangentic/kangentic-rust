@@ -75,6 +75,8 @@ pub trait ScrollPage {
     /// `scrollTop`
     fn offset(&self) -> f64;
     fn scroll_to(&self, offset: f64, is_smooth: bool);
+    /// The height of a row is no number, so nobody knows which rows are in view. It can come at every drawing.
+    fn height_unknown(&self) {}
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -483,6 +485,9 @@ impl<Rows: Deref<Target: ListRows> + PartialEq> VirtualList<Rows> {
     pub fn after_draw(&mut self, page: &impl ScrollPage) {
         if !self.is_attached {
             return;
+        }
+        if self.layout.end().is_some_and(|end| !end.is_finite()) {
+            page.height_unknown();
         }
         self.note_low_max(page);
         if let Some(shift) = self.pending_shift.take() {

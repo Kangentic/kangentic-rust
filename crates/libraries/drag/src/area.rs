@@ -6,6 +6,7 @@ use std::rc::Rc;
 
 use dioxus::core::{Runtime, ScopeId};
 use dioxus::prelude::*;
+use kangentic_page::faults::Faults;
 use wasm_bindgen::JsCast;
 use web_sys::{Element as WebElement, Event as WebEvent, KeyboardEvent, PointerEvent};
 
@@ -102,7 +103,7 @@ impl Drag {
             runtime,
             alive: Rc::new(Cell::new(true)),
             number: areas.replace(areas.get() + 1),
-            engine: Rc::default(),
+            engine: Rc::new(RefCell::new(Engine::new(Faults::here()))),
             help: try_consume_context(),
             rules: Rc::new(RefCell::new(rules)),
             active: Signal::new(None),

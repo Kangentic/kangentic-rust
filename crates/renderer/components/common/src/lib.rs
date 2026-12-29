@@ -91,6 +91,7 @@ pub mod vendor_mark;
 pub mod virtual_rows;
 
 pub use kangentic_markdown::markdown_nodes;
+pub use kangentic_page::faults;
 pub use pill::Pill;
 pub use portal::{Draw, Portal};
 pub use tooltip::Tooltip;

@@ -37,6 +37,31 @@ layout(location = 0) out highp vec4 pc_fragColor;
 #define gl_FragColor pc_fragColor
 ";
 
+/// What can go wrong in a drawing without its owner calling it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fault {
+    /// The graphics card is back, and the drawing could not be put on it again.
+    NotRebuilt,
+    /// A shader does not build, so its layer is not drawn.
+    ShaderRefused,
+    /// New numbers for a layer that has no such numbers, or another count of them. The old ones stay.
+    NumbersRefused,
+}
+
+impl Fault {
+    /// A fixed word for a report.
+    #[must_use]
+    pub const fn word(self) -> &'static str {
+        match self {
+            Self::NotRebuilt => "not_rebuilt",
+            Self::ShaderRefused => "shader_refused",
+            Self::NumbersRefused => "numbers_refused",
+        }
+    }
+}
+
+type Tell = Rc<dyn Fn(Fault)>;
+
 /// The numbers of one attribute, kept here for when the graphics card loses its own.
 struct Numbers {
     name: &'static str,
@@ -76,13 +101,21 @@ struct Inner {
 pub struct GlSurface {
     canvas: HtmlCanvasElement,
     inner: Rc<RefCell<Inner>>,
+    tell: Tell,
     _listeners: [Listener; 2],
 }
 
 impl GlSurface {
+    /// `tell` hears of a fault. It must not draw.
+    ///
     /// # Errors
     /// When the browser gives no WebGL2 for this canvas, or only one that is lost already.
-    pub fn new(canvas: &HtmlCanvasElement, layers: &[Layer<'_>]) -> Result<Self, Error> {
+    pub fn new(
+        canvas: &HtmlCanvasElement,
+        layers: &[Layer<'_>],
+        tell: impl Fn(Fault) + 'static,
+    ) -> Result<Self, Error> {
+        let tell: Tell = Rc::new(tell);
         let options = WebGlContextAttributes::new();
         options.set_alpha(true);
         options.set_depth(true);
@@ -104,21 +137,33 @@ impl GlSurface {
         let layers = layers.iter().map(Kept::new).collect();
         let inner = Rc::new(RefCell::new(Inner { gl, layers }));
         inner.borrow_mut().build()?;
+        if !inner.borrow().is_whole() {
+            tell(Fault::ShaderRefused);
+        }
 
         let restored = Rc::clone(&inner);
+        let tell_restored = Rc::clone(&tell);
         let listeners = [
             // Without this the browser never gives it back. What is drawn or written meanwhile goes nowhere.
             Listener::new(canvas, "webglcontextlost", false, |event: Event| {
                 event.prevent_default();
             }),
             Listener::new(canvas, "webglcontextrestored", true, move |_: Event| {
-                // A refusal means that it is lost again, and it says so when it is back.
-                restored.borrow_mut().build().ok();
+                // A refusal means that it is lost again, and it says so when it is back. All else is a fault.
+                let is_fault = {
+                    let mut inner = restored.borrow_mut();
+                    let rebuilt = inner.build();
+                    !inner.gl.is_context_lost() && (rebuilt.is_err() || !inner.is_whole())
+                };
+                if is_fault {
+                    tell_restored(Fault::NotRebuilt);
+                }
             }),
         ];
         Ok(Self {
             canvas: canvas.clone(),
             inner,
+            tell,
             _listeners: listeners,
         })
     }
@@ -143,18 +188,18 @@ impl Surface for GlSurface {
         let mut inner = self.inner.borrow_mut();
         let Inner { gl, layers } = &mut *inner;
         let Some(layer) = layers.get(layer) else {
-            return;
+            return (self.tell)(Fault::NumbersRefused);
         };
         let Some(at) = layer
             .numbers
             .iter()
             .position(|numbers| numbers.name == attribute)
         else {
-            return;
+            return (self.tell)(Fault::NumbersRefused);
         };
         let kept = &layer.numbers[at].data;
         if kept.length() as usize != data.len() {
-            return;
+            return (self.tell)(Fault::NumbersRefused);
         }
         kept.copy_from(data);
         if let Some(built) = &layer.built {
@@ -214,6 +259,12 @@ impl Surface for GlSurface {
 }
 
 impl Inner {
+    /// False when one of the layers has a shader that does not build. A drawing that was taken away meanwhile builds
+    /// nothing, and that is no fault of a shader.
+    fn is_whole(&self) -> bool {
+        self.gl.is_context_lost() || self.layers.iter().all(|layer| layer.built.is_some())
+    }
+
     /// Puts every layer on the graphics card.
     fn build(&mut self) -> Result<(), Error> {
         let gl = &self.gl;

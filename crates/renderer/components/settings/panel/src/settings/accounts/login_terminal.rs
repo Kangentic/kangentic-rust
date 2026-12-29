@@ -13,6 +13,7 @@ use kangentic_shared_domain::terminal::native_terminal_defaults;
 use kangentic_shared_types::Number;
 use kangentic_terminal_view::input::Platform;
 use kangentic_terminal_view::web::{Event as TerminalEvent, Options, Terminal};
+use kangentic_ui_common::faults::Faults;
 use kangentic_ui_common::page::{self, SizeWatch, use_element_ref};
 use kangentic_ui_stores::Subscription;
 use kangentic_ui_stores::window::{Answer, Window};
@@ -234,10 +235,12 @@ impl LoginScreen {
             _ => Platform::Linux,
         };
         let (typed, id) = (window.clone(), login_id.to_owned());
+        let faults = Faults::here();
         let handler = move |terminal: &Terminal, event: TerminalEvent| match event {
             TerminalEvent::Send(text) => typed.login_input(&id, &text),
             TerminalEvent::Ask(ask) => terminal.answer(&ask, None),
             TerminalEvent::Open(hit, _) => ask_about_link(&hit.link.text),
+            TerminalEvent::Fault(fault) => faults.tell("terminal_view", fault.word()),
             _ => {}
         };
         let terminal =

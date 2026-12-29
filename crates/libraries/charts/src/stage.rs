@@ -12,6 +12,7 @@ use std::rc::Rc;
 use dioxus::core::current_scope_id;
 use dioxus::prelude::*;
 use kangentic_page::effects::use_effect_on;
+use kangentic_page::faults::Faults;
 use kangentic_page::page::{self, ElementRef, Frame, Listener, SizeWatch, WebEvent};
 use wasm_bindgen::JsCast;
 use web_sys::{Element as WebElement, HtmlElement};
@@ -118,12 +119,14 @@ impl Room {
 pub struct TextSizes {
     start: Option<ChartStart>,
     known: Rc<RefCell<HashMap<String, (f64, f64)>>>,
+    faults: Faults,
 }
 
 pub fn use_text_sizes() -> TextSizes {
     TextSizes {
         start: use_chart_start(),
         known: use_hook(Rc::default),
+        faults: use_hook(Faults::here),
     }
 }
 
@@ -135,7 +138,11 @@ impl TextSizes {
         if let Some(size) = self.known.borrow().get(label) {
             return *size;
         }
-        let size = measure_text(label).unwrap_or_default();
+        let measured = measure_text(label);
+        if measured.is_none() && page::document().is_some() {
+            self.faults.tell("charts", "text_not_measured");
+        }
+        let size = measured.unwrap_or_default();
         self.known.borrow_mut().insert(label.to_owned(), size);
         size
     }

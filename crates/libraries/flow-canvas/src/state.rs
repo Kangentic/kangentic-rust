@@ -13,6 +13,7 @@ use std::ops::Deref;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
+use kangentic_page::faults::Faults;
 use kangentic_page::page::{self, ElementRef, Frame, Listener};
 use kangentic_shared_types::Number;
 use wasm_bindgen::JsCast;
@@ -189,6 +190,7 @@ pub struct FlowState<Data: 'static> {
     /// What a screen reader is told of a card the arrow keys moved.
     pub(super) announcement: Signal<String>,
     pub(super) events: Cell<Option<FlowEvents>>,
+    faults: Faults,
     pub(super) viewport: Cell<Viewport>,
     pub(super) size: Cell<Size>,
     /// `.react-flow`
@@ -257,6 +259,7 @@ impl<Data: Clone + PartialEq + 'static> Flow<Data> {
             link_ended_on_pane: Cell::new(false),
             announcement: Signal::new(String::new()),
             events: Cell::new(None),
+            faults: Faults::here(),
             viewport: Cell::default(),
             size: Cell::new(Size {
                 width: 0.0,
@@ -379,7 +382,11 @@ impl<Data: Clone + PartialEq + 'static> Flow<Data> {
         // One that is hidden or taken away was let go by the page already, or measures nothing.
         let of_one = |element: &WebElement| {
             let html = element.dyn_ref::<HtmlElement>()?;
-            let id = element.get_attribute("data-id")?;
+            let Some(id) = element.get_attribute("data-id") else {
+                // Its links have nowhere to go, and the canvas never fits all cards.
+                self.faults.tell("flow_canvas", "card_without_name");
+                return None;
+            };
             let size = Size {
                 width: f64::from(html.offset_width()),
                 height: f64::from(html.offset_height()),
@@ -468,6 +475,12 @@ impl<Data: Clone + PartialEq + 'static> Flow<Data> {
     }
 
     pub(super) fn draw_at(&self, viewport: Viewport) {
+        if ![viewport.x, viewport.y, viewport.zoom]
+            .iter()
+            .all(|part| part.is_finite())
+        {
+            self.faults.tell("flow_canvas", "place_not_finite");
+        }
         self.viewport.set(viewport);
         if let Some(layer) = self.layer.get() {
             set(Some(&layer), "style", &layer_style(viewport));

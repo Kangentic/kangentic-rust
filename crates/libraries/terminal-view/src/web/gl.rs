@@ -268,9 +268,11 @@ impl GlCanvas {
         }
     }
 
-    /// Sends the pages what they do not have yet.
-    fn follow(&mut self, pages: &[Page], layout: u64) {
+    /// Sends the pages what they do not have yet. False when the graphics card refused a part. The next draw
+    /// sends that part again.
+    fn follow(&mut self, pages: &[Page], layout: u64) -> bool {
         let gl = &self.gl;
+        let mut has_all = true;
         if self.layout != layout {
             self.layout = layout;
             for copy in &mut self.copies {
@@ -282,7 +284,8 @@ impl GlCanvas {
             let size = page.size();
             if index == self.copies.len() {
                 let Some(texture) = gl.create_texture() else {
-                    return;
+                    // A graphics card that was taken away has none, and tells so by itself.
+                    return gl.is_context_lost();
                 };
                 gl.active_texture(unit);
                 gl.bind_texture(Gl::TEXTURE_2D, Some(&texture));
@@ -301,28 +304,32 @@ impl GlCanvas {
                 });
             }
             let Some(copy) = self.copies.get_mut(index) else {
-                return;
+                return false;
             };
             if copy.size != size {
                 gl.active_texture(unit);
-                gl.tex_image_2d_with_i32_and_i32_and_i32_and_format_and_type_and_opt_u8_array(
-                    Gl::TEXTURE_2D,
-                    0,
-                    Gl::RGBA as i32,
-                    size as i32,
-                    size as i32,
-                    0,
-                    Gl::RGBA,
-                    Gl::UNSIGNED_BYTE,
-                    None,
-                )
-                .ok();
+                let made = gl
+                    .tex_image_2d_with_i32_and_i32_and_i32_and_format_and_type_and_opt_u8_array(
+                        Gl::TEXTURE_2D,
+                        0,
+                        Gl::RGBA as i32,
+                        size as i32,
+                        size as i32,
+                        0,
+                        Gl::RGBA,
+                        Gl::UNSIGNED_BYTE,
+                        None,
+                    );
+                if made.is_err() {
+                    has_all = false;
+                    continue;
+                }
                 copy.size = size;
                 copy.seen = 0;
             }
             if let Some(rows) = page.filled_since(copy.seen) {
                 gl.active_texture(unit);
-                gl.tex_sub_image_2d_with_i32_and_i32_and_u32_and_type_and_opt_u8_array(
+                let sent = gl.tex_sub_image_2d_with_i32_and_i32_and_u32_and_type_and_opt_u8_array(
                     Gl::TEXTURE_2D,
                     0,
                     0,
@@ -332,20 +339,30 @@ impl GlCanvas {
                     Gl::RGBA,
                     Gl::UNSIGNED_BYTE,
                     Some(page.pixels(rows)),
-                )
-                .ok();
-                copy.seen = page.changes();
+                );
+                if sent.is_ok() {
+                    copy.seen = page.changes();
+                } else {
+                    has_all = false;
+                }
             }
         }
         if let Some(page) = pages.first() {
             gl.use_program(Some(&self.glyphs.program));
             gl.uniform1f(self.page_size.as_ref(), page.size() as f32);
         }
+        has_all
     }
 
-    /// Draws the whole scene. `layout` is the atlas's.
-    pub fn draw(&mut self, scene: &Scene, setting: &Setting<'_>, pages: &[Page], layout: u64) {
-        self.follow(pages, layout);
+    /// Draws the whole scene. `layout` is the atlas's. False when letters can be missing.
+    pub fn draw(
+        &mut self,
+        scene: &Scene,
+        setting: &Setting<'_>,
+        pages: &[Page],
+        layout: u64,
+    ) -> bool {
+        let has_all = self.follow(pages, layout);
         self.bytes.clear();
         scene.push_behind(setting, &mut self.bytes);
         self.rects.draw(&self.gl, &self.bytes, RECT_BYTES);
@@ -354,6 +371,7 @@ impl GlCanvas {
         self.glyphs.draw(&self.gl, &self.bytes, QUAD_BYTES);
         self.rects
             .draw(&self.gl, scene.above().as_flattened(), RECT_BYTES);
+        has_all
     }
 
     /// Frees what is on the graphics card at once. A browser keeps only so many of these, and closes the

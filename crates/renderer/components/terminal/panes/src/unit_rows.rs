@@ -56,6 +56,10 @@ impl<Element: Scroller> measured_rows::Scroller for Scrolled<'_, Element> {
     fn scroll_to(&self, offset: f64) {
         self.0.scroll_to(offset);
     }
+
+    fn height_unknown(&self) {
+        self.0.height_unknown();
+    }
 }
 
 /// Like [`MeasuredRows`], each method that answers says whether to draw again.

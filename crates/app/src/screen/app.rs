@@ -50,6 +50,7 @@ use kangentic_ui_command_bar::command_terminal_page::{
     CommandTerminalPage, CommandTerminalParts, command_terminal_memory,
     use_command_terminal_page_provider,
 };
+use kangentic_ui_common::faults::provide_faults;
 use kangentic_ui_common::outside::use_outside_provider;
 use kangentic_ui_common::tab_focus::PageTimers;
 use kangentic_ui_conversation::app::{LayoutApp, LayoutParts, use_layout_app_provider};
@@ -153,7 +154,7 @@ use super::pieces::AppPieces;
 use super::place_again::keep_place;
 use super::pop_out::{follow_knowledge_graph, show_stores};
 use super::reload::reload_lists;
-use super::reports::page_reporting;
+use super::reports::{faults_of_parts, page_reporting};
 use super::side_buttons::give_side_buttons;
 use super::system_menu::open_system_menu;
 use super::title_bar_drag::drag_by_title_bar;
@@ -467,6 +468,7 @@ fn terminals_of(ground: &Ground, stores: &AppStores, frame: &Frame, held: Held) 
             drives: stores.agent_drive.clone(),
         }),
         failures: Rc::clone(&ground.failures),
+        faults: faults_of_parts(&ground.failures),
         trace: trace(),
         probe: ScrollLatencyProbe::new(IS_DEV, Rc::clone(&ground.timers), Rc::new(BrowserWindow)),
         spawn: Rc::clone(&ground.spawn),
@@ -993,6 +995,7 @@ fn provide_screens(app: &App) {
     use_context_provider(|| board.drag_page());
     let help = use_hook(|| Rc::new(Help(FocusWay::follow())));
     provide_drag_help(help);
+    provide_faults(use_hook(|| faults_of_parts(&app.failures)));
     use_command_terminal_page_provider(|| app.command.clone());
     use_terminals_page_provider(|| app.screens.terminals.clone());
     use_browser_app_provider(|| app.browser.clone());

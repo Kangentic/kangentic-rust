@@ -1,4 +1,5 @@
 use dioxus::prelude::*;
+use kangentic_ui_common::faults::Faults;
 
 use super::chart_tooltip::{ChartTooltipRow, TipText, draw_tip};
 use super::layout::{BarLayout, Bars, Size};
@@ -140,6 +141,10 @@ fn BarStage(
 #[component]
 fn BarPart(id: String, bars: Bars, color_var: String, is_stacked: bool, animate: bool) -> Element {
     let drawn = use_motion(bars, animate).state;
+    let faults = use_hook(Faults::here);
+    if drawn.0.iter().any(|bar| !bar.area.is_finite()) {
+        faults.tell("charts", "bar_not_finite");
+    }
     rsx! {
         g { id, class: "recharts-layer recharts-bar",
             g { class: "recharts-layer recharts-bar-rectangles",
@@ -167,5 +172,65 @@ fn BarPart(id: String, bars: Bars, color_var: String, is_stacked: bool, animate:
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    use kangentic_ui_common::faults::provide_faults;
+
+    use super::super::layout::Bar;
+    use super::super::shapes::Area;
+    use super::*;
+
+    #[test]
+    fn a_bar_with_no_place_says_so_and_an_empty_one_does_not() {
+        #[derive(Clone, Default)]
+        struct Told(Rc<RefCell<Vec<(&'static str, &'static str)>>>);
+
+        impl PartialEq for Told {
+            fn eq(&self, other: &Self) -> bool {
+                Rc::ptr_eq(&self.0, &other.0)
+            }
+        }
+
+        #[component]
+        fn App(told: Told, heights: Vec<f64>) -> Element {
+            provide_faults(Faults::new(move |part, fault| {
+                told.0.borrow_mut().push((part, fault));
+            }));
+            let bar = |height: f64| Bar {
+                bucket: height,
+                area: Area {
+                    x: 1.0,
+                    y: 2.0,
+                    width: 3.0,
+                    height,
+                },
+                ground: 0.0,
+            };
+            let bars = Bars(heights.into_iter().map(bar).collect());
+            rsx! {
+                svg {
+                    BarPart { id: "bars", bars, color_var: "--kng-a", is_stacked: false, animate: false }
+                }
+            }
+        }
+
+        let told_with = |heights: Vec<f64>| {
+            let told = Told::default();
+            let props = AppProps {
+                told: told.clone(),
+                heights,
+            };
+            VirtualDom::new_with_props(App, props).rebuild_in_place();
+            told.0.take()
+        };
+        assert_eq!(told_with(vec![0.0, 12.0]), []);
+        let told = told_with(vec![12.0, f64::NAN]);
+        assert_eq!(told, [("charts", "bar_not_finite")]);
     }
 }

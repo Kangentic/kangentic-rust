@@ -1,11 +1,13 @@
 //! The list beside the library of the original, in a page made of numbers: `fixtures/record.ts`.
 
+use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::ops::Deref;
 use std::rc::Rc;
 
 use kangentic_port_fixtures::Case;
+use kangentic_virtual_list::measured_rows::{self, MeasuredRows, Scroller};
 use kangentic_virtual_list::virtual_list::{
     ListOptions, ListRow, ScrollPage, VirtualList, is_webkit,
 };
@@ -573,4 +575,95 @@ fn plays(name: &str) {
         });
         case.assert_returns(&answers.collect::<Vec<_>>());
     });
+}
+
+/// An element that counts how often it hears that a height is no number.
+#[derive(Default)]
+struct Hears(Cell<usize>);
+
+impl ScrollPage for Hears {
+    fn max_offset(&self) -> f64 {
+        0.0
+    }
+
+    fn offset(&self) -> f64 {
+        0.0
+    }
+
+    fn scroll_to(&self, _: f64, _: bool) {}
+
+    fn height_unknown(&self) {
+        self.0.set(self.0.get() + 1);
+    }
+}
+
+impl Scroller for Hears {
+    fn max_offset(&self) -> f64 {
+        0.0
+    }
+
+    fn scroll_to(&self, _: f64) {}
+
+    fn height_unknown(&self) {
+        self.0.set(self.0.get() + 1);
+    }
+}
+
+#[derive(Default)]
+struct Even(Vec<f64>);
+
+impl measured_rows::Rows for Even {
+    type Key = usize;
+    const OVERSCAN: usize = 1;
+    const DRAWS_FOR_SCROLL: bool = false;
+
+    fn count(&self) -> usize {
+        self.0.len()
+    }
+
+    fn key(&self, index: usize) -> Cow<'_, usize> {
+        Cow::Owned(index)
+    }
+
+    fn estimated_height(&self, index: usize) -> f64 {
+        self.0[index]
+    }
+}
+
+/// Every row after such a one has no place, so the list is empty and nobody would know why.
+#[test]
+fn a_height_that_is_no_number_is_told_at_the_next_drawing() {
+    for (height, told) in [(20.0, 0), (0.0, 0), (f64::NAN, 1), (f64::INFINITY, 1)] {
+        let page = Hears::default();
+        let rows = (0..3).map(|number| Row {
+            number,
+            key: number.to_string(),
+            estimate: 20.0,
+        });
+        let mut list = VirtualList::default();
+        list.set_rows(
+            Shared(Rc::new(rows.map(Rc::new).collect())),
+            ListOptions::default(),
+        );
+        list.attach(100.0, 0.0, &page);
+        list.total_size();
+        list.after_draw(&page);
+        assert_eq!(page.0.get(), 0);
+        list.measured(&[(1, height)], &page);
+        list.total_size();
+        list.after_draw(&page);
+        assert_eq!(
+            page.0.get(),
+            told,
+            "a list that is scrolled to a row: {height}"
+        );
+
+        let page = Hears::default();
+        let mut rows = MeasuredRows::<Even>::default();
+        rows.draw(Even(vec![20.0, height, 20.0]));
+        rows.total_size();
+        rows.attach(100.0, &page);
+        rows.drawn(&page);
+        assert_eq!(page.0.get(), told, "a table: {height}");
+    }
 }

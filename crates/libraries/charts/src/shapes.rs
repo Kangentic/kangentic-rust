@@ -50,6 +50,13 @@ impl Area {
         self.width > 0.0 && self.height > 0.0
     }
 
+    /// Whether all of it is a number. The browser draws nothing for one that is not, and says nothing.
+    #[must_use]
+    pub fn is_finite(&self) -> bool {
+        let all = [self.x, self.y, self.width, self.height];
+        all.iter().all(|part| part.is_finite())
+    }
+
     /// Whether the point is in it or on its edge.
     #[must_use]
     pub fn contains(&self, point: Point) -> bool {

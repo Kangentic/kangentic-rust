@@ -11,7 +11,7 @@ mod terminal;
 mod timers;
 mod turn;
 
-pub use terminal::{Event, Handler, Options, Terminal, Weight};
+pub use terminal::{Event, Fault, Handler, Options, Terminal, Weight};
 
 use wasm_bindgen::JsValue;
 

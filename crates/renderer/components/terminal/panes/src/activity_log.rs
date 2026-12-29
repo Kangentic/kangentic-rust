@@ -8,6 +8,7 @@ use indexmap::{IndexMap, IndexSet};
 use kangentic_i18n::t;
 use kangentic_shared_domain::js::first_units;
 use kangentic_shared_types::{EventType, IdleReason, OrUnknown, SessionEvent};
+use kangentic_ui_common::faults::Faults;
 use kangentic_ui_common::list_keys::unique_keys;
 use kangentic_ui_common::page::{
     self, ElementRef, Frame, Listener, SizeWatch, Timeout, use_element_ref,
@@ -21,6 +22,14 @@ use web_sys::{Element as WebElement, ScrollBehavior, ScrollToOptions};
 use crate::event_rows::{Align, EventRows, Shown};
 use crate::scroller::{PageScroller, Scroller};
 use crate::terminals_page::use_terminals_page;
+
+/// The log counts every row as equally high, so it never loses count of them.
+fn on_page(element: WebElement) -> PageScroller {
+    PageScroller {
+        element,
+        faults: Faults::default(),
+    }
+}
 
 /// How long the log waits after the pointer left it, before it goes back to the newest line.
 const SCROLL_RETURN_DELAY_MS: i32 = 3000;
@@ -97,7 +106,7 @@ impl EventList {
     }
 
     fn scroller(&self) -> Option<PageScroller> {
-        self.scroller.borrow().clone().map(PageScroller)
+        self.scroller.borrow().clone().map(on_page)
     }
 
     fn draw_again(&self) {
@@ -196,7 +205,7 @@ impl EventList {
 
     /// How far the newest line is below what is shown.
     fn is_at_bottom(element: &WebElement) -> bool {
-        let scroller = PageScroller(element.clone());
+        let scroller = on_page(element.clone());
         scroller.max_offset() - scroller.offset() < 1.0
     }
 

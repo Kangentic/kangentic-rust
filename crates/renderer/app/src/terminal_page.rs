@@ -15,6 +15,7 @@ use kangentic_artifact_viewer::bridge::messages::sessions::{
 use kangentic_artifact_viewer::bridge::pty_port::{PtyPort, PtyPortClient};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::Number;
+use kangentic_ui_common::faults::Faults;
 use kangentic_ui_common::page::{self, Listener};
 use kangentic_ui_stores::agent_drive::AgentDriveState;
 use kangentic_ui_stores_board::{Store, Subscription};
@@ -139,6 +140,8 @@ pub struct TerminalPageParts {
     pub clipboard: Rc<dyn Clipboard>,
     pub interrupts: Rc<dyn UserInterrupts>,
     pub failures: Rc<RendererFailures>,
+    /// Where a terminal tells its faults. One opens from a queue, where it could not ask for them.
+    pub faults: Faults,
     pub trace: Rc<TerminalTrace>,
     pub probe: Rc<ScrollLatencyProbe>,
     pub spawn: Rc<dyn Spawn>,

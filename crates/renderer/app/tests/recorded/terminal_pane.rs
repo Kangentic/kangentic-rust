@@ -613,6 +613,7 @@ fn terminal_page(window: &Rc<FakeWindow>) -> TerminalPage {
         microtasks: Rc::clone(window) as _,
         webgl: WebglAttachments::new(Rc::clone(&timers), Rc::clone(&trace), Rc::clone(&failures)),
         failures,
+        faults: kangentic_ui_common::faults::Faults::default(),
         parked: Rc::new(ParkedTerminals::new(Rc::clone(&trace))),
         focused: Rc::new(FocusedTerminals::new(Rc::clone(&trace))),
         mounted: MountedTerminals::new(Rc::clone(window) as _, move |sessions| {

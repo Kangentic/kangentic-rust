@@ -5,8 +5,10 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use dioxus::prelude::*;
+use kangentic_graph_view::web::Fault;
 use kangentic_graph_view::web::{GlSurface, InputListener, SizeListener, is_mac};
 use kangentic_shared_types::{KnowledgeGraphGranularity, KnowledgeGraphProjection};
+use kangentic_ui_common::faults::Faults;
 use kangentic_ui_common::page::{self, ElementRef, Frame, Listener};
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores_board::screen::{Screens, use_effect_on};
@@ -232,8 +234,10 @@ pub fn use_knowledge_graph_scene(options: GraphSceneOptions) -> KnowledgeGraphSc
                 edge_color: &edge_color,
                 region_of: &|node| region_at(node, granularity),
             };
+            let faults = Faults::here();
+            let tell = move |fault: Fault| faults.tell("graph_view", fault.word());
             let made = KnowledgeGraphScene::new(&options, device_pixel_ratio(), |layers| {
-                Ok(Box::new(GlSurface::new(&canvas, layers)?))
+                Ok(Box::new(GlSurface::new(&canvas, layers, tell)?))
             });
             let count = build.peek().count + 1;
             build.set(Build {

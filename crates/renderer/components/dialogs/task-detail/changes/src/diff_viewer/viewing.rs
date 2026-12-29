@@ -11,6 +11,7 @@ use kangentic_diff_editor::page::{DiffEditor, Event, FindMemory, Hint, Note, Opt
 use kangentic_diff_editor::ranges::{LineRange, Position};
 use kangentic_diff_editor::tokens::LanguageId;
 use kangentic_shared_types::GitBlameLine;
+use kangentic_ui_common::faults::Faults;
 use kangentic_ui_common::messages::OpenExternal;
 use kangentic_ui_common::page::{ElementRef, Frame, Listener, Timeout};
 use kangentic_ui_stores_board::Shared;
@@ -105,6 +106,7 @@ struct Settling {
 
 pub(super) struct Viewing {
     app: ChangesApp,
+    faults: Faults,
     place: Place,
     slot: EditorSlot,
     /// Around the viewer. It has the veil.
@@ -167,6 +169,7 @@ impl Viewing {
     ) -> Self {
         Self {
             app,
+            faults: Faults::here(),
             place: Place::here(),
             slot,
             container,
@@ -335,6 +338,7 @@ impl Viewing {
             // The original opens a window, which the app never lets happen: it hands the address to the browser.
             Event::Followed(url) => drop(self.app.ask(OpenExternal { url })),
             Event::Failed(error) => self.fail(&error),
+            Event::Fault(fault) => self.faults.tell("diff_editor", fault.word()),
         }
     }
 

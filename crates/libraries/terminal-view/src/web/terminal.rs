@@ -115,6 +115,34 @@ pub enum Event {
     Open(Hit, web_sys::MouseEvent),
     /// The graphics card's memory was taken away and did not come back. The terminal draws on without it.
     WebglLost,
+    /// Something went wrong that should not happen. The same one can come at every frame.
+    Fault(Fault),
+}
+
+/// What can go wrong in a terminal without its owner calling it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fault {
+    /// The graphics card did not take the glyphs, so letters are missing.
+    GlyphsRefused,
+    /// The 2D canvas was not drawn.
+    FrameNotDrawn,
+    /// The graphics card was lost, and there is no 2D canvas to go on with.
+    NoCanvasLeft,
+    /// A new color, size or pixel ratio was not taken in.
+    NotRestyled,
+}
+
+impl Fault {
+    /// A fixed word for a report.
+    #[must_use]
+    pub const fn word(self) -> &'static str {
+        match self {
+            Self::GlyphsRefused => "glyphs_refused",
+            Self::FrameNotDrawn => "frame_not_drawn",
+            Self::NoCanvasLeft => "no_canvas_left",
+            Self::NotRestyled => "not_restyled",
+        }
+    }
 }
 
 /// Takes a terminal's events. It may call the terminal again.

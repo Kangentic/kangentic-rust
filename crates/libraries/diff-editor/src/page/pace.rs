@@ -128,9 +128,11 @@ fn message() -> Result<Promise, Error> {
         let own = port.clone();
         let heard = Closure::once_into_js(move || {
             own.close();
+            // Resolving a promise does not throw.
             resolve.call0(&wasm_bindgen::JsValue::NULL).ok();
         });
         port.set_onmessage(Some(heard.unchecked_ref()));
+        // `null` can always be sent.
         channel
             .port2()
             .post_message(&wasm_bindgen::JsValue::NULL)

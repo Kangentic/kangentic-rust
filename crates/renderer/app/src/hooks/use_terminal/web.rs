@@ -480,6 +480,7 @@ impl WebTerminal {
                     on_lost();
                 }
             }
+            Event::Fault(fault) => self.page.faults.tell("terminal_view", fault.word()),
             // The original hears none of these. Bytes that are no text are reports of the mouse in an encoding
             // that xterm gives to `onBinary`.
             Event::SendBytes(_)

@@ -29,6 +29,11 @@ pub(crate) fn moved_by(transform: &str) -> Option<Moved> {
     })
 }
 
+/// Whether a computed `transform` says more than that there is none. An element that is not drawn has an empty one.
+pub(crate) fn says_something(transform: &str) -> bool {
+    !transform.is_empty() && transform != "none"
+}
+
 /// Where a drawn element would be without its own transform. `inverseTransform` of the original.
 ///
 /// `origin` reads the computed `transform-origin`, and only a stretched element needs it.

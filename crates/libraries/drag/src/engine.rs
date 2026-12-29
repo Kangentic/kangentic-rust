@@ -9,6 +9,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
+use kangentic_page::faults::Faults;
 use wasm_bindgen::JsCast;
 use web_sys::{Element, HtmlElement, Node};
 
@@ -280,6 +281,7 @@ pub(crate) struct Pressed {
 
 #[derive(Default)]
 pub(crate) struct Engine {
+    faults: Faults,
     pub items: Items,
     /// Items whose id another component took. They may still get another id themselves.
     displaced: HashMap<usize, (DragId, Item)>,
@@ -304,6 +306,13 @@ pub(crate) struct News {
 }
 
 impl Engine {
+    pub fn new(faults: Faults) -> Self {
+        Self {
+            faults,
+            ..Self::default()
+        }
+    }
+
     pub fn next_key(&mut self) -> usize {
         self.last_key += 1;
         self.last_key
@@ -417,7 +426,7 @@ impl Engine {
     pub fn begin(&mut self, id: &DragId, start: Point, keyboard: bool) -> Option<&mut Run> {
         let item = self.items.get(id)?;
         let node = item.node.as_ref()?;
-        let rect = dom::resting_rect(node);
+        let rect = dom::resting_rect(node, &self.faults);
         self.run = Some(Run::new(id.clone(), keyboard, start, rect));
         self.ended = None;
         self.overlay = None;
@@ -447,11 +456,11 @@ impl Engine {
             return;
         };
         let scrollers = dom::scrollers_of(&node);
-        let mut rect = dom::resting_rect(&node);
+        let mut rect = dom::resting_rect(&node, &self.faults);
         let shift = run.source.shift_to(rect);
         if let Some(scroller) = scrollers.first().filter(|_| shift != Point::default()) {
             dom::scroll_by(scroller, shift);
-            rect = dom::resting_rect(&node);
+            rect = dom::resting_rect(&node, &self.faults);
         }
         run.source.drawn(rect);
         run.scrollers = scrollers;
@@ -469,7 +478,8 @@ impl Engine {
 
     /// Reads it again. True when that is news.
     pub fn read_source(&mut self) -> bool {
-        let rect = self.source_node().map(|node| dom::resting_rect(&node));
+        let node = self.source_node();
+        let rect = node.map(|node| dom::resting_rect(&node, &self.faults));
         let (Some(rect), Some(run)) = (rect, self.run.as_mut()) else {
             return false;
         };
@@ -515,8 +525,10 @@ impl Engine {
         run.scrolled.clear();
         for (id, item) in order.iter().filter_map(|place| self.items.at(*place)) {
             if let (true, Some(node)) = (item.can_drop, &item.node) {
-                run.measured
-                    .insert(id.clone(), read_place(&mut run.scrolled, 0, node));
+                run.measured.insert(
+                    id.clone(),
+                    read_place(&mut run.scrolled, 0, node, &self.faults),
+                );
             }
         }
     }
@@ -565,7 +577,7 @@ impl Engine {
             if let (Some(run), Some(node)) = (self.run.as_mut(), node)
                 && let Some(measured) = run.measured.get_mut(id)
             {
-                *measured = read_place(&mut run.scrolled, since, node);
+                *measured = read_place(&mut run.scrolled, since, node, &self.faults);
             }
         }
     }
@@ -964,7 +976,7 @@ impl Engine {
             let before = rects.get(id).filter(|_| elsewhere)?;
             let item = self.items.get(id)?;
             let node = item.node.clone()?;
-            let now = dom::resting_rect(&node);
+            let now = dom::resting_rect(&node, &self.faults);
             let by = Point::new(before.left - now.left, before.top - now.top);
             (by != Point::default()).then(|| (id, node, item.move_style.text(by)))
         });
@@ -1095,11 +1107,11 @@ impl Engine {
     pub fn slide_home(&mut self, id: &DragId) -> Option<(Element, Element, String, String)> {
         let overlay = self.overlay.take()?;
         let node = self.items.get(id)?.node.clone()?;
-        dom::show_if_outside(&node, dom::resting_rect(&node));
-        let from = dom::drawn_offset(&overlay);
+        dom::show_if_outside(&node, dom::resting_rect(&node, &self.faults));
+        let from = dom::drawn_offset(&overlay, &self.faults);
         let (drawn, home) = (
             dom::drawn_rect(&measured_child(&overlay)),
-            dom::resting_rect(&node),
+            dom::resting_rect(&node, &self.faults),
         );
         let to = from - Point::new(drawn.left - home.left, drawn.top - home.top);
         let (from, to) = (transform_text(from), transform_text(to));
@@ -1121,7 +1133,12 @@ fn measured_child(overlay: &Element) -> Element {
 }
 
 /// Reads where one target is. `since` is the first group its place in the lists may belong to.
-fn read_place(scrolled: &mut Vec<ScrollGroup>, since: usize, node: &Element) -> Measured {
+fn read_place(
+    scrolled: &mut Vec<ScrollGroup>,
+    since: usize,
+    node: &Element,
+    faults: &Faults,
+) -> Measured {
     let parent = node.parent_node();
     let mut groups = scrolled.iter().enumerate().skip(since);
     let known = groups.find(|(_, group)| group.parent == parent);
@@ -1130,7 +1147,7 @@ fn read_place(scrolled: &mut Vec<ScrollGroup>, since: usize, node: &Element) -> 
         scrolled.len() - 1
     });
     Measured {
-        rect: dom::resting_rect(node),
+        rect: dom::resting_rect(node, faults),
         group,
     }
 }

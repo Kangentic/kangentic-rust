@@ -62,6 +62,21 @@ fn an_element_without_a_transform_has_not_moved() {
     }
 }
 
+/// A transform that says something and cannot be read is a fault. No transform is none.
+#[test]
+fn which_transforms_say_something() {
+    for text in ["", "none"] {
+        assert!(!says_something(text), "{text}");
+    }
+    for text in [
+        "translate(10px, 4px)",
+        "matrix(1, 0, 0)",
+        "matrix(1, 0, 0, 1, 3, 4)",
+    ] {
+        assert!(says_something(text), "{text}");
+    }
+}
+
 /// Reading `transform-origin` asks the browser once more, and a move alone needs none of it.
 #[test]
 fn a_move_alone_asks_for_no_origin() {

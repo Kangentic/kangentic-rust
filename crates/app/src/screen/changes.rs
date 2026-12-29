@@ -16,6 +16,7 @@ use kangentic_ui_changes::app::{ChangesApp, ChangesParts, WindowReports};
 use kangentic_ui_changes::diff_content::BrowserImages;
 use kangentic_ui_changes::diff_render_options::viewer_theme;
 use kangentic_ui_changes_list::outside::Outside;
+use kangentic_ui_common::faults::Faults;
 use kangentic_ui_common::page::mounted;
 use kangentic_ui_hooks::use_git_work_state::GitWorkWindow;
 use kangentic_ui_kit::link::Core;
@@ -68,6 +69,7 @@ impl Outside for PageAround {
 pub fn WarmDiff(original: &'static str, modified: &'static str, on_drawn: Callback) -> Element {
     let app = use_app();
     let screens = use_hook(Screens::here);
+    let faults = use_hook(Faults::here);
     let viewer = use_hook(|| Rc::new(RefCell::new(None::<DiffEditor>)));
     let mount = move |event: MountedEvent| {
         let Some(place) = mounted(&event) else {
@@ -87,12 +89,14 @@ pub fn WarmDiff(original: &'static str, modified: &'static str, on_drawn: Callba
         };
         let (screens, reports) = (screens.clone(), Rc::clone(&app.changes.elsewhere));
         let is_drawn = Cell::new(false);
+        let faults = faults.clone();
         let told = move |event| match event {
             Event::Compared if !is_drawn.replace(true) => {
                 let _screens = screens.enter();
                 on_drawn.call(());
             }
             Event::Failed(error) => reports.viewer_failed(&error),
+            Event::Fault(fault) => faults.tell("diff_editor", fault.word()),
             _ => {}
         };
         let language = LanguageId::new("plaintext");

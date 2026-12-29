@@ -1,19 +1,41 @@
 //! Hands the errors that the page got over to the core, which sends them with its own. What nobody caught goes another way
 //! (`page_log.rs`).
 
-use std::cell::OnceCell;
+use std::cell::{OnceCell, RefCell};
+use std::collections::HashSet;
 use std::rc::Rc;
 
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_shared_content::error_reporting::handled_error_copy::{
+    CaughtError, HandledErrorContexts,
+};
 use kangentic_ui_app::browser_page::{PageWork, deep_stack};
 use kangentic_ui_app::error_reporting::{
     ErrorReport, ErrorReporting, ErrorService, ReportTags, ReportedError, ServiceOptions,
 };
+use kangentic_ui_common::faults::Faults;
 use kangentic_ui_kit::link::Core;
 use kangentic_ui_utils_board::page::Spawn as _;
+use kangentic_ui_utils_board::renderer_failure::RendererFailures;
 
 use crate::messages::PageFailed;
 use crate::page_log::say_window_kind;
+
+/// What a part we wrote ourselves says when something in it went wrong. Each fault is logged and reported once in a
+/// run, because a part may tell the same one at every frame.
+pub fn faults_of_parts(failures: &Rc<RendererFailures>) -> Faults {
+    let (failures, logged) = (Rc::clone(failures), RefCell::new(HashSet::new()));
+    Faults::new(move |part, fault| {
+        if logged.borrow_mut().insert((part, fault)) {
+            tracing::error!(part, fault, "a part of the page went wrong");
+        }
+        let error = CaughtError {
+            name: Some("Error".to_owned()),
+            message: format!("{part} {fault}"),
+            ..CaughtError::default()
+        };
+        failures.report_renderer_failure(part, fault, &error, HandledErrorContexts::new());
+    })
+}
 
 /// Adds what every report of this window says.
 type AddTags = Box<dyn Fn(&mut ReportTags)>;

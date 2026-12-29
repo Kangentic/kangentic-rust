@@ -1,5 +1,6 @@
 //! The element a long list scrolls in: the log's and the monitor's.
 
+use kangentic_ui_common::faults::Faults;
 use kangentic_ui_common::page;
 use web_sys::{Element as WebElement, ScrollToOptions};
 
@@ -12,27 +13,37 @@ pub(crate) trait Scroller {
     /// `scrollHeight - clientHeight`
     fn max_offset(&self) -> f64;
     fn scroll_to(&self, offset: f64);
+    /// As in the list that is told about it.
+    fn height_unknown(&self) {}
 }
 
 /// One in the page.
-pub(crate) struct PageScroller(pub WebElement);
+pub(crate) struct PageScroller {
+    pub element: WebElement,
+    /// Where a list says that it lost count of its rows.
+    pub faults: Faults,
+}
 
 impl Scroller for PageScroller {
     fn offset(&self) -> f64 {
-        page::scroll_offset(&self.0, "scrollTop")
+        page::scroll_offset(&self.element, "scrollTop")
     }
 
     fn outer(&self) -> f64 {
-        f64::from(self.0.client_height())
+        f64::from(self.element.client_height())
     }
 
     fn max_offset(&self) -> f64 {
-        f64::from(self.0.scroll_height() - self.0.client_height())
+        f64::from(self.element.scroll_height() - self.element.client_height())
     }
 
     fn scroll_to(&self, offset: f64) {
         let options = ScrollToOptions::new();
         options.set_top(offset);
-        self.0.scroll_to_with_scroll_to_options(&options);
+        self.element.scroll_to_with_scroll_to_options(&options);
+    }
+
+    fn height_unknown(&self) {
+        self.faults.tell("virtual_list", "height_unknown");
     }
 }
