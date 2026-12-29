@@ -44,6 +44,7 @@ import { annotate } from './port-ci/annotate.mjs';
 import { desktopMerge } from './port-ci/desktop.mjs';
 import { brokenCrates, brokenLibraries, librarySteps, makeRefuser, ownSteps } from './port-ci/libraries.mjs';
 import { computerLine, meterLine, openMeter } from './port-ci/meter.mjs';
+import { makePageCompiler } from './port-ci/page-compiler.mjs';
 import { BUILDS_ITS_PAGE, programShards, screenShards, writeSeconds } from './port-ci/screens.mjs';
 import { buildEnvironment, checkSteps, clippyOf, clippySteps, cratesIn, cratesOf, namedCrates, recordingSteps, testSteps } from './port-ci/steps.mjs';
 import { fetchSccache, fetchTools } from './port-ci/tools.mjs';
@@ -147,14 +148,20 @@ async function specs(words) {
   return failures.length > 0 ? failures : playScreens('screen tests', words);
 }
 
+/** Where `sccache` is in use, `dx` needs something between the two. page-compiler.rs says why. */
+function pageEnvironment() {
+  const keeper = process.env.RUSTC_WRAPPER;
+  return keeper ? { RUSTC_WRAPPER: makePageCompiler(ROOT), PORT_CI_SCCACHE: keeper } : {};
+}
+
 /** The page with the tools for developers, which the terminal files and `npm run test:screens` play. */
-const page = () => play([{ label: 'the page of the screen tests', command: 'node', args: ['scripts/port-ci/page.mjs', 'tests', PAGE], stopsTheRest: true }]);
+const page = () => play([{ label: 'the page of the screen tests', command: 'node', args: ['scripts/port-ci/page.mjs', 'tests', PAGE], environment: pageEnvironment(), stopsTheRest: true }]);
 
 /** The page the program shows, in the folder that port-box.mjs takes it from. */
-const appPage = () => play([{ label: 'the page of the app', command: 'node', args: ['scripts/port-ci/page.mjs', 'app', path.join(APP_PAGE, 'screens')] }]);
+const appPage = () => play([{ label: 'the page of the app', command: 'node', args: ['scripts/port-ci/page.mjs', 'app', path.join(APP_PAGE, 'screens')], environment: pageEnvironment() }]);
 
 /** The page that shows an agent's canvases. It lies beside the other one there, and has a screen file of its own. */
-const canvasPage = () => play([{ label: 'the page for canvases', command: 'cargo', args: ['run', '-p', 'kangentic-artifact-viewer', '--example', 'build-page', '--', CANVAS_PAGE] }]);
+const canvasPage = () => play([{ label: 'the page for canvases', command: 'cargo', args: ['run', '-p', 'kangentic-artifact-viewer', '--example', 'build-page', '--', CANVAS_PAGE], environment: pageEnvironment() }]);
 const canvases = () => play([{
   label: 'the tests of the page for canvases', command: 'node', args: ['scripts/port-spec.mjs', BUILDS_ITS_PAGE, '--whole'],
   // The file plays no other page. port-spec.mjs wants the folder of one all the same.

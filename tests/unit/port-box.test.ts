@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BASE, INSTALL_BASES, NAME, PLACES, createArguments, isAlive, limits, openDocker, ownName, volumeOf } from '../../scripts/port-box/docker.mjs';
 import { memoryOf, openMachine } from '../../scripts/port-box/machine.mjs';
-import { builtPages, containers, freeNeeded, insideCommand, installContainers, isMeasurement, readArguments, shell, takeSources } from '../../scripts/port-box.mjs';
+import { builtPages, containers, freeNeeded, insideCommand, installContainers, isMeasurement, keptImage, readArguments, shell, takeSources } from '../../scripts/port-box.mjs';
 import {
   EVERY_TEST, failedTests, gitOf, groupNumbers, ignoredSteps, lastOfEach, LEFT_OUT, mutantArguments, mutantsStatus, passedTests, specsStatus, testSteps, whatBroke, whatFailed,
 } from '../../scripts/port-box/inside.mjs';
@@ -134,6 +134,35 @@ describe('the container of port-box', () => {
     expect(valueOf(args, '--mount')).toBe(`type=volume,source=${NAME}-work,target=/box/work`);
     // Two runs that build at once never share a folder.
     expect(valueOf(createArguments({ image: IMAGE, command: ['true'], place: SECOND }), '--mount')).toBe(`type=volume,source=${SECOND}-work,target=/box/work`);
+  });
+
+  it('takes the folder of the computer itself on GitHub only, and only that one', () => {
+    const args = (environment: Record<string, string>) => createArguments({ image: IMAGE, command: ['true'], environment });
+    const there = { GITHUB_ACTIONS: 'true', PORT_BOX_WORK: '/box/work', RUSTC_WRAPPER: '/box/work/sccache', SECRET: 'x' };
+    expect(valueOf(args(there), '--mount')).toBe('type=bind,source=/box/work,target=/box/work');
+    expect(args(there).filter((word, index, all) => all[index - 1] === '--env')).toEqual(['RUSTC_WRAPPER=/box/work/sccache']);
+    // A person's own settings stay outside.
+    expect(args({ RUSTC_WRAPPER: 'sccache' })).not.toContain('--env');
+    expect(() => args({ PORT_BOX_WORK: '/box/work' })).toThrow(/of GitHub/);
+    expect(() => args({ ...there, PORT_BOX_WORK: '/home' })).toThrow(/\/box\/work/);
+  });
+
+  it('takes its image from a file, and makes it when the file has another one', async () => {
+    const asked: string[] = [];
+    const docker = (inFile: string | undefined, here: string[] = []) => ({
+      hasImage: (name: string) => here.includes(name),
+      load: () => { asked.push('load'); if (inFile) here.push(inFile); },
+      save: () => { asked.push('save'); },
+    });
+    const kept = async (inFile: string | undefined): Promise<string[]> => {
+      asked.length = 0;
+      const own = docker(inFile);
+      await keptImage(own, IMAGE, { file: 'image.tar', exists: () => inFile !== undefined, make: async () => { asked.push('make'); } });
+      return [...asked];
+    };
+    expect(await kept(IMAGE)).toEqual(['load']);
+    expect(await kept(`${NAME}:old`)).toEqual(['load', 'make', 'save']);
+    expect(await kept(undefined)).toEqual(['make', 'save']);
   });
 
   it('tries a package as root with the rights that takes, and with no volume and no network', () => {
@@ -378,6 +407,7 @@ describe('port-box.mjs', () => {
     expect(readArguments(['package'])).toEqual({ what: 'package', inside: [] });
     expect(readArguments(['install'])).toEqual({ what: 'install', inside: ['deb', 'rpm'] });
     expect(readArguments(['install', 'rpm']).inside).toEqual(['rpm']);
+    expect(readArguments(['image', 'dist/image.tar'])).toEqual({ what: 'image', inside: [], file: 'dist/image.tar' });
     expect(readArguments(['ignored'])).toEqual({ what: 'ignored', inside: [] });
     expect(readArguments(['bench'])).toEqual({ what: 'bench', inside: [], profiles: false });
     expect(readArguments(['bench', '8,20'])).toEqual({ what: 'bench', inside: ['8,20'], profiles: false });
