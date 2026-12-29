@@ -741,6 +741,29 @@ mod tests {
         })
     }
 
+    #[test]
+    fn a_saved_sign_in_is_removed_and_one_that_is_gone_is_fine() {
+        use boards::SecretFiles as _;
+
+        struct NoWrites;
+        impl kangentic_config::outside::SafeWrite for NoWrites {
+            fn write_json(&self, _: &Path, _: &Value, _: &'static str) -> bool {
+                false
+            }
+        }
+        let folder = tempfile::tempdir().unwrap();
+        let secrets = SecretsOnDisk {
+            writer: Arc::new(NoWrites),
+        };
+        let file = folder.path().join("token.json");
+        std::fs::write(&file, "{}").unwrap();
+        secrets.remove(&file).unwrap();
+        assert!(!secrets.exists(&file));
+        secrets.remove(&file).unwrap();
+        // What cannot be removed is said, because the sign-in is still there.
+        assert!(secrets.remove(folder.path()).is_err());
+    }
+
     /// The end of the original's worker is the end of a process, after which nothing is written.
     #[test]
     fn copies_have_ended_once_none_writes_any_more() {

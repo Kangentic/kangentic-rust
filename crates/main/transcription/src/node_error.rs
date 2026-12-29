@@ -145,13 +145,16 @@ mod tests {
     #[test]
     fn a_failed_file_call_has_nodes_code() {
         let cases = if cfg!(windows) {
-            [
+            vec![
                 (4, "EMFILE: too many open files"),
                 (1117, "EIO: i/o error"),
                 (32, "EBUSY: resource busy or locked"),
+                (3, "ENOENT: no such file or directory"),
+                // A network share that does not answer says nothing about the file.
+                (53, "UNKNOWN: unknown error"),
             ]
         } else {
-            [
+            vec![
                 (24, "EMFILE: too many open files"),
                 (5, "EIO: i/o error"),
                 (2, "ENOENT: no such file or directory"),

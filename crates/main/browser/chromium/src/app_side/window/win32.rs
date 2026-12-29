@@ -245,3 +245,25 @@ impl Drop for Region {
         let _ = unsafe { DeleteObject(self.0.into()) };
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use windows::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled;
+
+    use super::*;
+
+    // runs-here: its windows are never shown, and go with the test
+    #[test]
+    fn a_pane_that_takes_no_input_is_turned_off_until_it_does_again() {
+        let bounds = Rect::new(0, 0, 100, 100);
+        let pane = Win32Windows.create(None, bounds, Box::new(|| {})).unwrap();
+        // SAFETY: it only reads, and the pane is a window of this thread.
+        let is_on = || unsafe { IsWindowEnabled(handle(pane)) }.as_bool();
+        assert!(is_on());
+        for takes in [false, false, true] {
+            Win32Windows.take_input(pane, takes).unwrap();
+            assert_eq!(is_on(), takes);
+        }
+        Win32Windows.destroy(pane);
+    }
+}

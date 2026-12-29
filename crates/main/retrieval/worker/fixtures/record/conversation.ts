@@ -69,6 +69,7 @@ const transcripts: Json[][] = [
   [user('u1', `${'q'.repeat(1913)}\u{1f600}${'q'.repeat(1913)}\u{1f600}${'q'.repeat(500)}`)],
   [user('u1', several(5, (index) => `Paragraph ${index} ${words(120)}`).join('\n\n'))],
   [user('u1', several(4, (index) => `Paragraph ${index} ${words(150)}`).join('\n\n\n \n\n'))],
+  [user('u1', several(4, (index) => `Paragraph ${index} ${words(150)}`).join('\n\n \t \n\n'))],
   [user('u1', several(4, (index) => `Paragraph ${index} ${words(150)}`).join('\r\n\r\n'))],
   [user('u1', several(30, (index) => sentence(index, 100)).join(' '))],
   [user('u1', several(30, (index) => sentence(index, 100)).join('  \n\t'))],

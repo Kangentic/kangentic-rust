@@ -111,6 +111,9 @@ enum RelayStep {
     Allow {
         path: String,
     },
+    Keep {
+        path: String,
+    },
     Register(Box<Registering>),
     Release {
         #[serde(rename = "as")]
@@ -181,7 +184,11 @@ type Told = Arc<Mutex<Vec<Value>>>;
 
 /// The words of a failed swap hold the process id, and the recording does not name a refused file.
 fn reason(text: &str) -> String {
-    for call in [", rename", "permission denied, open"] {
+    for call in [
+        ", rename",
+        "permission denied, open",
+        "permission denied, unlink",
+    ] {
         if let Some((before, _)) = text.split_once(&format!("{call} ")) {
             return format!("{before}{call}");
         }
@@ -557,6 +564,7 @@ impl Run {
             RelayStep::Empty { path } => self.disk.remove_tree(&here(&path)).unwrap(),
             RelayStep::Refuse { path } => self.disk.refuse_to_write(&here(&path)),
             RelayStep::Allow { path } => self.disk.allow_to_write(&here(&path)),
+            RelayStep::Keep { path } => self.disk.refuse("unlink", &here(&path)),
             RelayStep::Register(registering) => {
                 let name = registering.name.clone();
                 let registration = self.places.registration(*registering, &self.told);

@@ -18,10 +18,10 @@ use kangentic_agent_claude::claude::transcript_locator::ClaudeTranscriptLocator;
 use kangentic_agent_claude_sessions::claude::ClaudeServices;
 use kangentic_agent_claude_sessions::claude::model_picker_probe::ProbeTimings;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::agent_detector::DetectionServices;
+use kangentic_agent_common::agent::agent_detector::{AgentInfo, DetectOptions, DetectionServices};
 use kangentic_agent_common::agent::cli_print::CliRuns;
 use kangentic_agent_common::agent::cli_target::{
-    CliTargets, ReadEnvironment, WslShellSpec, WslTags,
+    CliPlace, CliTargets, ReadEnvironment, WslShellSpec, WslTags,
 };
 use kangentic_agent_common::agent::hook_utils::AgentHook;
 use kangentic_agent_common::agent::wsl_distro::WslDistros;
@@ -34,16 +34,20 @@ use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_core::adapter::claude::ClaudeAgent;
 use kangentic_agent_core::adapter::warp::WarpAgent;
+use kangentic_agent_core::adapter::{self as adapter, AgentAdapter, AgentFacts, Asked};
 use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_agent_gemini::Machine as HostMachine;
 use kangentic_agent_launch::conversation::TranscriptTailCache;
 use kangentic_agent_warp::WarpAdapter;
+use kangentic_analytics::analytics::caught::Caught;
 use kangentic_ipc_handlers::command_terminals::TerminalAgent as _;
 use kangentic_ipc_helpers::app::{Agents, ServiceAgent as _};
 use kangentic_pty_lifecycle::agent_parser::AgentParser;
 use kangentic_pty_lifecycle::readers::session_history_reader::{HistoryLookup, HistoryRead};
 use kangentic_pty_sessions::agent::{BackgroundMove, Conversation, SessionAgent};
-use kangentic_shared_types::{Number, PermissionMode};
+use kangentic_shared_types::{
+    AgentCapabilities, Number, PermissionMode, RemoteResumeSeed, StoredCliTarget,
+};
 use kangentic_transition_engine::agent::{Agent as _, ResumePromptDelivery};
 use kangentic_transition_engine::transition_engine::{LaunchAgent as _, SpawnCommandOptions};
 use serde_json::{Value, json};
@@ -90,6 +94,11 @@ struct Computer {
 impl Computer {
     /// It has Claude, and Warp with no `runtime`.
     fn new() -> Self {
+        Self::with(|claude| Arc::new(claude))
+    }
+
+    /// With another agent around Claude's.
+    fn with(wrapped: impl FnOnce(ClaudeAgent) -> Arc<dyn AgentAdapter>) -> Self {
         let folder = tempfile::tempdir().unwrap();
         let made = |name: &str| {
             let path = folder.path().join(name);
@@ -170,7 +179,7 @@ impl Computer {
             machine.clone(),
         ));
         let mut registry = AgentRegistry::default();
-        registry.register(Arc::new(claude));
+        registry.register(wrapped(claude));
         registry.register(Arc::new(WarpAgent::new(WarpAdapter::new(
             machine, detection,
         ))));
@@ -308,6 +317,84 @@ fn the_session_manager_gets_the_agent_of_the_start() {
     let event = status.parse_event(r#"{"ts":1,"type":"idle"}"#).unwrap();
     assert_eq!(json!(event)["type"], "idle");
     assert!(status.parse_event("{").unwrap().is_none());
+}
+
+/// Claude as an agent whose session needs more on a host than the usual files.
+struct NeedsMore(ClaudeAgent);
+
+impl AgentAdapter for NeedsMore {
+    fn facts(&self) -> &AgentFacts {
+        self.0.facts()
+    }
+
+    fn detect(&self, override_path: Option<&str>, options: DetectOptions) -> Asked<Arc<AgentInfo>> {
+        self.0.detect(override_path, options)
+    }
+
+    fn invalidate_detection_cache(&self) {
+        self.0.invalidate_detection_cache();
+    }
+
+    fn discover_capabilities(&self, cli_path: &str, refresh: bool) -> Asked<AgentCapabilities> {
+        self.0.discover_capabilities(cli_path, refresh)
+    }
+
+    fn ensure_trust(&self, directory: &str, place: Option<&CliPlace>) -> Asked<()> {
+        self.0.ensure_trust(directory, place)
+    }
+
+    fn build_command(&self, options: &adapter::SpawnCommandOptions) -> Result<String, Caught> {
+        self.0.build_command(options)
+    }
+
+    fn detect_first_output(&self, data: &str) -> bool {
+        self.0.detect_first_output(data)
+    }
+
+    fn locate_session_history_file(&self, of: adapter::Conversation) -> Asked<Option<String>> {
+        self.0.locate_session_history_file(of)
+    }
+
+    fn remote_session_files(&self) -> &'static [&'static str] {
+        &["more/settings.json"]
+    }
+
+    fn remote_resume_seed(
+        &self,
+        agent_session_id: &str,
+        cli_target: &StoredCliTarget,
+        session_directory: &str,
+    ) -> Option<RemoteResumeSeed> {
+        let StoredCliTarget::StoredSshCliTarget(host) = cli_target else {
+            return None;
+        };
+        Some(RemoteResumeSeed {
+            source: format!("{}/{agent_session_id}", host.host_id),
+            target: session_directory.to_owned(),
+        })
+    }
+}
+
+/// Without this an agent on a host has no hooks and no tools, and a resumed one starts empty.
+#[test]
+fn the_session_manager_hears_what_the_agent_needs_on_a_host() {
+    let session_of = |computer: &Computer| -> Rc<dyn SessionAgent> {
+        let claude = computer.agents.find("claude").unwrap();
+        computer.agents.as_session_agent()(claude.parser())
+    };
+    let host = json!({
+        "kind": "ssh", "hostId": "lab", "home": "/home/dev", "shellName": "bash", "localHome": "", "roots": [],
+    });
+    let host: StoredCliTarget = serde_json::from_value(host).unwrap();
+
+    let usual = session_of(&Computer::new());
+    assert!(usual.remote_session_files().is_empty());
+    assert_eq!(usual.remote_resume_seed("one", &host, "/session"), None);
+
+    let more = session_of(&Computer::with(|claude| Arc::new(NeedsMore(claude))));
+    assert_eq!(more.remote_session_files(), ["more/settings.json"]);
+    let seed = more.remote_resume_seed("one", &host, "/session").unwrap();
+    assert_eq!((&*seed.source, &*seed.target), ("lab/one", "/session"));
 }
 
 /// The folder of a conversation, as Claude names it.

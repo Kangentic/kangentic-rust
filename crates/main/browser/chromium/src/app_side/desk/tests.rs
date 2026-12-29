@@ -326,6 +326,33 @@ fn failed(kind: ProcessKind, exit_code: Option<i32>) -> PaneEvent {
     })
 }
 
+#[test]
+fn the_saved_profiles_are_the_folders_with_their_name() {
+    let rig = rig();
+    let names = |panes: &ChromiumPanes| -> Vec<ProfileName> {
+        let profiles = panes.saved_profiles().unwrap();
+        profiles.into_iter().map(|profile| profile.name).collect()
+    };
+    assert!(names(&rig.panes).is_empty());
+    for folder in [super::super::folder_of(&profile()), "Crashpad".to_owned()] {
+        std::fs::create_dir(rig.data.path().join(folder)).unwrap();
+    }
+    assert_eq!(names(&rig.panes), [profile()]);
+
+    // Before the first pane the folder is not there. What cannot be read is no empty list.
+    let at = |path: PathBuf| ChromiumPanes {
+        line: Arc::clone(&rig.panes.line),
+        data_dir: path,
+    };
+    assert!(names(&at(rig.data.path().join("gone"))).is_empty());
+    let file = rig.data.path().join("file");
+    std::fs::write(&file, "text").unwrap();
+    let refused = at(file).saved_profiles();
+    let is_refused = matches!(refused, Err(PaneError::ProfilesUnreadable { .. }));
+    // Windows says of a file that the folder is not there, and Node does too.
+    assert!(is_refused || cfg!(windows));
+}
+
 #[tokio::test]
 async fn nothing_starts_before_the_first_pane() {
     let rig = rig();

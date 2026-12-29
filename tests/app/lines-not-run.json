@@ -231,6 +231,13 @@
     "reason": "Only a tracker that does not answer gets here, and the tests here reach none. What is told is report_to, which has a test."
   },
   {
+    "file": "crates/app/src/core/live.rs",
+    "function": "LiveAgents::git_is_made",
+    "kind": "container",
+    "most": 8,
+    "reason": "The core has agents only in the container, where each end-to-end test runs it. What it hands over has a test here: stop_by_identity ends a process only while its number still names the one that was seen."
+  },
+  {
     "file": "crates/app/src/core/log.rs",
     "function": "Records::hear",
     "kind": "container",
@@ -467,6 +474,13 @@
     "kind": "container",
     "most": 39,
     "reason": "Only a core that runs agents gets here, and that one runs in the container."
+  },
+  {
+    "file": "crates/main/agent/adapters/droid/src/command_builder.rs",
+    "function": "DroidCommandLines::remove_mcp_config",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "The file was read a moment before. Only another program that removes it in between, or a disk that refuses, gets here. The first needs nothing, and the second is one line in the log."
   },
   {
     "file": "crates/app/src/core/tools_here.rs",
@@ -791,6 +805,27 @@
     "reason": "No server is waited for any more by then. Only a disk that takes longer than a second gets here."
   },
   {
+    "file": "crates/main/pr/src/linking.rs",
+    "function": "PrLinks::link_pr_for_task",
+    "kind": "cannot-happen",
+    "most": 6,
+    "reason": "A commit that was read from the checkout is an anchor itself, and a task with a checkout has a folder. So no task without an anchor has a new commit. The original has the same lines."
+  },
+  {
+    "file": "crates/main/retrieval/embedder/src/embedder/model.rs",
+    "function": "open_library",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "The end of a block that only Windows has. Linux and macOS go past it."
+  },
+  {
+    "file": "crates/main/retrieval/worker/src/conversation/chunker.rs",
+    "function": "split_oversize_text",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "Only a text over the limit comes here, and it begins with who said it. So it is never short, and never without a piece. The original has the same lines."
+  },
+  {
     "file": "crates/main/git/core/src/diff_watcher/folder_watches.rs",
     "function": "SystemFolderWatches::open",
     "kind": "other-system",
@@ -922,5 +957,12 @@
     "kind": "other-system",
     "most": 4,
     "reason": "The names of a Mac. They compile everywhere, and only a Mac takes this way."
+  },
+  {
+    "file": "crates/main/browser/pane/src/windows/app_browser.rs",
+    "function": "hidden_page",
+    "kind": "library",
+    "most": 2,
+    "reason": "Only webview2-com takes these two ways, when Windows gives the thread no message any more. A page that is refused comes as the answer, and has a test."
   }
 ]

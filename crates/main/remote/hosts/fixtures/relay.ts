@@ -36,6 +36,8 @@ type RelayStep = { together?: boolean } & (
   | { do: 'empty'; path: string }
   /** Later writes to this path fail, or work again. */
   | { do: 'refuse' | 'allow'; path: string }
+  /** Nothing can remove this file any more. */
+  | { do: 'keep'; path: string }
   | ({ do: 'register'; as: string } & Registering)
   | { do: 'release' | 'settled'; as: string; session: string }
   | { do: 'id'; session: string; id: string }
@@ -89,7 +91,7 @@ async function runRelay(folders: { project: string; mirror: string }, steps: Rel
   // Apart from the other answers: a release and its readers end in the same instant.
   const readers: unknown[] = [];
   // The words of a failed swap hold the process id, and a refused write is this file's own.
-  const reason = (text: string): string => text.replace(/(, rename|permission denied, open) .*/, '$1');
+  const reason = (text: string): string => text.replace(/(, rename|permission denied, open|permission denied, unlink) .*/, '$1');
   remoteRelayReporter.report = ((error: unknown, options: unknown) => { told.push({ report: [{ ...describeError(error), message: reason((error as Error).message) }, options] }); return false; }) as never;
   const refused = new Set<string>();
   const set = memory().set;
@@ -99,6 +101,12 @@ async function runRelay(folders: { project: string; mirror: string }, steps: Rel
       throw Object.assign(new Error(`EACCES: permission denied, ${syscall}${syscall === 'open' ? ` '${file}'` : ''}`), { code: 'EACCES', syscall });
     }
     return set.call(this, file, bytes);
+  };
+  const kept = new Set<string>();
+  const remove = memory().delete;
+  memory().delete = function (file: string) {
+    if (kept.has(file)) throw Object.assign(new Error(`EACCES: permission denied, unlink '${file}'`), { code: 'EACCES', syscall: 'unlink' });
+    return remove.call(this, file);
   };
   const turns = answersInTurn<Method>();
   const ask = async (method: Method, hostId: string, detail: unknown, usual: unknown): Promise<never> => {
@@ -172,6 +180,7 @@ async function runRelay(folders: { project: string; mirror: string }, steps: Rel
           break;
         case 'refuse': refused.add(disk(step.path)); break;
         case 'allow': refused.delete(disk(step.path)); break;
+        case 'keep': kept.add(disk(step.path)); break;
         case 'register': answer(step.as, relay.register(registrationOf(step))); break;
         case 'release': answer(step.as, relay.release(step.session)); break;
         case 'settled': {
@@ -206,6 +215,7 @@ async function runRelay(folders: { project: string; mirror: string }, steps: Rel
     relay.dispose();
     remoteRelayReporter.report = report;
     memory().set = set;
+    memory().delete = remove;
     for (const name of Object.keys(openFiles)) delete (Object.prototype as unknown as Record<string, unknown>)[name];
     mock.timers.reset();
   }
@@ -297,6 +307,8 @@ const RELAYS: RelayStep[][] = [
   [register(), { do: 'here', path: responseAt(RESPONSE), text: 'x', times: 99_998 }, advance(100), { do: 'here', path: responseAt(RESPONSE), text: 'x', times: 99_999 }, advance(100)],
   [register(), throwing('writeFiles', 'the link is down'), throwing('writeFiles', 'the link is down'), throwing('writeFiles', 'another'), { do: 'here', path: responseAt(RESPONSE), text: '{}' }, advance(400), throwing('writeFiles', 'another'), { do: 'here', path: responseAt(RESPONSE), text: '{}' }, advance(200)],
   [register(), hold('writeFiles'), { do: 'here', path: responseAt(RESPONSE), text: '{}' }, advance(300), free, advance(100)],
+  // One that cannot be removed here goes out again and again, and the log says it once.
+  [register(), { do: 'keep', path: responseAt(RESPONSE) }, { do: 'here', path: responseAt(RESPONSE), text: '{}' }, advance(300)],
   [register(), { do: 'here', path: responseAt(RESPONSE), text: '{}' }, release, advance(200)],
   [register(), { do: 'here', path: responseAt(RESPONSE), text: '{"id":7}\n', times: 130_000 }, advance(100)],
   [register(), { do: 'here', path: responseAt(RESPONSE), text: 'x', times: 1_100_000 }, advance(100)],
