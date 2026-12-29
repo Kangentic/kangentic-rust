@@ -326,11 +326,10 @@ test.describe('terminal panel - no flash on project switch', () => {
       // The class is back once the switch is over, and a slide would have run by then.
       await expect(page.locator(PANEL_CONTAINER)).toHaveClass(/transition-\[height\]/);
 
-      const { frames, slides } = await readPanelRecording(page);
-      const ofC = frames.filter((frame) => frame.sessions.length === 0);
-      expect(ofC.length).toBeGreaterThan(0);
-      expect(ofC.filter((frame) => frame.height > 1)).toEqual([]);
-      expect(slides).toBe(0);
+      const ofC = async () => (await readPanelRecording(page)).frames.filter((frame) => frame.sessions.length === 0);
+      await expect.poll(async () => (await ofC()).length).toBeGreaterThan(0);
+      expect((await ofC()).filter((frame) => frame.height > 1)).toEqual([]);
+      expect((await readPanelRecording(page)).slides).toBe(0);
     } finally {
       await browser.close();
     }

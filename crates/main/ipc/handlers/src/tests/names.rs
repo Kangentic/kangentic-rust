@@ -199,7 +199,7 @@ fn a_failure_of_a_start_keeps_the_name_the_original_gives_it() {
     );
 }
 
-/// The classes and texts are those of `workflow-service.ts` and `sqlite-error.ts`.
+/// The page shows the name and the text of an error, so both have to come through whatever it is wrapped in.
 #[test]
 fn a_workflow_that_failed_halfway_keeps_what_stopped_it() {
     let stopped = WorkflowError::PartlyReset {

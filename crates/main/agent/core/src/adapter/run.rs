@@ -76,4 +76,19 @@ mod tests {
         assert!(other, "the read was over before the other question");
         assert!(read.is_ok_and(|is_free| is_free));
     }
+
+    #[tokio::test]
+    #[should_panic(expected = "the disk work broke")]
+    async fn a_panic_of_the_work_goes_on_in_whoever_waits() {
+        unblocked(|| panic!("the disk work broke")).await
+    }
+
+    /// At the end of the program its work is called off, and no made-up answer comes.
+    #[tokio::test(start_paused = true)]
+    async fn work_that_was_called_off_never_answers() {
+        let task = tokio::spawn(std::future::pending::<()>());
+        task.abort();
+        let answer = tokio::time::timeout(Duration::from_secs(60), joined(task)).await;
+        assert!(answer.is_err());
+    }
 }

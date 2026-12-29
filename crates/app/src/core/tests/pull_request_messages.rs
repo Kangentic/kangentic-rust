@@ -162,10 +162,16 @@ async fn a_saved_prompt_waits_with_its_variables_for_the_next_agent() {
     let refused = send(saved.clone(), "nobody").await.unwrap_err();
     assert_eq!(refused.message, "Task not found");
 
-    let sent = send(saved, &task.id).await.unwrap();
+    let sent = send(saved.clone(), &task.id).await.unwrap();
     assert_eq!(sent.outcome, BoardPromptSendResultOutcome::Held);
     let held = cell(&desktop, HELD).await;
     assert_eq!(held.as_deref(), Some("Look at {{title}}.\nThen say it."));
     let template = "SELECT CAST(template AS TEXT) FROM session_messages_sent WHERE status = 'held'";
     assert_eq!(cell(&desktop, template).await.as_deref(), Some("1"));
+
+    let done = desktop.create("over", "To Do").await;
+    desktop.move_to(&done, "Done", None).await;
+    let refused = send(saved, &done.id).await.unwrap_err().message;
+    let expected = "is in Done, where no agent runs, so nothing is held for it.";
+    assert!(refused.contains(expected), "{refused}");
 }

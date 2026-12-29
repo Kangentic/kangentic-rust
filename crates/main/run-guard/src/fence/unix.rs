@@ -262,8 +262,9 @@ mod tests {
                 Err(NotEnded::Outside)
             );
         }
+        // Another number than the one that is noted above, because the tests run side by side.
         assert_eq!(
-            fence.signal_group(0x7FFF_FFF0, ProcessSignal::Kill),
+            fence.signal_group(0x7FFF_FFEF, ProcessSignal::Kill),
             Err(NotEnded::Outside)
         );
         for nobody in [0, 1] {
@@ -305,6 +306,10 @@ mod tests {
             .unwrap()
             .insert(stranger.id(), "another time".to_owned());
         assert_eq!(kill(stranger.id()), Err(NotEnded::Gone));
+        assert_eq!(
+            fence.signal_group(stranger.id(), ProcessSignal::Kill),
+            Err(NotEnded::Outside)
+        );
         assert_eq!(kill(own.id()), Ok(()));
         own.wait().unwrap();
         assert_eq!(kill(later.id()), Ok(()));
@@ -315,5 +320,24 @@ mod tests {
         );
         stranger.kill().unwrap();
         stranger.wait().unwrap();
+    }
+
+    #[test]
+    #[ignore = "needs the VM"]
+    fn a_group_is_ended_after_its_leader_is_over() {
+        use std::os::unix::process::CommandExt as _;
+
+        let mut leader = std::process::Command::new("sh")
+            .args(["-c", "sleep 60 &"])
+            .process_group(0)
+            .spawn()
+            .unwrap();
+        let group = leader.id();
+        OwnChildren::note(group);
+        leader.wait().unwrap();
+        // A later note keeps the group, because somebody is still in it.
+        OwnChildren::note(std::process::id());
+        let fence = Fence(Behind::Nothing);
+        assert_eq!(fence.signal_group(group, ProcessSignal::Kill), Ok(()));
     }
 }

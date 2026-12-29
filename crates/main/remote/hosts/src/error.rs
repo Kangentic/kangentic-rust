@@ -204,7 +204,6 @@ mod tests {
             exit_code: Some(65),
         };
         let error = HostError::from(InstallHostError::Refused(refused));
-        // The name and the code of `host-installer.ts`.
         assert_eq!(
             (error.name(), error.message(), error.code()),
             (

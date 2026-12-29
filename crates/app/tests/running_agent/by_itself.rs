@@ -205,7 +205,7 @@ impl AgentRun {
     }
 }
 
-/// `CommandTerminalNamer` asks once for each terminal, at its first prompt, and only when Settings names an agent for it.
+/// A name is asked for once for each terminal, at its first prompt, and only when Settings names an agent for it.
 #[tokio::test]
 #[ignore = "needs the VM"]
 async fn the_chosen_agent_names_a_command_terminal_after_its_first_prompt() {
@@ -226,6 +226,21 @@ async fn the_chosen_agent_names_a_command_terminal_after_its_first_prompt() {
     let refused = core.terminal_after_a_turn("slot-3").await;
     let answers = fs::read_to_string(core.folder.path().join(ANSWERS)).unwrap();
     assert_eq!(answers.lines().count(), 1, "one name was asked for");
+    assert_eq!(core.terminal_name(&refused).await, None);
+
+    // A later name shows that nobody still works on the one that was refused.
+    core.set(json!({ "autoNameRateLimitPerHour": 10 })).await;
+    let later = core.terminal_after_a_turn("slot-4").await;
+    found("the terminal has a name", LIMIT, async || {
+        core.terminal_name(&later).await
+    })
+    .await;
+    let answers = fs::read_to_string(core.folder.path().join(ANSWERS)).unwrap();
+    assert_eq!(
+        answers.lines().count(),
+        2,
+        "the refused name was not asked for"
+    );
     assert_eq!(core.terminal_name(&refused).await, None);
     core.finish_run().await;
 }

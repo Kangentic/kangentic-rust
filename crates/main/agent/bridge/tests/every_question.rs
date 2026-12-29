@@ -168,7 +168,11 @@ impl AgentAdapter for Whole {
             request.working_directory,
             at(request.place.as_ref()),
             request.server.as_ref().map(|(server, _)| &server.url),
-            request.server.as_ref().map(|(_, launch)| &launch.prompt),
+            request.server.as_ref().map(|(_, launch)| json!([
+                launch.prompt,
+                launch.permission_mode,
+                launch.non_interactive,
+            ])),
         ]));
         let made = self
             .made
@@ -226,8 +230,13 @@ impl AgentAdapter for Whole {
         };
         // Any thread may tell of usage.
         let apply_usage = Arc::clone(&request.apply_usage);
+        let last = tells.clone();
         std::thread::spawn(move || apply_usage(tells));
-        Some(Box::new(NotesItsEnd(self.heard.clone())))
+        let apply_usage = request.apply_usage;
+        Some(Box::new(NotesItsEnd {
+            heard: self.heard.clone(),
+            tells_once_more: Box::new(move || apply_usage(last.clone())),
+        }))
     }
 
     fn injection_sequence(&self, change: &SettingsChangeSpec) -> Option<Vec<String>> {
@@ -318,11 +327,15 @@ fn failure() -> Caught {
     Caught::named("Error", "the disk is gone")
 }
 
-struct NotesItsEnd(Heard);
+struct NotesItsEnd {
+    heard: Heard,
+    tells_once_more: Box<dyn Fn() + Send + Sync>,
+}
 
 impl Drop for NotesItsEnd {
     fn drop(&mut self) {
-        self.0.note(json!("detached"));
+        self.heard.note(json!("detached"));
+        (self.tells_once_more)();
     }
 }
 
@@ -672,7 +685,7 @@ async fn a_conversation_made_for_nobody_is_dropped() {
         cli_path: "/opt/whole",
         working_directory: "/work",
         permission_mode: &mode,
-        non_interactive: None,
+        non_interactive: Some(true),
         prompt: Some("Go"),
         place: Some(&place),
         server: Some(&server),
@@ -685,7 +698,8 @@ async fn a_conversation_made_for_nobody_is_dropped() {
     assert_eq!(fresh.session_id_creation, SessionIdCreationOutcome::Aborted);
     assert_eq!(fresh.agent_session_id, None);
     let url = "http://127.0.0.1:4096";
-    let asked = json!(["create", "/opt/whole", "/work", "ssh:h", url, "Go"]);
+    let launch = json!(["Go", "plan", true]);
+    let asked = json!(["create", "/opt/whole", "/work", "ssh:h", url, launch]);
     assert_eq!(bench.heard.taken(), [asked]);
 
     bench.make.take().unwrap().send(()).unwrap();
@@ -764,13 +778,18 @@ async fn a_running_terminal_hears_its_own_agent() {
     });
     assert_eq!(hooks.await, SessionIdHookLoadEvidence::Replaced);
 
+    let target: StoredCliTarget = serde_json::from_value(json!({
+        "kind": "ssh", "hostId": "h", "home": "/home/dev", "shellName": "sh", "localHome": "",
+        "roots": [],
+    }))
+    .unwrap();
     let conversation = sessions::Conversation {
         cwd: "/work",
         agent_session_id: "id",
-        cli_target: None,
+        cli_target: Some(&target),
         transcript_path: Some("/a.jsonl"),
     };
-    let file = session.background_shell_output_file("/work", "shell-1", None);
+    let file = session.background_shell_output_file("/work", "shell-1", Some(&target));
     assert_eq!(file, Some(PathBuf::from("shell.output")));
     let shells = ["shell-1".to_owned(), "shell-2".to_owned()];
     assert_eq!(
@@ -786,18 +805,18 @@ async fn a_running_terminal_hears_its_own_agent() {
         cwd: "/work".to_owned(),
         from_agent_session_id: "old".to_owned(),
         to_agent_session_id: "new".to_owned(),
-        cli_target: None,
+        cli_target: Some(target.clone()),
         transcript_path: Some("/a.jsonl".to_owned()),
     });
     assert!(moved.unwrap().await);
-    let whole = json!(["id", "/work", false, "/a.jsonl"]);
+    let whole = json!(["id", "/work", true, "/a.jsonl"]);
     assert_eq!(
         heard.taken(),
         [
-            json!(["shell", "/work", "shell-1", false]),
+            json!(["shell", "/work", "shell-1", true]),
             json!(["ended", whole]),
             json!(["refused", whole, 5.0]),
-            json!(["moved", "/work", "old", "new", false, "/a.jsonl"]),
+            json!(["moved", "/work", "old", "new", true, "/a.jsonl"]),
         ]
     );
 }
@@ -820,6 +839,11 @@ async fn usage_told_from_any_thread_reaches_the_session_until_it_ends() {
         assert!(heard.taken().is_empty());
         attached.unwrap()();
         assert_eq!(heard.taken(), [json!("detached")]);
+        // What it told while it was let go of belongs to no session.
+        for _ in 0..10 {
+            tokio::task::yield_now().await;
+        }
+        assert!(sums.taken().is_empty());
     };
     LocalSet::new().run_until(told).await;
 }

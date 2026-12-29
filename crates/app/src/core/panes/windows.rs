@@ -455,6 +455,8 @@ impl PanePlaces for Places {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use kangentic_core_link::{Role, Services, Update, Window, claim};
     use kangentic_run_guard::RunGuard;
     use tempfile::TempDir;
@@ -498,12 +500,17 @@ mod tests {
 
         /// What the window is told next, but for what is said of its panes.
         async fn hears(&mut self) -> WindowCall {
-            loop {
-                let call = self.told.recv().await.unwrap();
-                if !matches!(call, WindowCall::Pane(_) | WindowCall::OpenWindow(_)) {
-                    return call;
+            let hears = async {
+                loop {
+                    let call = self.told.recv().await.unwrap();
+                    if !matches!(call, WindowCall::Pane(_) | WindowCall::OpenWindow(_)) {
+                        return call;
+                    }
                 }
-            }
+            };
+            tokio::time::timeout(Duration::from_secs(10), hears)
+                .await
+                .unwrap()
         }
     }
 
@@ -615,6 +622,8 @@ mod tests {
             ..bounds
         };
         assert_eq!(window.bounds(), screen_rect(moved));
+        let expected = WindowCall::SetPlace { page, place: moved };
+        assert_eq!(beside.hears().await, expected);
 
         let work_area = place_of_second(860.0);
         // A question about the displays waits for its answer, which another thread hears.

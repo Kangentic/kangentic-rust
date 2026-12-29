@@ -357,7 +357,9 @@ async fn lines_never_overtake_newer_ones() {
         if line == "old" {
             entered.send(()).unwrap();
             // The newer line was read, so nothing but the lock keeps it from passing.
+            let end = std::time::Instant::now() + Duration::from_secs(10);
             while reader.reads.load(Ordering::SeqCst) < 2 {
+                assert!(std::time::Instant::now() < end, "nobody read the newer one");
                 std::thread::sleep(Duration::from_millis(1));
             }
             // Long enough for it to pass, if it could.
@@ -371,9 +373,14 @@ async fn lines_never_overtake_newer_ones() {
     has_entered.recv().unwrap();
     show("new");
     tracker.subscribe(2, None);
-    while sent.lock().unwrap().len() < 2 {
-        tokio::time::sleep(Duration::from_millis(5)).await;
-    }
+    let both = async {
+        while sent.lock().unwrap().len() < 2 {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(20), both)
+        .await
+        .unwrap();
     assert_eq!(*sent.lock().unwrap(), ["old", "new"]);
 }
 

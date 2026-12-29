@@ -232,6 +232,8 @@ fn a_line_is_kept_when_the_terminal_is_gone() {
     }
     let mut child = Command::new(std::env::current_exe().unwrap())
         .args(["--exact", "logs::a_line_is_kept_when_the_terminal_is_gone"])
+        // Else the test program takes what is printed, and nothing is written to the closed end.
+        .arg("--nocapture")
         .env(UNREAD, "1")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

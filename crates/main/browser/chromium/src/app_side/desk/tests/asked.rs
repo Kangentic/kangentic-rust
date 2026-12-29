@@ -278,6 +278,7 @@ async fn the_browser_sends_the_events_that_somebody_still_reads() {
     says(r#"{"method":"C.c","params":{"is":1}}"#);
     says(r#"{"method":"B.b","sessionId":"S","params":{"is":2}}"#);
     says(r#"{"method":"D.d","params":{}}"#);
+    says(r#"{"method":"B.b","params":{"is":3}}"#);
     let event = two.recv().await.unwrap();
     assert_eq!(
         (&*event.method, event.session, event.params),
@@ -289,6 +290,9 @@ async fn the_browser_sends_the_events_that_somebody_still_reads() {
             (&*event.method, event.session.as_deref(), event.params),
             ("B.b", Some("S"), json!({"is": 2}))
         );
+        // Nobody asked for the one in between.
+        let event = events.recv().await.unwrap();
+        assert_eq!((&*event.method, event.params), ("B.b", json!({"is": 3})));
     }
     drop(one);
     assert_eq!(listens(), ["B.b", "C.c"]);

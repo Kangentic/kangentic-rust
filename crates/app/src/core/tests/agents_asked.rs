@@ -132,6 +132,8 @@ async fn the_report_of_a_task_has_its_changed_files_once_the_index_answers() {
     assert!(waited.is_ok(), "the report never has the commits");
     let report = waited.unwrap();
     assert_eq!(report["taskId"], json!(task.id));
+    // Only a commit on the default branch counts, and this one is on the branch of the task.
+    assert_eq!(report["commitCount"], json!(0));
     assert_eq!(report["changesError"], Value::Null);
     assert_eq!(report["changes"]["fileCount"], json!(1));
     assert_eq!(report["changes"]["files"][0]["path"], json!("lid.txt"));
