@@ -73,11 +73,11 @@ describe('what a pull request plays', () => {
   it('is the changed crate and all that is built from it', () => {
     const git = plan('crates/main/git/src/lib.rs', 'docs/index.md');
     expect(names(git.affected)).toEqual(['app', 'git', 'page']);
-    expect(git.jobs).toEqual(['checks', 'lint', 'unit-tests-linux', 'unit-tests-windows', 'build-app', 'build-app-page', 'build-canvas-page', 'agent-tests', 'e2e-tests']);
+    expect(git.jobs).toEqual(['checks', 'lint', 'unit-tests-linux', 'unit-tests-windows', 'build-ui-page', 'build-app', 'build-app-pages', 'agent-tests', 'e2e-tests']);
   });
 
   it('plays the screens when the page is built from it', () => {
-    expect(plan('crates/renderer/board/src/lib.rs').jobs).toEqual(expect.arrayContaining(['build-ui-page', 'build-canvas-page', 'ui-tests']));
+    expect(plan('crates/renderer/board/src/lib.rs').jobs).toEqual(expect.arrayContaining(['build-ui-page', 'build-app-pages', 'ui-tests']));
     expect(plan('crates/shared/types/src/lib.rs').jobs).toEqual(expect.arrayContaining(JOBS));
   });
 

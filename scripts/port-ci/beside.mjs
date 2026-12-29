@@ -2,7 +2,6 @@
 //
 //   node scripts/port-ci/beside.mjs begin npm rust    starts both, and goes on at once
 //   node scripts/port-ci/beside.mjs end npm           waits for one, prints what it said, and fails when it failed
-//   node scripts/port-ci/beside.mjs run npm           does one right here, with the same three tries
 //
 // The next steps of the job run meanwhile, so none of them may need what is still on its way.
 import { spawn, spawnSync } from 'node:child_process';

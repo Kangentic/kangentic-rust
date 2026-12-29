@@ -236,7 +236,7 @@ describe('a workflow that names its own checks', () => {
     const api = fakeApi({ checks: [passed('Rust app')] });
     expect((await decideTestedTree(PUSHED_SHA, api, ['Rust app'])).tested).toBe(true);
     expect((await decideTestedTree(PUSHED_SHA, api)).tested).toBe(false);
-    expect((await decideTestedTree(PUSHED_SHA, fakeApi({ checks: [passed('Everything, by hand')] }), ['Rust app'])).tested).toBe(false);
+    expect((await decideTestedTree(PUSHED_SHA, fakeApi({ checks: [passed('Result')] }), ['Rust app'])).tested).toBe(false);
   });
 
   it('writes them one a line, and gets those of ci.yml when it names none', () => {

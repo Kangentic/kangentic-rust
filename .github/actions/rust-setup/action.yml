@@ -51,13 +51,12 @@ runs:
       with:
         node-version: 24.15.0
     # All of them only fetch, and take a minute one after the other. So they come while the caches do, and a step below waits for each.
-    # The browser installs Linux packages, and no two may do that at once. So in a job that installs others too, it comes after those.
     - name: npm packages, compiler and browser, begun
       if: inputs.npm != 'false' || inputs.rust == 'true' || inputs.browser == 'true'
       shell: bash
       run: node scripts/port-ci/beside.mjs begin $PARTS
       env:
-        PARTS: ${{ inputs.npm == 'true' && 'npm' || inputs.npm != 'false' && inputs.npm || '' }} ${{ inputs.rust == 'true' && 'rust' || '' }} ${{ inputs.browser == 'true' && inputs.packages != 'true' && 'browser' || '' }}
+        PARTS: ${{ inputs.npm == 'true' && 'npm' || inputs.npm != 'false' && inputs.npm || '' }} ${{ inputs.rust == 'true' && 'rust' || '' }} ${{ inputs.browser == 'true' && 'browser' || '' }}
     # GitHub changes what is on its computers every week or two, and the files fit only the ones they were fetched on.
     - name: The kind of this computer
       id: computer
@@ -137,6 +136,4 @@ runs:
     - name: Browser
       if: inputs.browser == 'true'
       shell: bash
-      run: node scripts/port-ci/beside.mjs "$WORD" browser
-      env:
-        WORD: ${{ inputs.packages == 'true' && 'run' || 'end' }}
+      run: node scripts/port-ci/beside.mjs end browser

@@ -88,6 +88,8 @@ describe('what comes beside the caches', () => {
     const { packages } = JSON.parse(lockfile) as { packages: Record<string, { version: string }> };
     // The one that plays the tests looks for exactly its own browser.
     expect(browserCommand(lockfile)).toContain(`playwright@${packages['node_modules/@playwright/test'].version}`);
+    // Two of apt at once shut each other out, and the Linux packages come at the same time.
+    expect(browserCommand(lockfile)).not.toContain('--with-deps');
     expect(() => browserCommand('{"packages":{}}')).toThrow('no playwright');
   });
 
@@ -101,11 +103,8 @@ describe('what comes beside the caches', () => {
     const packages = at('beside.mjs begin packages');
     expect(packages).toBeGreaterThan(at('name: Linux packages of main'));
     expect(packages).toBeLessThan(at('name: Outside libraries of main'));
-    // Two of apt at once shut each other out, and the browser asks it too. So it is not begun beside the packages, and comes after them.
-    const browser = at('beside.mjs "$WORD" browser');
-    expect(at("inputs.browser == 'true' && inputs.packages != 'true' && 'browser'")).toBeGreaterThan(begun);
-    expect(at("WORD: ${{ inputs.packages == 'true' && 'run' || 'end' }}")).toBeGreaterThan(browser);
-    expect(at('beside.mjs end packages')).toBeLessThan(browser);
+    expect(at("inputs.browser == 'true' && 'browser'")).toBeGreaterThan(begun);
+    expect(at('beside.mjs end browser')).toBeGreaterThan(begun);
     expect(begun).toBeLessThan(at('name: Outside libraries of main'));
     // It compiles what stands before sccache.
     expect(at('beside.mjs end rust')).toBeLessThan(at('port-ci.mjs sccache'));

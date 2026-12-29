@@ -46,13 +46,12 @@ The file says where a job runs and what it waits for. What the job does is one c
 | Lint, for the programs and for the page | `node scripts/port-ci.mjs clippy programs`, or `page` | |
 | Linux Unit and Windows Unit, three groups in parts | `node scripts/port-ci.mjs tests core 1/5`, or `screens` or `tools` | |
 | Electron Parity, in parts, the longest first | `node scripts/port-ci.mjs recordings 1/3` | |
-| Build (UI test page) | `node scripts/port-ci.mjs page` | |
+| Build (UI test page) | `node scripts/port-ci.mjs page`, then `original` | |
 | Build (app) | `node scripts/port-ci.mjs programs` | |
-| Build (app page) | `node scripts/port-ci.mjs app-page` | |
-| Build (canvas page) | `node scripts/port-ci.mjs canvas-page`, then `original` | |
+| Build (app pages) | `node scripts/port-ci.mjs app-page`, then `canvas-page` | |
 | Agent Test, in the container, in two parts | `node scripts/port-box.mjs ignored 1/2` | |
-| UI Test, in parts | `node scripts/port-ci.mjs screens 1/12` | the UI test page and the canvas page |
-| E2E Test, in parts | `node scripts/port-ci.mjs end-to-end 1/8` | the app, its page and the canvas page |
+| UI Test, in parts | `node scripts/port-ci.mjs screens 1/12` | the UI test page and the app pages |
+| E2E Test, in parts | `node scripts/port-ci.mjs end-to-end 1/8` | all three that build |
 | Rust app | `node scripts/port-ci/gate.mjs` | all |
 
 `page`, `app-page`, `programs` and `canvas-page` need Linux, because their tools are fetched for Linux. On another system `node scripts/port-spec.mjs <file>`
@@ -108,9 +107,9 @@ A part compiles nothing. It loads the image of the container, takes four artifac
   compiles them itself, as it does on your computer, and in a run by hand.
 - **The page of the app,** from a job of its own. The tests play it from its folder, in Chromium beside the real core, and never open the
   window of the program. So these programs have no page inside, and both are built at the same time.
-- **The page for canvases,** which lies beside the programs. The screen tests have a file for it, and take the same artifact.
-- **The frozen Electron code,** built into `.vite/build`. The helpers of the tests do not start without it. Nothing in it changes, and
-  each part took a minute to build it.
+- **The page for canvases,** from the same job. The screen tests have a file for it, and take the same artifact.
+- **The frozen Electron code,** built into `.vite/build` by the job of the UI test page, which ends first. The helpers of the tests do not
+  start without it. Nothing in it changes, and each part took a minute to build it.
 
 ## How the tests are split
 
@@ -180,7 +179,7 @@ of the screen tests comes beside the npm packages too, with a Playwright of its 
 
 `rust-ci.yml` started by hand plays the whole check. `rust-part.yml` takes `run` (`crates`, `screens`, `container` or `end-to-end`), `names` for the
 crates or files, and `system` for crates. A word in `id` names the run, and runs of one branch with different words go side by side. `crates` and `screens` need at least one name, and for the others no name means all. The last job of
-the whole check is called `Rust app (manual run)` then, and a part has no such job. So neither can pass for the check of a pull request.
+the whole check is called `Result` then, and a part has no such job. So neither can pass for the check of a pull request.
 
 ## Changing it
 
