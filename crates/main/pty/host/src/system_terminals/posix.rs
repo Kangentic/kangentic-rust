@@ -784,6 +784,10 @@ mod tests {
     /// Else a program that runs would count as ended.
     #[test]
     #[ignore = "needs the VM"]
+    #[expect(
+        clippy::zombie_processes,
+        reason = "`wait_for` waits for it by its number"
+    )]
     fn a_signal_does_not_end_the_wait_for_a_program() {
         use std::os::unix::thread::JoinHandleExt;
         use std::process::{Command, Stdio};
