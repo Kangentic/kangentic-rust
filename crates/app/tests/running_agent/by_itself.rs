@@ -42,6 +42,18 @@ if (asked !== null) {{
   process.stdout.write(process.argv.includes('json') ? JSON.stringify(whole) : answer);
   process.exit(0);
 }}
+// A Command Terminal starts without `--session-id`, and the mock plays no turn there.
+const settingsAt = process.argv.indexOf('--settings');
+if (settingsAt > 0 && !process.argv.includes('--session-id') && !process.argv.includes('--resume')) {{
+  const {{ appendFileSync, writeFileSync }} = require('node:fs');
+  const {{ dirname, join }} = require('node:path');
+  const folder = dirname(process.argv[settingsAt + 1]);
+  const tell = (event) => appendFileSync(join(folder, 'events.jsonl'), JSON.stringify({{ ts: Date.now(), ...event }}) + '\\n');
+  setTimeout(() => {{
+    tell({{ type: 'prompt', detail: 'The door in the garden needs paint.' }});
+    setTimeout(() => {{ tell({{ type: 'idle' }}); writeFileSync(join(folder, 'turn-end.emitted'), ''); }}, 500);
+  }}, 1500);
+}}
 {rest}"
     );
     fs::write(&agent, text).unwrap();
