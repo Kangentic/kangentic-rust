@@ -30,7 +30,8 @@ const read = (file: string): string => fs.readFileSync(path.join(ROOT, file), 'u
 const workflow = readWorkflow('rust-ci.yml');
 const cacheWorkflow = readWorkflow('rust-cache.yml');
 const partWorkflow = readWorkflow('rust-part.yml');
-const workflows = [workflow, cacheWorkflow, partWorkflow];
+const nightlyWorkflow = readWorkflow('rust-nightly.yml');
+const workflows = [workflow, cacheWorkflow, partWorkflow, nightlyWorkflow];
 const setupAction = read('.github/actions/rust-setup/action.yml');
 const treeAction = read('.github/actions/tested-tree/action.yml');
 
@@ -186,12 +187,13 @@ describe('the Linux packages', () => {
 describe('the workflow file', () => {
   it('is read whole', () => {
     expect(jobs.map(({ id }) => id)).toEqual([
-      'plan', 'checks', 'lint', 'unit-tests-linux', 'unit-tests-windows', 'electron-parity', 'build-ui-page', 'build-app', 'build-app-pages', 'ui-tests', 'agent-tests', 'e2e-tests', 'rust-app',
+      'plan', 'checks', 'lint', 'unit-tests-linux', 'unit-tests-windows', 'macos-check', 'electron-parity', 'build-ui-page', 'build-app', 'build-app-pages', 'ui-tests', 'agent-tests', 'e2e-tests', 'rust-app',
     ]);
     expect([copiesOf(jobOf('unit-tests-linux')), copiesOf(jobOf('unit-tests-windows'))]).toEqual([4, 10]);
     expect(copiesOf(jobOf('lint'))).toBe(2);
     expect(cacheJobs.map(({ id }) => id)).toEqual(['compiled', 'compiled-pages', 'image']);
     expect(jobsIn(partWorkflow).map(({ id }) => id)).toEqual(['linux', 'windows', 'new-lines']);
+    expect(jobsIn(nightlyWorkflow).map(({ id }) => id)).toEqual(['unit-tests-macos']);
   });
 
   it('names each action of others by its full hash', () => {
@@ -218,7 +220,7 @@ describe('the workflow file', () => {
   it('gives each job a time limit and a fixed system', () => {
     for (const { id, body } of workflows.flatMap(jobsIn)) {
       expect(body, `${id} has no time limit`).toMatch(/^ {4}timeout-minutes: \d+$/m);
-      expect(body, `${id} runs on a system that changes by itself`).toMatch(/^ {4}runs-on: (ubuntu-24\.04|windows-2025|\$\{\{ matrix\.os \}\})$/m);
+      expect(body, `${id} runs on a system that changes by itself`).toMatch(/^ {4}runs-on: (ubuntu-24\.04|windows-2025|macos-15|\$\{\{ matrix\.os \}\})$/m);
     }
   });
 
@@ -260,9 +262,9 @@ describe('the workflow file', () => {
   });
 
   it('hands the chosen crates to the jobs that take them', () => {
-    for (const id of ['lint', 'unit-tests-linux', 'unit-tests-windows']) expect(jobOf(id).body, id).toContain('CRATES: ${{ needs.plan.outputs.crates }}');
+    for (const id of ['lint', 'unit-tests-linux', 'unit-tests-windows', 'macos-check']) expect(jobOf(id).body, id).toContain('CRATES: ${{ needs.plan.outputs.crates }}');
     expect(jobOf('electron-parity').body).toContain('CRATES: ${{ needs.plan.outputs.recorded }}');
-    expect(workflow.match(/CRATES: /g)).toHaveLength(4);
+    expect(workflow.match(/CRATES: /g)).toHaveLength(5);
   });
 
   it('reads the cache under the name that main saved it with', () => {
@@ -323,7 +325,7 @@ describe('the workflow file', () => {
 
   it('saves a cache on main only', () => {
     const saves = /cache\/save@|uses: actions\/cache@/;
-    for (const text of [workflow, partWorkflow, setupAction]) expect(text).not.toMatch(saves);
+    for (const text of [workflow, partWorkflow, nightlyWorkflow, setupAction]) expect(text).not.toMatch(saves);
     for (const { id, body } of cacheJobs) expect(body, id).toMatch(saves);
     // And on no pull request, because no other branch could read it there.
     expect(/^on:\n((?: .*\n)+)/m.exec(cacheWorkflow)![1].match(/^ {2}\w+:/gm)).toEqual(['  push:', '  workflow_dispatch:']);

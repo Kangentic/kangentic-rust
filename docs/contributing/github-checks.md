@@ -7,11 +7,13 @@ sources:
   - resource: .github/workflows/rust-ci.yml
   - resource: .github/workflows/rust-cache.yml
   - resource: .github/workflows/rust-part.yml
+  - resource: .github/workflows/rust-nightly.yml
   - resource: .github/actions/rust-setup/action.yml
   - resource: scripts/port-ci.mjs
   - resource: scripts/port-ci/steps.mjs
   - resource: scripts/port-ci/gate.mjs
   - resource: scripts/port-ci/plan.mjs
+  - resource: scripts/port-ci/macos.mjs
   - resource: scripts/port-ci/programs.mjs
   - resource: scripts/port-ci/beside.mjs
   - resource: scripts/port-ci/annotate.mjs
@@ -30,8 +32,8 @@ sources:
 # Checks on GitHub
 
 `.github/workflows/rust-ci.yml` checks each pull request for all that its change can break, and the whole Rust app each night. On a push to
-`main` it tests again only when no pull request tested the same files. Two smaller files stand beside it: `rust-cache.yml` fills the caches on each push to
-`main`, and `rust-part.yml` plays a part by hand. The [board test gate](board-test-gate.md) says who opens the
+`main` it tests again only when no pull request tested the same files. Three smaller files stand beside it: `rust-cache.yml` fills the caches on each push to
+`main`, `rust-nightly.yml` plays the tests on a Mac each night, and `rust-part.yml` plays a part by hand. The [board test gate](board-test-gate.md) says who opens the
 pull request and who merges it.
 
 The file says where a job runs and what it waits for. What the job does is one command of `scripts/port-ci.mjs` or
@@ -45,6 +47,7 @@ The file says where a job runs and what it waits for. What the job does is one c
 | Format, Licenses, Docs | `node scripts/port-ci.mjs checks`, then `desktop` | |
 | Lint, for the programs and for the page | `node scripts/port-ci.mjs clippy programs`, or `page` | |
 | Linux Unit and Windows Unit, three groups in parts | `node scripts/port-ci.mjs tests core 1/5`, or `screens` or `tools` | |
+| macOS Check | `node scripts/port-ci.mjs macos` | |
 | Electron Parity, in parts, the longest first | `node scripts/port-ci.mjs recordings 1/3` | |
 | Build UI (for UI tests) | `node scripts/port-ci.mjs page` | |
 | Build App (for E2E tests) | `node scripts/port-ci.mjs programs`, and `original` when `main` has none | |
@@ -68,6 +71,9 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
   unit tests compare the Rust code with the saved answers on both systems, and need no Electron for it. The Electron code never changes. So a pull
   request plays this only for the recordings it touched, and the night plays all. It runs on Windows, where the recordings were made,
   because the original answers some questions differently on Linux.
+- **`macOS Check` compiles and builds no program.** A pull request plays it when a changed file has a condition that is true on a Mac, when a
+  library changed, and when the job itself did. The account has five of these computers. The tests run there each night, without
+  those that start agents, and no merge waits for them.
 - **The merge with the desktop repo never fails.** It warns with the names of the files in conflict.
 - **No test gets a second try.**
 - **`node scripts/port-ci/watch.mjs pr <number>` waits for the checks,** and `run <run-id>` for one run. It says each result once and ends on

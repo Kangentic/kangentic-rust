@@ -17,6 +17,7 @@
 //   node scripts/port-ci.mjs end-to-end <2/10> the second of ten parts of the end to end tests, in the test container
 //   node scripts/port-ci.mjs recordings <1/2> [names]
 //                                              the first of two parts of the recordings. On Windows only
+//   node scripts/port-ci.mjs macos [names]     compiles all crates, or some, on a Mac and builds no program
 //   node scripts/port-ci.mjs desktop           says whether the desktop repo's main still merges. It never fails
 //
 //   node scripts/port-ci.mjs crates <names>    clippy and the tests of a few crates
@@ -54,6 +55,7 @@ import { annotate } from './port-ci/annotate.mjs';
 import { dropUnused, makeFront } from './port-ci/before-sccache.mjs';
 import { desktopMerge } from './port-ci/desktop.mjs';
 import { brokenLibraries, librarySteps, makeRefuser, ownSteps } from './port-ci/libraries.mjs';
+import { macosSteps } from './port-ci/macos.mjs';
 import { computerLine, meterLine, openMeter } from './port-ci/meter.mjs';
 import { brokenCrates } from './port-ci/ours.mjs';
 import { installPackages, keepPackages } from './port-ci/packages.mjs';
@@ -369,6 +371,10 @@ const JOBS = {
     return play(steps);
   },
   tests,
+  macos(words) {
+    if (process.platform !== 'darwin') throw new Error('Only a Mac compiles for macOS, because some libraries ask its own compiler');
+    return play(macosSteps(words.length === 0 ? [] : namedCrates(words, crates()).map(({ name }) => name)));
+  },
   crates: (words) => play(crateSteps(namedCrates(words, crates()))),
   'new-lines': newLinesHere,
   page,
@@ -384,7 +390,7 @@ const JOBS = {
   ours,
 };
 
-const TAKES_CRATES = new Set(['clippy', 'tests', 'recordings']);
+const TAKES_CRATES = new Set(['clippy', 'tests', 'macos', 'recordings']);
 
 async function main() {
   const [job, ...words] = process.argv.slice(2);

@@ -5,8 +5,8 @@ import { closest } from '../../scripts/port-check-base.mjs';
 
 // Which jobs of rust-ci.yml a pull request plays. A mistake here lets an untested change reach `main`. Tier: Unit.
 
-/** What a change of code plays. The frozen Electron code answers again only when a recording changed. */
-const JOBS = ALL_JOBS.filter((job) => job !== 'electron-parity');
+/** What a change of code plays. The frozen Electron code answers again only when a recording changed, and a Mac when its code did. */
+const JOBS = ALL_JOBS.filter((job) => !['electron-parity', 'macos-check'].includes(job));
 
 interface Dependency { name: string; path?: string; kind?: string; target?: string }
 const on = (name: string, more: Partial<Dependency> = {}): Dependency => ({ name: `kangentic-${name}`, path: '/x', ...more });
@@ -32,11 +32,15 @@ const sources: Record<string, string> = {
   'crates/main/gitlab/src/lib.rs': '#[path = "../../jira/tests/client.rs"]\nmod client;',
   'crates/main/git/src/lib.rs': 'assert!(climbs(".."));\nlet other = "../../jira";\nlet none = include_str!("../gone.txt");',
   'crates/renderer/board/src/notes.rs': 'const NOTES: &str = include_str!("../../../../NOTES.md");',
+  'crates/main/host/src/main.rs': '#[cfg(target_os = "macos")]\nmod mac;',
+  'crates/main/gitlab/src/other.rs': 'if cfg!(not(windows)) {}',
+  'crates/main/registry/src/lib.rs': '#[cfg(all(unix, not(test)))]\nmod posix;',
+  'crates/main/jira/src/lib.rs': '// It says macos and unix, and has no code for either.',
   'crates/main/git/fixtures/record.ts': "import { answers } from '../../jira/fixtures/answers';",
 };
 const files = [...Object.keys(sources), 'crates/main/jira/tests/client.rs', 'crates/main/jira/fixtures/answers.ts', 'Cargo.toml', 'NOTES.md', 'docs/index.md', 'README.md'];
 const reads = readsOutside({ files, crates, read: (file: string) => sources[file] ?? '' });
-const plan = (...changed: string[]) => planOf({ changed, crates, reads });
+const plan = (...changed: string[]) => planOf({ changed, crates, reads, read: (file: string) => sources[file] ?? '' });
 const names = (affected: Set<string>): string[] => [...affected].map((name) => name.replace('kangentic-', '')).sort();
 
 describe('what a crate reads outside itself', () => {
@@ -66,7 +70,8 @@ describe('what a pull request plays', () => {
 
   it.each(['Cargo.lock', 'Cargo.toml', '.github/workflows/rust-ci.yml', 'scripts/port-ci/plan.mjs', 'tests/app/screens/board.spec.ts', 'crates/gone/src/lib.rs', 'a-new-kind.xyz'])('is everything when %s changed', (file) => {
     const all = plan(file, 'docs/index.md', 'crates/main/git/src/lib.rs');
-    expect(all).toMatchObject({ answer: 'everything', jobs: JOBS, crates: [] });
+    expect(all).toMatchObject({ answer: 'everything', crates: [] });
+    expect(all.jobs.filter((job) => job !== 'macos-check')).toEqual(JOBS);
     expect(all.affected.size).toBe(crates.length);
   });
 
@@ -101,6 +106,13 @@ describe('what a pull request plays', () => {
     expect(of('crates/main/jira/fixtures/answers.ts').recorded).toEqual(expect.arrayContaining(['git', 'jira']));
     // No name means all of them.
     for (const file of ['src/main/index.ts', 'package-lock.json', 'scripts/port-record.mjs']) expect(of(file), file).toEqual({ asks: true, recorded: [] });
+  });
+
+  it('compiles for macOS only when a changed file has code for it, or makes that job', () => {
+    const asks = (...changed: string[]) => plan(...changed).jobs.includes('macos-check');
+    for (const file of ['crates/main/host/src/main.rs', 'crates/main/registry/src/lib.rs', 'Cargo.lock', '.github/workflows/rust-ci.yml', '.github/actions/rust-setup/action.yml', 'scripts/port-ci/macos.mjs', 'crates/main/gitlab/src/other.rs']) expect(asks(file), file).toBe(true);
+    // The last one is gone, so nobody can read it.
+    for (const file of ['crates/main/jira/src/lib.rs', 'crates/main/git/src/lib.rs', 'scripts/port-ci/plan.mjs', 'docs/index.md', 'crates/main/git/src/gone.rs']) expect(asks(file), file).toBe(false);
   });
 
   it('names at least one crate, because no name means all of them', () => {

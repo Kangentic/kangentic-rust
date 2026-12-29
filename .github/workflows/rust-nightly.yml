@@ -1,0 +1,49 @@
+name: Rust app, by night
+run-name: ${{ inputs.id && format('Rust app, by night ({0})', inputs.id) || '' }}
+
+# What is too long or too rare for a pull request, on `main`. The whole check of rust-ci.yml runs each night too, by its own schedule.
+# No merge waits for this file. It catches what only a Mac shows when the tests run: paths, file watching, the case of names.
+#
+# It costs two of the five macOS computers of the account, at an hour when nobody waits for one.
+on:
+  schedule:
+    - cron: '53 3 * * *'
+  workflow_dispatch:
+    inputs:
+      id:
+        description: 'A word that whoever starts the run finds it by'
+        type: string
+        default: ''
+
+# Nothing here writes, and there is no secret.
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-nightly-${{ github.ref }}-${{ inputs.id }}
+  cancel-in-progress: true
+
+# A fetch that brings under 100 KB a second for half a minute ends, and the checkout begins it again.
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: 100000
+  GIT_HTTP_LOW_SPEED_TIME: 30
+
+jobs:
+  # The tests that start no agent and open no window, as everywhere outside the test container.
+  unit-tests-macos:
+    name: macOS Unit (${{ matrix.group }})
+    runs-on: macos-15
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [core, screens]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up
+        uses: ./.github/actions/rust-setup
+        with:
+          rust: 'true'
+      - name: Test
+        run: node scripts/port-ci.mjs tests ${{ matrix.group }}

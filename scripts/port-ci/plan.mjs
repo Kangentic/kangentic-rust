@@ -10,6 +10,9 @@
 // The answers of the frozen Electron code are asked once more only where a pull request touched a recording or what records them. The
 // code behind them never changes, so nothing else can make one wrong. The unit tests compare with the saved ones every time.
 //
+// macOS is compiled only when a changed file has code of its own for it, because the account has 5 of those computers. The night does it
+// each time, and plays the tests there too (rust-nightly.yml).
+//
 // Two states are known to be good: `main`, and what this pull request was when its check was green last. It is compared with both,
 // and the one that leaves less counts. So one that only caught up plays what `main` brought. The last job reads `jobs` too, and a
 // job of that list has to have passed.
@@ -21,6 +24,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isEntrypoint } from '../lib/is-entrypoint.mjs';
 import { affectedBy, closest } from '../port-check-base.mjs';
+import { needsMacos } from './macos.mjs';
 import { APP, cratesOf } from './steps.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -29,10 +33,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const SMALL = ['checks'];
 const OF_CRATES = ['lint', 'unit-tests-linux', 'unit-tests-windows'];
 const OF_RECORDINGS = ['electron-parity'];
+const OF_MACOS = ['macos-check'];
 /** Two kinds of tests play the page for canvases. */
 const OF_PAGE = ['build-ui-page', 'build-app-pages', 'ui-tests'];
 const OF_APP = ['build-app', 'build-app-pages', 'agent-tests', 'e2e-tests'];
-export const JOBS = [...new Set([...SMALL, ...OF_CRATES, ...OF_RECORDINGS, ...OF_PAGE, ...OF_APP])];
+export const JOBS = [...new Set([...SMALL, ...OF_CRATES, ...OF_MACOS, ...OF_RECORDINGS, ...OF_PAGE, ...OF_APP])];
 
 /** Text for people. In a folder of code it can be what a test reads, so there it is none. */
 const isDocument = (file) => file.endsWith('.md') && !/^(?:crates|packages|scripts|src|tests)\//.test(file);
@@ -103,16 +108,17 @@ export function recordedIn({ changed, crates, reads }) {
   return [...found];
 }
 
-/** What a pull request needs whose `changed` files are all that differs from a good state. */
-export function planOf({ changed, crates, reads }) {
+/** What a pull request needs whose `changed` files are all that differs from a good state. `read` gives nothing for a file that is gone. */
+export function planOf({ changed, crates, reads, read = () => '' }) {
   const compiledIn = new Set([...reads.values()].flatMap(({ files }) => [...files]));
   const code = changed.filter((file) => !isDocument(file) || compiledIn.has(file));
   if (code.length === 0) return { answer: 'documents', why: `${changed.length} changed files, and all are documents`, jobs: SMALL, crates: [], recorded: [], affected: new Set() };
   const again = recordedIn({ changed: code, crates, reads });
   const recorded = again === 'all' ? [] : again;
   const ofRecordings = again.length > 0 ? OF_RECORDINGS : [];
+  const ofMacos = needsMacos(code, read) ? OF_MACOS : [];
   const outside = code.find((file) => !crateOf(file, crates));
-  if (outside) return { ...everything(crates, `${outside} is in no crate`), jobs: JOBS.filter((job) => !OF_RECORDINGS.includes(job) || ofRecordings.includes(job)), recorded };
+  if (outside) return { ...everything(crates, `${outside} is in no crate`), jobs: JOBS.filter((job) => ![...OF_RECORDINGS, ...OF_MACOS].includes(job) || [...ofRecordings, ...ofMacos].includes(job)), recorded };
 
   const members = new Map(crates.map(({ name, folder, dependsOn }) => [name, { folder, dependsOn: [...dependsOn, ...reads.get(name).crates] }]));
   const affected = affectedBy({ changed: code, members });
@@ -122,7 +128,7 @@ export function planOf({ changed, crates, reads }) {
   // A crate that no other is built from is started by a script, and Cargo cannot say by which.
   const isStarted = [...edited].some((name) => !crates.some(({ dependsOn }) => dependsOn.includes(name)));
   const jobs = [...new Set([
-    ...SMALL, ...OF_CRATES, ...ofRecordings,
+    ...SMALL, ...OF_CRATES, ...ofMacos, ...ofRecordings,
     ...(isStarted || [...edited].some((name) => page.has(name)) ? OF_PAGE : []),
     ...(isStarted || affected.has(APP) ? OF_APP : []),
   ])];
@@ -160,16 +166,16 @@ const asker = ({ GITHUB_REPOSITORY: repository, GITHUB_TOKEN: token }) => async 
   return response.json();
 };
 
-async function planOfPull(environment, crates, reads) {
+async function planOfPull(environment, crates, reads, read) {
   // GitHub checks out what the merge would be. Its first parent is `main`.
   const parents = git('rev-parse', 'HEAD^@').trim().split('\n');
   if (parents.length !== 2) return everything(crates, 'this is not the merge that GitHub makes of a pull request');
-  const plans = [{ ...planOf({ changed: changedSince(parents[0]), crates, reads }), since: 'main' }];
+  const plans = [{ ...planOf({ changed: changedSince(parents[0]), crates, reads, read }), since: 'main' }];
   try {
     const commit = await lastGreen({ branch: environment.HEAD_BRANCH, headRepository: environment.HEAD_REPOSITORY, ask: asker(environment) });
     if (commit) {
       git('fetch', '--quiet', '--no-tags', '--depth=1', 'origin', commit);
-      plans.push({ ...planOf({ changed: changedSince(commit), crates, reads }), since: `its own last green check (${commit.slice(0, 10)})` });
+      plans.push({ ...planOf({ changed: changedSince(commit), crates, reads, read }), since: `its own last green check (${commit.slice(0, 10)})` });
     }
   } catch (error) {
     console.log(`Its last green check is not known, so only main counts: ${error instanceof Error ? error.message.split('\n')[0] : error}`);
@@ -184,8 +190,9 @@ async function plan(environment) {
   const metadata = execFileSync('cargo', ['metadata', '--no-deps', '--format-version', '1'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   const crates = cratesOf(JSON.parse(metadata).packages, ROOT);
   const files = list(git('ls-files', '-z'));
-  const reads = readsOutside({ files, crates, read: (file) => fs.readFileSync(path.join(ROOT, file), 'utf8') });
-  return planOfPull(environment, crates, reads);
+  const known = new Set(files);
+  const read = (file) => (known.has(file) ? fs.readFileSync(path.join(ROOT, file), 'utf8') : '');
+  return planOfPull(environment, crates, readsOutside({ files, crates, read }), read);
 }
 
 if (isEntrypoint(import.meta.url)) {
