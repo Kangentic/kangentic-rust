@@ -171,20 +171,19 @@ impl<'source> Translator<'source> {
             return;
         }
         match self.read_escape() {
-            Some(Escape::Class(characters, negated)) => {
+            Escape::Class(characters, negated) => {
                 self.written.push_str(if negated { "[^" } else { "[" });
                 self.written.push_str(&characters);
                 self.written.push(']');
             }
-            Some(Escape::Literal(character)) => self.literal(character),
-            None => {}
+            Escape::Literal(character) => self.literal(character),
         }
     }
 
     /// What the characters after a backslash stand for, inside a class or outside one.
-    fn read_escape(&mut self) -> Option<Escape> {
+    fn read_escape(&mut self) -> Escape {
         let class = |characters: &str, negated| Escape::Class(characters.to_owned(), negated);
-        let escape = match self.rest.next()? {
+        match self.rest.next().unwrap_or('\\') {
             's' => class(SPACES, false),
             'S' => class(SPACES, true),
             'w' => class(WORD, false),
@@ -208,16 +207,25 @@ impl<'source> Translator<'source> {
             'f' => Escape::Literal('\u{C}'),
             'b' => Escape::Literal('\u{8}'),
             '0' => Escape::Literal('\0'),
-            'x' => Escape::Literal(self.code(2)?),
-            'u' => Escape::Literal(self.code(4)?),
+            'x' => Escape::Literal(self.code(2).unwrap_or('x')),
+            'u' => Escape::Literal(self.code(4).unwrap_or('u')),
             other => Escape::Literal(other),
-        };
-        Some(escape)
+        }
     }
 
+    /// The character with this code. Without all its digits the letter before them stands for itself, and so do they.
     fn code(&mut self, digits: usize) -> Option<char> {
-        let code: String = self.rest.by_ref().take(digits).collect();
-        char::from_u32(u32::from_str_radix(&code, 16).ok()?)
+        let code: Option<String> = self
+            .rest
+            .clone()
+            .take(digits)
+            .map(|digit| digit.is_ascii_hexdigit().then_some(digit))
+            .collect();
+        let code = code.filter(|code| code.len() == digits)?;
+        self.rest.nth(digits - 1);
+        // Half of a pair is in no text of ours.
+        let code = u32::from_str_radix(&code, 16).ok()?;
+        Some(char::from_u32(code).unwrap_or(char::REPLACEMENT_CHARACTER))
     }
 
     fn class(&mut self) {
@@ -236,16 +244,15 @@ impl<'source> Translator<'source> {
             let start = match character {
                 ']' => break,
                 '\\' => match self.read_escape() {
-                    Some(Escape::Class(characters, false)) => {
+                    Escape::Class(characters, false) => {
                         self.written.push_str(&characters);
                         continue;
                     }
-                    Some(Escape::Class(characters, true)) => {
+                    Escape::Class(characters, true) => {
                         self.written.push_str(&format!("[^{characters}]"));
                         continue;
                     }
-                    Some(Escape::Literal(character)) => character,
-                    None => continue,
+                    Escape::Literal(character) => character,
                 },
                 other => other,
             };
@@ -259,24 +266,21 @@ impl<'source> Translator<'source> {
 
     /// The `z` of `a-z`, when a range follows the character just read.
     fn range_end(&mut self) -> Option<char> {
-        let mut ahead = self.rest.clone();
-        if ahead.next() != Some('-') {
-            return None;
-        }
-        match ahead.next() {
-            None | Some(']') => return None,
-            // A class ends no range, so the `-` stands for itself.
-            Some('\\') if ahead.next().is_some_and(|next| "sSwWdDp".contains(next)) => return None,
-            Some(_) => {}
-        }
-        self.rest.next();
-        match self.rest.next()? {
-            '\\' => match self.read_escape()? {
+        let before = self.rest.clone();
+        self.rest.next_if_eq(&'-')?;
+        let end = match self.rest.next() {
+            None | Some(']') => None,
+            Some('\\') => match self.read_escape() {
                 Escape::Literal(character) => Some(character),
+                // A class ends no range, so the `-` stands for itself.
                 Escape::Class(..) => None,
             },
-            other => Some(other),
+            other => other,
+        };
+        if end.is_none() {
+            self.rest = before;
         }
+        end
     }
 
     fn class_range(&mut self, start: char, end: char) {
@@ -332,5 +336,31 @@ fn other_case(character: char) -> char {
         character.to_ascii_uppercase()
     } else {
         character.to_ascii_lowercase()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use kangentic_port_fixtures::load;
+    use serde_json::json;
+
+    use super::*;
+
+    /// The texts are ASCII, where a byte is a UTF-16 unit.
+    #[test]
+    fn finds_what_a_pattern_finds_in_javascript() {
+        for case in load(env!("CARGO_MANIFEST_DIR"), "patterns") {
+            let flags: String = case.argument(1);
+            let regex = JsRegex::new(&case.argument::<String>(0), flags == "i").expect("a pattern");
+            let text: String = case.argument(2);
+            let places = (0..=text.len()).map(|start| {
+                let found = regex.find_at(&text, start);
+                found.map(|found| [found.start, found.end])
+            });
+            case.assert_returns(&json!({
+                "places": places.collect::<Vec<_>>(),
+                "groups": regex.groups(&text).unwrap_or_default(),
+            }));
+        }
     }
 }

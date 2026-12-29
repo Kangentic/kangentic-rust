@@ -203,6 +203,7 @@ const adjusted: [unknown, { width: number; height: number }, Step[]][] = [
   [{ codePoint: 0x200b, reason: { kind: 1 }, inComment: false, inString: false }, LARGE, [['stay'], ['type', 'inv'], ['leave']]],
   [alike(0x430, []), LARGE, [['pressMiddle', 1]]],
   [{ codePoint: 0xe9, reason: { kind: 2 }, inComment: true, inString: false }, LARGE, [['type', 'ascii'], ['accept']]],
+  [alike(0x430, ['ru', 'uk', 'zh-hant', 'de'], { inComment: true }), LARGE, [['type', 'allow'], ['type', 'disable'], ['type', 'Allow unicode'], ['type', 'x']]],
   // Large letters count as they were typed.
   [alike(0x430, [], { inComment: true }), LARGE, [['type', 'DISABLE OF'], ['type', 'DisableHighlightingofCharactersinC'], ['type', 'disablehighlightingofcharactersinc'], ['type', 'DisableHighlightingOfCharactersInC'], ['type', 'DisABLE Of'], ['leaveFar']]],
 ];
@@ -244,6 +245,7 @@ const steps: Step[][] = [
   [['type', '::4'], ['moved'], ['hide'], ['moved']],
   [['type', ''], ['type', '\u{1F600}:2'], ['type', '*'], ['type', '\u4E00:2'], ['type', ''], ['moved'], ['leave']],
   [['type', ''], ['stay'], ['type', '\u2026'], ['type', ''], ['ask', ':'], ['leave'], ['ask', ':'], ['accept']],
+  [['type', ''], ['press', 9], ['type', 'zz'], ['focus', 'Next'], ['accept'], ['press', 0], ['hide'], ['hide'], ['accept']],
 ];
 
 export default {

@@ -50,9 +50,6 @@ impl Needle {
                         unit += character.len_utf16();
                         byte += character.len_utf8();
                     }
-                    if unit < from {
-                        return None;
-                    }
                     let found = pattern.find_at(&text, byte)?;
                     let mut unit_at = |to: usize| {
                         unit += text[byte..to].encode_utf16().count();
@@ -91,10 +88,7 @@ impl Iterator for Matches<'_> {
             let found = (self.finder)(self.from)?;
             self.from = found.end;
             if self.last.as_ref() == Some(&found) {
-                if !found.is_empty() {
-                    return None;
-                }
-                // An empty match is found again, until the search starts after the next character.
+                // Only an empty match is found again, until the search starts after the next character.
                 let is_pair = self
                     .text
                     .get(self.from)
@@ -326,4 +320,128 @@ fn is_whole(line: &[u16], span: &Span<usize>) -> bool {
     let inside = &line[span.clone()];
     let before = span.start.checked_sub(1).and_then(|index| line.get(index));
     ends(before, inside.first()) && ends(line.get(span.end), inside.last())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+
+    use proptest::prelude::*;
+
+    use super::*;
+
+    /// One of the page, as far as these tests need it.
+    struct Compiled(regex::Regex);
+
+    impl Pattern for Compiled {
+        fn finder<'text>(&'text self, text: &'text [u16]) -> Finder<'text> {
+            let text = String::from_utf16_lossy(text);
+            let units = |byte: usize| text[..byte].encode_utf16().count();
+            let mut found = Vec::new();
+            for from in (0..=text.len()).filter(|byte| text.is_char_boundary(*byte)) {
+                let span = self.0.find_at(&text, from);
+                found.push((
+                    units(from),
+                    span.map(|span| units(span.start())..units(span.end())),
+                ));
+            }
+            Box::new(move |from| found.iter().find(|(own, _)| *own >= from)?.1.clone())
+        }
+    }
+
+    /// What is looked for, and whether it is a pattern. A text is looked for in its case or in any.
+    #[derive(Clone, Debug)]
+    enum Sought {
+        Text(String, bool),
+        Pattern(&'static str),
+    }
+
+    impl Sought {
+        fn needle(&self) -> Needle {
+            match self {
+                Self::Text(text, matches_case) => {
+                    Search::new(text, *matches_case, false).unwrap().needle
+                }
+                Self::Pattern(source) => {
+                    Needle::Pattern(Rc::new(Compiled(regex::Regex::new(source).unwrap())))
+                }
+            }
+        }
+    }
+
+    fn any_sought() -> impl Strategy<Value = Sought> {
+        // Most of them match nothing at all somewhere.
+        let sources = vec![
+            "", "a*", "^", "$", "\\b", "b|", "[^a]*", "a?B?", "(?s).", "\n*", "ab", "\\s+",
+        ];
+        prop_oneof![
+            ("[aAbB ßſé😀\n]{1,3}", any::<bool>())
+                .prop_map(|(text, matches_case)| Sought::Text(text, matches_case)),
+            prop::sample::select(sources).prop_map(Sought::Pattern),
+        ]
+    }
+
+    fn any_text() -> impl Strategy<Value = String> {
+        prop_oneof![4 => "[aAbB .ßſé😀\n]{0,40}", 1 => any::<String>()]
+    }
+
+    proptest! {
+        /// Nothing looks for a search that stands still, so it must never do.
+        #[test]
+        fn a_search_ends_after_two_looks_for_each_unit(
+            sought in any_sought(),
+            text in any_text(),
+            whole_words in any::<bool>(),
+            from in any::<prop::sample::Index>(),
+        ) {
+            let units: Vec<u16> = text.encode_utf16().collect();
+            let looks = Cell::new(0);
+            let needle = sought.needle();
+            let mut finder = needle.finder(&units);
+            let most = 2 * units.len() + 2;
+            let matches = Matches {
+                text: &units,
+                finder: Box::new(|from| {
+                    looks.set(looks.get() + 1);
+                    assert!(looks.get() <= most, "more than {most} looks");
+                    finder(from)
+                }),
+                whole_words,
+                from: from.index(units.len() + 1),
+                last: None,
+            };
+            let found: Vec<_> = matches.collect();
+            for pair in found.windows(2) {
+                prop_assert!(pair[0].end <= pair[1].start && pair[0] != pair[1], "{pair:?}");
+            }
+            prop_assert!(found.iter().all(|span| span.start <= span.end && span.end <= units.len()));
+        }
+
+        #[test]
+        fn what_is_found_is_in_the_text_and_found_again(
+            sought in any_sought(),
+            text in any_text(),
+            whole_words in any::<bool>(),
+            goes_over_lines in any::<bool>(),
+            line in any::<prop::sample::Index>(),
+            column in any::<prop::sample::Index>(),
+        ) {
+            let search = Search { needle: sought.needle(), whole_words, goes_over_lines };
+            let text = Text::new(&text);
+            let line = line.index(text.count()) + 1;
+            let from = Position::new(line, column.index(text.last_column(line)) + 1);
+            let all = search.all(&text, usize::MAX);
+            prop_assert!(all.len() <= text.length() + text.count());
+            for Range { start, end } in &all {
+                prop_assert!(start <= end && *end <= text.end());
+            }
+            // Within a line a search may see other ends of words and lines than from its start.
+            for found in [search.next(&text, from), search.previous(&text, from)].into_iter().flatten() {
+                prop_assert!(found.start <= found.end && found.end <= text.end());
+            }
+            if let Some(first) = all.first() {
+                prop_assert_eq!(search.next(&text, Position::new(1, 1)), Some(*first));
+            }
+        }
+    }
 }

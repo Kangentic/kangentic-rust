@@ -46,7 +46,7 @@ struct Seen {
 pub struct PixelMatch {
     linear: Vec<f64>,
     cube_roots: Vec<f64>,
-    /// By a hash of the color. The number is the color and one, so that 0 is no color.
+    /// By a hash of the color. The number is the color.
     seen: Vec<(u32, Seen)>,
 }
 
@@ -139,11 +139,12 @@ impl PixelMatch {
         let color = u32::from_be_bytes([0, red, green, blue]);
         let slot = (color.wrapping_mul(SPREAD) >> (32 - CACHE_BITS)) as usize;
         let (kept, seen) = self.seen[slot];
-        if kept == color + 1 {
+        // An empty slot is black, and what it holds is how black is seen.
+        if kept == color {
             return seen;
         }
         let seen = self.see([red, green, blue].map(|value| self.linear[usize::from(value)]));
-        self.seen[slot] = (color + 1, seen);
+        self.seen[slot] = (color, seen);
         seen
     }
 

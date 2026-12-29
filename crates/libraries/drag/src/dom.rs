@@ -14,6 +14,7 @@ use web_sys::{
 use kangentic_page::page_timers;
 
 use super::geometry::{Point, Rect};
+use super::reading::{at_rest, is_outside, moved_by, scrolls};
 use super::scrolling::Scroller;
 
 #[wasm_bindgen]
@@ -77,19 +78,19 @@ fn value(style: &CssStyleDeclaration, name: &str) -> String {
     style.get_property_value(name).unwrap_or_default()
 }
 
-pub(crate) fn style_of(element: &Element) -> Option<CssStyleDeclaration> {
-    element.dyn_ref::<HtmlElement>().map(HtmlElement::style)
+/// The element's own style. A drawing (`<svg>`) has one too, which the unchecked type does not say.
+pub(crate) fn style_of(element: &Element) -> CssStyleDeclaration {
+    element.unchecked_ref::<HtmlElement>().style()
 }
 
 /// Writes one inline style, or takes it away.
 pub(crate) fn set_style(element: &Element, name: &str, text: Option<&str>) {
-    if let Some(style) = style_of(element) {
-        // Fails only for a style sheet that is read-only, which an element's own is not.
-        let _ = match text {
-            Some(text) => style.set_property(name, text),
-            None => style.remove_property(name).map(|_| ()),
-        };
-    }
+    let style = style_of(element);
+    // Fails only for a style sheet that is read-only, which an element's own is not.
+    let _ = match text {
+        Some(text) => style.set_property(name, text),
+        None => style.remove_property(name).map(|_| ()),
+    };
 }
 
 /// Where the element is drawn now.
@@ -103,96 +104,57 @@ pub(crate) fn drawn_rect(element: &Element) -> Rect {
     }
 }
 
-/// The element's transform as move and scale: `(x, y, scaleX, scaleY)`. `None` without one.
-fn transform_of(style: &CssStyleDeclaration) -> Option<(f64, f64, f64, f64)> {
-    let transform = value(style, "transform");
-    let numbers = |text: &str| -> Vec<f64> {
-        text.trim_end_matches(')')
-            .split(", ")
-            .map(|part| part.parse().unwrap_or_default())
-            .collect()
-    };
-    if let Some(rest) = transform.strip_prefix("matrix3d(") {
-        let part = numbers(rest);
-        Some((
-            *part.get(12)?,
-            *part.get(13)?,
-            *part.first()?,
-            *part.get(5)?,
-        ))
-    } else {
-        let part = numbers(transform.strip_prefix("matrix(")?);
-        Some((*part.get(4)?, *part.get(5)?, *part.first()?, *part.get(3)?))
-    }
-}
-
 /// How far the element's own transform moves it.
 pub(crate) fn drawn_offset(element: &Element) -> Point {
-    let moved = computed(element).and_then(|style| transform_of(&style));
-    moved.map_or(Point::default(), |(x, y, ..)| Point::new(x, y))
+    let moved = computed(element).and_then(|style| moved_by(&value(&style, "transform")));
+    moved.map_or(Point::default(), |moved| Point::new(moved.x, moved.y))
 }
 
 /// Where the element would be without its own transform.
 pub(crate) fn resting_rect(element: &Element) -> Rect {
     let rect = drawn_rect(element);
-    let Some(style) = computed(element) else {
-        return rect;
-    };
-    let Some((x, y, scale_x, scale_y)) = transform_of(&style) else {
-        return rect;
-    };
-    if (scale_x, scale_y) == (1.0, 1.0) {
-        return rect.moved(Point::new(-x, -y));
-    }
-    let origin = value(&style, "transform-origin");
-    let mut origin = origin.split(' ').map(|part| {
-        part.trim_end_matches("px")
-            .parse::<f64>()
-            .unwrap_or_default()
+    let resting = computed(element).and_then(|style| {
+        let moved = moved_by(&value(&style, "transform"))?;
+        Some(at_rest(rect, moved, || value(&style, "transform-origin")))
     });
-    let (origin_x, origin_y) = (
-        origin.next().unwrap_or_default(),
-        origin.next().unwrap_or_default(),
-    );
-    let unscaled = |size: f64, scale: f64| if scale == 0.0 { size } else { size / scale };
-    Rect {
-        left: rect.left - x - (1.0 - scale_x) * origin_x,
-        top: rect.top - y - (1.0 - scale_y) * origin_y,
-        width: unscaled(rect.width, scale_x),
-        height: unscaled(rect.height, scale_y),
-    }
+    resting.unwrap_or(rect)
+}
+
+/// What scrolls when the page itself does.
+fn page() -> Option<Element> {
+    document().and_then(|document| document.scrolling_element())
 }
 
 fn is_page(element: &Element) -> bool {
-    document()
-        .and_then(|document| document.scrolling_element())
-        .as_ref()
-        == Some(element)
+    page().as_ref() == Some(element)
 }
 
-/// Every element the given one scrolls with, innermost first, the page itself last. Stops at a fixed one.
+/// Every element the given one scrolls with, innermost first, the page itself last. Stops at a fixed one, and at a drawing.
 pub(crate) fn scrollers_of(element: &Element) -> Vec<Element> {
-    let page = document().and_then(|document| document.scrolling_element());
     let mut found = Vec::new();
-    let mut current = Some(element.clone());
-    while let Some(node) = current {
-        if node.dyn_ref::<HtmlElement>().is_none() {
+    let mut outermost = None;
+    let is_plain = |node: &Element| node.dyn_ref::<HtmlElement>().is_some();
+    let mut next = Some(element.clone()).filter(is_plain);
+    while let Some(node) = next {
+        let style = computed(&node);
+        let written = |name: &str| {
+            style
+                .as_ref()
+                .map_or_else(String::new, |style| value(style, name))
+        };
+        let is_scroller = || scrolls(&written("overflow-x")) || scrolls(&written("overflow-y"));
+        if node != *element && is_scroller() {
+            found.push(node.clone());
+        }
+        if written("position") == "fixed" {
             return found;
         }
-        if let Some(style) = computed(&node) {
-            let scrolls = |name: &str| {
-                let overflow = value(&style, name);
-                overflow.contains("auto") || overflow.contains("scroll")
-            };
-            if node != *element && (scrolls("overflow-x") || scrolls("overflow-y")) {
-                found.push(node.clone());
-            }
-            if value(&style, "position") == "fixed" {
-                return found;
-            }
-        }
-        current = node.parent_element();
+        next = node.parent_element().filter(is_plain);
+        outermost = Some(node);
     }
+    // An element that left the page scrolls with nothing.
+    let page = document().filter(|document| document.document_element() == outermost);
+    let page = page.and_then(|document| document.scrolling_element());
     found.extend(page.filter(|page| !found.contains(page)));
     found
 }
@@ -221,6 +183,20 @@ pub(crate) fn window_rect() -> Rect {
                 .and_then(|window| window.inner_height().ok()),
         ),
     }
+}
+
+/// Where the scrollers are. The page itself is seen through the window. A modifier is told at each move, so the page is
+/// looked up once for all of them.
+pub(crate) fn seen_rects(scrollers: &[Element], window: Rect) -> Vec<Rect> {
+    let page = page();
+    let seen = |scroller: &Element| {
+        if page.as_ref() == Some(scroller) {
+            window
+        } else {
+            drawn_rect(scroller)
+        }
+    };
+    scrollers.iter().map(seen).collect()
 }
 
 pub(crate) fn scroller(element: &Element) -> Scroller {
@@ -263,12 +239,7 @@ pub(crate) fn glide_to(scroller: &Element, offset: Point) {
 
 /// Brings an element that is wholly outside the window back to its middle.
 pub(crate) fn show_if_outside(element: &Element, rect: Rect) {
-    let window = window_rect();
-    let outside = rect.bottom() <= 0.0
-        || rect.right() <= 0.0
-        || rect.top >= window.height
-        || rect.left >= window.width;
-    if outside && !scrollers_of(element).is_empty() {
+    if is_outside(rect, window_rect()) && !scrollers_of(element).is_empty() {
         let options = ScrollIntoViewOptions::new();
         options.set_block(ScrollLogicalPosition::Center);
         options.set_inline(ScrollLogicalPosition::Center);
@@ -283,15 +254,13 @@ pub(crate) fn has_focus(element: &Element) -> bool {
         == Some(element)
 }
 
-/// Gives the keyboard to the element, or to the first one in it that takes it. False when none does.
-pub(crate) fn focus_first(element: &Element) -> bool {
-    let target = if element.matches(FOCUSABLE).unwrap_or(false) {
-        Some(element.clone())
-    } else {
-        element.query_selector(FOCUSABLE).ok().flatten()
-    };
-    let target = target.and_then(|target| target.dyn_into::<HtmlElement>().ok());
-    target.is_some_and(|target| target.focus().is_ok())
+/// Gives the keyboard to the element, or to the first one in it that takes it.
+pub(crate) fn focus_first(element: &Element) {
+    let inner = || element.query_selector(FOCUSABLE).ok().flatten();
+    let itself = element.matches(FOCUSABLE).unwrap_or(false);
+    let target = itself.then(|| element.clone()).or_else(inner);
+    // An element that is gone takes no keyboard.
+    target.map(|target| target.unchecked_ref::<HtmlElement>().focus());
 }
 
 /// What has the keyboard, when that is the element or something in it.
@@ -574,26 +543,18 @@ impl SizeWatch {
         let known = (places.clone(), changes.clone());
         let resizes = Resizes::new(move |element| {
             let (places, changes) = &known;
-            let Some(place) = place_in(places, &element) else {
-                return;
-            };
-            let reported = match changes.borrow_mut().get_mut(place) {
-                Some(reported) => {
-                    *reported += 1;
-                    *reported
-                }
-                None => return,
-            };
-            if reported == 1 {
-                return;
-            }
+            let place = place_in(places, &element);
+            let known = place.map(|place| (place, count(&mut changes.borrow_mut(), place)));
             let (call, changes) = (call.clone(), changes.clone());
-            after(25, move || {
-                let is_last = changes.borrow().get(place) == Some(&reported);
-                if is_last {
-                    call(&element);
-                }
-            });
+            // The first report is no change.
+            if let Some((place, reported)) = known.filter(|(_, reported)| *reported > 1) {
+                after(25, move || {
+                    let is_last = changes.borrow().get(place) == Some(&reported);
+                    if is_last {
+                        call(&element);
+                    }
+                });
+            }
         })?;
         Some(Self {
             resizes,
@@ -612,6 +573,14 @@ impl SizeWatch {
         changes.push(0);
         self.resizes.watch(element);
     }
+}
+
+/// Counts one more report of the element at this place. 0 when nobody watches it any more.
+fn count(changes: &mut [usize], place: usize) -> usize {
+    changes.get_mut(place).map_or(0, |reported| {
+        *reported += 1;
+        *reported
+    })
 }
 
 fn place_in(places: &js_sys::Map, element: &Element) -> Option<usize> {

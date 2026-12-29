@@ -3,40 +3,40 @@ use kangentic_markdown::markdown_document_pipeline::{
     Element, Node, PipelineError, document_nodes,
 };
 
-use crate::cases;
+use crate::every_case;
 
 #[test]
 fn the_tables_are_the_ones_of_the_libraries() {
-    for case in cases("markdown-tables") {
+    every_case("markdown-tables", |case| {
         let table: String = case.argument(0);
         case.assert_returns(&match table.as_str() {
             "html" => include_str!("../../src/markdown_document_pipeline/html-properties.txt"),
             "svg" => include_str!("../../src/markdown_document_pipeline/svg-properties.txt"),
             _ => include_str!("../../src/markdown_document_pipeline/slug-dropped.txt"),
         });
-    }
+    });
 }
 
 #[test]
 fn alert_kinds() {
-    for case in cases("markdown-alert-kinds") {
+    every_case("markdown-alert-kinds", |case| {
         let name: String = case.argument(0);
         case.assert_returns(&MarkdownAlertKind::from_name(&name).is_some());
-    }
+    });
 }
 
 #[test]
 fn document_nodes_as_written() {
-    for case in cases("markdown-document-nodes") {
+    every_case("markdown-document-nodes", |case| {
         case.assert_result(&document_nodes(&case.argument::<Vec<Node>>(0)));
-    }
+    });
 }
 
 #[test]
 fn document_nodes_at_random() {
-    for case in cases("markdown-document-nodes-random") {
+    every_case("markdown-document-nodes-random", |case| {
         case.assert_result(&document_nodes(&case.argument::<Vec<Node>>(0)));
-    }
+    });
 }
 
 fn nested(depth: usize) -> Node {

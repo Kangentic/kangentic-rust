@@ -57,16 +57,9 @@ impl Coloring {
         self.lines.len()
     }
 
-    #[must_use]
-    pub fn is_done(&self) -> bool {
-        self.brackets.is_some()
-    }
-
     /// Colors one more line, or finds the brackets once every line has its colors. Returns whether there is more to do.
+    /// Nobody asks again after that.
     pub fn go_on(&mut self, text: &Text) -> bool {
-        if self.brackets.is_some() {
-            return false;
-        }
         if self.lines.len() < text.count() && !text.is_huge() {
             let line = String::from_utf16_lossy(text.line(self.lines.len() + 1));
             let (tokens, state) = tokenize_line(self.known, self.language, &line, &self.state);

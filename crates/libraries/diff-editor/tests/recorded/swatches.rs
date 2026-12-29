@@ -16,3 +16,12 @@ fn finds_the_colors_of_a_text() {
         case.assert_returns(&found);
     }
 }
+
+/// `LARGE_FILE_LINE_COUNT_THRESHOLD` of monaco: such a text is too large for squares.
+#[test]
+fn finds_no_colors_in_a_text_with_too_many_lines() {
+    for (lines, found) in [(300_000, 500), (300_001, 0)] {
+        let text = Text::new(&"#fff\n".repeat(lines - 1));
+        assert_eq!(swatches(&text, "plaintext").len(), found);
+    }
+}

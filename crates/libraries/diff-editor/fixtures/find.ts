@@ -231,6 +231,8 @@ const past: Step[] = [
   ['find'], ['type', 'a'], ['next'], ['next'], ['previous'], ['previous'], ['previous'], ['words'], ['next'], ['move', 2, 3], ['next'], ['previous'], ['words'], ['pattern'], ['type', 'b*'], ['next'], ['next'], ['previous'], ['previous'],
   ['type', '^'], ['next'], ['next'], ['previous'], ['type', 'a\\n'], ['next'], ['next'], ['previous'], ['previous'], ['previous'], ['select', 2, 1, 6900, 3], ['scope'], ['type', 'a'], ['next'], ['previous'], ['previous'], ['next'], ['next'],
 ];
+/** One of more than one line, with none before the cursor, and none at all. */
+const pastOverLines: Step[] = [['find'], ['pattern'], ['type', 'a\\n'], ['move', 1, 1], ['previous'], ['type', 'q\\n'], ['previous'], ['next']];
 /** The same in a selection, before its start and behind its end. */
 const pastInScope: Step[] = [['select', 2, 1, 20990, 3], ['scope'], ['type', 'a'], ['next'], ['move', 20995, 1], ['next'], ['move', 1, 1], ['previous'], ['move', 20990, 1], ['next'], ['next'], ['move', 2, 1], ['previous']];
 
@@ -283,6 +285,6 @@ export default {
   'finds-of-several': { call: findIn, inputs: [...withSeveral, [Array.from({ length: 21000 }, (_, index) => (index % 3 === 0 ? 'ab a' : 'a')).join('\n'), 400, pastInScopes, true] as const] },
   'finds': {
     call: findIn,
-    inputs: [...random, [CODE, 400, swaps] as const, [manyLines(3000), 400, many] as const, [manyLines(1400), 900, many.slice(0, 9)] as const, [Array.from({ length: 21000 }, (_, index) => (index % 3 === 0 ? 'ab a' : 'a')).join('\n'), 400, past] as const, [Array.from({ length: 21000 }, (_, index) => (index % 3 === 0 ? 'ab a' : 'a')).join('\n'), 400, [['find'], ...pastInScope]] as const],
+    inputs: [...random, [CODE, 400, swaps] as const, [manyLines(3000), 400, many] as const, [manyLines(1400), 900, many.slice(0, 9)] as const, [Array.from({ length: 21000 }, (_, index) => (index % 3 === 0 ? 'ab a' : 'a')).join('\n'), 400, past] as const, [Array.from({ length: 21000 }, (_, index) => (index % 3 === 0 ? 'ab a' : 'a')).join('\n'), 400, [['find'], ...pastInScope]] as const, [Array.from({ length: 21000 }, () => 'a').join('\n'), 400, pastOverLines] as const],
   },
 };

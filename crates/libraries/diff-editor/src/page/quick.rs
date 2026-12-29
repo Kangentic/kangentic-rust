@@ -14,7 +14,6 @@ use super::app::SavedSide;
 use super::aria::{Urgency, tell};
 use super::diff::{Side, State, act, at, wheel_of};
 use super::find::key_of;
-use super::font::Platform;
 use super::listen::{Listener, Order};
 use super::mouse::{stop, target_of};
 use super::node::Node;
@@ -22,10 +21,11 @@ use super::timer::Timer;
 use super::{Error, document};
 use crate::ranges::{Position, Range};
 use crate::view::cursor::Selection;
+use crate::view::font::Platform;
 use crate::view::keys::{Command, Place, QuickKey, command_of};
 use crate::view::overlays::{Decoration, Look, RulerColor};
 use crate::view::pane::Owner;
-use crate::view::quick::{BELOW_ROWS, Closing, Frame, QuickBox, Task, Topic};
+use crate::view::quick::{Closing, Frame, QuickBox, Task, Topic};
 use crate::view::scroll::{Reveal, Room};
 use crate::view::unusual::{Character, SETTINGS};
 use crate::view::wrap::Side as BreakSide;
@@ -49,6 +49,8 @@ struct QuickView {
     /// What the buttons and the rows were last made of.
     drawn_buttons: String,
     drawn_rows: String,
+    /// What was typed and gone to when the field last heard of a row.
+    followed: Option<(String, Option<usize>)>,
     _listeners: Vec<Listener>,
 }
 
@@ -63,6 +65,9 @@ pub(super) struct Quick {
     came_from: Option<HtmlElement>,
     leaving: Option<Timer>,
 }
+
+/// What is heard in the box comes from an element of it, and is not heard any more once it is gone.
+const NO_BOX: Error = Error::Missing("box over a text");
 
 fn part<T: JsCast>(root: &HtmlElement, selector: &str) -> Result<T, Error> {
     let found = root.query_selector(selector)?;
@@ -130,12 +135,7 @@ impl QuickView {
     ) -> Result<(), Error> {
         self.place(frame);
         // The highest it can be has the free room below the rows in it.
-        quick.set_room(
-            quick
-                .rows_height()
-                .min(frame.list_height - BELOW_ROWS)
-                .max(0),
-        );
+        quick.set_room(quick.rows_height().min(frame.list_height).max(0));
         if self.field.value() != quick.value() {
             self.field.set_value(quick.value());
         }
@@ -143,10 +143,6 @@ impl QuickView {
         self.field
             .class_list()
             .toggle_with_force("empty", is_empty)?;
-        let row = quick.named();
-        self.tell_row(row)?;
-        let id = row.map(|row| format!("list_id_{row}"));
-        set(&self.list, "aria-activedescendant", id.as_deref())?;
         for element in [&**self.field, &*self.list] {
             element.set_attribute("aria-label", quick.label())?;
         }
@@ -157,7 +153,7 @@ impl QuickView {
         self.draw_rows(quick, platform)?;
         let buttons = quick.buttons_markup();
         if quick.topic() != Topic::Choice && self.drawn_buttons != buttons {
-            self.buttons.set_inner_html(&buttons);
+            self.draw_buttons(&buttons)?;
             self.drawn_buttons = buttons;
         }
         let count = quick.count_text();
@@ -169,6 +165,26 @@ impl QuickView {
             let units = |place: usize| u32::try_from(place).unwrap_or(u32::MAX);
             self.field.set_selection_range(units(start), units(end))?;
         }
+        self.follow_row(quick)?;
+        Ok(())
+    }
+
+    fn has_field_focus(&self) -> bool {
+        let active = document().ok().and_then(|page| page.active_element());
+        active.is_some_and(|active| self.field.is_same_node(Some(&active)))
+    }
+
+    /// Tells the field which row is gone to when the list has another one: what is typed or gone to
+    /// changed, and the field has the focus. A key that changes neither leaves the field untold.
+    fn follow_row(&mut self, quick: &QuickBox) -> Result<(), Error> {
+        let now = (quick.value().to_owned(), quick.named());
+        if self.followed.as_ref() == Some(&now) {
+            return Ok(());
+        }
+        if self.has_field_focus() {
+            self.tell_row(now.1)?;
+        }
+        self.followed = Some(now);
         Ok(())
     }
 
@@ -181,6 +197,30 @@ impl QuickView {
         let style = self.rows.style();
         style.set_property("height", &format!("{}px", quick.rows_height()))?;
         style.set_property("top", &format!("-{}px", quick.top()))?;
+        // The list names a row only while that row is drawn.
+        let drawn = match quick.named() {
+            Some(row) => {
+                let selector = format!("[data-index=\"{row}\"]");
+                self.rows.query_selector(&selector)?.map(|_| row)
+            }
+            None => None,
+        };
+        let id = drawn.map(|row| format!("list_id_{row}"));
+        set(&self.list, "aria-activedescendant", id.as_deref())
+    }
+
+    /// Changes a button that is there in place, so that it keeps the focus.
+    fn draw_buttons(&self, markup: &str) -> Result<(), Error> {
+        let fresh = document()?.create_element("div")?;
+        fresh.set_inner_html(markup);
+        let old = self.buttons.query_selector(TOGGLE)?;
+        let (Some(old), Some(new)) = (old, fresh.query_selector(TOGGLE)?) else {
+            self.buttons.set_inner_html(markup);
+            return Ok(());
+        };
+        for name in ["aria-checked", "class", "style"] {
+            set(&old, name, new.get_attribute(name).as_deref())?;
+        }
         Ok(())
     }
 }
@@ -252,9 +292,9 @@ impl State {
             Task::GoBack(number) => {
                 let kept = &self.quick[at(side)].kept;
                 let saved = kept.iter().find(|(own, _)| *own == number);
-                if let Some(saved) = saved.map(|(_, saved)| saved.clone()) {
-                    self.restore_side(side, &saved)?;
-                }
+                // What was kept last is what it goes back to, so it is still there.
+                let saved = saved.map(|(_, saved)| saved.clone());
+                saved.map_or(Ok(()), |saved| self.restore_side(side, &saved))?;
             }
             Task::Show(place) => self.show_place(side, place),
             Task::Mark(topic, place) => {
@@ -366,6 +406,7 @@ impl State {
             title: quick.title(),
             drawn_buttons: String::new(),
             drawn_rows: quick.rows_markup(system),
+            followed: None,
             _listeners: self.quick_listeners(side, own)?,
             holder,
             root,
@@ -376,10 +417,10 @@ impl State {
         let itself = || Weak::clone(&self.itself);
         let (typed, keyed, entered, left) = (itself(), itself(), itself(), itself());
         let mut listeners = vec![
-            Listener::new(root, "input", Order::Usual, move |_: &web_sys::Event| {
+            Listener::on(root, "input", Order::Usual, move |_: &web_sys::Event| {
                 act(&typed, move |state| state.see_quick_typed(side));
-            })?,
-            Listener::new(
+            }),
+            Listener::on(
                 root,
                 "keydown",
                 Order::Usual,
@@ -387,20 +428,20 @@ impl State {
                     let event = event.clone();
                     act(&keyed, move |state| state.quick_key_down(side, &event));
                 },
-            )?,
-            Listener::new(root, "focusin", Order::Usual, move |event: &FocusEvent| {
+            ),
+            Listener::on(root, "focusin", Order::Usual, move |event: &FocusEvent| {
                 let target = target_of(event);
                 act(&entered, move |state| {
                     state.enter_quick(side, target.as_ref())
                 });
-            })?,
-            Listener::new(root, "focusout", Order::Usual, move |_: &FocusEvent| {
+            }),
+            Listener::on(root, "focusout", Order::Usual, move |_: &FocusEvent| {
                 act(&left, move |state| state.leave_quick(side));
-            })?,
+            }),
         ];
         for name in ["click", "auxclick", "contextmenu"] {
             let pressed = itself();
-            listeners.push(Listener::new(
+            listeners.push(Listener::on(
                 root,
                 name,
                 Order::Usual,
@@ -408,10 +449,10 @@ impl State {
                     let event = event.clone();
                     act(&pressed, move |state| state.press_quick(side, name, &event));
                 },
-            )?);
+            ));
         }
         let turned = itself();
-        listeners.push(Listener::new(
+        listeners.push(Listener::on(
             root,
             "wheel",
             Order::Holding,
@@ -419,7 +460,7 @@ impl State {
                 let event = event.clone();
                 act(&turned, move |state| state.wheel_quick(side, &event));
             },
-        )?);
+        ));
         Ok(listeners)
     }
 
@@ -452,17 +493,14 @@ impl State {
 
     fn see_quick_typed(&mut self, side: Side) -> Result<(), Error> {
         let Quick { quick, view, .. } = &mut self.quick[at(side)];
-        let Some(view) = view else {
-            return Ok(());
-        };
+        let view = view.as_ref().ok_or(NO_BOX)?;
         quick.see_typed(&view.field.value(), self.sides[at(side)].pane.text());
         self.follow_quick(side)
     }
 
     fn quick_key_down(&mut self, side: Side, event: &KeyboardEvent) -> Result<(), Error> {
-        let (Some(view), Some(target)) = (&self.quick[at(side)].view, target_of(event)) else {
-            return Ok(());
-        };
+        let view = self.quick[at(side)].view.as_ref().ok_or(NO_BOX)?;
+        let target = target_of(event).ok_or(NO_BOX)?;
         let is_press = matches!(event.key().as_str(), "Enter" | " ");
         if is_press && target.closest(TOGGLE)?.is_some() {
             stop(event);
@@ -470,7 +508,8 @@ impl State {
         }
         let is_held = matches!(event.key().as_str(), "Control" | "Shift" | "Alt" | "Meta");
         let place = view.place_of(&target)?;
-        if place != Place::BoxList && !is_held {
+        // Only the field's own keys take the row from it.
+        if place != Place::BoxList && view.field.contains(Some(&target)) && !is_held {
             view.tell_row(None)?;
         }
         let Some(command) = command_of(key_of(event), self.platform.system(), place) else {
@@ -527,9 +566,7 @@ impl State {
     }
 
     fn press_quick(&mut self, side: Side, name: &str, event: &MouseEvent) -> Result<(), Error> {
-        let Some(target) = target_of(event) else {
-            return Ok(());
-        };
+        let target = target_of(event).ok_or(NO_BOX)?;
         if name == "click" && target.closest(TOGGLE)?.is_some() {
             stop(event);
             return self.switch_quick_start(side);
@@ -538,12 +575,14 @@ impl State {
         if is_middle && event.button() != 1 {
             return Ok(());
         }
+        // A right click on its button leaves the box open. On a row it goes on to the text, which takes the focus.
+        if name == "contextmenu" && target.closest(TOGGLE)?.is_some() {
+            stop(event);
+            return Ok(());
+        }
         let row = target.closest(ROW)?;
         let row = row.and_then(|row| row.get_attribute("data-index")?.parse().ok());
         if let Some(row) = row {
-            if name == "contextmenu" {
-                stop(event);
-            }
             let quick = &mut self.quick[at(side)].quick;
             quick.press(row, is_middle, self.sides[at(side)].pane.text());
             self.follow_quick(side)?;
@@ -567,9 +606,8 @@ impl State {
     /// Scrolls the list. Beside it the wheel scrolls the text.
     fn wheel_quick(&mut self, side: Side, event: &WheelEvent) -> Result<(), Error> {
         let Quick { quick, view, .. } = &mut self.quick[at(side)];
-        let (Some(view), Some(target)) = (view, target_of(event)) else {
-            return Ok(());
-        };
+        let view = view.as_mut().ok_or(NO_BOX)?;
+        let target = target_of(event).ok_or(NO_BOX)?;
         if !view.list.contains(Some(&target)) {
             return Ok(());
         }

@@ -27,7 +27,7 @@ import { CursorUndoRedoController } from '../../../../node_modules/monaco-editor
 const { Range, Selection } = monaco;
 type Numbers = [anchorLine: number, anchorColumn: number, line: number, column: number];
 /** `a` for Alt, `s` for Shift, `c` for Ctrl, `m` for the middle button. */
-interface Press { row: number; column: number; count: number; numbers: boolean; goesOn: boolean; held: string; across: number }
+interface Press { row: number; column: number; count: number; numbers: boolean; goesOn: boolean; held: string; across: number; injected?: boolean }
 type Stretch = 'Left' | 'Right' | 'Up' | 'Down' | 'PageUp' | 'PageDown';
 type Step = { key: Key; selects: boolean } | { select: Numbers[] } | { hide: [number, number][] } | { press: Press } | { stretch: Stretch } | { do: 'all' | 'nextLine' | 'letGo' | 'bracket' | 'lineEnds' | 'one' };
 
@@ -63,11 +63,11 @@ async function moveCursors(text: string, language: string, column: number | null
     } else if ('stretch' in step) {
       CoreNavigationCommands[`CursorColumnSelect${step.stretch}`].runCoreEditorCommand(view, { source: 'keyboard' });
     } else if ('press' in step) {
-      const { row, column: wanted, count, numbers, goesOn, held, across } = step.press;
+      const { row, column: wanted, count, numbers, goesOn, held, across, injected } = step.press;
       const lineNumber = Math.min(row, rows.getViewLineCount());
       const position = new monaco.Position(lineNumber, Math.min(wanted, rows.getViewLineMaxColumn(lineNumber)));
       const has = (letter: string) => held.includes(letter);
-      controller.dispatchMouse({ position, mouseColumn: across + 1, revealType: 0, startedOnLineNumbers: numbers, mouseDownCount: count, inSelectionMode: goesOn, altKey: has('a'), ctrlKey: has('c'), metaKey: false, shiftKey: has('s'), leftButton: !has('m'), middleButton: has('m'), onInjectedText: false });
+      controller.dispatchMouse({ position, mouseColumn: across + 1, revealType: 0, startedOnLineNumbers: numbers, mouseDownCount: count, inSelectionMode: goesOn, altKey: has('a'), ctrlKey: has('c'), metaKey: false, shiftKey: has('s'), leftButton: !has('m'), middleButton: has('m'), onInjectedText: injected === true });
     } else if ('hide' in step) {
       if (rows.setHiddenAreas(step.hide.map(([start, end]) => new Range(start, 1, end - 1, 1)))) view._cursor.onLineMappingChanged({ emitViewEvent() {}, emitOutgoingEvent() {} });
     } else if ('select' in step) {
@@ -175,6 +175,13 @@ const moved = Array.from({ length: 120 }, (_, index) => {
   return [text, kind === 1 ? 'typescript' : 'plaintext', [null, 20, 34][Math.floor(index / 3) % 3], steps] as const;
 });
 
+/** A press on a text that is not in the line, and a word that goes on by a single press. */
+const press = (column: number, count: number, more: Partial<Press>): Step => ({ press: { row: 4, column, count, numbers: false, goesOn: false, held: 'a', across: column, ...more } });
+const seldom: Step[] = [
+  press(9, 1, {}), press(9, 2, {}), press(22, 1, { goesOn: true }), press(3, 1, { goesOn: true }), press(9, 1, { held: '' }), press(22, 1, {}), press(22, 2, { injected: true }),
+  press(22, 2, { injected: true, held: '' }), press(22, 2, { injected: true, numbers: true }), press(9, 2, { held: '' }), press(22, 1, { goesOn: true }), press(9, 3, {}), press(12, 1, { goesOn: true }),
+];
+
 const NAMES = 'snake_case_name __two__ kebab-case-name --x-- camelCaseName HTMLElement aBC1Def v2Beta X\n\n  a_B-cD (theOther.oneHere) fooBAR\n_\n-aB';
 const COPIED = 'first line\r\n\r\n  third (line)\r\nfourth';
 const copied: Numbers[][] = [
@@ -192,7 +199,7 @@ const undone: Undo[][] = [
 ];
 
 export default {
-  'moved-cursors': { call: moveCursors, inputs: moved },
+  'moved-cursors': { call: moveCursors, inputs: [...moved, [CODE, 'typescript', null, seldom] as const] },
   'word-parts': { call: moveByParts, inputs: [[NAMES], [CODE]] as [string][] },
   'copied-by-several': { call: copySelections, inputs: [[COPIED, copied], [COPIED.replaceAll('\r', ''), copied]] as [string, Numbers[][]][] },
   'undone-cursors': { call: undoCursors, inputs: undone.map((steps) => [steps] as const) },

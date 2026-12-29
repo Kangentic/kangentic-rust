@@ -287,7 +287,7 @@ impl State {
     pub(super) fn listen_to_sticky(&mut self) -> Result<(), Error> {
         for side in BOTH {
             let root = self.side(side).sticky.root.element.clone();
-            self.listen(
+            self.hear(
                 &root,
                 "mousedown",
                 Order::Usual,
@@ -295,14 +295,14 @@ impl State {
                     state.side(side).sticky.is_pressed = true;
                     Ok(())
                 },
-            )?;
-            self.listen(
+            );
+            self.hear(
                 &root,
                 "click",
                 Order::Usual,
                 move |state, event: &MouseEvent| state.click_sticky(side, event),
-            )?;
-            self.listen(
+            );
+            self.hear(
                 &root,
                 "mousemove",
                 Order::Usual,
@@ -315,8 +315,8 @@ impl State {
                     state.wants_frame |= is_new;
                     Ok(())
                 },
-            )?;
-            self.listen(
+            );
+            self.hear(
                 &root,
                 "mouseleave",
                 Order::Usual,
@@ -324,21 +324,21 @@ impl State {
                     state.side(side).sticky.over = None;
                     Ok(())
                 },
-            )?;
+            );
             // Monaco opens a menu here, and then its text takes the focus back, which closes the menu in the same event.
-            self.listen(
+            self.hear(
                 &root,
                 "contextmenu",
                 Order::Usual,
                 move |state, _: &MouseEvent| state.focus(side),
-            )?;
-            self.listen(
+            );
+            self.hear(
                 &root,
                 "focusin",
                 Order::Usual,
                 move |state, _: &FocusEvent| state.focus_sticky(side),
-            )?;
-            self.listen(
+            );
+            self.hear(
                 &root,
                 "focusout",
                 Order::Usual,
@@ -353,16 +353,16 @@ impl State {
                     }
                     state.mark_for_focus(side)
                 },
-            )?;
-            self.listen(
+            );
+            self.hear(
                 &root,
                 "keydown",
                 Order::Usual,
                 move |state, event: &KeyboardEvent| state.key_in_sticky(side, event),
-            )?;
+            );
         }
         let page = window()?;
-        self.listen(
+        self.hear(
             &page,
             "keydown",
             Order::Usual,
@@ -373,14 +373,15 @@ impl State {
                 }
                 Ok(())
             },
-        )?;
-        self.listen(&page, "keyup", Order::Usual, |state, _: &KeyboardEvent| {
+        );
+        self.hear(&page, "keyup", Order::Usual, |state, _: &KeyboardEvent| {
             for side in BOTH {
                 let had_end = state.side(side).sticky.shows_end.take().is_some();
                 state.wants_frame |= had_end;
             }
             Ok(())
-        })
+        });
+        Ok(())
     }
 
     pub(super) fn turn_sticky(&mut self, side: Side, is_on: bool) -> Result<(), Error> {
@@ -425,13 +426,13 @@ impl State {
             return Ok(());
         };
         let sticky = &self.side(side).sticky;
-        let Some(index) = sticky.index_of(&target) else {
+        let index = sticky.index_of(&target);
+        let blocks = &sticky.shown.blocks;
+        let Some((index, (_, after))) = index.and_then(|index| Some((index, blocks.get(index)?)))
+        else {
             return Ok(());
         };
         if event.shift_key() {
-            let Some((_, after)) = sticky.shown.blocks.get(index) else {
-                return Ok(());
-            };
             let place = Position::new(*after, 1);
             return self.go_to(side, place, Reveal::CenterIfOutside);
         }

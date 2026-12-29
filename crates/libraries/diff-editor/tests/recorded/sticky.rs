@@ -38,6 +38,7 @@ fn keeps_the_lines_at_the_top_that_monaco_keeps() {
             dot: 0xB7,
             half_arrow: true,
             each_by_itself: false,
+            space_width: None,
         },
         is_linux: false,
     };

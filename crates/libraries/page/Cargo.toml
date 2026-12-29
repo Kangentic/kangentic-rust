@@ -19,3 +19,7 @@ dioxus.workspace = true
 js-sys.workspace = true
 wasm-bindgen.workspace = true
 web-sys.workspace = true
+
+[dev-dependencies]
+futures-util.workspace = true
+kangentic-page-counters.workspace = true

@@ -9,7 +9,7 @@ use std::rc::Rc;
 use web_sys::{Element, Event, HtmlCanvasElement, MouseEvent, PointerEvent, WheelEvent};
 
 use super::listener::Listener;
-use crate::controls::{Area, Pointer, PointerKind, Wheel};
+use crate::controls::{Area, Pointer, PointerKind, Wheel, is_mac_platform};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Input {
@@ -50,15 +50,14 @@ impl InputListener {
             }
         };
         let pressed = {
-            let (handle, on_page) = (Rc::clone(&handle), Rc::downgrade(&on_page));
+            let (handle, on_page) = (Rc::clone(&handle), Rc::clone(&on_page));
             let (canvas, released) = (canvas.clone(), released.clone());
             move |event: PointerEvent| {
                 let is_down = handle(Input::Down(pointer_of(&event), area_of(&canvas)));
-                let (Some(on_page), Some(document)) = (on_page.upgrade(), canvas.owner_document())
-                else {
-                    return;
-                };
-                if is_down && on_page.borrow().is_empty() {
+                if is_down
+                    && on_page.borrow().is_empty()
+                    && let Some(document) = canvas.owner_document()
+                {
                     let handle = Rc::clone(&handle);
                     let moved = move |event: PointerEvent| {
                         if event.cancelable() {
@@ -126,11 +125,7 @@ fn pointer_of(event: &PointerEvent) -> Pointer {
     let (x, y) = client_point(event).unwrap_or_default();
     Pointer {
         id: event.pointer_id(),
-        kind: match event.pointer_type().as_str() {
-            "mouse" => PointerKind::Mouse,
-            "touch" => PointerKind::Touch,
-            _ => PointerKind::Pen,
-        },
+        kind: PointerKind::named(&event.pointer_type()),
         buttons: event.buttons(),
         x,
         y,
@@ -152,5 +147,5 @@ fn area_of(canvas: &Element) -> Area {
 pub fn is_mac() -> bool {
     web_sys::window()
         .and_then(|window| window.navigator().platform().ok())
-        .is_some_and(|platform| platform.contains("Mac"))
+        .is_some_and(|platform| is_mac_platform(&platform))
 }

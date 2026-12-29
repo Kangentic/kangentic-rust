@@ -7,10 +7,13 @@ use kangentic_diff_editor::view::blocks::{between_brackets, between_quotes, brac
 use kangentic_diff_editor::view::coloring::Coloring;
 use kangentic_diff_editor::view::copied::{System, copy};
 use kangentic_diff_editor::view::cursor::{Cursor, Move, Page, Press, Selection, Shown};
-use kangentic_diff_editor::view::occurrences::{Matching, same_texts, same_words, word_at};
+use kangentic_diff_editor::view::occurrences::{
+    Matching, same_texts, same_words, word_at, word_to_mark,
+};
 use kangentic_diff_editor::view::pane::{Pane, PaneOptions};
 use kangentic_diff_editor::view::press::speed_outside;
 use kangentic_diff_editor::view::rows::Rows;
+use kangentic_diff_editor::view::search::MOST_MATCHES;
 use kangentic_diff_editor::view::text::Text;
 use kangentic_diff_editor::view::wrap::{Breaks, CharacterWidths, Injected};
 use kangentic_port_fixtures::load;
@@ -212,6 +215,33 @@ fn finds_the_word_at_a_place_and_its_like_as_monaco_does() {
     }
 }
 
+/// `LARGE_FILE_LINE_COUNT_THRESHOLD` of monaco, which looks for no words past it.
+#[test]
+fn finds_no_words_in_a_text_with_too_many_lines() {
+    for (lines, found) in [(300_000, MOST_MATCHES), (300_001, 0)] {
+        let text = Text::new(&"one\n".repeat(lines - 1));
+        assert_eq!(text.is_huge(), found == 0);
+        let word = Range::new(Position::new(1, 1), Position::new(1, 4));
+        assert_eq!(same_words(&text, word).len(), found);
+    }
+}
+
+#[test]
+fn finds_the_word_of_an_older_text_as_monaco_does() {
+    for case in load(FOLDER, "words-beyond") {
+        let text = Text::new(&case.argument::<String>(0));
+        let coloring = colored(&text, "plaintext", Theme::Dark);
+        let places: Vec<[usize; 2]> = case.argument(1);
+        let marked = places.iter().map(|[line, column]| {
+            let selection = Selection::at(Position::new(*line, *column));
+            let word = word_to_mark(&text, &coloring, selection);
+            let found = word.map_or_else(Vec::new, |word| same_words(&text, word));
+            found.into_iter().map(ends).collect::<Vec<_>>()
+        });
+        case.assert_returns(&marked.collect::<Vec<_>>());
+    }
+}
+
 /// The brackets a text frames for some cursors, as the recording has them.
 fn framed(pane: &mut Pane, selections: Vec<[usize; 4]>) -> Vec<Value> {
     let selection = |[anchor_line, anchor, line, column]: [usize; 4]| Selection {
@@ -282,7 +312,17 @@ fn finds_the_selected_text_elsewhere_as_monaco_does() {
 
 #[test]
 fn copies_what_monaco_copies() {
-    for case in load(FOLDER, "copied") {
+    copies_as_recorded("copied", System::Windows);
+}
+
+/// Its usual font comes after the one of the page.
+#[test]
+fn copies_what_monaco_copies_on_a_mac() {
+    copies_as_recorded("copied-on-a-mac", System::Mac);
+}
+
+fn copies_as_recorded(recording: &str, system: System) {
+    for case in load(FOLDER, recording) {
         let text = Text::new(&case.argument::<String>(0));
         let theme = if case.argument::<String>(2) == "vs" {
             Theme::Light
@@ -292,15 +332,17 @@ fn copies_what_monaco_copies() {
         let coloring = colored(&text, &case.argument::<String>(1), theme);
         let family: String = case.argument(3);
         let selections: Vec<[usize; 4]> = case.argument(4);
-        let answers = selections.into_iter().map(|[anchor_line, anchor, line, column]| {
-            let selection = Selection {
-                anchor: Position::new(anchor_line, anchor),
-                cursor: Position::new(line, column),
-            };
-            let on = |system| copy(&text, &coloring, &[selection], (&family, 12, 18), system);
-            let windows = on(System::Windows);
-            json!({ "windows": windows.text, "linux": on(System::Linux).text, "html": windows.html })
-        });
+        let answers = selections
+            .into_iter()
+            .map(|[anchor_line, anchor, line, column]| {
+                let selection = Selection {
+                    anchor: Position::new(anchor_line, anchor),
+                    cursor: Position::new(line, column),
+                };
+                let on = |system| copy(&text, &coloring, &[selection], (&family, 12, 18), system);
+                let (windows, linux) = (on(System::Windows).text, on(System::Linux).text);
+                json!({ "windows": windows, "linux": linux, "html": on(system).html })
+            });
         case.assert_returns(&answers.collect::<Vec<_>>());
     }
 }

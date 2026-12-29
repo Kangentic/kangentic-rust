@@ -2,14 +2,14 @@
 
 use std::rc::Weak;
 
-use web_sys::{Element, KeyboardEvent, MouseEvent};
+use web_sys::{KeyboardEvent, MouseEvent};
 
 use super::Error;
 use super::diff::{Side, State, act, at};
 use super::listen::{Listener, Order};
 use super::mouse::{stop, target_of};
 use super::node::Node;
-use crate::view::banner::{Banner, CLASS, CLOSE, HEIGHT, Many};
+use crate::view::banner::{Banner, CLASS, HEIGHT, Many};
 
 #[derive(Default)]
 pub(super) struct Bannering {
@@ -67,8 +67,9 @@ impl State {
         let outer = &self.sides[at(side)].outer;
         outer.element.prepend_with_node_1(&node.element)?;
         let itself = Weak::clone(&self.itself);
-        let mut listeners = vec![
-            Listener::new(
+        // The cross has a name for a screen reader and, as with Monaco, no hint.
+        let listeners = vec![
+            Listener::on(
                 &node.element,
                 "click",
                 Order::Usual,
@@ -84,8 +85,8 @@ impl State {
                         stop(event);
                     }
                 },
-            )?,
-            Listener::new(
+            ),
+            Listener::on(
                 &node.element,
                 "keydown",
                 Order::Usual,
@@ -95,12 +96,8 @@ impl State {
                         stop(event);
                     }
                 },
-            )?,
+            ),
         ];
-        let cross: Option<Element> = node.element.query_selector(".action-label")?;
-        if let Some(cross) = cross {
-            listeners.extend(self.listen_for_tip(side, &cross, false, |_| CLOSE.to_owned())?);
-        }
         self.bannering[at(side)].drawn = Some((many, node, listeners));
         Ok(true)
     }

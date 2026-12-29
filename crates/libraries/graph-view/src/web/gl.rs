@@ -1,7 +1,8 @@
 //! Drawing with WebGL2.
 //!
 //! Follows what `WebGLRenderer.js`, `WebGLProgram.js` and `WebGLState.js` of three.js do for a `ShaderMaterial`: the
-//! lines in front of its shaders, the blending, and the depth that is tested and never written.
+//! lines in front of its shaders and the blending. three.js also tests the depth. Nothing here writes one, so the test
+//! would let everything through, and it is left out.
 //! Copyright (c) 2010-2026 three.js authors. MIT License.
 
 use std::cell::RefCell;
@@ -61,7 +62,7 @@ struct Kept {
     fragment_shader: &'static str,
     numbers: Vec<Numbers>,
     vertices: usize,
-    /// `None` while the graphics card has nothing.
+    /// `None` when its shaders do not fit together.
     built: Option<Built>,
 }
 
@@ -104,22 +105,15 @@ impl GlSurface {
         let inner = Rc::new(RefCell::new(Inner { gl, layers }));
         inner.borrow_mut().build()?;
 
-        let (lost, restored) = (Rc::downgrade(&inner), Rc::downgrade(&inner));
+        let restored = Rc::clone(&inner);
         let listeners = [
-            Listener::new(canvas, "webglcontextlost", false, move |event: Event| {
-                // Without this the browser never gives it back.
+            // Without this the browser never gives it back. What is drawn or written meanwhile goes nowhere.
+            Listener::new(canvas, "webglcontextlost", false, |event: Event| {
                 event.prevent_default();
-                if let Some(inner) = lost.upgrade() {
-                    for layer in &mut inner.borrow_mut().layers {
-                        layer.built = None;
-                    }
-                }
             }),
             Listener::new(canvas, "webglcontextrestored", true, move |_: Event| {
-                if let Some(inner) = restored.upgrade() {
-                    // A refusal means that it is lost again.
-                    inner.borrow_mut().build().ok();
-                }
+                // A refusal means that it is lost again, and it says so when it is back.
+                restored.borrow_mut().build().ok();
             }),
         ];
         Ok(Self {
@@ -181,10 +175,7 @@ impl Surface for GlSurface {
     fn draw(&mut self, view: &[f32; 16], projection: &[f32; 16], passes: &[Pass<'_>]) {
         let mut inner = self.inner.borrow_mut();
         let Inner { gl, layers } = &mut *inner;
-        // Clearing the depth needs its writing on.
-        gl.depth_mask(true);
-        gl.clear(Gl::COLOR_BUFFER_BIT | Gl::DEPTH_BUFFER_BIT);
-        gl.depth_mask(false);
+        gl.clear(Gl::COLOR_BUFFER_BIT);
         for pass in passes {
             let Some(layer) = layers.get_mut(pass.layer) else {
                 continue;
@@ -223,14 +214,9 @@ impl Surface for GlSurface {
 }
 
 impl Inner {
-    /// Puts every layer on the graphics card, unless that is away. It says so when it is back.
+    /// Puts every layer on the graphics card.
     fn build(&mut self) -> Result<(), Error> {
         let gl = &self.gl;
-        if gl.is_context_lost() {
-            return Ok(());
-        }
-        gl.enable(Gl::DEPTH_TEST);
-        gl.depth_func(Gl::LEQUAL);
         gl.enable(Gl::BLEND);
         gl.clear_color(0.0, 0.0, 0.0, 0.0);
         for layer in &mut self.layers {

@@ -4,9 +4,7 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use wasm_bindgen::JsValue;
-use web_sys::{
-    Element as WebElement, KeyboardEvent as WebKeyboardEvent, PointerEvent as WebPointerEvent,
-};
+use web_sys::{KeyboardEvent as WebKeyboardEvent, PointerEvent as WebPointerEvent};
 
 use super::DragHelp;
 use super::area::{AreaContext, Drag, ListContext};
@@ -165,17 +163,9 @@ impl DragItem {
         let (drag, key) = (self.drag.clone()?, self.key);
         Some(dioxus_elements::events::onmounted(
             move |event: MountedEvent| {
-                let Some(element) = event.downcast::<WebElement>() else {
-                    return;
-                };
-                if let Some(item) = drag.engine.borrow_mut().item_of(key) {
-                    if is_node {
-                        item.node = Some(element.clone());
-                    }
-                    if is_handle {
-                        item.handle = Some(element.clone());
-                    }
-                }
+                let mut engine = drag.engine.borrow_mut();
+                let item = engine.item_of(key).into_iter();
+                item.for_each(|item| item.mount(event.downcast(), is_node, is_handle));
             },
         ))
     }
@@ -220,14 +210,13 @@ impl DragItem {
         let pressed = {
             let (drag, id) = (drag.clone(), id.clone());
             move |event: PointerEvent| {
-                let Some(event) = event.downcast::<WebPointerEvent>() else {
-                    return;
-                };
-                if event.is_primary()
-                    && event.button() == 0
-                    && !event.default_prevented()
-                    && take(event)
-                {
+                // Dioxus tells the browser only when all handlers have run.
+                let is_free = event.default_action_enabled();
+                let event = event.downcast::<WebPointerEvent>().filter(|event| {
+                    let is_first = event.is_primary() && event.button() == 0;
+                    is_first && is_free && !event.default_prevented() && take(event)
+                });
+                if let Some(event) = event {
                     drag.press(&id, event);
                 }
             }
@@ -235,15 +224,15 @@ impl DragItem {
         let key_pressed = {
             let (drag, key) = (drag.clone(), self.key);
             move |event: KeyboardEvent| {
-                let Some(event) = event.downcast::<WebKeyboardEvent>() else {
-                    return;
-                };
+                let is_free = event.default_action_enabled();
+                let event = event.downcast::<WebKeyboardEvent>();
+                let event = event.filter(|event| is_free && !event.default_prevented());
                 let handle = drag
                     .engine
                     .borrow_mut()
                     .item_of(key)
                     .and_then(|item| item.handle.clone());
-                if let Some(handle) = handle.filter(|_| !event.default_prevented()) {
+                if let (Some(event), Some(handle)) = (event, handle) {
                     drag.key_pressed(&id, event, &handle);
                 }
             }

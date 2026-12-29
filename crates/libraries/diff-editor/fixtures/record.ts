@@ -2,6 +2,7 @@
 import cursor from './cursor';
 import cursors from './cursors';
 import find from './find';
+import font from './font';
 import history from './history';
 import keys from './keys';
 import layout, { modelOf } from './layout';
@@ -107,6 +108,17 @@ const pairs: [string, string][] = [
   ...Array.from({ length: 24 }, (_, index) => edited(index + 1000, 60 + index, 12 + index)),
 ];
 
+/** Short texts of few different lines, so that much of one is somewhere else in the other too. */
+const alike = Array.from({ length: 640 }, (_, index) => {
+  const next = counter(index + 5000);
+  const words = [['', 'a', 'b', ' a', 'ab'], ['a\r', 'b\r', '', 'a', '\r'], ['ab ba', 'ab', 'ba ab a', 'b', 'aB, b'], ['a longer line', 'a long line', 'line', '', '  line'], ['a\ra', 'a\ra\r', 'a\r', 'ba\r', 'b\ra\r'], ['a', 'b'], ['a', 'aa', 'aba'], ['', 'a']][(index >> 1) % 8];
+  const text = () => Array.from({ length: 1 + next(7) }, () => words[next(words.length)]).join('\n');
+  return [index % 2 === 0 ? 'advanced' : 'legacy', text(), text(), index % 3 === 0, 0] as const;
+});
+
+/** Two edits in one line with more than 500 characters between them. */
+const farApart = ['word ', 'a'].map((piece) => ['advanced', `one${piece.repeat(700)}two`, `other${piece.repeat(700)}more`, false, 0] as const);
+
 const both = (['advanced', 'legacy'] as const).flatMap((algorithm) => [false, true].flatMap((ignore) => pairs.map(([original, modified]) => [algorithm, original, modified, ignore, 0] as const)));
 
 // Past 1,700 lines and 500 characters, the comparison takes its other way. The lines repeat, so the file stays small.
@@ -121,6 +133,7 @@ const outOfTime = [
   ...[1, 2, 3, 4, 6, 9, 14, 30].flatMap((limit) => [21, 22, 23].map((seed) => ['legacy', ...edited(seed, 60, 40), false, limit] as const)),
   ...[1, 3, 10, 40].map((limit) => ['advanced', ...edited(31, 900, 60), false, limit] as const),
   ['advanced', ...edited(32, 20, 5), false, 1] as const,
+  ...Array.from({ length: 60 }, (_, index) => ['legacy', ...edited(100 + index, 30, 25), false, 1 + index] as const),
 ];
 
 export default {
@@ -128,6 +141,7 @@ export default {
   ...cursor,
   ...cursors,
   ...find,
+  ...font,
   ...history,
   ...keys,
   ...lines,
@@ -142,6 +156,6 @@ export default {
   ...styles,
   ...swatches,
   ...unusual,
-  'compare-lines': { call: compare, inputs: [...both, ...manyLines, ...outOfTime, ['legacy', ...longLines, false, 0] as const] },
+  'compare-lines': { call: compare, inputs: [...both, ...alike, ...farApart, ...manyLines, ...outOfTime, ['legacy', ...longLines, false, 0] as const] },
   'compare-texts': { call: compareTexts, inputs: [['', ''], ['', 'a'], ['', 'a\nb'], ['', 'a\nb\n'], ['', '\n'], ['a', ''], ['a\nb\n', '']] as [string, string][] },
 };

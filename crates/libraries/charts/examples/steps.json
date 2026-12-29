@@ -1,0 +1,23 @@
+[
+ { "chart": "bars of 7 days in 3 parts", "steps": [{ "move": [70, 40] }, { "move": [201, 90] }, { "move": [388, 120] }, { "move": [52, 6] }, { "move": [392, 150] }, { "move": [20, 60] }, { "move": [240, 60] }, { "move": [240, 170] }, { "move": [240, 100] }, { "leave": true }] },
+ { "chart": "bars of 30 days in 3 parts", "steps": [{ "keys": ["Tab"] }, { "keys": ["ArrowRight", "ArrowRight"] }, { "keys": ["ArrowLeft"] }, { "keys": ["Enter"] }, { "keys": ["Enter"] }, { "keys": ["ArrowLeft", "ArrowLeft", "ArrowLeft"] }, { "move": [300, 100] }, { "leave": true }, { "keys": ["ArrowRight"] }, { "keys": ["Escape"] }, { "keys": ["ArrowRight"] }, { "keys": ["Home"] }] },
+ { "chart": "bars with one bucket", "steps": [{ "move": [70, 40] }, { "move": [280, 90] }, { "move": [172, 120] }] },
+ { "chart": "bars of zeros", "steps": [{ "move": [200, 90] }, { "move": [280, 40] }] },
+ { "chart": "bars with no bucket", "steps": [{ "move": [200, 90] }, { "keys": ["Tab"] }, { "keys": ["ArrowRight", "Enter"] }] },
+ { "chart": "bars that are thinner than a pixel", "steps": [{ "move": [150, 60] }, { "move": [151, 60] }] },
+ { "chart": "bars in less room than the axes take", "steps": [{ "move": [20, 10] }, { "move": [39, 1] }] },
+ { "chart": "bars that come and go", "steps": [{ "move": [380, 60] }, { "next": true }, { "next": true }, { "next": true }] },
+ { "chart": "bars with long labels in other scripts", "steps": [{ "move": [80, 40] }, { "move": [180, 40] }, { "move": [250, 40] }, { "move": [380, 140] }, { "move": [450, 140] }] },
+ { "chart": "a line of 24 hours", "steps": [{ "move": [70, 40] }, { "move": [201, 90] }, { "move": [388, 120] }, { "move": [20, 60] }, { "move": [240, 60] }, { "keys": ["Escape"] }, { "move": [241, 60] }, { "move": [300, 60] }, { "leave": true }] },
+ { "chart": "a line with a fixed range", "steps": [{ "move": [70, 40] }, { "move": [220, 90] }] },
+ { "chart": "a line with one point", "steps": [{ "move": [60, 40] }, { "move": [390, 90] }] },
+ { "chart": "a line with no point", "steps": [{ "move": [200, 40] }] },
+ { "chart": "a line that comes and goes", "steps": [{ "keys": ["Tab"] }, { "keys": ["ArrowRight", "ArrowRight", "ArrowRight"] }, { "next": true }, { "next": true }, { "keys": ["ArrowRight"] }, { "keys": ["Enter"] }, { "keys": ["Enter"] }] },
+ { "chart": "a ring of 5", "steps": [{ "move": [135, 60] }, { "move": [20, 40] }, { "move": [70, 70] }, { "move": [90, 125] }, { "leave": true }, { "keys": ["Tab"] }, { "keys": ["ArrowRight"] }, { "keys": ["ArrowLeft", "ArrowLeft"] }] },
+ { "chart": "a ring of nothing", "steps": [{ "move": [70, 70] }, { "keys": ["Tab"] }, { "keys": ["ArrowRight"] }] },
+ { "chart": "a bare line of 24", "steps": [{ "move": [60, 14] }, { "move": [159, 27] }, { "leave": true }, { "keys": ["Tab"] }, { "keys": ["ArrowRight", "ArrowRight"] }] },
+ { "chart": "bars in less width than the axis takes", "steps": [{ "keys": ["Tab"] }, { "keys": ["ArrowRight"] }, { "move": [39, 60] }] },
+ { "chart": "a line in less height than the axis takes", "steps": [{ "move": [200, 6] }, { "move": [200, 12] }, { "keys": ["Tab"] }, { "keys": ["ArrowRight"] }] },
+ { "chart": "a line in exactly the room of the axes", "steps": [{ "move": [52, 6] }, { "keys": ["Tab"] }] },
+ { "chart": "a bare line of one point", "steps": [{ "move": [10, 14] }, { "leave": true }, { "keys": ["Tab"] }] }
+]

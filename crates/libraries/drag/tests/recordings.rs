@@ -6,8 +6,10 @@ use kangentic_drag::collision::{
 };
 use kangentic_drag::keyboard::{Arrow, DragKey, KeyboardInput, ListPlace, step_to};
 use kangentic_drag::scrolling::{Intent, KeyStep, Scroller, edge_scroll, follow_with_scroll};
-use kangentic_drag::sorting::displacement;
-use kangentic_drag::{AutoScroll, Direction, DragId, Point, Rect, scaled_transform_text};
+use kangentic_drag::sorting::{array_move, displacement};
+use kangentic_drag::{
+    AutoScroll, Direction, DragId, MoveStyle, Point, Rect, scaled_transform_text,
+};
 use kangentic_port_fixtures::load;
 use serde::Deserialize;
 use serde_json::json;
@@ -218,4 +220,100 @@ fn how_a_transform_is_written() {
             case.argument(3),
         ));
     }
+}
+
+/// Which kinds of items rest with a transform or a transition. How each is written is in `src/engine_tests.rs`.
+#[test]
+fn what_an_item_has_at_rest() {
+    let of = |style: MoveStyle| {
+        (
+            style.at_rest().is_some(),
+            style.transition_at_rest().is_some(),
+        )
+    };
+    assert_eq!(of(MoveStyle::Plain), (false, false));
+    assert_eq!(of(MoveStyle::RestsTransformed), (true, false));
+    assert_eq!(of(MoveStyle::Exact), (false, false));
+    assert_eq!(of(MoveStyle::RestsStill), (false, true));
+}
+
+/// `defaultKeyboardCodes`
+#[test]
+fn which_key_picks_up_drops_and_cancels() {
+    for case in load(env!("CARGO_MANIFEST_DIR"), "key-codes") {
+        let code: String = case.argument(0);
+        let key = DragKey::from_code(&code);
+        case.assert_returns(&json!({
+            "start": DragKey::picks_up(&code),
+            "cancel": key == Some(DragKey::Cancel),
+            "end": key == Some(DragKey::Drop),
+        }));
+    }
+}
+
+/// `arrayMove`, also to a place behind the last one.
+#[test]
+fn an_item_goes_to_another_place_of_its_list() {
+    for case in load(env!("CARGO_MANIFEST_DIR"), "array-move") {
+        let items: Vec<String> = case.argument(0);
+        case.assert_returns(&array_move(&items, case.argument(1), case.argument(2)));
+    }
+}
+
+/// The app's rules leave targets out and then ask the same rule, as its original filters `droppableContainers`.
+#[test]
+fn a_question_with_fewer_targets_is_the_same_question() {
+    for case in load(env!("CARGO_MANIFEST_DIR"), "closest-center") {
+        let recorded: Vec<RecordedTarget> = case.argument(1);
+        let input = CollisionInput {
+            active: "dragged".into(),
+            dragged: case.argument(0),
+            targets: targets(&recorded),
+            pointer: case.argument(2),
+        };
+        assert_eq!(input.only(|_| true), input);
+        let left_out = recorded.first().map(|target| target.id.as_str());
+        let fewer = input.only(|id| Some(id) != left_out);
+        let rest = CollisionInput {
+            targets: input.targets.iter().skip(1).cloned().collect(),
+            ..input.clone()
+        };
+        assert_eq!(fewer, rest);
+    }
+}
+
+#[test]
+fn an_area_that_scrolls_nothing_is_like_the_others_in_all_else() {
+    let usual = AutoScroll::default();
+    assert!(usual.enabled);
+    assert_eq!(
+        AutoScroll::off(),
+        AutoScroll {
+            enabled: false,
+            ..usual
+        }
+    );
+}
+
+/// JavaScript writes a -0 as 0. A recording cannot hold one.
+#[test]
+fn a_move_by_nothing_has_no_sign() {
+    let nowhere = Point::new(-0.0, -0.0);
+    let text = "translate3d(0px, 0px, 0)";
+    assert_eq!(MoveStyle::Exact.text(nowhere), text);
+    assert_eq!(
+        MoveStyle::Plain.text(nowhere),
+        format!("{text} scaleX(1) scaleY(1)")
+    );
+}
+
+#[test]
+fn a_box_moves_both_ways() {
+    let at = |left, top| Rect {
+        left,
+        top,
+        width: 30.0,
+        height: 40.0,
+    };
+    assert_eq!(at(1.0, 2.0).moved(Point::new(10.0, -20.0)), at(11.0, -18.0));
 }

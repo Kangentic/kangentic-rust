@@ -1,30 +1,25 @@
 //! The bars that stand for hidden lines, and how they are opened. A port of `hideUnchangedRegionsFeature.js`.
 
-use std::rc::{Rc, Weak};
+use std::rc::Weak;
 
 use wasm_bindgen::JsCast;
 use web_sys::{Element, MouseEvent};
 
 use super::diff::{BOTH, Inner, Side, State, act, at};
 use super::listen::{Listener, Order};
+use super::mouse::target_of;
 use super::node::Node;
 use super::side::{Maker, SideView, ViewZone};
 use super::{Error, window};
 use crate::ranges::{LineRange, Position, Range};
 use crate::view::cursors::Cursors;
-use crate::view::folds::{End, Fold, From};
+use crate::view::folds::{End, Fold, From, HeldEnd, Moves, marks_of};
 use crate::view::layout::VisibleRows;
-use crate::view::overlays::{Decoration, Look};
-use crate::view::pane::{Owner, ROW_HEIGHT};
-use crate::view::wrap::as_float;
+use crate::view::pane::Owner;
 
 const LEFT_BUTTON: i16 = 0;
 const RIGHT_BUTTON: i16 = 2;
 const BAR_HEIGHT: usize = 24;
-/// `revealLineCount`
-const SHOWN_AT_ONCE: usize = 20;
-/// Further than this a press is a drag, in pixels.
-const DRAG_FROM: f64 = 2.0;
 /// Where a bar is that is not in view.
 const FAR_AWAY: i64 = -1_000_000;
 
@@ -50,12 +45,7 @@ pub(super) struct Barred {
 /// An end of a fold that is being dragged.
 pub(super) struct Folding {
     side: Side,
-    fold: usize,
-    end: End,
-    from: f64,
-    /// How many lines were shown there when it was pressed.
-    count: usize,
-    has_moved: bool,
+    held: HeldEnd,
     _listeners: Vec<Listener>,
 }
 
@@ -64,38 +54,6 @@ fn end_index(end: End) -> usize {
         End::Top => 0,
         End::Bottom => 1,
     }
-}
-
-fn lines_of(fold: &Fold, side: Side) -> LineRange {
-    match side {
-        Side::Original => fold.original_lines(),
-        Side::Modified => fold.modified_lines(),
-    }
-}
-
-fn hidden_of(fold: &Fold, side: Side) -> LineRange {
-    match side {
-        Side::Original => fold.hidden_original(),
-        Side::Modified => fold.hidden_modified(),
-    }
-}
-
-/// Whether an end can go up and down.
-fn moves(fold: &Fold, end: End) -> (bool, bool) {
-    let has_hidden = fold.hidden_count() > 0;
-    match end {
-        End::Top => (fold.top > 0, has_hidden),
-        End::Bottom => (has_hidden, fold.bottom > 0),
-    }
-}
-
-fn move_classes((up, down): (bool, bool)) -> String {
-    let name = |is_there: bool, name: &'static str| if is_there { name } else { "" };
-    format!(
-        "{}{}",
-        name(up, " canMoveTop"),
-        name(down, " canMoveBottom")
-    )
 }
 
 impl FoldBar {
@@ -116,7 +74,7 @@ impl FoldBar {
         for end in [End::Top, End::Bottom] {
             let itself = Weak::clone(itself);
             let target = &ends[end_index(end)].element;
-            listeners.push(Listener::new(
+            listeners.push(Listener::on(
                 target,
                 "mousedown",
                 Order::Usual,
@@ -130,7 +88,7 @@ impl FoldBar {
                         state.start_folding(side, fold, end, from)
                     });
                 },
-            )?);
+            ));
         }
 
         let mut center = Node::new("div", "center")?;
@@ -165,19 +123,18 @@ impl FoldBar {
             row.add(&text)?;
             for (target, name) in [(&button, "click"), (&text, "dblclick")] {
                 let itself = Weak::clone(itself);
-                listeners.push(Listener::new(
+                listeners.push(Listener::on(
                     &target.element,
                     name,
                     Order::Usual,
+                    // The browser tells of another button by another name.
                     move |event: &MouseEvent| {
-                        if event.button() == LEFT_BUTTON {
-                            event.prevent_default();
-                            act(&itself, move |state| {
-                                state.change_fold(fold, Fold::show_all)
-                            });
-                        }
+                        event.prevent_default();
+                        act(&itself, move |state| {
+                            state.change_fold(fold, Fold::show_all)
+                        });
                     },
-                )?);
+                ));
             }
             Some((first, text.element.unchecked_into()))
         } else {
@@ -205,7 +162,7 @@ impl FoldBar {
             } else {
                 ""
             };
-            let moves = move_classes(moves(fold, end));
+            let moves = fold.moves(end).classes();
             self.ends[end_index(end)].class(&format!("{name}{moves}{dragging}"));
         }
         self.lines.class(if dragged.is_some() {
@@ -262,13 +219,10 @@ impl SideView {
 }
 
 impl State {
-    /// The folds that are hidden now. One that is all of the text does not count.
+    /// The folds that are hidden now.
     fn shown_folds(&self) -> &[Fold] {
-        let folds = self.folds.all();
-        let count = self.pane(Side::Modified).text().count();
-        let is_all = matches!(folds, [fold] if fold.modified == 1 && fold.count == count);
-        if self.options.hides_unchanged && !is_all {
-            folds
+        if self.options.hides_unchanged {
+            self.folds.shown(self.pane(Side::Modified).text().count())
         } else {
             &[]
         }
@@ -283,10 +237,10 @@ impl State {
             let folds = self.shown_folds();
             let hidden: Vec<LineRange> = folds
                 .iter()
-                .map(|fold| hidden_of(fold, side))
+                .map(|fold| fold.hidden()[at(side)])
                 .filter(|range| !range.is_empty())
                 .collect();
-            let marks = marks_of(folds, side);
+            let marks = marks_of(folds, at(side));
             let view = self.side(side);
             view.pane.mark(Owner::Folds, marks);
             view.pane.hide(&hidden);
@@ -327,12 +281,8 @@ impl State {
                         ViewZone::new(0, BAR_HEIGHT, Node::new("div", "")?, Maker::Folds);
                     zone.takes_press = false;
                     let zone = view.add_zone(zone)?;
-                    let bar = FoldBar::new(
-                        &itself,
-                        (side, *index, zone),
-                        has_label,
-                        fold.hidden_count(),
-                    )?;
+                    let (own, count) = ((side, *index, zone), fold.hidden_count());
+                    let bar = FoldBar::new(&itself, own, has_label, count)?;
                     view.overlay.add(&bar.widget)?;
                     view.bars.push(bar);
                 }
@@ -340,10 +290,10 @@ impl State {
             self.barred = Some(known);
         }
         let folding = self.folding.as_ref();
-        let pressed = folding.map(|folding| (folding.side, folding.fold, folding.end));
+        let pressed = folding.map(|folding| (folding.side, folding.held.fold, folding.held.end));
         let dragged = pressed
             .and_then(|(_, index, end)| Some((folds.iter().find(|(own, _)| *own == index)?, end)));
-        let dragged = dragged.map(|((_, fold), end)| moves(fold, end));
+        let dragged = dragged.map(|((_, fold), end)| fold.moves(end));
         let theme = self.options.theme;
         for side in BOTH {
             let view = &mut self.sides[at(side)];
@@ -351,15 +301,15 @@ impl State {
             for (bar, (index, fold)) in view.bars.iter_mut().zip(&folds) {
                 let end = pressed.filter(|(own, fold, _)| (*own, *fold) == (side, *index));
                 bar.update(fold, end.map(|(_, _, end)| end));
-                places.push((bar.zone, hidden_of(fold, side).start - 1));
+                places.push((bar.zone, fold.hidden()[at(side)].start - 1));
             }
             for (zone, after) in places {
                 if let Some(zone) = view.zone_mut(zone) {
                     zone.after = after;
                 }
             }
-            let class =
-                dragged.map(|moves| format!(" draggingUnchangedRegion{}", move_classes(moves)));
+            let class = dragged.map(Moves::classes);
+            let class = class.map(|moves| format!(" draggingUnchangedRegion{moves}"));
             view.drag_class = class.unwrap_or_default();
             view.set_theme(theme);
         }
@@ -373,11 +323,8 @@ impl State {
     }
 
     fn change_fold(&mut self, index: usize, change: impl FnOnce(&mut Fold)) -> Result<(), Error> {
-        if let Some(fold) = self.folds.get_mut(index) {
-            change(fold);
-            self.fold()?;
-        }
-        Ok(())
+        self.folds.change(index, change);
+        self.fold()
     }
 
     /// Changes a fold while what is below it stays where it is: `_runWithLowerScrollAnchor`.
@@ -387,14 +334,7 @@ impl State {
         index: usize,
         change: impl FnOnce(&mut Fold),
     ) -> Result<(), Error> {
-        let Some(line) = self
-            .folds
-            .all()
-            .get(index)
-            .map(|fold| lines_of(fold, side).end)
-        else {
-            return Ok(());
-        };
+        let line = self.folds.below(index)[at(side)];
         let position = self.pane(side).down().position();
         let top = self.sides[at(side)].top_of_line(line);
         self.change_fold(index, change)?;
@@ -410,18 +350,12 @@ impl State {
         end: End,
         from: f64,
     ) -> Result<(), Error> {
-        let Some(fold) = self.folds.get_mut(index) else {
-            return Ok(());
-        };
-        fold.dragged = Some(end);
-        let count = match end {
-            End::Top => fold.top,
-            End::Bottom => fold.bottom,
-        };
+        let held = self.folds.hold(index, end, from);
+        let held = held.ok_or(Error::Missing("fold"))?;
         let window = window()?;
         let (moved, ended) = (Weak::clone(&self.itself), Weak::clone(&self.itself));
         let listeners = vec![
-            Listener::new(
+            Listener::on(
                 &window,
                 "mousemove",
                 Order::Usual,
@@ -429,98 +363,60 @@ impl State {
                     let down = f64::from(event.client_y());
                     act(&moved, move |state| state.go_on_folding(down));
                 },
-            )?,
-            Listener::new(&window, "mouseup", Order::Usual, move |_: &MouseEvent| {
+            ),
+            Listener::on(&window, "mouseup", Order::Usual, move |_: &MouseEvent| {
                 act(&ended, Self::stop_folding);
-            })?,
+            }),
         ];
         self.folding = Some(Folding {
             side,
-            fold: index,
-            end,
-            from,
-            count,
-            has_moved: false,
+            held,
             _listeners: listeners,
         });
         self.fold()
     }
 
     fn go_on_folding(&mut self, down: f64) -> Result<(), Error> {
-        let Some(folding) = &mut self.folding else {
-            return Ok(());
-        };
-        let distance = down - folding.from;
-        folding.has_moved |= distance.abs() > DRAG_FROM;
-        let (side, index, end) = (folding.side, folding.fold, folding.end);
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "a window has far fewer rows"
-        )]
-        let rows = (distance / as_float(ROW_HEIGHT) + 0.5).floor() as isize;
-        match end {
-            End::Top => {
-                let count = folding.count.saturating_add_signed(rows);
-                self.change_fold(index, |fold| fold.show_at(End::Top, count))
-            }
-            End::Bottom => {
-                let count = folding.count.saturating_add_signed(-rows);
-                let fold = self.folds.all().get(index);
-                let is_same =
-                    fold.is_none_or(|fold| count.min(fold.count - fold.top) == fold.bottom);
-                if is_same {
-                    return Ok(());
-                }
-                self.change_fold_above(side, index, |fold| fold.show_at(End::Bottom, count))
-            }
+        let folding = self.folding.as_mut();
+        let folding = folding.ok_or(Error::Missing("fold"))?;
+        let count = folding.held.count_at(down);
+        let (side, HeldEnd { fold, end, .. }) = (folding.side, folding.held);
+        let show = move |fold: &mut Fold| fold.show_at(end, count);
+        if end == End::Top {
+            return self.change_fold(fold, show);
         }
+        if !self.folds.shows_below(fold, count) {
+            self.change_fold_above(side, fold, show)?;
+        }
+        Ok(())
     }
 
     fn stop_folding(&mut self) -> Result<(), Error> {
-        let Some(Folding {
-            side,
-            fold: index,
-            end,
-            has_moved,
-            ..
-        }) = self.folding.take()
-        else {
-            return Ok(());
-        };
-        let finish = move |fold: &mut Fold| {
-            fold.dragged = None;
-            if !has_moved {
-                fold.show_more(end, SHOWN_AT_ONCE);
-            }
-        };
-        if end == End::Bottom && !has_moved {
-            self.change_fold_above(side, index, finish)
+        let folding = self.folding.take();
+        let Folding { side, held, .. } = folding.ok_or(Error::Missing("fold"))?;
+        let finish = move |fold: &mut Fold| held.finish(fold);
+        if held.keeps_below() {
+            self.change_fold_above(side, held.fold, finish)
         } else {
-            self.change_fold(index, finish)
+            self.change_fold(held.fold, finish)
         }
     }
 
     /// Hides the lines of a fold again when its sign in the margin was clicked.
     pub(super) fn mouse_up(&mut self, side: Side, event: &MouseEvent) -> Result<(), Error> {
-        let element = event
-            .target()
-            .and_then(|target| target.dyn_into::<Element>().ok());
-        let is_sign = |element: &Element| element.class_name().contains("fold-unchanged");
-        let Some(element) =
-            element.filter(|element| event.button() != RIGHT_BUTTON && is_sign(element))
-        else {
-            return Ok(());
+        let is_sign = |element: &Element| {
+            event.button() != RIGHT_BUTTON && element.class_name().contains("fold-unchanged")
         };
         let view = &self.sides[at(side)];
-        let Some(place) = view.target(&view.pointer(event), Some(&element)).place() else {
-            return Ok(());
+        let line = target_of(event).filter(is_sign).and_then(|sign| {
+            let place = view.target(&view.pointer(event), Some(&sign)).place()?;
+            Some(view.place_in_text(place).line)
+        });
+        let is_here = |line| {
+            let mut folds = self.shown_folds().iter();
+            folds.position(|fold| fold.lines()[at(side)].contains(line))
         };
-        let line = view.place_in_text(place).line;
-        let folds = self.shown_folds();
-        let Some(index) = folds
-            .iter()
-            .position(|fold| lines_of(fold, side).contains(line))
-        else {
+        let Some(index) = line.and_then(is_here) else {
             return Ok(());
         };
         event.stop_propagation();
@@ -583,35 +479,4 @@ impl State {
     pub(super) fn cursors_now(&self) -> [Cursors; 2] {
         BOTH.map(|side| self.pane(side).cursors().clone())
     }
-}
-
-/// Unchanged lines have a look of their own, and a sign to hide them again when they are all shown.
-fn marks_of(folds: &[Fold], side: Side) -> Vec<Decoration> {
-    let lines = Rc::new(Look {
-        class: Some("diff-unchanged-lines".into()),
-        is_whole_line: true,
-        ..Look::default()
-    });
-    let sign = Rc::new(Look {
-        glyph_class: Some("fold-unchanged codicon codicon-fold".into()),
-        ..Look::default()
-    });
-    let all = folds.iter().map(|fold| {
-        let range = lines_of(fold, side);
-        Decoration {
-            range: Range::new(
-                Position::new(range.start, 1),
-                Position::new(range.end - 1, usize::MAX),
-            ),
-            look: Rc::clone(&lines),
-        }
-    });
-    let open = folds.iter().filter(|fold| fold.is_open()).map(|fold| {
-        let start = Position::new(lines_of(fold, side).start, 1);
-        Decoration {
-            range: Range::new(start, start),
-            look: Rc::clone(&sign),
-        }
-    });
-    all.chain(open).collect()
 }

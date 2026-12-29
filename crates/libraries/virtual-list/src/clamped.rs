@@ -30,3 +30,15 @@ pub(crate) fn is_about(left: f64, right: f64) -> bool {
 pub(crate) fn is_read_back(left: f64, right: f64) -> bool {
     (left - right).abs() < 1.5
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn two_places_are_as_near_as_the_library_takes_them() {
+        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "is-about") {
+            case.assert_returns(&is_about(case.argument(0), case.argument(1)));
+        }
+    }
+}

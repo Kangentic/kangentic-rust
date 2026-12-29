@@ -149,13 +149,13 @@ pub fn FlowCanvas<Data: Clone + PartialEq + 'static, EdgeData: Clone + PartialEq
                     move |event: MountedEvent| {
                         flow.renderer.keep(&event);
                         flow.take_size();
-                        let Some(renderer) = flow.renderer.get() else {
-                            return;
+                        let hear = |renderer: WebElement| {
+                            if let Some(watch) = &*own_size {
+                                watch.watch(&renderer);
+                            }
+                            listen(&flow, &renderer)
                         };
-                        held.replace(listen(&flow, &renderer));
-                        if let Some(watch) = &*own_size {
-                            watch.watch(&renderer);
-                        }
+                        held.replace(flow.renderer.get().map(hear).unwrap_or_default());
                     }
                 },
                 Pane { flow: flow.clone(),
@@ -231,9 +231,7 @@ fn Pane<Data: Clone + PartialEq + 'static>(flow: Flow<Data>, children: Element) 
                 if flow.link_ended_on_pane.take() || flow.connection.peek().is_some() {
                     return;
                 }
-                if let Some(events) = flow.events.get() {
-                    events.on_pane_click.call(());
-                }
+                flow.tell(|events| events.on_pane_click.call(()));
             },
             {children}
         }
@@ -419,29 +417,19 @@ fn Node<Data: Clone + PartialEq + 'static, EdgeData: Clone + PartialEq + 'static
             },
             onclick: {
                 let (flow, id) = (flow.clone(), Rc::clone(&id));
-                move |_| {
-                    if let Some(events) = flow.events.get() {
-                        events.on_node_click.call(Rc::clone(&id));
-                    }
-                }
+                move |_| flow.tell(|events| events.on_node_click.call(Rc::clone(&id)))
             },
             ondoubleclick: {
                 let (flow, id) = (flow.clone(), Rc::clone(&id));
-                move |_| {
-                    if let Some(events) = flow.events.get() {
-                        events.on_node_double_click.call(Rc::clone(&id));
-                    }
-                }
+                move |_| flow.tell(|events| events.on_node_double_click.call(Rc::clone(&id)))
             },
             oncontextmenu: {
                 let (flow, id) = (flow.clone(), Rc::clone(&id));
                 move |event: MouseEvent| {
                     event.prevent_default();
-                    if let Some(events) = flow.events.get() {
-                        let place = event.web().map(|event| client_point(&event));
-                        let place = place.unwrap_or_default();
-                        events.on_node_context_menu.call((Rc::clone(&id), place));
-                    }
+                    let place = event.web().map(|event| client_point(&event));
+                    let place = (Rc::clone(&id), place.unwrap_or_default());
+                    flow.tell(|events| events.on_node_context_menu.call(place));
                 }
             },
             onkeydown,

@@ -1,0 +1,1559 @@
+{
+ "blanks of deleted lines in StageFont": {
+  "each piece": [
+   [
+    "·‌·‌·‌·‌·‌·‌·‌·‌",
+    "mtkw",
+    "",
+    90,
+    48
+   ],
+   [
+    "→   ·‌·‌→ ",
+    "mtkw",
+    "",
+    90,
+    48.02
+   ],
+   [
+    "·‌·‌·‌",
+    "mtkw",
+    "",
+    228.02,
+    18
+   ],
+   [
+    "·‌·‌·‌·‌",
+    "mtkw",
+    "",
+    90,
+    24
+   ]
+  ],
+  "all of it": {
+   "isSideBySide": false,
+   "original": {
+    "box": "0 0 30 560",
+    "sizes": [
+     30,
+     560,
+     40,
+     0,
+     0,
+     560
+    ],
+    "rows": [],
+    "numbers": [
+     "0 0 30 18 | 1 active-line-number line-numbers",
+     "0 18 30 18 | 2 line-numbers",
+     "0 36 30 18 | 3 line-numbers",
+     "0 54 30 18 | 4 line-numbers",
+     "0 90 30 18 | 5 line-numbers",
+     "0 108 30 18 | 6 line-numbers"
+    ],
+    "marks": [
+     "0 0 40 18 | current-line current-line-margin-both",
+     "0 18 40 18 | cmdr gutter-delete",
+     "0 36 40 18 | cmdr gutter-delete",
+     "0 54 40 18 | cmdr gutter-delete"
+    ],
+    "between": [
+     "0 72 40 18 | gutter-delete "
+    ],
+    "cursors": [],
+    "is": "monaco-editor no-user-select original-in-monaco-diff-editor showDeprecated showUnused vs-dark",
+    "signs": [],
+    "hidden": [],
+    "sticky": [],
+    "stickyNumbers": [],
+    "sliders": [
+     "26 0 14 560 | slider"
+    ],
+    "shadow": [],
+    "ruler": [
+     "0-0 164,165,164,190 1-1 174,175,172,179",
+     "0-0 164,165,164,190 1-1 174,175,172,179",
+     "0-0 164,165,164,190 1-1 174,175,172,179"
+    ]
+   },
+   "modified": {
+    "box": "30 0 880 560",
+    "sizes": [
+     880,
+     560,
+     40,
+     0,
+     0,
+     560
+    ],
+    "rows": [
+     "70 0 840 18 | fn{rgb(86,156,214)} one{rgb(212,212,212)}({rgb(255,215,0)}){rgb(255,215,0)} {rgb(212,212,212)}{{rgb(255,215,0)}",
+     "70 18 1000000 18 | ·‌·‌·‌·‌·‌·‌·‌·‌{rgba(227,228,226,0.16)}let{rgb(86,156,214)} first = {rgb(212,212,212)}1{rgb(181,206,168)};{rgb(212,212,212)}",
+     "70 36 1000000 18 | →   ·‌·‌→ {rgba(227,228,226,0.16)}let{rgb(86,156,214)} second = {rgb(212,212,212)}2{rgb(181,206,168)};{rgb(212,212,212)}·‌·‌·‌{rgba(227,228,226,0.16)}",
+     "70 54 1000000 18 | {rgba(227,228,226,0.16)}·‌·‌·‌·‌{rgba(227,228,226,0.16)}let{rgb(86,156,214)} third = {rgb(212,212,212)}3{rgb(181,206,168)};{rgb(212,212,212)}",
+     "70 72 840 18 |     {rgb(212,212,212)}let{rgb(86,156,214)} third = {rgb(212,212,212)}4{rgb(181,206,168)};{rgb(212,212,212)}",
+     "70 90 840 18 | }{rgb(255,215,0)}",
+     "70 108 840 18 | {rgb(212,212,212)}"
+    ],
+    "numbers": [
+     "30 0 30 18 | 1 active-line-number line-numbers",
+     "30 72 30 18 | 2 line-numbers",
+     "30 90 30 18 | 3 line-numbers",
+     "30 108 30 18 | 4 line-numbers"
+    ],
+    "marks": [
+     "30 0 40 18 | current-line current-line-margin-both",
+     "70 0 6 18 | ",
+     "70 0 840 18 | current-line current-line-exact",
+     "30 72 40 18 | cmdr gutter-insert",
+     "60 72 10 18 | cldr codicon codicon-diff-insert insert-sign",
+     "70 72 24 18 | ",
+     "70 72 3 18 | cdr char-insert diff-range-empty",
+     "70 72 840 18 | cdr line-insert",
+     "70 72 6 18 | core-guide core-guide-indent lvl-0 vertical",
+     "166 72 6 18 | cdr char-insert",
+     "70 90 6 18 | ",
+     "70 108 6 18 | "
+    ],
+    "between": [
+     "30 18 40 54 | inline-deleted-margin-view-zone ",
+     "70 18 840 54 | line-delete line-delete-selectable monaco-mouse-cursor-text view-lines ·‌·‌·‌·‌·‌·‌·‌·‌let first = 1;→   ·‌·‌→ let second = 2;·‌·‌·‌·‌·‌·‌·‌let third = 3;"
+    ],
+    "cursors": [
+     "70 0 2 18 | cursor"
+    ],
+    "is": "modified-in-monaco-diff-editor monaco-editor no-user-select showDeprecated showUnused vs-dark",
+    "signs": [],
+    "hidden": [],
+    "sticky": [],
+    "stickyNumbers": [],
+    "sliders": [
+     "896 0 14 560 | slider",
+     "70 548 826 12 | slider"
+    ],
+    "shadow": [],
+    "ruler": [
+     "0-0 164,165,164,190 1-1 174,175,172,179",
+     "0-0 164,165,164,190 1-1 174,175,172,179",
+     "0-0 164,165,164,190 1-1 174,175,172,179"
+    ]
+   },
+   "sash": null,
+   "beside": "910 0 30 560",
+   "view": "910 0 30 560",
+   "changes": [
+    [
+     "18-71 255,0,0,102",
+     "18-71 255,0,0,102",
+     "18-71 255,0,0,102"
+    ],
+    [
+     "72-89 155,205,45,102",
+     "72-89 155,205,45,102",
+     "72-89 155,205,45,102"
+    ]
+   ]
+  }
+ },
+ "blanks of deleted lines in StageFontWithoutArrow": {
+  "each piece": [
+   [
+    "·‌·‌·‌·‌",
+    "mtkz",
+    "24px",
+    90,
+    24
+   ],
+   [
+    "·‌·‌·‌·‌",
+    "mtkz",
+    "24px",
+    114,
+    24
+   ],
+   [
+    "→   ",
+    "mtkz",
+    "24px",
+    90,
+    24
+   ],
+   [
+    "·‌·‌→ ",
+    "mtkz",
+    "24px",
+    114,
+    24
+   ],
+   [
+    "·‌",
+    "mtkz",
+    "6px",
+    228,
+    6
+   ],
+   [
+    "·‌·‌",
+    "mtkz",
+    "12px",
+    234,
+    12
+   ],
+   [
+    "·‌·‌·‌·‌",
+    "mtkz",
+    "24px",
+    90,
+    24
+   ]
+  ],
+  "all of it": {
+   "isSideBySide": false,
+   "original": {
+    "box": "0 0 30 560",
+    "sizes": [
+     30,
+     560,
+     40,
+     0,
+     0,
+     560
+    ],
+    "rows": [],
+    "numbers": [
+     "0 0 30 18 | 1 active-line-number line-numbers",
+     "0 18 30 18 | 2 line-numbers",
+     "0 36 30 18 | 3 line-numbers",
+     "0 54 30 18 | 4 line-numbers",
+     "0 90 30 18 | 5 line-numbers",
+     "0 108 30 18 | 6 line-numbers"
+    ],
+    "marks": [
+     "0 0 40 18 | current-line current-line-margin-both",
+     "0 18 40 18 | cmdr gutter-delete",
+     "0 36 40 18 | cmdr gutter-delete",
+     "0 54 40 18 | cmdr gutter-delete"
+    ],
+    "between": [
+     "0 72 40 18 | gutter-delete "
+    ],
+    "cursors": [],
+    "is": "monaco-editor no-user-select original-in-monaco-diff-editor showDeprecated showUnused vs-dark",
+    "signs": [],
+    "hidden": [],
+    "sticky": [],
+    "stickyNumbers": [],
+    "sliders": [
+     "26 0 14 560 | slider"
+    ],
+    "shadow": [],
+    "ruler": [
+     "0-0 164,165,164,190 1-1 174,175,172,179",
+     "0-0 164,165,164,190 1-1 174,175,172,179",
+     "0-0 164,165,164,190 1-1 174,175,172,179"
+    ]
+   },
+   "modified": {
+    "box": "30 0 880 560",
+    "sizes": [
+     880,
+     560,
+     40,
+     0,
+     0,
+     560
+    ],
+    "rows": [
+     "70 0 840 18 | fn{rgb(86,156,214)} one{rgb(212,212,212)}({rgb(255,215,0)}){rgb(255,215,0)} {rgb(212,212,212)}{{rgb(255,215,0)}",
+     "70 18 1000000 18 | ·‌·‌·‌·‌{rgba(227,228,226,0.16)}·‌·‌·‌·‌{rgba(227,228,226,0.16)}let{rgb(86,156,214)} first = {rgb(212,212,212)}1{rgb(181,206,168)};{rgb(212,212,212)}",
+     "70 36 1000000 18 | →   {rgba(227,228,226,0.16)}·‌·‌→ {rgba(227,228,226,0.16)}let{rgb(86,156,214)} second = {rgb(212,212,212)}2{rgb(181,206,168)};{rgb(212,212,212)}·‌{rgba(227,228,226,0.16)}·‌·‌{rgba(227,228,226,0.16)}",
+     "70 54 1000000 18 | {rgba(227,228,226,0.16)}·‌·‌·‌·‌{rgba(227,228,226,0.16)}let{rgb(86,156,214)} third = {rgb(212,212,212)}3{rgb(181,206,168)};{rgb(212,212,212)}",
+     "70 72 840 18 |     {rgb(212,212,212)}let{rgb(86,156,214)} third = {rgb(212,212,212)}4{rgb(181,206,168)};{rgb(212,212,212)}",
+     "70 90 840 18 | }{rgb(255,215,0)}",
+     "70 108 840 18 | {rgb(212,212,212)}"
+    ],
+    "numbers": [
+     "30 0 30 18 | 1 active-line-number line-numbers",
+     "30 72 30 18 | 2 line-numbers",
+     "30 90 30 18 | 3 line-numbers",
+     "30 108 30 18 | 4 line-numbers"
+    ],
+    "marks": [
+     "30 0 40 18 | current-line current-line-margin-both",
+     "70 0 6 18 | ",
+     "70 0 840 18 | current-line current-line-exact",
+     "30 72 40 18 | cmdr gutter-insert",
+     "60 72 10 18 | cldr codicon codicon-diff-insert insert-sign",
+     "70 72 24 18 | ",
+     "70 72 3 18 | cdr char-insert diff-range-empty",
+     "70 72 840 18 | cdr line-insert",
+     "70 72 6 18 | core-guide core-guide-indent lvl-0 vertical",
+     "166 72 6 18 | cdr char-insert",
+     "70 90 6 18 | ",
+     "70 108 6 18 | "
+    ],
+    "between": [
+     "30 18 40 54 | inline-deleted-margin-view-zone ",
+     "70 18 840 54 | line-delete line-delete-selectable monaco-mouse-cursor-text view-lines ·‌·‌·‌·‌·‌·‌·‌·‌let first = 1;→   ·‌·‌→ let second = 2;·‌·‌·‌·‌·‌·‌·‌let third = 3;"
+    ],
+    "cursors": [
+     "70 0 2 18 | cursor"
+    ],
+    "is": "modified-in-monaco-diff-editor monaco-editor no-user-select showDeprecated showUnused vs-dark",
+    "signs": [],
+    "hidden": [],
+    "sticky": [],
+    "stickyNumbers": [],
+    "sliders": [
+     "896 0 14 560 | slider",
+     "70 548 826 12 | slider"
+    ],
+    "shadow": [],
+    "ruler": [
+     "0-0 164,165,164,190 1-1 174,175,172,179",
+     "0-0 164,165,164,190 1-1 174,175,172,179",
+     "0-0 164,165,164,190 1-1 174,175,172,179"
+    ]
+   },
+   "sash": null,
+   "beside": "910 0 30 560",
+   "view": "910 0 30 560",
+   "changes": [
+    [
+     "18-71 255,0,0,102",
+     "18-71 255,0,0,102",
+     "18-71 255,0,0,102"
+    ],
+    [
+     "72-89 155,205,45,102",
+     "72-89 155,205,45,102",
+     "72-89 155,205,45,102"
+    ]
+   ]
+  }
+ },
+ "no indent stands out before the cursor was moved": {
+  "at first": {
+   "isSideBySide": true,
+   "original": {
+    "box": "0 0 455 560",
+    "sizes": [
+     455,
+     560,
+     58,
+     0,
+     0,
+     560
+    ],
+    "rows": [
+     "58 0 397 18 | fn{rgb(86,156,214)} one{rgb(212,212,212)}({rgb(255,215,0)}){rgb(255,215,0)} {rgb(212,212,212)}{{rgb(255,215,0)}",
+     "58 18 397 18 |         {rgb(212,212,212)}let{rgb(86,156,214)} first = {rgb(212,212,212)}1{rgb(181,206,168)};{rgb(212,212,212)}",
+     "58 36 397 18 |         {rgb(212,212,212)}let{rgb(86,156,214)} second = {rgb(212,212,212)}2{rgb(181,206,168)};   {rgb(212,212,212)}",
+     "58 54 397 18 |     {rgb(212,212,212)}let{rgb(86,156,214)} third = {rgb(212,212,212)}3{rgb(181,206,168)};{rgb(212,212,212)}",
+     "58 72 397 18 | }{rgb(255,215,0)}",
+     "58 90 397 18 | {rgb(212,212,212)}"
+    ],
+    "numbers": [
+     "18 0 30 18 | 1 active-line-number line-numbers",
+     "18 18 30 18 | 2 line-numbers",
+     "18 36 30 18 | 3 line-numbers",
+     "18 54 30 18 | 4 line-numbers",
+     "18 72 30 18 | 5 line-numbers",
+     "18 90 30 18 | 6 line-numbers"
+    ],
+    "marks": [
+     "0 0 58 18 | current-line current-line-margin-both",
+     "58 0 6 18 | ",
+     "58 0 397 18 | current-line current-line-exact",
+     "0 18 58 18 | cmdr gutter-delete",
+     "48 18 10 18 | cldr codicon codicon-diff-remove delete-sign",
+     "58 18 48 18 | ",
+     "58 18 397 18 | cdr char-delete",
+     "58 18 397 18 | cdr line-delete",
+     "58 18 6 18 | core-guide core-guide-indent lvl-0 vertical",
+     "82 18 6 18 | core-guide core-guide-indent lvl-1 vertical",
+     "0 36 58 18 | cmdr gutter-delete",
+     "48 36 10 18 | cldr codicon codicon-diff-remove delete-sign",
+     "58 36 156 18 | ",
+     "58 36 397 18 | cdr char-delete",
+     "58 36 397 18 | cdr line-delete",
+     "58 36 6 18 | core-guide core-guide-indent lvl-0 vertical",
+     "82 36 6 18 | core-guide core-guide-indent lvl-1 vertical",
+     "0 54 58 18 | cmdr gutter-delete",
+     "48 54 10 18 | cldr codicon codicon-diff-remove delete-sign",
+     "58 54 24 18 | ",
+     "58 54 0 18 | cdr char-delete",
+     "58 54 397 18 | cdr line-delete",
+     "58 54 6 18 | core-guide core-guide-indent lvl-0 vertical",
+     "154 54 6 18 | cdr char-delete",
+     "58 72 6 18 | ",
+     "58 90 6 18 | "
+    ],
+    "between": [],
+    "cursors": [
+     "58 0 2 18 | cursor"
+    ],
+    "is": "monaco-editor no-user-select original-in-monaco-diff-editor showDeprecated showUnused vs-dark",
+    "signs": [],
+    "hidden": [],
+    "sticky": [],
+    "stickyNumbers": [],
+    "sliders": [
+     "441 0 14 560 | slider",
+     "58 548 383 12 | slider"
+    ],
+    "shadow": [],
+    "ruler": [
+     "0-0 164,165,164,190 1-1 174,175,172,179",
+     "0-0 164,165,164,190 1-1 174,175,172,179",
+     "0-0 164,165,164,190 1-1 174,175,172,179"
+    ]
+   },
+   "modified": {
+    "box": "455 0 455 560",
+    "sizes": [
+     455,
+     560,
+     40,
+     0,
+     0,
+     560
+    ],
+    "rows": [
+     "495 0 415 18 | fn{rgb(86,156,214)} one{rgb(212,212,212)}({rgb(255,215,0)}){rgb(255,215,0)} {rgb(212,212,212)}{{rgb(255,215,0)}",
+     "495 54 415 18 |     {rgb(212,212,212)}let{rgb(86,156,214)} third = {rgb(212,212,212)}4{rgb(181,206,168)};{rgb(212,212,212)}",
+     "495 72 415 18 | }{rgb(255,215,0)}",
+     "495 90 415 18 | {rgb(212,212,212)}"
+    ],
+    "numbers": [
+     "455 0 30 18 | 1 active-line-number line-numbers",
+     "455 54 30 18 | 2 line-numbers",
+     "455 72 30 18 | 3 line-numbers",
+     "455 90 30 18 | 4 line-numbers"
+    ],
+    "marks": [
+     "455 0 40 18 | current-line current-line-margin-both",
+     "495 0 6 18 | ",
+     "495 0 415 18 | current-line current-line-exact",
+     "455 54 40 18 | cmdr gutter-insert",
+     "485 54 10 18 | cldr codicon codicon-diff-insert insert-sign",
+     "495 54 24 18 | ",
+     "495 54 3 18 | cdr char-insert diff-range-empty",
+     "495 54 415 18 | cdr line-insert",
+     "495 54 6 18 | core-guide core-guide-indent lvl-0 vertical",
+     "591 54 6 18 | cdr char-insert",
+     "495 72 6 18 | ",
+     "495 90 6 18 | "
+    ],
+    "between": [
+     "495 18 415 36 | diagonal-fill ",
+     "495 72 415 0 | diagonal-fill "
+    ],
+    "cursors": [
+     "495 0 2 18 | cursor"
+    ],
+    "is": "modified-in-monaco-diff-editor monaco-editor no-user-select showDeprecated showUnused vs-dark",
+    "signs": [],
+    "hidden": [],
+    "sticky": [],
+    "stickyNumbers": [],
+    "sliders": [
+     "896 0 14 560 | slider",
+     "495 548 401 12 | slider"
+    ],
+    "shadow": [],
+    "ruler": [
+     "0-0 164,165,164,190 1-1 174,175,172,179",
+     "0-0 164,165,164,190 1-1 174,175,172,179",
+     "0-0 164,165,164,190 1-1 174,175,172,179"
+    ]
+   },
+   "sash": "453 0 4 560",
+   "beside": "910 0 30 560",
+   "view": "910 0 30 560",
+   "changes": [
+    [
+     "18-71 255,0,0,102",
+     "18-71 255,0,0,102",
+     "18-71 255,0,0,102"
+    ],
+    [
+     "54-71 155,205,45,102",
+     "54-71 155,205,45,102",
+     "54-71 155,205,45,102"
+    ]
+   ]
+  },
+  "after a click": {
+   "isSideBySide": true,
+   "original": {
+    "box": "0 0 455 560",
+    "sizes": [
+     455,
+     560,
+     58,
+     0,
+     0,
+     560
+    ],
+    "rows": [
+     "58 0 397 18 | fn{rgb(86,156,214)} one{rgb(212,212,212)}({rgb(255,215,0)}){rgb(255,215,0)} {rgb(212,212,212)}{{rgb(255,215,0)}",
+     "58 18 397 18 |         {rgb(212,212,212)}let{rgb(86,156,214)} first = {rgb(212,212,212)}1{rgb(181,206,168)};{rgb(212,212,212)}",
+     "58 36 397 18 |         {rgb(212,212,212)}let{rgb(86,156,214)} second = {rgb(212,212,212)}2{rgb(181,206,168)};   {rgb(212,212,212)}",
+     "58 54 397 18 |     {rgb(212,212,212)}let{rgb(86,156,214)} third = {rgb(212,212,212)}3{rgb(181,206,168)};{rgb(212,212,212)}",
+     "58 72 397 18 | }{rgb(255,215,0)}",
+     "58 90 397 18 | {rgb(212,212,212)}"
+    ],
+    "numbers": [
+     "18 0 30 18 | 1 line-numbers",
+     "18 18 30 18 | 2 active-line-number line-numbers",
+     "18 36 30 18 | 3 line-numbers",
+     "18 54 30 18 | 4 line-numbers",
+     "18 72 30 18 | 5 line-numbers",
+     "18 90 30 18 | 6 line-numbers"
+    ],
+    "marks": [
+     "58 0 6 18 | ",
+     "112 0 6 18 | bracket-match cdr",
+     "0 18 58 18 | cmdr gutter-delete",
+     "0 18 58 18 | current-line current-line-margin-both",
+     "48 18 10 18 | cldr codicon codicon-diff-remove delete-sign",
+     "58 18 48 18 | ",
+     "58 18 397 18 | cdr char-delete",
+     "58 18 397 18 | cdr line-delete",
+     "58 18 6 18 | core-guide core-guide-indent lvl-0 vertical",
+     "58 18 397 18 | current-line current-line-exact",
+     "82 18 6 18 | core-guide core-guide-indent indent-active lvl-1 vertical",
+     "106 18 18 18 | cdr wordHighlightText",
+     "0 36 58 18 | cmdr gutter-delete",
+     "48 36 10 18 | cldr codicon codicon-diff-remove delete-sign",
+     "58 36 156 18 | ",
+     "58 36 397 18 | cdr char-delete",
+     "58 36 397 18 | cdr line-delete",
+     "58 36 6 18 | core-guide core-guide-indent lvl-0 vertical",
+     "82 36 6 18 | core-guide core-guide-indent indent-active lvl-1 vertical",
+     "106 36 18 18 | cdr wordHighlightText",
+     "0 54 58 18 | cmdr gutter-delete",
+     "48 54 10 18 | cldr codicon codicon-diff-remove delete-sign",
+     "58 54 24 18 | ",
+     "58 54 0 18 | cdr char-delete",
+     "58 54 397 18 | cdr line-delete",
+     "58 54 6 18 | core-guide core-guide-indent lvl-0 vertical",
+     "82 54 18 18 | cdr wordHighlightText",
+     "154 54 6 18 | cdr char-delete",
+     "58 72 6 18 | ",
+     "58 72 6 18 | bracket-match cdr",
+     "58 90 6 18 | "
+    ],
+    "between": [],
+    "cursors": [
+     "123 18 2 18 | cursor"
+    ],
+    "is": "focused monaco-editor no-user-select original-in-monaco-diff-editor showDeprecated showUnused vs-dark",
+    "signs": [],
+    "hidden": [],
+    "sticky": [],
+    "stickyNumbers": [],
+    "sliders": [
+     "441 0 14 560 | slider",
+     "58 548 383 12 | slider"
+    ],
+    "shadow": [],
+    "ruler": [
+     "0-0 128,128,128,38 17-17 174,175,172,179 18-18 170,171,169,240 19-71 160,160,160,204",
+     "0-0 128,128,128,38 17-18 174,175,172,179",
+     "0-0 128,128,128,38 17-18 174,175,172,179"
+    ]
+   },
+   "modified": {
+    "box": "455 0 455 560",
+    "sizes": [
+     455,
+     560,
+     40,
+     0,
+     0,
+     560
+    ],
+    "rows": [
+     "495 0 415 18 | fn{rgb(86,156,214)} one{rgb(212,212,212)}({rgb(255,215,0)}){rgb(255,215,0)} {rgb(212,212,212)}{{rgb(255,215,0)}",
+     "495 54 415 18 |     {rgb(212,212,212)}let{rgb(86,156,214)} third = {rgb(212,212,212)}4{rgb(181,206,168)};{rgb(212,212,212)}",
+     "495 72 415 18 | }{rgb(255,215,0)}",
+     "495 90 415 18 | {rgb(212,212,212)}"
+    ],
+    "numbers": [
+     "455 0 30 18 | 1 active-line-number line-numbers",
+     "455 54 30 18 | 2 line-numbers",
+     "455 72 30 18 | 3 line-numbers",
+     "455 90 30 18 | 4 line-numbers"
+    ],
+    "marks": [
+     "455 0 40 18 | current-line current-line-margin-both",
+     "495 0 6 18 | ",
+     "495 0 415 18 | current-line current-line-exact",
+     "455 54 40 18 | cmdr gutter-insert",
+     "485 54 10 18 | cldr codicon codicon-diff-insert insert-sign",
+     "495 54 24 18 | ",
+     "495 54 3 18 | cdr char-insert diff-range-empty",
+     "495 54 415 18 | cdr line-insert",
+     "495 54 6 18 | core-guide core-guide-indent lvl-0 vertical",
+     "591 54 6 18 | cdr char-insert",
+     "495 72 6 18 | ",
+     "495 90 6 18 | "
+    ],
+    "between": [
+     "495 18 415 36 | diagonal-fill ",
+     "495 72 415 0 | diagonal-fill "
+    ],
+    "cursors": [
+     "495 0 2 18 | cursor"
+    ],
+    "is": "modified-in-monaco-diff-editor monaco-editor no-user-select showDeprecated showUnused vs-dark",
+    "signs": [],
+    "hidden": [],
+    "sticky": [],
+    "stickyNumbers": [],
+    "sliders": [
+     "896 0 14 560 | slider",
+     "495 548 401 12 | slider"
+    ],
+    "shadow": [],
+    "ruler": [
+     "0-0 164,165,164,190 1-1 174,175,172,179",
+     "0-0 164,165,164,190 1-1 174,175,172,179",
+     "0-0 164,165,164,190 1-1 174,175,172,179"
+    ]
+   },
+   "sash": "453 0 4 560",
+   "beside": "910 0 30 560",
+   "view": "910 0 30 560",
+   "changes": [
+    [
+     "18-71 255,0,0,102",
+     "18-71 255,0,0,102",
+     "18-71 255,0,0,102"
+    ],
+    [
+     "54-71 155,205,45,102",
+     "54-71 155,205,45,102",
+     "54-71 155,205,45,102"
+    ]
+   ]
+  },
+  "with other texts": {
+   "isSideBySide": true,
+   "original": {
+    "box": "0 0 455 560",
+    "sizes": [
+     455,
+     560,
+     58,
+     0,
+     0,
+     560
+    ],
+    "rows": [
+     "58 0 397 18 | fn{rgb(86,156,214)} one{rgb(212,212,212)}({rgb(255,215,0)}){rgb(255,215,0)} {rgb(212,212,212)}{{rgb(255,215,0)}",
+     "58 18 397 18 |         {rgb(212,212,212)}let{rgb(86,156,214)} first = {rgb(212,212,212)}1{rgb(181,206,168)};{rgb(212,212,212)}",
+     "58 36 397 18 |         {rgb(212,212,212)}let{rgb(86,156,214)} second = {rgb(212,212,212)}2{rgb(181,206,168)};   {rgb(212,212,212)}",
+     "58 54 397 18 |     {rgb(212,212,212)}let{rgb(86,156,214)} third = {rgb(212,212,212)}3{rgb(181,206,168)};{rgb(212,212,212)}",
+     "58 72 397 18 | }{rgb(255,215,0)}",
+     "58 90 397 18 | fn{rgb(86,156,214)} two{rgb(212,212,212)}({rgb(255,215,0)}){rgb(255,215,0)} {rgb(212,212,212)}{{rgb(255,215,0)}}{rgb(255,215,0)}",
+     "58 108 397 18 | {rgb(212,212,212)}"
+    ],
+    "numbers": [
+     "18 0 30 18 | 1 active-line-number line-numbers",
+     "18 18 30 18 | 2 line-numbers",
+     "18 36 30 18 | 3 line-numbers",
+     "18 54 30 18 | 4 line-numbers",
+     "18 72 30 18 | 5 line-numbers",
+     "18 90 30 18 | 6 line-numbers",
+     "18 108 30 18 | 7 line-numbers"
+    ],
+    "marks": [
+     "0 0 58 18 | current-line current-line-margin-both",
+     "58 0 6 18 | ",
+     "58 0 397 18 | current-line current-line-exact",
+     "0 18 58 18 | cmdr gutter-delete",
+     "48 18 10 18 | cldr codicon codicon-diff-remove delete-sign",
+     "58 18 48 18 | ",
+     "58 18 397 18 | cdr char-delete",
+     "58 18 397 18 | cdr line-delete",
+     "58 18 6 18 | core-guide core-guide-indent lvl-0 vertical",
+     "82 18 6 18 | core-guide core-guide-indent lvl-1 vertical",
+     "106 18 18 18 | cdr wordHighlightText",
+     "0 36 58 18 | cmdr gutter-delete",
+     "48 36 10 18 | cldr codicon codicon-diff-remove delete-sign",
+     "58 36 156 18 | ",
+     "58 36 397 18 | cdr char-delete",
+     "58 36 397 18 | cdr line-delete",
+     "58 36 6 18 | core-guide core-guide-indent lvl-0 vertical",
+     "82 36 6 18 | core-guide core-guide-indent lvl-1 vertical",
+     "106 36 18 18 | cdr wordHighlightText",
+     "0 54 58 18 | cmdr gutter-delete",
+     "48 54 10 18 | cldr codicon codicon-diff-remove delete-sign",
+     "58 54 24 18 | ",
+     "58 54 0 18 | cdr char-delete",
+     "58 54 397 18 | cdr line-delete",
+     "58 54 6 18 | core-guide core-guide-indent lvl-0 vertical",
+     "82 54 18 18 | cdr wordHighlightText",
+     "154 54 6 18 | cdr char-delete",
+     "58 72 6 18 | ",
+     "0 90 58 18 | cmdr gutter-delete",
+     "48 90 10 18 | cldr codicon codicon-diff-remove delete-sign",
+     "58 90 6 18 | ",
+     "58 90 397 18 | cdr char-delete",
+     "58 90 397 18 | cdr line-delete",
+     "58 108 6 18 | "
+    ],
+    "between": [],
+    "cursors": [
+     "58 0 2 18 | cursor"
+    ],
+    "is": "monaco-editor no-user-select original-in-monaco-diff-editor showDeprecated showUnused vs-dark",
+    "signs": [],
+    "hidden": [],
+    "sticky": [],
+    "stickyNumbers": [],
+    "sliders": [
+     "441 0 14 560 | slider",
+     "58 548 383 12 | slider"
+    ],
+    "shadow": [],
+    "ruler": [
+     "0-0 164,165,164,190 1-1 174,175,172,179 18-71 160,160,160,204",
+     "0-0 164,165,164,190 1-1 174,175,172,179",
+     "0-0 164,165,164,190 1-1 174,175,172,179"
+    ]
+   },
+   "modified": {
+    "box": "455 0 455 560",
+    "sizes": [
+     455,
+     560,
+     40,
+     0,
+     0,
+     560
+    ],
+    "rows": [
+     "495 0 415 18 | fn{rgb(86,156,214)} one{rgb(212,212,212)}({rgb(255,215,0)}){rgb(255,215,0)} {rgb(212,212,212)}{{rgb(255,215,0)}",
+     "495 54 415 18 |     {rgb(212,212,212)}let{rgb(86,156,214)} third = {rgb(212,212,212)}4{rgb(181,206,168)};{rgb(212,212,212)}",
+     "495 72 415 18 | }{rgb(255,215,0)}",
+     "495 108 415 18 | {rgb(212,212,212)}"
+    ],
+    "numbers": [
+     "455 0 30 18 | 1 active-line-number line-numbers",
+     "455 54 30 18 | 2 line-numbers",
+     "455 72 30 18 | 3 line-numbers",
+     "455 108 30 18 | 4 line-numbers"
+    ],
+    "marks": [
+     "455 0 40 18 | current-line current-line-margin-both",
+     "495 0 6 18 | ",
+     "495 0 415 18 | current-line current-line-exact",
+     "455 54 40 18 | cmdr gutter-insert",
+     "485 54 10 18 | cldr codicon codicon-diff-insert insert-sign",
+     "495 54 24 18 | ",
+     "495 54 3 18 | cdr char-insert diff-range-empty",
+     "495 54 415 18 | cdr line-insert",
+     "495 54 6 18 | core-guide core-guide-indent lvl-0 vertical",
+     "591 54 6 18 | cdr char-insert",
+     "495 72 6 18 | ",
+     "495 108 6 18 | "
+    ],
+    "between": [
+     "495 18 415 36 | diagonal-fill ",
+     "495 72 415 0 | diagonal-fill ",
+     "495 90 415 18 | diagonal-fill "
+    ],
+    "cursors": [
+     "495 0 2 18 | cursor"
+    ],
+    "is": "modified-in-monaco-diff-editor monaco-editor no-user-select showDeprecated showUnused vs-dark",
+    "signs": [],
+    "hidden": [],
+    "sticky": [],
+    "stickyNumbers": [],
+    "sliders": [
+     "896 0 14 560 | slider",
+     "495 548 401 12 | slider"
+    ],
+    "shadow": [],
+    "ruler": [
+     "0-0 164,165,164,190 1-1 174,175,172,179",
+     "0-0 164,165,164,190 1-1 174,175,172,179",
+     "0-0 164,165,164,190 1-1 174,175,172,179"
+    ]
+   },
+   "sash": "453 0 4 560",
+   "beside": "910 0 30 560",
+   "view": "910 0 30 560",
+   "changes": [
+    [
+     "18-71 255,0,0,102 90-107 255,0,0,102",
+     "18-71 255,0,0,102 90-107 255,0,0,102",
+     "18-71 255,0,0,102 90-107 255,0,0,102"
+    ],
+    [
+     "54-71 155,205,45,102",
+     "54-71 155,205,45,102",
+     "54-71 155,205,45,102"
+    ]
+   ]
+  }
+ },
+ "the options of a person": {
+  "light": {
+   "isSideBySide": true,
+   "original": {
+    "box": "0 0 455 560",
+    "sizes": [
+     455,
+     560,
+     58,
+     0,
+     0,
+     560
+    ],
+    "rows": [
+     "58 0 397 18 | fn{rgb(0,0,255)} one{rgb(0,0,0)}({rgb(4,49,250)}){rgb(4,49,250)} {rgb(0,0,0)}{{rgb(4,49,250)}",
+     "58 18 397 18 |         {rgb(0,0,0)}let{rgb(0,0,255)} first = {rgb(0,0,0)}1{rgb(9,134,88)};{rgb(0,0,0)}",
+     "58 36 397 18 |         {rgb(0,0,0)}let{rgb(0,0,255)} second = {rgb(0,0,0)}2{rgb(9,134,88)};   {rgb(0,0,0)}",
+     "58 54 397 18 |     {rgb(0,0,0)}let{rgb(0,0,255)} third = {rgb(0,0,0)}3{rgb(9,134,88)};{rgb(0,0,0)}",
+     "58 72 397 18 | }{rgb(4,49,250)}",
+     "58 90 397 18 | {rgb(0,0,0)}"
+    ],
+    "numbers": [
+     "18 0 30 18 | 1 active-line-number line-numbers",
+     "18 18 30 18 | 2 line-numbers",
+     "18 36 30 18 | 3 line-numbers",
+     "18 54 30 18 | 4 line-numbers",
+     "18 72 30 18 | 5 line-numbers",
+     "18 90 30 18 | 6 line-numbers"
+    ],
+    "marks": [
+     "0 0 58 18 | current-line current-line-margin-both",
+     "58 0 6 18 | ",
+     "58 0 397 18 | current-line current-line-exact",
+     "0 18 58 18 | cmdr gutter-delete",
+     "48 18 10 18 | cldr codicon codicon-diff-remove delete-sign",
+     "58 18 48 18 | ",
+     "58 18 397 18 | cdr char-delete",
+     "58 18 397 18 | cdr line-delete",
+     "58 18 6 18 | core-guide core-guide-indent lvl-0 vertical",
+     "82 18 6 18 | core-guide core-guide-indent lvl-1 vertical",
+     "0 36 58 18 | cmdr gutter-delete",
+     "48 36 10 18 | cldr codicon codicon-diff-remove delete-sign",
+     "58 36 156 18 | ",
+     "58 36 397 18 | cdr char-delete",
+     "58 36 397 18 | cdr line-delete",
+     "58 36 6 18 | core-guide core-guide-indent lvl-0 vertical",
+     "82 36 6 18 | core-guide core-guide-indent lvl-1 vertical",
+     "0 54 58 18 | cmdr gutter-delete",
+     "48 54 10 18 | cldr codicon codicon-diff-remove delete-sign",
+     "58 54 24 18 | ",
+     "58 54 0 18 | cdr char-delete",
+     "58 54 397 18 | cdr line-delete",
+     "58 54 6 18 | core-guide core-guide-indent lvl-0 vertical",
+     "154 54 6 18 | cdr char-delete",
+     "58 72 6 18 | ",
+     "58 90 6 18 | "
+    ],
+    "between": [],
+    "cursors": [
+     "58 0 2 18 | cursor"
+    ],
+    "is": "monaco-editor no-user-select original-in-monaco-diff-editor showDeprecated showUnused vs",
+    "signs": [],
+    "hidden": [],
+    "sticky": [],
+    "stickyNumbers": [],
+    "sliders": [
+     "441 0 14 560 | slider",
+     "58 548 383 12 | slider"
+    ],
+    "shadow": [],
+    "ruler": [
+     "0-0 26,26,26,190 1-1 0,0,0,179",
+     "0-0 26,26,26,190 1-1 0,0,0,179",
+     "0-0 26,26,26,190 1-1 0,0,0,179"
+    ]
+   },
+   "modified": {
+    "box": "455 0 455 560",
+    "sizes": [
+     455,
+     560,
+     40,
+     0,
+     0,
+     560
+    ],
+    "rows": [
+     "495 0 415 18 | fn{rgb(0,0,255)} one{rgb(0,0,0)}({rgb(4,49,250)}){rgb(4,49,250)} {rgb(0,0,0)}{{rgb(4,49,250)}",
+     "495 54 415 18 |     {rgb(0,0,0)}let{rgb(0,0,255)} third = {rgb(0,0,0)}4{rgb(9,134,88)};{rgb(0,0,0)}",
+     "495 72 415 18 | }{rgb(4,49,250)}",
+     "495 90 415 18 | {rgb(0,0,0)}"
+    ],
+    "numbers": [
+     "455 0 30 18 | 1 active-line-number line-numbers",
+     "455 54 30 18 | 2 line-numbers",
+     "455 72 30 18 | 3 line-numbers",
+     "455 90 30 18 | 4 line-numbers"
+    ],
+    "marks": [
+     "455 0 40 18 | current-line current-line-margin-both",
+     "495 0 6 18 | ",
+     "495 0 415 18 | current-line current-line-exact",
+     "455 54 40 18 | cmdr gutter-insert",
+     "485 54 10 18 | cldr codicon codicon-diff-insert insert-sign",
+     "495 54 24 18 | ",
+     "495 54 3 18 | cdr char-insert diff-range-empty",
+     "495 54 415 18 | cdr line-insert",
+     "495 54 6 18 | core-guide core-guide-indent lvl-0 vertical",
+     "591 54 6 18 | cdr char-insert",
+     "495 72 6 18 | ",
+     "495 90 6 18 | "
+    ],
+    "between": [
+     "495 18 415 36 | diagonal-fill ",
+     "495 72 415 0 | diagonal-fill "
+    ],
+    "cursors": [
+     "495 0 2 18 | cursor"
+    ],
+    "is": "modified-in-monaco-diff-editor monaco-editor no-user-select showDeprecated showUnused vs",
+    "signs": [],
+    "hidden": [],
+    "sticky": [],
+    "stickyNumbers": [],
+    "sliders": [
+     "896 0 14 560 | slider",
+     "495 548 401 12 | slider"
+    ],
+    "shadow": [],
+    "ruler": [
+     "0-0 26,26,26,190 1-1 0,0,0,179",
+     "0-0 26,26,26,190 1-1 0,0,0,179",
+     "0-0 26,26,26,190 1-1 0,0,0,179"
+    ]
+   },
+   "sash": "453 0 4 560",
+   "beside": "910 0 30 560",
+   "view": "910 0 30 560",
+   "changes": [
+    [
+     "18-71 255,0,0,102",
+     "18-71 255,0,0,102",
+     "18-71 255,0,0,102"
+    ],
+    [
+     "54-71 155,203,44,128",
+     "54-71 155,203,44,128",
+     "54-71 155,203,44,128"
+    ]
+   ]
+  },
+  "dark": {
+   "isSideBySide": true,
+   "original": {
+    "box": "0 0 455 560",
+    "sizes": [
+     455,
+     560,
+     58,
+     0,
+     0,
+     560
+    ],
+    "rows": [
+     "58 0 397 18 | fn{rgb(86,156,214)} one{rgb(212,212,212)}({rgb(255,215,0)}){rgb(255,215,0)} {rgb(212,212,212)}{{rgb(255,215,0)}",
+     "58 18 397 18 |         {rgb(212,212,212)}let{rgb(86,156,214)} first = {rgb(212,212,212)}1{rgb(181,206,168)};{rgb(212,212,212)}",
+     "58 36 397 18 |         {rgb(212,212,212)}let{rgb(86,156,214)} second = {rgb(212,212,212)}2{rgb(181,206,168)};   {rgb(212,212,212)}",
+     "58 54 397 18 |     {rgb(212,212,212)}let{rgb(86,156,214)} third = {rgb(212,212,212)}3{rgb(181,206,168)};{rgb(212,212,212)}",
+     "58 72 397 18 | }{rgb(255,215,0)}",
+     "58 90 397 18 | {rgb(212,212,212)}"
+    ],
+    "numbers": [
+     "18 0 30 18 | 1 active-line-number line-numbers",
+     "18 18 30 18 | 2 line-numbers",
+     "18 36 30 18 | 3 line-numbers",
+     "18 54 30 18 | 4 line-numbers",
+     "18 72 30 18 | 5 line-numbers",
+     "18 90 30 18 | 6 line-numbers"
+    ],
+    "marks": [
+     "0 0 58 18 | current-line current-line-margin-both",
+     "58 0 6 18 | ",
+     "58 0 397 18 | current-line current-line-exact",
+     "0 18 58 18 | cmdr gutter-delete",
+     "48 18 10 18 | cldr codicon codicon-diff-remove delete-sign",
+     "58 18 48 18 | ",
+     "58 18 397 18 | cdr char-delete",
+     "58 18 397 18 | cdr line-delete",
+     "58 18 6 18 | core-guide core-guide-indent lvl-0 vertical",
+     "82 18 6 18 | core-guide core-guide-indent lvl-1 vertical",
+     "0 36 58 18 | cmdr gutter-delete",
+     "48 36 10 18 | cldr codicon codicon-diff-remove delete-sign",
+     "58 36 156 18 | ",
+     "58 36 397 18 | cdr char-delete",
+     "58 36 397 18 | cdr line-delete",
+     "58 36 6 18 | core-guide core-guide-indent lvl-0 vertical",
+     "82 36 6 18 | core-guide core-guide-indent lvl-1 vertical",
+     "0 54 58 18 | cmdr gutter-delete",
+     "48 54 10 18 | cldr codicon codicon-diff-remove delete-sign",
+     "58 54 24 18 | ",
+     "58 54 0 18 | cdr char-delete",
+     "58 54 397 18 | cdr line-delete",
+     "58 54 6 18 | core-guide core-guide-indent lvl-0 vertical",
+     "154 54 6 18 | cdr char-delete",
+     "58 72 6 18 | ",
+     "58 90 6 18 | "
+    ],
+    "between": [],
+    "cursors": [
+     "58 0 2 18 | cursor"
+    ],
+    "is": "monaco-editor no-user-select original-in-monaco-diff-editor showDeprecated showUnused vs-dark",
+    "signs": [],
+    "hidden": [],
+    "sticky": [],
+    "stickyNumbers": [],
+    "sliders": [
+     "441 0 14 560 | slider",
+     "58 548 383 12 | slider"
+    ],
+    "shadow": [],
+    "ruler": [
+     "0-0 26,26,26,190 1-1 0,0,0,179",
+     "0-0 26,26,26,190 1-1 0,0,0,179",
+     "0-0 26,26,26,190 1-1 0,0,0,179"
+    ]
+   },
+   "modified": {
+    "box": "455 0 455 560",
+    "sizes": [
+     455,
+     560,
+     40,
+     0,
+     0,
+     560
+    ],
+    "rows": [
+     "495 0 415 18 | fn{rgb(86,156,214)} one{rgb(212,212,212)}({rgb(255,215,0)}){rgb(255,215,0)} {rgb(212,212,212)}{{rgb(255,215,0)}",
+     "495 54 415 18 |     {rgb(212,212,212)}let{rgb(86,156,214)} third = {rgb(212,212,212)}4{rgb(181,206,168)};{rgb(212,212,212)}",
+     "495 72 415 18 | }{rgb(255,215,0)}",
+     "495 90 415 18 | {rgb(212,212,212)}"
+    ],
+    "numbers": [
+     "455 0 30 18 | 1 active-line-number line-numbers",
+     "455 54 30 18 | 2 line-numbers",
+     "455 72 30 18 | 3 line-numbers",
+     "455 90 30 18 | 4 line-numbers"
+    ],
+    "marks": [
+     "455 0 40 18 | current-line current-line-margin-both",
+     "495 0 6 18 | ",
+     "495 0 415 18 | current-line current-line-exact",
+     "455 54 40 18 | cmdr gutter-insert",
+     "485 54 10 18 | cldr codicon codicon-diff-insert insert-sign",
+     "495 54 24 18 | ",
+     "495 54 3 18 | cdr char-insert diff-range-empty",
+     "495 54 415 18 | cdr line-insert",
+     "495 54 6 18 | core-guide core-guide-indent lvl-0 vertical",
+     "591 54 6 18 | cdr char-insert",
+     "495 72 6 18 | ",
+     "495 90 6 18 | "
+    ],
+    "between": [
+     "495 18 415 36 | diagonal-fill ",
+     "495 72 415 0 | diagonal-fill "
+    ],
+    "cursors": [
+     "495 0 2 18 | cursor"
+    ],
+    "is": "modified-in-monaco-diff-editor monaco-editor no-user-select showDeprecated showUnused vs-dark",
+    "signs": [],
+    "hidden": [],
+    "sticky": [],
+    "stickyNumbers": [],
+    "sliders": [
+     "896 0 14 560 | slider",
+     "495 548 401 12 | slider"
+    ],
+    "shadow": [],
+    "ruler": [
+     "0-0 26,26,26,190 1-1 0,0,0,179",
+     "0-0 26,26,26,190 1-1 0,0,0,179",
+     "0-0 26,26,26,190 1-1 0,0,0,179"
+    ]
+   },
+   "sash": "453 0 4 560",
+   "beside": "910 0 30 560",
+   "view": "910 0 30 560",
+   "changes": [
+    [
+     "18-71 255,0,0,102",
+     "18-71 255,0,0,102",
+     "18-71 255,0,0,102"
+    ],
+    [
+     "54-71 155,205,45,102",
+     "54-71 155,205,45,102",
+     "54-71 155,205,45,102"
+    ]
+   ]
+  },
+  "blanks at the ends do not count": {
+   "isSideBySide": true,
+   "original": {
+    "box": "0 0 455 560",
+    "sizes": [
+     455,
+     560,
+     58,
+     0,
+     0,
+     560
+    ],
+    "rows": [
+     "58 0 397 18 | fn{rgb(86,156,214)} one{rgb(212,212,212)}({rgb(255,215,0)}){rgb(255,215,0)} {rgb(212,212,212)}{{rgb(255,215,0)}",
+     "58 18 397 18 |         {rgb(212,212,212)}let{rgb(86,156,214)} first = {rgb(212,212,212)}1{rgb(181,206,168)};{rgb(212,212,212)}",
+     "58 36 397 18 |         {rgb(212,212,212)}let{rgb(86,156,214)} second = {rgb(212,212,212)}2{rgb(181,206,168)};   {rgb(212,212,212)}",
+     "58 54 397 18 |     {rgb(212,212,212)}let{rgb(86,156,214)} third = {rgb(212,212,212)}3{rgb(181,206,168)};{rgb(212,212,212)}",
+     "58 72 397 18 | }{rgb(255,215,0)}",
+     "58 90 397 18 | {rgb(212,212,212)}"
+    ],
+    "numbers": [
+     "18 0 30 18 | 1 active-line-number line-numbers",
+     "18 18 30 18 | 2 line-numbers",
+     "18 36 30 18 | 3 line-numbers",
+     "18 54 30 18 | 4 line-numbers",
+     "18 72 30 18 | 5 line-numbers",
+     "18 90 30 18 | 6 line-numbers"
+    ],
+    "marks": [
+     "0 0 58 18 | current-line current-line-margin-both",
+     "58 0 6 18 | ",
+     "58 0 397 18 | current-line current-line-exact",
+     "0 18 58 18 | cmdr gutter-delete",
+     "48 18 10 18 | cldr codicon codicon-diff-remove delete-sign",
+     "58 18 48 18 | ",
+     "58 18 397 18 | cdr line-delete",
+     "58 18 6 18 | core-guide core-guide-indent lvl-0 vertical",
+     "82 18 6 18 | core-guide core-guide-indent lvl-1 vertical",
+     "106 18 397 18 | cdr char-delete",
+     "0 36 58 18 | cmdr gutter-delete",
+     "48 36 10 18 | cldr codicon codicon-diff-remove delete-sign",
+     "58 36 156 18 | ",
+     "58 36 397 18 | cdr char-delete",
+     "58 36 397 18 | cdr line-delete",
+     "58 36 6 18 | core-guide core-guide-indent lvl-0 vertical",
+     "82 36 6 18 | core-guide core-guide-indent lvl-1 vertical",
+     "0 54 58 18 | cmdr gutter-delete",
+     "48 54 10 18 | cldr codicon codicon-diff-remove delete-sign",
+     "58 54 24 18 | ",
+     "58 54 0 18 | cdr char-delete",
+     "58 54 397 18 | cdr line-delete",
+     "58 54 6 18 | core-guide core-guide-indent lvl-0 vertical",
+     "154 54 6 18 | cdr char-delete",
+     "58 72 6 18 | ",
+     "58 90 6 18 | "
+    ],
+    "between": [],
+    "cursors": [
+     "58 0 2 18 | cursor"
+    ],
+    "is": "monaco-editor no-user-select original-in-monaco-diff-editor showDeprecated showUnused vs-dark",
+    "signs": [],
+    "hidden": [],
+    "sticky": [],
+    "stickyNumbers": [],
+    "sliders": [
+     "441 0 14 560 | slider",
+     "58 548 383 12 | slider"
+    ],
+    "shadow": [],
+    "ruler": [
+     "0-0 26,26,26,190 1-1 0,0,0,179",
+     "0-0 26,26,26,190 1-1 0,0,0,179",
+     "0-0 26,26,26,190 1-1 0,0,0,179"
+    ]
+   },
+   "modified": {
+    "box": "455 0 455 560",
+    "sizes": [
+     455,
+     560,
+     40,
+     0,
+     0,
+     560
+    ],
+    "rows": [
+     "495 0 415 18 | fn{rgb(86,156,214)} one{rgb(212,212,212)}({rgb(255,215,0)}){rgb(255,215,0)} {rgb(212,212,212)}{{rgb(255,215,0)}",
+     "495 54 415 18 |     {rgb(212,212,212)}let{rgb(86,156,214)} third = {rgb(212,212,212)}4{rgb(181,206,168)};{rgb(212,212,212)}",
+     "495 72 415 18 | }{rgb(255,215,0)}",
+     "495 90 415 18 | {rgb(212,212,212)}"
+    ],
+    "numbers": [
+     "455 0 30 18 | 1 active-line-number line-numbers",
+     "455 54 30 18 | 2 line-numbers",
+     "455 72 30 18 | 3 line-numbers",
+     "455 90 30 18 | 4 line-numbers"
+    ],
+    "marks": [
+     "455 0 40 18 | current-line current-line-margin-both",
+     "495 0 6 18 | ",
+     "495 0 415 18 | current-line current-line-exact",
+     "455 54 40 18 | cmdr gutter-insert",
+     "485 54 10 18 | cldr codicon codicon-diff-insert insert-sign",
+     "495 54 24 18 | ",
+     "495 54 3 18 | cdr char-insert diff-range-empty",
+     "495 54 415 18 | cdr line-insert",
+     "495 54 6 18 | core-guide core-guide-indent lvl-0 vertical",
+     "591 54 6 18 | cdr char-insert",
+     "495 72 6 18 | ",
+     "495 90 6 18 | "
+    ],
+    "between": [
+     "495 18 415 36 | diagonal-fill ",
+     "495 72 415 0 | diagonal-fill "
+    ],
+    "cursors": [
+     "495 0 2 18 | cursor"
+    ],
+    "is": "modified-in-monaco-diff-editor monaco-editor no-user-select showDeprecated showUnused vs-dark",
+    "signs": [],
+    "hidden": [],
+    "sticky": [],
+    "stickyNumbers": [],
+    "sliders": [
+     "896 0 14 560 | slider",
+     "495 548 401 12 | slider"
+    ],
+    "shadow": [],
+    "ruler": [
+     "0-0 26,26,26,190 1-1 0,0,0,179",
+     "0-0 26,26,26,190 1-1 0,0,0,179",
+     "0-0 26,26,26,190 1-1 0,0,0,179"
+    ]
+   },
+   "sash": "453 0 4 560",
+   "beside": "910 0 30 560",
+   "view": "910 0 30 560",
+   "changes": [
+    [
+     "18-71 255,0,0,102",
+     "18-71 255,0,0,102",
+     "18-71 255,0,0,102"
+    ],
+    [
+     "54-71 155,205,45,102",
+     "54-71 155,205,45,102",
+     "54-71 155,205,45,102"
+    ]
+   ]
+  },
+  "compared in the older way": {
+   "isSideBySide": true,
+   "original": {
+    "box": "0 0 455 560",
+    "sizes": [
+     455,
+     560,
+     58,
+     0,
+     0,
+     560
+    ],
+    "rows": [
+     "58 0 397 18 | fn{rgb(86,156,214)} one{rgb(212,212,212)}({rgb(255,215,0)}){rgb(255,215,0)} {rgb(212,212,212)}{{rgb(255,215,0)}",
+     "58 18 397 18 |         {rgb(212,212,212)}let{rgb(86,156,214)} first = {rgb(212,212,212)}1{rgb(181,206,168)};{rgb(212,212,212)}",
+     "58 36 397 18 |         {rgb(212,212,212)}let{rgb(86,156,214)} second = {rgb(212,212,212)}2{rgb(181,206,168)};   {rgb(212,212,212)}",
+     "58 54 397 18 |     {rgb(212,212,212)}let{rgb(86,156,214)} third = {rgb(212,212,212)}3{rgb(181,206,168)};{rgb(212,212,212)}",
+     "58 72 397 18 | }{rgb(255,215,0)}",
+     "58 90 397 18 | {rgb(212,212,212)}"
+    ],
+    "numbers": [
+     "18 0 30 18 | 1 active-line-number line-numbers",
+     "18 18 30 18 | 2 line-numbers",
+     "18 36 30 18 | 3 line-numbers",
+     "18 54 30 18 | 4 line-numbers",
+     "18 72 30 18 | 5 line-numbers",
+     "18 90 30 18 | 6 line-numbers"
+    ],
+    "marks": [
+     "0 0 58 18 | current-line current-line-margin-both",
+     "58 0 6 18 | ",
+     "58 0 397 18 | current-line current-line-exact",
+     "0 18 58 18 | cmdr gutter-delete",
+     "48 18 10 18 | cldr codicon codicon-diff-remove delete-sign",
+     "58 18 48 18 | ",
+     "58 18 397 18 | cdr line-delete",
+     "58 18 6 18 | core-guide core-guide-indent lvl-0 vertical",
+     "82 18 6 18 | core-guide core-guide-indent lvl-1 vertical",
+     "106 18 397 18 | cdr char-delete",
+     "0 36 58 18 | cmdr gutter-delete",
+     "48 36 10 18 | cldr codicon codicon-diff-remove delete-sign",
+     "58 36 156 18 | ",
+     "58 36 138 18 | cdr char-delete",
+     "58 36 397 18 | cdr line-delete",
+     "58 36 6 18 | core-guide core-guide-indent lvl-0 vertical",
+     "82 36 6 18 | core-guide core-guide-indent lvl-1 vertical",
+     "0 54 58 18 | cmdr gutter-delete",
+     "48 54 10 18 | cldr codicon codicon-diff-remove delete-sign",
+     "58 54 24 18 | ",
+     "58 54 397 18 | cdr line-delete",
+     "58 54 6 18 | core-guide core-guide-indent lvl-0 vertical",
+     "154 54 6 18 | cdr char-delete",
+     "58 72 6 18 | ",
+     "58 90 6 18 | "
+    ],
+    "between": [],
+    "cursors": [
+     "58 0 2 18 | cursor"
+    ],
+    "is": "monaco-editor no-user-select original-in-monaco-diff-editor showDeprecated showUnused vs-dark",
+    "signs": [],
+    "hidden": [],
+    "sticky": [],
+    "stickyNumbers": [],
+    "sliders": [
+     "441 0 14 560 | slider",
+     "58 548 383 12 | slider"
+    ],
+    "shadow": [],
+    "ruler": [
+     "0-0 26,26,26,190 1-1 0,0,0,179",
+     "0-0 26,26,26,190 1-1 0,0,0,179",
+     "0-0 26,26,26,190 1-1 0,0,0,179"
+    ]
+   },
+   "modified": {
+    "box": "455 0 455 560",
+    "sizes": [
+     455,
+     560,
+     40,
+     0,
+     0,
+     560
+    ],
+    "rows": [
+     "495 0 415 18 | fn{rgb(86,156,214)} one{rgb(212,212,212)}({rgb(255,215,0)}){rgb(255,215,0)} {rgb(212,212,212)}{{rgb(255,215,0)}",
+     "495 18 415 18 |     {rgb(212,212,212)}let{rgb(86,156,214)} third = {rgb(212,212,212)}4{rgb(181,206,168)};{rgb(212,212,212)}",
+     "495 72 415 18 | }{rgb(255,215,0)}",
+     "495 90 415 18 | {rgb(212,212,212)}"
+    ],
+    "numbers": [
+     "455 0 30 18 | 1 active-line-number line-numbers",
+     "455 18 30 18 | 2 line-numbers",
+     "455 72 30 18 | 3 line-numbers",
+     "455 90 30 18 | 4 line-numbers"
+    ],
+    "marks": [
+     "455 0 40 18 | current-line current-line-margin-both",
+     "495 0 6 18 | ",
+     "495 0 415 18 | current-line current-line-exact",
+     "455 18 40 18 | cmdr gutter-insert",
+     "485 18 10 18 | cldr codicon codicon-diff-insert insert-sign",
+     "495 18 24 18 | ",
+     "495 18 415 18 | cdr line-insert",
+     "495 18 6 18 | core-guide core-guide-indent lvl-0 vertical",
+     "519 18 3 18 | cdr char-insert diff-range-empty",
+     "591 18 6 18 | cdr char-insert",
+     "495 72 6 18 | ",
+     "495 90 6 18 | "
+    ],
+    "between": [
+     "495 36 415 36 | diagonal-fill "
+    ],
+    "cursors": [
+     "495 0 2 18 | cursor"
+    ],
+    "is": "modified-in-monaco-diff-editor monaco-editor no-user-select showDeprecated showUnused vs-dark",
+    "signs": [],
+    "hidden": [],
+    "sticky": [],
+    "stickyNumbers": [],
+    "sliders": [
+     "896 0 14 560 | slider",
+     "495 548 401 12 | slider"
+    ],
+    "shadow": [],
+    "ruler": [
+     "0-0 26,26,26,190 1-1 0,0,0,179",
+     "0-0 26,26,26,190 1-1 0,0,0,179",
+     "0-0 26,26,26,190 1-1 0,0,0,179"
+    ]
+   },
+   "sash": "453 0 4 560",
+   "beside": "910 0 30 560",
+   "view": "910 0 30 560",
+   "changes": [
+    [
+     "18-71 255,0,0,102",
+     "18-71 255,0,0,102",
+     "18-71 255,0,0,102"
+    ],
+    [
+     "18-35 155,205,45,102",
+     "18-35 155,205,45,102",
+     "18-35 155,205,45,102"
+    ]
+   ]
+  },
+  "wrapped": {
+   "isSideBySide": true,
+   "original": {
+    "box": "0 0 455 560",
+    "sizes": [
+     455,
+     560,
+     58,
+     0,
+     0,
+     560
+    ],
+    "rows": [
+     "58 0 397 18 | fn{rgb(86,156,214)} one{rgb(212,212,212)}({rgb(255,215,0)}){rgb(255,215,0)} {rgb(212,212,212)}{{rgb(255,215,0)}",
+     "58 18 397 18 |         {rgb(212,212,212)}let{rgb(86,156,214)} first = {rgb(212,212,212)}1{rgb(181,206,168)};{rgb(212,212,212)}",
+     "58 36 397 18 |         {rgb(212,212,212)}let{rgb(86,156,214)} second = {rgb(212,212,212)}2{rgb(181,206,168)};   {rgb(212,212,212)}",
+     "58 54 397 18 |     {rgb(212,212,212)}let{rgb(86,156,214)} third = {rgb(212,212,212)}3{rgb(181,206,168)};{rgb(212,212,212)}",
+     "58 72 397 18 | }{rgb(255,215,0)}",
+     "58 90 397 18 | {rgb(212,212,212)}"
+    ],
+    "numbers": [
+     "18 0 30 18 | 1 active-line-number line-numbers",
+     "18 18 30 18 | 2 line-numbers",
+     "18 36 30 18 | 3 line-numbers",
+     "18 54 30 18 | 4 line-numbers",
+     "18 72 30 18 | 5 line-numbers",
+     "18 90 30 18 | 6 line-numbers"
+    ],
+    "marks": [
+     "0 0 58 18 | current-line current-line-margin-both",
+     "58 0 6 18 | ",
+     "58 0 397 18 | current-line current-line-exact",
+     "0 18 58 18 | cmdr gutter-delete",
+     "48 18 10 18 | cldr codicon codicon-diff-remove delete-sign",
+     "58 18 48 18 | ",
+     "58 18 397 18 | cdr line-delete",
+     "58 18 6 18 | core-guide core-guide-indent lvl-0 vertical",
+     "82 18 6 18 | core-guide core-guide-indent lvl-1 vertical",
+     "106 18 397 18 | cdr char-delete",
+     "0 36 58 18 | cmdr gutter-delete",
+     "48 36 10 18 | cldr codicon codicon-diff-remove delete-sign",
+     "58 36 156 18 | ",
+     "58 36 138 18 | cdr char-delete",
+     "58 36 397 18 | cdr line-delete",
+     "58 36 6 18 | core-guide core-guide-indent lvl-0 vertical",
+     "82 36 6 18 | core-guide core-guide-indent lvl-1 vertical",
+     "0 54 58 18 | cmdr gutter-delete",
+     "48 54 10 18 | cldr codicon codicon-diff-remove delete-sign",
+     "58 54 24 18 | ",
+     "58 54 397 18 | cdr line-delete",
+     "58 54 6 18 | core-guide core-guide-indent lvl-0 vertical",
+     "154 54 6 18 | cdr char-delete",
+     "58 72 6 18 | ",
+     "58 90 6 18 | "
+    ],
+    "between": [],
+    "cursors": [
+     "58 0 2 18 | cursor"
+    ],
+    "is": "monaco-editor no-user-select original-in-monaco-diff-editor showDeprecated showUnused vs-dark",
+    "signs": [],
+    "hidden": [],
+    "sticky": [],
+    "stickyNumbers": [],
+    "sliders": [
+     "441 0 14 560 | slider",
+     "58 548 383 12 | slider"
+    ],
+    "shadow": [],
+    "ruler": [
+     "0-0 26,26,26,190 1-1 0,0,0,179",
+     "0-0 26,26,26,190 1-1 0,0,0,179",
+     "0-0 26,26,26,190 1-1 0,0,0,179"
+    ]
+   },
+   "modified": {
+    "box": "455 0 455 560",
+    "sizes": [
+     455,
+     560,
+     40,
+     0,
+     0,
+     560
+    ],
+    "rows": [
+     "495 0 415 18 | fn{rgb(86,156,214)} one{rgb(212,212,212)}({rgb(255,215,0)}){rgb(255,215,0)} {rgb(212,212,212)}{{rgb(255,215,0)}",
+     "495 18 415 18 |     {rgb(212,212,212)}let{rgb(86,156,214)} third = {rgb(212,212,212)}4{rgb(181,206,168)};{rgb(212,212,212)}",
+     "495 72 415 18 | }{rgb(255,215,0)}",
+     "495 90 415 18 | {rgb(212,212,212)}"
+    ],
+    "numbers": [
+     "455 0 30 18 | 1 active-line-number line-numbers",
+     "455 18 30 18 | 2 line-numbers",
+     "455 72 30 18 | 3 line-numbers",
+     "455 90 30 18 | 4 line-numbers"
+    ],
+    "marks": [
+     "455 0 40 18 | current-line current-line-margin-both",
+     "495 0 6 18 | ",
+     "495 0 415 18 | current-line current-line-exact",
+     "455 18 40 18 | cmdr gutter-insert",
+     "485 18 10 18 | cldr codicon codicon-diff-insert insert-sign",
+     "495 18 24 18 | ",
+     "495 18 415 18 | cdr line-insert",
+     "495 18 6 18 | core-guide core-guide-indent lvl-0 vertical",
+     "519 18 3 18 | cdr char-insert diff-range-empty",
+     "591 18 6 18 | cdr char-insert",
+     "495 72 6 18 | ",
+     "495 90 6 18 | "
+    ],
+    "between": [
+     "495 36 415 36 | diagonal-fill "
+    ],
+    "cursors": [
+     "495 0 2 18 | cursor"
+    ],
+    "is": "modified-in-monaco-diff-editor monaco-editor no-user-select showDeprecated showUnused vs-dark",
+    "signs": [],
+    "hidden": [],
+    "sticky": [],
+    "stickyNumbers": [],
+    "sliders": [
+     "896 0 14 560 | slider",
+     "495 548 401 12 | slider"
+    ],
+    "shadow": [],
+    "ruler": [
+     "0-0 26,26,26,190 1-1 0,0,0,179",
+     "0-0 26,26,26,190 1-1 0,0,0,179",
+     "0-0 26,26,26,190 1-1 0,0,0,179"
+    ]
+   },
+   "sash": "453 0 4 560",
+   "beside": "910 0 30 560",
+   "view": "910 0 30 560",
+   "changes": [
+    [
+     "18-71 255,0,0,102",
+     "18-71 255,0,0,102",
+     "18-71 255,0,0,102"
+    ],
+    [
+     "18-35 155,205,45,102",
+     "18-35 155,205,45,102",
+     "18-35 155,205,45,102"
+    ]
+   ]
+  }
+ }
+}

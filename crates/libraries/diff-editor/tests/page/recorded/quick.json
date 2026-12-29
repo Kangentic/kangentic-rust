@@ -1,0 +1,2802 @@
+{
+ "a character by its number, counted from one or from zero": {
+  "offset": {
+   "box": {
+    "box": "541 0 282 68",
+    "title": "",
+    "value": "::200",
+    "selected": [
+     5,
+     5
+    ],
+    "field": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "0",
+    "list": {
+     "box": "541 39 282 29",
+     "is": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": true,
+      "says": "Go to line 12, column 18. Press Enter to navigate.",
+      "shows": "Press 'Enter' to go to line 12 at column 18.",
+      "bold": []
+     }
+    ],
+    "count": "1 Results",
+    "buttons": [
+     "Toggle Zero-Based Offset false false"
+    ]
+   },
+   "focus": "modified input.input Go to line. Type a line number, optionally followed by colon and column number.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": [
+    198
+   ]
+  },
+  "from zero": {
+   "box": {
+    "box": "541 0 282 68",
+    "title": "",
+    "value": "::200",
+    "selected": [
+     5,
+     5
+    ],
+    "field": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "0",
+    "list": {
+     "box": "541 39 282 29",
+     "is": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": true,
+      "says": "Go to line 13, column 1. Press Enter to navigate.",
+      "shows": "Press 'Enter' to go to line 13 at column 1.",
+      "bold": []
+     }
+    ],
+    "count": "1 Results",
+    "buttons": [
+     "Toggle Zero-Based Offset true true"
+    ]
+   },
+   "focus": "modified div.checked.codicon.codicon-index-zero.monaco-custom-toggle Toggle Zero-Based Offset",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": [
+    216
+   ]
+  },
+  "tabbed to the button": {
+   "box": {
+    "box": "541 0 282 68",
+    "title": "",
+    "value": "::200",
+    "selected": [
+     0,
+     5
+    ],
+    "field": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "0",
+    "list": {
+     "box": "541 39 282 29",
+     "is": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": true,
+      "says": "Go to line 13, column 1. Press Enter to navigate.",
+      "shows": "Press 'Enter' to go to line 13 at column 1.",
+      "bold": []
+     }
+    ],
+    "count": "1 Results",
+    "buttons": [
+     "Toggle Zero-Based Offset true true"
+    ]
+   },
+   "focus": "modified input.input Go to line. Type a line number, optionally followed by colon and column number.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": [
+    216
+   ]
+  },
+  "switched by Space": {
+   "box": {
+    "box": "541 0 282 178",
+    "title": "",
+    "value": " ",
+    "selected": [
+     1,
+     1
+    ],
+    "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "0",
+    "list": {
+     "box": "541 39 282 139",
+     "is": "aria-label=Type to narrow down results. 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": true,
+      "says": "…, Show all Quick Access Providers",
+      "shows": "…Show all Quick Access Providers",
+      "bold": []
+     },
+     {
+      "box": "547 61 270 22",
+      "focused": false,
+      "says": ":, Go to Line/Column...",
+      "shows": ":Go to Line/Column...Ctrl+G",
+      "bold": []
+     },
+     {
+      "box": "547 83 270 22",
+      "focused": false,
+      "says": "::, Go to Offset...",
+      "shows": "::Go to Offset...",
+      "bold": []
+     },
+     {
+      "box": "547 105 270 22",
+      "focused": false,
+      "says": "@, Go to Symbol...",
+      "shows": "@Go to Symbol...Ctrl+Shift+O",
+      "bold": []
+     },
+     {
+      "box": "547 127 270 22",
+      "focused": false,
+      "says": "@:, Go to Symbol by Category...",
+      "shows": "@:Go to Symbol by Category...",
+      "bold": []
+     },
+     {
+      "box": "547 149 270 22",
+      "focused": false,
+      "says": ">, Show And Run Commands",
+      "shows": ">Show And Run CommandsF1",
+      "bold": []
+     }
+    ],
+    "count": "6 Results",
+    "buttons": []
+   },
+   "focus": "modified input.input Type to narrow down results.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  },
+  "switched by Enter": {
+   "box": {
+    "box": "541 0 282 178",
+    "title": "",
+    "value": " ",
+    "selected": [
+     1,
+     1
+    ],
+    "field": "aria-label=Type to narrow down results. aria-haspopup=- aria-autocomplete=- placeholder=",
+    "named": "-",
+    "list": {
+     "box": "541 39 282 139",
+     "is": "aria-label=Type to narrow down results. 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": true,
+      "says": "…, Show all Quick Access Providers",
+      "shows": "…Show all Quick Access Providers",
+      "bold": []
+     },
+     {
+      "box": "547 61 270 22",
+      "focused": false,
+      "says": ":, Go to Line/Column...",
+      "shows": ":Go to Line/Column...Ctrl+G",
+      "bold": []
+     },
+     {
+      "box": "547 83 270 22",
+      "focused": false,
+      "says": "::, Go to Offset...",
+      "shows": "::Go to Offset...",
+      "bold": []
+     },
+     {
+      "box": "547 105 270 22",
+      "focused": false,
+      "says": "@, Go to Symbol...",
+      "shows": "@Go to Symbol...Ctrl+Shift+O",
+      "bold": []
+     },
+     {
+      "box": "547 127 270 22",
+      "focused": false,
+      "says": "@:, Go to Symbol by Category...",
+      "shows": "@:Go to Symbol by Category...",
+      "bold": []
+     },
+     {
+      "box": "547 149 270 22",
+      "focused": false,
+      "says": ">, Show And Run Commands",
+      "shows": ">Show And Run CommandsF1",
+      "bold": []
+     }
+    ],
+    "count": "6 Results",
+    "buttons": []
+   },
+   "focus": "modified input.input Type to narrow down results.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  },
+  "the right button on it": {
+   "box": {
+    "box": "541 0 282 68",
+    "title": "",
+    "value": "::200",
+    "selected": [
+     5,
+     5
+    ],
+    "field": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "0",
+    "list": {
+     "box": "541 39 282 29",
+     "is": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": true,
+      "says": "Go to line 13, column 1. Press Enter to navigate.",
+      "shows": "Press 'Enter' to go to line 13 at column 1.",
+      "bold": []
+     }
+    ],
+    "count": "1 Results",
+    "buttons": [
+     "Toggle Zero-Based Offset true true"
+    ]
+   },
+   "focus": "modified div.checked.codicon.codicon-index-zero.monaco-custom-toggle Toggle Zero-Based Offset",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": [
+    216
+   ]
+  },
+  "the other text counts from zero too": {
+   "box": {
+    "box": "86 0 282 68",
+    "title": "",
+    "value": "::10",
+    "selected": [
+     4,
+     4
+    ],
+    "field": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "0",
+    "list": {
+     "box": "86 39 282 29",
+     "is": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. 0 true"
+    },
+    "rows": [
+     {
+      "box": "92 39 270 22",
+      "focused": true,
+      "says": "Go to line 1, column 10. Press Enter to navigate.",
+      "shows": "Press 'Enter' to go to line 1 at column 10.",
+      "bold": []
+     }
+    ],
+    "count": "1 Results",
+    "buttons": [
+     "Toggle Zero-Based Offset false false"
+    ]
+   },
+   "focus": "original input.input Go to line. Type a line number, optionally followed by colon and column number.",
+   "said": [],
+   "selection": [
+    2,
+    1,
+    2,
+    1
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": [
+    0
+   ]
+  }
+ },
+ "a line is typed, shown, and gone to": {
+  "opened": {
+   "box": {
+    "box": "541 0 282 68",
+    "title": "",
+    "value": ":",
+    "selected": [
+     1,
+     1
+    ],
+    "field": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "0",
+    "list": {
+     "box": "541 39 282 29",
+     "is": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": true,
+      "says": "Type a line number to go to (from 1 to 301).",
+      "shows": "Type a line number to go to (from 1 to 301).",
+      "bold": []
+     }
+    ],
+    "count": "1 Results",
+    "buttons": []
+   },
+   "focus": "modified input.input Go to line. Type a line number, optionally followed by colon and column number.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  },
+  "a line": {
+   "box": {
+    "box": "541 0 282 68",
+    "title": "",
+    "value": ":120",
+    "selected": [
+     4,
+     4
+    ],
+    "field": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "0",
+    "list": {
+     "box": "541 39 282 29",
+     "is": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": true,
+      "says": "Go to line 120, column 1. Press Enter to navigate.",
+      "shows": "Press 'Enter' to go to line 120 or enter colon : to add a column number.",
+      "bold": []
+     }
+    ],
+    "count": "1 Results",
+    "buttons": []
+   },
+   "focus": "modified input.input Go to line. Type a line number, optionally followed by colon and column number.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    1862
+   ],
+   "marked": [
+    280
+   ]
+  },
+  "and a column": {
+   "box": {
+    "box": "541 0 282 68",
+    "title": "",
+    "value": ":120:9",
+    "selected": [
+     6,
+     6
+    ],
+    "field": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "0",
+    "list": {
+     "box": "541 39 282 29",
+     "is": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": true,
+      "says": "Go to line 120, column 9. Press Enter to navigate.",
+      "shows": "Press 'Enter' to go to line 120 at column 9.",
+      "bold": []
+     }
+    ],
+    "count": "1 Results",
+    "buttons": []
+   },
+   "focus": "modified input.input Go to line. Type a line number, optionally followed by colon and column number.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    1862
+   ],
+   "marked": [
+    280
+   ]
+  },
+  "accepted": {
+   "box": null,
+   "focus": "modified div.native-edit-context",
+   "said": [
+    "Line 120, column 9: let item_118 = 118;"
+   ],
+   "selection": [
+    120,
+    9,
+    120,
+    9
+   ],
+   "scrolls": [
+    0,
+    1862
+   ],
+   "marked": []
+  },
+  "from the end": {
+   "box": {
+    "box": "541 0 282 68",
+    "title": "",
+    "value": ":-1",
+    "selected": [
+     3,
+     3
+    ],
+    "field": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "0",
+    "list": {
+     "box": "541 39 282 29",
+     "is": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": true,
+      "says": "Go to line 301, column 1. Press Enter to navigate.",
+      "shows": "Press 'Enter' to go to line 301 or enter colon : to add a column number.",
+      "bold": []
+     }
+    ],
+    "count": "1 Results",
+    "buttons": []
+   },
+   "focus": "modified input.input Go to line. Type a line number, optionally followed by colon and column number.",
+   "said": [
+    "Line 120, column 9: let item_118 = 118;"
+   ],
+   "selection": [
+    120,
+    9,
+    120,
+    9
+   ],
+   "scrolls": [
+    0,
+    4858
+   ],
+   "marked": [
+    542
+   ]
+  },
+  "closed": {
+   "box": null,
+   "focus": "modified div.native-edit-context",
+   "said": [
+    "Line 120, column 9: let item_118 = 118;"
+   ],
+   "selection": [
+    120,
+    9,
+    120,
+    9
+   ],
+   "scrolls": [
+    0,
+    1862
+   ],
+   "marked": []
+  }
+ },
+ "closing goes back to where the text was": {
+  "shown far down": {
+   "box": {
+    "box": "541 0 282 68",
+    "title": "",
+    "value": ":200",
+    "selected": [
+     4,
+     4
+    ],
+    "field": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "0",
+    "list": {
+     "box": "541 39 282 29",
+     "is": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": true,
+      "says": "Go to line 200, column 1. Press Enter to navigate.",
+      "shows": "Press 'Enter' to go to line 200 or enter colon : to add a column number.",
+      "bold": []
+     }
+    ],
+    "count": "1 Results",
+    "buttons": []
+   },
+   "focus": "modified input.input Go to line. Type a line number, optionally followed by colon and column number.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    3302
+   ],
+   "marked": [
+    280
+   ]
+  },
+  "back after Escape": {
+   "box": null,
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  },
+  "after a press on the other text": {
+   "box": null,
+   "focus": "original div.native-edit-context",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    3302
+   ],
+   "marked": []
+  },
+  "after a press on the same text": {
+   "box": null,
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    190,
+    20,
+    190,
+    20
+   ],
+   "scrolls": [
+    0,
+    3302
+   ],
+   "marked": []
+  },
+  "after a press outside the viewer": {
+   "box": null,
+   "focus": "the page",
+   "said": [],
+   "selection": [
+    190,
+    20,
+    190,
+    20
+   ],
+   "scrolls": [
+    0,
+    3302
+   ],
+   "marked": []
+  }
+ },
+ "rooms of all sizes, and new texts take it away": {
+  "900 by 300": {
+   "box": {
+    "box": "190 0 521 68",
+    "title": "",
+    "value": ":12",
+    "selected": [
+     3,
+     3
+    ],
+    "field": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "0",
+    "list": {
+     "box": "190 39 521 29",
+     "is": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. 0 true"
+    },
+    "rows": [
+     {
+      "box": "196 39 509 22",
+      "focused": true,
+      "says": "Go to line 12, column 1. Press Enter to navigate.",
+      "shows": "Press 'Enter' to go to line 12 or enter colon : to add a column number.",
+      "bold": []
+     }
+    ],
+    "count": "1 Results",
+    "buttons": []
+   },
+   "focus": "modified input.input Go to line. Type a line number, optionally followed by colon and column number.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": [
+    198
+   ]
+  },
+  "560 by 300": {
+   "box": {
+    "box": "125 0 310 68",
+    "title": "",
+    "value": ":12",
+    "selected": [
+     3,
+     3
+    ],
+    "field": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "0",
+    "list": {
+     "box": "125 39 310 29",
+     "is": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. 0 true"
+    },
+    "rows": [
+     {
+      "box": "131 39 298 22",
+      "focused": true,
+      "says": "Go to line 12, column 1. Press Enter to navigate.",
+      "shows": "Press 'Enter' to go to line 12 or enter colon : to add a column number.",
+      "bold": []
+     }
+    ],
+    "count": "1 Results",
+    "buttons": []
+   },
+   "focus": "modified input.input Go to line. Type a line number, optionally followed by colon and column number.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": [
+    198
+   ]
+  },
+  "300 by 120": {
+   "box": {
+    "box": "76 0 149 68",
+    "title": "",
+    "value": ":12",
+    "selected": [
+     3,
+     3
+    ],
+    "field": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "0",
+    "list": {
+     "box": "76 39 149 29",
+     "is": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. 0 true"
+    },
+    "rows": [
+     {
+      "box": "82 39 137 22",
+      "focused": true,
+      "says": "Go to line 12, column 1. Press Enter to navigate.",
+      "shows": "Press 'Enter' to go to line 12 or enter colon : to add a column number.",
+      "bold": []
+     }
+    ],
+    "count": "1 Results",
+    "buttons": []
+   },
+   "focus": "modified input.input Go to line. Type a line number, optionally followed by colon and column number.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  },
+  "940 by 560": {
+   "box": {
+    "box": "541 0 282 68",
+    "title": "",
+    "value": ":12",
+    "selected": [
+     3,
+     3
+    ],
+    "field": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "0",
+    "list": {
+     "box": "541 39 282 29",
+     "is": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": true,
+      "says": "Go to line 12, column 1. Press Enter to navigate.",
+      "shows": "Press 'Enter' to go to line 12 or enter colon : to add a column number.",
+      "bold": []
+     }
+    ],
+    "count": "1 Results",
+    "buttons": []
+   },
+   "focus": "modified input.input Go to line. Type a line number, optionally followed by colon and column number.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": [
+    198
+   ]
+  },
+  "other texts": {
+   "box": null,
+   "focus": "the page",
+   "said": [],
+   "selection": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  }
+ },
+ "the arrows and pages go along the list": {
+  "a short room": {
+   "box": {
+    "box": "541 0 282 96",
+    "title": "",
+    "value": "",
+    "selected": [
+     0,
+     0
+    ],
+    "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "0",
+    "list": {
+     "box": "541 39 282 57",
+     "is": "aria-label=Type to narrow down results. 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": true,
+      "says": "…, Show all Quick Access Providers",
+      "shows": "…Show all Quick Access Providers",
+      "bold": []
+     },
+     {
+      "box": "547 61 270 22",
+      "focused": false,
+      "says": ":, Go to Line/Column...",
+      "shows": ":Go to Line/Column...Ctrl+G",
+      "bold": []
+     },
+     {
+      "box": "547 83 270 22",
+      "focused": false,
+      "says": "::, Go to Offset...",
+      "shows": "::Go to Offset...",
+      "bold": []
+     }
+    ],
+    "count": "6 Results",
+    "buttons": []
+   },
+   "focus": "modified input.empty.input Type to narrow down results.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  },
+  "1 ArrowDown": {
+   "box": {
+    "box": "541 0 282 96",
+    "title": "",
+    "value": "",
+    "selected": [
+     0,
+     0
+    ],
+    "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "1",
+    "list": {
+     "box": "541 39 282 57",
+     "is": "aria-label=Type to narrow down results. 1 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": false,
+      "says": "…, Show all Quick Access Providers",
+      "shows": "…Show all Quick Access Providers",
+      "bold": []
+     },
+     {
+      "box": "547 61 270 22",
+      "focused": true,
+      "says": ":, Go to Line/Column...",
+      "shows": ":Go to Line/Column...Ctrl+G",
+      "bold": []
+     },
+     {
+      "box": "547 83 270 22",
+      "focused": false,
+      "says": "::, Go to Offset...",
+      "shows": "::Go to Offset...",
+      "bold": []
+     }
+    ],
+    "count": "6 Results",
+    "buttons": []
+   },
+   "focus": "modified input.empty.input Type to narrow down results.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  },
+  "2 ArrowDown": {
+   "box": {
+    "box": "541 0 282 96",
+    "title": "",
+    "value": "",
+    "selected": [
+     0,
+     0
+    ],
+    "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "2",
+    "list": {
+     "box": "541 39 282 57",
+     "is": "aria-label=Type to narrow down results. 2 true"
+    },
+    "rows": [
+     {
+      "box": "547 23 270 22",
+      "focused": false,
+      "says": "…, Show all Quick Access Providers",
+      "shows": "…Show all Quick Access Providers",
+      "bold": []
+     },
+     {
+      "box": "547 45 270 22",
+      "focused": false,
+      "says": ":, Go to Line/Column...",
+      "shows": ":Go to Line/Column...Ctrl+G",
+      "bold": []
+     },
+     {
+      "box": "547 67 270 22",
+      "focused": true,
+      "says": "::, Go to Offset...",
+      "shows": "::Go to Offset...",
+      "bold": []
+     }
+    ],
+    "count": "6 Results",
+    "buttons": []
+   },
+   "focus": "modified input.empty.input Type to narrow down results.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  },
+  "3 ArrowUp": {
+   "box": {
+    "box": "541 0 282 96",
+    "title": "",
+    "value": "",
+    "selected": [
+     0,
+     0
+    ],
+    "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "1",
+    "list": {
+     "box": "541 39 282 57",
+     "is": "aria-label=Type to narrow down results. 1 true"
+    },
+    "rows": [
+     {
+      "box": "547 23 270 22",
+      "focused": false,
+      "says": "…, Show all Quick Access Providers",
+      "shows": "…Show all Quick Access Providers",
+      "bold": []
+     },
+     {
+      "box": "547 45 270 22",
+      "focused": true,
+      "says": ":, Go to Line/Column...",
+      "shows": ":Go to Line/Column...Ctrl+G",
+      "bold": []
+     },
+     {
+      "box": "547 67 270 22",
+      "focused": false,
+      "says": "::, Go to Offset...",
+      "shows": "::Go to Offset...",
+      "bold": []
+     }
+    ],
+    "count": "6 Results",
+    "buttons": []
+   },
+   "focus": "modified input.empty.input Type to narrow down results.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  },
+  "4 ArrowUp": {
+   "box": {
+    "box": "541 0 282 96",
+    "title": "",
+    "value": "",
+    "selected": [
+     0,
+     0
+    ],
+    "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "0",
+    "list": {
+     "box": "541 39 282 57",
+     "is": "aria-label=Type to narrow down results. 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": true,
+      "says": "…, Show all Quick Access Providers",
+      "shows": "…Show all Quick Access Providers",
+      "bold": []
+     },
+     {
+      "box": "547 61 270 22",
+      "focused": false,
+      "says": ":, Go to Line/Column...",
+      "shows": ":Go to Line/Column...Ctrl+G",
+      "bold": []
+     },
+     {
+      "box": "547 83 270 22",
+      "focused": false,
+      "says": "::, Go to Offset...",
+      "shows": "::Go to Offset...",
+      "bold": []
+     }
+    ],
+    "count": "6 Results",
+    "buttons": []
+   },
+   "focus": "modified input.empty.input Type to narrow down results.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  },
+  "5 ArrowUp": {
+   "box": {
+    "box": "541 0 282 96",
+    "title": "",
+    "value": "",
+    "selected": [
+     0,
+     0
+    ],
+    "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "5",
+    "list": {
+     "box": "541 39 282 57",
+     "is": "aria-label=Type to narrow down results. 5 true"
+    },
+    "rows": [
+     {
+      "box": "547 23 270 22",
+      "focused": false,
+      "says": "@, Go to Symbol...",
+      "shows": "@Go to Symbol...Ctrl+Shift+O",
+      "bold": []
+     },
+     {
+      "box": "547 45 270 22",
+      "focused": false,
+      "says": "@:, Go to Symbol by Category...",
+      "shows": "@:Go to Symbol by Category...",
+      "bold": []
+     },
+     {
+      "box": "547 67 270 22",
+      "focused": true,
+      "says": ">, Show And Run Commands",
+      "shows": ">Show And Run CommandsF1",
+      "bold": []
+     }
+    ],
+    "count": "6 Results",
+    "buttons": []
+   },
+   "focus": "modified input.empty.input Type to narrow down results.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  },
+  "6 PageDown": {
+   "box": {
+    "box": "541 0 282 96",
+    "title": "",
+    "value": "",
+    "selected": [
+     0,
+     0
+    ],
+    "field": "aria-label=Type to narrow down results. aria-haspopup=- aria-autocomplete=- placeholder=",
+    "named": "-",
+    "list": {
+     "box": "541 39 282 57",
+     "is": "aria-label=Type to narrow down results. 5 true"
+    },
+    "rows": [
+     {
+      "box": "547 23 270 22",
+      "focused": false,
+      "says": "@, Go to Symbol...",
+      "shows": "@Go to Symbol...Ctrl+Shift+O",
+      "bold": []
+     },
+     {
+      "box": "547 45 270 22",
+      "focused": false,
+      "says": "@:, Go to Symbol by Category...",
+      "shows": "@:Go to Symbol by Category...",
+      "bold": []
+     },
+     {
+      "box": "547 67 270 22",
+      "focused": true,
+      "says": ">, Show And Run Commands",
+      "shows": ">Show And Run CommandsF1",
+      "bold": []
+     }
+    ],
+    "count": "6 Results",
+    "buttons": []
+   },
+   "focus": "modified input.empty.input Type to narrow down results.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  },
+  "7 PageDown": {
+   "box": {
+    "box": "541 0 282 96",
+    "title": "",
+    "value": "",
+    "selected": [
+     0,
+     0
+    ],
+    "field": "aria-label=Type to narrow down results. aria-haspopup=- aria-autocomplete=- placeholder=",
+    "named": "-",
+    "list": {
+     "box": "541 39 282 57",
+     "is": "aria-label=Type to narrow down results. 5 true"
+    },
+    "rows": [
+     {
+      "box": "547 23 270 22",
+      "focused": false,
+      "says": "@, Go to Symbol...",
+      "shows": "@Go to Symbol...Ctrl+Shift+O",
+      "bold": []
+     },
+     {
+      "box": "547 45 270 22",
+      "focused": false,
+      "says": "@:, Go to Symbol by Category...",
+      "shows": "@:Go to Symbol by Category...",
+      "bold": []
+     },
+     {
+      "box": "547 67 270 22",
+      "focused": true,
+      "says": ">, Show And Run Commands",
+      "shows": ">Show And Run CommandsF1",
+      "bold": []
+     }
+    ],
+    "count": "6 Results",
+    "buttons": []
+   },
+   "focus": "modified input.empty.input Type to narrow down results.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  },
+  "8 PageUp": {
+   "box": {
+    "box": "541 0 282 96",
+    "title": "",
+    "value": "",
+    "selected": [
+     0,
+     0
+    ],
+    "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "4",
+    "list": {
+     "box": "541 39 282 57",
+     "is": "aria-label=Type to narrow down results. 4 true"
+    },
+    "rows": [
+     {
+      "box": "547 23 270 22",
+      "focused": false,
+      "says": "@, Go to Symbol...",
+      "shows": "@Go to Symbol...Ctrl+Shift+O",
+      "bold": []
+     },
+     {
+      "box": "547 45 270 22",
+      "focused": true,
+      "says": "@:, Go to Symbol by Category...",
+      "shows": "@:Go to Symbol by Category...",
+      "bold": []
+     },
+     {
+      "box": "547 67 270 22",
+      "focused": false,
+      "says": ">, Show And Run Commands",
+      "shows": ">Show And Run CommandsF1",
+      "bold": []
+     }
+    ],
+    "count": "6 Results",
+    "buttons": []
+   },
+   "focus": "modified input.empty.input Type to narrow down results.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  },
+  "9 Control+End": {
+   "box": {
+    "box": "541 0 282 96",
+    "title": "",
+    "value": "",
+    "selected": [
+     0,
+     0
+    ],
+    "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "5",
+    "list": {
+     "box": "541 39 282 57",
+     "is": "aria-label=Type to narrow down results. 5 true"
+    },
+    "rows": [
+     {
+      "box": "547 23 270 22",
+      "focused": false,
+      "says": "@, Go to Symbol...",
+      "shows": "@Go to Symbol...Ctrl+Shift+O",
+      "bold": []
+     },
+     {
+      "box": "547 45 270 22",
+      "focused": false,
+      "says": "@:, Go to Symbol by Category...",
+      "shows": "@:Go to Symbol by Category...",
+      "bold": []
+     },
+     {
+      "box": "547 67 270 22",
+      "focused": true,
+      "says": ">, Show And Run Commands",
+      "shows": ">Show And Run CommandsF1",
+      "bold": []
+     }
+    ],
+    "count": "6 Results",
+    "buttons": []
+   },
+   "focus": "modified input.empty.input Type to narrow down results.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  },
+  "10 Control+Home": {
+   "box": {
+    "box": "541 0 282 96",
+    "title": "",
+    "value": "",
+    "selected": [
+     0,
+     0
+    ],
+    "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "0",
+    "list": {
+     "box": "541 39 282 57",
+     "is": "aria-label=Type to narrow down results. 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": true,
+      "says": "…, Show all Quick Access Providers",
+      "shows": "…Show all Quick Access Providers",
+      "bold": []
+     },
+     {
+      "box": "547 61 270 22",
+      "focused": false,
+      "says": ":, Go to Line/Column...",
+      "shows": ":Go to Line/Column...Ctrl+G",
+      "bold": []
+     },
+     {
+      "box": "547 83 270 22",
+      "focused": false,
+      "says": "::, Go to Offset...",
+      "shows": "::Go to Offset...",
+      "bold": []
+     }
+    ],
+    "count": "6 Results",
+    "buttons": []
+   },
+   "focus": "modified input.empty.input Type to narrow down results.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  },
+  "11 End": {
+   "box": {
+    "box": "541 0 282 96",
+    "title": "",
+    "value": "",
+    "selected": [
+     0,
+     0
+    ],
+    "field": "aria-label=Type to narrow down results. aria-haspopup=- aria-autocomplete=- placeholder=",
+    "named": "-",
+    "list": {
+     "box": "541 39 282 57",
+     "is": "aria-label=Type to narrow down results. 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": true,
+      "says": "…, Show all Quick Access Providers",
+      "shows": "…Show all Quick Access Providers",
+      "bold": []
+     },
+     {
+      "box": "547 61 270 22",
+      "focused": false,
+      "says": ":, Go to Line/Column...",
+      "shows": ":Go to Line/Column...Ctrl+G",
+      "bold": []
+     },
+     {
+      "box": "547 83 270 22",
+      "focused": false,
+      "says": "::, Go to Offset...",
+      "shows": "::Go to Offset...",
+      "bold": []
+     }
+    ],
+    "count": "6 Results",
+    "buttons": []
+   },
+   "focus": "modified input.empty.input Type to narrow down results.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  },
+  "12 Home": {
+   "box": {
+    "box": "541 0 282 96",
+    "title": "",
+    "value": "",
+    "selected": [
+     0,
+     0
+    ],
+    "field": "aria-label=Type to narrow down results. aria-haspopup=- aria-autocomplete=- placeholder=",
+    "named": "-",
+    "list": {
+     "box": "541 39 282 57",
+     "is": "aria-label=Type to narrow down results. 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": true,
+      "says": "…, Show all Quick Access Providers",
+      "shows": "…Show all Quick Access Providers",
+      "bold": []
+     },
+     {
+      "box": "547 61 270 22",
+      "focused": false,
+      "says": ":, Go to Line/Column...",
+      "shows": ":Go to Line/Column...Ctrl+G",
+      "bold": []
+     },
+     {
+      "box": "547 83 270 22",
+      "focused": false,
+      "says": "::, Go to Offset...",
+      "shows": "::Go to Offset...",
+      "bold": []
+     }
+    ],
+    "count": "6 Results",
+    "buttons": []
+   },
+   "focus": "modified input.empty.input Type to narrow down results.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  }
+ },
+ "the focus goes back to what had it": {
+  "opened from the find field": {
+   "box": {
+    "box": "541 0 282 68",
+    "title": "",
+    "value": ":",
+    "selected": [
+     1,
+     1
+    ],
+    "field": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "0",
+    "list": {
+     "box": "541 39 282 29",
+     "is": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": true,
+      "says": "Type a line number to go to (from 1 to 301).",
+      "shows": "Type a line number to go to (from 1 to 301).",
+      "bold": []
+     }
+    ],
+    "count": "1 Results",
+    "buttons": []
+   },
+   "focus": "modified input.input Go to line. Type a line number, optionally followed by colon and column number.",
+   "said": [
+    "2 of 300 found for 'let'"
+   ],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  },
+  "back in the field": {
+   "box": null,
+   "focus": "modified textarea.input Find",
+   "said": [
+    "2 of 300 found for 'let'"
+   ],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  },
+  "Tab goes to the list": {
+   "box": {
+    "box": "541 0 282 68",
+    "title": "",
+    "value": ":",
+    "selected": [
+     1,
+     1
+    ],
+    "field": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. aria-haspopup=- aria-autocomplete=- placeholder=",
+    "named": "-",
+    "list": {
+     "box": "541 39 282 29",
+     "is": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": true,
+      "says": "Type a line number to go to (from 1 to 301).",
+      "shows": "Type a line number to go to (from 1 to 301).",
+      "bold": []
+     }
+    ],
+    "count": "1 Results",
+    "buttons": []
+   },
+   "focus": "modified div.element-focused.monaco-list.mouse-support.selection-none Go to line. Type a line number, optionally followed by colon and column number.",
+   "said": [
+    "2 of 300 found for 'let'"
+   ],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  },
+  "asked again from the list": {
+   "box": {
+    "box": "541 0 282 68",
+    "title": "",
+    "value": ":",
+    "selected": [
+     1,
+     1
+    ],
+    "field": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. aria-haspopup=- aria-autocomplete=- placeholder=",
+    "named": "-",
+    "list": {
+     "box": "541 39 282 29",
+     "is": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": true,
+      "says": "Type a line number to go to (from 1 to 301).",
+      "shows": "Type a line number to go to (from 1 to 301).",
+      "bold": []
+     }
+    ],
+    "count": "1 Results",
+    "buttons": []
+   },
+   "focus": "modified input.input Go to line. Type a line number, optionally followed by colon and column number.",
+   "said": [
+    "2 of 300 found for 'let'"
+   ],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  }
+ },
+ "the list of what it can do, by the sign that is typed": {
+  "help": {
+   "box": {
+    "box": "541 0 282 178",
+    "title": "",
+    "value": "",
+    "selected": [
+     0,
+     0
+    ],
+    "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "0",
+    "list": {
+     "box": "541 39 282 139",
+     "is": "aria-label=Type to narrow down results. 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": true,
+      "says": "…, Show all Quick Access Providers",
+      "shows": "…Show all Quick Access Providers",
+      "bold": []
+     },
+     {
+      "box": "547 61 270 22",
+      "focused": false,
+      "says": ":, Go to Line/Column...",
+      "shows": ":Go to Line/Column...Ctrl+G",
+      "bold": []
+     },
+     {
+      "box": "547 83 270 22",
+      "focused": false,
+      "says": "::, Go to Offset...",
+      "shows": "::Go to Offset...",
+      "bold": []
+     },
+     {
+      "box": "547 105 270 22",
+      "focused": false,
+      "says": "@, Go to Symbol...",
+      "shows": "@Go to Symbol...Ctrl+Shift+O",
+      "bold": []
+     },
+     {
+      "box": "547 127 270 22",
+      "focused": false,
+      "says": "@:, Go to Symbol by Category...",
+      "shows": "@:Go to Symbol by Category...",
+      "bold": []
+     },
+     {
+      "box": "547 149 270 22",
+      "focused": false,
+      "says": ">, Show And Run Commands",
+      "shows": ">Show And Run CommandsF1",
+      "bold": []
+     }
+    ],
+    "count": "6 Results",
+    "buttons": []
+   },
+   "focus": "modified input.empty.input Type to narrow down results.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  },
+  "narrowed": {
+   "box": {
+    "box": "541 0 282 46",
+    "title": "",
+    "value": "?sym",
+    "selected": [
+     4,
+     4
+    ],
+    "field": "aria-label=Type to narrow down results. aria-haspopup=- aria-autocomplete=- placeholder=",
+    "named": "-",
+    "list": {
+     "box": "541 39 282 7",
+     "is": "aria-label=Type to narrow down results. - false"
+    },
+    "rows": [],
+    "count": "0 Results",
+    "buttons": []
+   },
+   "focus": "modified input.input Type to narrow down results.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  },
+  "names": {
+   "box": {
+    "box": "541 0 282 68",
+    "title": "",
+    "value": "@",
+    "selected": [
+     1,
+     1
+    ],
+    "field": "aria-label=The active text editor does not provide symbol information. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "0",
+    "list": {
+     "box": "541 39 282 29",
+     "is": "aria-label=The active text editor does not provide symbol information. 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": true,
+      "says": "The active text editor does not provide symbol information.",
+      "shows": "The active text editor does not provide symbol information.",
+      "bold": []
+     }
+    ],
+    "count": "1 Results",
+    "buttons": []
+   },
+   "focus": "modified input.input The active text editor does not provide symbol information.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  },
+  "nothing found": {
+   "box": {
+    "box": "541 0 282 46",
+    "title": "",
+    "value": "zzz",
+    "selected": [
+     3,
+     3
+    ],
+    "field": "aria-label=Type to narrow down results. aria-haspopup=- aria-autocomplete=- placeholder=",
+    "named": "-",
+    "list": {
+     "box": "541 39 282 7",
+     "is": "aria-label=Type to narrow down results. - false"
+    },
+    "rows": [],
+    "count": "0 Results",
+    "buttons": []
+   },
+   "focus": "modified input.input Type to narrow down results.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  },
+  "the first of help": {
+   "box": {
+    "box": "541 0 282 178",
+    "title": "",
+    "value": "",
+    "selected": [
+     0,
+     0
+    ],
+    "field": "aria-label=Type to narrow down results. aria-haspopup=- aria-autocomplete=- placeholder=",
+    "named": "-",
+    "list": {
+     "box": "541 39 282 139",
+     "is": "aria-label=Type to narrow down results. 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": true,
+      "says": "…, Show all Quick Access Providers",
+      "shows": "…Show all Quick Access Providers",
+      "bold": []
+     },
+     {
+      "box": "547 61 270 22",
+      "focused": false,
+      "says": ":, Go to Line/Column...",
+      "shows": ":Go to Line/Column...Ctrl+G",
+      "bold": []
+     },
+     {
+      "box": "547 83 270 22",
+      "focused": false,
+      "says": "::, Go to Offset...",
+      "shows": "::Go to Offset...",
+      "bold": []
+     },
+     {
+      "box": "547 105 270 22",
+      "focused": false,
+      "says": "@, Go to Symbol...",
+      "shows": "@Go to Symbol...Ctrl+Shift+O",
+      "bold": []
+     },
+     {
+      "box": "547 127 270 22",
+      "focused": false,
+      "says": "@:, Go to Symbol by Category...",
+      "shows": "@:Go to Symbol by Category...",
+      "bold": []
+     },
+     {
+      "box": "547 149 270 22",
+      "focused": false,
+      "says": ">, Show And Run Commands",
+      "shows": ">Show And Run CommandsF1",
+      "bold": []
+     }
+    ],
+    "count": "6 Results",
+    "buttons": []
+   },
+   "focus": "modified input.empty.input Type to narrow down results.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  },
+  "closed": {
+   "box": null,
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  }
+ },
+ "the list scrolls with the wheel, and a row is pressed": {
+  "down": {
+   "box": {
+    "box": "541 0 282 96",
+    "title": "",
+    "value": "",
+    "selected": [
+     0,
+     0
+    ],
+    "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "0",
+    "list": {
+     "box": "541 39 282 57",
+     "is": "aria-label=Type to narrow down results. - true"
+    },
+    "rows": [
+     {
+      "box": "547 33 270 22",
+      "focused": false,
+      "says": "::, Go to Offset...",
+      "shows": "::Go to Offset...",
+      "bold": []
+     },
+     {
+      "box": "547 55 270 22",
+      "focused": false,
+      "says": "@, Go to Symbol...",
+      "shows": "@Go to Symbol...Ctrl+Shift+O",
+      "bold": []
+     },
+     {
+      "box": "547 77 270 22",
+      "focused": false,
+      "says": "@:, Go to Symbol by Category...",
+      "shows": "@:Go to Symbol by Category...",
+      "bold": []
+     }
+    ],
+    "count": "6 Results",
+    "buttons": []
+   },
+   "focus": "modified input.empty.input Type to narrow down results.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  },
+  "up": {
+   "box": {
+    "box": "541 0 282 96",
+    "title": "",
+    "value": "",
+    "selected": [
+     0,
+     0
+    ],
+    "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "0",
+    "list": {
+     "box": "541 39 282 57",
+     "is": "aria-label=Type to narrow down results. 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": true,
+      "says": "…, Show all Quick Access Providers",
+      "shows": "…Show all Quick Access Providers",
+      "bold": []
+     },
+     {
+      "box": "547 61 270 22",
+      "focused": false,
+      "says": ":, Go to Line/Column...",
+      "shows": ":Go to Line/Column...Ctrl+G",
+      "bold": []
+     },
+     {
+      "box": "547 83 270 22",
+      "focused": false,
+      "says": "::, Go to Offset...",
+      "shows": "::Go to Offset...",
+      "bold": []
+     }
+    ],
+    "count": "6 Results",
+    "buttons": []
+   },
+   "focus": "modified input.empty.input Type to narrow down results.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  },
+  "to the top": {
+   "box": {
+    "box": "541 0 282 96",
+    "title": "",
+    "value": "",
+    "selected": [
+     0,
+     0
+    ],
+    "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "0",
+    "list": {
+     "box": "541 39 282 57",
+     "is": "aria-label=Type to narrow down results. 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": true,
+      "says": "…, Show all Quick Access Providers",
+      "shows": "…Show all Quick Access Providers",
+      "bold": []
+     },
+     {
+      "box": "547 61 270 22",
+      "focused": false,
+      "says": ":, Go to Line/Column...",
+      "shows": ":Go to Line/Column...Ctrl+G",
+      "bold": []
+     },
+     {
+      "box": "547 83 270 22",
+      "focused": false,
+      "says": "::, Go to Offset...",
+      "shows": "::Go to Offset...",
+      "bold": []
+     }
+    ],
+    "count": "6 Results",
+    "buttons": []
+   },
+   "focus": "modified input.empty.input Type to narrow down results.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  },
+  "beside the list the text scrolls": {
+   "box": {
+    "box": "541 0 282 96",
+    "title": "",
+    "value": "",
+    "selected": [
+     0,
+     0
+    ],
+    "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "0",
+    "list": {
+     "box": "541 39 282 57",
+     "is": "aria-label=Type to narrow down results. 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": true,
+      "says": "…, Show all Quick Access Providers",
+      "shows": "…Show all Quick Access Providers",
+      "bold": []
+     },
+     {
+      "box": "547 61 270 22",
+      "focused": false,
+      "says": ":, Go to Line/Column...",
+      "shows": ":Go to Line/Column...Ctrl+G",
+      "bold": []
+     },
+     {
+      "box": "547 83 270 22",
+      "focused": false,
+      "says": "::, Go to Offset...",
+      "shows": "::Go to Offset...",
+      "bold": []
+     }
+    ],
+    "count": "6 Results",
+    "buttons": []
+   },
+   "focus": "modified input.empty.input Type to narrow down results.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    50
+   ],
+   "marked": []
+  },
+  "a row with the middle button": {
+   "box": {
+    "box": "541 0 282 68",
+    "title": "",
+    "value": ":",
+    "selected": [
+     1,
+     1
+    ],
+    "field": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "0",
+    "list": {
+     "box": "541 39 282 29",
+     "is": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": true,
+      "says": "Type a line number to go to (from 1 to 301).",
+      "shows": "Type a line number to go to (from 1 to 301).",
+      "bold": []
+     }
+    ],
+    "count": "1 Results",
+    "buttons": []
+   },
+   "focus": "modified input.input Go to line. Type a line number, optionally followed by colon and column number.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    50
+   ],
+   "marked": []
+  },
+  "a row with the right button": {
+   "box": null,
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    50
+   ],
+   "marked": []
+  },
+  "a row": {
+   "box": {
+    "box": "541 0 282 96",
+    "title": "",
+    "value": "",
+    "selected": [
+     0,
+     0
+    ],
+    "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "0",
+    "list": {
+     "box": "541 39 282 57",
+     "is": "aria-label=Type to narrow down results. 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": true,
+      "says": "…, Show all Quick Access Providers",
+      "shows": "…Show all Quick Access Providers",
+      "bold": []
+     },
+     {
+      "box": "547 61 270 22",
+      "focused": false,
+      "says": ":, Go to Line/Column...",
+      "shows": ":Go to Line/Column...Ctrl+G",
+      "bold": []
+     },
+     {
+      "box": "547 83 270 22",
+      "focused": false,
+      "says": "::, Go to Offset...",
+      "shows": "::Go to Offset...",
+      "bold": []
+     }
+    ],
+    "count": "6 Results",
+    "buttons": []
+   },
+   "focus": "modified input.empty.input Type to narrow down results.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    50
+   ],
+   "marked": []
+  },
+  "a press on the box itself": {
+   "box": {
+    "box": "541 0 282 96",
+    "title": "",
+    "value": "",
+    "selected": [
+     0,
+     0
+    ],
+    "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "0",
+    "list": {
+     "box": "541 39 282 57",
+     "is": "aria-label=Type to narrow down results. 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": true,
+      "says": "…, Show all Quick Access Providers",
+      "shows": "…Show all Quick Access Providers",
+      "bold": []
+     },
+     {
+      "box": "547 61 270 22",
+      "focused": false,
+      "says": ":, Go to Line/Column...",
+      "shows": ":Go to Line/Column...Ctrl+G",
+      "bold": []
+     },
+     {
+      "box": "547 83 270 22",
+      "focused": false,
+      "says": "::, Go to Offset...",
+      "shows": "::Go to Offset...",
+      "bold": []
+     }
+    ],
+    "count": "6 Results",
+    "buttons": []
+   },
+   "focus": "modified input.empty.input Type to narrow down results.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    50
+   ],
+   "marked": []
+  }
+ },
+ "the right arrow at the end accepts and stays": {
+  "at the end again": {
+   "box": {
+    "box": "541 0 282 68",
+    "title": "",
+    "value": ":77",
+    "selected": [
+     3,
+     3
+    ],
+    "field": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. aria-haspopup=- aria-autocomplete=- placeholder=",
+    "named": "-",
+    "list": {
+     "box": "541 39 282 29",
+     "is": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": true,
+      "says": "Go to line 77, column 1. Press Enter to navigate.",
+      "shows": "Press 'Enter' to go to line 77 or enter colon : to add a column number.",
+      "bold": []
+     }
+    ],
+    "count": "1 Results",
+    "buttons": []
+   },
+   "focus": "modified input.input Go to line. Type a line number, optionally followed by colon and column number.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    1088
+   ],
+   "marked": [
+    280
+   ]
+  },
+  "accepted and open": {
+   "box": {
+    "box": "541 0 282 68",
+    "title": "",
+    "value": ":77",
+    "selected": [
+     3,
+     3
+    ],
+    "field": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. aria-haspopup=- aria-autocomplete=- placeholder=",
+    "named": "-",
+    "list": {
+     "box": "541 39 282 29",
+     "is": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": true,
+      "says": "Go to line 77, column 1. Press Enter to navigate.",
+      "shows": "Press 'Enter' to go to line 77 or enter colon : to add a column number.",
+      "bold": []
+     }
+    ],
+    "count": "1 Results",
+    "buttons": []
+   },
+   "focus": "modified input.input Go to line. Type a line number, optionally followed by colon and column number.",
+   "said": [
+    "Line 77, column 1: let item_75 = 75;"
+   ],
+   "selection": [
+    77,
+    1,
+    77,
+    1
+   ],
+   "scrolls": [
+    0,
+    1088
+   ],
+   "marked": [
+    280
+   ]
+  },
+  "closed": {
+   "box": null,
+   "focus": "modified div.native-edit-context",
+   "said": [
+    "Line 77, column 1: let item_75 = 75;"
+   ],
+   "selection": [
+    77,
+    1,
+    77,
+    1
+   ],
+   "scrolls": [
+    0,
+    1088
+   ],
+   "marked": []
+  }
+ },
+ "what cannot be gone to": {
+  "past the end": {
+   "box": {
+    "box": "541 0 282 68",
+    "title": "",
+    "value": ":9999",
+    "selected": [
+     5,
+     5
+    ],
+    "field": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "0",
+    "list": {
+     "box": "541 39 282 29",
+     "is": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": true,
+      "says": "Go to line 301, column 1. Press Enter to navigate.",
+      "shows": "Press 'Enter' to go to line 301 or enter colon : to add a column number.",
+      "bold": []
+     }
+    ],
+    "count": "1 Results",
+    "buttons": []
+   },
+   "focus": "modified input.input Go to line. Type a line number, optionally followed by colon and column number.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    4858
+   ],
+   "marked": [
+    542
+   ]
+  },
+  "nothing": {
+   "box": {
+    "box": "541 0 282 68",
+    "title": "",
+    "value": ":0",
+    "selected": [
+     2,
+     2
+    ],
+    "field": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "0",
+    "list": {
+     "box": "541 39 282 29",
+     "is": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": true,
+      "says": "Go to line 1, column 1. Press Enter to navigate.",
+      "shows": "Press 'Enter' to go to line 1 or enter colon : to add a column number.",
+      "bold": []
+     }
+    ],
+    "count": "1 Results",
+    "buttons": []
+   },
+   "focus": "modified input.input Go to line. Type a line number, optionally followed by colon and column number.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": [
+    0
+   ]
+  },
+  "no number": {
+   "box": {
+    "box": "541 0 282 68",
+    "title": "",
+    "value": ":abc",
+    "selected": [
+     4,
+     4
+    ],
+    "field": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "0",
+    "list": {
+     "box": "541 39 282 29",
+     "is": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": true,
+      "says": "Type a line number to go to (from 1 to 301).",
+      "shows": "Type a line number to go to (from 1 to 301).",
+      "bold": []
+     }
+    ],
+    "count": "1 Results",
+    "buttons": []
+   },
+   "focus": "modified input.input Go to line. Type a line number, optionally followed by colon and column number.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  },
+  "a column too far": {
+   "box": {
+    "box": "541 0 282 68",
+    "title": "",
+    "value": ":3:500",
+    "selected": [
+     6,
+     6
+    ],
+    "field": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "0",
+    "list": {
+     "box": "541 39 282 29",
+     "is": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": true,
+      "says": "Go to line 3, column 20. Press Enter to navigate.",
+      "shows": "Press 'Enter' to go to line 3 at column 20.",
+      "bold": []
+     }
+    ],
+    "count": "1 Results",
+    "buttons": []
+   },
+   "focus": "modified input.input Go to line. Type a line number, optionally followed by colon and column number.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": [
+    36
+   ]
+  },
+  "letters outside ASCII": {
+   "box": {
+    "box": "541 0 282 68",
+    "title": "",
+    "value": ":١٢",
+    "selected": [
+     3,
+     3
+    ],
+    "field": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "0",
+    "list": {
+     "box": "541 39 282 29",
+     "is": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": true,
+      "says": "Type a line number to go to (from 1 to 301).",
+      "shows": "Type a line number to go to (from 1 to 301).",
+      "bold": []
+     }
+    ],
+    "count": "1 Results",
+    "buttons": []
+   },
+   "focus": "modified input.input Go to line. Type a line number, optionally followed by colon and column number.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  },
+  "spaces": {
+   "box": {
+    "box": "541 0 282 68",
+    "title": "",
+    "value": ":  12  ",
+    "selected": [
+     7,
+     7
+    ],
+    "field": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "0",
+    "list": {
+     "box": "541 39 282 29",
+     "is": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 39 270 22",
+      "focused": true,
+      "says": "Go to line 12, column 1. Press Enter to navigate.",
+      "shows": "Press 'Enter' to go to line 12 or enter colon : to add a column number.",
+      "bold": []
+     }
+    ],
+    "count": "1 Results",
+    "buttons": []
+   },
+   "focus": "modified input.input Go to line. Type a line number, optionally followed by colon and column number.",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": [
+    198
+   ]
+  },
+  "accepted": {
+   "box": null,
+   "focus": "modified div.native-edit-context",
+   "said": [
+    "Line 12, column 1: let item_11 = 11;"
+   ],
+   "selection": [
+    12,
+    1,
+    12,
+    1
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  }
+ }
+}

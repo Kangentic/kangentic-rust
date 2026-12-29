@@ -78,10 +78,11 @@ pub fn hex_to_hsva(hex: &str) -> Hsva {
     };
     Hsva {
         hue: 60.0 * if sixth < 0.0 { sixth + 6.0 } else { sixth },
-        saturation: if most > 0.0 {
-            spread / most * 100.0
-        } else {
+        // Below zero for a text such as `#-1-2-3`, which `parseInt` reads.
+        saturation: if most == 0.0 {
             0.0
+        } else {
+            spread / most * 100.0
         },
         brightness: most / 255.0 * 100.0,
         opacity,
@@ -116,13 +117,10 @@ pub fn hsva_to_hex(color: Hsva) -> String {
         if value.is_nan() {
             return "NaN".to_owned();
         }
-        #[expect(
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            reason = "a part is from 0 to 255"
-        )]
-        let value = value as u32;
-        format!("{value:02x}")
+        #[expect(clippy::cast_possible_truncation, reason = "a part is far below 2^31")]
+        let value = value as i32;
+        let sign = if value < 0 { "-" } else { "" };
+        format!("{:0>2}", format!("{sign}{:x}", value.unsigned_abs()))
     });
     format!("#{}", digits.concat())
 }

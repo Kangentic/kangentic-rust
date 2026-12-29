@@ -68,6 +68,12 @@ test proves. Porting one piece, step by step, is `.claude/skills/port-module/SKI
 - A new behavior gets its row in `tests/app/tests-plan.json` with its test. `test-value.md` has the levels and the bar.
 - Code without an original, such as a cache, a pool or a part that stands in for a library, has no recording to hold
   it. Each of its lines gets a test that fails when the line is wrong. For a library the library is the judge: record its answers.
+- **A part in `crates/libraries/` has all its lines run by tests of its own.** A screen that uses it does not count. A decision goes
+  into a plain function with a native test. What only calls the browser gets a test in `tests/page/*.spec.ts`, which plays with a real
+  mouse on the library's page and on ours (`scripts/port-page/test.ts`). A line for another system stands in `tests/app/lines-not-run.json`
+  with that system. A line no test can reach goes out.
+- **No claim inside a component.** Dioxus catches a panic there, so an `assert!` in a component or a `use_hook` fails no test. Bring the value out and
+  compare it there, or run the claim with `VirtualDom::in_scope`.
 - JSON keeps its key order and its missing keys. Files, databases and messages the Electron app wrote
   have to load here, and the other way round.
 
@@ -116,6 +122,8 @@ The error, unsafe and trait rules follow Microsoft's
   `node scripts/port-wait.mjs <output file> <pattern>`, again after ten minutes. The check goes on after an error and
   names it only at the end. So start this beside every check, in the background too, and mend a failure as soon as it
   names one, while the rest still runs: `node scripts/port-wait.mjs target/port-check.log '\.\.\. FAILED$|^error(\[|:)|^Rust checks:' 60 --new`. `node scripts/port-licenses.mjs` and `node scripts/port-safety.mjs` are two of its steps.
+- **Script:** `node scripts/port-own-parts.mjs <part>` names each line of a part that none of its own tests runs, in a page too. It is a step
+  of `port-check` for a part the branch changed: all lines of the parts in its list `HELD`, and the changed lines of the others.
 - **Script:** `node scripts/port-coverage.mjs --check`, a step of it too, fails on a crate that covers an original from outside the
   folder its place stands for, and on one in `crates/libraries/` that asks for something of the app. The exceptions are two lists
   at its top, each row with its reason.

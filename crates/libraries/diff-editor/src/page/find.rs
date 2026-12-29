@@ -1,7 +1,7 @@
 //! Finding in one of the texts: the widget, its keys and buttons, and the room it takes above the first line. A port of
 //! what `findController.js`, `findWidget.js` and `findOptionsWidget.js` do.
 //!
-//! Left out: replacing, what is said to a screen reader, and Alt, which keeps a hint.
+//! Left out: replacing, and Alt, which keeps a hint.
 
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
@@ -9,9 +9,9 @@ use std::rc::{Rc, Weak};
 use wasm_bindgen::JsCast;
 use web_sys::{FocusEvent, HtmlElement, KeyboardEvent, MouseEvent};
 
+use super::aria::{Urgency, tell};
 use super::diff::{BOTH, Side, State, act, at};
 use super::find_widget::{FindView, LEFT, RIGHT, WIDTH, flags_of};
-use super::font::Platform;
 use super::listen::Order;
 use super::mouse::{Grip, HOVER_WAIT, stop};
 use super::node::Node;
@@ -23,6 +23,7 @@ use crate::ranges::Range;
 use crate::tokens::{Known, LanguageId};
 use crate::view::find::{Change, Find, Flags, Seed, Several, Way, selection_of};
 use crate::view::find_history::{History, HistoryPlace};
+use crate::view::font::Platform;
 use crate::view::keys::{Command, Key, Place, Toggle, command_of};
 use crate::view::overlays::Measure;
 use crate::view::pane::{Owner, Pane};
@@ -220,6 +221,11 @@ impl State {
         self.finding(side).view.as_mut()
     }
 
+    /// The view, where only the widget itself or a search that it shows can lead: there is one by then.
+    fn own_view(&mut self, side: Side) -> Result<&mut FindView, Error> {
+        self.find_view(side).ok_or(Error::Missing("find widget"))
+    }
+
     /// Changes a search, shows that, and goes to the match it ends at.
     fn search(
         &mut self,
@@ -255,9 +261,7 @@ impl State {
         })?;
         if found.shows_flags {
             if self.finding(side).find.is_open() {
-                if let Some(view) = self.find_view(side) {
-                    view.light_toggles()?;
-                }
+                self.own_view(side)?.light_toggles()?;
             } else {
                 self.show_find_options(side)?;
             }
@@ -363,9 +367,9 @@ impl State {
                     // It opens first and goes on then, so its buttons are looked at once more.
                     let has_selection = has_selection(self.pane(side));
                     let Finding { find, view, .. } = self.finding(side);
-                    if let Some(view) = view {
-                        view.enable(find, has_selection)?;
-                    }
+                    // It is open now, whatever was at the cursor, so there is a widget.
+                    let view = view.as_mut().ok_or(Error::Missing("find widget"))?;
+                    view.enable(find, has_selection)?;
                 }
             }
             Command::CloseFind => self.close_find(side)?,
@@ -408,36 +412,37 @@ impl State {
     fn go_through_history(&mut self, side: Side, way: Way) -> Result<(), Error> {
         let mut memory = self.memory.0.borrow_mut();
         let Finding { place, view, .. } = &mut self.finding[at(side)];
-        let Some(view) = view else {
-            return Ok(());
-        };
+        let view = view.as_mut().ok_or(Error::Missing("find widget"))?;
         let shown = view.field.value();
         let found = memory.history.go(place, &shown, way);
         drop(memory);
-        match found.filter(|found| *found != shown) {
-            Some(found) => {
-                view.field.set_value(&found);
-                self.see_typed(side)
-            }
-            None => Ok(()),
+        // It is said also when the field shows it already, at the oldest one.
+        let Some(found) = found else {
+            return Ok(());
+        };
+        let said = if found.is_empty() {
+            "Cleared Input"
+        } else {
+            &found
+        };
+        tell(Urgency::Status, said)?;
+        if found == shown {
+            return Ok(());
         }
+        view.field.set_value(&found);
+        self.see_typed(side)
     }
 
     /// Hears that the field has another text.
     fn see_typed(&mut self, side: Side) -> Result<(), Error> {
-        let Some(view) = self.find_view(side) else {
-            return Ok(());
-        };
-        let text = Some(view.field.value());
+        let text = Some(self.own_view(side)?.field.value());
         let change = Change {
             text,
             ..Change::default()
         };
         self.search(side, |find, pane| find.change(pane, change, true))?;
         let has_history = !self.memory.0.borrow().history.is_empty();
-        let Some(view) = self.find_view(side) else {
-            return Ok(());
-        };
+        let view = self.own_view(side)?;
         let was_empty = view.field.class_list().contains("empty");
         let is_same = view.see_text()?;
         if was_empty != view.field.class_list().contains("empty") {
@@ -450,11 +455,9 @@ impl State {
     }
 
     fn focus_field(&mut self, side: Side) -> Result<(), Error> {
-        if let Some(view) = self.find_view(side) {
-            view.field.select();
-            view.field.focus()?;
-        }
-        Ok(())
+        let view = self.own_view(side)?;
+        view.field.select();
+        Ok(view.field.focus()?)
     }
 
     // Showing it
@@ -470,12 +473,15 @@ impl State {
         let has_selection = has_selection(self.pane(side));
         view.enable(&self.finding(side).find, has_selection)?;
         let mut memory = self.memory.0.borrow_mut();
-        memory.count_width = view.count(
+        let counted = view.count(
             &self.finding[at(side)].find,
             self.sides[at(side)].pane.text(),
             memory.count_width,
-        )?;
+        );
+        memory.count_width = counted?;
         drop(memory);
+        // The original marks a widget without a result only when a search changes, not when it makes one.
+        view.root.class_list().remove_1("no-results")?;
         self.finding(side).view = Some(view);
         self.listen_to_find(side)
     }
@@ -511,14 +517,8 @@ impl State {
         }
         let has_selection = has_selection(self.pane(side));
         let finding = &mut self.finding[at(side)];
-        let Finding {
-            find,
-            view: Some(view),
-            ..
-        } = finding
-        else {
-            return Ok(true);
-        };
+        let Finding { find, view, .. } = finding;
+        let view = view.as_mut().ok_or(Error::Missing("find widget"))?;
         let mut is_same_height = true;
         if old.text != now.text {
             is_same_height = view.show_text(&now.text)?;
@@ -534,11 +534,10 @@ impl State {
             self.show_find_zone(side, true)?;
         }
         if old.flags != now.flags {
-            if let Some(view) = self.find_view(side) {
-                view.turn_toggles(now.flags)?;
-                if old.flags.is_pattern != now.flags.is_pattern {
-                    view.validate()?;
-                }
+            let view = self.own_view(side)?;
+            view.turn_toggles(now.flags)?;
+            if old.flags.is_pattern != now.flags.is_pattern {
+                view.validate()?;
             }
             if !now.is_open {
                 self.show_find_options(side)?;
@@ -564,14 +563,8 @@ impl State {
 
     fn show_found(&mut self, side: Side, old: &Seen, now: &Seen) -> Result<(), Error> {
         let has_selection = has_selection(self.pane(side));
-        let Finding {
-            find,
-            view: Some(view),
-            ..
-        } = &mut self.finding[at(side)]
-        else {
-            return Ok(());
-        };
+        let Finding { find, view, .. } = &mut self.finding[at(side)];
+        let view = view.as_mut().ok_or(Error::Missing("find widget"))?;
         if old.scopes != now.scopes || old.is_in_selection != now.is_in_selection {
             view.scope.turn(now.is_in_selection)?;
             view.enable_scope(has_selection)?;
@@ -617,35 +610,31 @@ impl State {
             after(VALIDATE_WAIT, FindView::validate)?,
         ];
         self.finding(side).appearing = appearing;
-        if let Some(view) = self.find_view(side) {
-            view.is_visible = true;
-            view.scope.turn(false)?;
-        }
+        let view = self.own_view(side)?;
+        view.is_visible = true;
+        view.scope.turn(false)?;
         self.fit_find(side)?;
         let finding = &mut self.finding[at(side)];
         let is_covered = finding.zone_height.is_some_and(|height| top < height);
-        if let Some(view) = &mut finding.view {
-            view.enable(&finding.find, has_selection)?;
-            let style = view.root.style();
-            style.set_property("top", "0px")?;
-            style.set_property("right", &format!("{RIGHT}px"))?;
-            view.open_tab_stops()?;
-        }
+        let view = finding.view.as_mut().ok_or(Error::Missing("find widget"))?;
+        view.enable(&finding.find, has_selection)?;
+        let style = view.root.style();
+        style.set_property("top", "0px")?;
+        style.set_property("right", &format!("{RIGHT}px"))?;
+        view.open_tab_stops()?;
+        let widget = view.root.get_bounding_client_rect().left();
         let has_several_lines = selection.start.line < selection.end.line;
-        let stays = is_covered && (has_several_lines || self.is_beside_find(side, selection));
+        let stays =
+            is_covered && (has_several_lines || self.is_beside_find(side, selection, widget));
         self.show_find_zone(side, !stays)
     }
 
     /// Whether an end of the selection is right of where the widget starts.
-    fn is_beside_find(&self, side: Side, selection: Range) -> bool {
-        let Some(view) = &self.finding[at(side)].view else {
-            return false;
-        };
+    fn is_beside_find(&self, side: Side, selection: Range, widget: f64) -> bool {
         let own = &self.sides[at(side)];
         let pane = &own.pane;
         let text = own.editor.element.get_bounding_client_rect().left()
             + float(pane.sizes().margin - pane.across().position());
-        let widget = view.root.get_bounding_client_rect().left();
         [selection.start, selection.end].into_iter().any(|place| {
             let row = pane.rows().to_rows(pane.text(), place, BreakSide::Either);
             let measured = own.reader().pieces(row.line, row.column, row.column);
@@ -660,15 +649,14 @@ impl State {
         let finding = &mut self.finding[at(side)];
         finding.appearing = [None, None];
         finding.widening = None;
-        if let Some(view) = &mut finding.view {
-            view.is_visible = false;
-            view.enable(&finding.find, has_selection)?;
-            view.root.class_list().remove_1("visible")?;
-            view.root.set_attribute("aria-hidden", "true")?;
-            view.root.style().remove_property("top")?;
-            view.forget_problem()?;
-            view.close_tab_stops()?;
-        }
+        let view = finding.view.as_mut().ok_or(Error::Missing("find widget"))?;
+        view.is_visible = false;
+        view.enable(&finding.find, has_selection)?;
+        view.root.class_list().remove_1("visible")?;
+        view.root.set_attribute("aria-hidden", "true")?;
+        view.root.style().remove_property("top")?;
+        view.forget_problem()?;
+        view.close_tab_stops()?;
         // The widget slides away under it.
         self.tip = None;
         self.focus(side)?;
@@ -682,10 +670,7 @@ impl State {
         let Some(view) = self.find_view(side) else {
             return Ok(());
         };
-        if view.fit(sizes.width, sizes.content, count_width)? {
-            return Ok(());
-        }
-        self.show_find_zone(side, true)
+        view.fit(sizes.width, sizes.content, count_width)
     }
 
     // The room above the first line
@@ -723,9 +708,6 @@ impl State {
         let height = view.height;
         let before = finding.zone_height.unwrap_or(0);
         let further = if let Some(id) = finding.zone {
-            if height == before {
-                return Ok(());
-            }
             finding.zone_height = Some(height);
             if let Some(zone) = self.side(side).zone_mut(id) {
                 zone.height = usize::try_from(height).unwrap_or(0);
@@ -785,9 +767,8 @@ impl State {
 
     fn show_find_options(&mut self, side: Side) -> Result<(), Error> {
         self.need_find_view(side)?;
-        if let Some(view) = self.find_view(side) {
-            view.options.style().set_property("display", "block")?;
-        }
+        let view = self.own_view(side)?;
+        view.options.style().set_property("display", "block")?;
         self.hide_find_options_later(side)
     }
 
@@ -795,10 +776,8 @@ impl State {
         let itself = Weak::clone(&self.itself);
         self.finding(side).leaving = Some(Timer::after(OPTIONS_WAIT, move || {
             act(&itself, move |state| {
-                if let Some(view) = state.find_view(side) {
-                    view.options.style().set_property("display", "none")?;
-                }
-                Ok(())
+                let view = state.own_view(side)?;
+                Ok(view.options.style().set_property("display", "none")?)
             });
         })?);
         Ok(())
@@ -807,9 +786,7 @@ impl State {
     // What the reader does in it
 
     fn listen_to_find(&mut self, side: Side) -> Result<(), Error> {
-        let Some(view) = &self.finding[at(side)].view else {
-            return Ok(());
-        };
+        let view = self.own_view(side)?;
         let (field, roots) = (
             view.field.clone(),
             [view.root.clone(), view.options.clone()],
@@ -819,37 +796,37 @@ impl State {
             toggles.map(|toggles| toggles.each_ref().map(|toggle| toggle.element.clone()));
         let scope = view.scope.element.clone();
         let [previous, next, close] = [&view.previous, &view.next, &view.close].map(Clone::clone);
-        self.listen(
+        self.hear(
             &field,
             "input",
             Order::Usual,
             move |state, _: &web_sys::Event| state.see_typed(side),
-        )?;
+        );
         for name in ["focus", "blur"] {
-            self.listen(&field, name, Order::Usual, move |state, _: &FocusEvent| {
+            self.hear(&field, name, Order::Usual, move |state, _: &FocusEvent| {
                 state.see_field_focus(side)
-            })?;
+            });
         }
         let hints = self.listen_for_tip(side, &field, true, |field| {
             field.get_attribute("placeholder").unwrap_or_default()
         })?;
         self.keep_listeners(hints);
         for root in &roots {
-            self.listen(
+            self.hear(
                 root,
                 "keydown",
                 Order::Usual,
                 move |state, event: &KeyboardEvent| state.find_key_down(side, event),
-            )?;
-            self.listen(
+            );
+            self.hear(
                 root,
                 "focusout",
                 Order::Usual,
                 move |state, _: &FocusEvent| state.mark_for_focus(side),
-            )?;
+            );
         }
         let [_, options] = roots;
-        self.listen(
+        self.hear(
             &options,
             "mouseover",
             Order::Usual,
@@ -857,16 +834,16 @@ impl State {
                 state.finding(side).leaving = None;
                 Ok(())
             },
-        )?;
-        self.listen(
+        );
+        self.hear(
             &options,
             "mouseleave",
             Order::Usual,
             move |state, _: &MouseEvent| state.hide_find_options_later(side),
-        )?;
+        );
         for (toggles, is_small) in toggles.into_iter().zip([false, true]) {
             for (index, toggle) in toggles.into_iter().enumerate() {
-                self.listen(
+                self.hear(
                     &toggle,
                     "click",
                     Order::Usual,
@@ -874,11 +851,11 @@ impl State {
                         event.prevent_default();
                         state.press_toggle(side, index, is_small, true)
                     },
-                )?;
+                );
                 self.listen_for_label(side, &toggle)?;
             }
         }
-        self.listen(
+        self.hear(
             &scope,
             "click",
             Order::Usual,
@@ -886,16 +863,16 @@ impl State {
                 event.prevent_default();
                 state.search(side, Find::press_scope)
             },
-        )?;
+        );
         for button in [previous, next, scope, close] {
             self.listen_for_label(side, &button)?;
-            self.listen(&button, "click", Order::Usual, {
+            self.hear(&button, "click", Order::Usual, {
                 let button = button.clone();
                 move |state, event: &MouseEvent| {
                     event.prevent_default();
                     state.press_find_button(side, &button)
                 }
-            })?;
+            });
         }
         self.listen_to_find_sash(side)
     }
@@ -910,9 +887,7 @@ impl State {
 
     fn see_field_focus(&mut self, side: Side) -> Result<(), Error> {
         let has_history = !self.memory.0.borrow().history.is_empty();
-        let Some(view) = self.find_view(side) else {
-            return Ok(());
-        };
+        let view = self.own_view(side)?;
         view.see_focus(has_history)?;
         if view.has_field_focus() {
             self.search(side, Find::see_focus)?;
@@ -928,9 +903,7 @@ impl State {
         is_small: bool,
         by_mouse: bool,
     ) -> Result<(), Error> {
-        let Some(view) = self.find_view(side) else {
-            return Ok(());
-        };
+        let view = self.own_view(side)?;
         let toggles = if is_small {
             &mut view.option_toggles
         } else {
@@ -952,9 +925,7 @@ impl State {
     }
 
     fn press_find_button(&mut self, side: Side, button: &HtmlElement) -> Result<(), Error> {
-        let Some(view) = self.find_view(side) else {
-            return Ok(());
-        };
+        let view = self.own_view(side)?;
         let command = if *button == view.previous {
             Command::FindNext(Way::Previous)
         } else if *button == view.next {
@@ -973,9 +944,8 @@ impl State {
         let target = event
             .target()
             .and_then(|target| target.dyn_into::<HtmlElement>().ok());
-        let (Some(target), Some(view)) = (target, self.find_view(side)) else {
-            return Ok(());
-        };
+        let target = target.ok_or(Error::Missing("target of a key"))?;
+        let view = self.own_view(side)?;
         let is_field = target == *view.field;
         let is_done = if is_field {
             self.field_key_down(side, key, event)?
@@ -1014,9 +984,7 @@ impl State {
         event: &KeyboardEvent,
     ) -> Result<bool, Error> {
         let is_mac = self.platform == Platform::Mac;
-        let Some(view) = self.find_view(side) else {
-            return Ok(false);
-        };
+        let view = self.own_view(side)?;
         let with_ctrl = |code: u32| Key {
             ctrl: true,
             ..plain(code)
@@ -1057,9 +1025,7 @@ impl State {
         target: &HtmlElement,
         event: &KeyboardEvent,
     ) -> Result<bool, Error> {
-        let Some(view) = self.find_view(side) else {
-            return Ok(false);
-        };
+        let view = self.own_view(side)?;
         let is_press = matches!(key.code, SPACE | ENTER);
         let place = |toggles: &[super::find_widget::ToggleView; 3]| {
             toggles.iter().position(|toggle| toggle.element == *target)
@@ -1104,23 +1070,21 @@ impl State {
     // Making it wider
 
     fn listen_to_find_sash(&mut self, side: Side) -> Result<(), Error> {
-        let Some(sash) = self.find_view(side).map(|view| view.sash.clone()) else {
-            return Ok(());
-        };
-        self.listen(
+        let sash = self.own_view(side)?.sash.clone();
+        self.hear(
             &sash,
             "mousedown",
             Order::Usual,
             move |state, event: &MouseEvent| state.start_widening(side, event),
-        )?;
-        self.listen(
+        );
+        self.hear(
             &sash,
             "dblclick",
             Order::Usual,
             move |state, _: &MouseEvent| state.reset_find_width(side),
-        )?;
+        );
         let own = sash.clone();
-        self.listen(
+        self.hear(
             &sash,
             "mouseenter",
             Order::Usual,
@@ -1136,7 +1100,7 @@ impl State {
                 })?);
                 Ok(())
             },
-        )?;
+        );
         let own = sash.clone();
         self.listen(
             &sash,
@@ -1151,7 +1115,7 @@ impl State {
 
     fn start_widening(&mut self, side: Side, event: &MouseEvent) -> Result<(), Error> {
         stop(event);
-        let grip = Grip::new(
+        let held = Grip::new(
             &self.itself,
             self.platform,
             move |state, across| state.widen_find(side, across),
@@ -1162,28 +1126,26 @@ impl State {
                     Ok(view.sash.class_list().remove_1("active")?)
                 })
             },
-        )?;
-        if let Some(view) = self.find_view(side) {
-            view.sash.class_list().add_1("active")?;
-            let width = i64::from(view.root.offset_width());
-            self.finding(side).widening = Some(Widening {
-                from: f64::from(event.client_x()),
-                width,
-                _grip: grip,
-            });
-        }
+        );
+        let grip = held?;
+        let view = self.own_view(side)?;
+        view.sash.class_list().add_1("active")?;
+        let width = i64::from(view.root.offset_width());
+        self.finding(side).widening = Some(Widening {
+            from: f64::from(event.client_x()),
+            width,
+            _grip: grip,
+        });
         Ok(())
     }
 
     fn widen_find(&mut self, side: Side, across: f64) -> Result<(), Error> {
-        let Finding {
-            view: Some(view),
-            widening: Some(widening),
-            ..
-        } = &mut self.finding[at(side)]
-        else {
-            return Ok(());
-        };
+        let Finding { view, widening, .. } = &mut self.finding[at(side)];
+        // The pointer is only followed while the widget is held, so both are there.
+        let view = view.as_mut().ok_or(Error::Missing("find widget"))?;
+        let widening = widening
+            .as_ref()
+            .ok_or(Error::Missing("hold of the widget"))?;
         view.is_resized = true;
         #[expect(clippy::cast_precision_loss, reason = "a widget is far smaller")]
         let (width, narrowest) = (widening.width as f64 + widening.from - across, WIDTH as f64);
@@ -1198,17 +1160,14 @@ impl State {
         view.root
             .style()
             .set_property("width", &format!("{width}px"))?;
-        if view.lay_out_field()? {
-            return Ok(());
-        }
-        self.show_find_zone(side, true)
+        // The field does not wrap, so a new width changes no height.
+        view.lay_out_field()?;
+        Ok(())
     }
 
     fn reset_find_width(&mut self, side: Side) -> Result<(), Error> {
         let width = self.pane(side).sizes().width;
-        let Some(view) = self.find_view(side) else {
-            return Ok(());
-        };
+        let view = self.own_view(side)?;
         let now = i64::from(view.root.offset_width());
         if now < WIDTH {
             return Ok(());
@@ -1223,9 +1182,27 @@ impl State {
         view.root
             .style()
             .set_property("width", &format!("{width}px"))?;
-        if view.lay_out_field()? {
-            return Ok(());
-        }
-        self.show_find_zone(side, true)
+        view.lay_out_field()?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{FindMemory, Known, LanguageId};
+
+    /// Monaco loads its colors of JSON with the first JSON file, for all viewers and for good.
+    #[test]
+    fn json_is_known_since_a_file_of_it_was_opened() {
+        let memory = FindMemory::default();
+        let of_another_viewer = memory.clone();
+        assert_eq!(memory.known(), Known { json: false });
+        assert_eq!(
+            memory.open(LanguageId::new("markdown")),
+            Known { json: false }
+        );
+        assert_eq!(memory.open(LanguageId::new("json")), Known { json: true });
+        memory.open(LanguageId::new("markdown"));
+        assert_eq!(of_another_viewer.known(), Known { json: true });
     }
 }

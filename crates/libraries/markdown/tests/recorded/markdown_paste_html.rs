@@ -1,6 +1,6 @@
 use kangentic_markdown::markdown_paste_html::{PasteError, convert_html_to_markdown};
 
-use crate::cases;
+use crate::every_case;
 
 #[test]
 fn pasted_html() {
@@ -8,9 +8,9 @@ fn pasted_html() {
         "convert-html-to-markdown",
         "convert-html-to-markdown-random",
     ] {
-        for case in cases(name) {
+        every_case(name, |case| {
             case.assert_returns(&convert_html_to_markdown(&case.argument::<String>(0)).ok());
-        }
+        });
     }
 }
 

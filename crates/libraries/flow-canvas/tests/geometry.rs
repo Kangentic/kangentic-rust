@@ -1,8 +1,9 @@
 //! The arithmetic of the canvas beside what the canvas library answers. `fixtures/record.ts` has the inputs.
 
 use kangentic_flow_canvas::geometry::{
-    CardPorts, Glide, HandleBounds, MIN_ZOOM, Point, Rect, Size, Viewport, Wheel, auto_pan,
-    bezier_path, closest_handle, ease_in_out, is_in_view, overlapping_area, viewport_for_bounds,
+    CardPorts, Glide, HandleBounds, MIN_ZOOM, Point, Rect, Side, Size, Viewport, Wheel, auto_pan,
+    bezier_path, bounds_of, closest_handle, ease_in_out, is_in_view, overlapping_area,
+    viewport_for_bounds,
 };
 use kangentic_port_fixtures::{Case, load};
 use kangentic_shared_domain::js;
@@ -29,6 +30,33 @@ fn a_workflow_is_fitted_into_the_canvas() {
             case.argument(2),
             6.5,
         ));
+    }
+}
+
+#[test]
+fn a_box_goes_around_all_cards() {
+    for case in cases("flow-bounds") {
+        let boxes: Vec<Rect> = case.argument(0);
+        case.assert_returns(&bounds_of(boxes));
+    }
+    // The library gives an empty box here, and shows nothing for it. Here nothing is asked of it.
+    assert_eq!(bounds_of([]), None);
+}
+
+#[test]
+fn a_line_comes_in_at_the_other_side() {
+    for case in cases("flow-opposite") {
+        let side: Side = case.argument(0);
+        case.assert_returns(&side.opposite());
+        case.assert_returns(&side.opposite().as_str());
+    }
+}
+
+#[test]
+fn a_line_meets_the_edge_of_a_port() {
+    for case in cases("flow-line-end") {
+        let port: HandleBounds = case.argument(0);
+        case.assert_returns(&port.line_end(case.argument(1)));
     }
 }
 

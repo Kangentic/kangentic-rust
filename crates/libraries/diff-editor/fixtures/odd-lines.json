@@ -1,0 +1,9 @@
+{
+  "sources": [],
+  "cases": [
+    {"input":["json",["{ \"a\\","\"b\": 1 }","\"\\u12x\" 1","\"\\u12","\"a\nb\" 2","\"a\rb\" 3","1 \n 2 \r\n 3 \r 4 \r","/* a \n b */ \"c\"","\"a\u0001b\""]],"output":[["{ \"a\\","0:delimiter.bracket.json 1: 2:string.key.json"],["\"b\": 1 }","0:string.key.json 1: 2:string.key.json"],["\"\\u12x\" 1","0:string.key.json 1: 6:string.key.json"],["\"\\u12","0:string.key.json 1:"],["\"a\nb\" 2","0:string.key.json 2: 3: 4:string.key.json"],["\"a\rb\" 3","0:string.key.json 1: 2: 3: 4:string.key.json"],["1 \n 2 \r\n 3 \r 4 \r","0:string.key.json 2: 3: 4:number.json 5: 6: 8: 9:number.json 10: 11: 12: 13:number.json 14: 15:"],["/* a \n b */ \"c\"","0:comment.block.json 11: 12:string.key.json"],["\"a\u0001b\"","0:string.key.json"]]},
+    {"input":["json",["\"\\u12x\" 1"]],"output":[["\"\\u12x\" 1","0:string.key.json 7: 8:number.json"]]},
+    {"input":["json",["\"\\q\" 1"]],"output":[["\"\\q\" 1","0:string.key.json 4: 5:number.json"]]},
+    {"input":["markdown",["```clojure",":${\\n/0end;0","(a)","```","b"]],"output":[["```clojure","0:string.md"],[":${\\n/0end;0","stuck"],["(a)","0:delimiter.parenthesis.clj@clojure 1:identifier.clj@clojure 2:delimiter.parenthesis.clj@clojure"],["```","0:string.md"],["b","0:"]]}
+  ]
+}

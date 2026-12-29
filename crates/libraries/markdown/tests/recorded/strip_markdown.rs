@@ -1,6 +1,6 @@
 use kangentic_markdown::strip_markdown::strip_markdown;
 
-use crate::cases;
+use crate::every_case;
 
 #[test]
 fn strips_markdown() {
@@ -9,8 +9,8 @@ fn strips_markdown() {
         "strip-markdown-random",
         "strip-markdown-random-links",
     ] {
-        for case in cases(name) {
+        every_case(name, |case| {
             case.assert_returns(&strip_markdown(&case.argument::<String>(0)));
-        }
+        });
     }
 }

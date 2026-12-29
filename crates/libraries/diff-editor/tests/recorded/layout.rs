@@ -452,6 +452,7 @@ fn draw_deleted(
             dot: 0xB7,
             half_arrow: true,
             each_by_itself: false,
+            space_width: None,
         }),
     };
     let drawn = draw_deleted_lines(&input);
@@ -492,7 +493,7 @@ proptest! {
             row_height: ROW_HEIGHT,
             longest,
             shows_control_characters,
-            space_signs: shows_blanks.then_some(SpaceSigns { dot: 0xB7, half_arrow: true, each_by_itself: false }),
+            space_signs: shows_blanks.then_some(SpaceSigns { dot: 0xB7, half_arrow: true, each_by_itself: false, space_width: None }),
         };
         prop_assert_eq!(measure_deleted_lines(&input), size_of(&draw_deleted_lines(&input), range));
     }

@@ -1,0 +1,17 @@
+{
+  "sources": [],
+  "cases": [
+    {"input":["Space"],"output":{"start":true,"cancel":false,"end":true}},
+    {"input":["Enter"],"output":{"start":true,"cancel":false,"end":true}},
+    {"input":["NumpadEnter"],"output":{"start":false,"cancel":false,"end":false}},
+    {"input":["Tab"],"output":{"start":false,"cancel":false,"end":true}},
+    {"input":["Escape"],"output":{"start":false,"cancel":true,"end":false}},
+    {"input":["ArrowUp"],"output":{"start":false,"cancel":false,"end":false}},
+    {"input":["ArrowDown"],"output":{"start":false,"cancel":false,"end":false}},
+    {"input":["ArrowLeft"],"output":{"start":false,"cancel":false,"end":false}},
+    {"input":["ArrowRight"],"output":{"start":false,"cancel":false,"end":false}},
+    {"input":["KeyA"],"output":{"start":false,"cancel":false,"end":false}},
+    {"input":["space"],"output":{"start":false,"cancel":false,"end":false}},
+    {"input":[""],"output":{"start":false,"cancel":false,"end":false}}
+  ]
+}

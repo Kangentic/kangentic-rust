@@ -1,0 +1,16 @@
+{
+  "sources": [],
+  "cases": [
+    {"input":["Consolas, 'Courier New', monospace"],"output":"Consolas, 'Courier New', monospace, Menlo, Monaco, 'Courier New', monospace"},
+    {"input":["Menlo, Monaco, 'Courier New', monospace"],"output":"Menlo, Monaco, 'Courier New', monospace"},
+    {"input":["'Droid Sans Mono', monospace"],"output":"'Droid Sans Mono', monospace, Menlo, Monaco, 'Courier New', monospace"},
+    {"input":["monospace"],"output":"monospace, Menlo, Monaco, 'Courier New', monospace"},
+    {"input":["JetBrains Mono"],"output":"\"JetBrains Mono\", Menlo, Monaco, 'Courier New', monospace"},
+    {"input":["A+B"],"output":"\"A+B\", Menlo, Monaco, 'Courier New', monospace"},
+    {"input":["\"Cascadia Mono\", Consolas"],"output":"\"Cascadia Mono\", Consolas, Menlo, Monaco, 'Courier New', monospace"},
+    {"input":["'One Name'"],"output":"'One Name', Menlo, Monaco, 'Courier New', monospace"},
+    {"input":["one, two"],"output":"one, two, Menlo, Monaco, 'Courier New', monospace"},
+    {"input":["0xProto"],"output":"0xProto, Menlo, Monaco, 'Courier New', monospace"},
+    {"input":[""],"output":", Menlo, Monaco, 'Courier New', monospace"}
+  ]
+}

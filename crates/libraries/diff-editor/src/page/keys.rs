@@ -8,11 +8,11 @@ use super::aria::{Urgency, tell};
 use super::diff::{BOTH, Side, State, at};
 use super::document;
 use super::find::key_of;
-use super::font::Platform;
 use super::listen::Order;
 use crate::view::copied::System;
-use crate::view::cursor::Move;
+use crate::view::cursor::{Move, Shown};
 use crate::view::cursors::{Cursors, Stretch};
+use crate::view::font::Platform;
 use crate::view::keys::{Command, Follows, Place, Waiting, command_of, escape};
 use crate::view::pane::ROW_HEIGHT;
 use crate::view::scroll::Room;
@@ -30,17 +30,26 @@ impl Platform {
     }
 }
 
+/// Where the text scrolls to after a key.
+enum Scrolls {
+    Nowhere,
+    ToMain,
+    ToAll,
+    /// To the first or the last row of a block of columns.
+    ToEnd(Shown),
+}
+
 impl State {
     pub(super) fn listen_to_keys(&mut self) -> Result<(), Error> {
         for side in BOTH {
             let input = self.side(side).input.element.clone();
             // The one that had the focus still is the active element when the whole window loses it.
             for (name, is_focused) in [("focus", true), ("blur", false)] {
-                self.listen(&input, name, Order::Usual, move |state, _: &FocusEvent| {
+                self.hear(&input, name, Order::Usual, move |state, _: &FocusEvent| {
                     state.set_focused(side, is_focused)
-                })?;
+                });
             }
-            self.listen(
+            self.hear(
                 &input,
                 "keydown",
                 Order::Usual,
@@ -55,8 +64,8 @@ impl State {
                         state.stop_hovering(side)
                     }
                 },
-            )?;
-            self.listen(
+            );
+            self.hear(
                 &input,
                 "keyup",
                 Order::Usual,
@@ -64,17 +73,17 @@ impl State {
                     state.link_key_up(side, event);
                     Ok(())
                 },
-            )?;
+            );
         }
         // Without a selection of its own the browser sends these to the page, not to what has the focus.
         let page = document()?;
         for name in ["copy", "cut"] {
-            self.listen(
+            self.hear(
                 &page,
                 name,
                 Order::First,
                 |state, event: &ClipboardEvent| state.copy(event),
-            )?;
+            );
         }
         Ok(())
     }
@@ -155,11 +164,20 @@ impl State {
             _ => {}
         }
         let before = self.pane(side).cursors().clone();
-        self.move_by(side, command);
+        let shown = self.move_by(side, command);
         // What is only selected and not moved to by the reader does not tell the find widget where to go on from.
         let is_told = !matches!(command, Command::GoToBracket | Command::GoBack);
         if is_told && !self.pane(side).cursors().are_same_in_text(&before) {
             self.see_move(side);
+        }
+        // A cursor in a hidden line shows it, and only then its row is known.
+        self.follow_cursors()?;
+        let view = self.side(side);
+        match shown {
+            Scrolls::Nowhere => {}
+            Scrolls::ToMain => view.reveal_main_cursor(),
+            Scrolls::ToAll => view.reveal_cursors(),
+            Scrolls::ToEnd(shown) => view.reveal_end_of_block(shown, Room::Usual),
         }
         Ok(())
     }
@@ -187,7 +205,7 @@ impl State {
         tell(Urgency::Alert, text)
     }
 
-    fn move_by(&mut self, side: Side, command: Command) {
+    fn move_by(&mut self, side: Side, command: Command) -> Scrolls {
         let view = self.side(side);
         let pane = &mut view.pane;
         let page = pane.page_rows();
@@ -212,7 +230,7 @@ impl State {
                 if pane.go_back() {
                     view.forget_reveal();
                 }
-                return;
+                return Scrolls::Nowhere;
             }
             Command::MovePage { down, selects } => {
                 pane.move_cursor(
@@ -226,26 +244,27 @@ impl State {
             }
             Command::ScrollRow { down } => {
                 let position = further(down, 1);
-                return self.scroll(side, None, Some(position));
+                self.scroll(side, None, Some(position));
+                return Scrolls::Nowhere;
             }
             Command::ScrollPage { down } => {
                 let position = further(down, page);
-                return self.scroll(side, None, Some(position));
+                self.scroll(side, None, Some(position));
+                return Scrolls::Nowhere;
             }
             Command::SelectAll => pane.select_all(),
             Command::SelectNextLine => pane.select_next_line(),
             Command::LetGo => pane.let_go(),
             Command::GoToBracket => pane.go_to_bracket(),
-            _ => return,
+            _ => return Scrolls::Nowhere,
         }
         if let Some(how) = stretch {
-            let shown = pane.stretch(how);
-            return view.reveal_end_of_block(shown, Room::Usual);
+            return Scrolls::ToEnd(pane.stretch(how));
         }
         match follows {
-            Follows::Nothing => {}
-            Follows::Main => view.reveal_main_cursor(),
-            Follows::All => view.reveal_cursors(),
+            Follows::Nothing => Scrolls::Nowhere,
+            Follows::Main => Scrolls::ToMain,
+            Follows::All => Scrolls::ToAll,
         }
     }
 
@@ -261,9 +280,8 @@ impl State {
         else {
             return Ok(());
         };
-        let Some(clipboard) = event.clipboard_data() else {
-            return Ok(());
-        };
+        let clipboard = event.clipboard_data();
+        let clipboard = clipboard.ok_or(Error::Missing("clipboard of a copy"))?;
         let size = usize::try_from(super::diff::FONT_SIZE).unwrap_or(0);
         let copied = self.pane(side).copy((&family, size, ROW_HEIGHT), system);
         event.prevent_default();

@@ -371,10 +371,9 @@ impl FindView {
 
     /// Writes a line feed at the cursor.
     pub(super) fn break_line(&mut self) -> Result<(), Error> {
-        let (Some(start), Some(end)) = (self.field.selection_start()?, self.field.selection_end()?)
-        else {
-            return Ok(());
-        };
+        // A textarea always has both.
+        let start = self.field.selection_start()?.unwrap_or(0);
+        let end = self.field.selection_end()?.unwrap_or(start);
         let place = |offset: u32| usize::try_from(offset).unwrap_or(0);
         let units: Vec<u16> = self.field.value().encode_utf16().collect();
         let text = [&units[..place(start)], &[0x0A], &units[place(end)..]].concat();
@@ -470,6 +469,7 @@ impl FindView {
         message.words.set_text_content(Some(problem));
         message.view.style().remove_property("display")?;
         message.view.remove_attribute("aria-hidden")?;
+        tell(Urgency::Alert, &format!("Info: {problem}"))?;
         self.message = Some(message);
         self.lay_out_message()
     }
@@ -497,9 +497,8 @@ impl FindView {
         let (Some(message), Some(_)) = (&self.message, &self.problem) else {
             return Ok(());
         };
-        let Some(outer) = message.view.parent_element() else {
-            return Ok(());
-        };
+        let outer = message.view.parent_element();
+        let outer = outer.ok_or(Error::Missing("parent of the message"))?;
         let width = self.frame.offset_width();
         message
             .frame
@@ -509,38 +508,30 @@ impl FindView {
             outer.get_bounding_client_rect(),
             self.frame.get_bounding_client_rect(),
         );
+        let top = on_pixels(field.bottom(), None)? - own.top();
+        let left = on_pixels(field.left(), None)? - own.left();
         let style = message.view.style();
-        style.set_property(
-            "top",
-            &format!("{}px", on_pixels(field.bottom(), None)? - own.top()),
-        )?;
-        Ok(style.set_property(
-            "left",
-            &format!("{}px", on_pixels(field.left(), None)? - own.left()),
-        )?)
+        style.set_property("top", &format!("{top}px"))?;
+        Ok(style.set_property("left", &format!("{left}px"))?)
     }
 
     // Its size
 
-    /// Fits the widget into a text of this width: `_tryUpdateWidgetWidth`. Returns whether it is as high as before.
-    pub(super) fn fit(
-        &mut self,
-        width: i64,
-        content: i64,
-        count_width: i64,
-    ) -> Result<bool, Error> {
+    /// Fits the widget into a text of this width: `_tryUpdateWidgetWidth`. The field does not wrap, so its height
+    /// stays.
+    pub(super) fn fit(&mut self, width: i64, content: i64, count_width: i64) -> Result<(), Error> {
         if !self.is_visible {
-            return Ok(true);
+            return Ok(());
         }
         let classes = self.root.class_list();
         classes.toggle_with_force("hiddenEditor", content <= 0)?;
         if content <= 0 {
-            return Ok(true);
+            return Ok(());
         }
         let widest = format!("{}px", width - RIGHT - LEFT);
         if self.is_resized && i64::from(self.root.offset_width()) > WIDTH {
             self.root.style().set_property("max-width", &widest)?;
-            return Ok(true);
+            return Ok(());
         }
         let without_count = WIDTH + RIGHT - count_width;
         let is_collapsed = without_count >= width + 50;
@@ -557,7 +548,8 @@ impl FindView {
         self.mirror
             .style()
             .set_property("padding-right", &format!("{padding}px"))?;
-        self.lay_out_field()
+        self.lay_out_field()?;
+        Ok(())
     }
 
     // What was found

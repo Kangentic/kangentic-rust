@@ -1,0 +1,515 @@
+{
+ "in one column the left text has none": {
+  "inline": {
+   "bars": [
+    {
+     "box": "30 0 880 26",
+     "says": "This document contains many ambiguous unicode characters",
+     "shows": "This document contains many ambiguous unicode charactersDisable Ambiguous Highlight",
+     "parts": 2
+    }
+   ],
+   "told": {
+    "card": {
+     "hovers": [],
+     "messages": [],
+     "marks": []
+    },
+    "focus": "the page",
+    "said": [],
+    "selection": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "scrolls": [
+     0,
+     0
+    ]
+   },
+   "sizes": [
+    [
+     30,
+     560,
+     40,
+     0,
+     0,
+     560
+    ],
+    [
+     880,
+     534,
+     40,
+     0,
+     0,
+     540
+    ]
+   ]
+  }
+ },
+ "the left text loses it when the two become one": {
+  "beside": {
+   "bars": [
+    {
+     "box": "0 0 455 26",
+     "says": "This document contains many ambiguous unicode characters",
+     "shows": "This document contains many ambiguous unicode charactersDisable Ambiguous Highlight",
+     "parts": [
+      "263 3 150 20 null 0",
+      "423 2 22 22 Close Banner -1"
+     ]
+    }
+   ],
+   "told": {
+    "card": {
+     "hovers": [],
+     "messages": [],
+     "marks": []
+    },
+    "focus": "the page",
+    "said": [],
+    "selection": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "scrolls": [
+     0,
+     0
+    ]
+   },
+   "sizes": [
+    [
+     455,
+     534,
+     58,
+     0,
+     0,
+     540
+    ],
+    [
+     455,
+     560,
+     40,
+     0,
+     0,
+     560
+    ]
+   ]
+  },
+  "one column": {
+   "bars": [],
+   "told": {
+    "card": {
+     "hovers": [],
+     "messages": [],
+     "marks": []
+    },
+    "focus": "the page",
+    "said": [],
+    "selection": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "scrolls": [
+     0,
+     0
+    ]
+   },
+   "sizes": [
+    [
+     30,
+     560,
+     40,
+     0,
+     0,
+     588
+    ],
+    [
+     880,
+     560,
+     40,
+     0,
+     0,
+     576
+    ]
+   ]
+  }
+ },
+ "too many that cannot be seen, and a text without them": {
+  "one": {
+   "bars": [
+    {
+     "box": "455 0 455 26",
+     "says": "This document contains many invisible unicode characters",
+     "shows": "This document contains many invisible unicode charactersDisable Invisible Highlight",
+     "parts": [
+      "731 3 137 20 null 0",
+      "878 2 22 22 Close Banner -1"
+     ]
+    }
+   ],
+   "told": {
+    "card": {
+     "hovers": [],
+     "messages": [],
+     "marks": []
+    },
+    "focus": "the page",
+    "said": [],
+    "selection": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "scrolls": [
+     0,
+     0
+    ]
+   },
+   "sizes": [
+    [
+     455,
+     560,
+     58,
+     0,
+     0,
+     560
+    ],
+    [
+     455,
+     534,
+     40,
+     0,
+     0,
+     540
+    ]
+   ]
+  },
+  "gone with the text": {
+   "bars": [],
+   "told": {
+    "card": {
+     "hovers": [],
+     "messages": [],
+     "marks": []
+    },
+    "focus": "the page",
+    "said": [],
+    "selection": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "scrolls": [
+     0,
+     0
+    ]
+   },
+   "sizes": [
+    [
+     455,
+     560,
+     58,
+     0,
+     0,
+     560
+    ],
+    [
+     455,
+     560,
+     40,
+     0,
+     0,
+     560
+    ]
+   ]
+  }
+ },
+ "too many that look alike put a bar over each text": {
+  "both": {
+   "bars": [
+    {
+     "box": "0 0 455 26",
+     "says": "This document contains many ambiguous unicode characters",
+     "shows": "This document contains many ambiguous unicode charactersDisable Ambiguous Highlight",
+     "parts": [
+      "263 3 150 20 null 0",
+      "423 2 22 22 Close Banner -1"
+     ]
+    },
+    {
+     "box": "455 0 455 26",
+     "says": "This document contains many ambiguous unicode characters",
+     "shows": "This document contains many ambiguous unicode charactersDisable Ambiguous Highlight",
+     "parts": [
+      "718 3 150 20 null 0",
+      "878 2 22 22 Close Banner -1"
+     ]
+    }
+   ],
+   "told": {
+    "card": {
+     "hovers": [],
+     "messages": [],
+     "marks": []
+    },
+    "focus": "the page",
+    "said": [],
+    "selection": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "scrolls": [
+     0,
+     0
+    ]
+   },
+   "sizes": [
+    [
+     455,
+     534,
+     58,
+     0,
+     0,
+     540
+    ],
+    [
+     455,
+     534,
+     40,
+     0,
+     0,
+     540
+    ]
+   ]
+  },
+  "the link does nothing": {
+   "bars": [
+    {
+     "box": "0 0 455 26",
+     "says": "This document contains many ambiguous unicode characters",
+     "shows": "This document contains many ambiguous unicode charactersDisable Ambiguous Highlight",
+     "parts": [
+      "263 3 150 20 null 0",
+      "423 2 22 22 Close Banner -1"
+     ]
+    },
+    {
+     "box": "455 0 455 26",
+     "says": "This document contains many ambiguous unicode characters",
+     "shows": "This document contains many ambiguous unicode charactersDisable Ambiguous Highlight",
+     "parts": [
+      "718 3 150 20 null 0",
+      "878 2 22 22 Close Banner -1"
+     ]
+    }
+   ],
+   "told": {
+    "card": {
+     "hovers": [],
+     "messages": [],
+     "marks": []
+    },
+    "focus": "modified a.monaco-link",
+    "said": [],
+    "selection": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "scrolls": [
+     0,
+     0
+    ]
+   },
+   "sizes": [
+    [
+     455,
+     534,
+     58,
+     0,
+     0,
+     540
+    ],
+    [
+     455,
+     534,
+     40,
+     0,
+     0,
+     540
+    ]
+   ]
+  },
+  "nor do its keys": {
+   "bars": [
+    {
+     "box": "0 0 455 26",
+     "says": "This document contains many ambiguous unicode characters",
+     "shows": "This document contains many ambiguous unicode charactersDisable Ambiguous Highlight",
+     "parts": [
+      "263 3 150 20 null 0",
+      "423 2 22 22 Close Banner -1"
+     ]
+    },
+    {
+     "box": "455 0 455 26",
+     "says": "This document contains many ambiguous unicode characters",
+     "shows": "This document contains many ambiguous unicode charactersDisable Ambiguous Highlight",
+     "parts": [
+      "718 3 150 20 null 0",
+      "878 2 22 22 Close Banner -1"
+     ]
+    }
+   ],
+   "told": {
+    "card": {
+     "hovers": [],
+     "messages": [],
+     "marks": []
+    },
+    "focus": "modified a.monaco-link",
+    "said": [],
+    "selection": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "scrolls": [
+     0,
+     0
+    ]
+   },
+   "sizes": [
+    [
+     455,
+     534,
+     58,
+     0,
+     0,
+     540
+    ],
+    [
+     455,
+     534,
+     40,
+     0,
+     0,
+     540
+    ]
+   ]
+  },
+  "the cross has no hint": null,
+  "closed": {
+   "bars": [
+    {
+     "box": "0 0 455 26",
+     "says": "This document contains many ambiguous unicode characters",
+     "shows": "This document contains many ambiguous unicode charactersDisable Ambiguous Highlight",
+     "parts": [
+      "263 3 150 20 null 0",
+      "423 2 22 22 Close Banner -1"
+     ]
+    }
+   ],
+   "told": {
+    "card": {
+     "hovers": [],
+     "messages": [],
+     "marks": []
+    },
+    "focus": "the page",
+    "said": [],
+    "selection": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "scrolls": [
+     0,
+     0
+    ]
+   },
+   "sizes": [
+    [
+     455,
+     534,
+     58,
+     0,
+     0,
+     540
+    ],
+    [
+     455,
+     560,
+     40,
+     0,
+     0,
+     560
+    ]
+   ]
+  },
+  "a lower room": {
+   "bars": [
+    {
+     "box": "0 0 455 26",
+     "says": "This document contains many ambiguous unicode characters",
+     "shows": "This document contains many ambiguous unicode charactersDisable Ambiguous Highlight",
+     "parts": [
+      "263 3 150 20 null 0",
+      "423 2 22 22 Close Banner -1"
+     ]
+    }
+   ],
+   "told": {
+    "card": {
+     "hovers": [],
+     "messages": [],
+     "marks": []
+    },
+    "focus": "the page",
+    "said": [],
+    "selection": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "scrolls": [
+     0,
+     0
+    ]
+   },
+   "sizes": [
+    [
+     455,
+     274,
+     58,
+     0,
+     0,
+     540
+    ],
+    [
+     455,
+     300,
+     40,
+     0,
+     0,
+     540
+    ]
+   ]
+  }
+ }
+}

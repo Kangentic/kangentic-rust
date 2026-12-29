@@ -444,16 +444,9 @@ fn without_delimiters(text: &str, delimiter: u8, shortest: usize, at_word_edge: 
             }
             // How long a pair this run makes with a later one, and with itself.
             let (opens, alone) = if shortest > 1 {
-                (
-                    length,
-                    if length >= 2 * shortest {
-                        length / 2
-                    } else {
-                        0
-                    },
-                )
+                (length, length / 2)
             } else {
-                let opens = if end < end_of_line && !is_space_at(text, end) {
+                let opens = if !is_space_at(text, end) {
                     length
                 } else {
                     length - 1

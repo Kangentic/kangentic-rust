@@ -1,0 +1,1292 @@
+{
+ "keys move and select": {
+  "1 ArrowDown": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    3,
+    6,
+    3,
+    6
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "2 End": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    3,
+    20,
+    3,
+    20
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "3 Home": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    3,
+    1,
+    3,
+    1
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "4 Control+ArrowRight": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    3,
+    4,
+    3,
+    4
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "5 Shift+ArrowDown": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    3,
+    4,
+    4,
+    1
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "6 Shift+End": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    3,
+    4,
+    4,
+    1
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "7 Control+Shift+ArrowLeft": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    3,
+    4,
+    3,
+    18
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "8 Escape": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    3,
+    18,
+    3,
+    18
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "9 PageDown": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    32,
+    18,
+    32,
+    18
+   ],
+   "scrolls": [
+    0,
+    106
+   ]
+  },
+  "10 Shift+PageUp": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    32,
+    18,
+    3,
+    18
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "11 Control+ArrowDown": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    32,
+    18,
+    3,
+    18
+   ],
+   "scrolls": [
+    0,
+    18
+   ]
+  },
+  "12 Control+ArrowUp": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    32,
+    18,
+    3,
+    18
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "13 Alt+PageDown": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    32,
+    18,
+    3,
+    18
+   ],
+   "scrolls": [
+    0,
+    522
+   ]
+  },
+  "14 Alt+PageUp": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    32,
+    18,
+    3,
+    18
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "15 Control+End": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    80,
+    46,
+    80,
+    46
+   ],
+   "scrolls": [
+    0,
+    892
+   ]
+  },
+  "16 Control+Home": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "17 Control+l": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    1,
+    1,
+    2,
+    1
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "18 Control+l": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    1,
+    1,
+    3,
+    1
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "19 Escape": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    3,
+    1,
+    3,
+    1
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "20 Control+a": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    1,
+    1,
+    80,
+    46
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "21 ArrowRight": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    80,
+    46,
+    80,
+    46
+   ],
+   "scrolls": [
+    0,
+    892
+   ]
+  },
+  "22 Control+u": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    1,
+    1,
+    80,
+    46
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "23 Control+u": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    3,
+    1,
+    3,
+    1
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "24 Control+Shift+\\": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    5,
+    22,
+    5,
+    22
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "25 Control+Home": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "26 Control+Shift+Alt+ArrowDown": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "27 Control+Shift+Alt+ArrowRight": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    1,
+    1,
+    1,
+    2
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "28 Control+Shift+Alt+PageDown": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    1,
+    1,
+    1,
+    2
+   ],
+   "scrolls": [
+    0,
+    88
+   ]
+  },
+  "29 Control+Shift+Alt+PageUp": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    1,
+    1,
+    1,
+    2
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "30 Escape": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [
+    "Removed secondary cursors"
+   ],
+   "selection": [
+    1,
+    1,
+    1,
+    2
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "31 Control+Alt+ArrowDown": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [
+    "Removed secondary cursors"
+   ],
+   "selection": [
+    1,
+    1,
+    1,
+    2
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "32 Control+Alt+ArrowDown": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [
+    "Removed secondary cursors"
+   ],
+   "selection": [
+    1,
+    1,
+    1,
+    2
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "33 Escape": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [
+    "Removed secondary cursors"
+   ],
+   "selection": [
+    1,
+    2,
+    1,
+    2
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "34 Control+a": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [
+    "Removed secondary cursors"
+   ],
+   "selection": [
+    1,
+    1,
+    80,
+    46
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "35 Shift+Alt+i": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [
+    "Cursors added: line 1 column 43, line 2 column 43, line 3 column 20, line 4 column 1, line 5 column 43, line 6 column 317, line 7 column 43, line 8 column 43, line 9 column 21, line 10 column 43, line 11 column 46, line 12 column 46, line 13 column 46, line 14 column 46, line 15 column 46, line 16 column 46, line 17 column 46, line 18 column 46, line 19 column 46, line 20 column 46, line 21 column 46, line 22 column 46, line 23 column 46, line 24 column 46, line 25 column 46, line 26 column 46, line 27 column 46, line 28 column 46, line 29 column 46, line 30 column 46, line 31 column 46, line 32 column 46, line 33 column 46, line 34 column 46, line 35 column 46, line 36 column 46, line 37 column 46, line 38 column 46, line 39 column 46, line 40 column 46, line 41 column 46, line 42 column 46, line 43 column 46, line 44 column 46, line 45 column 46, line 46 column 46, line 47 column 46, line 48 column 46, line 49 column 46, line 50 column 46, line 51 column 46, line 52 column 46, line 53 column 46, line 54 column 46, line 55 column 46, line 56 column 46, line 57 column 46, line 58 column 46, line 59 column 46, line 60 column 46, line 61 column 46, line 62 column 46, line 63 column 46, line 64 column 46, line 65 column 46, line 66 column 46, line 67 column 46, line 68 column 46, line 69 column 46, line 70 column 46, line 71 column 46, line 72 column 46, line 73 column 46, line 74 column 46, line 75 column 46, line 76 column 46, line 77 column 46, line 78 column 46, line 79 column 46, line 80 column 46"
+   ],
+   "selection": [
+    1,
+    43,
+    1,
+    43
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "36 Escape": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [
+    "Removed secondary cursors"
+   ],
+   "selection": [
+    1,
+    43,
+    1,
+    43
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "37 ArrowUp": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [
+    "Removed secondary cursors"
+   ],
+   "selection": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  }
+ },
+ "the Tab key can be taken from the text": {
+  "Tab goes on": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "the page",
+   "said": [],
+   "selection": [
+    2,
+    6,
+    2,
+    6
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "switched": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [
+    "Pressing Tab will now move focus to the next focusable element"
+   ],
+   "selection": [
+    2,
+    6,
+    2,
+    6
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "switched back": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [
+    "Pressing Tab will now insert the tab character"
+   ],
+   "selection": [
+    2,
+    6,
+    2,
+    6
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  }
+ },
+ "what is selected is copied": {
+  "1 Control+c": {
+   "copied": {
+    "text": "  const item_1 = call(1, [a, { b: '1' }]);\r\n",
+    "html": "<div style=\"color: #d4d4d4;background-color: #1e1e1e;font-family: StageFont, Consolas, 'Courier New', monospace;font-weight: normal;font-size: 12px;line-height: 18px;white-space: pre;\"><div><span style=\"color: #d4d4d4;\">&nbsp; </span><span style=\"color: #569cd6;\">const</span><span style=\"color: #d4d4d4;\"> item_1 </span><span style=\"color: #dcdcdc;\">=</span><span style=\"color: #d4d4d4;\"> call</span><span style=\"color: #dcdcdc;\">(</span><span style=\"color: #b5cea8;\">1</span><span style=\"color: #dcdcdc;\">,</span><span style=\"color: #d4d4d4;\"> </span><span style=\"color: #dcdcdc;\">[</span><span style=\"color: #d4d4d4;\">a</span><span style=\"color: #dcdcdc;\">,</span><span style=\"color: #d4d4d4;\"> </span><span style=\"color: #dcdcdc;\">{</span><span style=\"color: #d4d4d4;\"> b</span><span style=\"color: #dcdcdc;\">:</span><span style=\"color: #d4d4d4;\"> </span><span style=\"color: #ce9178;\">'1'</span><span style=\"color: #d4d4d4;\"> </span><span style=\"color: #dcdcdc;\">}]);</span></div></div>"
+   },
+   "shown": {
+    "card": {
+     "hovers": [],
+     "messages": [],
+     "marks": []
+    },
+    "focus": "modified div.native-edit-context",
+    "said": [],
+    "selection": [
+     2,
+     6,
+     2,
+     6
+    ],
+    "scrolls": [
+     0,
+     0
+    ]
+   }
+  },
+  "2 Control+c": {
+   "copied": {
+    "text": "st item_1 = call(1, [a, { b: '1' }]);\r\nlet g",
+    "html": "<div style=\"color: #d4d4d4;background-color: #1e1e1e;font-family: StageFont, Consolas, 'Courier New', monospace;font-weight: normal;font-size: 12px;line-height: 18px;white-space: pre;\"><div><span style=\"color: #569cd6;\">st</span><span style=\"color: #d4d4d4;\"> item_1 </span><span style=\"color: #dcdcdc;\">=</span><span style=\"color: #d4d4d4;\"> call</span><span style=\"color: #dcdcdc;\">(</span><span style=\"color: #b5cea8;\">1</span><span style=\"color: #dcdcdc;\">,</span><span style=\"color: #d4d4d4;\"> </span><span style=\"color: #dcdcdc;\">[</span><span style=\"color: #d4d4d4;\">a</span><span style=\"color: #dcdcdc;\">,</span><span style=\"color: #d4d4d4;\"> </span><span style=\"color: #dcdcdc;\">{</span><span style=\"color: #d4d4d4;\"> b</span><span style=\"color: #dcdcdc;\">:</span><span style=\"color: #d4d4d4;\"> </span><span style=\"color: #ce9178;\">'1'</span><span style=\"color: #d4d4d4;\"> </span><span style=\"color: #dcdcdc;\">}]);</span></div><div><span style=\"color: #569cd6;\">let</span><span style=\"color: #d4d4d4;\"> g</span></div></div>"
+   },
+   "shown": {
+    "card": {
+     "hovers": [],
+     "messages": [],
+     "marks": []
+    },
+    "focus": "modified div.native-edit-context",
+    "said": [],
+    "selection": [
+     2,
+     6,
+     3,
+     6
+    ],
+    "scrolls": [
+     0,
+     0
+    ]
+   }
+  },
+  "3 Control+c": {
+   "copied": {
+    "text": "let größe = \"שלום\";\r\n",
+    "html": "<div style=\"color: #d4d4d4;background-color: #1e1e1e;font-family: StageFont, Consolas, 'Courier New', monospace;font-weight: normal;font-size: 12px;line-height: 18px;white-space: pre;\"><div><span style=\"color: #569cd6;\">let</span><span style=\"color: #d4d4d4;\"> gr</span><span style=\"color: #f44747;\">öß</span><span style=\"color: #d4d4d4;\">e </span><span style=\"color: #dcdcdc;\">=</span><span style=\"color: #d4d4d4;\"> </span><span style=\"color: #ce9178;\">\"שלום\"</span><span style=\"color: #dcdcdc;\">;</span></div></div>"
+   },
+   "shown": {
+    "card": {
+     "hovers": [],
+     "messages": [],
+     "marks": []
+    },
+    "focus": "modified div.native-edit-context",
+    "said": [],
+    "selection": [
+     3,
+     6,
+     3,
+     6
+    ],
+    "scrolls": [
+     0,
+     0
+    ]
+   }
+  },
+  "4 Control+x": {
+   "copied": {
+    "text": "let größe = \"שלום\";\r\n",
+    "html": "<div style=\"color: #d4d4d4;background-color: #1e1e1e;font-family: StageFont, Consolas, 'Courier New', monospace;font-weight: normal;font-size: 12px;line-height: 18px;white-space: pre;\"><div><span style=\"color: #569cd6;\">let</span><span style=\"color: #d4d4d4;\"> gr</span><span style=\"color: #f44747;\">öß</span><span style=\"color: #d4d4d4;\">e </span><span style=\"color: #dcdcdc;\">=</span><span style=\"color: #d4d4d4;\"> </span><span style=\"color: #ce9178;\">\"שלום\"</span><span style=\"color: #dcdcdc;\">;</span></div></div>"
+   },
+   "shown": {
+    "card": {
+     "hovers": [],
+     "messages": [
+      "519 1 228 35 false Cannot edit in read-only editor"
+     ],
+     "marks": []
+    },
+    "focus": "modified div.native-edit-context",
+    "said": [
+     "Cannot edit in read-only editor"
+    ],
+    "selection": [
+     3,
+     6,
+     3,
+     6
+    ],
+    "scrolls": [
+     0,
+     0
+    ]
+   }
+  }
+ },
+ "what would change the text is refused": {
+  "a": {
+   "card": {
+    "hovers": [],
+    "messages": [
+     "519 -17 228 35 false Cannot edit in read-only editor"
+    ],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [
+    "Cannot edit in read-only editor"
+   ],
+   "selection": [
+    2,
+    6,
+    2,
+    6
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "a, closed": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [
+    "Cannot edit in read-only editor"
+   ],
+   "selection": [
+    2,
+    6,
+    2,
+    6
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "Enter": {
+   "card": {
+    "hovers": [],
+    "messages": [
+     "519 -17 228 35 false Cannot edit in read-only editor"
+    ],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [
+    "Cannot edit in read-only editor"
+   ],
+   "selection": [
+    2,
+    6,
+    2,
+    6
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "Enter, closed": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [
+    "Cannot edit in read-only editor"
+   ],
+   "selection": [
+    2,
+    6,
+    2,
+    6
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "Shift+Enter": {
+   "card": {
+    "hovers": [],
+    "messages": [
+     "519 -17 228 35 false Cannot edit in read-only editor"
+    ],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [
+    "Cannot edit in read-only editor"
+   ],
+   "selection": [
+    2,
+    6,
+    2,
+    6
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "Shift+Enter, closed": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [
+    "Cannot edit in read-only editor"
+   ],
+   "selection": [
+    2,
+    6,
+    2,
+    6
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "Backspace": {
+   "card": {
+    "hovers": [],
+    "messages": [
+     "519 -17 228 35 false Cannot edit in read-only editor"
+    ],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [
+    "Cannot edit in read-only editor"
+   ],
+   "selection": [
+    2,
+    6,
+    2,
+    6
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "Backspace, closed": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [
+    "Cannot edit in read-only editor"
+   ],
+   "selection": [
+    2,
+    6,
+    2,
+    6
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "Delete": {
+   "card": {
+    "hovers": [],
+    "messages": [
+     "519 -17 228 35 false Cannot edit in read-only editor"
+    ],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [
+    "Cannot edit in read-only editor"
+   ],
+   "selection": [
+    2,
+    6,
+    2,
+    6
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "Delete, closed": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [
+    "Cannot edit in read-only editor"
+   ],
+   "selection": [
+    2,
+    6,
+    2,
+    6
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "Space": {
+   "card": {
+    "hovers": [],
+    "messages": [
+     "519 -17 228 35 false Cannot edit in read-only editor"
+    ],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [
+    "Cannot edit in read-only editor"
+   ],
+   "selection": [
+    2,
+    6,
+    2,
+    6
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "Space, closed": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [
+    "Cannot edit in read-only editor"
+   ],
+   "selection": [
+    2,
+    6,
+    2,
+    6
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "pasted": {
+   "card": {
+    "hovers": [],
+    "messages": [
+     "519 -17 228 35 false Cannot edit in read-only editor"
+    ],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [
+    "Cannot edit in read-only editor"
+   ],
+   "selection": [
+    2,
+    6,
+    2,
+    6
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "the cursor leaves the line": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [
+    "Cannot edit in read-only editor"
+   ],
+   "selection": [
+    3,
+    6,
+    3,
+    6
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "the pointer goes far off": {
+   "card": {
+    "hovers": [],
+    "messages": [
+     "519 1 228 35 false Cannot edit in read-only editor"
+    ],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [
+    "Cannot edit in read-only editor"
+   ],
+   "selection": [
+    3,
+    6,
+    3,
+    6
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "the other text gets the focus": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "original div.native-edit-context",
+   "said": [
+    "Cannot edit in read-only editor"
+   ],
+   "selection": [
+    3,
+    6,
+    3,
+    6
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "twice": {
+   "card": {
+    "hovers": [],
+    "messages": [
+     "519 -17 228 35 false Cannot edit in read-only editor"
+    ],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [
+    "Cannot edit in read-only editor"
+   ],
+   "selection": [
+    2,
+    6,
+    2,
+    6
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "at the end of the text": {
+   "card": {
+    "hovers": [],
+    "messages": [
+     "731 495 228 35 false Cannot edit in read-only editor"
+    ],
+    "marks": []
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [
+    "Cannot edit in read-only editor"
+   ],
+   "selection": [
+    80,
+    46,
+    80,
+    46
+   ],
+   "scrolls": [
+    0,
+    892
+   ]
+  }
+ }
+}

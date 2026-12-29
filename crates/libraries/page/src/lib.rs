@@ -8,5 +8,7 @@
 pub mod effects;
 pub mod page;
 pub mod page_timers;
+#[cfg(test)]
+mod without_a_page;
 
 pub use effects::Subscription;

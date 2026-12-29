@@ -10,8 +10,6 @@ use table::{CONTROLS, EXTENDS, PICTURES, PREPENDS, SPACING_MARKS};
 enum Kind {
     Other,
     Prepend,
-    Return,
-    LineFeed,
     Control,
     Extend,
     Flag,
@@ -31,10 +29,9 @@ fn is_in(ranges: &[u32], character: u32) -> bool {
 }
 
 impl Kind {
+    /// A line has no line ends in it, so those have no kind.
     fn of(character: u32) -> Self {
         match character {
-            0xA => Self::LineFeed,
-            0xD => Self::Return,
             0..=0x1F => Self::Control,
             0x20..=0x7E => Self::Other,
             0x200D => Self::Joiner,
@@ -56,13 +53,12 @@ impl Kind {
     /// `breakBetweenGraphemeBreakType`. A joiner after a plain letter is a character of its own, as in the original.
     fn is_apart_from(self, next: Self) -> bool {
         use Kind::{
-            Control, Extend, Flag, HangulL, HangulLv, HangulLvt, HangulT, HangulV, Joiner,
-            LineFeed, Other, Picture, Prepend, Return, SpacingMark,
+            Control, Extend, Flag, HangulL, HangulLv, HangulLvt, HangulT, HangulV, Joiner, Other,
+            Picture, Prepend, SpacingMark,
         };
         match (self, next) {
             (Other, _) => !matches!(next, Extend | SpacingMark),
-            (Control | Return | LineFeed, _) => (self, next) != (Return, LineFeed),
-            (_, Control | Return | LineFeed) => true,
+            (Control, _) | (_, Control) => true,
             (HangulL, HangulL | HangulV | HangulLv | HangulLvt)
             | (HangulLv | HangulV, HangulV | HangulT)
             | (HangulLvt | HangulT, HangulT)
@@ -97,32 +93,26 @@ fn joined(high: u16, low: u16) -> Option<u32> {
 
 /// Where the character that starts at an offset is over: `nextCharLength`.
 pub(super) fn after(text: &[u16], at: usize) -> usize {
-    let Some((character, mut end)) = next_code_point(text, at) else {
-        return at;
-    };
-    let mut kind = Kind::of(character);
+    let (mut kind, mut end) = (None, at);
     while let Some((character, next_end)) = next_code_point(text, end) {
         let next = Kind::of(character);
-        if kind.is_apart_from(next) {
+        if kind.is_some_and(|kind: Kind| kind.is_apart_from(next)) {
             break;
         }
-        (kind, end) = (next, next_end);
+        (kind, end) = (Some(next), next_end);
     }
     end
 }
 
 /// Where the character that is over at an offset starts: `prevCharLength`.
 pub(super) fn before(text: &[u16], at: usize) -> usize {
-    let Some((character, mut start)) = code_point_before(text, at) else {
-        return at;
-    };
-    let mut kind = Kind::of(character);
+    let (mut kind, mut start) = (None, at);
     while let Some((character, earlier_start)) = code_point_before(text, start) {
         let earlier = Kind::of(character);
-        if earlier.is_apart_from(kind) {
+        if kind.is_some_and(|kind| earlier.is_apart_from(kind)) {
             break;
         }
-        (kind, start) = (earlier, earlier_start);
+        (kind, start) = (Some(earlier), earlier_start);
     }
     start
 }

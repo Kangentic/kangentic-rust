@@ -34,8 +34,6 @@ pub struct Look {
     pub class: Option<Rc<str>>,
     /// On the text itself.
     pub inline_class: Option<Rc<str>>,
-    /// Before the text it starts at, by the class alone.
-    pub before_class: Option<Rc<str>>,
     /// Behind the whole margin.
     pub margin_class: Option<Rc<str>>,
     /// To the left of the line numbers.
@@ -177,6 +175,23 @@ pub struct Piece {
     pub width: f64,
 }
 
+/// The pieces from the left on, with those as one that touch each other: `_mergeAdjacentRanges`.
+#[must_use]
+pub fn joined(mut pieces: Vec<Piece>) -> Vec<Piece> {
+    pieces.sort_by(|one, other| one.left.total_cmp(&other.left));
+    let mut joined: Vec<Piece> = Vec::with_capacity(pieces.len());
+    for piece in pieces {
+        match joined.last_mut() {
+            // Browsers leave less than a pixel between two that belong together.
+            Some(last) if last.left + last.width + 0.9 >= piece.left => {
+                last.width = last.width.max(piece.left + piece.width - last.left);
+            }
+            _ => joined.push(piece),
+        }
+    }
+    joined
+}
+
 /// Where the characters between two columns of a row are.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Measured {
@@ -222,6 +237,8 @@ pub struct Frame<'view> {
     pub lines: &'view [&'view ShownLine],
     /// The selections in rows, the main one first.
     pub selections: &'view [Selection],
+    /// The row of the cursor, whose indent stands out. None before the cursor ever moved.
+    pub guided_row: Option<usize>,
     /// The line whose number is bold. That is not always the one the cursor is in now, see [`super::pane::Pane`].
     pub current_line: usize,
     /// The marks in rows, in the order of the text.
@@ -421,12 +438,10 @@ impl Frame<'_> {
                     has_several && index == 0,
                     has_several && index == last && index > 0,
                 ];
-                let mut above = row
-                    .checked_sub(self.first)
-                    .and_then(|index| above.get_mut(index));
-                let Some(text) = self.at(texts, *row) else {
-                    continue;
-                };
+                let (text, mut above) = (
+                    &mut texts[row - self.first],
+                    above.get_mut(row - self.first),
+                );
                 for piece in pieces {
                     let corners = corners.get(index);
                     draw_inner_corners(text, *piece, corners, gaps);
@@ -502,14 +517,9 @@ impl Frame<'_> {
     fn draw_guides(&self, measure: &mut impl Measure, texts: &mut [String]) {
         let last = (self.last + 1).min(self.rows.count());
         let levels = guides_of_rows(self.text, self.rows, self.off_side, self.first, last);
-        let active = active_guide_of_rows(
-            self.text,
-            self.rows,
-            self.off_side,
-            self.selections.first().map_or(1, |main| main.cursor.line),
-            self.first,
-            last,
-        );
+        let active = self.guided_row.map(|row| {
+            active_guide_of_rows(self.text, self.rows, self.off_side, row, self.first, last)
+        });
         let size = self.text.tab_size();
         let furthest = self
             .wraps_at
@@ -526,8 +536,9 @@ impl Frame<'_> {
                 {
                     break;
                 }
-                let is_active =
-                    (active.first..=active.last).contains(&row) && guide + 1 == active.level;
+                let is_active = active.is_some_and(|active| {
+                    (active.first..=active.last).contains(&row) && guide + 1 == active.level
+                });
                 let active = if is_active { " indent-active" } else { "" };
                 push(
                     text,
@@ -677,11 +688,8 @@ impl Frame<'_> {
     }
 
     fn draw_numbers(&self, texts: &mut [String]) {
-        let font = match (self.is_linux, self.row_height % 2 == 1) {
-            (false, _) => "",
-            (true, false) => " lh-even",
-            (true, true) => " lh-odd",
-        };
+        // For rows of an even height, as these all are.
+        let font = if self.is_linux { " lh-even" } else { "" };
         for (row, text) in (self.first..=self.last).zip(texts) {
             let place = self.rows.row(row);
             let mut classes = String::new();

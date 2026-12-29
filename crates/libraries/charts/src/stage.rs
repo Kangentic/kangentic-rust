@@ -17,9 +17,10 @@ use wasm_bindgen::JsCast;
 use web_sys::{Element as WebElement, HtmlElement};
 
 use super::layout::Size;
-use super::number::{text, text4};
-use super::pointing::{ChartKey, Field, Pointing, Seen, Spot, tip_place};
-use super::shapes::{Area, Point, square_bar};
+use super::number::{text, text3, text4};
+use super::pointing::{ChartKey, Field, Pointing, Seen, Spot, point_in};
+use super::shapes::{Area, Point, bar_outline};
+use super::tips::{TipLook, TipSize, border_box};
 
 /// Writes a value as text. Two are equal when one is a clone of the other, so keep it where it is made.
 #[derive(Clone)]
@@ -181,34 +182,6 @@ fn call_off(waiting: &Waiting) {
     drop(ended);
 }
 
-/// The width and height of the tooltip.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-struct TipSize {
-    /// The last one measured. It is nothing while the tooltip is empty.
-    measured: (f64, f64),
-    /// The last one with something in it. The tooltip is placed by it.
-    filled: Option<(f64, f64)>,
-}
-
-impl TipSize {
-    /// Lets a change of a pixel be.
-    fn then(self, measured: (f64, f64)) -> Self {
-        let is_other = |one: f64, other: f64| (one - other).abs() > 1.0;
-        if !is_other(self.measured.0, measured.0) && !is_other(self.measured.1, measured.1) {
-            return self;
-        }
-        let has_size = measured.0 > 0.0 && measured.1 > 0.0;
-        Self {
-            measured,
-            filled: if has_size {
-                Some(measured)
-            } else {
-                self.filled
-            },
-        }
-    }
-}
-
 /// What a chart remembers of the pointer and the keyboard.
 #[derive(Clone)]
 pub struct Chart {
@@ -237,10 +210,7 @@ pub fn use_chart() -> Chart {
     Chart {
         number: use_hook(|| current_scope_id().0),
         pointing: use_signal(|| start.map(|start| start.pointing).unwrap_or_default()),
-        tip_size: use_signal(|| TipSize {
-            measured: tip.unwrap_or_default(),
-            filled: tip,
-        }),
+        tip_size: use_signal(|| TipSize::of(tip)),
         wrapper: page::use_element_ref(),
         mouse: use_hook(Rc::default),
         finger: use_hook(Rc::default),
@@ -287,20 +257,15 @@ impl Chart {
     fn point_in(&self, x: f64, y: f64) -> Option<Point> {
         let element = self.wrapper.get()?;
         let area = element.get_bounding_client_rect();
-        let scale = |drawn: f64, size: i32| {
-            if size > 0 {
-                drawn / f64::from(size)
-            } else {
-                1.0
-            }
+        let shown = Area {
+            x: area.left(),
+            y: area.top(),
+            width: area.width(),
+            height: area.height(),
         };
-        let own: Option<&HtmlElement> = element.dyn_ref();
-        let (width, height) = own.map_or((0, 0), |own| (own.offset_width(), own.offset_height()));
-        let round = kangentic_shared_domain::js::round;
-        Some(Point {
-            x: round((x - area.left()) / scale(area.width(), width)),
-            y: round((y - area.top()) / scale(area.height(), height)),
-        })
+        let own: &HtmlElement = element.dyn_ref()?;
+        let laid_out = (own.offset_width().into(), own.offset_height().into());
+        Some(point_in(Point { x, y }, shown, laid_out))
     }
 
     fn leave(&self) {
@@ -312,13 +277,12 @@ impl Chart {
 
     /// Keeps the tooltip of a tap, which the browser follows with a `mouseleave`.
     fn hold_tap(&self) {
-        let Some(document) = page::document() else {
-            return;
-        };
+        let document = page::document();
         let listen = |name| {
+            let document = document.as_ref()?;
             let (held, mouse) = (Rc::downgrade(&self.tap), Rc::downgrade(&self.mouse));
             let (pointing, wrapper) = (self.pointing, self.wrapper.clone());
-            Listener::capture(&document, name, move |event| {
+            Some(Listener::capture(document, name, move |event| {
                 if wrapper.contains(page::target_node(&event).as_ref()) {
                     return;
                 }
@@ -332,10 +296,12 @@ impl Chart {
                 let mut pointing = pointing;
                 let next = pointing.peek().then(Pointing::left);
                 pointing.set(next);
-            })
+            }))
         };
-        let listeners = vec![listen("pointerdown"), listen("pointermove")];
-        let ended = self.tap.replace(listeners);
+        let listeners = ["pointerdown", "pointermove"]
+            .into_iter()
+            .filter_map(listen);
+        let ended = self.tap.replace(listeners.collect());
         drop(ended);
     }
 
@@ -478,6 +444,7 @@ impl<Tip: Clone + PartialEq + 'static> Stage<Tip> {
             onclick,
             layers,
         } = self;
+        let plot = plot.at_least_nothing();
         let is_ring = matches!(spots, Spots::Parts(_));
         let count = spots.count();
         let (width, height) = (text(size.width), text(size.height));
@@ -501,26 +468,24 @@ impl<Tip: Clone + PartialEq + 'static> Stage<Tip> {
             let (chart, spots) = (chart.clone(), Rc::clone(&spots));
             move |event: TouchEvent| {
                 let touches = event.touches();
-                let Some(at) = touches.first().map(|touch| touch.client_coordinates()) else {
-                    return;
-                };
-                let Some(point) = chart.point_in(at.x, at.y) else {
-                    return;
-                };
-                let spots = Rc::clone(&spots);
-                chart.at_next_frame(&chart.finger, move |chart| {
-                    let spot = match &*spots {
-                        Spots::Buckets(field) => field.at(point),
-                        Spots::Parts(parts) => part_under(at.x, at.y).and_then(|index| {
-                            let at = *parts.get(index)?;
-                            Some(Spot { index, at })
-                        }),
-                    };
-                    // A finger beside the plot leaves the tooltip where it is.
-                    if spot.is_some() {
-                        chart.point(|pointing| pointing.moved_to(spot));
-                    }
-                });
+                let at = touches.first().map(|touch| touch.client_coordinates());
+                let place = at.and_then(|at| Some((at, chart.point_in(at.x, at.y)?)));
+                if let Some((at, point)) = place {
+                    let spots = Rc::clone(&spots);
+                    chart.at_next_frame(&chart.finger, move |chart| {
+                        let spot = match &*spots {
+                            Spots::Buckets(field) => field.at(point),
+                            Spots::Parts(parts) => part_under(at.x, at.y).and_then(|index| {
+                                let at = *parts.get(index)?;
+                                Some(Spot { index, at })
+                            }),
+                        };
+                        // A finger beside the plot leaves the tooltip where it is.
+                        if spot.is_some() {
+                            chart.point(|pointing| pointing.moved_to(spot));
+                        }
+                    });
+                }
             }
         };
         let click = {
@@ -669,38 +634,12 @@ fn TipBox<Tip: Clone + PartialEq + 'static>(
     });
 
     let seen = chart.seen(count);
-    let is_shown = seen.index.is_some() && !seen.is_dismissed;
-    let place = seen
-        .at
-        .zip((chart.tip_size)().filled)
-        .map(|(at, (width, height))| {
-            let place = Point {
-                x: tip_place(at.x, width, room.x, room.width),
-                y: tip_place(at.y, height, room.y, room.height),
-            };
-            (at, place)
-        });
-    let class = match place {
-        None => "recharts-tooltip-wrapper",
-        Some((at, place)) => match (place.x >= at.x, place.y >= at.y) {
-            (true, true) => {
-                "recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-bottom"
-            }
-            (true, false) => {
-                "recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-top"
-            }
-            (false, true) => {
-                "recharts-tooltip-wrapper recharts-tooltip-wrapper-left recharts-tooltip-wrapper-bottom"
-            }
-            (false, false) => {
-                "recharts-tooltip-wrapper recharts-tooltip-wrapper-left recharts-tooltip-wrapper-top"
-            }
-        },
-    };
-    let visibility = if is_shown { "visible" } else { "hidden" };
-    // An attribute of its own, because dioxus keeps what a changed `style` leaves out.
-    let transform =
-        place.map(|(_, place)| format!("translate({}px, {}px)", text(place.x), text(place.y)));
+    // The transform is an attribute of its own, because dioxus keeps what a changed `style` leaves out.
+    let TipLook {
+        class,
+        visibility,
+        transform,
+    } = TipLook::new(seen, (chart.tip_size)(), room);
     let tip = seen.index.map(|index| (tips.text_of)(index));
     let tip_size = chart.tip_size;
     // Another text is measured at once. The watch below tells only before the next picture.
@@ -730,12 +669,9 @@ fn TipBox<Tip: Clone + PartialEq + 'static>(
 }
 
 fn measure_tip(element: &ElementRef, mut size: Signal<TipSize>) {
-    let Some(measured) = element.get().and_then(|element| layout_size(&element)) else {
-        return;
-    };
-    let before = *size.peek();
-    let next = before.then(measured);
-    if next != before {
+    let measured = element.get().and_then(|element| layout_size(&element));
+    let next = measured.map(|measured| size.peek().then(measured));
+    if let Some(next) = next.filter(|next| *next != *size.peek()) {
         size.set(next);
     }
 }
@@ -743,41 +679,20 @@ fn measure_tip(element: &ElementRef, mut size: Signal<TipSize>) {
 /// How large the element is laid out, to a part of a pixel. A window that is drawn smaller does not change it.
 fn layout_size(element: &WebElement) -> Option<(f64, f64)> {
     let style = page::window()?.get_computed_style(element).ok()??;
-    let value = |name| style.get_property_value(name).unwrap_or_default();
-    let pixels = |name| value(name).strip_suffix("px")?.parse::<f64>().ok();
-    if let (Some(width), Some(height)) = (pixels("width"), pixels("height"))
-        && element.get_client_rects().length() > 0
-    {
-        if value("box-sizing") == "border-box" {
-            return Some((width, height));
-        }
-        let around = |names: [&'static str; 4]| names.into_iter().filter_map(pixels).sum::<f64>();
-        return Some((
-            width
-                + around([
-                    "padding-left",
-                    "padding-right",
-                    "border-left-width",
-                    "border-right-width",
-                ]),
-            height
-                + around([
-                    "padding-top",
-                    "padding-bottom",
-                    "border-top-width",
-                    "border-bottom-width",
-                ]),
-        ));
-    }
-    let own: &HtmlElement = element.dyn_ref()?;
-    Some((
-        f64::from(own.offset_width()),
-        f64::from(own.offset_height()),
-    ))
+    let is_laid_out = element.get_client_rects().length() > 0;
+    border_box(|name| style.get_property_value(name).unwrap_or_default())
+        .filter(|_| is_laid_out)
+        .or_else(|| {
+            let own: &HtmlElement = element.dyn_ref()?;
+            Some((own.offset_width().into(), own.offset_height().into()))
+        })
 }
 
-/// The lines behind a chart with axes, at these heights.
+/// The lines behind a chart with axes, at these heights. A plot with no room has none.
 pub fn grid(plot: Area, lines: &[f64], stroke: &'static str) -> Element {
+    if !plot.has_room() {
+        return rsx! {};
+    }
     rsx! {
         g { class: "recharts-cartesian-grid",
             g { class: "recharts-cartesian-grid-horizontal",
@@ -815,42 +730,52 @@ fn marks(class: &'static str, count: usize) -> Option<Element> {
     })
 }
 
-/// The line under the chart, and the marks of both axes.
+/// The line under the chart, and the marks of both axes. An axis with no length is not drawn.
 pub fn axes(plot: Area, x_count: usize, y_count: usize, stroke: &'static str) -> Element {
     let ground = text(plot.bottom());
+    let x_axis = (plot.width > 0.0).then(|| {
+        rsx! {
+            g { class: "recharts-layer recharts-cartesian-axis recharts-xAxis xAxis",
+                line {
+                    class: "recharts-cartesian-axis-line",
+                    "angle": "0",
+                    "orientation": "bottom",
+                    height: "30",
+                    x: text(plot.x),
+                    y: "{ground}",
+                    width: text(plot.width),
+                    stroke,
+                    fill: "none",
+                    x1: text(plot.x),
+                    y1: "{ground}",
+                    x2: text(plot.right()),
+                    y2: "{ground}",
+                }
+                g { class: "recharts-cartesian-axis-ticks recharts-xAxis-ticks",
+                    {marks("recharts-cartesian-axis-tick-lines recharts-xAxis-tick-lines", x_count)}
+                }
+            }
+        }
+    });
+    let y_axis = (plot.height > 0.0).then(|| {
+        rsx! {
+            g { class: "recharts-layer recharts-cartesian-axis recharts-yAxis yAxis",
+                g { class: "recharts-cartesian-axis-ticks recharts-yAxis-ticks",
+                    {marks("recharts-cartesian-axis-tick-lines recharts-yAxis-tick-lines", y_count)}
+                }
+            }
+        }
+    });
     rsx! {
-        g { class: "recharts-layer recharts-cartesian-axis recharts-xAxis xAxis",
-            line {
-                class: "recharts-cartesian-axis-line",
-                "angle": "0",
-                "orientation": "bottom",
-                height: "30",
-                x: text(plot.x),
-                y: "{ground}",
-                width: text(plot.width),
-                stroke,
-                fill: "none",
-                x1: text(plot.x),
-                y1: "{ground}",
-                x2: text(plot.right()),
-                y2: "{ground}",
-            }
-            g { class: "recharts-cartesian-axis-ticks recharts-xAxis-ticks",
-                {marks("recharts-cartesian-axis-tick-lines recharts-xAxis-tick-lines", x_count)}
-            }
-        }
-        g { class: "recharts-layer recharts-cartesian-axis recharts-yAxis yAxis",
-            g { class: "recharts-cartesian-axis-ticks recharts-yAxis-ticks",
-                {marks("recharts-cartesian-axis-tick-lines recharts-yAxis-tick-lines", y_count)}
-            }
-        }
+        {x_axis}
+        {y_axis}
     }
 }
 
 /// A label and where it stands on its axis.
 pub type Label = (f64, String);
 
-/// The labels of both axes.
+/// The labels of both axes. An axis with no length has none.
 pub fn labels(
     plot: Area,
     x_labels: Vec<Label>,
@@ -859,7 +784,7 @@ pub fn labels(
 ) -> Element {
     let under = text(plot.bottom() + 8.0);
     rsx! {
-        if !x_labels.is_empty() {
+        if !x_labels.is_empty() && plot.width > 0.0 {
             g { class: "recharts-cartesian-axis-tick-labels recharts-xAxis-tick-labels",
                 for (index, (at, label)) in x_labels.into_iter().enumerate() {
                     g { key: "{index}", class: "recharts-layer recharts-cartesian-axis-tick-label",
@@ -881,7 +806,7 @@ pub fn labels(
                 }
             }
         }
-        if !y_labels.is_empty() {
+        if !y_labels.is_empty() && plot.height > 0.0 {
             g { class: "recharts-cartesian-axis-tick-labels recharts-yAxis-tick-labels",
                 for (index, (at, label)) in y_labels.into_iter().enumerate() {
                     g { key: "{index}", class: "recharts-layer recharts-cartesian-axis-tick-label",
@@ -913,11 +838,15 @@ pub fn BarCursor(chart: Chart, field: Field, band: f64, fill: &'static str) -> E
     let Some(at) = seen.at.filter(|_| seen.index.is_some()) else {
         return rsx! {};
     };
+    let plot = field.plot.at_least_nothing();
     let area = Area {
         x: at.x - band / 2.0,
-        y: field.plot.y + 0.5,
+        y: plot.y + 0.5,
         width: band,
-        height: field.plot.height - 1.0,
+        height: plot.height - 1.0,
+    };
+    let Some(outline) = bar_outline(area, true) else {
+        return rsx! {};
     };
     rsx! {
         path {
@@ -931,7 +860,7 @@ pub fn BarCursor(chart: Chart, field: Field, band: f64, fill: &'static str) -> E
             "x": text4(area.x),
             "y": text4(area.y),
             "radius": "0",
-            d: square_bar(area),
+            d: outline,
         }
     }
 }
@@ -943,8 +872,8 @@ pub fn LineCursor(chart: Chart, field: Field, stroke: &'static str) -> Element {
     let Some(at) = seen.at.filter(|_| seen.index.is_some()) else {
         return rsx! {};
     };
-    let plot = field.plot;
-    let ends = [plot.y, plot.bottom()].map(|y| Point { x: at.x, y });
+    let plot = field.plot.at_least_nothing();
+    let [x, top, bottom] = [at.x, plot.y, plot.bottom()].map(text3);
     rsx! {
         path {
             class: "recharts-curve recharts-tooltip-cursor",
@@ -954,7 +883,7 @@ pub fn LineCursor(chart: Chart, field: Field, stroke: &'static str) -> Element {
             pointer_events: "none",
             "width": text(plot.width),
             "height": text(plot.height),
-            d: super::shapes::line(&ends),
+            d: "M{x},{top}L{x},{bottom}",
         }
     }
 }

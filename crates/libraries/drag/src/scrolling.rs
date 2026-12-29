@@ -242,4 +242,25 @@ mod tests {
         assert!(near(0.0, up).y < 0.0);
         assert_eq!(near(0.0, down), Point::default());
     }
+
+    /// `useScrollIntent` of `@dnd-kit/core` takes the sign of each step and keeps every way that was gone.
+    #[test]
+    fn remembers_each_way_the_pointer_went_and_no_other() {
+        let start = Point::new(5.0, 5.0);
+        let noted = |steps: &[(f64, f64)]| {
+            let (mut intent, mut before) = (Intent::default(), start);
+            for (x, y) in steps {
+                let now = Point::new(*x, *y);
+                intent.note(before, now);
+                before = now;
+            }
+            (intent.left, intent.right, intent.up, intent.down)
+        };
+        assert_eq!(noted(&[(5.0, 5.0)]), (false, false, false, false));
+        assert_eq!(noted(&[(4.0, 5.0)]), (true, false, false, false));
+        assert_eq!(noted(&[(6.0, 5.0)]), (false, true, false, false));
+        assert_eq!(noted(&[(5.0, 4.0)]), (false, false, true, false));
+        assert_eq!(noted(&[(5.0, 6.0)]), (false, false, false, true));
+        assert_eq!(noted(&[(4.0, 5.0), (4.0, 9.0)]), (true, false, false, true));
+    }
 }

@@ -3,13 +3,17 @@
 //! The cards are one signal, which only the list of cards and the lines read, so a moving card draws itself, its
 //! lines and nothing else. Where the canvas is goes straight to the page, because a pan changes no component.
 
+#[cfg(test)]
+#[path = "state_tests.rs"]
+mod tests;
+
 use std::cell::{Cell, RefCell};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::ops::Deref;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_page::page::{self, ElementRef, Frame};
+use kangentic_page::page::{self, ElementRef, Frame, Listener};
 use kangentic_shared_types::Number;
 use wasm_bindgen::JsCast;
 use web_sys::{Element as WebElement, HtmlElement};
@@ -18,7 +22,8 @@ use super::geometry::{
     CardPorts, Glide, HandleBounds, HandleType, MAX_ZOOM, MIN_ZOOM, Point, Rect, Side, Size,
     Viewport, bounds_of, ease_in_out, is_in_view, viewport_for_bounds,
 };
-use super::gestures::{CanvasHold, CardHold, LinkHold, SwallowedClick, has_touch_screen};
+use super::gestures::{CardHold, LinkHold, SwallowedClick, has_touch_screen};
+use super::panning::Panning;
 use super::touches::TouchesEnded;
 
 /// The room around the cards when all of them are shown, in percent of the canvas.
@@ -195,12 +200,20 @@ pub struct FlowState<Data: 'static> {
     pub(super) background: ElementRef,
     /// Cards that were put in the page and not measured since.
     pub(super) unmeasured: RefCell<HashSet<Rc<str>>>,
+    /// Until the next frame, when the canvas is to glide to all cards.
+    fit_to_come: RefCell<Option<Frame>>,
+    /// The glide that begins with the next frame. The one before goes on until then.
+    next_glide: RefCell<Option<Frame>>,
     gliding: RefCell<Option<Frame>>,
     /// The cards are shown all together as soon as one of them was measured.
     is_fit_waiting: Cell<bool>,
-    pub(super) canvas_hold: RefCell<Option<CanvasHold>>,
+    pub(super) panning: RefCell<Panning>,
+    /// Hears the mouse while it holds the canvas.
+    pub(super) mouse_on_canvas: RefCell<Vec<Listener>>,
     /// More than one only while fingers are on more than one card.
     pub(super) card_holds: RefCell<Vec<CardHold>>,
+    /// Where the last drag of each card left it.
+    pub(super) last_places: RefCell<HashMap<Rc<str>, Point>>,
     /// When a finger was last lifted from the canvas, and from each card. Each counts by itself.
     pub(super) touches_ended: TouchesEnded,
     pub(super) has_touch_screen: bool,
@@ -254,10 +267,14 @@ impl<Data: Clone + PartialEq + 'static> Flow<Data> {
             layer: ElementRef::default(),
             background: ElementRef::default(),
             unmeasured: RefCell::default(),
+            fit_to_come: RefCell::default(),
+            next_glide: RefCell::default(),
             gliding: RefCell::default(),
             is_fit_waiting: Cell::default(),
-            canvas_hold: RefCell::default(),
+            panning: RefCell::default(),
+            mouse_on_canvas: RefCell::default(),
             card_holds: RefCell::default(),
+            last_places: RefCell::default(),
             touches_ended: TouchesEnded::default(),
             has_touch_screen: has_touch_screen(),
             link: RefCell::default(),
@@ -273,10 +290,18 @@ impl<Data: Clone + PartialEq + 'static> Flow<Data> {
     /// Lets go of everything the page would still call back.
     pub(super) fn end(&self) {
         self.stop_gliding();
-        let holds = (self.canvas_hold.take(), self.card_holds.take());
-        let link = self.link.take();
+        self.panning.borrow_mut().end();
+        let holds = (self.mouse_on_canvas.take(), self.card_holds.take());
+        let link = (self.link.take(), self.fit_to_come.take());
         let click = self.swallowed_click.take();
         drop((holds, link, click));
+    }
+
+    /// Tells the page around the canvas, once it listens.
+    pub(super) fn tell(&self, tell: impl FnOnce(FlowEvents)) {
+        if let Some(events) = self.events.get() {
+            tell(events);
+        }
     }
 
     // The cards.
@@ -288,16 +313,21 @@ impl<Data: Clone + PartialEq + 'static> Flow<Data> {
     }
 
     pub(super) fn peek_node(&self, id: &str) -> Option<FlowNode<Data>> {
-        self.nodes
-            .peek()
-            .iter()
-            .find(|node| &*node.id == id)
-            .cloned()
+        self.with_node(id, FlowNode::clone)
+    }
+
+    pub(super) fn with_node<Found>(
+        &self,
+        id: &str,
+        with: impl FnOnce(&FlowNode<Data>) -> Found,
+    ) -> Option<Found> {
+        let nodes = self.nodes.peek();
+        nodes.iter().find(|node| &*node.id == id).map(with)
     }
 
     #[must_use]
     pub fn position_of(&self, id: &str) -> Option<Point> {
-        self.peek_node(id).map(|node| node.position)
+        self.with_node(id, |node| node.position)
     }
 
     /// Changes the cards, and tells nobody when nothing is another.
@@ -306,6 +336,7 @@ impl<Data: Clone + PartialEq + 'static> Flow<Data> {
         if *self.nodes.peek() != next {
             let mut nodes = self.nodes;
             nodes.set(next);
+            self.loosen_cards();
         }
     }
 
@@ -344,31 +375,28 @@ impl<Data: Clone + PartialEq + 'static> Flow<Data> {
     /// Takes in the size and the ports of cards that were drawn or changed their size.
     pub(super) fn measure(&self, elements: &[WebElement]) {
         let zoom = self.viewport.get().zoom;
-        let mut found: Vec<(Rc<str>, Measured, bool)> = Vec::new();
-        {
+        // One that is hidden or taken away was let go by the page already, or measures nothing.
+        let of_one = |element: &WebElement| {
+            let html = element.dyn_ref::<HtmlElement>()?;
+            let id = element.get_attribute("data-id")?;
+            let size = Size {
+                width: f64::from(html.offset_width()),
+                height: f64::from(html.offset_height()),
+            };
             let nodes = self.nodes.peek();
-            for element in elements.iter().filter(|element| element.is_connected()) {
-                let id = element.get_attribute("data-id").unwrap_or_default();
-                let node = nodes.iter().find(|node| *node.id == *id && !node.hidden);
-                let (Some(node), Some(html)) = (node, element.dyn_ref::<HtmlElement>()) else {
-                    continue;
-                };
-                let size = Size {
-                    width: f64::from(html.offset_width()),
-                    height: f64::from(html.offset_height()),
-                };
-                if size.width == 0.0 || size.height == 0.0 {
-                    continue;
-                }
-                let is_new = self.unmeasured.borrow_mut().remove(&*id);
-                let is_other = node.measured.as_ref().map(|measured| measured.size) != Some(size);
-                if is_new || is_other {
-                    let handles = handles_of(element, zoom);
-                    let measured = Measured::new(MeasuredCard { size, handles });
-                    found.push((Rc::clone(&node.id), measured, is_other));
-                }
+            let node = nodes.iter().find(|node| *node.id == *id)?;
+            if size.width == 0.0 || size.height == 0.0 {
+                return None;
             }
-        }
+            let is_new = self.unmeasured.borrow_mut().remove(&*id);
+            let is_other = node.measured.as_ref().map(|measured| measured.size) != Some(size);
+            (is_new || is_other).then(|| {
+                let handles = handles_of(element, zoom);
+                let measured = Measured::new(MeasuredCard { size, handles });
+                (Rc::clone(&node.id), measured, is_other)
+            })
+        };
+        let found: Vec<(Rc<str>, Measured, bool)> = elements.iter().filter_map(of_one).collect();
         if found.is_empty() {
             return;
         }
@@ -377,20 +405,14 @@ impl<Data: Clone + PartialEq + 'static> Flow<Data> {
             .filter(|(_, _, is_other)| *is_other)
             .map(|(id, measured, _)| (Rc::clone(id), measured.size.height))
             .collect();
-        {
-            let mut nodes = self.nodes;
-            let mut nodes = nodes.write();
-            for (id, measured, _) in found {
-                if let Some(node) = nodes.iter_mut().find(|node| node.id == id) {
-                    node.measured = Some(measured);
-                }
-            }
+        for (id, measured, _) in found {
+            self.change_node(&id, |node| node.measured = Some(measured));
         }
         if self.is_fit_waiting.take() {
             self.fit_view(0.0);
         }
-        if let Some(events) = self.events.get().filter(|_| !heights.is_empty()) {
-            events.on_measured.call(heights);
+        if !heights.is_empty() {
+            self.tell(|events| events.on_measured.call(heights));
         }
     }
 
@@ -416,25 +438,16 @@ impl<Data: Clone + PartialEq + 'static> Flow<Data> {
     }
 
     pub(super) fn take_size(&self) {
-        let root = self.renderer.get();
-        let Some(root) = root.as_ref().and_then(|root| root.dyn_ref::<HtmlElement>()) else {
-            return;
-        };
-        // Nothing around it is shown.
-        if root.get_client_rects().length() == 0 {
-            return;
+        let renderer = self.renderer.get();
+        let renderer = renderer.and_then(|renderer| renderer.dyn_into::<HtmlElement>().ok());
+        // Without a box nothing around it is shown, and it keeps the size it had.
+        let shown = renderer.filter(|renderer| renderer.get_client_rects().length() > 0);
+        if let Some(renderer) = shown {
+            self.size.set(Size {
+                width: length_of(renderer.offset_width()),
+                height: length_of(renderer.offset_height()),
+            });
         }
-        let length = |length: i32| {
-            if length == 0 {
-                FALLBACK_LENGTH
-            } else {
-                f64::from(length)
-            }
-        };
-        self.size.set(Size {
-            width: length(root.offset_width()),
-            height: length(root.offset_height()),
-        });
     }
 
     /// Puts the canvas somewhere at once. What was moving it stops.
@@ -450,25 +463,24 @@ impl<Data: Clone + PartialEq + 'static> Flow<Data> {
 
     fn show(&self, viewport: Viewport) {
         self.draw_at(viewport);
-        self.grip_again();
+        self.panning.borrow_mut().grip_again(viewport);
     }
 
     pub(super) fn draw_at(&self, viewport: Viewport) {
         self.viewport.set(viewport);
         if let Some(layer) = self.layer.get() {
-            set(&layer, "style", &layer_style(viewport));
+            set(Some(&layer), "style", &layer_style(viewport));
         }
         if let Some(background) = self.background.get() {
             let dots = Dots::at(viewport);
-            set(&background, "x", &dots.x);
-            set(&background, "y", &dots.y);
-            set(&background, "width", &dots.gap);
-            set(&background, "height", &dots.gap);
-            set(&background, "patternTransform", &dots.transform);
-            if let Some(dot) = background.first_element_child() {
-                for name in ["cx", "cy", "r"] {
-                    set(&dot, name, &dots.radius);
-                }
+            set(Some(&background), "x", &dots.x);
+            set(Some(&background), "y", &dots.y);
+            set(Some(&background), "width", &dots.gap);
+            set(Some(&background), "height", &dots.gap);
+            set(Some(&background), "patternTransform", &dots.transform);
+            let dot = background.first_element_child();
+            for name in ["cx", "cy", "r"] {
+                set(dot.as_ref(), name, &dots.radius);
             }
         }
         if self.connection.peek().is_some() {
@@ -478,25 +490,29 @@ impl<Data: Clone + PartialEq + 'static> Flow<Data> {
     }
 
     pub(super) fn stop_gliding(&self) {
-        let gliding = self.gliding.take();
-        drop(gliding);
+        let glides = (self.gliding.take(), self.next_glide.take());
+        drop(glides);
     }
 
     /// Moves the canvas until every card shows. Nothing happens before the cards were measured.
     pub fn fit_view(&self, duration_ms: f64) {
+        let before = self.fit_to_come.take();
+        drop(before);
         if duration_ms <= 0.0 {
-            self.fit(0.0);
+            // The library does this with the next frame.
+            if let Some(to) = self.fitted() {
+                self.place(to);
+            }
             return;
         }
-        // The library waits for a frame when no card changed, so the way starts there.
         let this = self.clone();
-        let frame = Frame::new(move || {
-            let ran = this.gliding.take();
-            this.fit(duration_ms);
+        self.fit_to_come.replace(Frame::new(move || {
+            let ran = this.fit_to_come.take();
+            if let Some(to) = this.fitted() {
+                this.glide_to(to, duration_ms);
+            }
             drop(ran);
-        });
-        self.stop_gliding();
-        self.gliding.replace(frame);
+        }));
     }
 
     /// Shows all cards at once, or when the next card was measured while one has no size yet.
@@ -509,72 +525,76 @@ impl<Data: Clone + PartialEq + 'static> Flow<Data> {
         }
     }
 
-    fn fit(&self, duration_ms: f64) {
-        let bounds = {
-            let nodes = self.nodes.peek();
-            let shown = nodes
-                .iter()
-                .filter(|node| !node.hidden && node.measured.is_some());
-            bounds_of(shown.map(FlowNode::rect))
-        };
-        let Some(bounds) = bounds else {
-            return;
-        };
-        let size = self.size.get();
-        let to = viewport_for_bounds(
+    /// Where the canvas shows every card.
+    fn fitted(&self) -> Option<Viewport> {
+        let nodes = self.nodes.peek();
+        let shown = nodes
+            .iter()
+            .filter(|node| !node.hidden && node.measured.is_some());
+        let bounds = bounds_of(shown.map(FlowNode::rect))?;
+        Some(viewport_for_bounds(
             bounds,
-            size,
+            self.size.get(),
             MIN_ZOOM,
             FIT_MAX_ZOOM.min(MAX_ZOOM),
             FIT_PADDING_PERCENT,
-        );
-        self.stop_gliding();
-        if duration_ms > 0.0 {
-            let glide = Glide::new(self.viewport.get(), to, size);
-            self.glide(glide, page::now(), duration_ms);
-        } else {
-            self.show(to);
-        }
+        ))
+    }
+
+    /// Glides from where the canvas is with the next frame. What moves it until then goes on.
+    fn glide_to(&self, to: Viewport, duration_ms: f64) {
+        let (this, started_at) = (self.clone(), page::now());
+        self.next_glide.replace(Frame::new(move || {
+            let ran = this.next_glide.take();
+            this.stop_gliding();
+            let glide = Glide::new(this.viewport.get(), to, this.size.get());
+            this.glide(glide, started_at, duration_ms);
+            drop(ran);
+        }));
     }
 
     fn glide(&self, glide: Glide, started_at: f64, duration_ms: f64) {
-        let this = self.clone();
-        let frame = Frame::new(move || {
-            let ran = this.gliding.take();
-            let time = ((page::now() - started_at) / duration_ms).min(1.0);
-            this.show(glide.at(ease_in_out(time)));
-            if time < 1.0 {
+        let time = ((page::now() - started_at) / duration_ms).min(1.0);
+        self.show(glide.at(ease_in_out(time)));
+        if time < 1.0 {
+            let this = self.clone();
+            self.gliding.replace(Frame::new(move || {
+                let ran = this.gliding.take();
                 this.glide(glide, started_at, duration_ms);
-            }
-            drop(ran);
-        });
-        self.gliding.replace(frame);
+                drop(ran);
+            }));
+        }
     }
 
     /// Moves the canvas until a card is in its middle, when nothing of the card shows.
     pub(super) fn bring_into_view(&self, id: &str) {
-        let Some(node) = self.peek_node(id).filter(|node| node.measured.is_some()) else {
-            return;
-        };
-        let (rect, viewport, size) = (node.rect(), self.viewport.get(), self.size.get());
-        if is_in_view(rect, viewport, size) {
-            return;
+        let (viewport, size) = (self.viewport.get(), self.size.get());
+        let rect = self.with_node(id, FlowNode::rect);
+        if let Some(rect) = rect.filter(|rect| !is_in_view(*rect, viewport, size)) {
+            let screen = Point {
+                x: size.width / 2.0,
+                y: size.height / 2.0,
+            };
+            let card = Point {
+                x: rect.x + rect.width / 2.0,
+                y: rect.y + rect.height / 2.0,
+            };
+            self.place(Viewport::holding(viewport.zoom, screen, card));
         }
-        let screen = Point {
-            x: size.width / 2.0,
-            y: size.height / 2.0,
-        };
-        let card = Point {
-            x: rect.x + rect.width / 2.0,
-            y: rect.y + rect.height / 2.0,
-        };
-        self.place(Viewport::holding(viewport.zoom, screen, card));
     }
 }
 
-fn set(element: &WebElement, name: &str, value: &str) {
+fn length_of(length: i32) -> f64 {
+    if length == 0 {
+        FALLBACK_LENGTH
+    } else {
+        f64::from(length)
+    }
+}
+
+fn set(element: Option<&WebElement>, name: &str, value: &str) {
     // Fails only for a name that is none.
-    let _ = element.set_attribute(name, value);
+    let _ = element.map(|element| element.set_attribute(name, value));
 }
 
 pub(super) fn layer_style(viewport: Viewport) -> String {

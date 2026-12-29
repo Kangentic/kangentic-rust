@@ -6,6 +6,7 @@ license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "The camera, the orbit controls and the drawing of a 3D point cloud, without three.js"
+autotests = false
 
 # No original in `src/` is ported here. What this follows is three.js 0.188.0 and camera-controls 3.1.2, and each
 # file names its part.
@@ -15,6 +16,10 @@ sources = []
 [lints]
 workspace = true
 
+[[test]]
+name = "all"
+path = "tests/main.rs"
+
 [dependencies]
 js-sys.workspace = true
 thiserror.workspace = true
@@ -23,6 +28,11 @@ wasm-bindgen.workspace = true
 web-sys.workspace = true
 
 [dev-dependencies]
+kangentic-page-counters.workspace = true
 kangentic-port-fixtures.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+
+# It starts processes, which a page cannot.
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+proptest.workspace = true

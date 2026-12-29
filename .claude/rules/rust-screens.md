@@ -133,6 +133,7 @@ measures in a real window.
 - What it asks the core: give it a `FakeCore`, and look at `asked()`.
 - What only a browser shows (focus, clipping, dragging) is compared by walks as above, or gets a case in
   `tests/app/screens/`. `docs/contributing/rust-app.md`, "Screen tests and end to end tests", says which and how.
+  The page tests of a part in `crates/libraries` lie in that part, and `scripts/port-page-tests.mjs` plays them.
 
 ## Enforcement (self-maintaining)
 

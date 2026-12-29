@@ -2,14 +2,16 @@
  * `@tanstack/virtual-core` as the conversation uses it, in a page made of numbers.
  *
  * The page has an element that scrolls, rows with a height of their own, frames, and a size watch that tells a frame
- * later. `tests/virtual_list.rs` has the same page. A drawing comes after the step that asked for it, as in
+ * later. `tests/recorded.rs` has the same page. A drawing comes after the step that asked for it, as in
  * the port, never inside of it.
  *
  * The second recording plays it as WebKit, where the library listens to the wheel.
  */
-import { Virtualizer, elementScroll, observeElementOffset, observeElementRect } from '@tanstack/virtual-core';
+import { Virtualizer, approxEqual, elementScroll, observeElementOffset, observeElementRect } from '@tanstack/virtual-core';
 // The library keeps its first answer about the browser. This is its own way to ask again.
 import { _resetIOSDetectionForTests, isWebKit } from '../../../../node_modules/@tanstack/virtual-core/dist/esm/ios-gesture.js';
+import { classifyScrollEvent, externalRetiresCommand } from '../../../../node_modules/@tanstack/virtual-core/dist/esm/scroll-classifier.js';
+import { measured } from './measured-rows';
 
 /** What a list shows: `count` rows from row `first` on, without the ones in `gone`. With `turns` the wheel turns meanwhile. */
 interface Listed { turns?: boolean; first: number; count: number; gone?: number[]; top?: boolean; bottom?: boolean; paged: boolean }
@@ -20,11 +22,15 @@ interface World {
   outer: number;
   /** The page scrolls in steps of this size, as a screen at 125% does. */
   pixel: number;
+  /** How far the element scrolls beyond the rows, such as for a padding of its own. */
+  tail?: number;
+  /** How long a frame takes, when it is not `FRAME_MS`. */
+  tick?: number;
 }
 
 const FRAME_MS = 16;
 
-function virtualList({ estimates: startEstimates, heights: startHeights, outer, pixel }: World, steps: Step[]): unknown[] {
+function virtualList({ estimates: startEstimates, heights: startHeights, outer, pixel, tail = 0, tick = FRAME_MS }: World, steps: Step[]): unknown[] {
   const estimates = [...startEstimates];
   const heights = [...startHeights];
   let lines: unknown[] = [];
@@ -62,7 +68,7 @@ function virtualList({ estimates: startEstimates, heights: startHeights, outer, 
     clientWidth: 100,
     clientHeight: outer,
     scrollTop: 0,
-    get scrollHeight() { return Math.max(content, this.clientHeight); },
+    get scrollHeight() { return Math.max(content + tail, this.clientHeight); },
     scrollTo({ top, behavior }: { top: number; behavior?: string }) {
       lines.push(['to', top, behavior === 'smooth']);
       glide = behavior === 'smooth' ? limit(top) : null;
@@ -143,7 +149,7 @@ function virtualList({ estimates: startEstimates, heights: startHeights, outer, 
     drawAll();
   };
   const frame = () => {
-    now += FRAME_MS;
+    now += tick;
     for (const [id, timer] of [...timers]) {
       if (timer.at > now || !timers.delete(id)) continue;
       timer.run();
@@ -402,12 +408,18 @@ function asBrowser<Answer>(userAgent: string, run: () => Answer): Answer {
   }
 }
 
-const some = (count: number, kind: 'whole' | 'paged') => Array.from({ length: count }, (_, index) => scene(index + 1, kind));
+/** So many times more scenes than the ones that are kept. */
+const TIMES = Math.max(Math.round(Number(process.env.PORT_SAMPLES ?? 25) / 25), 1);
+const scenes = (count: number, scene: (seed: number) => [World, Step[]], first = 1) => Array.from({ length: count * TIMES }, (_, index) => scene(index + first));
+const some = (count: number, kind: 'whole' | 'paged') => scenes(count, (seed) => scene(seed, kind));
 const flat = { estimates: Array.from({ length: ROWS }, () => 64), heights: Array.from({ length: ROWS }, () => 64), outer: 400, pixel: 1 };
 
 /** Rows with a height unlike their estimate. */
 const uneven = { ...flat, heights: flat.heights.map((height, row) => height + (row % 3) * 40) };
 const history = (first: number, count: number, change: Partial<Listed> = {}): Step => ['list', { first, count, paged: true, ...change }];
+const whole = (count: number): Step => ['list', { first: 0, count, paged: false }];
+/** The reader pulls the list back to where it was in the frame in which it comes to rest. It had just set out for the new end. */
+const pulledBack: Step[] = [whole(60), ['frames', 2], ['end', false], ['frames', 9], ['grow', 59, 164], ['frames', 1], ['end', false], ['push', -100]];
 /** Lists without their element, an element without a height, and lists that change only a little. */
 const odd: [World, Step[]][] = [
   // Rows come above the place the list keeps while its element is away.
@@ -417,13 +429,105 @@ const odd: [World, Step[]][] = [
   // The element has no height for a while, and rows that have none.
   [uneven, [history(20, 40), ['frames', 2], ['user', 800], ['outer', 0], ['frames', 2], history(15, 45), ['frames', 2], ['end', false], ['frames', 2], ['outer', 400], ['frames', 12]]],
   [uneven, [history(20, 40), ['frames', 2], ['user', 800], ['frames', 2], ['grow', 30, 0], ['grow', 31, 0], ['frames', 3], ['user', -600], ['frames', 12], ['grow', 30, 90], ['frames', 3]]],
+  [flat, [...pulledBack, ['frames', 12]]],
+  [flat, [...pulledBack, whole(61), ['frames', 12]]],
+  // The reader is at rows without a height when history comes, and one of them is gone then.
+  [flat, [history(20, 40), ['frames', 2], ['user', 256], ['frames', 12], ['grow', 24, 0], ['grow', 25, 0], ['frames', 3], history(10, 50), ['frames', 12]]],
+  [flat, [history(20, 40), ['frames', 2], ['user', 256], ['frames', 12], ['grow', 24, 0], ['grow', 25, 0], ['frames', 3], history(10, 50, { gone: [24, 25] }), ['frames', 12]]],
+  [flat, [history(20, 40), ['frames', 2], ['user', 256], ['frames', 12], ['grow', 24, 0], ['grow', 25, 0], ['frames', 3], history(10, 50, { gone: [26] }), ['frames', 12]]],
   // Only the space above or below the rows changes.
   [uneven, [history(20, 40, { top: true }), ['frames', 2], ['user', 800], ['frames', 12], history(20, 40), ['frames', 2], history(20, 40, { bottom: true }), ['frames', 2], ['end', false], ['frames', 3], history(20, 40, { top: true, bottom: true }), ['frames', 12]]],
   // Only an estimate changes: of a row that was never drawn, of one that was, and of one that is.
   [uneven, [history(20, 60), ['frames', 2], ['user', 1200], ['frames', 12], ['guess', 75, 500], history(20, 60), ['frames', 2], ['guess', 21, 500], history(20, 60), ['frames', 2], ['guess', 34, 500], history(20, 60), ['frames', 2], ['end', false], ['frames', 12]]],
 ];
 
+/** The row at the place of `at` has this height. */
+const withRow = (world: World, at: number, height: number): World => ({ ...world, estimates: world.estimates.with(at, height), heights: world.heights.with(at, height) });
+/** At the end of 60 rows, and all is at rest. */
+const atEnd: Step[] = [whole(60), ['frames', 2], ['end', false], ['frames', 12]];
+/** Where a decision of the list goes one way at a number and the other way beside it. */
+const close: [World, Step[]][] = [
+  // As many rows as before, with another one at both ends, at the last or at the first, while the list glides to its end.
+  ...[history(15, 40), history(20, 41, { gone: [30] }), history(19, 41, { gone: [30] })].flatMap((next): [World, Step[]][] => [
+    [uneven, [history(20, 40), ['frames', 2], ['end', true], ['frames', 2], next, ['frames', 12]]],
+    [uneven, [history(20, 40), ['frames', 2], ['user', 700], ['frames', 12], next, ['frames', 12]]],
+  ]),
+  [flat, [history(0, 0), ['frames', 2], history(0, 0), ['frames', 2], history(0, 1), history(0, 0), ['frames', 2]]],
+  // A row that was never drawn is guessed a little higher, and then more than a little.
+  [flat, [history(20, 60), ['frames', 2], ['user', 2400], ['frames', 12], ['guess', 36, 64.005], history(20, 60), ['frames', 2], ['guess', 36, 64.03], history(20, 60), ['frames', 2]]],
+  // Many low rows are in view while the list glides, and only the ones near the end are measured.
+  ...[400, 420, 440].map((outer): [World, Step[]] => [{ estimates: flat.heights.map(() => 20), heights: flat.heights.map((_, row) => 20 + (row % 3) * 7), outer, pixel: 1 }, [whole(90), ['frames', 2], ['end', true], ['frames', 30], ['user', -500], ['frames', 12], ['end', true], ['grow', 70, 90], ['frames', 30]]]),
+  // The end moves away while the list glides: as far as the view is high, less far, and farther.
+  ...[100, 136, 199, 200, 201, 300].map((height): [World, Step[]] => [withRow(flat, 60, height), [...atEnd, ['user', -300], ['frames', 12], ['end', true], whole(61), ['frames', 14]]]),
+  // The same in an element that has no height by then.
+  ...[-270, -300, -330, -900].map((by): [World, Step[]] => [flat, [...atEnd, ['user', by], ['frames', 12], ['end', true], ['outer', 0], ['frames', 1], ['grow', 59, 80], ['frames', 4], ['outer', 400], ['frames', 12]]]),
+  // The way to the end takes 5000 ms to the millisecond.
+  [{ ...flat, tick: 20 }, [whole(60), ['frames', 2], ['end', false], ...Array.from({ length: 254 }, (_, index): Step[] => [['grow', 59, 65 + index], ['frames', 1]]).flat(), ['frames', 12]]],
+  // The element is this far beyond its end, or before its start, when a row above the view grows.
+  ...[-1, -0.5, 0, 0.5, 1, 1.25, 2].map((beyond): [World, Step[]] => [flat, [...atEnd, ['grow', 50, 114], ['bounce', beyond], ['frames', 12]]]),
+  // The reader is where a row starts that turns out higher, and where one ends that grows.
+  ...[1919, 1920, 1921].map((by): [World, Step[]] => [{ ...flat, heights: flat.heights.map((height, row) => (row < 30 ? height : 100)) }, [whole(60), ['frames', 2], ['user', by], ['frames', 12], ['grow', 29, 90], ['frames', 12]]]),
+  // A row above grows again while the reader scrolls down, and up.
+  ...[300, -300].map((by): [World, Step[]] => [flat, [whole(60), ['frames', 2], ['user', 1900], ['frames', 12], ['user', by], ['grow', Math.floor((1900 + by) / 64) - 3, 100], ['frames', 1], ['grow', Math.floor((1900 + by) / 64) - 3, 130], ['frames', 1], ['frames', 12]]]),
+  // Two rows above the view grow together with one in it.
+  [flat, [whole(60), ['frames', 2], ['user', 650], ['frames', 12], ['grow', 8, 164], ['grow', 9, 164], ['grow', 11, 114], ['frames', 12]]],
+  // The page is lower than asked, by a pixel and a half, when it says so, and the wheel turns.
+  [withRow(flat, 59, 1.5), [whole(60), ['frames', 2], ['end', false], whole(59), whole(60), ['wheel', 0], ['frames', 12]]],
+  // The list has grown meanwhile, so the page is not where it could be.
+  [flat, [whole(60), ['frames', 2], ['end', false], whole(58), whole(59), ['wheel', 0], ['frames', 12]]],
+  // History comes or goes above a reader at the top, or a pixel from it, while the wheel turns.
+  ...[0, 1, 2].flatMap((at) => [0, 300].map((by): [World, Step[]] => [flat, [history(20, 40), ['frames', 2], ['user', at], ['frames', 12], history(10, 50, { turns: true }), ['wheel', by], ['wheel', 0], ['wheel', 0], ['wheel', 0], ['frames', 12]]])),
+  ...[640, 641, 642].map((at): [World, Step[]] => [flat, [history(20, 40), ['frames', 2], ['user', at], ['frames', 12], history(30, 30, { turns: true }), ['wheel', 0], ['wheel', 0], ['wheel', 0], ['frames', 12]]]),
+  // What the list still has to scroll is kept while it glides, and then so few rows are left that all of them fit.
+  ...[114, 264].flatMap((height) => [1, 4, 6, 7].map((count): [World, Step[]] => [flat, [...atEnd, ['grow', 50, height], ['bounce', 30], ['end', true], whole(count), ['frames', 12]]])),
+  // The list has just glided to its end when history comes twice before the next frame.
+  [flat, [history(20, 40), ['frames', 2], ['end', false], ['frames', 12], ['end', true], ['frames', 1], history(10, 50), history(5, 55), ['frames', 12]]],
+  // What is left of the list is a little higher than the view. The reader goes to its top, and then all of it fits.
+  [withRow(flat, 38, 17), [history(20, 40), ['frames', 2], ['user', 960], ['frames', 12], history(32, 7), ['frames', 2], ['user', -1], history(32, 6), ['frames', 12]]],
+  // The list jumps to its end and gets lower twice, then higher, before the page tells of the jump.
+  ...[[56, 50, 54], [56, 40, 44], [50, 40, 57]].flatMap((counts) => [0, 640].map((at): [World, Step[]] => [{ ...flat, heights: flat.heights.map(() => 84) }, [
+    whole(60), ['frames', 2], ['user', at], ['frames', 12], ['end', false],
+    ...counts.map((count, index): Step => ['list', { first: index + 1, count, paged: false }]), ['frames', 12],
+  ]])),
+];
+/** The scenes in an element that scrolls a little farther than its rows. */
+const tailed = (scene: (seed: number) => [World, Step[]]) => (seed: number): [World, Step[]] => {
+  const [world, steps] = scene(seed);
+  return [{ ...world, tail: [0.5, 0.6, 1, 30, 200][seed % 5] }, steps];
+};
+
+/** What the list knows when the page tells of a scroll. The element scrolls as far as `max`, and the list is `hold` beyond it. */
+interface Told {
+  offset: number; isScrolling: boolean; max: number; hold: number; before: number;
+  write: { target: number; smooth: boolean; lowMaxes: number[] } | null; clampedMax: number | null; ownWriteAt: number | null;
+  way: { phase: 'instant' | 'smooth' | 'smoothLanded' | 'smoothFinishing'; lastTarget: number } | null;
+}
+function whatScrolled({ offset, isScrolling, max, hold, before, write, clampedMax, ownWriteAt, way }: Told): [string, boolean] {
+  const kind = classifyScrollEvent({ offset, isScrolling, elementMax: isScrolling ? max : null, holdOffset: hold, scrollOffset: before, pendingWrite: write, clampedMaxAtWrite: clampedMax, ownWriteAt });
+  const command = way && { index: 1, align: 'end' as const, toEnd: true, startedAt: 0, stableFrames: 0, behavior: 'auto' as const, phase: way.phase, lastTargetOffset: way.lastTarget };
+  return [kind, externalRetiresCommand({ kind, offset, command, target: () => Math.max(max + hold, 0), prevOffset: before, maxOffset: () => max + hold })];
+}
+/** Numbers beside each other, so that each comparison is seen from both of its sides. */
+function told(seed: number): Told {
+  const pick = numbers(seed * 611953 + 5);
+  const max = [0, 100, 640][pick(3)];
+  const hold = [0, 0, 40, -60][pick(4)];
+  const beside = (value: number) => value + [0, 0, 0.5, 0.75, 1, 1.25, 1.5, 2, 300][pick(9)] * (pick(2) ? 1 : -1);
+  const offset = beside(max + hold);
+  const place = () => beside([offset, max + hold, max][pick(3)]);
+  const maybe = <Value>(value: () => Value) => (pick(2) ? value() : null);
+  return {
+    offset, isScrolling: pick(3) > 0, max, hold, before: pick(4) ? place() : offset,
+    write: maybe(() => ({ target: place(), smooth: pick(4) === 0, lowMaxes: Array.from({ length: pick(3) }, place) })),
+    clampedMax: maybe(place), ownWriteAt: maybe(place),
+    way: pick(4) ? { phase: (['instant', 'instant', 'smooth', 'smoothLanded', 'smoothFinishing'] as const)[pick(5)], lastTarget: place() } : null,
+  };
+}
+
 export default {
+  'is-about': { call: approxEqual, inputs: [0, 1, 1.01, 1.02, 40].flatMap((by) => [[by, 0], [0, by], [500 - by, 500]]) },
+  'what-scrolled': { call: whatScrolled, inputs: Array.from({ length: 400 * TIMES }, (_, seed) => [told(seed + 1)]) },
+  'measured-rows': measured,
   'virtual-list': {
     call: virtualList,
     inputs: [
@@ -437,7 +541,10 @@ export default {
       ...odd,
       ...some(40, 'whole'),
       ...some(60, 'paged'),
-      ...Array.from({ length: 80 }, (_, index) => busyScene(index + 1)),
+      ...scenes(80, busyScene),
+      ...close,
+      ...scenes(20, tailed(busyScene), 201),
+      ...scenes(20, tailed(bounceScene), 201),
     ],
   },
   'virtual-list-in-webkit': {
@@ -450,9 +557,11 @@ export default {
       // The same, and a row comes when the list has just glided to the end.
       [flat, [['list', { first: 0, count: 60, paged: false }], ['frames', 2], ['end', false], ['frames', 12], ['grow', 50, 114], ['bounce', 30], ['end', true], ['frames', 1], ['list', { first: 0, count: 61, paged: false }], ['frames', 12]]],
       ...odd,
-      ...Array.from({ length: 120 }, (_, index) => wheelScene(index + 1)),
-      ...Array.from({ length: 20 }, (_, index) => busyScene(index + 101)),
-      ...Array.from({ length: 160 }, (_, index) => bounceScene(index + 1)),
+      ...scenes(120, wheelScene),
+      ...scenes(20, busyScene, 101),
+      ...scenes(160, bounceScene),
+      ...close,
+      ...scenes(20, tailed(bounceScene), 301),
     ],
   },
   'is-webkit': {

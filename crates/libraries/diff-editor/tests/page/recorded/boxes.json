@@ -1,0 +1,1379 @@
+{
+ "a box over the first line goes below it": {
+  "below": [
+   {
+    "box": "509 19 159 26",
+    "rows": [
+     "509 19 159 26 Follow link (ctrl + click)"
+    ],
+    "links": [
+     "517 24 56 16 Follow link | https://example.com/a | https://example.com/a"
+    ],
+    "code": []
+   }
+  ]
+ },
+ "a hint below its button, at the edge of the window, and what takes it": {
+  "at the edge": {
+   "says": "Close (Escape)",
+   "box": "822 31 88 47",
+   "hover": "compact fade-in monaco-hover with-pointer workbench-hover",
+   "arrow": "top workbench-hover-pointer",
+   "view": "bottom context-view left monaco-component"
+  },
+  "the window loses the focus": null,
+  "a toggle": {
+   "says": "Match Case (Alt+C)",
+   "box": "592 30 120 28",
+   "hover": "compact fade-in monaco-hover with-pointer workbench-hover",
+   "arrow": "top workbench-hover-pointer",
+   "view": "bottom context-view left monaco-component"
+  },
+  "a click without a press": null,
+  "past the right edge": {
+   "says": "Close (Escape)",
+   "box": "817 31 93 47",
+   "hover": "compact fade-in monaco-hover right-aligned with-pointer workbench-hover",
+   "arrow": "top workbench-hover-pointer",
+   "view": "bottom context-view left monaco-component"
+  },
+  "at the left edge": {
+   "says": "Close (Escape)",
+   "box": "858 31 61 47",
+   "hover": "compact fade-in monaco-hover with-pointer workbench-hover",
+   "arrow": "top workbench-hover-pointer",
+   "view": "bottom context-view left monaco-component"
+  }
+ },
+ "a key for a widget that has no such button, and one for the list of the system": {
+  "a sign is put together": [
+   2,
+   3,
+   2,
+   3
+  ],
+  "nothing is kept in its case": {
+   "widget": {
+    "classes": "editor-widget find-widget visible",
+    "hidden": "false",
+    "box": "470 4 412 33",
+    "value": "let",
+    "selected": [
+     0,
+     3
+    ],
+    "placeholder": "Find",
+    "invalid": null,
+    "disabled": false,
+    "height": 23,
+    "field": "input",
+    "frame": "idle monaco-inputbox synthetic-focus",
+    "lit": "monaco-findInput",
+    "count": "2 of 60",
+    "title": "",
+    "toggles": [
+     "Match Case (Alt+C) false 0 codicon codicon-case-sensitive monaco-custom-toggle",
+     "Match Whole Word (Alt+W) false 0 codicon codicon-whole-word monaco-custom-toggle",
+     "Use Regular Expression (Alt+R) false 0 codicon codicon-regex monaco-custom-toggle",
+     "Find in Selection (Alt+L) false -1 codicon codicon-find-selection disabled monaco-custom-toggle"
+    ],
+    "buttons": [
+     "Previous Match (Shift+Enter) false 0 button codicon codicon-find-previous-match",
+     "Next Match (Enter) false 0 button codicon codicon-find-next-match",
+     "Close (Escape) false 0 button codicon codicon-widget-close"
+    ]
+   },
+   "options": null,
+   "message": null,
+   "marks": [
+    "495 105 18 18 cdr findMatch",
+    "495 123 18 18 cdr findMatch",
+    "495 141 18 18 cdr findMatch",
+    "495 159 18 18 cdr findMatch",
+    "495 177 18 18 cdr findMatch",
+    "495 195 18 18 cdr findMatch",
+    "495 213 18 18 cdr findMatch",
+    "495 231 18 18 cdr findMatch",
+    "495 249 18 18 cdr findMatch",
+    "495 267 18 18 cdr findMatch",
+    "495 285 18 18 cdr findMatch",
+    "495 303 18 18 cdr findMatch",
+    "495 321 18 18 cdr findMatch",
+    "495 33 18 18 cdr findMatch",
+    "495 339 18 18 cdr findMatch",
+    "495 357 18 18 cdr findMatch",
+    "495 375 18 18 cdr findMatch",
+    "495 393 18 18 cdr findMatch",
+    "495 411 18 18 cdr findMatch",
+    "495 429 18 18 cdr findMatch",
+    "495 447 18 18 cdr findMatch",
+    "495 465 18 18 cdr findMatch",
+    "495 483 18 18 cdr findMatch",
+    "495 501 18 18 cdr findMatch",
+    "495 51 18 18 cdr findMatch",
+    "495 519 18 18 cdr findMatch",
+    "495 537 18 18 cdr findMatch",
+    "495 555 18 18 cdr findMatch",
+    "495 69 18 18 cdr findMatch",
+    "495 87 18 18 cdr findMatch"
+   ],
+   "said": [
+    "2 of 60 found for 'let'"
+   ]
+  }
+ },
+ "a line is copied in a page that has no clipboard": {
+  "copied": "let item_10 = 10;"
+ },
+ "a line too long to be colored, and one too long to be shown": {
+  "not colored": [
+   {
+    "box": "507 44 457 45",
+    "rows": [
+     "507 44 457 45 Tokenization is skipped for long lines for performance reasons. This can be configured via editor.maxTokenizationLineLength. Don't Show Again"
+    ],
+    "links": [
+     "820 67 95 16 Don't Show Again |  | command:editor.action.hideLongLineWarningHover"
+    ],
+    "code": [
+     "editor.maxTokenizationLineLength"
+    ]
+   }
+  ],
+  "its link leads nowhere": [],
+  "line 6 is not shown whole": [
+   {
+    "box": "507 44 457 45",
+    "rows": [
+     "507 44 457 45 Rendering paused for long line for performance reasons. This can be configured via editor.stopRenderingLineAfter. Don't Show Again"
+    ],
+    "links": [
+     "801 67 95 16 Don't Show Again |  | command:editor.action.hideLongLineWarningHover"
+    ],
+    "code": [
+     "editor.stopRenderingLineAfter"
+    ]
+   }
+  ],
+  "line 8 is not shown whole": [
+   {
+    "box": "507 80 457 45",
+    "rows": [
+     "507 80 457 45 Rendering paused for long line for performance reasons. This can be configured via editor.stopRenderingLineAfter. Don't Show Again"
+    ],
+    "links": [
+     "801 103 95 16 Don't Show Again |  | command:editor.action.hideLongLineWarningHover"
+    ],
+    "code": [
+     "editor.stopRenderingLineAfter"
+    ]
+   }
+  ]
+ },
+ "a link of a page to a place in it goes there": {
+  "its mark": [
+   "112 21 36 12 detected-link mtk5",
+   "549 21 36 12 detected-link mtk5"
+  ],
+  "what is told of it": [
+   {
+    "box": "550 -9 159 26",
+    "rows": [
+     "550 -9 159 26 Follow link (ctrl + click)"
+    ],
+    "links": [],
+    "code": []
+   }
+  ],
+  "the cursor": [
+   63,
+   7,
+   63,
+   7
+  ],
+  "where the texts are": {
+   "original": [
+    0,
+    836
+   ],
+   "modified": [
+    0,
+    836
+   ]
+  },
+  "nothing leads outside": []
+ },
+ "a paste where no text has the focus, and one of nothing": {
+  "no focus": [],
+  "nothing": []
+ },
+ "all of the deleted lines are selected by the browser": {
+  "its rows": "let item_10 = 10;\r\nlet item_11 = 11;\r\nlet item_12 = 1",
+  "the zone": "nothing",
+  "nothing": "nothing",
+  "between two parts": "et",
+  "cut": "nothing",
+  "on into the text": "nothing",
+  "in another viewer": "let item_10 = 10;"
+ },
+ "the box for a line: its button by keys, places chosen one after the other, and where the focus was is gone": {
+  "its button by Enter": {
+   "box": "541 0 282 68",
+   "title": "",
+   "value": "::9",
+   "selected": [
+    3,
+    3
+   ],
+   "field": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+   "named": "0",
+   "list": {
+    "box": "541 39 282 29",
+    "is": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. 0 true"
+   },
+   "rows": [
+    {
+     "box": "547 39 270 22",
+     "focused": true,
+     "says": "Go to line 1, column 10. Press Enter to navigate.",
+     "shows": "Press 'Enter' to go to line 1 at column 10.",
+     "bold": []
+    }
+   ],
+   "count": "1 Results",
+   "buttons": [
+    "Toggle Zero-Based Offset true true"
+   ]
+  },
+  "its button by Space": {
+   "box": "541 0 282 68",
+   "title": "",
+   "value": "::9",
+   "selected": [
+    3,
+    3
+   ],
+   "field": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+   "named": "0",
+   "list": {
+    "box": "541 39 282 29",
+    "is": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. 0 true"
+   },
+   "rows": [
+    {
+     "box": "547 39 270 22",
+     "focused": true,
+     "says": "Go to line 1, column 9. Press Enter to navigate.",
+     "shows": "Press 'Enter' to go to line 1 at column 9.",
+     "bold": []
+    }
+   ],
+   "count": "1 Results",
+   "buttons": [
+    "Toggle Zero-Based Offset false false"
+   ]
+  },
+  "the last one stays": {
+   "box": null,
+   "focus": "modified div.native-edit-context",
+   "said": [
+    "Line 13, column 1: let item_12 = 12;"
+   ],
+   "selection": [
+    13,
+    1,
+    13,
+    1
+   ],
+   "scrolls": [
+    0,
+    422
+   ],
+   "marked": []
+  },
+  "what had the focus is hidden": "the page"
+ },
+ "the box is closed when what had the focus is no part of the page any more": {
+  "closed": {
+   "box": null,
+   "focus": "the page",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  }
+ },
+ "the box is opened while the menu of a character is there": {
+  "to choose from": {
+   "box": "541 0 282 135",
+   "title": "Configure Unicode Highlight Options",
+   "value": "",
+   "selected": [
+    0,
+    0
+   ],
+   "field": "aria-label=Configure Unicode Highlight Options aria-haspopup=listbox aria-autocomplete=list placeholder=",
+   "named": "0",
+   "list": {
+    "box": "541 62 282 73",
+    "is": "aria-label=Configure Unicode Highlight Options 0 true"
+   },
+   "rows": [
+    {
+     "box": "547 62 270 22",
+     "focused": true,
+     "says": "Allow unicode characters that are more common in the language \"ru\".",
+     "shows": "Allow unicode characters that are more common in the language \"ru\".",
+     "bold": []
+    },
+    {
+     "box": "547 84 270 22",
+     "focused": false,
+     "says": "Exclude U+0430 \"а\" from being highlighted",
+     "shows": "Exclude U+0430 \"а\" from being highlighted",
+     "bold": []
+    },
+    {
+     "box": "547 106 270 22",
+     "focused": false,
+     "says": "Disable highlighting of ambiguous characters",
+     "shows": "Disable highlighting of ambiguous characters",
+     "bold": []
+    }
+   ],
+   "count": "3 Results",
+   "buttons": []
+  },
+  "a line instead": {
+   "box": "541 0 282 68",
+   "title": "",
+   "value": ":",
+   "selected": [
+    1,
+    1
+   ],
+   "field": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+   "named": "0",
+   "list": {
+    "box": "541 39 282 29",
+    "is": "aria-label=Go to line. Type a line number, optionally followed by colon and column number. 0 true"
+   },
+   "rows": [
+    {
+     "box": "547 39 270 22",
+     "focused": true,
+     "says": "Type a line number to go to (from 1 to 60).",
+     "shows": "Type a line number to go to (from 1 to 60).",
+     "bold": []
+    }
+   ],
+   "count": "1 Results",
+   "buttons": []
+  },
+  "closed": null
+ },
+ "the list of the box has the focus itself": {
+  "on the list": "modified div.element-focused.monaco-list.mouse-support.selection-none Configure Unicode Highlight Options",
+  "ArrowDown there": {
+   "box": {
+    "box": "541 0 282 135",
+    "title": "Configure Unicode Highlight Options",
+    "value": "",
+    "selected": [
+     0,
+     0
+    ],
+    "field": "aria-label=Configure Unicode Highlight Options aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "0",
+    "list": {
+     "box": "541 62 282 73",
+     "is": "aria-label=Configure Unicode Highlight Options 1 true"
+    },
+    "rows": [
+     {
+      "box": "547 62 270 22",
+      "focused": false,
+      "says": "Allow unicode characters that are more common in the language \"ru\".",
+      "shows": "Allow unicode characters that are more common in the language \"ru\".",
+      "bold": []
+     },
+     {
+      "box": "547 84 270 22",
+      "focused": true,
+      "says": "Exclude U+0430 \"а\" from being highlighted",
+      "shows": "Exclude U+0430 \"а\" from being highlighted",
+      "bold": []
+     },
+     {
+      "box": "547 106 270 22",
+      "focused": false,
+      "says": "Disable highlighting of ambiguous characters",
+      "shows": "Disable highlighting of ambiguous characters",
+      "bold": []
+     }
+    ],
+    "count": "3 Results",
+    "buttons": []
+   },
+   "focus": "modified div.element-focused.monaco-list.mouse-support.selection-none Configure Unicode Highlight Options",
+   "said": [],
+   "selection": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  },
+  "ArrowUp there": {
+   "box": {
+    "box": "541 0 282 135",
+    "title": "Configure Unicode Highlight Options",
+    "value": "",
+    "selected": [
+     0,
+     0
+    ],
+    "field": "aria-label=Configure Unicode Highlight Options aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "0",
+    "list": {
+     "box": "541 62 282 73",
+     "is": "aria-label=Configure Unicode Highlight Options 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 62 270 22",
+      "focused": true,
+      "says": "Allow unicode characters that are more common in the language \"ru\".",
+      "shows": "Allow unicode characters that are more common in the language \"ru\".",
+      "bold": []
+     },
+     {
+      "box": "547 84 270 22",
+      "focused": false,
+      "says": "Exclude U+0430 \"а\" from being highlighted",
+      "shows": "Exclude U+0430 \"а\" from being highlighted",
+      "bold": []
+     },
+     {
+      "box": "547 106 270 22",
+      "focused": false,
+      "says": "Disable highlighting of ambiguous characters",
+      "shows": "Disable highlighting of ambiguous characters",
+      "bold": []
+     }
+    ],
+    "count": "3 Results",
+    "buttons": []
+   },
+   "focus": "modified div.element-focused.monaco-list.mouse-support.selection-none Configure Unicode Highlight Options",
+   "said": [],
+   "selection": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  },
+  "End there": {
+   "box": {
+    "box": "541 0 282 135",
+    "title": "Configure Unicode Highlight Options",
+    "value": "",
+    "selected": [
+     0,
+     0
+    ],
+    "field": "aria-label=Configure Unicode Highlight Options aria-haspopup=listbox aria-autocomplete=list placeholder=",
+    "named": "0",
+    "list": {
+     "box": "541 62 282 73",
+     "is": "aria-label=Configure Unicode Highlight Options 0 true"
+    },
+    "rows": [
+     {
+      "box": "547 62 270 22",
+      "focused": true,
+      "says": "Allow unicode characters that are more common in the language \"ru\".",
+      "shows": "Allow unicode characters that are more common in the language \"ru\".",
+      "bold": []
+     },
+     {
+      "box": "547 84 270 22",
+      "focused": false,
+      "says": "Exclude U+0430 \"а\" from being highlighted",
+      "shows": "Exclude U+0430 \"а\" from being highlighted",
+      "bold": []
+     },
+     {
+      "box": "547 106 270 22",
+      "focused": false,
+      "says": "Disable highlighting of ambiguous characters",
+      "shows": "Disable highlighting of ambiguous characters",
+      "bold": []
+     }
+    ],
+    "count": "3 Results",
+    "buttons": []
+   },
+   "focus": "modified div.element-focused.monaco-list.mouse-support.selection-none Configure Unicode Highlight Options",
+   "said": [],
+   "selection": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  },
+  "closed": {
+   "box": null,
+   "focus": "modified a.",
+   "said": [],
+   "selection": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  }
+ },
+ "the list of the box: groups, commands, and keys where nothing was found": {
+  "1 Control+ArrowDown": {
+   "box": "541 0 282 178",
+   "title": "",
+   "value": "",
+   "selected": [
+    0,
+    0
+   ],
+   "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+   "named": "1",
+   "list": {
+    "box": "541 39 282 139",
+    "is": "aria-label=Type to narrow down results. 1 true"
+   },
+   "rows": [
+    {
+     "box": "547 39 270 22",
+     "focused": false,
+     "says": "…, Show all Quick Access Providers",
+     "shows": "…Show all Quick Access Providers",
+     "bold": []
+    },
+    {
+     "box": "547 61 270 22",
+     "focused": true,
+     "says": ":, Go to Line/Column...",
+     "shows": ":Go to Line/Column...Ctrl+G",
+     "bold": []
+    },
+    {
+     "box": "547 83 270 22",
+     "focused": false,
+     "says": "::, Go to Offset...",
+     "shows": "::Go to Offset...",
+     "bold": []
+    },
+    {
+     "box": "547 105 270 22",
+     "focused": false,
+     "says": "@, Go to Symbol...",
+     "shows": "@Go to Symbol...Ctrl+Shift+O",
+     "bold": []
+    },
+    {
+     "box": "547 127 270 22",
+     "focused": false,
+     "says": "@:, Go to Symbol by Category...",
+     "shows": "@:Go to Symbol by Category...",
+     "bold": []
+    },
+    {
+     "box": "547 149 270 22",
+     "focused": false,
+     "says": ">, Show And Run Commands",
+     "shows": ">Show And Run CommandsF1",
+     "bold": []
+    }
+   ],
+   "count": "6 Results",
+   "buttons": []
+  },
+  "2 Control+ArrowDown": {
+   "box": "541 0 282 178",
+   "title": "",
+   "value": "",
+   "selected": [
+    0,
+    0
+   ],
+   "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+   "named": "2",
+   "list": {
+    "box": "541 39 282 139",
+    "is": "aria-label=Type to narrow down results. 2 true"
+   },
+   "rows": [
+    {
+     "box": "547 39 270 22",
+     "focused": false,
+     "says": "…, Show all Quick Access Providers",
+     "shows": "…Show all Quick Access Providers",
+     "bold": []
+    },
+    {
+     "box": "547 61 270 22",
+     "focused": false,
+     "says": ":, Go to Line/Column...",
+     "shows": ":Go to Line/Column...Ctrl+G",
+     "bold": []
+    },
+    {
+     "box": "547 83 270 22",
+     "focused": true,
+     "says": "::, Go to Offset...",
+     "shows": "::Go to Offset...",
+     "bold": []
+    },
+    {
+     "box": "547 105 270 22",
+     "focused": false,
+     "says": "@, Go to Symbol...",
+     "shows": "@Go to Symbol...Ctrl+Shift+O",
+     "bold": []
+    },
+    {
+     "box": "547 127 270 22",
+     "focused": false,
+     "says": "@:, Go to Symbol by Category...",
+     "shows": "@:Go to Symbol by Category...",
+     "bold": []
+    },
+    {
+     "box": "547 149 270 22",
+     "focused": false,
+     "says": ">, Show And Run Commands",
+     "shows": ">Show And Run CommandsF1",
+     "bold": []
+    }
+   ],
+   "count": "6 Results",
+   "buttons": []
+  },
+  "3 Control+ArrowUp": {
+   "box": "541 0 282 178",
+   "title": "",
+   "value": "",
+   "selected": [
+    0,
+    0
+   ],
+   "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+   "named": "1",
+   "list": {
+    "box": "541 39 282 139",
+    "is": "aria-label=Type to narrow down results. 1 true"
+   },
+   "rows": [
+    {
+     "box": "547 39 270 22",
+     "focused": false,
+     "says": "…, Show all Quick Access Providers",
+     "shows": "…Show all Quick Access Providers",
+     "bold": []
+    },
+    {
+     "box": "547 61 270 22",
+     "focused": true,
+     "says": ":, Go to Line/Column...",
+     "shows": ":Go to Line/Column...Ctrl+G",
+     "bold": []
+    },
+    {
+     "box": "547 83 270 22",
+     "focused": false,
+     "says": "::, Go to Offset...",
+     "shows": "::Go to Offset...",
+     "bold": []
+    },
+    {
+     "box": "547 105 270 22",
+     "focused": false,
+     "says": "@, Go to Symbol...",
+     "shows": "@Go to Symbol...Ctrl+Shift+O",
+     "bold": []
+    },
+    {
+     "box": "547 127 270 22",
+     "focused": false,
+     "says": "@:, Go to Symbol by Category...",
+     "shows": "@:Go to Symbol by Category...",
+     "bold": []
+    },
+    {
+     "box": "547 149 270 22",
+     "focused": false,
+     "says": ">, Show And Run Commands",
+     "shows": ">Show And Run CommandsF1",
+     "bold": []
+    }
+   ],
+   "count": "6 Results",
+   "buttons": []
+  },
+  "4 ArrowDown": {
+   "box": "541 0 282 178",
+   "title": "",
+   "value": "",
+   "selected": [
+    0,
+    0
+   ],
+   "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+   "named": "2",
+   "list": {
+    "box": "541 39 282 139",
+    "is": "aria-label=Type to narrow down results. 2 true"
+   },
+   "rows": [
+    {
+     "box": "547 39 270 22",
+     "focused": false,
+     "says": "…, Show all Quick Access Providers",
+     "shows": "…Show all Quick Access Providers",
+     "bold": []
+    },
+    {
+     "box": "547 61 270 22",
+     "focused": false,
+     "says": ":, Go to Line/Column...",
+     "shows": ":Go to Line/Column...Ctrl+G",
+     "bold": []
+    },
+    {
+     "box": "547 83 270 22",
+     "focused": true,
+     "says": "::, Go to Offset...",
+     "shows": "::Go to Offset...",
+     "bold": []
+    },
+    {
+     "box": "547 105 270 22",
+     "focused": false,
+     "says": "@, Go to Symbol...",
+     "shows": "@Go to Symbol...Ctrl+Shift+O",
+     "bold": []
+    },
+    {
+     "box": "547 127 270 22",
+     "focused": false,
+     "says": "@:, Go to Symbol by Category...",
+     "shows": "@:Go to Symbol by Category...",
+     "bold": []
+    },
+    {
+     "box": "547 149 270 22",
+     "focused": false,
+     "says": ">, Show And Run Commands",
+     "shows": ">Show And Run CommandsF1",
+     "bold": []
+    }
+   ],
+   "count": "6 Results",
+   "buttons": []
+  },
+  "5 Control+ArrowUp": {
+   "box": "541 0 282 178",
+   "title": "",
+   "value": "",
+   "selected": [
+    0,
+    0
+   ],
+   "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+   "named": "1",
+   "list": {
+    "box": "541 39 282 139",
+    "is": "aria-label=Type to narrow down results. 1 true"
+   },
+   "rows": [
+    {
+     "box": "547 39 270 22",
+     "focused": false,
+     "says": "…, Show all Quick Access Providers",
+     "shows": "…Show all Quick Access Providers",
+     "bold": []
+    },
+    {
+     "box": "547 61 270 22",
+     "focused": true,
+     "says": ":, Go to Line/Column...",
+     "shows": ":Go to Line/Column...Ctrl+G",
+     "bold": []
+    },
+    {
+     "box": "547 83 270 22",
+     "focused": false,
+     "says": "::, Go to Offset...",
+     "shows": "::Go to Offset...",
+     "bold": []
+    },
+    {
+     "box": "547 105 270 22",
+     "focused": false,
+     "says": "@, Go to Symbol...",
+     "shows": "@Go to Symbol...Ctrl+Shift+O",
+     "bold": []
+    },
+    {
+     "box": "547 127 270 22",
+     "focused": false,
+     "says": "@:, Go to Symbol by Category...",
+     "shows": "@:Go to Symbol by Category...",
+     "bold": []
+    },
+    {
+     "box": "547 149 270 22",
+     "focused": false,
+     "says": ">, Show And Run Commands",
+     "shows": ">Show And Run CommandsF1",
+     "bold": []
+    }
+   ],
+   "count": "6 Results",
+   "buttons": []
+  },
+  "6 Alt+ArrowDown": {
+   "box": "541 0 282 178",
+   "title": "",
+   "value": "",
+   "selected": [
+    0,
+    0
+   ],
+   "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+   "named": "0",
+   "list": {
+    "box": "541 39 282 139",
+    "is": "aria-label=Type to narrow down results. 0 true"
+   },
+   "rows": [
+    {
+     "box": "547 39 270 22",
+     "focused": true,
+     "says": "…, Show all Quick Access Providers",
+     "shows": "…Show all Quick Access Providers",
+     "bold": []
+    },
+    {
+     "box": "547 61 270 22",
+     "focused": false,
+     "says": ":, Go to Line/Column...",
+     "shows": ":Go to Line/Column...Ctrl+G",
+     "bold": []
+    },
+    {
+     "box": "547 83 270 22",
+     "focused": false,
+     "says": "::, Go to Offset...",
+     "shows": "::Go to Offset...",
+     "bold": []
+    },
+    {
+     "box": "547 105 270 22",
+     "focused": false,
+     "says": "@, Go to Symbol...",
+     "shows": "@Go to Symbol...Ctrl+Shift+O",
+     "bold": []
+    },
+    {
+     "box": "547 127 270 22",
+     "focused": false,
+     "says": "@:, Go to Symbol by Category...",
+     "shows": "@:Go to Symbol by Category...",
+     "bold": []
+    },
+    {
+     "box": "547 149 270 22",
+     "focused": false,
+     "says": ">, Show And Run Commands",
+     "shows": ">Show And Run CommandsF1",
+     "bold": []
+    }
+   ],
+   "count": "6 Results",
+   "buttons": []
+  },
+  "7 Alt+ArrowDown": {
+   "box": "541 0 282 178",
+   "title": "",
+   "value": "",
+   "selected": [
+    0,
+    0
+   ],
+   "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+   "named": "5",
+   "list": {
+    "box": "541 39 282 139",
+    "is": "aria-label=Type to narrow down results. 5 true"
+   },
+   "rows": [
+    {
+     "box": "547 39 270 22",
+     "focused": false,
+     "says": "…, Show all Quick Access Providers",
+     "shows": "…Show all Quick Access Providers",
+     "bold": []
+    },
+    {
+     "box": "547 61 270 22",
+     "focused": false,
+     "says": ":, Go to Line/Column...",
+     "shows": ":Go to Line/Column...Ctrl+G",
+     "bold": []
+    },
+    {
+     "box": "547 83 270 22",
+     "focused": false,
+     "says": "::, Go to Offset...",
+     "shows": "::Go to Offset...",
+     "bold": []
+    },
+    {
+     "box": "547 105 270 22",
+     "focused": false,
+     "says": "@, Go to Symbol...",
+     "shows": "@Go to Symbol...Ctrl+Shift+O",
+     "bold": []
+    },
+    {
+     "box": "547 127 270 22",
+     "focused": false,
+     "says": "@:, Go to Symbol by Category...",
+     "shows": "@:Go to Symbol by Category...",
+     "bold": []
+    },
+    {
+     "box": "547 149 270 22",
+     "focused": true,
+     "says": ">, Show And Run Commands",
+     "shows": ">Show And Run CommandsF1",
+     "bold": []
+    }
+   ],
+   "count": "6 Results",
+   "buttons": []
+  },
+  "8 Alt+ArrowUp": {
+   "box": "541 0 282 178",
+   "title": "",
+   "value": "",
+   "selected": [
+    0,
+    0
+   ],
+   "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+   "named": "0",
+   "list": {
+    "box": "541 39 282 139",
+    "is": "aria-label=Type to narrow down results. 0 true"
+   },
+   "rows": [
+    {
+     "box": "547 39 270 22",
+     "focused": true,
+     "says": "…, Show all Quick Access Providers",
+     "shows": "…Show all Quick Access Providers",
+     "bold": []
+    },
+    {
+     "box": "547 61 270 22",
+     "focused": false,
+     "says": ":, Go to Line/Column...",
+     "shows": ":Go to Line/Column...Ctrl+G",
+     "bold": []
+    },
+    {
+     "box": "547 83 270 22",
+     "focused": false,
+     "says": "::, Go to Offset...",
+     "shows": "::Go to Offset...",
+     "bold": []
+    },
+    {
+     "box": "547 105 270 22",
+     "focused": false,
+     "says": "@, Go to Symbol...",
+     "shows": "@Go to Symbol...Ctrl+Shift+O",
+     "bold": []
+    },
+    {
+     "box": "547 127 270 22",
+     "focused": false,
+     "says": "@:, Go to Symbol by Category...",
+     "shows": "@:Go to Symbol by Category...",
+     "bold": []
+    },
+    {
+     "box": "547 149 270 22",
+     "focused": false,
+     "says": ">, Show And Run Commands",
+     "shows": ">Show And Run CommandsF1",
+     "bold": []
+    }
+   ],
+   "count": "6 Results",
+   "buttons": []
+  },
+  "9 Control+Alt+ArrowDown": {
+   "box": "541 0 282 178",
+   "title": "",
+   "value": "",
+   "selected": [
+    0,
+    0
+   ],
+   "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
+   "named": "5",
+   "list": {
+    "box": "541 39 282 139",
+    "is": "aria-label=Type to narrow down results. 5 true"
+   },
+   "rows": [
+    {
+     "box": "547 39 270 22",
+     "focused": false,
+     "says": "…, Show all Quick Access Providers",
+     "shows": "…Show all Quick Access Providers",
+     "bold": []
+    },
+    {
+     "box": "547 61 270 22",
+     "focused": false,
+     "says": ":, Go to Line/Column...",
+     "shows": ":Go to Line/Column...Ctrl+G",
+     "bold": []
+    },
+    {
+     "box": "547 83 270 22",
+     "focused": false,
+     "says": "::, Go to Offset...",
+     "shows": "::Go to Offset...",
+     "bold": []
+    },
+    {
+     "box": "547 105 270 22",
+     "focused": false,
+     "says": "@, Go to Symbol...",
+     "shows": "@Go to Symbol...Ctrl+Shift+O",
+     "bold": []
+    },
+    {
+     "box": "547 127 270 22",
+     "focused": false,
+     "says": "@:, Go to Symbol by Category...",
+     "shows": "@:Go to Symbol by Category...",
+     "bold": []
+    },
+    {
+     "box": "547 149 270 22",
+     "focused": true,
+     "says": ">, Show And Run Commands",
+     "shows": ">Show And Run CommandsF1",
+     "bold": []
+    }
+   ],
+   "count": "6 Results",
+   "buttons": []
+  },
+  "nothing to go to": {
+   "box": "541 0 282 46",
+   "title": "",
+   "value": "zzz",
+   "selected": [
+    3,
+    3
+   ],
+   "field": "aria-label=Type to narrow down results. aria-haspopup=- aria-autocomplete=- placeholder=",
+   "named": "-",
+   "list": {
+    "box": "541 39 282 7",
+    "is": "aria-label=Type to narrow down results. - false"
+   },
+   "rows": [],
+   "count": "0 Results",
+   "buttons": []
+  },
+  "the field when it asks for a command": {
+   "value": ">",
+   "selected": [
+    1,
+    1
+   ]
+  },
+  "closed": {
+   "box": null,
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  }
+ },
+ "the message to who types: signs put together, the mouse on it, and its line out of view": {
+  "a letter": [
+   "513 109 228 35 false Cannot edit in read-only editor"
+  ],
+  "the mouse on it keeps it": [
+   "513 109 228 35 false Cannot edit in read-only editor"
+  ],
+  "the mouse on a line further down takes it": [],
+  "out of view": [],
+  "in view again": [
+   "513 109 228 35 false Cannot edit in read-only editor"
+  ],
+  "a sign is put together": [
+   "513 109 228 35 false Cannot edit in read-only editor"
+  ],
+  "and is there": [
+   "513 109 228 35 false Cannot edit in read-only editor"
+  ],
+  "a change with nothing in it": []
+ },
+ "the pointer goes from the box out of the viewer": {
+  "on the box": 1,
+  "above the viewer": 0
+ },
+ "the pointer leaves a text for the box over it": {
+  "for the box": [
+   {
+    "box": "520 135 159 26",
+    "rows": [
+     "520 135 159 26 Follow link (ctrl + click)"
+    ],
+    "links": [
+     "528 140 56 16 Follow link | http://a.example/b | http://a.example/b"
+    ],
+    "code": []
+   }
+  ],
+  "for the page": []
+ },
+ "the pointer moves on while a box is there": {
+  "the next one": [
+   {
+    "box": "640 9 159 26",
+    "rows": [
+     "640 9 159 26 Follow link (ctrl + click)"
+    ],
+    "links": [
+     "648 14 56 16 Follow link | https://example.com/two | https://example.com/two"
+    ],
+    "code": []
+   }
+  ]
+ },
+ "the second of two that are told is copied by its button and a key": {
+  "two are told": [
+   {
+    "box": "496 55 457 73",
+    "rows": [
+     "496 55 457 26 Follow link (ctrl + click)",
+     "496 81 457 47 The character U+0430 \"а\" could be confused with the ASCII character U+0061 \"a\", which is more common in source code. Adjust settings"
+    ],
+    "links": [
+     "504 60 56 16 Follow link | https://example.com/а | https://example.com/а",
+     "798 106 78 16 Adjust settings | Configure Unicode Highlight Options | command:editor.action.unicodeHighlight.showExcludeOptions?%255B%257B%2522codePoint%2522%253A1072%252C%2522reason%2522%253A%257B%2522kind%2522%253A0%252C%2522confusableWith%2522%253A%2522a%2522%252C%2522notAmbiguousInLocales%2522%253A%255B%2522ru%2522%255D%257D%252C%2522inComment%2522%253Afalse%252C%2522inString%2522%253Afalse%257D%255D"
+    ],
+    "code": [
+     "U+0430",
+     "а",
+     "U+0061",
+     "a"
+    ]
+   }
+  ],
+  "copied": "The character `U+0430` \"`а`\" could be confused with the ASCII character `U+0061` \"`a`\", which is more common in source code.&nbsp;[Adjust settings](command:editor.action.unicodeHighlight.showExcludeOptions?%255B%257B%2522codePoint%2522%253A1072%252C%2522reason%2522%253A%257B%2522kind%2522%253A0%252C%2522confusableWith%2522%253A%2522a%2522%252C%2522notAmbiguousInLocales%2522%253A%255B%2522ru%2522%255D%257D%252C%2522inComment%2522%253Afalse%252C%2522inString%2522%253Afalse%257D%255D \"Configure Unicode Highlight Options\")",
+  "copied by Enter": "Follow link (ctrl + click)",
+  "copied by Space": "Follow link (ctrl + click)"
+ },
+ "the sign of an open fold is gone before its box is there": {
+  "no box": {
+   "hovers": [],
+   "messages": [],
+   "marks": []
+  }
+ },
+ "the window loses the focus while the box has it": {
+  "closed": {
+   "box": null,
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "scrolls": [
+    0,
+    0
+   ],
+   "marked": []
+  }
+ },
+ "two characters that would be told the same are told once": {
+  "between two": [
+   {
+    "box": "507 7 457 46",
+    "rows": [
+     "507 7 457 46 The character U+0430 \"а\" could be confused with the ASCII character U+0061 \"a\", which is more common in source code. Adjust settings"
+    ],
+    "links": [
+     "809 31 78 16 Adjust settings | Configure Unicode Highlight Options | command:editor.action.unicodeHighlight.showExcludeOptions?%255B%257B%2522codePoint%2522%253A1072%252C%2522reason%2522%253A%257B%2522kind%2522%253A0%252C%2522confusableWith%2522%253A%2522a%2522%252C%2522notAmbiguousInLocales%2522%253A%255B%2522ru%2522%255D%257D%252C%2522inComment%2522%253Afalse%252C%2522inString%2522%253Afalse%257D%255D"
+    ],
+    "code": [
+     "U+0430",
+     "а",
+     "U+0061",
+     "a"
+    ]
+   }
+  ]
+ },
+ "what is told is gone before its box is there": {
+  "the line is in view": {
+   "hovers": [
+    {
+     "box": "520 405 159 26",
+     "rows": [
+      "520 405 159 26 Follow link (ctrl + click)"
+     ],
+     "links": [
+      "528 410 56 16 Follow link | http://a.example/b | http://a.example/b"
+     ],
+     "code": []
+    }
+   ],
+   "messages": [],
+   "marks": [
+    "519 432 108 18 cdr hoverHighlight",
+    "519 435 108 12 detected-link mtk1",
+    "82 435 108 12 detected-link mtk1"
+   ]
+  },
+  "the line is out of view": {
+   "hovers": [],
+   "messages": [],
+   "marks": []
+  }
+ },
+ "what the menu of deleted lines seldom hears": {
+  "the window loses the focus": {
+   "signs": [
+    "54 180 16 18"
+   ],
+   "menu": null,
+   "focus": "the page",
+   "copied": "nothing"
+  },
+  "between its edge and its lines": {
+   "signs": [],
+   "menu": {
+    "box": "62 206 238 56",
+    "view": "bottom context-view fixed left monaco-component monaco-menu-container",
+    "menu": "",
+    "rows": [
+     "62 210 238 24 action-item focused 0 Copy deleted lines rgb(240, 240, 240) rgb(42, 45, 46)",
+     "62 234 238 24 action-item -1 Copy deleted line (11) rgb(240, 240, 240) rgba(0, 0, 0, 0)"
+    ]
+   },
+   "focus": "a.action-menu-item",
+   "copied": "nothing"
+  },
+  "a right click elsewhere": {
+   "signs": [],
+   "menu": null,
+   "focus": "modified div.native-edit-context",
+   "copied": "nothing"
+  },
+  "let go beside the lines": {
+   "signs": [],
+   "menu": {
+    "box": "62 206 238 56",
+    "view": "bottom context-view fixed left monaco-component monaco-menu-container",
+    "menu": "mouse-navigation",
+    "rows": [
+     "62 210 238 24 action-item focused 0 Copy deleted lines rgb(240, 240, 240) rgb(42, 45, 46)",
+     "62 234 238 24 action-item -1 Copy deleted line (11) rgb(240, 240, 240) rgba(0, 0, 0, 0)"
+    ]
+   },
+   "focus": "a.action-menu-item",
+   "copied": "nothing"
+  },
+  "a move over none of its lines": {
+   "signs": [],
+   "menu": {
+    "box": "62 206 238 56",
+    "view": "bottom context-view fixed left monaco-component monaco-menu-container",
+    "menu": "keyboard-navigation",
+    "rows": [
+     "62 210 238 24 action-item -1 Copy deleted lines rgb(240, 240, 240) rgba(0, 0, 0, 0)",
+     "62 234 238 24 action-item focused 0 Copy deleted line (11) rgb(240, 240, 240) rgb(42, 45, 46)"
+    ]
+   },
+   "focus": "a.action-menu-item",
+   "copied": "nothing"
+  },
+  "the focus left and is there": {
+   "signs": [],
+   "menu": {
+    "box": "62 206 238 56",
+    "view": "bottom context-view fixed left monaco-component monaco-menu-container",
+    "menu": "keyboard-navigation",
+    "rows": [
+     "62 210 238 24 action-item -1 Copy deleted lines rgb(240, 240, 240) rgba(0, 0, 0, 0)",
+     "62 234 238 24 action-item focused 0 Copy deleted line (11) rgb(240, 240, 240) rgb(42, 45, 46)"
+    ]
+   },
+   "focus": "a.action-menu-item",
+   "copied": "nothing"
+  }
+ }
+}

@@ -20,7 +20,6 @@ use super::target::Target;
 use super::timer::Timer;
 use super::{Error, document, now, styles, window};
 use crate::ranges::Change;
-use crate::view::align::Filling;
 use crate::view::deleted::PagePlace;
 use crate::view::keys::Key;
 use crate::view::line::Place;
@@ -71,6 +70,10 @@ pub(super) struct MenuView {
     choosing: Option<Timer>,
     listeners: Vec<Listener>,
 }
+
+const VIEW: &str = "context-view monaco-component monaco-menu-container fixed";
+/// The menu hears nothing once it is gone, because its listeners and timers go with it.
+const NO_MENU: Error = Error::Missing("menu");
 
 /// What has the focus, also when that is in a part of the page that is shut off.
 fn active_element() -> Result<Option<Element>, Error> {
@@ -125,9 +128,7 @@ fn copy_from_field(text: &str) -> Result<(), Error> {
     page.unchecked_ref::<HtmlDocument>()
         .exec_command("copy")
         .ok();
-    if let Some(active) = active {
-        active.focus()?;
-    }
+    active.map_or(Ok(()), |active| active.focus())?;
     node.element.remove();
     Ok(())
 }
@@ -157,18 +158,17 @@ impl MenuView {
 
     /// Shows which line has the focus.
     fn draw(&self) -> Result<(), Error> {
+        let missing = || Error::Missing("line of a menu");
         self.element.set_class_name(self.menu.class());
         for index in 0..self.menu.count() {
             let look = self.menu.look(index);
-            let row = child(&self.list, index).ok_or(Error::Missing("line of a menu"))?;
+            let row = child(&self.list, index).ok_or_else(missing)?;
             row.set_class_name(&look.class);
             row.set_attribute("tabindex", look.tab_index)?;
-            if let Some(entry) = row.first_element_child() {
-                entry.set_attribute("style", &look.style)?;
-                if let Some(check) = entry.first_element_child() {
-                    check.set_attribute("style", &look.check_style)?;
-                }
-            }
+            let entry = row.first_element_child().ok_or_else(missing)?;
+            entry.set_attribute("style", &look.style)?;
+            let check = entry.first_element_child().ok_or_else(missing)?;
+            check.set_attribute("style", &look.check_style)?;
         }
         Ok(())
     }
@@ -244,10 +244,10 @@ fn place_in_page(node: &PageNode, offset: u32) -> Result<Option<PagePlace>, Erro
     } else {
         node.dyn_ref::<Element>().cloned()
     };
-    let Some(element) = element else {
-        return Ok(None);
-    };
-    let Some(row) = element.closest(".view-line")? else {
+    let row = element
+        .as_ref()
+        .map(|element| element.closest(".view-line"));
+    let (Some(element), Some(row)) = (element, row.transpose()?.flatten()) else {
         return Ok(None);
     };
     let text = element.text_content().unwrap_or_default();
@@ -285,10 +285,9 @@ impl State {
         }
         let view = &self.sides[at(side)];
         let over = match target {
-            Target::Zone(zone) => view.zone(zone.id).and_then(|own| match own.filling {
-                Filling::DeletedLines(change) => Some((zone.id, change)),
-                _ => None,
-            }),
+            Target::Zone(zone) => view
+                .zone(zone.id)
+                .and_then(|own| Some((zone.id, own.filling.deleted_lines()?))),
             _ => None,
         };
         if let Some(sign) = self.sign.as_mut()
@@ -304,30 +303,34 @@ impl State {
                 element.style().set_property("visibility", "hidden")?;
             }
         }
-        let Some((zone, change)) = over else {
-            return Ok(());
-        };
-        if self.sign.as_ref().is_none_or(|sign| sign.zone != zone) {
-            let Some(lines) = self.change(change) else {
-                return Ok(());
-            };
-            self.sign = Some(Sign {
+        // Deleted lines that are there have a change, a margin and a sign.
+        let parts = over.and_then(|(zone, change)| {
+            let margin = view.margin_of(zone)?;
+            Some((
                 zone,
                 change,
-                rows: self.measure_deleted(lines).rows,
-                index: 0,
-                is_shown: false,
-            });
-        }
-        let view = &self.sides[at(side)];
-        let (Some(sign), Some(margin), Some(element)) =
-            (self.sign.as_mut(), view.margin_of(zone), view.sign_of(zone))
-        else {
+                self.change(change)?,
+                margin,
+                view.sign_of(zone)?,
+            ))
+        });
+        let Some((zone, change, lines, margin, element)) = parts else {
             return Ok(());
         };
+        let known = self.sign.as_ref().filter(|sign| sign.zone == zone);
+        let rows = known.map_or_else(
+            || self.measure_deleted(lines).rows,
+            |sign| sign.rows.clone(),
+        );
         let down = f64::from(event.client_y()) - margin.element.get_bounding_client_rect().top();
-        let (top, index) = sign_place(down, &sign.rows);
-        (sign.index, sign.is_shown) = (index, true);
+        let (top, index) = sign_place(down, &rows);
+        self.sign = Some(Sign {
+            zone,
+            change,
+            rows,
+            index,
+            is_shown: true,
+        });
         element.set_attribute("style", &sign_style(true, Some(top)))?;
         if let Some(menu) = self.menu.as_mut()
             && menu.purpose.zone == zone
@@ -342,16 +345,16 @@ impl State {
         if side == Side::Original || event.button() != LEFT_BUTTON {
             return Ok(());
         }
-        let (Some(sign), Some(target)) = (&self.sign, target_of(event)) else {
+        let sign = self.sign.as_ref();
+        let sign = sign.and_then(|sign| Some((sign, self.change(sign.change)?)));
+        let (Some((sign, change)), Some(target)) = (sign, target_of(event)) else {
             return Ok(());
         };
         let view = &self.sides[at(side)];
         if view.sign_of(sign.zone).as_ref() != Some(&target) {
             return Ok(());
         }
-        let Some(change) = self.change(sign.change).cloned() else {
-            return Ok(());
-        };
+        let change = change.clone();
         event.prevent_default();
         let bottom = target.get_bounding_client_rect().bottom();
         let line = change.original.start + sign.index;
@@ -376,10 +379,7 @@ impl State {
         let came_from = active_element()?.and_then(|active| active.dyn_into().ok());
         self.close_menu()?;
         let menu = Menu::new(items);
-        let mut view = Node::new(
-            "div",
-            "context-view monaco-component monaco-menu-container fixed",
-        )?;
+        let mut view = Node::new("div", VIEW)?;
         view.attribute("role", "presentation")?;
         view.styles(&[
             ("top", "0px"),
@@ -419,7 +419,7 @@ impl State {
         let (keyed, entered, left, moved, gone) =
             (itself(), itself(), itself(), itself(), itself());
         let mut listeners = vec![
-            Listener::new(
+            Listener::on(
                 view,
                 "keydown",
                 Order::Usual,
@@ -427,19 +427,19 @@ impl State {
                     let event = event.clone();
                     act(&keyed, move |state| state.menu_key_down(&event));
                 },
-            )?,
-            Listener::new(view, "focusin", Order::Usual, move |_: &PageEvent| {
+            ),
+            Listener::on(view, "focusin", Order::Usual, move |_: &PageEvent| {
                 act(&entered, |state| {
                     if let Some(menu) = &mut state.menu {
                         menu.leaving = None;
                     }
                     Ok(())
                 });
-            })?,
-            Listener::new(view, "focusout", Order::Usual, move |_: &PageEvent| {
+            }),
+            Listener::on(view, "focusout", Order::Usual, move |_: &PageEvent| {
                 act(&left, Self::leave_menu);
-            })?,
-            Listener::new(
+            }),
+            Listener::on(
                 &opened.list,
                 "mousemove",
                 Order::Usual,
@@ -447,18 +447,16 @@ impl State {
                     let event = event.clone();
                     act(&moved, move |state| state.move_in_menu(&event));
                 },
-            )?,
-            Listener::new(&bar, "mouseleave", Order::Usual, move |_: &MouseEvent| {
+            ),
+            Listener::on(&bar, "mouseleave", Order::Usual, move |_: &MouseEvent| {
                 act(&gone, |state| {
-                    let Some(menu) = &mut state.menu else {
-                        return Ok(());
-                    };
+                    let menu = state.menu.as_mut().ok_or(NO_MENU)?;
                     menu.menu.release();
                     menu.menu.leave();
                     menu.draw()?;
                     menu.focus()
                 });
-            })?,
+            }),
         ];
         for name in [
             "mousedown",
@@ -469,7 +467,7 @@ impl State {
             "contextmenu",
         ] {
             let pressed = itself();
-            listeners.push(Listener::new(
+            listeners.push(Listener::on(
                 view,
                 name,
                 Order::Usual,
@@ -477,19 +475,19 @@ impl State {
                     let event = event.clone();
                     act(&pressed, move |state| state.press_in_menu(name, &event));
                 },
-            )?);
+            ));
         }
         let page = window()?;
         let (blurred, outside) = (itself(), itself());
-        listeners.push(Listener::new(
+        listeners.push(Listener::on(
             &page,
             "blur",
             Order::Usual,
             move |_: &PageEvent| {
                 act(&blurred, Self::close_menu);
             },
-        )?);
-        listeners.push(Listener::new(
+        ));
+        listeners.push(Listener::on(
             &page,
             "mousedown",
             Order::Usual,
@@ -497,7 +495,7 @@ impl State {
                 let event = event.clone();
                 act(&outside, move |state| state.press_beside_menu(&event));
             },
-        )?);
+        ));
         Ok(listeners)
     }
 
@@ -517,9 +515,7 @@ impl State {
 
     fn menu_key_down(&mut self, event: &KeyboardEvent) -> Result<(), Error> {
         let system = self.platform.system();
-        let Some(menu) = &mut self.menu else {
-            return Ok(());
-        };
+        let menu = self.menu.as_mut().ok_or(NO_MENU)?;
         let key = key_of(event);
         let is_plain = key
             == Key {
@@ -553,9 +549,7 @@ impl State {
     }
 
     fn close_left_menu(&mut self) -> Result<(), Error> {
-        let Some(menu) = &mut self.menu else {
-            return Ok(());
-        };
+        let menu = self.menu.as_mut().ok_or(NO_MENU)?;
         menu.leaving = None;
         if menu.has_focus()? && document()?.has_focus()? {
             return Ok(());
@@ -564,9 +558,7 @@ impl State {
     }
 
     fn move_in_menu(&mut self, event: &MouseEvent) -> Result<(), Error> {
-        let Some(menu) = &mut self.menu else {
-            return Ok(());
-        };
+        let menu = self.menu.as_mut().ok_or(NO_MENU)?;
         if (event.movement_x(), event.movement_y()) == (0, 0) {
             return Ok(());
         }
@@ -580,9 +572,7 @@ impl State {
 
     fn press_in_menu(&mut self, name: &str, event: &MouseEvent) -> Result<(), Error> {
         let itself = Weak::clone(&self.itself);
-        let Some(menu) = &mut self.menu else {
-            return Ok(());
-        };
+        let menu = self.menu.as_mut().ok_or(NO_MENU)?;
         let Some(row) = menu.row_of(target_of(event).as_ref()) else {
             if name == "mouseup" {
                 event.prevent_default();
@@ -617,12 +607,7 @@ impl State {
     /// Hears a press anywhere in the window. From a part that is shut off the window only hears which part it was. So a
     /// press beside the lines of the menu closes that one, as in the original.
     fn press_beside_menu(&mut self, event: &MouseEvent) -> Result<(), Error> {
-        let Some(menu) = &self.menu else {
-            return Ok(());
-        };
-        let target = target_of(event);
-        let is_inside = target.is_some_and(|target| menu.view.element.contains(Some(&target)));
-        if event.default_prevented() || event.button() == RIGHT_BUTTON || is_inside {
+        if event.default_prevented() || event.button() == RIGHT_BUTTON {
             return Ok(());
         }
         self.close_menu()
@@ -630,9 +615,7 @@ impl State {
 
     /// Does what a line of the menu says, after the menu is gone and the focus is back.
     fn choose(&mut self, index: usize) -> Result<(), Error> {
-        let Some(menu) = &self.menu else {
-            return Ok(());
-        };
+        let menu = self.menu.as_ref().ok_or(NO_MENU)?;
         let Purpose { change, line, .. } = &menu.purpose;
         let text = deleted_copy(self.pane(Side::Original).text(), change, *line, index);
         self.close_menu()?;
@@ -656,20 +639,16 @@ impl State {
         event.prevent_default();
         let zone = lines.get_attribute("monaco-view-zone");
         let zone = zone.and_then(|zone| view.zone(zone.parse().ok()?));
-        let Some(Filling::DeletedLines(change)) = zone.map(|zone| zone.filling) else {
-            return Ok(true);
-        };
+        let change = zone.and_then(|zone| self.change(zone.filling.deleted_lines()?));
         let selection = document()?.get_selection()?;
-        let Some(selection) = selection.filter(|selection| selection.range_count() > 0) else {
+        let selection = selection.filter(|selection| selection.range_count() > 0);
+        let range = selection.map(|selection| selection.get_range_at(0));
+        let Some(range) = range.transpose()?.filter(|range| !range.collapsed()) else {
             return Ok(true);
         };
-        let range = selection.get_range_at(0)?;
-        if range.collapsed() {
-            return Ok(true);
-        }
         let start = place_in_page(&range.start_container()?, range.start_offset()?)?;
         let end = place_in_page(&range.end_container()?, range.end_offset()?)?;
-        if let (Some(change), Some(start), Some(end)) = (self.change(change), start, end) {
+        if let (Some(change), Some(start), Some(end)) = (change, start, end) {
             let drawn = self.draw_deleted(change);
             let copied = drawn.copy(self.pane(Side::Original).text(), [start, end]);
             if let Some(text) = copied {

@@ -85,19 +85,6 @@ impl Vector3 {
             (e[2] * x + e[6] * y + e[10] * z + e[14]) * w,
         )
     }
-
-    #[must_use]
-    pub fn rotated(self, by: Quaternion) -> Self {
-        let Self { x, y, z } = self;
-        let tx = 2.0 * (by.y * z - by.z * y);
-        let ty = 2.0 * (by.z * x - by.x * z);
-        let tz = 2.0 * (by.x * y - by.y * x);
-        Self::new(
-            x + by.w * tx + by.y * tz - by.z * ty,
-            y + by.w * ty + by.z * tx - by.x * tz,
-            z + by.w * tz + by.x * ty - by.y * tx,
-        )
-    }
 }
 
 impl Add for Vector3 {
@@ -439,7 +426,7 @@ pub struct Sphere {
 
 impl Sphere {
     /// Around the middle of the points' box, as `BufferGeometry.computeBoundingSphere` does it. `points` are x, y
-    /// and z one after the other.
+    /// and z one after the other. The radius is no number when a point has a part that is none.
     #[must_use]
     pub fn around(points: &[f32]) -> Self {
         let mut low = Vector3::new(f64::INFINITY, f64::INFINITY, f64::INFINITY);
@@ -459,7 +446,13 @@ impl Sphere {
         };
         let radius = vectors(points)
             .map(|point| center.distance_squared(point))
-            .fold(0.0, f64::max)
+            .fold(0.0, |far: f64, next| {
+                if next > far || next.is_nan() {
+                    next
+                } else {
+                    far
+                }
+            })
             .sqrt();
         Self { center, radius }
     }

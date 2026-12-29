@@ -188,10 +188,8 @@ fn collapse_whitespace(nodes: &mut [Slot], root: usize) {
     }
     drop_trailing_space(nodes, previous_text);
     if let Some(last) = previous_text.filter(|&text| text_of(nodes, text) == Some("")) {
-        let parent = nodes.get(last).and_then(|node| node.parent);
-        if let Some(parent) = parent.and_then(|parent| nodes.get_mut(parent)) {
-            parent.children.retain(|&child| child != last);
-        }
+        let parent = nodes[last].parent.unwrap_or(root);
+        nodes[parent].children.retain(|&child| child != last);
     }
 }
 
@@ -268,33 +266,25 @@ impl Page {
             if id != root {
                 order.push(id);
             }
-            let is_code = facts.get(id).is_some_and(|facts| facts.is_code);
-            let children = nodes
-                .get(id)
-                .map(|node| node.children.as_slice())
-                .unwrap_or_default();
-            for (index, &child) in children.iter().enumerate().rev() {
-                if let (Some(facts), Some(node)) = (facts.get_mut(child), nodes.get(child)) {
-                    let name = html_name(node);
-                    *facts = Facts {
-                        parent: id,
-                        index,
-                        is_code: is_code || name == "code",
-                        is_blank_text: !matches!(&node.kind, Kind::Text(text) if !text.chars().all(is_space)),
-                        has_meaning: VOIDS.contains(&name) || MEANINGFUL_WHEN_BLANK.contains(&name),
-                    };
-                }
+            let is_code = facts[id].is_code;
+            for (index, &child) in nodes[id].children.iter().enumerate().rev() {
+                let node = &nodes[child];
+                let name = html_name(node);
+                facts[child] = Facts {
+                    parent: id,
+                    index,
+                    is_code: is_code || name == "code",
+                    is_blank_text: !matches!(&node.kind, Kind::Text(text) if !text.chars().all(is_space)),
+                    has_meaning: VOIDS.contains(&name) || MEANINGFUL_WHEN_BLANK.contains(&name),
+                };
                 waiting.push((child, depth + 1));
             }
         }
         for &id in order.iter().rev() {
-            let Some(&inner) = facts.get(id) else {
-                continue;
-            };
-            if let Some(outer) = facts.get_mut(inner.parent) {
-                outer.is_blank_text &= inner.is_blank_text;
-                outer.has_meaning |= inner.has_meaning;
-            }
+            let inner = facts[id];
+            let outer = &mut facts[inner.parent];
+            outer.is_blank_text &= inner.is_blank_text;
+            outer.has_meaning |= inner.has_meaning;
         }
         Ok(Self {
             nodes,
@@ -321,7 +311,9 @@ impl Page {
             let piece = match self.nodes.get(id).map(|node| &node.kind) {
                 Some(Kind::Text(text)) if self.facts(id).is_code => text.clone(),
                 Some(Kind::Text(text)) => escape_markdown(text),
-                Some(Kind::Element { .. }) if id != self.root => self.element(id, content)?,
+                Some(Kind::Element { name, .. }) if id != self.root => {
+                    self.element(id, &name.local, content)?
+                }
                 _ => content,
             };
             if let Some(place) = pieces.get_mut(id) {
@@ -387,7 +379,7 @@ impl Page {
         text
     }
 
-    fn element(&self, id: usize, content: String) -> Result<String, PasteError> {
+    fn element(&self, id: usize, name: &str, content: String) -> Result<String, PasteError> {
         let (leading, trailing) = self.spaces_around(id);
         let content = if leading.is_empty() && trailing.is_empty() {
             content
@@ -396,7 +388,7 @@ impl Page {
         };
         Ok(format!(
             "{leading}{}{trailing}",
-            self.replacement(id, content)?
+            self.replacement(id, name, content)?
         ))
     }
 
@@ -434,14 +426,7 @@ impl Page {
         (leading.to_owned(), trailing.to_owned())
     }
 
-    fn replacement(&self, id: usize, content: String) -> Result<String, PasteError> {
-        let Some(Slot {
-            kind: Kind::Element { name, .. },
-            ..
-        }) = self.nodes.get(id)
-        else {
-            return Ok(content);
-        };
+    fn replacement(&self, id: usize, name: &str, content: String) -> Result<String, PasteError> {
         let facts = self.facts(id);
         let html_name = self.html_name(id);
         let is_block = self.is_block(id);
@@ -459,9 +444,9 @@ impl Page {
             return Ok(if is_checked { "[x] " } else { "[ ] " }.to_owned());
         }
         let apart = |content: &str| format!("\n\n{content}\n\n");
-        Ok(match name.local.to_lowercase().as_str() {
+        Ok(match name.to_lowercase().as_str() {
             "thead" | "tbody" | "tfoot" => content,
-            "table" if html_name == "table" => {
+            "table" => {
                 let first_row = self.first_row(id).ok_or(PasteError::TableWithNoRows)?;
                 if self.is_heading_row(first_row) {
                     apart(&content.replacen("\n\n", "\n", 1))
@@ -623,14 +608,9 @@ impl Page {
             let mut sections = parts.iter().filter(|&&part| self.html_name(part) == name);
             sections.find_map(|&section| row_in(section))
         };
+        // The reader of HTML puts each row into a part.
         in_section("thead")
-            .or_else(|| {
-                parts.iter().find_map(|&part| match self.html_name(part) {
-                    "tr" => Some(part),
-                    "tbody" => row_in(part),
-                    _ => None,
-                })
-            })
+            .or_else(|| in_section("tbody"))
             .or_else(|| in_section("tfoot"))
     }
 
@@ -645,9 +625,9 @@ impl Page {
         };
         match self.html_name(parent) {
             "thead" => true,
-            section => {
+            _ => {
                 index == 0
-                    && (section == "table" || is_first_body())
+                    && is_first_body()
                     && self
                         .children(row)
                         .iter()
@@ -699,11 +679,15 @@ impl Page {
                 }
                 Step::Open(id) => id,
             };
-            let Some(node) = self.nodes.get(id) else {
-                continue;
+            let node = &self.nodes[id];
+            let inside = || {
+                self.children(id)
+                    .iter()
+                    .rev()
+                    .map(|&child| Step::Open(child))
             };
             match &node.kind {
-                Kind::Document => {}
+                Kind::Document => waiting.extend(inside()),
                 Kind::Comment(text) => {
                     html.push_str("<!--");
                     html.push_str(text);
@@ -745,13 +729,11 @@ impl Page {
                         continue;
                     }
                     waiting.push(Step::Close(&name.local));
-                    let inside = contents.as_ref().map_or(id, |contents| contents.id);
-                    waiting.extend(
-                        self.children(inside)
-                            .iter()
-                            .rev()
-                            .map(|&child| Step::Open(child)),
-                    );
+                    if let Some(contents) = contents {
+                        waiting.push(Step::Open(contents.id));
+                    } else {
+                        waiting.extend(inside());
+                    }
                 }
             }
         }

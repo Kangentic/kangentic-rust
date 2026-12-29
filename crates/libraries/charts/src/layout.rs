@@ -48,13 +48,14 @@ pub struct Size {
     pub height: f64,
 }
 
-/// The part of a chart between its axes.
+/// The part of a chart between its axes. Its height is below 0 in a chart that is too low for its x axis, which
+/// stands at the lower edge all the same.
 fn plot(size: Size) -> Area {
     Area {
         x: Y_AXIS_WIDTH,
         y: 6.0,
         width: (size.width - Y_AXIS_WIDTH - 8.0).max(0.0),
-        height: (size.height - 6.0 - X_AXIS_HEIGHT).max(0.0),
+        height: size.height - 6.0 - X_AXIS_HEIGHT,
     }
 }
 
@@ -196,7 +197,7 @@ pub struct BarLayout {
     /// The room each bucket has.
     pub band: f64,
     pub y_axis: YAxis,
-    /// One for each series.
+    /// One for each series. None where the plot has no room.
     pub bars: Vec<Bars>,
 }
 
@@ -236,7 +237,8 @@ impl BarLayout {
             left + band * index as f64
         };
         let (gap, width) = bar_place(band);
-        let bars = (0..series.len())
+        let drawn = if plot.has_room() { series.len() } else { 0 };
+        let bars = (0..drawn)
             .map(|position| {
                 let bars = rows.iter().zip(&stacks).enumerate();
                 let bars = bars.map(|(index, (row, stack))| {
@@ -358,6 +360,19 @@ fn highest(points: &[impl Valued]) -> f64 {
     points.iter().map(Valued::y).fold(0.0, f64::max)
 }
 
+/// A line in a plot. Where the plot has no room it has no points.
+fn line_in(plot: Area, points: &[impl Valued], at: impl Fn((usize, f64, f64)) -> Point) -> Line {
+    let points = points.iter().filter(|_| plot.has_room()).enumerate();
+    let points = points.map(|(index, point)| LinePoint {
+        bucket: point.x(),
+        at: at((index, point.x(), point.y())),
+    });
+    Line {
+        points: points.collect(),
+        ground: plot.bottom(),
+    }
+}
+
 impl LineLayout {
     /// `y_range` is a range of the y axis that the values do not change.
     #[must_use]
@@ -368,19 +383,9 @@ impl LineLayout {
             chart_height: size.height,
             ..Field::default()
         };
-        if points.is_empty() {
-            let line = Line {
-                ground: plot.bottom(),
-                ..Line::default()
-            };
-            return Self {
-                field,
-                line,
-                ..Self::default()
-            };
-        }
         let (values, y_domain) = match y_range {
             Some(range) => (fixed_ticks(range.0, range.1), range),
+            None if points.is_empty() => Default::default(),
             None => {
                 let values = nice_ticks(highest(points), true);
                 let top = values.last().copied().unwrap_or_default();
@@ -394,37 +399,31 @@ impl LineLayout {
             .map(Valued::x)
             .fold(f64::NEG_INFINITY, f64::max);
         let along = scale((first, last), (plot.x, plot.right()));
-        let line = Line {
-            points: points
-                .iter()
-                .map(|point| LinePoint {
-                    bucket: point.x(),
-                    at: Point {
-                        x: along(point.x()),
-                        y: up(point.y()),
-                    },
-                })
-                .collect(),
-            ground: plot.bottom(),
-        };
+        let line = line_in(plot, points, |(_, x, y)| Point {
+            x: along(x),
+            y: up(y),
+        });
         Self {
             field: Field {
-                buckets: line.points.iter().map(|point| point.at.x).collect(),
+                buckets: points.iter().map(|point| along(point.x())).collect(),
                 ..field
             },
             y_axis: YAxis::new(values, up),
-            x_ticks: fixed_ticks(first, last)
-                .into_iter()
-                .map(|value| Tick {
+            x_ticks: if points.is_empty() {
+                Vec::new()
+            } else {
+                let ticks = fixed_ticks(first, last).into_iter();
+                let ticks = ticks.map(|value| Tick {
                     value,
                     at: along(value),
-                })
-                .collect(),
+                });
+                ticks.collect()
+            },
             line,
         }
     }
 
-    /// A line with no axes. Its points stand evenly, whatever their times are.
+    /// A line with no axes. Its points stand evenly, whatever their times are, and a lone one in the middle.
     #[must_use]
     pub fn bare(size: Size, points: &[impl Valued]) -> Self {
         let plot = Area {
@@ -438,25 +437,19 @@ impl LineLayout {
             (0.0, top.unwrap_or_default().max(highest(points))),
             (plot.bottom(), plot.y),
         );
-        let step = plot.width / (points.len().max(2) - 1) as f64;
-        let line = Line {
-            points: points
-                .iter()
-                .enumerate()
-                .map(|(index, point)| LinePoint {
-                    bucket: point.x(),
-                    at: Point {
-                        x: step * index as f64,
-                        y: up(point.y()),
-                    },
-                })
-                .collect(),
-            ground: plot.bottom(),
-        };
+        let steps = points.len().saturating_sub(1) as f64;
+        let step = plot.width / steps.max(1.0);
+        // What the steps leave over stands half before the first point. It is all of the width for a lone one.
+        let start = (plot.width - step * steps) / 2.0;
+        let at = |index: usize| start + step * index as f64;
+        let line = line_in(plot, points, |(index, _, y)| Point {
+            x: at(index),
+            y: up(y),
+        });
         Self {
             field: Field {
                 plot,
-                buckets: line.points.iter().map(|point| point.at.x).collect(),
+                buckets: (0..points.len()).map(at).collect(),
                 chart_height: size.height,
             },
             line,

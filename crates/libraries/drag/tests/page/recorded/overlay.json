@@ -1,0 +1,4720 @@
+{
+ "\"drawing\" in the overlay: what the library measures of it": {
+  "held": [
+   {
+    "items": [
+     {
+      "id": "a",
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "b",
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 60,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "0.4",
+      "isOver": "true",
+      "isPressed": true
+     },
+     {
+      "id": "c",
+      "left": 38,
+      "top": 154,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     }
+    ],
+    "lists": [
+     {
+      "id": "rows",
+      "isOver": null,
+      "left": 0,
+      "top": 0
+     }
+    ],
+    "copies": [
+     {
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 60,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "inside": [
+       {
+        "is": "svg",
+        "text": "",
+        "left": 38,
+        "top": 86,
+        "width": 30,
+        "height": 30
+       }
+      ]
+     }
+    ],
+    "frame": {
+     "left": 0,
+     "top": 0
+    },
+    "page": {
+     "left": 0,
+     "top": 0
+    },
+    "keyboard": {
+     "is": "DIV",
+     "on": "b"
+    },
+    "said": "Moved at 2 of 3."
+   },
+   [
+    {
+     "news": "start",
+     "id": "b",
+     "kind": "item"
+    },
+    {
+     "news": "over",
+     "id": "b",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 60
+     },
+     "now": {
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 60
+     },
+     "over": {
+      "id": "b",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 86,
+       "width": 164,
+       "height": 60
+      },
+      "place": {
+       "index": 1,
+       "total": 3
+      }
+     },
+     "collisions": [
+      "b",
+      "a",
+      "c"
+     ],
+     "by": {
+      "x": 0,
+      "y": 0
+     }
+    }
+   ]
+  ],
+  "moved": {
+   "items": [
+    {
+     "id": "a",
+     "left": 38,
+     "top": 38,
+     "width": 164,
+     "height": 40,
+     "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+     "opacity": "1",
+     "isOver": "false",
+     "isPressed": false
+    },
+    {
+     "id": "b",
+     "left": 38,
+     "top": 134,
+     "width": 164,
+     "height": 60,
+     "transform": "translate3d(0px, 48px, 0px) scaleX(1) scaleY(1)",
+     "opacity": "0.4",
+     "isOver": "false",
+     "isPressed": true
+    },
+    {
+     "id": "c",
+     "left": 38,
+     "top": 86,
+     "width": 164,
+     "height": 40,
+     "transform": "translate3d(0px, -68px, 0px) scaleX(1) scaleY(1)",
+     "opacity": "1",
+     "isOver": "true",
+     "isPressed": false
+    }
+   ],
+   "lists": [
+    {
+     "id": "rows",
+     "isOver": null,
+     "left": 0,
+     "top": 0
+    }
+   ],
+   "copies": [
+    {
+     "left": 49,
+     "top": 136,
+     "width": 164,
+     "height": 60,
+     "transform": "translate3d(11px, 50px, 0px) scaleX(1) scaleY(1)",
+     "inside": [
+      {
+       "is": "svg",
+       "text": "",
+       "left": 49,
+       "top": 136,
+       "width": 30,
+       "height": 30
+      }
+     ]
+    }
+   ],
+   "frame": {
+    "left": 0,
+    "top": 0
+   },
+   "page": {
+    "left": 0,
+    "top": 0
+   },
+   "keyboard": {
+    "is": "DIV",
+    "on": "b"
+   },
+   "said": "Moved at 3 of 3."
+  },
+  "dropped": [
+   {
+    "items": [
+     {
+      "id": "a",
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "c",
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "b",
+      "left": 38,
+      "top": 134,
+      "width": 164,
+      "height": 60,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     }
+    ],
+    "lists": [
+     {
+      "id": "rows",
+      "isOver": null,
+      "left": 0,
+      "top": 0
+     }
+    ],
+    "copies": [],
+    "frame": {
+     "left": 0,
+     "top": 0
+    },
+    "page": {
+     "left": 0,
+     "top": 0
+    },
+    "keyboard": {
+     "is": "DIV",
+     "on": "b"
+    },
+    "said": "Dropped at 3 of 3."
+   },
+   [
+    {
+     "news": "move",
+     "id": "b",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 60
+     },
+     "now": {
+      "left": 49,
+      "top": 136,
+      "width": 164,
+      "height": 60
+     },
+     "over": {
+      "id": "b",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 86,
+       "width": 164,
+       "height": 60
+      },
+      "place": {
+       "index": 1,
+       "total": 3
+      }
+     },
+     "collisions": [
+      "c",
+      "b",
+      "a"
+     ],
+     "by": {
+      "x": 11,
+      "y": 50
+     }
+    },
+    {
+     "news": "over",
+     "id": "b",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 60
+     },
+     "now": {
+      "left": 49,
+      "top": 136,
+      "width": 164,
+      "height": 60
+     },
+     "over": {
+      "id": "c",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 154,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 2,
+       "total": 3
+      }
+     },
+     "collisions": [
+      "c",
+      "b",
+      "a"
+     ],
+     "by": {
+      "x": 11,
+      "y": 50
+     }
+    },
+    {
+     "news": "end",
+     "id": "b",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 60
+     },
+     "now": {
+      "left": 49,
+      "top": 136,
+      "width": 164,
+      "height": 60
+     },
+     "over": {
+      "id": "c",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 154,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 2,
+       "total": 3
+      }
+     },
+     "collisions": [
+      "c",
+      "b",
+      "a"
+     ],
+     "by": {
+      "x": 11,
+      "y": 50
+     }
+    }
+   ]
+  ]
+ },
+ "\"item copy\" in the overlay: what the library measures of it": {
+  "held": [
+   {
+    "items": [
+     {
+      "id": "a",
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "b",
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 60,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "0.4",
+      "isOver": "true",
+      "isPressed": true
+     },
+     {
+      "id": "c",
+      "left": 38,
+      "top": 154,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     }
+    ],
+    "lists": [
+     {
+      "id": "rows",
+      "isOver": null,
+      "left": 0,
+      "top": 0
+     }
+    ],
+    "copies": [
+     {
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 60,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "inside": [
+       {
+        "is": "DIV",
+        "text": "b",
+        "left": 38,
+        "top": 86,
+        "width": 164,
+        "height": 30
+       }
+      ]
+     }
+    ],
+    "frame": {
+     "left": 0,
+     "top": 0
+    },
+    "page": {
+     "left": 0,
+     "top": 0
+    },
+    "keyboard": {
+     "is": "DIV",
+     "on": "b"
+    },
+    "said": "Moved at 2 of 3."
+   },
+   [
+    {
+     "news": "start",
+     "id": "b",
+     "kind": "item"
+    },
+    {
+     "news": "over",
+     "id": "b",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 30
+     },
+     "now": {
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 30
+     },
+     "over": {
+      "id": "b",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 86,
+       "width": 164,
+       "height": 60
+      },
+      "place": {
+       "index": 1,
+       "total": 3
+      }
+     },
+     "collisions": [
+      "b",
+      "a",
+      "c"
+     ],
+     "by": {
+      "x": 0,
+      "y": 0
+     }
+    }
+   ]
+  ],
+  "moved": {
+   "items": [
+    {
+     "id": "a",
+     "left": 38,
+     "top": 38,
+     "width": 164,
+     "height": 40,
+     "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+     "opacity": "1",
+     "isOver": "false",
+     "isPressed": false
+    },
+    {
+     "id": "b",
+     "left": 38,
+     "top": 134,
+     "width": 164,
+     "height": 60,
+     "transform": "translate3d(0px, 48px, 0px) scaleX(1) scaleY(1)",
+     "opacity": "0.4",
+     "isOver": "false",
+     "isPressed": true
+    },
+    {
+     "id": "c",
+     "left": 38,
+     "top": 86,
+     "width": 164,
+     "height": 40,
+     "transform": "translate3d(0px, -68px, 0px) scaleX(1) scaleY(1)",
+     "opacity": "1",
+     "isOver": "true",
+     "isPressed": false
+    }
+   ],
+   "lists": [
+    {
+     "id": "rows",
+     "isOver": null,
+     "left": 0,
+     "top": 0
+    }
+   ],
+   "copies": [
+    {
+     "left": 49,
+     "top": 136,
+     "width": 164,
+     "height": 60,
+     "transform": "translate3d(11px, 50px, 0px) scaleX(1) scaleY(1)",
+     "inside": [
+      {
+       "is": "DIV",
+       "text": "b",
+       "left": 49,
+       "top": 136,
+       "width": 164,
+       "height": 30
+      }
+     ]
+    }
+   ],
+   "frame": {
+    "left": 0,
+    "top": 0
+   },
+   "page": {
+    "left": 0,
+    "top": 0
+   },
+   "keyboard": {
+    "is": "DIV",
+    "on": "b"
+   },
+   "said": "Moved at 3 of 3."
+  },
+  "dropped": [
+   {
+    "items": [
+     {
+      "id": "a",
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "c",
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "b",
+      "left": 38,
+      "top": 134,
+      "width": 164,
+      "height": 60,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     }
+    ],
+    "lists": [
+     {
+      "id": "rows",
+      "isOver": null,
+      "left": 0,
+      "top": 0
+     }
+    ],
+    "copies": [],
+    "frame": {
+     "left": 0,
+     "top": 0
+    },
+    "page": {
+     "left": 0,
+     "top": 0
+    },
+    "keyboard": {
+     "is": "DIV",
+     "on": "b"
+    },
+    "said": "Dropped at 3 of 3."
+   },
+   [
+    {
+     "news": "move",
+     "id": "b",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 30
+     },
+     "now": {
+      "left": 49,
+      "top": 136,
+      "width": 164,
+      "height": 30
+     },
+     "over": {
+      "id": "b",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 86,
+       "width": 164,
+       "height": 60
+      },
+      "place": {
+       "index": 1,
+       "total": 3
+      }
+     },
+     "collisions": [
+      "c",
+      "b",
+      "a"
+     ],
+     "by": {
+      "x": 11,
+      "y": 50
+     }
+    },
+    {
+     "news": "over",
+     "id": "b",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 30
+     },
+     "now": {
+      "left": 49,
+      "top": 136,
+      "width": 164,
+      "height": 30
+     },
+     "over": {
+      "id": "c",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 154,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 2,
+       "total": 3
+      }
+     },
+     "collisions": [
+      "c",
+      "b",
+      "a"
+     ],
+     "by": {
+      "x": 11,
+      "y": 50
+     }
+    },
+    {
+     "news": "end",
+     "id": "b",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 30
+     },
+     "now": {
+      "left": 49,
+      "top": 136,
+      "width": 164,
+      "height": 30
+     },
+     "over": {
+      "id": "c",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 154,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 2,
+       "total": 3
+      }
+     },
+     "collisions": [
+      "c",
+      "b",
+      "a"
+     ],
+     "by": {
+      "x": 11,
+      "y": 50
+     }
+    }
+   ]
+  ]
+ },
+ "\"two copies\" in the overlay: what the library measures of it": {
+  "held": [
+   {
+    "items": [
+     {
+      "id": "a",
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "b",
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 60,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "0.4",
+      "isOver": "true",
+      "isPressed": true
+     },
+     {
+      "id": "c",
+      "left": 38,
+      "top": 154,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     }
+    ],
+    "lists": [
+     {
+      "id": "rows",
+      "isOver": null,
+      "left": 0,
+      "top": 0
+     }
+    ],
+    "copies": [
+     {
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 60,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "inside": [
+       {
+        "is": "DIV",
+        "text": "b",
+        "left": 38,
+        "top": 86,
+        "width": 82,
+        "height": 30
+       },
+       {
+        "is": "DIV",
+        "text": "b",
+        "left": 38,
+        "top": 116,
+        "width": 82,
+        "height": 30
+       }
+      ]
+     }
+    ],
+    "frame": {
+     "left": 0,
+     "top": 0
+    },
+    "page": {
+     "left": 0,
+     "top": 0
+    },
+    "keyboard": {
+     "is": "DIV",
+     "on": "b"
+    },
+    "said": "Moved at 2 of 3."
+   },
+   [
+    {
+     "news": "start",
+     "id": "b",
+     "kind": "item"
+    },
+    {
+     "news": "over",
+     "id": "b",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 60
+     },
+     "now": {
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 60
+     },
+     "over": {
+      "id": "b",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 86,
+       "width": 164,
+       "height": 60
+      },
+      "place": {
+       "index": 1,
+       "total": 3
+      }
+     },
+     "collisions": [
+      "b",
+      "a",
+      "c"
+     ],
+     "by": {
+      "x": 0,
+      "y": 0
+     }
+    }
+   ]
+  ],
+  "moved": {
+   "items": [
+    {
+     "id": "a",
+     "left": 38,
+     "top": 38,
+     "width": 164,
+     "height": 40,
+     "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+     "opacity": "1",
+     "isOver": "false",
+     "isPressed": false
+    },
+    {
+     "id": "b",
+     "left": 38,
+     "top": 134,
+     "width": 164,
+     "height": 60,
+     "transform": "translate3d(0px, 48px, 0px) scaleX(1) scaleY(1)",
+     "opacity": "0.4",
+     "isOver": "false",
+     "isPressed": true
+    },
+    {
+     "id": "c",
+     "left": 38,
+     "top": 86,
+     "width": 164,
+     "height": 40,
+     "transform": "translate3d(0px, -68px, 0px) scaleX(1) scaleY(1)",
+     "opacity": "1",
+     "isOver": "true",
+     "isPressed": false
+    }
+   ],
+   "lists": [
+    {
+     "id": "rows",
+     "isOver": null,
+     "left": 0,
+     "top": 0
+    }
+   ],
+   "copies": [
+    {
+     "left": 49,
+     "top": 136,
+     "width": 164,
+     "height": 60,
+     "transform": "translate3d(11px, 50px, 0px) scaleX(1) scaleY(1)",
+     "inside": [
+      {
+       "is": "DIV",
+       "text": "b",
+       "left": 49,
+       "top": 136,
+       "width": 82,
+       "height": 30
+      },
+      {
+       "is": "DIV",
+       "text": "b",
+       "left": 49,
+       "top": 166,
+       "width": 82,
+       "height": 30
+      }
+     ]
+    }
+   ],
+   "frame": {
+    "left": 0,
+    "top": 0
+   },
+   "page": {
+    "left": 0,
+    "top": 0
+   },
+   "keyboard": {
+    "is": "DIV",
+    "on": "b"
+   },
+   "said": "Moved at 3 of 3."
+  },
+  "dropped": [
+   {
+    "items": [
+     {
+      "id": "a",
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "c",
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "b",
+      "left": 38,
+      "top": 134,
+      "width": 164,
+      "height": 60,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     }
+    ],
+    "lists": [
+     {
+      "id": "rows",
+      "isOver": null,
+      "left": 0,
+      "top": 0
+     }
+    ],
+    "copies": [],
+    "frame": {
+     "left": 0,
+     "top": 0
+    },
+    "page": {
+     "left": 0,
+     "top": 0
+    },
+    "keyboard": {
+     "is": "DIV",
+     "on": "b"
+    },
+    "said": "Dropped at 3 of 3."
+   },
+   [
+    {
+     "news": "move",
+     "id": "b",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 60
+     },
+     "now": {
+      "left": 49,
+      "top": 136,
+      "width": 164,
+      "height": 60
+     },
+     "over": {
+      "id": "b",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 86,
+       "width": 164,
+       "height": 60
+      },
+      "place": {
+       "index": 1,
+       "total": 3
+      }
+     },
+     "collisions": [
+      "c",
+      "b",
+      "a"
+     ],
+     "by": {
+      "x": 11,
+      "y": 50
+     }
+    },
+    {
+     "news": "over",
+     "id": "b",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 60
+     },
+     "now": {
+      "left": 49,
+      "top": 136,
+      "width": 164,
+      "height": 60
+     },
+     "over": {
+      "id": "c",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 154,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 2,
+       "total": 3
+      }
+     },
+     "collisions": [
+      "c",
+      "b",
+      "a"
+     ],
+     "by": {
+      "x": 11,
+      "y": 50
+     }
+    },
+    {
+     "news": "end",
+     "id": "b",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 60
+     },
+     "now": {
+      "left": 49,
+      "top": 136,
+      "width": 164,
+      "height": 60
+     },
+     "over": {
+      "id": "c",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 154,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 2,
+       "total": 3
+      }
+     },
+     "collisions": [
+      "c",
+      "b",
+      "a"
+     ],
+     "by": {
+      "x": 11,
+      "y": 50
+     }
+    }
+   ]
+  ]
+ },
+ "a copy follows the pointer and slides home": {
+  "held": {
+   "items": [
+    {
+     "id": "a",
+     "left": 38,
+     "top": 38,
+     "width": 164,
+     "height": 40,
+     "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+     "opacity": "1",
+     "isOver": "false",
+     "isPressed": false
+    },
+    {
+     "id": "b",
+     "left": 38,
+     "top": 86,
+     "width": 164,
+     "height": 60,
+     "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+     "opacity": "0.4",
+     "isOver": "true",
+     "isPressed": true
+    },
+    {
+     "id": "c",
+     "left": 38,
+     "top": 154,
+     "width": 164,
+     "height": 40,
+     "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+     "opacity": "1",
+     "isOver": "false",
+     "isPressed": false
+    },
+    {
+     "id": "d",
+     "left": 38,
+     "top": 202,
+     "width": 164,
+     "height": 40,
+     "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+     "opacity": "1",
+     "isOver": "false",
+     "isPressed": false
+    }
+   ],
+   "lists": [
+    {
+     "id": "rows",
+     "isOver": null,
+     "left": 0,
+     "top": 0
+    }
+   ],
+   "copies": [
+    {
+     "left": 38,
+     "top": 86,
+     "width": 164,
+     "height": 60,
+     "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+     "inside": [
+      {
+       "is": "DIV",
+       "text": "b",
+       "left": 38,
+       "top": 86,
+       "width": 164,
+       "height": 60
+      }
+     ]
+    }
+   ],
+   "frame": {
+    "left": 0,
+    "top": 0
+   },
+   "page": {
+    "left": 0,
+    "top": 0
+   },
+   "keyboard": {
+    "is": "DIV",
+    "on": "b"
+   },
+   "said": "Moved at 2 of 4."
+  },
+  "moved": {
+   "items": [
+    {
+     "id": "a",
+     "left": 38,
+     "top": 38,
+     "width": 164,
+     "height": 40,
+     "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+     "opacity": "1",
+     "isOver": "false",
+     "isPressed": false
+    },
+    {
+     "id": "b",
+     "left": 38,
+     "top": 134,
+     "width": 164,
+     "height": 60,
+     "transform": "translate3d(0px, 48px, 0px) scaleX(1) scaleY(1)",
+     "opacity": "0.4",
+     "isOver": "false",
+     "isPressed": true
+    },
+    {
+     "id": "c",
+     "left": 38,
+     "top": 86,
+     "width": 164,
+     "height": 40,
+     "transform": "translate3d(0px, -68px, 0px) scaleX(1) scaleY(1)",
+     "opacity": "1",
+     "isOver": "true",
+     "isPressed": false
+    },
+    {
+     "id": "d",
+     "left": 38,
+     "top": 202,
+     "width": 164,
+     "height": 40,
+     "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+     "opacity": "1",
+     "isOver": "false",
+     "isPressed": false
+    }
+   ],
+   "lists": [
+    {
+     "id": "rows",
+     "isOver": null,
+     "left": 0,
+     "top": 0
+    }
+   ],
+   "copies": [
+    {
+     "left": 74,
+     "top": 148,
+     "width": 164,
+     "height": 60,
+     "transform": "translate3d(36px, 62px, 0px) scaleX(1) scaleY(1)",
+     "inside": [
+      {
+       "is": "DIV",
+       "text": "b",
+       "left": 74,
+       "top": 148,
+       "width": 164,
+       "height": 60
+      }
+     ]
+    }
+   ],
+   "frame": {
+    "left": 0,
+    "top": 0
+   },
+   "page": {
+    "left": 0,
+    "top": 0
+   },
+   "keyboard": {
+    "is": "DIV",
+    "on": "b"
+   },
+   "said": "Moved at 3 of 4."
+  },
+  "the slide": {
+   "slides": 1,
+   "transforms": [
+    "translate3d(36px, 62px, 0px) scaleX(1) scaleY(1)",
+    "translate3d(0px, 48px, 0px) scaleX(1) scaleY(1)"
+   ],
+   "timing": {
+    "duration": 250,
+    "easing": "ease",
+    "fill": "forwards"
+   },
+   "opacity": "0"
+  },
+  "home": [
+   {
+    "items": [
+     {
+      "id": "a",
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "c",
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "b",
+      "left": 38,
+      "top": 134,
+      "width": 164,
+      "height": 60,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "d",
+      "left": 38,
+      "top": 202,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     }
+    ],
+    "lists": [
+     {
+      "id": "rows",
+      "isOver": null,
+      "left": 0,
+      "top": 0
+     }
+    ],
+    "copies": [],
+    "frame": {
+     "left": 0,
+     "top": 0
+    },
+    "page": {
+     "left": 0,
+     "top": 0
+    },
+    "keyboard": {
+     "is": "DIV",
+     "on": "b"
+    },
+    "said": "Dropped at 3 of 4."
+   },
+   [
+    {
+     "news": "start",
+     "id": "b",
+     "kind": "item"
+    },
+    {
+     "news": "over",
+     "id": "b",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 60
+     },
+     "now": {
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 60
+     },
+     "over": {
+      "id": "b",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 86,
+       "width": 164,
+       "height": 60
+      },
+      "place": {
+       "index": 1,
+       "total": 4
+      }
+     },
+     "collisions": [
+      "b",
+      "a",
+      "c",
+      "d"
+     ],
+     "by": {
+      "x": 0,
+      "y": 0
+     }
+    },
+    {
+     "news": "move",
+     "id": "b",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 60
+     },
+     "now": {
+      "left": 74,
+      "top": 148,
+      "width": 164,
+      "height": 60
+     },
+     "over": {
+      "id": "b",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 86,
+       "width": 164,
+       "height": 60
+      },
+      "place": {
+       "index": 1,
+       "total": 4
+      }
+     },
+     "collisions": [
+      "c",
+      "d",
+      "b",
+      "a"
+     ],
+     "by": {
+      "x": 36,
+      "y": 62
+     }
+    },
+    {
+     "news": "over",
+     "id": "b",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 60
+     },
+     "now": {
+      "left": 74,
+      "top": 148,
+      "width": 164,
+      "height": 60
+     },
+     "over": {
+      "id": "c",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 154,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 2,
+       "total": 4
+      }
+     },
+     "collisions": [
+      "c",
+      "d",
+      "b",
+      "a"
+     ],
+     "by": {
+      "x": 36,
+      "y": 62
+     }
+    },
+    {
+     "news": "end",
+     "id": "b",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 60
+     },
+     "now": {
+      "left": 74,
+      "top": 148,
+      "width": 164,
+      "height": 60
+     },
+     "over": {
+      "id": "c",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 154,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 2,
+       "total": 4
+      }
+     },
+     "collisions": [
+      "c",
+      "d",
+      "b",
+      "a"
+     ],
+     "by": {
+      "x": 36,
+      "y": 62
+     }
+    }
+   ]
+  ]
+ },
+ "a copy in a frame that is scaled and moved": {
+  "held": [
+   {
+    "items": [
+     {
+      "id": "a",
+      "left": 74,
+      "top": 83,
+      "width": 82,
+      "height": 20,
+      "transform": "translate3d(0px, 58px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "0.4",
+      "isOver": "false",
+      "isPressed": true
+     },
+     {
+      "id": "b",
+      "left": 74,
+      "top": 66,
+      "width": 82,
+      "height": 30,
+      "transform": "translate3d(0px, -24px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "c",
+      "left": 74,
+      "top": 100,
+      "width": 82,
+      "height": 20,
+      "transform": "translate3d(0px, -24px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "true",
+      "isPressed": false
+     }
+    ],
+    "lists": [
+     {
+      "id": "rows",
+      "isOver": null,
+      "left": 0,
+      "top": 0
+     }
+    ],
+    "copies": [
+     {
+      "left": 110,
+      "top": 92,
+      "width": 41,
+      "height": 10,
+      "transform": "translate3d(6px, 30px, 0px) scaleX(1) scaleY(1)",
+      "inside": [
+       {
+        "is": "DIV",
+        "text": "a",
+        "left": 110,
+        "top": 92,
+        "width": 41,
+        "height": 10
+       }
+      ]
+     }
+    ],
+    "frame": {
+     "left": 0,
+     "top": 0
+    },
+    "page": {
+     "left": 0,
+     "top": 0
+    },
+    "keyboard": {
+     "is": "DIV",
+     "on": "a"
+    },
+    "said": "Moved at 3 of 3."
+   },
+   [
+    {
+     "news": "start",
+     "id": "a",
+     "kind": "item"
+    },
+    {
+     "news": "over",
+     "id": "a",
+     "kind": "item",
+     "pickedUp": {
+      "left": 107,
+      "top": 77,
+      "width": 41,
+      "height": 10
+     },
+     "now": {
+      "left": 107,
+      "top": 77,
+      "width": 41,
+      "height": 10
+     },
+     "over": {
+      "id": "b",
+      "kind": "item",
+      "rect": {
+       "left": 74,
+       "top": 78,
+       "width": 82,
+       "height": 30
+      },
+      "place": {
+       "index": 1,
+       "total": 3
+      }
+     },
+     "collisions": [
+      "b",
+      "a",
+      "c"
+     ],
+     "by": {
+      "x": 0,
+      "y": 0
+     }
+    },
+    {
+     "news": "move",
+     "id": "a",
+     "kind": "item",
+     "pickedUp": {
+      "left": 107,
+      "top": 77,
+      "width": 41,
+      "height": 10
+     },
+     "now": {
+      "left": 113,
+      "top": 107,
+      "width": 41,
+      "height": 10
+     },
+     "over": {
+      "id": "b",
+      "kind": "item",
+      "rect": {
+       "left": 74,
+       "top": 78,
+       "width": 82,
+       "height": 30
+      },
+      "place": {
+       "index": 1,
+       "total": 3
+      }
+     },
+     "collisions": [
+      "c",
+      "b",
+      "a"
+     ],
+     "by": {
+      "x": 6,
+      "y": 30
+     }
+    },
+    {
+     "news": "over",
+     "id": "a",
+     "kind": "item",
+     "pickedUp": {
+      "left": 107,
+      "top": 77,
+      "width": 41,
+      "height": 10
+     },
+     "now": {
+      "left": 113,
+      "top": 107,
+      "width": 41,
+      "height": 10
+     },
+     "over": {
+      "id": "c",
+      "kind": "item",
+      "rect": {
+       "left": 74,
+       "top": 112,
+       "width": 82,
+       "height": 20
+      },
+      "place": {
+       "index": 2,
+       "total": 3
+      }
+     },
+     "collisions": [
+      "c",
+      "b",
+      "a"
+     ],
+     "by": {
+      "x": 6,
+      "y": 30
+     }
+    }
+   ]
+  ],
+  "dropped": [
+   {
+    "items": [
+     {
+      "id": "b",
+      "left": 74,
+      "top": 54,
+      "width": 82,
+      "height": 30,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "c",
+      "left": 74,
+      "top": 88,
+      "width": 82,
+      "height": 20,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "a",
+      "left": 74,
+      "top": 112,
+      "width": 82,
+      "height": 20,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     }
+    ],
+    "lists": [
+     {
+      "id": "rows",
+      "isOver": null,
+      "left": 0,
+      "top": 0
+     }
+    ],
+    "copies": [],
+    "frame": {
+     "left": 0,
+     "top": 0
+    },
+    "page": {
+     "left": 0,
+     "top": 0
+    },
+    "keyboard": {
+     "is": "DIV",
+     "on": "a"
+    },
+    "said": "Dropped at 3 of 3."
+   },
+   [
+    {
+     "news": "end",
+     "id": "a",
+     "kind": "item",
+     "pickedUp": {
+      "left": 107,
+      "top": 77,
+      "width": 41,
+      "height": 10
+     },
+     "now": {
+      "left": 113,
+      "top": 107,
+      "width": 41,
+      "height": 10
+     },
+     "over": {
+      "id": "c",
+      "kind": "item",
+      "rect": {
+       "left": 74,
+       "top": 112,
+       "width": 82,
+       "height": 20
+      },
+      "place": {
+       "index": 2,
+       "total": 3
+      }
+     },
+     "collisions": [
+      "c",
+      "b",
+      "a"
+     ],
+     "by": {
+      "x": 6,
+      "y": 30
+     }
+    }
+   ]
+  ]
+ },
+ "a copy that gets another size collides with that size": {
+  "before": [
+   {
+    "items": [
+     {
+      "id": "a",
+      "left": 38,
+      "top": 106,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 68px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "0.4",
+      "isOver": "false",
+      "isPressed": true
+     },
+     {
+      "id": "b",
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 60,
+      "transform": "translate3d(0px, -48px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "true",
+      "isPressed": false
+     },
+     {
+      "id": "c",
+      "left": 38,
+      "top": 154,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "d",
+      "left": 38,
+      "top": 202,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     }
+    ],
+    "lists": [
+     {
+      "id": "rows",
+      "isOver": null,
+      "left": 0,
+      "top": 0
+     }
+    ],
+    "copies": [
+     {
+      "left": 44,
+      "top": 68,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(6px, 30px, 0px) scaleX(1) scaleY(1)",
+      "inside": [
+       {
+        "is": "DIV",
+        "text": "a",
+        "left": 44,
+        "top": 68,
+        "width": 164,
+        "height": 40
+       }
+      ]
+     }
+    ],
+    "frame": {
+     "left": 0,
+     "top": 0
+    },
+    "page": {
+     "left": 0,
+     "top": 0
+    },
+    "keyboard": {
+     "is": "DIV",
+     "on": "a"
+    },
+    "said": "Moved at 2 of 4."
+   },
+   [
+    {
+     "news": "start",
+     "id": "a",
+     "kind": "item"
+    },
+    {
+     "news": "over",
+     "id": "a",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "a",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 38,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 0,
+       "total": 4
+      }
+     },
+     "collisions": [
+      "a",
+      "b",
+      "c",
+      "d"
+     ],
+     "by": {
+      "x": 0,
+      "y": 0
+     }
+    },
+    {
+     "news": "move",
+     "id": "a",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 44,
+      "top": 68,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "a",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 38,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 0,
+       "total": 4
+      }
+     },
+     "collisions": [
+      "b",
+      "a",
+      "c",
+      "d"
+     ],
+     "by": {
+      "x": 6,
+      "y": 30
+     }
+    },
+    {
+     "news": "over",
+     "id": "a",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 44,
+      "top": 68,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "b",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 86,
+       "width": 164,
+       "height": 60
+      },
+      "place": {
+       "index": 1,
+       "total": 4
+      }
+     },
+     "collisions": [
+      "b",
+      "a",
+      "c",
+      "d"
+     ],
+     "by": {
+      "x": 6,
+      "y": 30
+     }
+    }
+   ]
+  ],
+  "taller": [
+   {
+    "items": [
+     {
+      "id": "a",
+      "left": 38,
+      "top": 106,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 68px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "0.4",
+      "isOver": "false",
+      "isPressed": true
+     },
+     {
+      "id": "b",
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 60,
+      "transform": "translate3d(0px, -48px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "true",
+      "isPressed": false
+     },
+     {
+      "id": "c",
+      "left": 38,
+      "top": 154,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "d",
+      "left": 38,
+      "top": 202,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     }
+    ],
+    "lists": [
+     {
+      "id": "rows",
+      "isOver": null,
+      "left": 0,
+      "top": 0
+     }
+    ],
+    "copies": [
+     {
+      "left": 44,
+      "top": 68,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(6px, 30px, 0px) scaleX(1) scaleY(1)",
+      "inside": [
+       {
+        "is": "DIV",
+        "text": "a",
+        "left": 44,
+        "top": 68,
+        "width": 60,
+        "height": 150
+       }
+      ]
+     }
+    ],
+    "frame": {
+     "left": 0,
+     "top": 0
+    },
+    "page": {
+     "left": 0,
+     "top": 0
+    },
+    "keyboard": {
+     "is": "DIV",
+     "on": "a"
+    },
+    "said": "Moved at 2 of 4."
+   },
+   []
+  ],
+  "moved": [
+   {
+    "items": [
+     {
+      "id": "a",
+      "left": 38,
+      "top": 154,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 116px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "0.4",
+      "isOver": "false",
+      "isPressed": true
+     },
+     {
+      "id": "b",
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 60,
+      "transform": "translate3d(0px, -48px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "c",
+      "left": 38,
+      "top": 106,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, -48px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "true",
+      "isPressed": false
+     },
+     {
+      "id": "d",
+      "left": 38,
+      "top": 202,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     }
+    ],
+    "lists": [
+     {
+      "id": "rows",
+      "isOver": null,
+      "left": 0,
+      "top": 0
+     }
+    ],
+    "copies": [
+     {
+      "left": 44,
+      "top": 78,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(6px, 40px, 0px) scaleX(1) scaleY(1)",
+      "inside": [
+       {
+        "is": "DIV",
+        "text": "a",
+        "left": 44,
+        "top": 78,
+        "width": 60,
+        "height": 150
+       }
+      ]
+     }
+    ],
+    "frame": {
+     "left": 0,
+     "top": 0
+    },
+    "page": {
+     "left": 0,
+     "top": 0
+    },
+    "keyboard": {
+     "is": "DIV",
+     "on": "a"
+    },
+    "said": "Moved at 3 of 4."
+   },
+   [
+    {
+     "news": "move",
+     "id": "a",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 38,
+      "width": 60,
+      "height": 150
+     },
+     "now": {
+      "left": 44,
+      "top": 78,
+      "width": 60,
+      "height": 150
+     },
+     "over": {
+      "id": "b",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 86,
+       "width": 164,
+       "height": 60
+      },
+      "place": {
+       "index": 1,
+       "total": 4
+      }
+     },
+     "collisions": [
+      "c",
+      "b",
+      "d",
+      "a"
+     ],
+     "by": {
+      "x": 6,
+      "y": 40
+     }
+    },
+    {
+     "news": "over",
+     "id": "a",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 38,
+      "width": 60,
+      "height": 150
+     },
+     "now": {
+      "left": 44,
+      "top": 78,
+      "width": 60,
+      "height": 150
+     },
+     "over": {
+      "id": "c",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 154,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 2,
+       "total": 4
+      }
+     },
+     "collisions": [
+      "c",
+      "b",
+      "d",
+      "a"
+     ],
+     "by": {
+      "x": 6,
+      "y": 40
+     }
+    }
+   ]
+  ],
+  "dropped": [
+   {
+    "items": [
+     {
+      "id": "b",
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 60,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "c",
+      "left": 38,
+      "top": 106,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "a",
+      "left": 38,
+      "top": 154,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "d",
+      "left": 38,
+      "top": 202,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     }
+    ],
+    "lists": [
+     {
+      "id": "rows",
+      "isOver": null,
+      "left": 0,
+      "top": 0
+     }
+    ],
+    "copies": [],
+    "frame": {
+     "left": 0,
+     "top": 0
+    },
+    "page": {
+     "left": 0,
+     "top": 0
+    },
+    "keyboard": {
+     "is": "DIV",
+     "on": "a"
+    },
+    "said": "Dropped at 3 of 4."
+   },
+   [
+    {
+     "news": "end",
+     "id": "a",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 38,
+      "width": 60,
+      "height": 150
+     },
+     "now": {
+      "left": 44,
+      "top": 78,
+      "width": 60,
+      "height": 150
+     },
+     "over": {
+      "id": "c",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 154,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 2,
+       "total": 4
+      }
+     },
+     "collisions": [
+      "c",
+      "b",
+      "d",
+      "a"
+     ],
+     "by": {
+      "x": 6,
+      "y": 40
+     }
+    }
+   ]
+  ]
+ },
+ "a copy that is home already slides nowhere": {
+  "held": {
+   "items": [
+    {
+     "id": "a",
+     "left": 38,
+     "top": 38,
+     "width": 164,
+     "height": 40,
+     "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+     "opacity": "1",
+     "isOver": "false",
+     "isPressed": false
+    },
+    {
+     "id": "b",
+     "left": 38,
+     "top": 86,
+     "width": 164,
+     "height": 60,
+     "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+     "opacity": "0.4",
+     "isOver": "true",
+     "isPressed": true
+    },
+    {
+     "id": "c",
+     "left": 38,
+     "top": 154,
+     "width": 164,
+     "height": 40,
+     "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+     "opacity": "1",
+     "isOver": "false",
+     "isPressed": false
+    }
+   ],
+   "lists": [
+    {
+     "id": "rows",
+     "isOver": null,
+     "left": 0,
+     "top": 0
+    }
+   ],
+   "copies": [
+    {
+     "left": 38,
+     "top": 86,
+     "width": 164,
+     "height": 60,
+     "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+     "inside": [
+      {
+       "is": "DIV",
+       "text": "b",
+       "left": 38,
+       "top": 86,
+       "width": 164,
+       "height": 60
+      }
+     ]
+    }
+   ],
+   "frame": {
+    "left": 0,
+    "top": 0
+   },
+   "page": {
+    "left": 0,
+    "top": 0
+   },
+   "keyboard": {
+    "is": "DIV",
+    "on": "b"
+   },
+   "said": "Moved at 2 of 3."
+  },
+  "dropped": [
+   {
+    "items": [
+     {
+      "id": "a",
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "b",
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 60,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "c",
+      "left": 38,
+      "top": 154,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     }
+    ],
+    "lists": [
+     {
+      "id": "rows",
+      "isOver": null,
+      "left": 0,
+      "top": 0
+     }
+    ],
+    "copies": [],
+    "frame": {
+     "left": 0,
+     "top": 0
+    },
+    "page": {
+     "left": 0,
+     "top": 0
+    },
+    "keyboard": {
+     "is": "DIV",
+     "on": "b"
+    },
+    "said": "Dropped at 2 of 3."
+   },
+   [
+    {
+     "news": "start",
+     "id": "b",
+     "kind": "item"
+    },
+    {
+     "news": "over",
+     "id": "b",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 60
+     },
+     "now": {
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 60
+     },
+     "over": {
+      "id": "b",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 86,
+       "width": 164,
+       "height": 60
+      },
+      "place": {
+       "index": 1,
+       "total": 3
+      }
+     },
+     "collisions": [
+      "b",
+      "a",
+      "c"
+     ],
+     "by": {
+      "x": 0,
+      "y": 0
+     }
+    },
+    {
+     "news": "end",
+     "id": "b",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 60
+     },
+     "now": {
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 60
+     },
+     "over": {
+      "id": "b",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 86,
+       "width": 164,
+       "height": 60
+      },
+      "place": {
+       "index": 1,
+       "total": 3
+      }
+     },
+     "collisions": [
+      "b",
+      "a",
+      "c"
+     ],
+     "by": {
+      "x": 0,
+      "y": 0
+     }
+    }
+   ]
+  ],
+  "back to its own place": {
+   "slides": 1,
+   "transforms": [
+    "translate3d(6px, 50px, 0px) scaleX(1) scaleY(1)",
+    "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)"
+   ],
+   "timing": {
+    "duration": 250,
+    "easing": "ease",
+    "fill": "forwards"
+   },
+   "opacity": "0"
+  },
+  "home": {
+   "items": [
+    {
+     "id": "a",
+     "left": 38,
+     "top": 38,
+     "width": 164,
+     "height": 40,
+     "transform": "",
+     "opacity": "1",
+     "isOver": "false",
+     "isPressed": false
+    },
+    {
+     "id": "b",
+     "left": 38,
+     "top": 86,
+     "width": 164,
+     "height": 60,
+     "transform": "",
+     "opacity": "1",
+     "isOver": "false",
+     "isPressed": false
+    },
+    {
+     "id": "c",
+     "left": 38,
+     "top": 154,
+     "width": 164,
+     "height": 40,
+     "transform": "",
+     "opacity": "1",
+     "isOver": "false",
+     "isPressed": false
+    }
+   ],
+   "lists": [
+    {
+     "id": "rows",
+     "isOver": null,
+     "left": 0,
+     "top": 0
+    }
+   ],
+   "copies": [],
+   "frame": {
+    "left": 0,
+    "top": 0
+   },
+   "page": {
+    "left": 0,
+    "top": 0
+   },
+   "keyboard": {
+    "is": "DIV",
+    "on": "b"
+   },
+   "said": "Dropped at 3 of 3."
+  }
+ },
+ "a copy that is told to hide is gone at once": {
+  "dropped": [
+   {
+    "items": [
+     {
+      "id": "a",
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "c",
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "b",
+      "left": 38,
+      "top": 134,
+      "width": 164,
+      "height": 60,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     }
+    ],
+    "lists": [
+     {
+      "id": "rows",
+      "isOver": null,
+      "left": 0,
+      "top": 0
+     }
+    ],
+    "copies": [],
+    "frame": {
+     "left": 0,
+     "top": 0
+    },
+    "page": {
+     "left": 0,
+     "top": 0
+    },
+    "keyboard": {
+     "is": "DIV",
+     "on": "b"
+    },
+    "said": "Dropped at 3 of 3."
+   },
+   [
+    {
+     "news": "start",
+     "id": "b",
+     "kind": "item"
+    },
+    {
+     "news": "over",
+     "id": "b",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 60
+     },
+     "now": {
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 60
+     },
+     "over": {
+      "id": "b",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 86,
+       "width": 164,
+       "height": 60
+      },
+      "place": {
+       "index": 1,
+       "total": 3
+      }
+     },
+     "collisions": [
+      "b",
+      "a",
+      "c"
+     ],
+     "by": {
+      "x": 0,
+      "y": 0
+     }
+    },
+    {
+     "news": "move",
+     "id": "b",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 60
+     },
+     "now": {
+      "left": 54,
+      "top": 148,
+      "width": 164,
+      "height": 60
+     },
+     "over": {
+      "id": "b",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 86,
+       "width": 164,
+       "height": 60
+      },
+      "place": {
+       "index": 1,
+       "total": 3
+      }
+     },
+     "collisions": [
+      "c",
+      "b",
+      "a"
+     ],
+     "by": {
+      "x": 16,
+      "y": 62
+     }
+    },
+    {
+     "news": "over",
+     "id": "b",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 60
+     },
+     "now": {
+      "left": 54,
+      "top": 148,
+      "width": 164,
+      "height": 60
+     },
+     "over": {
+      "id": "c",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 154,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 2,
+       "total": 3
+      }
+     },
+     "collisions": [
+      "c",
+      "b",
+      "a"
+     ],
+     "by": {
+      "x": 16,
+      "y": 62
+     }
+    },
+    {
+     "news": "end",
+     "id": "b",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 60
+     },
+     "now": {
+      "left": 54,
+      "top": 148,
+      "width": 164,
+      "height": 60
+     },
+     "over": {
+      "id": "c",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 154,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 2,
+       "total": 3
+      }
+     },
+     "collisions": [
+      "c",
+      "b",
+      "a"
+     ],
+     "by": {
+      "x": 16,
+      "y": 62
+     }
+    }
+   ]
+  ]
+ },
+ "a copy that the keys hold slides to each place": {
+  "its transition": "transform 250ms",
+  "moved": {
+   "items": [
+    {
+     "id": "a",
+     "left": 38,
+     "top": 106,
+     "width": 164,
+     "height": 40,
+     "transform": "translate3d(0px, 68px, 0px) scaleX(1) scaleY(1)",
+     "opacity": "0.4",
+     "isOver": "false",
+     "isPressed": true
+    },
+    {
+     "id": "b",
+     "left": 38,
+     "top": 38,
+     "width": 164,
+     "height": 60,
+     "transform": "translate3d(0px, -48px, 0px) scaleX(1) scaleY(1)",
+     "opacity": "1",
+     "isOver": "true",
+     "isPressed": false
+    },
+    {
+     "id": "c",
+     "left": 38,
+     "top": 154,
+     "width": 164,
+     "height": 40,
+     "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+     "opacity": "1",
+     "isOver": "false",
+     "isPressed": false
+    },
+    {
+     "id": "d",
+     "left": 38,
+     "top": 202,
+     "width": 164,
+     "height": 40,
+     "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+     "opacity": "1",
+     "isOver": "false",
+     "isPressed": false
+    }
+   ],
+   "lists": [
+    {
+     "id": "rows",
+     "isOver": null,
+     "left": 0,
+     "top": 0
+    }
+   ],
+   "copies": [
+    {
+     "left": 38,
+     "top": 106,
+     "width": 164,
+     "height": 40,
+     "transform": "translate3d(0px, 68px, 0px) scaleX(1) scaleY(1)",
+     "inside": [
+      {
+       "is": "DIV",
+       "text": "a",
+       "left": 38,
+       "top": 106,
+       "width": 164,
+       "height": 40
+      }
+     ]
+    }
+   ],
+   "frame": {
+    "left": 0,
+    "top": 0
+   },
+   "page": {
+    "left": 0,
+    "top": 0
+   },
+   "keyboard": {
+    "is": "DIV",
+    "on": "a"
+   },
+   "said": "Moved at 2 of 4."
+  },
+  "dropped": [
+   {
+    "items": [
+     {
+      "id": "b",
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 60,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "a",
+      "left": 38,
+      "top": 106,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "c",
+      "left": 38,
+      "top": 154,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "d",
+      "left": 38,
+      "top": 202,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     }
+    ],
+    "lists": [
+     {
+      "id": "rows",
+      "isOver": null,
+      "left": 0,
+      "top": 0
+     }
+    ],
+    "copies": [],
+    "frame": {
+     "left": 0,
+     "top": 0
+    },
+    "page": {
+     "left": 0,
+     "top": 0
+    },
+    "keyboard": {
+     "is": "DIV",
+     "on": "a"
+    },
+    "said": "Dropped at 2 of 4."
+   },
+   [
+    {
+     "news": "start",
+     "id": "a",
+     "kind": "item"
+    },
+    {
+     "news": "over",
+     "id": "a",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "a",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 38,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 0,
+       "total": 4
+      }
+     },
+     "collisions": [
+      "a",
+      "b",
+      "c",
+      "d"
+     ],
+     "by": {
+      "x": 0,
+      "y": 0
+     }
+    },
+    {
+     "news": "move",
+     "id": "a",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 38,
+      "top": 106,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "a",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 38,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 0,
+       "total": 4
+      }
+     },
+     "collisions": [
+      "b",
+      "c",
+      "a",
+      "d"
+     ],
+     "by": {
+      "x": 0,
+      "y": 68
+     }
+    },
+    {
+     "news": "over",
+     "id": "a",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 38,
+      "top": 106,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "b",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 86,
+       "width": 164,
+       "height": 60
+      },
+      "place": {
+       "index": 1,
+       "total": 4
+      }
+     },
+     "collisions": [
+      "b",
+      "c",
+      "a",
+      "d"
+     ],
+     "by": {
+      "x": 0,
+      "y": 68
+     }
+    },
+    {
+     "news": "end",
+     "id": "a",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 38,
+      "top": 106,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "b",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 86,
+       "width": 164,
+       "height": 60
+      },
+      "place": {
+       "index": 1,
+       "total": 4
+      }
+     },
+     "collisions": [
+      "b",
+      "c",
+      "a",
+      "d"
+     ],
+     "by": {
+      "x": 0,
+      "y": 68
+     }
+    }
+   ]
+  ],
+  "no transition with the mouse": ""
+ },
+ "an item that was dropped outside the window is shown": {
+  "dropped": [
+   {
+    "items": [
+     {
+      "id": "b",
+      "left": 38,
+      "top": 458,
+      "width": 164,
+      "height": 60,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "a",
+      "left": 38,
+      "top": 526,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "c",
+      "left": 38,
+      "top": 574,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "d",
+      "left": 38,
+      "top": 622,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     }
+    ],
+    "lists": [
+     {
+      "id": "rows",
+      "isOver": null,
+      "left": 0,
+      "top": 0
+     }
+    ],
+    "copies": [],
+    "frame": {
+     "left": 0,
+     "top": 0
+    },
+    "page": {
+     "left": 0,
+     "top": 480
+    },
+    "keyboard": {
+     "is": "DIV",
+     "on": "a"
+    },
+    "said": "Dropped at 2 of 4."
+   },
+   [
+    {
+     "news": "start",
+     "id": "a",
+     "kind": "item"
+    },
+    {
+     "news": "over",
+     "id": "a",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "a",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 38,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 0,
+       "total": 4
+      }
+     },
+     "collisions": [
+      "a",
+      "b",
+      "c",
+      "d"
+     ],
+     "by": {
+      "x": 0,
+      "y": 0
+     }
+    },
+    {
+     "news": "move",
+     "id": "a",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 44,
+      "top": 78,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "a",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 38,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 0,
+       "total": 4
+      }
+     },
+     "collisions": [
+      "b",
+      "a",
+      "c",
+      "d"
+     ],
+     "by": {
+      "x": 6,
+      "y": 40
+     }
+    },
+    {
+     "news": "over",
+     "id": "a",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 44,
+      "top": 78,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "b",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 86,
+       "width": 164,
+       "height": 60
+      },
+      "place": {
+       "index": 1,
+       "total": 4
+      }
+     },
+     "collisions": [
+      "b",
+      "a",
+      "c",
+      "d"
+     ],
+     "by": {
+      "x": 6,
+      "y": 40
+     }
+    },
+    {
+     "news": "end",
+     "id": "a",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 44,
+      "top": 78,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "b",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 86,
+       "width": 164,
+       "height": 60
+      },
+      "place": {
+       "index": 1,
+       "total": 4
+      }
+     },
+     "collisions": [
+      "b",
+      "a",
+      "c",
+      "d"
+     ],
+     "by": {
+      "x": 6,
+      "y": 40
+     }
+    }
+   ]
+  ]
+ },
+ "an item whose row is gone has no home": {
+  "gone": [
+   {
+    "items": [
+     {
+      "id": "b",
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 60,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "c",
+      "left": 38,
+      "top": 106,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "true",
+      "isPressed": false
+     },
+     {
+      "id": "d",
+      "left": 38,
+      "top": 154,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     }
+    ],
+    "lists": [
+     {
+      "id": "rows",
+      "isOver": null,
+      "left": 0,
+      "top": 0
+     }
+    ],
+    "copies": [
+     {
+      "left": 44,
+      "top": 78,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(6px, 40px, 0px) scaleX(1) scaleY(1)",
+      "inside": [
+       {
+        "is": "DIV",
+        "text": "a",
+        "left": 44,
+        "top": 78,
+        "width": 164,
+        "height": 40
+       }
+      ]
+     }
+    ],
+    "frame": {
+     "left": 0,
+     "top": 0
+    },
+    "page": {
+     "left": 0,
+     "top": 0
+    },
+    "keyboard": {
+     "is": "BODY",
+     "on": null
+    },
+    "said": "Moved at 2 of 3."
+   },
+   [
+    {
+     "news": "start",
+     "id": "a",
+     "kind": "item"
+    },
+    {
+     "news": "over",
+     "id": "a",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "a",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 38,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 0,
+       "total": 4
+      }
+     },
+     "collisions": [
+      "a",
+      "b",
+      "c",
+      "d"
+     ],
+     "by": {
+      "x": 0,
+      "y": 0
+     }
+    },
+    {
+     "news": "move",
+     "id": "a",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 44,
+      "top": 78,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "a",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 38,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 0,
+       "total": 4
+      }
+     },
+     "collisions": [
+      "b",
+      "a",
+      "c",
+      "d"
+     ],
+     "by": {
+      "x": 6,
+      "y": 40
+     }
+    },
+    {
+     "news": "over",
+     "id": "a",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 44,
+      "top": 78,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "b",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 86,
+       "width": 164,
+       "height": 60
+      },
+      "place": {
+       "index": 1,
+       "total": 4
+      }
+     },
+     "collisions": [
+      "b",
+      "a",
+      "c",
+      "d"
+     ],
+     "by": {
+      "x": 6,
+      "y": 40
+     }
+    },
+    {
+     "news": "over",
+     "id": "a",
+     "kind": null,
+     "pickedUp": {
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 44,
+      "top": 78,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "c",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 106,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 1,
+       "total": 3
+      }
+     },
+     "collisions": [
+      "c",
+      "b",
+      "d"
+     ],
+     "by": {
+      "x": 6,
+      "y": 40
+     }
+    }
+   ]
+  ],
+  "moved": [
+   {
+    "items": [
+     {
+      "id": "b",
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 60,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "c",
+      "left": 38,
+      "top": 106,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "true",
+      "isPressed": false
+     },
+     {
+      "id": "d",
+      "left": 38,
+      "top": 154,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     }
+    ],
+    "lists": [
+     {
+      "id": "rows",
+      "isOver": null,
+      "left": 0,
+      "top": 0
+     }
+    ],
+    "copies": [
+     {
+      "left": 44,
+      "top": 118,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(6px, 80px, 0px) scaleX(1) scaleY(1)",
+      "inside": [
+       {
+        "is": "DIV",
+        "text": "a",
+        "left": 44,
+        "top": 118,
+        "width": 164,
+        "height": 40
+       }
+      ]
+     }
+    ],
+    "frame": {
+     "left": 0,
+     "top": 0
+    },
+    "page": {
+     "left": 0,
+     "top": 0
+    },
+    "keyboard": {
+     "is": "BODY",
+     "on": null
+    },
+    "said": "Moved at 2 of 3."
+   },
+   [
+    {
+     "news": "move",
+     "id": "a",
+     "kind": null,
+     "pickedUp": {
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 44,
+      "top": 118,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "c",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 106,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 1,
+       "total": 3
+      }
+     },
+     "collisions": [
+      "c",
+      "d",
+      "b"
+     ],
+     "by": {
+      "x": 6,
+      "y": 80
+     }
+    }
+   ]
+  ],
+  "dropped": [
+   {
+    "items": [
+     {
+      "id": "b",
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 60,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "c",
+      "left": 38,
+      "top": 106,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "d",
+      "left": 38,
+      "top": 154,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     }
+    ],
+    "lists": [
+     {
+      "id": "rows",
+      "isOver": null,
+      "left": 0,
+      "top": 0
+     }
+    ],
+    "copies": [],
+    "frame": {
+     "left": 0,
+     "top": 0
+    },
+    "page": {
+     "left": 0,
+     "top": 0
+    },
+    "keyboard": {
+     "is": "BODY",
+     "on": null
+    },
+    "said": "Dropped at 2 of 3."
+   },
+   [
+    {
+     "news": "end",
+     "id": "a",
+     "kind": null,
+     "pickedUp": {
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 44,
+      "top": 118,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "c",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 106,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 1,
+       "total": 3
+      }
+     },
+     "collisions": [
+      "c",
+      "d",
+      "b"
+     ],
+     "by": {
+      "x": 6,
+      "y": 80
+     }
+    }
+   ]
+  ]
+ },
+ "the slide home of a second drop does not start while the first one runs": {
+  "the second is held": {
+   "items": [
+    {
+     "id": "b",
+     "left": 38,
+     "top": 38,
+     "width": 164,
+     "height": 60,
+     "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+     "opacity": "1",
+     "isOver": "false",
+     "isPressed": false
+    },
+    {
+     "id": "a",
+     "left": 38,
+     "top": 106,
+     "width": 164,
+     "height": 40,
+     "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+     "opacity": "0",
+     "isOver": "false",
+     "isPressed": false
+    },
+    {
+     "id": "c",
+     "left": 38,
+     "top": 202,
+     "width": 164,
+     "height": 40,
+     "transform": "translate3d(0px, 48px, 0px) scaleX(1) scaleY(1)",
+     "opacity": "1",
+     "isOver": "true",
+     "isPressed": false
+    },
+    {
+     "id": "d",
+     "left": 38,
+     "top": 154,
+     "width": 164,
+     "height": 40,
+     "transform": "translate3d(0px, -48px, 0px) scaleX(1) scaleY(1)",
+     "opacity": "0.4",
+     "isOver": "false",
+     "isPressed": true
+    }
+   ],
+   "lists": [
+    {
+     "id": "rows",
+     "isOver": null,
+     "left": 0,
+     "top": 0
+    }
+   ],
+   "copies": [
+    {
+     "left": 44,
+     "top": 152,
+     "width": 164,
+     "height": 40,
+     "transform": "translate3d(6px, -50px, 0px) scaleX(1) scaleY(1)",
+     "inside": [
+      {
+       "is": "DIV",
+       "text": "d",
+       "left": 44,
+       "top": 152,
+       "width": 164,
+       "height": 40
+      }
+     ]
+    },
+    {
+     "left": 44,
+     "top": 88,
+     "width": 164,
+     "height": 40,
+     "transform": "translate3d(6px, 50px, 0px) scaleX(1) scaleY(1)",
+     "inside": [
+      {
+       "is": "DIV",
+       "text": "a",
+       "left": 44,
+       "top": 88,
+       "width": 164,
+       "height": 40
+      }
+     ]
+    }
+   ],
+   "frame": {
+    "left": 0,
+    "top": 0
+   },
+   "page": {
+    "left": 0,
+    "top": 0
+   },
+   "keyboard": {
+    "is": "DIV",
+    "on": "d"
+   },
+   "said": "Moved at 3 of 4."
+  },
+  "the second is dropped": [
+   {
+    "items": [
+     {
+      "id": "b",
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 60,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "a",
+      "left": 38,
+      "top": 106,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "0",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "d",
+      "left": 38,
+      "top": 154,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "c",
+      "left": 38,
+      "top": 202,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     }
+    ],
+    "lists": [
+     {
+      "id": "rows",
+      "isOver": null,
+      "left": 0,
+      "top": 0
+     }
+    ],
+    "copies": [
+     {
+      "left": 44,
+      "top": 88,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(6px, 50px, 0px) scaleX(1) scaleY(1)",
+      "inside": [
+       {
+        "is": "DIV",
+        "text": "a",
+        "left": 44,
+        "top": 88,
+        "width": 164,
+        "height": 40
+       }
+      ]
+     }
+    ],
+    "frame": {
+     "left": 0,
+     "top": 0
+    },
+    "page": {
+     "left": 0,
+     "top": 0
+    },
+    "keyboard": {
+     "is": "DIV",
+     "on": "d"
+    },
+    "said": "Dropped at 3 of 4."
+   },
+   [
+    {
+     "news": "start",
+     "id": "a",
+     "kind": "item"
+    },
+    {
+     "news": "over",
+     "id": "a",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "a",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 38,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 0,
+       "total": 4
+      }
+     },
+     "collisions": [
+      "a",
+      "b",
+      "c",
+      "d"
+     ],
+     "by": {
+      "x": 0,
+      "y": 0
+     }
+    },
+    {
+     "news": "move",
+     "id": "a",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 44,
+      "top": 88,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "a",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 38,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 0,
+       "total": 4
+      }
+     },
+     "collisions": [
+      "b",
+      "a",
+      "c",
+      "d"
+     ],
+     "by": {
+      "x": 6,
+      "y": 50
+     }
+    },
+    {
+     "news": "over",
+     "id": "a",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 44,
+      "top": 88,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "b",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 86,
+       "width": 164,
+       "height": 60
+      },
+      "place": {
+       "index": 1,
+       "total": 4
+      }
+     },
+     "collisions": [
+      "b",
+      "a",
+      "c",
+      "d"
+     ],
+     "by": {
+      "x": 6,
+      "y": 50
+     }
+    },
+    {
+     "news": "end",
+     "id": "a",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 44,
+      "top": 88,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "b",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 86,
+       "width": 164,
+       "height": 60
+      },
+      "place": {
+       "index": 1,
+       "total": 4
+      }
+     },
+     "collisions": [
+      "b",
+      "a",
+      "c",
+      "d"
+     ],
+     "by": {
+      "x": 6,
+      "y": 50
+     }
+    },
+    {
+     "news": "start",
+     "id": "d",
+     "kind": "item"
+    },
+    {
+     "news": "over",
+     "id": "d",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 202,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 38,
+      "top": 202,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "d",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 202,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 3,
+       "total": 4
+      }
+     },
+     "collisions": [
+      "d",
+      "c",
+      "a",
+      "b"
+     ],
+     "by": {
+      "x": 0,
+      "y": 0
+     }
+    },
+    {
+     "news": "move",
+     "id": "d",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 202,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 44,
+      "top": 152,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "d",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 202,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 3,
+       "total": 4
+      }
+     },
+     "collisions": [
+      "c",
+      "a",
+      "d",
+      "b"
+     ],
+     "by": {
+      "x": 6,
+      "y": -50
+     }
+    },
+    {
+     "news": "over",
+     "id": "d",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 202,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 44,
+      "top": 152,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "c",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 154,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 2,
+       "total": 4
+      }
+     },
+     "collisions": [
+      "c",
+      "a",
+      "d",
+      "b"
+     ],
+     "by": {
+      "x": 6,
+      "y": -50
+     }
+    },
+    {
+     "news": "end",
+     "id": "d",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 202,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 44,
+      "top": 152,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "c",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 154,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 2,
+       "total": 4
+      }
+     },
+     "collisions": [
+      "c",
+      "a",
+      "d",
+      "b"
+     ],
+     "by": {
+      "x": 6,
+      "y": -50
+     }
+    }
+   ]
+  ],
+  "all are home": {
+   "items": [
+    {
+     "id": "b",
+     "left": 38,
+     "top": 38,
+     "width": 164,
+     "height": 60,
+     "transform": "",
+     "opacity": "1",
+     "isOver": "false",
+     "isPressed": false
+    },
+    {
+     "id": "a",
+     "left": 38,
+     "top": 106,
+     "width": 164,
+     "height": 40,
+     "transform": "",
+     "opacity": "1",
+     "isOver": "false",
+     "isPressed": false
+    },
+    {
+     "id": "d",
+     "left": 38,
+     "top": 154,
+     "width": 164,
+     "height": 40,
+     "transform": "",
+     "opacity": "1",
+     "isOver": "false",
+     "isPressed": false
+    },
+    {
+     "id": "c",
+     "left": 38,
+     "top": 202,
+     "width": 164,
+     "height": 40,
+     "transform": "",
+     "opacity": "1",
+     "isOver": "false",
+     "isPressed": false
+    }
+   ],
+   "lists": [
+    {
+     "id": "rows",
+     "isOver": null,
+     "left": 0,
+     "top": 0
+    }
+   ],
+   "copies": [],
+   "frame": {
+    "left": 0,
+    "top": 0
+   },
+   "page": {
+    "left": 0,
+    "top": 0
+   },
+   "keyboard": {
+    "is": "DIV",
+    "on": "d"
+   },
+   "said": "Dropped at 3 of 4."
+  }
+ }
+}

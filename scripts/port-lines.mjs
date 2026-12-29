@@ -42,8 +42,8 @@ const BUILD = path.join(ROOT, 'target', 'lines');
 const MOST_OUTPUT = 512 * 1024 * 1024;
 /**
  * Whether a test has to run each new line of a file. What a screen does on the page is shown by Playwright, and the page has no
- * counters. Of the app itself only the core runs here. What stands in for a library gets its tests from a card of its own, which
- * takes that folder out of here.
+ * counters. Of the app itself only the core runs here. What stands in for a library is held by
+ * port-own-parts.mjs, which counts the tests in its page too.
  */
 export function isHeld(file, { manifest }) {
   if (/^crates\/(libraries|port-tools)\//.test(file)) return false;

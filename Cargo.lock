@@ -5604,9 +5604,12 @@ name = "kangentic-charts"
 version = "0.74.0"
 dependencies = [
  "dioxus",
+ "dioxus-ssr",
  "kangentic-page",
+ "kangentic-page-counters",
  "kangentic-port-fixtures",
  "kangentic-shared-domain",
+ "proptest",
  "serde",
  "serde_json",
  "wasm-bindgen",
@@ -5651,8 +5654,11 @@ name = "kangentic-color-picker"
 version = "0.74.0"
 dependencies = [
  "dioxus",
+ "dioxus-ssr",
  "js-sys",
  "kangentic-page",
+ "kangentic-page-counters",
+ "kangentic-port-fixtures",
  "kangentic-shared-domain",
  "wasm-bindgen",
  "web-sys",
@@ -5951,6 +5957,7 @@ version = "0.74.0"
 dependencies = [
  "fancy-regex 0.22.0",
  "js-sys",
+ "kangentic-page-counters",
  "kangentic-port-fixtures",
  "kangentic-shared-domain",
  "libm",
@@ -5969,11 +5976,14 @@ name = "kangentic-drag"
 version = "0.74.0"
 dependencies = [
  "dioxus",
+ "dioxus-ssr",
  "indexmap",
  "js-sys",
  "kangentic-page",
+ "kangentic-page-counters",
  "kangentic-port-fixtures",
  "kangentic-shared-domain",
+ "proptest",
  "serde",
  "serde_json",
  "wasm-bindgen",
@@ -6008,9 +6018,11 @@ dependencies = [
  "dioxus-ssr",
  "js-sys",
  "kangentic-page",
+ "kangentic-page-counters",
  "kangentic-port-fixtures",
  "kangentic-shared-domain",
  "kangentic-shared-types",
+ "proptest",
  "serde",
  "serde_json",
  "wasm-bindgen",
@@ -6089,6 +6101,7 @@ dependencies = [
  "fancy-regex 0.22.0",
  "kangentic-port-fixtures",
  "kangentic-shared-domain",
+ "serde_json",
  "thiserror 2.0.24",
 ]
 
@@ -6097,7 +6110,9 @@ name = "kangentic-graph-view"
 version = "0.74.0"
 dependencies = [
  "js-sys",
+ "kangentic-page-counters",
  "kangentic-port-fixtures",
+ "proptest",
  "serde",
  "serde_json",
  "thiserror 2.0.24",
@@ -6491,6 +6506,7 @@ dependencies = [
  "kangentic-port-fixtures",
  "kangentic-shared-domain",
  "kangentic-shared-types",
+ "proptest",
  "regex",
  "serde",
  "thiserror 2.0.24",
@@ -6641,9 +6657,20 @@ name = "kangentic-page"
 version = "0.74.0"
 dependencies = [
  "dioxus",
+ "futures-util",
  "js-sys",
+ "kangentic-page-counters",
  "wasm-bindgen",
  "web-sys",
+]
+
+[[package]]
+name = "kangentic-page-counters"
+version = "0.74.0"
+dependencies = [
+ "kangentic-library-features",
+ "minicov",
+ "wasm-bindgen",
 ]
 
 [[package]]
@@ -6662,6 +6689,9 @@ dependencies = [
 [[package]]
 name = "kangentic-pixelmatch"
 version = "0.74.0"
+dependencies = [
+ "kangentic-port-fixtures",
+]
 
 [[package]]
 name = "kangentic-pop-out"
@@ -8853,6 +8883,16 @@ checksum = "f7c44f8e672c00fe5308fa235f821cb4198414e1c77935c1ab6948d3fd78550e"
 dependencies = [
  "mime",
  "unicase",
+]
+
+[[package]]
+name = "minicov"
+version = "0.3.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4869b6a491569605d66d3952bcdf03df789e5b536e5f0cf7758a7f08a55ae24d"
+dependencies = [
+ "cc",
+ "walkdir",
 ]
 
 [[package]]

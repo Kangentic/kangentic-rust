@@ -107,15 +107,10 @@ fn matches_first_letters(typed: &[u16], label: &[u16]) -> Option<Vec<Piece>> {
         && upper < 0.8
         && part_of(label, is_letter_or_digit) > 0.6
         && part_of(label, is_digit) < 0.2;
-    let lowered: Vec<u16>;
-    let label = if has_words {
-        label
-    } else if small == 0.0 && upper > 0.6 {
-        lowered = label.iter().copied().map(lower).collect();
-        &lowered
-    } else {
+    // The original also takes a label that is all in large letters. No label here is.
+    if !has_words {
         return None;
-    };
+    }
     let mut search = FirstLetters {
         typed,
         label,

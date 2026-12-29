@@ -1,9 +1,24 @@
 //! Which bucket or sector of a chart the pointer or the keyboard is on, and where its tooltip stands.
 //!
 //! After Recharts 3.11 (MIT, Copyright (c) 2015-present recharts): `tooltipSlice.js`,
-//! `keyboardEventsMiddleware.js`, `mouseEventsMiddleware.js`, `translate.js`.
+//! `keyboardEventsMiddleware.js`, `mouseEventsMiddleware.js`, `getRelativeCoordinate.js`,
+//! `translate.js`.
+
+use kangentic_shared_domain::js;
 
 use super::shapes::{Area, Point};
+
+/// A point of the page, from the top left of a chart in whole pixels. `shown` is where the page
+/// shows the chart, and `laid_out` how large it is without the scale of a page that is drawn
+/// larger or smaller.
+#[must_use]
+pub fn point_in(at: Point, shown: Area, laid_out: (f64, f64)) -> Point {
+    let scale = |shown: f64, size: f64| if size > 0.0 { shown / size } else { 1.0 };
+    Point {
+        x: js::round((at.x - shown.x) / scale(shown.width, laid_out.0)),
+        y: js::round((at.y - shown.y) / scale(shown.height, laid_out.1)),
+    }
+}
 
 /// One bucket or sector, and the point its tooltip belongs to.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -26,7 +41,7 @@ impl Field {
     /// The bucket under a point. `None` beside the plot, and in a chart with no bucket.
     #[must_use]
     pub fn at(&self, point: Point) -> Option<Spot> {
-        if !self.plot.contains(point) {
+        if !self.plot.at_least_nothing().contains(point) {
             return None;
         }
         let index = self
@@ -70,12 +85,20 @@ impl ChartKey {
     }
 }
 
+/// What the keyboard is on.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Keyed {
+    index: usize,
+    /// None when the chart had no such bucket at that time.
+    at: Option<Point>,
+}
+
 /// The spot of the pointer and the one of the keyboard. The pointer's wins.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Pointing {
     hovered: Option<Spot>,
     is_hovering: bool,
-    keyed: Option<Spot>,
+    keyed: Option<Keyed>,
     is_keying: bool,
     /// Escape hid the tooltip. It stays hidden until its point is another.
     is_dismissed: bool,
@@ -140,12 +163,14 @@ impl Pointing {
         }
     }
 
-    /// The chart got the keyboard. Its first bucket shows, but only the first time.
+    /// The chart got the keyboard. Its first bucket shows, but only the first time. A chart with
+    /// no bucket shows its first one when it gets some, and its tooltip has no place then.
     #[must_use]
     pub fn focused(self, spots: &[Point]) -> Self {
-        match (self.keyed, spots.first()) {
-            (None, Some(at)) => self.keyed_to(Spot { index: 0, at: *at }),
-            _ => self,
+        if self.keyed.is_none() {
+            self.keyed_to(0, spots)
+        } else {
+            self
         }
     }
 
@@ -157,9 +182,10 @@ impl Pointing {
         }
     }
 
-    fn keyed_to(self, spot: Spot) -> Self {
+    fn keyed_to(self, index: usize, spots: &[Point]) -> Self {
+        let at = spots.get(index).copied();
         Self {
-            keyed: Some(spot),
+            keyed: Some(Keyed { index, at }),
             is_keying: true,
             ..self
         }
@@ -168,47 +194,46 @@ impl Pointing {
     /// The arrows go one bucket on and stop at the ends. Enter hides the tooltip and shows it again.
     #[must_use]
     pub fn pressed(self, key: ChartKey, spots: &[Point]) -> Self {
+        if key == ChartKey::Enter {
+            let Some(keyed) = self.keyed else {
+                return self;
+            };
+            // The original asks for the bucket by its old number, also when there are fewer now.
+            // Then the tooltip shows the last bucket and has no place.
+            return Self {
+                is_keying: !self.is_keying,
+                ..self.keyed_to(keyed.index, spots)
+            };
+        }
         let Some(last) = spots.len().checked_sub(1) else {
             return self;
         };
-        let current = self.keyed.map(|spot| spot.index.min(last));
+        let current = self.keyed.map(|keyed| keyed.index.min(last));
         let next = match (key, current) {
-            (ChartKey::Enter, None) => return self,
-            (ChartKey::Enter, Some(index)) => {
-                let spot = Spot {
-                    index,
-                    at: spots[index],
-                };
-                return Self {
-                    keyed: Some(spot),
-                    is_keying: !self.is_keying,
-                    ..self
-                };
-            }
-            (ChartKey::Right, None) => Some(0),
             (ChartKey::Left, None) => Some(last),
-            (ChartKey::Right, Some(index)) => Some(index + 1).filter(|index| *index <= last),
             (ChartKey::Left, Some(index)) => index.checked_sub(1),
+            (_, None) => Some(0),
+            (_, Some(index)) => Some(index + 1).filter(|index| *index <= last),
         };
-        match next {
-            Some(index) => self.keyed_to(Spot {
-                index,
-                at: spots[index],
-            }),
-            None => self,
-        }
+        next.map_or(self, |index| self.keyed_to(index, spots))
     }
 
-    fn active(self) -> Option<Spot> {
+    fn active(self) -> Option<Keyed> {
         if self.is_hovering {
-            self.hovered
+            self.hovered.map(|Spot { index, at }| Keyed {
+                index,
+                at: Some(at),
+            })
         } else {
             self.keyed.filter(|_| self.is_keying)
         }
     }
 
     fn place(self) -> Option<Point> {
-        self.active().or(self.hovered).map(|spot| spot.at)
+        match self.active() {
+            Some(active) => active.at,
+            None => self.hovered.map(|spot| spot.at),
+        }
     }
 
     /// What shows in a chart of `count` buckets.
@@ -218,7 +243,7 @@ impl Pointing {
             // There may be fewer than when it was pointed at.
             index: self
                 .active()
-                .and_then(|spot| Some(spot.index.min(count.checked_sub(1)?))),
+                .and_then(|active| Some(active.index.min(count.checked_sub(1)?))),
             at: self.place(),
             is_dismissed: self.is_dismissed,
         }

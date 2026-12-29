@@ -78,9 +78,10 @@ export default {
     const rows = some(1 + next(12), (): [number, number] => { const first = 1 + next(rowCount); return [first, Math.min(first + next(next(4) === 0 ? 60 : 4), rowCount + 1)]; });
     return [rowCount, zones, content, height, ratio, rows.sort((one, other) => one[0] - other[0] || one[1] - other[1])] as const;
   }) },
-  'ruler-decorations': { call: decorations, inputs: some(60, () => {
+  // The cursor at both ends of a long text comes last.
+  'ruler-decorations': { call: decorations, inputs: [...some(60, () => {
     const { rowCount, zones, content, height, ratio } = view();
     const rows = some(next(12), (): [number, number] => { const first = 1 + next(rowCount); return [first, Math.min(first + next(3), rowCount)]; });
     return [rowCount, zones, content, height, ratio, rows.sort((one, other) => one[0] - other[0] || one[1] - other[1]), some(1 + next(3) * next(5), () => 1 + next(rowCount))] as const;
-  }) },
+  }), ...[[20_000], [1, 20_000]].map((cursors) => [20_000, [] as Zone[], 360_000, 400, 2, [] as [number, number][], cursors] as const)] },
 };

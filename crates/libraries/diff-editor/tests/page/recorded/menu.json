@@ -1,0 +1,638 @@
+{
+ "a browser that will not write the clipboard copies through a field": {
+  "copied": {
+   "signs": [
+    "54 180 16 18"
+   ],
+   "menu": null,
+   "focus": "the page",
+   "copied": "let item_10 = 10;\r\nlet größe = \"שלום\"; // Ünï\r\nlet item_12 = 12;\r\n"
+  }
+ },
+ "a low room puts the menu above": {
+  "low": {
+   "signs": [
+    "54 180 16 18"
+   ],
+   "menu": {
+    "box": "62 148 238 56",
+    "view": "context-view fixed left monaco-component monaco-menu-container top",
+    "menu": "",
+    "rows": [
+     "62 152 238 24 action-item focused 0 Copy deleted lines rgb(240, 240, 240) rgb(42, 45, 46)",
+     "62 176 238 24 action-item -1 Copy deleted line (11) rgb(240, 240, 240) rgba(0, 0, 0, 0)"
+    ]
+   },
+   "focus": "a.action-menu-item",
+   "copied": "nothing"
+  },
+  "narrow": {
+   "signs": [
+    "54 180 16 18"
+   ],
+   "menu": {
+    "box": "22 206 238 56",
+    "view": "bottom context-view fixed left monaco-component monaco-menu-container",
+    "menu": "",
+    "rows": [
+     "22 210 238 24 action-item focused 0 Copy deleted lines rgb(240, 240, 240) rgb(42, 45, 46)",
+     "22 234 238 24 action-item -1 Copy deleted line (11) rgb(240, 240, 240) rgba(0, 0, 0, 0)"
+    ]
+   },
+   "focus": "a.action-menu-item",
+   "copied": "nothing"
+  }
+ },
+ "a sign comes beside deleted lines": {
+  "at first": {
+   "signs": [],
+   "menu": null
+  },
+  "beside one line": {
+   "signs": [
+    "54 90 16 18"
+   ],
+   "menu": null
+  },
+  "beside line 0 of three": {
+   "signs": [
+    "54 180 16 18"
+   ],
+   "menu": null
+  },
+  "beside line 1 of three": {
+   "signs": [
+    "54 198 16 18"
+   ],
+   "menu": null
+  },
+  "beside line 2 of three": {
+   "signs": [
+    "54 216 16 18"
+   ],
+   "menu": null
+  },
+  "gone on other lines": {
+   "signs": [],
+   "menu": null
+  },
+  "it stays outside the viewer": {
+   "signs": [
+    "54 180 16 18"
+   ],
+   "menu": null
+  }
+ },
+ "the keys of a menu of one line": {
+  "1 ArrowDown": {
+   "signs": [
+    "54 90 16 18"
+   ],
+   "menu": {
+    "box": "62 116 212 32",
+    "view": "bottom context-view fixed left monaco-component monaco-menu-container",
+    "menu": "keyboard-navigation",
+    "rows": [
+     "62 120 212 24 action-item focused 0 Copy deleted line rgb(240, 240, 240) rgb(42, 45, 46)"
+    ]
+   },
+   "focus": "a.action-menu-item",
+   "copied": "nothing"
+  },
+  "2 ArrowUp": {
+   "signs": [
+    "54 90 16 18"
+   ],
+   "menu": {
+    "box": "62 116 212 32",
+    "view": "bottom context-view fixed left monaco-component monaco-menu-container",
+    "menu": "keyboard-navigation",
+    "rows": [
+     "62 120 212 24 action-item focused 0 Copy deleted line rgb(240, 240, 240) rgb(42, 45, 46)"
+    ]
+   },
+   "focus": "a.action-menu-item",
+   "copied": "nothing"
+  },
+  "3 End": {
+   "signs": [
+    "54 90 16 18"
+   ],
+   "menu": {
+    "box": "62 116 212 32",
+    "view": "bottom context-view fixed left monaco-component monaco-menu-container",
+    "menu": "keyboard-navigation",
+    "rows": [
+     "62 120 212 24 action-item focused 0 Copy deleted line rgb(240, 240, 240) rgb(42, 45, 46)"
+    ]
+   },
+   "focus": "a.action-menu-item",
+   "copied": "nothing"
+  },
+  "4 Home": {
+   "signs": [
+    "54 90 16 18"
+   ],
+   "menu": {
+    "box": "62 116 212 32",
+    "view": "bottom context-view fixed left monaco-component monaco-menu-container",
+    "menu": "keyboard-navigation",
+    "rows": [
+     "62 120 212 24 action-item focused 0 Copy deleted line rgb(240, 240, 240) rgb(42, 45, 46)"
+    ]
+   },
+   "focus": "a.action-menu-item",
+   "copied": "nothing"
+  },
+  "5 PageDown": {
+   "signs": [
+    "54 90 16 18"
+   ],
+   "menu": {
+    "box": "62 116 212 32",
+    "view": "bottom context-view fixed left monaco-component monaco-menu-container",
+    "menu": "keyboard-navigation",
+    "rows": [
+     "62 120 212 24 action-item focused 0 Copy deleted line rgb(240, 240, 240) rgb(42, 45, 46)"
+    ]
+   },
+   "focus": "a.action-menu-item",
+   "copied": "nothing"
+  },
+  "Enter": {
+   "signs": [
+    "54 90 16 18"
+   ],
+   "menu": null,
+   "focus": "the page",
+   "copied": "let item_5 = 5;\r\n"
+  }
+ },
+ "the keys of the menu": {
+  "1 ArrowDown": {
+   "signs": [
+    "54 216 16 18"
+   ],
+   "menu": {
+    "box": "62 242 238 56",
+    "view": "bottom context-view fixed left monaco-component monaco-menu-container",
+    "menu": "keyboard-navigation",
+    "rows": [
+     "62 246 238 24 action-item -1 Copy deleted lines rgb(240, 240, 240) rgba(0, 0, 0, 0)",
+     "62 270 238 24 action-item focused 0 Copy deleted line (13) rgb(240, 240, 240) rgb(42, 45, 46)"
+    ]
+   },
+   "focus": "a.action-menu-item",
+   "copied": "nothing"
+  },
+  "2 ArrowDown": {
+   "signs": [
+    "54 216 16 18"
+   ],
+   "menu": {
+    "box": "62 242 238 56",
+    "view": "bottom context-view fixed left monaco-component monaco-menu-container",
+    "menu": "keyboard-navigation",
+    "rows": [
+     "62 246 238 24 action-item focused 0 Copy deleted lines rgb(240, 240, 240) rgb(42, 45, 46)",
+     "62 270 238 24 action-item -1 Copy deleted line (13) rgb(240, 240, 240) rgba(0, 0, 0, 0)"
+    ]
+   },
+   "focus": "a.action-menu-item",
+   "copied": "nothing"
+  },
+  "3 ArrowUp": {
+   "signs": [
+    "54 216 16 18"
+   ],
+   "menu": {
+    "box": "62 242 238 56",
+    "view": "bottom context-view fixed left monaco-component monaco-menu-container",
+    "menu": "keyboard-navigation",
+    "rows": [
+     "62 246 238 24 action-item -1 Copy deleted lines rgb(240, 240, 240) rgba(0, 0, 0, 0)",
+     "62 270 238 24 action-item focused 0 Copy deleted line (13) rgb(240, 240, 240) rgb(42, 45, 46)"
+    ]
+   },
+   "focus": "a.action-menu-item",
+   "copied": "nothing"
+  },
+  "4 ArrowUp": {
+   "signs": [
+    "54 216 16 18"
+   ],
+   "menu": {
+    "box": "62 242 238 56",
+    "view": "bottom context-view fixed left monaco-component monaco-menu-container",
+    "menu": "keyboard-navigation",
+    "rows": [
+     "62 246 238 24 action-item focused 0 Copy deleted lines rgb(240, 240, 240) rgb(42, 45, 46)",
+     "62 270 238 24 action-item -1 Copy deleted line (13) rgb(240, 240, 240) rgba(0, 0, 0, 0)"
+    ]
+   },
+   "focus": "a.action-menu-item",
+   "copied": "nothing"
+  },
+  "5 End": {
+   "signs": [
+    "54 216 16 18"
+   ],
+   "menu": {
+    "box": "62 242 238 56",
+    "view": "bottom context-view fixed left monaco-component monaco-menu-container",
+    "menu": "keyboard-navigation",
+    "rows": [
+     "62 246 238 24 action-item -1 Copy deleted lines rgb(240, 240, 240) rgba(0, 0, 0, 0)",
+     "62 270 238 24 action-item focused 0 Copy deleted line (13) rgb(240, 240, 240) rgb(42, 45, 46)"
+    ]
+   },
+   "focus": "a.action-menu-item",
+   "copied": "nothing"
+  },
+  "6 Home": {
+   "signs": [
+    "54 216 16 18"
+   ],
+   "menu": {
+    "box": "62 242 238 56",
+    "view": "bottom context-view fixed left monaco-component monaco-menu-container",
+    "menu": "keyboard-navigation",
+    "rows": [
+     "62 246 238 24 action-item focused 0 Copy deleted lines rgb(240, 240, 240) rgb(42, 45, 46)",
+     "62 270 238 24 action-item -1 Copy deleted line (13) rgb(240, 240, 240) rgba(0, 0, 0, 0)"
+    ]
+   },
+   "focus": "a.action-menu-item",
+   "copied": "nothing"
+  },
+  "7 PageDown": {
+   "signs": [
+    "54 216 16 18"
+   ],
+   "menu": {
+    "box": "62 242 238 56",
+    "view": "bottom context-view fixed left monaco-component monaco-menu-container",
+    "menu": "keyboard-navigation",
+    "rows": [
+     "62 246 238 24 action-item focused 0 Copy deleted lines rgb(240, 240, 240) rgb(42, 45, 46)",
+     "62 270 238 24 action-item -1 Copy deleted line (13) rgb(240, 240, 240) rgba(0, 0, 0, 0)"
+    ]
+   },
+   "focus": "a.action-menu-item",
+   "copied": "nothing"
+  },
+  "8 PageUp": {
+   "signs": [
+    "54 216 16 18"
+   ],
+   "menu": {
+    "box": "62 242 238 56",
+    "view": "bottom context-view fixed left monaco-component monaco-menu-container",
+    "menu": "keyboard-navigation",
+    "rows": [
+     "62 246 238 24 action-item focused 0 Copy deleted lines rgb(240, 240, 240) rgb(42, 45, 46)",
+     "62 270 238 24 action-item -1 Copy deleted line (13) rgb(240, 240, 240) rgba(0, 0, 0, 0)"
+    ]
+   },
+   "focus": "a.action-menu-item",
+   "copied": "nothing"
+  },
+  "9 Tab": {
+   "signs": [
+    "54 216 16 18"
+   ],
+   "menu": {
+    "box": "62 242 238 56",
+    "view": "bottom context-view fixed left monaco-component monaco-menu-container",
+    "menu": "keyboard-navigation",
+    "rows": [
+     "62 246 238 24 action-item focused 0 Copy deleted lines rgb(240, 240, 240) rgb(42, 45, 46)",
+     "62 270 238 24 action-item -1 Copy deleted line (13) rgb(240, 240, 240) rgba(0, 0, 0, 0)"
+    ]
+   },
+   "focus": "a.action-menu-item",
+   "copied": "nothing"
+  },
+  "10 Shift+Tab": {
+   "signs": [
+    "54 216 16 18"
+   ],
+   "menu": {
+    "box": "62 242 238 56",
+    "view": "bottom context-view fixed left monaco-component monaco-menu-container",
+    "menu": "keyboard-navigation",
+    "rows": [
+     "62 246 238 24 action-item focused 0 Copy deleted lines rgb(240, 240, 240) rgb(42, 45, 46)",
+     "62 270 238 24 action-item -1 Copy deleted line (13) rgb(240, 240, 240) rgba(0, 0, 0, 0)"
+    ]
+   },
+   "focus": "li.action-item",
+   "copied": "nothing"
+  },
+  "11 ArrowRight": {
+   "signs": [
+    "54 216 16 18"
+   ],
+   "menu": {
+    "box": "62 242 238 56",
+    "view": "bottom context-view fixed left monaco-component monaco-menu-container",
+    "menu": "keyboard-navigation",
+    "rows": [
+     "62 246 238 24 action-item focused 0 Copy deleted lines rgb(240, 240, 240) rgb(42, 45, 46)",
+     "62 270 238 24 action-item -1 Copy deleted line (13) rgb(240, 240, 240) rgba(0, 0, 0, 0)"
+    ]
+   },
+   "focus": "li.action-item",
+   "copied": "nothing"
+  },
+  "12 a": {
+   "signs": [
+    "54 216 16 18"
+   ],
+   "menu": {
+    "box": "62 242 238 56",
+    "view": "bottom context-view fixed left monaco-component monaco-menu-container",
+    "menu": "keyboard-navigation",
+    "rows": [
+     "62 246 238 24 action-item focused 0 Copy deleted lines rgb(240, 240, 240) rgb(42, 45, 46)",
+     "62 270 238 24 action-item -1 Copy deleted line (13) rgb(240, 240, 240) rgba(0, 0, 0, 0)"
+    ]
+   },
+   "focus": "li.action-item",
+   "copied": "nothing"
+  },
+  "the second line by Enter": {
+   "signs": [
+    "54 216 16 18"
+   ],
+   "menu": null,
+   "focus": "the page",
+   "copied": "let item_12 = 12;"
+  },
+  "Space": {
+   "signs": [
+    "54 180 16 18"
+   ],
+   "menu": {
+    "box": "62 206 238 56",
+    "view": "bottom context-view fixed left monaco-component monaco-menu-container",
+    "menu": "keyboard-navigation",
+    "rows": [
+     "62 210 238 24 action-item focused 0 Copy deleted lines rgb(240, 240, 240) rgb(42, 45, 46)",
+     "62 234 238 24 action-item -1 Copy deleted line (11) rgb(240, 240, 240) rgba(0, 0, 0, 0)"
+    ]
+   },
+   "focus": "a.action-menu-item",
+   "copied": "let item_12 = 12;"
+  }
+ },
+ "the menu of one line, of three and of a changed one": {
+  "one line": {
+   "signs": [
+    "54 90 16 18"
+   ],
+   "menu": {
+    "box": "62 116 212 32",
+    "view": "bottom context-view fixed left monaco-component monaco-menu-container",
+    "menu": "",
+    "rows": [
+     "62 120 212 24 action-item focused 0 Copy deleted line rgb(240, 240, 240) rgb(42, 45, 46)"
+    ]
+   },
+   "focus": "a.action-menu-item",
+   "copied": "nothing"
+  },
+  "closed by Escape": {
+   "signs": [
+    "54 90 16 18"
+   ],
+   "menu": null,
+   "focus": "the page",
+   "copied": "nothing"
+  },
+  "three lines": {
+   "signs": [
+    "54 198 16 18"
+   ],
+   "menu": {
+    "box": "62 224 238 56",
+    "view": "bottom context-view fixed left monaco-component monaco-menu-container",
+    "menu": "",
+    "rows": [
+     "62 228 238 24 action-item focused 0 Copy deleted lines rgb(240, 240, 240) rgb(42, 45, 46)",
+     "62 252 238 24 action-item -1 Copy deleted line (12) rgb(240, 240, 240) rgba(0, 0, 0, 0)"
+    ]
+   },
+   "focus": "a.action-menu-item",
+   "copied": "nothing"
+  },
+  "an empty line": {
+   "signs": [
+    "54 378 16 18"
+   ],
+   "menu": {
+    "box": "62 404 212 32",
+    "view": "bottom context-view fixed left monaco-component monaco-menu-container",
+    "menu": "",
+    "rows": [
+     "62 408 212 24 action-item focused 0 Copy deleted line rgb(240, 240, 240) rgb(42, 45, 46)"
+    ]
+   },
+   "focus": "a.action-menu-item",
+   "copied": "nothing"
+  },
+  "the empty line copied": {
+   "signs": [
+    "54 378 16 18"
+   ],
+   "menu": null,
+   "focus": "the page",
+   "copied": "\r\n"
+  },
+  "a changed line": {
+   "signs": [
+    "54 540 16 18"
+   ],
+   "menu": {
+    "box": "62 566 219 32",
+    "view": "bottom context-view fixed left monaco-component monaco-menu-container",
+    "menu": "",
+    "rows": [
+     "62 570 219 24 action-item focused 0 Copy changed line rgb(240, 240, 240) rgb(42, 45, 46)"
+    ]
+   },
+   "focus": "a.action-menu-item",
+   "copied": "\r\n"
+  },
+  "copied": {
+   "signs": [
+    "54 540 16 18"
+   ],
+   "menu": null,
+   "focus": "the page",
+   "copied": "let item_30 = 30;\r\n"
+  }
+ },
+ "the mouse in the menu": {
+  "over the second": {
+   "signs": [],
+   "menu": {
+    "box": "62 224 238 56",
+    "view": "bottom context-view fixed left monaco-component monaco-menu-container",
+    "menu": "mouse-navigation",
+    "rows": [
+     "62 228 238 24 action-item -1 Copy deleted lines rgb(240, 240, 240) rgba(0, 0, 0, 0)",
+     "62 252 238 24 action-item focused 0 Copy deleted line (12) rgb(240, 240, 240) rgb(42, 45, 46)"
+    ]
+   },
+   "focus": "a.action-menu-item",
+   "copied": "nothing"
+  },
+  "over the first": {
+   "signs": [],
+   "menu": {
+    "box": "62 224 238 56",
+    "view": "bottom context-view fixed left monaco-component monaco-menu-container",
+    "menu": "mouse-navigation",
+    "rows": [
+     "62 228 238 24 action-item focused 0 Copy deleted lines rgb(240, 240, 240) rgb(42, 45, 46)",
+     "62 252 238 24 action-item -1 Copy deleted line (12) rgb(240, 240, 240) rgba(0, 0, 0, 0)"
+    ]
+   },
+   "focus": "a.action-menu-item",
+   "copied": "nothing"
+  },
+  "held": {
+   "signs": [],
+   "menu": {
+    "box": "62 224 238 56",
+    "view": "bottom context-view fixed left monaco-component monaco-menu-container",
+    "menu": "mouse-navigation",
+    "rows": [
+     "62 228 238 24 action-item active focused 0 Copy deleted lines rgb(240, 240, 240) rgb(42, 45, 46)",
+     "62 252 238 24 action-item -1 Copy deleted line (12) rgb(240, 240, 240) rgba(0, 0, 0, 0)"
+    ]
+   },
+   "focus": "a.action-menu-item",
+   "copied": "nothing"
+  },
+  "left while held": {
+   "signs": [],
+   "menu": {
+    "box": "62 224 238 56",
+    "view": "bottom context-view fixed left monaco-component monaco-menu-container",
+    "menu": "mouse-navigation",
+    "rows": [
+     "62 228 238 24 action-item -1 Copy deleted lines rgb(240, 240, 240) rgba(0, 0, 0, 0)",
+     "62 252 238 24 action-item -1 Copy deleted line (12) rgb(240, 240, 240) rgba(0, 0, 0, 0)"
+    ]
+   },
+   "focus": "ul.actions-container",
+   "copied": "nothing"
+  },
+  "let go outside": {
+   "signs": [],
+   "menu": {
+    "box": "62 224 238 56",
+    "view": "bottom context-view fixed left monaco-component monaco-menu-container",
+    "menu": "mouse-navigation",
+    "rows": [
+     "62 228 238 24 action-item -1 Copy deleted lines rgb(240, 240, 240) rgba(0, 0, 0, 0)",
+     "62 252 238 24 action-item -1 Copy deleted line (12) rgb(240, 240, 240) rgba(0, 0, 0, 0)"
+    ]
+   },
+   "focus": "ul.actions-container",
+   "copied": "nothing"
+  },
+  "a row is chosen": {
+   "signs": [],
+   "menu": null,
+   "focus": "the page",
+   "copied": "let größe = \"שלום\"; // Ünï"
+  },
+  "chosen with the right button": {
+   "signs": [],
+   "menu": null,
+   "focus": "the page",
+   "copied": "let item_10 = 10;\r\nlet größe = \"שלום\"; // Ünï\r\nlet item_12 = 12;\r\n"
+  },
+  "a double click": {
+   "signs": [],
+   "menu": null,
+   "focus": "the page",
+   "copied": "let item_10 = 10;"
+  }
+ },
+ "what closes the menu": {
+  "a press on the text": {
+   "signs": [],
+   "menu": null,
+   "focus": "modified div.native-edit-context",
+   "copied": "nothing"
+  },
+  "a press outside the viewer": {
+   "signs": [
+    "54 90 16 18"
+   ],
+   "menu": null,
+   "focus": "the page",
+   "copied": "nothing"
+  },
+  "the right button elsewhere": {
+   "signs": [],
+   "menu": null,
+   "focus": "modified div.native-edit-context",
+   "copied": "nothing"
+  },
+  "the window loses the focus": {
+   "signs": [],
+   "menu": null,
+   "focus": "modified div.native-edit-context",
+   "copied": "nothing"
+  },
+  "something else gets the focus": {
+   "signs": [
+    "54 90 16 18"
+   ],
+   "menu": null,
+   "focus": "original div.native-edit-context",
+   "copied": "nothing"
+  },
+  "another menu takes its place": {
+   "signs": [
+    "54 180 16 18"
+   ],
+   "menu": {
+    "box": "62 206 238 56",
+    "view": "bottom context-view fixed left monaco-component monaco-menu-container",
+    "menu": "",
+    "rows": [
+     "62 210 238 24 action-item focused 0 Copy deleted lines rgb(240, 240, 240) rgb(42, 45, 46)",
+     "62 234 238 24 action-item -1 Copy deleted line (11) rgb(240, 240, 240) rgba(0, 0, 0, 0)"
+    ]
+   },
+   "focus": "a.action-menu-item",
+   "copied": "nothing"
+  },
+  "a press on the menu beside its lines": {
+   "signs": [
+    "54 198 16 18"
+   ],
+   "menu": null,
+   "focus": "the page",
+   "copied": "nothing"
+  },
+  "a press on its edge": {
+   "signs": [],
+   "menu": null,
+   "focus": "the page",
+   "copied": "nothing"
+  }
+ },
+ "what the browser selects in deleted lines is copied as it is in the text": {
+  "three rows": "tem_10 = 10;\r\nlet größe = \"שלום\"; // Ünï\r\nlet item_12 = 12;",
+  "a cut copies nothing": "nothing",
+  "nothing selected": "nothing",
+  "selected": ""
+ }
+}

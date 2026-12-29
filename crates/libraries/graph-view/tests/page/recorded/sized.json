@@ -1,0 +1,19 @@
+{
+ "each new size is told, until nobody asks any more": {
+  "the sizes": {
+   "all": [
+    300.5,
+    120.25,
+    80.25,
+    120.25,
+    80.25,
+    0,
+    0,
+    0,
+    80.25,
+    0
+   ],
+   "isTold": false
+  }
+ }
+}

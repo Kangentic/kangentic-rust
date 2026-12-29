@@ -11,6 +11,7 @@ use std::rc::Weak;
 use wasm_bindgen::JsCast;
 use web_sys::{Element, HtmlElement, KeyboardEvent, MouseEvent};
 
+use super::aria::{Urgency, tell};
 use super::diff::{FONT_SIZE, Side, State, act, at};
 use super::listen::{Listener, Order};
 use super::marks::marks;
@@ -264,10 +265,8 @@ impl State {
     }
 
     fn react(&mut self, side: Side) -> Result<(), Error> {
-        let Some(anchor) = self.hovering[at(side)].moved else {
-            return Ok(());
-        };
-        let Some(anchor) = anchor else {
+        // What waits for this is forgotten together with where the pointer was.
+        let Some(anchor) = self.hovering[at(side)].moved.flatten() else {
             return self.stop_hovering(side);
         };
         let is_sign = |anchor: &Anchor| matches!(anchor, Anchor::Sign(_));
@@ -471,7 +470,7 @@ impl State {
         let (left, pressed) = (Weak::clone(&self.itself), Weak::clone(&self.itself));
         let element = &outer.element;
         let mut listeners = vec![
-            Listener::new(
+            Listener::on(
                 element,
                 "mouseleave",
                 Order::Usual,
@@ -485,8 +484,8 @@ impl State {
                         state.stop_hovering(side)
                     });
                 },
-            )?,
-            Listener::new(
+            ),
+            Listener::on(
                 element,
                 "keydown",
                 Order::Usual,
@@ -500,7 +499,7 @@ impl State {
                         act(&pressed, move |state| state.press_in_card(side, button));
                     }
                 },
-            )?,
+            ),
         ];
         // The middle button follows a link too.
         for name in ["click", "auxclick"] {
@@ -515,7 +514,7 @@ impl State {
                     act(&clicked, move |state| state.press_in_card(side, button));
                 }
             };
-            listeners.push(Listener::new(element, name, Order::Usual, clicks)?);
+            listeners.push(Listener::on(element, name, Order::Usual, clicks));
         }
         Ok(Card {
             outer,
@@ -538,21 +537,18 @@ impl State {
             Button::Copy(index) => index,
         };
         let card = self.hovering[at(side)].card.as_ref();
-        let Some((card, message)) = card.and_then(|card| Some((card, card.told.get(index)?)))
-        else {
-            return Ok(());
-        };
-        let text = message.copied.clone().or_else(|| {
-            let row = card.content.children().item(u32::try_from(index).ok()?)?;
-            Some(on_one_line(
-                &row.dyn_into::<HtmlElement>().ok()?.inner_text(),
-            ))
+        let text = card.and_then(|card| {
+            card.told.get(index)?.copied.clone().or_else(|| {
+                let row = card.content.children().item(u32::try_from(index).ok()?)?;
+                let row = row.dyn_into::<HtmlElement>().ok()?;
+                Some(on_one_line(&row.inner_text()))
+            })
         });
-        if let Some(text) = text.filter(|text| !text.is_empty()) {
-            // The browser tells of a clipboard it may not use, and the original does not either.
-            let _ = window()?.navigator().clipboard().write_text(&text);
-        }
-        Ok(())
+        // The button is in a row of the box, and each row says something.
+        let text = text.ok_or(Error::Missing("row of a box"))?;
+        // The browser tells of a clipboard it may not use, and the original does not either.
+        let _ = window()?.navigator().clipboard().write_text(&text);
+        tell(Urgency::Status, "Copied to clipboard")
     }
 }
 

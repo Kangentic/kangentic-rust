@@ -226,6 +226,17 @@ pub enum Filling {
     DeletedLines(usize),
 }
 
+impl Filling {
+    /// The change whose deleted lines are drawn there.
+    #[must_use]
+    pub const fn deleted_lines(self) -> Option<usize> {
+        match self {
+            Self::DeletedLines(change) => Some(change),
+            Self::Nothing | Self::Deleted => None,
+        }
+    }
+}
+
 /// Room after a line of the text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LineZone {

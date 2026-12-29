@@ -76,10 +76,14 @@ const MODULES = `@use "red" as tan with ($a: red, $b: #abc, $c: (blue: tan, key:
 @use 'red'; @forward "x" with ($a: rgb(1, 2, 3) !default);`;
 /** More colors than are shown, some of them with others on their line. */
 const MANY = Array.from({ length: 300 }, (_, index) => `a { color: #${String(index + 100)}; background: ${index % 2 ? 'red' : '#abc'} } /* \u65e5 */`).join('\n');
+/** Hues between those of the other texts, grays, and calls of Less that lack their brackets. */
+const HUES = [0, 30, 90, 150, 200, 210, 230, 270, 330].flatMap((hue) => [[60, 40], [60, 70], [0, 40], [0, 70]].map(([saturation, lightness]) => `a { color: hsl(${hue}, ${saturation}%, ${lightness}%) }`)).join('\n');
+const CALLS = '.a { .b; #c; .d(red); #e(tan); word red; .f }\n.g;';
 const languages = ['css', 'scss', 'less', 'html', 'typescript', 'markdown'];
 const inputs = [
   [PLAIN, 'typescript'], [STYLES, 'css'], [SCSS, 'scss'], [LESS, 'less'], ['', 'css'],
   [RULES, 'css'], [RULES, 'scss'], [RULES, 'less'], [MODULES, 'scss'], [MANY, 'css'], [MANY.replaceAll('red', '#f00'), 'typescript'], [MANY.replaceAll('\n', ' ').replaceAll('red', '#f00'), 'typescript'], ['\u8272rgb(1, 2, 3) \u8272#fff \u8272 #fff', 'typescript'],
+  [HUES, 'css'], [HUES, 'typescript'], [CALLS, 'less'],
   ...UNFINISHED.map((text) => [text, 'css']), ['@use "a" with', 'scss'], ['@use "a" with (', 'scss'],
   ...languages.flatMap((id) => samplesFor(id, null).slice(0, 1).map((lines) => [lines.join('\n'), id])),
 ] as [string, string][];

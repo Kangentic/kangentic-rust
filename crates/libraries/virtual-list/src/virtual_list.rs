@@ -280,24 +280,7 @@ impl<Rows: Deref<Target: ListRows> + PartialEq> VirtualList<Rows> {
 
     fn index_at(&mut self, offset: f64) -> Option<usize> {
         self.lay_out();
-        // The original's search, which decides between rows of no height as it does.
-        let starts = self.layout.starts();
-        let (mut low, mut high) = (0, starts.len().checked_sub(1)?);
-        while low <= high {
-            let middle = usize::midpoint(low, high);
-            let start = starts[middle];
-            if start < offset {
-                low = middle + 1;
-            } else if start > offset {
-                match middle.checked_sub(1) {
-                    Some(before) => high = before,
-                    None => break,
-                }
-            } else {
-                return Some(middle);
-            }
-        }
-        Some(low.saturating_sub(1))
+        self.layout.row_at(offset)
     }
 
     /// The row at a scroll offset.
@@ -972,4 +955,121 @@ struct ReaderPlace {
     start: f64,
     /// Whether rows came or went at an end, or only in the middle.
     has_other_ends: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use std::rc::Rc;
+
+    use serde::Deserialize;
+
+    use super::*;
+
+    /// A scroll is told from another without a look at the rows.
+    #[derive(Default, PartialEq)]
+    struct NoRows;
+
+    impl ListRows for NoRows {
+        fn count(&self) -> usize {
+            0
+        }
+        fn key(&self, _index: usize) -> &str {
+            ""
+        }
+        fn estimated_height(&self, _index: usize) -> f64 {
+            0.0
+        }
+    }
+
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct ToldWrite {
+        target: f64,
+        smooth: bool,
+        low_maxes: Vec<f64>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct ToldWay {
+        phase: String,
+        last_target: f64,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Told {
+        offset: f64,
+        is_scrolling: bool,
+        max: f64,
+        hold: f64,
+        before: f64,
+        write: Option<ToldWrite>,
+        clamped_max: Option<f64>,
+        own_write_at: Option<f64>,
+        way: Option<ToldWay>,
+    }
+
+    /// An element that scrolls as far as this.
+    struct ScrollsTo(f64);
+
+    impl ScrollPage for ScrollsTo {
+        fn max_offset(&self) -> f64 {
+            self.0
+        }
+        fn offset(&self) -> f64 {
+            0.0
+        }
+        fn scroll_to(&self, _offset: f64, _is_smooth: bool) {}
+    }
+
+    fn list_that_was_told(told: &Told) -> VirtualList<Rc<NoRows>> {
+        VirtualList {
+            offset: told.before,
+            hold: told.hold,
+            pending_write: told.write.as_ref().map(|write| Write {
+                target: write.target,
+                is_smooth: write.smooth,
+                low_maxes: write.low_maxes.clone(),
+            }),
+            clamped: told.clamped_max.map(|max_at_write| Clamped {
+                target: max_at_write + 100.0,
+                max_at_write,
+            }),
+            own_write_at: told.own_write_at,
+            way: told.way.as_ref().map(|way| Way {
+                index: 1,
+                started_at: 0.0,
+                last_target: way.last_target,
+                stable_frames: 0,
+                phase: match way.phase.as_str() {
+                    "smooth" => Phase::Smooth,
+                    "smoothLanded" => Phase::SmoothLanded,
+                    "smoothFinishing" => Phase::SmoothFinishing,
+                    _ => Phase::Instant,
+                },
+            }),
+            ..VirtualList::default()
+        }
+    }
+
+    /// Who scrolled, and whether that ends the way to the end.
+    #[test]
+    fn tells_a_scroll_of_the_user_from_its_own_as_the_library_does() {
+        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "what-scrolled") {
+            let told: Told = case.argument(0);
+            let (list, page) = (list_that_was_told(&told), ScrollsTo(told.max));
+            let kind = list.what_scrolled(told.offset, told.is_scrolling, &page);
+            let name = match kind {
+                Scrolled::Nothing => "spurious",
+                Scrolled::OwnWrite => "readBack",
+                Scrolled::OwnWriteClamped => "clampedReadBack",
+                Scrolled::ClampedAgain => "clampedEcho",
+                Scrolled::RestAfterOwn => "restEcho",
+                Scrolled::External => "external",
+            };
+            let ends_way = kind != Scrolled::Nothing && list.ends_way(kind, told.offset, &page);
+            case.assert_returns(&(name, ends_way));
+        }
+    }
 }

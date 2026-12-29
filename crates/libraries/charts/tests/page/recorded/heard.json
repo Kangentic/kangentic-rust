@@ -1,0 +1,1712 @@
+{
+ "a chart follows the size of its place": {
+  "before": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(254.174px, 70px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"13:00\"",
+   "     div",
+   "      \"$5.30\"",
+   "     path | class=recharts-curve recharts-tooltip-cursor | d=M244.174,6L244.174,150 | fill=#ccc | height=144 | pointer-events=none | stroke-width=1 | stroke=gray | width=340",
+   "     g | class=recharts-layer recharts-active-dot",
+   "      circle | class=recharts-dot | cx=244.17391304347825 | cy=86.38799999999998 | fill=teal | r=3 | stroke-width=2 | stroke=white"
+  ],
+  "300 by 120": [
+   "div | class=recharts-responsive-container | height:100% | min-width:0px | width:100%",
+   " div | height:0px | overflow-x:visible | overflow-y:visible | width:0px",
+   "  div | class=recharts-wrapper | height=120 | width=300 | cursor:default | height:120px | position:relative | width:300px",
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-left recharts-tooltip-wrapper-top | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(182.143px, 8px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"13:00\"",
+   "     div",
+   "      \"$5.30\"",
+   "   svg | class=recharts-surface | height=120 | role=application | tabindex=0 | viewBox=0 0 300 120 | width=300 | display:block | height:100% | width:100%",
+   "    title",
+   "    desc",
+   "    g | class=recharts-zIndex-layer_-100 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "     g | class=recharts-cartesian-grid",
+   "      g | class=recharts-cartesian-grid-horizontal",
+   "       line | fill=none | height=84 | stroke-width=1 | stroke=silver | width=240 | x1=52 | x2=292 | x=52 | y1=90 | y2=90 | y=6",
+   "       line | fill=none | height=84 | stroke-width=1 | stroke=silver | width=240 | x1=52 | x2=292 | x=52 | y1=69 | y2=69 | y=6",
+   "       line | fill=none | height=84 | stroke-width=1 | stroke=silver | width=240 | x1=52 | x2=292 | x=52 | y1=48 | y2=48 | y=6",
+   "       line | fill=none | height=84 | stroke-width=1 | stroke=silver | width=240 | x1=52 | x2=292 | x=52 | y1=27 | y2=27 | y=6",
+   "       line | fill=none | height=84 | stroke-width=1 | stroke=silver | width=240 | x1=52 | x2=292 | x=52 | y1=6 | y2=6 | y=6",
+   "    g | class=recharts-zIndex-layer_-50 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "    defs",
+   "     clipPath | id=recharts-clip",
+   "      rect | height=84 | width=240 | x=52 | y=6",
+   "    g | class=recharts-zIndex-layer_100 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "     g | class=recharts-layer recharts-area",
+   "      g | class=recharts-layer",
+   "       g | class=recharts-layer recharts-shape",
+   "        path | class=recharts-curve recharts-area-area | d=M52,42.54C55.478,47.813,58.957,53.087,62.435,58.36C65.913,63.633,69.391,68.907,72.87,74.18C76.348,79.453,79.826,90,83.304,90C86.783,90,90.261,40.72,93.739,40.72C97.217,40.72,100.696,51.267,104.174,56.54C107.652,61.813,111.13,67.087,114.609,72.36C118.087,77.633,121.565,88.18,125.043,88.18C128.522,88.18,132,38.893,135.478,38.893C138.957,38.893,142.435,49.44,145.913,54.713C149.391,59.986,152.87,65.26,156.348,70.533C159.826,75.806,163.304,86.353,166.783,86.353C170.261,86.353,173.739,37.073,177.217,37.073C180.696,37.073,184.174,47.62,187.652,52.893C191.13,58.166,194.609,63.44,198.087,68.713C201.565,73.986,205.043,84.533,208.522,84.533C212,84.533,215.478,35.253,218.957,35.253C222.435,35.253,225.913,45.801,229.391,51.073C232.87,56.345,236.348,61.614,239.826,66.886C243.304,72.158,246.783,82.706,250.261,82.706C253.739,82.706,257.217,33.426,260.696,33.426C264.174,33.426,267.652,43.973,271.13,49.246C274.609,54.519,278.087,59.793,281.565,65.066C285.043,70.339,288.522,75.613,292,80.886L292,90C288.522,90,285.043,90,281.565,90C278.087,90,274.609,90,271.13,90C267.652,90,264.174,90,260.696,90C257.217,90,253.739,90,250.261,90C246.783,90,243.304,90,239.826,90C236.348,90,232.87,90,229.391,90C225.913,90,222.435,90,218.957,90C215.478,90,212,90,208.522,90C205.043,90,201.565,90,198.087,90C194.609,90,191.13,90,187.652,90C184.174,90,180.696,90,177.217,90C173.739,90,170.261,90,166.783,90C163.304,90,159.826,90,156.348,90C152.87,90,149.391,90,145.913,90C142.435,90,138.957,90,135.478,90C132,90,128.522,90,125.043,90C121.565,90,118.087,90,114.609,90C111.13,90,107.652,90,104.174,90C100.696,90,97.217,90,93.739,90C90.261,90,86.783,90,83.304,90C79.826,90,76.348,90,72.87,90C69.391,90,65.913,90,62.435,90C58.957,90,55.478,90,52,90Z | fill-opacity=0.14 | fill=teal | height=84 | id=recharts-area- | stroke-width=2 | stroke=none | width=240",
+   "        path | class=recharts-curve recharts-area-curve | d=M52,42.54C55.478,47.813,58.957,53.087,62.435,58.36C65.913,63.633,69.391,68.907,72.87,74.18C76.348,79.453,79.826,90,83.304,90C86.783,90,90.261,40.72,93.739,40.72C97.217,40.72,100.696,51.267,104.174,56.54C107.652,61.813,111.13,67.087,114.609,72.36C118.087,77.633,121.565,88.18,125.043,88.18C128.522,88.18,132,38.893,135.478,38.893C138.957,38.893,142.435,49.44,145.913,54.713C149.391,59.986,152.87,65.26,156.348,70.533C159.826,75.806,163.304,86.353,166.783,86.353C170.261,86.353,173.739,37.073,177.217,37.073C180.696,37.073,184.174,47.62,187.652,52.893C191.13,58.166,194.609,63.44,198.087,68.713C201.565,73.986,205.043,84.533,208.522,84.533C212,84.533,215.478,35.253,218.957,35.253C222.435,35.253,225.913,45.801,229.391,51.073C232.87,56.345,236.348,61.614,239.826,66.886C243.304,72.158,246.783,82.706,250.261,82.706C253.739,82.706,257.217,33.426,260.696,33.426C264.174,33.426,267.652,43.973,271.13,49.246C274.609,54.519,278.087,59.793,281.565,65.066C285.043,70.339,288.522,75.613,292,80.886 | fill-opacity=0.14 | fill=none | height=84 | stroke-width=2 | stroke=teal | width=240",
+   "    g | class=recharts-zIndex-layer_200 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "    g | class=recharts-zIndex-layer_300 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "    g | class=recharts-zIndex-layer_400 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "    g | class=recharts-zIndex-layer_500 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "     g | class=recharts-layer recharts-cartesian-axis recharts-xAxis xAxis",
+   "      line | angle=0 | class=recharts-cartesian-axis-line | fill=none | height=30 | orientation=bottom | stroke=silver | width=240 | x1=52 | x2=292 | x=52 | y1=90 | y2=90 | y=90",
+   "      g | class=recharts-cartesian-axis-ticks recharts-xAxis-ticks",
+   "       g | class=recharts-cartesian-axis-tick-lines recharts-xAxis-tick-lines",
+   "        g | class=recharts-layer recharts-cartesian-axis-tick",
+   "        g | class=recharts-layer recharts-cartesian-axis-tick",
+   "        g | class=recharts-layer recharts-cartesian-axis-tick",
+   "     g | class=recharts-layer recharts-cartesian-axis recharts-yAxis yAxis",
+   "      g | class=recharts-cartesian-axis-ticks recharts-yAxis-ticks",
+   "       g | class=recharts-cartesian-axis-tick-lines recharts-yAxis-tick-lines",
+   "        g | class=recharts-layer recharts-cartesian-axis-tick",
+   "        g | class=recharts-layer recharts-cartesian-axis-tick",
+   "        g | class=recharts-layer recharts-cartesian-axis-tick",
+   "        g | class=recharts-layer recharts-cartesian-axis-tick",
+   "        g | class=recharts-layer recharts-cartesian-axis-tick",
+   "    g | class=recharts-zIndex-layer_600 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "    g | class=recharts-zIndex-layer_1000 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "    g | class=recharts-zIndex-layer_1100 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "     path | class=recharts-curve recharts-tooltip-cursor | d=M244.174,6L244.174,90 | fill=#ccc | height=84 | pointer-events=none | stroke-width=1 | stroke=gray | width=240",
+   "    g | class=recharts-zIndex-layer_1200 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "     g | class=recharts-layer recharts-active-dot",
+   "      circle | class=recharts-dot | cx=187.65217391304347 | cy=52.892999999999994 | fill=teal | r=3 | stroke-width=2 | stroke=white",
+   "    g | class=recharts-zIndex-layer_1900 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "    g | class=recharts-zIndex-layer_2000 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "     g | class=recharts-cartesian-axis-tick-labels recharts-xAxis-tick-labels",
+   "      g | class=recharts-layer recharts-cartesian-axis-tick-label",
+   "       text | class=recharts-text recharts-cartesian-axis-tick-value | fill=gray | font-size=11 | height=30 | orientation=bottom | stroke=none | text-anchor=middle | width=240 | x=52 | y=98 | fill:gray",
+   "        tspan | dy=0.71em | x=52",
+   "         \"00:00\"",
+   "      g | class=recharts-layer recharts-cartesian-axis-tick-label",
+   "       text | class=recharts-text recharts-cartesian-axis-tick-value | fill=gray | font-size=11 | height=30 | orientation=bottom | stroke=none | text-anchor=middle | width=240 | x=196.92753623188406 | y=98 | fill:gray",
+   "        tspan | dy=0.71em | x=196.92753623188406",
+   "         \"13:53\"",
+   "      g | class=recharts-layer recharts-cartesian-axis-tick-label",
+   "       text | class=recharts-text recharts-cartesian-axis-tick-value | fill=gray | font-size=11 | height=30 | orientation=bottom | stroke=none | text-anchor=middle | width=240 | x=286.234375 | y=98 | fill:gray",
+   "        tspan | dy=0.71em | x=286.234375",
+   "         \"23:00\"",
+   "     g | class=recharts-cartesian-axis-tick-labels recharts-yAxis-tick-labels",
+   "      g | class=recharts-layer recharts-cartesian-axis-tick-label",
+   "       text | class=recharts-text recharts-cartesian-axis-tick-value | fill=gray | font-size=11 | height=84 | orientation=left | stroke=none | text-anchor=end | width=52 | x=44 | y=90 | fill:gray",
+   "        tspan | dy=0.355em | x=44",
+   "         \"$0.00\"",
+   "      g | class=recharts-layer recharts-cartesian-axis-tick-label",
+   "       text | class=recharts-text recharts-cartesian-axis-tick-value | fill=gray | font-size=11 | height=84 | orientation=left | stroke=none | text-anchor=end | width=52 | x=44 | y=69 | fill:gray",
+   "        tspan | dy=0.355em | x=44",
+   "         \"$3.00\"",
+   "      g | class=recharts-layer recharts-cartesian-axis-tick-label",
+   "       text | class=recharts-text recharts-cartesian-axis-tick-value | fill=gray | font-size=11 | height=84 | orientation=left | stroke=none | text-anchor=end | width=52 | x=44 | y=48 | fill:gray",
+   "        tspan | dy=0.355em | x=44",
+   "         \"$6.00\"",
+   "      g | class=recharts-layer recharts-cartesian-axis-tick-label",
+   "       text | class=recharts-text recharts-cartesian-axis-tick-value | fill=gray | font-size=11 | height=84 | orientation=left | stroke=none | text-anchor=end | width=52 | x=44 | y=27 | fill:gray",
+   "        tspan | dy=0.355em | x=44",
+   "         \"$9.00\"",
+   "      g | class=recharts-layer recharts-cartesian-axis-tick-label",
+   "       text | class=recharts-text recharts-cartesian-axis-tick-value | fill=gray | font-size=11 | height=84 | orientation=left | stroke=none | text-anchor=end | width=52 | x=44 | y=6 | fill:gray",
+   "        tspan | dy=0.355em | x=44",
+   "         \"$12.00\""
+  ],
+  "300.4 by 120.6": [
+   "div | class=recharts-responsive-container | height:100% | min-width:0px | width:100%",
+   " div | height:0px | overflow-x:visible | overflow-y:visible | width:0px",
+   "  div | class=recharts-wrapper | height=121 | width=300 | cursor:default | height:121px | position:relative | width:300px",
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-left recharts-tooltip-wrapper-top | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(182.143px, 8px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"13:00\"",
+   "     div",
+   "      \"$5.30\"",
+   "   svg | class=recharts-surface | height=121 | role=application | tabindex=0 | viewBox=0 0 300 121 | width=300 | display:block | height:100% | width:100%",
+   "    title",
+   "    desc",
+   "    g | class=recharts-zIndex-layer_-100 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "     g | class=recharts-cartesian-grid",
+   "      g | class=recharts-cartesian-grid-horizontal",
+   "       line | fill=none | height=85 | stroke-width=1 | stroke=silver | width=240 | x1=52 | x2=292 | x=52 | y1=91 | y2=91 | y=6",
+   "       line | fill=none | height=85 | stroke-width=1 | stroke=silver | width=240 | x1=52 | x2=292 | x=52 | y1=69.75 | y2=69.75 | y=6",
+   "       line | fill=none | height=85 | stroke-width=1 | stroke=silver | width=240 | x1=52 | x2=292 | x=52 | y1=48.5 | y2=48.5 | y=6",
+   "       line | fill=none | height=85 | stroke-width=1 | stroke=silver | width=240 | x1=52 | x2=292 | x=52 | y1=27.25 | y2=27.25 | y=6",
+   "       line | fill=none | height=85 | stroke-width=1 | stroke=silver | width=240 | x1=52 | x2=292 | x=52 | y1=6 | y2=6 | y=6",
+   "    g | class=recharts-zIndex-layer_-50 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "    defs",
+   "     clipPath | id=recharts-clip",
+   "      rect | height=85 | width=240 | x=52 | y=6",
+   "    g | class=recharts-zIndex-layer_100 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "     g | class=recharts-layer recharts-area",
+   "      g | class=recharts-layer",
+   "       g | class=recharts-layer recharts-shape",
+   "        path | class=recharts-curve recharts-area-area | d=M52,42.975C55.478,48.311,58.957,53.647,62.435,58.983C65.913,64.319,69.391,69.656,72.87,74.992C76.348,80.328,79.826,91,83.304,91C86.783,91,90.261,41.133,93.739,41.133C97.217,41.133,100.696,51.806,104.174,57.142C107.652,62.478,111.13,67.814,114.609,73.15C118.087,78.486,121.565,89.158,125.043,89.158C128.522,89.158,132,39.285,135.478,39.285C138.957,39.285,142.435,49.957,145.913,55.293C149.391,60.629,152.87,65.965,156.348,71.301C159.826,76.637,163.304,87.31,166.783,87.31C170.261,87.31,173.739,37.443,177.217,37.443C180.696,37.443,184.174,48.115,187.652,53.451C191.13,58.787,194.609,64.123,198.087,69.46C201.565,74.796,205.043,85.468,208.522,85.468C212,85.468,215.478,35.601,218.957,35.601C222.435,35.601,225.913,46.275,229.391,51.61C232.87,56.945,236.348,62.276,239.826,67.611C243.304,72.946,246.783,83.619,250.261,83.619C253.739,83.619,257.217,33.752,260.696,33.752C264.174,33.752,267.652,44.425,271.13,49.761C274.609,55.097,278.087,60.433,281.565,65.769C285.043,71.105,288.522,76.441,292,81.777L292,91C288.522,91,285.043,91,281.565,91C278.087,91,274.609,91,271.13,91C267.652,91,264.174,91,260.696,91C257.217,91,253.739,91,250.261,91C246.783,91,243.304,91,239.826,91C236.348,91,232.87,91,229.391,91C225.913,91,222.435,91,218.957,91C215.478,91,212,91,208.522,91C205.043,91,201.565,91,198.087,91C194.609,91,191.13,91,187.652,91C184.174,91,180.696,91,177.217,91C173.739,91,170.261,91,166.783,91C163.304,91,159.826,91,156.348,91C152.87,91,149.391,91,145.913,91C142.435,91,138.957,91,135.478,91C132,91,128.522,91,125.043,91C121.565,91,118.087,91,114.609,91C111.13,91,107.652,91,104.174,91C100.696,91,97.217,91,93.739,91C90.261,91,86.783,91,83.304,91C79.826,91,76.348,91,72.87,91C69.391,91,65.913,91,62.435,91C58.957,91,55.478,91,52,91Z | fill-opacity=0.14 | fill=teal | height=85 | id=recharts-area- | stroke-width=2 | stroke=none | width=240",
+   "        path | class=recharts-curve recharts-area-curve | d=M52,42.975C55.478,48.311,58.957,53.647,62.435,58.983C65.913,64.319,69.391,69.656,72.87,74.992C76.348,80.328,79.826,91,83.304,91C86.783,91,90.261,41.133,93.739,41.133C97.217,41.133,100.696,51.806,104.174,57.142C107.652,62.478,111.13,67.814,114.609,73.15C118.087,78.486,121.565,89.158,125.043,89.158C128.522,89.158,132,39.285,135.478,39.285C138.957,39.285,142.435,49.957,145.913,55.293C149.391,60.629,152.87,65.965,156.348,71.301C159.826,76.637,163.304,87.31,166.783,87.31C170.261,87.31,173.739,37.443,177.217,37.443C180.696,37.443,184.174,48.115,187.652,53.451C191.13,58.787,194.609,64.123,198.087,69.46C201.565,74.796,205.043,85.468,208.522,85.468C212,85.468,215.478,35.601,218.957,35.601C222.435,35.601,225.913,46.275,229.391,51.61C232.87,56.945,236.348,62.276,239.826,67.611C243.304,72.946,246.783,83.619,250.261,83.619C253.739,83.619,257.217,33.752,260.696,33.752C264.174,33.752,267.652,44.425,271.13,49.761C274.609,55.097,278.087,60.433,281.565,65.769C285.043,71.105,288.522,76.441,292,81.777 | fill-opacity=0.14 | fill=none | height=85 | stroke-width=2 | stroke=teal | width=240",
+   "    g | class=recharts-zIndex-layer_200 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "    g | class=recharts-zIndex-layer_300 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "    g | class=recharts-zIndex-layer_400 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "    g | class=recharts-zIndex-layer_500 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "     g | class=recharts-layer recharts-cartesian-axis recharts-xAxis xAxis",
+   "      line | angle=0 | class=recharts-cartesian-axis-line | fill=none | height=30 | orientation=bottom | stroke=silver | width=240 | x1=52 | x2=292 | x=52 | y1=91 | y2=91 | y=91",
+   "      g | class=recharts-cartesian-axis-ticks recharts-xAxis-ticks",
+   "       g | class=recharts-cartesian-axis-tick-lines recharts-xAxis-tick-lines",
+   "        g | class=recharts-layer recharts-cartesian-axis-tick",
+   "        g | class=recharts-layer recharts-cartesian-axis-tick",
+   "        g | class=recharts-layer recharts-cartesian-axis-tick",
+   "     g | class=recharts-layer recharts-cartesian-axis recharts-yAxis yAxis",
+   "      g | class=recharts-cartesian-axis-ticks recharts-yAxis-ticks",
+   "       g | class=recharts-cartesian-axis-tick-lines recharts-yAxis-tick-lines",
+   "        g | class=recharts-layer recharts-cartesian-axis-tick",
+   "        g | class=recharts-layer recharts-cartesian-axis-tick",
+   "        g | class=recharts-layer recharts-cartesian-axis-tick",
+   "        g | class=recharts-layer recharts-cartesian-axis-tick",
+   "        g | class=recharts-layer recharts-cartesian-axis-tick",
+   "    g | class=recharts-zIndex-layer_600 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "    g | class=recharts-zIndex-layer_1000 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "    g | class=recharts-zIndex-layer_1100 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "     path | class=recharts-curve recharts-tooltip-cursor | d=M244.174,6L244.174,91 | fill=#ccc | height=85 | pointer-events=none | stroke-width=1 | stroke=gray | width=240",
+   "    g | class=recharts-zIndex-layer_1200 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "     g | class=recharts-layer recharts-active-dot",
+   "      circle | class=recharts-dot | cx=187.65217391304347 | cy=53.451249999999995 | fill=teal | r=3 | stroke-width=2 | stroke=white",
+   "    g | class=recharts-zIndex-layer_1900 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "    g | class=recharts-zIndex-layer_2000 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "     g | class=recharts-cartesian-axis-tick-labels recharts-xAxis-tick-labels",
+   "      g | class=recharts-layer recharts-cartesian-axis-tick-label",
+   "       text | class=recharts-text recharts-cartesian-axis-tick-value | fill=gray | font-size=11 | height=30 | orientation=bottom | stroke=none | text-anchor=middle | width=240 | x=52 | y=99 | fill:gray",
+   "        tspan | dy=0.71em | x=52",
+   "         \"00:00\"",
+   "      g | class=recharts-layer recharts-cartesian-axis-tick-label",
+   "       text | class=recharts-text recharts-cartesian-axis-tick-value | fill=gray | font-size=11 | height=30 | orientation=bottom | stroke=none | text-anchor=middle | width=240 | x=196.92753623188406 | y=99 | fill:gray",
+   "        tspan | dy=0.71em | x=196.92753623188406",
+   "         \"13:53\"",
+   "      g | class=recharts-layer recharts-cartesian-axis-tick-label",
+   "       text | class=recharts-text recharts-cartesian-axis-tick-value | fill=gray | font-size=11 | height=30 | orientation=bottom | stroke=none | text-anchor=middle | width=240 | x=286.234375 | y=99 | fill:gray",
+   "        tspan | dy=0.71em | x=286.234375",
+   "         \"23:00\"",
+   "     g | class=recharts-cartesian-axis-tick-labels recharts-yAxis-tick-labels",
+   "      g | class=recharts-layer recharts-cartesian-axis-tick-label",
+   "       text | class=recharts-text recharts-cartesian-axis-tick-value | fill=gray | font-size=11 | height=85 | orientation=left | stroke=none | text-anchor=end | width=52 | x=44 | y=91 | fill:gray",
+   "        tspan | dy=0.355em | x=44",
+   "         \"$0.00\"",
+   "      g | class=recharts-layer recharts-cartesian-axis-tick-label",
+   "       text | class=recharts-text recharts-cartesian-axis-tick-value | fill=gray | font-size=11 | height=85 | orientation=left | stroke=none | text-anchor=end | width=52 | x=44 | y=69.75 | fill:gray",
+   "        tspan | dy=0.355em | x=44",
+   "         \"$3.00\"",
+   "      g | class=recharts-layer recharts-cartesian-axis-tick-label",
+   "       text | class=recharts-text recharts-cartesian-axis-tick-value | fill=gray | font-size=11 | height=85 | orientation=left | stroke=none | text-anchor=end | width=52 | x=44 | y=48.5 | fill:gray",
+   "        tspan | dy=0.355em | x=44",
+   "         \"$6.00\"",
+   "      g | class=recharts-layer recharts-cartesian-axis-tick-label",
+   "       text | class=recharts-text recharts-cartesian-axis-tick-value | fill=gray | font-size=11 | height=85 | orientation=left | stroke=none | text-anchor=end | width=52 | x=44 | y=27.25 | fill:gray",
+   "        tspan | dy=0.355em | x=44",
+   "         \"$9.00\"",
+   "      g | class=recharts-layer recharts-cartesian-axis-tick-label",
+   "       text | class=recharts-text recharts-cartesian-axis-tick-value | fill=gray | font-size=11 | height=85 | orientation=left | stroke=none | text-anchor=end | width=52 | x=44 | y=6 | fill:gray",
+   "        tspan | dy=0.355em | x=44",
+   "         \"$12.00\""
+  ],
+  "60 by 36": [
+   "div | class=recharts-responsive-container | height:100% | min-width:0px | width:100%",
+   " div | height:0px | overflow-x:visible | overflow-y:visible | width:0px",
+   "  div | class=recharts-wrapper | height=36 | width=60 | cursor:default | height:36px | position:relative | width:60px",
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-left recharts-tooltip-wrapper-top | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(182.143px, 8px) | visibility:hidden | z-index:10",
+   "   svg | class=recharts-surface | height=36 | role=application | tabindex=0 | viewBox=0 0 60 36 | width=60 | display:block | height:100% | width:100%",
+   "    title",
+   "    desc",
+   "    g | class=recharts-zIndex-layer_-100 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "    g | class=recharts-zIndex-layer_-50 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "    defs",
+   "     clipPath | id=recharts-clip",
+   "      rect | height=0 | width=0 | x=52 | y=6",
+   "    g | class=recharts-zIndex-layer_100 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "    g | class=recharts-zIndex-layer_200 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "    g | class=recharts-zIndex-layer_300 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "    g | class=recharts-zIndex-layer_400 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "    g | class=recharts-zIndex-layer_500 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "    g | class=recharts-zIndex-layer_600 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "    g | class=recharts-zIndex-layer_1000 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "    g | class=recharts-zIndex-layer_1100 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "    g | class=recharts-zIndex-layer_1200 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "    g | class=recharts-zIndex-layer_1900 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "    g | class=recharts-zIndex-layer_2000 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial"
+  ],
+  "0 by 120": [
+   "div | class=recharts-responsive-container | height:100% | min-width:0px | width:100%",
+   " div | height:0px | overflow-x:visible | overflow-y:visible | width:0px"
+  ],
+  "300 by 0": [
+   "div | class=recharts-responsive-container | height:100% | min-width:0px | width:100%",
+   " div | height:0px | overflow-x:visible | overflow-y:visible | width:0px"
+  ],
+  "0 by 0": [
+   "div | class=recharts-responsive-container | height:100% | min-width:0px | width:100%",
+   " div | height:0px | overflow-x:visible | overflow-y:visible | width:0px"
+  ],
+  "500 by 200": [
+   "div | class=recharts-responsive-container | height:100% | min-width:0px | width:100%",
+   " div | height:0px | overflow-x:visible | overflow-y:visible | width:0px",
+   "  div | class=recharts-wrapper | height=200 | width=500 | cursor:default | height:200px | position:relative | width:500px",
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(253.304px, 70px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"10:00\"",
+   "     div",
+   "      \"$2.78\"",
+   "   svg | class=recharts-surface | height=200 | role=application | tabindex=0 | viewBox=0 0 500 200 | width=500 | display:block | height:100% | width:100%",
+   "    title",
+   "    desc",
+   "    g | class=recharts-zIndex-layer_-100 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "     g | class=recharts-cartesian-grid",
+   "      g | class=recharts-cartesian-grid-horizontal",
+   "       line | fill=none | height=164 | stroke-width=1 | stroke=silver | width=440 | x1=52 | x2=492 | x=52 | y1=170 | y2=170 | y=6",
+   "       line | fill=none | height=164 | stroke-width=1 | stroke=silver | width=440 | x1=52 | x2=492 | x=52 | y1=129 | y2=129 | y=6",
+   "       line | fill=none | height=164 | stroke-width=1 | stroke=silver | width=440 | x1=52 | x2=492 | x=52 | y1=88 | y2=88 | y=6",
+   "       line | fill=none | height=164 | stroke-width=1 | stroke=silver | width=440 | x1=52 | x2=492 | x=52 | y1=47 | y2=47 | y=6",
+   "       line | fill=none | height=164 | stroke-width=1 | stroke=silver | width=440 | x1=52 | x2=492 | x=52 | y1=6 | y2=6 | y=6",
+   "    g | class=recharts-zIndex-layer_-50 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "    defs",
+   "     clipPath | id=recharts-clip",
+   "      rect | height=164 | width=440 | x=52 | y=6",
+   "    g | class=recharts-zIndex-layer_100 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "     g | class=recharts-layer recharts-area",
+   "      g | class=recharts-layer",
+   "       g | class=recharts-layer recharts-shape",
+   "        path | class=recharts-curve recharts-area-area | d=M52,77.34C58.377,87.636,64.754,97.931,71.13,108.227C77.507,118.522,83.884,128.818,90.261,139.113C96.638,149.409,103.014,170,109.391,170C115.768,170,122.145,73.787,128.522,73.787C134.899,73.787,141.275,94.378,147.652,104.673C154.029,114.969,160.406,125.264,166.783,135.56C173.159,145.856,179.536,166.447,185.913,166.447C192.29,166.447,198.667,70.22,205.043,70.22C211.42,70.22,217.797,90.811,224.174,101.106C230.551,111.402,236.928,121.697,243.304,131.993C249.681,142.289,256.058,162.88,262.435,162.88C268.812,162.88,275.188,66.666,281.565,66.666C287.942,66.666,294.319,87.257,300.696,97.553C307.072,107.849,313.449,118.144,319.826,128.44C326.203,138.735,332.58,159.326,338.957,159.326C345.333,159.326,351.71,63.113,358.087,63.113C364.464,63.113,370.841,83.706,377.217,94C383.594,104.293,389.971,114.579,396.348,124.873C402.725,135.166,409.101,155.759,415.478,155.759C421.855,155.759,428.232,59.546,434.609,59.546C440.986,59.546,447.362,80.137,453.739,90.433C460.116,100.728,466.493,111.024,472.87,121.319C479.246,131.615,485.623,141.91,492,152.206L492,170C485.623,170,479.246,170,472.87,170C466.493,170,460.116,170,453.739,170C447.362,170,440.986,170,434.609,170C428.232,170,421.855,170,415.478,170C409.101,170,402.725,170,396.348,170C389.971,170,383.594,170,377.217,170C370.841,170,364.464,170,358.087,170C351.71,170,345.333,170,338.957,170C332.58,170,326.203,170,319.826,170C313.449,170,307.072,170,300.696,170C294.319,170,287.942,170,281.565,170C275.188,170,268.812,170,262.435,170C256.058,170,249.681,170,243.304,170C236.928,170,230.551,170,224.174,170C217.797,170,211.42,170,205.043,170C198.667,170,192.29,170,185.913,170C179.536,170,173.159,170,166.783,170C160.406,170,154.029,170,147.652,170C141.275,170,134.899,170,128.522,170C122.145,170,115.768,170,109.391,170C103.014,170,96.638,170,90.261,170C83.884,170,77.507,170,71.13,170C64.754,170,58.377,170,52,170Z | fill-opacity=0.14 | fill=teal | height=164 | id=recharts-area- | stroke-width=2 | stroke=none | width=440",
+   "        path | class=recharts-curve recharts-area-curve | d=M52,77.34C58.377,87.636,64.754,97.931,71.13,108.227C77.507,118.522,83.884,128.818,90.261,139.113C96.638,149.409,103.014,170,109.391,170C115.768,170,122.145,73.787,128.522,73.787C134.899,73.787,141.275,94.378,147.652,104.673C154.029,114.969,160.406,125.264,166.783,135.56C173.159,145.856,179.536,166.447,185.913,166.447C192.29,166.447,198.667,70.22,205.043,70.22C211.42,70.22,217.797,90.811,224.174,101.106C230.551,111.402,236.928,121.697,243.304,131.993C249.681,142.289,256.058,162.88,262.435,162.88C268.812,162.88,275.188,66.666,281.565,66.666C287.942,66.666,294.319,87.257,300.696,97.553C307.072,107.849,313.449,118.144,319.826,128.44C326.203,138.735,332.58,159.326,338.957,159.326C345.333,159.326,351.71,63.113,358.087,63.113C364.464,63.113,370.841,83.706,377.217,94C383.594,104.293,389.971,114.579,396.348,124.873C402.725,135.166,409.101,155.759,415.478,155.759C421.855,155.759,428.232,59.546,434.609,59.546C440.986,59.546,447.362,80.137,453.739,90.433C460.116,100.728,466.493,111.024,472.87,121.319C479.246,131.615,485.623,141.91,492,152.206 | fill-opacity=0.14 | fill=none | height=164 | stroke-width=2 | stroke=teal | width=440",
+   "    g | class=recharts-zIndex-layer_200 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "    g | class=recharts-zIndex-layer_300 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "    g | class=recharts-zIndex-layer_400 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "    g | class=recharts-zIndex-layer_500 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "     g | class=recharts-layer recharts-cartesian-axis recharts-xAxis xAxis",
+   "      line | angle=0 | class=recharts-cartesian-axis-line | fill=none | height=30 | orientation=bottom | stroke=silver | width=440 | x1=52 | x2=492 | x=52 | y1=170 | y2=170 | y=170",
+   "      g | class=recharts-cartesian-axis-ticks recharts-xAxis-ticks",
+   "       g | class=recharts-cartesian-axis-tick-lines recharts-xAxis-tick-lines",
+   "        g | class=recharts-layer recharts-cartesian-axis-tick",
+   "        g | class=recharts-layer recharts-cartesian-axis-tick",
+   "        g | class=recharts-layer recharts-cartesian-axis-tick",
+   "        g | class=recharts-layer recharts-cartesian-axis-tick",
+   "     g | class=recharts-layer recharts-cartesian-axis recharts-yAxis yAxis",
+   "      g | class=recharts-cartesian-axis-ticks recharts-yAxis-ticks",
+   "       g | class=recharts-cartesian-axis-tick-lines recharts-yAxis-tick-lines",
+   "        g | class=recharts-layer recharts-cartesian-axis-tick",
+   "        g | class=recharts-layer recharts-cartesian-axis-tick",
+   "        g | class=recharts-layer recharts-cartesian-axis-tick",
+   "        g | class=recharts-layer recharts-cartesian-axis-tick",
+   "        g | class=recharts-layer recharts-cartesian-axis-tick",
+   "    g | class=recharts-zIndex-layer_600 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "    g | class=recharts-zIndex-layer_1000 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "    g | class=recharts-zIndex-layer_1100 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "     path | class=recharts-curve recharts-tooltip-cursor | d=M243.304,6L243.304,170 | fill=#ccc | height=164 | pointer-events=none | stroke-width=1 | stroke=gray | width=440",
+   "    g | class=recharts-zIndex-layer_1200 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "     g | class=recharts-layer recharts-active-dot",
+   "      circle | class=recharts-dot | cx=243.30434782608697 | cy=131.993 | fill=teal | r=3 | stroke-width=2 | stroke=white",
+   "    g | class=recharts-zIndex-layer_1900 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "    g | class=recharts-zIndex-layer_2000 | tabindex=-1 | outline-color:initial | outline-style:none | outline-width:initial",
+   "     g | class=recharts-cartesian-axis-tick-labels recharts-xAxis-tick-labels",
+   "      g | class=recharts-layer recharts-cartesian-axis-tick-label",
+   "       text | class=recharts-text recharts-cartesian-axis-tick-value | fill=gray | font-size=11 | height=30 | orientation=bottom | stroke=none | text-anchor=middle | width=440 | x=52 | y=178 | fill:gray",
+   "        tspan | dy=0.71em | x=52",
+   "         \"00:00\"",
+   "      g | class=recharts-layer recharts-cartesian-axis-tick-label",
+   "       text | class=recharts-text recharts-cartesian-axis-tick-value | fill=gray | font-size=11 | height=30 | orientation=bottom | stroke=none | text-anchor=middle | width=440 | x=184.8502415458937 | y=178 | fill:gray",
+   "        tspan | dy=0.71em | x=184.8502415458937",
+   "         \"06:56\"",
+   "      g | class=recharts-layer recharts-cartesian-axis-tick-label",
+   "       text | class=recharts-text recharts-cartesian-axis-tick-value | fill=gray | font-size=11 | height=30 | orientation=bottom | stroke=none | text-anchor=middle | width=440 | x=317.7004830917874 | y=178 | fill:gray",
+   "        tspan | dy=0.71em | x=317.7004830917874",
+   "         \"13:53\"",
+   "      g | class=recharts-layer recharts-cartesian-axis-tick-label",
+   "       text | class=recharts-text recharts-cartesian-axis-tick-value | fill=gray | font-size=11 | height=30 | orientation=bottom | stroke=none | text-anchor=middle | width=440 | x=486.234375 | y=178 | fill:gray",
+   "        tspan | dy=0.71em | x=486.234375",
+   "         \"23:00\"",
+   "     g | class=recharts-cartesian-axis-tick-labels recharts-yAxis-tick-labels",
+   "      g | class=recharts-layer recharts-cartesian-axis-tick-label",
+   "       text | class=recharts-text recharts-cartesian-axis-tick-value | fill=gray | font-size=11 | height=164 | orientation=left | stroke=none | text-anchor=end | width=52 | x=44 | y=170 | fill:gray",
+   "        tspan | dy=0.355em | x=44",
+   "         \"$0.00\"",
+   "      g | class=recharts-layer recharts-cartesian-axis-tick-label",
+   "       text | class=recharts-text recharts-cartesian-axis-tick-value | fill=gray | font-size=11 | height=164 | orientation=left | stroke=none | text-anchor=end | width=52 | x=44 | y=129 | fill:gray",
+   "        tspan | dy=0.355em | x=44",
+   "         \"$3.00\"",
+   "      g | class=recharts-layer recharts-cartesian-axis-tick-label",
+   "       text | class=recharts-text recharts-cartesian-axis-tick-value | fill=gray | font-size=11 | height=164 | orientation=left | stroke=none | text-anchor=end | width=52 | x=44 | y=88 | fill:gray",
+   "        tspan | dy=0.355em | x=44",
+   "         \"$6.00\"",
+   "      g | class=recharts-layer recharts-cartesian-axis-tick-label",
+   "       text | class=recharts-text recharts-cartesian-axis-tick-value | fill=gray | font-size=11 | height=164 | orientation=left | stroke=none | text-anchor=end | width=52 | x=44 | y=47 | fill:gray",
+   "        tspan | dy=0.355em | x=44",
+   "         \"$9.00\"",
+   "      g | class=recharts-layer recharts-cartesian-axis-tick-label",
+   "       text | class=recharts-text recharts-cartesian-axis-tick-value | fill=gray | font-size=11 | height=164 | orientation=left | stroke=none | text-anchor=end | width=52 | x=44 | y=6 | fill:gray",
+   "        tspan | dy=0.355em | x=44",
+   "         \"$12.00\""
+  ]
+ },
+ "a chart hides its tooltip when the keyboard leaves": {
+  "focused": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(76.7826px, 103px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"01:00\"",
+   "     div",
+   "      \"$4.52\"",
+   "     path | class=recharts-curve recharts-tooltip-cursor | d=M66.783,6L66.783,150 | fill=#ccc | height=144 | pointer-events=none | stroke-width=1 | stroke=gray | width=340",
+   "     g | class=recharts-layer recharts-active-dot",
+   "      circle | class=recharts-dot | cx=66.78260869565217 | cy=95.76 | fill=teal | r=3 | stroke-width=2 | stroke=white"
+  ],
+  "left": [
+   "   div | class=recharts-tooltip-wrapper | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | visibility:hidden | z-index:10"
+  ],
+  "focused again": [
+   "   div | class=recharts-tooltip-wrapper | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | visibility:hidden | z-index:10"
+  ],
+  "and one on": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(91.5652px, 103px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"02:00\"",
+   "     div",
+   "      \"$2.26\"",
+   "     path | class=recharts-curve recharts-tooltip-cursor | d=M81.565,6L81.565,150 | fill=#ccc | height=144 | pointer-events=none | stroke-width=1 | stroke=gray | width=340",
+   "     g | class=recharts-layer recharts-active-dot",
+   "      circle | class=recharts-dot | cx=81.56521739130434 | cy=122.88 | fill=teal | r=3 | stroke-width=2 | stroke=white"
+  ]
+ },
+ "a chart in a page that is drawn smaller": {
+  "at 40 30": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(86.2857px, 49px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 1\"",
+   "     div",
+   "      \"$30.62\"",
+   "     div",
+   "      \"$27.22\"",
+   "     div",
+   "      \"$23.81\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 52,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=52 | y=6.5"
+  ],
+  "at 120 60": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(232px, 89px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 4\"",
+   "     div",
+   "      \"$38.60\"",
+   "     div",
+   "      \"$35.20\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 197.7143,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=197.7143 | y=6.5"
+  ],
+  "at 194 100": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-left recharts-tooltip-wrapper-top | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(299.011px, 67px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 7\"",
+   "     div",
+   "      \"$11.38\"",
+   "     div",
+   "      \"$4.58\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 343.4286,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=343.4286 | y=6.5"
+  ],
+  "at 10 30": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-left recharts-tooltip-wrapper-top | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(299.011px, 67px) | visibility:hidden | z-index:10"
+  ]
+ },
+ "a chart leaves alone the keys that are not its own": {
+  "1: {\"key\":\"ArrowRight\"} is kept from the browser": true,
+  "1: what shows": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(85px, 113px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 2\"",
+   "     div",
+   "      \"5832\"",
+   "     div",
+   "      \"4860\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 67.3333,6.5 h 15.3333 v 163 h -15.3333 Z | fill-opacity=0.35 | fill=silver | height=163 | pointer-events=none | radius=0 | stroke=#ccc | width=15.3333 | x=67.3333 | y=6.5"
+  ],
+  "2: {\"key\":\"ArrowRight\",\"shiftKey\":true} is kept from the browser": true,
+  "2: what shows": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(100.333px, 113px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 3\"",
+   "     div",
+   "      \"2916\"",
+   "     div",
+   "      \"972\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 82.6667,6.5 h 15.3333 v 163 h -15.3333 Z | fill-opacity=0.35 | fill=silver | height=163 | pointer-events=none | radius=0 | stroke=#ccc | width=15.3333 | x=82.6667 | y=6.5"
+  ],
+  "3: {\"key\":\"ArrowRight\",\"altKey\":true} is kept from the browser": false,
+  "3: what shows": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(100.333px, 113px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 3\"",
+   "     div",
+   "      \"2916\"",
+   "     div",
+   "      \"972\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 82.6667,6.5 h 15.3333 v 163 h -15.3333 Z | fill-opacity=0.35 | fill=silver | height=163 | pointer-events=none | radius=0 | stroke=#ccc | width=15.3333 | x=82.6667 | y=6.5"
+  ],
+  "4: {\"key\":\"ArrowRight\",\"ctrlKey\":true} is kept from the browser": false,
+  "4: what shows": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(100.333px, 113px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 3\"",
+   "     div",
+   "      \"2916\"",
+   "     div",
+   "      \"972\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 82.6667,6.5 h 15.3333 v 163 h -15.3333 Z | fill-opacity=0.35 | fill=silver | height=163 | pointer-events=none | radius=0 | stroke=#ccc | width=15.3333 | x=82.6667 | y=6.5"
+  ],
+  "5: {\"key\":\"ArrowRight\",\"metaKey\":true} is kept from the browser": false,
+  "5: what shows": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(100.333px, 113px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 3\"",
+   "     div",
+   "      \"2916\"",
+   "     div",
+   "      \"972\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 82.6667,6.5 h 15.3333 v 163 h -15.3333 Z | fill-opacity=0.35 | fill=silver | height=163 | pointer-events=none | radius=0 | stroke=#ccc | width=15.3333 | x=82.6667 | y=6.5"
+  ],
+  "6: {\"key\":\"ArrowLeft\"} is kept from the browser": true,
+  "6: what shows": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(85px, 113px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 2\"",
+   "     div",
+   "      \"5832\"",
+   "     div",
+   "      \"4860\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 67.3333,6.5 h 15.3333 v 163 h -15.3333 Z | fill-opacity=0.35 | fill=silver | height=163 | pointer-events=none | radius=0 | stroke=#ccc | width=15.3333 | x=67.3333 | y=6.5"
+  ],
+  "7: {\"key\":\"ArrowDown\"} is kept from the browser": false,
+  "7: what shows": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(85px, 113px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 2\"",
+   "     div",
+   "      \"5832\"",
+   "     div",
+   "      \"4860\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 67.3333,6.5 h 15.3333 v 163 h -15.3333 Z | fill-opacity=0.35 | fill=silver | height=163 | pointer-events=none | radius=0 | stroke=#ccc | width=15.3333 | x=67.3333 | y=6.5"
+  ],
+  "8: {\"key\":\"Enter\"} is kept from the browser": true,
+  "8: what shows": [
+   "   div | class=recharts-tooltip-wrapper | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | visibility:hidden | z-index:10"
+  ],
+  "9: {\"key\":\"Enter\"} is kept from the browser": true,
+  "9: what shows": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(85px, 113px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 2\"",
+   "     div",
+   "      \"5832\"",
+   "     div",
+   "      \"4860\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 67.3333,6.5 h 15.3333 v 163 h -15.3333 Z | fill-opacity=0.35 | fill=silver | height=163 | pointer-events=none | radius=0 | stroke=#ccc | width=15.3333 | x=67.3333 | y=6.5"
+  ],
+  "10: {\"key\":\" \"} is kept from the browser": false,
+  "10: what shows": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(85px, 113px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 2\"",
+   "     div",
+   "      \"5832\"",
+   "     div",
+   "      \"4860\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 67.3333,6.5 h 15.3333 v 163 h -15.3333 Z | fill-opacity=0.35 | fill=silver | height=163 | pointer-events=none | radius=0 | stroke=#ccc | width=15.3333 | x=67.3333 | y=6.5"
+  ],
+  "11: {\"key\":\"a\"} is kept from the browser": false,
+  "11: what shows": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(85px, 113px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 2\"",
+   "     div",
+   "      \"5832\"",
+   "     div",
+   "      \"4860\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 67.3333,6.5 h 15.3333 v 163 h -15.3333 Z | fill-opacity=0.35 | fill=silver | height=163 | pointer-events=none | radius=0 | stroke=#ccc | width=15.3333 | x=67.3333 | y=6.5"
+  ]
+ },
+ "a chart that is gone hears nothing more": {
+  "no chart": [],
+  "another one": [
+   "   div | class=recharts-tooltip-wrapper | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | visibility:hidden | z-index:10"
+  ]
+ },
+ "a click on a part of a ring takes the tooltip from the keyboard": {
+  "by the keyboard": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-left recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(25.7722px, 26.3891px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"part 0\"",
+   "     div",
+   "      \"40\"",
+   "        g | class=recharts-layer recharts-active-shape",
+   "         path | class=recharts-sector | cx=70 | cy=70 | d=M 135.8,70\n    A 65.8,65.8,0,\n    0,0,\n    18.1489,29.4895\n  L 32.4907,40.6945\n            A 47.6,47.6,0,\n            0,1,\n            117.6,70 Z | data-recharts-item-id=recharts-pie- | data-recharts-item-index=0 | fill-opacity=1 | fill=teal | name=part 0 | stroke-width=2 | stroke=white | tabindex=-1"
+  ],
+  "a click on a part": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-left recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(25.7722px, 26.3891px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"part 0\"",
+   "     div",
+   "      \"40\"",
+   "        g | class=recharts-layer recharts-active-shape",
+   "         path | class=recharts-sector | cx=70 | cy=70 | d=M 135.8,70\n    A 65.8,65.8,0,\n    0,0,\n    18.1489,29.4895\n  L 32.4907,40.6945\n            A 47.6,47.6,0,\n            0,1,\n            117.6,70 Z | data-recharts-item-id=recharts-pie- | data-recharts-item-index=0 | fill-opacity=1 | fill=teal | name=part 0 | stroke-width=2 | stroke=white | tabindex=-1"
+  ],
+  "in the hole": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-left recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(25.7722px, 26.3891px) | visibility:hidden | z-index:10"
+  ],
+  "a click in the hole": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-left recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(25.7722px, 26.3891px) | visibility:hidden | z-index:10"
+  ]
+ },
+ "a click takes the tooltip from the keyboard": {
+  "by the keyboard": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-top | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(134.857px, 27px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 2\"",
+   "     div",
+   "      \"$20.41\"",
+   "     div",
+   "      \"$17.01\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 100.5714,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=100.5714 | y=6.5"
+  ],
+  "a click beside the plot": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-top | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(134.857px, 27px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 2\"",
+   "     div",
+   "      \"$20.41\"",
+   "     div",
+   "      \"$17.01\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 100.5714,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=100.5714 | y=6.5"
+  ],
+  "a click in the plot": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(232px, 70px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 4\"",
+   "     div",
+   "      \"$38.60\"",
+   "     div",
+   "      \"$35.20\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 197.7143,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=197.7143 | y=6.5"
+  ],
+  "the mouse is gone": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(232px, 70px) | visibility:hidden | z-index:10"
+  ]
+ },
+ "a key on something in the chart is left to it too": {
+  "focused": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-left recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(25.7722px, 26.3891px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"part 0\"",
+   "     div",
+   "      \"40\"",
+   "        g | class=recharts-layer recharts-active-shape",
+   "         path | class=recharts-sector | cx=70 | cy=70 | d=M 135.8,70\n    A 65.8,65.8,0,\n    0,0,\n    18.1489,29.4895\n  L 32.4907,40.6945\n            A 47.6,47.6,0,\n            0,1,\n            117.6,70 Z | data-recharts-item-id=recharts-pie- | data-recharts-item-index=0 | fill-opacity=1 | fill=teal | name=part 0 | stroke-width=2 | stroke=white | tabindex=-1"
+  ],
+  "kept from the browser": false,
+  "one on": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(23.7691px, 87.2782px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"part 1\"",
+   "     div",
+   "      \"25\"",
+   "        g | class=recharts-layer recharts-active-shape",
+   "         path | class=recharts-sector | cx=70 | cy=70 | d=M 17.4498,30.4006\n    A 65.8,65.8,0,\n    0,0,\n    29.2636,121.6739\n  L 40.5311,107.3811\n            A 47.6,47.6,0,\n            0,1,\n            31.9849,41.3536 Z | data-recharts-item-id=recharts-pie- | data-recharts-item-index=1 | fill-opacity=1 | fill=orange | name=part 1 | stroke-width=2 | stroke=white | tabindex=-1"
+  ]
+ },
+ "a line of 24 hours: a click opens the bucket that is shown": {
+  "in the plot at once": "0",
+  "in the last bucket at once": "0 10",
+  "in the plot": "0 10 13",
+  "in the last bucket": "0 10 13 23",
+  "what shows after a click beside the plot": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-left recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(329.969px, 30px) | visibility:hidden | z-index:10"
+  ],
+  "beside the plot": "0 10 13 23 0"
+ },
+ "a mouse that leaves before the next frame shows nothing": {
+  "nothing": [
+   "   div | class=recharts-tooltip-wrapper | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | visibility:hidden | z-index:10"
+  ]
+ },
+ "a tooltip that changes its size stands where it does with Recharts": {
+  "at first": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-left recharts-tooltip-wrapper-top | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(299.902px, 74px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 7\"",
+   "     div",
+   "      \"$11.38\"",
+   "     div",
+   "      \"$4.58\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 343.4286,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=343.4286 | y=6.5"
+  ],
+  "100 by 50": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-left recharts-tooltip-wrapper-top | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(257.714px, 80px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 7\"",
+   "     div",
+   "      \"$11.38\"",
+   "     div",
+   "      \"$4.58\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 343.4286,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=343.4286 | y=6.5"
+  ],
+  "101 by 50": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-left recharts-tooltip-wrapper-top | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(257.714px, 80px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 7\"",
+   "     div",
+   "      \"$11.38\"",
+   "     div",
+   "      \"$4.58\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 343.4286,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=343.4286 | y=6.5"
+  ],
+  "102.5 by 50": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-left recharts-tooltip-wrapper-top | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(255.214px, 80px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 7\"",
+   "     div",
+   "      \"$11.38\"",
+   "     div",
+   "      \"$4.58\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 343.4286,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=343.4286 | y=6.5"
+  ],
+  "102.5 by 51": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-left recharts-tooltip-wrapper-top | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(255.214px, 80px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 7\"",
+   "     div",
+   "      \"$11.38\"",
+   "     div",
+   "      \"$4.58\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 343.4286,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=343.4286 | y=6.5"
+  ],
+  "102.5 by 52.5": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-left recharts-tooltip-wrapper-top | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(255.214px, 77.5px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 7\"",
+   "     div",
+   "      \"$11.38\"",
+   "     div",
+   "      \"$4.58\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 343.4286,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=343.4286 | y=6.5"
+  ],
+  "99 by 52.5": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-left recharts-tooltip-wrapper-top | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(258.714px, 77.5px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 7\"",
+   "     div",
+   "      \"$11.38\"",
+   "     div",
+   "      \"$4.58\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 343.4286,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=343.4286 | y=6.5"
+  ],
+  "99 by 0": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-left recharts-tooltip-wrapper-top | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(258.714px, 77.5px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 7\"",
+   "     div",
+   "      \"$11.38\"",
+   "     div",
+   "      \"$4.58\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 343.4286,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=343.4286 | y=6.5"
+  ],
+  "0 by 52.5": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-left recharts-tooltip-wrapper-top | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(258.714px, 77.5px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 7\"",
+   "     div",
+   "      \"$11.38\"",
+   "     div",
+   "      \"$4.58\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 343.4286,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=343.4286 | y=6.5"
+  ],
+  "0 by 0": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-left recharts-tooltip-wrapper-top | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(258.714px, 77.5px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 7\"",
+   "     div",
+   "      \"$11.38\"",
+   "     div",
+   "      \"$4.58\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 343.4286,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=343.4286 | y=6.5"
+  ],
+  "60 by 40": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-left recharts-tooltip-wrapper-top | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(297.714px, 90px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 7\"",
+   "     div",
+   "      \"$11.38\"",
+   "     div",
+   "      \"$4.58\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 343.4286,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=343.4286 | y=6.5"
+  ]
+ },
+ "a tooltip that is a part of the text stands where it does with Recharts": {
+  "at 70 40": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-left recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(52px, 50px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 1\"",
+   "     div",
+   "      \"$30.62\"",
+   "     div",
+   "      \"$27.22\"",
+   "     div",
+   "      \"$23.81\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 52,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=52 | y=6.5"
+  ],
+  "at 380 140": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-left recharts-tooltip-wrapper-top | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(52px, 74px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 7\"",
+   "     div",
+   "      \"$11.38\"",
+   "     div",
+   "      \"$4.58\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 343.4286,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=343.4286 | y=6.5"
+  ],
+  "at 20 60": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-left recharts-tooltip-wrapper-top | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(52px, 74px) | visibility:hidden | z-index:10"
+  ]
+ },
+ "a tooltip that is not drawn and has a size stands where it does with Recharts": {
+  "at 70 40": [
+   "   div | class=recharts-tooltip-wrapper | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 1\"",
+   "     div",
+   "      \"$30.62\"",
+   "     div",
+   "      \"$27.22\"",
+   "     div",
+   "      \"$23.81\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 52,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=52 | y=6.5"
+  ],
+  "at 380 140": [
+   "   div | class=recharts-tooltip-wrapper | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 7\"",
+   "     div",
+   "      \"$11.38\"",
+   "     div",
+   "      \"$4.58\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 343.4286,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=343.4286 | y=6.5"
+  ],
+  "at 20 60": [
+   "   div | class=recharts-tooltip-wrapper | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | visibility:hidden | z-index:10"
+  ]
+ },
+ "a tooltip that is not drawn stands where it does with Recharts": {
+  "at 70 40": [
+   "   div | class=recharts-tooltip-wrapper | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 1\"",
+   "     div",
+   "      \"$30.62\"",
+   "     div",
+   "      \"$27.22\"",
+   "     div",
+   "      \"$23.81\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 52,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=52 | y=6.5"
+  ],
+  "at 380 140": [
+   "   div | class=recharts-tooltip-wrapper | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 7\"",
+   "     div",
+   "      \"$11.38\"",
+   "     div",
+   "      \"$4.58\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 343.4286,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=343.4286 | y=6.5"
+  ],
+  "at 20 60": [
+   "   div | class=recharts-tooltip-wrapper | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | visibility:hidden | z-index:10"
+  ]
+ },
+ "a tooltip whose box is only its content stands where it does with Recharts": {
+  "at 70 40": [
+   "   div | class=recharts-tooltip-wrapper | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 1\"",
+   "     div",
+   "      \"$30.62\"",
+   "     div",
+   "      \"$27.22\"",
+   "     div",
+   "      \"$23.81\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 52,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=52 | y=6.5"
+  ],
+  "at 380 140": [
+   "   div | class=recharts-tooltip-wrapper | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 7\"",
+   "     div",
+   "      \"$11.38\"",
+   "     div",
+   "      \"$4.58\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 343.4286,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=343.4286 | y=6.5"
+  ],
+  "at 20 60": [
+   "   div | class=recharts-tooltip-wrapper | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | visibility:hidden | z-index:10"
+  ]
+ },
+ "a tooltip with room and an edge in its size stands where it does with Recharts": {
+  "at 70 40": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(86.2857px, 50px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 1\"",
+   "     div",
+   "      \"$30.62\"",
+   "     div",
+   "      \"$27.22\"",
+   "     div",
+   "      \"$23.81\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 52,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=52 | y=6.5"
+  ],
+  "at 380 140": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-left recharts-tooltip-wrapper-top | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(279.902px, 60px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 7\"",
+   "     div",
+   "      \"$11.38\"",
+   "     div",
+   "      \"$4.58\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 343.4286,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=343.4286 | y=6.5"
+  ],
+  "at 20 60": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-left recharts-tooltip-wrapper-top | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(337.714px, 116px) | visibility:hidden | z-index:10"
+  ]
+ },
+ "a tooltip with room and an edge stands where it does with Recharts": {
+  "at 70 40": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(86.2857px, 50px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 1\"",
+   "     div",
+   "      \"$30.62\"",
+   "     div",
+   "      \"$27.22\"",
+   "     div",
+   "      \"$23.81\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 52,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=52 | y=6.5"
+  ],
+  "at 380 140": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-left recharts-tooltip-wrapper-top | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(279.902px, 60px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 7\"",
+   "     div",
+   "      \"$11.38\"",
+   "     div",
+   "      \"$4.58\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 343.4286,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=343.4286 | y=6.5"
+  ],
+  "at 20 60": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-left recharts-tooltip-wrapper-top | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(337.714px, 116px) | visibility:hidden | z-index:10"
+  ]
+ },
+ "bars of 7 days in 3 parts: a click opens the bucket that is shown": {
+  "in the plot at once": "0",
+  "in the last bucket at once": "0 3",
+  "in the plot": "0 3 3",
+  "in the last bucket": "0 3 3 6",
+  "what shows after a click beside the plot": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-left recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(299.011px, 30px) | visibility:hidden | z-index:10"
+  ],
+  "beside the plot": "0 3 3 6 0"
+ },
+ "by finger > a chart that goes under a finger hears nothing more": {
+  "no chart": [],
+  "another one": [
+   "   div | class=recharts-tooltip-wrapper | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | visibility:hidden | z-index:10"
+  ]
+ },
+ "by finger > a chart with a held tap can go": {
+  "no chart": []
+ },
+ "by finger > a mouse that moves elsewhere ends a tap": {
+  "tapped": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(209.826px, 100px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"10:00\"",
+   "     div",
+   "      \"$2.78\"",
+   "     path | class=recharts-curve recharts-tooltip-cursor | d=M199.826,6L199.826,150 | fill=#ccc | height=144 | pointer-events=none | stroke-width=1 | stroke=gray | width=340",
+   "     g | class=recharts-layer recharts-active-dot",
+   "      circle | class=recharts-dot | cx=199.82608695652175 | cy=116.628 | fill=teal | r=3 | stroke-width=2 | stroke=white"
+  ],
+  "moved elsewhere": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(209.826px, 100px) | visibility:hidden | z-index:10"
+  ]
+ },
+ "by finger > a ring of 5: a finger takes the tooltip along": {
+  "at 90 125": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-top | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(78.2685px, 74.6736px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"part 2\"",
+   "     div",
+   "      \"20\"",
+   "        g | class=recharts-layer recharts-active-shape",
+   "         path | class=recharts-sector | cx=70 | cy=70 | d=M 30.1717,122.3769\n    A 65.8,65.8,0,\n    0,0,\n    106.5565,124.7107\n  L 96.4451,109.578\n            A 47.6,47.6,0,\n            0,1,\n            41.188,107.8897 Z | data-recharts-item-id=recharts-pie- | data-recharts-item-index=2 | fill-opacity=1 | fill=purple | name=part 2 | stroke-width=2 | stroke=white | tabindex=-1"
+  ],
+  "at 70 70": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-top | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(78.2685px, 74.6736px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"part 2\"",
+   "     div",
+   "      \"20\"",
+   "        g | class=recharts-layer recharts-active-shape",
+   "         path | class=recharts-sector | cx=70 | cy=70 | d=M 30.1717,122.3769\n    A 65.8,65.8,0,\n    0,0,\n    106.5565,124.7107\n  L 96.4451,109.578\n            A 47.6,47.6,0,\n            0,1,\n            41.188,107.8897 Z | data-recharts-item-id=recharts-pie- | data-recharts-item-index=2 | fill-opacity=1 | fill=purple | name=part 2 | stroke-width=2 | stroke=white | tabindex=-1"
+  ],
+  "at 20 40": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(23.7691px, 87.2782px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"part 1\"",
+   "     div",
+   "      \"25\"",
+   "        g | class=recharts-layer recharts-active-shape",
+   "         path | class=recharts-sector | cx=70 | cy=70 | d=M 17.4498,30.4006\n    A 65.8,65.8,0,\n    0,0,\n    29.2636,121.6739\n  L 40.5311,107.3811\n            A 47.6,47.6,0,\n            0,1,\n            31.9849,41.3536 Z | data-recharts-item-id=recharts-pie- | data-recharts-item-index=1 | fill-opacity=1 | fill=orange | name=part 1 | stroke-width=2 | stroke=white | tabindex=-1"
+  ],
+  "at 300 40": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(23.7691px, 87.2782px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"part 1\"",
+   "     div",
+   "      \"25\"",
+   "        g | class=recharts-layer recharts-active-shape",
+   "         path | class=recharts-sector | cx=70 | cy=70 | d=M 17.4498,30.4006\n    A 65.8,65.8,0,\n    0,0,\n    29.2636,121.6739\n  L 40.5311,107.3811\n            A 47.6,47.6,0,\n            0,1,\n            31.9849,41.3536 Z | data-recharts-item-id=recharts-pie- | data-recharts-item-index=1 | fill-opacity=1 | fill=orange | name=part 1 | stroke-width=2 | stroke=white | tabindex=-1"
+  ],
+  "lifted": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(23.7691px, 87.2782px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"part 1\"",
+   "     div",
+   "      \"25\"",
+   "        g | class=recharts-layer recharts-active-shape",
+   "         path | class=recharts-sector | cx=70 | cy=70 | d=M 17.4498,30.4006\n    A 65.8,65.8,0,\n    0,0,\n    29.2636,121.6739\n  L 40.5311,107.3811\n            A 47.6,47.6,0,\n            0,1,\n            31.9849,41.3536 Z | data-recharts-item-id=recharts-pie- | data-recharts-item-index=1 | fill-opacity=1 | fill=orange | name=part 1 | stroke-width=2 | stroke=white | tabindex=-1"
+  ]
+ },
+ "by finger > a tap keeps the tooltip until something else is touched": {
+  "tapped": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-top | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(232px, 22px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 4\"",
+   "     div",
+   "      \"$38.60\"",
+   "     div",
+   "      \"$35.20\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 197.7143,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=197.7143 | y=6.5"
+  ],
+  "opened": "0",
+  "the mouse is said to be gone": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-top | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(232px, 22px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 4\"",
+   "     div",
+   "      \"$38.60\"",
+   "     div",
+   "      \"$35.20\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 197.7143,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=197.7143 | y=6.5"
+  ],
+  "tapped again": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-top | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(329.143px, 29px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 6\"",
+   "     div",
+   "      \"$21.59\"",
+   "     div",
+   "      \"$18.19\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 294.8571,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=294.8571 | y=6.5"
+  ],
+  "something moves on the chart": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-top | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(329.143px, 29px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 6\"",
+   "     div",
+   "      \"$21.59\"",
+   "     div",
+   "      \"$18.19\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 294.8571,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=294.8571 | y=6.5"
+  ],
+  "tapped beside the chart": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-top | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(329.143px, 29px) | visibility:hidden | z-index:10"
+  ],
+  "the mouse comes": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(86.2857px, 70px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 1\"",
+   "     div",
+   "      \"$30.62\"",
+   "     div",
+   "      \"$27.22\"",
+   "     div",
+   "      \"$23.81\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 52,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=52 | y=6.5"
+  ],
+  "and goes": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(86.2857px, 70px) | visibility:hidden | z-index:10"
+  ]
+ },
+ "by finger > a tap on a ring is not kept": {
+  "tapped": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-left recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(25.7722px, 26.3891px) | visibility:hidden | z-index:10"
+  ],
+  "at 90 125": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-top | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(78.2685px, 74.6736px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"part 2\"",
+   "     div",
+   "      \"20\"",
+   "        g | class=recharts-layer recharts-active-shape",
+   "         path | class=recharts-sector | cx=70 | cy=70 | d=M 30.1717,122.3769\n    A 65.8,65.8,0,\n    0,0,\n    106.5565,124.7107\n  L 96.4451,109.578\n            A 47.6,47.6,0,\n            0,1,\n            41.188,107.8897 Z | data-recharts-item-id=recharts-pie- | data-recharts-item-index=2 | fill-opacity=1 | fill=purple | name=part 2 | stroke-width=2 | stroke=white | tabindex=-1"
+  ],
+  "the mouse is said to be gone": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-top | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(78.2685px, 74.6736px) | visibility:hidden | z-index:10"
+  ],
+  "tapped beside the ring": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-top | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(78.2685px, 74.6736px) | visibility:hidden | z-index:10"
+  ]
+ },
+ "by finger > a touch with no finger changes nothing": {
+  "nothing shows": [
+   "   div | class=recharts-tooltip-wrapper | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | visibility:hidden | z-index:10"
+  ]
+ },
+ "by finger > bars of 7 days in 3 parts: a finger takes the tooltip along": {
+  "at 201 90": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-top | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(232px, 24px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 4\"",
+   "     div",
+   "      \"$38.60\"",
+   "     div",
+   "      \"$35.20\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 197.7143,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=197.7143 | y=6.5"
+  ],
+  "at 380 100": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-left recharts-tooltip-wrapper-top | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(299.011px, 34px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 7\"",
+   "     div",
+   "      \"$11.38\"",
+   "     div",
+   "      \"$4.58\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 343.4286,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=343.4286 | y=6.5"
+  ],
+  "at 20 60": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-left recharts-tooltip-wrapper-top | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(299.011px, 34px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 7\"",
+   "     div",
+   "      \"$11.38\"",
+   "     div",
+   "      \"$4.58\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 343.4286,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=343.4286 | y=6.5"
+  ],
+  "at 240 60": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(232px, 70px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 4\"",
+   "     div",
+   "      \"$38.60\"",
+   "     div",
+   "      \"$35.20\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 197.7143,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=197.7143 | y=6.5"
+  ],
+  "lifted": [
+   "   div | class=recharts-tooltip-wrapper recharts-tooltip-wrapper-right recharts-tooltip-wrapper-bottom | tabindex=-1 | xmlns=http://www.w3.org/1999/xhtml | left:0px | pointer-events:none | position:absolute | top:0px | transform:translate(232px, 70px) | visibility:visible | z-index:10",
+   "    div | class=tip",
+   "     div",
+   "      \"Jun 4\"",
+   "     div",
+   "      \"$38.60\"",
+   "     div",
+   "      \"$35.20\"",
+   "     path | class=recharts-rectangle recharts-tooltip-cursor | d=M 197.7143,6.5 h 48.5714 v 143 h -48.5714 Z | fill-opacity=0.35 | fill=silver | height=143 | pointer-events=none | radius=0 | stroke=#ccc | width=48.5714 | x=197.7143 | y=6.5"
+  ]
+ },
+ "in motion > a chart can go while it moves": {
+  "no chart": []
+ },
+ "in motion > a line that comes and goes: each picture on the way": {
+  "there": [
+   "M52,12.219C68.19,27.528,84.381,42.837,100.571,58.146C116.762,73.455,132.952,88.764,149.143,104.073C165.333,119.382,181.524,150,197.714,150C213.905,150,230.095,6.927,246.286,6.927C262.476,6.927,278.667,37.545,294.857,52.854C311.048,68.163,327.238,83.472,343.429,98.781C359.619,114.09,375.81,129.399,392,144.708L392,150C375.81,150,359.619,150,343.429,150C327.238,150,311.048,150,294.857,150C278.667,150,262.476,150,246.286,150C230.095,150,213.905,150,197.714,150C181.524,150,165.333,150,149.143,150C132.952,150,116.762,150,100.571,150C84.381,150,68.19,150,52,150Z",
+   "M52,12.219C68.19,27.528,84.381,42.837,100.571,58.146C116.762,73.455,132.952,88.764,149.143,104.073C165.333,119.382,181.524,150,197.714,150C213.905,150,230.095,6.927,246.286,6.927C262.476,6.927,278.667,37.545,294.857,52.854C311.048,68.163,327.238,83.472,343.429,98.781C359.619,114.09,375.81,129.399,392,144.708"
+  ],
+  "the start": [
+   "M197.714,150C213.905,78.463,230.095,6.927,246.286,6.927C262.476,6.927,278.667,37.545,294.857,52.854C311.048,68.163,327.238,83.472,343.429,98.781C359.619,114.09,375.81,134.403,392,144.708C359.619,124.098,327.238,34.692,294.857,22.83C311.048,28.761,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562L392,150C375.81,150,359.619,150,343.429,150C327.238,150,311.048,150,294.857,150C327.238,150,359.619,150,392,150C375.81,150,359.619,150,343.429,150C327.238,150,311.048,150,294.857,150C278.667,150,262.476,150,246.286,150C230.095,150,213.905,150,197.714,150Z",
+   "M197.714,150C213.905,78.463,230.095,6.927,246.286,6.927C262.476,6.927,278.667,37.545,294.857,52.854C311.048,68.163,327.238,83.472,343.429,98.781C359.619,114.09,375.81,134.403,392,144.708C359.619,124.098,327.238,34.692,294.857,22.83C311.048,28.761,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562"
+  ],
+  "picture 1": [
+   "M197.714,150C213.905,78.463,230.095,6.927,246.286,6.927C262.476,6.927,278.667,37.545,294.857,52.854C311.048,68.163,327.238,83.472,343.429,98.781C359.619,114.09,375.81,134.403,392,144.708C359.619,124.098,327.238,34.692,294.857,22.83C311.048,28.761,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562L392,150C375.81,150,359.619,150,343.429,150C327.238,150,311.048,150,294.857,150C327.238,150,359.619,150,392,150C375.81,150,359.619,150,343.429,150C327.238,150,311.048,150,294.857,150C278.667,150,262.476,150,246.286,150C230.095,150,213.905,150,197.714,150Z",
+   "M197.714,150C213.905,78.463,230.095,6.927,246.286,6.927C262.476,6.927,278.667,37.545,294.857,52.854C311.048,68.163,327.238,83.472,343.429,98.781C359.619,114.09,375.81,134.403,392,144.708C359.619,124.098,327.238,34.692,294.857,22.83C311.048,28.761,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562"
+  ],
+  "picture 2": [
+   "M197.714,150C213.905,78.463,230.095,6.927,246.286,6.927C262.476,6.927,278.667,37.545,294.857,52.854C311.048,68.163,327.238,83.472,343.429,98.781C359.619,114.09,375.81,134.403,392,144.708C359.619,124.098,327.238,34.692,294.857,22.83C311.048,28.761,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562L392,150C375.81,150,359.619,150,343.429,150C327.238,150,311.048,150,294.857,150C327.238,150,359.619,150,392,150C375.81,150,359.619,150,343.429,150C327.238,150,311.048,150,294.857,150C278.667,150,262.476,150,246.286,150C230.095,150,213.905,150,197.714,150Z",
+   "M197.714,150C213.905,78.463,230.095,6.927,246.286,6.927C262.476,6.927,278.667,37.545,294.857,52.854C311.048,68.163,327.238,83.472,343.429,98.781C359.619,114.09,375.81,134.403,392,144.708C359.619,124.098,327.238,34.692,294.857,22.83C311.048,28.761,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562"
+  ],
+  "picture 3": [
+   "M182.486,150C198.677,79.532,214.867,9.063,231.058,9.063C247.248,9.063,263.439,39.224,279.629,54.304C295.82,69.385,312.01,84.465,328.201,99.546C344.391,114.626,360.582,142.852,376.772,144.787C349.467,141.524,322.162,27.681,294.857,22.83C311.048,25.707,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562L392,150C375.81,150,359.619,150,343.429,150C327.238,150,311.048,150,294.857,150C322.162,150,349.467,150,376.772,150C360.582,150,344.391,150,328.201,150C312.01,150,295.82,150,279.629,150C263.439,150,247.248,150,231.058,150C214.867,150,198.677,150,182.486,150Z",
+   "M182.486,150C198.677,79.532,214.867,9.063,231.058,9.063C247.248,9.063,263.439,39.224,279.629,54.304C295.82,69.385,312.01,84.465,328.201,99.546C344.391,114.626,360.582,142.852,376.772,144.787C349.467,141.524,322.162,27.681,294.857,22.83C311.048,25.707,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562"
+  ],
+  "picture 4": [
+   "M168.121,150C184.311,80.539,200.502,11.078,216.692,11.078C232.883,11.078,249.073,40.808,265.264,55.673C281.454,70.537,297.645,85.402,313.835,100.267C330.026,115.132,346.216,122.912,362.407,144.862C339.89,114.336,317.374,59.328,294.857,22.83C311.048,49.074,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562L392,150C375.81,150,359.619,150,343.429,150C327.238,150,311.048,150,294.857,150C317.374,150,339.89,150,362.407,150C346.216,150,330.026,150,313.835,150C297.645,150,281.454,150,265.264,150C249.073,150,232.883,150,216.692,150C200.502,150,184.311,150,168.121,150Z",
+   "M168.121,150C184.311,80.539,200.502,11.078,216.692,11.078C232.883,11.078,249.073,40.808,265.264,55.673C281.454,70.537,297.645,85.402,313.835,100.267C330.026,115.132,346.216,122.912,362.407,144.862C339.89,114.336,317.374,59.328,294.857,22.83C311.048,49.074,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562"
+  ],
+  "picture 5": [
+   "M154.444,150C170.635,81.498,186.825,12.996,203.016,12.996C219.206,12.996,235.397,42.316,251.587,56.975C267.778,71.635,283.968,86.294,300.159,100.954C316.349,115.613,332.54,115.613,348.73,144.933C330.772,112.413,312.815,51.939,294.857,22.83C311.048,49.074,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562L392,150C375.81,150,359.619,150,343.429,150C327.238,150,311.048,150,294.857,150C312.815,150,330.772,150,348.73,150C332.54,150,316.349,150,300.159,150C283.968,150,267.778,150,251.587,150C235.397,150,219.206,150,203.016,150C186.825,150,170.635,150,154.444,150Z",
+   "M154.444,150C170.635,81.498,186.825,12.996,203.016,12.996C219.206,12.996,235.397,42.316,251.587,56.975C267.778,71.635,283.968,86.294,300.159,100.954C316.349,115.613,332.54,115.613,348.73,144.933C330.772,112.413,312.815,51.939,294.857,22.83C311.048,49.074,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562"
+  ],
+  "picture 6": [
+   "M141.421,150C157.611,82.412,173.802,14.823,189.992,14.823C206.183,14.823,222.373,43.751,238.564,58.216C254.754,72.68,270.945,87.144,287.135,101.608C303.326,116.072,319.516,116.072,335.707,145C322.09,120.671,308.474,44.902,294.857,22.83C311.048,49.074,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562L392,150C375.81,150,359.619,150,343.429,150C327.238,150,311.048,150,294.857,150C308.474,150,322.09,150,335.707,150C319.516,150,303.326,150,287.135,150C270.945,150,254.754,150,238.564,150C222.373,150,206.183,150,189.992,150C173.802,150,157.611,150,141.421,150Z",
+   "M141.421,150C157.611,82.412,173.802,14.823,189.992,14.823C206.183,14.823,222.373,43.751,238.564,58.216C254.754,72.68,270.945,87.144,287.135,101.608C303.326,116.072,319.516,116.072,335.707,145C322.09,120.671,308.474,44.902,294.857,22.83C311.048,49.074,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562"
+  ],
+  "picture 7": [
+   "M129.049,150C145.239,83.279,161.43,16.559,177.62,16.559C193.811,16.559,210.001,45.115,226.192,59.394C242.382,73.672,258.573,87.951,274.763,102.229C290.954,116.507,307.144,116.507,323.335,145.064C313.842,128.321,304.35,38.217,294.857,22.83C311.048,49.074,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562L392,150C375.81,150,359.619,150,343.429,150C327.238,150,311.048,150,294.857,150C304.35,150,313.842,150,323.335,150C307.144,150,290.954,150,274.763,150C258.573,150,242.382,150,226.192,150C210.001,150,193.811,150,177.62,150C161.43,150,145.239,150,129.049,150Z",
+   "M129.049,150C145.239,83.279,161.43,16.559,177.62,16.559C193.811,16.559,210.001,45.115,226.192,59.394C242.382,73.672,258.573,87.951,274.763,102.229C290.954,116.507,307.144,116.507,323.335,145.064C313.842,128.321,304.35,38.217,294.857,22.83C311.048,49.074,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562"
+  ],
+  "picture 8": [
+   "M117.347,150C133.537,84.1,149.727,18.2,165.918,18.2C182.108,18.2,198.299,46.406,214.489,60.508C230.68,74.611,246.87,88.714,263.061,102.817C279.251,116.919,295.442,116.919,311.632,145.125C306.041,135.384,300.449,31.894,294.857,22.83C311.048,49.074,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562L392,150C375.81,150,359.619,150,343.429,150C327.238,150,311.048,150,294.857,150C300.449,150,306.041,150,311.632,150C295.442,150,279.251,150,263.061,150C246.87,150,230.68,150,214.489,150C198.299,150,182.108,150,165.918,150C149.727,150,133.537,150,117.347,150Z",
+   "M117.347,150C133.537,84.1,149.727,18.2,165.918,18.2C182.108,18.2,198.299,46.406,214.489,60.508C230.68,74.611,246.87,88.714,263.061,102.817C279.251,116.919,295.442,116.919,311.632,145.125C306.041,135.384,300.449,31.894,294.857,22.83C311.048,49.074,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562"
+  ],
+  "picture 9": [
+   "M106.345,150C122.535,84.872,138.726,19.743,154.916,19.743C171.107,19.743,187.297,47.618,203.488,61.556C219.678,75.494,235.869,89.431,252.059,103.369C268.25,117.307,284.44,117.307,300.631,145.182C298.706,141.869,296.782,25.95,294.857,22.83C311.048,49.074,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562L392,150C375.81,150,359.619,150,343.429,150C327.238,150,311.048,150,294.857,150C296.782,150,298.706,150,300.631,150C284.44,150,268.25,150,252.059,150C235.869,150,219.678,150,203.488,150C187.297,150,171.107,150,154.916,150C138.726,150,122.535,150,106.345,150Z",
+   "M106.345,150C122.535,84.872,138.726,19.743,154.916,19.743C171.107,19.743,187.297,47.618,203.488,61.556C219.678,75.494,235.869,89.431,252.059,103.369C268.25,117.307,284.44,117.307,300.631,145.182C298.706,141.869,296.782,25.95,294.857,22.83C311.048,49.074,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562"
+  ],
+  "picture 10": [
+   "M96.088,150C112.278,85.591,128.469,21.182,144.659,21.182C160.85,21.182,177.04,48.749,193.231,62.533C209.421,76.317,225.612,90.1,241.802,103.884C257.993,117.668,274.183,145.235,290.374,145.235C291.868,145.235,293.363,22.83,294.857,22.83C311.048,22.83,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562L392,150C375.81,150,359.619,150,343.429,150C327.238,150,311.048,150,294.857,150C293.363,150,291.868,150,290.374,150C274.183,150,257.993,150,241.802,150C225.612,150,209.421,150,193.231,150C177.04,150,160.85,150,144.659,150C128.469,150,112.278,150,96.088,150Z",
+   "M96.088,150C112.278,85.591,128.469,21.182,144.659,21.182C160.85,21.182,177.04,48.749,193.231,62.533C209.421,76.317,225.612,90.1,241.802,103.884C257.993,117.668,274.183,145.235,290.374,145.235C291.868,145.235,293.363,22.83,294.857,22.83C311.048,22.83,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562"
+  ],
+  "picture 11": [
+   "M86.633,150C102.823,86.254,119.014,22.508,135.204,22.508C151.395,22.508,167.585,49.792,183.776,63.434C199.966,77.075,216.157,90.717,232.347,104.359C248.538,118.001,264.728,145.284,280.919,145.284C285.565,145.284,290.211,22.83,294.857,22.83C311.048,22.83,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562L392,150C375.81,150,359.619,150,343.429,150C327.238,150,311.048,150,294.857,150C290.211,150,285.565,150,280.919,150C264.728,150,248.538,150,232.347,150C216.157,150,199.966,150,183.776,150C167.585,150,151.395,150,135.204,150C119.014,150,102.823,150,86.633,150Z",
+   "M86.633,150C102.823,86.254,119.014,22.508,135.204,22.508C151.395,22.508,167.585,49.792,183.776,63.434C199.966,77.075,216.157,90.717,232.347,104.359C248.538,118.001,264.728,145.284,280.919,145.284C285.565,145.284,290.211,22.83,294.857,22.83C311.048,22.83,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562"
+  ],
+  "picture 12": [
+   "M78.052,150C94.243,86.856,110.433,23.712,126.624,23.712C142.814,23.712,159.004,50.738,175.195,64.251C191.385,77.764,207.576,91.277,223.766,104.79C239.957,118.303,256.147,145.329,272.338,145.329C279.844,145.329,287.351,22.83,294.857,22.83C311.048,22.83,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562L392,150C375.81,150,359.619,150,343.429,150C327.238,150,311.048,150,294.857,150C287.351,150,279.844,150,272.338,150C256.147,150,239.957,150,223.766,150C207.576,150,191.385,150,175.195,150C159.004,150,142.814,150,126.624,150C110.433,150,94.243,150,78.052,150Z",
+   "M78.052,150C94.243,86.856,110.433,23.712,126.624,23.712C142.814,23.712,159.004,50.738,175.195,64.251C191.385,77.764,207.576,91.277,223.766,104.79C239.957,118.303,256.147,145.329,272.338,145.329C279.844,145.329,287.351,22.83,294.857,22.83C311.048,22.83,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562"
+  ],
+  "picture 13": [
+   "M70.435,150C86.626,87.39,102.816,24.78,119.007,24.78C135.197,24.78,151.388,51.577,167.578,64.976C183.769,78.375,199.959,91.774,216.15,105.172C232.34,118.571,248.531,145.368,264.721,145.368C274.766,145.368,284.812,22.83,294.857,22.83C311.048,22.83,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562L392,150C375.81,150,359.619,150,343.429,150C327.238,150,311.048,150,294.857,150C284.812,150,274.766,150,264.721,150C248.531,150,232.34,150,216.15,150C199.959,150,183.769,150,167.578,150C151.388,150,135.197,150,119.007,150C102.816,150,86.626,150,70.435,150Z",
+   "M70.435,150C86.626,87.39,102.816,24.78,119.007,24.78C135.197,24.78,151.388,51.577,167.578,64.976C183.769,78.375,199.959,91.774,216.15,105.172C232.34,118.571,248.531,145.368,264.721,145.368C274.766,145.368,284.812,22.83,294.857,22.83C311.048,22.83,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562"
+  ],
+  "picture 14": [
+   "M63.897,150C80.087,87.849,96.278,25.697,112.468,25.697C128.659,25.697,144.849,52.298,161.04,65.599C177.23,78.899,193.421,92.2,209.611,105.501C225.802,118.801,241.992,145.402,258.183,145.402C270.407,145.402,282.632,22.83,294.857,22.83C311.048,22.83,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562L392,150C375.81,150,359.619,150,343.429,150C327.238,150,311.048,150,294.857,150C282.632,150,270.407,150,258.183,150C241.992,150,225.802,150,209.611,150C193.421,150,177.23,150,161.04,150C144.849,150,128.659,150,112.468,150C96.278,150,80.087,150,63.897,150Z",
+   "M63.897,150C80.087,87.849,96.278,25.697,112.468,25.697C128.659,25.697,144.849,52.298,161.04,65.599C177.23,78.899,193.421,92.2,209.611,105.501C225.802,118.801,241.992,145.402,258.183,145.402C270.407,145.402,282.632,22.83,294.857,22.83C311.048,22.83,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562"
+  ],
+  "picture 15": [
+   "M58.581,150C74.771,88.222,90.962,26.443,107.152,26.443C123.342,26.443,139.533,52.885,155.723,66.105C171.914,79.326,188.104,92.547,204.295,105.768C220.485,118.988,236.676,145.43,252.866,145.43C266.863,145.43,280.86,22.83,294.857,22.83C311.048,22.83,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562L392,150C375.81,150,359.619,150,343.429,150C327.238,150,311.048,150,294.857,150C280.86,150,266.863,150,252.866,150C236.676,150,220.485,150,204.295,150C188.104,150,171.914,150,155.723,150C139.533,150,123.342,150,107.152,150C90.962,150,74.771,150,58.581,150Z",
+   "M58.581,150C74.771,88.222,90.962,26.443,107.152,26.443C123.342,26.443,139.533,52.885,155.723,66.105C171.914,79.326,188.104,92.547,204.295,105.768C220.485,118.988,236.676,145.43,252.866,145.43C266.863,145.43,280.86,22.83,294.857,22.83C311.048,22.83,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562"
+  ],
+  "picture 16": [
+   "M54.673,150C70.864,88.496,87.054,26.991,103.245,26.991C119.435,26.991,135.626,53.315,151.816,66.477C168.007,79.64,184.197,92.802,200.388,105.964C216.578,119.126,232.768,145.45,248.959,145.45C264.258,145.45,279.558,22.83,294.857,22.83C311.048,22.83,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562L392,150C375.81,150,359.619,150,343.429,150C327.238,150,311.048,150,294.857,150C279.558,150,264.258,150,248.959,150C232.768,150,216.578,150,200.388,150C184.197,150,168.007,150,151.816,150C135.626,150,119.435,150,103.245,150C87.054,150,70.864,150,54.673,150Z",
+   "M54.673,150C70.864,88.496,87.054,26.991,103.245,26.991C119.435,26.991,135.626,53.315,151.816,66.477C168.007,79.64,184.197,92.802,200.388,105.964C216.578,119.126,232.768,145.45,248.959,145.45C264.258,145.45,279.558,22.83,294.857,22.83C311.048,22.83,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562"
+  ],
+  "picture 17": [
+   "M52.422,150C68.612,88.653,84.803,27.307,100.993,27.307C117.184,27.307,133.374,53.563,149.565,66.692C165.755,79.82,181.946,92.948,198.136,106.077C214.326,119.205,230.517,145.462,246.707,145.462C262.757,145.462,278.807,22.83,294.857,22.83C311.048,22.83,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562L392,150C375.81,150,359.619,150,343.429,150C327.238,150,311.048,150,294.857,150C278.807,150,262.757,150,246.707,150C230.517,150,214.326,150,198.136,150C181.946,150,165.755,150,149.565,150C133.374,150,117.184,150,100.993,150C84.803,150,68.612,150,52.422,150Z",
+   "M52.422,150C68.612,88.653,84.803,27.307,100.993,27.307C117.184,27.307,133.374,53.563,149.565,66.692C165.755,79.82,181.946,92.948,198.136,106.077C214.326,119.205,230.517,145.462,246.707,145.462C262.757,145.462,278.807,22.83,294.857,22.83C311.048,22.83,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562"
+  ],
+  "picture 18": [
+   "M52,150C68.19,88.683,84.381,27.366,100.571,27.366C116.762,27.366,132.952,53.61,149.143,66.732C165.333,79.854,181.524,92.976,197.714,106.098C213.905,119.22,230.095,145.464,246.286,145.464C262.476,145.464,278.667,22.83,294.857,22.83C311.048,22.83,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562L392,150C375.81,150,359.619,150,343.429,150C327.238,150,311.048,150,294.857,150C278.667,150,262.476,150,246.286,150C230.095,150,213.905,150,197.714,150C181.524,150,165.333,150,149.143,150C132.952,150,116.762,150,100.571,150C84.381,150,68.19,150,52,150Z",
+   "M52,150C68.19,88.683,84.381,27.366,100.571,27.366C116.762,27.366,132.952,53.61,149.143,66.732C165.333,79.854,181.524,92.976,197.714,106.098C213.905,119.22,230.095,145.464,246.286,145.464C262.476,145.464,278.667,22.83,294.857,22.83C311.048,22.83,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562"
+  ],
+  "picture 19": [
+   "M52,150C68.19,88.683,84.381,27.366,100.571,27.366C116.762,27.366,132.952,53.61,149.143,66.732C165.333,79.854,181.524,92.976,197.714,106.098C213.905,119.22,230.095,145.464,246.286,145.464C262.476,145.464,278.667,22.83,294.857,22.83C311.048,22.83,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562L392,150C375.81,150,359.619,150,343.429,150C327.238,150,311.048,150,294.857,150C278.667,150,262.476,150,246.286,150C230.095,150,213.905,150,197.714,150C181.524,150,165.333,150,149.143,150C132.952,150,116.762,150,100.571,150C84.381,150,68.19,150,52,150Z",
+   "M52,150C68.19,88.683,84.381,27.366,100.571,27.366C116.762,27.366,132.952,53.61,149.143,66.732C165.333,79.854,181.524,92.976,197.714,106.098C213.905,119.22,230.095,145.464,246.286,145.464C262.476,145.464,278.667,22.83,294.857,22.83C311.048,22.83,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562"
+  ],
+  "picture 20": [
+   "M52,150C68.19,88.683,84.381,27.366,100.571,27.366C116.762,27.366,132.952,53.61,149.143,66.732C165.333,79.854,181.524,92.976,197.714,106.098C213.905,119.22,230.095,145.464,246.286,145.464C262.476,145.464,278.667,22.83,294.857,22.83C311.048,22.83,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562L392,150C375.81,150,359.619,150,343.429,150C327.238,150,311.048,150,294.857,150C278.667,150,262.476,150,246.286,150C230.095,150,213.905,150,197.714,150C181.524,150,165.333,150,149.143,150C132.952,150,116.762,150,100.571,150C84.381,150,68.19,150,52,150Z",
+   "M52,150C68.19,88.683,84.381,27.366,100.571,27.366C116.762,27.366,132.952,53.61,149.143,66.732C165.333,79.854,181.524,92.976,197.714,106.098C213.905,119.22,230.095,145.464,246.286,145.464C262.476,145.464,278.667,22.83,294.857,22.83C311.048,22.83,327.238,49.074,343.429,62.196C359.619,75.318,375.81,88.44,392,101.562"
+  ],
+  "the end": []
+ },
+ "in motion > a ring starts again when it looks different": {
+  "lit on the way": [
+   "M 135.8,70\n    A 65.8,65.8,0,\n    0,0,\n    52.5889,6.5454\n  L 57.4047,24.0966\n            A 47.6,47.6,0,\n            0,1,\n            117.6,70 Z",
+   "M 51.4841,6.8589\n    A 65.8,65.8,0,\n    0,0,\n    4.8114,61.0509\n  L 22.8423,63.5262\n            A 47.6,47.6,0,\n            0,1,\n            56.6055,24.3234 Z",
+   "M 4.6651,62.19\n    A 65.8,65.8,0,\n    0,0,\n    24.1719,117.2168\n  L 36.8478,104.1568\n            A 47.6,47.6,0,\n            0,1,\n            22.7365,64.3502 Z"
+  ],
+  "the end": [
+   "M 135.8,70\n    A 65.8,65.8,0,\n    0,0,\n    5.6379,56.3194\n  L 23.4402,60.1034\n            A 47.6,47.6,0,\n            0,1,\n            117.6,70 Z",
+   "M 5.4089,57.4448\n    A 65.8,65.8,0,\n    0,0,\n    74.59,135.6397\n  L 73.3204,117.484\n            A 47.6,47.6,0,\n            0,1,\n            23.2745,60.9175 Z",
+   "M 75.7348,135.5496\n    A 65.8,65.8,0,\n    0,0,\n    135.79,71.1484\n  L 117.5928,70.8307\n            A 47.6,47.6,0,\n            0,1,\n            74.1486,117.4189 Z"
+  ]
+ },
+ "in motion > a ring that comes and goes: each picture on the way": {
+  "there": [
+   "M 135.8,70\n    A 65.8,65.8,0,\n    0,0,\n    5.6379,56.3194\n  L 23.4402,60.1034\n            A 47.6,47.6,0,\n            0,1,\n            117.6,70 Z",
+   "M 5.4089,57.4448\n    A 65.8,65.8,0,\n    0,0,\n    74.59,135.6397\n  L 73.3204,117.484\n            A 47.6,47.6,0,\n            0,1,\n            23.2745,60.9175 Z",
+   "M 75.7348,135.5496\n    A 65.8,65.8,0,\n    0,0,\n    135.79,71.1484\n  L 117.5928,70.8307\n            A 47.6,47.6,0,\n            0,1,\n            74.1486,117.4189 Z"
+  ],
+  "the start": [
+   "M 135.79,68.8516\n    A 65.8,65.8,0,\n    0,0,\n    51.8631,6.749\n  L 56.8797,24.2439\n            A 47.6,47.6,0,\n            0,1,\n            117.5928,69.1693 Z",
+   "M 50.7619,7.0751\n    A 65.8,65.8,0,\n    0,0,\n    5.4089,82.5552\n  L 23.2745,79.0825\n            A 47.6,47.6,0,\n            0,1,\n            56.0831,24.4799 Z"
+  ],
+  "picture 1": [
+   "M 135.79,68.8516\n    A 65.8,65.8,0,\n    0,0,\n    51.8631,6.749\n  L 56.8797,24.2439\n            A 47.6,47.6,0,\n            0,1,\n            117.5928,69.1693 Z",
+   "M 50.7619,7.0751\n    A 65.8,65.8,0,\n    0,0,\n    5.4089,82.5552\n  L 23.2745,79.0825\n            A 47.6,47.6,0,\n            0,1,\n            56.0831,24.4799 Z"
+  ],
+  "picture 2": [
+   "M 135.79,68.8516\n    A 65.8,65.8,0,\n    0,0,\n    56.4132,5.618\n  L 60.1713,23.4258\n            A 47.6,47.6,0,\n            0,1,\n            117.5928,69.1693 Z",
+   "M 55.2917,5.8649\n    A 65.8,65.8,0,\n    0,0,\n    4.2251,71.8175\n  L 22.4182,71.3148\n            A 47.6,47.6,0,\n            0,1,\n            59.3599,23.6044 Z",
+   "M 4.2668,72.9652\n    A 65.8,65.8,0,\n    0,0,\n    9.5443,95.9759\n  L 26.2661,88.7911\n            A 47.6,47.6,0,\n            0,1,\n            22.4484,72.145 Z",
+   "M 10.0069,97.0271\n    A 65.8,65.8,0,\n    0,0,\n    13.2771,103.3489\n  L 28.9664,94.1247\n            A 47.6,47.6,0,\n            0,1,\n            26.6007,89.5515 Z"
+  ],
+  "picture 3": [
+   "M 135.79,68.8516\n    A 65.8,65.8,0,\n    0,0,\n    60.7692,4.8507\n  L 63.3224,22.8707\n            A 47.6,47.6,0,\n            0,1,\n            117.5928,69.1693 Z",
+   "M 59.6336,5.0217\n    A 65.8,65.8,0,\n    0,0,\n    4.7335,61.6382\n  L 22.7859,63.9511\n            A 47.6,47.6,0,\n            0,1,\n            62.5009,22.9944 Z",
+   "M 4.5975,62.7786\n    A 65.8,65.8,0,\n    0,0,\n    15.3636,106.6675\n  L 30.4758,96.5254\n            A 47.6,47.6,0,\n            0,1,\n            22.6875,64.776 Z",
+   "M 16.0119,107.6155\n    A 65.8,65.8,0,\n    0,0,\n    25.0543,118.0575\n  L 37.4861,104.765\n            A 47.6,47.6,0,\n            0,1,\n            30.9448,97.2112 Z"
+  ],
+  "picture 4": [
+   "M 135.79,68.8516\n    A 65.8,65.8,0,\n    0,0,\n    64.9554,4.3937\n  L 66.3507,22.5401\n            A 47.6,47.6,0,\n            0,1,\n            117.5928,69.1693 Z",
+   "M 63.8112,4.4917\n    A 65.8,65.8,0,\n    0,0,\n    6.6731,52.1297\n  L 24.1891,57.0726\n            A 47.6,47.6,0,\n            0,1,\n            65.523,22.611 Z",
+   "M 6.3709,53.2376\n    A 65.8,65.8,0,\n    0,0,\n    22.6448,115.6851\n  L 35.743,103.0488\n            A 47.6,47.6,0,\n            0,1,\n            23.9704,57.874 Z",
+   "M 23.4493,116.5046\n    A 65.8,65.8,0,\n    0,0,\n    39.7094,128.4133\n  L 48.0876,112.2565\n            A 47.6,47.6,0,\n            0,1,\n            36.325,103.6416 Z"
+  ],
+  "picture 5": [
+   "M 135.79,68.8516\n    A 65.8,65.8,0,\n    0,0,\n    68.9612,4.2082\n  L 69.2485,22.4059\n            A 47.6,47.6,0,\n            0,1,\n            117.5928,69.1693 Z",
+   "M 67.8131,4.2364\n    A 65.8,65.8,0,\n    0,0,\n    9.8014,43.4336\n  L 26.4521,50.7817\n            A 47.6,47.6,0,\n            0,1,\n            68.418,22.4263 Z",
+   "M 9.347,44.4882\n    A 65.8,65.8,0,\n    0,0,\n    30.948,122.9583\n  L 41.7497,108.3103\n            A 47.6,47.6,0,\n            0,1,\n            26.1233,51.5447 Z",
+   "M 31.8782,123.6318\n    A 65.8,65.8,0,\n    0,0,\n    55.777,134.2444\n  L 59.711,116.4747\n            A 47.6,47.6,0,\n            0,1,\n            42.4226,108.7975 Z"
+  ],
+  "picture 6": [
+   "M 135.79,68.8516\n    A 65.8,65.8,0,\n    0,0,\n    72.7703,4.2583\n  L 72.0041,22.4422\n            A 47.6,47.6,0,\n            0,1,\n            117.5928,69.1693 Z",
+   "M 71.6226,4.22\n    A 65.8,65.8,0,\n    0,0,\n    13.8743,35.6555\n  L 29.3984,45.1551\n            A 47.6,47.6,0,\n            0,1,\n            71.1738,22.4145 Z",
+   "M 13.2834,36.6403\n    A 65.8,65.8,0,\n    0,0,\n    39.8577,128.49\n  L 48.1949,112.3119\n            A 47.6,47.6,0,\n            0,1,\n            28.971,45.8674 Z",
+   "M 40.8831,129.0072\n    A 65.8,65.8,0,\n    0,0,\n    71.9473,135.7712\n  L 71.4087,117.5792\n            A 47.6,47.6,0,\n            0,1,\n            48.9367,112.686 Z"
+  ],
+  "picture 7": [
+   "M 135.79,68.8516\n    A 65.8,65.8,0,\n    0,0,\n    76.3651,4.5086\n  L 74.6045,22.6232\n            A 47.6,47.6,0,\n            0,1,\n            117.5928,69.1693 Z",
+   "M 75.2211,4.4075\n    A 65.8,65.8,0,\n    0,0,\n    18.6479,28.8588\n  L 32.8517,40.2383\n            A 47.6,47.6,0,\n            0,1,\n            73.777,22.5501 Z",
+   "M 17.9377,29.7612\n    A 65.8,65.8,0,\n    0,0,\n    48.9938,132.3569\n  L 54.804,115.1092\n            A 47.6,47.6,0,\n            0,1,\n            32.3379,40.8911 Z",
+   "M 50.0852,132.714\n    A 65.8,65.8,0,\n    0,0,\n    87.1497,133.5258\n  L 82.4062,115.9548\n            A 47.6,47.6,0,\n            0,1,\n            55.5936,115.3676 Z"
+  ],
+  "picture 8": [
+   "M 135.79,68.8516\n    A 65.8,65.8,0,\n    0,0,\n    79.7272,4.923\n  L 77.0367,22.923\n            A 47.6,47.6,0,\n            0,1,\n            117.5928,69.1693 Z",
+   "M 78.59,4.7631\n    A 65.8,65.8,0,\n    0,0,\n    23.8832,23.0651\n  L 36.6389,36.0471\n            A 47.6,47.6,0,\n            0,1,\n            76.214,22.8074 Z",
+   "M 23.0711,23.8771\n    A 65.8,65.8,0,\n    0,0,\n    58.0223,134.7007\n  L 61.3353,116.8047\n            A 47.6,47.6,0,\n            0,1,\n            36.0514,36.6345 Z",
+   "M 59.1533,134.8998\n    A 65.8,65.8,0,\n    0,0,\n    100.6035,128.25\n  L 92.1387,112.1383\n            A 47.6,47.6,0,\n            0,1,\n            62.1535,116.9488 Z"
+  ],
+  "picture 9": [
+   "M 135.79,68.8516\n    A 65.8,65.8,0,\n    0,0,\n    82.8387,5.4647\n  L 79.2876,23.3149\n            A 47.6,47.6,0,\n            0,1,\n            117.5928,69.1693 Z",
+   "M 81.7105,5.2504\n    A 65.8,65.8,0,\n    0,0,\n    29.3508,18.2575\n  L 40.5942,32.5693\n            A 47.6,47.6,0,\n            0,1,\n            78.4714,23.1599 Z",
+   "M 28.454,18.9748\n    A 65.8,65.8,0,\n    0,0,\n    66.6602,135.7152\n  L 67.584,117.5386\n            A 47.6,47.6,0,\n            0,1,\n            39.9454,33.0882 Z",
+   "M 67.8076,135.7635\n    A 65.8,65.8,0,\n    0,0,\n    111.829,120.7935\n  L 100.2592,106.7442\n            A 47.6,47.6,0,\n            0,1,\n            68.414,117.5736 Z"
+  ],
+  "picture 10": [
+   "M 135.79,68.8516\n    A 65.8,65.8,0,\n    0,0,\n    85.681,6.0958\n  L 81.3437,23.7714\n            A 47.6,47.6,0,\n            0,1,\n            117.5928,69.1693 Z",
+   "M 84.5633,5.8319\n    A 65.8,65.8,0,\n    0,0,\n    34.8335,14.3856\n  L 44.5604,29.7683\n            A 47.6,47.6,0,\n            0,1,\n            80.5352,23.5805 Z",
+   "M 33.8683,15.0078\n    A 65.8,65.8,0,\n    0,0,\n    74.6778,135.6335\n  L 73.384,117.4796\n            A 47.6,47.6,0,\n            0,1,\n            43.8621,30.2184 Z",
+   "M 75.8226,135.5419\n    A 65.8,65.8,0,\n    0,0,\n    120.6322,112.024\n  L 106.6276,100.4004\n            A 47.6,47.6,0,\n            0,1,\n            74.2121,117.4133 Z"
+  ],
+  "picture 11": [
+   "M 135.79,68.8516\n    A 65.8,65.8,0,\n    0,0,\n    88.2342,6.7769\n  L 83.1907,24.2642\n            A 47.6,47.6,0,\n            0,1,\n            117.5928,69.1693 Z",
+   "M 87.128,6.4683\n    A 65.8,65.8,0,\n    0,0,\n    40.1277,11.3716\n  L 48.3903,27.588\n            A 47.6,47.6,0,\n            0,1,\n            82.3905,24.0409 Z",
+   "M 39.1091,11.9019\n    A 65.8,65.8,0,\n    0,0,\n    81.8975,134.7155\n  L 78.6067,116.8154\n            A 47.6,47.6,0,\n            0,1,\n            47.6534,27.9716 Z",
+   "M 83.0251,134.498\n    A 65.8,65.8,0,\n    0,0,\n    127.066,102.7584\n  L 111.2818,93.6975\n            A 47.6,47.6,0,\n            0,1,\n            79.4224,116.6581 Z"
+  ],
+  "picture 12": [
+   "M 135.79,68.8516\n    A 65.8,65.8,0,\n    0,0,\n    90.4758,7.467\n  L 84.8123,24.7633\n            A 47.6,47.6,0,\n            0,1,\n            117.5928,69.1693 Z",
+   "M 89.3813,7.1191\n    A 65.8,65.8,0,\n    0,0,\n    45.0429,9.1166\n  L 51.946,25.9567\n            A 47.6,47.6,0,\n            0,1,\n            84.0205,24.5117 Z",
+   "M 43.9842,9.5615\n    A 65.8,65.8,0,\n    0,0,\n    88.1865,133.2368\n  L 83.1562,115.7458\n            A 47.6,47.6,0,\n            0,1,\n            51.18,26.2785 Z",
+   "M 89.2874,132.9098\n    A 65.8,65.8,0,\n    0,0,\n    131.3766,93.7183\n  L 114.4001,87.1579\n            A 47.6,47.6,0,\n            0,1,\n            83.9526,115.5092 Z"
+  ],
+  "picture 13": [
+   "M 135.79,68.8516\n    A 65.8,65.8,0,\n    0,0,\n    92.3796,8.1228\n  L 86.1895,25.2377\n            A 47.6,47.6,0,\n            0,1,\n            117.5928,69.1693 Z",
+   "M 91.2963,7.7416\n    A 65.8,65.8,0,\n    0,0,\n    49.3982,7.5084\n  L 55.0966,24.7933\n            A 47.6,47.6,0,\n            0,1,\n            85.4058,24.962 Z",
+   "M 48.3107,7.8774\n    A 65.8,65.8,0,\n    1,0,\n    93.4479,131.4804\n  L 86.9623,114.4752\n            A 47.6,47.6,0,\n            1,1,\n            54.3099,25.0603 Z",
+   "M 94.5173,131.0618\n    A 65.8,65.8,0,\n    0,0,\n    133.9457,85.511\n  L 116.2586,81.2207\n            A 47.6,47.6,0,\n            0,1,\n            87.7359,114.1723 Z"
+  ],
+  "picture 14": [
+   "M 135.79,68.8516\n    A 65.8,65.8,0,\n    0,0,\n    93.9121,8.6987\n  L 87.2981,25.6544\n            A 47.6,47.6,0,\n            0,1,\n            117.5928,69.1693 Z",
+   "M 92.8386,8.2907\n    A 65.8,65.8,0,\n    0,0,\n    53.016,6.4297\n  L 57.7137,24.013\n            A 47.6,47.6,0,\n            0,1,\n            86.5215,25.3592 Z",
+   "M 51.9091,6.7358\n    A 65.8,65.8,0,\n    1,0,\n    97.6044,129.7297\n  L 89.9692,113.2087\n            A 47.6,47.6,0,\n            1,1,\n            56.913,24.2344 Z",
+   "M 98.6427,129.2388\n    A 65.8,65.8,0,\n    0,0,\n    135.2308,78.6363\n  L 117.1882,76.2476\n            A 47.6,47.6,0,\n            0,1,\n            90.7202,112.8536 Z"
+  ],
+  "picture 15": [
+   "M 135.79,68.8516\n    A 65.8,65.8,0,\n    0,0,\n    95.029,9.1462\n  L 88.1061,25.9781\n            A 47.6,47.6,0,\n            0,1,\n            117.5928,69.1693 Z",
+   "M 93.9631,8.7186\n    A 65.8,65.8,0,\n    0,0,\n    55.7111,5.7702\n  L 59.6633,23.5359\n            A 47.6,47.6,0,\n            0,1,\n            87.335,25.6688 Z",
+   "M 54.5923,6.0294\n    A 65.8,65.8,0,\n    1,0,\n    100.578,128.2634\n  L 92.1202,112.148\n            A 47.6,47.6,0,\n            1,1,\n            58.854,23.7234 Z",
+   "M 101.5901,127.7209\n    A 65.8,65.8,0,\n    0,0,\n    135.706,73.5168\n  L 117.532,72.544\n            A 47.6,47.6,0,\n            0,1,\n            92.8524,111.7555 Z"
+  ],
+  "picture 16": [
+   "M 135.79,68.8516\n    A 65.8,65.8,0,\n    0,0,\n    95.6689,9.4133\n  L 88.569,26.1713\n            A 47.6,47.6,0,\n            0,1,\n            117.5928,69.1693 Z",
+   "M 94.6076,8.9745\n    A 65.8,65.8,0,\n    0,0,\n    57.2761,5.442\n  L 60.7954,23.2984\n            A 47.6,47.6,0,\n            0,1,\n            87.8012,25.8539 Z",
+   "M 56.1513,5.6739\n    A 65.8,65.8,0,\n    1,0,\n    102.2565,127.3512\n  L 93.3345,111.4881\n            A 47.6,47.6,0,\n            1,1,\n            59.9818,23.4662 Z",
+   "M 103.2525,126.7795\n    A 65.8,65.8,0,\n    0,0,\n    135.7977,70.555\n  L 117.5983,70.4015\n            A 47.6,47.6,0,\n            0,1,\n            94.055,111.0745 Z"
+  ],
+  "picture 17": [
+   "M 135.79,68.8516\n    A 65.8,65.8,0,\n    0,0,\n    95.7884,9.4641\n  L 88.6555,26.2081\n            A 47.6,47.6,0,\n            0,1,\n            117.5928,69.1693 Z",
+   "M 94.728,9.0232\n    A 65.8,65.8,0,\n    0,0,\n    57.57,5.3847\n  L 61.0081,23.257\n            A 47.6,47.6,0,\n            0,1,\n            87.8883,25.8891 Z",
+   "M 56.4442,5.6115\n    A 65.8,65.8,0,\n    1,0,\n    102.568,127.1749\n  L 93.5598,111.3606\n            A 47.6,47.6,0,\n            1,1,\n            60.1937,23.4211 Z",
+   "M 103.5608,126.5978\n    A 65.8,65.8,0,\n    0,0,\n    135.8,70\n  L 117.6,70\n            A 47.6,47.6,0,\n            0,1,\n            94.2781,110.9431 Z"
+  ],
+  "picture 18": [
+   "M 135.79,68.8516\n    A 65.8,65.8,0,\n    0,0,\n    95.7884,9.4641\n  L 88.6555,26.2081\n            A 47.6,47.6,0,\n            0,1,\n            117.5928,69.1693 Z",
+   "M 94.728,9.0232\n    A 65.8,65.8,0,\n    0,0,\n    57.57,5.3847\n  L 61.0081,23.257\n            A 47.6,47.6,0,\n            0,1,\n            87.8883,25.8891 Z",
+   "M 56.4442,5.6115\n    A 65.8,65.8,0,\n    1,0,\n    102.568,127.1749\n  L 93.5598,111.3606\n            A 47.6,47.6,0,\n            1,1,\n            60.1937,23.4211 Z",
+   "M 103.5608,126.5978\n    A 65.8,65.8,0,\n    0,0,\n    135.8,70\n  L 117.6,70\n            A 47.6,47.6,0,\n            0,1,\n            94.2781,110.9431 Z"
+  ],
+  "picture 19": [
+   "M 135.79,68.8516\n    A 65.8,65.8,0,\n    0,0,\n    95.7884,9.4641\n  L 88.6555,26.2081\n            A 47.6,47.6,0,\n            0,1,\n            117.5928,69.1693 Z",
+   "M 94.728,9.0232\n    A 65.8,65.8,0,\n    0,0,\n    57.57,5.3847\n  L 61.0081,23.257\n            A 47.6,47.6,0,\n            0,1,\n            87.8883,25.8891 Z",
+   "M 56.4442,5.6115\n    A 65.8,65.8,0,\n    1,0,\n    102.568,127.1749\n  L 93.5598,111.3606\n            A 47.6,47.6,0,\n            1,1,\n            60.1937,23.4211 Z",
+   "M 103.5608,126.5978\n    A 65.8,65.8,0,\n    0,0,\n    135.8,70\n  L 117.6,70\n            A 47.6,47.6,0,\n            0,1,\n            94.2781,110.9431 Z"
+  ],
+  "picture 20": [
+   "M 135.79,68.8516\n    A 65.8,65.8,0,\n    0,0,\n    95.7884,9.4641\n  L 88.6555,26.2081\n            A 47.6,47.6,0,\n            0,1,\n            117.5928,69.1693 Z",
+   "M 94.728,9.0232\n    A 65.8,65.8,0,\n    0,0,\n    57.57,5.3847\n  L 61.0081,23.257\n            A 47.6,47.6,0,\n            0,1,\n            87.8883,25.8891 Z",
+   "M 56.4442,5.6115\n    A 65.8,65.8,0,\n    1,0,\n    102.568,127.1749\n  L 93.5598,111.3606\n            A 47.6,47.6,0,\n            1,1,\n            60.1937,23.4211 Z",
+   "M 103.5608,126.5978\n    A 65.8,65.8,0,\n    0,0,\n    135.8,70\n  L 117.6,70\n            A 47.6,47.6,0,\n            0,1,\n            94.2781,110.9431 Z"
+  ],
+  "the end": [
+   "M 135.8,70\n    A 65.8,65.8,0,\n    1,0,\n    135.8,70.0011\n  L 117.6,70.0008\n            A 47.6,47.6,0,\n            1,1,\n            117.6,70 Z"
+  ]
+ },
+ "in motion > bars that come and go: each picture on the way": {
+  "there": [
+   "M 62.3286,94.8876 h 28 v 55.1124 h -28 Z",
+   "M 110.9,113.2584 h 28 v 36.7416 h -28 Z",
+   "M 159.4714,131.6292 h 28 v 18.3708 h -28 Z",
+   "M 256.6143,92.7708 h 28 v 57.2292 h -28 Z",
+   "M 305.1857,111.1416 h 28 v 38.8584 h -28 Z",
+   "M 353.7571,129.5124 h 28 v 20.4876 h -28 Z",
+   "M 62.3286,45.8988 h 28 v 48.9888 h -28 Z",
+   "M 110.9,82.6404 h 28 v 30.618 h -28 Z",
+   "M 208.0429,80.5236 h 28 v 69.4764 h -28 Z",
+   "M 256.6143,41.6652 h 28 v 51.1056 h -28 Z",
+   "M 305.1857,78.4068 h 28 v 32.7348 h -28 Z"
+  ],
+  "the start": [
+   "M 62.3286,94.8876 h 28 v 55.1124 h -28 Z",
+   "M 110.9,113.2584 h 28 v 36.7416 h -28 Z",
+   "M 159.4714,131.6292 h 28 v 18.3708 h -28 Z",
+   "M 256.6143,92.7708 h 28 v 57.2292 h -28 Z",
+   "M 305.1857,111.1416 h 28 v 38.8584 h -28 Z",
+   "M 353.7571,129.5124 h 28 v 20.4876 h -28 Z",
+   "M 62.3286,45.8988 h 28 v 48.9888 h -28 Z",
+   "M 110.9,82.6404 h 28 v 30.618 h -28 Z",
+   "M 208.0429,80.5236 h 28 v 69.4764 h -28 Z",
+   "M 256.6143,41.6652 h 28 v 51.1056 h -28 Z",
+   "M 305.1857,78.4068 h 28 v 32.7348 h -28 Z"
+  ],
+  "picture 1": [
+   "M 62.3286,94.8876 h 28 v 55.1124 h -28 Z",
+   "M 110.9,113.2584 h 28 v 36.7416 h -28 Z",
+   "M 159.4714,131.6292 h 28 v 18.3708 h -28 Z",
+   "M 256.6143,92.7708 h 28 v 57.2292 h -28 Z",
+   "M 305.1857,111.1416 h 28 v 38.8584 h -28 Z",
+   "M 353.7571,129.5124 h 28 v 20.4876 h -28 Z",
+   "M 62.3286,45.8988 h 28 v 48.9888 h -28 Z",
+   "M 110.9,82.6404 h 28 v 30.618 h -28 Z",
+   "M 208.0429,80.5236 h 28 v 69.4764 h -28 Z",
+   "M 256.6143,41.6652 h 28 v 51.1056 h -28 Z",
+   "M 305.1857,78.4068 h 28 v 32.7348 h -28 Z"
+  ],
+  "picture 2": [
+   "M 62.3286,94.8876 h 28 v 55.1124 h -28 Z",
+   "M 110.9,113.2584 h 28 v 36.7416 h -28 Z",
+   "M 159.4714,131.6292 h 28 v 18.3708 h -28 Z",
+   "M 256.6143,92.7708 h 28 v 57.2292 h -28 Z",
+   "M 305.1857,111.1416 h 28 v 38.8584 h -28 Z",
+   "M 353.7571,129.5124 h 28 v 20.4876 h -28 Z",
+   "M 62.3286,45.8988 h 28 v 48.9888 h -28 Z",
+   "M 110.9,82.6404 h 28 v 30.618 h -28 Z",
+   "M 208.0429,80.5236 h 28 v 69.4764 h -28 Z",
+   "M 256.6143,41.6652 h 28 v 51.1056 h -28 Z",
+   "M 305.1857,78.4068 h 28 v 32.7348 h -28 Z"
+  ],
+  "picture 3": [
+   "M 62.3286,100.6472 h 28 v 49.3528 h -28 Z",
+   "M 110.9,117.0981 h 28 v 32.9019 h -28 Z",
+   "M 159.4714,133.5491 h 28 v 16.4509 h -28 Z",
+   "M 244.4441,91.4282 h 28 v 58.5718 h -28 Z",
+   "M 295.046,110.23 h 28 v 39.77 h -28 Z",
+   "M 345.6478,129.0318 h 28 v 20.9682 h -28 Z",
+   "M 62.3286,51.0184 h 28 v 43.8692 h -28 Z",
+   "M 110.9,85.8402 h 28 v 27.4182 h -28 Z",
+   "M 193.8423,78.8936 h 28 v 71.1064 h -28 Z",
+   "M 244.4441,39.1236 h 28 v 52.3046 h -28 Z",
+   "M 295.046,76.7272 h 28 v 33.5028 h -28 Z",
+   "M 344.16,140.8385 h 28 v 9.1615 h -28 Z"
+  ],
+  "picture 4": [
+   "M 62.3286,106.0805 h 28 v 43.9195 h -28 Z",
+   "M 110.9,120.7203 h 28 v 29.2797 h -28 Z",
+   "M 159.4714,135.3602 h 28 v 14.6398 h -28 Z",
+   "M 232.9633,90.1616 h 28 v 59.8384 h -28 Z",
+   "M 285.4806,109.37 h 28 v 40.63 h -28 Z",
+   "M 337.9978,128.5783 h 28 v 21.4217 h -28 Z",
+   "M 62.3286,55.848 h 28 v 39.0396 h -28 Z",
+   "M 110.9,88.8587 h 28 v 24.3997 h -28 Z",
+   "M 180.4461,77.356 h 28 v 72.644 h -28 Z",
+   "M 232.9633,36.726 h 28 v 53.4356 h -28 Z",
+   "M 285.4806,75.1427 h 28 v 34.2272 h -28 Z",
+   "M 344.16,132.1959 h 28 v 17.8041 h -28 Z"
+  ],
+  "picture 5": [
+   "M 62.3286,111.2533 h 28 v 38.7467 h -28 Z",
+   "M 110.9,124.1688 h 28 v 25.8312 h -28 Z",
+   "M 159.4714,137.0844 h 28 v 12.9156 h -28 Z",
+   "M 222.0331,88.9558 h 28 v 61.0442 h -28 Z",
+   "M 276.3739,108.5512 h 28 v 41.4488 h -28 Z",
+   "M 330.7146,128.1466 h 28 v 21.8534 h -28 Z",
+   "M 62.3286,60.4461 h 28 v 34.4415 h -28 Z",
+   "M 110.9,91.7324 h 28 v 21.526 h -28 Z",
+   "M 167.6924,75.8921 h 28 v 74.1079 h -28 Z",
+   "M 222.0331,34.4433 h 28 v 54.5124 h -28 Z",
+   "M 276.3739,73.6342 h 28 v 34.917 h -28 Z",
+   "M 344.16,123.9678 h 28 v 26.0322 h -28 Z"
+  ],
+  "picture 6": [
+   "M 62.3286,116.1791 h 28 v 33.8209 h -28 Z",
+   "M 110.9,127.4527 h 28 v 22.5473 h -28 Z",
+   "M 159.4714,138.7264 h 28 v 11.2736 h -28 Z",
+   "M 211.6247,87.8075 h 28 v 62.1925 h -28 Z",
+   "M 267.7019,107.7715 h 28 v 42.2285 h -28 Z",
+   "M 323.7792,127.7356 h 28 v 22.2644 h -28 Z",
+   "M 62.3286,64.8246 h 28 v 30.063 h -28 Z",
+   "M 110.9,94.469 h 28 v 18.7894 h -28 Z",
+   "M 155.5475,74.4981 h 28 v 75.5019 h -28 Z",
+   "M 211.6247,32.2697 h 28 v 55.5378 h -28 Z",
+   "M 267.7019,72.1978 h 28 v 35.5738 h -28 Z",
+   "M 344.16,116.1325 h 28 v 33.8675 h -28 Z"
+  ],
+  "picture 7": [
+   "M 62.3286,120.8584 h 28 v 29.1416 h -28 Z",
+   "M 110.9,130.5723 h 28 v 19.4277 h -28 Z",
+   "M 159.4714,140.2861 h 28 v 9.7139 h -28 Z",
+   "M 201.7372,86.7167 h 28 v 63.2833 h -28 Z",
+   "M 259.464,107.0309 h 28 v 42.9691 h -28 Z",
+   "M 317.1908,127.3451 h 28 v 22.6549 h -28 Z",
+   "M 62.3286,68.9839 h 28 v 25.9037 h -28 Z",
+   "M 110.9,97.0686 h 28 v 16.1898 h -28 Z",
+   "M 144.0104,73.1739 h 28 v 76.8261 h -28 Z",
+   "M 201.7372,30.2048 h 28 v 56.5119 h -28 Z",
+   "M 259.464,70.8332 h 28 v 36.1977 h -28 Z",
+   "M 344.16,108.6893 h 28 v 41.3107 h -28 Z"
+  ],
+  "picture 8": [
+   "M 62.3286,125.2845 h 28 v 24.7155 h -28 Z",
+   "M 110.9,133.523 h 28 v 16.477 h -28 Z",
+   "M 159.4714,141.7615 h 28 v 8.2385 h -28 Z",
+   "M 192.3847,85.6849 h 28 v 64.3151 h -28 Z",
+   "M 251.6718,106.3303 h 28 v 43.6697 h -28 Z",
+   "M 310.9589,126.9757 h 28 v 23.0243 h -28 Z",
+   "M 62.3286,72.9183 h 28 v 21.9693 h -28 Z",
+   "M 110.9,99.5276 h 28 v 13.7308 h -28 Z",
+   "M 133.0975,71.9213 h 28 v 78.0787 h -28 Z",
+   "M 192.3847,28.2516 h 28 v 57.4333 h -28 Z",
+   "M 251.6718,69.5424 h 28 v 36.7879 h -28 Z",
+   "M 344.16,101.6488 h 28 v 48.3512 h -28 Z"
+  ],
+  "picture 9": [
+   "M 62.3286,129.4456 h 28 v 20.5544 h -28 Z",
+   "M 110.9,136.297 h 28 v 13.703 h -28 Z",
+   "M 159.4714,143.1485 h 28 v 6.8515 h -28 Z",
+   "M 183.5922,84.7149 h 28 v 65.2851 h -28 Z",
+   "M 244.3462,105.6717 h 28 v 44.3283 h -28 Z",
+   "M 305.1002,126.6285 h 28 v 23.3715 h -28 Z",
+   "M 62.3286,76.617 h 28 v 18.2706 h -28 Z",
+   "M 110.9,101.8393 h 28 v 11.4191 h -28 Z",
+   "M 122.8382,70.7437 h 28 v 79.2563 h -28 Z",
+   "M 183.5922,26.4154 h 28 v 58.2995 h -28 Z",
+   "M 244.3462,68.329 h 28 v 37.3427 h -28 Z",
+   "M 344.16,95.03 h 28 v 54.97 h -28 Z"
+  ],
+  "picture 10": [
+   "M 62.3286,133.3249 h 28 v 16.6751 h -28 Z",
+   "M 110.9,138.8833 h 28 v 11.1167 h -28 Z",
+   "M 159.4714,144.4416 h 28 v 5.5584 h -28 Z",
+   "M 175.395,83.8106 h 28 v 66.1894 h -28 Z",
+   "M 237.5166,105.0577 h 28 v 44.9423 h -28 Z",
+   "M 299.6382,126.3047 h 28 v 23.6953 h -28 Z",
+   "M 62.3286,80.0653 h 28 v 14.8223 h -28 Z",
+   "M 110.9,103.9945 h 28 v 9.2639 h -28 Z",
+   "M 113.2734,69.6459 h 28 v 80.3541 h -28 Z",
+   "M 175.395,24.7035 h 28 v 59.1071 h -28 Z",
+   "M 237.5166,67.1977 h 28 v 37.86 h -28 Z",
+   "M 344.16,88.8592 h 28 v 61.1408 h -28 Z"
+  ],
+  "picture 11": [
+   "M 62.3286,136.901 h 28 v 13.099 h -28 Z",
+   "M 110.9,141.2673 h 28 v 8.7327 h -28 Z",
+   "M 159.4714,145.6337 h 28 v 4.3663 h -28 Z",
+   "M 167.8386,82.977 h 28 v 67.023 h -28 Z",
+   "M 231.2208,104.4916 h 28 v 45.5084 h -28 Z",
+   "M 294.6031,126.0063 h 28 v 23.9937 h -28 Z",
+   "M 62.3286,83.2441 h 28 v 11.6435 h -28 Z",
+   "M 110.9,105.9812 h 28 v 7.2772 h -28 Z",
+   "M 104.4563,68.6339 h 28 v 81.3661 h -28 Z",
+   "M 167.8386,23.1255 h 28 v 59.8515 h -28 Z",
+   "M 231.2208,66.1548 h 28 v 38.3368 h -28 Z",
+   "M 344.16,83.1709 h 28 v 66.8291 h -28 Z"
+  ],
+  "picture 12": [
+   "M 62.3286,140.1465 h 28 v 9.8535 h -28 Z",
+   "M 110.9,143.431 h 28 v 6.569 h -28 Z",
+   "M 159.4714,146.7155 h 28 v 3.2845 h -28 Z",
+   "M 160.9807,82.2204 h 28 v 67.7796 h -28 Z",
+   "M 225.5071,103.9779 h 28 v 46.0221 h -28 Z",
+   "M 290.0335,125.7354 h 28 v 24.2646 h -28 Z",
+   "M 62.3286,86.129 h 28 v 8.7586 h -28 Z",
+   "M 110.9,107.7843 h 28 v 5.4741 h -28 Z",
+   "M 96.4543,67.7154 h 28 v 82.2846 h -28 Z",
+   "M 160.9807,21.6933 h 28 v 60.5271 h -28 Z",
+   "M 225.5071,65.2083 h 28 v 38.7696 h -28 Z",
+   "M 344.16,78.0084 h 28 v 71.9916 h -28 Z"
+  ],
+  "picture 13": [
+   "M 62.3286,143.0273 h 28 v 6.9727 h -28 Z",
+   "M 110.9,145.3515 h 28 v 4.6485 h -28 Z",
+   "M 159.4714,147.6758 h 28 v 2.3242 h -28 Z",
+   "M 154.8935,81.5488 h 28 v 68.4512 h -28 Z",
+   "M 220.4355,103.5219 h 28 v 46.4781 h -28 Z",
+   "M 285.9774,125.495 h 28 v 24.505 h -28 Z",
+   "M 62.3286,88.6897 h 28 v 6.1979 h -28 Z",
+   "M 110.9,109.3847 h 28 v 3.8737 h -28 Z",
+   "M 89.3516,66.9001 h 28 v 83.0999 h -28 Z",
+   "M 154.8935,20.4221 h 28 v 61.1268 h -28 Z",
+   "M 220.4355,64.3682 h 28 v 39.1537 h -28 Z",
+   "M 344.16,73.426 h 28 v 76.574 h -28 Z"
+  ],
+  "picture 14": [
+   "M 62.3286,145.5004 h 28 v 4.4996 h -28 Z",
+   "M 110.9,147.0002 h 28 v 2.9998 h -28 Z",
+   "M 159.4714,148.5001 h 28 v 1.4999 h -28 Z",
+   "M 149.6679,80.9723 h 28 v 69.0277 h -28 Z",
+   "M 216.0816,103.1305 h 28 v 46.8695 h -28 Z",
+   "M 282.4954,125.2886 h 28 v 24.7114 h -28 Z",
+   "M 62.3286,90.8879 h 28 v 3.9997 h -28 Z",
+   "M 110.9,110.7586 h 28 v 2.4998 h -28 Z",
+   "M 83.2541,66.2002 h 28 v 83.7998 h -28 Z",
+   "M 149.6679,19.3307 h 28 v 61.6416 h -28 Z",
+   "M 216.0816,63.647 h 28 v 39.4835 h -28 Z",
+   "M 344.16,69.4923 h 28 v 80.5077 h -28 Z"
+  ],
+  "picture 15": [
+   "M 62.3286,147.5111 h 28 v 2.4889 h -28 Z",
+   "M 110.9,148.3407 h 28 v 1.6593 h -28 Z",
+   "M 159.4714,149.1704 h 28 v 0.8296 h -28 Z",
+   "M 145.4191,80.5036 h 28 v 69.4964 h -28 Z",
+   "M 212.5417,102.8122 h 28 v 47.1878 h -28 Z",
+   "M 279.6643,125.1208 h 28 v 24.8792 h -28 Z",
+   "M 62.3286,92.6752 h 28 v 2.2124 h -28 Z",
+   "M 110.9,111.8757 h 28 v 1.3827 h -28 Z",
+   "M 78.2966,65.6312 h 28 v 84.3688 h -28 Z",
+   "M 145.4191,18.4435 h 28 v 62.0602 h -28 Z",
+   "M 212.5417,63.0607 h 28 v 39.7516 h -28 Z",
+   "M 344.16,66.2939 h 28 v 83.7061 h -28 Z"
+  ],
+  "picture 16": [
+   "M 62.3286,148.9889 h 28 v 1.0111 h -28 Z",
+   "M 110.9,149.326 h 28 v 0.674 h -28 Z",
+   "M 159.4714,149.663 h 28 v 0.337 h -28 Z",
+   "M 142.2964,80.1591 h 28 v 69.8409 h -28 Z",
+   "M 209.94,102.5783 h 28 v 47.4217 h -28 Z",
+   "M 277.5836,124.9975 h 28 v 25.0025 h -28 Z",
+   "M 62.3286,93.9889 h 28 v 0.8987 h -28 Z",
+   "M 110.9,112.6967 h 28 v 0.5617 h -28 Z",
+   "M 74.6529,65.213 h 28 v 84.787 h -28 Z",
+   "M 142.2964,17.7913 h 28 v 62.3678 h -28 Z",
+   "M 209.94,62.6297 h 28 v 39.9486 h -28 Z",
+   "M 344.16,63.9431 h 28 v 86.0569 h -28 Z"
+  ],
+  "picture 17": [
+   "M 62.3286,149.8405 h 28 v 0.1595 h -28 Z",
+   "M 110.9,149.8937 h 28 v 0.1063 h -28 Z",
+   "M 159.4714,149.9468 h 28 v 0.0532 h -28 Z",
+   "M 140.497,79.9606 h 28 v 70.0394 h -28 Z",
+   "M 208.4408,102.4435 h 28 v 47.5565 h -28 Z",
+   "M 276.3846,124.9265 h 28 v 25.0735 h -28 Z",
+   "M 62.3286,94.7458 h 28 v 0.1418 h -28 Z",
+   "M 110.9,113.1698 h 28 v 0.0886 h -28 Z",
+   "M 72.5532,64.972 h 28 v 85.028 h -28 Z",
+   "M 140.497,17.4155 h 28 v 62.5451 h -28 Z",
+   "M 208.4408,62.3814 h 28 v 40.0622 h -28 Z",
+   "M 344.16,62.5886 h 28 v 87.4114 h -28 Z"
+  ],
+  "picture 18": [
+   "M 140.16,79.9234 h 28 v 70.0766 h -28 Z",
+   "M 208.16,102.4183 h 28 v 47.5817 h -28 Z",
+   "M 276.16,124.9131 h 28 v 25.0869 h -28 Z",
+   "M 72.16,64.9269 h 28 v 85.0731 h -28 Z",
+   "M 140.16,17.3451 h 28 v 62.5783 h -28 Z",
+   "M 208.16,62.3349 h 28 v 40.0834 h -28 Z",
+   "M 344.16,62.3349 h 28 v 87.6651 h -28 Z"
+  ],
+  "picture 19": [
+   "M 140.16,79.9234 h 28 v 70.0766 h -28 Z",
+   "M 208.16,102.4183 h 28 v 47.5817 h -28 Z",
+   "M 276.16,124.9131 h 28 v 25.0869 h -28 Z",
+   "M 72.16,64.9269 h 28 v 85.0731 h -28 Z",
+   "M 140.16,17.3451 h 28 v 62.5783 h -28 Z",
+   "M 208.16,62.3349 h 28 v 40.0834 h -28 Z",
+   "M 344.16,62.3349 h 28 v 87.6651 h -28 Z"
+  ],
+  "picture 20": [
+   "M 140.16,79.9234 h 28 v 70.0766 h -28 Z",
+   "M 208.16,102.4183 h 28 v 47.5817 h -28 Z",
+   "M 276.16,124.9131 h 28 v 25.0869 h -28 Z",
+   "M 72.16,64.9269 h 28 v 85.0731 h -28 Z",
+   "M 140.16,17.3451 h 28 v 62.5783 h -28 Z",
+   "M 208.16,62.3349 h 28 v 40.0834 h -28 Z",
+   "M 344.16,62.3349 h 28 v 87.6651 h -28 Z"
+  ],
+  "the end": [
+   "M 292.9,81.87 h 28 v 68.13 h -28 Z",
+   "M 122.9,67.29 h 28 v 82.71 h -28 Z",
+   "M 292.9,21.03 h 28 v 60.84 h -28 Z"
+  ]
+ }
+}

@@ -81,7 +81,7 @@ export default {
   unusual: {
     call: found,
     inputs: [
-      ...LOCALES.map((locale) => [LINES, locale] as const), [LONG, 'en-US'] as const, ['', 'en-US'] as const, ['a\u0430 '.repeat(1000), 'en-US'] as const, ['a\u0430 '.repeat(1001), 'en-US'] as const,
+      ...LOCALES.map((locale) => [LINES, locale] as const), [LONG, 'en-US'] as const, ['', 'en-US'] as const, ['x.5\u00E9\u0430b .5\u0436\u200Bx x.5a\u00E9\u0430', 'en-US'] as const, ['a\u0430 '.repeat(1000), 'en-US'] as const, ['a\u0430 '.repeat(1001), 'en-US'] as const,
       ...Array.from({ length: 60 }, (_, index) => [mixed(index + 1), index % 3 === 0 ? 'ru' : 'en-US'] as const),
     ],
   },

@@ -13,6 +13,6 @@ the app uses it: one column of rows in an element that scrolls. It has no depend
 The caller hands in the rows (`ListRows`, or `Rows` with how many are drawn beyond the view) and the element that scrolls
 (`ScrollPage`, `Scroller`). It tells of scrolls, sizes and rows that came into the page, and draws when the list says so.
 
-`tests/virtual_list.rs` plays the recordings of `fixtures/record.ts`. `measured_rows` is compared with TanStack by those who
-use it: `tests/data_table.rs` of `kangentic-ui-common` and `tests/keyed_rows.rs` of `kangentic-ui-backlog`. There is no
+`tests/recorded.rs` and `tests/measured_rows.rs` play the recordings of `fixtures/record.ts` and `fixtures/measured-rows.ts`, where
+TanStack answers. `PORT_SAMPLES=10000` before the recorder makes the random part long. Record again without it afterwards. There is no
 example page of its own. The page `conversation` of `kangentic-ui-conversation` shows the list at work.

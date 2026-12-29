@@ -7,11 +7,11 @@ use web_sys::{Element, MouseEvent, Node as PageNode, Range as PageRange};
 use super::document;
 use super::side::SideView;
 use crate::ranges::{Position, Range};
-use crate::view::layout::PlacedZone;
 use crate::view::line::Place;
 use crate::view::overlays::Measure;
 use crate::view::pane::ROW_HEIGHT;
-use crate::view::scroll::{float, round, whole};
+use crate::view::scroll::{float, round};
+use crate::view::target::{AtZone, down_in_row, end_of_row, from_top, nearest, zone_at};
 use crate::view::wrap::{Side as BreakSide, as_float};
 
 #[wasm_bindgen]
@@ -39,16 +39,6 @@ pub(super) struct Pointer {
     /// Where the text is in the window.
     pub top: f64,
     pub height: f64,
-}
-
-/// The rows a zone stands between.
-#[derive(Clone, Copy, Debug)]
-pub(super) struct AtZone {
-    pub id: usize,
-    pub before: Option<Position>,
-    pub after: Option<Position>,
-    /// The nearer of the two.
-    pub place: Position,
 }
 
 /// A place is in rows.
@@ -151,32 +141,7 @@ impl SideView {
     }
 
     pub(super) fn end_of_row(&self, row: usize) -> Position {
-        Position::new(row, self.pane.rows().last_column(self.pane.text(), row))
-    }
-
-    /// `getZoneAtCoord`
-    pub(super) fn zone_at(&self, height: f64) -> Option<AtZone> {
-        let PlacedZone { zone, top } = self.pane.layout().zone_at(from_top(height))?;
-        let after =
-            (zone.after != self.pane.rows().count()).then(|| Position::new(zone.after + 1, 1));
-        let before = (zone.after > 0).then(|| self.end_of_row(zone.after));
-        let is_upper_half = height < as_float(top) + as_float(zone.height) / 2.0;
-        let place = match (before, after) {
-            (Some(before), Some(after)) => {
-                if is_upper_half {
-                    before
-                } else {
-                    after
-                }
-            }
-            (before, after) => before.or(after)?,
-        };
-        Some(AtZone {
-            id: zone.id,
-            before,
-            after,
-            place,
-        })
+        end_of_row(&self.pane, row)
     }
 
     /// Finds what is under the pointer. `element` is what the browser sent the event to. Without it, as while the mouse is
@@ -222,7 +187,7 @@ impl SideView {
         if is_scrolled && names.any(|name| name == "slider" || name == "scrollbar") {
             return Some(Target::Scrollbar(self.end_of_row(self.row_at(height))));
         }
-        if let Some(zone) = self.zone_at(height) {
+        if let Some(zone) = zone_at(&self.pane, height) {
             return Some(Target::Zone(zone));
         }
         let total = as_float(self.pane.layout().height());
@@ -255,14 +220,6 @@ impl SideView {
                 range: Range::new(place, place),
             });
         }
-        if *element == *self.input.element {
-            let place = self.pane.selection().cursor;
-            return Some(Target::Text {
-                place,
-                is_injected: false,
-                range: Range::new(place, place),
-            });
-        }
         let lines = self.lines_element();
         if !lines.contains(Some(element)) {
             return Some(if is_scrolled {
@@ -281,13 +238,13 @@ impl SideView {
                 return Some(Target::Empty(end));
             }
         }
-        match hit {
-            Some(Hit::Text {
-                place, is_injected, ..
-            }) => Some(self.near(pointer, *place, *is_injected)),
-            Some(Hit::Other(_)) => Some(Target::Unknown),
-            None => None,
+        if let Some(Hit::Text {
+            place, is_injected, ..
+        }) = hit
+        {
+            return Some(self.near(pointer, *place, *is_injected));
         }
+        hit.map(|_| Target::Unknown)
     }
 
     /// How far right the pointer is in the whole text.
@@ -295,8 +252,7 @@ impl SideView {
         float(self.pane.across().position()) + pointer.own_across - float(self.pane.sizes().margin)
     }
 
-    /// Of the characters around the one the browser found, the end that is nearest:
-    /// `createMouseTargetFromHitTestPosition`.
+    /// Of the characters around the one the browser found, the end that is nearest.
     fn near(&self, pointer: &Pointer, place: Position, is_injected: bool) -> Target {
         let across = self.across_text(pointer);
         let mut reader = self.reader();
@@ -304,63 +260,31 @@ impl SideView {
         if across > float(reader.width(row)) {
             return Target::Empty(place);
         }
-        let mut left = |column: usize| {
+        let left = |column: usize| {
             let measured = reader.pieces(row, column, column)?;
-            Some((round(measured.pieces.first()?.left), column))
+            Some(round(measured.pieces.first()?.left))
         };
-        let Some(own) = left(place.column) else {
-            return Target::Unknown;
-        };
-        if (across - own.0).abs() < 1.0 {
-            return Target::Text {
-                place,
+        let last = self.end_of_row(row).column;
+        let found = nearest(across, place.column, last, left);
+        found.map_or(Target::Unknown, |found| {
+            let at = |column| Position::new(row, column);
+            Target::Text {
+                place: at(found.column),
                 is_injected,
-                range: Range::new(place, place),
-            };
-        }
-        let mut points = vec![own];
-        if place.column > 1 {
-            points.extend(left(place.column - 1));
-        }
-        if place.column < self.end_of_row(row).column {
-            points.extend(left(place.column + 1));
-        }
-        points.sort_by(|one, other| one.0.total_cmp(&other.0));
-        let around = points
-            .windows(2)
-            .find(|pair| (pair[0].0..=pair[1].0).contains(&across));
-        let Some(pair) = around else {
-            return Target::Text {
-                place,
-                is_injected,
-                range: Range::new(place, place),
-            };
-        };
-        let is_first = (pair[0].0 - across).abs() < (pair[1].0 - across).abs();
-        let [first, last] = [pair[0].1, pair[1].1].map(|column| Position::new(row, column));
-        Target::Text {
-            place: if is_first { first } else { last },
-            is_injected,
-            range: Range::new(first.min(last), first.max(last)),
-        }
+                range: Range::new(at(found.from), at(found.to)),
+            }
+        })
     }
 
     /// Asks the browser which character is there: `doHitTest`.
     fn hit(&self, pointer: &Pointer) -> Hit {
         let height = self.height_at(pointer);
         let row = self.row_at(height);
-        let top = as_float(self.pane.layout().top(row));
-        let is_below = row == self.pane.rows().count() && height > top + as_float(ROW_HEIGHT);
+        let top = self.pane.layout().top(row);
+        let is_below = row == self.pane.rows().count() && height > as_float(top + ROW_HEIGHT);
         if !is_below {
-            // It is possible to click between two rows, so the middle of the row counts.
-            let middle = pointer.down + top + as_float(ROW_HEIGHT / 2) - height;
-            let down = if middle <= pointer.top {
-                pointer.top + 1.0
-            } else if middle >= pointer.top + pointer.height {
-                pointer.top + pointer.height - 1.0
-            } else {
-                middle
-            };
+            let view = (pointer.top, pointer.height);
+            let down = down_in_row(pointer.down, height, top, view);
             let hit = self.hit_at(pointer.across, down);
             if matches!(hit, Hit::Text { .. }) {
                 return hit;
@@ -374,44 +298,34 @@ impl SideView {
             let document: CaretDocument = JsValue::from(document).unchecked_into();
             document.caret_range_from_point(across, down).ok()?
         });
-        let start = range
-            .and_then(|range| Some((range.start_container().ok()?, range.start_offset().ok()?)));
-        let Some((node, offset)) = start else {
-            return Hit::Other(None);
-        };
         // The text of a span, in a span for the row, in the row. Or the span itself.
-        let is_text = node.node_type() == PageNode::TEXT_NODE;
-        let span = if is_text {
-            node.parent_node()
-        } else {
-            Some(node.clone())
-        };
-        let row = parent(parent(span.as_ref()).as_ref());
-        let element = span
-            .as_ref()
-            .and_then(|span| span.dyn_ref::<Element>().cloned());
-        let Some(element) = element else {
+        let is_text = |node: &PageNode| node.node_type() == PageNode::TEXT_NODE;
+        let start = range.and_then(|range| {
+            let node = range.start_container().ok()?;
+            let text = Some(&node).filter(|node| is_text(node));
+            let span = text.map_or_else(|| Some(node.clone()), |text| text.parent_node())?;
+            Some((node, range.start_offset().ok()?, span.dyn_into().ok()?))
+        });
+        let Some((node, offset, element)) = start else {
             return Hit::Other(None);
         };
+        let element: Element = element;
+        let row = parent(parent(Some(&element)).as_ref());
         if !is_row(row.as_ref()) {
             return Hit::Other(Some(element));
         }
-        let character = if is_text {
-            usize::try_from(offset).unwrap_or(0)
-        } else {
-            length_of(&node)
-        };
-        match self.place_of(&element, row.as_ref(), character) {
-            Some(place) => {
-                let rows = self.pane.rows();
-                Hit::Text {
-                    is_injected: rows.is_injected(place),
-                    place: rows.settled(place, BreakSide::Either),
-                    element,
-                }
+        let offset = usize::try_from(offset).ok().filter(|_| is_text(&node));
+        let character = offset.unwrap_or_else(|| length_of(&node));
+        let place = self.place_of(&element, row.as_ref(), character);
+        let nothing = Hit::Other(Some(element.clone()));
+        place.map_or(nothing, |place| {
+            let rows = self.pane.rows();
+            Hit::Text {
+                is_injected: rows.is_injected(place),
+                place: rows.settled(place, BreakSide::Either),
+                element,
             }
-            None => Hit::Other(Some(element)),
-        }
+        })
     }
 
     /// `getPositionFromDOMInfo`
@@ -422,9 +336,6 @@ impl SideView {
         character: usize,
     ) -> Option<Position> {
         let row = self.row_of(row?.dyn_ref()?)?;
-        if self.end_of_row(row).column == 1 {
-            return Some(Position::new(row, 1));
-        }
         let mut part = 0;
         let mut before = span.previous_sibling();
         while let Some(node) = before {
@@ -438,9 +349,4 @@ impl SideView {
             column.max(self.pane.rows().first_column(row)),
         ))
     }
-}
-
-/// A height as whole pixels. All places in a layout are whole, so nothing is lost.
-fn from_top(height: f64) -> usize {
-    usize::try_from(whole(height.floor())).unwrap_or(0)
 }

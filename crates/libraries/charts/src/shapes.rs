@@ -35,6 +35,21 @@ impl Area {
         self.y + self.height
     }
 
+    /// The same with no height below 0. `layout` never gives a plot a width below 0.
+    #[must_use]
+    pub fn at_least_nothing(self) -> Self {
+        Self {
+            height: self.height.max(0.0),
+            ..self
+        }
+    }
+
+    /// Whether anything can be drawn in it.
+    #[must_use]
+    pub fn has_room(&self) -> bool {
+        self.width > 0.0 && self.height > 0.0
+    }
+
     /// Whether the point is in it or on its edge.
     #[must_use]
     pub fn contains(&self, point: Point) -> bool {
@@ -152,8 +167,9 @@ fn slope_between(before: Point, at: Point, after: Point) -> f64 {
     let slope_after = (after.y - at.y) / width_after;
     let middle =
         (slope_before * width_after + slope_after * width_before) / (width_before + width_after);
-    // The smallest of the three is no number when one of them is none, which Rust's `min` passes over.
-    if slope_before.is_nan() || slope_after.is_nan() || middle.is_nan() {
+    // It is no number when one of the other two is none. The smallest of the three is none then either, and Rust's
+    // `min` would pass over that.
+    if middle.is_nan() {
         return 0.0;
     }
     let slope = (sign(slope_before) + sign(slope_after))

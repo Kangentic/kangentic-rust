@@ -1,5 +1,7 @@
 //! Keeps only what GitHub keeps of a document: `hast-util-sanitize` with its default schema, less `title`.
 
+use std::borrow::Cow;
+
 use super::tree::{Element, ListItem, Node, Properties, PropertyValue};
 
 /// What a property may hold on an element.
@@ -165,52 +167,48 @@ fn safe_properties(tag_name: &str, properties: Properties) -> Properties {
 /// A list keeps its safe items, and stays even when none is left: `<a class="button">` ends with
 /// `className: []`.
 fn safe_value(allowed: Allowed, value: &PropertyValue) -> Option<PropertyValue> {
-    match value {
-        PropertyValue::List(items) => Some(PropertyValue::List(
-            items
-                .iter()
-                .filter_map(|item| {
-                    let value = match item {
-                        ListItem::Number(number) => PropertyValue::Number(*number),
-                        ListItem::Text(text) => PropertyValue::Text(text.clone()),
-                    };
-                    match safe_primitive(allowed, value)? {
-                        PropertyValue::Number(number) => Some(ListItem::Number(number)),
-                        PropertyValue::Text(text) => Some(ListItem::Text(text)),
-                        PropertyValue::Flag(_) | PropertyValue::List(_) => None,
-                    }
-                })
-                .collect(),
-        )),
-        primitive => safe_primitive(allowed, primitive.clone()),
-    }
+    let is_set = matches!(value, PropertyValue::Flag(true));
+    let shown = match value {
+        PropertyValue::List(items) => {
+            let safe = items.iter().filter_map(|item| safe_item(allowed, item));
+            return Some(PropertyValue::List(safe.collect()));
+        }
+        PropertyValue::Flag(flag) => Cow::Owned(flag.to_string()),
+        PropertyValue::Number(number) => Cow::Owned(number.to_string()),
+        PropertyValue::Text(text) => Cow::Borrowed(text.as_str()),
+    };
+    let is_text = matches!(value, PropertyValue::Text(_));
+    let safe = is_allowed(allowed, &shown, is_text, is_set);
+    safe.then(|| prefixed(allowed, &shown).map_or_else(|| value.clone(), PropertyValue::Text))
 }
 
-fn safe_primitive(allowed: Allowed, value: PropertyValue) -> Option<PropertyValue> {
-    let text = match &value {
-        PropertyValue::Flag(flag) => flag.to_string(),
-        PropertyValue::Number(number) => number.to_string(),
-        PropertyValue::Text(text) => text.clone(),
-        PropertyValue::List(_) => return None,
+fn safe_item(allowed: Allowed, item: &ListItem) -> Option<ListItem> {
+    let shown = match item {
+        ListItem::Number(number) => Cow::Owned(number.to_string()),
+        ListItem::Text(text) => Cow::Borrowed(text.as_str()),
     };
-    let property = allowed.property();
-    let is_allowed = has_safe_protocol(property, &text)
+    let is_text = matches!(item, ListItem::Text(_));
+    let safe = is_allowed(allowed, &shown, is_text, false);
+    safe.then(|| prefixed(allowed, &shown).map_or_else(|| item.clone(), ListItem::Text))
+}
+
+/// `is_text` is false for a number or a flag that only reads as `shown`, and `is_set` is true for the flag `true`.
+fn is_allowed(allowed: Allowed, shown: &str, is_text: bool, is_set: bool) -> bool {
+    has_safe_protocol(allowed.property(), shown)
         && match allowed {
             Any(_) => true,
-            Text(_, expected) => value == expected.into(),
-            Set(_) => value == PropertyValue::Flag(true),
-            LanguageClass(_) => text
+            Text(_, expected) => is_text && shown == expected,
+            Set(_) => is_set,
+            LanguageClass(_) => shown
                 .strip_prefix("language-")
                 .and_then(|language| language.chars().next())
                 .is_some_and(|first| !crate::js::is_line_break(first)),
-        };
-    if !is_allowed {
-        return None;
-    }
-    if PREFIXED.contains(&property) {
-        return Some(PropertyValue::Text(format!("{ID_PREFIX}{text}")));
-    }
-    Some(value)
+        }
+}
+
+fn prefixed(allowed: Allowed, shown: &str) -> Option<String> {
+    let is_prefixed = PREFIXED.contains(&allowed.property());
+    is_prefixed.then(|| format!("{ID_PREFIX}{shown}"))
 }
 
 /// Whether an address is relative, or uses a protocol GitHub lets through for this property.

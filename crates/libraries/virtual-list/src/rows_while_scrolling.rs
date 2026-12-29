@@ -148,6 +148,68 @@ mod tests {
     }
 
     #[test]
+    fn keeps_the_rows_while_there_are_enough() {
+        let drawn = DrawnRows {
+            first: 42,
+            last: 63,
+        };
+        for first in 46..=54 {
+            assert_eq!(rows_while_scrolling(drawn, view(first), LAST_ROW), drawn);
+        }
+        let more = DrawnRows {
+            first: 33,
+            last: 63,
+        };
+        assert_eq!(rows_while_scrolling(drawn, view(45), LAST_ROW), more);
+    }
+
+    /// What is in the page and still in view is not made a second time, however little it is.
+    #[test]
+    fn one_row_that_is_still_in_view_is_no_jump() {
+        let drawn = DrawnRows {
+            first: 30,
+            last: 50,
+        };
+        let expected = DrawnRows {
+            first: 30,
+            last: 67,
+        };
+        assert_eq!(rows_while_scrolling(drawn, view(50), LAST_ROW), expected);
+        let drawn = DrawnRows {
+            first: 55,
+            last: 75,
+        };
+        let expected = DrawnRows {
+            first: 38,
+            last: 75,
+        };
+        assert_eq!(rows_while_scrolling(drawn, view(50), LAST_ROW), expected);
+    }
+
+    /// Only the side that runs out of rows gets new ones.
+    #[test]
+    fn a_side_that_has_enough_rows_stays_as_it_is() {
+        let drawn = DrawnRows {
+            first: 46,
+            last: 58,
+        };
+        let expected = DrawnRows {
+            first: 46,
+            last: 67,
+        };
+        assert_eq!(rows_while_scrolling(drawn, view(50), LAST_ROW), expected);
+        let drawn = DrawnRows {
+            first: 47,
+            last: 59,
+        };
+        let expected = DrawnRows {
+            first: 38,
+            last: 59,
+        };
+        assert_eq!(rows_while_scrolling(drawn, view(50), LAST_ROW), expected);
+    }
+
+    #[test]
     fn waits_for_the_frame_only_while_nothing_is_missing() {
         let drawn = DrawnRows {
             first: 42,

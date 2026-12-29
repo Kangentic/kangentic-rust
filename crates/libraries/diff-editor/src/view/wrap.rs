@@ -279,11 +279,6 @@ impl Breaks {
         })
     }
 
-    #[must_use]
-    pub fn injected(&self) -> &[Injected] {
-        &self.injected
-    }
-
     /// How many shown lines it makes.
     #[must_use]
     pub fn count(&self) -> usize {

@@ -173,11 +173,8 @@ fn ranges_of(diff: &SequenceDiff, original: &[Vec<u16>], modified: &[Vec<u16>]) 
         )
     };
     let end_of = |line: usize, lines: &[Vec<u16>]| {
-        // Line 0 is the start of the text, and one past the last is its end.
-        if line == 0 {
-            return Position::new(1, 1);
-        }
-        let line = min(line, lines.len());
+        // One past the last line is the end of the text.
+        let line = min(line, lines.len()).max(1);
         Position::new(line, lines.get(line - 1).map_or(0, Vec::len) + 1)
     };
     if diff.first.end < original.len() && diff.second.end < modified.len() {

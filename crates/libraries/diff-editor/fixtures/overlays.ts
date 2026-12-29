@@ -9,6 +9,8 @@ import { ViewLines } from '../../../../node_modules/monaco-editor/esm/vs/editor/
 // @ts-expect-error the same
 import { FloatHorizontalRange } from '../../../../node_modules/monaco-editor/esm/vs/editor/browser/view/renderingContext.js';
 // @ts-expect-error the same
+import { RangeUtil } from '../../../../node_modules/monaco-editor/esm/vs/editor/browser/viewParts/viewLines/rangeUtil.js';
+// @ts-expect-error the same
 import { ViewModelDecorations } from '../../../../node_modules/monaco-editor/esm/vs/editor/common/viewModel/viewModelDecorations.js';
 // @ts-expect-error the same
 import { CurrentLineHighlightOverlay, CurrentLineMarginHighlightOverlay } from '../../../../node_modules/monaco-editor/esm/vs/editor/browser/viewParts/currentLineHighlight/currentLineHighlight.js';
@@ -44,7 +46,7 @@ const LOOKS: Record<string, Record<string, unknown>> = {
   numbered: { lineNumberClassName: 'picked', marginClassName: 'gutter-insert' },
 };
 
-async function drawOverlays(text: string, column: number | null, hidden: [number, number][], marks: Mark[], scrollWidth: number, views: View[], drawnTo: number | null = null, others: [number, number, number, number][] = []) {
+async function drawOverlays(text: string, column: number | null, hidden: [number, number][], marks: Mark[], scrollWidth: number, views: View[], drawnTo: number | null = null, others: [number, number, number, number][] = [], isTold = true) {
   const model = modelFor(text);
   const marked = model.deltaDecorations([], marks.map(([startLine, startColumn, endLine, endColumn, look, zIndex]) => ({ range: new Range(startLine, startColumn, endLine, endColumn), options: { description: look, zIndex, ...LOOKS[look] } })));
   const rows = rowsOf(model, model.getOptions().tabSize, column);
@@ -63,9 +65,9 @@ async function drawOverlays(text: string, column: number | null, hidden: [number
   };
   const context = { configuration: { options: { get } }, viewModel, addEventHandler() {} };
   const all = [CurrentLineHighlightOverlay, SelectionsOverlay, IndentGuidesOverlay, DecorationsOverlay, WordWrapIndicatorOverlay, CurrentLineMarginHighlightOverlay, MarginViewLineDecorationsOverlay, LinesDecorationsOverlay, LineNumbersOverlay].map((Overlay) => new Overlay(context));
-  // Every eleventh row has its characters in two pieces, as one with words from right to left has.
+  // Every eleventh row has its characters in two pieces, as one with words from right to left has. Every seventh begins further right.
   const pieces = (row: number, from: number, to: number) => {
-    const [left, width] = [(from - 1) * WIDTH, (to - from) * WIDTH];
+    const [left, width] = [(from - 1) * WIDTH + (row % 7 === 0 ? 40 : 0), (to - from) * WIDTH];
     return row % 11 === 0 && to - from > 3 ? [new FloatHorizontalRange(left, width / 3), new FloatHorizontalRange(left + width / 2, width / 2)] : [new FloatHorizontalRange(left, width)];
   };
   const answers = views.map(([first, last, anchorLine, anchorColumn, line, column]) => {
@@ -89,7 +91,7 @@ async function drawOverlays(text: string, column: number | null, hidden: [number
       linesVisibleRangesForRange: (range: unknown, breaks: boolean) => lines.linesVisibleRangesForRange(range, breaks), visibleRangeForPosition: (place: unknown) => lines.visibleRangeForPosition(place),
     };
     for (const overlay of all) {
-      overlay.onCursorStateChanged({ selections });
+      if (isTold) overlay.onCursorStateChanged({ selections });
       overlay.prepareRender(drawing);
     }
     const read = (overlays: typeof all) => Array.from({ length: last - first + 1 }, (_, index) => overlays.map((overlay) => overlay.render(first, first + index)).join(''));
@@ -141,8 +143,22 @@ const cut = drawn.slice(0, 12).map((input) => [...input, 6] as const);
 // The last line has no text, and is a row of its own.
 const ended = [['a\nb\n', null], ['a\nb', null], ['a long line that wraps here\n', 20]].map(([text, column]) => [text as string, column as number | null, [], [[1, 1, 2, 1, 'numbered', 0]], 700, [[1, 2, 1, 1, 1, 1], [1, 3, 3, 1, 3, 1]].filter(([, last]) => last <= String(text).split('\n').length)] as unknown as Parameters<typeof drawOverlays>);
 
+// Before the cursor was ever moved, which nobody is told of.
+const untold = drawn.slice(24, 32).map((input) => [...input.slice(0, 5), input[5].map(([first, last]): View => [first, last, 1, 1, 1, 1]), null, [], false] as unknown as Parameters<typeof drawOverlays>);
+
+/** The pieces a browser says a text is in, each with where it starts and its width. */
+const joinPieces = (pieces: [number, number][]) => RangeUtil._mergeAdjacentRanges(pieces.map(([left, width]) => new FloatHorizontalRange(left, width))).map((piece: { left: number; width: number }) => [piece.left, piece.width]);
+const inPieces = Array.from({ length: 60 }, (_, index) => {
+  const next = counter(index + 1500);
+  return [Array.from({ length: 1 + next(6) }, (): [number, number] => [next(400) / 8, next(80) / 8])] as const;
+});
+// Side by side, just near enough and just too far, one inside another, and with no width.
+const edges = [[[0, 10], [10, 5]], [[0, 10], [10.9, 5]], [[0, 10], [10.95, 5]], [[0, 30], [5, 5]], [[20, 5], [0, 5]], [[4, 0], [4, 0]], [[4, 0], [5, 0]]].map((pieces) => [pieces as [number, number][]] as const);
+
 export default {
+  'joined-pieces': { call: joinPieces, inputs: [...edges, ...inPieces] },
   overlays: { call: drawOverlays, inputs: [...drawn, ...cut] },
   'overlays-of-several': { call: drawOverlays, inputs: several },
+  'overlays-before-a-cursor': { call: drawOverlays, inputs: untold },
   'overlays-on-linux': { call: drawOverlays, inputs: [...drawn.slice(0, 3), ...ended], platform: 'linux' },
 };

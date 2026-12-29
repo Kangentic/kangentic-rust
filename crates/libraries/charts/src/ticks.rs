@@ -2,71 +2,96 @@
 //!
 //! After Recharts 3.11 (MIT, Copyright (c) 2015-present recharts): `getNiceTickValues.js`, `getTicks.js`. The
 //! original counts with a decimal library, because the steps of 0.1 are not exact in an `f64`. Here a value is a
-//! whole number of [`ONE`]ths, which holds every value of a chart.
+//! whole number of parts of ten, and how small those are goes by the largest value.
 
 /// Every axis asks for five marks.
 const STEPS: i128 = 4;
+/// How many digits the largest value is counted with. Four of its steps fit in an `i128`.
+const DIGITS: i32 = 37;
+/// The places a whole step is counted with: enough for a value of an axis of whole numbers.
+const WHOLE_PLACES: i32 = 20;
 
-const PLACES: usize = 20;
-const ONE: i128 = 100_000_000_000_000_000_000;
-
-/// The digits JavaScript writes for the value, as a whole number of [`ONE`]ths.
-fn exact(value: f64) -> Option<i128> {
-    let text = format!("{value}");
-    let (whole, fraction) = text.split_once('.').unwrap_or((&text, ""));
-    let fraction = fraction.get(..PLACES).unwrap_or(fraction);
-    format!("{whole}{fraction:0<PLACES$}").parse().ok()
+/// The digits JavaScript writes for the value, and the power of ten they are to be taken by. 1.25 is 125 and -2.
+/// None for what is not finite.
+fn digits(value: f64) -> Option<(String, i32)> {
+    let text = format!("{value:e}");
+    let (digits, power) = text.split_once('e')?;
+    let (whole, fraction) = digits.split_once('.').unwrap_or((digits, ""));
+    let power = power.parse::<i32>().ok()? - fraction.len() as i32;
+    Some((format!("{whole}{fraction}"), power))
 }
 
-fn number(value: i128) -> f64 {
-    let sign = if value < 0 { "-" } else { "" };
-    let value = value.unsigned_abs();
-    let one = ONE.unsigned_abs();
-    format!("{sign}{}.{:0>PLACES$}", value / one, value % one)
-        .parse()
-        .unwrap_or(0.0)
+/// The places after the point that a value this large is counted with.
+fn places_of(largest: f64) -> Option<i32> {
+    let (digits, power) = digits(largest)?;
+    Some(DIGITS - digits.len() as i32 - power)
 }
 
-/// A step that is easy to read, so that [`STEPS`] of them cover the range: 1, 2, 15, 0.25.
-fn step(range: i128, is_whole: bool) -> i128 {
-    if range <= 0 {
-        return 0;
+/// Ten to a power. None where it is not a whole number that fits.
+fn ten_to(power: i32) -> Option<i128> {
+    10_i128.checked_pow(u32::try_from(power).ok()?)
+}
+
+/// The value as a whole number of parts, of which 1 has ten to the power of `places`.
+fn exact(value: f64, places: i32) -> Option<i128> {
+    let (digits, power) = digits(value)?;
+    let digits: i128 = digits.parse().ok()?;
+    let shift = power + places;
+    if digits == 0 || shift < 0 {
+        // One with digits past the last place is so far below the largest value that it moves no mark.
+        Some(0)
+    } else {
+        digits.checked_mul(ten_to(shift)?)
     }
+}
+
+fn number(value: i128, places: i32) -> f64 {
+    format!("{value}e{}", -places).parse().unwrap_or_default()
+}
+
+/// A step that is easy to read, so that [`STEPS`] of them cover the range: 1, 2, 15, 0.25. `one` is how many parts
+/// 1 has, if it is a whole number of them.
+fn step(range: i128, one: Option<i128>) -> i128 {
     // The power of ten that the first digit of the rough step stands for.
-    let mut power = ONE;
-    while power.saturating_mul(10 * STEPS) <= range {
+    let mut power = 1;
+    while power * 10 * STEPS <= range {
         power *= 10;
     }
-    while power > 1 && power * STEPS > range {
-        power /= 10;
-    }
     // A step from 1 to 10 is whole, and any other one goes by half of its first digit.
-    let unit = if power == ONE {
+    let unit = if Some(power) == one {
         power
     } else {
         (power / 2).max(1)
     };
     let parts = unit * STEPS;
     let count = (range / parts) as f64 + (range % parts) as f64 / parts as f64;
-    let step = count.ceil() as i128 * unit;
-    if is_whole {
-        (step + ONE - 1) / ONE * ONE
-    } else {
-        step
-    }
+    count.ceil() as i128 * unit
 }
 
-/// The marks of an axis that starts at 0 and covers `highest`, which is never below 0: tokens and dollars.
+/// The marks of an axis that starts at 0 and covers `highest`, which is never below 0: tokens and dollars. There are
+/// none for what is not finite.
 #[must_use]
 pub fn nice_ticks(highest: f64, is_whole: bool) -> Vec<f64> {
-    let step = match exact(highest.max(0.0)) {
-        Some(0) => ONE,
-        Some(highest) => step(highest, is_whole),
-        None => return Vec::new(),
+    let highest = highest.max(0.0);
+    let ticks = |places: i32| {
+        let one = ten_to(places);
+        let step = match (step(exact(highest, places)?, one), one) {
+            (0, Some(one)) => one,
+            (step, Some(one)) if is_whole => (step + one - 1) / one * one,
+            (step, _) => step,
+        };
+        let ticks = (0..=STEPS).map(|index| number(step * index, places));
+        Some(ticks.collect())
     };
-    (0..=STEPS)
-        .map(|index| number(step.saturating_mul(index)))
-        .collect()
+    let places = places_of(highest);
+    let places = places.map(|places| {
+        if is_whole {
+            places.min(WHOLE_PLACES)
+        } else {
+            places
+        }
+    });
+    places.and_then(ticks).unwrap_or_default()
 }
 
 /// The marks of an axis with a given range: steps from its lowest value, and its highest.
@@ -75,17 +100,20 @@ pub fn fixed_ticks(lowest: f64, highest: f64) -> Vec<f64> {
     if lowest == highest {
         return vec![lowest];
     }
-    let (Some(from), Some(to)) = (exact(lowest), exact(highest)) else {
-        return vec![lowest, highest];
+    let between = |places: i32| {
+        let (from, to) = (exact(lowest, places)?, exact(highest, places)?);
+        let step = step(to - from, ten_to(places));
+        let ticks = (1..).map(move |index| from + index * step);
+        let ticks = ticks.take_while(move |tick| *tick < to);
+        Some(ticks.map(move |tick| number(tick, places)))
     };
-    let step = step(to - from, false);
-    let mut ticks: Vec<f64> = (0..)
-        .map(|index| from + index * step)
-        .take_while(|tick| *tick < to)
-        .map(number)
-        .collect();
-    ticks.push(highest);
-    ticks
+    // An axis without an end has only its two ends.
+    let places = places_of(lowest.abs().max(highest.abs()));
+    let between = places.and_then(between).into_iter().flatten();
+    std::iter::once(lowest)
+        .chain(between)
+        .chain([highest])
+        .collect()
 }
 
 /// Which labels give way when they do not all fit.

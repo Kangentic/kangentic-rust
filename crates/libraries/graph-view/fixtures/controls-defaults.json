@@ -1,0 +1,6 @@
+{
+  "sources": [],
+  "cases": [
+    {"input":[],"output":{"minDistance":2.220446049250313e-16,"hasFarthest":false,"smoothTime":0.25,"draggingSmoothTime":0.125,"dollyToCursor":false}}
+  ]
+}

@@ -558,10 +558,9 @@ impl<P: Pace> Lcs<'_, P> {
         let mut index = pieces.len();
         while index > 0 {
             index -= 1;
-            // After a join the original looks at the joined piece once more, and past the end at none.
-            let Some(mut piece) = pieces.get(index).copied() else {
-                continue;
-            };
+            // After a join this is the piece behind the joined one. There is always one, because the last piece never
+            // joins on the way up: what it would slide over is the shared end of both texts, which was cut off before.
+            let mut piece = pieces[index];
             let previous = index.checked_sub(1).map(|before| pieces[before]);
             let (original_stop, modified_stop) = previous.map_or((0, 0), |previous| {
                 (previous.original_end(), previous.modified_end())
@@ -647,9 +646,6 @@ impl<P: Pace> Lcs<'_, P> {
         modified_length: i64,
         length: i64,
     ) -> Option<(i64, i64)> {
-        if original_length < length || modified_length < length {
-            return None;
-        }
         let mut best = None;
         let mut best_score = 0;
         for original in from.original_start..=from.original_start + original_length - length {
@@ -807,24 +803,15 @@ fn concatenate(mut left: Vec<Piece>, mut right: Vec<Piece>) -> Vec<Piece> {
     left
 }
 
-/// The two as one, when they meet on either side.
+/// The two as one, when they meet. What is between them is equal, so it is as long in one text as in the other, and
+/// they meet in both or in none.
 fn overlap(left: &Piece, right: &Piece) -> Option<Piece> {
-    let original_meets = left.original_end() >= right.original_start;
-    let modified_meets = left.modified_end() >= right.modified_start;
-    (original_meets || modified_meets).then(|| {
+    (left.original_end() >= right.original_start).then(|| {
         Piece::new(
             left.original_start,
-            if original_meets {
-                right.original_end() - left.original_start
-            } else {
-                left.original_length
-            },
+            right.original_end() - left.original_start,
             left.modified_start,
-            if modified_meets {
-                right.modified_end() - left.modified_start
-            } else {
-                left.modified_length
-            },
+            right.modified_end() - left.modified_start,
         )
     })
 }

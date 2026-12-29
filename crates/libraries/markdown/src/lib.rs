@@ -17,6 +17,8 @@ pub mod markdown_alert_kinds;
 pub mod markdown_attributes;
 mod markdown_autolinks;
 pub mod markdown_document_pipeline;
+mod markdown_marks;
 pub mod markdown_nodes;
 pub mod markdown_paste_html;
+mod markdown_ticks;
 pub mod strip_markdown;

@@ -35,3 +35,7 @@ thiserror.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
+
+# It starts processes, which a page cannot.
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+proptest.workspace = true

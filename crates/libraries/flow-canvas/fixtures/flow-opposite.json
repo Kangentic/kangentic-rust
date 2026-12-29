@@ -1,0 +1,7 @@
+{
+  "sources": [],
+  "cases": [
+    {"input":["left"],"output":"right"},
+    {"input":["right"],"output":"left"}
+  ]
+}

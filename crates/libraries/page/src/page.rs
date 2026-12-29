@@ -410,11 +410,9 @@ pub fn use_selection_change(field: &ElementRef, mut changed: impl FnMut() + 'sta
         move || {
             let field = field
                 .get()
-                .filter(|field| focused().as_ref() == Some(field));
-            let Some(field) = field.filter(|_| !is_pressed()) else {
-                return;
-            };
-            let Some(field) = field.dyn_ref::<HtmlTextAreaElement>() else {
+                .filter(|field| focused().as_ref() == Some(field) && !is_pressed());
+            let Some(field) = field.and_then(|field| field.dyn_into::<HtmlTextAreaElement>().ok())
+            else {
                 return;
             };
             let selection = (
@@ -436,9 +434,15 @@ pub fn use_selection_change(field: &ElementRef, mut changed: impl FnMut() + 'sta
             check.call(());
         });
     }
-    for name in ["selectionchange", "keydown", "keyup"] {
+    for name in ["keydown", "keyup"] {
         use_document_capture(true, name, move |_| check.call(()));
     }
+    // A browser tells the field itself of a selection in it, and React hears only what the document is told.
+    use_document_capture(true, "selectionchange", move |event| {
+        if event.target() == event.current_target() {
+            check.call(());
+        }
+    });
 }
 
 /// Calls `close` for a press outside all of these elements. A menu that was moved to the end of the page
@@ -495,10 +499,9 @@ pub fn reload() {
 /// The elements in `element` that match, in the order of the page.
 #[must_use]
 pub fn all_in(element: &WebElement, selector: &str) -> Vec<WebElement> {
-    let Ok(found) = element.query_selector_all(selector) else {
-        return Vec::new();
-    };
-    let nodes = (0..found.length()).filter_map(|index| found.get(index));
+    let found = element.query_selector_all(selector).into_iter();
+    let nodes =
+        found.flat_map(|found| (0..found.length()).filter_map(move |index| found.get(index)));
     nodes.filter_map(|node| node.dyn_into().ok()).collect()
 }
 

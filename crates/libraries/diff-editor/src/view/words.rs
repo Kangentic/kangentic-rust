@@ -226,18 +226,6 @@ pub fn word_part_right(text: &Text, place: Position) -> Position {
         .min(word_right(text, place))
 }
 
-/// The word at a place, without separators: `getWordAtPosition`.
-#[must_use]
-pub fn word_at(text: &Text, place: Position) -> Option<Range> {
-    let line = text.line(place.line);
-    let offset = place.column - 1;
-    let word = [before(line, offset), after(line, offset)]
-        .into_iter()
-        .flatten()
-        .find(|word| !word.is_separator && word.touches(offset))?;
-    Some(range_of(place.line, word.start, word.end))
-}
-
 fn range_of(line: usize, start: usize, end: usize) -> Range {
     Range::new(Position::new(line, start + 1), Position::new(line, end + 1))
 }
@@ -278,18 +266,6 @@ pub(super) fn taken_to(text: &Text, first: Range, place: Position) -> Position {
     if first.contains(place) {
         return at(first.end.column);
     }
-    if place <= first.start {
-        let start = at(start + 1);
-        return if first.contains(start) {
-            at(first.end.column)
-        } else {
-            start
-        };
-    }
-    let end = at(end + 1);
-    if first.contains(end) {
-        at(first.start.column)
-    } else {
-        end
-    }
+    // The end of a word is no nearer to the first one than the place in it, so it is outside of that too.
+    at(1 + if place <= first.start { start } else { end })
 }

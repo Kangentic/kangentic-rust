@@ -1,0 +1,661 @@
+{
+ "a character that looks like another, and a long line": {
+  "the character": {
+   "card": {
+    "hovers": [
+     {
+      "box": "507 7 457 46",
+      "rows": [
+       "507 7 457 46 The character U+0430 \"а\" could be confused with the ASCII character U+0061 \"a\", which is more common in source code. Adjust settings"
+      ],
+      "links": [
+       "809 31 78 16 Adjust settings | Configure Unicode Highlight Options | command:editor.action.unicodeHighlight.showExcludeOptions?%255B%257B%2522codePoint%2522%253A1072%252C%2522reason%2522%253A%257B%2522kind%2522%253A0%252C%2522confusableWith%2522%253A%2522a%2522%252C%2522notAmbiguousInLocales%2522%253A%255B%2522ru%2522%255D%257D%252C%2522inComment%2522%253Afalse%252C%2522inString%2522%253Afalse%257D%255D"
+      ],
+      "code": [
+       "U+0430",
+       "а",
+       "U+0061",
+       "a"
+      ]
+     }
+    ],
+    "messages": [],
+    "marks": [
+     "100 21 162 12 detected-link mtk1",
+     "292 21 78 12 detected-link mtk1",
+     "537 21 162 12 detected-link mtk1",
+     "537 54 7 18 cdr hoverHighlight",
+     "729 21 78 12 detected-link mtk1"
+    ]
+   },
+   "focus": "the page",
+   "said": [],
+   "selection": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "asked what to do": {
+   "card": {
+    "hovers": [
+     {
+      "box": "507 7 457 46",
+      "rows": [
+       "507 7 457 46 The character U+0430 \"а\" could be confused with the ASCII character U+0061 \"a\", which is more common in source code. Adjust settings"
+      ],
+      "links": [
+       "809 31 78 16 Adjust settings | Configure Unicode Highlight Options | command:editor.action.unicodeHighlight.showExcludeOptions?%255B%257B%2522codePoint%2522%253A1072%252C%2522reason%2522%253A%257B%2522kind%2522%253A0%252C%2522confusableWith%2522%253A%2522a%2522%252C%2522notAmbiguousInLocales%2522%253A%255B%2522ru%2522%255D%257D%252C%2522inComment%2522%253Afalse%252C%2522inString%2522%253Afalse%257D%255D"
+      ],
+      "code": [
+       "U+0430",
+       "а",
+       "U+0061",
+       "a"
+      ]
+     }
+    ],
+    "messages": [],
+    "marks": [
+     "100 21 162 12 detected-link mtk1",
+     "292 21 78 12 detected-link mtk1",
+     "537 21 162 12 detected-link mtk1",
+     "537 54 7 18 cdr hoverHighlight",
+     "729 21 78 12 detected-link mtk1"
+    ]
+   },
+   "focus": "modified input.empty.input Configure Unicode Highlight Options",
+   "said": [],
+   "selection": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "the long line": {
+   "card": {
+    "hovers": [
+     {
+      "box": "507 7 457 46",
+      "rows": [
+       "507 7 457 46 The character U+0430 \"а\" could be confused with the ASCII character U+0061 \"a\", which is more common in source code. Adjust settings"
+      ],
+      "links": [
+       "809 31 78 16 Adjust settings | Configure Unicode Highlight Options | command:editor.action.unicodeHighlight.showExcludeOptions?%255B%257B%2522codePoint%2522%253A1072%252C%2522reason%2522%253A%257B%2522kind%2522%253A0%252C%2522confusableWith%2522%253A%2522a%2522%252C%2522notAmbiguousInLocales%2522%253A%255B%2522ru%2522%255D%257D%252C%2522inComment%2522%253Afalse%252C%2522inString%2522%253Afalse%257D%255D"
+      ],
+      "code": [
+       "U+0430",
+       "а",
+       "U+0061",
+       "a"
+      ]
+     }
+    ],
+    "messages": [],
+    "marks": [
+     "100 21 162 12 detected-link mtk1",
+     "292 21 78 12 detected-link mtk1",
+     "537 21 162 12 detected-link mtk1",
+     "537 54 7 18 cdr hoverHighlight",
+     "729 21 78 12 detected-link mtk1"
+    ]
+   },
+   "focus": "modified a.",
+   "said": [],
+   "selection": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  }
+ },
+ "a link says where it leads and follows a click with the key held": {
+  "at first": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": [
+     "100 21 162 12 detected-link mtk1",
+     "292 21 78 12 detected-link mtk1",
+     "537 21 162 12 detected-link mtk1",
+     "729 21 78 12 detected-link mtk1"
+    ]
+   },
+   "focus": "the page",
+   "said": [],
+   "selection": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "over a link": {
+   "card": {
+    "hovers": [
+     {
+      "box": "538 -9 159 26",
+      "rows": [
+       "538 -9 159 26 Follow link (ctrl + click)"
+      ],
+      "links": [
+       "546 -4 56 16 Follow link | https://example.com/a/b?q=1 | https://example.com/a/b?q=1"
+      ],
+      "code": []
+     }
+    ],
+    "messages": [],
+    "marks": [
+     "100 21 162 12 detected-link mtk1",
+     "292 21 78 12 detected-link mtk1",
+     "537 18 162 18 cdr hoverHighlight",
+     "537 21 162 12 detected-link mtk1",
+     "729 21 78 12 detected-link mtk1"
+    ]
+   },
+   "focus": "the page",
+   "said": [],
+   "selection": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "with the key": {
+   "card": {
+    "hovers": [
+     {
+      "box": "538 -9 159 26",
+      "rows": [
+       "538 -9 159 26 Follow link (ctrl + click)"
+      ],
+      "links": [
+       "546 -4 56 16 Follow link | https://example.com/a/b?q=1 | https://example.com/a/b?q=1"
+      ],
+      "code": []
+     }
+    ],
+    "messages": [],
+    "marks": [
+     "100 21 162 12 detected-link mtk1",
+     "292 21 78 12 detected-link mtk1",
+     "537 18 162 18 cdr hoverHighlight",
+     "537 21 162 12 detected-link mtk1",
+     "729 21 78 12 detected-link mtk1"
+    ]
+   },
+   "focus": "the page",
+   "said": [],
+   "selection": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "without it": {
+   "card": {
+    "hovers": [
+     {
+      "box": "538 -9 159 26",
+      "rows": [
+       "538 -9 159 26 Follow link (ctrl + click)"
+      ],
+      "links": [
+       "546 -4 56 16 Follow link | https://example.com/a/b?q=1 | https://example.com/a/b?q=1"
+      ],
+      "code": []
+     }
+    ],
+    "messages": [],
+    "marks": [
+     "100 21 162 12 detected-link mtk1",
+     "292 21 78 12 detected-link mtk1",
+     "537 18 162 18 cdr hoverHighlight",
+     "537 21 162 12 detected-link mtk1",
+     "729 21 78 12 detected-link mtk1"
+    ]
+   },
+   "focus": "the page",
+   "said": [],
+   "selection": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "followed": [
+   "moved",
+   "compared",
+   "pressed modified elsewhere",
+   "followed https://example.com/a/b?q=1"
+  ],
+  "a plain press follows nothing": [
+   "pressed modified elsewhere"
+  ],
+  "the link in the box": [
+   "pressed modified elsewhere",
+   "followed https://example.com/a/b?q=1"
+  ],
+  "with the middle button": [
+   "pressed modified elsewhere",
+   "followed https://example.com/a/b?q=1"
+  ],
+  "over a place in the text": {
+   "card": {
+    "hovers": [
+     {
+      "box": "538 -9 159 26",
+      "rows": [
+       "538 -9 159 26 Follow link (ctrl + click)"
+      ],
+      "links": [
+       "546 -4 56 16 Follow link | https://example.com/a/b?q=1 | https://example.com/a/b?q=1"
+      ],
+      "code": []
+     }
+    ],
+    "messages": [],
+    "marks": [
+     "100 21 162 12 detected-link mtk1",
+     "292 21 78 12 detected-link mtk1",
+     "537 18 162 18 cdr hoverHighlight",
+     "537 21 162 12 detected-link mtk1",
+     "729 21 78 12 detected-link mtk1"
+    ]
+   },
+   "focus": "modified a.",
+   "said": [],
+   "selection": [
+    2,
+    12,
+    2,
+    12
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "gone to the place": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": [
+     "100 21 162 12 detected-link mtk1",
+     "292 21 78 12 detected-link mtk1",
+     "537 21 162 12 detected-link mtk1",
+     "729 21 78 12 detected-link mtk1"
+    ]
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    8,
+    8,
+    8,
+    8
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "the cursor there": [
+   8,
+   8,
+   8,
+   8
+  ],
+  "let go on another line": [
+   "pressed modified elsewhere",
+   "pressed modified elsewhere"
+  ]
+ },
+ "the box stays, goes and keeps the pointer": {
+  "on the box": {
+   "card": {
+    "hovers": [
+     {
+      "box": "538 -9 159 26",
+      "rows": [
+       "538 -9 159 26 Follow link (ctrl + click)"
+      ],
+      "links": [
+       "546 -4 56 16 Follow link | https://example.com/a/b?q=1 | https://example.com/a/b?q=1"
+      ],
+      "code": []
+     }
+    ],
+    "messages": [],
+    "marks": [
+     "100 21 162 12 detected-link mtk1",
+     "292 21 78 12 detected-link mtk1",
+     "537 18 162 18 cdr hoverHighlight",
+     "537 21 162 12 detected-link mtk1",
+     "729 21 78 12 detected-link mtk1"
+    ]
+   },
+   "focus": "the page",
+   "said": [],
+   "selection": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "pressed on the box": {
+   "card": {
+    "hovers": [
+     {
+      "box": "538 -9 159 26",
+      "rows": [
+       "538 -9 159 26 Follow link (ctrl + click)"
+      ],
+      "links": [
+       "546 -4 56 16 Follow link | https://example.com/a/b?q=1 | https://example.com/a/b?q=1"
+      ],
+      "code": []
+     }
+    ],
+    "messages": [],
+    "marks": [
+     "100 21 162 12 detected-link mtk1",
+     "292 21 78 12 detected-link mtk1",
+     "537 18 162 18 cdr hoverHighlight",
+     "537 21 162 12 detected-link mtk1",
+     "729 21 78 12 detected-link mtk1"
+    ]
+   },
+   "focus": "modified div.hover-row.hover-row-with-copy",
+   "said": [],
+   "selection": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "after Escape in the box": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": [
+     "100 21 162 12 detected-link mtk1",
+     "292 21 78 12 detected-link mtk1",
+     "537 21 162 12 detected-link mtk1",
+     "729 21 78 12 detected-link mtk1"
+    ]
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "a press on the text takes it": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": [
+     "100 21 162 12 detected-link mtk1",
+     "292 21 78 12 detected-link mtk1",
+     "537 21 162 12 detected-link mtk1",
+     "729 21 78 12 detected-link mtk1"
+    ]
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    2,
+    12,
+    2,
+    12
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "a key takes it": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": [
+     "100 21 162 12 detected-link mtk1",
+     "292 21 78 12 detected-link mtk1",
+     "537 21 162 12 detected-link mtk1",
+     "729 21 78 12 detected-link mtk1"
+    ]
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    3,
+    12,
+    3,
+    12
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "left the viewer": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": [
+     "100 21 162 12 detected-link mtk1",
+     "292 21 78 12 detected-link mtk1",
+     "537 21 162 12 detected-link mtk1",
+     "729 21 78 12 detected-link mtk1"
+    ]
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [],
+   "selection": [
+    3,
+    12,
+    3,
+    12
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  }
+ },
+ "the sign of a fold says what it does": {
+  "the signs": 0
+ },
+ "the sign of an open fold says what it does": {
+  "over the sign": {
+   "card": {
+    "hovers": [
+     {
+      "box": "18 143 187 34",
+      "rows": [
+       "19 144 185 32 Fold Unchanged Region"
+      ],
+      "links": [],
+      "code": []
+     }
+    ],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "the page",
+   "said": [],
+   "selection": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "gone on the text": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": []
+   },
+   "focus": "the page",
+   "said": [],
+   "selection": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  }
+ },
+ "who wrote a line is told, and copied": {
+  "over the note": {
+   "card": {
+    "hovers": [
+     {
+      "box": "496 8 234 27",
+      "rows": [
+       "496 8 234 27 abcdef12 Ünï Şönmez · 3 days ago"
+      ],
+      "links": [],
+      "code": [
+       "abcdef12"
+      ]
+     }
+    ],
+    "messages": [],
+    "marks": [
+     "100 21 162 12 detected-link mtk1",
+     "292 21 78 12 detected-link mtk1",
+     "645 36 0 18 cdr hoverHighlight",
+     "687 21 162 12 detected-link mtk1",
+     "879 21 78 12 detected-link mtk1"
+    ]
+   },
+   "focus": "the page",
+   "said": [],
+   "selection": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "copied": "abcdef12 Ünï Şönmez · 3 days ago",
+  "after Escape": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": [
+     "100 21 162 12 detected-link mtk1",
+     "292 21 78 12 detected-link mtk1",
+     "687 21 162 12 detected-link mtk1",
+     "879 21 78 12 detected-link mtk1"
+    ]
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [
+    "Copied to clipboard"
+   ],
+   "selection": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  },
+  "gone": {
+   "card": {
+    "hovers": [],
+    "messages": [],
+    "marks": [
+     "100 21 162 12 detected-link mtk1",
+     "292 21 78 12 detected-link mtk1",
+     "687 21 162 12 detected-link mtk1",
+     "879 21 78 12 detected-link mtk1"
+    ]
+   },
+   "focus": "modified div.native-edit-context",
+   "said": [
+    "Copied to clipboard"
+   ],
+   "selection": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "scrolls": [
+    0,
+    0
+   ]
+  }
+ }
+}

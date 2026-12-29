@@ -22,11 +22,13 @@ use crate::view::align::Filling;
 pub(super) use crate::view::align::Maker;
 use crate::view::cursor::Shown;
 use crate::view::cursors::Cursors;
+use crate::view::font::Platform;
 use crate::view::layout::{PlacedZone, VisibleRows, Zone};
 use crate::view::line::Places;
 use crate::view::overlays::RulerColor;
 use crate::view::overlays::{Decoration, Measure};
 use crate::view::pane::{DOWN_BAR, Pane, ROW_HEIGHT};
+use crate::view::reveal::{RevealAcross, Stage};
 use crate::view::ruler::Ruler;
 use crate::view::scroll::{Axis, Reveal, Room, float};
 use crate::view::wrap::as_float;
@@ -129,15 +131,6 @@ impl ViewZone {
     }
 }
 
-/// Pieces of rows to scroll to once they are drawn.
-struct RevealAcross {
-    pieces: Vec<Range>,
-    by_mouse: bool,
-    /// Scrolling to somewhere else ends it.
-    across: i64,
-    down: (i64, i64),
-}
-
 const RULER_COLORS: [RulerColor; 6] = [
     RulerColor::Bracket,
     RulerColor::Found,
@@ -195,11 +188,15 @@ pub(super) struct SideView {
     reveal: Option<RevealAcross>,
     pub is_focused: bool,
     font: FontStyle,
+    /// Its styles let the browser look up a word under the mouse there.
+    system_class: &'static str,
     /// How far it could be scrolled when it was last drawn: across and down.
     scrolls: Option<[(i64, i64); 2]>,
     /// The cursors as they were last drawn, and how many of the others were there before that.
     drawn_cursors: Cursors,
     old_others: usize,
+    /// The color the cursors have in the ruler.
+    ruler_cursor: Option<String>,
 }
 
 /// What a drawing leaves to be done.
@@ -267,6 +264,7 @@ impl SideView {
         side: Side,
         pane: Pane,
         font: &FontStyle,
+        platform: Platform,
         theme: Theme,
     ) -> Result<Self, Error> {
         let name = side.name();
@@ -416,9 +414,15 @@ impl SideView {
             reveal: None,
             is_focused: false,
             font: font.clone(),
+            system_class: if platform == Platform::Mac {
+                "mac "
+            } else {
+                ""
+            },
             scrolls: None,
             drawn_cursors: Cursors::default(),
             old_others: 0,
+            ruler_cursor: None,
         };
         view.set_theme(theme);
         Ok(view)
@@ -427,9 +431,9 @@ impl SideView {
     pub(super) fn set_theme(&mut self, theme: Theme) {
         let theme = theme.class_name();
         let focus = if self.is_focused { " focused" } else { "" };
-        let (name, drag) = (self.side.name(), &self.drag_class);
+        let (name, drag, system) = (self.side.name(), &self.drag_class, self.system_class);
         self.editor.class(&format!(
-            "monaco-editor {name}-in-monaco-diff-editor no-user-select  showUnused showDeprecated{focus} {theme}{drag}"
+            "monaco-editor {name}-in-monaco-diff-editor no-user-select {system} showUnused showDeprecated{focus} {theme}{drag}"
         ));
         self.scrolled.class(&format!(
             "monaco-scrollable-element editor-scrollable {theme}"
@@ -508,9 +512,7 @@ impl SideView {
 
     /// The browser selects from one to another by their order in the page, so that is the one of the text.
     pub(super) fn fill_zone(&mut self, id: usize, mut nodes: ZoneNodes) -> Result<(), Error> {
-        let Some(index) = self.zone_index(id) else {
-            return Ok(());
-        };
+        let index = self.zone_index(id).ok_or(Error::Missing("zone"))?;
         let after = self.view_zones[index + 1..].iter();
         let after = after.take_while(|zone| zone.maker == Maker::Changes);
         let mut after = after.filter_map(|zone| zone.nodes.as_ref());
@@ -578,26 +580,13 @@ impl SideView {
 
     /// Scrolls to all cursors after a key, unless they are too far apart to be seen at once: `revealAllCursors`.
     pub(super) fn reveal_cursors(&mut self) {
-        let cursors = self.pane.cursors();
-        if !cursors.has_several() {
+        if !self.pane.cursors().has_several() {
             return self.reveal_main_cursor();
         }
-        let pieces: Vec<Range> = cursors
-            .iter()
-            .map(|cursor| cursor.selection_in_rows().range())
-            .collect();
-        let first = pieces.iter().map(|range| range.start).min();
-        let last = pieces.iter().map(|range| range.end).max();
-        let (Some(first), Some(last)) = (first, last) else {
-            return;
-        };
-        let all = Range::new(first, last);
-        if !self.pane.fits(all) {
-            return;
-        }
         let before = self.pane.down().position();
-        self.pane.reveal_rows(all, Reveal::Near, Room::Usual);
-        self.reveal_across(pieces, Room::Usual, before);
+        if let Some(pieces) = self.pane.reveal_cursors() {
+            self.reveal_across(pieces, Room::Usual, before);
+        }
     }
 
     /// Scrolls to the first or the last row of a block of columns.
@@ -619,6 +608,13 @@ impl SideView {
 
     pub(super) fn forget_reveal(&mut self) {
         self.reveal = None;
+    }
+
+    /// Forgets what only the view of a text that is gone knew.
+    pub(super) fn forget_text(&mut self) {
+        self.forget_reveal();
+        self.ruler_cursor = None;
+        self.scrolled.pixels("width", 0);
     }
 
     pub(super) fn draw(&mut self, colors: &Colors) -> Result<Drawn, Error> {
@@ -693,34 +689,17 @@ impl SideView {
         let Some(reveal) = self.reveal.take() else {
             return;
         };
-        let (across, down) = self.pane.scroll_position();
-        if across != reveal.across || down < reveal.down.0 || down > reveal.down.1 {
-            return;
-        }
-        let is_in_view =
-            |range: &Range| view.first <= range.start.line && range.end.line <= view.last;
-        if !reveal.pieces.iter().all(is_in_view) {
-            self.reveal = Some(reveal);
-            return;
-        }
-        let (mut left, mut right) = (f64::INFINITY, 0.0_f64);
-        let mut reader = self.reader();
-        for Range { start, end } in &reveal.pieces {
-            if start.line != end.line {
-                return;
+        match reveal.stage(self.pane.scroll_position(), view) {
+            Stage::Over => {}
+            Stage::Waiting => self.reveal = Some(reveal),
+            Stage::Ready => {
+                let mut reader = self.reader();
+                let measure = |row, from, to| reader.pieces(row, from, to);
+                if let Some(edges) = reveal.edges(measure) {
+                    let room = room(self.side);
+                    self.pane.reveal_edges(&reveal, edges, room);
+                }
             }
-            let Some(measured) = reader.pieces(start.line, start.column, end.column) else {
-                return;
-            };
-            for piece in &measured.pieces {
-                left = left.min(piece.left.round());
-                right = right.max((piece.left + piece.width).round());
-            }
-        }
-        let room = room(self.side);
-        let is_seen_at_once = reveal.pieces.len() == 1 || self.pane.fits_across(left, right, room);
-        if left.is_finite() && is_seen_at_once {
-            self.pane.reveal_across(left, right, room, reveal.by_mouse);
         }
     }
 
@@ -815,12 +794,12 @@ impl SideView {
 
     fn draw_zones(&mut self, view: &VisibleRows) {
         let sizes = self.pane.sizes();
-        let mut seen = self.zones_in_view();
-        seen.retain(|placed| {
-            self.zone(placed.zone.id)
-                .is_some_and(|zone| !zone.is_hidden)
-        });
-        let new = seen.iter().map(|placed| placed.zone.id).collect();
+        let placed = self.zones_in_view().into_iter();
+        let shown = placed.filter_map(|placed| Some((self.zone_index(placed.zone.id)?, placed)));
+        let seen: Vec<(usize, PlacedZone)> = shown
+            .filter(|(index, _)| !self.view_zones[*index].is_hidden)
+            .collect();
+        let new = seen.iter().map(|(_, placed)| placed.zone.id).collect();
         for gone in std::mem::replace(&mut self.seen_zones, new) {
             if !self.seen_zones.contains(&gone)
                 && let Some(zone) = self.zone_mut(gone)
@@ -831,14 +810,13 @@ impl SideView {
                 }
             }
         }
-        for PlacedZone { zone: placed, top } in &seen {
+        for (index, PlacedZone { zone: placed, top }) in &seen {
             let top = top - view.shift;
-            if let Some(zone) = self.zone_mut(placed.id) {
-                let was_seen = std::mem::replace(&mut zone.is_seen, true);
-                zone.drawn_at = top;
-                if let Some(nodes) = &mut zone.nodes {
-                    nodes.place(Some((top, placed.height)), was_seen);
-                }
+            let zone = &mut self.view_zones[*index];
+            let was_seen = std::mem::replace(&mut zone.is_seen, true);
+            zone.drawn_at = top;
+            if let Some(nodes) = &mut zone.nodes {
+                nodes.place(Some((top, placed.height)), was_seen);
             }
         }
         if !seen.is_empty() {
@@ -860,6 +838,7 @@ impl SideView {
         }
         if self.drawn_cursors != *self.pane.cursors() {
             self.drawn_cursors = self.pane.cursors().clone();
+            self.ruler_cursor = None;
             self.old_others = self.others.len();
         }
         while self.others.len() < count {
@@ -984,7 +963,11 @@ impl SideView {
                 .map(|cursor| cursor.selection_in_rows().cursor.line)
                 .collect(),
         );
-        self.ruler.fill(&colors.cursor, &marks, 1.0, width);
+        // In another theme they keep their color until one moves. Kept.
+        let color = &*self
+            .ruler_cursor
+            .get_or_insert_with(|| colors.cursor.clone());
+        self.ruler.fill(color, &marks, 1.0, width);
         self.ruler.draw_border(&colors.ruler_border);
     }
 
@@ -1007,7 +990,11 @@ impl SideView {
         self.margin_rows.node.pixels("height", height);
         self.margin_rows.node.pixels("width", sizes.margin);
         self.scrolled.pixels("left", sizes.margin);
-        self.scrolled.pixels("width", sizes.content);
+        // Of a text that is narrower than its margin the original sets a width below zero, which the browser refuses. So
+        // the one of before stays, and the bar down is out of sight. Kept.
+        if sizes.width >= sizes.margin {
+            self.scrolled.pixels("width", sizes.content);
+        }
         self.scrolled.pixels("height", sizes.height);
         self.content.pixels("top", top);
         self.content.pixels("left", -across.position());

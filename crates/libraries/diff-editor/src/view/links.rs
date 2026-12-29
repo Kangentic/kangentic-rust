@@ -149,9 +149,12 @@ fn file_path(url: &str, is_windows: bool) -> String {
     format!("{path}{}", place.unwrap_or_default())
 }
 
-/// All links of a text, in its order. `address` is what the original calls the text.
+/// All links of a text, in its order, and none of one that is too long. `address` is what the original calls the text.
 #[must_use]
 pub fn links(text: &Text, language: &str, address: &str) -> Vec<Link> {
+    if text.is_past_links() {
+        return Vec::new();
+    }
     let lines = text.lines().iter().enumerate();
     let found = lines.flat_map(|(index, line)| in_line(line.as_ref(), index + 1));
     let found = found.collect();
@@ -441,20 +444,12 @@ impl Scanner<'_> {
         if start >= self.source.len() {
             return None;
         }
-        // Some states say nothing and leave it to the next one.
-        let token = loop {
+        // Some states say nothing, take nothing, and leave it to the next one. One that says something took something.
+        loop {
             if let Some(token) = self.step(start) {
-                break token;
+                return Some((token, start));
             }
-            if self.at >= self.source.len() {
-                return None;
-            }
-        };
-        if self.at == start {
-            self.at += 1;
-            return Some((Token::Other, start));
         }
-        Some((token, start))
     }
 
     fn step(&mut self, start: usize) -> Option<Token> {
@@ -857,4 +852,102 @@ fn decoded(written: &str) -> String {
         }
     }
     String::from_utf8_lossy(&text).into_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use proptest::prelude::*;
+
+    use super::*;
+
+    /// What moves the scanner from one state to another, and what stands around it.
+    const PIECES: [&str; 34] = [
+        "<",
+        ">",
+        "/",
+        "=",
+        "'",
+        "\"",
+        "`",
+        " ",
+        "\n",
+        "\t",
+        "-",
+        ":",
+        ".",
+        "&",
+        "a",
+        "É",
+        "😀",
+        "</",
+        "/>",
+        "<!--",
+        "-->",
+        "<!doctype",
+        "<a href=",
+        "<base href=",
+        "<p id=",
+        "<script",
+        "</script",
+        "<script type='text/html'>",
+        "<style>",
+        "</style",
+        "http://a.b/",
+        "#a",
+        "{{",
+        "file:c?",
+    ];
+
+    fn any_markup() -> impl Strategy<Value = String> {
+        let piece = prop_oneof![
+            8 => prop::sample::select(&PIECES[..]).prop_map(str::to_owned),
+            1 => any::<char>().prop_map(String::from),
+        ];
+        prop::collection::vec(piece, 0..50).prop_map(|pieces| pieces.concat())
+    }
+
+    proptest! {
+        /// Nothing looks for a scanner that stands still, so it must never do.
+        #[test]
+        fn the_scanner_takes_something_within_two_steps(
+            markup in any_markup(),
+            others in prop::collection::vec((any::<prop::sample::Index>(), any::<u16>()), 0..4),
+        ) {
+            let mut source: Vec<u16> = markup.encode_utf16().collect();
+            for (place, unit) in others {
+                source.insert(place.index(source.len() + 1), unit);
+            }
+            let mut scanner = Scanner {
+                source: &source,
+                at: 0,
+                within: Within::Content,
+                has_space: false,
+                tag: String::new(),
+                attribute: String::new(),
+                kind: String::new(),
+            };
+            while scanner.at < source.len() {
+                let start = scanner.at;
+                let told = scanner.step(start).or_else(|| scanner.step(start));
+                prop_assert!(told.is_some(), "nothing was told at {start}");
+                prop_assert!(scanner.at > start, "it stands still at {start}");
+                prop_assert!(scanner.at <= source.len(), "it went past the end from {start}");
+            }
+            prop_assert!(scanner.next().is_none());
+        }
+
+        #[test]
+        fn links_are_in_order_and_in_their_lines(
+            markup in any_markup(),
+            language in prop::sample::select(vec!["html", "handlebars", "razor", "plaintext"]),
+        ) {
+            let text = Text::new(&markup);
+            let mut before = Position::new(1, 1);
+            for Link { range: Range { start, end }, .. } in links(&text, language, "inmemory://model/1") {
+                prop_assert!(before <= start && start < end, "{before:?} {start:?} {end:?}");
+                prop_assert!(start.line == end.line && end.column <= text.last_column(end.line));
+                before = start;
+            }
+        }
+    }
 }

@@ -174,12 +174,8 @@ impl Unusual {
                 "{\"kind\":1}".to_owned()
             }
             Reason::Like(other) => {
-                let kind = if is_ascii(other) {
-                    "ASCII character"
-                } else {
-                    "character"
-                };
-                told.say(&format!(" could be confused with the {kind} "));
+                // The original has other words for one that is no ASCII character. None in its table is.
+                told.say(" could be confused with the ASCII character ");
                 told.name(other);
                 told.say(", which is more common in source code.");
                 let other = char::from_u32(other).unwrap_or_default().to_string();

@@ -1,0 +1,2793 @@
+{
+ "a page that is scrolled": {
+  "pressed": {
+   "told": [
+    "#6084bf"
+   ],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 50%, Brightness 75%",
+       "50"
+      ],
+      [
+       null,
+       "217"
+      ]
+     ],
+     "pointers": [
+      [
+       50,
+       25
+      ],
+      [
+       60.34,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 98, 255)",
+      "rgb(95, 132, 191)",
+      "rgb(0, 98, 255)"
+     ]
+    }
+   ],
+   "focus": "Color"
+  },
+  "and further while it is held": {
+   "told": [
+    "#4a70b0"
+   ],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 58%, Brightness 69%",
+       "58"
+      ],
+      [
+       null,
+       "217"
+      ]
+     ],
+     "pointers": [
+      [
+       58.08,
+       31.1
+      ],
+      [
+       60.34,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 98, 255)",
+      "rgb(74, 113, 176)",
+      "rgb(0, 98, 255)"
+     ]
+    }
+   ],
+   "focus": "Color"
+  }
+ },
+ "a page that refuses its color": {
+  "pressed": {
+   "told": [
+    "#405880"
+   ],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 50%, Brightness 50%",
+       "50"
+      ],
+      [
+       null,
+       "217"
+      ]
+     ],
+     "pointers": [
+      [
+       50,
+       50
+      ],
+      [
+       60.34,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 98, 255)",
+      "rgb(65, 89, 129)",
+      "rgb(0, 98, 255)"
+     ]
+    }
+   ],
+   "focus": "Color"
+  },
+  "moved": {
+   "told": [
+    "#365280"
+   ],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 58%, Brightness 50%",
+       "58"
+      ],
+      [
+       null,
+       "217"
+      ]
+     ],
+     "pointers": [
+      [
+       57.69,
+       50
+      ],
+      [
+       60.34,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 98, 255)",
+      "rgb(54, 83, 129)",
+      "rgb(0, 98, 255)"
+     ]
+    }
+   ],
+   "focus": "Color"
+  },
+  "given another": {
+   "told": [],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 100%, Brightness 100%",
+       "100"
+      ],
+      [
+       null,
+       "0"
+      ]
+     ],
+     "pointers": [
+      [
+       100,
+       0
+      ],
+      [
+       0,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(255, 0, 0)",
+      "rgb(255, 0, 0)",
+      "rgb(255, 0, 0)"
+     ]
+    }
+   ],
+   "focus": "Color"
+  }
+ },
+ "a press and a drag on the bar pick a hue": {
+  "red": {
+   "told": [
+    "#f63b3b"
+   ],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 76%, Brightness 96%",
+       "76"
+      ],
+      [
+       null,
+       "0"
+      ]
+     ],
+     "pointers": [
+      [
+       76.02,
+       3.53
+      ],
+      [
+       0,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(255, 0, 0)",
+      "rgb(246, 60, 60)",
+      "rgb(255, 0, 0)"
+     ]
+    }
+   ],
+   "focus": "Hue"
+  },
+  "yellow": {
+   "told": [
+    "#f3f63b"
+   ],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 76%, Brightness 96%",
+       "76"
+      ],
+      [
+       null,
+       "61"
+      ]
+     ],
+     "pointers": [
+      [
+       76.02,
+       3.53
+      ],
+      [
+       16.92,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(251, 255, 0)",
+      "rgb(243, 246, 60)",
+      "rgb(251, 255, 0)"
+     ]
+    }
+   ],
+   "focus": "Hue"
+  },
+  "blue": {
+   "told": [
+    "#3b45f6"
+   ],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 76%, Brightness 96%",
+       "76"
+      ],
+      [
+       null,
+       "237"
+      ]
+     ],
+     "pointers": [
+      [
+       76.02,
+       3.53
+      ],
+      [
+       65.77,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 13, 255)",
+      "rgb(60, 69, 246)",
+      "rgb(0, 13, 255)"
+     ]
+    }
+   ],
+   "focus": "Hue"
+  },
+  "the end": {
+   "told": [
+    "#f63b3f"
+   ],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 76%, Brightness 96%",
+       "76"
+      ],
+      [
+       null,
+       "359"
+      ]
+     ],
+     "pointers": [
+      [
+       76.02,
+       3.53
+      ],
+      [
+       99.62,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(255, 0, 4)",
+      "rgb(246, 60, 63)",
+      "rgb(255, 0, 4)"
+     ]
+    }
+   ],
+   "focus": "Hue"
+  },
+  "past the end": {
+   "told": [
+    "#3bf6f6",
+    "#f63b3b"
+   ],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 76%, Brightness 96%",
+       "76"
+      ],
+      [
+       null,
+       "360"
+      ]
+     ],
+     "pointers": [
+      [
+       76.02,
+       3.53
+      ],
+      [
+       100,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(255, 0, 0)",
+      "rgb(246, 60, 60)",
+      "rgb(255, 0, 0)"
+     ]
+    }
+   ],
+   "focus": "Hue"
+  }
+ },
+ "a press and a drag on the square pick a color": {
+  "over it": {
+   "told": [],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 76%, Brightness 96%",
+       "76"
+      ],
+      [
+       null,
+       "217"
+      ]
+     ],
+     "pointers": [
+      [
+       76.02,
+       3.53
+      ],
+      [
+       60.34,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 98, 255)",
+      "rgb(60, 131, 246)",
+      "rgb(0, 98, 255)"
+     ]
+    }
+   ],
+   "focus": null
+  },
+  "pressed": {
+   "told": [
+    "#606c80"
+   ],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 25%, Brightness 50%",
+       "25"
+      ],
+      [
+       null,
+       "217"
+      ]
+     ],
+     "pointers": [
+      [
+       25,
+       50
+      ],
+      [
+       60.34,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 98, 255)",
+      "rgb(96, 109, 128)",
+      "rgb(0, 98, 255)"
+     ]
+    }
+   ],
+   "focus": "Color"
+  },
+  "moved": {
+   "told": [
+    "#62728a",
+    "#647795",
+    "#657b9f"
+   ],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 37%, Brightness 62%",
+       "37"
+      ],
+      [
+       null,
+       "217"
+      ]
+     ],
+     "pointers": [
+      [
+       36.54,
+       37.8
+      ],
+      [
+       60.34,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 98, 255)",
+      "rgb(101, 123, 159)",
+      "rgb(0, 98, 255)"
+     ]
+    }
+   ],
+   "focus": "Color"
+  },
+  "not moved": {
+   "told": [],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 37%, Brightness 62%",
+       "37"
+      ],
+      [
+       null,
+       "217"
+      ]
+     ],
+     "pointers": [
+      [
+       36.54,
+       37.8
+      ],
+      [
+       60.34,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 98, 255)",
+      "rgb(101, 123, 159)",
+      "rgb(0, 98, 255)"
+     ]
+    }
+   ],
+   "focus": "Color"
+  },
+  "outside, right and down": {
+   "told": [
+    "#000000"
+   ],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 100%, Brightness 0%",
+       "100"
+      ],
+      [
+       null,
+       "217"
+      ]
+     ],
+     "pointers": [
+      [
+       100,
+       100
+      ],
+      [
+       60.34,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 98, 255)",
+      "rgb(0, 0, 0)",
+      "rgb(0, 98, 255)"
+     ]
+    }
+   ],
+   "focus": "Color"
+  },
+  "outside, left and up": {
+   "told": [
+    "#ffffff"
+   ],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 0%, Brightness 100%",
+       "0"
+      ],
+      [
+       null,
+       "217"
+      ]
+     ],
+     "pointers": [
+      [
+       0,
+       0
+      ],
+      [
+       60.34,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 98, 255)",
+      "rgb(255, 255, 255)",
+      "rgb(0, 98, 255)"
+     ]
+    }
+   ],
+   "focus": "Color"
+  },
+  "let go": {
+   "told": [
+    "#606c80"
+   ],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 25%, Brightness 50%",
+       "25"
+      ],
+      [
+       null,
+       "217"
+      ]
+     ],
+     "pointers": [
+      [
+       25,
+       50
+      ],
+      [
+       60.34,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 98, 255)",
+      "rgb(96, 109, 128)",
+      "rgb(0, 98, 255)"
+     ]
+    }
+   ],
+   "focus": "Color"
+  },
+  "after it": {
+   "told": [],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 25%, Brightness 50%",
+       "25"
+      ],
+      [
+       null,
+       "217"
+      ]
+     ],
+     "pointers": [
+      [
+       25,
+       50
+      ],
+      [
+       60.34,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 98, 255)",
+      "rgb(96, 109, 128)",
+      "rgb(0, 98, 255)"
+     ]
+    }
+   ],
+   "focus": "Color"
+  }
+ },
+ "colors it is given": {
+  "red": {
+   "told": [],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 100%, Brightness 100%",
+       "100"
+      ],
+      [
+       null,
+       "0"
+      ]
+     ],
+     "pointers": [
+      [
+       100,
+       0
+      ],
+      [
+       0,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(255, 0, 0)",
+      "rgb(255, 0, 0)",
+      "rgb(255, 0, 0)"
+     ]
+    }
+   ],
+   "focus": null
+  },
+  "the same in other words": {
+   "told": [],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 100%, Brightness 100%",
+       "100"
+      ],
+      [
+       null,
+       "0"
+      ]
+     ],
+     "pointers": [
+      [
+       100,
+       0
+      ],
+      [
+       0,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(255, 0, 0)",
+      "rgb(255, 0, 0)",
+      "rgb(255, 0, 0)"
+     ]
+    }
+   ],
+   "focus": null
+  },
+  "green": {
+   "told": [],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 100%, Brightness 100%",
+       "100"
+      ],
+      [
+       null,
+       "120"
+      ]
+     ],
+     "pointers": [
+      [
+       100,
+       0
+      ],
+      [
+       33.33,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 255, 0)",
+      "rgb(0, 255, 0)",
+      "rgb(0, 255, 0)"
+     ]
+    }
+   ],
+   "focus": null
+  },
+  "no hue": {
+   "told": [],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 0%, Brightness 50%",
+       "0"
+      ],
+      [
+       null,
+       "0"
+      ]
+     ],
+     "pointers": [
+      [
+       0,
+       49.8
+      ],
+      [
+       0,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(255, 0, 0)",
+      "rgb(128, 128, 128)",
+      "rgb(255, 0, 0)"
+     ]
+    }
+   ],
+   "focus": null
+  },
+  "no color": {
+   "told": [],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 0%, Brightness NaN%",
+       "0"
+      ],
+      [
+       null,
+       "0"
+      ]
+     ],
+     "pointers": [
+      [
+       0,
+       49.8
+      ],
+      [
+       0,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(255, 0, 0)",
+      "rgb(128, 128, 128)",
+      "rgb(255, 0, 0)"
+     ]
+    }
+   ],
+   "focus": null
+  },
+  "below zero": {
+   "told": [],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation -200%, Brightness 0%",
+       "-200"
+      ],
+      [
+       null,
+       "30"
+      ]
+     ],
+     "pointers": [
+      [
+       -200,
+       100.39
+      ],
+      [
+       8.33,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(255, 128, 0)",
+      "rgb(0, 0, 0)",
+      "rgb(255, 128, 0)"
+     ]
+    }
+   ],
+   "focus": null
+  },
+  "a color again": {
+   "told": [],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 100%, Brightness 100%",
+       "100"
+      ],
+      [
+       null,
+       "0"
+      ]
+     ],
+     "pointers": [
+      [
+       100,
+       0
+      ],
+      [
+       0,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(255, 0, 0)",
+      "rgb(255, 0, 0)",
+      "rgb(255, 0, 0)"
+     ]
+    }
+   ],
+   "focus": null
+  },
+  "a click after a text that is no color": {
+   "told": [
+    "#804040"
+   ],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 50%, Brightness 50%",
+       "50"
+      ],
+      [
+       null,
+       "0"
+      ]
+     ],
+     "pointers": [
+      [
+       50,
+       50
+      ],
+      [
+       0,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(255, 0, 0)",
+      "rgb(129, 65, 65)",
+      "rgb(255, 0, 0)"
+     ]
+    }
+   ],
+   "focus": "Color"
+  }
+ },
+ "fingers, and the mouse that a browser plays after them": {
+  "down is taken": false,
+  "down": {
+   "told": [
+    "#405880"
+   ],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 50%, Brightness 50%",
+       "50"
+      ],
+      [
+       null,
+       "217"
+      ]
+     ],
+     "pointers": [
+      [
+       50,
+       50
+      ],
+      [
+       60.34,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 98, 255)",
+      "rgb(65, 89, 129)",
+      "rgb(0, 98, 255)"
+     ]
+    }
+   ],
+   "focus": "Color"
+  },
+  "move is taken": false,
+  "the finger that began": {
+   "told": [
+    "#3066bf"
+   ],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 75%, Brightness 75%",
+       "75"
+      ],
+      [
+       null,
+       "217"
+      ]
+     ],
+     "pointers": [
+      [
+       75,
+       25
+      ],
+      [
+       60.34,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 98, 255)",
+      "rgb(48, 103, 192)",
+      "rgb(0, 98, 255)"
+     ]
+    }
+   ],
+   "focus": "Color"
+  },
+  "another finger alone": {
+   "told": [
+    "#cfd7e5"
+   ],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 10%, Brightness 90%",
+       "10"
+      ],
+      [
+       null,
+       "217"
+      ]
+     ],
+     "pointers": [
+      [
+       10,
+       10
+      ],
+      [
+       60.34,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 98, 255)",
+      "rgb(205, 214, 229)",
+      "rgb(0, 98, 255)"
+     ]
+    }
+   ],
+   "focus": "Color"
+  },
+  "after it": {
+   "told": [],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 10%, Brightness 90%",
+       "10"
+      ],
+      [
+       null,
+       "217"
+      ]
+     ],
+     "pointers": [
+      [
+       10,
+       10
+      ],
+      [
+       60.34,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 98, 255)",
+      "rgb(205, 214, 229)",
+      "rgb(0, 98, 255)"
+     ]
+    }
+   ],
+   "focus": "Color"
+  },
+  "a mouse at once": {
+   "told": [],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 10%, Brightness 90%",
+       "10"
+      ],
+      [
+       null,
+       "217"
+      ]
+     ],
+     "pointers": [
+      [
+       10,
+       10
+      ],
+      [
+       60.34,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 98, 255)",
+      "rgb(205, 214, 229)",
+      "rgb(0, 98, 255)"
+     ]
+    }
+   ],
+   "focus": "Color"
+  },
+  "a mouse later": {
+   "told": [
+    "#292d33"
+   ],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 20%, Brightness 20%",
+       "20"
+      ],
+      [
+       null,
+       "217"
+      ]
+     ],
+     "pointers": [
+      [
+       20,
+       79.88
+      ],
+      [
+       60.34,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 98, 255)",
+      "rgb(41, 45, 51)",
+      "rgb(0, 98, 255)"
+     ]
+    }
+   ],
+   "focus": "Color"
+  },
+  "nobody says which finger": {
+   "told": [
+    "#293333"
+   ],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 20%, Brightness 20%",
+       "20"
+      ],
+      [
+       null,
+       "180"
+      ]
+     ],
+     "pointers": [
+      [
+       20,
+       79.88
+      ],
+      [
+       50,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 255, 255)",
+      "rgb(41, 51, 51)",
+      "rgb(0, 255, 255)"
+     ]
+    }
+   ],
+   "focus": "Hue"
+  },
+  "called off": {
+   "told": [],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 20%, Brightness 20%",
+       "20"
+      ],
+      [
+       null,
+       "180"
+      ]
+     ],
+     "pointers": [
+      [
+       20,
+       79.88
+      ],
+      [
+       50,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 255, 255)",
+      "rgb(41, 51, 51)",
+      "rgb(0, 255, 255)"
+     ]
+    }
+   ],
+   "focus": "Hue"
+  },
+  "a move with no finger ends it": {
+   "told": [],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 20%, Brightness 20%",
+       "20"
+      ],
+      [
+       null,
+       "180"
+      ]
+     ],
+     "pointers": [
+      [
+       20,
+       79.88
+      ],
+      [
+       50,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 255, 255)",
+      "rgb(41, 51, 51)",
+      "rgb(0, 255, 255)"
+     ]
+    }
+   ],
+   "focus": "Hue"
+  },
+  "a second finger takes over": {
+   "told": [
+    "#312933"
+   ],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 20%, Brightness 20%",
+       "20"
+      ],
+      [
+       null,
+       "288"
+      ]
+     ],
+     "pointers": [
+      [
+       20,
+       79.88
+      ],
+      [
+       80,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(204, 0, 255)",
+      "rgb(49, 41, 51)",
+      "rgb(204, 0, 255)"
+     ]
+    }
+   ],
+   "focus": "Hue"
+  }
+ },
+ "it is drawn in the markup and the styles of the library": {
+  "markup": [
+   {
+    "tag": "DIV",
+    "class": "react-colorful wide",
+    "inside": [
+     {
+      "tag": "DIV",
+      "class": "react-colorful__saturation",
+      "style": {
+       "background-color": "rgb(0, 98, 255)"
+      },
+      "inside": [
+       {
+        "tag": "DIV",
+        "aria-label": "Color",
+        "aria-valuenow": "76",
+        "aria-valuetext": "Saturation 76%, Brightness 96%",
+        "class": "react-colorful__interactive",
+        "role": "slider",
+        "tabindex": "0",
+        "inside": [
+         {
+          "tag": "DIV",
+          "class": "react-colorful__pointer react-colorful__saturation-pointer",
+          "style": {
+           "left": "76.0163%",
+           "top": "3.52941%"
+          },
+          "inside": [
+           {
+            "tag": "DIV",
+            "class": "react-colorful__pointer-fill",
+            "style": {
+             "background-color": "rgb(60, 131, 246)"
+            },
+            "inside": []
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "DIV",
+      "class": "react-colorful__hue react-colorful__last-control",
+      "inside": [
+       {
+        "tag": "DIV",
+        "aria-label": "Hue",
+        "aria-valuemax": "360",
+        "aria-valuemin": "0",
+        "aria-valuenow": "217",
+        "class": "react-colorful__interactive",
+        "role": "slider",
+        "tabindex": "0",
+        "inside": [
+         {
+          "tag": "DIV",
+          "class": "react-colorful__pointer react-colorful__hue-pointer",
+          "style": {
+           "left": "60.3387%",
+           "top": "50%"
+          },
+          "inside": [
+           {
+            "tag": "DIV",
+            "class": "react-colorful__pointer-fill",
+            "style": {
+             "background-color": "rgb(0, 98, 255)"
+            },
+            "inside": []
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "look": [
+   [
+    60,
+    40,
+    260,
+    200,
+    "relative",
+    "flex",
+    "auto",
+    "0px",
+    "0px none rgb(0, 0, 0)",
+    "none",
+    "rgba(0, 0, 0, 0)",
+    "none",
+    "none",
+    "none",
+    "auto",
+    "none",
+    "default",
+    "auto"
+   ],
+   [
+    60,
+    40,
+    260,
+    176,
+    "relative",
+    "block",
+    "auto",
+    "8px 8px 0px 0px",
+    "12px solid rgb(0, 0, 0)",
+    "rgba(0, 0, 0, 0.05) 0px 0px 0px 1px inset",
+    "rgb(0, 98, 255)",
+    "linear-gradient(0deg, rgb(0, 0, 0), rgba(0, 0, 0, 0)), linear-gradient(90deg, rgb(255, 255, 255), rgba(255, 255, 255, 0))",
+    "none",
+    "none",
+    "auto",
+    "none",
+    "default",
+    "auto"
+   ],
+   [
+    60,
+    40,
+    260,
+    164,
+    "absolute",
+    "block",
+    "auto",
+    "8px 8px 0px 0px",
+    "0px none rgb(0, 0, 0)",
+    "none",
+    "rgba(0, 0, 0, 0)",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "default",
+    "auto"
+   ],
+   [
+    243.64,
+    31.78,
+    28,
+    28,
+    "absolute",
+    "block",
+    "3",
+    "50%",
+    "2px solid rgb(255, 255, 255)",
+    "rgba(0, 0, 0, 0.2) 0px 2px 4px 0px",
+    "rgb(255, 255, 255)",
+    "none",
+    "matrix(1, 0, 0, 1, -14, -14)",
+    "none",
+    "auto",
+    "none",
+    "default",
+    "auto"
+   ],
+   [
+    245.64,
+    33.78,
+    24,
+    24,
+    "absolute",
+    "block",
+    "auto",
+    "50%",
+    "0px none rgb(0, 0, 0)",
+    "none",
+    "rgb(60, 131, 246)",
+    "none",
+    "none",
+    "none",
+    "auto",
+    "none",
+    "default",
+    "none"
+   ],
+   [
+    60,
+    216,
+    260,
+    24,
+    "relative",
+    "block",
+    "auto",
+    "0px 0px 8px 8px",
+    "0px none rgb(0, 0, 0)",
+    "none",
+    "rgba(0, 0, 0, 0)",
+    "linear-gradient(90deg, rgb(255, 0, 0) 0px, rgb(255, 255, 0) 17%, rgb(0, 255, 0) 33%, rgb(0, 255, 255) 50%, rgb(0, 0, 255) 67%, rgb(255, 0, 255) 83%, rgb(255, 0, 0))",
+    "none",
+    "none",
+    "auto",
+    "none",
+    "default",
+    "auto"
+   ],
+   [
+    60,
+    216,
+    260,
+    24,
+    "absolute",
+    "block",
+    "auto",
+    "0px 0px 8px 8px",
+    "0px none rgb(0, 0, 0)",
+    "none",
+    "rgba(0, 0, 0, 0)",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "default",
+    "auto"
+   ],
+   [
+    202.88,
+    214,
+    28,
+    28,
+    "absolute",
+    "block",
+    "2",
+    "50%",
+    "2px solid rgb(255, 255, 255)",
+    "rgba(0, 0, 0, 0.2) 0px 2px 4px 0px",
+    "rgb(255, 255, 255)",
+    "none",
+    "matrix(1, 0, 0, 1, -14, -14)",
+    "none",
+    "auto",
+    "none",
+    "default",
+    "auto"
+   ],
+   [
+    204.88,
+    216,
+    24,
+    24,
+    "absolute",
+    "block",
+    "auto",
+    "50%",
+    "0px none rgb(0, 0, 0)",
+    "none",
+    "rgb(0, 98, 255)",
+    "none",
+    "none",
+    "none",
+    "auto",
+    "none",
+    "default",
+    "none"
+   ]
+  ],
+  "look with the keyboard": [
+   [
+    60,
+    40,
+    260,
+    200,
+    "relative",
+    "flex",
+    "auto",
+    "0px",
+    "0px none rgb(0, 0, 0)",
+    "none",
+    "rgba(0, 0, 0, 0)",
+    "none",
+    "none",
+    "none",
+    "auto",
+    "none",
+    "default",
+    "auto"
+   ],
+   [
+    60,
+    40,
+    260,
+    176,
+    "relative",
+    "block",
+    "auto",
+    "8px 8px 0px 0px",
+    "12px solid rgb(0, 0, 0)",
+    "rgba(0, 0, 0, 0.05) 0px 0px 0px 1px inset",
+    "rgb(0, 98, 255)",
+    "linear-gradient(0deg, rgb(0, 0, 0), rgba(0, 0, 0, 0)), linear-gradient(90deg, rgb(255, 255, 255), rgba(255, 255, 255, 0))",
+    "none",
+    "none",
+    "auto",
+    "none",
+    "default",
+    "auto"
+   ],
+   [
+    60,
+    40,
+    260,
+    164,
+    "absolute",
+    "block",
+    "auto",
+    "8px 8px 0px 0px",
+    "0px none rgb(0, 0, 0)",
+    "none",
+    "rgba(0, 0, 0, 0)",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "default",
+    "auto"
+   ],
+   [
+    243.64,
+    31.78,
+    28,
+    28,
+    "absolute",
+    "block",
+    "3",
+    "50%",
+    "2px solid rgb(255, 255, 255)",
+    "rgba(0, 0, 0, 0.2) 0px 2px 4px 0px",
+    "rgb(255, 255, 255)",
+    "none",
+    "matrix(1, 0, 0, 1, -14, -14)",
+    "none",
+    "auto",
+    "none",
+    "default",
+    "auto"
+   ],
+   [
+    245.64,
+    33.78,
+    24,
+    24,
+    "absolute",
+    "block",
+    "auto",
+    "50%",
+    "0px none rgb(0, 0, 0)",
+    "none",
+    "rgb(60, 131, 246)",
+    "none",
+    "none",
+    "none",
+    "auto",
+    "none",
+    "default",
+    "none"
+   ],
+   [
+    60,
+    216,
+    260,
+    24,
+    "relative",
+    "block",
+    "auto",
+    "0px 0px 8px 8px",
+    "0px none rgb(0, 0, 0)",
+    "none",
+    "rgba(0, 0, 0, 0)",
+    "linear-gradient(90deg, rgb(255, 0, 0) 0px, rgb(255, 255, 0) 17%, rgb(0, 255, 0) 33%, rgb(0, 255, 255) 50%, rgb(0, 0, 255) 67%, rgb(255, 0, 255) 83%, rgb(255, 0, 0))",
+    "none",
+    "none",
+    "auto",
+    "none",
+    "default",
+    "auto"
+   ],
+   [
+    60,
+    216,
+    260,
+    24,
+    "absolute",
+    "block",
+    "auto",
+    "0px 0px 8px 8px",
+    "0px none rgb(0, 0, 0)",
+    "none",
+    "rgba(0, 0, 0, 0)",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "default",
+    "auto"
+   ],
+   [
+    201.48,
+    212.6,
+    30.8,
+    30.8,
+    "absolute",
+    "block",
+    "2",
+    "50%",
+    "2px solid rgb(255, 255, 255)",
+    "rgba(0, 0, 0, 0.2) 0px 2px 4px 0px",
+    "rgb(255, 255, 255)",
+    "none",
+    "matrix(1.1, 0, 0, 1.1, -14, -14)",
+    "none",
+    "auto",
+    "none",
+    "default",
+    "auto"
+   ],
+   [
+    203.68,
+    214.8,
+    26.4,
+    26.4,
+    "absolute",
+    "block",
+    "auto",
+    "50%",
+    "0px none rgb(0, 0, 0)",
+    "none",
+    "rgb(0, 98, 255)",
+    "none",
+    "none",
+    "none",
+    "auto",
+    "none",
+    "default",
+    "none"
+   ]
+  ],
+  "two of them": [
+   [
+    60,
+    40,
+    260,
+    200,
+    "relative",
+    "flex",
+    "auto",
+    "0px",
+    "0px none rgb(0, 0, 0)",
+    "none",
+    "rgba(0, 0, 0, 0)",
+    "none",
+    "none",
+    "none",
+    "auto",
+    "none",
+    "default",
+    "auto"
+   ],
+   [
+    60,
+    40,
+    260,
+    176,
+    "relative",
+    "block",
+    "auto",
+    "8px 8px 0px 0px",
+    "12px solid rgb(0, 0, 0)",
+    "rgba(0, 0, 0, 0.05) 0px 0px 0px 1px inset",
+    "rgb(0, 98, 255)",
+    "linear-gradient(0deg, rgb(0, 0, 0), rgba(0, 0, 0, 0)), linear-gradient(90deg, rgb(255, 255, 255), rgba(255, 255, 255, 0))",
+    "none",
+    "none",
+    "auto",
+    "none",
+    "default",
+    "auto"
+   ],
+   [
+    60,
+    40,
+    260,
+    164,
+    "absolute",
+    "block",
+    "auto",
+    "8px 8px 0px 0px",
+    "0px none rgb(0, 0, 0)",
+    "none",
+    "rgba(0, 0, 0, 0)",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "default",
+    "auto"
+   ],
+   [
+    243.64,
+    31.78,
+    28,
+    28,
+    "absolute",
+    "block",
+    "3",
+    "50%",
+    "2px solid rgb(255, 255, 255)",
+    "rgba(0, 0, 0, 0.2) 0px 2px 4px 0px",
+    "rgb(255, 255, 255)",
+    "none",
+    "matrix(1, 0, 0, 1, -14, -14)",
+    "none",
+    "auto",
+    "none",
+    "default",
+    "auto"
+   ],
+   [
+    245.64,
+    33.78,
+    24,
+    24,
+    "absolute",
+    "block",
+    "auto",
+    "50%",
+    "0px none rgb(0, 0, 0)",
+    "none",
+    "rgb(60, 131, 246)",
+    "none",
+    "none",
+    "none",
+    "auto",
+    "none",
+    "default",
+    "none"
+   ],
+   [
+    60,
+    216,
+    260,
+    24,
+    "relative",
+    "block",
+    "auto",
+    "0px 0px 8px 8px",
+    "0px none rgb(0, 0, 0)",
+    "none",
+    "rgba(0, 0, 0, 0)",
+    "linear-gradient(90deg, rgb(255, 0, 0) 0px, rgb(255, 255, 0) 17%, rgb(0, 255, 0) 33%, rgb(0, 255, 255) 50%, rgb(0, 0, 255) 67%, rgb(255, 0, 255) 83%, rgb(255, 0, 0))",
+    "none",
+    "none",
+    "auto",
+    "none",
+    "default",
+    "auto"
+   ],
+   [
+    60,
+    216,
+    260,
+    24,
+    "absolute",
+    "block",
+    "auto",
+    "0px 0px 8px 8px",
+    "0px none rgb(0, 0, 0)",
+    "none",
+    "rgba(0, 0, 0, 0)",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "default",
+    "auto"
+   ],
+   [
+    201.48,
+    212.6,
+    30.8,
+    30.8,
+    "absolute",
+    "block",
+    "2",
+    "50%",
+    "2px solid rgb(255, 255, 255)",
+    "rgba(0, 0, 0, 0.2) 0px 2px 4px 0px",
+    "rgb(255, 255, 255)",
+    "none",
+    "matrix(1.1, 0, 0, 1.1, -14, -14)",
+    "none",
+    "auto",
+    "none",
+    "default",
+    "auto"
+   ],
+   [
+    203.68,
+    214.8,
+    26.4,
+    26.4,
+    "absolute",
+    "block",
+    "auto",
+    "50%",
+    "0px none rgb(0, 0, 0)",
+    "none",
+    "rgb(0, 98, 255)",
+    "none",
+    "none",
+    "none",
+    "auto",
+    "none",
+    "default",
+    "none"
+   ],
+   [
+    60,
+    240,
+    260,
+    200,
+    "relative",
+    "flex",
+    "auto",
+    "0px",
+    "0px none rgb(0, 0, 0)",
+    "none",
+    "rgba(0, 0, 0, 0)",
+    "none",
+    "none",
+    "none",
+    "auto",
+    "none",
+    "default",
+    "auto"
+   ],
+   [
+    60,
+    240,
+    260,
+    176,
+    "relative",
+    "block",
+    "auto",
+    "8px 8px 0px 0px",
+    "12px solid rgb(0, 0, 0)",
+    "rgba(0, 0, 0, 0.05) 0px 0px 0px 1px inset",
+    "rgb(0, 98, 255)",
+    "linear-gradient(0deg, rgb(0, 0, 0), rgba(0, 0, 0, 0)), linear-gradient(90deg, rgb(255, 255, 255), rgba(255, 255, 255, 0))",
+    "none",
+    "none",
+    "auto",
+    "none",
+    "default",
+    "auto"
+   ],
+   [
+    60,
+    240,
+    260,
+    164,
+    "absolute",
+    "block",
+    "auto",
+    "8px 8px 0px 0px",
+    "0px none rgb(0, 0, 0)",
+    "none",
+    "rgba(0, 0, 0, 0)",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "default",
+    "auto"
+   ],
+   [
+    243.64,
+    231.78,
+    28,
+    28,
+    "absolute",
+    "block",
+    "3",
+    "50%",
+    "2px solid rgb(255, 255, 255)",
+    "rgba(0, 0, 0, 0.2) 0px 2px 4px 0px",
+    "rgb(255, 255, 255)",
+    "none",
+    "matrix(1, 0, 0, 1, -14, -14)",
+    "none",
+    "auto",
+    "none",
+    "default",
+    "auto"
+   ],
+   [
+    245.64,
+    233.78,
+    24,
+    24,
+    "absolute",
+    "block",
+    "auto",
+    "50%",
+    "0px none rgb(0, 0, 0)",
+    "none",
+    "rgb(60, 131, 246)",
+    "none",
+    "none",
+    "none",
+    "auto",
+    "none",
+    "default",
+    "none"
+   ],
+   [
+    60,
+    416,
+    260,
+    24,
+    "relative",
+    "block",
+    "auto",
+    "0px 0px 8px 8px",
+    "0px none rgb(0, 0, 0)",
+    "none",
+    "rgba(0, 0, 0, 0)",
+    "linear-gradient(90deg, rgb(255, 0, 0) 0px, rgb(255, 255, 0) 17%, rgb(0, 255, 0) 33%, rgb(0, 255, 255) 50%, rgb(0, 0, 255) 67%, rgb(255, 0, 255) 83%, rgb(255, 0, 0))",
+    "none",
+    "none",
+    "auto",
+    "none",
+    "default",
+    "auto"
+   ],
+   [
+    60,
+    416,
+    260,
+    24,
+    "absolute",
+    "block",
+    "auto",
+    "0px 0px 8px 8px",
+    "0px none rgb(0, 0, 0)",
+    "none",
+    "rgba(0, 0, 0, 0)",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "default",
+    "auto"
+   ],
+   [
+    202.88,
+    414,
+    28,
+    28,
+    "absolute",
+    "block",
+    "2",
+    "50%",
+    "2px solid rgb(255, 255, 255)",
+    "rgba(0, 0, 0, 0.2) 0px 2px 4px 0px",
+    "rgb(255, 255, 255)",
+    "none",
+    "matrix(1, 0, 0, 1, -14, -14)",
+    "none",
+    "auto",
+    "none",
+    "default",
+    "auto"
+   ],
+   [
+    204.88,
+    416,
+    24,
+    24,
+    "absolute",
+    "block",
+    "auto",
+    "50%",
+    "0px none rgb(0, 0, 0)",
+    "none",
+    "rgb(0, 98, 255)",
+    "none",
+    "none",
+    "none",
+    "auto",
+    "none",
+    "default",
+    "none"
+   ]
+  ],
+  "style elements": 1
+ },
+ "other buttons, and a button that was let go elsewhere": {
+  "right": {
+   "told": [],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 76%, Brightness 96%",
+       "76"
+      ],
+      [
+       null,
+       "217"
+      ]
+     ],
+     "pointers": [
+      [
+       76.02,
+       3.53
+      ],
+      [
+       60.34,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 98, 255)",
+      "rgb(60, 131, 246)",
+      "rgb(0, 98, 255)"
+     ]
+    }
+   ],
+   "focus": "Color"
+  },
+  "middle": {
+   "told": [],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 76%, Brightness 96%",
+       "76"
+      ],
+      [
+       null,
+       "217"
+      ]
+     ],
+     "pointers": [
+      [
+       76.02,
+       3.53
+      ],
+      [
+       60.34,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 98, 255)",
+      "rgb(60, 131, 246)",
+      "rgb(0, 98, 255)"
+     ]
+    }
+   ],
+   "focus": "Color"
+  },
+  "no button": {
+   "told": [],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 76%, Brightness 96%",
+       "76"
+      ],
+      [
+       null,
+       "217"
+      ]
+     ],
+     "pointers": [
+      [
+       76.02,
+       3.53
+      ],
+      [
+       60.34,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 98, 255)",
+      "rgb(60, 131, 246)",
+      "rgb(0, 98, 255)"
+     ]
+    }
+   ],
+   "focus": "Color"
+  }
+ },
+ "the arrow keys go a twentieth": {
+  ".react-colorful__saturation .react-colorful__interactive ArrowLeft": {
+   "told": [
+    "#478af6"
+   ],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 71%, Brightness 96%",
+       "71"
+      ],
+      [
+       null,
+       "217"
+      ]
+     ],
+     "pointers": [
+      [
+       71.02,
+       3.53
+      ],
+      [
+       60.34,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 98, 255)",
+      "rgb(70, 138, 246)",
+      "rgb(0, 98, 255)"
+     ]
+    }
+   ],
+   "focus": "Color"
+  },
+  ".react-colorful__saturation .react-colorful__interactive ArrowRight": {
+   "told": [
+    "#3b82f6"
+   ],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 76%, Brightness 96%",
+       "76"
+      ],
+      [
+       null,
+       "217"
+      ]
+     ],
+     "pointers": [
+      [
+       76.02,
+       3.53
+      ],
+      [
+       60.34,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 98, 255)",
+      "rgb(60, 131, 246)",
+      "rgb(0, 98, 255)"
+     ]
+    }
+   ],
+   "focus": "Color"
+  },
+  ".react-colorful__saturation .react-colorful__interactive ArrowUp": {
+   "told": [
+    "#3d87ff"
+   ],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 76%, Brightness 100%",
+       "76"
+      ],
+      [
+       null,
+       "217"
+      ]
+     ],
+     "pointers": [
+      [
+       76.02,
+       0
+      ],
+      [
+       60.34,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 98, 255)",
+      "rgb(61, 135, 255)",
+      "rgb(0, 98, 255)"
+     ]
+    }
+   ],
+   "focus": "Color"
+  },
+  ".react-colorful__saturation .react-colorful__interactive ArrowDown": {
+   "told": [
+    "#3a80f2"
+   ],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 76%, Brightness 95%",
+       "76"
+      ],
+      [
+       null,
+       "217"
+      ]
+     ],
+     "pointers": [
+      [
+       76.02,
+       5
+      ],
+      [
+       60.34,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 98, 255)",
+      "rgb(58, 129, 242)",
+      "rgb(0, 98, 255)"
+     ]
+    }
+   ],
+   "focus": "Color"
+  },
+  ".react-colorful__saturation .react-colorful__interactive Home": {
+   "told": [],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 76%, Brightness 95%",
+       "76"
+      ],
+      [
+       null,
+       "217"
+      ]
+     ],
+     "pointers": [
+      [
+       76.02,
+       5
+      ],
+      [
+       60.34,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 98, 255)",
+      "rgb(58, 129, 242)",
+      "rgb(0, 98, 255)"
+     ]
+    }
+   ],
+   "focus": "Color"
+  },
+  ".react-colorful__saturation .react-colorful__interactive a": {
+   "told": [],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 76%, Brightness 95%",
+       "76"
+      ],
+      [
+       null,
+       "217"
+      ]
+     ],
+     "pointers": [
+      [
+       76.02,
+       5
+      ],
+      [
+       60.34,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 98, 255)",
+      "rgb(58, 129, 242)",
+      "rgb(0, 98, 255)"
+     ]
+    }
+   ],
+   "focus": "Color"
+  },
+  ".react-colorful__saturation .react-colorful__interactive at the end": {
+   "told": [
+    "#2e79f2",
+    "#2271f2",
+    "#1669f2",
+    "#0a62f2",
+    "#005cf2"
+   ],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 100%, Brightness 95%",
+       "100"
+      ],
+      [
+       null,
+       "217"
+      ]
+     ],
+     "pointers": [
+      [
+       100,
+       5
+      ],
+      [
+       60.34,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 98, 255)",
+      "rgb(0, 94, 245)",
+      "rgb(0, 98, 255)"
+     ]
+    }
+   ],
+   "focus": "Color"
+  },
+  ".react-colorful__hue .react-colorful__interactive ArrowLeft": {
+   "told": [
+    "#00a5f2"
+   ],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 100%, Brightness 95%",
+       "100"
+      ],
+      [
+       null,
+       "199"
+      ]
+     ],
+     "pointers": [
+      [
+       100,
+       5
+      ],
+      [
+       55.34,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 174, 255)",
+      "rgb(0, 167, 245)",
+      "rgb(0, 174, 255)"
+     ]
+    }
+   ],
+   "focus": "Hue"
+  },
+  ".react-colorful__hue .react-colorful__interactive ArrowRight": {
+   "told": [
+    "#005cf2"
+   ],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 100%, Brightness 95%",
+       "100"
+      ],
+      [
+       null,
+       "217"
+      ]
+     ],
+     "pointers": [
+      [
+       100,
+       5
+      ],
+      [
+       60.34,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 98, 255)",
+      "rgb(0, 94, 245)",
+      "rgb(0, 98, 255)"
+     ]
+    }
+   ],
+   "focus": "Hue"
+  },
+  ".react-colorful__hue .react-colorful__interactive ArrowUp": {
+   "told": [],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 100%, Brightness 95%",
+       "100"
+      ],
+      [
+       null,
+       "217"
+      ]
+     ],
+     "pointers": [
+      [
+       100,
+       5
+      ],
+      [
+       60.34,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 98, 255)",
+      "rgb(0, 94, 245)",
+      "rgb(0, 98, 255)"
+     ]
+    }
+   ],
+   "focus": "Hue"
+  },
+  ".react-colorful__hue .react-colorful__interactive ArrowDown": {
+   "told": [],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 100%, Brightness 95%",
+       "100"
+      ],
+      [
+       null,
+       "217"
+      ]
+     ],
+     "pointers": [
+      [
+       100,
+       5
+      ],
+      [
+       60.34,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 98, 255)",
+      "rgb(0, 94, 245)",
+      "rgb(0, 98, 255)"
+     ]
+    }
+   ],
+   "focus": "Hue"
+  },
+  ".react-colorful__hue .react-colorful__interactive Home": {
+   "told": [],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 100%, Brightness 95%",
+       "100"
+      ],
+      [
+       null,
+       "217"
+      ]
+     ],
+     "pointers": [
+      [
+       100,
+       5
+      ],
+      [
+       60.34,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 98, 255)",
+      "rgb(0, 94, 245)",
+      "rgb(0, 98, 255)"
+     ]
+    }
+   ],
+   "focus": "Hue"
+  },
+  ".react-colorful__hue .react-colorful__interactive a": {
+   "told": [],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 100%, Brightness 95%",
+       "100"
+      ],
+      [
+       null,
+       "217"
+      ]
+     ],
+     "pointers": [
+      [
+       100,
+       5
+      ],
+      [
+       60.34,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 98, 255)",
+      "rgb(0, 94, 245)",
+      "rgb(0, 98, 255)"
+     ]
+    }
+   ],
+   "focus": "Hue"
+  },
+  ".react-colorful__hue .react-colorful__interactive at the end": {
+   "told": [
+    "#0013f2",
+    "#3500f2",
+    "#7e00f2",
+    "#c700f2",
+    "#f200d5",
+    "#f2008c",
+    "#f20044",
+    "#f20000"
+   ],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 100%, Brightness 95%",
+       "100"
+      ],
+      [
+       null,
+       "360"
+      ]
+     ],
+     "pointers": [
+      [
+       100,
+       5
+      ],
+      [
+       100,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(255, 0, 0)",
+      "rgb(245, 0, 0)",
+      "rgb(255, 0, 0)"
+     ]
+    }
+   ],
+   "focus": "Hue"
+  },
+  "scrolled": [
+   0,
+   0
+  ]
+ },
+ "two of one color, one hidden, and one that goes away while it is held": {
+  "both": {
+   "told": [
+    "#7d92b3"
+   ],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 30%, Brightness 70%",
+       "30"
+      ],
+      [
+       null,
+       "217"
+      ]
+     ],
+     "pointers": [
+      [
+       30,
+       29.88
+      ],
+      [
+       60.34,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 98, 255)",
+      "rgb(126, 147, 180)",
+      "rgb(0, 98, 255)"
+     ]
+    },
+    {
+     "values": [
+      [
+       "Saturation 30%, Brightness 70%",
+       "30"
+      ],
+      [
+       null,
+       "217"
+      ]
+     ],
+     "pointers": [
+      [
+       30.17,
+       29.8
+      ],
+      [
+       60.19,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 98, 255)",
+      "rgb(126, 147, 180)",
+      "rgb(0, 98, 255)"
+     ]
+    }
+   ],
+   "focus": "Color"
+  },
+  "hidden": {
+   "told": [
+    "#NaNNaNNaN"
+   ],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation NaN%, Brightness NaN%",
+       "NaN"
+      ],
+      [
+       null,
+       "217"
+      ]
+     ],
+     "pointers": [
+      [
+       30,
+       29.88
+      ],
+      [
+       60.34,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 98, 255)",
+      "rgb(126, 147, 180)",
+      "rgb(0, 98, 255)"
+     ]
+    }
+   ],
+   "focus": null
+  },
+  "gone": {
+   "told": [],
+   "shown": [],
+   "focus": null
+  },
+  "another one": {
+   "told": [],
+   "shown": [
+    {
+     "values": [
+      [
+       "Saturation 30%, Brightness 70%",
+       "30"
+      ],
+      [
+       null,
+       "120"
+      ]
+     ],
+     "pointers": [
+      [
+       30.17,
+       29.8
+      ],
+      [
+       33.33,
+       50
+      ]
+     ],
+     "colors": [
+      "rgb(0, 255, 0)",
+      "rgb(126, 180, 126)",
+      "rgb(0, 255, 0)"
+     ]
+    }
+   ],
+   "focus": null
+  }
+ }
+}

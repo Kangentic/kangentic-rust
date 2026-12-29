@@ -8,7 +8,7 @@ use wasm_bindgen::JsCast;
 use web_sys::{DomRectList, Element, HtmlElement, Range};
 
 use super::layer::RowLayer;
-use crate::view::overlays::{Measure, Measured, Piece};
+use crate::view::overlays::{Measure, Measured, Piece, joined};
 use crate::view::pane::{DrawnRow, LONGEST_LINE};
 use crate::view::scroll::{float, round, whole};
 use crate::view::wrap::as_float;
@@ -132,13 +132,10 @@ impl<'view> Reader<'view> {
         let read_at = offset / EXACT * EXACT;
         let known = text.lefts.borrow().get(&read_at).copied();
         let read = known.or_else(|| self.read_left(row, text, read_at));
-        match read {
-            Some(left) => {
-                text.lefts.borrow_mut().insert(read_at, left);
-                left + self.sum(text, offset) - self.sum(text, read_at)
-            }
-            None => self.sum(text, offset),
-        }
+        read.map_or(self.sum(text, offset), |left| {
+            text.lefts.borrow_mut().insert(read_at, left);
+            left + self.sum(text, offset) - self.sum(text, read_at)
+        })
     }
 
     fn read_left(&mut self, row: usize, text: &RowText, offset: usize) -> Option<f64> {
@@ -152,16 +149,8 @@ impl<'view> Reader<'view> {
         let is_left_to_right = !text.row.is_right_to_left;
         let foreign = text.row.line.foreign;
         if text.row.line.places.is_empty() {
-            return match (foreign.before, foreign.after) {
-                (false, _) if is_left_to_right => Some(0.0),
-                (true, false) if is_left_to_right => Some(float(self.width(row))),
-                _ => {
-                    self.looked = true;
-                    let first = self.span(row)?.first_element_child();
-                    let first = first.and_then(|first| first.dyn_into::<HtmlElement>().ok());
-                    Some(first.map_or(0.0, |first| f64::from(first.offset_width())))
-                }
-            };
+            // Nothing is in it, or it had a place for that.
+            return Some(0.0);
         }
         if is_left_to_right && let Some(left) = text.lefts.borrow().get(&offset) {
             return Some(*left);
@@ -196,26 +185,14 @@ impl<'view> Reader<'view> {
         let last = usize::try_from(target.children().length())
             .ok()?
             .checked_sub(1)?;
-        let (mut start, mut end) = ((start.0.min(last), start.1), (end.0.min(last), end.1));
-        if start == end && start.1 == 0 {
-            let child = children_at(target, start.0)?;
-            if child.first_child().is_none() {
-                return self.pieces(&child.get_client_rects());
-            }
-        }
+        let (start, mut end) = ((start.0.min(last), start.1), (end.0.min(last), end.1));
         // The browser does not measure the start of a span well, so the end of the one before stands for it.
         if start.0 != end.0 && end.0 > 0 && end.1 == 0 {
             end = (end.0 - 1, usize::MAX);
         }
-        let text_at = |place: &mut (usize, usize)| {
-            let own = children_at(target, place.0)?.first_child();
-            if own.is_none() && place.1 == 0 && place.0 > 0 {
-                *place = (place.0 - 1, usize::MAX);
-                return children_at(target, place.0)?.first_child();
-            }
-            own
-        };
-        let (start_text, end_text) = (text_at(&mut start)?, text_at(&mut end)?);
+        // A span without a text comes from a kind of mark the app has none of, so the original's way around it is not here.
+        let text_at = |place: (usize, usize)| children_at(target, place.0)?.first_child();
+        let (start_text, end_text) = (text_at(start)?, text_at(end)?);
         let offset = |node: &web_sys::Node, wanted: usize| {
             u32::try_from(wanted.min(length_of(node))).unwrap_or(u32::MAX)
         };
@@ -242,24 +219,13 @@ impl<'view> Reader<'view> {
             };
             (rect.left(), scale)
         });
-        let mut pieces: Vec<Piece> = (0..rects.length())
+        let pieces = (0..rects.length())
             .filter_map(|index| rects.item(index))
             .map(|rect| Piece {
                 left: ((rect.left() - start) / scale).max(0.0),
                 width: rect.width() / scale,
-            })
-            .collect();
-        pieces.sort_by(|one, other| one.left.total_cmp(&other.left));
-        let mut joined: Vec<Piece> = Vec::with_capacity(pieces.len());
-        for piece in pieces {
-            match joined.last_mut() {
-                Some(last) if last.left + last.width + 0.9 >= piece.left => {
-                    last.width = last.width.max(piece.left + piece.width - last.left);
-                }
-                _ => joined.push(piece),
-            }
-        }
-        (!joined.is_empty()).then_some(joined)
+            });
+        Some(joined(pieces.collect())).filter(|pieces| !pieces.is_empty())
     }
 }
 
@@ -295,12 +261,8 @@ impl Measure for Reader<'_> {
         } else {
             let places = &text.row.line.places;
             let (start, end) = (places.at(from), places.at(to));
-            let span = self.span(row)?;
-            self.read(
-                &span,
-                (start.part, start.character),
-                (end.part, end.character),
-            )?
+            let (start, end) = ((start.part, start.character), (end.part, end.character));
+            self.read(&self.span(row)?, start, end)?
         };
         Some(Measured {
             pieces,

@@ -212,8 +212,8 @@ fn stretch_command(name: &str) -> Option<Command> {
         "Up" => Command::Stretch(Stretch::Up(1)),
         "Down" => Command::Stretch(Stretch::Down(1)),
         "PageUp" => Command::StretchPage { down: false },
-        "PageDown" => Command::StretchPage { down: true },
-        _ => return None,
+        // `PageDown`, the last of the six there are.
+        _ => Command::StretchPage { down: true },
     })
 }
 
