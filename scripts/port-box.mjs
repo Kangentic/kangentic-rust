@@ -31,7 +31,8 @@
 //
 // It plays the last commit of this checkout, so commit first. Two runs go side by side, each with a container and a
 // volume of its own, and a third one waits. `bench` and the parts of `window` that measure run alone. A second run also
-// waits while less than 16 GB of memory are free, and every run while less than 12 GB are left to promise.
+// waits while less than 16 GB of memory are free, and every run while less than 12 GB are left to promise. No run starts
+// before one that measures and already waits, whichever checkout it is from.
 //
 // The container has no folder, network or process of this computer. Only the step that fetches packages has a
 // network. What was found is in dist/port-box/results.txt. How it is made: scripts/port-box/docker.mjs and
