@@ -50,7 +50,7 @@ pub use app::{
     ToolServerAddress, WindowStep, Work, serves_tools,
 };
 pub use boot::Prepared;
-pub use failures::{DatabaseFailures, UncaughtErrors, UncaughtSource};
+pub use failures::{CrashRecords, DatabaseFailures, UncaughtErrors, UncaughtSource};
 pub use graphics::{GraphicsMode, resolve_graphics_mode};
 pub use launch::{LaunchArguments, ProgramFacts};
 pub use window::{WindowEvent, WindowEvents, renderer_gone_message};
@@ -74,6 +74,8 @@ pub struct ProgramParts {
     pub usage: Arc<dyn UsageEvents>,
     pub reports: Arc<dyn ErrorReports>,
     pub shutdown: Arc<ShutdownFlag>,
+    /// `installCrashCapture`
+    pub crashes: CrashRecords,
     pub quit_cause: Arc<QuitCause>,
     pub gate: Arc<StartupGate>,
     pub startup_timer: Arc<StartupTimer>,
@@ -156,7 +158,11 @@ impl Program {
     pub fn new(parts: ProgramParts) -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
-            uncaught: UncaughtErrors::new(parts.usage.clone(), parts.shutdown.clone()),
+            uncaught: UncaughtErrors::new(
+                parts.usage.clone(),
+                parts.shutdown.clone(),
+                parts.crashes,
+            ),
             before_quit: BeforeQuit::new(parts.tasks.clone()),
             app: parts.app,
             facts: parts.facts,

@@ -24,6 +24,7 @@ use kangentic_config::platform::StayAwake;
 use kangentic_database::Stamps as _;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{ProjectGroupRepository, RepositoryError, WorkflowRepository};
+use kangentic_diagnostics::crash_capture::MainFailure;
 use kangentic_git_core::error::Cause;
 use kangentic_git_worktrees::git_fetch_scheduler::{AutoFetchApp, GitFetchScheduler};
 use kangentic_i18n::Text;
@@ -388,7 +389,13 @@ fn parts(
                     });
                 })
             },
-            uncaught: Rc::new(|error| tracing::error!("[PROJECT_OPEN] {error}")),
+            uncaught: {
+                let pushes = desk.pushes.clone();
+                Rc::new(move |error| {
+                    tracing::error!("[PROJECT_OPEN] {error}");
+                    pushes.core_failed(MainFailure::UnhandledRejection, &error.to_string());
+                })
+            },
         }),
         opened: context.opened.clone(),
         passes: Rc::new(AppRecovery {

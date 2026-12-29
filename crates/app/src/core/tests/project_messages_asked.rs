@@ -259,6 +259,44 @@ async fn a_saved_prompt_goes_to_the_project_it_was_picked_in() {
     assert_eq!(desktop.desk.ask(held).await.unwrap(), [0, 1]);
 }
 
+#[tokio::test]
+async fn a_project_whose_database_is_broken_leaves_a_crash_record() {
+    let desktop = start_without(services::PROGRAM);
+    let other = desktop.made("other").await;
+    desktop.desk.finish().await;
+    let name = format!("{}.db", other.id);
+    let database = desktop.guard.data_dir().join("projects").join(name);
+    for beside in ["-wal", "-shm"] {
+        let _ = std::fs::remove_file(format!("{}{beside}", database.display()));
+    }
+    std::fs::write(&database, "this is no database".repeat(100)).unwrap();
+
+    let desk = DeskThread::start(&desktop.guard, Handle::current()).unwrap();
+    let open: project_messages::Open = message(json!({ "id": other.id }));
+    desk.tell(open).await.unwrap();
+    let crashes = Path::new(&other.path).join(".kangentic/logs/crashes");
+    let written = async {
+        loop {
+            let first = std::fs::read_dir(&crashes)
+                .ok()
+                .and_then(|mut files| files.next());
+            if let Some(file) = first {
+                let text = std::fs::read(file.unwrap().path()).unwrap();
+                if let Ok(record) = serde_json::from_slice::<Value>(&text) {
+                    break record;
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    let record = tokio::time::timeout(Duration::from_secs(60), written);
+    let record = record.await.unwrap();
+    assert_eq!(record["kind"], "main-unhandled-rejection");
+    let said = record["message"].as_str().unwrap();
+    assert!(said.contains("not a database"), "{said}");
+    desk.finish().await;
+}
+
 // runs-here: the only process is git, in a temp folder
 #[tokio::test]
 async fn an_opened_project_is_shown_and_brought_in_order() {

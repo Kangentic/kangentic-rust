@@ -8,6 +8,7 @@ use kangentic_browser_pane::{ProcessFailure, ProcessFailureReason, ProcessKind};
 use kangentic_browser_sessions::pane_page::crash_word;
 use kangentic_config::config::BoardWindow;
 use kangentic_core_link::SharedState;
+use kangentic_diagnostics::crash_capture::MainFailure;
 use kangentic_diagnostics::install::Diagnostics;
 use kangentic_shared_types::{Number, ipc};
 use serde_json::Value;
@@ -110,6 +111,13 @@ impl Pushes {
             records
                 .crashes
                 .render_process_gone(reason, exit_code, Some(url.to_owned()));
+        }
+    }
+
+    /// A file for a failure of the core that nobody caught.
+    pub fn core_failed(&self, failure: MainFailure, message: &str) {
+        if let Some(records) = self.records.get() {
+            records.crashes.main_process_failed(failure, message, None);
         }
     }
 

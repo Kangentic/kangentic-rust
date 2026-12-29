@@ -1279,6 +1279,10 @@ impl AppProgram {
             usage: Arc::new(NoUsage),
             reports: Arc::new(Log),
             shutdown: Arc::clone(&desk.quitting),
+            crashes: {
+                let pushes = desk.pushes.clone();
+                Arc::new(move |failure, message| pushes.core_failed(failure, message))
+            },
             quit_cause: from.quit_cause,
             gate: Arc::<StartupGate>::default(),
             startup_timer,
