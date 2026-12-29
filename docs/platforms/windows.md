@@ -1,98 +1,109 @@
 ---
 type: Reference
 title: Windows
-description: "Windows-only behavior: the AUMID that ties the taskbar icon to the installer shortcut, what Windows 10's ConPTY sends for a clear and the alt screen, the node a bash profile adds put on PATH for Git Bash hooks, the MSVC runtime shipped beside onnxruntime, core.longpaths for worktrees, why MAX_PATH rarely binds and where it does (ninja, CMake), and how CHROME_CRASHPAD_PIPE_NAME is kept from terminal children."
-tags: [windows, aumid, conpty, msvc-runtime, long-paths, crashpad]
+description: "Windows-only behavior: the taskbar identity, the variable Chromium uses to reach its crash handler and why children start without it, the newer console the app ships and what Windows 10's own sends for a clear and the alt screen, the node a bash profile adds, the MSVC runtime shipped beside onnxruntime, core.longpaths for worktrees, and why MAX_PATH rarely binds and where it does (ninja, CMake)."
+tags: [windows, aumid, conpty, msvc-runtime, long-paths]
 sources:
-  - resource: src/main/git/windows-path-budget.ts
-  - resource: src/main/pty/buffer/spawn-handoff.ts
-  - resource: src/main/shared/child-env.ts
-  - resource: src/main/agent/shared/hook-node.ts
-  - resource: src/main/agent/shared/git-for-windows.ts
-  - resource: src/main/window-utils.ts
-  - resource: build/msvc-runtime.js
+  - resource: crates/app/src/taskbar.rs
+  - resource: crates/main/startup/src/windows/app_window.rs
+  - resource: crates/main/agent/common/src/shared/child_env.rs
+  - resource: crates/app/src/terminal_host.rs
+  - resource: crates/main/pty/host/src/system_terminals/console_library.rs
+  - resource: crates/main/pty/output/src/buffer/spawn_handoff.rs
+  - resource: crates/main/agent/launch/src/hooks/node.rs
+  - resource: crates/app/src/package/libraries.rs
+  - resource: crates/main/git/core/src/windows_path_budget.rs
 ---
 # Windows
 
 ## Windows Taskbar Identity (AUMID)
 
-Windows resolves a taskbar icon by matching the running window's AppUserModelID (AUMID) to a `.lnk` shortcut with the same AUMID. A matching shortcut outranks `BrowserWindow.setIcon()`, and the button shows the shortcut's icon, or its target exe's when the shortcut has none. With no match, `setIcon()` paints the button. The NSIS installer creates shortcuts with the `appId` from `electron-builder.yml`.
+Windows groups a window's taskbar button and names its notifications by the AppUserModelID (AUMID) of its process. The
+app sets it before the first window is made (`name_process` in `crates/app/src/taskbar.rs`): `com.kangentic.port` for
+an installed app and `com.kangentic.port.dev` for one that runs from a checkout.
 
-`app.setAppUserModelId()` in `src/main/index.ts` must use `com.kangentic.app` in packaged builds to match the `appId` in `electron-builder.yml`. In dev mode the process AUMID is `com.kangentic.dev`.
-
-The first time the notification presenter is created, Electron writes a Start Menu shortcut named after the exe (`Electron.lnk` in dev) with the process AUMID and no icon. Packaged builds go through the same steps and look right because electron-builder stamps the logo into `Kangentic.exe`. Dev cannot brand that file for good. Electron validates the shortcut's target, working directory, AUMID and CLSID, never its icon, and any mismatch rewrites the whole file with no icon.
-
-So a dev window takes its own AUMID, `com.kangentic.dev.window`, from `applyDevTaskbarIdentity` (`src/main/window-utils.ts`) before its first show. `createWindow()` and the pop-out manager both call it, and any new window with its own taskbar button must too, or it falls back to the process AUMID and a separate button with the Electron logo. A Browser pane popup takes no call. Its `parent` makes its host window its owner, and Windows gives an owned window no button of its own. An offscreen browser lane is never shown. Toasts use the process AUMID, so dev toasts still show Electron. A packaged window never takes this ID, because it would no longer match the installer's shortcut or a user's pin.
+The folder dialog keeps the system's own word on its button, and the number on the taskbar button has no text for a
+screen reader.
 
 ## PTY children and Crashpad's handler
 
-Once `@sentry/electron` starts Electron's `crashReporter`, Crashpad runs a crash handler for Kangentic, and Chromium tells Kangentic's own child processes how to reach it. On macOS and Windows that hand-off also reached every process an agent or a user started from a terminal, so their crashes landed in our crash database and reached Sentry as the foreign-crash warning (see [Error reporting](../telemetry/error-reporting.md)). The two platforms leak through different mechanisms, fixed in different places: the Windows one is below, and the macOS one is [mach exception ports](macos.md#macos-mach-exception-ports). Linux is not affected: Crashpad installs in-process there, and exec resets it.
+Chromium's browser process puts the pipe of its crash handler in its environment, as `CHROME_CRASHPAD_PIPE_NAME`, and a
+Chromium or Electron program that inherits the variable reports its crashes to that handler. Before 0.74.0 every
+terminal inherited it, so another program's crash reached Kangentic's crash reports (Sentry DESKTOP-1S, VS Code's
+`code` CLI).
 
-### Windows: the handler's pipe name
-
-Chromium's `components/crash/core/app/crashpad_win.cc` has the browser process put its handler's pipe in its own environment, as `CHROME_CRASHPAD_PIPE_NAME`, so the processes Chromium starts can connect to it. A non-initial Crashpad client that finds the variable registers with that handler. Every child that copied main's `process.env` passed the variable on, and an Electron program started from a terminal registered with our handler. VS Code's `code` CLI is Code.exe in Electron's node mode, and its crash reached Sentry DESKTOP-1S as `module: Code.exe` on 0.45.0. On a packaged build, main exports exactly this one Crashpad variable, and a task terminal inherited the same pipe name.
-
-The variable stays in main's `process.env`. Kangentic's renderer, GPU and utility processes (the pty host, retrieval, embed, dictation, line count) find the handler through it, so deleting it there would silently lose their crash dumps. Instead, `src/main/shared/child-env.ts` builds every child env: `childProcessEnv(overrides)` copies main's environment without the variable, and `withoutCrashpadPipeName(env)` drops it from an env a caller built. The strip runs on every platform and changes no value off Windows. It sits at these chokepoints:
-
-- `buildSpawnEnv` (`src/main/pty/spawn/pty-spawn.ts`): every session and Command Terminal PTY.
-- `spawnOffMainCli`, `spawnOffMain` and `execAsync` / `execFileAsync` (`src/main/utility-process/`): everything main ships to the pty host, which is every exec, every headless agent run, every git call, and every other child main starts with a stream or a stop. `spawnOffMain` strips on its local fallback as well.
-- `spawnOffMainPty` (the model-picker probe, the Antigravity print runner, the account sign-in terminal) and `spawnWithAbort` (the post-worktree init script, and git with or without a host) strip before they choose a route, and `off-main-exec.ts` strips on its local fallback as well.
-- The direct launches: `spawnCli`, `run_script` automations, `SHELL_EXEC` shortcuts, the non-interactive fetch env, the WSL reap, and the macOS process-tag reader's tool launches.
-- The git calls outside a lifecycle. Three run repository hooks, filters or merge drivers: Pull from base's `merge --ff-only`, the carry of uncommitted changes into a new worktree (`apply --3way` and the reads before it), and the Command Terminal's cold-start checkout and `merge --ff-only`. The rest are reads and one config write: the branch summary, the commit graph, blame, file history, the diff watcher's git directory, the Done drop's pending-changes probe, and a task's branch-switch config write. All of them go through `gitAt` (`src/main/git/git-client.ts`, which runs on `execFileAsync`). The app no longer reads git through simple-git, which started every command on its caller's thread.
-
-`tests/unit/child-env-parity.test.ts` fails on a `...process.env` spread or an `env: process.env` anywhere else in `src/main` (a deliberate exception carries `// crashpad-env-ok: <reason>`), and on a `delete process.env` of the variable.
-
-What still inherits it, by decision:
-
-- The utility processes Kangentic forks. They need it to report their own crashes.
-- One fixed system tool main spawns directly, which starts nothing: the `taskkill` in `src/main/shared/child-tree-stop.ts`, for a run whose host died, a no-host fallback child, and every CLI run at quit. The pty host's own launches (taskkill, its process listing) inherit the host's env too.
-- `shell.openPath`, `openExternal` and `showItemInFolder`, `app.relaunch`, and the updater. Electron gives them no env option. `openPath` can open a file in an Electron app that is its default, so this is the one real gap, and its only fix is the global delete ruled out above.
-
-No git call inherits it. `git cat-file` (`git-object-reader.ts`) and the `ls-files` in the workspace file index (`project-entry-search.ts`) used to be started by main with its whole environment. They start through `spawnOffMain` now, which strips the pipe name like every other route. Every git call passes the rest of main's environment on, so a `GIT_DIR`, `GIT_CONFIG_GLOBAL` or `GIT_CONFIG_PARAMETERS` inherited from whatever launched Kangentic reaches it, as it always reached the lifecycle's git. That includes `GIT_CEILING_DIRECTORIES`, which a dev preview sets so git in a preview project cannot find the worktree above it.
-
-What still leaks shows up as the Sentry warning "Foreign process crash reached Kangentic's crash database", split by its `module` tag and release (see [Error reporting](../telemetry/error-reporting.md)).
+The app sends no crash reports. It still starts every child without the variable, which it can inherit from whatever
+started it (`child_process_env` and `without_crashpad_pipe_name` in `crates/main/agent/common/src/shared/child_env.rs`).
 
 ## Windows 10's ConPTY
 
-Every agent launch types the shell's clear in front of the agent command, and that clear is how Kangentic tells the shell's output from the agent's (`findSpawnHandoffClear`, see [Output streaming](../architecture/sessions/output-streaming.md)). Windows 10's inbox ConPTY draws it differently from Windows 11's. `scripts/probe-conpty-handoff-shape.js` measured it on Windows 10 LTSC 2021 (10.0.19044) under KVM, with pwsh 7, Windows PowerShell 5.1 and cmd each typing the real prelude in front of a stub agent, on node-pty 1.2.0-beta.18:
+The app ships Microsoft's newer console, `conpty.dll` with `OpenConsole.exe`, and gives every terminal that one on
+Windows 10 and 11 alike (`crates/app/src/terminal_host.rs`,
+`crates/main/pty/host/src/system_terminals/console_library.rs`). When the files are missing or cannot be loaded, the
+terminals get the console built into Windows. A shell's exit is read from its process, not from its console.
+0.74.0 used the built-in console.
 
-- **The clear.** No `\x1b[2J` and no `\x1b[3J` reach the stream. Each shell's clear arrives as a blank repaint: cursor-home, `\x1b[K\r\n` on every row but the last, then `\x1b[K\x1b[H`. Kangentic looked for the escapes only, so on Windows 10 it never saw a launch's agent start. The overlay waited out its 15 s ceiling, and the launch report sent Sentry DESKTOP-2J and DESKTOP-4J. A run of at least three blank rows ending with the cursor home now counts as the clear. A shell's own redraw before the typed line runs never ends that way, because the cursor sits after the prompt.
-- **The alt screen.** `\x1b[?1049h` and `\x1b[?1049l` never reach the stream. The host draws the alternate buffer as the same blank repaint followed by the agent's text. So on Windows 10 a fullscreen agent's alt-screen entry is not a start sign, and Kangentic's alt-screen state stays on the normal buffer.
-- **The start.** The host sends `\x1b[2J\x1b[m\x1b[H` with no `\x1b[?9001h` in front of it, and the window title ends in BEL.
+Every agent launch types the shell's clear in front of the agent command, and that clear is how the app tells the
+shell's output from the agent's (`find_spawn_handoff_clear`, see
+[Output streaming](../architecture/sessions/output-streaming.md)). The built-in console of Windows 10 draws it
+differently from Windows 11's, and the detector still reads both. `scripts/probe-conpty-handoff-shape.js` measured it
+with 0.74.0 on Windows 10 LTSC 2021 (10.0.19044) under KVM, with pwsh 7, Windows PowerShell 5.1 and cmd each typing the
+real prelude in front of a stub agent:
 
-Windows 10 22H2 (10.0.19045) gave the same shapes for cmd and Windows PowerShell 5.1. Its pwsh 7 cells never ran the stub, so pwsh 7 there is unmeasured.
+- **The clear.** No `\x1b[2J` and no `\x1b[3J` reach the stream. Each shell's clear arrives as a blank repaint:
+  cursor-home, `\x1b[K\r\n` on every row but the last, then `\x1b[K\x1b[H`. A run of at least three blank rows ending
+  with the cursor home counts as the clear. A shell's own redraw before the typed line runs never ends that way,
+  because the cursor sits after the prompt. A detector that looked for the escapes only never saw an agent start there
+  (Sentry DESKTOP-2J and DESKTOP-4J).
+- **The alt screen.** `\x1b[?1049h` and `\x1b[?1049l` never reach the stream. The console draws the alternate buffer as
+  the same blank repaint followed by the agent's text, so a fullscreen agent's alt-screen entry is not a start sign.
+- **The start.** The console sends `\x1b[2J\x1b[m\x1b[H` with no `\x1b[?9001h` in front of it, and the window title
+  ends in BEL.
 
-The same run with node-pty's bundled host (`useConptyDll: true`) sent `\x1b[H\x1b[2J\x1b[3J` and passed `\x1b[?1049h` through, as Windows 11 does. Kangentic does not switch Windows 10 to it. Under the bundled host node-pty reports a shell's exit only once every process attached to its console has left (measured on Windows 11 with a shell that exited while a child it started kept running: the inbox host reported the exit at 3.3 s, the bundled host only at 7.9 s, once the child was killed). The dead-shell cleanup in `.claude/rules/pty-teardown-grace.md` starts at that exit, and Claude's exit on a console close was measured only on the inbox host.
+Windows 10 22H2 (10.0.19045) gave the same shapes for cmd and Windows PowerShell 5.1. Its pwsh 7 cells never ran the
+stub, so pwsh 7 there is unmeasured. In the same run the newer console sent `\x1b[H\x1b[2J\x1b[3J` and passed
+`\x1b[?1049h` through, as Windows 11 does.
 
 ## Windows: hooks that start node
 
-Every agent whose hooks Kangentic installs as command lines starts the event bridge as a bare `node` (`AgentAdapter.hooksRunNode`). Claude Code on Windows runs each hook and its status line in Git Bash as `bash -c`, which reads no profile, so `node` resolves only on the PATH the session inherited. A user whose node only a bash profile adds (an nvm or fnm line in `.bash_profile`) has node in a Git Bash terminal and nowhere else. Started from PowerShell, every one of that Claude's hooks fails, and on Windows 10, where the alt screen never reaches the stream (above), the hooks are the only start sign, so the launch never shows as running (Sentry DESKTOP-76, #1021).
+A hook of the app needs no node. Every hook and status-line command runs the app's own `agent-hook` program. In 0.74.0
+they run `node`. A node that only a bash profile adds (an nvm or fnm line in `.bash_profile`) was once missing for every
+hook of a session started from PowerShell (Sentry DESKTOP-76, #1021, measured with
+`scripts/probe-claude-hook-node.js`), so 0.74.0 looks for it.
 
-`scripts/probe-claude-hook-node.js` measured it on 2026-12-09 with Claude Code 2.1.340 on Windows 11 build 26300, in a sandboxed home with the API pointed at a closed port, so nothing signs in or is billed. It types a Kangentic-shaped line into Windows PowerShell 5.1 with every folder holding `node.exe` taken off its PATH and Git's folders left on, and a SessionStart hook and status line that run `node <marker>`:
-
-- `node-missing`: no node anywhere. Neither ran, and Claude printed `SessionStart:startup hook failed /usr/bin/bash: line 1: node: command not found`.
-- `profile-only`: node's folder exported only by the home's `.bash_profile`. Neither ran, with the same line, so a login profile does not reach Claude's `bash -c`.
-- `profile-only-resolved`: the same profile, with node's folder appended to the PATH PowerShell started with. Both ran.
-
-So at boot `src/main/agent/shared/hook-node.ts` asks `which('node')` on main's PATH. When that finds nothing on Windows, it runs Git for Windows' own `bash.exe` (found through the same candidates as Goose's hook PATH, `src/main/agent/shared/git-for-windows.ts`, never a bare `bash`, which can be WSL's) as an interactive login shell, reads the path `type -P node` prints between markers, and appends that folder to main's PATH, after everything already there. Every local session's environment is built from main's at spawn (`buildSpawnEnv`), so each later session, and the Git Bash its hooks run in, finds node. A local spawn of a node-hook adapter waits up to 5 s for the lookup, which matters only for a spawn at startup. `KANGENTIC_SHELL_ENV=off` skips the shell. macOS and Linux need none of this: `restoreShellEnv` merges the login shell's PATH at boot. Every launch report of such an adapter says which way it went, as `node_on_path` ([Error reporting](../telemetry/error-reporting.md)).
-
-`tests/unit/hook-node.test.ts` runs the chain on Windows with real shells: node only in a temp home's `.bash_profile`, then Windows PowerShell 5.1 starting `bash.exe -c "node ..."` with the session environment `buildSpawnEnv` builds. Without the lookup the hook fails with `node: command not found`; after it the hook runs. It runs in `.github/workflows/shell-quoting-windows.yml`.
+The app still looks for that node, because its folder is on the `PATH` of every session and of every search for a CLI,
+which a user of 0.74.0 can rely on (`HookNode` in `crates/main/agent/launch/src/hooks/node.rs`). When `node` is not on
+its own `PATH`, it runs Git for Windows' `bash.exe` as a login shell, never a bare `bash`, which can be WSL's. It reads
+the path that `type -P node` prints and adds that folder after everything already on `PATH`. The login shell gets 10 s.
+`KANGENTIC_SHELL_ENV=off` skips it. macOS and Linux need none of this, because the login shell's `PATH` is merged at the
+start.
 
 ## The MSVC runtime beside onnxruntime
 
-The embed worker loads onnxruntime-node's `onnxruntime_binding.node`. On Windows the binding and the `onnxruntime.dll` beside it import the Microsoft C++ runtime: `MSVCP140.dll`, `MSVCP140_1.dll`, `MSVCP140_ATOMIC_WAIT.dll`, `VCRUNTIME140.dll` and `VCRUNTIME140_1.dll` for onnxruntime-node 1.30.0. Electron links its own C runtime statically, so nothing in the install provided them. A machine without the Visual C++ Redistributable, or with one older than the toolset onnxruntime was built with, failed the worker's `require` with `ERR_DLOPEN_FAILED` ("The specified module could not be found.") on every fork, and semantic search fell back to keyword matches (Sentry DESKTOP-38). The dictation worker's sherpa-onnx binaries import no MSVC runtime DLL, so it was never affected.
+The embedding worker loads `onnxruntime.dll`, which asks for Microsoft's C++ runtime (`MSVCP140.dll`,
+`VCRUNTIME140.dll` and their companions). A computer may not have it, or may have one older than the tools
+onnxruntime was built with. Before 0.74.0 shipped the runtime, the worker then failed to load on every start, and
+semantic search fell back to keyword matches (Sentry DESKTOP-38). This app ships it beside the library too, but the search
+worker does not ask Windows to look there, which dictation does. So semantic search may still not load on such a computer. The app's own program and `agent-hook` carry the runtime inside them.
 
-`build/msvc-runtime.js` ships the runtime app-local, which the redistributable's terms allow. At afterPack it reads the import tables of every `.dll` and `.node` beside the binding, and copies each runtime DLL they name from the build machine's Visual Studio redist folder (`VC\Redist\MSVC\<version>\<arch>\Microsoft.VC14x.CRT`). It reads the directory again after each copy, because a runtime DLL can import another one, until no new name appears. It finds the redist folder through `VCToolsRedistDir`, which a Developer Command Prompt sets, and through every install vswhere reports whose redist holds a CRT folder for the target arch, and takes the newest. Windows looks beside a module loaded by full path before it looks in System32, so the shipped copies are the ones that load. A run on Windows 11 confirmed it: with the five DLLs beside a copy of the binding, `process.report` listed every one from that directory, and without them every one came from `C:\WINDOWS\SYSTEM32`.
+The package command (`crates/app/src/package/libraries.rs`) reads the import tables of the libraries in a folder and
+copies each runtime DLL they ask for beside them, from the newest redistributable folder of the build computer
+(`VCToolsRedistDir`, or an install that `vswhere` reports). It goes on until nothing is missing, because a runtime DLL
+can ask for another. It refuses a runtime older than the linker version the libraries record, and a computer with no
+redistributable folder. `--without-runtime` builds a package for this computer only, without it. Building one for others
+needs Visual Studio's C++ redistributable component, version 14.44 or newer for onnxruntime 1.30.0.
 
-That order is also why the version matters. An app-local runtime older than the toolset the binaries were linked with would replace a newer system copy and break machines that work today, so the build fails unless the redist it finds is at least the highest linker version the binaries record (14.44 for onnxruntime-node 1.30.0). It also fails when no redist is found, and when the redist lacks a DLL the binaries import. Packaging Windows locally therefore needs Visual Studio 2022 17.14 or later, or Visual Studio 2026, or either one's Build Tools, with the "Desktop development with C++" workload and its redistributable component (`Microsoft.VisualStudio.Component.VC.Redist.14.Latest`). The C++ tools alone are not enough: an install without that component names a redist version but has no CRT folder to copy from, and the build error lists it with that reason. The `windows-latest` runner that `release.yml` and `package-smoke.yml` use has to carry a new enough redist too, and the package-smoke Windows job, which runs on each pull request that touches `build/`, is what proves it does.
-
-Two gates in afterPack hold it. `verifyMsvcRuntimeBesideBinding` re-reads the directory and fails on any imported runtime DLL that is not in it. The embed runtime probe (`verifyEmbedRuntimeLoads`, `build/verify-unpacked-worker.js`) then loads the binding under the packaged Electron and reads `process.report`'s list of loaded modules: a runtime DLL loaded from anywhere but beside the binding fails the build. A load alone would prove nothing, since every build machine has the runtime in System32.
-
-If a binding still cannot load on a user's machine, the embed client stops forking for the rest of the run instead of re-forking after each decay window (`latchOnLoadFailure` in `src/main/utility-process/restart-policy.ts`). See [Knowledge Graph index and workers](../architecture/knowledge-graph.md).
+If the library still cannot load on a user's computer, the embedding client starts no more workers for the rest of the
+run (`latch_on_load_failure` in `crates/main/agent/common/src/utility_process/restart_policy.rs`). See
+[Knowledge Graph index and workers](../architecture/knowledge-graph.md).
 
 ## Windows Long Paths
 
-Git worktrees live under `.kangentic/worktrees/<n>/`, which can push deeply nested file paths past Windows' default 260-character limit. Kangentic enables `core.longpaths=true` on Windows during worktree creation (both as a per-command flag for `git worktree add` and as a persistent config in the worktree's local git config). This activates the `\\?\` extended-length path prefix, allowing paths up to 32,767 characters. macOS and Linux are unaffected (1024-4096 byte `PATH_MAX`). See [Worktree creation](../architecture/worktrees/worktree-creation.md#windows-long-paths) for details.
+Git worktrees live under `.kangentic/worktrees/<n>/`, which can push deeply nested file paths past Windows' default
+260-character limit. The app enables `core.longpaths=true` on Windows during worktree creation, both as a per-command
+flag for `git worktree add` and in the worktree's local git config. This turns on the `\\?\` extended-length path
+prefix, which allows paths up to 32,767 characters. macOS and Linux are unaffected (1024 to 4096 byte `PATH_MAX`). See
+[Worktree creation](../architecture/worktrees/worktree-creation.md#windows-long-paths).
 
 ## Windows MAX_PATH is mostly not the wall people expect
 
@@ -174,17 +185,17 @@ A short worktree root **does** help, as the table above shows, but it can never 
 Kangentic controls neither where the user's project lives nor how deep a toolchain builds beneath it.
 Bounding its own contribution is the honest limit of what it can promise.
 
-`src/main/git/windows-path-budget.ts` therefore holds no reserves. It recognizes a path-length failure
+`crates/main/git/core/src/windows_path_budget.rs` therefore holds no reserves. It recognizes a path-length failure
 **after** one has happened, from the error text (`ENAMETOOLONG`, "filename or extension is too long",
 "Filename too long", "Filename longer than", "manifest 'build.ninja' still dirty after"), matching
-through a wrapped `cause` chain, and `describeWorktreePathLengthCause` appends an explanation so the
-user is not left reading raw git output. It is a no-op off Windows.
+through a wrapped cause chain, and `describe_worktree_path_length_cause` appends an explanation so the
+user is not left reading raw git output. It does nothing off Windows.
 
 The CMake `CMAKE_OBJECT_PATH_MAX` strings are deliberately **not** in that list. They are a policy
 warning builds routinely survive: measured, they fired 402 times on a build that failed for the ninja
 reason above, and zero times on a build that still failed after the limit was raised.
 
-A project whose native toolchain genuinely cannot fit has two options, and the second is usually
+A project whose native toolchain cannot fit has two options, and the second is usually
 better. It can live at a shorter path, which is a property of the project's location rather than of
 Kangentic. Or it can point the toolchain's build output somewhere short: Android's
 `externalNativeBuild.cmake.buildStagingDirectory`, for instance, moves `.cxx` out of the source tree

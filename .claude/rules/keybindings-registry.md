@@ -61,42 +61,42 @@ the same array.
     with a React handler on its input, which is complete for it because its suggestions are
     click-only with no keyboard path into them. Without this, `SettingsPanelShell` and
     `BaseDialog`, which both dismiss on a bubble-phase `document` Escape, close the panel or
-    dialog under the menu on the same keystroke. `tests/ui/combobox-escape-layering.spec.ts`
+    dialog under the menu on the same keystroke. `tests/app/screens/combobox-escape-layering.spec.ts`
     pins it. An OPEN TIP is the same shape at the outermost layer: `Tooltip` adds a capture-phase
     `window` keydown listener only while a tip shows, closes the tip on Escape and calls
     `stopPropagation`, so one press undoes one thing. A `window` capture listener runs before
     every `document` listener, so it beats the menus and dialogs alike. It yields the key, still
     closing the tip, when focus is in a `.xterm` (Escape is the agent interrupt) or a hotkey
-    rebind is capturing. `tests/ui/tooltip.spec.ts` pins it. A SELECTED COMMIT in the Changes
+    rebind is capturing. `tests/app/screens/tooltip.spec.ts` pins it. A SELECTED COMMIT in the Changes
     panel is the in-gesture shape held as state: `ChangesPanel` adds a capture-phase `document`
     listener only while a History commit is selected and its window is focused, lets go of the
     commit, and calls `stopImmediatePropagation`, so the same press does not also close the task
     window. It yields through `escapeOwnedElsewhere` (`src/renderer/utils/escape-ownership.ts`,
     the guard `PopOutWindowFrame` uses too) to an open menu or popover, a focused text field, a
-    terminal, and Monaco's find widget. `tests/ui/changes-commit-selection-bar.spec.ts` pins it.
+    terminal, and Monaco's find widget. `tests/app/screens/changes-commit-selection-bar.spec.ts` pins it.
     An OPEN TERMINAL FIND BAR is the same shape: `TerminalFindBar` adds a capture-phase `document`
     listener only while open, closes the bar and calls `stopImmediatePropagation`, so the key
     reaches neither the agent nor the task window. It cannot yield through `escapeOwnedElsewhere`,
     because a focused text field and a terminal are the two places it acts. It acts on a key from
     its own `data-terminal-host` pane, and yields to IME composition and an open
-    `[data-dismissable-layer]`. `tests/ui/terminal-find-bar.spec.ts` pins it.
+    `[data-dismissable-layer]`. `tests/app/screens/terminal-find-bar.spec.ts` pins it.
     A LIVE LINK PAGE in the Artifacts view is the same shape: `LiveLinkPage` adds a capture-phase
     `document` listener only while the live page shows, leaves live and calls
     `stopImmediatePropagation`, so the press does not also close the task window. It yields
     through `escapeOwnedElsewhere`. A key typed into the page itself never reaches the document,
     so main matches Escape at that guest in `before-input-event` and sends
-    `ARTIFACTS_LIVE_LINK_ESCAPE`. `tests/ui/artifacts-view.spec.ts` pins both.
+    `ARTIFACTS_LIVE_LINK_ESCAPE`. `tests/app/screens/artifacts-view.spec.ts` pins both.
     The Artifacts view's TIMELINE is the same shape while it is open: `ArtifactTimeline` takes
     Escape, Enter and the Left and Right arrows on a capture-phase `document` listener and calls
     `stopImmediatePropagation`, so Escape does not close the task window and Enter does not send.
     It yields through `escapeOwnedElsewhere`, and Enter yields to a focused button. A key typed
-    into the canvas reaches it as the viewer's `viewKey` event. `tests/ui/artifacts-view.spec.ts`
+    into the canvas reaches it as the viewer's `viewKey` event. `tests/app/screens/artifacts-view.spec.ts`
     pins it.
     TYPED TEXT in a box that Escape clears is the same shape with a React handler on the box's own
     input, as `LabelInput` does: the Command Terminal rail's search (`CommandTerminalRail.tsx`) and
     the Artifacts view's message box (`ArtifactNotesPanel.tsx`). With text typed, Escape clears it
     and calls `stopPropagation`, so the window under it stays open. With the box empty the key goes
-    on as before. `tests/ui/artifacts-view.spec.ts` pins the message box.
+    on as before. `tests/app/screens/artifacts-view.spec.ts` pins the message box.
     Escape is registered display-only as
     `dialog.dismiss` and is not rebindable; none of the three shapes adds an entry, since a
     second entry for the same physical key would only invent a phantom conflict.

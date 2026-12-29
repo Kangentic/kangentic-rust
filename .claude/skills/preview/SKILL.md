@@ -1,83 +1,164 @@
 ---
 name: preview
-description: Open dev server for previewing live code changes
-allowed-tools: Bash(node:*), Bash(npm:*)
-argument-hint: "[--fresh] [--no-watch] [--terminal] [--env KEY=VALUE]..."
+description: Open the Rust app from this worktree with live updates, in the background. With --electron it opens the original
+allowed-tools: Bash(cargo:*), Bash(node:*), Bash(npm:*)
+argument-hint: "[--fresh] [--real-agents] [--no-watch] [--env KEY=VALUE]... | --status [--wait] | --restart | --stop | --electron [--terminal]"
 ---
 
 # Preview
 
-Start a Kangentic dev server for previewing live code changes in the current worktree. It runs in the background with no terminal window, and its app window opens minimized and never activated, so a preview never takes the user's foreground while they work or play (#1302). Drive it through the `kangentic_devtools_*` tools while it stays minimized: screenshots, clicks, typing and key chords all work on a minimized window. Never restore or raise it yourself. The user opens it from the taskbar when they want to look. A screenshot taken in the first seconds of boot can miss its 5 s bound; take it again a few seconds later.
+Open the Rust app from the current worktree and see each edit in it. It runs in the background with no terminal, and its window
+opens minimized and never activated, so a preview never takes the user's foreground while they work or play. Never restore or
+raise it yourself. The user opens it from the taskbar when they want to look. Drive it through the `kangentic_devtools_*` tools
+while it stays minimized: screenshots, clicks, typing and key chords all work on a minimized window. `list_instances` finds it by its
+worktree. A task's own preview is the one it means without a name.
+
+`/preview --electron` opens the original instead. The checks compare with it. See the last section.
 
 ## Instructions
 
-1. If the user passed `--fresh` (e.g. `/preview --fresh`), run `node scripts/worktree-preview.js --fresh`. Otherwise run `node scripts/worktree-preview.js`. Forward every `--env KEY=VALUE` the user passed, verbatim and repeatable (`node scripts/worktree-preview.js --env KANGENTIC_TELEMETRY=1 --env KANGENTIC_ERROR_REPORTING=0`). Pass `--terminal` only when the user asks to watch the server in a terminal window: it opens one, the old launch, and that takes the foreground.
-2. Report the output - it will show the assigned port, the log file, the PID, and a `Watch:` command.
-3. If the command fails, report the error message and stop.
-4. Unless the user passed `--no-watch`, or the launcher reported `PID: unknown` (the watcher cannot attach without a live PID file and would exit `1` immediately), run the printed `Watch:` command (`node scripts/worktree-preview.js --wait --port=<port> --kangentic-no-activity-hold`) as a **separate Bash call with `run_in_background: true`**. Do not poll it, do not wrap it in a `Monitor`, and do not schedule a `ScheduleWakeup` fallback - it blocks until the preview exits, and the harness delivers a `<task-notification>` with its exit code on its own.
+1. Run `node scripts/port-preview.mjs`, with `--fresh` when the user passed it, and with every `--env KEY=VALUE` they passed,
+   word for word. Add `--real-agents` only by the rule under "Agents and terminals" below. It takes seconds, because it starts a program that an
+   earlier preview kept. With none on this computer yet, Cargo builds one first, which takes minutes, so give the call a long timeout.
+2. Report the output: the port, the log file, the PID, and a `Watch:` command. The window opens a second or two later, and the board is there
+   within about ten. It can show the page of an earlier build at first. Its title says so then, and it changes to the new page by itself.
+   Before you look at your own code in it, run `node scripts/port-preview.mjs --status --wait`.
+3. If the command fails, report the error and stop. When it names a tool that is missing, it also prints how to get it.
+4. Unless the user passed `--no-watch`, or the launcher reported `PID: unknown` (the watcher would exit `1` at once), run the
+   printed `Watch:` command as a **separate Bash call with `run_in_background: true`**. Do not poll it, do not wrap it in a
+   `Monitor`, and do not schedule a `ScheduleWakeup`. It blocks until the preview ends, and the harness then delivers a
+   `<task-notification>` with its exit code.
 
-   Run the `Watch:` line **exactly as printed**, `--kangentic-no-activity-hold` included. The script ignores that flag; Kangentic's activity engine reads it out of the command string and exempts the shell from holding the session ACTIVE. Drop it and the board shows this task as working for the preview's entire lifetime, so the user loses the signal that says which agent needs them.
+   Run the `Watch:` line **exactly as printed**, `--kangentic-no-activity-hold` included. Kangentic's activity engine reads that
+   flag out of the command and does not hold the session active for it. Drop it and the board shows this task as working for as long as
+   the preview runs, so the user loses the signal that says which agent needs them. The line names a copy of the program, so
+   `cargo` can still build while it watches.
 5. When that notification arrives, tell the user what happened and stop offering a `--stop` command for that port:
-   - exit `0` - exited cleanly (user closed the app window, a `--stop` you or the user ran, or the task's end stopping it)
-   - exit `2` - crashed; read the log file the launcher printed (the message names it) and report what it says
-   - exit `3` - force-killed (or, for a `--terminal` launch, the terminal was hard-closed)
-   - exit `1` - the watcher couldn't attach (unlikely right after a successful launch)
-   - **no exit code** (the notification says the command was `stopped` with no completion record):
-     the WATCHER died, usually with a session teardown. This says nothing about the preview, so
-     treat its state as UNKNOWN, not as running. Either verify before saying anything about it, or
-     say nothing. Do not re-offer `--stop` on the strength of a teardown notice.
+   - exit `0`: it ended cleanly. The user closed the window, somebody ran `--stop`, or the task ended.
+   - exit `2`: it crashed. Read the log that the message names and report what it says.
+   - exit `3`: it is gone and left no word. Something ended it by force.
+   - exit `1`: the watcher found nothing to watch. Unlikely right after a launch that worked.
+   - **no exit code** (the notification says the command was `stopped`, with no completion record): the WATCHER died, usually
+     with the session. This says nothing about the preview, so its state is UNKNOWN. Verify it before you say anything about it, or
+     say nothing. Do not offer `--stop` again on the strength of such a notice.
+6. **Offer the `--stop` command once, when you launch the preview.** Do not repeat it in later messages about other work. A preview
+   the user already stopped leaves no notice that you will see, so the repeated offer is often wrong. Offer it again only when the
+   user asks about the preview, or when you have verified in the same turn that it runs.
+7. **Never state that a preview is running from memory.** The user can close the window, run `--stop` or restart the computer without a
+   word to you. If it matters, check in that turn: `kangentic_devtools_list_instances`, or the process number.
 
-6. **Offer the `--stop` command once, when you launch the preview.** Do not append it to later
-   messages about unrelated work. Repeating it every turn is noise, and because a preview the user
-   already stopped leaves no notification you will see, the repeated offer is frequently just wrong.
-   Re-offer only when the user asks about the preview, or when you have re-verified it is alive in
-   the same turn.
+## The loop: save, wait, look
 
-7. **Never state that a preview is running from memory.** Liveness is external state that changes
-   without telling you: the user can close the app window, run `--stop`, or reboot. A launch you
-   performed earlier in the conversation is not evidence it is still up. If it matters, check in
-   that turn (`tasklist` / `Get-Process` on the recorded PID, or the lockfile); otherwise do not
-   make the claim at all.
+1. Save your edit.
+2. Run `node scripts/port-preview.mjs --status --wait`. It comes back when the save is on the screen, and never says so too early. Go by the exit code.
+   Give the call a `timeout` of 330000 or more, and `--restart` too: both wait for up to 300 s, and a Bash call ends after 120 s by itself.
+3. Act and look through the `kangentic_devtools_*` tools. They wait for the new page too, and answer `page-not-there-yet` when it takes longer.
+   Load them with ToolSearch when you do not have them. `no-lockfile` right after a start or a restart means that the core is not there yet: call again.
+4. Restart only when the exit code is 3.
+
+| Exit code | What it means | What you do |
+|---|---|---|
+| 0 | The last save is on the screen, and after an edit of the core the new core has answered. For a screen alone the program may still be built behind it | Look |
+| 1 | No preview of this worktree runs | Start one |
+| 2 | It did not compile. The words of the compiler are printed, and the page goes on with what it had | Mend it and wait again |
+| 3 | A restart is needed. It names the file and why. All else that you saved is there already | See below |
+| 4 | It is still being built. With `--wait` that means 300 s are over, or the `--within=<seconds>` you gave | Wait again |
+
+| You edited | What happens | How long |
+|---|---|---|
+| Markup, or a class written in it (`rsx!`) | It shows in the open page | 0.1 s |
+| Logic of a screen (`crates/renderer`), a text in a `let` too | A patch goes into the open page | 6 to 32 s, `ui-common` 9 to 34 s |
+| The core and its crates | A new core takes over behind the open page | 20 to 50 s, and up to 2 minutes right after an edit of `ui-common` |
+| A `Cargo.toml` of the page | The page is built again and loads by itself | 1.5 to 4 minutes |
+| The window's own code (`window*.rs`, `pages.rs`, `shipped.rs`, `preview/window.rs`) | Exit code 3, until you restart | The build, 20 to 90 s, then `--restart` in 3 to 6 s |
+| What holds the preview together (the rest of `preview/`, `compiler*`, `page_step*`, `page_linker.rs`), and `.cargo/config.toml` | Exit code 3, and it says to end the preview and open it again | A new start |
+
+The times are from a computer on which other tasks compile too. Three things to know:
+
+- **An open dialog and what is typed in it stay,** unless your edit is in the dialog itself, or in a component or markup around it. `dioxus` makes
+  such a part anew, with all that is in it. The dialog for a new task sits in its lane, so an edit of the lane closes it. A page that loads
+  again and a restart close every dialog.
+- **Just after a start it takes longer.** Edits wait until the builder of the page is ready, 1 to 6 minutes behind the window, and the page then loads
+  again once. Exit code 0 before your first edit does not say that this is over. So open or type what has to stay only after your first edit is on the screen.
+- **After a new page or a restart the board is drawn about a second after exit code 0.** Use `kangentic_devtools_wait` for what you want to see.
+
+**To restart,** run `node scripts/port-preview.mjs --restart`. It builds first, keeps the board, its projects and its sessions, waits, and ends with one of the codes above.
+A program that does not build leaves the running one alone. Do it only for the preview of your own worktree.
+
+- The window is minimized: restart at once. On Windows `kangentic_devtools_eval` with `screenX < -30000` answers `true` then.
+  `document.visibilityState` is no help: a minimized preview says `visible`.
+- The window is on the screen: the user may be typing in it. Say that a restart is needed and why, and do it when they agree.
 
 ## Notes
 
-- **A preview forces the cheap Claude tier.** Every preview project is seeded with
-  `default_agent: claude`, `default_model: haiku`, and `default_effort: low`
-  (`src/devtools/main/ephemeral-projects.ts`), so agent-driven preview testing does not bill the
-  developer's subscription at the committed board's Opus tier. The Artifacts view's Design agent
-  starts on the same tier (`scripts/dev.js`), except under `--fresh`, which seeds no settings.
+- **Only in a worktree** below `.kangentic/worktrees/`. The command says so elsewhere. `cargo run -p kangentic-app -- live` is for any checkout.
+- **One preview for each worktree.** A second launch is refused while one runs, and waits for one that is still ending. Report the
+  error and do not stop the running one yourself. Previews of different worktrees run side by side, each on its own port from 5174 on.
+- **It has data of its own,** beside the checkout's own data folder, and deletes it at the end. What a crash leaves goes with the next
+  preview of the worktree, or with `clean`. Its two projects are Git clones of the worktree, so nothing that is done in a preview changes
+  the worktree. The log names the folder.
+- **`--fresh`** opens no project and seeds no settings, so the Welcome screen shows. Without it a "Welcome to Kangentic" dialog sometimes covers
+  the board after a start. Close it.
+- **`--env KEY=VALUE`** (repeatable) sets a variable for the preview. It is printed and visible to other programs, so never a secret. Values
+  may not contain quotes, newlines, or `& | < > ^ %`. It cannot set what a preview finds its data by, such as `TEMP` or `LOCALAPPDATA`, nor
+  what an agent's session sets, such as `CLAUDE_CONFIG_DIR`.
+- **A new core closes the windows that were popped out and the Browser panes.** Open them again when you need them. When the core does not
+  start, the page waits for the next save. `docs/contributing/rust-app.md` has the rest of live updates.
+- **A restart from inside the app keeps the board** (`Ctrl+Shift+F5`, or Settings, Performance, Graphics acceleration): the same projects, tasks
+  and sessions. It builds the program first, so it also brings in what the window itself does. Test with it whatever has to survive a
+  restart. A window that was minimized comes back minimized, and one that the user restored comes back shown.
+- **The log** is printed as `Log:`. It lies in the temp folder of the system (`kangentic-preview/<hash>-<port>.log`), so it outlives the
+  preview. Each launch on the same port starts it over.
+- **Stopping.** `node scripts/port-preview.mjs --stop --port=<port>`, or without `--port` for every preview of this worktree. The window
+  closes as if the user closed it, the core ends its sessions in order, and then the builders end. A `preview-sweep` process deletes its data for up to a minute after that. Never use `taskkill`: it skips all of that.
+  `--stop` ends no process by force. When one does not end in 45 seconds it says so and names the log, and then the user decides.
+- **The end of the task stops it.** Moving the task to Done or To Do, or deleting it, stops the preview before the worktree goes. The app that
+  runs the board does that when it is a development build with "Stop leftover processes" on.
+- **Watching only observes.** Do not run `/preview` again because a watcher fired. A notice right after your own `--stop` confirms it and
+  is no news for the user.
+- If the session restarts, the notice is lost, and the state of the preview is unknown from then on. Attach again with the same `Watch:`
+  command. The log has it in its first lines. Never watch with `cargo run`: that keeps the program in the build folder running, and then
+  Windows lets no build replace it.
+- It takes 2 to 7 GB of memory while it runs, so stop it when nobody looks at it any more.
+- A line `[page] The page waits:` in the log is no failure. The start needs 12 to 15 GB for a minute or two, so previews take turns with it and wait
+  until 20 GB are free, for at most 10 minutes. It goes on by itself.
 
-  Those are Claude family names, and a model id is adapter-specific, so the project default does
-  NOT follow a column or task that overrides the agent: `projectModelDefaultsApply`
-  (`src/main/transition-engine/spawn-preamble.ts`) drops the project tier whenever the resolved
-  agent is not the project's default agent. A Codex column in a preview therefore spawns with no
-  `--model` flag and Codex's own default applies. No per-column override is needed just to make a
-  non-Claude column run.
+## Agents and terminals
 
-  Set a column's own model override only when you want a specific model (`gpt-5.5` for Codex),
-  via the Board Manager or `kangentic_devtools_run_command` `update_column`
-  `{"modelOverride": "gpt-5.5"}`. The one case that still inherits `haiku` is changing the
-  preview project's OWN default agent to a non-Claude one, which leaves the seeded Claude model
-  name in place.
+On Windows a preview opens terminals and starts agents. On macOS and Linux it starts neither.
 
-- This script must be run from inside a `.kangentic/worktrees/` directory. It will error with a clear message if run from the project root.
-- Creates a filesystem junction (Windows) or symlink (Unix) from `<worktree>/node_modules` → `<root>/node_modules` - no `npm install` or rebuild needed. The exception is a branch whose `package-lock.json` declares a different dependency tree from the root's (it adds, removes or bumps a dependency; a release that only moves the app's or a workspace package's own version does not count): a real `npm install` in the worktree is then KEPT, since the root's packages cannot run that branch, and a worktree still on the junction gets a printed warning telling you to install.
-- The preview instance runs on a dynamically assigned port (starting from 5174) so it does not conflict with the root dev server on 5173.
-- Each preview instance has its own empty board - board state does NOT sync between instances. Use the root instance for task management.
-- **An in-app restart keeps the board.** A restart the app itself asks for (Settings > Performance > Graphics acceleration, or `window.electronAPI.gpuHealth.setAccelerationAndRestart(true)` through `kangentic_devtools_eval`) makes dev.js respawn Electron on the same data dir: the same projects, tasks, and session records, with suspended sessions resumed. That is how to test anything that must survive an app restart. A restart asked for while the window is minimized comes back minimized; one the user restored comes back shown. `--stop` and a closed app window still wipe everything.
-- **The dev server's output is in a log file**, printed by the launcher as `Log:`. It sits in the OS temp folder beside the exit record (`kangentic-preview/<hash>-<port>.log`), not in `.kangentic/`, so it survives the cleanup and explains a crash. Each launch on the same port starts it over.
-- When the preview exits, the worktree's `.kangentic/` and `.vite/` directories are automatically cleaned up (ephemeral mode). Two things stay for instant restarts: the node_modules junction, and `.kangentic/vite-cache`, the worktree's own Vite dependency cache, so a relaunch does not bundle every dependency again.
-- **One preview per worktree.** All previews of a worktree share `<worktree>/.kangentic/data`, so the launcher refuses a second one while one is running (report its error and the `--stop` command it prints; do not stop the running preview yourself) and waits for one that is still shutting down. Previews of DIFFERENT worktrees run side by side, each on its own port with its own watcher. To restart, `--stop` and wait for "stopped cleanly" before launching again.
-- Pass `--fresh` to launch without auto-opening a project (shows the Welcome Screen). Useful for testing the first-launch experience. Example: `/preview --fresh`
-- Pass `--env KEY=VALUE` (repeatable) to set a variable in the dev server's environment. The launcher merges it into the server's environment (a `--terminal` launch splices it into the terminal command, where it is visible in the process list), so it must not carry a secret either way. Values may not contain quotes, newlines, or `& | < > ^ %`. The analytics rig is the standing example (`docs/telemetry/usage-analytics.md`, "Local verification"): `/preview --env KANGENTIC_TELEMETRY=1 --env KANGENTIC_UMAMI_URL=http://localhost:3000 --env KANGENTIC_ERROR_REPORTING=0`.
-- **Stopping goes through Electron's real quit path.** `--stop` writes the stop file, and `dev.js` then asks the app to quit over the inspection bridge (`POST /quit`) before falling back to a kill after 8s. So a stopped preview runs its synchronous cleanup (sessions suspended, PTYs killed, the run recorded as a clean exit) instead of being terminated with its PTY children orphaned. The kill fallback still exists for an app whose bridge is off or wedged. The cleanup moves `.kangentic/` (all but its Vite dependency cache) and `.vite/` into a trash folder and a detached process deletes it, so `--stop` and a closed app window both finish in about a second. A `--stop` that takes many seconds means a held handle refused that move and the clones are being deleted in place; the launcher still waits up to 45s before force-killing.
-- **Stopping a preview (restarts):** run `node scripts/worktree-preview.js --stop --port=<port>` instead of `taskkill`. It writes a stop file that dev.js watches, so the server cleans up and exits 0; a `taskkill /F` skips the app's cleanup and orphans its PTY children (and, for a `--terminal` launch, leaves a dead "[process exited with code 1]" tab behind). `--stop` falls back to a force kill automatically if the server does not exit within 45s (e.g. an instance launched from a checkout predating the stop-file watcher). Omitting `--port` stops every preview this worktree is running.
-- **The task's end stops it.** In a dev build with "Stop leftover processes" on, moving the task to Done or To Do, or deleting it, stops every preview in its worktree through the same stop file `--stop` writes, before the worktree is removed (`src/devtools/main/worktree-preview-stop.ts`). Two differences: the stop file says the worktree is being removed, so `dev.js` skips its ephemeral cleanup (no trash move, no detached deleter), and the stop waits for the rest of the preview's tree (a `--terminal` tab's `cmd` included) before the leftover reap scans. There is nothing to stop by hand first.
-- **Watching only observes.** It never stops or restarts the preview - do not run `/preview` again automatically just because a watcher fired.
-- A notification arriving immediately after you ran `--stop` yourself is the expected confirmation of that stop, not a new event to alarm the user about.
-- The watcher holds a background task slot for the preview's whole lifetime, which can be hours. It does NOT hold the board's activity indicator, as long as it carries `--kangentic-no-activity-hold` (see step 4). Pass `--no-watch` to skip the watcher entirely and launch fire-and-forget.
-- If the Claude Code session restarts, a pending watch notification is lost. The preview is not killed BY the restart, but that is not the same as it still being up: once the watcher is gone you have no signal at all, so a later `--stop` (or a closed app window) is invisible to you. Treat the state as unknown from that point on and re-verify before saying anything about it. Re-attach with `node scripts/worktree-preview.js --wait --port=<port> --kangentic-no-activity-hold` to restore the signal. This command is hand-typed rather than printed by the launcher, so carry the flag deliberately - omitting it re-pins the task ACTIVE for as long as the preview runs.
+- **The agent is a mock one,** `tests/fixtures/mock-claude.js`. It costs nothing, answers each message with a made-up turn, keeps its
+  conversation, and leaves by itself after two minutes. Use it for whatever a preview has to show: a start, a pause, a resume, a move to
+  Done, a live update of the core. With `--fresh` there is none, because no settings name it.
+- **`--real-agents` starts the user's own Claude, on their sign-in and their tokens.** Pass it only when the user asked for it, or when
+  the check is about what a real Claude does (its screen, its hooks, its own files) and the mock one cannot show that. Say so in your
+  report. Never use it to look at the app. One short message is enough. Stop the preview as soon as you have seen it.
+- **The app holds a real one to `--model haiku --effort low`, in Accept Edits or Don't Ask.** Claude answers with Sonnet in plan mode, so the
+  Planning column of such a preview is on Accept Edits. Another command line, a third agent at once, and a `/model`, `/effort` or `/plan`
+  from the app are refused, whoever set it. The log of the core says why. Do not change the model or the mode by hand. Titles and
+  summaries are not made in such a preview. When Claude shows a dialog about a setting, leave it, because the answer changes the user's own.
+- **All that a preview starts is in one Windows job,** except a program of the Microsoft Store. It ends with the preview, also after a crash. The app asks Windows whether a program
+  is in that job before it ends it, so the user's agents and servers are out of its reach. A line `[fence]` in the log is a refusal. Report it.
+- **Not in a preview:** WSL, SSH hosts, phones, other agents, `gh`, a project's own scripts, and programs of the Microsoft Store, which is what PowerShell 7
+  often is. They count as not installed, so a terminal may open Windows PowerShell where the user's app opens PowerShell 7.
+- **"Base fetch failed" on a card is normal here.** The remote of a clone is this worktree, and Git may not fetch from it.
+- What somebody types in a terminal runs as typed. So never type the name of an agent there, nor the whole path of a Store program, which
+  would outlive the preview.
 
-## Allowed Tools
+## The original: `/preview --electron`
 
-Only use `Bash` (for the `node` command). Run from the current working directory - do not chain commands.
+Run `node scripts/worktree-preview.js`, with `--fresh`, `--terminal` and `--env` as the user passed them. Steps 2 to 7 hold for it too. Its
+commands are other ones:
+
+- Watch: `node scripts/worktree-preview.js --wait --port=<port> --kangentic-no-activity-hold`, exactly as the launcher prints it.
+- After the session restarted, attach again with `node scripts/worktree-preview.js --wait --port=<port> --kangentic-no-activity-hold`.
+- Stop: `node scripts/worktree-preview.js --stop --port=<port>`. This one does end a preview by force after 45 seconds.
+- `--terminal` opens a terminal window, which takes the foreground. Pass it only when the user asks for it.
+- It keeps its data in the worktree's `.kangentic/`, and both kinds of preview count as the one that a worktree may have. Its agents are real ones,
+  on the user's own sign-in, and its projects start them with the cheapest Claude model. So start none in it: a check uses mock agents.
+- It links `node_modules` to the root checkout. Never run `npm ci` in such a worktree. A branch with another `package-lock.json` needs its
+  own `npm install`, and the launcher says so.
+
+## Allowed tools
+
+`Bash` for the commands, one for each call, from the worktree. The `kangentic_devtools_*` tools to look and act.

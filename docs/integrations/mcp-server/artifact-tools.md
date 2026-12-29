@@ -4,75 +4,73 @@ title: Artifact tools
 description: "MCP tools for local artifacts: kangentic_artifact_save writes an HTML page, any single file, or a canvas.json canvas as a version (one per agent turn) under the project's .kangentic/artifacts folder (on the host for an SSH project), kangentic_artifact_original saves the app's page from the agent's browser as the Original a design starts from, kangentic_artifact_kit keeps that page's stylesheet and markup in the project's design kit for the agent to draw from, kangentic_artifact_list and kangentic_artifact_read name its versions and the folder they are in, kangentic_artifact_picture writes a PNG of a board or a part of one, or runs steps to check a prototype's motion, kangentic_artifact_rename and kangentic_artifact_delete change or remove one, kangentic_artifact_open switches the task window's Artifacts view to it, kangentic_artifact_notes relays the owner's pick or notes on a version to the task's Design agent, and kangentic_design_guide keeps the owner's words about how designs are presented as a rule in the design guide."
 tags: [mcp, artifacts, canvas]
 sources:
-  - resource: src/main/agent/mcp-http/artifact-tools.ts
-  - resource: src/main/agent/commands/artifact-commands.ts
-  - resource: src/main/artifacts/artifacts-view-state.ts
-  - resource: src/main/artifacts/local/local-artifact-store.ts
-  - resource: src/main/artifacts/local/artifact-publish.ts
-  - resource: src/main/artifacts/local/artifact-publish-wiring.ts
-  - resource: src/main/artifacts/local/publish-build.ts
-  - resource: src/main/artifacts/local/drawn-boards.ts
-  - resource: src/main/artifacts/local/board-frames.ts
-  - resource: src/main/artifacts/local/shown-picture.ts
-  - resource: src/main/artifacts/local/image-png.ts
-  - resource: src/main/artifacts/local/picture/picture-thread-client.ts
-  - resource: src/main/artifacts/local/picture/picture-thread-entry.ts
-  - resource: src/main/artifacts/local/picture/picture-decode.ts
-  - resource: src/main/artifacts/local/artifact-fs.ts
-  - resource: src/shared/artifacts/local-artifacts.ts
-  - resource: src/main/artifacts/local/motion-steps.ts
-  - resource: src/main/artifacts/local/flat-board.ts
-  - resource: src/main/artifacts/local/stacked-page.ts
-  - resource: src/main/agent/shared/artifact-publishing.ts
-  - resource: src/main/agent/shared/css-pieces.ts
-  - resource: src/main/agent/adapters/claude/artifact-publishing.ts
-  - resource: src/main/agent/adapters/claude/design-canvas.ts
-  - resource: src/main/artifacts/local/artifact-source-files.ts
-  - resource: src/main/artifacts/local/pane-original.ts
-  - resource: src/main/artifacts/local/artifact-originals.ts
-  - resource: src/main/artifacts/local/claude-canvas-original.ts
-  - resource: src/main/artifacts/local/page-serializer.ts
-  - resource: src/main/artifacts/local/canvas-manifest-file.ts
-  - resource: src/main/artifacts/local/canvas-sheet.ts
-  - resource: src/main/artifacts/local/design-kit.ts
-  - resource: src/main/artifacts/local/host-artifact-fs.ts
-  - resource: src/main/artifacts/local/kit-folders.ts
-  - resource: src/main/artifacts/local/markup-lines.ts
-  - resource: src/main/artifacts/design-roles.ts
-  - resource: src/main/artifacts/drawing-folder.ts
-  - resource: src/shared/artifacts/design-guide.ts
-  - resource: src/shared/artifacts/design-guide-changes.ts
-  - resource: src/main/artifacts/design-guide-block.ts
-  - resource: src/main/artifacts/design-guide-store.ts
-  - resource: src/main/artifacts/design-guide-source.ts
-  - resource: src/main/artifacts/design-note-id.ts
-  - resource: src/main/agent/commands/design-guide-commands.ts
-  - resource: src/main/config/legacy-design-guide.ts
-  - resource: src/main/config/shipped-design-guides.ts
-  - resource: src/main/artifacts/local/artifact-delivery.ts
-  - resource: src/main/artifacts/local/artifact-notes-relay.ts
-  - resource: src/main/artifacts/local/artifact-messages.ts
-  - resource: src/main/artifacts/local/file-originals.ts
-  - resource: src/main/artifacts/local/office-originals.ts
-  - resource: src/main/artifacts/local/convert-file-reporting.ts
-  - resource: src/main/artifacts/local/artifact-server.ts
-  - resource: src/main/artifacts/local/local-artifact-service.ts
-  - resource: src/shared/artifacts/canvas-manifest.ts
-  - resource: src/artifact-viewer/viewer.ts
-  - resource: src/artifact-viewer/board-height-reporter.ts
-  - resource: src/artifact-viewer/board-reuse.ts
-  - resource: src/artifact-viewer/view-math.ts
-  - resource: src/artifact-viewer/mark-math.ts
-  - resource: src/shared/artifacts/artifact-viewer-protocol.ts
-  - resource: src/shared/artifacts/artifact-marks.ts
-  - resource: src/main/artifacts/local/board-pick.ts
-  - resource: src/main/artifacts/local/board-pick-script.ts
-  - resource: src/main/artifacts/local/artifact-note-input.ts
-  - resource: src/main/artifacts/local/artifact-actions.ts
-  - resource: src/main/artifacts/local/artifact-still.ts
-  - resource: src/main/artifacts/local/picture-size.ts
-  - resource: src/renderer/components/artifacts/artifacts-first-save.ts
-  - resource: src/renderer/components/artifacts/view/artifact-notes-model.ts
+  - resource: crates/main/agent/mcp-http/src/artifact_tools.rs
+  - resource: crates/main/agent/commands/src/artifacts.rs
+  - resource: crates/main/artifacts/src/artifacts/view_state.rs
+  - resource: crates/main/artifacts/src/store.rs
+  - resource: crates/main/artifacts/src/publish.rs
+  - resource: crates/main/artifacts/src/publish/wiring.rs
+  - resource: crates/main/artifacts/src/publish/build.rs
+  - resource: crates/main/artifacts/src/drawn_boards.rs
+  - resource: crates/main/artifacts/src/browser/frames.rs
+  - resource: crates/main/artifacts/src/pictures/images.rs
+  - resource: crates/main/artifacts/src/pictures/talk.rs
+  - resource: crates/main/artifacts/src/picture/threads.rs
+  - resource: crates/main/artifacts/src/picture.rs
+  - resource: crates/main/artifacts/src/picture/decode.rs
+  - resource: crates/main/artifacts/src/files.rs
+  - resource: crates/shared/content/src/artifacts/local_artifacts.rs
+  - resource: crates/main/artifacts/src/motion_steps.rs
+  - resource: crates/main/artifacts/src/flat_board.rs
+  - resource: crates/main/artifacts/src/stacked_page.rs
+  - resource: crates/main/agent/common/src/agent/artifact_publishing.rs
+  - resource: crates/main/artifacts/src/pictures.rs
+  - resource: crates/main/agent/adapters/claude/adapter/src/claude/artifact_publishing.rs
+  - resource: crates/main/agent/adapters/claude/adapter/src/claude/design_canvas.rs
+  - resource: crates/main/artifacts/src/source_files.rs
+  - resource: crates/main/artifacts/src/originals/pane.rs
+  - resource: crates/main/artifacts/src/originals/link.rs
+  - resource: crates/main/artifacts/src/originals/claude_canvas.rs
+  - resource: crates/main/artifacts/src/page_copy/written.rs
+  - resource: crates/main/artifacts/src/canvas_manifest_file.rs
+  - resource: crates/main/artifacts/src/canvas_sheet.rs
+  - resource: crates/main/artifacts/src/design_kit.rs
+  - resource: crates/main/artifacts/src/files/host.rs
+  - resource: crates/main/artifacts/src/kit_folders.rs
+  - resource: crates/main/artifacts/src/markup_lines.rs
+  - resource: crates/main/artifacts/src/artifacts/design_roles.rs
+  - resource: crates/main/artifacts/src/artifacts/drawing_folder.rs
+  - resource: crates/shared/content/src/artifacts/design_guide.rs
+  - resource: crates/shared/content/src/artifacts/design_guide_changes.rs
+  - resource: crates/main/artifacts/src/artifacts/design_guide_block.rs
+  - resource: crates/main/artifacts/src/artifacts/design_guide_store.rs
+  - resource: crates/main/artifacts/src/artifacts/design_guide_source.rs
+  - resource: crates/main/artifacts/src/artifacts/design_note_id.rs
+  - resource: crates/main/agent/commands/src/design_guide.rs
+  - resource: crates/main/config/src/config/shipped_design_guides.rs
+  - resource: crates/main/artifacts/src/delivery.rs
+  - resource: crates/main/artifacts/src/notes_relay.rs
+  - resource: crates/main/artifacts/src/messages.rs
+  - resource: crates/main/artifacts/src/originals/file.rs
+  - resource: crates/main/artifacts/src/originals/office.rs
+  - resource: crates/main/artifacts/src/originals/conversions.rs
+  - resource: crates/main/artifacts/src/server.rs
+  - resource: crates/main/artifacts/src/service.rs
+  - resource: crates/shared/content/src/artifacts/canvas_manifest.rs
+  - resource: crates/artifact-viewer/src/viewer.rs
+  - resource: crates/artifact-viewer/src/board_script.rs
+  - resource: crates/artifact-viewer/src/board_reuse.rs
+  - resource: crates/artifact-viewer/src/view_math.rs
+  - resource: crates/artifact-viewer/src/mark_math.rs
+  - resource: crates/shared/content/src/artifacts/viewer_protocol.rs
+  - resource: crates/shared/content/src/artifacts/marks.rs
+  - resource: crates/main/artifacts/src/board_pick.rs
+  - resource: crates/main/artifacts/src/note_input.rs
+  - resource: crates/main/artifacts/src/actions.rs
+  - resource: crates/main/browser/sessions/src/lanes.rs
+  - resource: crates/main/artifacts/src/picture_size.rs
+  - resource: crates/renderer/components/artifacts/src/artifacts/artifacts_first_save.rs
+  - resource: crates/renderer/components/artifacts/src/artifacts/view/artifact_notes_model.rs
 ---
 # Artifact tools
 
@@ -84,9 +82,9 @@ republishes every round, which is why the Design column saves here instead.
 Files live under `<project>/.kangentic/artifacts/<taskId>/<artifactId>/`: `artifact.json`, an
 `original/` folder when the artifact started from the app's own page (`kangentic_artifact_original`) or from a link or a file the owner added, and one `v<N>/`
 folder per build. One agent turn is one build: its first save of an artifact makes the version, and
-each later save in that turn replaces it whole (`artifact-builds.ts` names the turn by the calling
+each later save in that turn replaces it whole (`builds.rs` names the turn by the calling
 session and the time its turn began). Notes or Edit sent from the Artifacts view also fix the
-version (`closeArtifactBuild`), because an agent can take a message inside the turn it is in, and
+version (`close_build`), because an agent can take a message inside the turn it is in, and
 its next save must not overwrite the version the notes were written on. Once the turn ends or notes
 arrive, the version never changes, and its number
 is never reused: delete v3 and the next save is still v5. A replaced version gets a new revision in
@@ -95,7 +93,7 @@ tool takes or returns is the host's.
 
 A refusal says what to fix: a missing `name`, an unknown `artifactId`, a canvas that lists a board
 its folder does not hold, or a save past the limits (400 files, 25 MB a file, 80 MB a version, 50
-artifacts a task). The byte limits apply to what Kangentic reads into memory. A single file of any
+artifacts a task). The byte limits apply to what the app reads into memory. A single file of any
 size, and a file over 25 MB inside a folder, is copied from where it is instead, so a long video
 saves whole: on the same disk for a local project, and on the host with `cp` for a host's. The copy
 runs before the save takes its turn, so the task's other saves never wait for it.
@@ -105,6 +103,9 @@ than to its Design agent: `kangentic_artifact_save`, `kangentic_artifact_origina
 `kangentic_artifact_list` and `kangentic_artifact_read` are described as tools for filing its own
 work, `kangentic_artifact_kit` opens with a line sending the drawing to the Design agent, and every
 answer ends on the line that sends a design there. No tool is refused to either. [Design routing](design-routing.md) has the rule, the text and how it was measured.
+
+Each tool on this page but `kangentic_design_guide` also takes `project` (a string, optional): a project's name or UUID. It
+defaults to the project of the URL.
 
 ## kangentic_artifact_save
 
@@ -119,13 +120,13 @@ Save a page or a canvas as a new version.
 
 A single `.html` file is saved as the page's `index.html`. A single file of any other type is kept
 as it is, beside an `index.html` that shows it, the same way a file dropped on the Artifacts view
-becomes an Original (`src/main/artifacts/local/file-originals.ts`):
+becomes an Original (`crates/main/artifacts/src/originals/file.rs`):
 
 | File | Shown as |
 |------|----------|
 | PDF | The PDF viewer |
 | PNG, JPEG, GIF, WebP, AVIF, SVG, BMP, ICO, JPEG XL | The picture |
-| HEIC, HEIF | A PNG of its first image, made when it is added, at most 4096 pixels on the longer side |
+| HEIC, HEIF | A card with its type, name and size. The app has no HEIC decoder yet |
 | MP4, M4V, WebM, MOV, OGV | A video player that seeks (the server answers range requests) |
 | MP3, M4A, AAC, WAV, FLAC, Ogg, Opus | An audio player |
 | Markdown | Drawn with GitHub tables, task lists and footnotes. Raw HTML in it shows as text |
@@ -136,7 +137,7 @@ becomes an Original (`src/main/artifacts/local/file-originals.ts`):
 | PowerPoint (`.pptx`) | Each slide in presentation order: its title, text, tables, pictures and speaker notes |
 | Any other UTF-8 text (code, JSON, YAML, logs) | Text. JSON is indented |
 | Anything else, a TIFF included, or a picture or video the app cannot decode | A card with its type, name and size |
-| A text, table, notebook or Office file over 25 MB, or an HEIC over 200 MB or 64 megapixels | The same card: drawing it would hold it all in memory. The file is kept whole beside it |
+| A text, table, notebook or Office file over 25 MB | The same card: drawing it would hold it all in memory. The file is kept whole beside it |
 
 A PDF takes no marks and its card has no picture. Publish is not offered on one, because a published
 page runs no PDF viewer and would be empty.
@@ -145,17 +146,11 @@ An agent cannot read a Word, Excel or PowerPoint file, so each also gets `readab
 same headings, text, tables and notes as Markdown. Its pictures are files in `pictures/`, which the
 page and `readable.md` both link, so a picture-heavy deck never makes a page past the 25 MB a file
 holds. The Original's record names the copy (`readable`), and
-`kangentic_artifact_read` and the Edit message point the agent at it. The file is read in main with
-no network (`office-originals.ts`), and one that does not open as its format shows as its card.
+`kangentic_artifact_read` and the Edit message point the agent at it. The file is read in the core with
+no network (`originals/office.rs`), and one that does not open as its format shows as its card.
 
-No browser draws an HEIC, so it is turned into a PNG named after the file
-(`IMG_0042.heic` gets `IMG_0042.png`) when it is added. The page shows the PNG, and the record names
-it as the `readable` copy an agent reads. The decode runs on a worker thread in main, one picture at a
-time, and the thread ends after each one (`src/main/artifacts/local/picture/`).
-libheif-js, a WebAssembly build of libheif under LGPL-3.0, reads it. It ships as its own
-unmodified package, unpacked beside the app and never bundled into Kangentic's code, so it can be
-replaced. A larger picture is scaled down for the PNG, and the Original keeps every pixel. A file
-it cannot read shows as its card, and so does every TIFF, since Kangentic ships no TIFF decoder.
+0.74.0 turned an HEIC into a PNG when it was added, at most 4096 pixels on the longer side, named it
+as the `readable` copy, and showed the PNG. The app shows its card. It ships no TIFF decoder either.
 
 A folder is copied whole, skipping
 links and any `.git`, `node_modules`, `.kangentic` or `kit-markup` folder in it (the last is the
@@ -177,31 +172,31 @@ is `"wireframe"` or `"real"` (#1488). Real is the default and is not written bac
 one spelling; any other value is refused with a sentence naming the board's place in `boards`. The view draws a small dashed Wireframe chip after a wireframe board's
 title, never inside the drawing. When the owner sends notes on a version with wireframe boards, the
 message names them by letter and title and asks that a pick on one be drawn real in the next version,
-with every board that follows from it (`wireframeLine` in `artifact-messages.ts`), so carrying the
+with every board that follows from it (`wireframe_line` in `messages.rs`), so carrying the
 pick forward does not rest on the agent remembering the guide.
 
-A board can link `kangentic-canvas.css`, the canvas framing Kangentic keeps in the drawing folder
-(`src/main/artifacts/local/canvas-sheet.ts`): the row of Current and its options, headings, wells that
+A board can link `kangentic-canvas.css`, the canvas framing the app keeps in the drawing folder
+(`crates/main/artifacts/src/canvas_sheet.rs`): the row of Current and its options, headings, wells that
 share one height, the Recommended badge, and the wireframe look (`kng-wf-*`). Its first comment names
 every class. `kangentic_artifact_original`, `kangentic_artifact_kit` and a Design agent's start write
 it into the drawing folder, rewriting it only when the copy there differs. A save or a picture adds it
-wherever a board links it and the folder holds none (`withCanvasSheet`), so an agent that links it
+wherever a board links it and the folder holds none (`with_canvas_sheet`), so an agent that links it
 without capturing anything still gets it, and a save that files a report leaves no stray sheet. A
 saved version keeps the copy it was saved with, so a later change to the sheet restyles no old version.
 
 A board's letter is its place in `boards` (A, B ... Z, AA), and an option's code is that letter and its
-place (A1, A2), so every choice on a canvas has a code of its own (`boardLetter` and `optionCode`
-in `src/shared/artifacts/canvas-manifest.ts`). The design guide has the agent head each column
+place (A1, A2), so every choice on a canvas has a code of its own (`board_letter` and `option_code`
+in `crates/shared/content/src/artifacts/canvas_manifest.rs`). The design guide has the agent head each column
 with its code and label the option with it. The view draws only the board's `title` over it, on
 a canvas of one board too, and a page has none: no letter and no option chips, since the board's
 own headings carry the codes. A note names its board by its letter. Pages and boards
 are served sandboxed, with a content security policy that refuses every fetch, connection and
 form post to another origin and opens no window. So styles, scripts and images are inlined or kept
-in the folder. A link can still take its own frame to another page, since CSP does not govern that.
+in the folder. A board's own policy does not stop a link from taking its frame to another page
+([Artifact viewer security](../artifact-viewer-security.md#the-policy-on-every-file)).
 
-The view is a page of Kangentic's own, `src/artifact-viewer/`, built beside the main bundle by
-`scripts/build-artifact-viewer.js` (from both `npm run build` and `npm start`) and served at
-`/viewer/`. Each board is a frame with `sandbox="allow-scripts"` and no `allow-same-origin`, so the
+The view is a page of the app's own (`crates/artifact-viewer`), compiled to WebAssembly, put beside
+the app and served at `/viewer/`. Each board is a frame with `sandbox="allow-scripts"` and no `allow-same-origin`, so the
 viewer cannot read its height. Instead the server adds a short script to every HTML file it serves
 from an artifact, which posts the bottom of its content to the server's origin, and the viewer takes
 a report only from that board's own frame. A board starts at 16 by 10 of its width, then takes the
@@ -224,18 +219,18 @@ without changing size keeps the first one. A card's picture and Copy always draw
 
 A board is a still the pointer pans across until Play or a double click makes it live; Esc, a click
 outside it, or its Live button puts it back. The canvas has an edge: a pan stops where the boards
-and their padding end (`clampPan` in `view-math.ts`), so no empty space opens past them. Along an
+and their padding end (`clamp_pan` in `view_math.rs`), so no empty space opens past them. Along an
 axis where the boards fit, the view does not move at all: centered across, at the top, and centered
 when only the padding is cut off, so no pan shows padding alone. Every board starts at the canvas's
 one left edge, whatever its width. Fit width zooms the widest board to the view, up to 100%. Fit
 view zooms until every board shows, under the usual 10% floor when that takes it, and that zoom is
-then the lowest the canvas goes. A view the renderer restores is taken again as the boards grow, so
+then the lowest the canvas goes. A view the page restores is taken again as the boards grow, so
 it lands where the user left it once the boards are tall enough, unless the user moves the view
 first.
 
 A canvas opens in a fit once, for its first version. After that only the user moves it. Every later
 show (a new version, a revision, the end of v1's build beside the Original) keeps x, y and zoom, and
-the renderer sends a view only with the first show and after a reload of the page. The viewer keeps
+the page sends a view only with the first show and after a reload of the page. The viewer keeps
 the place the same way it keeps a restored one, so it waits for the new boards to grow into it. It
 holds on the board at the top of the view, by its file, so a board added, removed or resized above
 it does not move what the user was reading, and it keeps x and y when that board is gone. A fit that
@@ -247,8 +242,8 @@ the marks moved it. A resize under a fit still refits.
 
 A version change keeps the boards it did not change (#1527). Beside `canvas.json` the viewer reads
 the version's digest, a SHA-256 of every file in it (`/d/<token>/<version>`,
-[Artifact viewer security](../artifact-viewer-security.md)), and `boardsToKeep`
-(`src/artifact-viewer/board-reuse.ts`) keeps a mounted frame when the board's `canvas.json` entry is
+[Artifact viewer security](../artifact-viewer-security.md)), and `boards_to_keep`
+(`crates/artifact-viewer/src/board_reuse.rs`) keeps a mounted frame when the board's `canvas.json` entry is
 the same, its page hashes the same, and every file that is not a board page or `canvas.json` hashes
 the same in both versions. A changed stylesheet or image therefore reloads every board, since any
 board may link it. A board that was made live since it loaded reloads too, so a page the user
@@ -257,14 +252,14 @@ the Original the boards are kept and only the Original's own frame loads again. 
 card's still, when the app's language changed the labels, or when a digest cannot be read. A show
 waits for the two digests only when a board on screen could be kept, and for 500 ms at most, so a
 first open waits for none. On a remote project the host hashes the version's files in one command
-(`ArtifactFs.hashTree`), and only the hashes cross the link. A kept board stays where the version
+(`hash_tree`), and only the hashes cross the link. A kept board stays where the version
 before drew it, with that version's marks and header, until the new boards have drawn, so the screen
-shows one version whole and then the next. It then takes its new place, and `Element.moveBefore`
-puts the boards in `canvas.json` order without reloading a frame.
+shows one version whole and then the next. It then takes its new place, and `Element.moveBefore`,
+where the web view has it, puts the boards in `canvas.json` order without reloading a frame.
 
 ### What a large canvas costs
 
-Measured with `scripts/probe-artifact-canvas.js` on a canvas of 17 versions, seven boards and about
+Measured on 0.74.0 with `scripts/probe-artifact-canvas.js` on a canvas of 17 versions, seven boards and about
 26,600 elements, in a 1400 by 900 view on a 144 Hz display, Electron 45. The window is off every
 display with native occlusion switched off, because a hidden or parked pane throttles frames and
 its timings mean nothing. Before is the viewer and reporter of the commit before these changes, shown
@@ -282,7 +277,7 @@ while the work was done.
 | Boards process memory, peak over eight steps | 669 MB | 213 MB |
 | Main held by one picture of a 2954 by 2089 board | 202 to 207 ms | 27 to 38 ms |
 
-Three changes made the difference, each chosen by what the numbers gave:
+Three changes made the difference in 0.74.0, each chosen by what the numbers gave. The app has all three:
 
 - **Boards are kept across a version change**, as above. Across this canvas's 16 version steps, 42 of
   the 90 board loads were of a page and linked files that had not changed.
@@ -292,20 +287,16 @@ Three changes made the difference, each chosen by what the numbers gave:
   arrived. An open costs the boards about half a second less CPU, most of it after they are drawn,
   so the time until they are drawn barely moves. Every board's height, place and fill color came out
   the same on all 17 versions.
-- **A picture's PNG is encoded off main's thread** (`imagePng`,
-  `src/main/artifacts/local/image-png.ts`). `nativeImage` does not load in a worker thread, where
-  `require('electron')` is a path string, but `toBitmap()` takes 2.6 ms, so main hands the pixels to
-  the picture thread and awaits the PNG. The pixels come back the same as Chromium's own encoder
-  gives. The picture itself arrives about 50 ms later than it did, since each PNG starts a thread.
-  The thread loads the HEIC decoder only when it decodes one, which is 30 ms a thread it no longer
-  pays to encode.
+- **A picture's PNG is encoded on the picture thread** (`PictureThreads`), not on the thread that
+  handles messages. 0.74.0 measured the pixels the same as Chromium's own encoder gives, and the
+  picture arriving about 50 ms later, since each PNG starts a thread.
 
-Measured and left alone, with the reason:
+Measured on 0.74.0 and left alone, with the reason:
 
 - **Zoom is bound by the GPU.** 60 Ctrl+wheel steps from Fit width ran at 67 to 95 frames a second
   of 144 across runs, with the GPU process busy redrawing every visible tile at each scale. A `will-change:
   transform` hint on the layer changed nothing. Scaling the tiles already drawn would blur the
-  canvas while it zooms. Pan runs at the display's rate, and one `applyView` takes 0.05 ms for a
+  canvas while it zooms. Pan runs at the display's rate, and one `apply_view` takes 0.05 ms for a
   pan and 0.5 ms for a zoom.
 - **A spinner in a close-up restyles its board every frame.** An SVG that spins inside any box
   with `zoom` other than 1, which is what `.kng-closeup-cut` is, falls off the compositor: 144 style
@@ -320,19 +311,19 @@ Measured and left alone, with the reason:
 - **Off-screen boards are not unloaded.** They take no frames while out of view, and a board that
   is unloaded has to load again when it scrolls in.
 
-The Artifacts view hosts the viewer in a `<webview>` on its own in-memory partition,
-`ARTIFACT_VIEWER_PARTITION`. Main tells that guest from a Browser pane by its session, so two
+The Artifacts view hosts the viewer in a browser pane with a profile of its own,
+`ARTIFACT_VIEWER_PARTITION`. The core tells that page from a Browser pane by the profile, so two
 things meant for a pane leave it alone: the Mark shortcut, and Ctrl+wheel
 zoom, which on a live board would otherwise scale the whole viewer page.
 
 Marks are drawn by the viewer in a layer inside each board's transformed box, so they pan and zoom
 with the board and a capture of the board shows them. A drag on a still board sends its points to the
-renderer as a stroke, in the board's own pixels. A click, a press that moved under 4 px, becomes a
+page of the app as a stroke, in the board's own pixels. A click, a press that moved under 4 px, becomes a
 pick 300 ms later unless a double click made the board live first. A board is a sandboxed frame the
-viewer page cannot reach, so the renderer asks main (`artifacts:pickElement`) to find that frame in
-the viewer guest and name the element under the point. A drag in Select sends its rectangle the same way,
-and main names the outermost elements it holds whole. The renderer keeps the notes
-(`artifact-notes-model.ts`), one waiting mark at a time, and hands the viewer the marks of the
+viewer page cannot reach, so the app asks the core (`artifacts:pickElement`) to find that frame in
+the viewer's pane and name the element under the point. A drag in Select sends its rectangle the same way,
+and the core names the outermost elements it holds whole. The page keeps the notes
+(`artifact_notes_model.rs`), one waiting mark at a time, and hands the viewer the marks of the
 version on screen. Drafts persist in the task's view state per artifact.
 
 A file name is refused when Windows could not hold it (one of `< > " | ? *`, a device name such as
@@ -360,9 +351,9 @@ owner's. Each version also keeps `savedInLane`, the column the task was in when 
 
 A version published from the Artifacts view is kept in `artifact.json` as `published`: the page's
 link, the version on it, the account the Design agent ran on, when, its `form` (`page` or `canvas`)
-and the files it holds. Kangentic writes every file to upload into
+and the files it holds. The app writes every file to upload into
 `.kangentic/drawings/<taskId>-publish/<artifactId>-v<N>/` where the Design agent runs, on the host for an
-SSH project, and clears `<taskId>-publish/` first (`publish-build.ts`). The request then lists the exact calls of the agent's publish tool, from its
+SSH project, and clears `<taskId>-publish/` first (`publish/build.rs`). The request then lists the exact calls of the agent's publish tool, from its
 adapter's `artifactPublishing`, so the agent uploads and draws nothing. The request is fixed
 English, makes no version and is never a `pendingPrompt`. What goes up depends on the artifact:
 
@@ -370,10 +361,10 @@ English, makes no version and is never a `pendingPrompt`. What goes up depends o
 - **A canvas goes up as one canvas** when the adapter can draw one (`canvasFiles`). Claude's uses
   claude.ai's Design canvas, so every board is there in order with its title and background. Each
   board is read out of a hidden viewer page after its scripts have run, and its styles, pictures and
-  fonts become files beside it (`drawn-boards.ts`, `flat-board.ts`). Claude's adapter writes the fonts
+  fonts become files beside it (`drawn_boards.rs`, `flat_board.rs`). Claude's adapter writes the fonts
   into the board instead, because claude.ai refuses a font file beside one.
 - **Any other canvas goes up as one page** with every board under its title, each in its own frame
-  (`stacked-page.ts`), which follows the board's height as the view does. One board is enough to send the whole canvas there: one whose script reacts
+  (`stacked_page.rs`), which follows the board's height as the view does. One board is enough to send the whole canvas there: one whose script reacts
   or keeps moving (a listener, a timer, an animation), one with an inline handler, a frame, a
   `<canvas>`, a video or a sound, one under 40 or over 8000 pixels on a side, or a file past 16 MB.
 
@@ -403,11 +394,11 @@ project's folder under this task's id.
 **A save after the task moved on (#1495).** Each version records the column the task was in when it
 was saved (`savedInLane` in `artifact.json`). When the Design agent saves a new version, neither a
 replace nor a v1, and the task is no longer in the column v1 was saved in, the task's own agent gets
-a note through the same path as an edit by another session (`notifyTaskAgentOfEdit`): which version
+a note through the same path as an edit by another session (`crates/main/agent/commands/src/task_edit_note.rs`): which version
 was saved, the column the task is in now, the owner's notes behind it in an `<owner_note>` block,
 and to read it with `kangentic_artifact_read`. A sign-off moves the card on, and the task's agent
 planned from the version it read then. A v1 saved before columns were recorded sends nothing, and a
-failed note is reported and never fails the save.
+failed note never fails the save.
 
 ## kangentic_artifact_original
 
@@ -422,11 +413,11 @@ Save the app as it is now as a new artifact's Original, the page a design starts
 | `taskId` | string | No | Task id or `#number`. Defaults to the caller's own task |
 
 With no `path` it reads the page open in the caller's own browser
-(`src/main/artifacts/local/pane-original.ts`), through `withGuest` at the observe tier, so the page is
+(`originals/pane.rs`), through `with_guest` at the observe tier, so the page is
 not loaded again and the user keeps the pane. For a task's agent that browser is the task's Browser
 pane. For a task's Design agent it is a hidden page of its own
 ([A Design agent's hidden page](browser-panes.md#a-design-agents-hidden-page)), which is closed at
-the start of every turn, so a read that finds none opens it first (`readOwnPage`): on the screen of
+the start of every turn, so a read that finds none opens it first (`read_own_page`): on the screen of
 the task's served build its last turn left, else on the served build, else on a page its last turn
 left on another site, else on the project's default URL. While the served build is still starting it
 opens nothing and says to call the tool again. A capture that opened the page says so in its answer,
@@ -447,7 +438,7 @@ Artifacts view never loads its address again over it.
 
 A canvas that redraws two screens needs the second one captured too, and a second call would make
 a second artifact. With `artifactId` the same capture is written into the drawing folder as
-`<title in lowercase with dashes>.html` (`screen.html` for a title with no letter or digit, `captureBoardInto`), on the host for an SSH project. Nothing is saved, no
+`<title in lowercase with dashes>.html` (`screen.html` for a title with no letter or digit, `capture_board`), on the host for an SSH project. Nothing is saved, no
 artifact is made and no view is told. The answer names the file, the folder, and the `canvas.json`
 entry to add (`file`, `title`, and the page's `width`), and the agent then saves the folder with
 `kangentic_artifact_save` and that `artifactId`. A file name the folder already holds when the call
@@ -460,8 +451,8 @@ can still both write. A `path` is refused: a screenshot is a file the agent can 
 Capture the page in the caller's browser into the project's design kit (#1488): the app's own
 stylesheet and markup, as files an agent searches, so a real drawing is built from the app's styles
 and never from styles typed by hand. A task's own agent, where the task has a Design agent, reads a
-lead that sends the drawing to it instead (`TASK_AGENT_KIT_LEAD`), and a session with no task of its
-own reads one that sends it to the task's own agent (`OUTSIDE_KIT_LEAD`). A Design agent has the
+lead that sends the drawing to it instead, and a session with no task of its
+own reads one that sends it to the task's own agent. A Design agent has the
 tool loaded from the start.
 
 | Parameter | Type | Required | Description |
@@ -471,36 +462,36 @@ tool loaded from the start.
 | `project` | string | No | Project selector (name or UUID). Defaults to the URL-path project |
 
 It reads the page the way `kangentic_artifact_original` does, at the observe tier
-(`kitFromPane`, `src/main/artifacts/local/pane-original.ts`), opening a Design agent's hidden page
+(`kit_from_pane`, `originals/pane.rs`), opening a Design agent's hidden page
 first when it has none, and runs the same page script with a
-kit's additions (`serializeKitScript`): each selector is matched in the copy before anything is
+kit's additions (`serialize_kit_script`): each selector is matched in the copy before anything is
 taken out of it, two picks of one element each get it, and a `data-*` or `aria-*` attribute that no
 stylesheet names is dropped, while one a sheet names stays (Tailwind and Radix style on `data-state`
 and `aria-selected`). While the page has a sheet of another site, which the script cannot read, every
-attribute stays. Main
+attribute stays. The core
 fetches the same sheets, fonts and pictures an Original fetches, and writes them as files instead of
-inlining them (`kitFromPage`, `src/main/artifacts/local/page-serializer.ts`): the page's own sheets
+inlining them (`kit_from_page`, `page_copy/written.rs`): the page's own sheets
 as separate sheets, one rule per line, and each fetched file by the hash of its bytes. The markup gets
-a line break inside each tag, before its `>` (`markup-lines.ts`), where HTML reads whitespace as
+a line break inside each tag, before its `>` (`markup_lines.rs`), where HTML reads whitespace as
 nothing, so a search returns a tag and never the whole page, and the markup draws exactly as it did.
 
-Before it reads the page, the script waits up to 3 seconds (`LOAD_WAIT_MS`) for `document.fonts.ready`
+Before it reads the page, the script waits up to 3 seconds for `document.fonts.ready`
 and every picture still loading that is not lazy, so an icon or a face that was mid-load when the call
 came is kept as a file instead of a `data:,` stand-in. A sheet whose element carries
-`data-kangentic-harness` (`src/shared/artifacts/harness-marker.ts`) is a test harness's, not the app's:
+`data-kangentic-harness` (`crates/shared/content/src/artifacts/harness_marker.rs`) is a test harness's, not the app's:
 the script neither reads nor hashes it, and takes the element out of the copied markup. The web demo
-marks every sheet it injects (`demo/boot.js`), so the `still=1` sheet that stops every animation never
+of 0.74.0 marks every sheet it injects, so the `still=1` sheet that stops every animation never
 reaches a kit, and a board built from the kit keeps the app's own motion.
 
 The project keeps one kit per build of the app, in `.kangentic/design-kit/builds/<key>/`
-(`src/main/artifacts/local/design-kit.ts`): `styles.css`, `assets/`, `pages/<slug>.html`,
+(`crates/main/artifacts/src/design_kit.rs`): `styles.css`, `assets/`, `pages/<slug>.html`,
 `fragments/<name>.html` and `kit.json`, which records the key, the page's address, when it was
 captured, the build (its full commit and whether the worktree had uncommitted changes), each sheet's
-sha256 and the page it was first seen on, and each page and fragment. The key of a page Kangentic
-serves for the task (the project's `serve` command, `src/main/design-serve/`) is that server's build
+sha256 and the page it was first seen on, and each page and fragment. The key of a page the app
+serves for the task (the project's `serve` command, `crates/main/design-serve/`) is that server's build
 key, set once when it started: `<sha7>` for a clean worktree, `<sha7>-<hash8>` for one with changes.
 Every screen of one build therefore lands in one kit, dirty or not. A page another task's server
-serves is filed under that build, and the answer says it is not this task's branch. A page Kangentic
+serves is filed under that build, and the answer says it is not this task's branch. A page the app
 did not serve is keyed by its origin (`origin-<host>-<port>`), since nothing says which build it came
 from, and the answer points to `serve` in kangentic.json.
 
@@ -513,7 +504,7 @@ ones stay in the file. A capture never touches another key's folder. The six new
 time are kept, and an older one is removed on the next capture. The single kit #1488 kept at the
 folder's root is removed on the first capture by build, and the answer asks for each screen again. A
 file past an artifact's 25 MB limit, the merged stylesheet included, refuses the capture before
-anything is written. Captures of one project's kits run one at a time (`withKitLock`), so two tasks
+anything is written. Captures of one project's kits run one at a time (`KitLocks`), so two tasks
 capturing at once never copy half of the other's. A page slug or fragment name that is a Windows
 device name (`con`, `nul`) is refused as a fragment name and gets `-page` after it as a page slug.
 For an SSH project the kits are on the host, and the host script accepts `.kangentic/design-kit` as a
@@ -521,7 +512,7 @@ root.
 
 With no page to capture (a task's agent with no pane open, or a Design agent whose page has no
 address to open), the call copies a saved kit as it is instead of refusing
-(`chooseKitToCopy`): the kit of the build Kangentic serves for the task now, else the newest kit of a
+(`choose_kit_to_copy`): the kit of the build the app serves for the task now, else the newest kit of a
 commit that is the task's HEAD or an ancestor of it (`git merge-base` in the task's worktree), else
 the newest kit of any build and then of any origin, with a line that it is not from this task's
 branch. The answer says how old the copy is, when and from where it was captured, and which build. A
@@ -536,14 +527,14 @@ which a save leaves out. The copy takes only the pages and fragments `kit.json` 
 again. `kit/assets/` holds every file the captured pages loaded, a person's picture among them, and a
 publish to a page uploads every file of a version. So a save and a picture keep `kit/` only when a
 board links its stylesheet, and each of its files only when a board or that stylesheet names it
-(`withoutUnusedKit`). A save lists `kit/assets/` and copies the files it keeps from where they are,
+(`without_unused_kit`). A save lists `kit/assets/` and copies the files it keeps from where they are,
 never reading them first. Boards sit at the top of the drawing folder, where
 `kit/styles.css` and the markup's `kit/assets/` paths resolve. The answer is an index: each file written and its size, the count of
 fonts and pictures, what earlier captures kept, the selectors that matched nothing, and a line that
 the markup holds the page's real data, so a drawing uses sample text. Once a project has a kit, the Design
 agent's brief and every notes message carry one line naming where, when and from which build the
 newest kit was captured, and that the tool copies it with or without a page open
-(`designKitLineFor`).
+(`design_kit_line`).
 
 ## kangentic_artifact_list
 
@@ -585,7 +576,7 @@ agent)".
 ## kangentic_artifact_picture
 
 Save a PNG of one board, the way the owner's Copy image grabs one: drawn off screen at the board's
-own width (`artifactPicture`, `artifact-still.ts`), with a 16px margin around a cut. It is for an
+own width (`picture` in `crates/main/artifacts/src/pictures.rs`), with a 16px margin around a cut. It is for an
 agent checking its own drawing, and for a PR, an issue or a review that needs a picture of the
 design.
 
@@ -606,13 +597,13 @@ design.
 agent draw a motion decision as a live prototype, and `steps` is how it checks one without a
 Browser pane or a server of its own. The steps run in the same hidden still page a picture uses,
 one page per call, in the same one-at-a-time queue, and the page is destroyed after
-(`runSteps`, `artifact-still.ts`). The board's loops keep playing: `HOLD_LOOPS_SCRIPT` is skipped.
+(`run_steps`, `pictures/talk.rs`). The board's loops keep playing: `HOLD_LOOPS_SCRIPT` is skipped.
 A click is a pointer, mouse and click event at the element's center, and a wheel is a wheel event
 that scrolls the nearest box that scrolls unless a listener took it, both dispatched by a script in
-the board's own frame (`motion-steps.ts`). Each `picture` step waits for one drawn frame, finds the
+the board's own frame (`motion_steps.rs`). Each `picture` step waits for one drawn frame, finds the
 selector again and writes one PNG through the captures folder. The answer lists every label with
 its file, and shows one strip of all the pictures side by side, built from frames scaled to fit
-2000px (`motionStrip`), so six moments cost the agent one image. A step of the wrong shape is
+2000px (`motion_strip`), so six moments cost the agent one image. A step of the wrong shape is
 refused by its number before anything is drawn. A selector that is not CSS or finds nothing, or a
 board gone after an earlier click, stops the run at that step and names it.
 
@@ -626,10 +617,10 @@ time is what the owner sees. Input dispatched by a script was chosen over CDP's
 `Input.dispatchMouseEvent` for the same reason: no debugger. A prototype that checks
 `event.isTrusted` will not answer it.
 
-**A picture of what is not saved.** With `path`, main reads the files where the agent runs, as a
+**A picture of what is not saved.** With `path`, the core reads the files where the agent runs, as a
 save does (the host for an SSH project), and runs a save's checks on them. It serves them from
-memory under a one-off address (`withOneOffViewerUrl`, `artifact-actions.ts`), draws the board
-(`draftPicture`), and drops the address whether or not the picture drew. Nothing is saved, no
+memory under a one-off address (`with_one_off_viewer_url`, `actions.rs`), draws the board
+(`draft_picture`), and drops the address whether or not the picture drew. Nothing is saved, no
 artifact is made and no view hears of it, so a session with no task can call it. The first local
 canvas run saved 15 scratch frames as boards only to look at them (#1449).
 
@@ -641,37 +632,34 @@ folder's HTML files.
 
 **Frames that did not load.** A board is sandboxed, so it cannot frame another file of its artifact
 or a site: the file's `frame-ancestors` and the board's own policy refuse it, and the frame stays
-blank. The still page collects each subframe's failed load (`withArtifactStillPage`), and the reply
+blank. The still page collects each subframe's failed load (`with_artifact_still_page`), and the reply
 names them and says to put the frame's markup in the board itself. `data.failedFrames` lists them.
 
 **The answer shows the picture.** An agent that draws gets the PNG's path and the picture itself
-(`shownPicture`, `src/main/artifacts/local/shown-picture.ts`), scaled down when it is large, so the
+(`shown_picture`, `pictures/images.rs`), scaled down when it is large, so the
 agent does not spend a second call reading the file. A task's own agent whose Design agent draws gets
 the path alone, since it only passes the picture on. Both PNGs, the file's and the scaled one's, are
-encoded on the picture thread (`imagePng`), so a picture holds main for the resize and the pixel
-copies only. Encodes wait in a line of their own, never behind an HEIC decode. If the thread fails or
-takes over 5 s, Chromium encodes the picture on main and the failure is reported
-(`artifact_picture_png`), so no picture is lost to the thread.
+encoded on the picture thread. Encodes wait in a line of their own. If the thread fails or takes over 5 s, the
+core encodes the picture on another thread, so no picture is lost to it.
 
-**Taken as soon as the board is drawn.** The hidden page loads only the board it pictures. Main asks
-that board's own frame when its fonts, images and entrance animations are done (`boardDrawn`,
-`artifact-still.ts`), and takes the picture then. A board with scripts, frames or videos of its own
+**Taken as soon as the board is drawn.** The hidden page loads only the board it pictures. The core asks
+that board's own frame when its fonts, images and entrance animations are done (`board_drawn`,
+`pictures/talk.rs`), and takes the picture then. A board with scripts, frames or videos of its own
 cannot say when it is done, so it gets the full 700 ms. An animation that loops for good, a CSS or
-Web Animations loop or an SVG's SMIL clock, is held at its start first (`HOLD_LOOPS_SCRIPT`,
-`board-frames.ts`), so a picture of a spinner is the same each time; a publish keeps it playing.
-Measured on the same 44 artifacts,
+Web Animations loop or an SVG's SMIL clock, is held at its start first (`HOLD_LOOPS_SCRIPT`), so a picture of a spinner is the same each time; a publish keeps it playing.
+Measured on 0.74.0 with the same 44 artifacts,
 all their card pictures went from 38.7 s to about 11 s, and a plain board from about 1 s to 0.15 s.
 
 **One at a time.** Every picture, a card's and the Timeline's included, is drawn in one queue
-(`inCaptureOrder`), each in a hidden page of its own. Ten drawn at once made Chromium fail one
-with a bare compositor error. A capture Chromium fails is asked for a second time, and a second
+(`CaptureOrder`, `pictures/order.rs`), each in a hidden page of its own. In 0.74.0, ten drawn at once made Chromium fail one
+with a bare compositor error. A capture the browser fails is asked for a second time, and a second
 failure is answered with "The picture could not be drawn this time. Call
-kangentic_artifact_picture again for this board." and reported (`picture_capture`).
+kangentic_artifact_picture again for this board."
 
-The board is a sandboxed frame no page can read, so main asks the frame itself for the element's
+The board is a sandboxed frame no page can read, so the core asks the frame itself for the element's
 box and places it where the frame is drawn. The file goes to the caller's captures folder inside its
 working directory, named `artifact-<time>-<random>.png` under the same rolling prune as the
-Browser pane's `saveToFile` captures (`browser-capture-file.ts`). For an SSH project it is copied
+Browser pane's `saveToFile` captures (`browser_capture_file.rs`). For an SSH project it is copied
 to the same place on the host, and the answer names the host's path with `location: 'host'`. The
 owner's clipboard is never touched. A PDF, audio, a plain file, a page that did not draw, or a
 selector that finds nothing is refused with the reason.
@@ -698,8 +686,8 @@ next new copy.
 Delete what the owner asked for, which cannot be undone. With `version`, that one version; with
 `olderThan`, every version before that one, which stays; with neither, the whole artifact and its
 Original. The only version of an artifact that has no Original is refused, with the whole delete
-named instead, so no empty card is left. It runs the Artifacts view's own delete (`removeArtifactParts`,
-`artifact-actions.ts`): the task's lock, the server forgetting what went, and every open view
+named instead, so no empty card is left. It runs the Artifacts view's own delete (`remove_parts`,
+`actions.rs`): the task's lock, the server forgetting what went, and every open view
 told. Deleted numbers are never used again.
 
 | Parameter | Type | Required | Description |
@@ -712,11 +700,11 @@ told. Deleted numbers are never used again.
 ## kangentic_artifact_open
 
 Show an artifact, at `version` when one is named, in the task's Artifacts view, for when the owner
-asks to see it. Main writes the view onto the task's saved window state and sends the change event
+asks to see it. The core writes the view onto the task's saved window state and sends the change event
 with `shows`. The task's window switches to it now when the owner has the task open, after the
 same pause in their typing a first save waits for, or the next time they open it. A view already
 open on another artifact moves to this one, which a first save never does. It never opens a window,
-raises one, or brings Kangentic forward, since showing a task is the owner's.
+raises one, or brings the app forward, since showing a task is the owner's.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -734,8 +722,8 @@ instead. A first save in a To Do task opens nothing for the same reason, now or 
 Relay what the owner said about one saved version (the option they picked, or notes on it) to the
 task's Design agent (#1495). The task's own agent calls it when the owner answers in its terminal
 instead of the Artifacts view. The words go through the Artifacts view's own Send
-(`sendArtifactMessage` with kind `notes`, through `relayArtifactNotes` in
-`artifact-notes-relay.ts`), so the Design agent gets the same notes message, with the version's
+(a send of kind `notes`, through `relay` in
+`notes_relay.rs`), so the Design agent gets the same notes message, with the version's
 files and the next version to save, and one more line: the owner's words came from the task's
 agent. The note waits on the artifact like any other and lands on the next version, where the
 Timeline shows "Sent by the task's agent" under it and `promptFrom` in `artifact.json` records
@@ -754,8 +742,8 @@ Who may relay is decided in the design send's order: a Design agent is refused, 
 Design agent is refused, a session outside the task is refused without `taskId`, and then it and an
 agent naming another task are refused without `forEvaluation`. The relay itself refuses a task in To
 Do or Done. When the Design agent is running the answer says the notes arrived. When it has to start,
-the answer says so at once and the notes are delivered once it is at its input box, with a failure
-then reported (`artifact_notes_relay`). The tool's description names the Design agent only to a
+the answer says so at once and the notes are delivered once it is at its input box, and a failure
+shows then. The tool's description names the Design agent only to a
 task's own agent and a session outside the task. A Design agent, and any agent where none is set,
 read one line saying the tool is not theirs, so the tools they draw with read as before.
 
@@ -774,7 +762,7 @@ project ("The sidebar is 240px wide").
 | `summary` | string | For every change | What the change says, in at most 60 characters. The owner reads it in a notification |
 | `noteId` | string | From a task | The id of the owner's note the change comes from |
 
-Only the owner's words make a rule, and main checks it (`design-guide-commands.ts`):
+Only the owner's words make a rule, and the core checks it (`crates/main/agent/commands/src/design_guide.rs`):
 
 | Caller | What it needs |
 |--------|---------------|
@@ -784,15 +772,15 @@ Only the owner's words make a rule, and main checks it (`design-guide-commands.t
 | A client with no session, a workflow agent | Refused |
 
 A note's id is the first 8 hex digits of a SHA-256 over the artifact's id and the note's text
-(`design-note-id.ts`), so nothing new is stored. The message that brings the owner's notes to an agent
-names each one's id, on a line of its own after the owner's words. Main looks the id up in the notes the
+(`design_note_id.rs`), so nothing new is stored. The message that brings the owner's notes to an agent
+names each one's id, on a line of its own after the owner's words. The core looks the id up in the notes the
 task's artifacts keep, in `artifact.json` on the machine the project is on. A note the task's agent
 relayed (`promptFrom`) has no id in the message and is refused. So is one from a record whose sender list
 does not fit its notes, which is marked `promptFromUnknown` when it is read, since a rewrite of the record
 would otherwise drop the list and read as the owner.
 
-For a Command Terminal, `design-guide-source.ts` reads the newest turn in the retrieval worker
-(`transcript.latestTurnMessages`) and leaves out every text Kangentic typed there. The check proves the
+For a Command Terminal, `design_guide_source.rs` reads the newest turn in the retrieval worker
+(`transcript.latestTurnMessages`) and leaves out every text the app typed there. The check proves the
 owner spoke in this turn, not that they asked for this rule. The notification and Undo cover the rest. A
 conversation that cannot be read is refused.
 
@@ -807,10 +795,10 @@ it opens Settings > Artifacts, where the change is listed with Undo.
 ## The design guide
 
 How an agent lays out a canvas is the design guide: the built-in `DEFAULT_DESIGN_GUIDE_RULES`
-(`src/shared/artifacts/design-guide.ts`), one paragraph per rule, with the owner's changes on top. It
+(`crates/shared/content/src/artifacts/design_guide.rs`), one paragraph per rule, with the owner's changes on top. It
 reaches an agent
 inside a `<design_guide>` block that opens by saying it replaces any earlier guide
-(`designGuideBlock`, `src/main/artifacts/design-guide-block.ts`), three ways:
+(`design_guide_block`, `crates/main/artifacts/src/artifacts/design_guide_block.rs`), three ways:
 
 - **With the first notes or Edit** an agent conversation gets from the Artifacts view.
 - **With the first brief the task's own agent sends its Design agent**
@@ -828,14 +816,13 @@ compaction or a `/clear`. Sending the whole guide again after each learned rule 
 context more than the rule is worth, and the agent that added the rule already knows it.
 
 The owner's changes are stored, never a copy of the guide (`artifacts.designGuideChanges`,
-`src/shared/artifacts/design-guide-changes.ts`, #1510). Each one names a default rule by its key, or is a
+`crates/shared/content/src/artifacts/design_guide_changes.rs`, #1510). Each one names a default rule by its key, or is a
 rule the owner added, with the rule it follows. So every new default applies by itself with the changes
 back on top. Where both changed a rule the owner's wording wins, and a change the default has caught up
 with drops off the list. An edit of the guide as one text is read back into changes, one per paragraph
-that differs. Every write goes through `design-guide-store.ts`, so a rule an agent adds while the Settings
+that differs. Every write goes through `design_guide_store.rs`, so a rule an agent adds while the Settings
 dialog is open survives its Save. 0.73.0 and 0.73.1 stored a full copy, which kept later defaults from its
-owner. `legacy-design-guide.ts` turns one into changes once, read against the release it was edited from
-(`shipped-design-guides.ts`), and those changes carry no time.
+owner. 0.74.0 turned every such copy into changes on its first start, so the app has no reader for one.
 
 The default guide covers boards with no screen (an architecture diagram, a flow or a data model is
 drawn as labeled boxes and arrows, with no kit; options that differ in code are code samples, and
@@ -847,16 +834,10 @@ decisions: once the owner picks, the next version keeps Current beside the pick,
 `"picked": true` in `canvas.json`, and moves the board to the end of the canvas with its letter and
 codes unchanged.
 
-Every text Kangentic gives a task's
-session passes one point (`recordKangenticTypedInProject`), and a block found there is recorded
-(`noteGuideGiven`). The record is made before the text goes in, so a typed text that never went in
-takes it back (`TerminalSubmit` reports it through `recordKangenticTypedFailed`): a column's message
+Every text the app gives a task's
+session passes one point, and a block found there is recorded. The record is made before the text goes in, so a typed text that never went in
+takes it back: a column's message
 or an Edit whose paste failed. The next note then carries the guide again.
-
-The built-in guide names the tools by their real names, and
-`tests/unit/agent-text-tool-names.test.ts` fails on a `kangentic_*` name in the guide, the Design
-agent's prompt, the server instructions or a `kangentic.json` message that no tool is registered
-under.
 
 It draws every board at one of two fidelities (#1488). A board whose options all sit on the same
 screen with the same parts is about how the screen looks and works, and is drawn real: captured
@@ -921,16 +902,16 @@ option to a board. Times are the means of three runs, from the send to the end o
 
 Runs vary a lot: the three finished canvases at medium took 115, 120 and 210 s. "Now" is three
 changes together. The tools a Design agent draws with were loaded from the start (`anthropic/alwaysLoad`,
-today save, kit, read and picture), a message
+today save, kit, read, picture and the design guide), a message
 names the drawing folder and the board files and asks for the copy, the edits and the save in one
-response (`AgentAdapter.runsCallsInOrder`), and the guide asks for the sketch first. The finished
+response (`runs_calls_in_order` on the adapter), and the guide asks for the sketch first. The finished
 canvases at the three levels were not visibly different, and medium sketches as soon as high,
 finishes sooner and answers a note in about half the time. A four-board brief at medium was
 sketched in 32 s and finished in 3 min 44 s, each screen at full width.
 
 Medium became the default on these numbers. After using it, the owner judged that Opus at high
 is the better Design agent and worth the wait, so high is the default again
-(`AgentAdapter.designEffort` on the Claude adapter). `artifacts.designAgent.effort` still sets
+(`design_effort` on the Claude adapter). `artifacts.designAgent.effort` still sets
 any other level, and a user who set one keeps it.
 
 Each Design agent session's cost is now kept in the

@@ -1,37 +1,36 @@
-# Rule: no personal or machine-specific info in committed code
+# Rule: nothing personal and nothing private in a commit
 
-The repository is going public. Hardcoded usernames, emails, or machine-specific absolute paths
-leak personal data and break on other machines. Naming the client or site where a bug turned up
-leaks who the team works for.
+This repo is written for a public reader. Once a commit is pushed, its files and its text are public the minute it lands, and
+nothing takes that back: a fork keeps it, and GitHub still shows an old commit to whoever knows its hash. So a commit is
+clean before it is made, not after.
 
 ## The rule
 
-Never hardcode personal or machine-specific values in committed code, tests, scripts, or docs:
+Never put these into a committed file, a file name, or the text of a commit, a pull request or an issue:
 
-- No personal usernames, emails, or home-directory paths (a real `C:\Users\<name>` or
-  `/Users/<name>`). Use generic placeholders like `C:\Users\dev` in tests and examples -
-  including in anti-examples like this one, which otherwise embed the very string they ban.
-- No machine-specific absolute paths. Derive paths at runtime (configDir, `app.getPath`,
-  `__dirname`, env vars) instead of hardcoding them.
-- Keep all committed code environment-agnostic.
-- No client, customer, or employer names, their sites or domains, or anything that says where a
-  bug or request was found. Describe the mechanism instead ("a web application firewall that
-  rejects the `Electron/` token"), and do not keep identifying details such as a specific URL,
-  file size, or page name. This covers commit messages, PR titles and bodies, and docs decision
-  logs as well as code, because they are all public.
+- **A person or a computer.** No user name, email or home folder (a real `C:\Users\<name>` or `/Users/<name>`), no name of a
+  computer. Take a stand-in such as `C:\Users\dev` or `dev@example.com`, also in an example of what not to do.
+- **A path that only this computer has.** Find it while the program runs (configDir, `app.getPath`, `__dirname`, variables).
+- **A key, token or password,** and none that merely looks real.
+- **Another project, client or employer,** their sites, or anything that says where a bug or a request came from.
+  Describe the mechanism ("a web application firewall that rejects the `Electron/` token"), and leave out a URL, a file
+  size or a page name that gives it away.
+- **What was said inside.** The text of a commit gives the reason itself, and not who asked for it.
+- **A weak spot** that somebody could misuse, in a comment, a test's name or a commit text, as long as a released version has it.
+  Say what the code does now. Report one the way `SECURITY.md` says.
+- **A recording of a real computer.** Record made-up input.
 
 ## Enforcement (self-maintaining)
 
-- **Review:** the `platform-guard` agent flags hardcoded paths (check 2, "`C:\Users\` must have
-  platform guards") and personal paths in tests (check 6, never a real user's home path), and
-  `/code-review` flags personal data.
-- Client names and request origins are review-only and cannot be scanned for: there is no list
-  of names to match against, and keeping one in the repo would publish it.
-- No dedicated mechanical test yet. Given the public-repo stakes, a scan for home-directory path
-  patterns (a `C:\Users\<name>` other than `dev`, `/Users/<name>`, `/home/<name>`) and email
-  literals is a strong candidate future test.
+- **Script (blocking):** `scripts/public-scan.mjs` reads the text and the added lines. `/commit` runs it before each commit,
+  `/pull-request` and `/merge-pull-request` before each push, and `.husky/pre-push` before a push by hand. The pull request runs it
+  too. It names the place and never the words. The names of other projects are in a list outside the repo. Without that list it
+  fails in a checkout that has the history before the clean start, and looks for all the rest in any other.
+- **Test:** `tests/unit/public-scan.test.ts` holds what it finds and what it lets through.
+- **Review:** `/code-review` looks for what no pattern knows: a new client's name, where a bug came from. The `platform-guard`
+  agent, started by hand, finds paths of one computer in code and tests.
 
 ## Scope
 
-All committed files. Does not apply to local-only, gitignored files (`CLAUDE.local.md`,
-`.kangentic/`, `kangentic.local.json`) or to a developer's own machine config outside the repo.
+All committed files, and all text that goes to GitHub. Not gitignored files (`CLAUDE.local.md`, `.kangentic/`,
+`kangentic.local.json`) or a developer's own settings outside the repo.

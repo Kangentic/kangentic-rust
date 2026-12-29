@@ -33,19 +33,9 @@ name: Agent CLIs at their newest versions
 # scheduled run and reports it without stopping: a tag does not make a vendor's
 # change worse, and a vendor's installer being down should not hold a release.
 
+# Starts only by hand in this repo. The triggers of the desktop repo are in this file at ce556826c,
+# and a comment here about a pull request, a push or a night is about that repo.
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - 'scripts/probe-ssh-rig/transcript-clis.sh'
-      - 'scripts/probe-ssh-rig/transcript-summary.mjs'
-      - 'scripts/probe-ssh-rig/stub-model-api.py'
-      - 'tests/unit/remote-transcript-real-cli.test.ts'
-      - 'tests/unit/opencode-db-real-cli.test.ts'
-      - '.github/workflows/agent-clis.yml'
-  schedule:
-    # 06:11 UTC. Off the hour so it does not land in the cron rush.
-    - cron: "11 6 * * *"
   workflow_dispatch:
 
 permissions:

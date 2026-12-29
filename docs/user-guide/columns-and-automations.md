@@ -4,10 +4,10 @@ title: Columns and automations
 description: "Editing a column in the Column Manager (agent, model, effort and permission overrides, Plan approval, After Plan Mode, Isolated session) and its automations: the five types, the enter, turn end and exit triggers, Condition and Frequency, Run again, Pause automations per task, and the built-in Send first message row."
 tags: [columns, automations, triggers, plan-mode]
 sources:
-  - resource: src/renderer/components/dialogs/board-manager/
-  - resource: src/shared/automations/automation-manifest.ts
-    title: AUTOMATION_MANIFEST
-  - resource: src/shared/automations/first-message.ts
+  - resource: crates/renderer/components/dialogs/board-manager/
+  - resource: crates/shared/content/src/automations/manifest.rs
+    title: automation_manifest
+  - resource: crates/shared/content/src/automations/first_message.rs
     title: the built-in Send first message row
 ---
 # Columns and automations
@@ -34,7 +34,7 @@ the left, the column's automations on the right.
 | **Agent** | Override the project's default agent for this column (e.g., use Codex for code review) |
 | **Model** / **Effort** | Override the project's default model and reasoning effort for agents in this column. The Model dropdown has the same **Latest** and **Specific versions** layout as the New Task dialog. A column set to `Opus` follows each new Opus release, while one set to a specific version stays put. In **All columns**, a column pinned to an older version shows a small mark naming the newer one. |
 | **Permission Mode** | Override the global permission mode for agents in this column |
-| **Auto Spawn** ("Start an agent here") | Whether moving a task here spawns an agent (default: on). Turning it off also stops any **Send message to agent** automation on the column, since there is no agent to type at; those rows show as off with a disabled switch and the reason. |
+| **Start an agent here** | Whether moving a task here spawns an agent (default: on). Turning it off also stops any **Send message to agent** automation on the column, since there is no agent to type at; those rows show as off with a disabled switch and the reason. |
 | **Plan approval** | For plan-mode columns: whether you approve each plan (**Manual**, the default) or Kangentic does (**Automatic**). Automatic answers the plan prompt and, for Claude, a planning prompt for an MCP tool your project allows; a question the agent asks still waits. A workflow task can override it for itself, and a task with automations disabled is always Manual. Automatic is disabled for an agent Kangentic cannot approve plans for ("Kangentic can't approve Codex CLI's plans, so they wait for you."), and both options are disabled while a Board Profile is selected, since every profile shares the column's value |
 | **After Plan Mode** | For plan-mode columns: where the task goes when the plan is approved. Pick a column, shown with its icon in its color; picking the column itself keeps the task where it is |
 | **Hand off context when the agent changes** | The new agent picks up the previous agent's conversation instead of starting from the task description |
@@ -83,7 +83,7 @@ Five types:
 | **Send message to agent** | Types a message at the column's agent. Plain instructions or a slash command. |
 | **Run script** | Runs a script in the task's worktree, or the project checkout when it has none. On entering Done it always runs in the project checkout, and To Do does not offer it. |
 | **Call webhook** | Calls a URL. Retries a transport error, 408, 429 or 5xx, for up to three attempts in total. |
-| **Notify me** | Notifies you on the desktop and on every paired phone, with the row's Title and Body, whatever your notification settings. Opening it opens the task. |
+| **Notify me** | Notifies you on the desktop with the row's Title and Body, whatever your notification settings. Opening it opens the task. 0.74.0 also notified every paired phone, and the app does not send that yet. |
 | **Move to column** | Moves the task to another column (or the next one), with a message for the agent there. On agent turn end only. |
 
 **Adding one.** Each group has its own **Add automation** control, so where you add decides when

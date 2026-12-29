@@ -26,47 +26,9 @@ name: SSH hosts against a real sshd
 # shell-quoting-posix.yml gives: ci.yml runs at the job cap, and this only has something to say when the
 # remote code, the host program or the rigs change.
 
+# Starts only by hand in this repo. The triggers of the desktop repo are in this file at ce556826c,
+# and a comment here about a pull request, a push or a night is about that repo.
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - 'src/main/remote/**'
-      - 'src/main/agent/shared/cli-target.ts'
-      - 'scripts/ssh-link-rig.mjs'
-      - 'scripts/ssh-link-rig.client.ts'
-      - 'scripts/ssh-removal-rig.client.ts'
-      - 'scripts/ssh-mcp-rig.client.ts'
-      - 'scripts/ssh-quit-rig.client.ts'
-      - 'scripts/ssh-artifacts-rig.client.ts'
-      - 'src/main/artifacts/local/host-artifact-fs.ts'
-      - 'src/main/artifacts/local/artifact-source-files.ts'
-      - 'scripts/ssh-rig-checks.ts'
-      - 'scripts/ssh-setup-rig.mjs'
-      - 'scripts/ssh-setup-rig.client.ts'
-      - 'scripts/probe-ssh-rig/**'
-      - 'scripts/build-host.mjs'
-      - 'scripts/lib/deterministic-tar.mjs'
-      - '.github/workflows/ssh-rig.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'src/main/remote/**'
-      - 'src/main/agent/shared/cli-target.ts'
-      - 'scripts/ssh-link-rig.mjs'
-      - 'scripts/ssh-link-rig.client.ts'
-      - 'scripts/ssh-removal-rig.client.ts'
-      - 'scripts/ssh-mcp-rig.client.ts'
-      - 'scripts/ssh-quit-rig.client.ts'
-      - 'scripts/ssh-artifacts-rig.client.ts'
-      - 'src/main/artifacts/local/host-artifact-fs.ts'
-      - 'src/main/artifacts/local/artifact-source-files.ts'
-      - 'scripts/ssh-rig-checks.ts'
-      - 'scripts/ssh-setup-rig.mjs'
-      - 'scripts/ssh-setup-rig.client.ts'
-      - 'scripts/probe-ssh-rig/**'
-      - 'scripts/build-host.mjs'
-      - 'scripts/lib/deterministic-tar.mjs'
-      - '.github/workflows/ssh-rig.yml'
   workflow_dispatch:
 
 permissions:

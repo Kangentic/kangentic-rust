@@ -1,49 +1,49 @@
 ---
 type: Guide
 title: Troubleshooting
-description: "The window vanishing with no crash dialog when the Chromium graphics process fails: Kangentic turns off Graphics acceleration, and gpu-process-gone crash records say what happened."
+description: "What to do when the app's window vanishes or stays blank because its graphics process fails: the agents go on, when Graphics acceleration goes off by itself, how to turn it off yourself, and what to attach to a bug report."
 tags: [troubleshooting, gpu]
 sources:
-  - resource: src/main/diagnostics/crash-capture.ts
+  - resource: crates/main/diagnostics/src/gpu_health.rs
+  - resource: crates/main/startup/src/program/graphics.rs
+  - resource: crates/app/src/window_crashes.rs
+  - resource: crates/renderer/components/settings/tabs/src/performance_tab.rs
 ---
 # Troubleshooting
 
 ## Graphics failures
 
-Chromium renders the app through a separate graphics process. Rarely, that process fails over and
-over, or cannot be started again. When it
-exhausts every fallback it has, Chromium shuts the whole app down on purpose. There is no crash
-dialog and no warning: the window simply disappears. On some machines it happens within seconds of
-launching, so the app can look like it will not start at all. On others, so far only Linux, it
-happens a few minutes into a normal session.
+A browser engine draws the app's window, with the graphics card and in a process of its own. Rarely, that process fails over and
+over, or cannot be started again. Then the window can disappear with no message, or stay blank.
 
-Kangentic recovers itself. The next launch starts without graphics acceleration, which removes the
-graphics process entirely and takes that shutdown off the table. You get a toast saying so, and
-Settings > Performance shows **Graphics acceleration** switched off, with a note that Kangentic
-turned it off after repeated failures.
+**Your agents go on.** They run in the app's core, which is not part of the window. Open the app again, and the
+window shows them where they are.
+
+When it happens again and again, turn graphics acceleration off: switch off **Graphics acceleration** in
+**Settings > Performance** and choose **Restart now**. The app also does this by itself when graphics failures ended its last run.
+You then get a toast that says so, and the setting has a note under it. That is rare, because a window
+that closes does not end the run. So do not wait for it.
+
+When the window does not stay open long enough for that, restart the computer. Before you open the app, write
+`"graphicsAccelerationEnabled": false` into `config.json` in this app's
+[data folder](../contributing/rust-app.md#data-and-what-the-app-refuses): `%LOCALAPPDATA%\kangentic-port\app` on Windows,
+`~/Library/Application Support/kangentic-port/app` on macOS, `~/.local/share/kangentic-port/app` on Linux. The folders named `kangentic` are 0.74.0's.
+The restart comes first because the core goes on without a window and can write that file again.
 
 What to expect while it is off:
 
-- Terminals render through the slower DOM path instead of WebGL. Long-running agents with heavy
-  output feel less smooth. Everything still works.
-- Animations and the rest of the UI are unaffected.
-- Nothing turns it back on by itself. When you want to try again, switch **Graphics acceleration**
-  back on in Settings > Performance and choose **Restart now**. Kangentic restarts with acceleration
-  on, and running agents resume after the restart. If the failure returns, the next launch turns it
-  off again.
+- Terminals are drawn without WebGL, which is slower. Long-running agents with heavy output feel less smooth. Everything still works.
+- Animations and the rest of the app are unaffected.
+- Nothing turns it back on by itself. To try again, switch it on and choose **Restart now**. Running agents resume after the restart.
 
-Only a graphics process that actually fails counts. Shutting down or restarting the computer with
-Kangentic open, ending it from Task Manager, or running out of memory does not turn acceleration off.
+On Linux, the app draws without the graphics card by itself when the computer has none.
 
-Kangentic does not diagnose the cause, and deliberately does not guess at one. On the installs that
-failed at boot, the failures started seconds in, before any agent or terminal existed. A display
-driver is the usual culprit for that shape, so updating yours is the first thing worth trying, but
-the app has no way to confirm that from the inside and will not claim it did. If it keeps happening,
-the local crash records under `<project>/.kangentic/logs/crashes/` (kind `gpu-process-gone`) are the
-useful thing to attach to a bug report. A record whose message ends in "(not a GPU fault)" was a kill,
-a shutdown or a death after the quit began, not a failure. When the graphics process could not be started at all,
-there is no such record: Chromium never reports a failed start to the app, and only the fallback
-itself is recorded.
+Kangentic does not find out the cause, and does not guess at one. A display driver is the usual culprit when the
+window dies within seconds of opening, so update yours first. For a bug report, attach `gpu-health.json` from the
+same folder. It lists each death of the graphics process and its reason. A death
+while the computer shuts down is in there too, and does not count as a failure.
+
+How it works on each system is in [GPU process failures](../platforms/gpu-failures.md).
 
 Unrelated, despite the similar name: **Model acceleration** in Settings > Knowledge Graph controls where
-the local search model runs, not app rendering. The two are independent.
+the local search model runs, not how the app is drawn.

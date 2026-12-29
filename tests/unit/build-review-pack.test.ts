@@ -607,6 +607,32 @@ describe('build-review-pack.mjs', () => {
   );
 
   it(
+    'a port recording and Cargo.lock are listed and never shown, while the record.ts beside them is',
+    () => {
+      fs.writeFileSync(path.join(repoDirectory, 'base.txt'), 'base\n');
+      commitAll(repoDirectory, 'base commit');
+      const fixtures = path.join(repoDirectory, 'crates', 'sample', 'fixtures');
+      fs.mkdirSync(fixtures, { recursive: true });
+      fs.writeFileSync(path.join(fixtures, 'parse.json'), '{ "recorded": "answer" }\n');
+      fs.writeFileSync(path.join(fixtures, 'record.ts'), 'export default {};\n');
+      fs.writeFileSync(path.join(repoDirectory, 'Cargo.lock'), 'version = 4\n');
+
+      const buildOutput = runBuildScript(repoDirectory);
+      const packContent = readPack(repoDirectory);
+
+      expect(packContent).toContain('## Full file: crates/sample/fixtures/record.ts');
+      expect(packContent).not.toContain('"recorded"');
+      expect(packContent).not.toContain('version = 4');
+      expect(packContent).toMatch(/^- crates\/sample\/fixtures\/parse\.json \(churn \d+; generated\)$/m);
+      expect(packContent).toMatch(/^- Cargo\.lock \(churn \d+; generated\)$/m);
+      expect(buildOutput).toContain('paths: ');
+      expect(buildOutput).toContain('crates/sample/fixtures/parse.json');
+      assertTocLineAccuracyAndHeaderTotal(packContent);
+    },
+    20000,
+  );
+
+  it(
     'a file over the body cap is packed at the hunk tier with its changed lines; a hunk section over the per-file cap becomes a stub and a Not-included entry while a smaller hunk-tier file keeps its hunks',
     () => {
       fs.writeFileSync(path.join(repoDirectory, 'small.txt'), 'small one\n');

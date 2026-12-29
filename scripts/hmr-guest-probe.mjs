@@ -295,7 +295,7 @@ async function main() {
   await page.waitForSelector('text=Kangentic', { timeout: 30000 });
   await page.locator('[data-swimlane-name="Code Review"]').waitFor({ state: 'visible', timeout: 20000 });
 
-  // Mount the pane and register a guest, mirroring tests/ui/browser-pane-hold-on-hide.spec.ts.
+  // Mount the pane and register a guest, mirroring tests/app/screens/browser-pane-hold-on-hide.spec.ts.
   await page.evaluate((taskId) => {
     window.__mockBrowser?.reset();
     window.__mockBrowser?.seedTaskUrl(taskId, 'http://localhost:1/');

@@ -312,7 +312,7 @@ describe('the owner\'s own words', () => {
   /** The Design column's own sign-off row, as the board ships it. */
   const signOffPatterns = (() => {
     type Row = { condition?: { text?: string | { from?: string; patterns?: string[] } } };
-    const board = JSON.parse(fs.readFileSync(path.join(__dirname, '../../kangentic.json'), 'utf8')) as { columns: Array<{ name: string; automations?: Record<string, Row[]> }> };
+    const board = JSON.parse(fs.readFileSync(path.join(__dirname, '../fixtures/desktop-board.json'), 'utf8')) as { columns: Array<{ name: string; automations?: Record<string, Row[]> }> };
     const design = board.columns.find((column) => column.name === 'Design');
     const row = Object.values(design?.automations ?? {}).flat().find((entry) => typeof entry.condition?.text === 'object' && entry.condition.text.from === 'user');
     const text = row?.condition?.text;

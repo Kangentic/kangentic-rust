@@ -4,12 +4,12 @@ title: Column automation tools
 description: "Column automations over MCP: the five automation types and their fields, the condition (agent or text, with ! and one pattern per line) and maxRuns guards, which rows can never run and why, and the list_automations, set_automations, get_automation_runs and run_automation tools."
 tags: [mcp, automations, columns]
 sources:
-  - resource: src/main/agent/mcp-http/automation-tools.ts
-  - resource: src/main/agent/commands/automation-commands.ts
-  - resource: src/main/agent/commands/running-work-guard.ts
-  - resource: src/main/automations/sent-message-runs.ts
+  - resource: crates/main/agent/mcp-http/src/automation_tools.rs
+  - resource: crates/main/agent/commands/src/automations.rs
+  - resource: crates/main/agent/commands/src/running_work_guard.rs
+  - resource: crates/main/automations/src/sent_message_runs.rs
     title: an enter message's Sent row revised from its delivery's outcome
-  - resource: src/shared/automations/automation-manifest.ts
+  - resource: crates/shared/content/src/automations/manifest.rs
     title: AUTOMATION_MANIFEST
 ---
 # Column automation tools
@@ -23,9 +23,9 @@ leaves. Each column owns one ordered list, split into three groups (`on`: `enter
 | Type | What it does | Fields |
 |------|--------------|--------|
 | `send_message` | Types a message at the column's agent | `message`, `mode` (`immediate` / `deferred`) |
-| `run_script` | Runs a script in the task's worktree, or the project checkout when it has none (always, on Done's enter), on the project's host for a project on an SSH host | `script`, `timeoutMinutes` (1 to 120, default 10, file only) |
+| `run_script` | Runs a script in the task's worktree, or the project checkout when it has none (always, on Done's enter), on the project's host for a project on an SSH host | `script`, `timeoutMinutes` (1 to 120, default 10, not in the Column Manager) |
 | `webhook` | Calls a URL, retrying a transport error, 408, 429 or 5xx, for up to 3 attempts in total | `url`, `method`, `body`, `headers` |
-| `notify` | Notifies the user on the desktop and every paired phone. Opening the notification opens the task | `title`, `body` |
+| `notify` | Notifies the user on the desktop. Opening the notification opens the task. 0.74.0 also notified every paired phone, and the app does not send that yet | `title`, `body` |
 | `move_to_column` | `turn_end` only. Moves the task, and hands the agent there a message; ends the group. On a workflow task, a `targetColumn` ahead of the task that its route does not visit, skipped or past its last column, moves it to the next column on its route instead. From the route's last column that is Done | `targetColumn` (omit for the next column), `message` |
 
 Every row also takes guards, a Condition (its Task lines in `filter`, its text lines in
@@ -56,7 +56,7 @@ Every row also takes guards, a Condition (its Task lines in `filter`, its text l
     A turn with no message runs none, `!` included.
   - `{ "text": { "from": "user", "patterns": ["signed off*", "!*not signed off*"] } }`: the same
     Text match against the user's messages in the turn instead (#1078), queued messages
-    included and text Kangentic typed left out. Start the plain pattern with the phrase, because
+    included and text the app typed left out. Start the plain pattern with the phrase, because
     `*signed off*` also matches a question that mentions it. Each message is judged on its own, and the newest
     one that matches any pattern decides. It fails closed: a turn it cannot read exactly runs
     no such row. A forward row of this kind makes the column a person's gate for a workflow.
@@ -69,9 +69,9 @@ Every row also takes guards, a Condition (its Task lines in `filter`, its text l
 - **`maxRuns`**: Frequency, the most times the row may run on one task across every visit (a review
   loop's round-trip limit). The count starts over when a person moves the task to another column (a
   drag on the board, a move from the phone) and when the task leaves Done. A `kangentic_move_task`
-  call from a Command Terminal, or from a client outside Kangentic whose MCP URL names no session,
+  call from a Command Terminal, or from a client outside the app whose MCP URL names no session,
   counts as the person's. From a task's session, a call counts as the person's when the turn that
-  made it holds a message the owner typed into the calling session: Kangentic reads the turn's user
+  made it holds a message the owner typed into the calling session: the app reads the turn's user
   messages from the transcript, leaving out every text it typed itself. A call in a turn the board
   started keeps the count, so an agent cannot reset its own limit after a column message. The call
   takes no parameter for this. Moves by an automation or a workflow keep it too, in either
@@ -83,9 +83,10 @@ message of the turn, whole, which is how a review's findings reach the next colu
 
 Two names are accepted but not offered:
 
-- **`send_command`** is an alias for `send_message`, and its `command` field an alias for
-  `message`. That was the type's id before its field was renamed, and an older skill still spells
-  it that way, so a write naming it is stored as `send_message`.
+- **`send_command`** is an alias for `send_message`. That was the type's id before its field was
+  renamed, and an older skill still spells it that way, so a write naming it is stored as
+  `send_message`. Send the text as `message`: a `command` field is not in the tool's parameters and
+  is dropped, as in 0.74.0.
 - **`spawn_agent`** (field `promptTemplate`) is the one legacy type. It cannot be created, it is
   not in the table above, and it exists only so a row that predates the automations model still
   runs. Starting an agent is the column's own "Start an agent here" setting, not an automation.
@@ -119,8 +120,8 @@ These rules decide whether a row actually runs, and they are reported by
   end.").
 
 Every execution writes a row to the run log, whatever happens, which is what
-`kangentic_get_automation_runs` reads. A row left `running` was in flight when Kangentic quit; the
-shutdown path is synchronous by rule, so it could not be drained, and nothing is retried
+`kangentic_get_automation_runs` reads. A row that reads `interrupted` was in flight when the app quit, and
+nothing is retried
 automatically (a fired webhook and a half-run script are not safe to repeat blind).
 
 ## kangentic_list_automations

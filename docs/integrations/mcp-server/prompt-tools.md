@@ -4,10 +4,10 @@ title: Prompt tools
 description: "Saved prompts over MCP: list, create, update and delete the Prompts menu's entries, addressed by name or id, with a team or personal scope, built-in starters that save only what changed and hide on delete, unique names, Lucide icon names with closest-name refusals, and 1-based menu positions."
 tags: [mcp, prompts, board]
 sources:
-  - resource: src/main/agent/mcp-http/prompt-tools.ts
-  - resource: src/main/agent/commands/prompt-commands.ts
-  - resource: src/main/board-prompts/prompt-icons.ts
-  - resource: src/shared/board/board-prompts.ts
+  - resource: crates/main/agent/mcp-http/src/prompt_tools.rs
+  - resource: crates/main/agent/commands/src/prompts.rs
+  - resource: crates/main/agent/launch/src/board_prompts/icons.rs
+  - resource: crates/shared/content/src/board/prompts.rs
 ---
 # Prompt tools
 
@@ -20,8 +20,8 @@ says "I type this a lot, save it as a prompt", and keep the list tidy.
 Prompts are saved in the project's board files, the same place Settings > Prompts writes: a
 `team` prompt in `kangentic.json`, shared through git, and a `personal` one in
 `kangentic.local.json` on this computer. Every tool takes `project`; without it the call goes to
-the caller's own project. Every write goes through `applyBoardPromptChange`
-(`src/shared/board/board-prompts.ts`), the function Settings uses, and every open window's Prompts
+the caller's own project. Every write goes through `apply_board_prompt_change`
+(`crates/shared/content/src/board/prompts.rs`), the function Settings uses, and every open window's Prompts
 menu updates once it lands.
 
 Rules shared by the family:
@@ -36,10 +36,10 @@ Rules shared by the family:
   the spawn set). They are filled in when the prompt is sent to a task, or at claim time for a
   prompt held for the task's next agent, and dropped when it goes to a Command Terminal, which has
   no task.
-- **An icon is a Lucide name in kebab-case.** An unknown name is refused with the five closest
-  names. A new prompt with no icon gets the default message icon. The known names are the
-  committed `src/main/board-prompts/icon-names.json`, which `scripts/generate-icon-names.mjs` writes from the
-  installed lucide-react and `tests/unit/icon-names.test.ts` keeps equal to it.
+- **An icon is a Lucide name in kebab-case,** at most 64 characters. An unknown name is refused
+  with the five closest names. A new prompt with no icon gets the default message icon. The known
+  names are `crates/main/agent/launch/src/board_prompts/icon_names.json`, 0.74.0's list, which a
+  test in `icons.rs` beside it keeps equal to the original.
 - **The built-in starters are listed with scope `built-in` until changed.** Kangentic ships four:
   Review my board, Right-size models, Review my backlog and Suggest prompts to save. An update
   saves only the fields that differ from the starter, in the scope named (team by default). A

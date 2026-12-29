@@ -5,7 +5,7 @@ import { hasOptOutMarker } from './helpers/opt-out-marker';
 
 // A "no toast appeared" assertion written as `expect(toastLocator).toHaveCount(0)`
 // passes against code that raises a toast. `toastCountRightNow` in
-// tests/ui/helpers.ts is the fix, and its docblock is the one place the mechanism,
+// tests/app/screens/helpers.ts is the fix, and its docblock is the one place the mechanism,
 // the rediscovery history, and the fake-clock caveat are written out. This file is
 // the mechanical half: it fails any new instance of the shape.
 //
@@ -22,7 +22,7 @@ import { hasOptOutMarker } from './helpers/opt-out-marker';
 // letting the regex cross statements.
 
 const REPO_ROOT = path.resolve(__dirname, '../..');
-const UI_TEST_DIR = path.join(REPO_ROOT, 'tests/ui');
+const UI_TEST_DIRS = ['tests/app/screens', 'tests/ui'].map((directory) => path.join(REPO_ROOT, directory));
 
 /**
  * A `toHaveCount(0)` whose locator mentions a toast, on one line. Deliberately
@@ -45,14 +45,14 @@ const TOAST_ZERO_COUNT =
 const OPT_OUT = 'toast-count-ok';
 
 function uiTestFiles(): string[] {
-  return fs
-    .readdirSync(UI_TEST_DIR)
+  return UI_TEST_DIRS.flatMap((directory) => fs
+    .readdirSync(directory)
     .filter((name) => name.endsWith('.spec.ts'))
-    .map((name) => path.join(UI_TEST_DIR, name));
+    .map((name) => path.join(directory, name)));
 }
 
 describe('toast negative assertions do not use a retrying matcher', () => {
-  it('finds no `toHaveCount(0)` against a toast locator in tests/ui', () => {
+  it('finds no `toHaveCount(0)` against a toast locator in the screen specs', () => {
     const offenders: string[] = [];
 
     for (const file of uiTestFiles()) {
@@ -67,7 +67,7 @@ describe('toast negative assertions do not use a retrying matcher', () => {
     expect(
       offenders,
       'A toast auto-dismisses inside the expect-retry window, so toHaveCount(0) passes\n'
-        + 'against code that raised one. Use `toastCountRightNow` from tests/ui/helpers.ts:\n'
+        + 'against code that raised one. Use `toastCountRightNow` from tests/app/screens/helpers.ts:\n'
         + '  expect(await toastCountRightNow(page)).toBe(0);\n'
         + `Opt out on the line, or in the comment block directly above it, with\n`
         + `\`// ${OPT_OUT}: <reason>\` - the reason is required.\n\n`

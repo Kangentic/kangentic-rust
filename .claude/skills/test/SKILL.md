@@ -1,186 +1,111 @@
 ---
 name: test
-description: Run tests, audit coverage, or write missing tests
-allowed-tools: Read, Glob, Grep, Task, Bash(npm:*), Bash(npx:*), Bash(git:*)
-argument-hint: [quick|unit|ui|e2e|audit|write]
+description: Run the tests of the Rust app, find what no test covers, or write the missing tests. Also runs the frozen Electron tests by hand
+allowed-tools: Read, Glob, Grep, Task, Bash(node:*), Bash(cargo:*), Bash(npm:*), Bash(npx:*), Bash(git:*)
+argument-hint: [quick|crate <name>|lines <crate>|screens|end-to-end|specs <files>|box <crate>|electron|audit|write]
 ---
 
-# Test - Local Test Gate
+# Test
 
-A fast, predictable, comprehensive local gate (run before commit/merge). **The skill runs tests
-directly but delegates all test-writing and coverage analysis to the `test-builder` agent**
-(`.claude/agents/test-builder.md`), which owns how to write one: anti-flake patterns, the 10-second
-E2E rule, and canonical helpers. What earns a test, which tier it belongs to, and what earns a CI job
-are in `.claude/rules/test-value.md`. This skill does not re-implement any of that inline.
-
-There is no affected-test selection. The gate runs ALL tests in fixed tier sets - predictable by
-design, with no import-graph guessing and no domain map to maintain. The web demo tier is not in
-these sets, because it needs its own build: run `npm run build:demo`, then `npm run test:demo`.
+Runs tests and reports. It fixes nothing: `/pull-request` does that in the Testing column. Finding gaps and writing
+tests goes to the `test-builder` agent, which knows how a test is written here. What earns a test is in
+`.claude/rules/test-value.md`.
 
 **Usage:** `/test [mode]`
 
-| Argument | Mode | Description |
-|----------|------|-------------|
-| *(none)* | **Full gate** | typecheck -> build + unit + ui (parallel) -> e2e -> coverage audit |
-| `quick` | **Quick** | typecheck -> unit + ui (parallel). No build, no E2E. Fast inner loop. |
-| `unit` | **Unit only** | typecheck -> unit |
-| `ui` | **UI only** | typecheck -> ui |
-| `e2e` | **E2E only** | typecheck -> build -> e2e |
-| `audit` | **Coverage audit** | Delegate to `test-builder` (audit-only). No test execution. |
-| `write` | **Write tests** | Delegate to `test-builder` to audit and implement missing tests. |
+| Argument | What it runs |
+|----------|--------------|
+| *(none)* | `node scripts/port-check.mjs main`: format, test markers, clippy, tests, the rows of the plan, new lines without a test, type check, recordings, licenses, coverage |
+| `quick` | format, then the tests and clippy of the changed crates alone |
+| `crate <name>` | `cargo test -p kangentic-<name>` |
+| `screens` | `npm run test:screens`: every screen test, in a browser |
+| `end-to-end` | `npm run test:end-to-end`: every test of the whole program, in the container |
+| `specs <files or group>` | some of those two |
+| `box <crate>` | the tests that start agents or end processes, in the container |
+| `electron` | the tests of the frozen Electron app |
+| `lines <crate>` | `node scripts/port-lines.mjs run kangentic-<crate>`, then `--missing <folder>`: the lines no test runs |
+| `audit` | what no test covers. Runs nothing |
+| `write` | the missing tests |
 
 **Selected mode:** $ARGUMENTS
 
----
+## Never
 
-## Mode: Full gate (`/test`)
+- **Never pass `--ignored` or `--include-ignored` to `cargo test`.** Those tests end processes, and the user's agents
+  run here. The container has them.
+- Never run the whole of a tier while you work on something. This skill may, and GitHub does for each pull request.
+- Never stop another card's build or container. Wait for it.
+- One command per Bash call. Start what takes longer than 10 minutes in the background.
 
-The comprehensive pre-commit/merge gate. Runs every tier.
+## Full (`/test`)
 
-1. **Typecheck (gate).** Run `npm run typecheck`. If it fails, report and **stop**. Do not proceed.
-2. **Launch in parallel** (each command in its own Bash tool call - no `&&`, no `;`, no piping):
-   - `npm run build` (required only for E2E).
-   - `npx vitest run tests/unit` (unit tier - does not need the build).
-   - `npx playwright test --project=ui` (UI tier - does not need the build).
-3. **E2E after build.** Once `npm run build` finishes, run `npx playwright test --project=electron`.
-   E2E is the only long pole; unit + UI run concurrently with the build and usually finish first.
-4. **Coverage audit.** After all tiers report, gather `git diff` context and launch a single
-   `test-builder` agent in audit-only mode (see "Coverage delegation"). Relay its report.
-5. Present results in the Reporting Format below.
+1. `node scripts/port-check.mjs main` in the background. Use the base of the card when it is another one
+   (`git config kangentic.baseBranch`). It covers each crate the branch changed and each crate that uses one. The last
+   line is the result, the reasons are right above it, and `target/port-check.log` has the rest.
+2. A crate with `#[ignore]` tests that the branch changed: commit, then `node scripts/port-box.mjs ignored <crate>`. The
+   container plays the last commit, never your open files.
+3. The coverage audit, below.
 
----
+## Quick (`/test quick`)
 
-## Mode: Quick (`/test quick`)
+1. `node scripts/port-format.mjs`
+2. `git diff --name-only main...HEAD` and `git status --porcelain` give the changed crates.
+3. `cargo test -p <crate> -p <crate>`
+4. `cargo clippy --all-targets -p <crate> -p <crate>`. For a crate that a page uses, once more with
+   `--target wasm32-unknown-unknown`.
 
-Fast inner loop during active work. No build, no E2E.
+This says nothing about the crates that use yours.
 
-1. Run `npm run typecheck`. Stop on failure.
-2. In parallel (separate Bash calls): `npx vitest run tests/unit` and
-   `npx playwright test --project=ui`.
+## Screens and end to end
 
----
+`npm run test:screens` plays all of `tests/app/screens/` again, whatever was played before, and fails when a chosen case was
+not played. It takes longer than 10 minutes, so start it in the background. `npm run test:end-to-end` plays
+`tests/app/end-to-end/` in the container, so commit first. After `-- --original` either plays the kept files on 0.74.0.
+Where a new test goes and how it is written: `docs/contributing/rust-app.md`.
 
-## Mode: Unit only (`/test unit`)
+## Specs (`/test specs <files>`)
 
-1. `npm run typecheck`. Stop on failure.
-2. `npm run test:unit`.
+`node scripts/port-spec.mjs <files> --workers 2` plays files of `tests/app/screens/` against the Rust page.
+Play a file whose case fails once more with `--original`, to see whether that case passes there. A group is a name in
+`tests/app/checks.json`, and `--changed` picks the files that look at what the branch changed. Files that start agents or a shell go to
+the container: `node scripts/port-box.mjs specs <files>`.
 
-## Mode: UI only (`/test ui`)
+## Electron (`/test electron`)
 
-1. `npm run typecheck`. Stop on failure.
-2. `npx playwright test --project=ui`.
+`src/` never changes, so these find nothing on a port card. Run them when a test, a script or a setting of the
+original changed, or to see how the original answers.
 
-## Mode: E2E only (`/test e2e`)
+1. `npm run typecheck`. Stop when it fails.
+2. `npm run build`, `npx vitest run tests/unit` and `npx playwright test --project=ui`, side by side.
+3. `npx playwright test --project=electron` after the build. It opens windows on the user's screen, so ask first.
 
-1. `npm run typecheck`. Stop on failure.
-2. `npm run build`.
-3. `npx playwright test --project=electron`.
+The web demo has its own: `npm run build:demo`, then `npm run test:demo`.
 
----
+## Audit and write
 
-## Mode: Coverage audit (`/test audit`)
+1. `git diff main...HEAD`, `git diff` and `git status --porcelain`, each in a call of its own.
+2. One `test-builder` agent, with that and one of these:
+   - Audit: "Audit-only mode. Read each changed file, say which behavior no test would notice, and return the Coverage
+     Gaps report. Do NOT write any tests."
+   - Write: "Write mode. Find the gaps, then write the missing tests. Take the expected values from the original, see
+     each test fail once, and report the tier of each, the files, and what you ran."
+3. Give its report on as it is. After an audit with gaps, end on `Run /test write to implement these.` Without gaps:
+   `No coverage gaps - all changes are tested or trivial.`
 
-Audit coverage without running tests. Do not classify or recommend tests yourself - that is
-`test-builder`'s job.
+## Report
 
-1. Gather context locally (each in its own Bash call): `git diff --staged`, `git diff`,
-   `git status`.
-2. Launch a single `test-builder` agent in audit-only mode (see "Coverage delegation").
-3. Relay the report verbatim.
-
-## Mode: Write tests (`/test write`)
-
-Audit AND implement the missing tests via the `test-builder` agent. This skill never writes
-tests inline.
-
-1. Gather context locally (each in its own Bash call): `git diff --staged`, `git diff`,
-   `git status`.
-2. Launch a single `test-builder` agent in write mode (see "Coverage delegation"), passing the
-   diff and any extra arguments the user gave `/test write`.
-3. Relay the agent's summary. Flag any gaps it could not fill.
-
----
-
-## Coverage delegation
-
-All coverage analysis and test writing go to one `test-builder` agent (`subagent_type:
-"test-builder"`). The skill gathers `git diff` context and hands it off; it does not duplicate
-the agent's tier decision tree.
-
-- **Audit-only** (full-gate Step 4, `/test audit`): prompt includes the changed files / diff and
-  the current test results, plus the explicit instruction: **"Audit-only mode. Read each changed
-  file, apply your tier decision tree, and return the standard Coverage Gaps report. Do NOT write
-  any tests."** If the agent reports gaps, end with: `Run /test write to implement these.` If
-  none: `No coverage gaps - all changes are tested or trivial.`
-- **Write** (`/test write`): prompt includes the diff and: **"Write mode. Audit coverage, then
-  implement the missing tests following your tier rules, anti-flake patterns, and the 10-second
-  E2E gate. Derive expected behavior from the task/PR intent, red-green verify each new test, and
-  validate with multi-run stability checks. Report tier chosen per file, files modified, helpers
-  reused vs added, and red-green + stability results."**
-
----
-
-## Reporting Format (run modes only)
-
-After test execution, present results in this format. **Never use emojis** - they render as
-broken boxes in the terminal. Use plain text only.
+No emojis, they break in a terminal.
 
 ```
-## Test Results
+## Test results
 
-| Tier | Status  | Passed | Failed | Duration |
-|------|---------|--------|--------|----------|
-| Unit | PASS    | 120    | 0      | 1.2s     |
-| UI   | PASS    | 80     | 0      | 13s      |
-| E2E  | PASS    | 40     | 0      | 3m10s    |
+| What | Status | Passed | Failed | Duration |
+|------|--------|--------|--------|----------|
+| Rust checks | PASS | 1204 | 0 | 12m |
+| Container, kangentic-pty-host | PASS | 14 | 0 | 6m |
 
 All green. No regressions.
 ```
 
-- Only include tiers that ran. Use `PASS`, `FAIL`, or `skipped` - never emojis. Skipped tiers
-  show `-` for numeric columns.
-- Passed counts come from the runner summary (`Test Files N passed` from vitest, `N passed (Xs)`
-  from playwright).
-- If all selected tiers pass, end with: `All green. No regressions.`
-
-On failures, add after the table:
-
-```
-### Failures
-
-1. tests/ui/app.spec.ts:42 - "can create a task in Backlog"
-   Error: expected 'visible' but got 'hidden'
-   Likely cause: TaskCard render change in src/renderer/components/TaskCard.tsx
-
-### Recommendations
-- Investigate <file> - <what the error indicates>
-```
-
----
-
-## Rules
-
-- **Model selection.** The `test-builder` agent runs on **Sonnet** (set in its frontmatter), not
-  the session's top-tier model - test authoring and gap auditing are within Sonnet's range. Run
-  `/test` at medium reasoning effort. Test execution is model-independent. For a no-expense-spared
-  pass on genuinely hard test design, override the spawn with `model: opus`.
-- **Test implementation is delegated to `test-builder`.** This skill runs tests and presents
-  results; it does not write tests inline. The only exception is a trivial, single-line addition
-  to an existing passing test. Any new file, new describe block, or >3-line change goes through
-  the agent.
-- **No chained commands.** No `&&`, `||`, `|`, `;`, or stderr redirection. Each command runs in
-  its own Bash tool call.
-- **No `cd && git`.** Never `cd <path> && git ...` (triggers an unbypassable security prompt).
-  Git commands run from the current working directory; use `git -C <path>` to target another.
-- **Parallel execution.** Launch independent tiers concurrently. Unit and UI never depend on the
-  build step; only E2E waits for the build.
-- **Build only when E2E runs.** `npm run build` is needed only for the E2E tier.
-- **Typecheck is a gate.** Always typecheck first; stop immediately on failure.
-- **Use dedicated tools.** Use `Read`, `Glob`, `Grep` for file operations. Reserve `Bash` for
-  `npm`, `npx`, and `git` only.
-
-## Allowed Tools
-
-- `Read`, `Glob`, `Grep` - file exploration (changed-file detection, diff context).
-- `Bash` - `npm`, `npx`, and `git` only.
-- `Task` - delegating to the `test-builder` agent (audit / write / full-gate coverage pass).
+Only what ran is in it, with `PASS`, `FAIL` or `skipped`. For each failure add the test, its message, the likely cause and
+where to look. Name every `#[ignore]` test that did not run, and everything that only Windows can show.

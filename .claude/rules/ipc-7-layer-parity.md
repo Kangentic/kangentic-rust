@@ -24,15 +24,14 @@ When you add or change an IPC endpoint, wire it through every layer:
 6. **Store** consumer in `src/renderer/stores/*-store.ts` (the Zustand IPC bridge).
 7. **Mock** in `tests/ui/mock-electron-api.js` so UI tests exercise the new surface.
 
-The `add-ipc-endpoint` skill scaffolds all seven layers; the `ipc-bridge` skill is the full
-checklist with the invoke vs send vs push-event patterns.
+The `ipc-bridge` skill is the full checklist with the invoke vs send vs push-event patterns.
 
 ## Enforcement (self-maintaining)
 
-- **Review:** the `ipc-auditor` agent cross-references all seven layers after changes to any IPC
-  layer file.
-- **Skills:** `add-ipc-endpoint` and `ipc-bridge` encode the layering.
-- No single mechanical test spans all seven layers; `ipc-auditor` is the enforcement.
+- **Review:** the `ipc-auditor` agent follows a message through the layers of the Rust app
+  (`.claude/skills/ipc-bridge/SKILL.md`). It does not read these seven.
+- **Skill:** `ipc-bridge` encodes the layering.
+- No single mechanical test spans all seven layers. Nobody changes them here, because `src/` is frozen.
 
 ## Scope
 

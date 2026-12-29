@@ -1,5 +1,7 @@
 # Audits
 
+These pages are history. They describe the Electron app and its tests on the day of each audit, and nobody brings them up to date.
+
 ## Point-in-time findings, kept for the reasoning they record
 
 * [Test suite audit](test-suite-audit.md) - What the test suite and CI cost on 2026-11-02 and what each tier has caught: 37,794 tests and 16.8 minutes to green, set by one web demo job and the UI tier, with little true duplication. CI structure took a PR to 10 to 12 minutes; removals barely move it. Baseline, research with sources, every workflow's verdict, and the options rejected. A 2026-11-17 follow-up took a quiet PR from about 10 minutes to about 6: the UI tier loads a static bundle on CI, its shards are cut by measured time, and main no longer retests merged trees.

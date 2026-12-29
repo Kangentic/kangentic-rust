@@ -1,23 +1,23 @@
 ---
 type: Reference
 title: Automation agent
-description: "The headless agent that answers a column's Agent evaluation Conditions, judges a workflow step done, names tasks and Command Terminals, and drafts commit messages and pull request descriptions: how resolveAutomationAgent picks it with no fallback, what is skipped while it is unset, its cached CLI detection, and the two-at-once check limit."
+description: "The headless agent that answers a column's Agent evaluation Conditions, judges a workflow step done, names tasks and Command Terminals, and drafts commit messages and pull request descriptions: how it is picked with no fallback, what is skipped while it is unset, its cached CLI detection, and the two-at-once check limit."
 tags: [automations, automation-agent, conditions, naming]
 sources:
-  - resource: src/main/automations/automation-agent.ts
-  - resource: src/shared/retrieval/answer-agent.ts
-    title: automationAgentChoice, automationAgentReady, namingAgentReady
-  - resource: src/main/automations/condition-check/condition-check.ts
-  - resource: src/main/workflows/workflow-step.ts
+  - resource: crates/main/automations/src/automation_agent.rs
+  - resource: crates/shared/content/src/retrieval/answer_agent.rs
+    title: automation_agent_choice, automation_agent_ready, naming_agent_ready
+  - resource: crates/main/automations/src/condition_check.rs
+  - resource: crates/main/workflows/src/step.rs
 ---
 # Automation agent
 
-One setting, `AppConfig.automation` (Settings > Workflows), picks the agent for three kinds of
-headless job (`AutomationAgentJob` in `src/main/automations/automation-agent.ts`):
+One setting, `automation` in the app config (Settings > Workflows), picks the agent for three kinds of
+headless job (`AutomationAgentJob` in `crates/main/automations/src/automation_agent.rs`):
 
 - `check`: answering a column automation's Agent evaluation Condition (see
   [Condition and Frequency](triggers.md#condition-and-frequency)), and judging whether a workflow
-  task's step is done (`src/main/workflows/workflow-step.ts`).
+  task's step is done (`crates/main/workflows/src/step.rs`).
 - `naming`: suggesting a task title and naming a Command Terminal from its first prompt (see
   [Auto-name](../../integrations/agents/auto-name.md)).
 - `drafting`: a commit message or a pull request description (see
@@ -30,8 +30,8 @@ Knowledge Graph's agent and the project's default agent. The keys are listed in
 
 ## No fallback
 
-`resolveAutomationAgent` resolves the setting through `automationAgentChoice`
-(`src/shared/retrieval/answer-agent.ts`) and never falls back to another agent, so nothing spends on an
+`AutomationAgent::resolve` resolves the setting through `automation_agent_choice`
+(`crates/shared/content/src/retrieval/answer_agent.rs`) and never falls back to another agent, so nothing spends on an
 agent nobody chose. While the setting is unset or its agent cannot run the job:
 
 - A row with an Agent evaluation is skipped with "Set up an Automation agent in Settings > Workflows
@@ -40,9 +40,9 @@ agent nobody chose. While the setting is unset or its agent cannot run the job:
   default title.
 - Nothing is drafted: the Commit dialog opens on the task's title with no sparkle.
 
-`automationAgentReady` and `namingAgentReady` are the checks the Edit automation dialog, the engine
-and the naming controls read, so the UI and main agree on when a job can run. Each way a job cannot
-run has its own sentence per job (`REASONS` in `automation-agent.ts`): no agent chosen, no model
+`automation_agent_ready` and `naming_agent_ready` are the checks the Edit automation dialog, the engine
+and the naming controls read, so the page and the core agree on when a job can run. Each way a job cannot
+run has its own sentence per job (the reason functions of `AutomationAgentJob` in `automation_agent.rs`): no agent chosen, no model
 chosen where the CLI takes one, an agent whose adapter cannot do the job, a CLI that is not found,
 and a setup that failed.
 
@@ -61,18 +61,18 @@ retries it on its recovery's schedule (see
 ## The workflow step's asks
 
 Before any ask, a reply whose last line is `Needs owner: <question>` waits on the owner. It is
-matched in code (`src/main/workflows/workflow-needs-owner.ts`), so no check runs and none can overrule it.
+matched in code (`crates/main/workflows/src/needs_owner.rs`), so no check runs and none can overrule it.
 
-The first ask is `workflowStepCondition`: is the step done, with the agent not waiting on the user.
+The first ask is `workflow_step_condition`: is the step done, with the agent not waiting on the user.
 It is the wording measured on 2026-10-04, and only its yes moves the task. A yes still moves
 nothing when the column's own Text match exit rows refuse the reply, or when the only forward row
 that matches it has an Agent evaluation that answered no, or one not yet asked that the next turn
-end will ask (`stepExitVerdict`, see [Workflow engine](../workflows/workflow-engine.md)).
+end will ask (`step_exit_verdict`, see [Workflow engine](../workflows/workflow-engine.md)).
 
 When it says no, or the rows refuse the reply, the agent's open work decides first. A background
 shell it holds, or a subagent running past its turn end, by the hook events
-(`SessionManager.getOpenWork`), is still working, with no second call. Anything else is a stall,
-and recovery nudges it. A second call asks two blocker Conditions (`workflowBlockerConditions`),
+(`SessionManager`'s open work), is still working, with no second call. Anything else is a stall,
+and recovery nudges it. A second call asks two blocker Conditions (`workflow_blocker_conditions`),
 so the nudge can aim at what the reply says the agent is stuck on:
 
 1. `resource`: a command, a test run, a build or the gate was stopped or failed because the
@@ -93,20 +93,20 @@ three hours later, not done. Waiting on the owner is now the agent's own call, m
 
 ## How a check runs
 
-A check runs through the same headless, read-only answer path as Ask (`answerFromContext`, in the
-shared answer home), and naming runs the adapter's `summarize`. At most `MAX_CONCURRENT_CHECKS` (2)
-checks run at once (`condition-check.ts`). The CLI's detection and effort levels are cached for five
+A check runs through the same headless, read-only answer path as Ask (the adapter's
+`answer_from_context`), and naming runs the adapter's `summarize`. At most `MAX_CONCURRENT_CHECKS` (2)
+checks run at once (`condition_check.rs`). The CLI's detection and effort levels are cached for five
 minutes, keyed by agent name plus its CLI path override, so a changed override is found at once; a
 discovery that threw is retried after 30 seconds. Checks run at turn ends, which a busy board
 produces many of, so probing on every call would cost a CLI launch each time.
 
 A run goes on the agent's top account with room, as a session's spawn picks it but on the readings
-already held (`resolveBackgroundRunAccount` through `AutomationAgentDeps.resolveAccount`, task
-#1278), and reaches the adapter as `accountEnv`.
+already held (`resolve_background_run_account`, task
+#1278), and reaches the adapter as `account_env`.
 Before that every run started on the agent's own login, so a refused or full account #1 failed every
 name, check and draft while sessions ran fine on another account. A key-file agent and a CLI in a
 WSL distro keep their own login. A run that fails asks the account service for one check turn on its
-account (`noteBackgroundRunFailed`), which marks a refused account so the next run moves on; see
+account (`note_run_failed`), which marks a refused account so the next run moves on; see
 [Agent accounts](../../integrations/accounts.md), "A plan that ran out".
 
 ## Model and effort

@@ -41,7 +41,7 @@
  *
  * Findings file shape:
  *   {
- *     "checks": { "typecheck": "pass|fail", "hmrVitest": "pass|fail", "scopedTests": "pass|fail|none" },
+ *     "checks": { "typecheck": "pass|fail", "hmrVitest": "pass|fail|none", "scopedTests": "pass|fail|none" },
  *     "findings": [{
  *       "id": 1, "severity": "critical|high|medium|low", "category": "Correctness",
  *       "location": "src/a.ts:42", "file": "src/a.ts", "symbol": "parseFoo" (optional),
@@ -75,7 +75,7 @@ const CHECKS = [
   {
     key: 'hmrVitest',
     label: 'HMR vitest',
-    allowed: ['pass', 'fail'],
+    allowed: ['pass', 'fail', 'none'],
     step: 'run `npx vitest run tests/unit/hmr-resync.test.ts` and fix the failing assertion',
   },
   {

@@ -157,14 +157,6 @@ describe('translated READMEs', () => {
     expect(problems).toEqual([]);
     expect(checked, 'the scan found no relative links, so it proves nothing').toBeGreaterThan(readmeFiles.length * 5);
   });
-
-  it('is refreshed by /release', () => {
-    const releaseSkill = readRepoFile('.claude/skills/release/SKILL.md');
-    expect(
-      releaseSkill.includes('scripts/i18n/translate-readme.mjs --stale'),
-      '.claude/skills/release/SKILL.md must run the stale refresh (docs/contributing/translations.md)',
-    ).toBe(true);
-  });
 });
 
 const SOURCE_FIXTURE = [

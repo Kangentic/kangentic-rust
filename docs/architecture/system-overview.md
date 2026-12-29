@@ -1,152 +1,162 @@
 ---
 type: Reference
 title: System overview
-description: Process model with the pty-host, retrieval, embedding and dictation workers, a task move's data flow, and short summaries of the database tables, agent resolution order, transition engine and task template variables, PTY manager constants, board adapters and the mobile bridge.
+description: The processes of the app (window, core, terminal host and workers), what a start does first, a task move's data flow, and short summaries of the database, agent resolution order, transition engine and task template variables, terminal constants, board adapters and the mobile bridge.
 tags: [architecture, processes, overview]
 sources:
-  - resource: src/main/pty/host/pty-host-entry.ts
-  - resource: src/main/retrieval/worker/retrieval-worker.ts
-  - resource: src/main/retrieval/worker/closed-projects.ts
-  - resource: src/main/retrieval/embedder/embed-worker.ts
-  - resource: src/main/diagnostics/renderer-recovery.ts
-  - resource: src/main/transition-engine/agent-resolver.ts
-  - resource: src/main/transition-engine/column-strategy.ts
-  - resource: src/main/transition-engine/transition-engine.ts
-  - resource: src/main/automations/automation-registry.ts
-  - resource: src/shared/automations/automation-manifest.ts
-    title: AUTOMATION_MANIFEST
-  - resource: src/shared/templates/task-template-vars.ts
+  - resource: crates/app/src/command.rs
+    title: Command, every process the program can be
+  - resource: crates/app/src/start_list.rs
+  - resource: crates/app/src/core/services.rs
+  - resource: crates/app/src/window_crashes.rs
+  - resource: crates/shared/core-link/src/lib.rs
+  - resource: crates/main/pty/host/src/entry.rs
+  - resource: crates/main/pty/host/src/host_transport.rs
+  - resource: crates/main/retrieval/worker/src/worker/process.rs
+  - resource: crates/main/retrieval/embedder/src/embedder/worker.rs
+  - resource: crates/main/diagnostics/src/renderer_recovery.rs
+  - resource: crates/main/transition-engine/engine/src/agent_resolver.rs
+  - resource: crates/main/transition-engine/engine/src/column_strategy.rs
+  - resource: crates/main/transition-engine/engine/src/transition_engine.rs
+  - resource: crates/main/automations/src/registry.rs
+  - resource: crates/shared/content/src/automations/manifest.rs
+    title: The automation manifest
+  - resource: crates/shared/domain/src/templates/vars.rs
     title: Task template variable catalog
-  - resource: src/main/pty/session-manager.ts
-  - resource: src/main/pty/session-queue.ts
-  - resource: src/main/pty/spawn/shell-resolver.ts
-  - resource: src/main/pty/readers/file-watcher.ts
-  - resource: src/main/agent/adapters/claude/command-builder.ts
-  - resource: src/main/boards/board-registry.ts
-  - resource: src/main/boards/shared/types.ts
-    title: BoardAdapter interface
-  - resource: src/preload/preload.ts
+  - resource: crates/main/pty/sessions/src/manager.rs
+  - resource: crates/main/pty/sessions/src/queue.rs
+  - resource: crates/main/pty/lifecycle/src/spawn/shell_resolver.rs
+  - resource: crates/main/pty/lifecycle/src/readers/file_watcher.rs
+  - resource: crates/main/boards/registry/src/board_registry.rs
 ---
 # System overview
 
 ## Process Model
 
-Electron app with two processes:
+The app is one program, `crates/app`. It starts itself again with another word for each process it needs
+(`Command` in `crates/app/src/command.rs`). Three of them always run while the app is open:
 
-- **Main process** -- Node.js runtime. Owns the database migrations and project-data writes, the session registry and activity engine, git operations, file I/O, and IPC handlers. Entry point: `src/main/index.ts`.
-- **Renderer process** -- Chromium window running React. Communicates exclusively through `window.electronAPI` (context bridge). Entry point: `src/renderer/index.tsx`.
-- **Preload script** -- Bridges main↔renderer via `contextBridge.exposeInMainWorld()`. Exposes typed `electronAPI` object. Entry point: `src/preload/preload.ts`.
+- **The window** (no word) holds the system's web view: WebView2 on Windows, WebKitGTK on Linux and WKWebView on
+  macOS. The page in it has all screens. They are Rust too, drawn with Dioxus and compiled to WebAssembly
+  (`crates/renderer/`). The page opens no file, starts no program and knows no database. It asks the core through the
+  window (`crates/app/src/bridge.rs`).
+- **The core** (`core`) has the databases, the settings, git, the session registry, the activity engine, the
+  automations and the tool server that agents ask. Its code is `crates/app/src/core/` and the crates below
+  `crates/main/`. **It goes on when the window closes,** and so do the agents. A window that opens later connects to it
+  again. How it ends is in [Shutdown](sessions/shutdown.md).
+- **The terminal host** (`terminals`) has every terminal and the work on its output: reading it, the parsed screen and
+  the scrollback behind it, backpressure, the raw transcript in the project's database, and the look for an agent's first output. It also starts the
+  core's other programs (git, scripts, the agents' headless runs), because on Windows a start holds the thread it is
+  made on. It finds and stops what a task left running. The core starts it, starts it again after a crash, and the lost agent
+  sessions resume. After five crashes within a few minutes the core gives up, and terminals stay unavailable until it starts
+  again. 0.74.0 took the terminals into its main process then. See [Crash recovery](sessions/crash-recovery.md#pty-host).
 
-Context isolation is enabled -- the renderer has no direct access to Node.js APIs.
+The rest run when they are needed. Each ends when the core does:
 
-Work that would block main runs in Electron `utilityProcess` workers, each its own esbuild entry
-with a crash policy and stderr capture:
+- **The search worker** (`search-worker`, `crates/main/retrieval/worker`) starts with the first question that needs it. It alone reads and writes
+  the Knowledge Graph's index, the archive of conversations and the usage ledger, and it reads the agents'
+  transcripts for the Conversation window, the phone and the tools. It opens the project's database on its own
+  connection and writes the WAL back on a thread with another one, so a long write holds no question up. A
+  project that is closed for deletion stops its running jobs there first (`crates/main/retrieval/worker/src/worker.rs`).
+- **The embedding worker** (`embed-worker`, `crates/main/retrieval/embedder`) holds the model of the search by meaning.
+- **The dictation worker** (`dictation-worker`, `crates/main/transcription`) runs the speech library. A fault in that
+  library then ends the worker and nothing else.
+- **The waiting window** (`waiting-window`, Windows only) is the next window, hidden, with its page loaded and not
+  begun. The core starts it 3 seconds after the last window closed, because most of a start is the browser. It has no connection to
+  the core, and it ends with the core.
 
-- **`kangentic-pty-host`** (`src/main/pty/host/pty-host-entry.ts`) runs every PTY and the work on
-  its output: node-pty, the headless xterm and scrollback ring, backpressure, the raw transcript
-  (written by a worker thread of the host, on its own database connection), and the adapters'
-  output detectors. Main keeps
-  `SessionManager` as the facade, mirrors what it reads synchronously, and reads the rest by
-  request; output reaches main only for the sessions a renderer shows or a phone streams. The host
-  also runs main's one-shot child processes (`off-main-exec.ts`), the probes' raw PTYs
-  (`off-main-pty.ts`), the agent CLIs' headless runs (`off-main-cli.ts`: Ask, task summaries,
-  auto-name, the warm answer session), every other child main starts with a stream or a stop
-  (`off-main-spawn.ts`: git, a project's scripts, a run-script automation, a shortcut command,
-  one-shot `ssh`) and the background-shell watcher's process table, because
-  on Windows each spawn's CreateProcess is synchronous on the calling thread. Main starts no
-  process on its own thread while the host is up (`.claude/rules/main-starts-no-process.md`). It also scans for
-  and stops what a task left running (`reapTaggedProcesses`, `src/main/pty/process-tag/`, loading
-  koffi on Windows and macOS), stops one reported process when the user asks, stops a removal's worktree holder by pid and creation time (`SessionManager.stopProcessByCreationTime`, 5 s), and answers which reported processes have ended (`checkReportedProcesses`, by pid and start key, never a scan). It also answers, bounded, once the agent a task's killed or exited shell left running has exited (`awaitAgentExit`, `src/main/pty/host/exited-root-wait.ts`), which a reap, a suspend and `awaitExit` wait on. On macOS it holds its own App Nap opt-out while an agent works, here or on an SSH host, on the `setActivity` commands main posts, and answers main's one self-check after the launch settles (`appNapSelfCheck`, see [macOS](../platforms/macos.md#app-nap-while-an-agent-works)). Forked once at startup, restarted on
-  a crash (the lost agent sessions resume), and replaced by the same core running in main after
-  five crashes. Measured under a 15 s terminal flood: main 40.6% busy before, 0.6 to 0.7% after.
-  See `.claude/rules/pty-host-out-of-process.md`.
-- **`kangentic-retrieval`** (`src/main/retrieval/worker/retrieval-worker.ts`) runs every read and
-  write of the Knowledge Graph index (the `memory_*`, vec0 and FTS tables, the turn-usage ledger, the usage aggregates behind the dashboard and `kangentic_get_usage_stats` (`usage.read`),
-  spawn links, task summaries), the map pass, searches, Ask preparation, storage upkeep, the
-  parse and stitch of agent transcripts for the Conversation window, the phone and MCP, the
-  Conversation window's history pages, search-hit lookups and timelines (`transcript.page`,
-  `transcript.locate`, `transcript.timeline`, one at a time through a queue with depth and wait
-  caps and a whole-call deadline, so no read can run into main's call timer), the
-  structured transcript archive (`archive.session` on a settled turn, a suspend or an exit, and the
-  project-open `archive.sweep`, written whether or not `knowledgeGraph.indexingEnabled` is on), the
-  recap tail a resume of a deleted conversation reads (`transcript.recapTail`), the
-  per-tool call counts and result-token estimates read from a transcript, and the event-log replay
-  behind the one-time tool duration repair. It opens
-  the project database on its own connection, after main has migrated it, and runs the WAL's
-  PASSIVE checkpoints on a checkpoint thread with a connection of its own, so a long one never
-  holds the requests behind it. Main sends requests through `retrievalClient` and relays the JSON replies.
-  A project closed for deletion (`project.close`) stops every running job of that project before
-  its next statement on the shut connection. A request of that project that still fails on the
-  shut connection replies with the plain closed error (`worker/closed-projects.ts`), which main
-  does not report. Any other failure of that request reaches main as it was. On macOS it holds its
-  own App Nap opt-out while main holds one (`appNapHeld`), and answers main's one self-check after
-  the launch settles (`appNap.selfCheck`, see
-  [macOS](../platforms/macos.md#app-nap-while-an-agent-works)).
-  See `.claude/rules/retrieval-out-of-process.md`.
-- **`kangentic-embeddings`** (`src/main/retrieval/embedder/embed-worker.ts`) runs ONNX inference,
-  driven only by `embed-engine.ts` on main (`.claude/rules/central-embedding-engine.md`).
-- **`kangentic-dictation`** and **`kangentic-line-count`** run the dictation engine and the diff
-  line counts.
-- **`kangentic-worktree-copy`** copies a folder or glob into a new worktree, one process per copy
-  ([Worktree creation](worktrees/worktree-creation.md#copy-files-and-linked-folders)).
+Counting the lines of a diff and copying files into a new worktree were processes of their own in 0.74.0. They run on
+threads of the core.
 
-Main still writes project data (tasks, sessions, the app tables) inside `writeTransaction`, an
-immediate transaction that waits for a worker's write instead of failing with `SQLITE_BUSY`. The
-pty host's transcript worker writes one row per raw transcript flush on its own connection.
+The core runs most of its work on one thread, as the original's main process did (`crates/app/src/core/thread.rs`). What
+blocks goes to other threads. Project data is written in `write_transaction`
+(`crates/main/db/database/src/transaction.rs`), which takes SQLite's write lock at its start and so waits for a worker's write. A plain
+transaction fails with `SQLITE_BUSY` there.
+
+On macOS the core, the terminal host and the search worker keep App Nap off while an agent works. See
+[macOS](../platforms/macos.md#app-nap-while-an-agent-works).
+
+### How the processes talk
+
+The core and the terminal host each listen on an endpoint of the data folder: a named pipe on Windows, a Unix socket
+elsewhere, open to this user alone (`crates/shared/core-link`). A window connects to both. **A keystroke and its echo go straight
+between the window and the terminal host,** so a busy core never delays typing.
+
+- A **request** is answered once. Requests start in the order they were sent.
+- A **state** that a page follows arrives whole, and then change by change.
+- A **terminal** has a connection of its own. Its output is numbered by byte, so a window that comes back goes on after the last
+  byte it had.
+
+Nothing is sent twice after a lost connection, typed input included. A request without an answer fails, and its caller
+decides.
+
+### What a start does first
+
+The goal is a board that can be used less than a second after the program opens. `crates/app/src/start_list.rs` lists what
+may run before that. The page's first question holds twelve messages, and the core answers them in one piece of
+work. Everything else is a service in `crates/app/src/core/services.rs`: the terminals, SSH hosts, phones, search, the project's
+clean-up and fetches, workflows, the tool server, and updates. They start once the page says that its board can be used,
+or after 5 seconds. `.claude/rules/rust-start.md` has the rule.
+
+On Windows the window shows before its browser is there, in the color and at the place it had last. On macOS and Linux it shows
+once its page is ready, as in 0.74.0. A window's place is saved in whole pixels, rounded to the nearest, so a place that 0.74.0 saved can move
+by one pixel, once.
+
+A second start of the app shows the window that is open and ends (`crates/app/src/only_window.rs`). A start with
+`KANGENTIC_DATA_DIR` takes no part in that and always opens its own.
 
 ### Renderer crash recovery
 
-A recoverable renderer death (`render-process-gone` with reason `oom` or `crashed`, never
-`clean-exit` or `killed`) reloads the main window automatically instead of leaving it dead and
-blank. PTY sessions live in the pty host and are untouched by a renderer-only crash, so a reload
-costs the user a repaint, not their work. Reloads are bounded (`RENDERER_RELOAD_MAX` per
-`RENDERER_RELOAD_WINDOW_MS`, `src/main/diagnostics/renderer-recovery.ts`): a machine still starved
-of memory would kill a freshly reloaded renderer too, so past the bound a native dialog explains
-what happened instead of retrying forever. See `src/main/diagnostics/host-memory.ts` (Sentry
-DESKTOP-16) for the host memory pressure sampler this pairs with.
+When the page's process dies because it crashed or ran out of memory, the window loads the page again. No agent is touched, because
+the terminals are in another process. This happens at most 3 times in 10 minutes (`RENDERER_RELOAD_MAX` and
+`RENDERER_RELOAD_WINDOW_MS` in `crates/main/diagnostics/src/renderer_recovery.rs`). After that a dialog says what
+happened, with the memory that was free, because a computer that short of memory would end the next page too. When the
+whole browser engine behind the window ends, the window's program ends with it. The core and the agents go on, and the next start opens a window on them.
 
 ## Data Flow
 
 ```
-User drags task between columns
-  → BoardStore.moveTask() -- optimistic UI update
-  → IPC task:move
-  → Main: update DB positions
-  → Main: TransitionEngine runs the SOURCE column's On exit automations
-  → Main: check priority rules (To Do? Done? Active session? No session?)
-  → Main: TransitionEngine runs the TARGET column's On enter automations
-  → Main: the agent starts before the first automation that needs it
-  → SessionManager spawns PTY (or queues it)
-  → PTY streams output → 16ms batched flush → the renderer's own port to the pty host → xterm render
-  → Bridge scripts write status/activity/events files → fs.watch → IPC → Zustand stores
+User drags a task to another column
+  -> the board store of the page moves the card at once
+  -> message task:move to the core
+  -> core: writes the new position
+  -> core: runs the SOURCE column's On exit automations
+  -> core: checks the priority rules (To Do? Done? Active session? No session?)
+  -> core: runs the TARGET column's On enter automations
+  -> core: the agent starts before the first automation that needs it
+  -> SessionManager asks the terminal host for a terminal (or queues the start)
+  -> terminal host: output -> a batch each 16 ms -> the window's own connection -> the terminal in the page
+  -> the agent's hooks write status and event files -> file watch -> core -> message -> the stores of the page
 ```
 
 ## IPC Channels
 
-All channels defined in `src/shared/ipc-channels.ts`. The preload bridge in `src/preload/preload.ts` mirrors them as `window.electronAPI.*`.
+Every message has its name in `crates/shared/types/src/ipc.rs`. The names are those of 0.74.0. A message is a Rust type whose
+parameters and answer both sides share (`crates/artifact-viewer/src/bridge/messages/table.rs`), and it crosses the link as
+JSON. Each one is described in [IPC](ipc/index.md).
 
 ## Database
 
-Two SQLite databases through better-sqlite3, in WAL mode with foreign keys on. The global
+Two SQLite databases through `rusqlite`, which has SQLite built in, in WAL mode with foreign keys on. The global
 database (`<configDir>/index.db`, `KANGENTIC_DATA_DIR` overrides the folder) holds the project list,
 project groups and global config. Each project's database (`<configDir>/projects/<projectId>.db`,
 created on project open and kept outside the project folder) holds its columns, tasks, column
 automations and their runs, workflows and task links, sessions, transcripts, handoff records, the
-usage ledger, and the Knowledge Graph's index and transcript archive, which only the retrieval
-worker reads and writes. Repositories are one class per table with synchronous queries.
+usage ledger, and the Knowledge Graph's index and transcript archive, which only the search
+worker reads and writes. A repository is one struct per table.
 
 Where each database lives and how a connection opens is in
 [Storage model](../database/storage-model.md). Every table's columns are in
 [Board tables](../database/board-tables.md), [Session tables](../database/session-tables.md) and
 [Knowledge Graph tables](../database/knowledge-graph-tables.md), each repository's methods in
-[Repositories](../database/repositories.md), and every schema change in
-[Migrations](../database/migrations.md).
+[Repositories](../database/repositories.md), and what is done to a file
+when it opens in [Migrations](../database/migrations.md).
 
 ## Agent Resolution
 
-`src/main/transition-engine/agent-resolver.ts`
+`crates/main/transition-engine/engine/src/agent_resolver.rs`
 
-`resolveTargetAgent()` determines which agent CLI to use when spawning a session. Resolution priority:
+`resolve_target_agent()` determines which agent CLI to use when spawning a session. Resolution priority:
 
 1. **Task `agent_override`** - per-task override set at creation time (highest priority)
 2. **Column `agent_override`** - the target swimlane's per-column agent override, *after* the task's Board Profile has been folded over it (see below)
@@ -163,35 +173,29 @@ Planning in Opus xhigh and Merge in Sonnet high while another runs the same boar
 profile's delta for the destination column is folded over the column's own settings before any tier
 above or below it applies.
 
-`src/main/transition-engine/column-strategy.ts` is the **single** place that fold happens
-(`resolveColumnStrategy` / `applyProfileToLane`), with `loadTaskProfile`
-(`src/main/ipc/helpers/task-profile.ts`) as the one accessor that reads the profile for a task.
-Everything is pure and total - it runs inside `runSpawnPreamble` on both spawn chokepoints, and a
-profile deleted by a teammate must degrade to the column's own settings rather than wedge an
-in-flight task.
+`crates/main/transition-engine/engine/src/column_strategy.rs` is the **single** place that fold happens
+(`resolve_column_strategy` and `apply_profile_to_lane`). `load_task_profile`
+(`crates/main/ipc/helpers/src/task_profile.rs`) is the one function that reads the profile of a task. Neither can
+fail: a profile that a teammate deleted gives the column's own settings, and a task that is on its way is not held up.
 
-Centralising it is not tidiness. The `auto_command` split-brain it replaced shipped for real: the
-cold-spawn path honored the per-task tier while the warm live-injection path in `task-move.ts` read
-only the destination column, so the same task behaved differently depending on whether the
-destination already had a live session. `tests/unit/column-strategy-parity.test.ts` now fails the
-build on a spawn-path file that reads a lane's strategy fields without folding the profile first.
+One place matters. Before it, the start of an agent read the task's own `auto_command` and a move with a running agent read
+only the column's, so the same task did different things depending on whether the destination already had a live session.
 
-Because a profile and the task's Advanced pins are mutually exclusive (enforced in
-`TaskRepository`), a profile task has no pins - so `lockAdvancedOverridesOnFirstSpawn` never fires
-for it and the ladder survives the task's whole life. See
+A profile and the task's Advanced pins exclude each other, which the task repository sees to. A task with a profile has no pins, so
+`lock_advanced_overrides_on_first_spawn` does nothing for it and the profile holds for the task's whole life. See
 [Board Profiles](../settings/board-config.md#board-profiles).
 
 ## Transition Engine
 
-`src/main/transition-engine/transition-engine.ts`
+`crates/main/transition-engine/engine/src/transition_engine.rs`
 
-When a task moves between swimlanes, the IPC handler checks priorities in order:
+When a task moves to another column, the core checks priorities in order:
 
 1. **Target is To Do** → Forget the PR link of a task that did its own work as the move commits, then kill the session, reap what the task left running, and remove the worktree (and the branch when `git.autoCleanup` is on)
 2. **Target is Done** → Suspend session (resumable), archive task
 3. **Target has auto_spawn=false** → Suspend session
 4. **Task has active session** → A model or effort change to a concrete value, or a move across the plan boundary as the session reports it, suspends and respawns so the new `--model` / `--effort` / `--permission-mode` land as CLI flags (never a typed `/model` or `/effort`). Otherwise live-inject the column's message, or keep the session alive (any other permission change never restarts). Either keep-alive return then runs the destination's On enter group, with the already-delivered message named to the runner so it is not sent twice. See [Transition Engine](automations/transition-engine.md) Priority 3 for the full sub-case order.
-5. **Task has no session** → Create worktree (if enabled), run the destination's On enter group with the fallback spawn handed in, so the agent starts right before the first automation that needs it. For resumed sessions, the column's message is preloaded as the resume prompt where the agent's resume takes one, and typed in once the agent is ready otherwise (`SpawnOutcome.unsentPrompt`). For fresh spawns, it is injected via `TerminalSubmitScheduler.scheduleKeystrokes`. Note that escalation to a restart-with-prompt is wired ONLY on the warm-session column move (`task-move.ts`); neither fresh-spawn call site passes an `escalate` handler, so an unconfirmed fresh-spawn message stops at `failed`. See [Command Injection](automations/command-injection.md) for the delivery ladder.
+5. **Task has no session** → Create worktree (if enabled), run the destination's On enter group with the fallback spawn handed in, so the agent starts right before the first automation that needs it. For resumed sessions, the column's message is preloaded as the resume prompt where the agent's resume takes one, and typed in once the agent is ready otherwise (`unsent_prompt` of the outcome). For fresh spawns, it is injected via `TerminalSubmitScheduler::schedule_keystrokes`. Only a move that keeps the agent may restart it with the message as its prompt. A message to a fresh agent that is never confirmed ends as `failed`. See [Command Injection](automations/command-injection.md) for the delivery ladder.
 
 The SOURCE column's On exit group runs ahead of all five, in Phase 1 inside the short lock, after
 the DB write and before the priority branches: Priority 1 kills the session, so an exit automation
@@ -207,235 +211,210 @@ restart, a plan-boundary restart, or a full destination column, carries the row'
 typing it into a session about to be suspended, and the run reads "Held: ...". See
 [Held messages](sessions/held-messages.md).
 
-The column's On agent turn end group is not part of a move: `automations/turn-end/turn-end-runner.ts`
-runs it when the agent working a task finishes a turn there (`SessionManager`'s `'turn-ended'`, or
-`'turn-ended-held'` for a running workflow task whose Stop only background shells keep open),
-outside the task lock, one pass per task, and a Move to column row in it moves the task through
-`handleTaskMove` like any other mover. See [Automation triggers](automations/triggers.md#on-agent-turn-end).
+The column's On agent turn end group is not part of a move: `crates/main/automations/src/turn_end/runner.rs`
+runs it when the agent working a task finishes a turn there (or, for a running workflow task, when only
+background shells keep the turn open),
+outside the task lock, one pass per task, and a Move to column row in it moves the task the way
+any other move does. See [Automation triggers](automations/triggers.md#on-agent-turn-end).
 
 ### Automation adapters
 
-Each type is an adapter under `src/main/automations/adapters/`, registered in
-`automation-registry.ts` and declared once in `AUTOMATION_MANIFEST`
-(`src/shared/automations/automation-manifest.ts`), which the renderer reads for the picker, the dialog's
-fields, and the row sentence. The engine dispatches through the registry, so a new type is one
-folder and one manifest entry. See `.claude/rules/automation-adapters.md` for the contract.
+Each type is an adapter under `crates/main/automations/src/adapters/`, registered in `registry.rs` beside it and declared
+once in the manifest (`crates/shared/content/src/automations/manifest.rs`): its label, description, icon, what it needs, its
+fields, timeout and retries. The page reads the manifest for the picker, the dialog's fields and the row's sentence. The
+engine goes through the registry, so a new type is one file and one manifest entry, and neither the engine nor the page
+asks for a type by name. Message delivery at a turn end is `turn_end/`, the Automation agent's one call per group is
+`condition_check.rs`, and `runner.rs` keeps rows apart, bounds them and writes `automation_runs`.
 
 | Type | Label | Needs | Timeout | What it does |
 |------|-------|-------|---------|-------------|
-| `send_message` | Send message to agent | the agent | the scheduler's own 120s | Deliver an interpolated message to the task's agent, through the three delivery rungs |
+| `send_message` | Send message to agent | the agent | the scheduler's own 120 s | Deliver an interpolated message to the task's agent, through the three delivery rungs |
 | `run_script` | Run script | none | 10 minutes by default, per automation | Run a script as a child process in the task's worktree, awaiting the exit and recording the code |
 | `webhook` | Call webhook | none | 30s | Send a request with an interpolated body, retried on a transport error, 408, 429 or 5xx with an idempotency key |
-| `notify` | Notify me | none | none | Raise one desktop notification through the same path `DesktopNotifier` uses, and push the row's Title and Body to every paired phone (`showAutomationNotification`) |
+| `notify` | Notify me | none | none | Raise one desktop notification through the path every notification takes, and seal the row's Title and Body for every paired phone. The app does not send that push yet, as 0.74.0 did |
 | `move_to_column` | Move to column | none | none (the move owns its deadlines) | Move the task to a named column, or the next one when none is named, and hand the agent there an optional message. Runs on `turn_end` only, and a row that runs ends its group |
 | `spawn_agent` | Start agent | none | none | Legacy. Kept so a row carrying a custom `promptTemplate` still runs; never offered for a new automation |
 
 The retired types are `kill_session`, `create_worktree` and `cleanup_worktree`
-(`RETIRED_ACTION_TYPES`). They are gone, rows and all: each was a no-op or a duplicate of the move
+(`RETIRED_ACTION_TYPES` in the manifest). They are gone, rows and all: each was a no-op or a duplicate of the move
 path. A hand-written `kangentic.json` naming one is warned and skipped rather than rejected.
-`create_pr` survives only in the `ActionType` union and has no adapter and no migration case, so it
-takes the same warn-and-skip path without being named in that list.
+`create_pr` never had an adapter, and takes the same way without being named in that list.
 
 `send_command` is NOT retired. It is read as an alias for `send_message`, and its `command` field as
-an alias for `message`, by the board-config reader (`apply-automations.ts`), the MCP and command
-paths, and the legacy-action migration alike, so a hand-written file that predates the rename still
-opens. Neither alias is written back. See
+an alias for `message`, by the reader of the board file and by the tools, so a
+hand-written file from before the rename still opens. Neither alias is written back. See
 [Configuration cascade](../settings/cascade.md#column-automations).
 
-Template variables available: `{{title}}`, `{{description}}`, `{{task_xml}}`, `{{workflow_xml}}` (a workflow task's `<workflow>` block, empty for any other task), `{{taskId}}`, `{{taskNumber}}`, `{{projectPath}}`, `{{projectName}}`, `{{worktreePath}}`, `{{branchName}}`, `{{baseBranch}}`, `{{prUrl}}`, `{{prNumber}}`, `{{prState}}`, `{{issueKey}}`, `{{issueUrl}}`, `{{labels}}`, `{{attachments}}`, `{{artifacts}}`, `{{port}}`, `{{design_guide}}` (the design guide in its `<design_guide>` block, for a column whose agent draws a canvas), plus `{{column}}`, `{{fromColumn}}`, `{{toColumn}}`, `{{trigger}}` and `{{agentReply}}` in a column automation, where there is a move to read them from. A workflow agent's first message (Settings > Workflows) has no task: it offers `{{projectName}}`, `{{projectPath}}` and `{{baseBranch}}`, plus its own `{{columns}}` (for its board and every other board its tasks are on or its agent was granted: what each column runs, its purpose, whether only a person moves a card out of it, how recent tasks went through it, and its Wait clause) and `{{brief_xml}}` (what the workflow was made from). One declaration (`src/shared/templates/task-template-vars.ts`) drives the `auto_command` field, the `spawn_agent` promptTemplate, and the Automation section's "Template variable" picker, which lists each variable with its description - see [Transition Engine](automations/transition-engine.md#template-variables).
+Template variables available: `{{title}}`, `{{description}}`, `{{task_xml}}`, `{{workflow_xml}}` (a workflow task's `<workflow>` block, empty for any other task), `{{taskId}}`, `{{taskNumber}}`, `{{projectPath}}`, `{{projectName}}`, `{{worktreePath}}`, `{{branchName}}`, `{{baseBranch}}`, `{{prUrl}}`, `{{prNumber}}`, `{{prState}}`, `{{issueKey}}`, `{{issueUrl}}`, `{{labels}}`, `{{attachments}}`, `{{artifacts}}`, `{{port}}`, `{{design_guide}}` (the design guide in its `<design_guide>` block, for a column whose agent draws a canvas), plus `{{column}}`, `{{fromColumn}}`, `{{toColumn}}`, `{{trigger}}` and `{{agentReply}}` in a column automation, where there is a move to read them from. A workflow agent's first message (Settings > Workflows) has no task: it offers `{{projectName}}`, `{{projectPath}}` and `{{baseBranch}}`, plus its own `{{columns}}` (for its board and every other board its tasks are on or its agent was granted: what each column runs, its purpose, whether only a person moves a card out of it, how recent tasks went through it, and its Wait clause) and `{{brief_xml}}` (what the workflow was made from). One declaration (`crates/shared/domain/src/templates/vars.rs`) drives the `auto_command` field, the `spawn_agent` promptTemplate, and the Automation section's "Template variable" picker, which lists each variable with its description - see [Transition Engine](automations/transition-engine.md#template-variables).
 
 ## PTY Session Manager
 
-`src/main/pty/session-manager.ts`
+`crates/main/pty/sessions/src/manager.rs`
+
+`SessionManager` runs in the core. It has the registry of sessions and the queue, and asks the terminal host for
+everything a terminal does.
 
 ### Spawn Flow
 
-1. Check concurrency limit → queue if full (returns placeholder with `status: 'queued'`); a shell pane runs no agent and a Design agent runs beside the cap, so neither is ever queued
-2. Drain every existing registry row for the task (kill each PTY, preserve its files, carry scrollback over from the most recently started one) so the registry holds one row per task; the full step list is in [Spawn flow](sessions/spawn-flow.md)
-3. Resolve shell and arguments (platform-specific)
-4. Spawn the PTY in the pty host (a `spawn` request; node-pty runs there, and the reply carries the pid). On Windows node-pty sets the pid after `spawn()` returns, so the host replies once it is set and holds the PTY's output until then; a process that never started replies as a failed spawn (`src/main/pty/host/root-pid-gate.ts`). A ConPTY whose output never connected is spawned once more first, when a second attempt still fits inside main's 15 s spawn budget. node-pty reports that case as an exit carrying -1, from its 5 s connect timeout or an error in its conout worker
+1. Check the limit on agents. When it is reached, the session waits with `status: 'queued'`. A shell pane runs no agent and a Design agent runs beside the cap, so neither is ever queued
+2. Clear every row the registry still has for the task (end each terminal, keep its files, carry over the scrollback of the one started last), so that it holds one row per task. The full list of steps is in [Spawn flow](sessions/spawn-flow.md)
+3. Find the shell and its arguments
+4. Ask the terminal host for the terminal. The answer has the pid, or says that the program did not start
 5. Start two file watchers (status, events)
-6. The host runs the output handler (16ms batched flush)
-7. After 100ms delay, write the CLI command to PTY stdin (a command past the typed-line budget, 900 bytes or 7,000 under cmd on Windows, goes in a launcher file the typed line runs; PowerShell and Git Bash on Windows type the whole command, except a `.cmd` shim head past 7,000 bytes, which they type as the target the shim starts; see [A command too long to type](../platforms/shells-and-paths.md#a-command-too-long-to-type)), prefixed with the shell's own clear via `buildSpawnClearPrelude` (every typed command launches an agent, a transient session's included: a Command Terminal or a workflow's agent)
+6. After 100 ms, type the agent's command into the shell, after the shell's own way to clear the screen (`build_spawn_clear_prelude`). A command past the budget of a typed line goes in a launcher file that the typed line runs. See [A command too long to type](../platforms/shells-and-paths.md#a-command-too-long-to-type)
 
 ### Output Streaming
 
-All of it runs in the pty host; main relays what a renderer or a phone needs.
+All of it runs in the terminal host.
 
-- **Buffer:** PTY `onData` accumulates into per-session buffer
-- **Flush:** 16ms interval (~60fps). The host sends a flush straight to each renderer that shows the session, on that renderer's own port, and to main as `tap` only for a session a phone streams (`subscribeDataTap`, reference counted). Keystrokes reach the host on the same port, so neither crosses main's event loop (see [Output streaming](sessions/output-streaming.md#input-and-echo-path)). Every other session sends only a coalesced `outputSeen` (no bytes), which the activity engine and the Monitor read.
-- **Scrollback:** 512KB ring buffer per session, used to restore terminal content when switching views. Alt-screen sessions and sessions whose ring spans a geometry change restore from the parsed grid instead - see [Output streaming](sessions/output-streaming.md#scrollback-replay). Main reads it by request.
+- **Batches:** what a terminal prints goes out every 16 ms, to each window that shows the session, on that window's own connection. Output that answers a key press goes at once. The core gets the bytes only for a session a phone streams. For every other session it hears that there was output, which the activity engine and the Monitor read. See [Output streaming](sessions/output-streaming.md#input-and-echo-path).
+- **Scrollback:** 512 KB per session, which restores a terminal that comes on the screen. A session on the alternate screen, or whose text spans a change of size, is restored from the parsed screen. See [Output streaming](sessions/output-streaming.md#scrollback-replay).
 
 ### File Watchers
 
-Two watchers per session, reading files written by bridge scripts:
+Two watchers for each session read the files that the agent's hooks write
+(`crates/main/pty/lifecycle/src/readers/status_file_reader.rs`):
 
 | Watcher | File | Debounce | Emits |
 |---------|------|----------|-------|
-| Status | `status.json` | 100ms | `session:usage` -- tokens, cost, model |
-| Events | `events.jsonl` | 50ms | `session:event` -- tool_start/end, prompt, idle; `session:activity` -- thinking/idle (derived) |
+| Status | `status.json` | 100 ms | `session:usage`: tokens, cost, model |
+| Events | `events.jsonl` | 50 ms | `session:event`: tool start and end, prompt, idle. `session:activity`: thinking or idle, worked out from the events |
 
-Events watcher uses byte offset tracking to only read new lines (no full re-read). Activity state (thinking/idle) is derived from event types -- see [Activity event types](activity/event-types.md).
+The events watcher remembers its byte offset and reads only new lines. How events become an activity is in
+[Activity event types](activity/event-types.md).
 
-Both go through `FileWatcher` (`src/main/pty/readers/file-watcher.ts`), which pairs an `fs.watch`
-fast path with a 1s poll that runs unconditionally as the fallback. Two behaviors are load-bearing
-on Windows, where a directory `fs.watch` whose target is deleted emits `rename` at roughly 150k
-events/sec forever, with no `error` event, until `close()`:
+Both use `FileWatcher` (`crates/main/pty/lifecycle/src/readers/file_watcher.rs`): the system's own watch, with a poll each second
+beside it, because a watch can stop without a word. On Windows a watch on a folder that is deleted sends about 150,000
+events a second for ever, with no error. Two things follow from that:
 
-- Both files are created (empty) before their watcher is constructed, so each watcher arms on the
-  FILE. When a watcher has to fall back to watching the parent DIRECTORY (the file does not exist
-  yet), it counts raw events ahead of its filename filter and disarms itself on a flood, dropping
-  to the poll and re-arming on the file once it appears.
-- Deleting a live session's directory is therefore survivable: the watcher releases its handle,
-  `repairMissingEventsDir` recreates the directory, and the poll picks the file back up.
+- Both files are made, empty, before their watcher, so each one watches the file and not its folder. One that has to watch
+  the folder counts the events, lets go when they flood, and watches the file once the poll finds it.
+- Deleting the folder of a live session does no harm. The watcher lets go, the folder is made again, and the poll finds the
+  file.
 
 ### Shell Resolution
 
-Platform-specific detection order in `src/main/pty/spawn/shell-resolver.ts`:
+The order in `crates/main/pty/lifecycle/src/spawn/shell_resolver.rs`:
 
 | Platform | Order |
 |----------|-------|
-| Windows | pwsh → powershell → bash → cmd → WSL distros |
-| macOS | zsh → bash → fish → nushell → sh |
-| Linux | bash → zsh → fish → dash → nushell → ksh → sh |
+| Windows | pwsh, powershell, bash, cmd, WSL distros |
+| macOS | zsh, bash, fish, nushell, sh |
+| Linux | bash, zsh, fish, dash, nushell, ksh, sh |
 
-Shell-specific adaptations:
-- PowerShell: `& ` prefix for command execution, `-NoLogo` flag
-- WSL: shell spec split into exe + args
-- bash/zsh: `--login` flag
-- fish: `--features=no-query-term`, no login flag
-- nushell: no login flag, and a `^` prefix on a quoted command head
-- Windows paths converted: Git Bash `/c/path`, WSL `/mnt/c/path`
+What each shell needs:
+- PowerShell: `& ` before a command, and `-NoLogo`
+- WSL: the shell's setting is split into the program and its arguments
+- bash and zsh: `--login`
+- fish: `--features=no-query-term`, and no login flag
+- nushell: no login flag, and `^` before a quoted program
+- Windows paths are converted: `/c/path` for Git Bash, `/mnt/c/path` for WSL
 
 ### Key Constants
 
 | Constant | Value | Purpose |
 |----------|-------|---------|
-| MAX_SCROLLBACK | 512 KB | Terminal history per session |
-| MAX_EVENTS | 500 | Activity log cap per session |
-| Flush interval | 16 ms | Output batching (~60fps) |
-| Repaint-settle max wait | 400 ms | Ceiling for the post-resize repaint wait before sampling scrollback |
-| Status debounce | 100 ms | Usage file watch |
-| Event debounce | 50 ms | Event log + activity state watch |
-| PTY exit-callback drain | 25 ms poll, 100 ms settle (400 ms blind), 1500 ms deadline (+ 1500 ms with a deferred kill) | `before-quit` holds the quit until the killed PTY children and the pty host process are gone. The host exits itself once every exit callback has run there, within the drain's deadline less 200 ms, so node-pty's native exit callback is dispatched while JS is still callable. A kill whose child pid was unreadable has no probe and is waited out on the blind budget (Sentry DESKTOP-C; `src/main/pty/shutdown/exit-callback-drain.ts`) |
-| Pty host request timeout | 15 s (a spawn or raw spawn: `SPAWN_REQUEST_TIMEOUT_MS`, the budget the host sizes a ConPTY retry against, `src/main/pty/host/root-pid-gate.ts`; a spawn on an SSH host and every read of a host's session: 32 s, `REMOTE_REQUEST_TIMEOUT_MS`, so the link's own 30 s answer arrives first; an exec: its own timeout plus 5 s, or 10 min for a child with none; a task reap or a leftover-list Stop: 30 s from when its batch starts; a removal's worktree-holder Stop: 5 s, `WORKTREE_HOLDER_STOP_TIMEOUT_MS`) | A request the host never answers rejects with `PtyHostTimeoutError` (`PtyHostExitedError` when the host exited or was down). An exec rejects like a failed child and is never rerun locally, since it may already have run. The host posts `batch-started` as each reap batch or Stop starts, and every request of that method still waiting gets its budget back. A timed-out reap's late answer still reaches its report (`onLateResult`), and so does a timed-out spawn's (DESKTOP-69). A request timer that fired more than 5 s late waits one more budget, since it measured main and not the host, and each firing gives an answer queued behind it one turn (the heartbeat's ping opts out of both) |
-| Pty host heartbeat | 5 s beat, 11 s unresponsive | VS Code's intervals; an unresponsive host is logged, and reported once the stall ends, with how it ended and the host's stderr; a beat whose threshold fired over 60 s late spanned a sleep and reports nothing, and one over 5 s late reports only when the host's watchdog wrote an `event loop held` line during it (otherwise main's own loop was held); an answered stall the host's watchdog marks only `process not scheduled`, with the app unfocused and the host and main both holding their App Nap activity, or either holding none while no agent works, is logged and counted instead of reported |
-| Pty host restarts | at once, then 1, 5, 15 s; 5 crashes per 5 min | Past the cap the host core runs in main for the rest of the run |
-| KILL_GRACE_MS | 1500 ms | `kill()` on a young session of an agent that is typed into: exit sequence written, force-kill deferred this long (`src/main/pty/lifecycle/deferred-kill.ts`). An agent whose console close is graceful (Claude on Windows and Linux, not in a WSL shell) is closed at once |
-| COMMAND_TERMINAL_AGENT_END_SETTLE_MS | 5000 ms | After a Command Terminal's agent SessionEnd, where the process tree cannot judge the session (a WSL shell, an SSH host, or the watcher off): how long it waits for a SessionStart before it ends the terminal (`src/main/pty/session-manager.ts`) |
-| AGENT_EXIT_WAIT_MS | 8000 ms | How long a task reap waits for the agent a killed shell left running to finish exiting before it scans (`src/main/pty/host/exited-root-wait.ts`). It returns as soon as that agent is gone; for a Windows shell that exited on its own the reap waits for the orphan cleanup instead |
-| DEAD_ROOT_ORPHAN_EXIT_GRACE_MS | 10000 ms | Windows: how long the pty host gives the agents a dead shell left running to exit after it writes the exit sequence into the shell's console, before it terminates what is left (`src/main/pty/host/dead-root-orphans.ts`) |
-| WORKTREE_HOLDER_STOP_TIMEOUT_MS | 5000 ms | How long a worktree removal's reap waits for the host to stop one holder by pid and creation time (`src/main/pty/session-manager.ts`). The removal waits inside its project's git queue, so a hung host holds that queue this long |
-| AGENT_EXIT_REQUEST_TIMEOUT_MS | 15000 ms | How long main's reap waits for the host to answer that wait: the longer of `AGENT_EXIT_WAIT_MS` and the orphan cleanup's 10 s grace, plus 5 s (`src/main/pty/host/exited-root-wait.ts`) |
-| EXITED_ROOT_LEDGER_MS | 30000 ms | How long an exited task root stays in the pty host's ledger, longer than any `awaitAgentExit` wait on it (`src/main/pty/host/exited-root-wait.ts`) |
-| KILL_SNAPSHOT_CAP_MS | 250 ms | POSIX: how long a kill waits for the host's `ps` listing of the shell's agent before the hangup lands anyway; the listing is what the reap's wait polls (`src/main/pty/host/exited-root-wait.ts`) |
-| COMMAND_TERMINAL_REAP_DELAY_MS | 5000 ms | How long after a Command Terminal ends its leftover reap starts: a backstop for a root the agent-exit wait holds no ledger for (a WSL shell, the in-process core), past Claude's longest measured exit after a close (`src/main/ipc/helpers/command-terminal-leftovers.ts`) |
-| YOUNG_AFTER_ALT_SCREEN_MS | 12000 ms | A session is young this long after its first alt-screen frame (Claude's 10 s boot-canary window plus margin) |
-| YOUNG_SINCE_SPAWN_MS | 60000 ms | A session with no alt-screen frame yet is young this long after spawn |
-| AGENT_SPAWN_GRACE_MS | 30000 ms | The agent-absence sweep judges no launch before this. Past it, a launch with no sign its agent ran waits for its start bound unless its output names a cause. On an SSH host, a launch whose adapter reports its start is judged from the grace on when its output names a cause, and never by the ceiling (`src/main/pty/session-manager.ts`) |
-| AGENT_START_CEILING_MS | 120000 ms | How long such a launch waits, past the grace, before the sweep judges it (on an SSH host it only fires the `judge: timer` report, which pauses nothing), and how long the typed-line detector keeps scanning (`src/main/pty/lifecycle/agent-output-tracker.ts`) |
-| LATE_LINE_START_GRACE_MS | 60000 ms | How long such a launch gets after the shell ran its typed line, when that ends later than `AGENT_START_CEILING_MS` (`src/main/pty/session-manager.ts`) |
-| AGENT_READY_CEILING_MS | 15000 ms | The launch overlay's backstop when no evidence the agent is on screen arrives (`src/main/pty/lifecycle/agent-output-tracker.ts`) |
-| LAUNCH_OUTPUT_CHECK_INTERVAL_MS | 2000 ms | The shortest wait before the start bound reads a pending launch's own output again; it grows to half the time spent past the grace (`src/main/pty/session-manager.ts`) |
-| Idle timeout check | 60000 ms | Polling interval for `checkIdleTimeouts()` |
+| `MAX_SCROLLBACK` | 512 KB | Terminal history per session |
+| `MAX_EVENTS_PER_SESSION` | 500 | Activity log cap per session |
+| `FLUSH_INTERVAL_MS` | 16 ms | Batches of output |
+| Wait for a repaint | 400 ms | The longest wait for the agent's repaint after a resize, before the scrollback is read |
+| Status and events debounce | 100 ms and 50 ms | File watchers |
+| Wait for exits at the end | looks every 25 ms, 4 more looks after the last exit (16 when a process id is unknown), 1500 ms at most | The core waits for the terminals it ended, and longer by `KILL_GRACE_MS` when one ends later (`crates/main/startup/src/quit/exit_drain.rs`) |
+| Terminal host request | 15 s. On an SSH host 2 s more than the link's own limit. A reap or a Stop 30 s, a worktree holder's Stop 5 s | A request without an answer fails. A program that may have started is never started a second time. A late answer to a start or a reap still reaches its report |
+| Terminal host heartbeat | asks every 5 s, stalled after 11 s | A host that stops answering is logged, and again when it goes on. A timer more than 60 s late means that the computer slept |
+| Terminal host restarts | at once, then 1, 5 and 15 s, at most 5 crashes | After that terminals are unavailable (`crates/main/pty/host/src/host_transport.rs`) |
+| `KILL_GRACE_MS` | 1500 ms | A young session of an agent that is typed into gets its exit sequence, and the end this much later (`crates/main/pty/lifecycle/src/lifecycle/deferred_kill.rs`). An agent that ends well when its console closes (Claude on Windows and Linux, not in a WSL shell) is closed at once |
+| `YOUNG_AFTER_ALT_SCREEN_MS`, `YOUNG_SINCE_SPAWN_MS` | 12 s, 60 s | How long a session is young after its first full-screen frame, or after its start when it has drawn none |
+| `AGENT_END_SETTLE` | 5 s | After a Command Terminal's agent said that it ended, where the process tree cannot tell: the wait for a new start before the terminal ends (`crates/main/pty/sessions/src/manager/launches.rs`) |
+| `AGENT_EXIT_WAIT_MS` | 8 s | How long a reap waits for the agent that an ended shell left (`crates/main/pty/host/src/processes/exited_root_wait.rs`) |
+| `AGENT_EXIT_REQUEST_TIMEOUT_MS` | 15 s | How long the core waits for the answer to that |
+| `EXITED_ROOT_LEDGER_MS` | 30 s | How long the terminal host remembers an ended shell, longer than any such wait |
+| `KILL_SNAPSHOT_CAP_MS` | 250 ms | macOS and Linux: how long an end waits for the list of the shell's processes |
+| `DEAD_ROOT_ORPHAN_EXIT_GRACE_MS` | 10 s | Windows: how long agents that a dead shell left may take to exit before they are ended (`crates/main/pty/host/src/processes/dead_root_orphans.rs`) |
+| `WORKTREE_HOLDER_STOP_TIMEOUT` | 5 s | How long the removal of a worktree waits for one process that holds it. The removal is in its project's git queue, so that queue waits too |
+| `COMMAND_TERMINAL_REAP_DELAY` | 5 s | When the clean-up after an ended Command Terminal starts (`crates/main/ipc/helpers/src/command_terminal_leftovers.rs`) |
+| `AGENT_SPAWN_GRACE_MS` | 30 s | Before this no launch is judged to have no agent |
+| `AGENT_START_CEILING_MS` | 120 s | How long a launch with no sign of its agent waits past that, unless its output names a cause |
+| `LATE_LINE_START_GRACE_MS` | 60 s | How long an agent gets whose typed line ran late |
+| `AGENT_READY_CEILING_MS` | 15 s | When the launch overlay goes away without any sign of the agent (`crates/main/pty/lifecycle/src/lifecycle/agent_output_tracker.rs`) |
+| Idle timeout check | 60 s | How often sessions are checked against the idle timeout |
 
-Stale-thinking detection is no longer a `SessionManager` constant. It now lives in the activity engine watchdog (`src/main/activity-engine/engine/`), which emits a synthetic idle transition after `DEFAULT_STALE_THINKING_TIMEOUT_MS` (180000 ms) of no activity signal while in the "thinking" state. The engine is event-driven, so there is no separate polling timer. See [Activity watchdog](activity/watchdog.md#3-stale-thinking-watchdog-180s).
+A turn that hangs is found by the activity engine's watchdog, not by the session manager. See
+[Activity watchdog](activity/watchdog.md#3-stale-thinking-watchdog-180s).
 
 ## Session Queue
 
-`src/main/pty/session-queue.ts`
+`crates/main/pty/sessions/src/queue.rs`
 
-Limits concurrent agent sessions (default: 8, configurable via `config.agent.maxConcurrentSessions`). With `config.agent.maxConcurrentSessionsEnabled` off there is no limit: `agentSessionCap` (`src/shared/agent/agent-session-cap.ts`) reads null, and `SessionManager.setMaxConcurrent(null)` hands the queue `Infinity`, which never reaches config or a wire. A shell pane runs no agent, so it takes no slot and never queues. A Design agent takes none either (`takesNoAgentSlot` in `src/shared/sessions/session-owner.ts`): it runs beside its task's agent, and the owner decides how many by how many Artifacts views they open. `kangentic_board_summary` reports the slots in use, the queue's length and the cap to agents.
+At most 8 agents run at once by default (`agent.maxConcurrentSessions`). With `agent.maxConcurrentSessionsEnabled` off there is
+no limit (`agent_session_cap` in `crates/shared/domain/src/agent.rs`). A shell pane runs no agent, so it takes no slot. Neither
+does a Design agent (`takes_no_agent_slot` in `crates/shared/domain/src/sessions/owner.rs`): it runs beside its task's agent, and the
+owner decides how many there are by how many Artifacts views are open. `kangentic_board_summary` tells agents the slots in use, the
+length of the queue and the cap.
 
-When a session is requested and the limit is reached, it gets a `queued` status placeholder. When a running session exits or suspends, `notifySlotFreed()` promotes the next queued entry. A column's own agent limit (`swimlanes.max_agents`) shares this queue through an injected gate, which holds entries back and picks by card order (see [A column's agent limit](sessions/spawn-flow.md#a-columns-agent-limit)).
-
-Uses a reentrancy-safe double-check loop: a `_processing` flag prevents concurrent promotion, and a `_dirty` flag ensures re-iteration if the queue changed during a spawn await.
+When the limit is reached, a session waits with the status `queued`. When a running one exits or is suspended,
+`notify_slot_freed()` starts the next. A column's own agent limit (`swimlanes.max_agents`) uses the same queue, which holds entries back and
+picks by the order of the cards (see [A column's agent limit](sessions/spawn-flow.md#a-columns-agent-limit)). Only one round of
+starts runs at a time. A change of the queue during a round makes another one follow.
 
 ## Agent CLI integration
 
-Each agent's adapter builds its own command line, permission flags and merged settings, and writes
-whatever global config its CLI needs before a spawn. The contract is in
+Each agent's adapter builds its own command line, permission flags and settings, and writes
+whatever global config its CLI needs before a start. The contract is in
 [Agent adapter interface](../integrations/agents/adapter-interface.md), and each agent's specifics
-are in its own concept: for Claude Code, the command builder, the permission mode flags, the
+are in its own page: for Claude Code, the command builder, the permission mode flags, the
 settings merge and the `~/.claude.json` writes are in [Claude Code](../integrations/agents/claude-code.md).
 
 ## Session Recovery
 
-On project open (`src/main/transition-engine/session-startup/`), leftover `running` records become `orphaned`, and the latest record of each `(task_id, isolated_swimlane_id)` session is recovered. A suspended, orphaned or OS-killed record with an `agent_session_id` resumes with `--resume`, and a task in an `auto_spawn` column with no session at all gets a fresh agent. The same pipeline, scoped to the lost sessions, runs after a [pty host](sessions/crash-recovery.md#pty-host) crash. The full sequence, its skips and its task-lock re-checks are in [Crash Recovery](sessions/crash-recovery.md#crash-recovery-session-recovery).
+When a project opens (`crates/main/transition-engine/session-startup`), records that still say `running` become `orphaned`, and the latest record of
+each `(task_id, isolated_swimlane_id)` session is recovered. A suspended, orphaned or OS-killed record with an `agent_session_id`
+resumes, and a task in an `auto_spawn` column with no session at all gets a fresh agent. A window that opens on a running core finds its agents still running, and nothing is recovered. The same steps
+run for the lost sessions after a crash of the [terminal host](sessions/crash-recovery.md#pty-host). The full
+sequence is in [Crash Recovery](sessions/crash-recovery.md#crash-recovery-session-recovery).
 
 ## Performance
 
-- **WebGL xterm with an attachment budget** - attempts the WebGL renderer first and recovers from context loss on a retry schedule of 2s, 10s, 30s, 30s, 60s and then every 120s, with no permanent fallback. The tail is sized to outlast Chromium's 3D-API block: after a second GPU-process crash within two minutes Chromium refuses WebGL for the page's domain until the older crash entry ages out, up to 120s later, so the old two-retry ladder always failed in exactly the case it ran in (Sentry DESKTOP-T). A terminal on the DOM renderer that is not budget-suspended always has a retry armed (`retryArmed` and `failedAttempts` in the renderer report). Live WebGL attachments are capped at `WEBGL_ATTACH_BUDGET` (8) page-wide, below Chromium's ~16-context limit: a coordinator (`useFocusedSessionsSync`) keeps the most-recently-focused terminal windows on WebGL and temporarily suspends the rest to the DOM renderer (`suspendedByBudget` in the renderer report - not a context loss, does not advance the retry schedule), re-attaching on focus (`src/renderer/utils/terminal-webgl.ts`, `terminal-visibility.ts`). The coordinator applies that plan BEFORE it publishes the parked set: swapping the renderer changes the cell metric a fit divides by, and a revealed terminal fits itself synchronously, so a fit taken on a renderer the terminal is about to stop using sizes the grid wrong (see the fit-on-the-renderer-you-keep bullet in [Output streaming](sessions/output-streaming.md#grid-width-and-fit))
-- **Parked-window write gating** - a terminal window that is off-view (board layer parked on the Backlog view, or occluded by a maximized same-layer window) leaves the focused-session set, so main stops emitting its PTY data at the source; any stragglers are acked-and-dropped by the renderer queue (never parsed, never wedging backpressure). On reveal the terminal repaints from the scrollback ring via `reloadScrollback` (`src/renderer/utils/parked-terminals.ts`, `focused-sessions.ts`). Reveal is the narrow edge: a session can leave the focused set without being parked at all (a detail window a detached monitor owns, a hidden panel, a closed command bar over a transient), so `src/renderer/utils/focused-terminals.ts` repaints on the wider unfocused-to-focused edge too. See the focus-edge catch-up bullet in [Output streaming](sessions/output-streaming.md#focus-catch-up-and-mouse-reports) for the mechanism
-- **Serialized terminal construction** - building an xterm (construct + `open` + WebGL context + fit) costs ~75ms, peaking at 130ms, of which the WebGL context alone is 13-29ms on a COLD first context and 7.4-9.6ms once the GPU process is warm (a real session opens warm far more often than cold, so the unqualified range overstated the steady state). A later phase-split pass over that same measurement - the dev-only `init-timing` renderer trace emitted from `initTerminal` (`src/renderer/hooks/useTerminal.ts`) - puts construct plus WebGL context together at 82-87% of the synchronous beat (median 84%), leaving the fit as the small remainder; that split is the ceiling on what reusing a terminal across an ownership handoff could ever save, since the fit is per-host and has to run either way. Each host defers its own init by a frame, but that is the SAME frame for every host mounting in one commit, so a burst (dragging a batch of tasks into a spawning column, restoring a workspace) compounded into a single multi-hundred-ms block with no paint and no input. `src/renderer/utils/terminal-init-queue.ts` runs at most one construction per animation frame, FIFO. It does not reduce the work, it caps the longest single block at one terminal's cost so input keeps being processed between them; a lone terminal still inits on the very next frame. Measured with `kangentic_devtools_event_loop_lag`'s long-frame ring, which is where the ~75ms figure comes from. The queue also holds every construction for the length of a board card drag (the coalescer's `isBoardDragActive`, resumed via `onBoardDragEnd` one frame after the drop frame): the 2026-09-16 drag audit measured a construction at 21 to 42ms on the production build, which is 3 to 6 refresh periods at 144Hz, and the pane a drop spawns mounts while the user is already dragging the next card of a batch. Only construction is held; the xterm write queue streams through a drag on purpose (see [board-drag-perf-audit.md](../audits/board-drag-perf-audit.md)). It holds construction while the user types too: a key pressed in any terminal (`terminal-typing.ts`) holds the pump until the keys pause for 500 ms, so the pane a spawn mounts is not built between two keys. Typing has no drop event, so the hold is capped: after 3 s the oldest queued init is built in the next gap between keys, 40 ms after the last key when its echo has painted, and after 6 s regardless (a held key autorepeats inside that gap). A pointer press or a Ctrl, Alt or Meta shortcut ends the typing, so a terminal a click or a shortcut opens is never held
-- **Resize debouncing** -- PTY resize calls debounced at 200ms, suppressed during panel drag
-- **Repaint-settled scrollback** - after a geometry-changing resize (cols or rows), `getScrollback` waits for the agent TUI's async repaint to land before sampling, so a restored terminal never replays a frame drawn for a stale geometry; while the agent is actively streaming (never quiesces) the wait settles early on the post-resize repaint marker instead of burning the max-wait ceiling, and a marker-less repaint (Claude's idle default renderer redraws without a full-screen erase) settles on its quiesce once the marker-arrival window has passed rather than riding the whole ceiling (see [Output streaming](sessions/output-streaming.md#scrollback-replay))
-- **Activity log** -- plain DOM list instead of xterm. Events flow through JSONL files, not terminal output.
-- **Terminal ownership handoff** -- one xterm instance per session at a time prevents duplicate resize calls that corrupt TUI output. Enforced ACROSS renderers, not just within one: main pushes `detail:remoteOwners` (per-recipient, own claims filtered out) so the bottom panel yields its terminal to a detail hosted in the detached Agent Monitor. Without it the panel and the pop-out each mounted an xterm on the same PTY and fitted it to two different widths.
-- **Output batching** -- 16ms flush interval prevents per-character IPC overhead
-- **Scrollback cap** -- 512KB prevents unbounded memory growth
-
-## Automation Adapters
-
-`src/main/automations/`
-
-One folder per automation type, mirroring `src/main/boards/` and `src/main/pr/`. The registry
-dispatches by type, so the transition engine, the IPC handlers and the renderer contain no
-per-type branching.
-
-```
-src/main/automations/
-  shared/
-    automation-adapter.ts   # AutomationAdapter contract + AutomationContext
-    automation-errors.ts    # the typed failures a run records
-  adapters/
-    send-message/           # deliver the column's message to the agent
-    run-script/             # child process in the task's worktree, awaits the exit
-    webhook/                # request with retry, idempotency key, response.ok check
-    notify/                 # one desktop notification and one push to every paired phone
-    move-to-column/         # move the task at a turn end, then hand on the message
-    legacy/spawn-agent.ts   # status 'legacy', never offered for a new automation
-  turn-end/                 # the On agent turn end runner, per-task pass tracking, message delivery
-  condition-check/          # the Automation agent's one call per group, its prompt and reply parser
-  automation-agent.ts       # resolveAutomationAgent and runNamingCall: the one resolver Condition checks and task and terminal names share
-  move-target.ts            # resolveMoveTarget: a named column or the next one
-  automation-registry.ts    # AutomationRegistry + automationRegistry singleton
-  automation-runner.ts      # per-row isolation, timeouts, and the automation_runs record
-  automation-run-outcome.ts # rationed failure push to the renderer
-  interpolate-config.ts     # per-field escaping from the manifest's `escape`
-  column-message.ts         # which row is the column's message, for the profile overlay
-```
-
-The manifest (`src/shared/automations/automation-manifest.ts`) is renderer-safe and holds each type's label,
-description, icon name, `needs`, fields, timeout and retry policy.
-`tests/unit/automation-adapter-parity.test.ts` fails if the registry and the manifest disagree.
+- **Terminals draw with WebGL,** at most 8 at a time (`WEBGL_ATTACH_BUDGET` in `crates/renderer/utils/text/src/terminal_webgl.rs`), because a browser
+  engine drops the oldest of more than about 16 without a word. The terminals used last have it, and the rest draw with the page's own
+  text. A terminal that lost WebGL tries again after 2, 10, 30, 30 and 60 seconds and then every 120, because the engine refuses it for up to two minutes after two losses.
+  Which terminals have it is settled before a hidden one shows, because the two ways to draw have cells of another width.
+- **A hidden terminal gets no output.** A window that is parked or covered stops following its session. When it shows again it is drawn from the scrollback (`crates/renderer/utils/text/src/parked_terminals.rs`). See
+  [Output streaming](sessions/output-streaming.md#focus-catch-up-and-mouse-reports).
+- **One terminal is built per frame,** and none while a card is dragged (`crates/renderer/utils/text/src/terminal_init_queue.rs`). Building one takes the page's
+  only thread for about 10 ms, so panes that open together would add up. While the user types, it takes the next gap between two keys,
+  40 ms after the last one, or 500 ms after it was asked for. 0.74.0 waited for a pause of 500 ms, because its terminals took 21 to 130 ms to build.
+- **A pane tells its size after 200 ms** without a change (`crates/renderer/app/src/hooks/use_terminal_refit.rs`), and not while an edge is dragged.
+- **After a resize the scrollback is read when the agent has painted again,** or after 400 ms, so a restored terminal never shows a frame drawn for another size.
+- **The activity log is a plain list,** fed from the event files and not from terminal output.
+- **One terminal per session.** A session is drawn in one place at a time, also across windows: the core tells each window what the others
+  show (`detail:remoteOwners`). Two panes on one session would give its program two sizes. See [Terminal ownership](sessions/terminal-ownership.md).
 
 ## Board Adapters
 
-`src/main/boards/`
+`crates/main/boards/`
 
-Provides external issue import (and future write-back / discovery) for board providers. Mirrors the per-agent adapter layout under `src/main/agent/adapters/`. Each provider lives in its own folder with isolated auth, fetch, and mapping logic; the central registry dispatches by `ExternalSource` id, so IPC handlers contain zero provider-specific branching.
-
-The folder layout, the `BoardAdapter` contract, the registry, the import IPC channels and the steps
-to add a provider are in [Board integration](../integrations/boards.md).
+Imports issues from other trackers. Each provider is a crate in `crates/main/boards/adapters/` with its own sign-in, requests and mapping. The
+registry (`crates/main/boards/registry`) picks one by its `ExternalSource` id, so nothing else asks for a provider by name. The adapter's
+contract, the messages and the steps to add one are in [Board integration](../integrations/boards.md).
 
 ## Mobile Bridge
 
-`src/main/mobile-bridge/`
+`crates/main/mobile-bridge/`
 
-Desktop half of the mobile companion app's secure pairing/transport link, consuming the shared `@kangentic/protocol` package (`packages/protocol/`). Owns the device identity, signed device roster, QR pairing ceremony, capability-verb router, and the outbound relay transport client. Constructed in `src/main/ipc/register-all.ts`, torn down synchronously in `src/main/index.ts`'s `clearPendingTimers`. Machine-global (not project-scoped), backing the Mobile Devices settings tab via the `mobile:*` IPC group in [App IPC channels](ipc/app-channels.md#mobile-bridge-14-channels).
-
-Phase 1 (shipped) covers identity/roster/pairing/transport and the deny-by-default capability router. Phase 2 (shipped) wires all capability-verb handlers to their live main-process data feeds (SessionManager's unfiltered output tap, the transcript service, repositories, `DiffService`, the activity engine's permission-prompt state) and the board/task MCP surface. Phase 3's core (shipped) adds session-lifecycle board pushes, the `register-push` verb, and the E2E-encrypted Expo push notifier (presence suppression, per-category cooldowns, envelope-only content); a direct P2P transport upgrade is a later phase. See [Mobile bridge overview](../integrations/mobile-bridge/overview.md) for the full pairing ceremony, SAS confirmation, roster revocation model, capability verb list, data feeds, push pipeline, ongoing-session crypto, relay transport contract, and phase scope.
+The desktop's half of the link to paired phones. `relay` has this computer's identity, the signed list of devices, the pairing by QR code and the connection
+to the relay. `bridge` has what a paired phone may see and do, and the push notifications. The format of what is sent, and its
+encryption, are in `crates/protocol`, which speaks the same protocol as the phone app's `@kangentic/protocol` package. The link
+belongs to the computer and not to a project. Its settings are the Mobile Devices tab, through the `mobile:*` messages in
+[App IPC channels](ipc/app-channels.md#mobile-bridge-14-channels). See [Mobile bridge overview](../integrations/mobile-bridge/overview.md).
 
 ## See Also
 
-- [Sessions](sessions/index.md) -- Full state machine, spawn flow, queue, crash recovery
-- [Agents](../integrations/agents/index.md) -- Adapter interface, per-agent CLI details, permission modes, hooks, trust
-- [Board Integration](../integrations/boards.md) -- BoardAdapter interface, registry, how to add a new provider
-- [Mobile Bridge](../integrations/mobile-bridge/index.md) - Pairing ceremony, signed device roster, capability verbs, relay transport
-- [Transition Engine](automations/transition-engine.md) -- Automation adapters, triggers, template variables, priority rules
-- [Database](../database/index.md) -- Full schema reference, migrations, repository pattern
-- [Settings](../settings/index.md) -- Config cascade, all settings keys
-- [Platforms](../platforms/index.md) -- Shell resolution, path handling, packaging
-- [Activity Detection](activity/index.md) -- Event pipeline, thinking/idle state derivation
-- [Worktrees](worktrees/index.md) -- Branch naming, sparse-checkout, hook delivery
+- [Sessions](sessions/index.md): state machine, spawn flow, queue, crash recovery
+- [Agents](../integrations/agents/index.md): adapter interface, each agent's CLI, permission modes, hooks, trust
+- [Transition Engine](automations/transition-engine.md): automation adapters, triggers, template variables, priority rules
+- [Database](../database/index.md): every table, what happens to a file when it opens, repositories
+- [Settings](../settings/index.md): the cascade and every setting
+- [Platforms](../platforms/index.md): shells, paths, packaging
+- [Activity Detection](activity/index.md): from events to thinking and idle
+- [Worktrees](worktrees/index.md): branch names, sparse checkout, hooks

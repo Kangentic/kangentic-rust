@@ -4,15 +4,14 @@ title: Command injection support matrix
 description: Which adapters verify delivery (verified, confirm-only or none), why escalation needs a measurement plus an in-app proof, the recipe for graduating an adapter, per-adapter limits (OpenCode remote, Copilot global history, Aider), delivery modes, and the measured delivery rate.
 tags: [command-injection, adapters, verifier, escalation]
 sources:
-  - resource: src/main/agent/shared/submitted-text-verifier.ts
-  - resource: src/main/agent/shared/transcript-tail-cache.ts
-  - resource: src/main/agent/adapters/codex/command-injection-verifier.ts
-  - resource: src/main/agent/adapters/qwen-code/command-injection-verifier.ts
-  - resource: src/main/agent/adapters/grok/command-injection-verifier.ts
-  - resource: src/main/agent/adapters/aider/command-injection-verifier.ts
-  - resource: src/main/agent/adapters/opencode/command-injection-verifier.ts
-  - resource: src/main/agent/adapters/copilot/command-injection-verifier.ts
-  - resource: src/main/transition-engine/turn-completion.ts
+  - resource: crates/main/agent/launch/src/conversation/submitted.rs
+  - resource: crates/main/agent/adapters/codex/src/codex/command_injection_verifier.rs
+  - resource: crates/main/agent/adapters/qwen-code/src/submission.rs
+  - resource: crates/main/agent/adapters/grok/src/submission.rs
+  - resource: crates/main/agent/adapters/aider/src/command_injection_verifier.rs
+  - resource: crates/main/agent/adapters/opencode/src/opencode/submitted.rs
+  - resource: crates/main/agent/adapters/copilot/src/copilot/submission.rs
+  - resource: crates/main/transition-engine/engine/src/turn_completion.rs
 ---
 # Command injection support matrix
 
@@ -57,9 +56,9 @@ The harness answers one question: *does the CLI write the record fast enough?* I
 
 Both of those produce a **permanent** false negative rather than an intermittent one, so they would escalate *every* auto_command the adapter ever receives. That is why the second proof is a run inside the app, and why an adapter stays confirm-only until it has one, even with a clean measurement.
 
-The wrapping half of that risk is partly mechanised: `tests/unit/command-injection-real-capture-extractors.test.ts` runs each extractor over a real captured history file committed under `tests/fixtures/` and asserts it hands back text that trim-equals what was typed. A hand-authored fixture cannot do this - it pins our belief about the shape rather than the shape itself. Codex, Qwen, and Aider have such a capture; Copilot, OpenCode, Grok, and Antigravity do not, and adding one is the cheapest single contribution toward graduating any of them.
+The wrapping half of that risk was partly mechanised in 0.74.0: a test ran each extractor over a real captured history file and asserted that it hands back text that trim-equals what was typed. A hand-authored fixture cannot do this - it pins our belief about the shape rather than the shape itself. Codex, Qwen, and Aider have such a capture; Copilot, OpenCode, Grok, and Antigravity do not, and adding one is the cheapest single contribution toward graduating any of them.
 
-Mechanically: `canEscalateOnVerificationFailure() === false` makes `prepareInjectionPlan` mark the auto_command `escalatable: false`, and `TerminalSubmitScheduler.escalate` filters it out. So does a `resumePromptDelivery` other than `command-line` (Copilot, Grok, OpenCode, the Kilo CLI and Cursor are `typed`): the restart would type the command again rather than carry it. Worst case for a confirm-only adapter is a `failed` outcome and a notice, never a respawn. The tiers are pinned per adapter in `tests/unit/agent-submission-verifier-shape.test.ts`, so flipping one without recording the evidence fails CI.
+Mechanically: an adapter whose `CAN_ESCALATE_ON_VERIFICATION_FAILURE` (`ESCALATES_FAILED_VERIFICATION` for Copilot) is `false` makes `prepare_injection_plan` mark the auto_command `escalatable: false`, and the scheduler filters it out when it escalates. So does a `resume_prompt_delivery` other than `command-line` (Copilot, Grok, OpenCode, the Kilo CLI, Cursor and Kimi are `typed`): the restart would type the command again rather than carry it. Worst case for a confirm-only adapter is a `failed` outcome and a notice, never a respawn. The tiers are held per adapter by `crates/main/agent/core/tests/agents/registry.rs`, against a recording of 0.74.0, so flipping one fails that test.
 
 ### Graduating an adapter (the contributor recipe)
 
@@ -74,9 +73,9 @@ To force the negative case, or to avoid spending a turn at all, point `agent.cli
    - Record write on: expect `confirmed`.
    - Record write off: a confirm-only adapter must land on `failed` with the session still alive; an escalating one must land on `escalated` with a restart.
 
-**3. Add a real capture, if the adapter has none.** Sanitize one of that agent's own history files into `tests/fixtures/` and extend `tests/unit/command-injection-real-capture-extractors.test.ts`. This is what proves the CLI does not wrap or decorate the stored text, and it is the cheapest single contribution for Copilot or OpenCode.
+**3. Add a real capture, if the adapter has none.** Sanitize one of that agent's own history files and add a test to the adapter's crate (`crates/main/agent/adapters/<agent>/tests/`) that runs its extractor over it. This is what proves the CLI does not wrap or decorate the stored text, and it is the cheapest single contribution for Copilot or OpenCode.
 
-**4. Flip the flag and say why.** Drop that adapter's `canEscalateOnVerificationFailure` override, update its row in the matrix above and its entry in `agent-submission-verifier-shape.test.ts`, and record what you ran. **Do not drop the override because the parser tests pass** - the parser was never the risky part. Dropping it lets an adapter escalate only if its `resumePromptDelivery` is `command-line`; a `typed` or `no-resume` one (Copilot, Grok, OpenCode, the Kilo CLI, Cursor, Ollama, Warp) still stops at `failed`.
+**4. Flip the flag and say why.** Set `can_escalate_on_verification_failure` to `None` in the agent's facts (`crates/main/agent/core/src/adapter/<agent>.rs`), remove the constant it named, update its row in the matrix above and the expected answer in `registry.rs`, and record what you ran. **Do not drop the override because the parser tests pass** - the parser was never the risky part. Removing it lets an adapter escalate only if its `resume_prompt_delivery` is `command-line`; a `typed` or `no-resume` one (Copilot, Grok, OpenCode, the Kilo CLI, Cursor, Kimi, Ollama, Warp) still stops at `failed`.
 
 Any subset of this is worth a PR. Step 1 alone puts numbers in the table; step 3 alone strengthens an adapter without touching its tier. And if an adapter simply misbehaves for you, the useful bug report is the agent, the task's `auto_command_state`, and whether the session was local or remote.
 
@@ -94,19 +93,17 @@ The last two rows are the whole point of the tier split: identical verifier beha
 
 Each confirm-only adapter carries a guard standing in for what could not be measured, or a documented wrong answer:
 
-- **OpenCode remote sessions are reported `failed` however well they were delivered.** A remote session keeps no local row, so the query finds nothing on every poll. `locateSessionHistoryFile` guards this case via `remoteTargetsByCwd`, but `getSubmissionVerifier` receives only a context type and has no `cwd` to check it with; and once running, the verifier's boolean contract cannot distinguish "cannot observe" from "observed absence" - both must return false so the caller keeps polling through the normal post-spawn gap. Escalation being off is the containment: a spurious notice instead of a restart on every delivery. Widening the verifier contract is the real fix and is not attempted here.
+- **OpenCode remote sessions are reported `failed` however well they were delivered.** A remote session keeps no local row, so the query finds nothing on every poll. `locate_session_history_file` guards this case with its list of remote folders, but `submission_verifier` receives only a context type and has no `cwd` to check it with; and once running, the verifier's boolean contract cannot distinguish "cannot observe" from "observed absence" - both must return false so the caller keeps polling through the normal post-spawn gap. Escalation being off is the containment: a spurious notice instead of a restart on every delivery. Widening the verifier contract is the real fix and is not attempted here.
 - **Copilot's history is GLOBAL** across every session and project, with no timestamps and no session id, so a concurrent injection from another task can push our entry down the list. The verifier accepts a match from the newest few entries rather than strictly `[0]`, which biases the residual error toward a harmless false POSITIVE instead of a false negative. That mitigation is reasoning, not measurement.
-- **Aider** has no per-entry timestamps, and its history is appended to: a task session's own `.aider.chat.history.<id>.md` across its resumes, and Aider's shared per-directory `.aider.chat.history.md` forever for a session with no id. A previously-run auto_command would otherwise confirm from an old entry. It requires the FILE's mtime to be at/after `sentAt` AND matches only the LAST user block. Aider has no session id of its own (the id is caller-owned and only names the file), and a session with no id still has a file `cwd` identifies, so it declares `requiresAgentSessionIdForVerification() === false`; without that the shared wrapper would short-circuit on a missing id, which is worse than having no verifier (the burst still retries, then reports `failed` where it would have stayed silently `unconfirmed`).
+- **Aider** has no per-entry timestamps, and its history is appended to: a task session's own `.aider.chat.history.<id>.md` across its resumes, and Aider's shared per-directory `.aider.chat.history.md` forever for a session with no id. A previously-run auto_command would otherwise confirm from an old entry. It requires the FILE's mtime to be at/after `sentAt` AND matches only the LAST user block. Aider has no session id of its own (the id is caller-owned and only names the file), and a session with no id still has a file `cwd` identifies, so it declares `REQUIRES_AGENT_SESSION_ID_FOR_VERIFICATION: false`; without that the shared wrapper would short-circuit on a missing id, which is worse than having no verifier (the burst still retries, then reports `failed` where it would have stayed silently `unconfirmed`).
 
-**Unmeasured is a real verdict, distinct from a measured "no".** Two adapters have no number yet, and neither has been shown to flush late:
-
-- **Aider** is not installed on the measuring machine.
+**Unmeasured is a real verdict, distinct from a measured "no".** Aider, Goose, Kimi and the Kilo CLI have no number yet, and none has been shown to flush late.
 
 OpenCode used to sit here too, and how it left is the instructive part: nothing about OpenCode changed, the INSTRUMENT did. Its storage is a SQLite database, so a byte scan of the page file proved nothing either way; once the harness gained a read-only query mode it measured 64-95ms. Treat "unmeasured" as a statement about the harness as much as about the agent.
 
 ### Cursor: located, not yet verified
 
-Cursor's entry used to read "session history location is not known". It is now known, and the reason it stayed unknown is worth recording: Cursor was **undetectable** on any machine that also had xAI's Grok CLI, because both publish a PATH shim named `agent` and Grok's `agent.exe` wins PATHEXT order. Nobody could investigate an agent the app could not find. That is fixed (`binaryName: 'cursor-agent'` with `agent` as an alias; see `tests/unit/cursor-grok-binary-collision.test.ts`).
+Cursor's entry used to read "session history location is not known". It is now known, and the reason it stayed unknown is worth recording: Cursor was **undetectable** on any machine that also had xAI's Grok CLI, because both publish a PATH shim named `agent` and Grok's `agent.exe` wins PATHEXT order. Nobody could investigate an agent the app could not find. That is fixed: the app looks for `cursor-agent` first, with `agent` as an alias.
 
 What exists on disk:
 
@@ -132,12 +129,12 @@ Codex handles slash input in the TUI. A probe of `/kng-probe-<nonce>` printed `U
 - the CLI **rejected** it (nothing ran), from
 - the CLI **ran it client-side** (`/status`, `/compact`) and simply never made it a conversation turn.
 
-Treating the second as a failure would escalate a command that actually worked into a session restart. So `CodexAdapter.canVerifySlashSubmission()` returns `false`, and `prepareInjectionPlan` tags a slash `auto_command` `verify: 'none'` for it - neither retried nor escalated, outcome `unconfirmed`. Prose auto_commands on Codex are still fully verified. This is a declared capability rather than an agent-name check, per `agent-adapters-boundary`.
+Treating the second as a failure would escalate a command that actually worked into a session restart. So `CodexAdapter::CAN_VERIFY_SLASH_SUBMISSION` is `false`, and `prepare_injection_plan` tags a slash `auto_command` `verify: 'none'` for it - neither retried nor escalated, outcome `unconfirmed`. Prose auto_commands on Codex are still fully verified. This is a declared capability rather than an agent-name check.
 
 Antigravity declares the same `false` for the same measured reason: its slash probe printed `Unknown command` in the TUI and appended nothing to the brain-dir transcript, so absence there is equally ambiguous. Prose auto_commands on Antigravity remain fully verified.
 
-When an adapter returns `null`, the caller falls back to:
-- `'paste'`: an activity event, or at least 50 post-`\r` data bytes (`POST_ENTER_DATA_FLOOR_BYTES`), within the 3s first window. On an idle session whose agent reports only through hooks, data counts at the retry window instead, or as `first-window-data` when the retry window ends with nothing or the session exits in it. A pasted slash command counts data in the first window either way.
+When an adapter returns none, the caller falls back to:
+- `'paste'`: an activity event, or at least 50 characters of output after the `\r` (`POST_ENTER_DATA_FLOOR_UNITS`), within the 3s first window. On an idle session whose agent reports only through hooks, data counts at the retry window instead, or as `first-window-data` when the retry window ends with nothing or the session exits in it. A pasted slash command counts data in the first window either way.
 - `'command-injection'`: the handshake chain alone, with an outcome of `unconfirmed`.
 
 An adapter with no verifier cannot reach 100% delivery: with no confirmation signal there is nothing to retry against, and no failure to escalate. Measured on the load rig it reaches ~93% against Claude's 100%, and its safety property still holds absolutely (a delivery may be missed, but a wrong one is never submitted). An adapter closes that gap by implementing `'command-injection'` verification once measurement shows its CLI flushes history on submit.
@@ -149,16 +146,16 @@ automation. That used to be `Swimlane.auto_command_mode`, a per-column field; th
 automation now (see [Column automations](../../settings/cascade.md#column-automations)), so the choice
 belongs to the row that supplies the text. The two values and their meanings are unchanged:
 
-- **`immediate`** (default) - inject as soon as the task lands, interrupting the agent's current turn if there is one. The interruption is reported, not silent.
+- **`immediate`** (default) - inject as soon as the task lands. It interrupts nothing: a CLI in the middle of a turn queues the message.
 - **`deferred`** - hold until the agent's current turn genuinely finishes.
 
-"Finishes" is the two-signal predicate in `src/main/transition-engine/turn-completion.ts`: activity is `idle` **and** the PTY has produced no output for a quiet window. A bare `idle` is not enough, because the catalogued sustained false idles (an API 529 retry backoff, a `Monitor` wait) report idle for minutes while the CLI keeps painting - a stability window expires inside both. Note the direction: output *present* holds delivery back; output *absent* is never taken as proof of anything on its own. `permission` is excluded from the completion set, since injecting there would answer the prompt with the command text.
+"Finishes" is the two-signal predicate in `crates/main/transition-engine/engine/src/turn_completion.rs`: activity is `idle` **and** the PTY has produced no output for a quiet window. A bare `idle` is not enough, because the catalogued sustained false idles (an API 529 retry backoff, a `Monitor` wait) report idle for minutes while the CLI keeps painting - a stability window expires inside both. Note the direction: output *present* holds delivery back; output *absent* is never taken as proof of anything on its own. `permission` is excluded from the completion set, since injecting there would answer the prompt with the command text.
 
 That single predicate is shared with rung-3 escalation; there is deliberately no second idle check.
 
 ## Measured delivery rate
 
-`tests/unit/injection-load-rig.test.ts` drives the real `TerminalSubmit` against a TUI model that can fail the way the real one fails (a picker with a render delay that eats Enter, a prompt buffer that survives, a startup window that swallows Ctrl+C, an asynchronous write queue, and reads that coalesce so Meta sequences form). Before and after the rebuild:
+These numbers are from 0.74.0's load rig, which the app does not have. It drove `TerminalSubmit` against a TUI model that can fail the way the real one fails (a picker with a render delay that eats Enter, a prompt buffer that survives, a startup window that swallows Ctrl+C, an asynchronous write queue, and reads that coalesce so Meta sequences form). Before and after the rebuild:
 
 | Scenario | before | after |
 |---|---|---|
@@ -169,4 +166,4 @@ That single predicate is shared with rung-3 escalation; there is deliberately no
 | startup render swallows the clear | 64.3% | 100% |
 | adapter with no verifier | 57.1% | 92.9% |
 
-Every "before" failure in the picker sweep fell in the 100-200ms band - exactly `KEYPRESS_DELAY < pickerRender < 2 * KEYPRESS_DELAY`. The fresh-spawn row is the reported bug verbatim: all 14 trials submitted `instead can we/code-review` as a single message.
+Every "before" failure in the picker sweep fell in the 100-200ms band - exactly between one and two of the old fixed keypress delays. The fresh-spawn row is the reported bug verbatim: all 14 trials submitted `instead can we/code-review` as a single message.

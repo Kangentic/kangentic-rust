@@ -1,93 +1,115 @@
 ---
 type: Reference
-title: Zustand stores
-description: "The renderer's Zustand stores: BoardStore optimistic moves, move generations, lane pins and the move-confirm queue, SessionStore dialogSessionIds terminal ownership and project-switch cleanup, ConfigStore theme and agent inventory, Backlog and Toast stores, and the HMR instance pins."
-tags: [renderer, zustand, stores, hmr]
+title: Stores
+description: "The page's stores: how a store holds state and redraws what reads it, what is read again after another core, board store optimistic moves, move generations, lane pins and the move-confirm queue, session store dialog_session_ids terminal ownership and project-switch cleanup, config store theme and agent inventory, and the project, backlog and toast stores."
+tags: [renderer, stores, state, live-update]
 sources:
-  - resource: src/renderer/stores/board-store.ts
-  - resource: src/renderer/stores/board-store/automations-slice.ts
-  - resource: src/renderer/stores/board-store/lane-pin-slice.ts
-  - resource: src/renderer/stores/board-store/task-move-confirm-slice.ts
-  - resource: src/renderer/stores/board-store/task-completion-slice.ts
-  - resource: src/renderer/stores/session-store.ts
-  - resource: src/shared/sessions/queue-place.ts
-  - resource: src/renderer/stores/session-lifecycle-hooks.ts
-  - resource: src/renderer/stores/hmr-store-pin.ts
-  - resource: src/renderer/utils/hmr-resync-scheduler.ts
-  - resource: src/renderer/stores/config-store.ts
-  - resource: src/renderer/stores/project-store.ts
-  - resource: src/renderer/stores/backlog-store.ts
-  - resource: src/renderer/hooks/useLabelUsage.ts
-  - resource: src/shared/board/label-usage.ts
-  - resource: src/renderer/stores/toast-store.ts
+  - resource: crates/renderer/stores/board/src/store.rs
+  - resource: crates/renderer/stores/board/src/screen.rs
+    title: show_store, use_shown, Screens
+  - resource: crates/renderer/stores/app/src/handle.rs
+  - resource: crates/app/src/screen/reload.rs
+    title: reload_lists
+  - resource: crates/renderer/stores/board/src/board.rs
+  - resource: crates/renderer/stores/board/src/board/state.rs
+    title: BoardState
+  - resource: crates/renderer/stores/board/src/board/tasks.rs
+  - resource: crates/renderer/stores/board/src/board/hydration.rs
+  - resource: crates/renderer/stores/board/src/board/automations.rs
+  - resource: crates/renderer/stores/board/src/board/lane_pins.rs
+  - resource: crates/renderer/stores/board/src/board/move_confirm.rs
+  - resource: crates/renderer/stores/board/src/board/task_completion.rs
+  - resource: crates/renderer/hooks/src/use_agent_driven_invalidation.rs
+  - resource: crates/renderer/stores/board/src/sessions/state.rs
+    title: SessionState
+  - resource: crates/renderer/stores/app/src/sessions.rs
+    title: SessionReplica
+  - resource: crates/renderer/window-manager/src/bridge/use_window_session_claims.rs
+  - resource: crates/renderer/app/src/hooks/use_project_switch_effect.rs
+  - resource: crates/shared/domain/src/sessions/queue_place.rs
+  - resource: crates/renderer/stores/app/src/session_lifecycle_hooks.rs
+  - resource: crates/renderer/stores/app/src/config.rs
+  - resource: crates/renderer/stores/app/src/projects.rs
+  - resource: crates/renderer/stores/app/src/backlog.rs
+  - resource: crates/renderer/hooks/src/use_label_usage.rs
+  - resource: crates/shared/content/src/board/label_usage.rs
+  - resource: crates/renderer/stores/app/src/toasts.rs
 ---
-# Zustand stores
+# Stores
 
-All stores in `src/renderer/stores/`. They call `window.electronAPI.*` for IPC and manage local UI state.
+A store holds what the page shows and asks the core for it. The board store and `Sessions` are in
+`crates/renderer/stores/board/`, all others in `crates/renderer/stores/app/`, `SessionReplica` too.
 
-## BoardStore (`board-store.ts`)
+## How a store works
 
-State: `tasks`, `swimlanes`, `automations`, `automationsLoaded`, `boardProfiles`, `boardProfilesLoaded`, `archivedTasks`, `archivedTotalCount`, `olderLabelCounts`, `archivedFullyLoaded`, `loading`, `completingTask`, `completingTaskIds`, `completionGates`, `recentlyArchivedId`, `lanePins`, `pendingMoveConfirms` (with `pendingMoveConfirm` as its head)
+- **State and logic know no screen library.** `Store` (`crates/renderer/stores/board/src/store.rs`) holds one state. `set()` changes it and says which fields changed, and `subscribe()` hears of a change. Each store asks the core through a trait (`BoardWindow`, `ConfigWindow`, `SessionReplicaWindow`, `ProjectWindow`), which `crates/renderer/app/src/app_window/` fills in. So a test runs a store with no browser and no core.
+- **The screen reads one part.** `show_store` puts a store's state in a `GlobalSignal` after each change. `use_shown` draws a component again only when the part it picked has changed.
+- **A live update keeps the state.** During development the code of a page changes while it runs. That resets every `static` cell, every `use_signal` and the root's context. Only a `GlobalSignal` stays, so the stores live in one (`APP` in `crates/app/src/screen/app.rs`). The rule is under "State" in `.claude/rules/rust-screens.md`.
+- **Another core means every list is read again.** The page follows what the core pushes. When it missed pushes, because a new core started or the page fell behind, `reload_lists` (`crates/app/src/screen/reload.rs`) loads every list of every store again. It runs for each whole state the core sends after the first. A new store that asks the core for a list belongs in it.
+- **An answer can be out of date.** `Latest` (`crates/renderer/stores/app/src/handle.rs`) counts the calls, so the answer to an older one is dropped.
 
-- **Optimistic updates** -- all mutations update UI immediately, then sync via IPC. Errors revert via full `loadBoard()`.
-- **Stale move protection** - per-task `moveGenerations` counters prevent older async reloads from clobbering newer moves of the same task.
-- **Lane pins** - `loadBoard()` has no staleness guard and `taskContentsMatch` compares `swimlane_id`, so a `tasks.list()` issued before a move's DB write reverts the optimistic lane when it resolves. A `lanePins` entry holds the card at its destination until a payload reports the task at neither the pre-move lane nor the pre-move `updated_at`. Read only at `KanbanBoard`'s `tasksPerLane`, the same chokepoint as `completingTaskIds`; every task payload applies through `applyTaskListPayload` so the reconcile is atomic with the write. See `.claude/rules/board-completing-task-chokepoint.md`.
-- **Move confirmations queue** - `pendingMoveConfirms` is FIFO. As a single slot, a second confirmation overwrote the first, and that move had already returned `ok` without calling the IPC, leaving an optimistic placement no write backed.
-- **Session cascade** -- after task move, reloads sessions to detect spawns/kills from transition engine. Auto-activates new sessions with toast notification.
-- **Icon loading** - `loadBoard()` and `loadShortcuts()` await `ensureIcons()` before they publish swimlanes or shortcuts. The wait happens only when a persisted icon name is outside the core set (`CORE_ICONS` in `src/renderer/utils/icon-registry.ts`), so a stock board never loads lucide's full icon map and a project switch still paints each icon on its first frame.
-- **Completion animation** -- `setCompletingTask()` mounts the FlyingCard with the captured drop rect; a per-task completion gate joins the fly finishing (`markCompletionAnimationDone`) and the move being approved (`approveCompletion`, after a clean worktree probe or a confirmed dialog), and `persistCompletion` runs the actual move once both signals land.
-- **Automations** (`board-store/automations-slice.ts`) -- `loadAutomations()` fetches every column's list, `replaceAutomationsForColumn()` writes one column's whole list and re-reads, and `runAutomationAgain()` re-runs one row for the failure toast's Run again, in the failure's project rather than the one open at the click, and returns the result. `selectAutomationCounts(swimlaneId, reportsTurnEnd?)` derives the runnable enter, turn-end and exit counts the rail, the board glyph and the overview all read, so the same number cannot mean three things.
-- **Board Profiles across a project switch** - The Column Manager saves the whole profile list, so a list from another board would overwrite the open one's. The switch snapshot (`project-cache.ts`) carries `boardProfiles`. A warm switch shows them at once, then re-reads the profiles, the automations and the shortcuts. A cold switch clears all three. `boardProfilesLoaded` is false until that read lands, and the Column Manager's profile controls are disabled while it is. `loadBoardProfiles` and `loadAutomations` ask for a project by id and drop an answer that lands after another switch. `saveBoardProfiles`, `replaceAutomationsForColumn` and the four column writes take the id the Column Manager opened on, and main refuses a column write once another board is open. A switch closes the Column Manager, and its unsaved edits go with it.
+## Board store
 
-## SessionStore (`session-store.ts`)
+State (`BoardState`): `tasks`, `swimlanes`, `automations`, `automations_loaded`, `board_profiles`, `board_profiles_loaded`, `archived_tasks`, `archived_total_count`, `older_label_counts`, `archived_fully_loaded`, `loading`, `completing_task`, `completing_task_ids`, `completion_gates`, `recently_archived_id`, `lane_pins`, `pending_move_confirms` (with `pending_move_confirm` as its head), and the filters and shortcuts.
 
-State: `sessions`, `activeSessionId`, `detailTaskId`, `dialogSessionIds`, `sessionUsage`, `sessionActivity`, `sessionActivityReason`, `sessionEvents`
+- **Optimistic updates.** A change shows at once, then goes to the core. An error reverts it through a full `load_board()`.
+- **Stale move protection.** `MoveGenerations` counts the moves of each task, so an older reload cannot undo a newer move of the same task.
+- **Lane pins.** `load_board()` has no staleness guard and `task_contents_match` compares `swimlane_id`, so a task list asked for before a move was written reverts the optimistic lane when it arrives. A pin in `lane_pins` holds the card at its destination until a list reports the task at neither the lane nor the `updated_at` it had before the move. Pins are read only where `KanbanBoard` sorts the tasks into lanes, as `completing_task_ids` is. Every task list goes through `apply_task_list`, which checks the pins in the same change. See `.claude/rules/board-completing-task-chokepoint.md`.
+- **Move confirmations queue.** `pending_move_confirms` is first in, first out. With a single slot, a second confirmation overwrote the first, whose move had already returned `ok` without asking the core. That left a card in a place nothing had written.
+- **Sessions after a move.** After a task moves, the sessions are read again to find what the move started or ended. A new session becomes the active one, with a toast.
+- **Changes by an agent.** When an agent changes the board, `use_agent_driven_invalidation` loads it at once, and once more when the changes have rested for 250 ms. 0.74.0 only waited the 250 ms.
+- **Icon loading.** `load_board()` and `load_shortcuts()` await `ensure_icons()` before they publish columns or shortcuts. The wait happens only when a saved icon name is outside the core set (`core_icons()` in `crates/renderer/utils/text/src/icon_registry.rs`). So a stock board never loads the full set, and a project switch paints each icon on its first frame.
+- **Completion animation.** `set_completing_task()` mounts the FlyingCard with the place the card was dropped. Each task has a completion gate that waits for two things: the end of the flight (`mark_completion_animation_done`), and the approval of the move (`approve_completion`, after a clean worktree check or a confirmed dialog). `save_completion` runs the move once both are there.
+- **Automations** (`crates/renderer/stores/board/src/board/automations.rs`). `load_automations()` reads every column's list. `replace_automations_for_column()` writes one column's whole list and reads again. `run_automation_again()` runs one row for the failure toast's Run again, in the failure's project and not in the one open at the click, and returns the result. `select_automation_counts()` derives the runnable enter, turn-end and exit counts that the rail, the board glyph and the overview all read, so the same number cannot mean three things.
+- **Board profiles across a project switch.** The Column Manager saves the whole profile list, so a list from another board would overwrite the open one's. The switch snapshot (`project_cache.rs`) carries `board_profiles`. A warm switch shows them at once, then reads the profiles, the automations and the shortcuts again. A cold switch clears all three. `board_profiles_loaded` is false until that read lands, and the Column Manager's profile controls are disabled while it is. The reads ask for a project by id and drop an answer that lands after another switch. The writes of profiles, automations and columns take the id the Column Manager opened on, and the core refuses a column write once another board is open. A switch closes the Column Manager, and its unsaved edits go with it.
 
-- **Terminal ownership handoff** -- `dialogSessionIds` (a string array) lists every session owned by an open task-detail window, so the bottom panel never renders an xterm for a session a window already owns (one xterm per PTY). It replaced the scalar `dialogSessionId` once task detail became modeless and multiple windows can stack. When a window claims a session, the panel unmounts that session's xterm; on release, the panel recreates from scrollback. The array is renderer-GLOBAL, not per-layer: `useWindowSessionClaims` reconciles it across every window-manager instance in the renderer (`allWindowManagers` - board, Command Terminal, Agent Monitor), resolving each window's taskId through its manager's `anchorToTaskId` since the board anchors by taskId and the monitor by `projectId:taskId`. A reconciler that walked one layer would treat the other layers' claims as stale and erase them, putting a second xterm on a live PTY.
-- **HMR store re-sync** -- After Vite HMR replaces modules, `App.tsx` re-fetches all IPC-backed stores (project, config, board, session). Its `vite:afterUpdate` handler does not fetch on the spot: it asks `hmrResyncScheduler` for the re-fetch, and a `vite:beforeUpdate` listener holds that ask while the next update applies. For the instance-pinned stores (Pattern E) it reconciles the pinned instance with main-process truth, and for any unpinned store it restores the state the store lost by reverting to defaults. The re-sync runs once per burst of updates, 500 ms after the last one finishes with no other started (`utils/hmr-resync-scheduler.ts`); the handler's cleanups still run on every update. A re-sync per update was 8,935 IPC calls in 12.7 s when a merge fast-forwarded the main checkout. A unit test (`hmr-resync.test.ts`) enforces that new stores are included, inside the scheduled callback. Usage and events are scoped to the current project; activity is fetched unscoped so sidebar badges work across all projects.
-- **HMR instance pin (Pattern E)** - The store instance is pinned in `import.meta.hot.data.sessionStore`, so a re-eval (usually a `session-store/` slice edit) cannot hand part of the tree a second, empty store. Re-sync alone could not cover renderer-only state that no `load*` call restores: the browser-pane sets reading empty for one commit unmounted every live `<webview>`. It pins WITHOUT self-accepting, unlike the other Pattern E stores, because it sits in an import cycle (session-store -> the arrival-focus arbiter -> dictation-target -> session-store) and Vite turns an `invalidate()` from inside a cycle into a full page reload. The separate `project-store` <-> `session-store` cycle was broken outright via `stores/session-lifecycle-hooks.ts` and is guarded by `tests/unit/renderer-store-import-cycles.test.ts`. Measure any change here with `scripts/hmr-guest-probe.mjs`. See `.claude/rules/hmr-patterns.md`.
-- **HMR refresh** - A pin alone kept the actions the store was built with at boot, so an action a merge added (#1052's `requestBrowserNavigate`) never reached a long-running dogfood window until a full reload. On every re-eval the pinned stores now call `refreshPinnedStore` (`stores/hmr-store-pin.ts`), which runs the new initializer against the preserved store and takes only its new or changed actions and the keys the live store lacks. Live data is untouched, and an unchanged action keeps its identity, so effects keyed on it do not re-run. Module state the actions share sits in one object every evaluation reads (`sharedModuleState`: `sessionModuleState.syncController` here, and one per slice), never in a `let`. Every pinned store refreshes, the window-manager layers included: each layer's id counters live on its pinned `WindowManager` (`sequences`), so a refreshed action keeps numbering where the old one stopped. `tests/unit/hmr-resync.test.ts` requires the refresh of every pinned store.
-- **Project switch cleanup** -- On project switch, `activeSessionId`, `dialogSessionIds`, `detailTaskId`, `sessionUsage`, and `sessionEvents` are cleared before re-syncing. A generation counter invalidates in-flight syncs from the previous project. `sessionActivity` and `sessions` are preserved for sidebar badge rendering. After sync completes, any `_pendingOpenTaskId` (set by notification click) is applied and cleared.
-- **Event capping** -- max 500 events per session to bound DOM size in ActivityLog.
-- **Queue place.** `queueSnapshot` is main's report of who waits for a slot and why (`sessions.getQueueSnapshot`, `sessions.onQueueChanged`), since only main sees columns, order and other projects' titles. `useQueuePlace(sessionId)` reads a session's place through `queuePlaceOf` (`src/shared/sessions/queue-place.ts`). Both counts are of waiting tasks. A task its column does not hold back waits for a free agent slot, and that line leaves out what a column holds back, because the queue skips those tasks.
+## Session store
 
-## ConfigStore (`config-store.ts`)
+State (`SessionState`): `sessions`, `active_session_id`, `detail_task_id`, `dialog_session_ids`, `session_usage`, `session_activity`, `session_activity_reason`, `session_events`, and more.
 
-State: `config` (AppConfig), `globalConfig`, `configLoaded`, `appVersion`, `agentList`, `gitInfo`, `settingsOpen`, `projectOverrides`
+`Sessions` has the actions of the panels and the Command Terminal. `SessionReplica` (`crates/renderer/stores/app/src/sessions.rs`) keeps the copy of the core's sessions.
 
-- **Theme subscription** -- resolves the shown theme (the Theme tab's hover preview if one is resting, else `resolveTheme(config, systemPrefersDark)`: the hand-picked `theme`, or with `themeFollowsSystem` on, the pair member for the OS side read off `prefers-color-scheme`), swaps the `theme-*` class on `<html>` (no class for `dark`), and mirrors the RESOLVED committed theme, never a preview, to `localStorage` to seed the next launch's FOUC guard. A media-query listener keeps `systemPrefersDark` live, so a follow-system install repaints when the OS flips with no restart or config write.
-- **App version** -- `loadAppVersion()` fetches the Electron app version via IPC on mount, and again in the `vite:afterUpdate` re-sync.
-- **First load** - `configLoaded` turns true when a config fetch from main lands and is never cleared. `withSeededWorkspace` sets it on every fetch, so a store pinned across HMR from before the field existed is marked by its next re-sync. Until then `config` is `DEFAULT_CONFIG`, so `useDictation` sends the dictation worker no warm or release before it, and a fetch that rejects leaves it that way. A reload that released on the default config killed the warm worker. The HMR re-sync flips `loading`, so `loading` cannot be that gate.
-- **HMR instance pin (Pattern E)** - The store instance is pinned in `import.meta.hot.data.configStore` and self-accepts, which is safe because config-store sits in no import cycle. Unpinned, a re-eval (an edit to it, `project-cache`, or the shared modules it imports) built a second store whose `appVersion` was never loaded, so the status bar dropped its version pill while the devtools mirror and the pinned stores importing it kept the first. The theme and `no-motion` subscriptions and the OS appearance listener are released in the module's one dispose so they do not stack on the pinned instance, and `workspaceSeeded` now survives HMR, so the post-HMR `loadConfig()` keeps the renderer's live `workspaceByProject`, `commandTerminalWorkspace`, `commandTerminalPanel` and `commandTerminalPanelByShape` (`monitorWorkspace` is still re-read from disk, since the monitor pop-out also writes it). `saveCommandTerminalPanelPlaces` merges the panel's places per grid shape and writes the whole map optimistically into both `config` and `globalConfig` before its `config:set`, so a move or resize never snaps back while the write is in flight. Its actions refresh on a re-eval like the other pinned stores, and its session-only values (the last settings tab, the ticked onboarding steps), the model rescan throttle and the project-override write chain live in `configModuleState`. See `.claude/rules/hmr-patterns.md`.
-- **Agent inventory** - `loadAgentList()` fetches main's agent inventory into `agentList`, per-agent found/path/version/displayName (`AgentDetectionInfo[]`); consumers look up their own agent's entry rather than reading a single Claude-only detection result. Main builds it with one entry per registered adapter and caches it with no TTL until an agent-config change, a forced refresh, or a late capability read lands (Claude's cold wait, OpenCode 2's first model read: `onCapabilitiesChanged` drops it and sends `AGENT_LIST_CHANGED`; `src/main/agent/agent-list.ts`, see [Agent inventory cache](../../integrations/agents/adapter-types.md#agent-inventory-cache)). `updateConfig` reloads it, unforced, when `agent` or `discoveredModelsByAgent` is written, and main labels telemetry-learned model ids on each call (`nameLearnedModels`). An agent nothing has started this launch is listed as its CLI last answered, with no process started, unless nothing was kept for it (a first launch, a replaced binary), and then it is read from its CLI. An agent in use is read from its CLI once the launch has settled, and a forced refresh reads every agent. App.tsx and the three pop-outs that list agents reload the list on `agents.onListChanged`, which main sends when its read of an agent in use differs from what was listed, and when a late capability read lands.
-- **Git detection** -- `detectGit()` checks for git installation, version, and minimum version requirement.
-- **Project overrides** -- `loadProjectOverrides()` and `updateProjectOverride()` manage per-project config overrides by filesystem path. A write goes to the project the Settings panel is editing (`projectSettingsPath`) unless the caller passes an explicit target path, which a handler that awaits before it writes captures at the gesture so a project-switcher move cannot redirect it.
+- **One terminal per session.** `dialog_session_ids` lists every session an open task window shows, so the bottom panel never draws a terminal for it too. Two terminals on one session would each tell it a size. When a window claims a session, the panel takes its terminal away, and on release the panel builds it again from scrollback. The list is for the whole page: `use_window_session_claims` compares it with every layer of windows on the page (board, Command Terminal, Agent Monitor). It finds each window's task through its layer (`task_id_of`), since the board names a window by task id and the monitor by `projectId:taskId`. A check of one layer would treat the others' claims as stale and erase them.
+- **Syncing.** `sync_sessions()` asks the core for the list, usage, activity, reasons, events and the rest at once. A change that arrives during the ask survives it. Usage and events are of the open project. Activity is of every project, so the sidebar's badges work.
+- **No cycle with the project store.** The project store ends a project's Command Terminals through `crates/renderer/stores/app/src/session_lifecycle_hooks.rs`, without knowing the session store.
+- **Project switch cleanup.** A switch clears `active_session_id`, `dialog_session_ids`, `detail_task_id`, `session_usage` and `session_events` before it syncs again. The events of Command Terminals stay. A counter drops the syncs of the previous project that are still running. `session_activity` and `sessions` stay for the sidebar's badges. After the sync, a waiting `pending_open_task_id`, set by a click on a notification, is applied and cleared.
+- **Event cap.** At most 500 events are kept per session, to bound the size of the activity log.
+- **Queue place.** `queue_snapshot` is the core's report of who waits for a slot and why, since only the core sees columns, order and other projects' titles. `use_queue_place()` reads a session's place through `queue_place_of` (`crates/shared/domain/src/sessions/queue_place.rs`). Both counts are of waiting tasks. A task its column does not hold back waits for a free agent slot. That line leaves out what a column holds back, because the queue skips those tasks.
 
-## ProjectStore (`project-store.ts`)
+## Config store
 
-State: `projects`, `currentProject`, `loading`, `pausedTasksByProject`
+State (`ConfigState`): `config`, `global_config`, `config_loaded`, `app_version`, `agent_list`, `git_info`, `settings_open`, `project_overrides`, and more.
 
-`pausedTasksByProject` is main's map of every project's paused cards, for the sidebar's paused count. `loadPausedTasks()` fetches it at boot and on an HMR re-sync, and `applyPausedTasks()` takes each `project:pausedTasksChanged` push. Both merge through `mergePausedTasks`, which keeps a project's array when its cards did not change, so a push re-renders only the rows that moved.
+- **Theme.** `shown_theme` is the Theme tab's preview while the pointer rests on one, else `resolved_theme`: the chosen `theme`, or with `themeFollowsSystem` on, the one of the pair for the system's light or dark side. The page swaps the `theme-*` class on `<html>` (none for `dark`). It keeps the resolved theme, never a preview, in local storage, so the next start has the right color from its first frame. A listener keeps `system_prefers_dark` current, so the app repaints when the system changes sides, with no restart and no config write.
+- **First load.** `config_loaded` turns true when a config from the core lands and is never cleared. Until then `config` holds the defaults, so `use_dictation` sends the dictation worker no warm and no release. A page that loaded again and released on the default config ended a warm worker in 0.74.0. `loading` cannot be that gate, because each reload sets it.
+- **Workspaces of this page.** `workspace_seeded` says that the places of the windows were taken from the saved config once. A later load keeps the page's own, and reads only the monitor's again, since the monitor's own window also writes it. `save_command_terminal_panel_places` merges the panel's places per grid shape. It changes `config` and `global_config` before the write, so a move or resize never snaps back.
+- **Agent inventory.** `load_agent_list()` reads the core's inventory into `agent_list`: per agent whether it is found, its path, version and display name. The core builds it with one entry per registered adapter. It keeps it with no time limit until an agent setting changes, a forced refresh, or a late capability read lands, such as Claude's cold wait or OpenCode 2's first model read (`crates/main/agent/core/src/agent_list.rs`, see [Agent inventory cache](../../integrations/agents/adapter-types.md#agent-inventory-cache)). `update_config` loads it again, unforced, when `agent` or `discoveredModelsByAgent` is written. The core labels model ids learned from telemetry on each call (`name_learned_models`). An agent nothing has started this launch is listed as its CLI last answered, with no process started. When nothing was kept for it (a first launch, a replaced binary), it is read from its CLI. An agent in use is read from its CLI once the launch has settled, and a forced refresh reads every agent. `rescan_models` does that at most once a minute. Each window that lists agents loads the list again when the core says it changed (`AGENT_LIST_CHANGED`).
+- **Git detection.** `detect_git()` checks that git is installed, its version, and the least version the app needs.
+- **Project overrides.** `load_project_overrides()` and `update_project_override()` handle per-project settings by folder. A write goes to the project the Settings panel is editing, unless the caller names another. A handler that awaits before it writes takes the project at the click, so a move of the project switcher cannot redirect it. Writes run one after another.
 
-Standard CRUD. `setDefaultAgent()`, `setDefaultModel()`, and `setDefaultEffort()` write a project's defaults and apply main's returned row to both `projects` and `currentProject`, because `openProject()` copies its row from the list. `openProject()` triggers main process initialization (DB open, worktree pruning). Session recovery and reconciliation run in the background (fire-and-forget) so the board renders immediately; sessions appear reactively as PTYs come online via IPC status events.
+## Project store
 
-## BacklogStore (`backlog-store.ts`)
+State (`ProjectsState`): `projects`, `groups`, `current_project`, `loading`, `paused_tasks_by_project`, and more.
 
-State: `items`, `loading`, `selectedIds`
+`paused_tasks_by_project` is the core's map of every project's paused cards, for the sidebar's paused count. `load_paused_tasks()` reads it at the start and after another core. `apply_paused_tasks()` takes each `project:pausedTasksChanged` push. Both go through `merge_paused_tasks`, which keeps a project's list when its cards did not change, so a push draws only the rows that changed.
 
-- **CRUD + bulk operations** -- `createItem()`, `updateItem()`, `deleteItem()`, `bulkDelete()`, `reorderItems()`.
-- **Optimistic reorder** -- `reorderItems()` reorders locally first, then syncs via IPC. Errors trigger a full `loadBacklog()` reload. Its optional `movedId`, the item a drag moved, has its `updated_at` stamped locally and in main, so the Updated column shows the drag.
-- **Promote/demote** -- `promoteItems()` optimistically removes items from the backlog, calls IPC (which returns after DB work but before agent spawn), then reloads the board. On failure, removed items are restored and a toast error is shown. `demoteTask()` adds the returned backlog item locally and reloads the board.
-- **Label management** -- `renameLabel()` and `deleteLabel()` update labels across all items via IPC, then reload both the backlog and the board (since promoted tasks share label data).
-- **Known labels** - `useLabelUsage()` (`hooks/useLabelUsage.ts`) counts every label over backlog items, open cards and Done cards, plus labels that only have a saved color, at zero. The Labels popover and every label suggestion read it, so a label stays listed once its cards reach Done. A label with no saved color leaves when no item carries it. The board holds only the newest Done cards, so the board store keeps `olderLabelCounts` for the rest. It is written in the same `set()` as `archivedTasks`, and is empty once the full archive is loaded.
-- **Selection** -- `toggleSelected()`, `selectAll()`, `clearSelection()` manage a `Set<string>` of selected item IDs for bulk actions.
+`set_default_agent()`, `set_default_model()` and `set_default_effort()` write a project's defaults and put the core's returned row in both `projects` and `current_project`, because `open_project()` copies its row from the list. `open_project()` makes the core open the database and prune worktrees. Sessions are recovered in the background, so the board shows at once and sessions appear as their terminals start.
 
-## ToastStore (`toast-store.ts`)
+## Backlog store
 
-State: `toasts` (max 5)
+State: `items`, `loading`, `selected_ids`
 
-Ephemeral notifications with auto-dismiss. Called by other stores for success/error feedback.
-A toast's optional `reported` field makes the card draw "This issue has been automatically
-reported to Kangentic" under its body; a failure toast sets it from the rejected IPC call through
-`ipcFailureToastFields` (see [Error reporting](../../telemetry/error-reporting.md), What the user
-sees).
+- **Items.** `create_item()`, `update_item()`, `delete_item()`, `bulk_delete()`, `reorder_items()`.
+- **Optimistic reorder.** `reorder_items()` reorders on the page first, then asks the core. An error loads the whole backlog again. Its optional `moved_id`, the item a drag moved, gets a new `updated_at` on the page and in the core, so the Updated column shows the drag.
+- **Promote and demote.** `promote_items()` takes the items out of the backlog and asks the core, which answers after the database work and before an agent starts. Then it loads the board again. On a failure the items come back, with an error toast. `demote_task()` adds the returned item and loads the board again.
+- **Labels.** `rename_label()` and `delete_label()` change a label on every item, then load the backlog and the board again, since promoted tasks share the labels.
+- **Known labels.** `use_label_usage()` (`crates/renderer/hooks/src/use_label_usage.rs`) counts every label over backlog items, open cards and Done cards, plus labels that only have a saved color, at zero. The Labels popover and every label suggestion read it, so a label stays listed once its cards reach Done. A label with no saved color leaves when no item carries it. The board holds only the newest 15 Done cards, so the board store keeps `older_label_counts` for the rest. It is written in the same change as `archived_tasks`, and is empty once the full archive is loaded.
+- **Selection.** `toggle_selected()`, `select_all()` and `clear_selection()` manage the selected item ids for bulk actions.
+
+## Toast store
+
+State: `toasts`, as many as the settings allow (5 by default)
+
+Short notices that go away by themselves, or stay when they carry a button. Past the limit the oldest timed toast goes first, then the oldest that stays. Other stores call it when something fails.
+
+A toast's `reported` field makes the card draw "This issue has been automatically reported to Kangentic" under its body. A failure toast sets it from the failed call through `ipc_failure_toast_fields`, and only a call whose error the core marked as reported gets it (see [Error reporting](../../telemetry/error-reporting.md), What the user sees). The app sends no reports yet.

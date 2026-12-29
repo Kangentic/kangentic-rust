@@ -222,7 +222,7 @@ describe('the live .claude/agents/ corpus', () => {
   const agentFiles = fs.readdirSync(AGENTS_DIR).filter((fileName) => fileName.endsWith('.md'));
 
   it('finds agents to check, so the checks below cannot pass on an empty list', () => {
-    expect(agentFiles.length).toBeGreaterThanOrEqual(10);
+    expect(agentFiles.length).toBeGreaterThanOrEqual(9);
   });
 
   it('translates every agent to one named, described, inheriting subagent', () => {

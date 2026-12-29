@@ -4,23 +4,23 @@ title: Project tools
 description: How the optional project parameter routes any MCP tool call to another registered project, the response prefix that confirms where a call landed and its exceptions, kangentic_list_projects, kangentic_register_project (an existing git folder, local or on the caller's SSH host, its kangentic.json applied at registration, the base branch it picks), and kangentic_move_task_to_project (To Do tasks only, rolled back if an attachment fails to copy).
 tags: [mcp, projects, routing]
 sources:
-  - resource: src/main/agent/mcp-http/project-tools.ts
-  - resource: src/main/agent/mcp-http/project-resolver.ts
-  - resource: src/main/agent/mcp-http/register-project.ts
-  - resource: src/main/agent/mcp-http/task-tools.ts
+  - resource: crates/main/agent/mcp-http/src/project_tools.rs
+  - resource: crates/main/agent/mcp-http/src/project_resolver.rs
+  - resource: crates/main/agent/mcp-http/src/register_project.rs
+  - resource: crates/main/agent/mcp-http/src/task_tools.rs
     title: kangentic_move_task_to_project registration
 ---
 # Project tools
 
 ## Cross-Project Calls
 
-Every Kangentic MCP tool accepts an optional `project` parameter, with two deliberate exceptions: `kangentic_get_current_task` (it resolves the project from the caller's own worktree) and the whole `kangentic_browser_*` family (see [Browser automation tool surface](browser-panes.md#browser-automation-tool-surface-kangentic_browser_): no argument names another project, and driving is confined to the connection's own, with `kangentic_browser_close_pane`'s `includeOtherProjects` the one opt-in that reaches beyond it). Use it to route a tool call at a *different* Kangentic project than the one the MCP client is bound to - no need to switch projects in the UI or reconfigure MCP.
+Every Kangentic MCP tool that acts on a project accepts an optional `project` parameter, with two deliberate exceptions: `kangentic_get_current_task` (it resolves the project from the caller's own worktree) and the whole `kangentic_browser_*` family (see [Browser automation tool surface](browser-panes.md#browser-automation-tool-surface-kangentic_browser_): no argument names another project, and driving is confined to the connection's own, with `kangentic_browser_close_pane`'s `includeOtherProjects` the one opt-in that reaches beyond it). Use it to route a tool call at a *different* Kangentic project than the one the MCP client is bound to - no need to switch projects in the UI or reconfigure MCP.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `project` | string | Project name (case-insensitive exact) or project UUID. Omit to target the active project. |
 
-When `project` is set the tool response is prefixed with `[Project: <name> (<shortId>)]` so the caller can confirm where the action landed. `kangentic_create_task` always emits this prefix, including when it falls back to the active project, so a misrouted create is visible up front. Column resolution, `baseBranch` / `branchName` / `useWorktree`, auto-spawn side effects, and session lookups all apply against the *target* project.
+When `project` is set the tool response is prefixed with `[Project: <name> (<shortId>)]` so the caller can confirm where the action landed. `kangentic_create_task` always emits this prefix, including when it falls back to the active project, so a misrouted create is visible up front. So do the tools that create or delete a column and those that write a board profile or a prompt. Column resolution, `baseBranch` / `branchName` / `useWorktree`, auto-spawn side effects, and session lookups all apply against the *target* project.
 
 `kangentic_get_current_task` is intentionally excluded: it resolves the agent's own CWD/branch, so cross-project lookup makes no sense there.
 

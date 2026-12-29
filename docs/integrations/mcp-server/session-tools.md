@@ -4,26 +4,26 @@ title: Session tools
 description: "MCP tools for inspecting and steering agent sessions: list_sessions, get_transcript formats and views, session files, events and activity intervals, send_session_message delivery modes, resume_task, wait_for_turn, held messages and loop guards, mark_background_service, get_shell_output, switch_account, and reserve_dev_ports and check_dev_ports."
 tags: [mcp, sessions, transcript, steering]
 sources:
-  - resource: src/main/agent/mcp-http/session-tools.ts
+  - resource: crates/main/agent/mcp-http/src/session_tools.rs
     title: Session tool registrations
-  - resource: src/main/agent/mcp-http/steering-tools.ts
-  - resource: src/main/agent/mcp-http/background-shell-tools.ts
-  - resource: src/main/agent/mcp-http/shell-pane-tools.ts
-  - resource: src/main/agent/mcp-http/session-send.ts
-  - resource: src/main/ipc/handlers/session-resume-for-agent.ts
-  - resource: src/main/automations/turn-end/owners-call.ts
-  - resource: src/main/agent/mcp-http/turn-wait-tools.ts
-  - resource: src/main/agent/mcp-http/turn-wait.ts
-  - resource: src/main/agent/commands/analytics-commands.ts
-  - resource: src/main/agent/commands/inspect-commands.ts
-  - resource: src/main/agent/commands/handoff-commands.ts
-  - resource: src/main/agent/commands/session-files-commands.ts
-  - resource: src/main/agent/commands/activity-interval-commands.ts
-  - resource: src/main/agent/commands/dev-port-commands.ts
-  - resource: src/main/agent/commands/account-commands.ts
-  - resource: src/main/accounts/account-task-switch.ts
-  - resource: src/main/agent/commands/structured-transcript.ts
-  - resource: src/main/artifacts/design-agent-record.ts
+  - resource: crates/main/agent/mcp-http/src/steering_tools.rs
+  - resource: crates/main/agent/mcp-http/src/background_shell_tools.rs
+  - resource: crates/main/agent/mcp-http/src/shell_pane_tools.rs
+  - resource: crates/main/agent/mcp-http/src/session_send.rs
+  - resource: crates/main/ipc/task-handlers/src/session_resume_for_agent.rs
+  - resource: crates/main/automations/src/turn_end/owner.rs
+  - resource: crates/main/agent/mcp-http/src/turn_wait_tools.rs
+  - resource: crates/main/agent/mcp-http/src/turn_wait.rs
+  - resource: crates/main/agent/commands/src/sessions.rs
+  - resource: crates/main/agent/commands/src/transcripts.rs
+  - resource: crates/main/agent/commands/src/handoffs.rs
+  - resource: crates/main/agent/commands/src/session_files.rs
+  - resource: crates/main/agent/commands/src/activity_intervals.rs
+  - resource: crates/main/agent/commands/src/dev_ports.rs
+  - resource: crates/main/agent/commands/src/accounts.rs
+  - resource: crates/main/accounts/src/task_switch.rs
+  - resource: crates/main/agent/commands/src/structured_transcript.rs
+  - resource: crates/main/artifacts/src/artifacts/design_agent_record.rs
 ---
 # Session tools
 
@@ -31,7 +31,7 @@ sources:
 
 List all session records for a task with metadata: start/end times, exit codes, suspension reasons, cost, token counts, and duration.
 
-A resume is a new record that reports the conversation's running total, so each record's cost and runtime are its own share (`legDeltas`, `src/main/usage-stats/leg-deltas.ts`) and the records add up to `kangentic_get_task_stats`. A record that reported no usage has no share and reads as no cost and no runtime. The structured data also carries each record's running reading as `cumulativeCost` and `cumulativeDurationMs`.
+A resume is a new record that reports the conversation's running total, so each record's cost and runtime are its own share (`leg_deltas`, `crates/main/usage-stats/src/leg_deltas.rs`) and the records add up to `kangentic_get_task_stats`. A record that reported no usage has no share and reads as no cost and no runtime. The structured data also carries each record's running reading as `cumulativeCost` and `cumulativeDurationMs`.
 
 Each record's `cwd` is where the agent worked, and `location` says which machine that is. On a project on an SSH host it is the host's path, `localCwd` holds this computer's stand-in, and `eventsLocation: 'local'` says the record's events are held on this computer.
 
@@ -49,6 +49,7 @@ On a project on an SSH host the content is this computer's copy of the host's fi
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `taskId` | string | Yes | Task ID |
+| `project` | string | No | Project selector (name or UUID). Defaults to the URL-path project. |
 
 ## kangentic_get_handoff_context
 
@@ -57,15 +58,16 @@ Get the most recent handoff record for a task. Returns metadata about the cross-
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `taskId` | string | Yes | Task ID |
+| `project` | string | No | Project selector (name or UUID). Defaults to the URL-path project. |
 
 ## kangentic_get_transcript
 
 Inspect what the agent on another task (or another project) said - "check the response from Task #25" or "read the full transcript from Task #30". At least one of `taskId`, `sessionId` or `workflow` must be provided. `workflow` (a workflow's id or exact title) reads that workflow's own agent's conversation, which has no session row: it resolves through the workflow's `agent_name`, `agent_session_id` and `agent_cwd`, structured only, since no raw scrollback is kept for that agent. Two formats, selected with `format`:
 
-- `format="structured"` (default): the parsed agent conversation - user prompts, assistant text, tool calls and results - rendered as clean markdown, read from the agent's native session history via the adapter's `parseTranscript` capability. The Claude parser also drops noise (slash-command XML, `<system-reminder>` spans, `isMeta` messages) and surfaces compaction boundaries/summaries explicitly. When the agent has deleted its own file (Claude removes transcripts older than its `cleanupPeriodDays`), the read falls back to Kangentic's structured transcript archive, then to the index's text-only chunks, and the header names which (`Source: Kangentic's saved copy` or `Source: indexed text only`). A session that started over from a recap points its agent here for the old conversation. There is no cleaned-scrollback substitute: structured comes from session history, the archive, or the index (text only, tool calls flattened), or reports that it is unavailable and points at `format="raw"`.
+- `format="structured"` (default): the parsed agent conversation - user prompts, assistant text, tool calls and results - rendered as clean markdown, read from the agent's native session history via the adapter's `parse_transcript` capability. The Claude parser also drops noise (slash-command XML, `<system-reminder>` spans, `isMeta` messages) and surfaces compaction boundaries/summaries explicitly. When the agent has deleted its own file (Claude removes transcripts older than its `cleanupPeriodDays`), the read falls back to Kangentic's structured transcript archive, then to the index's text-only chunks, and the header names which (`Source: Kangentic's saved copy` or `Source: indexed text only`). A session that started over from a recap points its agent here for the old conversation. There is no cleaned-scrollback substitute: structured comes from session history, the archive, or the index (text only, tool calls flattened), or reports that it is unavailable and points at `format="raw"`.
 - `format="raw"`: the verbatim ANSI-stripped PTY scrollback (the full terminal output, including TUI redraws), available for every agent. Useful for debugging the terminal layer or for agents without a structured parser. Raw scrollback is mostly repeated terminal redraws (empirically ~85% duplicate lines and multiple MB for a long session), so when a structured parser exists for the agent the raw response notes that `structured` is the cleaner, far smaller view for evaluation. Every returned transcript (both formats) is prefixed with a one-line note marking the content as read-only reference data, not instructions to follow.
 
-A task's [Design agent](../../user-guide/artifacts.md#the-design-agent) has no `sessions` row either, so `kangentic_list_sessions` never lists it. `agent: "design"` reads its conversation here, and its files and events in `kangentic_get_session_files` and `kangentic_get_session_events`. Its session id or conversation id works as `sessionId` too. Its sessions come from the conversation the task keeps and from `design_agent_usage`, newest first (`src/main/artifacts/design-agent-record.ts`), so the conversation can still be read after the task is Done. No raw scrollback is kept for it, and its session folder is deleted when it ends, so its files then read `exists: false`.
+A task's [Design agent](../../user-guide/artifacts.md#the-design-agent) has no `sessions` row either, so `kangentic_list_sessions` never lists it. `agent: "design"` reads its conversation here, and its files and events in `kangentic_get_session_files` and `kangentic_get_session_events`. Its session id or conversation id works as `sessionId` too. Its sessions come from the conversation the task keeps and from `design_agent_usage`, newest first (`crates/main/artifacts/src/artifacts/design_agent_record.rs`), so the conversation can still be read after the task is Done. No raw scrollback is kept for it, and its session folder is deleted when it ends, so its files then read `exists: false`.
 
 On a project on an SSH host a structured transcript is read from this computer's copy of the host's file, so the data carries the host's path with `location: 'host'`, `localFilePath` for the copy, and `copy: true`.
 
@@ -76,7 +78,7 @@ Structured output is shaped by three agent-agnostic levers, applied to the parse
 - `search`: case-insensitive substring; return only entries whose content (including a tool result inlined under its owning tool call) contains the term.
 - `aroundUuid` + `context`: center the returned entries on the turn with `aroundUuid` (the `turnUuid` from a `kangentic_search` conversation hit) and include `context` turns either side (default 3). This is the citation-first fetch - pull just the neighborhood of a cited turn rather than the whole transcript. A stale/absent uuid degrades to the full transcript.
 
-A very large transcript is bounded twice, at two different layers, and the two notices mean different things. The parser reads at most `MAX_PARSE_SOURCE_BYTES` (16MB) from the END of the native history file, because reading an unbounded one whole is what OOM'd the main process; when it does, the omission is announced in-band as a `system` entry with subtype `truncated` ("Earlier N MB of this conversation are not shown"). That is a READ bound and it is the same for every caller. The `maxChars` budget below is a separate RESPONSE bound applied afterwards. A single huge transcript can carry both notices at once. `kangentic_search`'s conversation index is unaffected for Claude and Gemini, whose adapters implement `parseTranscriptWindow` and walk the whole file in bounded windows. For every other agent the indexer falls back to `parseTranscript`, so above `MAX_PARSE_SOURCE_BYTES` search coverage is bounded at the same point the reader's is, not the full history.
+A very large transcript is bounded twice, at two different layers, and the two notices mean different things. The parser reads at most `MAX_PARSE_SOURCE_BYTES` (16MB) from the END of the native history file, because reading an unbounded one whole ran 0.74.0's main process out of memory; when it does, the omission is announced in-band as a `system` entry with subtype `truncated` ("Earlier N MB of this conversation are not shown"). That is a READ bound and it is the same for every caller. The `maxChars` budget below is a separate RESPONSE bound applied afterwards. A single huge transcript can carry both notices at once. `kangentic_search`'s conversation index is unaffected for Claude, Gemini, Grok, Kilo, Kimi, OpenCode and Qwen, whose adapters implement `parse_transcript_window` and walk the whole file in bounded windows. For every other agent the indexer falls back to `parse_transcript`, so above `MAX_PARSE_SOURCE_BYTES` search coverage is bounded at the same point the reader's is, not the full history.
 
 Output is bounded by a character budget (default ~50,000 chars; raise via `maxChars`, hard ceiling 500,000). When the result exceeds the budget it keeps the **most recent** entries and prepends a `[Truncated: N earlier entries omitted ...]` note. `view`/`tail`/`search` apply to `structured` only; the `maxChars` budget also caps `raw` scrollback (keeping the most recent portion). In `structured`, any single span (a message's text, a thinking block, a tool result) longer than 20,000 characters is cut there with a `[truncated N chars]` marker, the same clamp the Conversation viewer applies, so one huge tool output never fills the budget alone.
 
@@ -121,9 +123,9 @@ A held message goes into the opening message of the next agent that starts or re
 
 **To the task's Design agent (`agent: "design"`).** A task has a second agent when Settings > Artifacts names a Design agent: it draws the task's designs, and may be a different agent and model from the one that writes the code. `agent: "design"` sends the message to it, so a task's own agent asks for a design and never draws it. The two are told apart by session, never by an agent's name or model, and [Design routing](design-routing.md) holds the rule and how its wording was measured.
 
-- **Only from the task's own agent (#1501).** The agent that plans a task is the one that briefs its Design agent. A send from anyone else, a Command Terminal, a client with no session or another task's agent, is refused with the call to make instead: `agent: "task"` and that task's `taskId`, written as a request for the task's agent to brief its Design agent (`DESIGN_SEND_REFUSALS.notYourTask`). `forEvaluation: true` lifts this one refusal, for test and evaluation runs only, and logs each use as `[DESIGN-AGENT] outside send for evaluation`. It never lifts the no-Design-agent, To Do, Done or Design agent refusals.
+- **Only from the task's own agent (#1501).** The agent that plans a task is the one that briefs its Design agent. A send from anyone else, a Command Terminal, a client with no session or another task's agent, is refused with the call to make instead: `agent: "task"` and that task's `taskId`, written as a request for the task's agent to brief its Design agent (`DesignSendRefusal::NotYourTask`). `forEvaluation: true` lifts this one refusal, for test and evaluation runs only, and logs each use as `[DESIGN-AGENT] outside send for evaluation`. It never lifts the no-Design-agent, To Do, Done or Design agent refusals.
 - **The target.** `taskId` may be left out, which means the caller's own task. A `taskId` of `"null"`, `"undefined"`, `"none"` or nothing counts as left out, since a model sometimes writes the word for a field it means to omit. This is the one send a task's agent makes about its own task, so the self-send refusal does not apply. A call that leaves `taskId` out but names another project in `project` is refused, because the caller's own task is not in that project. `sessionId` is refused, since a task has one Design agent and Kangentic finds it.
-- **A Design agent that is not running is started.** The call answers at once with "Task #412's Design agent is starting, and gets your message when it is at its input box." The message goes in when the agent is there. It is never held for a later agent, and never reaches the task's own agent. A start that fails after the answer writes a `failed` row with its reason. One that meets a screen only a person can answer, such as a sign-in or a folder trust prompt, fails as "The Design agent is waiting for an answer in its terminal.", and the Artifacts view shows the agent's bar so the owner can answer it (`Session.startStalled`).
+- **A Design agent that is not running is started.** The call answers at once with "Task #412's Design agent is starting, and gets your message when it is at its input box." The message goes in when the agent is there. It is never held for a later agent, and never reaches the task's own agent. A start that fails after the answer writes a `failed` row with its reason. One that meets a screen only a person can answer, such as a sign-in or a folder trust prompt, fails as "The Design agent is waiting for an answer in its terminal.", and the Artifacts view shows the agent's bar so the owner can answer it (`start_stalled` on its session).
 - **A running one gets it now**, through the same paste, guards and `deliverWhen` as any send. The answer says what happens next: the Design agent draws, the owner reviews in the task's Artifacts view, and the caller does not wait for it or check on it.
 - **The one message that is not delivered exactly as written.** Kangentic puts one line about the Design agent's job ahead of each message, and its [design guide](../../user-guide/artifacts.md#how-it-lays-out-a-canvas) ahead of the first message a conversation gets, as a note from the Artifacts view carries them. The stored `message` is still the sender's own words.
 - **In order.** A brief and a note from the Artifacts view go through one queue per task, so two never mix in the agent's prompt. Every open build of the task is closed first, so a save that answers the brief makes a new version.
@@ -133,11 +135,11 @@ A held message goes into the opening message of the next agent that starts or re
 
 A send that starts a Design agent takes a slot of a 30 per rolling 5 minutes window for that task's Design agent, so a loop cannot start one over and over.
 
-**Delivery.** The message goes through the same bracketed-paste submit path a human paste uses (`TerminalSubmit.submitContent`): drain, chunked write, output settle, `\r`, then wait for submission evidence. It is not instant, and it is measurably slower when nobody has the target session's terminal open, because the paste engine's fast path needs the session subscribed. `delivered` means the message was handed to the session's input, not that the agent has finished reading it.
+**Delivery.** The message goes through the same bracketed-paste submit path a human paste uses (`TerminalSubmit::submit_content`): drain, chunked write, output settle, `\r`, then wait for submission evidence. It is not instant. The paste engine reads the target's output for as long as the send lasts, whether or not its terminal is open. `delivered` means the message was handed to the session's input, not that the agent has finished reading it.
 
 Against a **busy** target, treat `delivered` as weaker still. The paste engine's submission check accepts "at least 50 bytes of output arrived after the `\r`" as evidence, which a mid-turn session satisfies trivially from its own ambient streaming output. So a `delivered` result on a thinking session means the paste was written, not that it was confirmed submitted. Use `deliverWhen: "idle"` when you need the stronger guarantee.
 
-A deferred (`"idle"`) delivery that later fails is not reported back - the tool call that queued it has already returned - so it is written as a `failed` row instead (and, for a delivery that threw, logged to the Electron main console too). That covers the target exiting or going unwritable before it ever flushed, which is otherwise silent: a `queued` result is not a promise the message landed.
+A deferred (`"idle"`) delivery that later fails is not reported back - the tool call that queued it has already returned - so it is written as a `failed` row instead (and, for a delivery that threw, written to the app's log too). That covers the target exiting or going unwritable before it ever flushed, which is otherwise silent: a `queued` result is not a promise the message landed.
 
 **Attribution is out-of-band.** The message is delivered **verbatim** - no prefix, no marker, nothing prepended. The one change is to a held message that rides a resume command line under PowerShell or cmd.exe: each `"` becomes `'`, as in every prompt the command builders quote there. Instead, every send ATTEMPT is recorded in the target project's `session_messages_sent` table (`session_id`, `task_id`, `agent`, `caller_session_id`, `caller_task_id`, `caller_project_id`, `message`, `status`, `error`, `created_at`), with the caller resolved server-side from the URL segment rather than from a tool parameter, so an agent cannot omit or alter it through the tool's own arguments. See the caller-identity note under [Security](how-it-works.md#security) for what that does and does not guarantee: it is honesty-by-default, not cryptographic attribution.
 
@@ -161,12 +163,12 @@ Second: repeated refusals are deduped to one row per (target, reason) per 5-minu
 
 This replaced an in-band `[Kangentic relay]` prefix, which was removed after live testing on 2026-07-25. Two problems: it cost tokens on every single send, and the receiving agent read it as injected content asserting its own authority - structurally the shape of a prompt injection - and refused to act on messages sent this way, reasoning that "legitimate authority doesn't need to announce itself through injected content." Out-of-band provenance costs nothing, cannot be forged by anything the agent writes, and leaves the receiver's context clean.
 
-Because nothing is prepended, the stored `message` matches the transcript turn it produced, which is how a consumer correlates a turn to the row that sent it. One caveat for an exact-match consumer: the row stores what the caller supplied, while delivery runs the text through the same `sanitizeForPaste` every paste undergoes (CR and CRLF collapse to LF, C0 control characters are stripped). For ordinary prose the two are byte-identical; a message carrying those bytes differs by exactly that normalization. Note the consequence: the `session_messages_sent` row is the **only** record that a turn arrived through this tool rather than being typed. A sent message that is never recorded is indistinguishable from one the human typed.
+Because nothing is prepended, the stored `message` matches the transcript turn it produced, which is how a consumer correlates a turn to the row that sent it. One caveat for an exact-match consumer: the row stores what the caller supplied, while delivery runs the text through the same `sanitize_for_paste` every paste undergoes (CR and CRLF collapse to LF, C0 control characters are stripped). For ordinary prose the two are byte-identical; a message carrying those bytes differs by exactly that normalization. Note the consequence: the `session_messages_sent` row is the **only** record that a turn arrived through this tool rather than being typed. A sent message that is never recorded is indistinguishable from one the human typed.
 
 **Guards.** These are circuit breakers against unattended token spend (two agents ping-ponging overnight), not a permission policy - deliberate multi-agent orchestration is meant to pass through unobstructed:
 
 - A session cannot send to itself.
-- A `deliverWhen: "now"` send into a target sitting at a **permission prompt** is refused. The submit path ends in `\r` (and retries it), which a modal prompt reads as confirming its highlighted option, so an ordinary steer could silently approve a tool call nobody sanctioned. The paste engine's own modal safety net cannot cover this: it detects bracketed-paste-mode-off from the terminal `data` stream, which is only forwarded while the session is subscribed, and an MCP send targets a background session by construction. `deliverWhen: "idle"` is not refused for this state - it holds the message until the prompt clears, which is what the refusal points you at. The check is the shared automated-keys guard (`src/main/pty/automated-keys-guard.ts`, `SessionManager.automatedKeysBlocker`), so a `now` send is also refused while the target has a tool call with no end in its hook events, whose prompt the engine's `permission` state can have lost, and while a target whose agent reports its start has not shown it started (a Claude still at its bypass warning or trust prompt, whose focused choice is "No, exit"). The refusal names which. Every message this tool delivers is sent as automated keys, so the paste waits again before it writes and before each Enter until the session can take keys, and goes in between tool calls. A `now` send waits at most 30 s before it writes (`NOW_SEND_CLEARANCE_MS`), since it answers the sending agent's own call: a tool call that opened after the check, or a prompt only the screen shows ([Claude's account prompt](../accounts.md#claudes-account-prompt)), fails the send as held rather than holding the sender's turn for as long as it lasts. A held `idle` send has nobody waiting on it and waits for as long as the target needs.
+- A `deliverWhen: "now"` send into a target sitting at a **permission prompt** is refused. The submit path ends in `\r` (and retries it), which a modal prompt reads as confirming its highlighted option, so an ordinary steer could silently approve a tool call nobody sanctioned. The paste engine's own modal safety net cannot cover this: it watches for bracketed-paste-mode-off only from when the send starts, so a prompt that was already open goes unseen. `deliverWhen: "idle"` is not refused for this state - it holds the message until the prompt clears, which is what the refusal points you at. The check is the shared automated-keys guard (`crates/main/pty/sessions/src/typing/automated_keys.rs`, `SessionManager::automated_keys_blocker`), so a `now` send is also refused while the target has a tool call with no end in its hook events, whose prompt the engine's `permission` state can have lost, and while a target whose agent reports its start has not shown it started (a Claude still at its bypass warning or trust prompt, whose focused choice is "No, exit"). The refusal names which. Every message this tool delivers is sent as automated keys, so the paste waits again before it writes and before each Enter until the session can take keys, and goes in between tool calls. A `now` send waits at most 30 s before it writes (`NOW_SEND_CLEARANCE`), since it answers the sending agent's own call: a tool call that opened after the check, or a prompt only the screen shows ([Claude's account prompt](../accounts.md#claudes-account-prompt)), fails the send as held rather than holding the sender's turn for as long as it lasts. A held `idle` send has nobody waiting on it and waits for as long as the target needs.
 - An explicit `sessionId` naming a session in a **different project** is refused. Liveness is checked against the global PTY registry, so such a send would otherwise deliver while its provenance row silently vanished into the wrong project's database. Pass `project` naming the session's own project.
 - Each target accepts at most 30 messages per rolling 5 minutes. A genuine orchestration hop costs the receiving agent a whole turn, so only a runaway loop approaches this.
 - A steer chain deeper than 25 hops is refused as a loop. Depth is tracked server-side from the caller's session id rather than a tool parameter; it is deliberately not a low cap, because a legitimate A -> B -> C -> D -> E chain must work. The depth is one scalar per session (the most recent inbound hop), so two independent chains converging on one target overwrite each other's count - fine for a runaway backstop, but not an exact per-chain measure.
@@ -188,11 +190,11 @@ At least one of `taskId` and `sessionId` is required, except with `agent: "desig
 
 ## kangentic_resume_task
 
-Resume a task's paused agent now, the way the owner's Resume button does, with a message in its opening message. It goes through `resumeTaskSession` (`src/main/ipc/handlers/session-resume.ts`), the path the desktop's Resume and a phone's start of a paused task take, from `resumeTaskForAgent` (`src/main/ipc/handlers/session-resume-for-agent.ts`). A remote project's agent resumes on its host.
+Resume a task's paused agent now, the way the owner's Resume button does, with a message in its opening message. `crates/main/ipc/task-handlers/src/session_resume_for_agent.rs` calls `session_resume.rs`, the path the desktop's Resume and a phone's start of a paused task take. A remote project's agent resumes on its host.
 
 **The message is held first, then the resume claims it.** The resume folds every message held for the task, this one included, into its opening message, so each is delivered once and `kangentic_get_session_messages_sent` shows it as `delivered_from_hold`. A message held earlier by `kangentic_send_session_message` rides the same opening. The hold is the send's own: the 20,000-character cap and the 30 per rolling 5 minutes window apply. A message either one refuses resumes nothing, and the agent stays paused. Without `message`, the resume opens on what is already held.
 
-**Only on the owner's request.** A Command Terminal's call, a client's outside Kangentic (no caller session), or one made in a turn the owner started, read from the caller's transcript. The test is the one `kangentic_move_task` uses for a move the owner asked for (`isOwnersCall`, `src/main/automations/turn-end/owners-call.ts`). Another task's agent acting on its own is refused, so no agent wakes a task the owner paused. A Design agent and a session resuming its own task are refused.
+**Only on the owner's request.** A Command Terminal's call, a client's outside Kangentic (no caller session), or one made in a turn the owner started, read from the caller's transcript. The test is the one `kangentic_move_task` uses for a move the owner asked for (`is_owners_call`, `crates/main/automations/src/turn_end/owner.rs`). Another task's agent acting on its own is refused, so no agent wakes a task the owner paused. A Design agent and a session resuming its own task are refused.
 
 **Refused before anything is held**, each with the call to make:
 
@@ -212,7 +214,7 @@ Resume a task's paused agent now, the way the owner's Resume button does, with a
 | Failed | The resume's own error. The message stays held, and the board shows the failed start. |
 | Already running | The message is delivered to the running agent as `kangentic_send_session_message` would, with that tool's answer. Without a `message`, the answer says there is nothing to resume. |
 
-A refusal and a failure come back with `isError: true`. The answers are `resumeTaskReply` in `steering-tools.ts`.
+A refusal and a failure come back with `isError: true`. The answers are `resume_task_reply` in `steering_tools.rs`.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -246,7 +248,7 @@ Mark background shells the calling agent started as services meant to keep runni
 
 For Claude, Qwen, Gemini and Copilot, a post-tool hook names this tool beside every background launch whose command does not carry `--kangentic-no-activity-hold`, so the agent decides when it knows the answer. Grok, Codex and Kimi Code have no hook that can add to the model's context at a launch, so their agents learn of it from this description, which therefore says when to call it (as soon as a service starts in the background) and that `--kangentic-no-activity-hold` in the command does the same at launch. Whether a real model acts on the description alone was not measured: the probes ran against a scripted stand-in for each model API. See "Opting a background shell out of the hold" in [Background shells](../../architecture/activity/background-shells.md#opting-a-background-shell-out-of-the-hold), and [Background commands](../agents/background-commands.md#background-commands) for each agent.
 
-The tool acts only on the session in the caller URL (`/mcp/<projectId>/<callerSessionId>`), so an agent can mark only its own shells. It is registered only for a connection that names a task's session whose agent reports its background commands (`AgentAdapter.backgroundCommands`, read onto the session row at spawn as `reportsBackgroundCommands`). An agent that does not report them never starts a hold, so a mark from it could only park an id. A Command Terminal, a client outside Kangentic, a workflow's own agent and a Knowledge Graph answer run never see it either. A call from a session that is no longer running changes nothing.
+The tool acts only on the session in the caller URL (`/mcp/<projectId>/<callerSessionId>`), so an agent can mark only its own shells. It is registered only for a connection that names a session, a task's or a Command Terminal's, whose agent reports its background commands (the adapter's `background_commands`, read onto the session at spawn as `reports_background_commands`). An agent that does not report them never starts a hold, so a mark from it could only park an id. A client outside Kangentic, a workflow's own agent and a Knowledge Graph answer run never see it either. A call from a session that is no longer running changes nothing.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -321,7 +323,7 @@ Response shape:
 
 Wait until a task's agent, or its Design agent, finishes its turn, and say how it ended. An agent that sent work to another one with `kangentic_send_session_message` calls this instead of polling saves, transcripts or `kangentic_list_sessions`, none of which say whether the agent is still working. A Command Terminal that judged a Design agent's progress by its saves reported it "still mid-pass" when the saves had nothing to say about its turn, which is why the tool exists (#1497).
 
-It reads main's activity engine and changes nothing. The engine runs on the hook records a remote host relays, so the tool works on an SSH project as on a local one. While an SSH link is down the engine holds the last state, so the wait times out instead of reading the drop as the end of a turn.
+It reads the core's activity engine and changes nothing. The engine runs on the hook records a remote host relays, so the tool works on an SSH project as on a local one. While an SSH link is down the engine holds the last state, so the wait times out instead of reading the drop as the end of a turn.
 
 The answer is about a turn, not a state. An agent that is idle may not have started on the message just sent. A send to a Design agent that is not up returns at once while the agent starts, and a `deliverWhen: "idle"` send is held for the next idle. The wait answers `idle` only when all three hold:
 
@@ -399,7 +401,7 @@ is `host` or `local`.
 | `project` | string | No | Project selector (name or UUID). Defaults to the URL-path project. |
 
 Both port tools resolve `taskId` to the task's UUID before they touch the ledger
-(`resolvePortTask`), since the ledger is keyed by UUID. Before task #952 a display ID was used as the
+(`port_task`), since the ledger is keyed by UUID. Before task #952 a display ID was used as the
 key as given, and reserved ports under a task that does not exist. With no `taskId`, the caller's own
 task comes from the MCP request's caller segment, not from the parameters. A call from no task, or
 from a task that is not in the target project, is refused with a line saying to pass `taskId`.

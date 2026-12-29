@@ -27,18 +27,13 @@ session. Choosing it (or its alternatives) wrong makes skills slow, lossy, or un
   is undocumented); or it is spawned as an incidental side-check (e.g. "check on a background
   agent's status") while a gated/mutating skill remains active in the same conversation - the
   fork inherits that skill's instructions in full, and an ambiguous prompt can cause it to
-  complete the skill's remaining steps independently (this shipped a duplicate PR during
-  `/pull-request`; see that skill's Rules section). `test` and `sync-docs` stay inline for this
-  reason.
-- **Active-implementation skills** verify by auto-spawning their auditor agent (delegation), not
-  by forking: `add-ipc-endpoint` to `ipc-auditor`, `add-migration` to `migration-safety`, and
-  `code-review` to its dimension auditors (`ipc-auditor`, `hmr-parity`, `platform-guard`,
-  `session-debugger`, `migration-safety`) fanned out as parallel in-session subagents (the
-  `Agent` tool) and synthesized in the main loop. `test` delegates to `test-builder` for coverage
-  audits and test writing in a single in-session pass; `code-review` likewise delegates
-  coverage-hole test-writing to `test-builder` in its Apply Phase (a read-only coverage finder in
-  the fan-out identifies the red-green holes, then `test-builder` writes them), so `test-builder`
-  stays the single source of truth for tier classification.
+  complete the skill's remaining steps independently (this once shipped a duplicate PR). `test` and `sync-docs` stay inline for this reason.
+- **Active-implementation skills** verify by spawning an agent (delegation), not by forking.
+  `code-review` sends `review-finder` agents over ranges of the change and writes missing tests itself.
+  `test` delegates to `test-builder` for coverage audits and test writing, and `test-builder` is the
+  single source of truth for where a test belongs.
+- **The auditors** (`ipc-auditor`, `hmr-integrity`, `hmr-parity`, `platform-guard`, `migration-safety`,
+  `session-debugger`) run on no column. Whoever changes their part of the code starts one.
 - **Never route a fixing or mutating skill to `agent: Explore` or `agent: Plan`** - those
   built-in agents are read-only and skip CLAUDE.md, so they would drop our conventions
   (single-command Bash, no em-dashes, no `any`). The default general-purpose fork loads CLAUDE.md

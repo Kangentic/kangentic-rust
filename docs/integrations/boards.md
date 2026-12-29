@@ -1,16 +1,17 @@
 ---
 type: Reference
 title: Board integration
-description: The BoardAdapter contract for importing issues from GitHub, Azure DevOps, Asana, Jira, Linear, Trello and GitLab, pull requests from Bitbucket and notes from an Obsidian vault, safeStorage async-API behavior for stored credentials, Jira's per-site and GitLab's and Bitbucket's per-server sign-ins, Linear's API key and OAuth sign-in, the browser sign-ins for Jira, Trello and Bitbucket through the kangentic.com token service, the daily check that the shipped Trello, Jira, Linear, GitLab and Bitbucket sign-ins still work, the keep-alive pass that renews an idle sign-in, GitLab's own browser sign-in, Trello's Connect dialog, the folder-added Obsidian sources, the Script source that runs a command in the project folder, a source's Label, the registry and URL parsers, and the steps to add a provider.
+description: The BoardAdapter contract for importing issues from GitHub, Azure DevOps, Asana, Jira, Linear, Trello and GitLab, pull requests from Bitbucket and notes from an Obsidian vault, how stored credentials are encrypted, Jira's per-site and GitLab's and Bitbucket's per-server sign-ins, Linear's API key and OAuth sign-in, the browser sign-ins for Jira, Trello and Bitbucket through the kangentic.com token service, the daily check that the shipped Trello, Jira, Linear, GitLab and Bitbucket sign-ins still work, the keep-alive pass that renews an idle sign-in, GitLab's own browser sign-in, Trello's Connect dialog, the folder-added Obsidian sources, the Script source that runs a command in the project folder, a source's Label, the registry and URL parsers, and the steps to add a provider.
 tags: [boards, import, adapters, credentials]
 sources:
-  - resource: src/main/boards/board-registry.ts
-  - resource: src/main/boards/sign-in-keep-alive.ts
-  - resource: src/main/boards/shared/
-  - resource: src/shared/types.ts
+  - resource: crates/main/boards/registry/src/board_registry.rs
+  - resource: crates/main/boards/registry/src/sign_in_keep_alive.rs
+  - resource: crates/main/boards/shared/
+  - resource: crates/shared/types/src/imports.rs
     title: ExternalSource, FileAttachmentRef
-  - resource: src/main/boards/adapters/
-  - resource: src/renderer/utils/external-issue-link.ts
+  - resource: crates/renderer/components/backlog/src/import_providers.rs
+  - resource: crates/main/boards/adapters/
+  - resource: crates/renderer/utils/board/src/external_issue_link.rs
   - resource: scripts/check-integrations.mjs
   - resource: .github/workflows/integrations.yml
 ---
@@ -23,74 +24,72 @@ This doc covers the adapter system and how to add a new board provider.
 ## Layout
 
 ```
-src/main/boards/
-  shared/             # BoardAdapter interface + cross-provider helpers
-    types.ts
-    auth.ts
-    encrypted-secret-file.ts
-    mapping.ts
-    download-file.ts
-    rate-limit.ts        # withBackoff (maxAttempts, shouldRetry, retryAfterMs), retryAfterMsFrom, sleep
-    network-error.ts     # networkCode (a failed fetch's cause code) and isNoAnswerStatus (a status that answers nothing)
-    site-credential-store.ts  # per-site encrypted credential file: Jira, GitLab, Bitbucket
-    source-store.ts
-    html-to-markdown.ts  # rich-text HTML to Markdown (ADO descriptions, Jira's rendered HTML)
-    comments-section.ts  # the "## Comments" section ADO and Jira fold in at import
-    loopback-sign-in.ts  # the one loopback server for a browser sign-in: Linear, Jira, Trello, GitLab, Bitbucket
-    pkce.ts              # createPkcePair: the PKCE verifier and S256 challenge Linear and GitLab use
-    sealed-token.ts      # the sealed token a kangentic.com sign-in hands back: Jira, Trello, Bitbucket
-    sign-in-renewal.ts   # isSignInRenewalDue: when an idle browser sign-in is renewed
-    index.ts             # barrel
-  adapters/
-    github-common/    # shared `gh` CLI client (not a BoardAdapter)
-    github-issues/
-    github-projects/
+crates/main/boards/
+  shared/src/shared/       # BoardAdapter trait + cross-provider helpers
+    adapter.rs
+    encrypted_secret_file.rs
+    secrets.rs             # SecretVault: encrypts what a sign-in saves
+    mapping.rs
+    download_file.rs
+    rate_limit.rs          # with_backoff (max_attempts, should_retry, retry_after_ms), retry_after_ms_from
+    network_error.rs       # a failed request's cause code, and the statuses that answer nothing
+    site_credential_store.rs  # per-site encrypted credential file: Jira, GitLab, Bitbucket
+    source_store.rs
+    html_to_markdown.rs    # rich-text HTML to Markdown (ADO descriptions, Jira's rendered HTML)
+    comments_section.rs    # the "## Comments" section ADO and Jira fold in at import
+    loopback_sign_in.rs    # the one loopback server for a browser sign-in: Linear, Jira, Trello, GitLab, Bitbucket
+    pkce.rs                # the PKCE verifier and S256 challenge Linear and GitLab use
+    sealed_token.rs        # the sealed token a kangentic.com sign-in hands back: Jira, Trello, Bitbucket
+    sign_in_renewal.rs     # when an idle browser sign-in is renewed
+  adapters/                # one crate for each
+    github-issues/         # GitHub Issues and GitHub Projects, over one `gh` client
     azure-devops/
-    asana/            # Personal Access Token auth, dedicated IPC group
-    jira/             # Cloud and Data Center; per-site sign-ins, dedicated IPC group
-    linear/           # API key or OAuth sign-in, GraphQL client, dedicated IPC group
-    gitlab/           # gitlab.com and self-managed; per-server sign-ins, REST client, dedicated IPC group
-    bitbucket/        # Cloud and Data Center; per-server sign-ins, REST clients, dedicated IPC group
-    obsidian/         # a vault on this computer: two source types, added by folder
-    trello/           # API key + user token, read-only, dedicated IPC group
-    import-script/    # a command in the project folder that prints JSON tasks
-  board-registry.ts   # BoardRegistry + boardRegistry singleton
-  sign-in-keep-alive.ts  # the pass that asks each adapter to renew its idle sign-ins
-  index.ts
+    asana/                 # Personal Access Token auth, its own messages
+    jira/                  # Cloud and Data Center; per-site sign-ins, its own messages
+    linear/                # API key or OAuth sign-in, GraphQL client, its own messages
+    gitlab/                # gitlab.com and self-managed; per-server sign-ins, REST client, its own messages
+    bitbucket/             # Cloud and Data Center; per-server sign-ins, REST client, its own messages
+    obsidian/              # a vault on this computer: two source types, added by folder
+    trello/                # API key + user token, read-only, its own messages
+    import-script/         # a command in the project folder that prints JSON tasks
+  registry/src/
+    board_registry.rs      # BoardRegistry
+    boards.rs              # every adapter, in the order they are added
+    sign_in_keep_alive.rs  # the pass that asks each adapter to renew its idle sign-ins
 ```
 
-`shared/index.ts` is the barrel most adapters import from. `withBackoff` retries what the adapter's
-`shouldRetry` allows (GitLab: a 429 or 5xx). An adapter that passes `retryAfterMs` waits out the
-server's `Retry-After`, capped at `maxDelayMs`, and otherwise the delay doubles from 500 ms.
+`with_backoff` retries what the adapter's `should_retry` allows (GitLab: a 429 or 5xx). It tries three
+times by default. An adapter that passes `retry_after_ms` waits out the server's `Retry-After`, capped at
+`max_delay_ms` (8 seconds by default), and otherwise the delay doubles from 500 ms.
 
-The pattern intentionally mirrors `src/main/agent/adapters/` (one folder per CLI agent, central registry, no provider-specific branching in shared handlers). See [Agent adapter interface](agents/adapter-interface.md) for the analogous agent system.
+The pattern intentionally mirrors `crates/main/agent/adapters/` (one folder per CLI agent, central registry, no provider-specific branching in shared handlers). See [Agent adapter interface](agents/adapter-interface.md) for the analogous agent system.
 
 ## BoardAdapter Interface
 
-`src/main/boards/shared/types.ts`
+`BoardAdapter` in `crates/main/boards/shared/src/shared/adapter.rs`. An optional method answers `None`
+when the board cannot do it.
 
 | Field | Required | Purpose |
 |-------|----------|---------|
 | `id` | yes | Unique provider id, matching the `ExternalSource` union (e.g. `'github_issues'`, `'linear'`) |
 | `displayName` | yes | Human-readable product name shown in the settings UI |
-| `icon` | yes | lucide-react icon name for the picker |
-| `status` | yes | `'stable'` for working providers, `'stub'` for placeholder folders. IPC handlers short-circuit stubs before dispatch. |
-| `checkPrerequisites(repository?)` | yes | Structured check of CLI availability + auth state. Returns `{ cliOk, authOk, message? }`. `repository` scopes the check for a provider whose sign-ins are per site (Jira); others ignore it. |
-| `checkCli(repository?, project?)` | yes | Legacy wrapper for the import IPC flow. Returns the older `{ available, authenticated, error? }` shape. Implementations can delegate to `prerequisiteToCheckCli(await this.checkPrerequisites())`. The Import dialog passes the saved source's `repository` (`importCheckCli(source, repository)`), so a provider whose sign-ins are per site (Jira) checks the right one, and one whose source can disappear on its own says so before the list loads (Obsidian answers "Folder not found" here). An `authenticated: false` from a provider whose sign-in Kangentic holds makes the Import dialog's banner offer that provider's Connect. Providers that check only a CLI ignore the repository. |
-| `prepareSource(repository, project?)` | optional | Validate a parsed source against the remote before it is saved and return its label (and a completed repository: typed JQL gains its site, a GitLab link its server's real base and canonical path). It may also return `scopeKind` (`project` or `group`) and `host`, which the saved source keeps for its subtitle ("GitLab Group on git.example.com"). A `RefusalError` thrown here is the Add Source popover's error line, and nothing is saved. When the saved sign-in is what the provider refused (a 401), the adapter throws `SignInRefusedError` (`src/shared/error-reporting/refusal.ts`), a `RefusalError` whose class name survives IPC: the popover reads it with `ipcErrorClassName` and opens the provider's Connect dialog with that line, the site filled in, and the add carried on once a new sign-in is saved. Before that, a refused sign-in on a site with no saved source could not be replaced at all. Implemented by Jira and GitLab. Script has neither: add saves the command through `ImportSourceStore.add`, the same path GitHub uses. Other providers keep `resolveLabel`. |
-| `workItemTypeIsItemType` | optional | True when `ExternalIssue.workItemType` is the item's type, so the import stores it as the backlog item's type. Set by Azure DevOps, Jira and GitLab; Asana uses the field for its section and leaves it off. |
-| `fetch(input, findAlreadyImported, project?)` | yes | Fetch a page of issues. `project` (on this and on `checkCli`, `prepareSource` and `listExternalIds`) is the source's `SourceProject`: the project's folder, which only the Script adapter reads. `input.since` (optional) is an ISO 8601 watermark for incremental reconcile; adapters that support it return only items changed at or after that instant. The callback returns the set of external IDs already imported so the UI can mark duplicates. In the Azure DevOps and GitHub adapters, a CLI sign-in or network failure throws `AzUnavailableError` / `AzTransientError` or `GhUnavailableError` / `GhTransientError`, judged on the CLI's stderr with URLs removed, its errno and the timeout kill, never on the command line. An az answer that carries an Azure DevOps server code other than a sign-in code, and a gh `unavailable` without gh's own sign-in words, rethrow the original error with its class and message unchanged (the az one gains an `azServerCode` property, which `handled-report.ts` sends as the `az_server_code` tag, see `docs/telemetry/error-reporting.md`), because those messages echo the user's project and owner names. For the same reason the az classifier drops the "The error is caused by ..." tail a refused WIQL quotes. A project that is not there (`TF200016`, or az's code-less "The project specified is not found in hierarchy.") throws `AzProjectNotFoundError`, a `UserConfigurationError`. The Import dialog shows the reason, the error report skips it, and a failure the classifier does not recognize rethrows unchanged and still reports, carrying its server code or `none` for the `az_server_code` tag. The same throw covers the az token the import's downloads use. |
-| `hydrateForImport(repository, issues)` | optional | Fetch deferred per-item detail for the SELECTED import set and fold it into each body, called at import time only. Lets a provider keep the list fetch cheap. Implemented by Azure DevOps to fetch work item comments (one `az rest` per item) for just the items being imported instead of every listed one, and by Jira to fetch each issue's comments, four issues at a time. |
-| `listExternalIds(input, project?)` | optional | Cheap, id-only listing of every current remote item, used by the reconcile to prune cache rows the remote no longer has. Implemented by Azure DevOps as an ids-only WIQL, by Jira as an ids-only search or board listing, and by Obsidian as a vault walk that shares the fetch's read (see Obsidian below). Providers without a cheap listing omit it; their deletions clear on a full reconcile, which the reconcile escalates to on its own once their cache goes a day without one. An empty result must mean the remote genuinely has no items, so an adapter that cannot answer THROWS rather than returning `[]`: the reconcile prunes against whatever this resolves to, and an empty list claims the remote is empty. |
-| `downloadImages(markdownBody)` | yes | Download inline markdown images referenced in an issue body. |
-| `downloadFileAttachments(...)` | optional | Download authenticated file attachments. Takes `Array<FileAttachmentRef>` (see below). Implemented by Azure DevOps for `AttachedFile` relations, by Asana for inline images and uploaded attachments, by Trello for uploaded attachments (the OAuth header goes only to Trello's own download address), and by Obsidian for files embedded in a note (copied from the vault on disk). |
-| `resolveLabel(repository)` | optional | Resolve a human-readable display label from a repository identifier, called by the backlog handler after a source is added (Asana: project GID to project name; Linear: team key to team name; Trello: board short link to board name). Best-effort: returning `null`, or throwing, keeps the label the URL parser built. |
-| `keepSignInAlive(now?)` | optional | Renew every saved browser sign-in that is due, so its refresh token does not lapse while nothing is imported. Implemented by Linear, Jira, GitLab and Bitbucket. A refused or unanswered renewal resolves; only a failure nobody expected rejects. See [What expires](#what-expires). |
-| `getIssue(link)` | optional | Look up one issue a task is being linked to (#1317) and answer `found` with its title and canonical link, `not-found` (the link is refused), or `unavailable` (the link is kept without a title, filled in on a later project open). GitHub asks `gh` and Azure DevOps asks `az`, with the identities the PR connectors use, so neither needs a Backlog source. Jira, Linear, GitLab and Bitbucket use the saved sign-in for the link's site or workspace, and answer `unavailable` with none. Jira, GitLab and Bitbucket answer 404 when the sign-in cannot see the issue as well as when it is missing, so `not-found` covers both. An Azure DevOps work item is `not-found` only on `TF401232`. Trello has none. A link can be a pull request that is not the task's own (#1369, `link.pullRequest`): `gh issue view` answers for a GitHub PR as it does for an issue, GitLab reads the merge request instead of the issue of that number, and Azure DevOps asks `az repos pr show` instead of the work item. Bitbucket links only a pull request on bitbucket.org, since Bitbucket has no issues, and reads its title. Read-only: Kangentic writes nothing to a tracker. |
-| `authenticate(input)` | optional | Future: PAT / OAuth flow. Not wired to any IPC handler yet. |
-| `listProjects(credentials)` | optional | Future: list boards/projects the user can pick from. |
-| `listIssues(credentials, ref, filter?)` | optional | Future: discovery method paired with `listProjects`. |
-| `pushUpdates(tasks, credentials)` | optional | Future: write task updates back to the remote. |
+| `icon` | yes | The name of its icon |
+| `status` | yes | `Stable` for working providers, `Stub` for one that is only listed. The import is refused for a stub before it reaches the adapter. |
+| `check_prerequisites(repository)` | yes | Structured check of CLI availability + auth state. Returns `PrerequisiteResult` (`cli_ok`, `auth_ok`, `message`). `repository` scopes the check for a provider whose sign-ins are per site (Jira); others ignore it. |
+| `check_cli(repository, project)` | yes | The same for the import dialog, in the `{ available, authenticated, error? }` shape. By default it converts what `check_prerequisites` answers. The Import dialog passes the saved source's `repository` (`backlog:importCheckCli`), so a provider whose sign-ins are per site (Jira) checks the right one, and one whose source can disappear on its own says so before the list loads (Obsidian answers "Folder not found" here). An `authenticated: false` from a provider whose sign-in Kangentic holds makes the Import dialog's banner offer that provider's Connect. Providers that check only a CLI ignore the repository. |
+| `prepare_source(repository, project)` | optional | Validate a parsed source against the remote before it is saved and return its label (and a completed repository: typed JQL gains its site, a GitLab link its server's real base and canonical path). It may also return `scope_kind` (`project` or `group`) and `host`, which the saved source keeps for its subtitle ("GitLab Group on git.example.com"). A `RefusalError` thrown here is the Add Source popover's error line, and nothing is saved. When the saved sign-in is what the provider refused (a 401), the adapter throws `SignInRefusedError` (`crates/shared/content/src/error_reporting/refusal.rs`), a `RefusalError` whose class name survives the message to the page: the popover reads it with `ipc_error_class_name` and opens the provider's Connect dialog with that line, the site filled in, and the add carried on once a new sign-in is saved. Before that, a refused sign-in on a site with no saved source could not be replaced at all. Implemented by Jira, GitLab and Bitbucket. Script has neither: add saves the command through `ImportSourceStore::add`, the same path GitHub uses. Other providers keep `resolve_label`. |
+| `work_item_type_is_item_type` | optional | True when `ExternalIssue.workItemType` is the item's type, so the import stores it as the backlog item's type. Set by Azure DevOps, Jira and GitLab; Asana uses the field for its section and leaves it off. |
+| `fetch(input, find_already_imported, project)` | yes | Fetch a page of issues. `project` (on this and on `check_cli`, `prepare_source` and `list_external_ids`) is the source's `SourceProject`: the project's folder, which only the Script adapter reads. `input.since` (optional) is an ISO 8601 watermark for incremental reconcile; adapters that support it return only items changed at or after that instant. The callback returns the set of external IDs already imported so the UI can mark duplicates. In the Azure DevOps and GitHub adapters, a CLI sign-in or network failure throws `BoardError::CliUnavailable` or `BoardError::CliTransient`, judged on the CLI's stderr with URLs removed, its errno and the timeout kill, never on the command line. An az answer that carries an Azure DevOps server code other than a sign-in code, and a gh `unavailable` without gh's own sign-in words, rethrow the original error with its class and message unchanged (the az one gains an `azServerCode` property, which `handled_report.rs` sends as the `az_server_code` tag, see `docs/telemetry/error-reporting.md`), because those messages echo the user's project and owner names. For the same reason the az classifier drops the "The error is caused by ..." tail a refused WIQL quotes. A project that is not there (`TF200016`, or az's code-less "The project specified is not found in hierarchy.") throws a refusal. The Import dialog shows the reason, the error report skips it, and a failure the classifier does not recognize rethrows unchanged and still reports, carrying its server code or `none` for the `az_server_code` tag. The same throw covers the az token the import's downloads use. |
+| `hydrate_for_import(repository, issues)` | optional | Fetch deferred per-item detail for the SELECTED import set and fold it into each body, called at import time only. Lets a provider keep the list fetch cheap. Implemented by Azure DevOps to fetch work item comments (one `az rest` per item) for just the items being imported instead of every listed one, and by Jira to fetch each issue's comments, four issues at a time. |
+| `list_external_ids(source, repository, project)` | optional | Cheap, id-only listing of every current remote item, used by the reconcile to prune cache rows the remote no longer has. Implemented by Azure DevOps as an ids-only WIQL, by Jira as an ids-only search or board listing, by Obsidian as a vault walk that shares the fetch's read (see Obsidian below), and by Script. Providers without a cheap listing omit it; their deletions clear on a full reconcile, which the reconcile escalates to on its own once their cache goes a day without one. An empty result must mean the remote genuinely has no items, so an adapter that cannot answer THROWS rather than returning `[]`: the reconcile prunes against whatever this resolves to, and an empty list claims the remote is empty. |
+| `download_images(markdown_body)` | yes | Download inline markdown images referenced in an issue body. |
+| `download_file_attachments(attachments)` | optional | Download authenticated file attachments. Takes a list of `FileAttachmentRef` (see below). Implemented by Azure DevOps for `AttachedFile` relations, by Asana for inline images and uploaded attachments, by Trello for uploaded attachments (the OAuth header goes only to Trello's own download address), by Jira for an issue's attachments, and by Obsidian for files embedded in a note (copied from the vault on disk). |
+| `resolve_label(repository)` | optional | Resolve a human-readable display label from a repository identifier, called by the backlog handler after a source is added (Asana: project GID to project name; Linear: team key to team name; Trello: board short link to board name). Best-effort: returning none, or failing, keeps the label the URL parser built. |
+| `keep_sign_in_alive(now)` | optional | Renew every saved browser sign-in that is due, so its refresh token does not lapse while nothing is imported. Implemented by Linear, Jira, GitLab and Bitbucket. A refused or unanswered renewal resolves; only a failure nobody expected rejects. See [What expires](#what-expires). |
+| `get_issue(link)` | optional | Look up one issue a task is being linked to (#1317) and answer `found` with its title and canonical link, `not-found` (the link is refused), or `unavailable` (the link is kept without a title, filled in on a later project open). GitHub asks `gh` and Azure DevOps asks `az`, with the identities the PR connectors use, so neither needs a Backlog source. Jira, Linear, GitLab and Bitbucket use the saved sign-in for the link's site or workspace, and answer `unavailable` with none. Jira, GitLab and Bitbucket answer 404 when the sign-in cannot see the issue as well as when it is missing, so `not-found` covers both. An Azure DevOps work item is `not-found` only on `TF401232`. Trello has none. A link can be a pull request that is not the task's own (#1369, `link.pullRequest`): `gh issue view` answers for a GitHub PR as it does for an issue, GitLab reads the merge request instead of the issue of that number, and Azure DevOps asks `az repos pr show` instead of the work item. Bitbucket links only a pull request on bitbucket.org, since Bitbucket has no issues, and reads its title. Read-only: Kangentic writes nothing to a tracker. |
+
+0.74.0 also declared `authenticate`, `listProjects`, `listIssues` and `pushUpdates`. No board had them
+and nothing called them, so they are gone.
 
 Not every adapter honours `input.since`. Jira adds `updated >= "yyyy/MM/dd HH:mm"` to the source's JQL (before any `ORDER BY`), formatted in the signed-in user's Jira time zone from `/myself` and rewound five minutes, because JQL compares to the minute and Cloud's search is eventually consistent. Azure DevOps maps it to a WIQL `[System.ChangedDate] >= 'yyyy-MM-dd'` clause, date-only and one day before the watermark's UTC date, with no clause at all for a watermark that is blank or does not parse (see the Azure DevOps answers below), Linear to an inclusive `updatedAt: { gte }` issue filter, GitLab to the issues API's `updated_after`, and GitHub Issues to the REST `since=` parameter (rewound one second, because GitHub documents its boundary as exclusive where the WIQL one is inclusive, and both feed the same watermark). Asana, GitHub Projects and Obsidian ignore it and re-fetch in full on every reconcile: results stay correct, but an incremental pass costs the same as a full one. Adding `since` support to either is a contained change in that adapter's `fetch`.
 
@@ -130,7 +129,7 @@ DESKTOP-47). The answers below are az's own lines, with the quoted clause left o
   around that, because the first page's query still matches every id. A full reconcile of a
   project that large fails, and the report carries `az_server_code: VS402337`. An incremental
   reconcile fetches only the changed items and succeeds, but its ids-only prune listing is refused
-  the same way. That listing runs through `execAz` and not the import classifier, so the refusal
+  the same way. That listing runs through the plain `az` call and not the import classifier, so the refusal
   carries no tag. The reconcile logs a warning, skips that round's prune and sends no report.
 
 `az boards work-item show` reads one work item's title for an issue link. Measured on 2026-12-10 with
@@ -147,116 +146,103 @@ the same extension version:
 
 ### `FileAttachmentRef`
 
-Reference to an attachment to download. Defined in `src/shared/types.ts`:
+Reference to an attachment to download. Defined in `crates/shared/types/src/imports.rs`:
 
 | Field | Required | Purpose |
 |-------|----------|---------|
 | `url` | yes | The time-of-fetch URL. Adequate for providers whose URLs do not expire. |
 | `filename` | yes | Display name for the saved attachment. |
 | `sizeBytes` | yes | Used for skipping oversize files before download. `0` if unknown. |
-| `externalRef` | optional | Adapter-specific identifier for re-resolving a fresh URL at download time. Asana sets this to the attachment GID because Asana's `download_url` expires within ~2 minutes of being returned by the API. The Asana client calls `/attachments/{gid}` to refresh the URL just before downloading. |
+| `external_ref` | optional | Adapter-specific identifier for re-resolving a fresh URL at download time. Asana sets this to the attachment GID because Asana's `download_url` expires within ~2 minutes of being returned by the API. The Asana client calls `/attachments/{gid}` to refresh the URL just before downloading. |
 
-A download that carries a sign-in (`downloadFile` in `src/main/boards/shared/download-file.ts`, with an `Authorization` header) keeps that header across a redirect only when the new URL has the same scheme and host. A redirect to another host, or from https to http on the same host, drops it and follows the rest. Jira sends its sign-in only to URLs on its own site, or Atlassian's gateway for a scoped Cloud token, and only over the site's own scheme.
+A download that carries a sign-in (`download_file` in `crates/main/boards/shared/src/shared/download_file.rs`, with an `Authorization` header) keeps that header across a redirect only when the new URL has the same scheme and host. A redirect to another host, or from https to http on the same host, drops it and follows the rest. Jira sends its sign-in only to URLs on its own site, or Atlassian's gateway for a scoped Cloud token, and only over the site's own scheme.
 
 ### `Credentials`
 
-Opaque per-adapter credential bag (`Record<string, string>`). Each adapter owns its own stored shape. There is no shared discriminated union - GitHub stores `gh` CLI session pointers, Asana one Personal Access Token, Linear either an API key or an OAuth token pair (its own `kind`-tagged union in `linear/credential-store.ts`), Jira one sign-in per site (`jira/credential-store.ts`: the site's base URL, Cloud or Data Center, the method, an email or username, the secret, for a scoped Cloud token or a browser sign-in its `cloudId` and `viaGateway`, and for a browser sign-in its `refreshToken` and `expiresAt`), Trello `{kind, apiKey, token, savedAt}` in `trello-credentials.json` under the config directory, and GitLab one sign-in per server (`gitlab/credential-store.ts`: the server's base URL with any path prefix, `token` or `oauth`, the secret, and for a browser sign-in its refresh token and expiry). Jira and GitLab both keep their per-site file through `shared/site-credential-store.ts`, which serializes saves and copies an unreadable file aside before a save overwrites it. Keep adapter-specific shapes inside each adapter folder.
+Each adapter owns its own stored shape. There is no shared type. GitHub holds no secret and uses the `gh` CLI's own login, Asana one Personal Access Token, Linear either an API key or an OAuth token pair (`linear/src/credential.rs`), Jira one sign-in per site (`jira/src/accounts.rs`: the site's base URL, Cloud or Data Center, the method, an email or username, the secret, for a scoped Cloud token or a browser sign-in its `cloudId` and `viaGateway`, and for a browser sign-in its `refreshToken` and `expiresAt`), Trello `{kind, apiKey, token, savedAt}` in `trello-credentials.json` under the config directory, and GitLab one sign-in per server (`gitlab/src/accounts.rs`: the server's base URL with any path prefix, `token` or `oauth`, the secret, and for a browser sign-in its refresh token and expiry). The per-site files go through `shared/site_credential_store.rs`, which serializes saves and copies an unreadable file aside before a save overwrites it. Keep adapter-specific shapes inside each adapter folder.
 
 A `jira-credentials.json` (or `gitlab-credentials.json`) that exists but cannot be read (the OS keychain refused the decrypt, or the file is damaged) is copied aside to `jira-credentials.json.unreadable-<timestamp>` before the next save would write over it, so one failed read cannot sign every other Jira site out. If that copy fails, the save fails and the file stays as it was.
 
 ### `safeStorage` semantics
 
-Credential helpers in `shared/auth.ts` use Electron's `safeStorage` through its ASYNC API only
-(`encryptStringAsync` / `decryptStringAsync` / `isAsyncEncryptionAvailable`), so all three
-helpers return promises. The sync API is deprecated in Electron 45 and removed in 46, and nothing
-under `src/` calls it; `tests/unit/boards-auth.test.ts` fails if anything does.
+The app encrypts a stored secret in the format of Electron's `safeStorage`, so the credential files
+keep the shape 0.74.0 gave them. `SecretVault` (`shared/secrets.rs`) writes `'e'` + base64 for an
+encrypted secret and `'p'` + base64 for plain text, which happens only when there is no encryption at
+all.
 
-- All helpers must be called **after** `app.whenReady()` resolves.
-- macOS: Keychain Access (per-app key).
-- Windows: DPAPI (per-user protection).
-- Linux: the async API asks the Secret portal, or the Secret Service (gnome-keyring, KeePassXC) or
-  KWallet on KDE, on any desktop. The sync API searched only Chromium's fixed desktop list, so on
-  sway, i3 or WSLg it reported `basic_text` even with a keyring running. With no secret store at
-  all, the async API still encrypts, under a hardcoded fallback key that protects nothing.
-  The sync API's `getSelectedStorageBackend()`, which no code calls now, described only the sync
-  backend and could not see this, so `isGenuineEncryptionAvailable()` reads Chromium's tag on a probe ciphertext instead: `v10` is the
-  fallback key, `v11` the Secret Service or KWallet, `v12` the portal. `encryptSecret` picks a real
-  key, then the fallback key, then plaintext.
-- The async API reads what the sync API wrote. Electron 45's breaking-changes entry says the two
-  use the same per-platform key stores. Windows was measured: on 44.5.1 and again on 45.0.0 a
-  sync-written blob decrypted through the async API. macOS and KDE were not measured. For them the
-  evidence is Electron's `CreateOSCryptAsync` with Chromium 156: the macOS Keychain provider is on
-  by default and reads the sync API's Keychain item and `v10` key, and on KDE the Freedesktop
-  provider opens the sync API's KWallet folder and entry under `v11`. Earlier builds kept the sync
-  API as a fallback for macOS and KWallet; it was removed with the move to Electron 45. A mobile
-  bridge identity that still fails to read is moved aside by the next pairing, never overwritten.
-- The stored format did not change: `'e'` + base64 for encrypted, `'p'` + base64 for plaintext (only
-  when no encryption is available). Credentials older builds wrote through the sync API read
-  through the async one. `decryptSecret` reports when a blob should be written again: a key
-  rotation, or plaintext once genuine encryption exists.
-- The Asana, Jira, Linear, Trello and GitLab stores and the mobile bridge identity all store their secret through
-  `shared/encrypted-secret-file.ts` (`readEncryptedSecretFile`, `writeEncryptedSecretFile`,
-  `rewriteEncryptedSecretFile`). The read reports `shouldRewrite`, and each store calls the rewrite
-  on load when it is set; the identity also requires `isGenuineEncryptionAvailable()` first, the
-  same bar creating one has to clear. A rewrite writes only if the file still holds the ciphertext
-  it read, so a clear or a new save that lands during the awaits wins. A failed rewrite is logged,
-  and the next read tries again.
+- **Windows** (`windows_secret_store.rs`). AES-256-GCM under a key in `Local State` in the data folder,
+  which DPAPI seals to this Windows user. 0.74.0 does the same, so each app can read a file of the other.
+- **macOS and Linux** (`keyring_secret_store.rs`). AES-128-CBC under a key made from a password in the
+  login keychain (macOS) or the Secret Service (Linux: gnome-keyring, KeePassXC, KWallet 6). The
+  password is kept under the app's own name, `KangenticPort`, so the app does not read what an
+  installed 0.74.0 saved there.
+- **Linux without a secret store.** The secret is encrypted under a password everybody knows, which
+  protects nothing. Its tag is `v10`, and a real one is `v11`. `is_genuine_encryption_available()`
+  reads that tag on a probe ciphertext. The app asks only the Secret Service, not the secret portal or
+  KWallet's own interface.
+- `decrypt` reports when a blob should be written again: a key rotation, or plain text once real
+  encryption exists.
+- The Asana, Jira, Linear, Trello, GitLab and Bitbucket stores and the mobile bridge identity all
+  store their secret through `EncryptedSecretFile` (`shared/encrypted_secret_file.rs`). The read
+  reports `should_rewrite`, and each store calls the rewrite on load when it is set; the identity also
+  requires `is_genuine_encryption_available()` first, the same bar creating one has to clear. A rewrite
+  writes only if the file still holds the ciphertext it read, so a clear or a new save that lands in
+  between wins.
 
 ## Registry
 
-`src/main/boards/board-registry.ts`
+`crates/main/boards/registry/src/board_registry.rs`
 
-```ts
-class BoardRegistry {
-  register(adapter: BoardAdapter): void;
-  get(id: ExternalSource): BoardAdapter | undefined;
-  getOrThrow(id: ExternalSource): BoardAdapter;
-  has(id: ExternalSource): boolean;
-  list(): BoardAdapter[];
+```rust
+impl BoardRegistry {
+    pub fn register(&mut self, adapter: Arc<dyn BoardAdapter>) -> Result<(), BoardError>;
+    pub fn get(&self, id: ExternalSource) -> Option<&Arc<dyn BoardAdapter>>;
+    pub fn get_or_error(&self, id: ExternalSource) -> Result<&Arc<dyn BoardAdapter>, BoardError>;
+    pub fn has(&self, id: ExternalSource) -> bool;
+    pub fn list(&self) -> Vec<Arc<dyn BoardAdapter>>;
+    pub fn require_stable(&self, id: ExternalSource) -> Result<&Arc<dyn BoardAdapter>, BoardError>;
 }
-
-export const boardRegistry = new BoardRegistry();
-boardRegistry.register(new GitHubIssuesAdapter());
-// ... 9 more
 ```
 
-The registry is a singleton populated at module import time. Adapters self-register their URL parsers via `registerSourceUrlParser()` so user-pasted URLs route to the right provider. Status check (`adapter.status === 'stub'`) is the single gate that prevents stub providers from reaching their throwing method bodies.
+The core makes one registry with every adapter (`board_registry` in `registry/src/boards.rs`). Each
+board has a URL parser, so that a pasted URL routes to the right provider. `require_stable` is the single
+gate that keeps a stub provider from being imported from.
 
-### IPC channels
+### Messages
 
-Backlog Import group (7 channels): `backlog:importCheckCli`, `backlog:importGetCached`, `backlog:importReconcile`, `backlog:importExecute`, `backlog:importSourcesList`, `backlog:importSourcesAdd`, `backlog:importSourcesRemove`. The fetch/import channels dispatch through `boardRegistry.requireStable(source)` in `src/main/ipc/handlers/backlog.ts`. `importGetCached` reads the per-project `remote_item_cache` table with no network; `importReconcile` fetches only items changed since the cache high-water mark, merges them, and auto-prunes items the remote no longer has.
+Backlog Import group (8 channels): `backlog:importCheckCli`, `backlog:importGetCached`, `backlog:importReconcile`, `backlog:importExecute`, `backlog:importSourcesList`, `backlog:importSourcesAdd`, `backlog:importSourcesRemove`, `backlog:importSourcesUpdate`. The reconcile and the import go through `require_stable(source)` in `crates/main/ipc/handlers/src/backlog.rs`. `importGetCached` reads the per-project `remote_item_cache` table with no network; `importReconcile` fetches only items changed since the cache high-water mark, merges them, and auto-prunes items the remote no longer has.
 
-A provider that signs in through Kangentic declares `Provider.auth` in `import-providers.tsx`: a `getStatus` that asks its own `boards:<provider>:authStatus` channel, and the `SetupDialog` that connects it. The Add Source popover asks `getStatus` with no target whenever a provider is picked, which answers whether any sign-in is saved for it, and opens the dialog when none is. Jira's sign-ins are per site and GitLab's per server, so both also set `checksPastedLink`: the popover asks again with the pasted link when Connect is clicked, shows the refusal `getStatus` throws as its error line (Jira's "Paste a search link so the site is known." for typed JQL with several sites connected, GitLab's "<host> is not a GitLab instance."), and continues the add once the dialog saves. The open dialog belongs to the provider it was opened for, and every step change in the popover clears it. The popover's portal sits above the dialog's backdrop, so it goes inert while the dialog shows. The Import dialog's error banner offers the same dialog as a Connect button, prefilled with Jira's site and email.
+A provider that signs in through Kangentic has an `auth` entry (`ProviderAuth`) in `import_providers.rs`: which sign-in it is. It asks the provider's own `boards:<provider>:authStatus` message and draws the dialog that connects it. The Add Source popover asks for that status with no target whenever a provider is picked, which answers whether any sign-in is saved for it, and opens the dialog when none is. Jira's sign-ins are per site and GitLab's and Bitbucket's per server, so all three also set `checks_pasted_link`: the popover asks again with the pasted link when Connect is clicked, shows the refusal the status question answers as its error line (Jira's "Paste a search link so the site is known." for typed JQL with several sites connected, GitLab's "<host> is not a GitLab instance."), and continues the add once the dialog saves. The open dialog belongs to the provider it was opened for, and every step change in the popover clears it. The popover's portal sits above the dialog's backdrop, so it goes inert while the dialog shows. The Import dialog's error banner offers the same dialog as a Connect button, prefilled with Jira's site and email.
 
-Asana ships an additional `boards:asana:*` group (3 channels: `authStatus`, `setPat`, `clearCredential`) for its Personal Access Token lifecycle, Jira a `boards:jira:*` group (6 channels: `authStatus`, which takes the pasted link because sign-ins are per site and says whether this build offers Sign in with Atlassian; `detectSite`, which normalizes a site and asks its anonymous `serverInfo` whether it runs Cloud or Data Center; `connect`, which checks a credential against `/myself` and saves it, returning an error code the renderer turns into its line; and `signIn`, `reopenSignIn` and `cancelSignIn` for the browser sign-in), Linear its `boards:linear:*` group, and Trello a `boards:trello:*` group (8 channels: `authStatus`, `connect`, `openApproval`, `signIn`, `reopenSignIn`, `cancelSignIn`, `listBoards`, `clearCredential`). Handlers live in each adapter's `ipc-handlers.ts` and are registered from the backlog handler. Keeping the surface adapter-local means provider specifics never leak into the generic backlog handler.
+Asana ships an additional `boards:asana:*` group (3 channels: `authStatus`, `setPat`, `clearCredential`) for its Personal Access Token lifecycle, Jira a `boards:jira:*` group (6 channels: `authStatus`, which takes the pasted link because sign-ins are per site and says whether this build offers Sign in with Atlassian; `detectSite`, which normalizes a site and asks its anonymous `serverInfo` whether it runs Cloud or Data Center; `connect`, which checks a credential against `/myself` and saves it, returning an error code the page turns into its line; and `signIn`, `reopenSignIn` and `cancelSignIn` for the browser sign-in), Linear its `boards:linear:*` group, and Trello a `boards:trello:*` group (8 channels: `authStatus`, `connect`, `openApproval`, `signIn`, `reopenSignIn`, `cancelSignIn`, `listBoards`, `clearCredential`). Each adapter answers its own from its `connection.rs`. Keeping the surface adapter-local means provider specifics never leak into the generic backlog handler.
 
-Linear ships a `boards:linear:*` group (6 channels: `authStatus`, `setApiKey`, `signIn`, `reopenSignIn`, `cancelSignIn`, `listTeams`), registered by `registerLinearIpcHandlers()` the same way, and GitLab a `boards:gitlab:*` group (6 channels: `authStatus`, which takes the pasted link; `detectServer`; `connectToken`; `signIn`, `reopenSignIn` and `cancelSignIn`), registered by `registerGitLabIpcHandlers()`. The renderer reaches either group only through its provider's `auth` entry in `import-providers.tsx` (`getStatus` plus a `SetupDialog`), so the popover and the Import dialog's **Connect** button never branch on a provider name.
+Linear ships a `boards:linear:*` group (6 channels: `authStatus`, `setApiKey`, `signIn`, `reopenSignIn`, `cancelSignIn`, `listTeams`), and GitLab a `boards:gitlab:*` group (6 channels: `authStatus`, which takes the pasted link; `detectServer`; `connectToken`; `signIn`, `reopenSignIn` and `cancelSignIn`). Bitbucket's `boards:bitbucket:*` group has the same six. The page reaches a group only through its provider's `auth` entry in `import_providers.rs` (the status question plus a setup dialog), so the popover and the Import dialog's **Connect** button never branch on a provider name.
 
 ## Linear
 
-`src/main/boards/adapters/linear/`. A source is one team, and the repository is its key (`ENG`). The
+`crates/main/boards/adapters/linear/`. A source is one team, and the repository is its key (`ENG`). The
 team picker saves `https://linear.app/<workspace>/team/<KEY>/all`, which the URL parser reads back;
 a team whose key is renamed in Linear stops matching its saved source.
 
 - **Two ways in.** A personal API key is sent as `Authorization: <key>` with no `Bearer`. The browser
-  sign-in is OAuth 2.0 with PKCE (S256, no client secret, `read` scope): `oauth.ts` runs the shared
-  loopback listener (`shared/loopback-sign-in.ts`) on the first free registered port
-  (`LINEAR_OAUTH_REDIRECT_PORTS`, `http://127.0.0.1:<port>/callback`, matched exactly by Linear),
+  sign-in is OAuth 2.0 with PKCE (S256, no client secret, `read` scope): `oauth.rs` runs the shared
+  loopback listener (`shared/loopback_sign_in.rs`) on the first free registered port
+  (37421, 37422, 37423: `http://127.0.0.1:<port>/callback`, matched exactly by Linear),
   opens the authorize page in the system browser, refuses a callback whose `state` does not match,
-  and gives up after five minutes. An empty `LINEAR_OAUTH_CLIENT_ID` hides the sign-in choice.
+  and gives up after five minutes.
 - **Tokens.** Access tokens last 24 hours and refresh tokens 30 days, and Linear rotates the refresh
   token on every refresh. The client renews five minutes before expiry and after a 401, one refresh at
   a time across every client, and saves the new pair at once. A caller holding a refresh token another
   refresh already spent takes the saved pair instead of asking Linear. A refused API key, or a refresh
   token Linear refuses (a 400 or 401), clears the credential, so the next open shows **Connect Linear**.
   A rate-limited or failed refresh keeps it, and a credential a Connect saved meanwhile is never cleared.
-- **Errors.** GraphQL reports failures inside a 200 as `errors[]`; the client throws `LinearError` with
+- **Errors.** GraphQL reports failures inside a 200 as `errors[]`; the client answers an error with
   Linear's own message for those and for any non-2xx. A 429 is retried after its `Retry-After`.
-- **Pruning.** Linear has no `listExternalIds`: an id walk costs one request per 250 issues on every
+- **Pruning.** Linear has no listing of ids alone: an id walk costs one request per 250 issues on every
   open. An issue deleted or archived in Linear leaves the cache on the next full reconcile, which the
   reconcile runs on its own once the cache goes a day without one.
 - **Mapping.** `externalId` is the issue UUID and `displayId` its identifier (`ENG-214`). `state` is
-  the workflow state's name; completed, canceled and duplicate states are closed. `stateOrder` is the
+  the workflow state's name; completed, canceled and duplicate states are closed. `state_order` is the
   state's rank on the team's board (by state type, then `position`), which orders the Status filter.
   `priority` is Urgent, High, Medium or Low (Linear's 1 to 4), which the executor matches by name
   against the project's scale. Project, cycle, estimate and due date go into a `## Linear` section
@@ -264,7 +250,7 @@ a team whose key is renamed in Linear stops matching its saved source.
 - **Images.** Files on `uploads.linear.app` are downloaded with the same Authorization header; no
   other host gets it.
 - **Known limits.** The team list is sorted by name, since the API exposes no user ordering. Each
-  cached issue carries its `stateOrder` from the fetch that last saw it, so reordering a team's states
+  cached issue carries its `state_order` from the fetch that last saw it, so reordering a team's states
   in Linear reorders the Status filter only after a full sync (the all-imported state's Refresh) or as
   issues change.
 
@@ -276,14 +262,14 @@ every refresh need a client secret, and Trello only returns a token to an origin
 Both go through kangentic.com, which holds the Atlassian secret (`functions/oauth/jira/` in the
 kangentic.com repo) and serves Trello's return page, and both hand the token back the same way.
 
-- **The listener.** `shared/loopback-sign-in.ts` is the one loopback server for Linear, Jira,
-  Trello and GitLab. It binds the literal `127.0.0.1`, on a registered port (Linear) or any free port
-  of at least 1024 (Jira, Trello, GitLab), keeps one pending sign-in per provider, and waits for the callback path,
+- **The listener.** `shared/loopback_sign_in.rs` is the one loopback server for Linear, Jira,
+  Trello, GitLab and Bitbucket. It binds the literal `127.0.0.1`, on a registered port (Linear) or any free port
+  of at least 1024 (Jira, Trello, GitLab, Bitbucket), keeps one pending sign-in per provider, and waits for the callback path,
   a cancel or the five-minute timeout. A request it does not recognize, or whose target the URL
   parser refuses (`//`), gets a 400 and the wait goes on. A cancel that lands while the port is
-  still binding ends the attempt before the browser opens. The work after the callback (`finish`) runs while the sign-in is still pending, so a cancel
+  still binding ends the attempt before the browser opens. The work after the callback runs while the sign-in is still pending, so a cancel
   that lands during it still wins and nothing is saved.
-- **The handoff.** `shared/sealed-token.ts` makes a P-256 key pair and a 32-byte nonce per attempt.
+- **The handoff.** `shared/sealed_token.rs` makes a P-256 key pair and a 32-byte nonce per attempt.
   The `state` the provider carries to kangentic.com is base64url JSON with exactly `port`, `pub` and
   `nonce`, under 1024 characters; the service refuses any other shape with a plain 400. The service
   redirects to `http://127.0.0.1:<port>/<provider>/callback` with `payload` (the token sealed to that
@@ -292,7 +278,7 @@ kangentic.com repo) and serves Trello's return page, and both hand the token bac
   forged `error=access_denied` cannot end the attempt. No token crosses a URL in the clear. The info
   strings are `kangentic-jira-oauth-v1` and `kangentic-trello-oauth-v1`, so one provider's payload
   never opens as the other's.
-- **Jira.** `jira/oauth.ts` opens `auth.atlassian.com/authorize` with `audience=api.atlassian.com`,
+- **Jira.** `jira/src/oauth.rs` opens `auth.atlassian.com/authorize` with `audience=api.atlassian.com`,
   the client id, `read:jira-work read:jira-user offline_access` and the four granular scopes the
   board reads need, `redirect_uri=https://kangentic.com/oauth/jira/callback` and `prompt=consent`.
   Jira Software takes no classic scope, and Atlassian's gateway answers 401 on a board operation
@@ -300,9 +286,7 @@ kangentic.com repo) and serves Trello's return page, and both hand the token bac
   `read:board-scope:jira-software` with `read:issue-details:jira`, and a board's columns need
   `read:board-scope.admin:jira-software` with `read:project:jira`. The first real sign-in asked for
   the two board scopes alone, and a project imported while a board was refused (2026-11-17).
-  `tests/fixtures/jira-software-operation-scopes.json` holds each list as the spec gives it, and
-  `tests/unit/jira-oauth.test.ts` fails when the consent misses one or the client calls a board
-  path with no list recorded. The payload
+  The payload
   is Atlassian's token answer as sent, read loosely; one with no refresh token fails, since it would
   die within the hour. The site maps to a cloud id from
   `api.atlassian.com/oauth/token/accessible-resources`: the site's own `_edge/tenant_info` id, then
@@ -313,7 +297,7 @@ kangentic.com repo) and serves Trello's return page, and both hand the token bac
   account with no Jira site never reaches the consent page: Atlassian shows its own "Access denied"
   page and sends nothing back (seen 2026-11-17), so the waiting screen's Back and Cancel and the
   five-minute timeout are the way out.
-- **Jira tokens.** `jira/oauth-tokens.ts` renews five minutes before expiry and once after a 401, by
+- **Jira tokens.** `jira/src/accounts.rs` renews five minutes before expiry and once after a 401, by
   `POST https://kangentic.com/oauth/jira/refresh` with `{ "refresh_token" }`. Atlassian rotates the
   refresh token, so the new pair is saved before the new access token is used, one refresh runs per
   site across every client, and a client holding a spent pair takes the saved one. Each site holds
@@ -321,18 +305,16 @@ kangentic.com repo) and serves Trello's return page, and both hand the token bac
   than 408 and 429) is a refusal: the client throws a 401, the Import dialog shows "Jira rejected
   the saved token." with the **Connect Jira** button, and the credential is kept so that button
   knows to start the browser sign-in again. A refresh token unused for 90 days lapses this way. A 5xx, a 408, a 429 or
-  no answer (`JiraRefreshUnavailableError`, an expected failure) keeps the sign-in and offers Retry.
+  no answer (an expected failure) keeps the sign-in and offers Retry.
   So kangentic.com sees Atlassian's token answer before it seals it, and every refresh token on its
   way to Atlassian; `docs/user-guide/backlog.md` tells the user so. A refresh that lands after a
   Reconnect saved a new sign-in for the site saves nothing, and a rotated pair whose save failed is
   kept in memory for the next refresh, since Atlassian already spent the token the store holds.
-  An empty `JIRA_OAUTH_CLIENT_ID` (`jira/constants.ts`) hides the choice, and Cloud opens straight on
-  the API token steps.
-- **Trello.** With Kangentic's key, `buildAuthorizeUrl` adds
+- **Trello.** With Kangentic's key, `build_authorize_url` adds
   `return_url=https://kangentic.com/oauth/trello/return?state=...` and `callback_method=fragment`.
   The return page reads the token from the fragment, which never reaches a server, seals
-  `{ "token" }`, and redirects to `/trello/callback`. `trello/oauth.ts` checks the token with Trello
-  before the handler saves it as `kind: 'kangentic-key'`. `buildTrelloReturnUrl` is the one place
+  `{ "token" }`, and redirects to `/trello/callback`. `trello/src/oauth.rs` checks the token with Trello
+  before the handler saves it as `kind: 'kangentic-key'`. `return_url` in `trello/src/api.rs` is the one place
   the state rides, so moving it from the query to the path is a change there alone. The page sends
   `access_denied` with Trello's own message as the description (shown as it is), `invalid_request`
   for a fragment with no usable token and `server_error` when the browser could not seal it (both
@@ -347,18 +329,17 @@ kangentic.com repo) and serves Trello's return page, and both hand the token bac
 ## Owner steps for the browser sign-ins
 
 Jira, Trello, Linear, GitLab and Bitbucket each sign in through an app registered under an account
-the team owns. The app's public id is one constant (`JIRA_OAUTH_CLIENT_ID`, `TRELLO_API_KEY`,
-`LINEAR_OAUTH_CLIENT_ID`, `GITLAB_COM_OAUTH_CLIENT_ID`, `BITBUCKET_OAUTH_CLIENT_ID`), and an empty constant hides that sign-in
-and leaves the token or key as the way in. This table is everything each registration holds, so an
-app that is lost or revoked can be made again from it.
+the team owns. The app's public id is one constant in the adapter's crate, and every build ships all
+five. This table is everything each registration holds, so an app that is lost or revoked can be made
+again from it.
 
 | Sign-in | Register | With | Then |
 |---|---|---|---|
-| Trello | An app at `trello.com/apps/admin`, made as an app and not a Power-Up, then **Generate a new API key** on its Trello Auth tab | Allowed origins: `https://kangentic.com`. With no allowed origin Trello refuses every `return_url`. The app belongs to one Trello Workspace, and Trello documents no way to move it | `TRELLO_API_KEY` in `trello/constants.ts`. The secret beside the key is not used |
-| Linear | An OAuth application (Settings, API) | Callback URLs `http://127.0.0.1:37421/callback`, `http://127.0.0.1:37422/callback` and `http://127.0.0.1:37423/callback`, which Linear matches exactly. Public on, or only the workspace that made it can sign in | `LINEAR_OAUTH_CLIENT_ID` in `linear/constants.ts`. Linear also shows a client secret, which nothing uses: the exchange is PKCE |
-| GitLab | An application on gitlab.com under a group (Settings, Applications, which only a group Owner sees), so the owners can change without a new id | Redirect URI `http://127.0.0.1/callback`, Confidential off, scopes `api` and `read_api`. The merge request connector creates merge requests with this sign-in, and `read_api` cannot. An application that does not allow `api` fails the gitlab.com browser sign-in with `invalid_scope`, and a token still works. Keep `read_api` while builds that ask for it are in use | `GITLAB_COM_OAUTH_CLIENT_ID` in `gitlab/constants.ts`. Its secret is not used either |
-| Bitbucket | An OAuth client in a Bitbucket Cloud workspace the team owns (Workspace settings, OAuth clients, Create OAuth client) | Grant types Authorization code and Refresh token. Callback URL `https://kangentic.com/oauth/bitbucket/callback`. Scopes: Account read, Repositories read, Pull requests read and write, Pipelines read. Bitbucket ticks Email and Repositories write too, which those imply. Bitbucket's OAuth has no PKCE, so the exchange needs the secret, which the client's page shows behind Show secret | The key and secret as the `BITBUCKET_OAUTH_CLIENT_ID` and `BITBUCKET_OAUTH_CLIENT_SECRET` Pages secrets on kangentic.com with the `functions/oauth/bitbucket/` callback and refresh routes, a redeploy of the site, then the key as `BITBUCKET_OAUTH_CLIENT_ID` in `bitbucket/constants.ts` |
-| Jira | An OAuth 2.0 integration in the Atlassian developer console, access type Resource-level, so a grant covers the one site the user picks | Under Permissions, Jira API: the classic scopes `read:jira-work` and `read:jira-user`, and the granular scopes `read:board-scope:jira-software`, `read:board-scope.admin:jira-software`, `read:issue-details:jira` and `read:project:jira`. The list must equal `JIRA_OAUTH_SCOPES`, less `offline_access`. Under Authorization: callback URL `https://kangentic.com/oauth/jira/callback`. Under Distribution: Sharing with anyone, because a new app is private and only its owner can sign in. Sharing needs a vendor name and a privacy policy URL (`https://kangentic.com/privacy/`), and asks whether the app stores personal data | The client id and secret as the `JIRA_OAUTH_CLIENT_ID` and `JIRA_OAUTH_CLIENT_SECRET` Pages secrets on kangentic.com, then a redeploy of the site, then `JIRA_OAUTH_CLIENT_ID` in `jira/constants.ts`. Until the secrets are live the callback answers `error=server_error` |
+| Trello | An app at `trello.com/apps/admin`, made as an app and not a Power-Up, then **Generate a new API key** on its Trello Auth tab | Allowed origins: `https://kangentic.com`. With no allowed origin Trello refuses every `return_url`. The app belongs to one Trello Workspace, and Trello documents no way to move it | `API_KEY` in `trello/src/api.rs`. The secret beside the key is not used |
+| Linear | An OAuth application (Settings, API) | Callback URLs `http://127.0.0.1:37421/callback`, `http://127.0.0.1:37422/callback` and `http://127.0.0.1:37423/callback`, which Linear matches exactly. Public on, or only the workspace that made it can sign in | `CLIENT_ID` in `linear/src/tokens.rs`. Linear also shows a client secret, which nothing uses: the exchange is PKCE |
+| GitLab | An application on gitlab.com under a group (Settings, Applications, which only a group Owner sees), so the owners can change without a new id | Redirect URI `http://127.0.0.1/callback`, Confidential off, scopes `api` and `read_api`. The merge request connector creates merge requests with this sign-in, and `read_api` cannot. An application that does not allow `api` fails the gitlab.com browser sign-in with `invalid_scope`, and a token still works. Keep `read_api` while builds that ask for it are in use | `CLIENT_ID` in `gitlab/src/accounts.rs`. Its secret is not used either |
+| Bitbucket | An OAuth client in a Bitbucket Cloud workspace the team owns (Workspace settings, OAuth clients, Create OAuth client) | Grant types Authorization code and Refresh token. Callback URL `https://kangentic.com/oauth/bitbucket/callback`. Scopes: Account read, Repositories read, Pull requests read and write, Pipelines read. Bitbucket ticks Email and Repositories write too, which those imply. Bitbucket's OAuth has no PKCE, so the exchange needs the secret, which the client's page shows behind Show secret | The key and secret as the `BITBUCKET_OAUTH_CLIENT_ID` and `BITBUCKET_OAUTH_CLIENT_SECRET` Pages secrets on kangentic.com with the `functions/oauth/bitbucket/` callback and refresh routes, a redeploy of the site, then the key as `CLIENT_ID` in `bitbucket/src/oauth.rs` |
+| Jira | An OAuth 2.0 integration in the Atlassian developer console, access type Resource-level, so a grant covers the one site the user picks | Under Permissions, Jira API: the classic scopes `read:jira-work` and `read:jira-user`, and the granular scopes `read:board-scope:jira-software`, `read:board-scope.admin:jira-software`, `read:issue-details:jira` and `read:project:jira`. The list must equal `SCOPES` in `jira/src/oauth.rs`, less `offline_access`. Under Authorization: callback URL `https://kangentic.com/oauth/jira/callback`. Under Distribution: Sharing with anyone, because a new app is private and only its owner can sign in. Sharing needs a vendor name and a privacy policy URL (`https://kangentic.com/privacy/`), and asks whether the app stores personal data | The client id and secret as the `JIRA_OAUTH_CLIENT_ID` and `JIRA_OAUTH_CLIENT_SECRET` Pages secrets on kangentic.com, then a redeploy of the site, then `CLIENT_ID` in `jira/src/oauth.rs`. Until the secrets are live the callback answers `error=server_error` |
 
 Where each one stands, as of 2026-12-07:
 
@@ -404,9 +385,9 @@ user's own sign-in, on the provider's terms:
 
 **The keep-alive pass.** Before this pass, an adapter renewed a sign-in only when an import read
 through it, so a user who opened Kangentic daily and imported from Linear monthly was signed out. Two minutes after
-launch and then once a day, `sign-in-keep-alive.ts` calls `keepSignInAlive` on every adapter that
+launch and then once a day, `sign_in_keep_alive.rs` calls `keep_sign_in_alive` on every adapter that
 has one. Each renews the browser sign-ins it saved more than seven days ago
-(`SIGN_IN_RENEWAL_AFTER_MS`, read against the `savedAt` every sign-in and refresh writes), through
+(`SIGN_IN_RENEWAL_AFTER_MS` in `shared/sign_in_renewal.rs`, read against the `savedAt` every sign-in and refresh writes), through
 the same one-at-a-time refresh an import uses. So a sign-in now lapses only when Kangentic itself
 stays closed for the provider's whole window.
 
@@ -419,8 +400,7 @@ stays closed for the provider's whole window.
 - **Failures.** A provider that is down or a network that is gone is skipped and tried again on
   the next pass. Anything else is reported once per run with the provider as its tag
   (`board-sign-in-keep-alive`), and the pass goes on to the next provider.
-- **Trello has none.** Its token never lapses. `tests/unit/board-adapter-coverage.test.ts` holds
-  every other browser sign-in to having one.
+- **Trello has none.** Its token never lapses.
 
 **Trello stays on the API key, by decision (2026-11-17).** Trello's app page now recommends OAuth
 2.0 over the key. Its OAuth 2.0 guides (last updated 2026-10-01) give a one hour access token and a
@@ -488,12 +468,10 @@ check too, and so does no answer at all.
   before then. A non-empty id that fails is a red run. The return page and the callback are
   checked on every run.
 - **Values.** The script reads the ids, the site (`DOCS_BASE_URL`), the page paths and Linear's
-  redirect URI from the source text of the checkout, so a pull request checks its own values. It
+  redirect URI from the source text of the 0.74.0 code in this repository, not from `crates/`. A value
+  changed only in `crates/` is not checked. It
   cannot import them, because it runs before any install. A constant that is gone or written another
-  way fails the run. `tests/unit/check-integrations.test.ts` holds every value it reads equal to the
-  real export, its approval URL equal to `buildAuthorizeUrl`'s, and each answer to its verdict. It
-  replays the answers a stranger can get today from
-  `tests/fixtures/sign-in-check-live-answers.json`, which was recorded from the live services.
+  way fails the run.
 - **Overrides.** An environment variable named `TRELLO_API_KEY`, `JIRA_OAUTH_CLIENT_ID`,
   `LINEAR_OAUTH_CLIENT_ID`, `GITLAB_COM_OAUTH_CLIENT_ID`, `BITBUCKET_OAUTH_CLIENT_ID` or `DOCS_BASE_URL` replaces the shipped value. That checks a new key
   before it is committed, or points the page checks at a preview deployment. An empty variable counts
@@ -511,21 +489,20 @@ check too, and so does no answer at all.
 - **Who hears.** A run writes the table to its summary, one error annotation per failure and one
   notice per pending check. A failed scheduled run emails the person who last changed the
   workflow's schedule (its `cron` line), or who re-enabled the workflow after that, under that
-  person's own GitHub Actions notification settings. `/release` reads the last scheduled run
-  before a tag and stops when it did not succeed, is older than 48 hours, or is missing. It is not
+  person's own GitHub Actions notification settings. It is not
   a required check, because an outage at Trello, Linear, gitlab.com or kangentic.com must not block
   an unrelated merge.
 
 ## GitLab
 
-`src/main/boards/adapters/gitlab/`. gitlab.com and self-managed servers. A source is a project or a
+`crates/main/boards/adapters/gitlab/`. gitlab.com and self-managed servers. A source is a project or a
 group, pasted as any GitLab link (a project, `/groups/<path>`, an issue list, one issue or work item,
 or `/-/boards/<id>`). The repository is `<server base>|<full path>`, plus `|board=<id>` for a board
 link. Import is read-only; nothing is written back.
 
 - **Which server.** The URL parser reads the link lexically. `getAuthStatus` (behind
   `boards:gitlab:authStatus`) asks a server Kangentic holds no sign-in for whether it runs GitLab:
-  `instance.ts` sends an unauthenticated `GET /api/v4/version`, which GitLab answers with 401 and
+  `gitlab/src/instance.rs` sends an unauthenticated `GET /api/v4/version`, which GitLab answers with 401 and
   `{"message":"401 Unauthorized"}` (or 200 with a `version`), and GitHub and the rest answer 404. A
   server that is not GitLab is refused with "<host> is not a GitLab instance." in the popover. An
   instance served under a path prefix is found by trying each prefix from the left. gitlab.com is
@@ -537,18 +514,18 @@ link. Import is read-only; nothing is written back.
   no read-only choice.
   The browser sign-in is gitlab.com only, since a self-managed server would need an OAuth app its own
   admin registers: OAuth with PKCE (`api`), handed back to `http://127.0.0.1:<free port>/callback`
-  through `shared/loopback-sign-in.ts`. Doorkeeper, GitLab's OAuth server, drops the port of a
+  through `shared/loopback_sign_in.rs`. Doorkeeper, GitLab's OAuth server, drops the port of a
   loopback IP redirect on both sides before comparing (RFC 8252 section 7.3), but not of `localhost`.
   This is read from Doorkeeper's `uri_checker.rb`, and gitlab.com bore it out on 2026-11-17: it
   showed its consent page for a port that was never registered.
-  An empty `GITLAB_COM_OAUTH_CLIENT_ID` hides it. Access tokens last 2 hours; `fresh-credential.ts`
+  Access tokens last 2 hours; `gitlab/src/accounts.rs`
   renews one five minutes before expiry, once for overlapping callers, and saves the new pair before
   using it, because GitLab revokes the old refresh token. Every personal access token expires (365
   days at most), so a token user reaches the Import dialog's Connect banner when it does.
-- **Scopes and Reconnect.** A connection records the scopes GitLab granted (`GitLabCredential.scopes`):
+- **Scopes and Reconnect.** A connection records the scopes GitLab granted (`scopes`):
   a token's from `personal_access_tokens/self`, a browser sign-in's from the token response. A sign-in
-  saved before that is asked once and the answer saved (`credential-scopes.ts`). One without `api`
-  is read-only: it still imports, and `getAuthStatus` reports `readOnly`. Each GitLab source's row
+  saved before that is asked once and the answer saved (`gitlab/src/accounts.rs`). One without `api`
+  is read-only: it still imports, and the status answer reports `readOnly`. Each GitLab source's row
   menu has **Reconnect GitLab**, between Edit source and Remove, which opens Connect on the source's
   server and returns to the source list. On a read-only sign-in Connect says "This sign-in can only
   read. Connect again to create merge requests." above the choices, and Add Source shows the same line
@@ -556,14 +533,14 @@ link. Import is read-only; nothing is written back.
   comes from the provider's `auth.reconnect` flag, so another provider can offer it without a name
   check.
 - **Sign-in header.** Both a token and a sign-in go as `Authorization: Bearer`, not `PRIVATE-TOKEN`:
-  `fetch` and the shared download drop `Authorization` on a redirect to another host, and would carry
+  the client and the shared download drop `Authorization` on a redirect to another host, and would carry
   a custom header along.
 - **Errors.** GitLab's own text is shown as sent: `401 Unauthorized` for a wrong or revoked token, the
   `invalid_token` description for an expired one, the `insufficient_scope` description for a token
   without the scope the call needs. A 429 waits out its `Retry-After`; a 429 or 5xx is tried three times.
 - **Status.** A source's board is the one a board link named, else GitLab's default (first by name,
   then id). A closed issue is Closed; an open one sits on the leftmost label list it carries, else
-  Open. `stateOrder` puts Open first, the lists by `position`, Closed last. Assignee, milestone and
+  Open. `state_order` puts Open first, the lists by `position`, Closed last. Assignee, milestone and
   iteration lists carry no label and are skipped.
 - **Mapping.** `externalId` is `<host>:<global issue id>`, so projects and servers never collide.
   `displayId` is `#<iid>` for a project source and GitLab's `references.relative` (`web#214`) for a
@@ -577,31 +554,30 @@ link. Import is read-only; nothing is written back.
   description, and it counts as skipped.
 - **Group sources.** `GET /groups/:id/issues` covers subgroups and leaves out projects GitLab has
   archived (`non_archived` defaults to true), the same set GitLab's own group issue list shows.
-- **Pruning.** No `listExternalIds`; deletions clear on a full reconcile.
-- **Merge requests.** `client.ts` keeps `request` and `paginate` generic so a later merge request
-  connector can share it. Nothing here reads merge requests.
+- **Pruning.** No listing of ids alone; deletions clear on a full reconcile.
+- **Merge requests.** The import reads no merge requests. The [merge request
+  connector](pull-requests/gitlab.md) does.
 
 ## Bitbucket
 
-`src/main/boards/adapters/bitbucket/`. Bitbucket Cloud (bitbucket.org) and Bitbucket Data Center. A
+`crates/main/boards/adapters/bitbucket/`. Bitbucket Cloud (bitbucket.org) and Bitbucket Data Center. A
 source is one repository, and it lists that repository's open pull requests, because Bitbucket has
 no issue tracker left to import from: Cloud removed its issues in August 2026, and Data Center never
 had one. The repository is `<server base>|<owner>/<repo>`. Import is read-only; nothing is written
 back.
 
-- **Which server.** The pasted link decides Cloud or Data Center. `url-parser.ts` reads Cloud's
+- **Which server.** The pasted link decides Cloud or Data Center. `bitbucket/src/source.rs` reads Cloud's
   `bitbucket.org/<workspace>/<repo>` (refusing the paths bitbucket.org keeps for itself, such as
   `account` and `dashboard`) and Data Center's `[/context]/projects/<KEY>/repos/<repo>` or
-  `/users/<user>/repos/<repo>`, a personal repository stored as project `~<user>`. `getAuthStatus`
-  asks a server Kangentic holds no sign-in for whether it runs Data Center: `instance.ts` sends an
+  `/users/<user>/repos/<repo>`, a personal repository stored as project `~<user>`. The status question
+  asks a server Kangentic holds no sign-in for whether it runs Data Center: `bitbucket/src/accounts.rs` sends an
   unauthenticated `GET /rest/api/1.0/application-properties`, which Data Center answers with a
   `version` and a `displayName` naming Bitbucket (or Stash). A server that answers otherwise is
   refused with "<host> is not a Bitbucket server." in the popover. bitbucket.org is never asked.
 - **Two ways in on Cloud, one on Data Center.** Cloud takes an Atlassian API token sent with the
   account's email (Basic), or a browser sign-in through kangentic.com, whose Function holds the
-  OAuth client's secret, as Jira's does. An empty `BITBUCKET_OAUTH_CLIENT_ID` hides the browser
-  sign-in. `fresh-credential.ts` renews its access token before it lapses, and `keepSignInAlive`
-  renews an idle one. Data Center takes an HTTP access token (Bearer). The same sign-in serves the
+  OAuth client's secret, as Jira's does. `bitbucket/src/accounts.rs` renews its access token before it
+  lapses, and `keep_sign_in_alive` renews an idle one. Data Center takes an HTTP access token (Bearer). The same sign-in serves the
   [Bitbucket pull request connector](pull-requests/bitbucket.md), which creates pull requests, so
   Connect's token steps ask for read on user, repositories, pipelines and pull requests plus write
   on pull requests (Cloud), and Repository write permission (Data Center).
@@ -612,17 +588,17 @@ back.
   collide. `displayId` is `#<id>`, the state is Open or Draft, and `workItemType` is Pull request.
   The branch pair, the author and the draft flag go into a `## Bitbucket` section.
 - **Promotion.** `externalUrl` is the pull request's web link, so a task promoted from the item is
-  linked to that pull request on arrival (`linkPromotedPullRequest`), with no provider branch. Only
-  a pull request in the project's own repository is linked (`pullRequestBelongsToRepo`), and never
+  linked to that pull request on arrival (`link_promoted_pull_request`), with no provider branch. Only
+  a pull request in the project's own repository is linked (`pull_request_belongs_to_repo`), and never
   over a link the task already has.
 
 ## Obsidian
 
-`src/main/boards/adapters/obsidian/`. Two adapters, `obsidian_notes` (one note per task) and
+`crates/main/boards/adapters/obsidian/`. Two adapters, `obsidian_notes` (one note per task) and
 `obsidian_checklist` (one `- [ ]` line per task), share one vault reader. Nothing here writes to the
 vault, and the vault is read on this computer even for a remote project.
 
-- **Added by folder.** The source type's `folder` entry in `import-providers.tsx` makes the popover
+- **Added by folder.** The source type's `folder` entry in `import_providers.rs` makes the popover
   open the system folder dialog instead of a URL field, so the chosen path is the source's URL. The
   URL parser walks up from it to the nearest folder holding `.obsidian` (the vault) and refuses a
   folder in no vault. The repository is the chosen folder, which is the scope. The label is the
@@ -632,29 +608,29 @@ vault, and the vault is read on this computer even for a remote project.
   the list with **Choose folder**, which adds the new folder and removes the old source. Choosing
   the same folder again re-runs the check in place.
 - **Fetch.** One pass reads the whole folder and returns every item on page 1; `since` is ignored. The
-  walk skips dot folders and the Templates core plugin's folder, and yields every 200 files. A
-  reconcile's `fetch` and `listExternalIds` share one read through a five-second reuse window.
-- **Properties.** A small parser in `frontmatter.ts` reads the YAML subset Obsidian's Properties
+  walk skips dot folders and the Templates core plugin's folder. A
+  reconcile's `fetch` and `list_external_ids` share one read through a five-second reuse window.
+- **Properties.** A small parser in `frontmatter.rs` reads the YAML subset Obsidian's Properties
   editor writes (scalars, quoted strings, flow and block lists, block scalars), so the import carries
   no YAML library. A block it cannot split reads as no properties.
 - **Mapping.** Only named properties and markers are read: `title`, `tags` (plus inline `#tags`),
   `priority` and `status` for a note (`tag` is read like `tags`); the Tasks plugin's status and priority markers for a line.
   `displayId` is a note's folder or a line's note, `priority` is a name the executor matches against
-  the project's scale, and `stateOrder` orders the checkbox states, or a Kanban plugin board's lanes.
+  the project's scale, and `state_order` orders the checkbox states, or a Kanban plugin board's lanes.
 - **Ids.** A note's id is its vault-relative path. A line's id is the note's path plus its block id,
   or its words when it has none, with repeats told apart by order. A renamed note reads as new.
 - **Files.** Embeds resolve the way Obsidian resolves a link and become `FileAttachmentRef`s with a
-  `file:` URL and the vault path as `externalRef`. `downloadFileAttachments` reads each from disk only
+  `file:` URL and the vault path as `external_ref`. `download_file_attachments` reads each from disk only
   when it is a local file (no network host) that resolves inside a vault, sits under no dot folder,
-  is a regular file, and is within `MAX_ATTACHMENT_SIZE`. Web images take `downloadImages`.
+  is a regular file, and is within `MAX_ATTACHMENT_SIZE`. Web images take `download_images`.
 - **Link.** `externalUrl` is the note's `file:` URL. The backlog's link icon opens it through
-  `openExternalIssueLink` (`src/renderer/utils/external-issue-link.ts`), which sends a local `.md`
-  file to `shell.openPath`, since `shell.openExternal` refuses `file:` by design. A `file:` URL that
+  `open_external_issue_link` (`crates/renderer/utils/board/src/external_issue_link.rs`), which sends a local `.md`
+  file to the system's program for it, and any other link to the browser. A `file:` URL that
   does not decode is not a local file, so the icon opens nothing.
 
 ## Script
 
-`src/main/boards/adapters/import-script/`, source `script`. A command run in the project's folder
+`crates/main/boards/adapters/import-script/`, source `script`. A command run in the project's folder
 (or on a remote project's host) whose stdout is a JSON array of items. Each item becomes a backlog
 task. No sign-in. Kangentic does not scan directories or name the cards: the script does that.
 
@@ -666,42 +642,41 @@ task. No sign-in. Kangentic does not scan directories or name the cards: the scr
   in the repository. The Script field's tip says it runs in the project folder with the terminal's
   shell and prints a JSON array of items with id and title. On a remote host it runs with `sh`.
 - **Saving.** `BACKLOG_IMPORT_SOURCES_ADD` takes the Name as `name`, which becomes the source's
-  `label`, so the saved row and the Import dialog's title show it, and no `resolveLabel` runs after
+  `label`, so the saved row and the Import dialog's title show it, and no second label lookup runs after
   it. The command is the source's `url` and `repository`. Add saves it the same way GitHub saves a
-  URL (`ImportSourceStore.add`), and the command runs only when Import fetches. **Edit source**
+  URL (`ImportSourceStore::add`), and the command runs only when Import fetches. **Edit source**
   changes the Name and the Label (`BACKLOG_IMPORT_SOURCES_UPDATE` with `name`), and shows the command
   read-only. Imported items are matched by the command, so a rename never imports them again. Like
   every saved source it lives in `.kangentic/config.json` on this machine, never in `kangentic.json`.
-- **How it runs.** Locally, the same shell the user's terminals use (`sessionManager.getShell`),
-  in its non-interactive form (`resolveScriptInvocation`: cmd `/c` with the script quoted once and
-  passed as written, `windowsVerbatimArguments`, so its own quotes survive; PowerShell `-Command`; POSIX
-  `-c`, WSL `bash -lc`). The start goes through `resolveShellLaunch` and `spawnOffMain`, with
-  stdout collected and the last 4 KB of stderr kept. A remote project runs `sh -c` on the host
+- **How it runs.** Locally, the same shell the user's terminals use,
+  in its non-interactive form (`resolve_script_invocation`: cmd `/c` with the script quoted once and
+  passed as written, so its own quotes survive; PowerShell `-Command`; POSIX
+  `-c`, WSL `bash -lc`). Its stdout is collected and the last 4 KB of stderr kept. A remote project runs `sh -c` on the host
   through the helper's `runCommand` (not the run-script wrapper, which discards output) in the
   host's project folder. Timeout is 15 seconds. A reply past 256 KB is a refusal, never a truncated
   success. cmd's `/c` ends the command at its first line break, so with cmd as the terminal's shell
   only the first line runs; a longer script belongs in a file. A shell that cannot start at all is
-  an error the IPC wrap reports, not a refusal. A fetch always runs the script; the reconcile's
-  prune right after it reuses that run for 5 seconds (`RUN_REUSE_MS`).
-- **Output.** UTF-8 text holding a JSON array of at most 500 items, with unique ids (`parseScriptOutput`). Each item
+  an error that is reported, not a refusal. A fetch always runs the script; the reconcile's
+  prune right after it reuses that run for 5 seconds.
+- **Output.** UTF-8 text holding a JSON array of at most 500 items, with unique ids (`parse_script_output`). Each item
   has `id` and `title`, both required text, and may have `body` (text, empty when left out),
   `labels` (a list of text, merged with the source's Label without duplicates) and `updatedAt` (a
   date, shown as the item's date in the Import dialog). An item with no `updatedAt` shows no date,
   never the fetch time. A UTF-8 BOM is stripped. Non-JSON, a field of the wrong type, a repeated id,
   more than 500 items, a timeout and a non-zero exit are refusals the Import UI shows. A failed
   script's error is "Script exited with code N." followed by the last 3 non-blank lines of its
-  stderr, with color codes taken out (`stderrTailLines`). A blank script is refused by the form and
+  stderr, with color codes taken out (`stderr_tail_lines`). A blank script is refused by the form and
   by fetch.
 - **Items.** `externalId` and `displayId` are the `id`, `stateCategory` is `open`, and
   `externalUrl` is empty. `createdAt` is the item's `updatedAt`, or empty. `updatedAt` falls back to
   the fetch time, so the cache's high-water mark still moves. The source's Label is applied at
-  import through `withSourceTaskLabel`.
+  import through `with_source_task_label`.
 
 ### Replacing a Repository folder source
 
 The Repository folder source is removed, with its `repo_folder` type and its Browse list. A saved
 one no longer imports. `ImportSourceStore` drops a saved source whose type no longer has a parser
-(`readSources`) when sources load, and the next write leaves it out of `.kangentic/config.json`.
+(`shared/source_store.rs`) when sources load, and the next write leaves it out of `.kangentic/config.json`.
 Cards it already imported stay as ordinary tasks. A Script source does the same job. This script,
 saved in the repository and added with the command `node scripts/list-changes.js`, gives one item
 per OpenSpec change folder with its `proposal.md` as the body:
@@ -728,24 +703,23 @@ name). The add form fills it from the last part of the typed link or the picked 
 ending dropped) until the user types in it, and a blank Label is not saved. A Script source's
 Label starts blank, since a command has no last part worth a label. A source picker
 (Linear, Trello) connects on pick, so its Label is set afterwards. **Edit source** in a saved row's
-menu changes or clears it through `BACKLOG_IMPORT_SOURCES_UPDATE` (`ImportSourceStore.update`).
+menu changes or clears it through `BACKLOG_IMPORT_SOURCES_UPDATE` (`ImportSourceStore::update`).
 `BACKLOG_IMPORT_EXECUTE` takes the Label the dialog held (`taskLabel`) and the saved source's id
-(`sourceId`). The dialog's Label is added to every item it creates, unless the item already
-carries it in any letter case. `sourceId` is the fallback when the dialog did not send a Label.
+(`source_id`). The dialog's Label is added to every item it creates, unless the item already
+carries it in any letter case. `source_id` is the fallback when the dialog did not send a Label.
 Promote carries the labels on to the task.
 
 ## Adding a New Provider
 
-1. **Folder.** Create `src/main/boards/adapters/<provider>/` with at minimum `adapter.ts` (implementing `BoardAdapter`) and `index.ts` (exporting the class).
-2. **Union.** Extend `ExternalSource` in `src/shared/types.ts`. Use snake_case for back-compat with existing DB rows, plain lowercase for new providers.
-3. **Register.** Import the new adapter in `src/main/boards/board-registry.ts` and call `boardRegistry.register(new <Provider>Adapter())`.
-4. **URL parser** (optional). If the provider has user-pasted URLs, call `registerSourceUrlParser('<provider>', { parse, buildLabel })` at module load time so the import-source store knows how to handle them.
-5. **No IPC changes.** Dispatch goes through the registry in `src/main/ipc/handlers/backlog.ts`: `boardRegistry.requireStable(source)` for the reconcile and the import, `boardRegistry.get(source)` for the check and for adding a source. Adding a provider does not touch this file.
-
+1. **Crate.** Make `crates/main/boards/adapters/<provider>/` with an adapter that implements `BoardAdapter`.
+2. **Union.** Extend `ExternalSource` in `crates/shared/types/src/imports.rs`. Use snake_case for back-compat with existing DB rows, plain lowercase for new providers.
+3. **Register.** Add it to `board_registry` in `crates/main/boards/registry/src/boards.rs`.
+4. **URL parser** (optional). If the provider has user-pasted URLs, register its parser for the import-source store (`own_url_parsers` in `boards.rs`).
+5. **No new message for the import.** Dispatch goes through the registry in `crates/main/ipc/handlers/src/backlog.rs`. Adding a provider does not touch that file.
 6. **Docs row.** Add the provider to the [Adapter Status](#adapter-status) table, saying how it signs in.
-7. **A browser sign-in brings its coverage.** If the provider signs in through the browser, give it a name in `LoopbackProvider`, a row in `scripts/check-integrations.mjs`, a row in [Owner steps for the browser sign-ins](#owner-steps-for-the-browser-sign-ins) and a row in the [Daily sign-in check](#daily-sign-in-check) table, keep a pasted token or key beside it, and where its token expires give the adapter a `keepSignInAlive` (see [What expires](#what-expires)). `.claude/rules/board-adapter-coverage.md` has each step and why.
+7. **A browser sign-in brings its coverage.** If the provider signs in through the browser, give it a name in `LoopbackProvider`, a row in `scripts/check-integrations.mjs`, a row in [Owner steps for the browser sign-ins](#owner-steps-for-the-browser-sign-ins) and a row in the [Daily sign-in check](#daily-sign-in-check) table, keep a pasted token or key beside it, and where its token expires give the adapter `keep_sign_in_alive` (see [What expires](#what-expires)).
 
-The contract is locked in by `tests/unit/board-registry.test.ts`, which fails if a new provider is added to the union but not registered, or if any adapter is missing a required field. `tests/unit/board-adapter-coverage.test.ts` fails when an adapter has no row in the status table, or when a browser sign-in has no row in the daily check, the owner steps or the check's table.
+The tests in `registry/src/boards.rs` hold the registry to the recorded order and names, and the boards made in `boards.rs` to a URL parser.
 
 ## Adapter Status
 
@@ -754,30 +728,28 @@ The contract is locked in by `tests/unit/board-registry.test.ts`, which fails if
 | GitHub Issues | stable | `gh` | Issues API via `gh api`. |
 | GitHub Projects | stable | `gh` | Projects v2 via `gh project item-list`. Requires `project` scope. |
 | Azure DevOps | stable | `az` | Work items via `az boards`. Requires `azure-devops` extension. |
-| Asana | stable | none | Personal Access Token. User creates the token at `app.asana.com/0/my-apps`, pastes it into the setup dialog; the token is validated against `/users/me` and stored encrypted via `safeStorage`. Ships its own `boards:asana:*` IPC group. |
-| Jira | stable | none | Cloud and Data Center. A source is a board, a project, a saved filter or a JQL query (`repository` is `<site base>::<kind>::<value>`). Cloud signs in with an Atlassian API token and email (Basic), always over `https` (a typed `http://` on a Cloud host is upgraded before the first request), retried through `api.atlassian.com/ex/jira/{cloudId}` for a scoped token; Data Center with a personal access token (Bearer) or a username and password. Sign-ins are per site, so its `boards:jira:authStatus` takes the pasted link and the popover checks it when Connect is clicked (`ProviderAuth.checksPastedLink`); asked with no link, it says whether any site has a sign-in, and picking Jira with none opens Connect. Descriptions and comments come from `renderedFields` HTML, so one path reads Cloud's ADF and Data Center's wiki markup. A board source shows its column names, in board order, from `/rest/agile/1.0/board/{id}/configuration`. Ships its own `boards:jira:*` IPC group. Cloud also offers Sign in with Atlassian (Bearer, through the gateway), see [Browser sign-ins through kangentic.com](#browser-sign-ins-through-kangenticcom). |
-| Linear | stable | none | Personal API key or OAuth sign-in in the browser, both stored encrypted via `safeStorage`. Teams are picked from a list. Ships its own `boards:linear:*` IPC group. |
-| GitLab | stable | none | gitlab.com and self-managed. A personal access token on any server, or a browser sign-in on gitlab.com, stored encrypted per server via `safeStorage`. A source is a project or a group from a pasted link. Ships its own `boards:gitlab:*` IPC group. |
-| Bitbucket | stable | none | Bitbucket Cloud and Data Center. Cloud signs in with an Atlassian API token and its email (Basic), or a browser sign-in through kangentic.com. Data Center signs in with an HTTP access token (Bearer). Stored encrypted per server via `safeStorage`. A source is a repository from a pasted link, and each open pull request is one item. Ships its own `boards:bitbucket:*` IPC group. |
+| Asana | stable | none | Personal Access Token. User creates the token at `app.asana.com/0/my-apps`, pastes it into the setup dialog; the token is validated against `/users/me` and stored encrypted (see [Stored secrets](#safestorage-semantics)). Ships its own `boards:asana:*` messages. |
+| Jira | stable | none | Cloud and Data Center. A source is a board, a project, a saved filter or a JQL query (`repository` is `<site base>::<kind>::<value>`). Cloud signs in with an Atlassian API token and email (Basic), always over `https` (a typed `http://` on a Cloud host is upgraded before the first request), retried through `api.atlassian.com/ex/jira/{cloudId}` for a scoped token; Data Center with a personal access token (Bearer) or a username and password. Sign-ins are per site, so its `boards:jira:authStatus` takes the pasted link and the popover checks it when Connect is clicked (`checks_pasted_link` of `ProviderAuth`); asked with no link, it says whether any site has a sign-in, and picking Jira with none opens Connect. Descriptions and comments come from `renderedFields` HTML, so one path reads Cloud's ADF and Data Center's wiki markup. A board source shows its column names, in board order, from `/rest/agile/1.0/board/{id}/configuration`. Ships its own `boards:jira:*` messages. Cloud also offers Sign in with Atlassian (Bearer, through the gateway), see [Browser sign-ins through kangentic.com](#browser-sign-ins-through-kangenticcom). |
+| Linear | stable | none | Personal API key or OAuth sign-in in the browser, both stored encrypted. Teams are picked from a list. Ships its own `boards:linear:*` messages. |
+| GitLab | stable | none | gitlab.com and self-managed. A personal access token on any server, or a browser sign-in on gitlab.com, stored encrypted per server. A source is a project or a group from a pasted link. Ships its own `boards:gitlab:*` messages. |
+| Bitbucket | stable | none | Bitbucket Cloud and Data Center. Cloud signs in with an Atlassian API token and its email (Basic), or a browser sign-in through kangentic.com. Data Center signs in with an HTTP access token (Bearer). Stored encrypted per server. A source is a repository from a pasted link, and each open pull request is one item. Ships its own `boards:bitbucket:*` messages. |
 | Obsidian Notes | stable | none | A vault folder on this computer, chosen in the folder dialog. Each note is a task. |
 | Obsidian Checklist items | stable | none | Same folder source. Each task line (`- [ ]`, `- [x]`, `- [/]`, `- [-]`) is a task, with the Tasks plugin's markers and Kanban plugin lanes. |
-| Trello | stable | none | API key plus user token, sent only in an `Authorization: OAuth` header and stored encrypted in `trello-credentials.json` under the config directory. Kangentic's own key also signs in through the browser, with nothing to paste (see Trello's Connect dialog). Read-only: a board is read whole (lists and cards, archived ones included), and Closed means an archived card or a card on an archived list. Boards are picked from a list under their Workspace. Ships its own `boards:trello:*` IPC group. |
+| Trello | stable | none | API key plus user token, sent only in an `Authorization: OAuth` header and stored encrypted in `trello-credentials.json` under the config directory. Kangentic's own key also signs in through the browser, with nothing to paste (see Trello's Connect dialog). Read-only: a board is read whole (lists and cards, archived ones included), and Closed means an archived card or a card on an archived list. Boards are picked from a list under their Workspace. Ships its own `boards:trello:*` messages. |
 | Script | stable | none | A command in the project's folder that prints a JSON array of items with an id and a title, and optionally a body, labels and a date. No sign-in. Runs in the user's shell locally, or on a remote project's host. |
 
-The registry enumerates all 12 adapters (GitHub Issues and GitHub Projects are two), and every one is stable. Stable providers dispatch normally. A provider still marked `stub` would not be offered in the import UI (`src/renderer/components/backlog/import-providers.tsx` lists only the stable ones), and IPC handlers would short-circuit it before any throwing method runs.
+The registry enumerates all 12 adapters (GitHub Issues and GitHub Projects are two), and every one is stable. Stable providers dispatch normally. A provider still marked `stub` would not be offered in the import UI (`crates/renderer/components/backlog/src/import_providers.rs` lists only the stable ones), and an import from it would be refused before the adapter is asked.
 
 ### Trello's Connect dialog
 
 **Connect Trello** offers two ways in. **Use your own API key** walks the user through making a
 Trello app at `trello.com/apps/admin`, pasting its key, and opening Trello's approval page for it
 (`scope=read`, `expiration=never`, no `return_url`), where Trello shows the token to paste. **Sign in
-with Trello** opens the approval page for Kangentic's own key, `TRELLO_API_KEY` in
-`trello/constants.ts`, and waits while kangentic.com's return page hands the token back (see
+with Trello** opens the approval page for Kangentic's own key, `API_KEY` in
+`trello/src/api.rs`, and waits while kangentic.com's return page hands the token back (see
 [Browser sign-ins through kangentic.com](#browser-sign-ins-through-kangenticcom)); there is nothing
 to paste. A declined approval, a page that fails or a timeout goes back to the two choices with the
-reason. The choice shows only when that constant is set, so a build with it empty opens straight
-on the own-key steps. The key never crosses to the
-renderer: `boards:trello:signIn` reads it in main.
+reason. The key never crosses to the page: `boards:trello:signIn` reads it in the core.
 
 Every key Trello issues shares one rate limit across all of its tokens (300 requests per 10
 seconds, 100 per token), so the shipped key is one budget for every install, and the user's own key

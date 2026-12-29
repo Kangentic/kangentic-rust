@@ -1,31 +1,31 @@
 ---
 type: Reference
 title: Artifacts
-description: "The links a task keeps to its designs, diagrams, documents and published pages: the platform table, how a link gets onto a task (a person, an agent over MCP, detection), where it shows, how it opens, what opening one saves, and the unrecognised-domain report."
+description: "The links a task keeps to its designs, diagrams, documents and published pages: the platform table, how a link gets onto a task (a person, an agent over MCP, detection), where it shows, how it opens, and what opening one saves."
 tags: [artifacts, links, detection, mcp]
 sources:
-  - resource: src/shared/artifacts/artifact-platforms.ts
-  - resource: src/shared/artifacts/task-artifacts.ts
-  - resource: src/main/artifacts/artifact-linking.ts
-  - resource: src/main/db/repositories/task-repository.ts
-  - resource: src/main/artifacts/artifact-detection.ts
-  - resource: src/main/artifacts/artifact-domain-report.ts
-  - resource: src/main/artifacts/local/artifact-originals.ts
-  - resource: src/main/artifacts/local/claude-artifact-frame.ts
-  - resource: src/main/artifacts/local/claude-canvas-original.ts
-  - resource: src/main/artifacts/local/canvas-manifest-file.ts
-  - resource: src/main/artifacts/local/page-serializer.ts
-  - resource: src/main/agent/commands/artifact-params.ts
-  - resource: src/renderer/components/artifacts/ArtifactsChip.tsx
-  - resource: src/renderer/components/StackChevron.tsx
-  - resource: src/renderer/components/LinkListMenu.tsx
-  - resource: src/renderer/components/board/task-card-view.tsx
-  - resource: src/renderer/components/artifacts/ArtifactsField.tsx
-  - resource: src/renderer/components/artifacts/artifact-draft.ts
-  - resource: src/renderer/components/artifacts/useArtifactAccountNames.ts
-  - resource: src/renderer/components/artifact-platform-marks.ts
-  - resource: src/renderer/hooks/useLinkOpener.ts
-  - resource: src/renderer/utils/task-link-browser.ts
+  - resource: crates/shared/content/src/artifacts/platforms.rs
+  - resource: crates/shared/content/src/artifacts/task_artifacts.rs
+  - resource: crates/main/artifacts/src/artifacts/linking.rs
+  - resource: crates/main/db/repositories/src/tasks.rs
+  - resource: crates/main/artifacts/src/artifacts/detection.rs
+  - resource: crates/main/artifacts/src/artifacts/domain_report.rs
+  - resource: crates/main/artifacts/src/originals/link.rs
+  - resource: crates/main/artifacts/src/originals/claude.rs
+  - resource: crates/main/artifacts/src/originals/claude_canvas.rs
+  - resource: crates/main/artifacts/src/canvas_manifest_file.rs
+  - resource: crates/main/artifacts/src/page_copy.rs
+  - resource: crates/main/agent/commands/src/artifact_params.rs
+  - resource: crates/renderer/components/artifacts/src/artifacts/artifacts_chip.rs
+  - resource: crates/renderer/components/common/src/stack_chevron.rs
+  - resource: crates/renderer/components/common/src/link_list_menu.rs
+  - resource: crates/renderer/components/board/src/task_card_view.rs
+  - resource: crates/renderer/components/artifacts/src/artifacts/artifacts_field.rs
+  - resource: crates/renderer/components/artifacts/src/artifacts/artifact_draft.rs
+  - resource: crates/renderer/components/artifacts/src/artifacts/use_artifact_account_names.rs
+  - resource: crates/renderer/components/common/src/marks.rs
+  - resource: crates/renderer/hooks/src/use_link_opener.rs
+  - resource: crates/renderer/utils/text/src/task_link_browser.rs
 ---
 # Artifacts
 
@@ -41,14 +41,14 @@ See [Artifact tools](mcp-server/artifact-tools.md), which also covers
 [Artifact viewer security](artifact-viewer-security.md)
 for how the view keeps such a page contained. The rest of this page is about linked artifacts.
 
-A linked artifact is a link and nothing more. Kangentic stores the URL, an optional name, who added it
+A linked artifact is a link and nothing more. The app stores the URL, an optional name, who added it
 and when, plus `name_from` when the name is a publish title, borrowed from another task or read from link text, and
 `account_id` on a publish (`TaskArtifact`, in the `tasks.artifacts` JSON column). The platform, its
 logo and its display name are read from the URL each time, so a platform added in a later release
 lights up links saved before it.
 
 `account_id` is the agent account the publishing session ran on (task #1248), set by
-`linkArtifacts` from the session's `accountId`. It is an id, never an email, since task data can
+the linking step (`crates/main/artifacts/src/artifacts/linking.rs`) from the session's account. It is an id, never an email, since task data can
 leave this computer. A re-publish fills a missing one and never moves it, a task moved to another
 project carries it, and the task window's handlers strip it from what a person sends.
 
@@ -63,15 +63,15 @@ project carries it, and the task window's handlers strip it from what a person s
 | The agent's own messages | `detected` | Recognised links, documents left out |
 | Terminal output, only for an agent with no transcript reader | `detected` | Recognised links, documents left out |
 
-The rules that hold for all of them (`applyArtifactChanges` in `src/shared/artifacts/task-artifacts.ts`):
+The rules that hold for all of them (`apply_artifact_changes` in `crates/shared/content/src/artifacts/task_artifacts.rs`):
 
 - The list stays in the order added, and holds at most 50 links. The edit form and
   `kangentic_update_task` refuse a link past that and say so. A detected link past it is left off.
 - Only an http or https link with no whitespace or control character in it is kept.
-- The same link is one row. Links are compared with `artifactKey`: host case, `www.` and a
+- The same link is one row. Links are compared with `artifact_key`: host case, `www.` and a
   trailing slash do not matter, and the query does, since for Figma it names the frame. The
   fragment counts too, because for Excalidraw, draw.io and Mermaid it is the document. A platform
-  whose fragment only points inside the page sets `fragmentIsAnchor`, and its fragment is left out
+  whose fragment only points inside the page sets `fragment_is_anchor`, and its fragment is left out
   of the key. Claude is the one that does: a canvas links each board as `#page-...` or
   `#artboard-...`, and every board of one canvas is one row.
 - Adding a link the task already holds never moves it and never takes its name away (see
@@ -83,15 +83,15 @@ The rules that hold for all of them (`applyArtifactChanges` in `src/shared/artif
   mid-run does not reorder the board. An edit a person or an agent asks for is an update like any
   other.
 
-Detection writes through one function, `linkArtifacts` (`src/main/artifacts/artifact-linking.ts`),
+Detection writes through one function, `link` (`crates/main/artifacts/src/artifacts/linking.rs`),
 which resolves the task from a session, skips a Command Terminal (it has no task), and tells the
 board on the quiet `TASK_PR_LINK_CHANGED` channel, so a detected link raises no toast.
 
 ### Publish detection
 
 Claude's PostToolUse hook carries an `extractToolUrls` directive
-(`src/main/agent/adapters/claude/hook-manager.ts`). When the Artifact tool finishes a publish
-(`action: "publish"`, or no action), the event bridge reads the first link out of the tool's result
+(`crates/main/agent/adapters/claude/adapter/src/claude/hook_manager.rs`). When the Artifact tool finishes a publish
+(`action: "publish"`, or no action), the `agent-hook` program reads the first link out of the tool's result
 into `SessionEvent.urls`, and the call's `title` into `urlsTitle`. Only the first link: a publish
 from an Artifact type answers with the new artifact and then the type it was made from. A read, a
 list, a delete and a quickstart add nothing. A publish whose result holds no link sets
@@ -100,16 +100,16 @@ list, a delete and a quickstart add nothing. A publish whose result holds no lin
 
 ### Message and terminal detection
 
-The message trail read (`src/main/agent/message-trail-read.ts`, in the retrieval worker) returns
+The message trail read (`crates/main/agent/core/src/transcripts/turns.rs`, in the search worker) returns
 the artifact links in the agent's own text blocks. A link in a tool result or in what the user
 typed is not read. The tracker announces each link once per session.
 
-Two agents have no transcript reader. For those, `registerArtifactDetection` scans the newest
-256 KB of the session's own output at each turn end.
+Two agents have no transcript reader. For those, `crates/main/artifacts/src/artifacts/detection.rs` scans
+the newest 262,144 characters of the session's own output at each turn end.
 
 ## Platforms
 
-`src/shared/artifacts/artifact-platforms.ts` is the one list. Each platform has a detection class:
+`crates/shared/content/src/artifacts/platforms.rs` is the one list. Each platform has a detection class:
 
 - **messages**: picked up wherever the link appears.
 - **description**: picked up from the task description and from a publish only. Agents cite
@@ -180,24 +180,24 @@ where a tool's logo and name would be.
 
 ### Logos
 
-`src/renderer/components/artifact-platform-marks.ts` holds one mark per platform, drawn by
-`ArtifactPlatformLogo` (`VendorMark.tsx`) in `currentColor`. 38 platforms have one, from Simple
+`ARTIFACT_PLATFORM_MARKS` (`crates/renderer/components/common/src/marks.rs`) holds one mark per platform,
+drawn by `ArtifactPlatformLogo` (`vendor_mark.rs`) in `currentColor`. 38 platforms have one, from Simple
 Icons and lobehub/lobe-icons. Zeplin, Canva, UXPin, Axure, ProtoPie, Balsamiq, Uizard, Stitch,
 Bolt, Whimsical, zeroheight, Granola and Azure DevOps have none in either set and draw the link icon.
 
 ### Adding a platform
 
-Add one entry to `ARTIFACT_PLATFORMS`, a mark keyed by its `id` in `artifact-platform-marks.ts`,
-and its row in the table above. `tests/unit/artifact-platforms.test.ts` fails when a platform has
-no sample link in the test or no row in that table.
+Add one entry to `ARTIFACT_PLATFORMS` in `platforms.rs`, a mark keyed by its `id` in the marks data,
+and its row in the table above. `tests/unit/artifact-platforms.test.ts` reads this table and the
+logo count against the lists of 0.74.0, so keep a row for every platform.
 
 ## Names
 
-An artifact shows the first of these that exists (`artifactDisplayName`): its stored name, then a
+An artifact shows the first of these that exists (`artifact_display_name`): its stored name, then a
 name read from the link (Figma's file name, a Notion, Whimsical, Substack or Outline slug, a GitHub issue,
 pull request or discussion as `owner/repo #12`, a Jira key), then the link cut down to host and
 path. Two links that share a name, such as two frames of one Figma file, are told apart in a list:
-the second adds its `node-id`, or its place (`listArtifacts`).
+the second adds its `node-id`, or its place (`list_artifacts`).
 
 The stored name comes from one of four places, and the row records the last three in `name_from`:
 
@@ -205,7 +205,7 @@ The stored name comes from one of four places, and the row records the last thre
   or with `renameArtifacts`. It carries no `name_from`, and so does every name stored before the
   field existed.
 - **A publish title** (`name_from: 'publish'`), from the publish that linked the page.
-- **Link text** (`name_from: 'link'`). A detected link written as Markdown, `[Checkout flow](https://...)`, takes its text as its name (`findNamedArtifactLinks`). Text that names nothing is skipped: a generic word ("here", "this link"), only the platform's name ("Figma", "the Miro board"), which its logo already shows, the address written out, a bare `host/path`, or anything past 120 characters. A reference link counts too: full `[Checkout flow][1]`, collapsed `[Checkout flow][]` and shortcut `[Checkout flow]`, each with a `[label]: https://...` definition, matched as CommonMark matches labels (case and spacing ignored, the first definition wins). The first named mention of a link, by position, gives its name. A link an agent first wrote bare takes the name a later message gives it: the message trail announces it again once it is named (`MessageTrailTracker`), and the merge fills the empty name.
+- **Link text** (`name_from: 'link'`). A detected link written as Markdown, `[Checkout flow](https://...)`, takes its text as its name (`find_named_artifact_links`). Text that names nothing is skipped: a generic word ("here", "this link"), only the platform's name ("Figma", "the Miro board"), which its logo already shows, the address written out, a bare `host/path`, or anything past 120 characters. A reference link counts too: full `[Checkout flow][1]`, collapsed `[Checkout flow][]` and shortcut `[Checkout flow]`, each with a `[label]: https://...` definition, matched as CommonMark matches labels (case and spacing ignored, the first definition wins). The first named mention of a link, by position, gives its name. A link an agent first wrote bare takes the name a later message gives it: the message trail announces it again once it is named (`MessageTrailTracker`), and the merge fills the empty name.
 
   The scan follows CommonMark where a name depends on it. Link text keeps one level of balanced
   brackets (`[Checkout [v2] flow]`). A link in code gives no name, in an inline span or a fenced
@@ -215,14 +215,15 @@ The stored name comes from one of four places, and the row records the last thre
   inside a code block still reads that block's closing fence as an opening one, so the links up to
   the next block lose their names. They still attach. An indented code block is not blanked,
   since a nested list's lines are indented the same way. The scan is linear on purpose. A
-  description and a terminal's tail are read on main, and micromark took about 4 s on 80 KB of
-  repeated `[a](`.
+  description and a terminal's tail are read in the core, and in 0.74.0 the Markdown library micromark
+  took about 4 s on 80 KB of repeated `[a](`.
 - **A borrowed name** (`name_from: 'borrowed'`). A link that arrives with no name, from any source,
-  takes the name another task in the project already gives it (`TaskRepository.withBorrowedNames`).
+  takes the name another task in the project already gives it (`borrow_names` in
+  `crates/main/db/repositories/src/tasks.rs`).
   The oldest task that named it wins. So a canvas one task calls "Jira import design" is not a bare
   link on the next task that mentions it.
 
-What an add does to a link the task already holds, by source (`applyArtifactChanges`):
+What an add does to a link the task already holds, by source (`apply_artifact_changes`):
 
 | Source | An empty name | A name the row already has |
 |---|---|---|
@@ -236,10 +237,9 @@ outlives every later publish. An agent's MCP re-add of its own publish leaves th
 `kangentic_update_task` tells the agent what the link is already called. A rename (the edit form,
 `renameArtifacts`) always applies and makes the name a chosen one.
 
-Rows stored before these rules were folded once per database by a migration
-(`foldStoredArtifacts`, flag `artifacts_folded_at` in `schema_meta`). Each Claude canvas's deep-link
-rows became its first row, named by the first name in the group, dismissed links were re-keyed, and
-nameless rows borrowed the project's name for their link.
+0.74.0 folded rows stored before these rules once per database (flag `artifacts_folded_at` in
+`schema_meta`): each Claude canvas's deep-link rows became one row, dismissed links were re-keyed,
+and nameless rows borrowed the project's name for their link. A file from 0.74.0 has had that.
 
 ## What opening a link saves
 
@@ -252,7 +252,7 @@ The one copy the overview leaves alone is an error or sign-in page an older buil
 place (`standIn`, with no version). It counts as never copied: the card draws no picture, and a
 click tries the link again.
 
-Main judges the page before it saves anything (`judgePage`, #1470):
+The core judges the page before it saves anything (`judge_page`, #1470):
 
 | What loaded | What happens |
 |---|---|
@@ -278,18 +278,18 @@ history first, then leaves it as Escape does.
 | Any other claude.ai artifact, or a web page | One HTML page: scripts dropped, styles inlined, images inside the file |
 | Figma | The link and a picture of what the page showed, or a `provisional` page naming the link when there is no picture |
 
-**An artifact made in a chat** (`claude-artifact-frame.ts`). claude.ai draws it inside a page of its own.
+**An artifact made in a chat** (`originals/claude.rs`). claude.ai draws it inside a page of its own.
 A React artifact is copied from that page. An HTML one is the single frame that fills it, so that frame
 is copied instead. The copy takes the artifact's own page title, or the name claude.ai shows when it has none.
 claude.ai draws a Markdown one with no frame on its content host, so it counts as a page with no artifact
 in it: nothing is saved and the live page shows.
 
-**A Design canvas** (`claude-canvas-original.ts`). claude.ai draws each board in a frame of its own,
+**A Design canvas** (`originals/claude_canvas.rs`). claude.ai draws each board in a frame of its own,
 so each board's frame is read, and claude.ai's toolbar is not in the copy. claude.ai keeps only some
 of a large canvas's boards up, and one canvas page at a time, so a board that is not up is opened by
 its `#artboard-` address in the hidden page. A board that could not be read says so in its place,
-and so does one past 25 MB or past the 80 MB a copy may hold. A copy holds 59 boards, and on a larger
-canvas its 60th place says how many were left out. claude.ai's sticky notes are not copied. When no
+and so does one past 25 MB or past the 80 MB a copy may hold. A copy holds 60 boards. Of a larger
+canvas it holds the first 59, and the 60th place says how many were left out. claude.ai's sticky notes are not copied. When no
 board at all could be read, nothing is saved and an earlier copy stays. One board read is enough to
 replace it.
 
@@ -321,7 +321,7 @@ Fonts is not in the copy. The text uses the next font the board names, usually t
 The card's body opens a To Do task on its edit form whatever the task's saved window state says, as
 search, the Agent Monitor, a notification and a restored window do. The flag that keeps the view
 open cannot say who set it, so only the artifacts pill asks for the view
-(`setDetailTaskId(taskId, { artifactsView: true })`, read by `TaskDetailWindow`), and the window's
+(`set_detail_task_id` with `artifacts_view` set, read by `TaskDetailWindow`), and the window's
 Artifacts button shows it from the form. No agent switches a To Do task to it: a first save there
 sends no `opens`, and `kangentic_artifact_open` refuses a task in To Do or Done.
 
@@ -330,7 +330,7 @@ window showing it and shows the task's own terminal. A move from To Do or into a
 agent leaves the view as it is. What was typed in the message box is kept.
 
 A board card's link row has one order on every card: issue, artifacts, PR, so it reads as the why,
-the design and the result (#1342, `task-card-view.tsx`). A missing kind leaves no gap. The row is
+the design and the result (#1342, `task_card_view.rs`). A missing kind leaves no gap. The row is
 filled end to end (#1330). Its pills share it equally, at most two to a row, so two pills split it
 in halves and one takes it whole. A card with an issue, an artifact and a PR puts the issue and the
 artifact on the first row and the PR alone on a second, one 22px row taller.
@@ -339,14 +339,14 @@ Every pill centers its content when it fits. A name that does not fit shrinks to
 cut name starts at the pill's left and ends in an ellipsis at its right. The issue pill shows the
 tracker's logo and the issue's title, drawn like the artifact pill's logo and name, or the id while
 it has no title. The id is in its tip, so it never sits beside the card's own number. The PR pill
-chooses its form from its own share (`choosePrPillForm`). Its state word shows whenever it fits
+chooses its form from its own share (`choose_pr_pill_form`). Its state word shows whenever it fits
 whole, beside an artifact too. No text on these pills is trimmed to its cap height, so the PR's
 number lines up with its icons and with the text in the pill beside it.
 
 Every pill on the card, labels included, is the `card` Pill size: 22px tall with 6px ends, set 6px
 apart. The artifacts pill (`ArtifactsCardChip`, #1370) counts local pages and canvases and linked
 artifacts together, local ones first as the overview lists them. It shows the Wallpaper mark and
-the first artifact's name, a link named the way the overview names it (`listArtifacts`, so a Figma
+the first artifact's name, a link named the way the overview names it (`list_artifacts`, so a Figma
 URL reads as its file name). Several add a chevron (`StackChevron`, #1349) and no count. With one
 artifact that is a link, a click opens the link in the default browser and the pill has no tip,
 whether or not the link has a copy here (#1452). With one local page or canvas, a click opens the
@@ -357,11 +357,10 @@ first by `updatedAt` (a link with no copy by `added_at`): its mark, its name (cu
 whole in a tip only when cut), its latest version on a soft tint, a share icon when it is on the
 web (`published` on its summary, or on the copy a link pairs with), and its age. Only the name gives
 way, so the version, the icon and the age always show. The mark is the
-tool's logo for a link and Kangentic's one-color brandmark (`brandmark-mono.svg` through
-`BrandMark mono`) for a page or canvas made here, so no row carries the title bar's amber tip. A
+tool's logo for a link and Kangentic's one-color brandmark (`BrandMark` with `mono`) for a page or canvas made here, so no row carries the title bar's amber tip. A
 version beside a name is always the soft-tinted `VersionTag`: on these rows and on the overview
 cards. The version chip and the version menu's own list stay plain, since there the version is the
-whole label. A local page or canvas row opens that artifact in the view (`onSelect`). A link row
+whole label. A local page or canvas row opens that artifact in the view. A link row
 opens the link in the default browser and has no tip, copy or not. "Edit artifacts" under a rule
 opens the view, where a link's copy is. The issue pill marks a stack the same way,
 and its click opens the same menu. Settings > Task > Cards has a switch for each kind (`showTaskArtifacts`,
@@ -370,31 +369,31 @@ draws no row.
 
 Compact card density hides the chip, as it hides the PR pill. A task with no artifacts shows
 nothing in any of these places. The completed strip counts what the Artifacts view's overview shows
-(`taskArtifactCount`), local pages and canvases and links together.
+(`task_artifact_count`), local pages and canvases and links together.
 
 ### Links from two accounts
 
 A session moved to another agent account can publish a page again under the same title, and only
 one account can open each copy (task #1248). When a task's links carry two or more different
-`account_id`s (`artifactsSpanAccounts`), `listArtifacts` changes three things:
+`account_id`s (`artifacts_span_accounts`), `list_artifacts` changes three things:
 
 - A row with an account gets a second line under its name: the account as Settings > Accounts names
-  it, and the publish's clock time ("5:12 PM" today, "Nov 28, 5:08 PM" before, `formatPublishTime`).
+  it, and the publish's clock time ("5:12 PM" today, "Nov 28, 5:08 PM" before, `format_publish_time`).
   A time ago would read the same for two publishes minutes apart once an hour has passed.
 - Publishes of one title from two accounts sort newest first, at the place the group's first row
   held. There is no Replaced mark. A renamed row keeps its place.
 - A row that names its account gets no place suffix: the account tells it apart.
 
-The name comes from the accounts store (`artifactAccountNameFor`), and for an account removed since,
+The name comes from the accounts store (`artifact_account_name_for`), and for an account removed since,
 from `AgentAccountsList.removedNames` ([accounts](accounts.md)). An id neither knows shows no line.
 A link with no account (added by hand, detected, published before this) shows no line and does not
 count toward two. The board card's pill, the Artifacts view and the edit form
-all list through `useArtifactAccountNames`, so they agree.
+all list through `use_artifact_account_names`, so they agree.
 
 The edit form shows every row on two lines: the name over a line with the account and time, when
 they show, then the link. A link with no name of its own shows once, as the name, over its account and time when they show.
 
-The edit form holds changes, not a copy of the list (`artifact-draft.ts`): an artifact an agent
+The edit form holds changes, not a copy of the list (`artifact_draft.rs`): an artifact an agent
 adds while the form is open stays when the form saves.
 
 ## How a link opens
@@ -403,7 +402,7 @@ On a board card, a link always opens in the default browser: the task is not ope
 Kangentic browser there would open a window the person did not ask for (#1452). The card ignores
 **Click opens links in**, offers no Ctrl click alternative, and shows no tip for a link.
 
-Everywhere else an artifact opens the way a PR pill and a terminal link do (`useLinkOpener`): a
+Everywhere else an artifact opens the way a PR pill and a terminal link do (`use_link_opener`): a
 click opens the browser the **Click opens links in** setting names (Settings > Behavior > Links,
 the default browser unless changed), and Ctrl click (Cmd on a Mac) opens the other. In a menu,
 Enter and Ctrl+Enter do the same.
@@ -413,7 +412,7 @@ agent is running and the project's Browser pane is on. A pane popped out into a 
 takes the link there, and that window comes to the front. A whole task in its own window (**Open
 in new window** in the task's header) keeps its Browser pane in that window. Otherwise, with the task's window
 closed, the link opens the task first and the pane loads it once the window is showing
-(`task-link-browser.ts`). If the window comes up without a pane, the link opens in the
+(`task_link_browser.rs`). If the window comes up without a pane, the link opens in the
 default browser after four seconds, so the click is never lost. Everywhere else both clicks open
 the default browser, and the tip shows one row.
 
@@ -427,9 +426,6 @@ the default browser, and the tip shows one row.
 
 ## The unrecognised-domain report
 
-When a person or an agent adds a link that no row in the table matches, Kangentic reports that
-link's domain to Sentry, once per install, so the table grows from what is used. A page on a listed
-site that no pattern covers reports too, such as a YouTube channel or a bare GitHub repository
-root, and goes as that site's domain. Only the domain
-and who added it are sent, never a private host, and nothing with error reporting off. The details
-are in [Error reporting](../telemetry/error-reporting.md).
+0.74.0 reported the domain of a link that no row in the table matches to Sentry, once per install,
+so the table could grow from what is used. Only the domain and who added it went out, never a
+private host. The app sends no reports and no analytics, so nothing is sent.

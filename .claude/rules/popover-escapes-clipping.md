@@ -89,11 +89,11 @@ A popover with no clipping ancestor at any mount site may stay in flow with a
 ## Enforcement (self-maintaining)
 
 - **Test (behavior, load-bearing):** two UI specs assert the structural invariant - that the
-  menu is NOT a descendant of its clipping ancestor. `tests/ui/combobox-portal-clipping.spec.ts`
+  menu is NOT a descendant of its clipping ancestor. `tests/app/screens/combobox-portal-clipping.spec.ts`
   covers Combobox / FontCombobox / ModelCombobox (the task-detail edit form at a short viewport)
   and `BranchPicker`'s `variant="input"` (Settings > Git), plus that the portal did not break
   outside-click, arrow-key navigation, or trigger-width matching.
-  `tests/ui/popover-clipping-promote-restore-shortcuts.spec.ts` covers PromotePopover,
+  `tests/app/screens/popover-clipping-promote-restore-shortcuts.spec.ts` covers PromotePopover,
   RestorePopover, and the Settings > Prompts Presets menu. The structural assertion is the real guard:
   Playwright's `boundingBox()` and `toBeVisible()` both ignore overflow clipping, so a
   geometry-only check passes against a fully clipped menu.
@@ -111,7 +111,7 @@ A popover with no clipping ancestor at any mount site may stay in flow with a
 
   Neither check can tell whether a mount site actually clips, which is why they are the
   tripwire and the UI specs are the guard.
-- **Test (async content, behavior):** `tests/ui/context-bar-tool-breakdown.spec.ts` resolves the
+- **Test (async content, behavior):** `tests/app/screens/context-bar-tool-breakdown.spec.ts` resolves the
   breakdown 300ms after the popover opens and asserts its bottom stays at or above the trigger and
   inside the window, then shrinks the window so the room above the trigger is under the 340px cap
   and asserts the popover stays inside and scrolls. The first case read red against the
@@ -119,15 +119,15 @@ A popover with no clipping ancestor at any mount site may stay in flow with a
   opens the popover right-aligned and asserts its right edge stays on the trigger's while the
   arriving table widens it, which reads red against the old `left` computed from the measured
   width.
-- **Test (available-room caps, behavior):** `tests/ui/popover-first-open-alignment.spec.ts` shrinks
+- **Test (available-room caps, behavior):** `tests/app/screens/popover-first-open-alignment.spec.ts` shrinks
   the window around the Settings > Git `BranchPicker`, the Settings > Agent `Combobox` and
   `ModelCombobox`, the Settings > Terminal `FontCombobox`, the Command Terminal's
   `CommandPalettePopover` and the Knowledge Graph's `KnowledgeGraphProjectsPicker`, and asserts
   each menu stays inside the window and scrolls, and that a fixed popover opening above or below
   publishes `--popover-available-height` and `--popover-available-width` matching the room on that
-  side. `tests/ui/context-bar-popover.spec.ts` does the same for `ContextBarPopover`. Each reads red
+  side. `tests/app/screens/context-bar-popover.spec.ts` does the same for `ContextBarPopover`. Each reads red
   with its consumer's cap put back to the fixed value.
-- **Test (first-open width, behavior):** `tests/ui/popover-first-open-alignment.spec.ts` opens
+- **Test (first-open width, behavior):** `tests/app/screens/popover-first-open-alignment.spec.ts` opens
   the Settings > Agent comboboxes on a fresh page at 1920x1080 and asserts the menu's left edge
   and width match the field on the FIRST open (then again after a close). Each test owns its
   page on purpose: a page where an earlier test already opened the same combobox carries the

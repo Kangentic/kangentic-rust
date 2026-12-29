@@ -13,43 +13,9 @@ name: Shell quoting against real nushell and fish
 # shell-quoting-windows.yml gives: ci.yml runs at the job cap, and this only has something to say when the escapes, the code that builds the
 # quoted line, or these tests change.
 
+# Starts only by hand in this repo. The triggers of the desktop repo are in this file at ce556826c,
+# and a comment here about a pull request, a push or a night is about that repo.
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - 'src/shared/utils/shell-quote.ts'
-      - 'src/main/shared/paths.ts'
-      - 'src/main/agent/adapters/claude/command-builder.ts'
-      - 'src/main/agent/adapters/codex/command-builder.ts'
-      - 'src/main/agent/adapters/codex/hook-manager.ts'
-      - 'src/main/pty/spawn/typed-launch.ts'
-      - 'src/main/pty/spawn/fish-start-args.ts'
-      - 'src/main/pty/launch-output-class.ts'
-      - 'tests/unit/typed-launch-round-trip.test.ts'
-      - 'tests/unit/helpers/shell-argv-probe.ts'
-      - 'tests/unit/command-builder.test.ts'
-      - 'tests/unit/shell-quote.test.ts'
-      - 'tests/unit/codex-hook-overrides.test.ts'
-      - 'vitest.config.mts'
-      - '.github/workflows/shell-quoting-posix.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'src/shared/utils/shell-quote.ts'
-      - 'src/main/shared/paths.ts'
-      - 'src/main/agent/adapters/claude/command-builder.ts'
-      - 'src/main/agent/adapters/codex/command-builder.ts'
-      - 'src/main/agent/adapters/codex/hook-manager.ts'
-      - 'src/main/pty/spawn/typed-launch.ts'
-      - 'src/main/pty/spawn/fish-start-args.ts'
-      - 'src/main/pty/launch-output-class.ts'
-      - 'tests/unit/typed-launch-round-trip.test.ts'
-      - 'tests/unit/helpers/shell-argv-probe.ts'
-      - 'tests/unit/command-builder.test.ts'
-      - 'tests/unit/shell-quote.test.ts'
-      - 'tests/unit/codex-hook-overrides.test.ts'
-      - 'vitest.config.mts'
-      - '.github/workflows/shell-quoting-posix.yml'
   workflow_dispatch:
 
 permissions:

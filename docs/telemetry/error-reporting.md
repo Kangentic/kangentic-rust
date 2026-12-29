@@ -4050,7 +4050,7 @@ this".
   "installs affected." It contains no personal data and shares the same kill switches. The
   release that sends usage analytics to Umami alone cuts the id from 64 characters to 32, so
   each install shows as a new Sentry user once and an issue's Users count restarts with it.
-- **Investigating an issue:** the `/sentry` skill (`.claude/skills/sentry/SKILL.md`) teaches an
+- **Investigating an issue:** in the desktop repo the `/sentry` skill teaches an
   agent to retrieve and diagnose issues from the org. It retrieves through Sentry's own `sentry`
   CLI (`sentry issue list`, `sentry issue view`, `sentry api`) and keeps the raw API endpoints as
   the fallback. Nothing rewrites that output on the way to the reader. Home paths are removed

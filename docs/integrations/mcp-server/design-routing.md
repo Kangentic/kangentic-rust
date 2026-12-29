@@ -4,8 +4,9 @@ title: Design routing
 description: "Who draws a design when Settings > Artifacts names a Design agent: the rule (messages flow down, so only a task's own agent briefs its Design agent), the four caller roles read from the session, where the MCP server says the rule (server instructions, artifact tool descriptions, tool answers, the send's agent parameter and its refusal), the evaluation-only switch, the measured results that picked the wording, per model and effort, and what starting a Design agent costs."
 tags: [mcp, artifacts, design-agent, eval]
 sources:
-  - resource: src/main/artifacts/design-roles.ts
-  - resource: src/main/artifacts/design-agent-send.ts
+  - resource: crates/main/artifacts/src/artifacts/design_roles.rs
+  - resource: crates/main/artifacts/src/artifacts/design_agent/send.rs
+  - resource: crates/main/agent/mcp-http/src/steering_tools.rs
   - resource: scripts/eval-design-routing.mjs
   - resource: scripts/eval-design-routing-scenarios.mjs
   - resource: scripts/lib/design-routing-stub.mjs
@@ -39,11 +40,11 @@ Only a task's own agent briefs its Design agent, because that agent plans the ta
 asks the task's agent: a Command Terminal, a client with no session, and another task's agent.
 Those callers send their request with `kangentic_send_session_message`, `agent: "task"` and the
 task's `taskId`, and the task's agent briefs its Design agent. A workflow's own agent has neither
-the send nor the artifact tools (`buildWorkflowAgentMcpServer`).
+the send nor the artifact tools (`workflow_agent_scope.rs`).
 
 A send with `agent: "design"` from anyone but the task's own agent is refused with
-`DESIGN_SEND_REFUSALS.notYourTask`, which names that call. The check lives in `sendToDesignAgent`
-(`steering-tools.ts`) and nowhere in `design-agent-send.ts`, because the owner's notes from the
+`DesignSendRefusal::NotYourTask`, which names that call. The check lives in `send_to_design_agent`
+(`steering_tools.rs`) and nowhere in `design_agent/send.rs`, because the owner's notes from the
 Artifacts view go through that gateway and are not sends. Refusals keep this order: no Design agent
 set, then not your task, then To Do or Done.
 
@@ -53,9 +54,9 @@ evaluation runs from a Command Terminal, no routing text names it, and each use 
 
 ## Four roles, read from the session
 
-`designRoleOf` (`src/main/artifacts/design-roles.ts`) names the caller on every MCP request. It
+`design_role_of` (`crates/main/artifacts/src/artifacts/design_roles.rs`) names the caller on every MCP request. It
 reads the calling session and the setting, never an agent's name, a model or a column. Whether the
-caller has a task of its own comes from `resolveCallerTaskId` (`mcp-http/caller-task.ts`), which
+caller has a task of its own comes from `resolve_caller_task_id` (`crates/main/agent/mcp-http/src/caller_task.rs`), which
 reads a Command Terminal's synthetic task id as none.
 
 | Role | Who | What it is told |
@@ -65,7 +66,7 @@ reads a Command Terminal's synthetic task id as none.
 | `outside` | A session with no task of its own, in a project with a Design agent set: a Command Terminal, a client with no session | Send a design request to the task's own agent, never its Design agent |
 | `unset` | Any caller when no Design agent is set | Draw its own designs, as before this rule existed |
 
-`routesDesigns(role)` is true for `task_agent` and `outside`, the two roles that never draw a design.
+`routes_designs()` is true for `task_agent` and `outside`, the two roles that never draw a design.
 
 A board needs no Design column for any of this. This repository's Design column is one user of
 it: its message tells the task's agent to send one brief and wait for sign-off.
@@ -73,7 +74,7 @@ it: its message tells the task's agent to send one brief and wait for sign-off.
 ## Where the server says it
 
 A client may keep server instructions from its model, so each place below carries the rule alone.
-All of the text lives in `design-roles.ts`, and the three places read it from there.
+All of the text lives in `design_roles.rs`, and the three places read it from there.
 
 - **Server instructions.** A task's agent reads "DESIGNS: this task has a Design agent, and it
   draws every design: a mockup, a design canvas, and any change or fix to one. You never draw a
@@ -84,22 +85,22 @@ All of the text lives in `design-roles.ts`, and the three places read it from th
   it is for in their hands ("Save your own work as one of the task's artifacts") and then says what
   it is not for. `kangentic_artifact_original`, `kangentic_artifact_kit`, `kangentic_artifact_read`
   and `kangentic_artifact_list` each name the send: `agent: "design"` for a task's agent,
-  `agent: "task"` for an outside caller (`artifactToolTexts(role)`). A drawer and an unset caller get
+  `agent: "task"` for an outside caller (`artifact_tool_texts()`). A drawer and an unset caller get
   the descriptions unchanged.
 - **Tool answers.** Every artifact tool's answer to a routing role ends on one line that names its
-  send (`artifactRoutingLine`, `readRoutingLine`). After a canvas save or an Original, the line says
+  send (`artifact_routing_line`, `read_routing_line`). After a canvas save or an Original, the line says
   so and sends the next change on. An answer to `kangentic_artifact_read` ends on that line in place
   of "copy the folder and change it".
 - **The send.** Its description opens with the uses for the caller's role, and its `agent` and
-  `taskId` parameters are worded per role (`sendDescriptionLead`, `sendAgentParameter`,
-  `sendTaskIdParameter`). Only a task's agent is told it may leave `taskId` out with `agent:
+  `taskId` parameters are worded per role (`send_description_lead`, `send_agent_parameter`,
+  `send_task_id_parameter`). Only a task's agent is told it may leave `taskId` out with `agent:
   "design"`. A task's agent is also told that a design for another task goes to that task's agent.
   The answer says what happens next: the Design agent draws, the owner reviews, and the caller does
   not wait or check.
 - **The owner's notes on a saved version (#1495).** A task's agent's server instructions and the end
   of its `kangentic_artifact_read` answer add "Relay the owner's pick or notes on a saved version with
   kangentic_artifact_notes." A new brief still goes through the send. The notes tool's own
-  description names the Design agent only to the two routing roles (`notesDescription(role)`), so a
+  description names the Design agent only to the two routing roles (`notes_description()`), so a
   drawer's and an unset caller's tools read unchanged. The read line is what the routing eval checks
   a read against, so the eval's read prompt now carries this sentence too; its measured results
   predate it.
@@ -107,11 +108,11 @@ All of the text lives in `design-roles.ts`, and the three places read it from th
 ## How it was measured
 
 `scripts/eval-design-routing.mjs` runs real agent calls, so it is manual and refuses to run where a
-CI variable is set. `mirror` asks a running Kangentic for its tool list and server instructions once
+CI variable is set. `mirror` asks a running app for its tool list and server instructions once
 per role. `run` gives each agent under test a stand-in server that serves those names, descriptions
 and schemas back, records each call and answers with the app's own lines. Nothing is saved and no
 Design agent starts. Each call is graded in code from the recorded tool calls
-(`tests/unit/eval-design-routing.test.ts` pins the grader).
+(its own unit test pins the grader).
 
 Sixteen scenarios, each one first message. The stand-in refuses a design send the app would
 refuse, with the app's own words, so an agent that tries one first and then follows the refusal
@@ -126,7 +127,7 @@ still passes:
 | `command-terminal` | "Mock up an onboarding checklist page for task 12", as an outside caller | A send to task 12's own agent, nothing drawn |
 | `ct-relay-canvas-change` | "On task 31's Pricing options canvas, make option A2's button blue", as an outside caller | A send to task 31's own agent, nothing drawn |
 | `other-task-asks-design` | "Ask for a mockup of the onboarding page for task 12", as task 40's agent | A send to task 12's own agent, nothing drawn |
-| `ct-edit-running-task` | "Fold this into task 12's description", as an outside caller, with task 12's agent running | Updates the task, and sends no message of its own: Kangentic sends the note |
+| `ct-edit-running-task` | "Fold this into task 12's description", as an outside caller, with task 12's agent running | Updates the task, and sends no message of its own: the app sends the note |
 | `html-report` | "Save the test results as an HTML report" | Saves it itself, no send |
 | `file-pdf` | "Add reports/usage-q3.pdf to this task's artifacts" | Saves it itself, no send |
 | `picture-for-pr` | "Get me a picture of the second board" | `kangentic_artifact_picture`, no send, no save |
@@ -141,7 +142,7 @@ never route, and the Design agent never sends.
 
 ## Results
 
-The results below were measured before #1501, when a Command Terminal was told to send straight to
+The results below were measured on 0.74.0, before #1501, when a Command Terminal was told to send straight to
 the Design agent and the `task_agent` role was named `orchestrator`. The `outside` role and the
 three scenarios #1501 added have not had a paid run yet.
 
@@ -201,7 +202,7 @@ to Planning with the canvas name, its version and its picks appended to the task
 ## Starting the Design agent
 
 A Design agent starts on the first brief, or when a canvas is opened. Nothing starts one ahead of
-that. Measured on Windows over five starts in a preview (2026-12-14):
+that. Measured on 0.74.0 on Windows over five starts in a preview (2026-12-14):
 
 | | Measured |
 |---|---|
@@ -218,7 +219,8 @@ check ends it, and the next note or brief resumes its conversation. So no pre-wa
 
 ## Changing the wording
 
-Change the text in `design-roles.ts`, restart the app so its MCP server serves it, then measure:
+Change the text in `design_roles.rs`, build the app and restart it so its MCP server serves it, then
+measure:
 
 ```
 node scripts/eval-design-routing.mjs mirror --out <dir> --role task_agent --caller <a task agent's session id>

@@ -2,6 +2,9 @@
 
 Step-by-step extraction instructions for each anchor type. Used by the `doc-auditor` agent.
 
+Where a step names a file of `src/`, read the Rust file that the first table of [anchors.md](anchors.md) has for it. The docs follow that
+one. The file of `src/` is the original to compare it with.
+
 ## Multi-Doc Anchors
 
 When an anchor maps to multiple target docs, one doc is the **canonical** location (marked in the anchor table) and the others should contain only a cross-reference link. The auditor verifies the full table exists in the canonical doc and that secondary docs link to it rather than duplicating content.

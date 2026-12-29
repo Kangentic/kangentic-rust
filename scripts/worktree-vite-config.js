@@ -45,7 +45,7 @@ async function worktreeViteConfig(projectDir, port) {
   // vite.config.mts cannot be reused because its **/.kangentic/** pattern
   // matches every file in the worktree. Use absolute paths instead.
   const ignorePatterns = [
-    ...(['.kangentic', '.claude', '.codex', '.aider', '.vite', 'docs', 'tests'].map(
+    ...(['.kangentic', '.claude', '.codex', '.aider', '.vite', 'docs', 'tests', 'target'].map(
       (directoryName) => path.join(projectDir, directoryName).replace(/\\/g, '/') + '/**'
     )),
     path.join(projectDir, 'kangentic.json').replace(/\\/g, '/'),

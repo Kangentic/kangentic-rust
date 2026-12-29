@@ -1,47 +1,32 @@
 ---
 paths:
-  - "src/shared/types.ts"
-  - "src/shared/ipc-channels.ts"
-  - "src/renderer/utils/template-vars.ts"
-  - "src/main/db/migrations/**"
-  - "src/main/agent/adapters/**"
-  - "src/renderer/components/settings/**"
+  - "crates/**"
 ---
-# Rule: documentation tracks source (anchor parity)
+# Rule: the docs change with the code
 
-`docs/` is anchored to source: union types, IPC channels, DB columns, config keys, settings tabs,
-adapter capabilities, and template variables are enumerated in docs and must not drift from the
-code that defines them. The `/sync-docs` skill owns the full source-to-doc mapping and the anchor
-list; this rule is the in-context reminder that fires when you touch an anchor source file.
+`docs/` describes the Rust app. Each page names the files it documents in its `sources:`. A change of the code can make
+a page wrong that nobody has open, and a list in a page can miss the item you add.
 
 ## The rule
 
-When you change an anchor source file (a union / interface / default in `src/shared/types.ts`,
-an IPC channel, a DB migration, an adapter capability, a settings tab or registry entry, or a
-template variable), the docs that enumerate it must be updated to match.
-
-- You do not have to hand-edit docs mid-task: the PR and push skills (`/pull-request`,
-  `/merge-pull-request`, `/merge-back`) run the targeted doc-anchor check automatically, and the
-  `doc-auditor` agent reports missing or extra anchor items.
-- But keep the relationship in mind, and run `/sync-docs` (or note the affected docs) when a
-  change adds or removes an enumerable item.
-- The canonical mapping, anchor list, and workflow live in `.claude/skills/sync-docs/SKILL.md`.
-  Do not duplicate that list here; update it there. Every concept in `docs/` that documents code
-  names its own authority files in its `sources:` frontmatter, and `node scripts/docs-bundle.mjs sources <file>`
-  finds the concepts a changed file feeds. A source file no concept lists is a gap to fill in the
-  concept that documents it.
+- **What a page tells changes in the commit that changes the code:** a behavior, a default, an order, a setting, a message, a
+  tool, a column, a command, a path, a number. `node scripts/docs-bundle.mjs sources <changed file>...` names the pages.
+- **A new feature, setting or tool gets its place in a page,** and its file is added to that page's `sources:`.
+- **A change that keeps all this owes the docs nothing,** such as most work on speed and tests.
+- **The docs are done before the first push of a pull request.** Then one run of the checks sees the code and its pages, and nobody
+  has to push once more. `/sync-docs` has the steps, and the lists a page has to hold completely are in its `references/anchors.md`.
+- **A wrong sentence is mended where it is noticed,** in the change at hand. It is never only named in a report.
 
 ## Enforcement (self-maintaining)
 
-- **Agent:** the `doc-auditor` agent mechanically counts anchor items in source vs docs and
-  reports the diff.
-- **Workflow:** `/sync-docs` (run standalone) performs the full update pass; its targeted anchor
-  check also runs automatically inside `/pull-request`, `/merge-pull-request`, and `/merge-back`.
-- **Test:** `tests/unit/okf-docs-conformance.test.ts` fails on a concept's `sources:` path that
-  no longer exists, so renaming or deleting a source file a concept names is caught in CI, and on
-  an index whose line no longer matches its concept's description.
+- **Script:** `node scripts/port-docs.mjs`, a step of `node scripts/port-check.mjs`, fails on a page that names a file, setting,
+  message, tool, table or command that is not there. It cannot tell whether a sentence is true.
+- **Test:** `tests/unit/okf-docs-conformance.test.ts` fails on a `sources:` path that is gone, and on an index whose line no longer
+  matches its page.
+- **Agent:** `doc-auditor` compares the lists in the code with those in the docs. `/sync-docs` starts it.
+- **Gap:** a sentence that became wrong is found only by reading the page beside the change. So the last look before the first push
+  reads every page that the changed files name.
 
 ## Scope
 
-Source-to-doc anchor parity. App or skill-internal docs and prose that is not anchored to an
-enumerable source structure are handled by `/sync-docs`'s prose-audit pass, not this rule.
+`docs/` and the Documentation part of `README.md`. The code of 0.74.0 in `src/` is frozen, so nothing changes there.

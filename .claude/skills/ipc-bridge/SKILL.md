@@ -1,206 +1,119 @@
 ---
 name: ipc-bridge
-description: IPC bridge checklist for adding or modifying endpoints across all 7 layers
+description: Checklist for a message between a screen and the core of the Rust app, through all of its layers
 ---
 
-# IPC Bridge Checklist
+# Messages between a screen and the core
 
-Contextual knowledge for adding or modifying IPC endpoints. Every IPC endpoint spans 7 layers that must stay in sync. Missing a layer causes silent failures or test crashes.
+A screen runs in the window's page. The handlers run in the core, a process of its own. A message crosses the
+window on its way. The compiler checks both ends, because both use one type. What it cannot check is in this
+list.
 
-## The 7-Layer IPC Stack
+During the port, a message is one the original has. `src/preload/preload.ts` decides which there are. A test
+compares the table with recordings of it, so a message of your own fails.
 
-Every IPC endpoint must have an entry in each of these files, in order:
+## The layers
 
 | # | Layer | File | What to add |
 |---|-------|------|-------------|
-| 1 | Channel constant | `src/shared/ipc-channels.ts` | `RESOURCE_ACTION: 'resource:action'` |
-| 2 | Types | `src/shared/types.ts` | Input type, return type, method in `ElectronAPI` interface |
-| 3 | Preload bridge | `src/preload/preload.ts` | `contextBridge` entry calling `ipcRenderer.invoke()` or `.send()` |
-| 4 | Handler | `src/main/ipc/handlers/<domain>.ts` | `ipcMain.handle()` implementation |
-| 5 | Service/repo | `src/main/db/repositories/<domain>.ts` or service file | Business logic |
-| 6 | Store | `src/renderer/stores/<domain>-store.ts` | Zustand action calling `window.electronAPI.*` |
-| 7 | Mock | `tests/ui/mock-electron-api.js` | In-memory mock implementation |
+| 1 | Name | `crates/shared/types/src/ipc.rs` | `TASK_MOVE = "task:move";` in the `channels!` list |
+| 2 | Types | `crates/shared/types/src/` | the types of its fields and its answer |
+| 3 | Message | `crates/artifact-viewer/src/bridge/messages/table.rs` | one line under its module |
+| 4 | Handler | `crates/main/ipc/handlers/src/register_all/messages/` | `now(..)` or `later(..)` in the function of its part |
+| 5 | Work | the part's own crate, such as `crates/main/ipc/task-handlers` | what the message does |
+| 6 | Core | `crates/app/src/core/` | the part, when it is new. An existing part needs nothing |
+| 7 | Screen | a store crate such as `crates/renderer/stores/board`, or the screen itself | the question, and what follows it |
+| 8 | Stand-in | `FakeCore` of the crates that draw it | an answer in `examples/pages/` and the tests |
 
-**If you skip layer 7, ALL UI tests will crash** -- the mock throws on unknown method calls.
+Skip layer 4 or 6, and `every_message_that_the_original_sends_is_answered` in `crates/app/src/core/tests.rs`
+fails. That test leaves out the messages of agents, such as `session:*`. The one after it has them, and runs in the container only.
+Skip layer 8, and only that crate's example page and tests show it.
 
-## Channel Naming Convention
+## Three kinds
 
-Channel constants in `src/shared/ipc-channels.ts` follow `RESOURCE_ACTION` naming:
+**A question** waits for its answer. This is `Invoke` in the table:
 
-```typescript
-export const IPC = {
-  // Projects
-  PROJECT_LIST: 'project:list',
-  PROJECT_CREATE: 'project:create',
-  // Tasks
-  TASK_LIST: 'task:list',
-  TASK_MOVE: 'task:move',
-  // ...
-} as const;
+```rust
+Invoke Move "move" = TASK_MOVE { input: TaskMoveInput, project_id: Option<String> } -> ();
 ```
 
-Group new channels with their domain. The string value uses `resource:action` format with a colon separator.
+The handler is `now` when it does not wait for anything, and `later` when it does:
 
-## Invoke vs Send/On Patterns
-
-### Invoke (request-response)
-
-Use for operations that return data. Renderer awaits the response.
-
-```typescript
-// types.ts -- ElectronAPI
-tasks: {
-  list: (projectId: string) => Promise<Task[]>;
-};
-
-// preload.ts
-tasks: {
-  list: (projectId) => ipcRenderer.invoke(IPC.TASK_LIST, projectId),
-},
-
-// handler
-ipcMain.handle(IPC.TASK_LIST, (_, projectId: string) => {
-  return taskRepo.list(projectId);
+```rust
+later(to, part, |part, page, asked: Move| async move {
+    let project_id = asked.project_id.as_deref();
+    part.move_from_page(Some(page), asked.input, project_id).await
 });
 ```
 
-### Send (fire-and-forget)
+The core polls each handler once before it takes the next message. So the work before the first `.await` keeps
+the order in which a page asked. Do not put a `spawn` in front of it.
 
-Use for actions with no return value (window controls, notifications).
+**A call without an answer** is `Send`. The page never learns that it failed, so the handler reports that.
+`SendSync` is only for a window that is closing.
 
-```typescript
-// types.ts -- ElectronAPI
-window: {
-  minimize: () => void;
-};
+**A push** goes from the core to every window. It stands under `pushes` in the table:
 
-// preload.ts
-window: {
-  minimize: () => ipcRenderer.send(IPC.WINDOW_MINIMIZE),
-},
-
-// handler
-ipcMain.on(IPC.WINDOW_MINIMIZE, () => {
-  mainWindow.minimize();
-});
+```rust
+OnAutoOpened "onAutoOpened" = PROJECT_AUTO_OPENED { project: Project };
 ```
 
-### Push Events (main -> renderer)
+The core sends it with `Pushes::send` (`crates/app/src/core/pushes.rs`). `send_push_to` reaches one page. A push
+nobody follows is dropped, so nothing has to ask whether a window is there.
 
-Use for real-time updates pushed from main process. Always return an unsubscribe function.
+Output and keystrokes of a terminal are none of these. They have a connection of their own to the process that
+holds the terminals (`.claude/rules/pty-host-out-of-process.md`).
 
-```typescript
-// types.ts -- ElectronAPI
-sessions: {
-  onExit: (callback: (sessionId: string, exitCode: number, projectId?: string) => void) => () => void;
-};
+## In a screen
 
-// preload.ts
-onExit: (callback) => {
-  const handler = (_event, sessionId, exitCode, projectId) => callback(sessionId, exitCode, projectId);
-  ipcRenderer.on(IPC.SESSION_EXIT, handler);
-  return () => ipcRenderer.removeListener(IPC.SESSION_EXIT, handler);
-},
-
-// handler (broadcast from service)
-context.sessionManager.on('exit', (sessionId, exitCode) => {
-  if (!context.mainWindow.isDestroyed()) {
-    const projectId = context.sessionManager.getSessionProjectId(sessionId);
-    context.mainWindow.webContents.send(IPC.SESSION_EXIT, sessionId, exitCode, projectId);
-  }
-});
+```rust
+let core = use_core();
+core.request(&tasks::Move { input, project_id }).await?;
 ```
 
-**Critical:** Always guard broadcasts with `!context.mainWindow.isDestroyed()` to prevent crashes during shutdown.
+- **Carry the project.** A message that changes a task or a session takes the `project_id` the user saw when
+  they clicked, not the one that is open when it arrives (`.claude/rules/project-scoped-ipc.md`).
+- **A push names its project.** Compare it before you change a store. Pushes come for every project.
+- **Keep the `Following`.** Dropping it stops the listening. That is also the whole cleanup.
+- **Show the followed state,** not the answer. The answer can come before the push with the change.
+- **Hold no `read()` or `write()` across the `.await`.**
+- After another core has started, a follower gets the whole state again. `screen/reload.rs` in `crates/app`
+  loads the lists. A store that is filled only by a question has to be in it.
 
-A terminal's keystrokes and output are not push events: they ride each renderer's own port to
-the pty host (`src/preload/pty-port-client.ts`, `.claude/rules/pty-host-out-of-process.md`).
+## At the start
 
-## Push Event Cleanup
+A message that a page sends by itself waits until the board can be used (`first_link.rs`). Only the first
+drawing's own questions go earlier, and those are a list. Read `.claude/rules/rust-start.md` before you add to it.
 
-Stores subscribing to push events MUST clean up on project switch or unmount:
+## Failures
 
-```typescript
-// In store or component
-const unsubscribe = window.electronAPI.sessions.onExit((sessionId, exitCode, projectId) => {
-  if (projectId && projectId !== currentProjectId) return; // scope by project
-  // handle the exit
-});
+A handler returns `Failure` with a name and a text. `link_failure` in
+`crates/main/ipc/handlers/src/register_all/messages/failures.rs` gives an error the class name the original has. A
+screen compares that name, never the text. A new error type that a screen has to tell apart goes there too.
 
-// On cleanup
-unsubscribe();
+## What a handler never does
+
+- Trust its input. A path, an id or a URL is checked as the original checks it.
+- Start a program on the core's desk thread. All handlers share that thread.
+- Hold a `RefCell` borrow across an `.await`.
+
+## Pitfalls
+
+1. **The answer is missing in `FakeCore`.** The example page shows the failure text, and a walk differs there.
+2. **`Option` for what may be absent.** `undefined` and `null` are one `None` here. A field that is always sent is
+   not an `Option`.
+3. **A field in the wrong case.** The table writes camelCase by itself. A type of `shared-types` needs its own
+   `#[serde(rename_all = "camelCase")]`, unless the original has it in snake_case, as `Task` has.
+4. **A new method beside `messages!`.** Everything goes in the table. The test does not see a message that is
+   written by hand.
+
+## Check
+
+```
+cargo test -p kangentic-artifact-viewer messages
+cargo test -p kangentic-ipc-handlers names
+cargo test -p kangentic-app every_message
 ```
 
-**Scope by projectId:** Push events fire for ALL projects. Filter in the callback.
-
-## Handler Registration
-
-Handlers are registered in domain-specific files called from `src/main/ipc/register-all.ts`:
-
-```typescript
-export function registerAllIpc(mainWindow: BrowserWindow): void {
-  // Create shared context (dependency injection)
-  context = { mainWindow, projectRepo, sessionManager, ... };
-
-  // Register by domain
-  registerProjectHandlers(context);
-  registerTaskCrudHandlers(context);
-  registerTaskArchiveHandlers(context);
-  registerTaskMoveHandlers(context);
-  registerTaskBranchHandlers(context);
-  registerSessionHandlers(context);
-  registerBoardHandlers(context);
-  registerSystemHandlers(context);
-}
-```
-
-New domains get their own handler file under `src/main/ipc/handlers/` and a registration call in `registerAllIpc()`.
-
-## Mock Implementation Pattern
-
-`tests/ui/mock-electron-api.js` provides a complete in-memory implementation. It uses plain JavaScript (no TypeScript) and maintains its own state arrays:
-
-```javascript
-// State
-let tasks = [];
-let projects = [];
-// ...
-
-// Mock implementation
-tasks: {
-  list: async function (projectId) {
-    return tasks.filter(t => t.project_id === projectId);
-  },
-  create: async function (input) {
-    var task = { id: uuid(), ...input };
-    tasks.push(task);
-    return task;
-  },
-},
-```
-
-**Pre-configuration hook** for tests:
-```javascript
-window.__mockPreConfigure = function (fn) {
-  var result = fn({ projects, tasks, swimlanes, sessions, ... });
-  if (result && result.currentProjectId !== undefined) {
-    currentProjectId = result.currentProjectId;
-  }
-};
-```
-
-## Common Pitfalls
-
-1. **Forgetting `mock-electron-api.js`** -- Crashes ALL UI tests, not just tests for the new feature.
-2. **Mismatched types** -- `ElectronAPI` interface says `Promise<Foo[]>` but handler returns `Foo` (not an array). TypeScript catches this in the store but not in the mock.
-3. **Missing preload entry** -- Renderer calls `window.electronAPI.domain.method()` and gets `undefined is not a function`. No compile-time error because `contextBridge` is dynamic.
-4. **Wrong IPC method** -- Using `ipcMain.on` when you need `ipcMain.handle` (or vice versa). `invoke` requires `handle`; `send` requires `on`.
-5. **Push event leaks** -- Subscribing in a store without storing the unsubscribe function. Causes duplicate event processing after project switch.
-6. **Forgotten projectId scope** -- Push events fire for all projects. Without filtering, a session event from Project A updates Project B's store.
-
-## Electron Security Rules
-
-- `contextIsolation: true` -- renderer cannot access Node.js APIs directly
-- `nodeIntegration: false` -- no `require()` in renderer
-- All IPC inputs validated in main process handlers (never trust renderer data)
-- `contextBridge.exposeInMainWorld()` is the ONLY bridge between renderer and main
+After a change here, start the `ipc-auditor` agent. The step by step way to add one is the `add-ipc-endpoint`
+skill.

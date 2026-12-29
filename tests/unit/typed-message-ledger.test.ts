@@ -36,7 +36,7 @@ const PROJECT_ID = 'project-a';
 interface BoardRow { name: string; message?: string; condition?: { text?: { from: string; patterns: string[] } } }
 interface BoardFile { columns: Array<{ name: string; automations?: Record<string, BoardRow[]> }> }
 
-const board = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../kangentic.json'), 'utf8')) as BoardFile;
+const board = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../fixtures/desktop-board.json'), 'utf8')) as BoardFile;
 const design = board.columns.find((column) => column.name === 'Design');
 const designContract = design?.automations?.onEnter?.find((row) => row.name === 'Design contract')?.message ?? '';
 const onToPlanningPatterns = (design?.automations?.onTurnEnd?.find((row) => row.name === 'On to Planning')?.condition?.text?.patterns ?? []).join('\n');

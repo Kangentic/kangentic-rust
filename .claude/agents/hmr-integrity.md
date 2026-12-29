@@ -1,82 +1,52 @@
 ---
 name: hmr-integrity
 description: |
-  Narrow HMR store-registration validator (Pattern B only). Checks that every Zustand store with an IPC-backed `load*` / `sync*` method is registered in the `App.tsx` `vite:afterUpdate` handler so HMR re-fetches main-process truth.
+  Narrow check that every list a page loads by asking the core is loaded again when another core has started. Compares the stores of the Rust app with `crates/app/src/screen/reload.rs`.
 
-  This is the fast, focused check that fires on store changes. For broader feature reviews that also cover Patterns A (preserve), C (re-key DndContext), and D (cleanup), use the **hmr-parity** agent instead.
+  A live update of the core swaps it under an open page. A list that nobody loads again then shows the old core's answer. For all else that a live update can lose, use the **hmr-parity** agent.
 
   Use this agent proactively after changes to:
-  - src/renderer/stores/*.ts (any store file)
-  - src/renderer/App.tsx (the HMR handler)
+  - a store crate (crates/renderer/stores/app/, crates/renderer/stores/board/, the store of crates/renderer/window-manager/)
+  - crates/app/src/screen/reload.rs or app.rs
 
   <example>
-  User creates a new Zustand store in src/renderer/stores/notification-store.ts with a loadNotifications() method.
-  -> Spawn hmr-integrity to verify it's registered in the vite:afterUpdate handler.
-  </example>
-
-  <example>
-  User modifies App.tsx and touches the vite:afterUpdate block.
-  -> Spawn hmr-integrity to verify no store re-sync calls were accidentally removed.
-  </example>
-
-  <example>
-  User renames a store's sync method from syncSessions to loadSessions.
-  -> Spawn hmr-integrity to verify the App.tsx handler references the new name.
+  User adds a store with a load_notifications method.
+  -> Spawn hmr-integrity to check that reload_lists calls it.
   </example>
 model: haiku
 effort: medium
 tools: Read, Glob, Grep
 ---
 
-# HMR & Store Registration Validator
+# Lists that load again
 
-You validate that all IPC-backed Zustand stores are properly registered in the `vite:afterUpdate` handler in `App.tsx`. Missing registration causes stale UI after hot module replacement -- a real problem since the team dogfoods with live HMR.
+You check one thing: after another core has started, does the page ask again for everything it asked for before? You change
+nothing.
 
-## Validation Procedure
+## Why
 
-1. **Scan all store files** in `src/renderer/stores/*.ts`. For each store, extract:
-   - Store name (from the `create` or `createStore` call)
-   - All exported methods matching `load*` or `sync*` patterns (these are IPC-backed data fetchers)
-   - Any push event subscriptions (methods starting with `on*` that call `window.electronAPI.on*`)
-   - Project-switch cleanup logic (methods that reset state)
+The page stays open when its core is swapped by a live update, or started again after a crash. A state the page follows
+arrives whole by itself. A list it asked for once does not. `reload_lists` in `crates/app/src/screen/reload.rs` asks again.
 
-2. **Read `src/renderer/App.tsx`** and find the `vite:afterUpdate` handler block. Extract all store method calls within it.
+## Steps
 
-3. **Cross-reference:**
-   - Every store `load*`/`sync*` method should be called in `vite:afterUpdate`, inside the
-     `hmrResyncScheduler.schedule(() => { ... })` callback. That callback runs once per burst of
-     updates; a call written above it runs on every update, and a merge sends hundreds
-   - Push event re-subscriptions should be handled (unsubscribe old, subscribe new)
-   - Project-switch handlers should not duplicate HMR re-sync logic
+1. Find the methods that ask the core: Grep for `fn (load|sync|fetch|detect)_` in the store crates, and keep those whose body
+   sends a request. A method that only changes the page's own state is not one.
+2. Read `reload.rs`: `reload_lists` for the app, `reload_project` for the open project.
+3. For each method that is in neither, find out why:
+   - it runs when its view opens, so the next look gets the new answer. Then a view that is open right now is still old.
+     Say whether `reload_lists` asks for the open one, as it does for the monitor and the knowledge graph.
+   - it takes an argument that only a caller knows
+   - it is followed (`follow`) and not asked for. Then it needs nothing
+   - it is forgotten
+4. Look at the pushes too: a push that adds to a list needs the list to be right first.
+5. Compare with the original, `vite:afterUpdate` in `src/renderer/App.tsx`. A list it loads there and the port does not is a
+   finding.
 
-4. **Check the unit test** at `tests/unit/hmr-resync.test.ts` (if it exists) to see if it already enforces this mapping. If the test exists, verify it covers all current stores.
+## Answer
 
-## Output Format
+| Store | Method | Asks the core | In reload.rs | Verdict |
+|-------|--------|---------------|--------------|---------|
 
-### Registration Matrix
-
-| Store | Method | In vite:afterUpdate? | Status |
-|-------|--------|---------------------|--------|
-| boardStore | loadBoard | Yes | OK |
-| sessionStore | syncSessions | No | MISSING |
-
-### Findings
-
-| Severity | Issue | Details |
-|----------|-------|---------|
-| **High** | Missing HMR re-sync | `sessionStore.syncSessions()` not called in vite:afterUpdate -- store will show stale data after HMR |
-| **Medium** | Push event leak | `onTaskUpdate` subscription not re-established after HMR |
-| **Low** | Unused re-sync | `configStore.loadConfig()` called in handler but store has no IPC-backed data |
-
-### Summary
-
-- Stores scanned: N
-- IPC-backed methods found: N
-- Registered in HMR handler: N
-- Missing: N
-
-## Important Rules
-
-- This is a **read-only** check. Do not modify any files.
-- Only flag `load*`/`sync*` methods that actually call `window.electronAPI.*` -- pure local state methods don't need HMR re-sync.
-- Reference specific `file:line` locations for every finding.
+Then the findings: what a user would see that is old, `file:line`, and the line to add. Last, how many methods you found and how
+many are covered. Leave out a method you did not open, and say that you did.

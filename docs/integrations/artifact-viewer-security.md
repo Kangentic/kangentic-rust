@@ -1,30 +1,34 @@
 ---
 type: Reference
 title: Artifact viewer security
-description: "How the Artifacts view keeps a page an agent wrote, or a web page snapshot, contained: the loopback server's path tokens and Host check, the content security policy on every file, sandboxed board frames, and the viewer's own webview partition."
+description: "How the Artifacts view keeps a page an agent wrote, or a web page snapshot, contained: the loopback server's path tokens and Host check, the content security policy on every file, sandboxed board frames, and the browser pane the viewer runs in."
 tags: [artifacts, security, csp, sandbox, loopback]
 sources:
-  - resource: src/main/artifacts/local/artifact-server.ts
-  - resource: src/shared/artifacts/artifact-viewer-protocol.ts
-  - resource: src/artifact-viewer/viewer.ts
-  - resource: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
-  - resource: src/main/index.ts
+  - resource: crates/main/artifacts/src/server.rs
+  - resource: crates/main/artifacts/src/server/site.rs
+  - resource: crates/main/artifacts/src/server/request.rs
+  - resource: crates/shared/content/src/artifacts/viewer_protocol.rs
+  - resource: crates/artifact-viewer/src/viewer.rs
+  - resource: crates/renderer/components/artifacts/src/artifacts/view/artifact_viewer_frame.rs
+  - resource: crates/main/startup/src/windows/guest.rs
 ---
 # Artifact viewer security
 
-A local artifact is HTML that Kangentic did not write. An agent wrote it, or it is a snapshot of a
+A local artifact is HTML that the app did not write. An agent wrote it, or it is a snapshot of a
 web page someone pasted a link to. The Artifacts view shows it without letting it reach the
 network, another artifact, the app, or the user's sign-ins. Four layers do that, and each holds on
 its own. What an agent can save is in [Artifact tools](mcp-server/artifact-tools.md).
 
 ## The loopback server
 
-`ArtifactServer` (`src/main/artifacts/local/artifact-server.ts`) is a Node HTTP server of its own,
-separate from the MCP server. It shares no token and no origin with it.
+`ArtifactServer` (`crates/main/artifacts/src/server.rs`) is an HTTP server of the core's own,
+separate from the MCP server. It shares no token and no origin with it. What it answers is in
+`server/site.rs`.
 
 - It binds `127.0.0.1` on a free port the first time a view asks for a URL, so a launch that opens
-  no artifact never starts it. The quit path closes it synchronously with `closeAllConnections()`.
-- Every artifact is reached through a 48-character hex token from `randomBytes(24)`, registered in
+  no artifact never starts it. The quit path closes it without waiting, which drops every
+  connection.
+- Every artifact is reached through a 48-character hex token of 24 random bytes, registered in
   memory for this launch and keyed by project, task and artifact. A path is
   `/a/<token>/<v3|original>/<file>`. Nothing answers without a token but the viewer page itself
   (`/viewer/...`). A delete drops the token and its cached files.
@@ -33,19 +37,21 @@ separate from the MCP server. It shares no token and no origin with it.
   change left alone ([Artifact tools](mcp-server/artifact-tools.md)). It names files and hashes and
   no content, needs the same token, never answers for the Original, and is sent `no-store` with no
   CORS header. A board cannot read it: its origin is opaque and its policy allows no `fetch`.
-- `parseArtifactRequestPath` decodes the path once and answers an unsafe file with a 404:
-  `isSafeRelativeFile` (`src/shared/artifacts/canvas-manifest.ts`) refuses a `.` or `..` segment, a leading
+- `parse_artifact_request_path` decodes the path once and answers an unsafe file with a 404:
+  `is_safe_relative_file` (`crates/shared/content/src/artifacts/canvas_manifest.rs`) refuses a `.` or `..` segment, a leading
   slash, a backslash or colon, and a Windows device name. A malformed path or a bad percent escape
   is a 404 too.
-- `isAllowedHost` accepts only `127.0.0.1:<port>` and `localhost:<port>` in the `Host` header and
+- `is_allowed_host` accepts only `127.0.0.1:<port>` and `localhost:<port>` in the `Host` header and
   answers anything else with 403, so a page on another site that rebinds its DNS name to
   `127.0.0.1` cannot read through it.
-- Every response carries `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`. The
-  server sends no CORS headers.
+- Every response carries `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`. An
+  artifact's file also carries `Access-Control-Allow-Origin: null`, the origin of a sandboxed
+  page, because a web font or a module script beside it loads only with that. The viewer's files and
+  the digest carry no CORS header, and carry `Cross-Origin-Resource-Policy: same-origin`.
 
 ## The policy on every file
 
-An artifact's HTML is served with `artifactFileCsp`:
+An artifact's HTML is served with `artifact_file_csp`:
 
 ```
 default-src <origin> 'unsafe-inline' data: blob:
@@ -65,21 +71,23 @@ sandbox allow-scripts
 - The server is named by its origin, never `'self'`: a sandboxed document's origin is opaque, and
   engines differ on what `'self'` matches there.
 
-A PDF gets `artifactPdfCsp` instead, with no `sandbox` directive, because Chromium's PDF viewer is a
-plugin and `sandbox` blocks plugins. It is still sent as `application/pdf` under `nosniff`, so it
-never runs as HTML, and only the viewer may frame it.
+A PDF gets `artifact_pdf_csp` instead, with no `sandbox` directive, because a browser's own PDF
+viewer does not run in a sandbox. It is still sent as `application/pdf` under `nosniff`, so it never
+runs as HTML, and only the viewer may frame it.
 
-The viewer page itself is Kangentic's (`src/artifact-viewer/`) and gets `VIEWER_CSP`: everything
-from its own origin, and `frame-ancestors 'none'`.
+The viewer page itself is the app's (`crates/artifact-viewer`) and gets `VIEWER_CSP`: everything from
+its own origin, `wasm-unsafe-eval` for scripts because the viewer is WebAssembly, and
+`frame-ancestors 'none'`.
 
-What CSP does not govern still applies: a frame can navigate itself to a link it holds. The
-webview's own navigation rules below cover that.
+A board's own policy does not stop its frame from navigating to a link it holds. The viewer page's
+policy has `frame-src 'self'`, which a browser applies to a frame's navigation too. No test of the
+app drives that.
 
 ## Board frames
 
 The viewer lays each board out as an `<iframe sandbox="allow-scripts">` with no `allow-same-origin`,
 inside one transformed layer. Because the board's origin is opaque, the viewer cannot read its
-height. The server adds a short script to every HTML file it serves (`boardHeightReporter`) that
+height. The server adds a short script to every HTML file it serves (`board_height_reporter`) that
 posts the document's height, the color that fills it, and the canvas gestures a live board takes over
 (middle-drag pan, Ctrl+wheel zoom, Escape, the mouse back button), to the server's origin only. The
 viewer matches each message to the frame that sent it and takes a gesture only from the board that is
@@ -87,27 +95,37 @@ live, so a board that forges one moves only the view. A color must be one `CSS.s
 most 80 characters, and is set as the background color of that board's own box and nothing else.
 Opened on its own, with no parent, the script does nothing.
 
-Marking a board runs in main, through `WebFrameMain.executeJavaScript` on the board's frame
-(`board-pick.ts`), because the viewer page cannot reach into a sandboxed board either.
+Marking a board runs in the core, because the viewer page cannot reach into a sandboxed board
+either. `pick_board_element` (`crates/main/artifacts/src/board_pick.rs`) finds the board's frame
+below the viewer page and runs the script in it.
 
-## The viewer's webview
+## The viewer's pane
 
-The Artifacts view loads the viewer in a `<webview>` on its own partition, `ARTIFACT_VIEWER_PARTITION`
-(`kng-artifacts`). It is never a task's browser partition, so a board shares no cookie or sign-in
-with the task's Browser pane, and no `kangentic_browser_*` tool or pane shortcut treats it as a
-Browser pane (`src/main/index.ts` tells the two apart by Session identity). The partition is
-in-memory: a board in a sandbox has no storage to keep.
+The Artifacts view shows the viewer in a browser pane of its own, in the profile
+`ARTIFACT_VIEWER_PARTITION` (`kng-artifacts`). It is never a task's browser profile, so a board
+shares no cookie or sign-in with the task's Browser pane. The core tells it apart by that name, so
+it gets no pane shortcut and zooms its own canvas. 0.74.0 kept this profile in memory. The app
+keeps it on disk, like every browser profile. A board has no storage of its own, but the profile's
+HTTP cache is on disk too, so a version's files can stay there after the app quits or the artifact is
+deleted. Their addresses hold that launch's token.
 
-Every webview passes through the `will-attach-webview` hook in `src/main/index.ts`, which strips any
-preload the renderer asked for and forces `nodeIntegration: false`, `contextIsolation: true`,
-`sandbox: true` and `webSecurity: true`.
+The page runs in the process sandbox of its engine: WebView2 on Windows, the app's own Chromium on
+Linux and macOS. On Linux an install script gives that sandbox its mode. Nobody has checked it yet on
+an Ubuntu whose AppArmor limits such sandboxes.
 
-The renderer and the viewer talk through `webview.executeJavaScript` into the viewer's main frame
-(`window.__kngViewer`), with events returned through a long poll (`__kngViewer.next()`). A guest's
-`postMessage` never reaches the embedder, and there is no `sendToHost`, so no board can send the app
-a message of its own.
+A pane is not the app's window, and the page in it gets no way to talk to the app:
+
+- On Windows the pane has web messages, host objects and developer tools turned off. On Linux and
+  macOS the only message the pane takes from a page's process is that its document is ready.
+- It asks for permissions as any Browser pane does. It may write to the clipboard and may not read
+  it, and camera, microphone, location and notifications are refused.
+- It may open no window, and may go only to `http` and `https` addresses.
+
+The page of the app talks to the viewer by running scripts in the viewer's main frame
+(`window.__kngViewer`), and gets events back through a long poll (`__kngViewer.next()`). A board's
+`postMessage` reaches only the viewer page, so no board can send the app a message of its own.
 
 A link shown live is the one exception to all of the above, on purpose: it is the real site, in the
-task's own browser partition, so a sign-in works. It is a separate guest (`LiveLinkPage`), shown only
+task's own browser profile, so a sign-in works. It is a separate page (`LiveLinkPage`), shown only
 while live: when someone presses Play on a link Original, or opens a link that can't be copied as
 they are signed in.

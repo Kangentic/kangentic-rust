@@ -4,21 +4,21 @@ title: Settings
 description: "Every Settings tab in the unified panel: project tabs (General with Move project, Theme, Agent, Git worktree and PR settings, Browser, Shortcuts, Prompts) and shared tabs (Accounts, Board, Task, Changes, Terminal, Behavior, Performance, Hotkeys, Notifications, Language, Workflows, Dictation, Knowledge Graph, MCP Server, Browser automation, Artifacts, Mobile Devices, SSH, Privacy, Developer)."
 tags: [settings, tabs, git, notifications, dictation]
 sources:
-  - resource: src/renderer/components/settings/settings-tabs.ts
+  - resource: crates/renderer/components/settings/panel/src/settings/settings_tabs.rs
     title: SETTINGS_TABS
 ---
 # Settings
 
 Settings are accessed from two entry points, both opening the same unified panel:
 
-- **App Settings** - click **Settings** at the foot of the app rail. Scoped to the currently active project (or, if none is open, only the shared System tabs appear).
+- **Settings** - click **Settings** at the foot of the app rail. Scoped to the currently active project (or, if none is open, only the shared System tabs appear).
 - **Project Settings** - click the gear icon on a project row in the sidebar. Opens the same panel scoped to that project, with a project switcher dropdown in the header to jump between projects.
 
 Both panels use a VS Code-style layout: a sidebar with tab navigation on the left, and the active settings pane on the right. Tabs above the divider (General, Theme, Agent, Git, Browser, Shortcuts, Prompts) are per-project settings; tabs below it (Accounts, Board, Task, Changes, Terminal, Behavior, Performance, Hotkeys, Notifications, Language, Workflows, Dictation, Knowledge Graph, MCP Server, Browser automation, Artifacts, Mobile Devices, SSH, Privacy, Developer) are shared across all projects. The shared tabs are further grouped into Core (Accounts through Language, unlabeled), Advanced (Workflows through SSH), and Other (Privacy, Developer). The Performance tab holds Graphics acceleration (see [Graphics failures](troubleshooting.md#graphics-failures)) and Animations, which moved there from Board because it applies to the whole app rather than the board. The General tab shows the project's location on disk with a "Move..." button (see [Moving a project](#moving-a-project)); the Theme tab holds the interface color-scheme picker. The Task tab (Card Density, Ticket Numbers, Context Bar) holds settings for how an individual task presents itself, split out from Board and Terminal. Terminal (shell, font, cursor style, colors) is a shared tab, not per-project: nobody wants a different font per project, and the shell setting in particular was never reliably project-scoped under the hood. When no project is open, only the shared tabs appear.
 
 ## Moving a project
 
-To relocate a project to a new folder, open Project Settings > General and click **Move...**. Pick the destination's parent folder; Kangentic moves the project folder (keeping its name) into it and re-points the project at the new path in one step. All tasks, board history, and worktrees move with it, and each agent's resumable session data is migrated so sessions resume at the new location.
+To relocate a project to a new folder, open Project Settings > General and click **Move...** beside **Project location**. Pick the destination's parent folder; Kangentic moves the project folder (keeping its name) into it and re-points the project at the new path in one step. All tasks, board history, and worktrees move with it, and each agent's resumable session data is migrated so sessions resume at the new location.
 
 Before the move, a confirmation dialog lists the project's active agent sessions. Confirming stops them (they resume automatically at the new path) and performs the move; cancelling changes nothing. Only this project's own sessions are touched - agents running in other projects or external terminals are left alone.
 
@@ -114,11 +114,12 @@ Applies to every project (Settings > Terminal, not a per-project override):
 | Setting | Description |
 |---------|-------------|
 | Shell | Override the auto-detected shell |
-| Font Size | Terminal text size in pixels, from 8 to 32 |
-| Font Family | Terminal font, picked from your detected system fonts via an autocomplete field |
-| Cursor Style | Terminal cursor appearance (block, underline, or bar) |
+| Font size | Terminal text size in pixels, from 8 to 32 |
+| Font family | Terminal font, picked from your detected system fonts via an autocomplete field |
+| Cursor style | Terminal cursor appearance (block, underline, or bar) |
+| Colors | Background, foreground and cursor color, see [Terminal colors](#terminal-colors) |
 
-Font and cursor start where your platform's own terminal does: Cascadia Mono with a bar cursor on Windows, Adwaita Mono with a block cursor on Linux, and Menlo with a block cursor on macOS, all at 14px. An install still on the old shared default moves to these once; a font or size you picked is kept. Every terminal has an 8px inset on its left, top and bottom. The per-platform values are in [App config](../settings/app-config.md).
+Font and cursor start where your platform's own terminal does: Cascadia Mono with a bar cursor on Windows, Adwaita Mono with a block cursor on Linux, and Menlo with a block cursor on macOS, all at 14px. Every terminal has an 8px inset on its left, top and bottom. The per-platform values are in [App config](../settings/app-config.md).
 
 ## Board Settings
 
@@ -138,9 +139,9 @@ Applies to every project (Settings > Task, not a per-project override). These de
 
 | Setting | Description |
 |---------|-------------|
-| Card Density | Amount of detail shown on task cards (compact, default, comfortable) |
-| Card Preview | The text under each card's title: the latest agent message (default), recent agent messages one line each, or the task description |
-| Ticket Numbers | Show each task's `#N` number as a muted badge on its card (on by default) |
+| Card density | Amount of detail shown on task cards (compact, default, comfortable) |
+| Card preview | The text under each card's title: the latest agent message (default), recent agent messages one line each, or the task description |
+| Ticket numbers | Show each task's `#N` number as a muted badge on its card (on by default) |
 | Priority | Show each task's priority meter in its card's title row, after `#N` (on by default) |
 | Labels | Show each task's labels on its card (on by default). Turn it off to drop the label row, for example on a board with many imported labels |
 | Artifacts | Show each task's artifact links on its card (on by default) |
@@ -149,24 +150,24 @@ Applies to every project (Settings > Task, not a per-project override). These de
 
 Priority and Labels apply to board cards, the Done list, workflow canvas cards and Agent Monitor cards. The task window and the Backlog list always show both. Artifacts, Issues and Pull requests are the card's link row, which shows the issue first, then the artifacts, then the pull request; with all three off the card draws no row. Pull requests also applies to Agent Monitor cards, which show no artifacts or issues.
 
-With Card Preview at its default, a card whose agent is running prints that agent's newest message in place of the description, in a shaded terminal panel, wrapped to three lines at default density, five at comfortable, one at compact. **Recent** prints the agent's newest messages one line each and newest last in those same lines, for a sense of the agent's last few steps instead of one whole thought. The text updates live as the agent works. The panel appears exactly when the card's activity glyph does, including while the agent is waiting on you, and the moment the session pauses or ends the card goes back to showing the task description. A task with no session, or whose agent has not said anything yet, shows its description too. The Agent Monitor's cards honor the same setting and render it the same way. The Task tab also holds the Context Bar toggles below.
+With Card preview at its default, a card whose agent is running prints that agent's newest message in place of the description, in a shaded terminal panel, wrapped to three lines at default density, five at comfortable, one at compact. **Recent** prints the agent's newest messages one line each and newest last in those same lines, for a sense of the agent's last few steps instead of one whole thought. The text updates live as the agent works. The panel appears exactly when the card's activity glyph does, including while the agent is waiting on you, and the moment the session pauses or ends the card goes back to showing the task description. A task with no session, or whose agent has not said anything yet, shows its description too. The Agent Monitor's cards honor the same setting and render it the same way. The Task tab also holds the Context Bar toggles below.
 
 ## Context Bar
 
-The context bar is a status line displayed below the terminal showing session metadata. Each element can be individually toggled on or off in App Settings > Task.
+The context bar is a status line displayed below the terminal showing session metadata. Each element can be individually toggled on or off in Settings > Task.
 
 | Toggle | What it shows |
 |--------|--------------|
-| Shell Name | The active shell name (e.g., pwsh, bash, zsh) |
+| Shell name | The active shell name (e.g., pwsh, bash, zsh) |
 | Version | Agent CLI version |
-| Elapsed | Ticking wall-clock time since the session started |
+| Elapsed time | Ticking wall-clock time since the session started |
 | Cost | Cumulative session cost in dollars |
-| Tool Calls | Cumulative count of completed tool calls |
-| Agent Active | Agent active time reported by the CLI (off by default) |
-| Tokens | Token usage (input + output) |
-| Context Fraction | Context window usage as a percentage |
-| Progress Bar | Visual progress bar for context window usage |
-| Rate Limits | Adapter-reported plan-usage quota bars (e.g. Claude reports 5-hour session and 7-day weekly windows, and only the windows its plan has). A window disappears once its reset time passes, and the bars hide when none is left. A pill shows only its own agent's windows, and with several accounts only its own account's, so Antigravity's quota never appears on a Claude session. Hidden for adapters that do not report rate limits. |
+| Tool calls | Cumulative count of completed tool calls |
+| Agent active | Agent active time reported by the CLI (off by default) |
+| Token counts | Token usage (input + output) |
+| Context window | Context window usage as a percentage |
+| Progress bar | Visual progress bar for context window usage |
+| Rate limits | Adapter-reported plan-usage quota bars (e.g. Claude reports 5-hour session and 7-day weekly windows, and only the windows its plan has). A window disappears once its reset time passes, and the bars hide when none is left. A pill shows only its own agent's windows, and with several accounts only its own account's, so Antigravity's quota never appears on a Claude session. Hidden for adapters that do not report rate limits. |
 
 ## Changes Settings
 
@@ -187,13 +188,15 @@ Applies to every project (Settings > Changes, not a per-project override). These
 
 | Setting | Description |
 |---------|-------------|
-| Default Agent | Which agent CLI to use for new sessions in this project. Supported agents: Claude Code, Codex CLI, Gemini CLI, Antigravity CLI, Qwen Code, Kimi Code, OpenCode (1 and 2, see [OpenCode](../integrations/agents/opencode.md)), Kilo CLI, Droid (Factory), Cursor CLI, GitHub Copilot CLI, Aider, Oz CLI (Warp), Ollama, Grok Build, Goose CLI. Per-project setting. |
-| CLI Path | Path to agent CLI binary (auto-detected if empty) |
-| Execution (remote) | For agents that support it (today OpenCode), attach to a server you run instead of spawning a local process: server URL, authentication, and the server-side working directory. Shown only when the selected agent declares remote execution. OpenCode's remote mode needs the same major on both ends, and OpenCode 2.2.5 or later for OpenCode 2. Test connection reports a server of the other major as a version mismatch. |
-| Launch Options | Agent-specific startup toggles (today Codex's "Disable ChatGPT Apps", which skips the optional cloud ChatGPT Apps connector that can hang startup). Shown only for agents that declare options. |
+| Agent | Which agent CLI to use for new sessions in this project. Supported agents: Claude Code, Codex CLI, Gemini CLI, Antigravity CLI, Qwen Code, Kimi Code, OpenCode (1 and 2, see [OpenCode](../integrations/agents/opencode.md)), Kilo CLI, Droid (Factory), Cursor CLI, GitHub Copilot CLI, Aider, Oz CLI (Warp), Ollama, Grok Build, Goose CLI. Per-project setting. |
+| Model | The model for new sessions when no column or task sets one. |
+| Effort | The reasoning effort for new sessions when no column or task sets one. |
+| CLI path | Path to agent CLI binary (auto-detected if empty) |
+| Execution (remote) | For agents that support it (today OpenCode), attach to a server you run instead of spawning a local process: **Server URL**, **Authentication**, and the **Server working directory**. Shown only when the selected agent declares remote execution. OpenCode's remote mode needs the same major on both ends, and OpenCode 2.2.5 or later for OpenCode 2. Test connection reports a server of the other major as a version mismatch. |
+| Launch options | Agent-specific startup toggles (today Codex's "Disable ChatGPT Apps", which skips the optional cloud ChatGPT Apps connector that can hang startup). Shown only for agents that declare options. |
 | Permissions | Default permission mode for all sessions. Options vary by agent (e.g., Claude Code has Plan, Don't Ask, Default, Accept Edits, Auto, and Bypass; Aider has Ask, Code, Architect, and Auto Yes) |
 
-All permission modes are available in both the global App Settings dropdown and the per-column Edit Column dialog. The dropdown shows only the modes supported by the active agent. Each column can override the project default agent via the Edit Column dialog. When a task moves between columns with different agents, a context handoff occurs automatically - see [Column Management](columns-and-automations.md).
+All permission modes are available both here and for each column in the Column Manager. The dropdown shows only the modes supported by the active agent. Each column can override the project default agent in the Column Manager. When a task moves between columns with different agents, a context handoff occurs automatically - see [Column Management](columns-and-automations.md).
 
 ## Git Settings
 
@@ -266,12 +269,12 @@ These are global-only settings that apply to the entire app.
 
 | Setting | Description |
 |---------|-------------|
-| Automatic updates | On by default. Kangentic restarts into a downloaded update by itself once no agent is working and the computer has had no input for 15 minutes, and installs it on a normal quit on Windows and macOS. Where installing asks for a password it waits for Restart to update. Off, it still checks and downloads, and installs only when you choose. The Updates page header shows the same switch. |
-| Auto-Focus Idle Sessions | Automatically switch the bottom panel to idle sessions. Idle tabs stay highlighted either way. |
-| Auto-Resume Agents on Restart | Resume agent sessions that were running when the project last closed. Turn off if resuming many at once slows your machine. |
-| Stop Leftover Processes | Stop what an agent left running in its folder when its task is done, moved back to To Do, or deleted, or when its Command Terminal ends. Off, nothing is stopped and the toast still lists what kept running. |
-| Close on Outside Click | Click empty space outside a task window to close it, on the board, the Agent Monitor, the Knowledge Graph, or the Workflows canvas. Controls, task cards, and running terminals still act on the first click, and dragging to pan the canvas never closes anything. An edit form with unsaved changes asks to save first. Closing a window does not kill its session. |
-| Restore Window Position | Remember window size and position between launches |
+| Automatic updates | On by default. The app does not update itself yet, so the switch is saved and nothing is downloaded or installed. |
+| Auto-focus idle sessions | Automatically switch the bottom panel to idle sessions. Idle tabs stay highlighted either way. |
+| Auto-resume agents on restart | Resume agent sessions that were running when the project last closed. Turn off if resuming many at once slows your machine. |
+| Stop leftover processes | Stop what an agent left running in its folder when its task is done, moved back to To Do, or deleted, or when its Command Terminal ends. Off, nothing is stopped and the toast still lists what kept running. |
+| Close on outside click | Off, Single (only when one task window is open), Focused (the default, the focused window) or All. A click on empty space outside a task window closes it, on the board, the Agent Monitor, the Knowledge Graph, or the Workflows canvas. Controls, task cards, and running terminals still act on the first click, and dragging to pan the canvas never closes anything. An edit form with unsaved changes asks to save first. Closing a window does not kill its session. |
+| Restore window position | Remember window size and position between launches |
 | Click opens links in | Which browser a click on a link opens: your default browser (the default) or the Kangentic browser beside the task's terminal. Ctrl click (Cmd on macOS) opens the other one. Applies to terminal links, PR pills and a task's artifacts, except a link on a board card, which always opens your default browser. |
 
 The Board tab's kangentic.json card has its own Auto-apply changes switch. See [Board Settings](#board-settings).
@@ -282,16 +285,16 @@ Global-only, like Behavior.
 
 | Setting | Description |
 |---------|-------------|
-| Graphics Acceleration | Hardware rendering for the app window and terminals. A change restarts Kangentic. See [Graphics failures](troubleshooting.md#graphics-failures). |
+| Graphics acceleration | Hardware rendering for the app window and terminals. A change asks, then restarts Kangentic: running agents are suspended and resume after it. See [Graphics failures](troubleshooting.md#graphics-failures). |
 | Animations | Transition and motion effects across the app. |
 | Agent queue: Max concurrent sessions | On by default, at 8. How many agents run at once on this computer, across every project; a start past the limit waits in the [Session Queue](sessions-and-worktrees.md#session-queue). Turn the Agent queue switch off for no limit: every agent starts at once, and a column's own limit still holds. The number is kept for when you turn it back on. |
-| Pausing agents: When idle | On by default. Pause an agent that has waited on you for the minutes on its second line, Minutes idle (30 by default), until you open its task or move it into a column that starts agents. An agent whose task is open is never paused. Command Terminals, agents that cannot resume, and agents with a background job open are not paused either. See [Pausing agents](sessions-and-worktrees.md#pausing-agents). |
+| Pausing agents: When idle | On by default. Pause an agent that has waited on you for the minutes on its second line, Minutes idle (30 by default, 1 to 240), until you open its task or move it into a column that starts agents. An agent whose task is open is never paused. Command Terminals, agents that cannot resume, and agents with a background job open are not paused either. See [Pausing agents](sessions-and-worktrees.md#pausing-agents). |
 | Idle browsers | On by default. Closes a task's or Command Terminal's browser once it has gone 30 minutes unused out of sight, behind the terminal or in a closed window, to free its memory. A page on screen, or one an agent is using, never closes. Browser reopens the same address on a fresh page. |
 | Stay awake | On by default. Keeps your computer from going to sleep on its own while any agent is running, a task's, a Command Terminal's or a workflow's, on this computer or an SSH host, and lets it sleep as usual once none is. A paused agent does not count, and a Command Terminal is never paused, so an open one keeps the computer awake until you close it. Closing the lid, choosing Sleep and a critically low battery still put the computer to sleep. The screen still turns off. |
 
 ## Hotkeys
 
-Applies to every project. Settings > Hotkeys lists every shortcut by area. A rebindable one takes a new key chord or mouse button and has its own reset (the two terminal link rows take modifier keys held while you click the box), and **Reset to default** restores them all after asking. The tab flags a combo that clashes with another shortcut or is already claimed by the OS or another app, and counts the conflicts at the top. [Keyboard shortcuts](keyboard-shortcuts.md) lists every default and which ones are fixed.
+Applies to every project. Settings > Hotkeys lists every shortcut by area. A rebindable one takes a new key chord or mouse button and has its own reset, and **Reset to default** restores them all after asking. The tab flags a combo that clashes with another shortcut or is already claimed by the OS or another app, and counts the conflicts at the top. [Keyboard shortcuts](keyboard-shortcuts.md) lists every default and which ones are fixed.
 
 ## Workflows
 
@@ -346,7 +349,7 @@ The MCP Server tab controls the built-in Model Context Protocol server. When ena
 
 | Setting | Description |
 |---------|-------------|
-| Kangentic MCP Server | Enable or disable the built-in MCP server that gives agents board-aware tools |
+| MCP server | Enable or disable the built-in MCP server that gives agents board-aware tools |
 | MCP connection | Whether agents can reach the server: Connected, or Failed with the error the check hit. Checked each time the tab opens, from this machine and from any WSL distro a CLI path points into; Test connection checks again |
 
 If an agent session starts and its tools cannot connect, Kangentic shows one notice per run, "Couldn't reach the MCP server", with the same error and an Open settings button.
@@ -360,10 +363,10 @@ While it is on, the Kangentic browser is the only browser agents drive. Every ag
 | Setting | Description |
 |---------|-------------|
 | Browser automation | Master switch. Turn off to disable all agent browser control. |
-| Allow Interaction | Let agents click, type, press keys, and drag. Off is observe-only (screenshots and DOM reads still work). |
-| Allow Navigation | Let agents point the pane at other URLs. Off confines agents to the page you loaded. |
-| Allow Eval | Let agents run arbitrary JavaScript in the loaded page. Off by default. |
-| Restrict Navigation to Localhost | Only allow agents to navigate the pane to localhost / private hosts. Off by default. |
+| Allow interaction | Let agents click, type, press keys, and drag. Off is observe-only (screenshots and DOM reads still work). |
+| Allow navigation | Let agents point the pane at other URLs. Off confines agents to the page you loaded. |
+| Allow eval | Let agents run arbitrary JavaScript in the loaded page. Off by default. |
+| Only localhost | Only allow agents to navigate the pane to localhost / private hosts. Off by default. |
 
 ## Artifacts
 
@@ -375,11 +378,13 @@ Notifications fire when an agent needs attention and you cannot already see it. 
 
 Desktop notifications are for when you are away: they fire only when the window is minimized or unfocused, or a different project is active. The one exception is a stalled workflow, which shows even while the window is in front. Notification events: an agent waiting on you, session crash (non-zero exit), plan-completion auto-moves, a stalled spawn, a finished workflow, and a stalled workflow. An agent waiting on you is titled by what happened: "Agent went idle" (it finished its turn), "Agent has a question", "Agent needs your approval" (a tool to allow or a plan to approve), or "Agent needs your input" when the agent does not report which. Its body is the task's title, then " - ", then the project ("Cap retries in the sync client - sync-service"); a Command Terminal's reads "Command Terminal - <project>". For the other events the task name is the title (a finished workflow's reads "Workflow complete: <name>") and the project name is the body. For a task in a workflow, the place names the workflow after the project ("kangentic: Usage budgets workflow"). Clicking one brings the window to the foreground, switches to the correct project, and opens the task detail dialog (a finished workflow names no single task, so it opens none). The taskbar also flashes on Windows. A 10-second cooldown prevents the same agent repeating the same kind of desktop notification. Idle and crash are counted separately, so an agent that dies right after finishing a turn still reports the crash. A newer desktop notification for a task replaces that task's older one in Windows Action Center or macOS Notification Center, so they do not stack. Command Terminal notifications are the exception and still stack. A Notify me automation row is not one of these events: it notifies the desktop and every paired phone whatever these settings and the phone's own alert switches say, because the row itself is the choice to be told. Only Mute notifications stops its desktop half.
 
+The app does not send push notifications to a paired phone yet. It registers the phone and works out each notification, but nothing leaves the computer. What this section says about a phone is what 0.74.0 did.
+
 Toasts are for when you are here but looking elsewhere. Every notification toast is scoped to the open project, so a background project speaks through the desktop channel alone. The idle toast fires when an agent finishes its turn, has a question, or needs your approval, titled the same way ("Agent finished" for a finished turn), and is skipped when that session's terminal is already on screen: a task-detail window, the in-app or detached Agent Monitor, or a phone streaming it. A click on it opens the task. One toast per turn, not one per progress update.
 
-Every toast has a title over one line of detail. One that closes on its own draws a thin line along its bottom edge that fills as its time runs out; hovering it holds the time until the pointer leaves. A toast about one thing (a task, a list, a workflow, a downloaded file) opens it when clicked. A toast that stays until closed carries a button instead (Review, Settings, Run again, Restart to update). While a dialog or the settings panel is open, toasts take no clicks, so one sitting over a dialog's buttons never swallows them. Toasts also show in detached windows such as the Agent Monitor.
+Every toast has a title over one line of detail. One that closes on its own draws a thin line along its bottom edge that fills as its time runs out; hovering it holds the time until the pointer leaves. A toast about one thing (a task, a list, a workflow, a downloaded file) opens it when clicked. A toast that stays until closed carries a button instead (Review, Settings, Run again). While a dialog or the settings panel is open, toasts take no clicks, so one sitting over a dialog's buttons never swallows them. Toasts also show in detached windows such as the Agent Monitor.
 
-The Settings > Notifications panel exposes six configurable events: **Agent idle** (all three waits: a finished turn, a question, an approval), **Agent crash** (session exit; desktop alerts on error exits only, toasts also cover clean exits), **Plan complete**, **Workflow complete** (every task in a workflow reached Done), **Workflow stalled** (a running workflow cannot move a task on by itself), and **Spawn stalled** (a task spawn that waits too long on the git queue while preparing). Each row has a Toast switch, a Desktop switch and a Sound. Sound is off until you choose one: Chime, Rise, Fall or Tick, which ship with Kangentic, System, which leaves the sound to your OS and so plays only with a desktop notification, or a file of your own (wav, mp3, ogg or m4a, up to 2 MB). A sound plays once when an event fires both a toast and a desktop notification. Off also silences the OS's own sound. How many toasts show at once and how long they appear are configurable too.
+The Settings > Notifications panel exposes six configurable events: **Agent idle** (all three waits: a finished turn, a question, an approval), **Agent crash** (session exit; desktop alerts on error exits only, toasts also cover clean exits), **Plan complete**, **Workflow complete** (every task in a workflow reached Done), **Workflow stalled** (a running workflow cannot move a task on by itself), and **Spawn stalled** (a task spawn that waits too long on the git queue while preparing). Each row has a Toast switch, a Desktop switch and a Sound. Sound is off until you choose one: Chime, Rise, Fall or Tick, which ship with Kangentic, System, which leaves the sound to your OS and so plays only with a desktop notification, or a file of your own (wav, mp3, ogg or m4a, up to 2 MB). A sound plays once when an event fires both a toast and a desktop notification. Off also silences the OS's own sound. **Maximum toasts on screen** and **How long toasts appear, in seconds** are settings too.
 
 **Mute notifications** silences all of it on this machine until you turn it off: toasts, desktop notifications, sounds, the taskbar flash, the app icon badge, the Agent paused toast and the desktop half of Notify me rows. A paired phone keeps its notifications, and a toast answering something you just did still shows.
 
@@ -389,13 +394,13 @@ A task in a running workflow raises no plain idle notice. Its step check notifie
 
 ## Mobile Devices
 
-The Mobile Devices tab is the desktop half of the mobile companion app's pairing link - global (applies to this desktop installation, not any one project) and off by default. Below the **Mobile Bridge** toggle it splits into two sections: **Relay** (where this desktop connects) and **Mobile** (which phones may use it). Each ends in a documentation link that stays usable with the bridge off, since someone still deciding whether to enable it is exactly the person who has not.
+The Mobile Devices tab is the desktop half of the mobile companion app's pairing link - global (applies to this desktop installation, not any one project) and off by default. The app does not send push notifications to the phone yet. Below the **Mobile bridge** toggle it splits into two sections: **Relay** (where this desktop connects) and **Mobile** (which phones may use it). Each ends in a documentation link that stays usable with the bridge off, since someone still deciding whether to enable it is exactly the person who has not.
 
-Enable the toggle, then pick a **Relay**: *Kangentic* (the default, the one Kangentic operates) or *Custom* (your own self-hosted address). Dev builds also offer a *Local* option pointing at a relay on localhost. The address being dialed always sits in the field directly beneath the picker, read-only for the presets and editable for a custom relay, so there is one place to look regardless of which you chose; a shield in front of it marks the Kangentic-operated relay and appears for nothing else. **Test connection** probes that address before you pair: it reports whether the relay answered and how long it took, or prints why it did not. The relay forwards encrypted traffic and never holds your keys; **How the relay works** opens the relay documentation, which covers what it does, what an operator can still observe, and how to run your own. A custom address must use `wss://`, or `ws://` for localhost only, since the phone refuses to pair over an untrusted transport.
+Enable the toggle, then pick a **Relay**: *Kangentic* (the default, the one Kangentic operates) or *Custom* (your own self-hosted address). A build with the tools for developers also offers a *Local* option pointing at a relay on localhost. The address being dialed always sits in the field directly beneath the picker, read-only for the presets and editable for a custom relay (**Custom relay address**), so there is one place to look regardless of which you chose; a shield in front of it marks the Kangentic-operated relay and appears for nothing else. **Test connection** probes that address before you pair: it reports whether the relay answered and how long it took, or prints why it did not. The relay forwards encrypted traffic and never holds your keys; **How the relay works** opens the relay documentation, which covers what it does, what an operator can still observe, and how to run your own. A custom address must use `wss://`, or `ws://` for localhost only, since the phone refuses to pair over an untrusted transport.
 
 Click **Pair a device** to display a QR code; scanning it with the Kangentic mobile app starts an end-to-end encrypted pairing handshake. Once the handshake completes, both the desktop and the phone show the same short code - compare them, then tap **Confirm** on the phone. The desktop auto-enrolls the device as soon as it hears back; there is no second confirmation to make on the desktop. This catches a photographed or relayed QR, since an attacker cannot make both sides show the same code. To back out, cancel on the phone (or close the desktop's pairing panel) before confirming.
 
-A new phone gets **Full control**: every capability the protocol defines (there is no shell, file, or arbitrary-command access in the protocol at all). A phone can send a file in: a screenshot pasted into an agent's terminal, or an attachment on a task it creates or edits. It hands over the file's bytes, never a path, and reads nothing back off this computer (see [Capability verbs](../integrations/mobile-bridge/capability-verbs.md), `upload-attachment`). Paired devices appear in a list below, one tile each, identified by a key fingerprint you can compare against the phone's own Settings > Devices screen, along with their connection status and paired date. A phone the mobile dev rig added in a dev build carries a **Dev** badge.
+A new phone gets **Full control**: every capability the protocol defines (there is no shell, file, or arbitrary-command access in the protocol at all). A phone can send a file in: a screenshot pasted into an agent's terminal, or an attachment on a task it creates or edits. It hands over the file's bytes, never a path, and reads nothing back off this computer (see [Capability verbs](../integrations/mobile-bridge/capability-verbs.md), `upload-attachment`). Paired devices appear in a list below, one tile each, identified by a key fingerprint you can compare against the phone's own Settings > Devices screen, along with their connection status and paired date.
 
 Each tile's **Permissions** choice sets what that phone may do, and it holds across restarts. **View only** lets the phone watch agents, boards and changes and get notifications, nothing more. **Full control** allows everything, including what later updates add. **Custom** opens the **Edit phone** dialog with a switch for each permission, in a View group and a Control group, and the tile then shows how many permissions are allowed. The pencil opens the same dialog, where you can also rename the phone; nothing changes until you save. Narrowing a connected phone takes effect at once: the feeds it lost stop, and the phone is told so it can hide what it may no longer do. Revoke a phone from its tile - revoking removes it from the desktop's signed roster immediately, and a revoked phone must be paired again from scratch to reconnect. See [Pairing and device roster](../integrations/mobile-bridge/pairing-and-roster.md) for the underlying protocol, pairing ceremony, and security design.
 
@@ -405,6 +410,8 @@ The Mobile section closes with **How to install and pair**, which opens the [Kan
 
 The SSH tab lists the Linux machines Kangentic runs agents on over SSH, and is global like Mobile Devices: a host serves every project and can be added with no project open. The **Hosts** card shows each host with its address, its connection state (Connected, Connecting, Reconnecting or Unreachable, with since when and how many projects live on it), and rename, reconnect and remove buttons, plus the version of the Kangentic program on a connected host and how many terminals it holds. The **SSH client** card shows the `ssh` program Kangentic connects with, or the raw error when it cannot be started.
 
+No build of the app carries the program it installs on a host yet, so **Add host** says that the build has no host program. 0.74.0 carried it.
+
 **Add host** runs in the card. Enter a name and an address, then Kangentic shows the key fingerprint the host presents. Trust it only if it matches the host: Kangentic records it once, and refuses the host if the key ever changes (the host's row then shows a key icon, **Trust new key**, which shows the old and the new fingerprint and, if you confirm, records the new key and connects). Last, choose how to sign in: **My SSH config** (your own config, agent and keys, which is also how a jump host or a port is set), **Key file** (Kangentic keeps a copy of the file in its own folder), or **Password**, which is used once to add a key Kangentic makes for the host and is never stored. Kangentic never asks for a passphrase, and a reconnect never prompts.
 
 Each row has an edit button for the name, address and how to sign in. A new address shows its key to trust before it is saved, and it is refused while terminals run on the host. In **Add host** the address field suggests the names in your `~/.ssh/config`.
@@ -413,7 +420,14 @@ Removing a host asks first. Its projects are hidden and their agents suspended u
 
 ## Privacy
 
-The Privacy tab shows what telemetry Kangentic collects (app launches, operating system and version, architecture and app language; crash reports and, with an error, the app's state as fixed ranges (time running, time since the computer woke, which window it came from, whether the window was showing or focused, how long since it was last focused, and whether the processor was slowed); with an error on a Mac, whether App Nap was held off; for a handled error, its type, a fixed failure code and, for an interface crash, the names of the components it was in, never the error's own text; for a failed git step, fixed codes for which git command failed, its exit code, what git refused, the reason the system gave, the kind of git file found and whether a task folder was left, never git's own text or its path; for a task folder that could not be removed, whether the app had just stopped a process there and whether what held it was the app's own, never which program; for a deleted project's folder that could not be removed, a range for how long the app tried, whether a process was left running there and whether what held it was the app's own, never which program; when the app holds many file handles, ranges for how many it held, of which kinds, and how long it had been running; when a database write had to wait, a range for how long a background write held the database; when the computer runs low on memory, ranges for how much the app, its agents and other programs were using; for a failed automation, its trigger and, for a pasted message, fixed codes for what the paste saw and a size range for the output after it, never the output; for a pull request read whose output could not be read, a fixed code for its shape and a size range, never the output; when no agent account could run a start, how many accounts had each sign-in status, never which accounts; for an agent that failed to start, whether the computer was online and could look up names, never which network; for an agent that failed to start on an SSH host, whether a dropped connection lost the host's answer and whether the host had the request, never which host; for an agent that failed to start, where its hooks found Node.js, the file type of its command, and a fixed code for a program the shell could not start, never its name; for an agent that failed to start, fixed codes for a command its shell's own startup could not run and for what the shell showed last, never the text; for an agent whose start failed or ran late, whether its CLI trusted Kangentic's hooks and whether Kangentic marked its folder trusted for that CLI, never which folder; for dictation that did not finish in time, the engine and model type, a range for how long the hold lasted, and how the dictation process answered, never what was said; for a page screenshot that timed out, whether the page was still loading, whether it answered the app and whether it loaded again meanwhile, never which page; task and project creation counts; agent session starts, exit codes and duration; daily feature-usage counts; and a random id for each mobile relay connection attempt that the relay's own log also keeps for about a week), what it does not collect (task content, file paths, project names, code, usernames, emails), and how to opt out. Two things Kangentic collects are not listed in the tab: how long the previous run lasted and how it ended, and which global settings differ from their defaults, sent once per launch ([Usage analytics](../telemetry/usage-analytics.md)). Usage analytics go to Kangentic's own server, which runs Umami (no cookies; the IP address gives a country and region and is never stored; and an analytics ID with each event, not linked to your name, email or account). The tab shows that analytics ID with a Copy button, so you can quote it to ask for your data to be deleted. Crash and error reports go to Sentry with the home directory and each registered project folder removed from every text field of a report. Set `KANGENTIC_TELEMETRY=0` as an environment variable to disable all telemetry, or `KANGENTIC_ERROR_REPORTING=0` to disable only error reporting. When a failure Kangentic shows you was reported, its toast says "This issue has been automatically reported to Kangentic"; with error reporting off, no toast says it. When a link on a site Kangentic does not recognise is added to a task as an artifact, that site's domain is reported once per install, never for a private host and never with error reporting off (see [Error reporting](../telemetry/error-reporting.md)). It also lists `support@kangentic.com` for questions about what is collected. This tab is informational only - there are no configurable settings.
+**This app sends no analytics and no crash or error reports.** 0.74.0 sends them. The tab's text is still that of 0.74.0, so it describes what 0.74.0 collects. The tab has no settings. It has four cards:
+
+- **Analytics**: what is collected, what is not (task content, file paths, project names, code, usernames, emails), and how it works. 0.74.0 also shows an analytics ID here to copy. This app has none, so it shows none.
+- **Knowledge Graph**: what runs on this computer, and what goes to the agent you choose. This part holds for this app too.
+- **Opting out**: the `KANGENTIC_TELEMETRY=0` and `KANGENTIC_ERROR_REPORTING=0` environment variables.
+- **Questions**: the address to write to, `support@kangentic.com`.
+
+[Usage analytics](../telemetry/usage-analytics.md) and [Error reporting](../telemetry/error-reporting.md) have the details of what 0.74.0 sends.
 
 ## Developer
 
@@ -421,13 +435,13 @@ The Developer tab exposes power-user diagnostics for the activity-detection subs
 
 | Setting | Description |
 |---------|-------------|
-| Activity Engine Debug Overlay | Show a floating overlay with live activity-engine state for every running session: current `ActivityReason`, raw counters (pending tools, subagent depth, background shells), and a ring buffer of recent state transitions. Toggle from anywhere with Ctrl+Alt+Shift+D. Polls every 2 seconds while open; lazy-disables the IPC when closed. |
+| Activity engine debug overlay | Show a floating overlay with live activity-engine state for every running session: current `ActivityReason`, raw counters (pending tools, subagent depth, background shells), and a ring buffer of recent state transitions. Toggle from anywhere with Ctrl+Alt+Shift+D. Polls every 2 seconds while open; asks nothing while closed. |
 | Persistent console logs | Also saves info, debug and log output to `.kangentic/logs`, beside the errors and warnings always kept. |
 | Crash reports | Every crash writes a record with its source-mapped stack to `.kangentic/logs/crashes`. Always on, so it has no switch. |
-| Record IPC traffic | Logs each IPC call to `.kangentic/logs` with mutating channels redacted. On by default only in `/preview`. |
+| Record IPC traffic | Logs each message between the screens and the core to `.kangentic/logs` with mutating channels redacted. On by default only in `/preview`. |
 
-A development build adds four more rows, which a release build does not show: Inspection bridge
+A build with the tools for developers adds four more rows, which other builds do not show: Inspection bridge
 (serves the devtools MCP tools on a localhost port with no auth), Allow unsafe operations (lets those
-tools run JavaScript in the renderer, inject activity events and send raw terminal input), Stall
-profiler (names the heaviest functions of each main-process stall), and Dev triggers (buttons that
+tools run JavaScript in the page, inject activity events and send raw terminal input), Stall
+profiler (names the heaviest functions of each stall of the core), and Dev triggers (buttons that
 open surfaces a dev session cannot reach on its own).

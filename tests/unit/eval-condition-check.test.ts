@@ -875,10 +875,10 @@ describe('build --source moves', () => {
     // The word findings must come from outside the quoted line, and the line must be quoted.
     expect(isApplyFindingsPrompt('End your turn with the line "Findings: applied".')).toBe(false);
     expect(isApplyFindingsPrompt('Check your findings and apply them.')).toBe(false);
-    // The length cap is 1,500 characters, inclusive.
+    // The length cap is 2,000 characters, inclusive.
     const base = 'Apply the findings. End with "Findings: applied". ';
-    expect(isApplyFindingsPrompt(`${base}${'x'.repeat(1_500 - base.length)}`)).toBe(true);
-    expect(isApplyFindingsPrompt(`${base}${'x'.repeat(1_501 - base.length)}`)).toBe(false);
+    expect(isApplyFindingsPrompt(`${base}${'x'.repeat(2_000 - base.length)}`)).toBe(true);
+    expect(isApplyFindingsPrompt(`${base}${'x'.repeat(2_001 - base.length)}`)).toBe(false);
   });
 
   it('draws the same sample from the same seed, keeps the original order, and takes everything when asked for more', () => {

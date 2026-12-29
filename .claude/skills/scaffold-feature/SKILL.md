@@ -1,135 +1,73 @@
 ---
 name: scaffold-feature
-description: Plan and implement a full-stack feature
-allowed-tools: Read, Glob, Grep, Edit, Write, Bash(npm:*), Bash(npx:*)
-argument-hint: <feature-name> <description>
+description: Plan and build a feature of the Rust app that goes through several layers, from the tables to the screen
+allowed-tools: Read, Glob, Grep, Edit, Write, Bash(cargo:*), Bash(node:*), Agent
+argument-hint: <feature-name> <what it does>
 ---
 
-# Scaffold Feature
+# Build a feature
 
-Plan and implement a full-stack feature across all layers of the Kangentic architecture.
-
-**Usage:** `/scaffold-feature <feature-name> <description>`
-
-Example: `/scaffold-feature task-labels Add colored labels to tasks for categorization`
+**Usage:** `/scaffold-feature task-labels Colored labels on a task`
 
 **Arguments:** $ARGUMENTS
 
-## Instructions
+**During the port there are no new features.** Something 0.74.0 has is ported with `port-module`. Something it does not
+have ends on `Needs owner: <the feature>`. This page is for the time after parity, and for a part of 0.74.0 that no
+card brought.
 
-### Phase 1 -- Analyze Scope
+## 1. What it needs
 
-1. **Determine which layers are needed:**
+| Layer | When | Where |
+|-------|------|-------|
+| Types | new data | `crates/shared/types/src/` |
+| Tables | it is kept | the `add-migration` skill |
+| Repository | new queries | `crates/main/db/repositories/src/` |
+| Logic | always | the crate of its part. A new crate for a new part |
+| Message | a screen asks or hears | the `add-ipc-endpoint` skill |
+| Tool | an agent should do it too | `crates/main/agent/mcp-http/src/`, its command in `crates/main/agent/commands/src/`, and the manifest |
+| Setting | the user chooses | `settings_registry.rs` and its tab (`.claude/rules/settings-tab-scope.md`) |
+| Store | a screen holds a state | a store crate, such as `crates/renderer/stores/board` |
+| Screen | it is seen | a crate below `crates/renderer/` |
+| Text | it says something | `t!` and `msg!`, with the catalogs |
+| Service | it runs by itself | `SERVICES` in `crates/app/src/core/services.rs`, after the board |
 
-   | Layer | Needed when... |
-   |-------|---------------|
-   | Database migration | Feature stores new persistent data |
-   | Repository | New queries or CRUD operations |
-   | IPC channel + handler | Renderer needs to communicate with main process |
-   | Preload bridge | Always, if IPC is added |
-   | Types | New data structures or API contracts |
-   | Zustand store | Feature has client-side state |
-   | Component(s) | Feature has UI |
-   | Mock | Always, if IPC is added (UI tests depend on it) |
-   | Tests | Always |
+Read each file you will change. Then write the plan as a numbered list, one line per file. A card that runs by itself
+goes on. With a person there, show the plan first.
 
-2. **Read existing files** that will be modified. Never propose changes to files you haven't read.
+A design comes from the task's Design agent, never from here.
 
-3. **Generate the implementation plan** as a numbered file-by-file list:
+## 2. Build it, in this order
 
-```
-## Implementation Plan: <feature-name>
+1. **Types and tables.** Everything else is checked against them by the compiler.
+2. **Logic, with its tests.** It takes a trait for the disk, the clock, a process and the network. It knows no window
+   and no message.
+3. **Message, handler, push.**
+4. **Store.** Plain methods, tested without a browser. State a live update must keep is in a `GlobalSignal`
+   (`.claude/rules/rust-screens.md`).
+5. **Screen,** with an example page and made-up data. See it with `cargo run -p kangentic-app -- live --pages kangentic-<crate>
+   --unfocused`.
+6. **Text** in every language, and the docs through `/sync-docs`.
 
-### Files to modify:
-1. `src/shared/types.ts` -- Add <Type> interface, update ElectronAPI
-2. `src/shared/ipc-channels.ts` -- Add RESOURCE_ACTION channels
-3. `src/main/db/migrations.ts` -- Add <table/column>
-4. `src/main/db/repositories/<domain>.ts` -- Add CRUD methods
-5. `src/main/ipc/handlers/<domain>.ts` -- Add handlers
-6. `src/preload/preload.ts` -- Add bridge entries
-7. `src/renderer/stores/<domain>-store.ts` -- Add store methods
-8. `src/renderer/components/<area>/<Component>.tsx` -- Add UI
-9. `tests/ui/mock-electron-api.js` -- Add mock
-10. `tests/ui/<feature>.spec.ts` -- Add UI tests
+## 3. Prove it
 
-### New files (if any):
-- `src/main/db/repositories/<new-domain>.ts`
-- `src/renderer/components/<area>/<NewComponent>.tsx`
-```
+- A row in `tests/app/tests-plan.json` for each behavior, with the ways it can fail and the test for each
+  (`.claude/rules/test-value.md`). `port-check.mjs` fails on a new line that no test runs.
+- The tests of each crate, and `node scripts/port-check.mjs main --own` once at the end.
+- One screen test with each feature that is seen: `tests/app/screens/<feature>.rust.spec.ts`, written as
+  `docs/contributing/rust-app.md` says, and played with `node scripts/port-spec.mjs <feature>`. It takes the way a person
+  takes through the feature. The cases of the logic stay in Rust. What needs the real core goes to `tests/app/end-to-end/`.
+- What starts an agent or ends a process: `#[ignore = "needs the VM"]`. The pull request plays it in the container.
+- The feature in the real app: `/preview`, then the `kangentic_devtools_*` tools. Look at it in `night` and `light`, at
+  964x600, and by keyboard alone.
+- Before and after for the start, when something new runs there (`.claude/rules/rust-start.md`).
 
-4. **Present the plan** and wait for user confirmation before implementing.
+## Look back before you finish
 
-### Phase 2 -- Implement
+- No `unwrap`, `expect` or `panic!` outside tests.
+- No name shortened, and the house style in every comment and text.
+- No agent named outside its adapter (`.claude/rules/rust-agents.md`).
+- A change of one task runs under its lock.
+- A button is reached with Tab, an overlay closes with Escape, an icon comes from `ui-kit::icon`.
+- Nothing new runs before the board can be used.
 
-Follow this order strictly (types first, UI last):
-
-1. **Types** (`src/shared/types.ts`)
-   - Data interfaces
-   - Input/output types
-   - `ElectronAPI` method signatures
-   - No `any` types -- use proper types, `unknown` with type guards, or generics
-
-2. **IPC channels** (`src/shared/ipc-channels.ts`)
-   - Channel constants in the correct domain group
-
-3. **Database** (`src/main/db/migrations.ts`)
-   - Idempotent migration with `pragma table_info` or `sqlite_master` guard
-   - Follow patterns from the `ipc-bridge-checklist` and migration conventions
-
-4. **Repository** (`src/main/db/repositories/`)
-   - CRUD methods matching the new schema
-
-5. **IPC handlers** (`src/main/ipc/handlers/`)
-   - `ipcMain.handle()` for invoke endpoints
-   - Register in `src/main/ipc/register-all.ts` if new domain
-
-6. **Preload bridge** (`src/preload/preload.ts`)
-   - `ipcRenderer.invoke()` or `.send()` entries
-
-7. **Zustand store** (`src/renderer/stores/`)
-   - Actions call `window.electronAPI.*`
-   - Follow existing IPC bridge pattern
-
-8. **Components** (`src/renderer/components/`)
-   - `data-testid` attributes on interactive elements
-   - Lucide React icons only (import from `lucide-react`)
-   - `useEffect` Escape key listener for any new dialog
-   - No inline SVGs
-
-9. **Mock** (`tests/ui/mock-electron-api.js`)
-   - In-memory implementation matching the real handler behavior
-   - Extend `__mockPreConfigure` state if new data type
-
-10. **Tests** -- Choose the correct tier:
-
-    | Behavior | Tier | Location |
-    |----------|------|----------|
-    | Pure logic (parsers, filters, state machines) | Unit | `tests/unit/` |
-    | UI interactions (clicks, forms, drag-and-drop) | UI | `tests/ui/` |
-    | PTY, terminal, session spawning, IPC with real Electron | E2E | `tests/e2e/` |
-
-### Phase 3 -- Verify
-
-1. Run `npm run typecheck` -- fix any errors
-2. Run `npx playwright test --project=ui` -- fix any failures
-3. Report summary of all files created/modified
-
-## Project Conventions Checklist
-
-Apply automatically during implementation:
-- [ ] No `any` types
-- [ ] No shorthand variable names (use `currentIndex` not `curIdx`)
-- [ ] House writing style in every comment, label, and doc line - see `.claude/rules/writing-style.md`
-- [ ] `data-testid` on interactive elements
-- [ ] Lucide React icons only
-- [ ] `useEffect` Escape listener on new dialogs
-- [ ] Zustand IPC bridge pattern for store methods
-- [ ] IPC channels in `src/shared/ipc-channels.ts`
-- [ ] Mock updated in `tests/ui/mock-electron-api.js`
-- [ ] Single-command bash calls only
-
-## Allowed Tools
-
-Use `Read`, `Glob`, `Grep`, `Edit`, `Write`, `Bash` (for `npm run typecheck`, `npx playwright test --project=ui`), and `AskUserQuestion`.
-
-**CRITICAL: No chained commands.** Every Bash call must contain exactly ONE command. Never use `&&`, `||`, `|`, or `;`.
+Report each file, what you ran, and what you could not prove here.

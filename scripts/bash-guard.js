@@ -29,6 +29,20 @@ const SAVED_TOOL_RESULT = /[\\/]projects[\\/].+[\\/]tool-results[\\/]/;
 const TEXT_READER = /^\s*(?:(?:env|command|[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|[^\s"'])*)\s+)*(?:[^\s"']*\/)?(?:sed|awk|cat|head|tail|less|more|grep|rg)(?:\.exe)?\s/;
 
 /**
+ * In a worktree `node_modules` is a link to a folder outside it. Claude Code asks the user about a `sed` there
+ * whose script has a `$` and a space in double quotes. Counted over every session of this board: 3 of 3 such calls
+ * asked, and none of 76 with a `$` in single quotes. The same script on a file of the worktree never asked.
+ */
+const UNREAD_SED_SCRIPT = /^\s*sed\s[^']*"[^"]*\$\s[^"]*"/;
+const LINKED_FOLDER = /\bnode_modules[\\/]/;
+
+/**
+ * These print every variable, the owner's keys and tokens among them, and what they print stays in the transcript.
+ * On 2026-12-26 an agent that wanted one variable did that. `printenv NAME` and `env NAME=value program` are fine.
+ */
+const PRINTS_ALL_VARIABLES = /^\s*(?:(?:[^\s"']*\/)?(?:env|printenv)(?:\.exe)?|set|export(?:\s+-p)?|declare\s+-[px]+)\s*(?:>.*)?$/;
+
+/**
  * Walk `str` char-by-char, tracking single/double quote state and backslash
  * escapes. Returns the first pattern from `outsideQuotes` found outside any
  * quotes, or from `unlessSingleQuoted` found anywhere but single quotes, or
@@ -119,6 +133,13 @@ function denyReason(command) {
   if (TEXT_READER.test(command) && SAVED_TOOL_RESULT.test(command)) {
     return 'A saved tool result is read with Read (offset / limit) or Grep. ' +
       'A shell command on it asks the user for permission every time.';
+  }
+  if (UNREAD_SED_SCRIPT.test(command) && LINKED_FOLDER.test(command)) {
+    return 'Put the sed script in single quotes, or open the file with Read. ' +
+      'With a $ and a space in double quotes, sed on node_modules asks the user for permission every time.';
+  }
+  if (PRINTS_ALL_VARIABLES.test(command)) {
+    return "This prints the owner's keys and tokens into the transcript. Ask for one variable by its name: printenv NAME.";
   }
   return null;
 }

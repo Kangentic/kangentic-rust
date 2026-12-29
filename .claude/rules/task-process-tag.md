@@ -366,7 +366,7 @@ rule keeps both halves true: every spawn tags, and every reap kills only what is
   pins that no argument but the script, module or title word reaches a label.
   `tests/unit/leftover-process-reports.test.ts` pins one report per burst and that a Stop
   resolves only a minted id. `tests/unit/leftover-processes-copy.test.ts` and
-  `tests/ui/leftover-processes.spec.ts` pin the toast and the list. The same reap test pins that
+  `tests/app/screens/leftover-processes.spec.ts` pin the toast and the list. The same reap test pins that
   each pass reads connections after its scan, and that the second pass keeps what the first kept
   after the client's connection is gone.
 - **Test (Windows reader gates):** `tests/unit/win32-reader-gates.test.ts` runs the Windows
@@ -417,7 +417,7 @@ rule keeps both halves true: every spawn tags, and every reap kills only what is
   and runs `isRunning` on a real child on each OS; `task-tagged-reap.test.ts` pins the macOS
   read and that `checkRunning` never scans; `pty-host-core-tagged-reap.test.ts`,
   `leftover-process-stop-handler.test.ts`, `leftover-processes-store.test.ts`,
-  `leftover-processes-copy.test.ts` and `tests/ui/leftover-processes.spec.ts` pin the request, the
+  `leftover-processes-copy.test.ts` and `tests/app/screens/leftover-processes.spec.ts` pin the request, the
   handler (unknown is not ended, an unminted id is never asked), the store, the pace, and a row
   turning Ended with its toast closing. `win32-reader-gates.test.ts` pins that an exited process
   is marked and read no further, and `task-tagged-reap.test.ts` that a killed root still listed
@@ -465,7 +465,7 @@ rule keeps both halves true: every spawn tags, and every reap kills only what is
   `leftover-worktree-retry.test.ts` and `terminal-task-leftover-sweep.test.ts` pin that a late
   answer is reported, reaches the toast and retries the Done worktree;
   `leftover-process-stop-handler.test.ts`, `leftover-processes-store.test.ts` and
-  `tests/ui/leftover-processes.spec.ts` pin that a late Stop corrects its row and retries the
+  `tests/app/screens/leftover-processes.spec.ts` pin that a late Stop corrects its row and retries the
   removal; `task-tagged-reap.test.ts` and
   `pty-host-core-tagged-reap.test.ts` pin that each batch and Stop says when it starts, once,
   and that a throw there strands no request. `tests/unit/wsl-reap-script-budget.test.ts` pins that a WSL reap whose

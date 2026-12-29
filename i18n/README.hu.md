@@ -54,6 +54,8 @@
 </p>
 <!-- /language-switcher -->
 
+> Ez a repository a Kangentic asztali alkalmazás átültetése Electronról Rustra. Még nincs kiadása. A Kangentic használatához telepítsd az [asztali repositoryból](https://github.com/Kangentic/kangentic).
+
 ## Mire való?
 
 Egy kódolóügynök önállóan is végig tud vinni egy feladatot, a git worktree-k révén pedig egyszerre több is futhat. Innentől Ön a szűk keresztmetszet: melyik ügynök vár promptra, melyik végzett, és hová kerültek az egyes ágak. A Kangentic egyetlen táblára teszi az összes munkamenetet, és megjelöli azokat, amelyeknek Önre van szükségük.

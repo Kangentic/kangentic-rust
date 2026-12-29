@@ -4,17 +4,17 @@ title: Git actions
 description: The state behind the Changes button's badge and the Changes panel's line (what counts as not pushed, where a push goes, a fork PR's push and pull), the Done move's unpushed-commit count, Commit, Push, Pull from pull request and Create pull request run by Kangentic, whole-file stage, unstage and discard, which failures go to the agent and which to a toast, and how the Automation agent drafts a message.
 tags: [git, worktrees, commit, push, pull-requests]
 sources:
-  - resource: src/shared/git/git-work-state.ts
-  - resource: src/main/git/work-state.ts
-  - resource: src/main/git/branch-adds-nothing.ts
-  - resource: src/main/git/local-only-commits.ts
-  - resource: src/main/git-actions/
-  - resource: src/main/ipc/handlers/git-actions.ts
-  - resource: src/main/shared/temp-text-file.ts
-  - resource: src/renderer/hooks/useGitWorkState.ts
-  - resource: src/renderer/components/IconBadge.tsx
-  - resource: src/renderer/components/dialogs/git/
-  - resource: src/renderer/components/dialogs/task-detail/changes/ChangesNextStep.tsx
+  - resource: crates/shared/domain/src/git/work_state.rs
+  - resource: crates/main/git/worktrees/src/work_state.rs
+  - resource: crates/main/git/core/src/branch_adds_nothing.rs
+  - resource: crates/main/git/worktrees/src/local_only_commits.rs
+  - resource: crates/main/pr/src/git_actions/actions.rs
+  - resource: crates/main/ipc/task-handlers/src/git_actions.rs
+  - resource: crates/main/agent/common/src/shared/temp_text_file.rs
+  - resource: crates/renderer/hooks/src/use_git_work_state.rs
+  - resource: crates/renderer/components/common/src/icon_badge.rs
+  - resource: crates/renderer/components/dialogs/task-detail/window/src/git/use_git_actions.rs
+  - resource: crates/renderer/components/dialogs/task-detail/changes-list/src/changes_next_step.rs
 ---
 # Git actions
 
@@ -24,22 +24,22 @@ and to fix a step that failed.
 
 ## Work state
 
-`readGitWorkDetail` (`src/main/git/work-state.ts`) reads one checkout: `git status --porcelain=v2
---branch`, two counts and the remotes. It never fetches. `src/shared/git/git-work-state.ts` turns the
+`read_git_work_detail` (`crates/main/git/worktrees/src/work_state.rs`) reads one checkout: `git status --porcelain=v2
+--branch`, two counts and the remotes. It never fetches. `crates/shared/domain/src/git/work_state.rs` turns the
 state into decisions, so the badge, the tooltip, the line and the menus cannot disagree:
-`gitWorkBadge` (a PR problem, then uncommitted files, then commits not pushed, then a green check
-for an open PR whose checks passed and that is ready to merge), `gitNextStep` (commit, pull the
+`git_work_badge` (a PR problem, then uncommitted files, then commits not pushed, then a green check
+for an open PR whose checks passed and that is ready to merge), `git_next_step` (commit, pull the
 pull request's newer commits, publish, push, create a pull request, or nothing) and
-`availableGitActions`. The badge shows one fact at a time, and the button's tooltip lists them all:
+`available_git_actions`. The badge shows one fact at a time, and the button's tooltip lists them all:
 "Pull request ready" is its row for the green check. A PR whose checks are still running gets no
 badge.
 
-**The status listing is read whole.** `runGitWithTimeout` keeps 1,000,000 characters of a child's
-output unless the caller raises `maxOutputChars`, and a listing cut there parses as a shorter one.
+**The status listing is read whole.** `run_git_with_timeout` keeps 1,000,000 characters of a child's
+output unless the caller raises `max_output_chars`, and a listing cut there parses as a shorter one.
 The status read raises it, so the uncommitted count matches the files the Changes panel lists: a
 folder of 150,000 untracked files once counted as 32,367. That cap is this computer's. A project on
 an SSH host reads the listing through the host, which sends it whole and rejects a run that printed
-more than 64 MiB (`MAX_OUTPUT_BYTES` in `src/main/remote/host-git.ts`), so a cut listing is never
+more than 64 MiB (`MAX_OUTPUT_BYTES` in `crates/main/remote/hosts/src/host_git.rs`), so a cut listing is never
 parsed there either.
 
 **Not pushed is commits on no remote-tracking branch** (`rev-list --count HEAD --not --remotes`), not
@@ -60,8 +60,8 @@ sha the checkout lacks is left out rather than failing the count.
 
 **A branch that adds nothing to its base has nothing to push.** A squash-merged branch keeps its
 commits on no remote, and a merge of the base back into it adds more, so the count never clears.
-When a checkout that is not on its base branch has commits not pushed or ahead of the base, `branchAddsNothing`
-(`src/main/git/branch-adds-nothing.ts`) asks whether its content is already in the base, without a
+When a checkout that is not on its base branch has commits not pushed or ahead of the base, `branch_adds_nothing`
+(`crates/main/git/core/src/branch_adds_nothing.rs`) asks whether its content is already in the base, without a
 fetch: HEAD's tree equals the base's tree or the fork point's tree (the base merged back in), or
 `git merge-tree --write-tree <base> HEAD` gives the base's own tree (a squash merge with nothing
 merged back). A conflict, a missing base or a git older than 2.38 answers no, so a doubtful branch
@@ -70,20 +70,20 @@ in this repository, so the answer is kept per pair of base and tip commits, and 
 the one `rev-parse` that names them. The tip is HEAD, except when a Done move judges a branch whose
 worktree is gone (below). A conflict or an old git is kept as "adds something" too. The
 answer is `addsNothingToBase`. The counts stay as git reports them, and
-`pushableCommitCount` reads 0 for such a branch, so the not-pushed badge, its tooltip row, the
+`pushable_commit_count` reads 0 for such a branch, so the not-pushed badge, its tooltip row, the
 line, Push, Publish branch and Create pull request all go away together. Uncommitted files still
 show and still offer Commit, and a commit with real content brings the rest back. The panel header
 reads the same check through `git:branchSummary` (`addsNothing`) and draws the behind count alone.
 
 **A Done move asks the same check before it warns of unpushed commits.** With auto-cleanup on, the
-move counts commits that exist only on the local branch (`countLocalOnlyCommits` in
-`src/main/git/local-only-commits.ts`). With the worktree gone it counts the task branch's own ref
+move counts commits that exist only on the local branch (`count_local_only_commits` in
+`crates/main/git/worktrees/src/local_only_commits.rs`). With the worktree gone it counts the task branch's own ref
 (`refs/heads/<name>`) against the task's base, not the HEAD of the project folder. It keeps the branch either way. A commit on a remote, or one `git cherry` finds in the base
 by patch-id, does not count. That still leaves a squash merge, since its patch-id matches none of
 the branch's commits. A PR the task already stores as merged clears them with no further git call and no network. Otherwise
-`branchAddsNothing` runs next, and a branch that adds nothing reads 0 with no network and no linked
+`branch_adds_nothing` runs next, and a branch that adds nothing reads 0 with no network and no linked
 PR. Its base is the one the worktree recorded at creation (`kangentic.baseBranch`, else `main`), not
-`taskGitBase`. A checkout on that base branch skips the check, since with no `origin/<base>` it
+`task_git_base`. A checkout on that base branch skips the check, since with no `origin/<base>` it
 would compare HEAD with itself. A review card, a PR opened outside Kangentic and a contributor's
 branch fetched locally all complete with no warning. A fresh lookup of the linked PR is the last
 fallback, for a squash the base has since rewritten. The check is all or nothing: a branch with
@@ -91,8 +91,8 @@ one commit past its squash still counts every commit `git cherry` left. The move
 two PR head shas too (`prHeadShas` on `git:checkPendingChanges`), and the count excludes them as the
 work state does, so a fork PR's pushed work is not called unpushed.
 
-**The base** is `taskGitBase`: the base the user chose, else the branch the worktree was cut from
-(`resolved_base_branch`), else the project's default. Main and every surface that shows the state
+**The base** is `task_git_base`: the base the user chose, else the branch the worktree was cut from
+(`resolved_base_branch`), else the project's default. The core and every place that shows the state
 ask it.
 
 **A push goes to** the branch's upstream when that is neither the base nor the branch the worktree
@@ -105,9 +105,9 @@ Publish branch.
 **A fork PR's branch goes to the fork, never to origin.** When the linked PR is open or a draft
 and its head is in another repository (`pr_head_repository`), the push target is the PR's head
 branch in that repository, under the name it has there. A remote that already names the fork (the
-fork owner's own clone) keeps the remote path. Otherwise `pullRequestHeadLocation`
-(`src/main/pr/pr-registry.ts`) asks the connector that owns origin to build the fork's URL in
-origin's own protocol and host (`headRepositoryUrl`), and the work state carries it as `pushUrl`
+fork owner's own clone) keeps the remote path. Otherwise `pull_request_head_location`
+(`crates/main/pr/src/registry.rs`) asks the connector that owns origin to build the fork's URL in
+origin's own protocol and host (`head_repository_url`), and the work state carries it as `pushUrl`
 with the fork's path as `pushRepository`. Push's tooltip says where it goes ("To
 contributor/repo, contrib"). Publish branch is never offered for such a branch, and neither is
 Create pull request, since it already has one. With no way to reach the fork, nothing is offered.
@@ -123,21 +123,22 @@ on the fork is unknown) offers Push, and a refusal is a failed push like any oth
 its head sha is not in the checkout: the contributor pushed since. The line reads "Pull request has newer commits" with a Pull button, and
 the window menu has Pull from pull request under Pull from main.
 
-`useGitWorkState` shares one read per folder between every window that shows it, with at least 3
+`use_git_work_state` shares one read per folder between every window that shows it, with at least 3
 seconds between reads. It reads again when the diff watcher fires for that folder, when the agent's
 turn ends, when the window gains focus, and at once after its own actions, whose read drops the
 answer of one already running. A window that is hidden,
 minimized or retained subscribes to nothing. A project on a host arms no watch, since a host's is a
-2 second poll.
+2 second poll. After a quiet time the watcher tells of the first change after 100 ms, then
+waits 500 ms after the last one, 2 s at most. 0.74.0 told of the first change after 500 ms.
 
 ## Actions
 
 The five channels (`git:commit`, `git:push`, `git:pullPullRequest`, `git:createPullRequest`,
 `git:draftText`) take a
-`GitActionTarget`: a task id or a Command Terminal's slot. Main resolves the folder, so the renderer
-never sends a path. `assertTargetReady` refuses a task that is done or not started, a detached HEAD, a
+`GitActionTarget`: a task id or a Command Terminal's slot. The core resolves the folder, so the page
+never sends a path. `assert_target_ready` refuses a task that is done or not started, a detached HEAD, a
 worktree on another branch than its task's, and a folder where any agent is mid-turn, by
-`isTurnSettled` with held work accepted.
+`is_turn_settled` with held work accepted.
 
 - **Commit** takes what is staged, or every change when nothing is. Hooks always run. When Kangentic
   staged everything and the commit failed, it unstages it again, so the next Commit takes what the
@@ -169,20 +170,20 @@ worktree on another branch than its task's, and a folder where any agent is mid-
   for a host yet, and the action refuses it there. Linking a PR, its checks and its logs do run for
   a host ([SSH remote](../../platforms/ssh-remote.md)).
 - **A host that would refuse the create keeps it on screen, off.** `createPullRequestBlocked` on the
-  work state is the owning connector's `createBlockedReason`: no sign-in for the server, one the
+  work state is the owning connector's `create_blocked_reason`: no sign-in for the server, one the
   host last answered 401 for, or a read-only one (a sign-in GitLab granted without `api`, such as
   `read_api`). GitLab and Bitbucket implement it. The Changes panel's next step and the Create pull
   request menu item stay visible but disabled, and their tooltip names the fix: "Connect Bitbucket in
-  Backlog > Import Tasks", or "GitLab sign-in is read-only" over "Reconnect it in Backlog > Import Tasks". Main refuses
+  Backlog > Import Tasks", or "GitLab sign-in is read-only" over "Reconnect it in Backlog > Import Tasks". The core refuses
   the create with the same English text if one is sent anyway. A sign-in whose scopes are unknown is
   not blocked, and a 403 at create shows GitLab's text plus where to reconnect in the failure toast.
 
 ## Staging
 
-`git:stageFiles`, `git:fileSnapshot` and `git:discardFile` (`src/main/git-actions/stage-files.ts`)
+`git:stageFiles`, `git:fileSnapshot` and `git:discardFile` (`crates/main/pr/src/git_actions/stage_files.rs`)
 take the same target, and back the Changes panel's Staged Changes and Changes groups. They skip
-`assertTargetReady`'s mid-turn refusal: staging moves only the index, so it works while the agent
-runs. `assertTargetUsable` keeps the rest of that check (a missing folder, a detached HEAD, another
+`assert_target_ready`'s mid-turn refusal: staging moves only the index, so it works while the agent
+runs. `assert_target_usable` keeps the rest of that check (a missing folder, a detached HEAD, another
 branch), and a commit or push running in the folder refuses them.
 
 - **Stage** is `add -A` and **unstage** is `restore --staged`, or `rm -r --cached` before the first
@@ -197,7 +198,7 @@ One change per folder runs at a time, in click order. Each run gets 30 seconds, 
 line of output is the refusal the toast shows.
 
 No task lock and no project git lock is held across a step: a hook can run for minutes, and both
-would hold every move and worktree meanwhile. `withDirectoryAction` allows one action per folder, and
+would hold every move and worktree meanwhile. `with_directory_action` allows one action per folder, and
 git's own index lock covers the rest. The task row is written under its task lock, after.
 
 A run gets 10 minutes and `GIT_TERMINAL_PROMPT=0`, since stdin is closed. A credential helper's own
@@ -209,7 +210,7 @@ that is parked under it, does not close it or lose what the user wrote.
 
 ## Failures
 
-`classifyGitRun` (`src/main/git-actions/failure.ts`) decides who a failure is for.
+`classify_git_run` (`crates/main/pr/src/git_actions/failure.rs`) decides who a failure is for.
 
 | For | What | Where it goes |
 |-----|------|---------------|
@@ -225,7 +226,7 @@ on hold.
 
 ## Drafts
 
-`draftGitText` writes a commit message or a pull request description on the
+`draft_git_text` writes a commit message or a pull request description on the
 [Automation agent](../automations/automation-agent.md), through the same headless answer path as a
 Condition. The agent runs with no tools in the shared answer home, so the diff travels in the
 prompt, which is at most 40,000 characters, with the task's title and description, ten recent commit

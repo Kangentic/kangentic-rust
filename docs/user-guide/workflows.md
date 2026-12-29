@@ -4,7 +4,7 @@ title: Workflows
 description: "How linked tasks run on their own: the Workflows page on the app rail (Mod+Shift+L), its list of every project's workflows, the canvas and inspector, the workflow agent pane, planning and Start, blockers and per-task routes, Plan approval, how a task moves on, working one task by hand, card strips and links, why running workflow cards are locked, and what Pause and Resume do."
 tags: [workflows, canvas, planning, blockers]
 sources:
-  - resource: src/renderer/components/workflows/
+  - resource: crates/renderer/components/workflows/
 ---
 # Workflows
 
@@ -266,7 +266,7 @@ every workflow task is told about. When a turn ends with the step not done:
   as in an outage, does not count. The line shows in the conversation like any message.
 
 Nudges go one at a time, at most one a minute, and none while memory is low, so several agents do
-not start their gates at once. After Kangentic restarts (a quit, a crash), a task that was mid-step
+not start their gates at once. After Kangentic restarts (a restart you asked for, a shutdown of the computer, a crash), a task that was mid-step
 is nudged at once, since its background commands stopped with the old process. An idle agent with a
 tool call that has had no end for 10 minutes is most likely at a permission prompt nobody answered,
 so Kangentic types nothing into it and tells you: "it may be waiting on a permission prompt for
@@ -278,7 +278,7 @@ you get the stall notice instead. Other agents are not checked for this yet. If 
 Claude Code's limit on a foreground command past 20 minutes, a long command can be interrupted.
 
 When the nudges run out, or a check cannot run for a whole schedule, you get one notice, "Workflow
-stalled", on your desktop and your paired phone. The task's card wears the amber pennant until the
+stalled", on your desktop. (The app does not send push notifications to a paired phone yet. 0.74.0 did.) The task's card wears the amber pennant until the
 task moves on, also while its agent is paused or if it never started. A working agent or an open
 prompt shows its own mark instead. Through an outage Kangentic keeps checking every hour, so when the
 service comes back the task moves on by itself. If you answer a stalled task and it stops again
@@ -334,7 +334,7 @@ When every task is in Done, a Workflow complete notification says so (Settings >
 **A workflow with nothing working reads Paused.** When every task in a working column has an agent
 you paused, or one the idle timeout paused, nothing in the workflow works, so the list and the header
 show it as Paused. The header's Resume says what is paused ("#16 paused while idle in Design. Resume
-wakes it.") and wakes those agents. A pause the app made itself, on a quit or a move, does not count.
+wakes it.") and wakes those agents. A pause the app made itself, on a restart or a move, does not count.
 Its run time stops when the last working agent paused.
 
 **Pausing.** The Running button pauses the workflow, and so do the phone and

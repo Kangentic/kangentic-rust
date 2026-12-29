@@ -28,6 +28,7 @@ name: Demo poster gate
 #                      budget in PIXEL_COMPARISON (tests/captures/helpers/poster-gate.ts)
 #                      is measured (demo/README.md, The poster gate).
 
+# Starts only by hand in this repo, or from release.yml, which refuses to run here.
 on:
   workflow_call:
     inputs:

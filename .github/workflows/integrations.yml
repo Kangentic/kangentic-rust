@@ -34,27 +34,9 @@ name: Sign-ins and distribution
 # required check. It asks outside services, so one of them being down must not
 # block an unrelated merge.
 
+# Starts only by hand in this repo. The triggers of the desktop repo are in this file at ce556826c,
+# and a comment here about a pull request, a push or a night is about that repo.
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - 'scripts/check-integrations.mjs'
-      - 'scripts/check-distribution.mjs'
-      - 'scripts/lib/check-report.mjs'
-      - 'src/main/boards/adapters/trello/constants.ts'
-      - 'src/main/boards/adapters/jira/constants.ts'
-      - 'src/main/boards/adapters/linear/constants.ts'
-      - 'src/main/boards/adapters/gitlab/constants.ts'
-      - 'src/main/boards/adapters/bitbucket/constants.ts'
-      - 'src/main/boards/shared/loopback-sign-in.ts'
-      - 'src/shared/docs-links.ts'
-      - 'src/shared/mobile-bridge/relay.ts'
-      - 'electron-builder.yml'
-      - 'packages/launcher/package.json'
-      - '.github/workflows/integrations.yml'
-  schedule:
-    # 04:43 UTC. Off the hour so it does not land in the cron rush.
-    - cron: "43 4 * * *"
   workflow_dispatch:
 
 permissions:

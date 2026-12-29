@@ -14,6 +14,10 @@ import { join } from 'node:path';
  * `Lint, Typecheck, Build` job and had to update branch protection in the same
  * change.
  *
+ * All of this is about the desktop repo's `main`. Here ci.yml starts by hand only
+ * (port-workflow-triggers.test.ts) and no pull request waits for it. The names stay
+ * pinned because scripts/tested-tree.mjs reads them.
+ *
  * So this test pins both directions of the WORKFLOW side of that contract:
  *   1. Every context that main requires still exists as a job `name:`.
  *   2. Every always-on job is explicitly classified as required or not, so

@@ -66,8 +66,10 @@ export default defineConfig({
   projects: [
     {
       name: 'ui',
-      testDir: './tests/ui',
-      testMatch: '**/*.spec.ts',
+      // The files the Rust app plays too, and those it no longer needs.
+      testDir: './tests',
+      testMatch: ['ui/**/*.spec.ts', 'app/screens/**/*.spec.ts'],
+      testIgnore: '**/*.rust.spec.ts',
       timeout: 15_000,
       // 3 workers (caps below the global 8): UI shards are headless Chromium
       // pages that gain ~nothing from more parallelism on a 4-vCPU runner (8 vs
@@ -103,8 +105,9 @@ export default defineConfig({
     },
     {
       name: 'electron',
-      testDir: './tests/e2e',
-      testMatch: '**/*.spec.ts',
+      testDir: './tests',
+      testMatch: ['e2e/**/*.spec.ts', 'app/end-to-end/**/*.spec.ts'],
+      testIgnore: '**/*.rust.spec.ts',
       // Windows cannot run concurrent electron.launch(), and a local run (any OS)
       // should not spawn a swarm of app windows - so workers=1 there. On CI's
       // headless Linux runners (xvfb) concurrent launches are safe, so use 8 to

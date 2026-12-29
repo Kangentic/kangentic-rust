@@ -55,6 +55,8 @@ docs/superpowers/
 
 # Build output
 dist/
+# Rust build output, one per workspace
+target/
 
 
 # Logs

@@ -2,7 +2,7 @@
 
 ## Storage
 
-* [Storage model](storage-model.md) - The two-database split, where index.db and each project database live (KANGENTIC_DATA_DIR override), the WAL pragmas and checkpoint policy, the dialog and softly() fallback when index.db cannot be read, the global tables, connection helpers and the seven default swimlanes.
+* [Storage model](storage-model.md) - The two-database split, where index.db and each project database live (KANGENTIC_DATA_DIR override), the connection settings and checkpoint policy, the dialog and soft reads when index.db cannot be read, the global tables, the connection methods and the seven default swimlanes.
 
 ## Schema
 
@@ -12,5 +12,5 @@
 
 ## Change and access
 
-* [Migrations](migrations.md) - How project and global migrations run on open, then the numbered history of every schema change, including guarded column adds, table recreations, backfills, the one-way actions-to-automations conversion, and the unconditional role and permission-mode repairs.
-* [Repositories](repositories.md) - Every repository class and its methods, including Project, Task (move, recordWorktree, archive, workflow membership), Swimlane, Automation and AutomationRun, Session, UsageHistory (per-leg delta SQL), Handoff, Transcript, attachments, backlog and DevPort (fails soft).
+* [Migrations](migrations.md) - What happens when the app opens a database, covering what it compares and refuses, the indexes, triggers and rows it repairs on each open, the rows of a new database, the schema_meta flags and how a table is changed later.
+* [Repositories](repositories.md) - The repositories and their main methods, including Project, Task (move_to, record_worktree, archive, workflow membership), Swimlane, Automation and AutomationRun, Session, UsageHistory (per-leg delta SQL), Handoff, Transcript, attachments, backlog and DevPort (fails soft).

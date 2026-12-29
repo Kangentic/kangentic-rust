@@ -429,13 +429,13 @@ the two surfaces forking the CDP driver (so click/type/screenshot semantics drif
   `browser-crashed-surfaces-push.test.ts` that a crash of the page is never pushed,
   `browser-passkey-guard.test.ts` that no mark is set, `pane-original.test.ts` that a capture
   opens the page for a Designer and never for a task's agent, and
-  `tests/ui/browser-offscreen-surface.spec.ts` that the globe and the Browser button stay dark for
+  `tests/app/screens/browser-offscreen-surface.spec.ts` that the globe and the Browser button stay dark for
   the key.
 - **Test (detached window):** `tests/unit/browser-pane-detach.test.ts` pins that every failure
   after the window opens closes it, before waiting for the pane to come back, and names the surface
   left (red-green: returning the failure as is fails every case in its "cannot finish" block).
   `tests/unit/browser-pane-opener.test.ts` pins that `close_pane` clears the open flag before it
-  closes a window, so the close cannot turn into a dock. `tests/ui/browser-pop-out-pane.spec.ts`
+  closes a window, so the close cannot turn into a dock. `tests/app/screens/browser-pop-out-pane.spec.ts`
   boots a real Browser pop-out and pins that it mounts and registers its pane.
 - **Test (capture out of sight):** `tests/unit/guest-capture-hold.test.ts` pins that the hold repeats
   for the length of the capture, ends with it on a timeout too, never asks to stay awake, stays off a
@@ -465,7 +465,7 @@ the two surfaces forking the CDP driver (so click/type/screenshot semantics drif
   and reports in a focused app or with no activity held, and that a host hidden outright in the
   background counts when a pty host gap line lands after the timeout and reports with `host_gap`
   when none does.
-  `tests/e2e/browser-parked-capture.spec.ts` opens a pane through `open_pane` as the task's own
+  `tests/app/end-to-end/browser-parked-capture.spec.ts` opens a pane through `open_pane` as the task's own
   agent, so its window is born parked, asserts `list_panes` reads `parked`, and captures it, then
   captures again once the user's click un-parks it. On CI that is the X11 measurement under xvfb,
   which has no compositor; it cannot speak for Wayland.
@@ -490,7 +490,7 @@ the two surfaces forking the CDP driver (so click/type/screenshot semantics drif
   driver and pins the tags its report carries, and that `capture_overshoot` and `capture_replan`
   stay out of the latch key. The required `surface` field makes a new call site
   decide at typecheck.
-- **Test (visible in the UI):** `tests/ui/browser-offscreen-surface.spec.ts` drives the real board
+- **Test (visible in the UI):** `tests/app/screens/browser-offscreen-surface.spec.ts` drives the real board
   and task detail: the card globe and the Browser button's badge light for an offscreen surface and go
   dark when it closes, only the holding task lights, the set is read on mount as well as pushed,
   and the task menu's Close reaches it with this task's project. Each case carries its converse,

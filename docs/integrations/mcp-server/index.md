@@ -2,7 +2,7 @@
 
 ## Server
 
-* [How the MCP server works](how-it-works.md) - How the in-process MCP HTTP server authenticates (per-launch X-Kangentic-Token, loopback bind, DNS rebinding allowlist, caller URL segment), how each agent CLI receives its config, how tool annotations drive plan-mode approval, and the enable switch, permissions and 401/404 troubleshooting.
+* [How the MCP server works](how-it-works.md) - How the app's in-process MCP HTTP server authenticates (per-launch X-Kangentic-Token, loopback bind, DNS rebinding allowlist, caller URL segment), how each agent CLI receives its config, how tool annotations drive plan-mode approval, and the enable switch, permissions and 401/404 troubleshooting.
 
 ## Tasks and board
 
@@ -34,4 +34,4 @@
 
 ## Development
 
-* [Dev-only inspection tools](devtools.md) - The dev-only kangentic_devtools_* MCP tools for inspecting a running preview instance: store and engine state, DOM and React queries, event-loop lag, scroll latency, terminal forensics and PTY input, and the gates that keep them out of production builds.
+* [Dev-only inspection tools](devtools.md) - The kangentic_devtools_* MCP tools of a build with the devtools feature, for inspecting a running preview: store and engine state, DOM queries, Dioxus components, event-loop lag, scroll latency, terminal forensics and PTY input, and what keeps them out of a build for users.

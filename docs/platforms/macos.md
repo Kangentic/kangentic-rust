@@ -1,105 +1,130 @@
 ---
 type: Reference
 title: macOS
-description: "macOS-only behavior: the hidden title bar and traffic lights, the App Nap opt-out held while an agent works, hardened runtime entitlements and notarization, the custom node-pty spawn-helper that clears mach exception ports so terminal children do not report crashes to Kangentic's Crashpad, and the 1024-byte limit on a line typed into a shell that is still starting."
-tags: [macos, app-nap, code-signing, spawn-helper, crashpad, tty]
+description: "macOS-only behavior: the hidden title bar and traffic lights, the App Nap opt-out held while an agent works, the hardened runtime rights and the unsigned package, the two helpers that start terminals and shells, and the 1024-byte limit on a line typed into a shell that is still starting."
+tags: [macos, app-nap, code-signing, spawn-helper, tty]
 sources:
-  - resource: src/main/platform/app-nap-activity.ts
-  - resource: src/main/platform/app-nap-holder.ts
-  - resource: src/main/platform/app-nap-main.ts
-  - resource: src/main/retrieval/worker/worker-app-nap.ts
-  - resource: scripts/check-ns-activity-options.mjs
-  - resource: build/entitlements.plist
-  - resource: build/spawn-helper/spawn-helper.c
-  - resource: build/install-spawn-helper.js
-  - resource: build/afterSign.js
-  - resource: build/verify-signed-team-id.js
-  - resource: .github/workflows/macos-spawn-helper.yml
-  - resource: src/main/pty/spawn/shell-launch.ts
-  - resource: src/main/pty/spawn/typed-launch.ts
+  - resource: crates/app/src/pages.rs
+  - resource: crates/main/config/src/platform/app_nap.rs
+  - resource: crates/main/config/src/platform/macos.rs
+  - resource: crates/app/src/core/awake.rs
+  - resource: crates/main/retrieval/worker/src/worker/app_nap.rs
+  - resource: crates/app/installer/entitlements.plist
+  - resource: crates/main/pty/host/src/system_terminals/posix/spawned.rs
+  - resource: crates/main/pty/lifecycle/src/spawn/shell_launch.rs
+  - resource: crates/app/src/package.rs
+  - resource: crates/main/pty/lifecycle/src/spawn/typed_launch.rs
 ---
 # macOS
 
+The app has been built to run on macOS and not yet run on a Mac. What this page reports as seen on one was seen with
+0.74.0 or an earlier version of it.
+
 ## macOS Title Bar
 
-`BrowserWindow` uses `titleBarStyle: 'hidden'` with `trafficLightPosition: { x: 12, y: 12 }` to position the native traffic lights within the custom TitleBar. The renderer detects macOS via `window.electronAPI.platform === 'darwin'` and applies `pl-20` (80px left padding) to prevent content from rendering under the traffic lights. On Windows/Linux, the custom TitleBar renders its own minimize/maximize/close buttons instead.
+The window has an overlay title bar with a hidden title, and the system keeps its three buttons over the page at
+(12, 12) (`crates/app/src/pages.rs`). The page's title bar adds `pl-20` (80px of left padding) on macOS so nothing
+renders under them. On Windows and Linux the window has no system frame, and the page draws its own minimize, maximize
+and close buttons.
 
 ## App Nap while an agent works
 
-On one Mac running macOS 27.0.1, main's timers fired 16 to 24 s late, the pty host took 16 s to answer a heartbeat, and the retrieval worker latched off. Each stall came seconds to a minute after the window was hidden or the app lost focus (Sentry DESKTOP-63 and DESKTOP-43, GitHub #991). That is App Nap. Two other projects measured the same clamp on macOS 27 about 30 s after an app left sight, every thread at priority 4 ([agent-hud-open#60](https://github.com/nicolasdmolina/agent-hud-open/pull/60), [OmacVM#808](https://github.com/gillesgoetsch/OmacVM/pull/808)). With one activity held only while it had work, agent-hud's threads stayed at priority 20 and its idle CPU did not change. [Apple's energy guide](https://developer.apple.com/library/content/documentation/Performance/Conceptual/power_efficiency_guidelines_osx/AppNap.html) says an app that holds an `NSProcessInfo` activity is not eligible for App Nap.
+On one Mac running macOS 27.0.1, versions before 0.74.0 saw timers fire 16 to 24 s late, the terminal host take 16 s to
+answer a heartbeat, and the search worker latch off, each seconds to a minute after the window was hidden or lost focus
+(Sentry DESKTOP-63 and DESKTOP-43, GitHub #991). That is App Nap. Two other projects measured the same clamp on macOS
+27 about 30 s after an app left sight ([agent-hud-open#60](https://github.com/nicolasdmolina/agent-hud-open/pull/60),
+[OmacVM#808](https://github.com/gillesgoetsch/OmacVM/pull/808)).
+[Apple's energy guide](https://developer.apple.com/library/content/documentation/Performance/Conceptual/power_efficiency_guidelines_osx/AppNap.html)
+says an app that holds an `NSProcessInfo` activity is not eligible for App Nap.
 
-So main, the pty host and the retrieval worker each hold one activity while an agent works. App Nap applies to the process that runs `NSApplication`, which is main, and Chromium needed extra setup before renderers could take part at all ([codereview.chromium.org/2914913002](https://codereview.chromium.org/2914913002)). Nobody has shown that main's activity covers the pty host, and DESKTOP-43 shows the host slowed too, so the host holds its own from the start. Both run `app-nap-holder.ts`. It begins the activity when any session's state passes `isActive` (`src/shared/activity-engine/activity-state.ts`), and ends it 2 minutes after the last one goes idle, exits or is removed. The tail is there because a turn's end still has work to run: the column's turn-end automations and the transcript index start at idle. A session that goes active inside the tail cancels the end. An exit counts as idle because a crash or a suspend in the middle of a turn sends no idle edge. Main's holder listens to the session manager's `activity`, `exit` and `session-removed` events. The host's reads the `setActivity` command main already posts for every change, plus its own session removals and PTY exits (`pty-host-core.ts`), so it needs no new message. An agent on an SSH host counts too, because the pty host carries its terminal. `HostRouter` passes the core that session's activity, and its end when the agent exits, the host comes back without it, or the host is removed. A dropped link ends nothing. After a pty host restart, main sends each working one again once its link is re-added. Activity that arrives after an agent's PTY exited holds nothing, here or on a host, because main reads a dead agent's last hook records after it hears of the exit. Only the utility host gets an activity of its own, as with the Windows orphan API. The in-process fallback runs in main, which holds one already.
+So the core, the terminal host and the search worker each hold one activity while an agent works
+(`crates/main/config/src/platform/app_nap.rs`).
 
-The retrieval worker holds one too. Through 0.66.0 it held none, until field events showed it stalling with the opt-out held. One Mac in the background reported it with `app_nap_activity` `held` (Sentry DESKTOP-63). Main's ready timer fired on time. The worker had spawned, never said ready, and wrote no stderr. So main ran and the whole worker process did not, its watchdog thread included. The worker runs no holder of its own, because main's already keeps the 2-minute tail. Main wraps the activity its holder drives (`mirrorAppNapHold`, `app-nap-main.ts`) and tells the retrieval client of each begin and end. The client posts `appNapHeld` to a running worker and puts the current value in every fork's `init`, since the worker starts lazily and again after each crash. The worker (`retrieval/worker/worker-app-nap.ts`) begins or ends its own activity through the same `app-nap-activity.ts` and koffi, which the retrieval bundle already keeps external. The activity is asked for in `initialize()` before `ready`, but koffi loads after that turn, so a worker that never runs its first task still holds nothing. What it covers is a worker that is up when the app goes into the background, and the restart after a crash.
-
-Each process also tells main its own state as it changes (`onStateChange`): the host with an `appNapState` event, the worker with an `appNapState` message. Main keeps the last value per process, starting at `unreported` for each fork, and puts it in that process's report, because a process that is not answering cannot be asked then. A heartbeat stall carries `pty_host.hostAppNapActivity`. A retrieval worker crash carries `app_nap=` on each crash line and `utility_process.appNapActivity` ([Error reporting](../telemetry/error-reporting.md)). The 0.66.0 DESKTOP-43 event could not say whether the host held its own. The 0.67.0 one said `held` (see "What a GitHub macOS 27 runner showed" below).
-
-`app-nap-activity.ts` makes the call through koffi, which already ships unpacked for the pty host's process readers, so there is no new native addon. It calls `[[NSProcessInfo processInfo] beginActivityWithOptions:reason:]` with `NSActivityUserInitiatedAllowingIdleSystemSleep` (`0x00EFFFFF`: user initiated, with `NSActivityIdleSystemSleepDisabled` cleared), so the activity alone lets the Mac idle-sleep with an agent running. Whether it does is [Stay awake](stay-awake.md)'s call, on by default. koffi reads no header, so the value is a bare number in the source. On each macOS smoke leg, `scripts/check-ns-activity-options.mjs` compiles a one-line program against the SDK's `NSProcessInfo.h` and fails when the header's value differs, or when the source value leaves idle sleep blocked. It retains the token, and the end calls `endActivity:`, then `release`. Each `objc_msgSend` shape has its own exact prototype, because arm64 passes a variadic call's arguments differently. koffi loads at the first begin, or at a one-time self-check after the boot settles (`boot-settle.ts`), so the load stays off the launch. A failed load, begin or end is reported once and that process's activity does nothing for the rest of the run: main reports through source `app_nap` (tag `stage`), and the host and the retrieval worker, which cannot import Sentry, relay a fixed code (`app_nap_load`, `app_nap_begin`, `app_nap_end`, `app_nap_check`, and the host's `app_nap_holder`). Windows and Linux never import koffi here. Every Sentry event carries `app_nap_activity` (`held`, `none`, `unsupported`, `failed`), main's state, and it reads `failed` once the host's or the worker's activity failed, whatever main holds ([Error reporting](../telemetry/error-reporting.md)).
-
-After the boot settles, main begins and ends one activity of its own and asks the pty host (`appNapSelfCheck`) and the retrieval worker (`appNap.selfCheck`) to do the same (`app-nap-main.ts`). It logs `[APP-NAP] main activity check passed`, `[APP-NAP] pty host activity check passed` and `[APP-NAP] retrieval worker activity check passed`, or a `failed` line with the error's class name, or a `skipped` line when there is no such process or it has no activity (the in-process fallback). The worker's check forks it if none is running. The packaged smoke (`scripts/package-smoke.mjs`) starts no agent, so on both macOS legs (`macos-latest`, arm64, and `macos-26-intel`, which runs nightly) it waits for all three pass lines and fails on any failure line. That is the only real-Mac run the change gets on a pull request, and it proves the calls run on both architectures, not what they do to App Nap.
+- **When.** The activity begins when any session is active (`is_active`) and ends 2 minutes (`TAIL`) after the last one
+  goes idle, exits or is removed. A turn's end still has work to run: the column's turn-end automations and the
+  transcript index start at idle. A session that goes active inside the tail cancels the end. An exit counts as idle,
+  because a crash or a suspend in the middle of a turn sends no idle edge.
+- **The terminal host** holds its own, because nobody has shown that another process's activity covers it. An agent on
+  an SSH host counts too, because the terminal host carries its terminal. A dropped link ends nothing.
+- **The search worker** begins and ends its own when the core tells it to, so the core's 2-minute tail applies. The
+  worker starts lazily and again after a crash, and gets the current value each time
+  (`crates/main/retrieval/worker/src/worker/app_nap.rs`).
+- **The options.** `NSActivityUserInitiatedAllowingIdleSystemSleep` (`0x00EFFFFF`), so the activity alone lets the Mac
+  idle-sleep with an agent running. Whether it does is [Stay awake](stay-awake.md)'s call.
+- **Failures.** A failed begin or end makes that process's activity do nothing for the rest of the run. After the start
+  settles, the core begins and ends one activity and asks the two other processes to do the same. It logs
+  `[APP-NAP] main activity check passed` and the like for `pty host` and `retrieval worker`, or a `failed` or
+  `skipped` line.
 
 Two options were rejected:
 
-- `NSAppSleepDisabled` in `Info.plist`. It opts out for the whole run, agent or not, and on current macOS other projects report it does not reliably work. In OmacVM the key did not reach the process it was for and a default registered after launch was ignored, and [setuptts#10](https://github.com/VijaysinghPuwar/setuptts/pull/10) moved to the activity.
-- `powerSaveBlocker.start('prevent-app-suspension')`. Chromium maps it on macOS to a `kIOPMAssertionTypeNoIdleSleep` assertion, which also blocks idle sleep. The App Nap opt-out must not decide that, so it uses the activity, and keeping the computer awake is its own switch: [Stay awake](stay-awake.md) holds that assertion beside this activity while it is on.
+- `NSAppSleepDisabled` in `Info.plist`. It opts out for the whole run, agent or not, and other projects report it does
+  not reliably work on current macOS ([setuptts#10](https://github.com/VijaysinghPuwar/setuptts/pull/10)).
+- A power assertion against idle sleep (Electron's `prevent-app-suspension` blocker). It also blocks idle sleep, and keeping the computer awake is its own switch ([Stay awake](stay-awake.md)).
 
-### What a GitHub macOS 27 runner showed
+### What a hidden Mac still does
 
-Nobody on the team has a Mac, so a manual workflow probed a hidden Kangentic on GitHub's `xcode-27` image (macOS 27.0.1, arm64; there is no `macos-27` label). It launched a build with Playwright, started one mock agent that stayed thinking, and hid the app with `app.hide()`. Every 5 s for 3 minutes it read each process's thread priorities (`ps -M`: priority 4 on every thread is the clamp agent-hud-open#60 and [pogo#105](https://github.com/drellem2/pogo/issues/105) report), the App Nap suppression lines of `taskinfo`, and main's own timer lateness for main, the pty host and the retrieval worker. It ran twice and was then removed, because the runner cannot tell a fix from no fix.
+The activity does not keep a hidden app scheduled on every Mac. A GitHub macOS 27 runner (`xcode-27`, arm64) showed no
+clamp at all on a hidden app, so it could not tell a fix from no fix. The field events on 0.67.0 through 0.70.0, from
+one Mac, showed gaps of 4 to 16 s with every activity held. The app therefore treats a gap that a process's own
+watchdog reported (`process not scheduled for`, written for a check that is 3 s or more late) as scheduling:
 
-The first run, on 2026-12-01 with `ref: main` (0.66.0's opt-out in main and the host, one mock agent thinking throughout), showed the runner does not clamp a hidden Kangentic. For 3 minutes hidden, no process listed an App Nap suppression behavior, and each kept the thread priorities it had before the hide: main 3 to 6 threads at priority 4 of about 53, the pty host and the retrieval worker 1 each. Main's 1 s ticks were at most 30 ms late. Every process ran under a `THREAD_QOS_UTILITY` clamp and latency tier 3, already present before the hide, so hiding did not cause it. A second run, on the branch that gave the retrieval worker its own activity, read the same (main's ticks at most 42 ms late, no suppression), and logged all three self-check pass lines, the worker's included, which is the first proof koffi loads in the worker on a Mac. So the runner cannot say whether a held activity still lets a hidden app's timers slip 5 s on a real Mac (the 0.66.0 DESKTOP-43 event). The field events are the only evidence. A stall reported with `held` in `app_nap_activity` and in the process's own state means the activity did not lift the slip, and `background_for` reads beside it. Intel macOS 27 cannot be probed: `xcode-27` is arm64 only.
+- A search call that misses its budget in the background, with the worker's activity held, fails with
+  `The retrieval worker is behind`, and the worker keeps its backlog. It is still killed when another connection holds a
+  project database's write lock.
+- A search worker that never says it is ready waits until the app is in front before it counts as a crash, when a gap
+  was reported since the last ready and the core's activity is held.
+- A terminal host heartbeat that stalls waits up to 10 s for the host's own gap line.
 
-That event came on 0.67.0, from the same Mac as the 0.66.0 events (`background_for=5-30m`, `app_focused=no`). Every process held its activity. The pty host answered a heartbeat after 11.5 s, with main's timer 382 ms late, four `process not scheduled for` 4 to 6 s lines in its stderr and no held line (DESKTOP-43). Retrieval workers wrote six such lines of 4 to 9 s, and the worker latched off twice in ten minutes (DESKTOP-63). Three of those six crashes were fresh workers that wrote nothing at all in 30 s while main ran on time. So `0x00EFFFFF` does not keep a hidden Kangentic scheduled on that Mac.
-
-Kangentic now counts a gap the process's own watchdog reported as scheduling. It does not add `NSActivityLatencyCritical`, which costs energy on every Mac and has no evidence behind it yet. A retrieval ready or call timer whose window holds a new `process not scheduled` line gets its budget once more, and a heartbeat stall the host answered, with only those lines and the app in the background, is logged and counted instead of sent when both activities were held, or when no agent was working and so none had to be ([Error reporting](../telemetry/error-reporting.md)). A fork the OS never ran far enough to start its watchdog leaves no line, and on 0.67.0 it still counted as a crash.
-
-It came back on 0.69.0 from the same Mac (DESKTOP-63, 2026-12-05): a `transcript.trailRead` timeout with `worker_gap=no app_nap=held`, `background_for=5-30m`, and a worker tail of eleven `process not scheduled for` lines of 4 to 15 s. The watchdog wrote that line at most once a minute, so a 15 s call that opened under a minute after the last line could hold a whole gap with no line. It now writes one for every late check, and the stderr tail keeps the newest four and counts every one. The descheduled worker writes the line itself, once the OS runs it again, so it can also land after main's timer. 0.70.0 waited up to 15 s more for one.
-
-A silent fork got one more budget too. Its own App Nap state always reads `unreported`, because koffi loads after its first turn, so the evidence comes from around it: main holds its activity, the app is in the background, and the worker before it wrote a `process not scheduled` line.
-
-On 0.70.0 the same Mac, hidden with every activity held, sent four events in 18 minutes, and each used up the exemption the round before had added. That ended the one-more-budget approach. What a hidden Mac costs now:
-
-- **A call times out, the worker keeps running.** In the background with the worker's activity held, a call that misses its budget fails with `The retrieval worker is behind`, and the worker keeps its backlog. It is still killed when another connection holds a project database's write lock, the one case where a slow worker blocks main. The caller degrades as it does for any unavailable index.
-- **A silent fork waits until the app is in front.** With a gap anywhere since the last ready, main held and the app in the background, the fork's ready timer re-arms with no limit. It counts as a crash only one full budget after a firing finds the app in front. A native load that hangs still counts, once the user comes back to the app, so the restart policy's latch stays finite. A call queued on that fork fails after its own budget instead of hanging.
-- **A heartbeat stall waits up to 10 s for the host's gap line.** The host answered after 16.4 s and wrote its gap line 1.5 s after the one read (DESKTOP-43).
-- **An armed capture that times out in the background is counted.** With main's activity held, `hold: armed` counts as `not_scheduled` whatever either side read: a settled side says a renderer ran, not that a frame was drawn, and the pty host's gap mark cannot see the compositor (DESKTOP-46).
-- **So is a lane capture.** A lane's offscreen window is never minimized, so its hold never arms, and nothing says its compositor drew while the app was in the background. Lane rendering has never been measured on a Mac (DESKTOP-46 on 0.71.0).
-- **A CPU limit below half wins over both.** A lane, or a capture with a visible host, counts as `cpu_limited` there and not as `not_scheduled`.
-
-The next events read as follows. A `request_timeout` with the app in the background means the write-lock probe said held, or threw. A `ready_timeout` with `app_focused=no` means the fork had no gap evidence, or main was not held. A DESKTOP-43 event is still sent for every stall that does not meet all of that rule: one with a held line or with no not-scheduled line after the wait, a host or main that said neither `held` nor `none`, a `none` while an agent worked, an app in front, or one never answered. A late beat with no held line still measured main and is not sent.
-
-`transcript:parse-walk` was not made to yield. `transcript.finalReply` parses a 1 MB tail (`FINAL_REPLY_TAIL_BYTES`), which takes milliseconds on a free CPU, so the 5 s hold there was the clamp, and yielding inside the walk would not shorten the call that was waiting on it.
+It does not add `NSActivityLatencyCritical`, which costs energy on every Mac and has no evidence behind it.
 
 ## Typed lines and the 1024-byte limit
 
-macOS keeps 1024 bytes of a line in a tty's canonical mode (`MAX_CANON`) and drops the rest, the Enter included. A spawn types its command 100 ms after the shell starts, so a shell still in its startup files (nvm, oh-my-zsh, powerlevel10k) gets the line in that mode. The agent then never starts: the shell shows the command cut off with an open quote, and nothing reports an error. It depends on timing as well as length. On one Mac a 1723-byte launch ran, and a later 1590-byte resume of the same task stopped at exactly 1024 bytes.
+macOS keeps 1024 bytes of a line in a tty's canonical mode (`MAX_CANON`) and drops the rest, the Enter included. A
+spawn types its command 100 ms after the shell starts, so a shell still in its startup files (nvm, oh-my-zsh,
+powerlevel10k) gets the line in that mode. The agent then never starts: the shell shows the command cut off with an
+open quote, and nothing reports an error. It depends on timing as well as length. On one Mac a 1723-byte launch ran,
+and a later 1590-byte resume of the same task stopped at exactly 1024 bytes.
 
-`--append-system-prompt` with the browser policy took a Claude launch past that limit, and a long task prompt reaches it too. So a command past 900 bytes goes in a launcher file in the session folder, and the shell is typed a short line that sources it: see [A command too long to type](shells-and-paths.md#a-command-too-long-to-type). `macos-spawn-helper.yml` runs that line through real zsh during a controlled startup delay, and fails if the old whole line stops failing, so the job proves it reached the limit. It also runs one under a pinned powerlevel10k with instant prompt, which draws a prompt before the startup files finish, so a screen that looks ready is not one.
+`--append-system-prompt` with the browser policy took a Claude launch past that limit, and a long task prompt reaches
+it too. So a command past 900 bytes goes in a launcher file in the session folder, and the shell is typed a short line
+that runs it: see [A command too long to type](shells-and-paths.md#a-command-too-long-to-type).
 
 ## macOS Code Signing
 
-macOS builds use hardened runtime with `build/entitlements.plist` providing JIT, unsigned executable memory, and dyld environment variable entitlements (required by node-pty). Notarization uses `notarytool` via electron-builder, gated on the `APPLE_ID` and `APPLE_APP_SPECIFIC_PASSWORD` environment variables.
+The package is a DMG for macOS 13 or newer, with the hardened runtime and the four rights of
+`crates/app/installer/entitlements.plist`:
+
+| Right | For |
+|-------|-----|
+| `com.apple.security.cs.disable-library-validation` | The dictation and search libraries, which other people built |
+| `com.apple.security.network.client` | Outgoing connections |
+| `com.apple.security.network.server` | Agents ask the app over 127.0.0.1 |
+| `com.apple.security.device.audio-input` | The microphone, for dictation |
+
+0.74.0 also asked for JIT, unsigned executable memory and dyld variables. The system's web view compiles in a process of
+Apple's own, so the app needs none of them.
+
+**Nobody signs the package yet, and nothing is notarized.** It gets a signature that counts on the computer that built
+it, because an app with parts of Chromium does not start without one.
+
+The Browser pane is Chromium inside the app. It encrypts its cookies with a key in the user's keychain, so macOS may ask
+once for an entry with a name of Chromium's own. Its memory stays until the app's window closes, and counts as the window
+program's.
 
 ### macOS: mach exception ports
 
-Terminal children reaching Kangentic's Crashpad handler is a leak on Windows too, through a
-different mechanism: see [PTY children and Crashpad's handler](windows.md#pty-children-and-crashpads-handler).
+A program started by another inherits its mach exception ports, so before 0.74.0 whatever an agent started from a terminal
+reported its crashes to Kangentic's crash handler (Sentry DESKTOP-K, -N, -Q, -1D). Two small helpers start programs on
+macOS:
 
-node-pty never execs a terminal's program itself on macOS. It posix_spawns `prebuilds/darwin-<arch>/spawn-helper`, which attaches the tty, changes directory, and execs the target. Mach exception ports survive both steps. Crashpad owns Kangentic's task-level crash port, so every process an agent started from a terminal inherited it. Their crashes landed in our crash database: an ffprobe, a headless Chrome, a dotnet, another project's Electron (Sentry DESKTOP-K, -N, -Q, -1D).
-
-`build/spawn-helper/spawn-helper.c` is upstream's helper plus one `task_set_exception_ports(mach_task_self(), EXC_MASK_ALL | EXC_MASK_CRASH, MACH_PORT_NULL, ...)` call before `execvp`, fenced by `kangentic:` markers. `EXC_MASK_ALL` alone is not enough. xnu leaves `EXC_MASK_CRASH` out of it, and Crashpad installs its task port for `EXC_CRASH` and `EXC_RESOURCE`. The probe's `check` mode reads the same widened mask for the same reason. With no task-level port, a crash falls through to the host-level ReportCrash, as it would for a program started from Terminal.app. The return value is ignored, so a refusal leaves the child exactly as before rather than failing the spawn. Kangentic's own renderer, GPU, and utility processes are launched by Chromium, not node-pty, and still report to Crashpad.
-
-`build/install-spawn-helper.js` does the work at package time and fails the build rather than skipping:
-
-- `build/afterPack.js` compiles a universal (arm64 + x86_64) helper for `mac.minimumSystemVersion`, copies it over every `darwin-*/spawn-helper` in the unpacked tree, and gates it. `build/spawn-helper/exception-port-probe.c` gives itself an `EXC_CRASH` port, checks that a control child inherits it, then checks that a child exec'd through the helper has none. A `/bin/pwd -P` run through the helper proves the cwd and exec contract.
-- `build/afterSign.js` runs the same gate on the signed helper before notarization, since hardened runtime is the one thing signing adds. electron-builder calls that hook only when it signed, so an unsigned local `npm run package` gets the afterPack gate alone. The hook then checks the signed app's Team ID against `src/shared/release/apple-team-id.json` (see [macOS signature mismatch](../releases/deployment.md#macos-signature-mismatch)). Without `APPLE_TEAM_ID` it skips that check and logs that it did.
-- `.github/workflows/macos-spawn-helper.yml` runs `node build/install-spawn-helper.js --self-test` on `macos-latest` when the helper, its gates, the typed launch, or `package-lock.json` change. It runs both gates, the second after ad-hoc signing the helper with hardened runtime (the same kernel flag Developer ID signing sets). It then runs a real node-pty session through the signed helper, checking cwd and the controlling tty. Last, it runs Node under the probe's `with-port` mode, so Node holds a live inherited port the way Kangentic's main process holds Crashpad's, and launches `[helper, '', '/bin/sh', '-c', command]` from `child_process` with stdin a pipe. A control launch must see the port and the shell launched through the helper must not, under the pid `child_process` returned. It is path-filtered and not a required check.
-- `tests/unit/spawn-helper-upstream-parity.test.ts` runs on Linux CI. It fails when the installed node-pty's `spawn-helper.cc`, its helper path, or its `[helper, cwd, file, ...args]` layout drifts from what our helper assumes.
-
-The four `child_process` paths that launch a shell able to run anything go through the same helper: the login-shell env probe (`src/main/shell-env.ts`, on every macOS launch), `SHELL_EXEC` shortcuts, run-script automations, and the post-worktree init script. They share one function, `resolveShellLaunch` in `src/main/pty/spawn/shell-launch.ts`, which on macOS turns a launch into `[helper, '', file, ...args]` (a command string becomes `/bin/sh -c`, which is what `shell: true` runs). The helper execs in place, so the pid, a process-group kill, and an `execFile` timeout all still reach the shell. Windows and Linux launch exactly as before. Main resolves the launch and the pty host starts it for the last three, so the helper is in the command the host is handed. `tests/unit/shell-launch-parity.test.ts` fails on a literal `shell: true` anywhere else in `src/main`, so a new shell launch has to go through it too.
-
-Three gaps remain on purpose:
-
-- `npm start` uses node-pty's stock helper, for PTYs and for the shell launches above. That is harmless by default, because an unpackaged run leaves Sentry off and there is no Crashpad port to inherit. It stops being harmless once a switch turns Sentry on: `KANGENTIC_ERROR_REPORTING=1`, or `KANGENTIC_TELEMETRY=1` with `KANGENTIC_ERROR_REPORTING` left unset (`resolveErrorReportingEnabled` in `src/main/analytics/error-reporting.ts`).
-- Headless agent runs launch an agent binary, not a shell, from the pty host (`src/main/pty/host/host-cli-processes.ts`), or from `src/main/agent/shared/cli-print.ts` when no host is registered. The host is a utility process Chromium launched, so it holds the Crashpad port and its children inherit it. The helper exits 1 when its target is missing instead of raising ENOENT, and a missing CLI has to keep surfacing as ENOENT, so they stay direct. The docstring on `resolveShellLaunch` says how to route one without losing that.
-- Git runs repository hooks, and git is launched as a plain binary.
+- **Terminals.** A terminal's program is started by `posix_spawn`, which cannot give it a controlling terminal. So the
+  app starts `agent-hook --in-this-terminal` in the terminal, which takes the terminal, changes folder and becomes the
+  program (`crates/main/pty/host/src/system_terminals/posix/spawned.rs`). Without `agent-hook` beside the app,
+  terminals start by `forkpty`. This helper does not clear exception ports, and the app has no crash handler of its
+  own that a program could reach.
+- **Shells that are not terminals.** The login shell that reads the environment at a start, shell shortcuts, run-script
+  automations and the post-worktree script start as `[spawn-helper, '', file, ...args]`, and the helper clears the
+  exception ports before it becomes the shell (`resolve_shell_launch` in
+  `crates/main/pty/lifecycle/src/spawn/shell_launch.rs`). The package command compiles `spawn-helper` from 0.74.0's
+  source and checks that it does its work (`crates/app/src/package.rs`). Windows and Linux launch directly.

@@ -43,36 +43,9 @@ name: Package smoke
 # The Intel leg also gives back a macOS slot: the account has 5, and a lockfile PR
 # filled all of them.
 
+# Starts only by hand in this repo. The triggers of the desktop repo are in this file at ce556826c,
+# and a comment here about a pull request, a push or a night is about that repo.
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - 'electron-builder.yml'
-      - 'build/**'
-      - 'package-lock.json'
-      - 'scripts/build.js'
-      - 'scripts/copy-external-scripts.js'
-      - 'scripts/package-smoke.mjs'
-      - 'scripts/check-ns-activity-options.mjs'
-      - 'src/main/pty/host/**'
-      - 'src/main/pty/process-tag/**'
-      - 'src/main/pty/spawn/**'
-      - 'src/main/pty/shutdown/**'
-      - 'src/main/shutdown.ts'
-      - 'src/main/retrieval/worker/**'
-      - 'src/main/retrieval/retrieval-client.ts'
-      - 'src/main/retrieval/vec-support.ts'
-      - 'src/main/retrieval/vec-extension.ts'
-      - 'src/main/utility-process/**'
-      - 'src/main/platform/**'
-      - 'src/main/shared/**'
-      - 'src/main/db/database.ts'
-      - 'src/main/config/paths.ts'
-      - 'src/shared/retrieval/embedding-runtime-gaps.json'
-      - '.github/workflows/package-smoke.yml'
-  schedule:
-    # 03:17 UTC. Off the hour so it does not land in the cron rush.
-    - cron: "17 3 * * *"
   workflow_dispatch:
 
 permissions:

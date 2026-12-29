@@ -22,6 +22,7 @@ import {
   linksOf,
   listConcepts,
   listDocsMarkdown,
+  originalsOf,
   parseFrontmatter,
   stripFrontmatter,
 } from '../../scripts/docs-bundle.mjs';
@@ -542,6 +543,60 @@ describe('listDocsMarkdown and listConcepts', () => {
       },
       { path: 'docs/zeta.md', frontmatter: { title: 'Zeta', tags: ['a', 'b, c'] } },
     ]);
+  });
+});
+
+describe('originalsOf', () => {
+  let projectRoot: string;
+
+  beforeAll(() => {
+    projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'docs-bundle-crates-'));
+    const write = (relativePath: string, content: string): void => {
+      const filePath = path.join(projectRoot, ...relativePath.split('/'));
+      fs.mkdirSync(path.dirname(filePath), { recursive: true });
+      fs.writeFileSync(filePath, content);
+    };
+    write('crates/launch/Cargo.toml', [
+      '[package]',
+      'name = "launch"',
+      '',
+      '[package.metadata.port]',
+      'sources = [',
+      '  "src/main/pty/launch.ts",',
+      '  "src/main/pty/relaunch.ts",',
+      '  "src/main/ssh/relaunch.ts",',
+      ']',
+      '',
+      '[features]',
+      'sources = ["not/an/original.ts"]',
+      '',
+    ].join('\r\n'));
+    write('crates/launch/src/relaunch.rs', '//! `pty/relaunch.ts`: starts it again.\n//!\n//! `launch.ts` does it the first time.\n\n// launch.ts is named in no head.\n');
+    write('crates/launch/src/both.rs', '//! `relaunch.ts`, here and on a host.\n');
+    write('crates/launch/src/lib.rs', '//! Starts agents.\n//!\n//! Not as `launch.ts` does.\n');
+    write('crates/tool/Cargo.toml', '[package]\nname = "tool"\n');
+  });
+
+  afterAll(() => {
+    fs.rmSync(projectRoot, { recursive: true, force: true });
+  });
+
+  it('answers with the originals the head of a Rust file names', () => {
+    expect(originalsOf('crates/launch/src/relaunch.rs', projectRoot)).toEqual(['src/main/pty/relaunch.ts']);
+    expect(originalsOf('.\\crates\\launch\\src\\relaunch.rs', projectRoot)).toEqual(['src/main/pty/relaunch.ts']);
+    expect(originalsOf('crates/launch/src/both.rs', projectRoot)).toEqual(['src/main/pty/relaunch.ts', 'src/main/ssh/relaunch.ts']);
+  });
+
+  it('answers with every original of the crate when the file names none', () => {
+    const all = ['src/main/pty/launch.ts', 'src/main/pty/relaunch.ts', 'src/main/ssh/relaunch.ts'];
+    expect(originalsOf('crates/launch/src/lib.rs', projectRoot)).toEqual(all);
+    expect(originalsOf('crates/launch/src/removed.rs', projectRoot)).toEqual(all);
+  });
+
+  it('answers with none for a crate that ports nothing and for a file outside crates', () => {
+    expect(originalsOf('crates/tool/src/lib.rs', projectRoot)).toEqual([]);
+    expect(originalsOf('crates/gone/src/lib.rs', projectRoot)).toEqual([]);
+    expect(originalsOf('src/main/pty/launch.ts', projectRoot)).toEqual([]);
   });
 });
 

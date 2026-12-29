@@ -1,39 +1,38 @@
 ---
 type: Reference
 title: Shells and paths
-description: Shell detection order per OS, how adaptCommandForShell and quoteArg quote for PowerShell, cmd, bash, fish, nushell and WSL, npm .cmd shim launching, Windows cwd fixups, WSL interop limits and agent CLIs installed in a WSL distro (paths, WSLENV, the hook transport, which agents run there), PTY environment stripping (CLAUDE_CODE_*, NO_COLOR, TERM), and config directory locations.
+description: Shell detection order per OS, how adapt_command_for_shell and quote_arg quote for PowerShell, cmd, bash, fish, nushell and WSL, npm .cmd shim launching, Windows cwd fixups, WSL interop limits and agent CLIs installed in a WSL distro (paths, WSLENV, the hook transport, which agents run there), PTY environment stripping (CLAUDE_CODE_*, NO_COLOR, TERM), and config directory locations.
 tags: [shells, paths, quoting, wsl, environment]
 sources:
-  - resource: src/main/pty/spawn/shell-resolver.ts
-  - resource: src/main/shared/paths.ts
-  - resource: src/shared/utils/shell-quote.ts
-  - resource: src/shared/terminal/terminal-paste.ts
-  - resource: src/main/pty/spawn/pty-spawn.ts
-  - resource: src/main/pty/spawn/fish-start-args.ts
-  - resource: src/main/agent/shared/shim-launch.ts
-  - resource: src/main/agent/shared/shim-family-key.ts
-  - resource: src/main/agent/shared/npm-shim-target.ts
-  - resource: src/main/config/paths.ts
-  - resource: src/main/agent/shared/exec-version.ts
-  - resource: src/main/pty/lifecycle/session-spawn-flow.ts
+  - resource: crates/main/pty/lifecycle/src/spawn/shell_resolver.rs
+  - resource: crates/main/agent/common/src/shared/paths.rs
+  - resource: crates/shared/domain/src/utils/shell_quote.rs
+  - resource: crates/shared/domain/src/terminal/paste.rs
+  - resource: crates/main/pty/lifecycle/src/spawn/pty_spawn.rs
+  - resource: crates/main/pty/lifecycle/src/spawn.rs
+  - resource: crates/main/agent/launch/src/launch/shim.rs
+  - resource: crates/main/agent/common/src/agent/npm_shim_target.rs
+  - resource: crates/main/config/src/config/paths.rs
+  - resource: crates/main/agent/common/src/agent/exec_version.rs
+  - resource: crates/main/pty/lifecycle/src/lifecycle/session_spawn_flow.rs
     title: the adaptCommandForShell call site
-  - resource: src/main/pty/spawn/typed-launch.ts
-  - resource: src/main/pty/spawn/typed-launch-input.ts
-  - resource: src/main/agent/shared/cli-target.ts
-  - resource: src/main/agent/shared/wsl-distro.ts
-  - resource: src/main/agent/shared/wsl-hook-transport.ts
-  - resource: src/main/pty/readers/wsl-hook-inbox.ts
-  - resource: src/main/agent/shared/agent-detector.ts
-  - resource: src/main/agent/shared/agent-probe-store.ts
-  - resource: src/main/agent/shared/cli-identity.ts
+  - resource: crates/main/pty/lifecycle/src/spawn/typed_launch.rs
+  - resource: crates/main/pty/lifecycle/src/spawn/typed_launch_input.rs
+  - resource: crates/main/agent/common/src/agent/cli_target.rs
+  - resource: crates/main/agent/common/src/agent/wsl_distro.rs
+  - resource: crates/main/agent/common/src/agent/wsl_hook_transport.rs
+  - resource: crates/main/pty/lifecycle/src/readers/wsl_hook_inbox.rs
+  - resource: crates/main/agent/common/src/agent/agent_detector.rs
+  - resource: crates/main/agent/common/src/agent/agent_probe_store.rs
+  - resource: crates/main/agent/common/src/agent/cli_identity.rs
 ---
 # Shells and paths
 
-Kangentic runs on Windows, macOS, and Linux. How it picks and adapts each shell, builds paths, finds its config directory, runs under WSL, and strips its own environment from what a terminal inherits differs per platform; native modules and packaging are in [Packaging and security](packaging-and-security.md).
+Kangentic runs on Windows, macOS, and Linux. How it picks and adapts each shell, builds paths, finds its config directory, runs under WSL, and strips its own environment from what a terminal inherits differs per platform; packaging is in [Packaging and security](packaging-and-security.md).
 
 ## Shell Resolution
 
-Platform-specific detection order in `src/main/pty/spawn/shell-resolver.ts`:
+Platform-specific detection order in `crates/main/pty/lifecycle/src/spawn/shell_resolver.rs`:
 
 ### Windows
 
@@ -55,7 +54,7 @@ Default: `$SHELL` env var, or bash as fallback. Final fallback: `/bin/sh`.
 
 ## Shell-Specific Adaptations
 
-Adaptations applied during the spawn flow (`src/main/pty/lifecycle/session-spawn-flow.ts`) via `adaptCommandForShell()` (exported from `src/main/shared/paths.ts`):
+Adaptations applied during the spawn flow (`crates/main/pty/lifecycle/src/lifecycle/session_spawn_flow.rs`) via `adapt_command_for_shell()` (`crates/main/agent/common/src/shared/paths.rs`):
 
 | Shell | Args | Command Adaptation |
 |-------|------|-------------------|
@@ -67,13 +66,20 @@ Adaptations applied during the spawn flow (`src/main/pty/lifecycle/session-spawn
 | cmd | (none) | Standard execution |
 | Git Bash | `--login` | Leading exe path converted to `/c/...` |
 
+The Rust app differs from 0.74.0 in two points:
+
+- On every platform, a PowerShell that an agent is typed into also gets `-NoExit -Command` with a short script
+  (`KEEP_AGENT_LINES_OUT_OF_HISTORY` in `crates/main/pty/lifecycle/src/spawn/pty_spawn.rs`). The app's own
+  line, which starts with `Clear-Host; & ` or runs `launch.ps1`, then stays in that shell's memory and
+  never reaches the history file. A handler that a profile set still decides for every other line.
+- On Windows, PowerShell 7 from the Microsoft Store is found through its app alias, and is the default there too.
+
 fish 4.1 and later asks the terminal what it supports as it starts, and runs nothing until an answer
-comes or 10 seconds pass. Only a terminal on screen answers in Kangentic, so an agent whose terminal
+comes or 10 seconds pass. Before 0.74.0 only a terminal on screen answered, so an agent whose terminal
 was not open started 10 seconds late (Sentry DESKTOP-2J). `FISH_START_ARGS`
-(`src/main/pty/spawn/fish-start-args.ts`) turns the query off, here and on an SSH host. With nothing
+(`crates/main/pty/lifecycle/src/spawn.rs`) turns the query off, here and on an SSH host. With nothing
 answering, `scripts/probe-fish-startup-query.py` measured a typed line at 10.1 s without the flag and
-0.04 s with it, on fish 4.6.0, 4.8.1 and 4.10.1. CI's Ubuntu 24.04 has fish 3.7.0, which has no such
-query, so CI shows only that an older fish accepts the flag.
+0.04 s with it, on fish 4.6.0, 4.8.1 and 4.10.1.
 
 - **What it costs.** fish cannot read the background color, so `fish_terminal_color_theme` is
   `unknown` and a theme no longer picks its light or dark variant. Nothing else changed on fish 4.8.1
@@ -81,26 +87,28 @@ query, so CI shows only that an older fish accepts the flag.
   were the same with the flag as without. fish's docs also name moving the cursor with a mouse click,
   which never worked here, since fish turns on no mouse tracking in xterm. The user's own
   `fish_features` stay on, and a fish started inside the shell does not get the flag.
-- **WSL needs no flag.** ConPTY answers the query itself. On Windows 11 build 26300, fish 4.10.1 in WSL
-  started without the flag and with nothing answering on our side, and ran a typed line in 0.4 s.
+- **WSL gets no flag.** Under the console built into Windows, ConPTY answers the query itself: on Windows 11
+  build 26300, fish 4.10.1 in WSL started without the flag and with nothing answering on our side, and ran a
+  typed line in 0.4 s. Under the newer console that the app ships ([Windows](windows.md#windows-10s-conpty))
+  this is unmeasured.
 - **The opt-out is temporary, by fish's own word.** A version that ignores the flag brings the wait
   back, with no error. Run the probe again on a new fish.
 
-The leading-token conversion (`convertWindowsExePath` in `src/main/shared/paths.ts`) recognizes all
+The leading-token conversion (`convert_windows_exe_path` in `crates/main/agent/common/src/shared/paths.rs`) recognizes all
 three quote forms a command builder can emit: a bare path, a double-quoted path, and the
-single-quoted path `quoteArg` produces for unix-like shells. UNC exe paths (`\\server\share\...`)
+single-quoted path `quote_arg` produces for unix-like shells. UNC exe paths (`\\server\share\...`)
 are normalized the same way.
 
 Bridge paths in hook and status-line commands follow a separate rule: see
 [Paths in hook commands](../integrations/agents/claude-code.md#paths-in-hook-commands).
 
 Every spawn that types a command (a task's agent, a Command Terminal, a workflow's agent) additionally prefixes the typed line with the
-shell's own clear via `buildSpawnClearPrelude()` (same module): `Clear-Host; ` for the
+shell's own clear via `build_spawn_clear_prelude()` (same file): `Clear-Host; ` for the
 PowerShell family, `cls & ` for cmd, and `clear; ` for every other shell (bash, zsh, fish, nu,
 dash, ksh, sh, WSL, Git Bash - the default arm, not a closed list). On a POSIX shell, a spawn that
 has an account's home variables also sets them again after the clear, `export NAME=value; `
-(bash, zsh, sh, dash, ksh) or `set -gx NAME value; ` (fish), through `buildEnvReassertPrelude` in
-the same module, because a shell's startup file can export another value over the one the PTY was
+(bash, zsh, sh, dash, ksh) or `set -gx NAME value; ` (fish), through `build_env_reassert_prelude` in
+`crates/main/pty/lifecycle/src/spawn/typed_launch.rs`, because a shell's startup file can export another value over the one the PTY was
 given (see [Agent accounts](../integrations/accounts.md)). Windows and any other shell get no such
 line. The shell then erases its
 startup preamble and command echo the instant the command
@@ -122,11 +130,11 @@ about 4 KB on Linux, and a WSL shell runs a Linux tty. So a long command fails o
 is slow: the same 5,848-byte line never reached a stub agent when typed during a slow bash startup
 in WSL, and ran when typed after the prompt.
 
-`buildTypedLaunch` (`src/main/pty/spawn/typed-launch.ts`) keeps the typed line under
+`build_typed_launch` (`crates/main/pty/lifecycle/src/spawn/typed_launch.rs`) keeps the typed line under
 `TYPED_LINE_BYTE_BUDGET` (900 bytes, Enter and prelude included) wherever the shell reads a POSIX
 tty: on macOS and Linux, and in WSL. cmd on Windows has its own budget, and PowerShell and Git Bash
-on Windows type the whole line (both below). Past that budget, `performSpawn` writes
-the output of `adaptCommandForShell` to a launcher file in the session's
+on Windows type the whole line (both below). Past that budget, `perform_spawn` writes
+the output of `adapt_command_for_shell` to a launcher file in the session's
 `.kangentic/sessions/<id>/` folder, owner-only since it holds the prompt, and types the prelude
 (the clear, then any home re-export) plus a statement that runs the file. The file runs in the same shell the typed line
 would have, so a shell's own functions, aliases and environment apply as before.
@@ -137,6 +145,7 @@ would have, so a shell's own functions, aliases and environment apply as before.
 | fish | `source <path>` | `launch.fish` |
 | nushell | `source <path>`, a literal, because `source` is a parser keyword that reads the file while the line parses | `launch.nu` |
 | pwsh on macOS or Linux | `. <path>` | `launch.ps1` |
+| csh, tcsh | `source <path>` | `launch.csh` |
 | cmd on Windows | `call <path>`, or the bare path for a folder holding `^` | `launch.cmd` |
 
 A POSIX shell evaluates the file's text instead of sourcing it, for a measured reason. On bash, a
@@ -145,20 +154,20 @@ typed at the prompt, and a suspend ends a Linux Claude by exactly that hangup
 ([Agent absence sweep](../architecture/sessions/agent-absence-sweep.md#how-claude-code-ends-on-linux-measured)).
 An agent that outlived its suspend would keep editing its worktree. `eval "$(cat <path>)"` keeps
 the agent a job of the interactive shell, so the hangup reaches it as before, and `cat` rather than
-`$(< file)` because dash and sh lack that. fish, nushell and PowerShell still source. The round trip
-hangs bash, zsh, fish and nushell up and requires a launched agent to end whenever the same agent
-typed whole does: with `source`, fish and nushell passed it, so only the POSIX family needed
+`$(< file)` because dash and sh lack that. fish, nushell, PowerShell and csh still source. 0.74.0's round trip
+hung bash, zsh, fish and nushell up and required a launched agent to end whenever the same agent
+typed whole did: with `source`, fish and nushell passed it, so only the POSIX family needed
 `eval`. pwsh on macOS or Linux is unmeasured. Its first run never started even the typed-whole
 control, so its `. <path>.ps1` form has had no hangup or round-trip check.
 
-A WSL shell gets the path through `toWslPath`, except a session folder on a Windows share or in
+A WSL shell gets the path through `to_wsl_path`, except a session folder on a Windows share or in
 another distro. WSL cannot read those, so that shell types the whole command: a sourced path that
 does not resolve fails every launch, where a typed line fails only while the shell is slow.
 PowerShell and Git Bash on Windows type the whole command: a console has no canonical mode, each
 carried 15,769 bytes whole, and a sourced `.ps1` would meet the execution policy. The one exception
 is a `.cmd` shim head that cmd would read wrong: past `CMD_TYPED_LINE_BYTE_BUDGET`, or with an
 argument holding something cmd acts on at any length (both below). A session with no
-output paths (a raw `SESSION_SPAWN`) has no folder to use and types the whole command, as does a
+output paths (a raw `session:spawn`) has no folder to use and types the whole command, as does a
 spawn whose launcher write failed, which still works once the shell has reached its prompt.
 
 **cmd has a limit of its own.** Measured through a real ConPTY on cmd 10.0.26200, 8,190 typed
@@ -167,15 +176,15 @@ it included (Sentry DESKTOP-2D). So cmd keeps typing up to `CMD_TYPED_LINE_BYTE_
 bytes), which leaves most launches unchanged and leaves room for a shim's own text, and past it the
 launch moves to `launch.cmd`. The limit counts UTF-16 characters and the budget UTF-8 bytes, which
 is never fewer, so it errs safe. An agent's command reaches `launch.cmd` only when its UTF-8 length is past that budget and
-its length in characters is at most 8,191, because `performSpawn` refuses an agent's command past
+its length in characters is at most 8,191, because `perform_spawn` refuses an agent's command past
 8,191 characters through cmd (later in this section) and a long prompt is typed in after the agent
 starts. The
-launcher itself was measured to 30,000 characters, and a raw command (`SESSION_SPAWN`), which that
+launcher itself was measured to 30,000 characters, and a raw command (`session:spawn`), which that
 refusal does not cover, gets all of it. `launch.cmd` is not the shape of the other launchers, because
 a batch file does not read a line the way a prompt does:
 
-- `adaptCommandForShell`'s output cannot go in as it is, for two reasons.
-  - `quoteArg` writes each `%` as `"^%"`, which works only on a typed line. In a batch file percent
+- `adapt_command_for_shell`'s output cannot go in as it is, for two reasons.
+  - `quote_arg` writes each `%` as `"^%"`, which works only on a typed line. In a batch file percent
     expansion runs first, and `100% and %NOTSET% and %PATH%` arrived as `100NOTSETPATH`.
   - Past 8,191 characters cmd's parser goes on reading the line but no longer knows it is inside a
     quote. A filler of one repeated letter ran 15,769 characters clean, which hid this. A real
@@ -196,8 +205,8 @@ a batch file does not read a line the way a prompt does:
   console. The console is the session's alone and ends with it.
 - It never runs a `.cmd` or `.bat`. A shim's `%*` line has cmd's limit with the shim's own text
   added, and past it the shim fails with no error at all: through an npm-style shim, 8,000 characters
-  ran and 8,388 never did. `resolveShimLaunch` keeps the shim on a cmd host, so `directLaunchOfBatchShim`
-  (`src/main/agent/shared/npm-shim-target.ts`) reads the target out of it and the file starts that:
+  ran and 8,388 never did. `ShimLauncher::resolve` keeps the shim on a cmd host, so `direct_launch_of_batch_shim`
+  (`crates/main/agent/common/src/agent/npm_shim_target.rs`) reads the target out of it and the file starts that:
   the `node.exe` beside the shim or `node`, as the shim does, or a binary target directly. A
   pnpm shim sets `NODE_PATH` whenever its install has node paths to add, and pnpm calls a target
   with no shebang directly, so an `.exe` target (Claude Code's npm bin is `bin/claude.exe`) runs
@@ -210,7 +219,7 @@ a batch file does not read a line the way a prompt does:
 
   **A wrapper that quotes its target in full** (`absolute_path`: scoop's, or a hand-written
   `"C:\tools\claude\claude.exe" %*`) has no target under its own folder, so it is read from its
-  program line instead (`absoluteWrapperOutcome`). The DESKTOP-3Y recurrence on 0.65.0 was a
+  program line instead (`absolute_wrapper_outcome`). The DESKTOP-3Y recurrence on 0.65.0 was a
   Claude wrapper of this shape, refused on every long prompt. The launch starts:
   - an `.exe` that is the line's program, with nothing else on the line;
   - a `.js`, `.mjs` or `.cjs` behind a bare `node`, or behind a `node.exe` the wrapper quotes in
@@ -233,7 +242,7 @@ a batch file does not read a line the way a prompt does:
   bytes (below). Such a shim is one it cannot
   read or parse, a target that is gone, a target that is not a program, a Node script or a `.ps1`,
   a `.ps1` the shim does not hand to one PowerShell this can start, a chain past the bound, a
-  Node script or `.ps1` whose chain sets `NODE_PATH`, or a wrapper refused above. An agent's start is refused before its PTY (`launchRefusal`, `AgentBatchShimUnresolvedError`) with the card reason a command too
+  Node script or `.ps1` whose chain sets `NODE_PATH`, or a wrapper refused above. An agent's start is refused before its PTY (`launch_refusal`, `StartRefusal::BatchShimUnresolved`) with the card reason a command too
   long for its shell gets, and the report names why the shim gave up (`batch_shim`, for one
   that did not parse `batch_shim_shape`, what its program line looked like, for one with no
   program line `batch_shim_arguments`, `batch_shim_starts` and `batch_shim_lines`, for a `.ps1`
@@ -256,7 +265,7 @@ a batch file does not read a line the way a prompt does:
   never the shim's text, so which of the shapes below the install had is not known. It came back
   on 0.64.0 as `target_ps1` alone, so a refusal now also sends `batch_shim_ps1`, one fixed word per
   refusal below (`BatchShimPs1Refusal`).
-  `powerShellLaunchOf` now reads the shim's own invocation line and the launch starts that: the
+  `power_shell_launch_of` now reads the shim's own invocation line and the launch starts that: the
   program the shim names (`pwsh` or `powershell`), every flag the shim writes between it and the
   script, then the script and the agent's arguments. Nothing is added, so an execution policy is
   passed only where the shim passes one. The tree is cmd, PowerShell, agent, which is what the shim
@@ -264,7 +273,7 @@ a batch file does not read a line the way a prompt does:
   generators write such a shim, and both name `pwsh` and add only the flags a shebang line holds:
   pnpm's `@zkochan/cmd-shim` for any `.ps1` bin, and npm's `cmd-shim` for a `.ps1` whose first line
   is a `pwsh` shebang. Each runs the `pwsh.exe` beside the shim under `IF EXIST` and a bare `pwsh`
-  otherwise, which is the rule here, as it is for `node.exe`. The test fixtures for both are byte
+  otherwise, which is the rule here, as it is for `node.exe`. 0.74.0's test fixtures for both were byte
   for byte what pnpm 10.5.0 and npm's bundled cmd-shim 8.0.0 wrote. The pnpm shims captured for
   that carried the `NODE_PATH` block, and a shim that does still gives up: as `node_path` once its
   PowerShell is read, and as `target_ps1` when it cannot be, which is checked first. The third
@@ -288,7 +297,7 @@ a batch file does not read a line the way a prompt does:
   **A variable a shim sets for what it starts is carried into the direct start.** A wrapper's `set`
   (an endpoint, a config folder, a `PATH` prepend) is meant for what it starts, and a direct start
   would run without it. The DESKTOP-3Y recurrence on 0.66.0 was a Claude `.cmd` that sets one before
-  its `.ps1`, refused `own_variable` on every long prompt. `chainVariablesAfter` reads each shim of
+  its `.ps1`, refused `own_variable` on every long prompt. `chain_variables_after` reads each shim of
   the chain in order, up to the command that starts its program (a `SET` after it runs once the
   program has exited), and skips the names its generator sets for itself first, since npm's and
   pnpm's own sit in `IF` blocks. A `SET NAME=value` or `SET "NAME=value"` is carried when:
@@ -314,8 +323,8 @@ a batch file does not read a line the way a prompt does:
   **An empty value is carried as an unset.** `SET NAME=` (or `SET "NAME="`) at the top level removes
   the variable for what the shim starts. The DESKTOP-3Y recurrence on 0.72.0 read `other` for one
   and refused every long prompt. The name goes in `BatchShimLaunch.unset`, a later `SET` of it
-  replaces the unset, and an `ENDLOCAL` takes it back. `performSpawn` removes each unset name from
-  the PTY's environment in any case, after `buildSpawnEnv`, so main's inherited copy does not come
+  replaces the unset, and an `ENDLOCAL` takes it back. `perform_spawn` removes each unset name from
+  the PTY's environment in any case, after `build_spawn_env`, so the app's inherited copy does not come
   back, and drops an adapter variable of that name. `KANGENTIC_TASK_ID` and `KANGENTIC_EVENTS_PATH`
   are never removed. An unset reaches further in a direct start than through the shim: the shell
   the start runs in loses it too, where the shim took it only from its child. So an unset of `PATH`,
@@ -328,17 +337,17 @@ a batch file does not read a line the way a prompt does:
   block, an `IF`, a `FOR` or a jump may skip it. A `dp0` set to anything but `%~dp0` refuses as
   `dp0_reassigned`. `other` is kept for a shape none of these names, and no check sends it today.
   An `ENDLOCAL` before the start drops what was set since its `SETLOCAL`, as cmd does. The values go
-  in the launch (`BatchShimLaunch.environment`), and `performSpawn` puts them on the PTY's
+  in the launch (`BatchShimLaunch.environment`), and `perform_spawn` puts them on the PTY's
   environment after the adapter's, as the shim's `SET` would land, and before the task tag and
-  `buildSpawnEnv`, so they pass through `childProcessEnv` (`src/main/shared/child-env.ts`) like
-  every other child environment. `buildSpawnEnv` keeps a `CLAUDE_CODE_*` or `NO_COLOR` they name
-  (`shimSetKeys`): its strip is for leaks from main's own environment, and a wrapper's
+  `build_spawn_env`, so they pass through `child_process_env` (`crates/main/agent/common/src/shared/child_env.rs`) like
+  every other child environment. `build_spawn_env` keeps a `CLAUDE_CODE_*` or `NO_COLOR` they name
+  (`shim_set_keys`): its strip is for leaks from the app's own environment, and a wrapper's
   `CLAUDE_CODE_USE_BEDROCK=1` is the user's setting. A name takes the spelling the inherited
   environment gives it (`Path`), so it replaces that variable rather than add a second one, and it
   replaces an adapter variable of the same name in any case. `KANGENTIC_TASK_ID` and
   `KANGENTIC_EVENTS_PATH` are Kangentic's: a shim's `SET` of either, in any case, is left off the PTY,
   so the child never holds a second spelling beside the real one. The environment a reference expands
-  against is the spawn's own (`batchShimEnvironmentOf`, main's with the adapter's on top), for the
+  against is the spawn's own (`batch_shim_environment_of`, the app's with the adapter's on top), for the
   launch, the refusal's detail and the launch report alike. A launch typed through the shim carries nothing,
   since the shim sets them itself. The shell keeps the values for the session, as it keeps
   `launch.cmd`'s `PATHEXT` line, and a launcher that cannot be written is typed through the shim,
@@ -380,7 +389,7 @@ no sibling shim or the execution policy blocks one, and those shells then hand t
 Measured with a shell metacharacter in the prompt's tail, up to 8,000 characters ran exact, about
 8,050 ran nothing and printed nothing, and from 8,100 cmd printed "The command line is too long."
 So past `CMD_TYPED_LINE_BYTE_BUDGET` the spawn types what the shim would have started, read by
-`directLaunchOfBatchShim`: node and a script, a binary, or the PowerShell a shim hands its `.ps1`
+`direct_launch_of_batch_shim`: node and a script, a binary, or the PowerShell a shim hands its `.ps1`
 to, with that shim's flags. Those shells can start it directly, so there is no launcher file. A shim
 it cannot read past gets the same refusal as under cmd, from the same budget: before the PTY for an
 agent whose prompt cannot be typed in instead, typed for a raw command. Its text is unknown, so a line of 7,000 to 8,000 characters that
@@ -393,8 +402,8 @@ text (20,003 bytes) arrived whole. So an agent's line past the budget only in by
 shim that cannot be read past, under cmd.exe as under these two
 (`TypedLaunch.throughUnreadShim`), unless cmd would act on what PowerShell or Git Bash hands it. Where the prompt can be typed in, it is, and the line never
 gets that far (`unreadShimStartOf`). A raw command keeps the refusal.
-`cmd-launcher-round-trip.test.ts` types 6,400 characters of Swedish and Japanese through such a shim
-at all three shells.
+0.74.0's tests typed 6,400 characters of Swedish and Japanese through such a shim at all three
+shells.
 
 **Such a shim also reads its arguments with cmd's own operators, at any length.** PowerShell
 removes its quotes and quotes a native argument again only when it holds whitespace, so an argument
@@ -405,9 +414,9 @@ reaches it in double quotes, where cmd acts only on a `%`. Codex's
 (Sentry DESKTOP-4Z, a 6,629-byte line under the budget). Measured with an npm-style shim that prints
 its argv, under Windows PowerShell 5.1, pwsh 7 and Git Bash: such a value failed every time, and
 arrived intact with a space in it, without its `<` and `>`, or with node at the head. So
-`typedPastBatchShim` now takes every line with a `.cmd` head under these shells, before the
-900-byte tty budget, which is a POSIX limit. `cmdWouldActOn` reads each argument's value back out of
-the text `quoteArg` wrote for the shell (`shellArgumentValues`). A value with no whitespace reaches
+`typed_past_batch_shim` now takes every line with a `.cmd` head under these shells, before the
+900-byte tty budget, which is a POSIX limit. `cmd_would_act_on` reads each argument's value back out of
+the text `quote_arg` wrote for the shell (`shell_argument_values`). A value with no whitespace reaches
 cmd bare, so any `< > & | ^ %` in it counts. A value with a space or a tab reaches cmd in double
 quotes, where only a `%` counts, since cmd expands `%NAME%` inside quotes too. Every prompt holds a
 `<` (`{{task_xml}}` wraps it in `<task>`), and with its spaces it arrives whole: measured through the
@@ -421,17 +430,17 @@ what the shim would have started, as past the budget, so a `%NAME%` in a prompt 
 expanded on this route either. A shim it cannot read past, where the prompt cannot be typed in instead, is refused before the PTY with its own card reason, `shim-unreadable` ("Its launcher could not be read, so it could not start safely from
 this shell."), and the report says `batch_shim_refused_for: cmd_operator`. Any other line still goes
 through the shim, and so does a raw command under the budget, whose operators are the user's.
-`codex-hook-overrides.test.ts` types the real Codex command, built with an npm shim at its head, at
-both PowerShell hosts and Git Bash and reads the hook values back byte for byte, and types the
-quoted prompt above through the shim the same way.
+0.74.0's tests typed the real Codex command, built with an npm shim at its head, at both PowerShell
+hosts and Git Bash, read the hook values back byte for byte, and typed the quoted prompt above through
+the shim the same way.
 
 A Windows console has no line limit, but the process the line starts does: 32,766 characters, and
-8,191 through cmd.exe. `commandLineLimit` holds both. Linux limits one argument to 131,072 bytes,
-in a WSL distro too. `commandFitsShell` measures a built command against these, and `performSpawn`
+8,191 through cmd.exe. `command_line_limit` holds both. Linux limits one argument to 131,072 bytes,
+in a WSL distro too. `command_fits_shell` measures a built command against these, and `perform_spawn`
 refuses an agent's command that does not fit
 ([A prompt too long for its command line](../architecture/sessions/spawn-flow.md#a-prompt-too-long-for-its-command-line)).
-It asks `launchRefusal`, which also refuses a launch past the typed budget whose `.cmd` shim cannot
-be read past, with the exception above for an agent's line past it only in bytes (`AgentBatchShimUnresolvedError`, with the `batch_shim` tag, `batch_shim_shape` for
+It asks `launch_refusal`, which also refuses a launch past the typed budget whose `.cmd` shim cannot
+be read past, with the exception above for an agent's line past it only in bytes (`StartRefusal::BatchShimUnresolved`, with the `batch_shim` tag, `batch_shim_shape` for
 one that did not parse or a wrapper that quotes its target in full, `batch_shim_arguments`,
 `batch_shim_starts` and `batch_shim_lines` for one that never passes `%*` on, `batch_shim_ps1` for a
 `.ps1` target, `shim_target` and `shim_target_kind` for that wrapper, and `batch_shim_variable` and
@@ -441,30 +450,25 @@ reads no shim, so one whose `.cmd` head printed cmd's "cannot find the path" rea
 `agent_exited` or `never_started` report is made, with the same tags
 ([Error reporting](../telemetry/error-reporting.md)).
 
-`tests/unit/typed-launch-round-trip.test.ts` runs both lines through real shells with a controlled
-startup delay and asserts what a stub agent received, never the scrollback, since a shell's echo of
-a command is not the agent getting it. `tests/unit/cmd-launcher-round-trip.test.ts` does the same for
-`launch.cmd` through a real ConPTY in `shell-quoting-windows.yml`, with the real Claude builder's
-output, to an `.exe`, past an npm shim and past a shim that runs a `.ps1` through Windows
-PowerShell, from folders holding `%`, `^`, a run of spaces and non-ASCII text.
+`crates/main/pty/lifecycle/tests/typed_launch_round_trip.rs` types a long command into a real bash and
+asserts what a stub program received, never the scrollback, since a shell's echo of a command is not
+the agent getting it. No terminal takes part, so how a shell behaves while it still starts is not
+covered there, and neither is `launch.cmd` through a real ConPTY.
 
 **Git Bash loses part of a long line typed into an idle prompt.** Measured on Git for Windows on
-a busy machine while this test was extended: a 9,000 character line typed into a bash already
+a busy machine while 0.74.0's round-trip test was extended: a 9,000 character line typed into a bash already
 waiting at its prompt arrived 1,088 characters short in 4 of 15 tries, always that count, with
 nothing printed. The same line typed 100 ms after the shell started, which is when a spawn types
 and before bash reads anything, arrived whole in 18 of 18, and so did one typed as the prompt
 appeared. Windows PowerShell lost nothing at any delay. A spawn types its one line 100 ms after
 its PTY starts, while a `--login` bash is still in its startup files, so no launch is known to
-lose text this way. The test used to type 1,500 ms after start, which could land in a prompt
-already waiting, and now types as the prompt appears, the shape that arrived whole, or after 5 s
-for a prompt it does not recognize.
-Anything that later types a long line into a Git Bash sitting at its prompt would meet this, and
+lose text this way. Anything that later types a long line into a Git Bash sitting at its prompt would meet this, and
 nothing does today: the launch line is the only command typed into a shell, and a project script
-runs as the shell's argument (`resolveScriptInvocation`).
+runs as the shell's argument (`crates/main/pty/lifecycle/src/spawn/script_invocation.rs`).
 
 ### npm `.cmd` shims under PowerShell and Git Bash
 
-`quoteArg(..., { multiline: true })` keeps a multi-line prompt on one physical input line. For the
+`quote_arg()` keeps a multi-line prompt on one physical input line. For the
 PowerShell family it rewrites each newline as a backtick-n escape inside `"..."`, which PowerShell
 expands back into real newlines before the agent sees the argument; for POSIX shells and fish the
 newlines stay literal inside `'...'`, and nushell gets `\n` escapes inside `"..."`. These hold
@@ -476,10 +480,10 @@ Measured on Windows PowerShell 5.1, pwsh 7.6, and Git Bash; no encoding survives
 Detection reads the same shims. `which` checks that a shim file exists, never that its target
 does, and on Windows it searches the working directory before `PATH`, so a `gemini.cmd` left in a
 project root by an uninstalled local package used to shadow the real `%APPDATA%\npm\gemini.cmd`
-and report the agent missing. `AgentDetector` now enumerates every match and probes them in
+and report the agent missing. `AgentDetector` enumerates every match and probes them in
 order, spending at most four version probes per name. A `.cmd` / `.bat` / `.ps1` shim whose
 `node_modules/...` target no longer exists is skipped without a spawn
-(`src/main/agent/shared/npm-shim-target.ts`) and costs nothing against that budget, so a run of
+(`crates/main/agent/common/src/agent/npm_shim_target.rs`) and costs nothing against that budget, so a run of
 dead shims cannot push the real install out of it. npm's third shim file is extensionless and is
 what `which` returns on macOS and Linux, so there the skip does not apply and a dead shim costs
 one probe before the search moves on.
@@ -487,20 +491,20 @@ one probe before the search moves on.
 A detection result is cached until a re-detect, or until the file it found changes on disk
 (below), except a NOT FOUND that rests on a probe failure
 that says nothing about the install. Two failures count: a `--version` that exits 0 having printed
-nothing, and a pty host that never answered the exec. Both turned up at a preview's boot, with
+nothing, and a terminal host that never answered the exec. Both turned up at a preview's boot, with
 every agent probed at once. Claude, Qwen, Grok, Agy and Oz came back empty in the same
 millisecond, and the same Grok and Agy binaries printed their versions 4.6 s later. Kept, that
 NOT FOUND failed the next spawn with "Claude Code not found on PATH". Now the next detection, the
-one a spawn runs, probes again. The renderer's agent list is not pushed a correction, so the
+one a spawn runs, probes again. The page's agent list is not pushed a correction, so the
 status bar and Settings show the miss until the list next loads. A NOT FOUND from another tool's
 output, a missing file, or a failed exit is still cached.
 
 A cached CLI is also dropped once its file changed on disk. Before it answers from the cache,
-`detect` asks `compareCliIdentity` (`src/main/agent/shared/cli-identity.ts`) whether the path
+`detect` asks `compare` (`crates/main/agent/common/src/agent/cli_identity.rs`) whether the path
 still resolves to the file that answer was found as: the same real path, device, inode, size and
 modified time. Each detector keeps that identity per answer, so a second cache key or a second
 detector that found the same path is still dropped after the first one detects again. On `changed` that one entry is detected again live, and the adapter is told
-(`onCliReplaced`), so Claude drops the `--help` capabilities it kept for the path. Claude Code's
+(`on_cli_replaced`), so Claude drops the `--help` capabilities it kept for the path. Claude Code's
 native installer replaces itself in the background, and after 8 hours up a start typed the path
 boot detection had found, which was gone, and so did its retry (Sentry DESKTOP-3Q). A NOT FOUND
 that this re-detection reaches is not kept, because an update caught mid-swap leaves nothing on
@@ -508,7 +512,7 @@ that this re-detection reaches is not kept, because an update caught mid-swap le
 the cache as before. The check costs one realpath and one stat per call.
 
 On Windows a start that finds the CLI's program being replaced waits for it. Before it answers,
-`detect` asks `isWindowsCliProgramWhole` (`src/main/agent/shared/npm-shim-target.ts`) whether the
+`detect` asks `is_windows_cli_program_whole` (`crates/main/agent/common/src/agent/npm_shim_target.rs`) whether the
 path, and the program its npm shim starts, is on disk and, for an `.exe`, begins as a Windows program
 does. An npm-installed Claude Code updating itself from 2.1.347 to 2.1.349 took about 4 s, measured
 on Windows 11 with npm 11: `claude.exe` was renamed aside for 0.75 s with the shim and the folder still
@@ -516,7 +520,7 @@ there, then the folder was gone for 0.14 s, then a 1 KB placeholder that is not 
 for 3.2 s until the package's install script replaced it. A start in any of those three typed a
 command that could not run, and no Claude showed as running (#1021). Now `detect` looks for another
 install when the found path itself is gone, and otherwise checks again every 100 ms
-(`PROGRAM_POLL_MS`) for up to 15 s (`PROGRAM_WAIT_MS`), one wait shared by every start that asks
+(`PROGRAM_POLL`) for up to 15 s (`PROGRAM_WAIT`), one wait shared by every start that asks
 meanwhile. In the same run, the starts that fell inside the update answered once it ended, with the
 new version.
 
@@ -529,11 +533,11 @@ start is waiting, it shows the answer from before the update. A Refresh does not
 start already in it. macOS and Linux never wait.
 
 A launch does not probe to draw its lists. Each probe's answer is kept across launches in
-`agent-probe-cache.json` in the config folder (`src/main/agent/shared/agent-probe-store.ts`),
+`agent-probe-cache.json` in the config folder (`crates/main/agent/common/src/agent/agent_probe_store.rs`),
 filed under the detector, its version command and the path, with the identity of every file
 that decides it: the path itself (resolved through links), an npm shim's target script, and the
 program a `versionLaunch` starts. Two answers are kept, a version and "not this agent". A
-transient failure never is. `detect(path, { allowRemembered: true })` walks `PATH`, the dead
+transient failure never is. A `detect` with `allow_remembered` walks `PATH`, the dead
 shim check and the fallback paths as always, and answers a probe from the file only while every
 one of those identities is unchanged, so a new install earlier on `PATH`, a removed binary and a
 replaced file are all seen at once. A path inside a WSL distro is remembered by path alone,
@@ -544,7 +548,7 @@ cache, and `getCachedVersion` never reads it, because a version manager's shim (
 mise) keeps its identity across an upgrade and OpenCode and Qwen build their command line from
 the version. Two callers ask for one: the agent inventory and the account cards. Every spawn
 path calls `detect` with no options and probes. The first live detection of a CLI that had only
-been remembered tells the inventory (`setFirstLiveDetectionListener`), which then reads that
+been remembered tells the inventory (`set_first_live_detection_listener`), which then reads that
 agent's entry from its CLI. See
 [Agent inventory cache](../integrations/agents/adapter-types.md#which-agents-a-build-starts-a-cli-for)
 for which agents a list starts a CLI for, and the measurements behind it.
@@ -553,68 +557,68 @@ Oz's empty output had a second cause that no retry fixes. Warp's `oz.cmd` sets `
 and runs `warp.exe`, a GUI-subsystem program, and through cmd its output never reaches the pipe:
 measured on Warp v0.2026.04.08.08.36.stable_02, `oz.cmd` and `warp.exe` run through cmd both
 returned nothing, every time. A detector can name a program to start directly for its probe
-(`AgentDetectorConfig.versionLaunch`, run by `execVersion` with no shell), and Oz's detector reads the
+(`version_launch`, run by `exec_version` with no shell), and Oz's detector reads the
 `warp.exe` path and the variables out of `oz.cmd` (see [Oz CLI](../integrations/agents/oz-cli.md#cli-detection)).
 
-`resolveShimLaunch` (`src/main/agent/shared/shim-launch.ts`) runs at every spawn chokepoint after
-`ensureTrust` and before `buildCommand` (see `.claude/rules/spawn-entry-point-parity.md`). On
+`ShimLauncher::resolve` (`crates/main/agent/launch/src/launch/shim.rs`) runs at every spawn chokepoint after
+the trust step and before the command is built. On
 Windows with a `.cmd` or `.bat` head it launches the sibling shim native to the host shell
 instead, and npm writes both beside every `.cmd`:
 
 | Host shell | Sibling | Gate |
 |------------|---------|------|
-| PowerShell (pwsh/powershell) | `<name>.ps1` (`& node.exe <bin.js> $args`; a `$args` splat preserves multi-line arguments on 5.1 and 7) | The host's effective execution policy allows scripts: `Get-ExecutionPolicy` is `RemoteSigned`, `Unrestricted`, or `Bypass`, probed once per shell per app run through that same executable with a 5 s timeout; a failed probe counts as blocked. The probe runs without the app's `PSModulePath`: inherited from a pwsh 7 ancestor it makes 5.1 fail to autoload the module that owns `Get-ExecutionPolicy`. Windows PowerShell 5.1 defaults to `Restricted` on client editions, pwsh 7 to `RemoteSigned`, and the two keep separate policies. |
+| PowerShell (pwsh/powershell) | `<name>.ps1` (`& node.exe <bin.js> $args`; a `$args` splat preserves multi-line arguments on 5.1 and 7) | The host's effective execution policy allows scripts: `Get-ExecutionPolicy` is `RemoteSigned`, `Unrestricted`, or `Bypass`, probed once per shell per app run through that same executable with a 5 s timeout; a failed probe counts as blocked. The probe runs without the inherited `PSModulePath`: inherited from a pwsh 7 ancestor it makes 5.1 fail to autoload the module that owns `Get-ExecutionPolicy`. Windows PowerShell 5.1 defaults to `Restricted` on client editions, pwsh 7 to `RemoteSigned`, and the two keep separate policies. |
 | Git Bash | `<name>` (the extensionless `#!/bin/sh` shim, `exec node <bin.js> "$@"`) | The file exists and starts with `#!`. |
-| cmd | none | `quoteArg` already flattens for a cmd host. |
+| cmd | none | `quote_arg` already flattens for a cmd host. |
 | WSL | none | WSL cannot launch a `.cmd` at all (see [WSL interop](#wsl-runs-the-windows-binary-interop)), and the sh shim would run a Windows bundle under a Linux node. |
 
 With no usable sibling, or under `Restricted` / `AllSigned`, it keeps the `.cmd` head and flattens
-the prompt with `sanitizeForPty`, so the whole title and description still arrive on one line
+the prompt with `sanitize_for_pty`, so the whole title and description still arrive on one line
 (the reporter's own workaround), and it logs the cause once per shell and path; for the policy
 case the fix is `Set-ExecutionPolicy RemoteSigned -Scope CurrentUser` in that host, then an app
 restart. Other platforms are untouched, the session row keeps the original prompt, and no adapter
 knows any of this: a `.cmd` shim is a Windows packaging fact.
 
-An adapter that caches something per CLI path keys it with `shimFamilyKey`
-(`src/main/agent/shared/shim-family-key.ts`): the path without a `.cmd`, `.bat` or `.ps1`
-extension, lowercased on Windows. The swap means `buildCommand` can receive the sibling while
+An adapter that caches something per CLI path keys it with `shim_family_key`
+(`crates/main/agent/launch/src/launch/shim.rs`): the path without a `.cmd`, `.bat` or `.ps1`
+extension, lowercased on Windows. The swap means the command builder can receive the sibling while
 discovery ran with the `.cmd`, and both spellings share the key. Codex's hook trust read and
 Ollama's reported `--think` levels use it.
 
 Two consequences. The Windows process tree becomes `pwsh -> node` rather than
 `pwsh -> cmd.exe -> node` (the background-shell watcher's immediate-parent rule counts both
 shapes). And PowerShell's parameter binder consumes a bare `--` before a `.ps1` sees `$args`, so
-`quoteArg('--', shell)` emits `"--"` for PowerShell hosts; the quoted form reaches native
+`quote_arg()` emits `"--"` for PowerShell hosts; the quoted form reaches native
 commands and cmd.exe as a plain `--` on every route, which is why the Claude, Grok, Ollama, and
-Warp builders route their end-of-options marker through `quoteArg`.
+Warp builders route their end-of-options marker through `quote_arg`.
 
 ### Spawn-time cwd fixups (Windows)
 
-`resolveSpawnCwd()` (`src/main/pty/spawn/pty-spawn.ts`) passes the working directory to node-pty via its `cwd` option, but two Windows shells mishandle certain valid directories at startup. In those cases it returns a `cwdFixupCommand` that the spawn flow writes into the PTY (raw, before the agent command) so the session lands in the real project directory:
+`resolve_spawn_cwd()` (`crates/main/pty/lifecycle/src/spawn/pty_spawn.rs`) gives the shell its working directory, but two Windows shells mishandle certain valid directories at startup. In those cases it returns a `cwd_fixup_command` that the spawn flow writes into the PTY (raw, before the agent command) so the session lands in the real project directory:
 
-| Shell + cwd | Fixup written first | effectiveCwd |
+| Shell + cwd | Fixup written first | effective_cwd |
 |-------------|--------------------|--------------|
-| cmd.exe + UNC path (`\\server\share\...`) | `pushd "<unc>"` (maps the UNC path to a temporary drive letter; cmd refuses UNC cwds), with each `%` escaped by `escapePercentForCmd` | Replaced with home |
-| PowerShell/pwsh + bracketed path (`D:\[foo]\bar`) | `Set-Location -LiteralPath '<cwd>'`, escaped by `escapeForPowerShellSingleQuoted` | Left unchanged |
+| cmd.exe + UNC path (`\\server\share\...`) | `pushd "<unc>"` (maps the UNC path to a temporary drive letter; cmd refuses UNC cwds), with each `%` escaped by `escape_percent_for_cmd` | Replaced with home |
+| PowerShell/pwsh + bracketed path (`D:\[foo]\bar`) | `Set-Location -LiteralPath '<cwd>'`, escaped by `escape_for_powershell_single_quoted` | Left unchanged |
 
-The PowerShell case fixes a Windows PowerShell 5.1 quirk: it treats `[` / `]` in its startup path as wildcard characters, fails to resolve the location, and silently falls back to `$PSHOME` (`C:\Windows\System32\WindowsPowerShell\v1.0`). node-pty's `cwd` is still a valid Win32 directory, so only PowerShell's provider location needs correcting. Applied to the whole PowerShell family (the extra `Set-Location` is harmless in pwsh 7).
+The PowerShell case fixes a Windows PowerShell 5.1 quirk: it treats `[` / `]` in its startup path as wildcard characters, fails to resolve the location, and silently falls back to `$PSHOME` (`C:\Windows\System32\WindowsPowerShell\v1.0`). The process's working directory is still a valid Win32 directory, so only PowerShell's provider location needs correcting. Applied to the whole PowerShell family (the extra `Set-Location` is harmless in pwsh 7).
 
 ## Path Handling
 
-- `toForwardSlash()` - normalizes backslashes to forward slashes for cross-platform CLI commands
-- `quoteArg(arg, shell?, { multiline? })` - shell-aware quoting: single quotes for POSIX shells (bash, zsh, sh, WSL), double quotes for PowerShell and cmd, each escaped by its own rules (see `escapeForDoubleQuotedShell` below), and a form of their own for fish and nushell (see `quoteForFish` and `quoteForNushell` below). The shell parameter is explicitly passed in all spawn calls so quoting always matches the target shell. Falls back to platform detection when shell is omitted. `{ multiline: true }` keeps newlines in prompt-style content (literal inside `'...'` for POSIX shells and fish, `\n` escapes for nushell, backtick-n escapes for PowerShell, flattened for cmd); a bare `--` is emitted as `"--"` for PowerShell hosts. See [npm `.cmd` shims under PowerShell and Git Bash](#npm-cmd-shims-under-powershell-and-git-bash) for the one place that contract does not reach on its own.
-- `escapeForDoubleQuotedShell(text, isCmd)` (`src/shared/utils/shell-quote.ts`) - what `quoteArg` puts inside `"..."`, and the reason cmd and PowerShell are not one branch. They disagree about the backslash. cmd hands the raw command line to the target's C runtime, which reads `\` as an escape in a run immediately before a quote, so that run is doubled or a trailing backslash swallows the closing quote; backtick and `$` are literal there and must NOT be escaped, or the agent receives them doubled. PowerShell is the reverse: backtick is the escape character and `$` starts an expansion, while `\` is not special and escaping it would deliver a doubled path separator. PowerShell also ends a double-quoted string at the curly double quotes (U+201C, U+201D, U+201E), so each is doubled. Left bare at a pwsh 7.6 prompt, a task description holding one reached the agent split in two, and a `;` after it ran as a second PowerShell command. A backtick escape was rejected: Windows PowerShell 5.1 at a ConPTY prompt drops these characters from typed input, which left the backtick to turn the next `t` or `n` into a tab or newline. Both branches write an ASCII `"` in the content as `'`, because no escaped quote is safe on all three shells. A model or effort override is free text that a committed `kangentic.json`, a board profile or an MCP call can set, and a `\"` in one lets a `;` or `&` run a second command. So a literal `"` never reaches an agent through a Windows double-quoted argument, the same trade the prompt builders make. The doc comment carries the measured round-trip tables (pwsh 7.6.6, Windows PowerShell 5.1.26100, cmd.exe), including each rejected quote escape and the trailing-backslash case with no answer that is right on both PowerShell hosts.
-- `quoteForNushell(text)` and `quoteForFish(text)` (`src/shared/utils/shell-quote.ts`) - the two unix-like shells that do not quote like POSIX sh, picked by `isNushellShell` and `isFishShell`, which match the program's basename (a substring match on `nu` also caught a bash under `/opt/menu/`, which then lost `--login`). nushell's single-quoted strings have no escapes, so the POSIX `'\''` for an apostrophe was a parse error ("Unclosed delimiter", measured on nushell 0.116.0) and every prompt holding one failed to start. `quoteForNushell` writes a double-quoted string instead, escaping only `\` and `"` (a plain `"..."` does not interpolate, and nushell rejects an unknown escape), with newlines and tabs as `\n` and `\t`. nushell also runs a quoted command head only behind `^`, so `adaptCommandForShell` adds one there. fish reads `\\` and `\'` inside single quotes, so the POSIX form lost one of two backslashes and left the quote open after a trailing one; `quoteForFish` backslash-escapes every `\` and `'`. The renderer's `quoteForShell` uses both for a dropped path.
-- `escapeForPowerShellSingleQuoted(text)` (`src/shared/utils/shell-quote.ts`) - doubles `'` and the four curly single quotes (U+2018 to U+201B, which PowerShell also ends a single-quoted string at). The `Set-Location` cwd fixup uses it. Doubling only `'` left a path holding a curly apostrophe as a parse error on both hosts.
-- `escapePercentForCmd(text)` (`src/shared/utils/shell-quote.ts`) - the cmd-only step `quoteArg` runs after `escapeForDoubleQuotedShell`, and that `quoteForCmdShell` (`src/main/agent/shared/cli-print.ts`) runs for a headless `.cmd` shim launched through `shell: true`. cmd expands `%NAME%` even inside double quotes. Doubling to `%%` does not help, because that escape belongs to batch files, and both routes type a command line instead (the interactive prompt, and `cmd /d /s /c`). There `%%PATH%%` arrives as `%<value>%`. Each `%` is written as `"^%"` instead, and the backslash run before it is doubled so the inserted quote is not read as an escaped one. Any `%name%` pair cmd then forms names a variable that starts with a quote, which none does, and cmd strips the caret because it sits outside the quotes. The renderer's `quoteForShell` does not use it, because a dropped or pasted path usually lands in an agent's input box, where `"^%"` would be literal text. The doc comment carries the measured table (piped stdin, a ConPTY prompt, `shell: true`, and an npm-style `.cmd` shim, which parses the arguments a second time).
-- `quoteCmdExecutable(path)` (`src/shared/utils/shell-quote.ts`) - quotes an executable as the head of a command line cmd.exe parses, with the `%` escape. `spawnCli` and every Windows `exec` of a detected agent CLI (`execVersion`'s shell path and the adapters' capability probes) use it, because cmd expands a `%NAME%` in the head too and then cannot find the path. The one exception is a detector's `versionLaunch` program, which `execVersion` starts directly with `execFile` and no shell, so cmd never parses that path. `tests/unit/shell-quote.test.ts` scans `src/main` and fails on an `execAsync` command head that is quoted by hand instead.
-- `isBareShellToken(text)` (`src/shared/utils/shell-quote.ts`) - true when every supported shell reads the text as one literal word without quotes (letters, digits and `._/:-`). `quoteArg` and the renderer's `quoteForShell` leave such text unquoted. The Aider adapter uses it for the paths inside its `--notifications-command`, which Aider runs through its own shell (cmd.exe on Windows, `/bin/sh` elsewhere). A bare path needs no inner quote. Any other path gets `"` under a unix-like shell and `'` under pwsh off Windows. On Windows, under PowerShell or cmd, a path that is not bare drops the `--notifications` and `--notifications-command` pair, since the `"` cmd needs cannot cross a Windows double-quoted argument. So does a path holding `"`, `$` or a backtick under a unix-like shell. Aider still starts, and its prompt regex stays the idle signal.
-- The live round trips behind these escapes run in `tests/unit/command-builder.test.ts` (`quoteArg` typed at a cmd prompt and at each PowerShell host), `tests/unit/aider-adapter.test.ts` (the Aider notifications command at each host) and `tests/unit/auto-name-clean.test.ts` (`spawnCli` and `quoteForCmdShell` through a `.cmd` shim), on the rig in `tests/unit/helpers/shell-argv-probe.ts`. They need a real cmd.exe and PowerShell, so the Linux unit tier skips them and `.github/workflows/shell-quoting-windows.yml` runs them on Windows when the escapes, `cli-print.ts`, the Claude, Aider or Qwen command builder, or their tests change. The same workflow runs the hook and status-line round trips, which hand each CLI's bridge commands to the shell that CLI runs them in, whenever `hook-utils.ts`, `workspace-bridge-copy.ts`, a bridge, a hook manager or their tests change (see [Paths in hook commands](../integrations/agents/claude-code.md#paths-in-hook-commands)). The nushell and fish round trip in `tests/unit/command-builder.test.ts` types the Claude builder's output, with the agent at a quoted path, into each shell (`typeAtPosixShell`); `.github/workflows/shell-quoting-posix.yml` installs fish and a pinned nushell on Linux and requires both. nushell's parser is the same on Windows, so a Windows machine with `nu` on PATH runs the nushell half too, with node and the argv printer as the quoted head; fish has no native Windows build. The cwd fixups above have string pins only, in `tests/unit/pty-spawn.test.ts`. Their round trips were measured by hand, and `pushd` is a cmd builtin with no C runtime parse, so it lands in the folder only because Windows collapses the doubled backslash the `%` escape writes before a `%`.
-- `src/shared/utils/shell-quote.ts` also owns the shell predicates and `sanitizeForPty`, which `src/main/shared/paths.ts` re-exports. The split exists so the renderer can share the real escaping (`quoteForShell` in `src/shared/terminal/terminal-paste.ts`, used by drag-drop, image paste and main's paste of a phone's uploads): `paths.ts` imports `node:path` and cannot enter that bundle. `quoteForShell` shares the escaping but not `quoteArg` itself, since `sanitizeForPty` would collapse consecutive spaces in a real path.
-- `isPowerShellShell(shell)` - the PowerShell-family predicate (`powershell` / `pwsh` substring after nushell and fish are ruled out by program name, so a `nu` under a `pwsh-tools` directory is not PowerShell; the negation `isUnixLikeShell` applies) shared by `adaptCommandForShell`, `buildSpawnClearPrelude`, `resolveShellArgs`, `resolveSpawnCwd`, `quoteArg`, and `resolveShimLaunch`.
+- `to_forward_slash()` - normalizes backslashes to forward slashes for cross-platform CLI commands
+- `quote_arg()` - shell-aware quoting: single quotes for POSIX shells (bash, zsh, sh, WSL), double quotes for PowerShell and cmd, each escaped by its own rules (see `escape_for_double_quoted_shell` below), and a form of their own for fish and nushell (see `quote_for_fish` and `quote_for_nushell` below). The shell parameter is explicitly passed in all spawn calls so quoting always matches the target shell. Falls back to platform detection when shell is omitted. `quote_multiline_arg` keeps newlines in prompt-style content (literal inside `'...'` for POSIX shells and fish, `\n` escapes for nushell, backtick-n escapes for PowerShell, flattened for cmd); a bare `--` is emitted as `"--"` for PowerShell hosts. See [npm `.cmd` shims under PowerShell and Git Bash](#npm-cmd-shims-under-powershell-and-git-bash) for the one place that contract does not reach on its own.
+- `escape_for_double_quoted_shell()` (`crates/shared/domain/src/utils/shell_quote.rs`) - what `quote_arg` puts inside `"..."`, and the reason cmd and PowerShell are not one branch. They disagree about the backslash. cmd hands the raw command line to the target's C runtime, which reads `\` as an escape in a run immediately before a quote, so that run is doubled or a trailing backslash swallows the closing quote; backtick and `$` are literal there and must NOT be escaped, or the agent receives them doubled. PowerShell is the reverse: backtick is the escape character and `$` starts an expansion, while `\` is not special and escaping it would deliver a doubled path separator. PowerShell also ends a double-quoted string at the curly double quotes (U+201C, U+201D, U+201E), so each is doubled. Left bare at a pwsh 7.6 prompt, a task description holding one reached the agent split in two, and a `;` after it ran as a second PowerShell command. A backtick escape was rejected: Windows PowerShell 5.1 at a ConPTY prompt drops these characters from typed input, which left the backtick to turn the next `t` or `n` into a tab or newline. Both branches write an ASCII `"` in the content as `'`, because no escaped quote is safe on all three shells. A model or effort override is free text that a committed `kangentic.json`, a board profile or an MCP call can set, and a `\"` in one lets a `;` or `&` run a second command. So a literal `"` never reaches an agent through a Windows double-quoted argument, the same trade the prompt builders make. The doc comment carries the measured round-trip tables (pwsh 7.6.6, Windows PowerShell 5.1.26100, cmd.exe), including each rejected quote escape and the trailing-backslash case with no answer that is right on both PowerShell hosts.
+- `quote_for_nushell()` and `quote_for_fish()` (`crates/shared/domain/src/utils/shell_quote.rs`) - the two unix-like shells that do not quote like POSIX sh, picked by `is_nushell_shell` and `is_fish_shell`, which match the program's basename (a substring match on `nu` also caught a bash under `/opt/menu/`, which then lost `--login`). nushell's single-quoted strings have no escapes, so the POSIX `'\''` for an apostrophe was a parse error ("Unclosed delimiter", measured on nushell 0.116.0) and every prompt holding one failed to start. `quote_for_nushell` writes a double-quoted string instead, escaping only `\` and `"` (a plain `"..."` does not interpolate, and nushell rejects an unknown escape), with newlines and tabs as `\n` and `\t`. nushell also runs a quoted command head only behind `^`, so `adapt_command_for_shell` adds one there. fish reads `\\` and `\'` inside single quotes, so the POSIX form lost one of two backslashes and left the quote open after a trailing one; `quote_for_fish` backslash-escapes every `\` and `'`. `quote_for_shell` (below) uses both for a dropped path.
+- `escape_for_powershell_single_quoted(text)` (`crates/shared/domain/src/utils/shell_quote.rs`) - doubles `'` and the four curly single quotes (U+2018 to U+201B, which PowerShell also ends a single-quoted string at). The `Set-Location` cwd fixup uses it. Doubling only `'` left a path holding a curly apostrophe as a parse error on both hosts.
+- `escape_percent_for_cmd()` (`crates/shared/domain/src/utils/shell_quote.rs`) - the cmd-only step `quote_arg` runs after `escape_for_double_quoted_shell`, and that `quote_for_cmd_shell` (`crates/main/agent/common/src/agent/cli_print.rs`) runs for a headless `.cmd` shim launched through a shell. cmd expands `%NAME%` even inside double quotes. Doubling to `%%` does not help, because that escape belongs to batch files, and both routes type a command line instead (the interactive prompt, and `cmd /d /s /c`). There `%%PATH%%` arrives as `%<value>%`. Each `%` is written as `"^%"` instead, and the backslash run before it is doubled so the inserted quote is not read as an escaped one. Any `%name%` pair cmd then forms names a variable that starts with a quote, which none does, and cmd strips the caret because it sits outside the quotes. `quote_for_shell` does not use it, because a dropped or pasted path usually lands in an agent's input box, where `"^%"` would be literal text. The doc comment carries the measured table (piped stdin, a ConPTY prompt, `shell: true`, and an npm-style `.cmd` shim, which parses the arguments a second time).
+- `quote_cmd_executable()` (`crates/shared/domain/src/utils/shell_quote.rs`) - quotes an executable as the head of a command line cmd.exe parses, with the `%` escape. `spawn_cli` and every Windows exec of a detected agent CLI (`exec_version`'s shell path and the adapters' capability probes) use it, because cmd expands a `%NAME%` in the head too and then cannot find the path. The one exception is a detector's `versionLaunch` program, which `exec_version` starts directly with no shell, so cmd never parses that path.
+- `is_bare_shell_token()` (`crates/shared/domain/src/utils/shell_quote.rs`) - true when every supported shell reads the text as one literal word without quotes (letters, digits and `._/:-`). `quote_arg` and `quote_for_shell` leave such text unquoted. The Aider adapter uses it for the paths inside its `--notifications-command`, which Aider runs through its own shell (cmd.exe on Windows, `/bin/sh` elsewhere). A bare path needs no inner quote. Any other path gets `"` under a unix-like shell and `'` under pwsh off Windows. On Windows, under PowerShell or cmd, a path that is not bare drops the `--notifications` and `--notifications-command` pair, since the `"` cmd needs cannot cross a Windows double-quoted argument. So does a path holding `"`, `$` or a backtick under a unix-like shell. Aider still starts, and its prompt regex stays the idle signal.
+- 0.74.0's tests typed these escapes into real cmd.exe and PowerShell, and the Claude builder's output into real nushell and fish. The app has no such round trips. It holds the quoting against recordings of 0.74.0 and types one long command into a real bash (above). The cwd fixups above have string tests only. Their round trips were measured by hand, and `pushd` is a cmd builtin with no C runtime parse, so it lands in the folder only because Windows collapses the doubled backslash the `%` escape writes before a `%`.
+- `crates/shared/domain/src/utils/shell_quote.rs` also owns the shell predicates and `sanitize_for_pty`, which `crates/main/agent/common/src/shared/paths.rs` re-exports. `quote_for_shell` (`crates/shared/domain/src/terminal/paste.rs`), used by drag and drop, image paste and the paste of a phone's uploads, shares the escaping but not `quote_arg` itself, since `sanitize_for_pty` would collapse consecutive spaces in a real path.
+- `is_powershell_shell(shell)` - the PowerShell-family predicate (`powershell` / `pwsh` substring after nushell and fish are ruled out by program name, so a `nu` under a `pwsh-tools` directory is not PowerShell; the negation `is_unix_like_shell` applies) shared by `adapt_command_for_shell`, `build_spawn_clear_prelude`, `resolve_shell_args`, `resolve_spawn_cwd`, `quote_arg`, and `ShimLauncher::resolve`.
 - Git Bash: paths like `C:\Users\...` become `/c/Users/...`
 - WSL: paths like `C:\Users\...` become `/mnt/c/Users/...`
-- `adaptCommandForShell()` - adds the `& ` prefix for PowerShell commands on every platform (without it pwsh reads a quoted head followed by flags as a parse error), the `^` prefix for a quoted head under nushell, and on Windows for unix-like shells (Git Bash, WSL) converts the leading Windows exe path to POSIX form via `convertWindowsExePath()`, which handles bare, double-quoted, and single-quoted leading tokens (a quoted token stays quoted with the same quote character even without spaces, so shell-active path characters like `&` remain inert in the target shell)
+- `adapt_command_for_shell()` - adds the `& ` prefix for PowerShell commands on every platform (without it pwsh reads a quoted head followed by flags as a parse error), the `^` prefix for a quoted head under nushell, and on Windows for unix-like shells (Git Bash, WSL) converts the leading Windows exe path to POSIX form via `convert_windows_exe_path()`, which handles bare, double-quoted, and single-quoted leading tokens (a quoted token stays quoted with the same quote character even without spaces, so shell-active path characters like `&` remain inert in the target shell)
 
 ## Config Directory Locations
 
@@ -624,13 +628,16 @@ The PowerShell case fixes a Windows PowerShell 5.1 quirk: it treats `[` / `]` in
 | macOS | `~/Library/Application Support/kangentic/` |
 | Linux | `$XDG_CONFIG_HOME/kangentic/` (defaults to `~/.config/kangentic/`) |
 
+That is 0.74.0's folder. Until this app replaces 0.74.0 it uses one of its own
+([Data, and what the app refuses](../contributing/rust-app.md#data-and-what-the-app-refuses)).
+
 Overridable via `KANGENTIC_DATA_DIR` environment variable.
 
 ## WSL Support
 
 - Detection: `wsl --list --quiet` with 5s timeout
 - Docker filtering: distros starting with `docker-` are excluded
-- Shell spec: stored as `wsl -d Ubuntu` etc., split into exe (`wsl.exe`) + args (`-d Ubuntu`) at spawn time. The `.exe` extension is appended deliberately: node-pty's ConPTY executable search cannot resolve the extension-less bare name (the session exits -1 with no output)
+- Shell spec: stored as `wsl -d Ubuntu` etc., split into exe (`wsl.exe`) + args (`-d Ubuntu`) at spawn time, with `.exe` appended to the name.
 - Path conversion: the leading exe path of the agent command is converted to `/mnt/c/...`; the agent command itself is written into the PTY after the shell starts, never passed in argv
 
 A WSL shell can run an agent two ways. With a Windows CLI path, the shell runs the Windows binary through interop (next subsection). With a CLI path into the distro itself, the CLI runs there as a Linux process (the subsection after it).
@@ -648,16 +655,16 @@ a CLI installed inside the distro is used only when its CLI path names it.
 
 A CLI path of the form `\\wsl$\<distro>\...` or `\\wsl.localhost\<distro>\...` in the agent's CLI Path row
 (per project, see [Settings panel](../settings/settings-panel.md)) names a CLI installed inside that
-distro, and the CLI runs there (#286). Only on Windows (`parseWslCliPath`), and only for an
-adapter that declares `supportsWslCli`; for any other the row shows "No WSL support"
-(`unsupportedTarget`). Which agents declare it is in the table below.
+distro, and the CLI runs there (#286). Only on Windows (`parse_wsl_cli_path`), and only for an
+adapter that declares `supports_wsl_cli`; for any other the row shows "No WSL support"
+(`unsupportedTarget` in the agent list). Which agents declare it is in the table below.
 
-- **Detection** never stats the share. The version probe runs `wsl.exe -d <distro> -e env PATH=<interactive PATH> <linux path> --version`, and a failure shows its own error under the row (`detectionError`).
-- **Distro facts** (`wsl-distro.ts`) are read once per distro and kept until Re-detect. The user's own shell runs interactively and prints its environment between two markers, so rc output around it is ignored and a version-managed node is on its PATH (Ubuntu's `.bashrc` returns early for a non-interactive shell, and nvm appends below that guard). Only PATH, HOME and `WSL_ENV_KEYS` (agent home overrides such as `CODEX_HOME`, and the XDG base directories) are parsed, and the rest of the capture is never logged or stored: a distro's environment can carry the user's forwarded secrets. A second call prints the home and the root as Windows paths and the networking mode (`wslinfo`). A failed read is not kept, so a distro still booting answers next time.
-- **The target** is resolved once per spawn at each build site (`resolveCliTarget`) and carried on `CommandOptions.cliTarget`. The session's shell is `wsl -d <distro>` whatever shell is configured (`shellForTarget`). The session row keeps it as `cli_target`: the distro's homes, its agent home overrides and the CLI's own path, so a reader after the session finds the CLI's files with no call into the distro (`placeOfRecord`, see the [`sessions` table](../database/session-tables.md#sessions-table)). A null target is this machine, and every helper then returns what the code did before targets existed.
-- **Paths:** every path handed to the CLI goes through `cliPathForTarget` (`/mnt/c/...`), and every file Kangentic reads or writes in the distro through the home's share path or `hostPathForTarget`. Reading a stopped distro's share starts it, so a reader nobody asked for skips a stopped distro (`mayReadPlaceUnattended`) and reads it on a later pass.
-- **Environment:** a distro sees a Windows variable only when `WSLENV` names it. `performSpawn` lists every variable the adapter's `buildEnv` set (`/u`), and `KANGENTIC_EVENTS_PATH` and `KANGENTIC_WSL_HOOK_DIR` with `/up`, so those two arrive as distro paths. A run outside a terminal (`--help`, a model list, a title summary, a Knowledge Graph answer) starts `wsl.exe -d <distro> -e env PATH=<interactive PATH> <linux cli> <args>` (`cliInvocationForTarget`, `execCliForTarget`), with its variables in `WSLENV` and never in argv, so a token never shows in the distro's process list. A variable the run unsets is passed as `env -u <name>` instead, because `WSLENV` cannot carry an absence and a `WSLENV` the user already exports still forwards the Windows value (a Claude run on the stored login unsets `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN`, see [Claude Code](../integrations/agents/claude-code.md#headless-runs-on-the-stored-login)).
-- **Hooks:** a distro may have no node, and Kangentic's bridges are node scripts, so a distro CLI's hooks run one POSIX `sh` script that only publishes files (the WSL hook transport, `wsl-hook-transport.ts`), written into the session's `wsl-hooks/` folder at spawn. Its `event` mode writes one file per call into `inbox/` under a temporary name and renames it; `reply` publishes a request and prints the answer (plan approval, the background shell hint, the browser policy, a Design agent's file edits, and `session-start-context`, the fixed reply that tells a moved Claude its account), or nothing when none comes in time, so the CLI asks the user (a Design agent's file edit is refused instead, with exit 2), and then removes its request so Kangentic never answers it late; `status` renames the status line's JSON over `status.json`; `mcp` is the stdio bridge to the MCP server, whose URL is its argument or `KANGENTIC_MCP_URL` (with neither, it lists no tools). Kangentic ingests the files with the bridges' own logic (`WslHookInbox`) and is the only writer of `events.jsonl` for a CLI whose hooks go through the transport (OpenCode's plugin appends its own). Measured over the Windows drive from Ubuntu: sixteen parallel hooks appending to one shared file kept 158 of 640 records whole, where a file per call kept 640 of 640 at about 13 ms a hook. The script is a constant, not a shipped file: a CRLF checkout would break `sh`, and the distro cannot read into the asar. A CLI whose hook command every session in a folder shares names a per-folder copy (`copyWslHookScriptInto`), which finds its session through `KANGENTIC_WSL_HOOK_DIR`.
+- **Detection** never stats the share. The version probe runs `wsl.exe -d <distro> -e env PATH=<interactive PATH> <linux path> --version`, and a failure shows its own error under the row (`detectionError` in the agent list).
+- **Distro facts** (`wsl_distro.rs`) are read once per distro and kept until Re-detect. The user's own shell runs interactively and prints its environment between two markers, so rc output around it is ignored and a version-managed node is on its PATH (Ubuntu's `.bashrc` returns early for a non-interactive shell, and nvm appends below that guard). Only PATH, HOME and `WSL_ENV_KEYS` (agent home overrides such as `CODEX_HOME`, and the XDG base directories) are parsed, and the rest of the capture is never logged or stored: a distro's environment can carry the user's forwarded secrets. A second call prints the home and the root as Windows paths and the networking mode (`wslinfo`). A failed read is not kept, so a distro still booting answers next time.
+- **The target** is resolved once per spawn at each build site (`resolve_cli_target`) and carried with the command's options. The session's shell is `wsl -d <distro>` whatever shell is configured (`shell_for_target`). The session row keeps it as `cli_target`: the distro's homes, its agent home overrides and the CLI's own path, so a reader after the session finds the CLI's files with no call into the distro (`place_of_record`, see the [`sessions` table](../database/session-tables.md#sessions-table)). A null target is this machine, and every helper then returns what the code did before targets existed.
+- **Paths:** every path handed to the CLI goes through `cli_path_for_target` (`/mnt/c/...`), and every file Kangentic reads or writes in the distro through the home's share path or `host_path_for_target`. Reading a stopped distro's share starts it, so a reader nobody asked for skips a stopped distro (`may_read_place_unattended`) and reads it on a later pass.
+- **Environment:** a distro sees a Windows variable only when `WSLENV` names it. `perform_spawn` lists every variable the adapter's environment set (`/u`), and `KANGENTIC_EVENTS_PATH` and `KANGENTIC_WSL_HOOK_DIR` with `/up`, so those two arrive as distro paths. A run outside a terminal (`--help`, a model list, a title summary, a Knowledge Graph answer) starts `wsl.exe -d <distro> -e env PATH=<interactive PATH> <linux cli> <args>` (`cli_invocation_for_target`, `exec_cli_for_target`), with its variables in `WSLENV` and never in argv, so a token never shows in the distro's process list. A variable the run unsets is passed as `env -u <name>` instead, because `WSLENV` cannot carry an absence and a `WSLENV` the user already exports still forwards the Windows value (a Claude run on the stored login unsets `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN`, see [Claude Code](../integrations/agents/claude-code.md#headless-runs-on-the-stored-login)).
+- **Hooks:** the app's `agent-hook` is a program of this computer and does not run in a distro, so a distro CLI's hooks run one POSIX `sh` script that only publishes files (the WSL hook transport, `wsl_hook_transport.rs`), written into the session's `wsl-hooks/` folder at spawn. Its `event` mode writes one file per call into `inbox/` under a temporary name and renames it; `reply` publishes a request and prints the answer (plan approval, the background shell hint, the browser policy, a Design agent's file edits, and `session-start-context`, the fixed reply that tells a moved Claude its account), or nothing when none comes in time, so the CLI asks the user (a Design agent's file edit is refused instead, with exit 2), and then removes its request so Kangentic never answers it late; `status` renames the status line's JSON over `status.json`; `mcp` is the stdio bridge to the MCP server, whose URL is its argument or `KANGENTIC_MCP_URL` (with neither, it lists no tools). The app reads the files with the bridges' own logic (`WslHookInbox`) and is the only writer of `events.jsonl` for a CLI whose hooks go through the transport (OpenCode's plugin appends its own). Measured over the Windows drive from Ubuntu: sixteen parallel hooks appending to one shared file kept 158 of 640 records whole, where a file per call kept 640 of 640 at about 13 ms a hook. The script is a constant in the code, not a shipped file: a CRLF checkout would break `sh`. A CLI whose hook command every session in a folder shares names a per-folder copy (`copy_wsl_hook_script_into`), which finds its session through `KANGENTIC_WSL_HOOK_DIR`.
 - **MCP:** on mirrored networking a distro reaches the server's loopback URL. On WSL's default NAT network it cannot, so the session gets the script's `mcp` bridge, which Kangentic relays to the loopback server. See [How the MCP server works](../integrations/mcp-server/how-it-works.md).
 - **Leftover processes:** the in-distro reap runs in each distro a task's CLI ran in, read from `cli_target` (see [Process reaping](../architecture/worktrees/process-reaping.md)).
 - **Not covered:** a project stored inside the distro. Kangentic's git, worktrees and session files run on Windows against the project path, and Windows change notifications over the share are unreliable, so projects stay on a Windows drive. Where the share cannot be watched at all, the Changes panel re-reads every 10 s instead. Git for Windows refuses such a folder as another user's until it is listed in `safe.directory`, and the base branch picker shows git's refusal with the command to run. Kangentic never adds it.
@@ -681,11 +688,11 @@ adapter that declares `supportsWslCli`; for any other the row shows "No WSL supp
 | [Kimi Code](../integrations/agents/kimi-code.md) | Yes | No |
 | [Kilo CLI](../integrations/agents/kilo-cli.md) | No (not supported) | n/a |
 
-Each "No" in the last column is an adapter built from its CLI's own docs and pinned by unit tests: `tests/unit/wsl-adapter-parity.test.ts` builds every distro-capable adapter's command for a NAT distro and fails on a drive or share path, the token in argv, or a missing transport folder, and `tests/unit/wsl-adapter-headless-runs.test.ts` fails a headless run that starts anything but `wsl.exe` for a distro path. Each agent's doc has a WSL section with what was taken from docs.
+Each "No" in the last column is an adapter built from its CLI's own docs and not yet run against a real install in a distro. Each agent's doc has a WSL section with what was taken from docs.
 
 ## Environment Stripping and Defaults
 
-When spawning PTY sessions, `buildSpawnEnv` (`src/main/pty/spawn/pty-spawn.ts`) strips `CLAUDECODE`
+When spawning PTY sessions, `build_spawn_env` (`crates/main/pty/lifecycle/src/spawn/pty_spawn.rs`) strips `CLAUDECODE`
 and every `CLAUDE_CODE_*` identity marker from the merged environment. Kangentic is often launched
 from inside a Claude Code session, and those markers would otherwise re-parent the spawned agent to
 the launching session, so a later `--resume` finds nothing. A Kangentic-spawned agent must always be
@@ -694,18 +701,18 @@ a clean top-level session. `ANTHROPIC_*` keys (BYOK / API auth) are deliberately
 One exception covers both strips. A `CLAUDE_CODE_*` variable or a `NO_COLOR` that a `.cmd` shim sets
 for what it starts is kept when the launch starts that target directly (`shimSetKeys`, see
 [A command too long to type](#a-command-too-long-to-type)). The shim's `SET` is the user's setting,
-not a leak from main's environment.
+not a leak from the app's environment.
 
 Five keys are keeplisted, none an identity marker, so none can re-parent a session.
 `CLAUDE_CODE_ALT_SCREEN_FULL_REPAINT` and `CLAUDE_CODE_SCROLL_SPEED` are always kept. Three are kept
 only for a spawn that passes one, and a WSL shell lists them in `WSLENV`: `CLAUDE_CODE_NO_FLICKER` and
-`CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN` (the renderer variables from `rendererEnvironment`, a user's
-own opt-out included), and `CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG` (`accountDialogEnvironment`, see
+`CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN` (the renderer variables from `renderer_environment`, a user's
+own opt-out included), and `CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG` (`account_dialog_environment`, see
 [Claude's account prompt](../integrations/accounts.md#claudes-account-prompt)). An explicit value
 already present in the environment always wins for each, and non-Claude agents ignore them.
 
 `FORCE_HYPERLINK=1` is not a `CLAUDE_CODE_*` key, so nothing strips it. The Claude adapter sets it
-(`hyperlinkEnvironment`), and a WSL shell lists it in `WSLENV` too. A user's own value wins, `0`
+(`hyperlink_environment`), and a WSL shell lists it in `WSLENV` too. A user's own value wins, `0`
 included. A Claude installed in a WSL distro takes no value from this machine, so a value for it goes
 in the distro's shell profile, which runs after `WSLENV` sets it. Claude's tool shells inherit it. `supports-hyperlinks` reads it ahead of its TTY check, so a
 tool built on that package prints OSC 8 into a pipe or a redirected file there, and Claude hands
@@ -727,37 +734,34 @@ launched from inside a Claude Code session would otherwise force-dim every color
 every agent PTY. A `NO_COLOR` present without `CLAUDECODE` is a deliberate user preference and
 passes through untouched, as does an explicit per-spawn `NO_COLOR` supplied by a caller.
 
-`KANGENTIC_MCP_URL` and `KANGENTIC_MCP_TOKEN` are stripped when they come from main's own environment
+`KANGENTIC_MCP_URL` and `KANGENTIC_MCP_TOKEN` are stripped when they come from the app's own environment
 and the spawn does not set them. A Kangentic started from an agent's terminal inherits that
 session's server, and passed on it would give every session and shell here that connection, one with
 the MCP server turned off included. An adapter that wires the relay sets both in the spawn's own
-environment (`MCP_RELAY_KEYS`), and those pass.
+environment (`KANGENTIC_MCP_URL_ENV`, `KANGENTIC_MCP_TOKEN_ENV`), and those pass.
 
-`buildSpawnEnv` also defaults `TERM=xterm-256color` when the merged environment has no TERM (an
-empty TERM counts as absent). node-pty turns the `name` spawn option into the child's TERM only on
-POSIX; its Windows path never writes TERM, so a child of a PowerShell-launched Kangentic would see
-no TERM at all and capability-detecting TUIs (Antigravity's agy) render monochrome. The default
-gives Windows children the same environment POSIX children already get; an explicit TERM in the
-environment always wins.
+`build_spawn_env` also defaults `TERM=xterm-256color` when the merged environment has no TERM (an
+empty TERM counts as absent). Nothing on Windows writes a TERM of its own, so a child of an app started from
+PowerShell would see none at all, and capability-detecting TUIs (Antigravity's agy) would render
+monochrome. An explicit TERM in the environment always wins.
 
-The Claude `/model` picker fallback (`model-picker-probe.ts`) does not use `buildSpawnEnv` and sets
-`TERM=xterm-256color` unconditionally instead of defaulting it. Its PTY's terminal is Kangentic's
+The Claude `/model` picker fallback (`model_picker_probe.rs`) does not use `build_spawn_env` and sets
+`TERM=xterm-256color` unconditionally instead of defaulting it. Its PTY's terminal is the app's
 own `VirtualScreen` grid, so a user's TERM describes a terminal it is not. TERM matters to it for
 the glyph, not for color: Claude Code draws its prompt and select-row markers with the `figures`
 pointer, `❯` only when its Unicode check passes, and on Windows that check reads only the
-environment (`WT_SESSION`, `TERM_PROGRAM=vscode`, `TERM=xterm-256color`, and a few others). A
-packaged app started from the Start menu has none of them, so the CLI drew `>`, the probe's wait
-for `❯` timed out, and the pickers lost their Latest group. `npm start` from Windows Terminal
-inherited `WT_SESSION`, which is why the dev build never showed it.
+environment (`WT_SESSION`, `TERM_PROGRAM=vscode`, `TERM=xterm-256color`, and a few others). An
+installed app started from the Start menu has none of them, so in 0.74.0's history the CLI drew `>`,
+the probe's wait for `❯` timed out, and the pickers lost their Latest group.
 
 `COLORTERM` and `TERM_PROGRAM` are deliberately not defaulted, even though VS Code's integrated
 terminal exports both unconditionally. Claude Code already selects truecolor from
 `TERM=xterm-256color` alone (measured 2026-08-28 at claude 2.1.250: 222 truecolor SGR sequences,
 zero indexed, with COLORTERM absent), so a `COLORTERM` default would change nothing. `TERM_PROGRAM`
 is host identity that the CLI's DECSTBM capability gate enumerates among its inputs, so a fake
-host name could reopen the gate that `scrollRegionSuffix()` in `headless-frame.ts` guards against.
+host name could reopen the gate that `push_scroll_region` in `headless_frame.rs` guards against.
 
 ## See Also
 
-- [Shell Resolution](../architecture/system-overview.md#shell-resolution) -- overview in architecture doc
-- [Developer Guide](../contributing/developer-guide.md#packaging) -- build and package commands
+- [Shell Resolution](../architecture/system-overview.md#shell-resolution), the overview in the architecture doc
+- [Developer Guide](../contributing/developer-guide.md#packaging), build and package commands

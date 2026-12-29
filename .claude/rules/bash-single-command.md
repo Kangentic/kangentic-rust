@@ -23,6 +23,10 @@ Every Bash tool call MUST contain exactly ONE command.
   - Run commands in separate Bash calls instead of joining them with `&&`, `;`, or `||`.
   - A saved tool result (a path under `tool-results/`) is always read with `Read` or `Grep`. `sed` on
     one asks the user for permission every time, and no settings rule stops it.
+- **Ask for one variable by its name:** `printenv NAME`. A bare `env`, `printenv`, `set` or `export` prints the
+  user's keys and tokens into the transcript. In PowerShell the same holds for `Get-ChildItem env:`, which no hook reads.
+- **`Monitor` takes one command too.** The hook reads it like Bash. To wait for a line in a log, start
+  `node scripts/port-wait.mjs <log> <pattern>` in the background. It ends when the line is there.
 - **Git in another directory:** always use `git -C <path> ...`. Never `cd <path> && git ...`.
 
 This applies everywhere with no exceptions: main sessions, subagents, worktree agents,
@@ -33,7 +37,8 @@ commands, and skills.
 - **Hook (blocking):** `scripts/bash-guard.js` runs as a `PreToolUse` hook (registered in
   `.claude/settings.json`) and denies any Bash command that contains a forbidden operator
   outside quotes, command substitution anywhere but inside single quotes, or a text reader
-  (`sed`, `cat`, `grep` and the like) aimed at a saved tool result.
+  (`sed`, `cat`, `grep` and the like) aimed at a saved tool result, a `sed` on `node_modules` with a `$` and a
+  space in double quotes, or a command that prints every variable.
 - **Test:** `tests/unit/bash-guard.test.ts` locks the guard's allow/deny behavior and its
   response shape. Runs in CI via `npm run test:unit`.
 

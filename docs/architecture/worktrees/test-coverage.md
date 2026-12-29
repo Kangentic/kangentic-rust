@@ -1,319 +1,181 @@
 ---
 type: Reference
 title: Worktree test coverage
-description: Which unit tests cover worktree creation, sparse-checkout, the priority git queue and fail-fast removal, the Done move's move aside and deferred delete, base branch resolution, the fetch scheduler, the hook and trust managers, and the real-process reap tests that run on Linux, macOS and Windows runners.
+description: Which Rust tests cover worktree creation, setup, spare worktrees, removal and the deferred delete, the git queue, base branch resolution, the fetch scheduler, folder trust, hooks, the session queue and process reaping.
 tags: [worktrees, tests, unit]
 sources:
-  - resource: tests/unit/worktree-manager.test.ts
-  - resource: tests/unit/worktree-base-branch.test.ts
-  - resource: tests/unit/worktree-setup-outside-queue.test.ts
-  - resource: tests/unit/done-worktree-move-aside.test.ts
-  - resource: tests/unit/removed-worktree-restart.test.ts
-  - resource: tests/unit/wait-for-churn-read.test.ts
-  - resource: tests/unit/removed-worktrees-transient.test.ts
-  - resource: tests/unit/removed-worktrees-drain.test.ts
-  - resource: tests/unit/move-worktree-aside.test.ts
-  - resource: tests/unit/project-delete-removed-worktrees.test.ts
-  - resource: tests/unit/run-init-script.test.ts
-  - resource: tests/unit/trust-manager.test.ts
-  - resource: tests/unit/claude-repository-root.test.ts
-  - resource: tests/unit/claude-remote-trust.test.ts
-  - resource: tests/unit/hook-manager.test.ts
-  - resource: tests/unit/session-queue.test.ts
-  - resource: tests/unit/git-fetch-scheduler.test.ts
-  - resource: tests/unit/fetch-throttle.test.ts
-  - resource: tests/unit/zombie-reaper.test.ts
-  - resource: tests/unit/session-reap-real-processes.test.ts
-  - resource: tests/unit/task-reap-plan.test.ts
-  - resource: tests/unit/task-tagged-reap.test.ts
-  - resource: tests/unit/task-process-readers.test.ts
-  - resource: tests/unit/local-connections.test.ts
-  - resource: tests/unit/task-directories.test.ts
-  - resource: tests/unit/taskkill-stale-parent.test.ts
+  - resource: crates/main/git/worktrees/src/worktree_manager_tests.rs
+  - resource: crates/main/git/worktrees/src/spare_worktree_tests.rs
+  - resource: crates/main/git/worktrees/src/worktree_removal_tests.rs
+  - resource: crates/main/git/worktrees/src/removed_worktrees.rs
+  - resource: crates/main/git/worktrees/src/git_queue.rs
+  - resource: crates/main/git/worktrees/src/git_fetch_scheduler.rs
+  - resource: crates/main/git/core/src/base_branch.rs
+  - resource: crates/main/git/core/src/fetch_throttle.rs
+  - resource: crates/main/git/core/src/spawn_with_abort.rs
+  - resource: crates/main/git/core/src/zombie_reaper_tests.rs
+  - resource: crates/main/agent/adapters/claude/sessions/tests/recordings/claude_files.rs
+  - resource: crates/main/agent/adapters/claude/adapter/tests/recordings/hooks.rs
+  - resource: crates/main/pty/sessions/src/recordings/rows.rs
+  - resource: crates/main/pty/output/tests/reaper_queue.rs
+  - resource: crates/main/pty/output/tests/recordings/process_tag.rs
+  - resource: crates/main/pty/host/src/core/tests/reaps.rs
+  - resource: crates/main/pty/host/src/core/tests/roots.rs
 ---
 # Worktree test coverage
 
-Unit tests (`tests/unit/`, run with `npm run test:unit`) cover the worktree strategy areas below.
+The Rust tests below cover the areas of the worktree strategy. Each name is a test function in the
+file the section names. Many files under a `recordings` folder play what 0.74.0 did and compare the
+answers. A test marked `#[ignore = "needs the VM"]` runs in the test container only.
 
-## Trust Manager (`trust-manager.test.ts`)
+## Folder trust (`claude_files.rs`)
 
-- Creates `~/.claude.json` with trust entry when file doesn't exist
-- Creates trust entry when file exists but has no `projects` key
-- Skips write if worktree already trusted (idempotent)
-- Copies `enabledMcpjsonServers` from parent project entry
-- Uses empty array when parent has no MCP servers
-- Preserves existing worktree entry fields while setting `hasTrustDialogAccepted`
-- Leaves malformed JSON untouched rather than replacing it
-- Files a directory reached through a symlink under its physical path on macOS and Linux (the trust dialog shows for an entry under the link), and leaves the path as given on Windows
-- Trusts the repository a spawn's folder belongs to (Claude 2.1.337 keys trust by repository): a linked worktree's main checkout, a monorepo above a subfolder project, a submodule's own folder. Never a repository at the home folder or the WSL distro's home, nor a bare repository's worktree. Keeps the user's root entry as it was, and carries the root into an account folder that keeps it after the worktree is removed
+In `crates/main/agent/adapters/claude/sessions/tests/recordings/`:
 
-Uses real temp files with mocked `os.homedir()`.
+- `trusts_a_folder`, `trusts_where_links_lead_to`, `trusts_a_folder_on_a_host`
+- `loses_no_entry_when_starts_come_together`, `writes_nothing_without_the_lock`
+- `waits_for_a_file_that_is_held`, `keeps_the_only_whole_copy`, `leaves_a_file_it_cannot_read`
+- `keeps_the_entry_of_a_worktree_that_came_back`, `takes_claudes_data_along_when_a_project_moves`
+- `a_preview_changes_its_own_folders_only`
 
-## Worktree Manager (`worktree-manager.test.ts`)
+## Worktree creation
 
-**Sparse-checkout** (`.claude/commands/` exclusion):
-- On git 2.35+, one `set --no-cone` call excludes `.claude/commands/` only, with no `init`
-- On git before 2.35, or an unknown version, keeps `init --no-cone` + `set`
-- A sparse-checkout failure is non-fatal
-- Sparse-checkout runs before `copyFiles`
-- Skips `.claude/` entries in `copyFiles`
-- No `skip-worktree` or `update-index` calls
-- Does not call `rmSync` for `.claude` directories
+In `crates/main/git/worktrees/src/worktree_manager_tests.rs`.
 
-**Copy files and linked folders** (`worktree-copy-entries.test.ts`, `worktree-copy-client.test.ts`, `worktree-links.test.ts`):
-- A folder copies whole and a glob copies its matches, at their relative paths, on real files
-- Refused entries, every prune, the `.claude` skip per copied path, and no read of a linked folder
-- No write through a link in the worktree, and no walk through one in the project
-- Over a limit, the entry is named and nothing is copied; a second run skips what matches
-- The worker: one per copy, an abort settles only after its exit, the fallback to main, the quit
-- A link never replaces what the worktree has, and its record comes before it
-- On real git, a sentinel behind a link survives each removal path, read from the record and not the setting. On Windows it reads red with `clearWorktreeLinks` stubbed. Linux has no junctions, so CI alone cannot show this.
+**Base and fetch:**
 
-**Parallel checkout workers:**
-- `worktree add` carries `-c checkout.workers=N`, N being the core count capped at 8
-- No `checkout.workers` on a single core
-- A `checkout.workers` the user configured is left in charge (nothing passed)
+- `makes_a_worktree_on_a_branch_named_after_the_task`, `each_worktree_keeps_its_own_base`
+- `takes_the_base_the_repository_has`, `cuts_from_a_tag_or_a_commit_as_it_is`
+- `cuts_from_origin_unless_the_local_base_is_ahead`, `sees_what_a_fetch_brought`
+- `checks_out_while_origin_is_asked_and_moves_to_what_it_brings`,
+  `goes_to_the_branch_here_when_origin_fell_behind_it`
+- `a_fetch_that_fails_leaves_the_start_that_was_checked_before`
+- `a_checkout_that_cannot_note_its_base_goes_on`, `a_repository_without_settings_for_a_worktree_keeps_the_base_itself`
+- `a_fetch_that_brings_no_branch_of_origin_leaves_the_start_that_was_checked`
 
-**Fetch and base branch:**
-- The fetch runs as `fetch --no-auto-gc origin <baseBranch>` (`fetch-throttle.test.ts`)
-- Fetch succeeds → worktree created with `origin/<baseBranch>` as start point
-- Fetch fails (no remote) → worktree created with local `<baseBranch>` as start point
-- Stores `kangentic.baseBranch` with `--worktree`, after the sparse-checkout step
-- Falls back to the shared config when git refuses `--worktree`
-- `kangentic.baseBranch` config failure is non-fatal
-- Two worktrees on different bases each read their own (`worktree-base-branch.test.ts`, real git)
+**Sparse-checkout:** `leaves_the_commands_out_in_the_words_this_git_knows`.
 
-**Post-Worktree Script abort:**
-- An abort during the script rejects creation with an `AbortError`; a script's own failure stays a failure
-- The next creation attaches to the leftover branch and still reports its base while it sits at the start point (`worktree-base-branch.test.ts`)
-- Abort and timeout kill the script's whole process tree (`run-init-script.test.ts`; real processes in `run-init-script-tree-kill.test.ts`)
-- An abort settles on the killed shell's `close`, or at `TREE_EXIT_WAIT_MS` when it never comes (`run-init-script.test.ts`)
-- The init-script heartbeat stops the moment the setup is aborted
+**Setup, copies and links:**
 
-**Setup phase outside the git queue:**
-- `createWorktree` copies no files, links no `node_modules` and runs no script; `setUpWorktree` copies, then links, then runs the script
-- Each step logs `create step=<name> done in <n>ms`, and the `[INIT-SCRIPT]` completed, failed and stopped lines carry the elapsed time
-- `prepareStaleWorktreeForCreation` clears only a stale directory, never a live worktree or one marked for another task, and nothing with worktrees off
-- `removeWorktree` refuses a path whose creation is in flight; `createWorktree`'s own stale-directory clear still runs while its creation holds the path
-- `ensureTaskWorktree` sets up after the lock is released and records only after the setup succeeds, except in the background mode (`git.holdPromptForInitScript` off), which records once the files are set up while the script runs on under the creation's hold; a second same-task creation waits and reuses (`task-git-remote-worktree-skip.test.ts`)
-- With a real repo and a real blocking script (`worktree-setup-outside-queue.test.ts`): another task's creation, a Done-move removal and auto-fetch all finish while the script runs; an in-queue removal refuses and an outside-queue one waits; an abort kills the script before the creation settles
-- The move-failure stale cleanup skips whole while a newer creation holds a candidate path (`task-move-stale-branch-cleanup.test.ts`); the backlog pass skips a held task whole, and the orphan sweep skips a held path, including one claimed while it runs (`resource-cleanup.test.ts`, `prune-orphaned-dirs.test.ts`)
-- The MCP delete and the project delete wait for a creation at the path before they remove it (`mcp-project-context.test.ts`)
+- `copies_then_links_then_runs_the_script`, `links_the_folders_of_the_setup_and_copies_none_of_them`
+- `a_script_that_fails_fails_the_setup_and_says_how_it_ended`
+- `an_abort_ends_the_setup_where_it_is`, `an_abort_ends_a_creation_before_git_makes_anything`
+- `tells_every_half_minute_that_the_script_runs_until_it_is_called_off`
+- `as_many_checkout_workers_as_the_computer_has_and_the_user_wins`
+- `copy_entries.rs`: `copies_what_a_glob_matches_and_nothing_else`, `never_writes_through_a_link_of_the_worktree`,
+  `never_follows_a_link_of_the_project`, `a_list_over_a_limit_copies_nothing`, `copies_again_only_what_changed`
+- `worktree_copy_client.rs`: `copies_in_a_worker_and_ends_it_on_the_answer`, `the_app_copies_itself_when_no_worker_can`
+- `worktree_links.rs`: `shares_a_folder_that_git_never_sees`, `takes_every_link_out_and_only_links`,
+  `refuses_while_a_link_stays`
+- `crates/main/git/core/src/spawn_with_abort.rs`: `ends_a_script_with_all_it_started_and_waits_for_that`,
+  `stops_waiting_for_a_script_that_does_not_end`, `ends_what_a_script_left_when_its_host_is_lost`
 
-**Spare worktree** (`spare-worktree-claim.test.ts`, a real repo with a bare origin and a real script):
-- An eligible task adopts the spare at its folder, on its own auto branch, at origin's new tip, with the copied file and the script run again and the ready record gone; the claim asks for the next spare, which is built
-- A task with its own base branch, and one with a custom branch, each get a fresh numeric worktree and leave the spare ready
-- A claim whose catch-up script fails discards the spare and creates a fresh worktree on the same branch; the refill's failed build runs once and ends the loop
-- Background mode runs the claim's catch-up before the worktree is recorded, and a failing one falls back to a fresh worktree; an abort during the catch-up discards the spare and records nothing, and an already-aborted start leaves the spare ready
-- The claim discards a spare built from other settings, leaves the spare for a task whose auto branch exists or whose base no longer resolves, takes the newest ready spare, skips a held one and one a task row names, and two tasks started together never share one
-- A failed claim whose spare cannot be moved aside or removed still frees its branch (the discard detaches HEAD first), so the fresh worktree checks it out
-- Hold-prompt: the agent starts at the spare, and a failed claim discards it before the fresh worktree starts another
-- The startup pass removes a spare with no ready record and one with stale settings, keeps a ready one, and keeps a spare folder a task adopted
-- A task setup that runs an init script stops a spare build, which builds again once no script runs
-- A claim whose catch-up is as slow as the spare's own install (an `npm ci`) records the finding and is not refilled; the startup pass keeps the finding, and a changed init script builds again
-- Building a spare imports nothing from the agent adapters, so no trust entry is written for it
-- The pool's lifecycle (`spare-worktree-pool-lifecycle.test.ts`): `stop` returns while a task's init script still runs, aborts and discards a build in progress, and waits for a claim's hold; the quit ends every loop and build, and leaves an aborted build's folder for the startup pass; a failed build ends the loop; two requests build one spare, null inputs or a usable spare build none, and a request that lands as the loop finishes restarts it; `discardProjectSpares` keeps a spare a task row names and every spare when the rows cannot be read
-- The records (`spare-worktree-records.test.ts`): the no-saving finding at, above and under the ratio, the ready record's and the finding's validation, `spareInputsMatch` per field, the sweep's record-file pass, and the spare folder name
-- Eligibility and wiring (`spare-worktree-eligibility.test.ts`): each exclusion of `isSpareEligible`, the refill asked only by an eligible start that made a worktree, after its script, and `yieldBuilds` only when the project has an init script
-- The wiring of the quit's `abortAllBuilds` (`shutdown-history-wiring.test.ts`), the project delete's discard (`project-delete-removed-worktrees.test.ts`) and the relocate's stop and discard (`project-relocate.test.ts`); `ownCreation` lets a holder move aside or remove its own held path (`worktree-removal-own-creation.test.ts`); the task lookup's order and misses (`worktree-task-lookup.test.ts`)
-- The orphan sweep keeps a spare folder (`prune-orphaned-dirs.test.ts`); `tryHoldWorktreeCreation` holds a free path at once and refuses a held one (`worktree-creation-registry.test.ts`); the window and `/preview` titles read an adopted spare's number from its task row (`window-utils.test.ts`, `preview-task-title.test.ts`)
+**Leftovers and branches:**
 
-**Removal:**
-- `removeWorktree` calls `git worktree remove --force`
-- `removeWorktree` falls back to `removeWithRetry` (the backoff removal) + `git worktree prune` on failure
-- `removeWorktree` no-ops when path doesn't exist
-- `removeBranch` calls `git branch -D`
-- `removeBranch` silently handles missing branch
+- `a_worktree_whose_folder_went_comes_back_with_its_commits`, `a_branch_left_behind_counts_as_new_until_it_has_a_commit`
+- `clears_its_own_leftover_while_it_holds_the_path`, `a_folder_marked_for_another_task_is_never_cleared`
+- `an_empty_folder_that_stays_is_used`, `says_what_keeps_a_folder_that_is_in_the_way`
+- `renames_a_branch_after_its_title`, `removes_a_branch_and_with_care_only_one_that_loses_nothing`
+- `lists_the_worktrees_and_finds_the_one_with_a_branch`
+- `worktree_porcelain.rs`: `reads_the_list_the_same`
+- `worktree_list.rs`: `a_worktree_whose_folder_is_gone_keeps_its_branch_and_costs_the_others_nothing`,
+  `a_project_whose_folder_is_gone_or_that_has_no_git_lists_nothing`
+- `worktree_creation_registry.rs`: `a_hold_keeps_others_off_until_it_goes`, `stops_the_script_of_a_path`
+- `run_init_script.rs`: `counts_one_for_as_long_as_it_runs`
 
-**Done removal (move aside, then a deferred delete):**
-- With a real repo and a real blocking script (`done-worktree-move-aside.test.ts`): a Done move takes the worktree off its path, out of `git worktree list` and off the row at once; a script that starts while the deleter is mid-delete parks it with its removed-entry count unchanged until the script ends, and a Done during a running script deletes nothing until it ends. The test reads the deleter's own state, never a timed wait. With the gate disabled both fail on an assertion in about 2 s
-- A task moved back out of Done gets its worktree at the same path and branch while the old copy waits (the move pruned the old record), and a pnpm-style link in the copy (a junction on Windows) whose absolute target the restored worktree re-creates is removed as a link, with the live files kept
-- In the default setup, where the worktree's `node_modules` links to the project root's, the link is removed from the copy as soon as it moves, and every root file survives. `removeLinkOnly` removes a link and keeps its target, and leaves a real directory alone
-- The deleter stops after the batch in flight when told to (relocation), and a project delete deletes the copies at once without waiting for a running script
-- `waitForChurnRead` waits for a running or still-queued churn read in that directory, ignores another directory's, and returns at its bound (`wait-for-churn-read.test.ts`)
-- The walker removes files, directories, a read-only file and a link without entering it, stops when told to, refuses any path that is not a direct child of `removed-worktrees/`, and each move gets its own name
-- The walker retries a brief `ENOTEMPTY` or `EBUSY` (a handle antivirus or the indexer still holds), gives up on one that lasts, and does not retry any other error (`removed-worktrees-transient.test.ts`)
-- A copy set aside while a drain ends is still deleted: the schedule is placed 0 to 24 microtasks after the drain's last listing, and a one-microtask gap between the drain's last check and its exit fails it (`removed-worktrees-transient.test.ts`)
-- Across a restart (`removed-worktree-restart.test.ts`, file-backed database closed and reopened): a copy a quit left mid-delete is deleted by the next project open, and a Done row a quit left with its worktree still on disk is moved aside, deleted and cleared, branch kept. Without the project-open sweep both fail
-- `moveWorktreeAside` with real git (`move-worktree-aside.test.ts`): it refuses a path a creation holds and changes nothing, a failed rename prunes nothing and keeps the `node_modules` link, a failed prune still answers true, an already-gone path is still pruned, and a move leaves the copy with no link and no `.git`
-- The drain (`removed-worktrees-drain.test.ts`): a stop resolves while the deleter waits on a running script, a schedule during a stop starts no drain, a quit ends it between batches, the same drain's reruns skip a copy that failed, a failed batch settles its siblings first, the Windows `EPERM` and `readlink` branches with the platform stubbed, a read-only parent on macOS and Linux, and a direct child named `..foo`
-- Relocation stops the deleter before the folder moves (`project-relocate.test.ts`), and a project delete runs it before it removes `.kangentic/`, but not for a project that is itself a worktree (`project-delete-removed-worktrees.test.ts`)
-- A project delete retries a held `.kangentic/` (the same file): one let go after 3 seconds is removed and nothing is reported, one never let go sends one report and comes back in the answer with the row deleted, main runs timers between the passes, and a project added at the path or a quit ends the retries
-- `runInitScript` counts a script from the call until it settles, however it settles (`run-init-script.test.ts`)
-- `deleteTaskWorktree` waits for the churn read and the creation, moves aside in the BACKGROUND lock, clears the row before it starts the deleter, and removes in place only when the move fails (`delete-task-worktree.test.ts`)
+**A failing `post-checkout` hook** (`worktree_add.rs`): `a_hook_that_fails_leaves_the_worktree_as_made`,
+`a_checkout_that_has_to_be_clean_fails_when_the_hook_changed_a_file`,
+`a_worktree_git_does_not_know_or_that_is_locked_is_only_a_part`.
 
-**Stale branch recovery:**
-- `createWorktree` reuses auto-generated branch that already exists (no `-b` flag)
-- `createWorktree` does NOT inline `git worktree prune` (moved to the removal path and background prune - see [Creation Flow](worktree-creation.md#creation-flow))
-- `createWorktree` cleans up stale directory before `git worktree add`, and refuses one marked for another task (`worktree-marked-for-another-task.test.ts`)
-- `pruneWorktrees` calls `git worktree prune`
-- The move-failure stale cleanup (`handleTaskMove`, `task-move.ts`) removes only what the failed
-  attempt left. A worktree folder the task already had and a branch its row already named both stay,
-  because they hold the task's work (`task-move-stale-branch-cleanup.test.ts`). With no branch on the
-  row, one under the generated name goes only when every commit on it is on another branch, a tag or a
-  remote (`removeBranchIfNothingLost`, on real git in `worktree-recreate-after-folder-gone.test.ts`).
-  This gate is local to that one recovery path; the `autoCleanup`-gated call sites in
-  [Session Lifecycle](worktree-lifecycle.md#session-lifecycle) are unaffected.
+`crates/main/ipc/helpers/src/tests/task_git.rs` plays how a task gets its worktree and branch
+(`replays_how_a_task_gets_its_worktree_and_branch`).
 
-**Priority queue:**
-- Concurrent operations on same project execute sequentially (one at a time)
-- Concurrent operations on different projects execute in parallel
-- Failed operation does not block subsequent operations
-- A later `USER`-priority op jumps ahead of an already-queued `BACKGROUND` op; equal priority drains FIFO
-- `clearQueue` removes the project entry and rejects any still-waiting jobs
-- `withLock` instance method uses the project path
+## Spare worktrees (`spare_worktree_tests.rs`)
 
-**Fail-fast removal:**
-- All three profiles are pinned: `fast` forwards single-attempt opts to `removeWithRetry`, `moderate` forwards its bounded budget to both removal steps, and `thorough` (the default) forwards a wall-clock `budgetMs` to both. The thorough case exists because its absence is why the budget shipped unbounded in the first place
-- Background retry cleanup runs at `BACKGROUND` priority: it moves the worktree aside first (`{ timeoutMs: 3000 }`), and falls back to `{ timeoutMs: 3000, removalProfile: 'fast' }` in place (`retry-failed-done-cleanups.test.ts`)
-- The post-reap retry gets a shorter budget than the first attempt
-- The node_modules step is capped again so it cannot spend the whole budget
-- The move-failure stale cleanup passes `removalProfile: 'moderate'`
-- A budget expiry logs `remove step=manual-rm timed out` and `removed=false timedOut=true` at `warn`
-- A hanging `worktree-removing` listener cannot stall the removal (2s cap)
-- `createWorktree` still reuses an EMPTY husk after a timed-out removal; only a non-empty or unlistable directory is fatal, and that error names the holders when the scan found any
+- `a_task_takes_the_spare_where_it_is`, `without_a_script_the_spare_moves_to_the_folder_of_the_task`,
+  `a_spare_that_git_does_not_move_stays_and_is_the_tasks`
+- `a_claim_takes_the_newest_that_nobody_has`, `a_claim_that_fails_leaves_nothing_of_the_spare`
+- `a_spare_takes_the_branch_while_origin_is_asked_and_moves_to_what_it_brings`
+- `a_sweep_discards_what_is_half_made_or_stale`, `makes_one_spare_for_every_request`
+- `a_script_that_fails_leaves_no_spare_and_is_tried_again_only_when_asked`
+- `stops_making_spares_for_a_script_that_takes_half_as_long_again`
+- `a_build_stops_for_the_script_of_a_task_and_starts_again`, `a_stop_waits_for_the_claim_that_has_a_spare`
+- `a_record_that_is_not_whole_is_none`, `a_spare_that_stays_frees_its_branch`,
+  `a_claim_that_is_called_off_during_the_fetch_leaves_the_spare_for_the_next`
 
-**listWorktrees:**
-- Parses `git worktree list --porcelain` output correctly
-- Returns empty array for bare output
+`task_git.rs` in `ipc/helpers` adds `a_project_without_a_script_takes_a_spare_too`.
 
-Uses vi.mock for the git client (`src/main/git/git-client.ts`) and `node:fs`.
+## Removal
 
-## Process reaping (`zombie-reaper.test.ts`, the `task-*` reap tests, `session-reap-real-processes.test.ts`)
+In `crates/main/git/worktrees/src/worktree_removal_tests.rs`:
 
-`zombie-reaper.test.ts` drives the pure predicates through the `_internals` spy seam, so no test
-spawns PowerShell or `ps`: the self-skip and orphan gates, the trailing-separator boundary against a
-prefix-sibling worktree, the two needles (command line, executable path), the bare-worktree-root
-match (`commandLineReferencesPath`), the separation of the filtered and unfiltered scan caches, and
-the holder-reporting half (`findWorktreePathHolders`, `processImageName`, `describeHolder`). The
-Windows output shapes are parsed from fixtures so they are covered on the Linux CI runner, the
-`CreationDate` forms included. It pins that a reused parent pid only spares, and that on Windows a
-registered identity stop gets every candidate by pid and creation time and nothing is killed by
-bare pid, a row with no creation time is skipped, and the by-pid kill runs only with no stop
-registered or off Windows.
+- `only_a_folder_right_below_the_worktrees_is_ever_removed`, `neither_way_to_remove_touches_anything_but_a_worktree`
+- `git_removes_a_worktree_and_what_its_links_name_stays`, `what_git_refuses_is_removed_by_hand_and_pruned`
+- `a_path_a_creation_holds_is_only_the_holders_to_remove`, `a_removal_stops_the_setup_and_waits_for_the_creation`
+- `a_folder_that_is_held_costs_no_more_than_its_profile_allows`, `node_modules_gets_at_most_ten_seconds_of_the_thirty`
+- `tries_once_more_when_a_reap_ended_something`, `the_listeners_hear_of_a_removal_and_cannot_stop_it`
 
-The task reap is covered in layers. `task-reap-plan.test.ts` pins the kill plan with the shapes the
-runners measured: the tag and the directory both required, a shared process spared with its
-subtree (pm2's daemon with a later untagged app, a cleared-tag child), console hosts and unknown
-directories taking no part, a tmux server and a visible app protected with everything under them,
-the macOS withheld branch, never main's tree, a host-held PTY, another task, or pids 0 to 4, and on
-Windows no parent link through a recycled ppid, and no kill walk (a reap's, a Stop's) through a
-process with no identity. It also pins the connection evidence (which clients
-count, propagation through a spared server, a listener that is never kept for its children), the
-kept launchers (the adb server, emulator and launcher shapes), and `connectionQueryOf`;
-`local-connections.test.ts` pins the pairing of a listener to its clients.
-`task-directories.test.ts` pins the roots that are never accepted. `task-tagged-reap.test.ts`
-pins the two passes (a SIGTERM-ignoring survivor and a respawned child are force-killed, a pid
-reused between scans is not) and request coalescing. It also pins that each pass reads connections
-after its scan, that the second pass keeps what the first kept after the client's connection is
-gone, and `connection_list` in either pass. `task-process-readers.test.ts` runs each
-platform's parser on fixtures, so all three are covered on the Linux CI runner. It also reads real
-loopback connections, a dual-stack listener included, and checks them against `ss`, `lsof` and
-`netstat`.
-`pty-host-core-tagged-reap.test.ts` pins the host protecting a PTY it still holds.
-`session-leftover-reap-wiring.test.ts` pins where the reap is called and where it is not.
+**The move aside and the deferred delete** (same file and `removed_worktrees.rs`):
 
-`session-reap-real-processes.test.ts` is the discriminating one and uses REAL processes on whatever
-OS runs it. It builds the incident's shape (a grandchild whose argv and executable path both fall
-outside the worktree and whose cwd is inside it, launcher killed), asserts the path scan finds
-nothing and that after the reap the directory removes; it also asserts that `rmSync` fails while
-the process lives, but only on Windows, since POSIX unlinks a busy directory happily. It then
-fast-detaches tagged processes (a Node `detached: true` relaunch, plus `nohup` and `setsid` on
-POSIX or `cmd /c start /b` on Windows) from inside a fake project and asserts the reap kills them.
-It asserts the reap spares a tagged live child of the reaping process, another task's process, a
-cleared tag, a tagged process started outside the project, one that moved to the filesystem root,
-and a tagged parent whose child cleared the tag. It also asserts that a server another task holds a
-TCP connection to is kept, while one only its own task uses, and an idle one, still stop. It runs a
-tmux server on a private socket (`-L`)
-and asserts neither it nor its pane is killed. Under CI it opens a visible app (Character Map on
-Windows, since a Windows 11 desktop's `notepad.exe` is a packaged app's alias whose pid exits at
-once; xterm under xvfb on Linux, Chrome on macOS) and asserts it survives; it never opens one on a
-developer's machine. With `KANGENTIC_WINDOWS_TERMINAL` naming a portable Windows Terminal, which the
-workflow unpacks on Windows, it starts that Terminal untagged, opens a tagged `cmd /c ping` tab in
-the worktree, and asserts the reap kills the tab's shell and ping. On macOS it starts a `cd <dir> && cmd &` chain under `env -i`, whose record
-reads exactly like a SIP-withheld one, inside the worktree, inside the project and outside both,
-and asserts only the worktree one dies. On Linux it runs the WSL reap script for real against
-`/proc`. On Windows it stops a worktree holder by the creation time a real `Win32_Process` scan
-read, and refuses one a millisecond off. The `task-reap-real-processes` workflow runs the file on
-Linux (with a display), macOS on Apple silicon and Intel, and Windows, and on Windows it also
-reruns the taskkill probe (`taskkill-stale-parent.test.ts`, see [Parent pids Windows reuses](process-reaping.md#parent-pids-windows-reuses)).
+- `a_worktree_moves_aside_without_its_links_and_git_forgets_it`,
+  `a_move_that_fails_changes_nothing_and_one_of_nothing_still_prunes`
+- `deletes_every_copy_in_the_background`, `waits_while_a_script_runs_and_stops_when_told`,
+  `ends_between_two_batches_when_the_app_closes`
+- `only_what_lies_in_the_folder_may_be_deleted`, `never_enters_what_may_be_a_link`
+- `tries_a_folder_again_that_is_held_for_a_moment`, `clears_the_mark_of_a_read_only_file`
 
-## A failing post-checkout hook (`worktree-post-checkout-hook.test.ts`)
+`crates/main/transition-engine/engine/tests/recordings/cleanup.rs` covers the clean-up at a project
+open (`worktrees_of_finished_tasks_are_removed_again`, `orphaned_worktrees_are_told_apart`,
+`tasks_in_to_do_are_reset`).
 
-Runs real git in a repository whose `post-checkout` hook exits non-zero. A new branch, an existing
-branch, a spare's build and a spare's claim all succeed, the last two also when the hook moves the
-start ref. A detached worktree on another commit, a spare that never reached its branch and a
-worktree that was there before the add still fail. So does an add whose hook changed a tracked file,
-left an untracked one, moved the branch, deleted `.git` or locked the worktree. The report's tags
-for a failed add are read in `worktree-failure-cause-real-git.test.ts`. A `git checkout` in the project folder is covered the same way: a local branch, a remote-only
-one and a tag succeed, and a checkout git refused, a HEAD left detached and a changed file fail. The SSH script's cases are in `remote-worktrees.test.ts`, whose script tests skip on Windows.
+`crates/main/ipc/helpers/src/tests/task_cleanup.rs` plays the end of a task, the removal of its worktree
+included (`replays_the_end_of_a_task`).
 
-## Base Branch Resolution (`worktree-base-branch.test.ts`)
+## Git queue (`git_queue.rs`)
 
-Runs the real `git` binary against temp directories (mirroring `ensure-git-repo.test.ts`) rather
-than mocking git, so the behavior pinned is what `git worktree add` actually does with each
-resolved ref.
+- `runs_one_job_at_a_time_in_a_project_and_projects_side_by_side`
+- `a_job_of_the_users_passes_the_ones_in_the_background_and_equals_keep_their_order`
+- `goes_on_after_a_job_that_fails_and_one_whose_caller_left`
+- `a_closed_project_calls_off_what_waits_and_starts_again`
+- `prunes_once_in_ten_minutes_and_after_what_the_user_asked_for`
 
-**`WorktreeManager.ensureWorktree`, end to end:**
-- Takes the byte-identical path when the base resolves normally (the additive-only invariant)
-- Falls back to `master` when the repo only has `master` and the default is the unconfigured `main`
-- Creates and pushes a branch for a task whose base is a bare name like `develop`, checked out locally and only on the remote (the old base-folder name failed both)
-- Throws a written error naming the branch when an explicit per-task base does not exist
-- Reproduces the identical worktree path on a Done round-trip after a default-chain substitution
-- Throws and lists the repo's real branches when the default chain is fully exhausted
-- Resolves a base that exists only on origin and was never fetched (fetch retry)
-- Falls back to a verified `origin/<base>` start point when worktree creation's own fetch fails (the `verifiedStartPoint` seam)
-- Reports `{ skipped: true, reason: 'no-commits' }` for an unborn HEAD, now enforced inside `ensureWorktree`
-- Regression pins for states that are already no-ops: detached HEAD (creates normally), a bare repo (`not-a-repo`), a broken `.git` file pointer (`nested-worktree`)
+## Base branch resolution
 
-**`resolveWorktreeBase` candidate order:**
-- Tries only the per-task base branch when set, never substituting main/master
-- Treats an empty-string task base branch as "not set" (falls through to the default chain, not an explicit unresolvable candidate)
-- Deduplicates the default chain when the configured default is already `master`
-- Resolves the configured default itself when it exists (no fallback engaged)
-- Falls through to a later default-chain candidate resolved only via the fetch pass
+In `crates/main/git/core/src/base_branch.rs`: `tries_only_the_tasks_own_base_or_else_the_usual_names`,
+`fetches_a_base_that_only_origin_has`, `asks_for_a_tag_only_when_origin_answered`,
+`says_what_was_tried`.
 
-**`resolveWorktreeBase` - listBranches truncation:**
-- Caps `availableBranches` at `MAX_LISTED_BRANCHES` (10) even when the repo has more
+## Background remote refresh
 
-**`resolveWorktreeBase` and `WorktreeManager.createWorktree` - narrowed refspec (fetch succeeds, ref never lands):**
-- `resolveWorktreeBase` does not trust a fetch that succeeds without landing the remote-tracking ref
-- `createWorktree` falls back to `verifiedStartPoint` instead of trusting a fetch that reports success without landing the ref
+- `git_fetch_scheduler.rs`: `sweeps_at_once_and_every_five_minutes_after`, `with_the_switch_off_it_sweeps_once`,
+  `a_stop_ends_only_the_project_it_names`,
+  `another_project_takes_over_and_one_that_is_not_current_is_skipped`
+- `fetch_throttle.rs` (in `git/core`): `fetches_a_branch_once_in_thirty_seconds`,
+  `never_asks_for_a_password_when_told_not_to`, `worktrees_of_one_repository_share_a_fetch`
 
-**`describeUnresolvableBase` message formatting:**
-- Names the branch and offers the fix for an explicit per-task base
-- Lists every attempted default-chain candidate and points at the settings fix
-- Formats a two-item attempted list without an Oxford comma before "or"
+## Hooks (`hooks.rs`)
 
-## Background remote refresh (`git-fetch-scheduler.test.ts`, `fetch-throttle.test.ts`)
+In `crates/main/agent/adapters/claude/adapter/tests/recordings/`: `gives_a_session_its_hooks`,
+`takes_its_hooks_out_of_a_folder`, `says_when_a_folder_has_a_broken_hook`.
 
-`git-fetch-scheduler.test.ts` mocks `WorktreeManager.withGitLock` and `fetchAllRemotesIfStale`
-and drives the timers with fake time:
-- Runs an immediate sweep and arms a periodic timer at the configured interval
-- Sweeps through the git lock at `BACKGROUND` priority with `nonInteractive: true`
-- A rejected lock never escapes the tick as an unhandled rejection
-- Off (`null` interval) runs the on-load sweep but arms no timer
-- `stop()` clears the periodic timer; `stop(projectId)` only stops when that project owns it
-- Switching projects tears down the prior timer and arms the new one
-- Skips a tick when the project is no longer the current one
+## Session queue
 
-`fetch-throttle.test.ts` pins the env the fetch runs under: the default hands the child main's
-environment (without Crashpad's pipe name, see `docs/platforms/windows.md`) so a user-driven fetch can
-still prompt, and `nonInteractive` hands BOTH git calls (the common-dir probe
-and the fetch) an env with `GIT_TERMINAL_PROMPT=0` and `GCM_INTERACTIVE=never`.
+In `crates/main/pty/sessions/src/recordings/rows.rs`: `starts_wait_in_line_as_in_the_original`,
+`nothing_starts_while_the_app_quits`.
 
-## Hook Manager (`hook-manager.test.ts`)
+## Process reaping
 
-- Inject event hooks creates correct hook entries
-- Hooks preserve user-defined hooks
-- Strip removes all Kangentic hooks, preserves user hooks
-- Strip cleans up empty settings file
-- Strip handles missing file gracefully
-
-Uses real temp files.
-
-## Session Queue (`session-queue.test.ts`)
-
-- FIFO ordering with configurable concurrency
-- Queue drain callback fires when all tasks complete
-- Task errors don't block subsequent tasks
+- `crates/main/git/core/src/zombie_reaper_tests.rs`, the scan before a removal:
+  `picks_the_processes_the_original_picks`, `sweeps_nothing_without_a_whole_picture`,
+  `spares_itself_and_its_parents_in_a_worktree`, `keeps_a_scan_for_five_seconds_and_never_an_empty_one`
+- `crates/main/pty/output/tests/recordings/process_tag.rs`, the plan of a task's reap:
+  `plans_the_reaps_the_original_plans`, `reads_and_writes_the_tag_as_the_original_does`,
+  `pairs_the_connections_the_original_pairs`
+- The same folder: `reaps.rs` (the passes), `linux.rs`, `darwin.rs`, `windows.rs` and `wsl.rs` (each
+  platform's reader, all of them run on every system)
+- `crates/main/pty/output/tests/reaper_queue.rs`: `requests_that_come_in_during_a_reap_are_done_together`,
+  `a_request_that_only_asks_never_joins_one_that_kills`, `stops_run_one_at_a_time`
+- `crates/main/pty/host/src/core/tests/reaps.rs`: `an_open_terminal_and_what_it_runs_are_never_reaped`,
+  `a_computer_whose_processes_cannot_be_read_ends_nothing`
+- `crates/main/pty/host/src/core/tests/roots.rs`: `after_the_grace_only_what_the_shell_itself_started_is_ended`,
+  `after_a_kill_the_agent_of_the_shell_is_waited_for`

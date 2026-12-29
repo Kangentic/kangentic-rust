@@ -8,22 +8,17 @@
  * verdict printed above its steps again), nothing errors anywhere: the card just waits in its
  * column. So each row is held to the thing that prints its line:
  *
- * 0. Design: the Design contract, its On task enter message, asks for exactly the Shelved line,
- *    and Shelved is the column's only Move to column row on the agent's line. On to Planning
- *    reads the owner's message instead (#1078), so Design stays a person's gate: the owner's
- *    "signed off" or drag moves the card on, never the agent.
  * 1. Code Review: scripts/review-verdict.mjs's closing block, and the summary the skill pastes,
  *    END on exactly the Back for revisions and On to Testing lines. Exact equality is stricter than
  *    the matcher on purpose: the script is deterministic, so the matcher's leniency is never what
  *    makes this pass. Back for revisions carries the reply, which is where the numbered steps are.
  *    A pass with a step only a person can do ends on `Needs owner:` instead, which matches neither.
  * 2. Testing: /pull-request prints the On to Merge line in its success report step and names the
- *    row that reads it, and its escalation step's line does not match the row.
- * 3. Executing: the Apply findings message asks for exactly the On to Code Review line, and so does
- *    the release brief /release-workflow files, whose route ends at Executing so the line means Done.
+ *    row that reads it. Its escalation step ends on `Needs owner:`, which does not match the row.
+ * 3. Executing: the Apply findings message asks for exactly the On to Code Review line.
  * 4. Merge: /merge-pull-request prints the Finish line in its report step and names the row that
  *    reads it, and prints the Back to Testing line in its re-verify step. Back to Testing returns a
- *    red-CI stop to Testing a limited number of times, and Testing's On to Merge allows one more run
+ *    red check to Testing a limited number of times, and Testing's On to Merge allows one more run
  *    than that, so every round trip the board allows can come back to Merge. A hold ends on
  *    `Needs owner:`, which matches neither Merge row.
  *
@@ -37,7 +32,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { renderClosingBlock, renderSummary } from '../../scripts/review-verdict.mjs';
-import { matchFinalLine, matchUserMessage } from '../../src/shared/automations/final-line-match';
+import { matchFinalLine } from '../../src/shared/automations/final-line-match';
 import { needsOwnerQuestion } from '../../src/main/workflows/workflow-needs-owner';
 
 const REPOSITORY_ROOT = path.resolve(__dirname, '../..');
@@ -132,8 +127,6 @@ function lastLineOf(text: string): string {
  * producer test in a describe below, so add the two together.
  */
 const PINNED_ROWS = new Set([
-  'Design/Shelved',
-  'Design/On to Planning',
   'Executing/On to Code Review',
   'Executing/Apply findings',
   'Code Review/Back for revisions',
@@ -147,99 +140,6 @@ const READY_REPORT = { checks: { typecheck: 'pass', hmrVitest: 'pass', scopedTes
 
 // A failed check is a blocker on its own, so no finding is needed to reach Blocked.
 const BLOCKED_REPORT = { checks: { typecheck: 'fail', hmrVitest: 'pass', scopedTests: 'none' }, findings: [] };
-
-describe('board turn-end contracts: Design', () => {
-  function designRow(trigger: string, rowName: string): AutomationRow {
-    const row = board.columns.find((column) => column.name === 'Design')?.automations?.[trigger]?.find((candidate) => candidate.name === rowName);
-    if (!row) throw new Error(`kangentic.json's Design column has no "${rowName}" ${trigger} row`);
-    return row;
-  }
-
-  // The agent can only end on a line it was told about, and nothing else prints this one.
-  it('has the Design contract ask for exactly the Shelved line', () => {
-    expectTextIn(designRow('onEnter', 'Design contract').message ?? '', 'the Design contract', `"${finalLineOf('Design', 'Shelved')}"`);
-  });
-
-  // Its only Move to column row on the agent's line sends the card back, which is what makes
-  // Design a person's gate: a workflow never moves a card out of it on the agent's word.
-  it('sends a shelved design back to To Do, and moves a card forward on no agent line', () => {
-    expect(turnEndRow('Design', 'Shelved').targetColumn).toBe('To Do');
-    const agentLineMoveRows = (board.columns.find((column) => column.name === 'Design')?.automations?.onTurnEnd ?? [])
-      .filter((row) => row.type === 'move_to_column' && textMatchSourceOf(row) === 'agent');
-    expect(agentLineMoveRows.map((row) => row.name)).toEqual(['Shelved']);
-  });
-
-  // The owner's sign-off is the way on (#1078): their message, never the agent's, at most once.
-  it('moves the card to Planning on the owner\'s sign-off message, once', () => {
-    const onToPlanning = turnEndRow('Design', 'On to Planning');
-    expect(onToPlanning.type).toBe('move_to_column');
-    expect(textMatchSourceOf(onToPlanning)).toBe('user');
-    expect(onToPlanning.targetColumn).toBe('Planning');
-    expect(onToPlanning.maxRuns).toBe(1);
-  });
-
-  // The owner's messages on this board's Design cards, as typed where a task is named (#1424). Only
-  // one that STARTS with the sign-off moves the card: #1402 was a question that mentioned it, and it
-  // started planning.
-  describe('reads the owner\'s real messages', () => {
-    function movesCard(message: string): boolean {
-      const patterns = textMatchOf(turnEndRow('Design', 'On to Planning')) ?? '';
-      return matchUserMessage(patterns, { readable: true, messages: [message] }).met;
-    }
-
-    it.each([
-      ['the phrase alone', 'signed off'],
-      ['#1122', 'signed off with recommendations'],
-      ['#1388', 'signed off, back into planning mode'],
-      ['#1211', 'signed off\n\nand an agent will be able to add existing cards/tasks to the workflow as blocked by through the mcp/tools as well right'],
-      ['#1416', 'signed off\n\nand this behavior only exists for the run one agent in this column at a time selected columns'],
-      ['#1074', 'design approved'],
-      ['#1312', 'the design is approved, if this will result in protocol changes too should we create this task as a workflow instead or link this?'],
-      ['#1310', 'the design is signed off, lets plan out a workflow'],
-      ['#1078', 'all recommendations are signed off'],
-      ['#1142', 'all recommendations are signed off, design is approved'],
-      ['the phrase "design is approved" alone', 'design is approved'],
-      ['the phrase "design is signed off" alone', 'design is signed off'],
-    ])('moves the card on a sign-off: %s', (_source, message) => {
-      expect(movesCard(message)).toBe(true);
-    });
-
-    it.each([
-      ['a question that mentions it, #1402', 'so what happens between like design -> planning -> executing? does it show a list for design (maybe) 4/4 items... completes, shows nothing in planning, then when executing starts it has 12 items... and it startsa new list? How would it "know" is it because 4/4 is signed off/complete as a first set/list and it starts over again in executing? the context may be shared between design -> executing (possibly the same agent, model, effort) so how do we handle that?'],
-      ['a question about the phrase, #1078', 'all recommendations are applied,\n\n4. what about "approved" and "signed off" either of those should work?'],
-      // A sign-off with an exception still has a decision open, so it waits for a plain one.
-      ['a partial sign-off, #1078', 'all recommendations are signed off except everyone updates together if that isnt super disruptive'],
-      // Catching a sign-off after other words would take a leading wildcard, which is #1402 again.
-      ['a sign-off after other words, #1060', 'agreed, good work design is signed off with recommendations'],
-      ['a refusal', 'This is not signed off yet'],
-      // It starts with a sign-off, so only the "not approved" pattern keeps the card.
-      ['a sign-off taken back', 'design approved, no wait, not approved'],
-      ['other feedback', 'The rest look good'],
-    ])('leaves the card on %s', (_source, message) => {
-      expect(movesCard(message)).toBe(false);
-    });
-  });
-
-  // The contract tells the owner how to sign off and the agent what to do when they have.
-  it('has the Design contract name the sign-off and leave the move to the board', () => {
-    const contract = designRow('onEnter', 'Design contract').message ?? '';
-    expectTextIn(contract, 'the Design contract', 'signed off');
-    expectTextIn(contract, 'the Design contract', 'The board moves the card.');
-    expectTextIn(contract, 'the Design contract', 'Never move this card yourself.');
-  });
-
-  // The agent's own sign-off hint line must not read as Shelved.
-  it('keeps the sign-off hint line from reading as shelved', () => {
-    const hint = 'To sign off, type signed off or move the card to Planning.';
-    expectTextIn(designRow('onEnter', 'Design contract').message ?? '', 'the Design contract', hint);
-    expect(matchFinalLine(finalLineOf('Design', 'Shelved'), hint).met).toBe(false);
-  });
-
-  // The exit row fires on every move out, and a straight drag to Executing must not enter plan mode.
-  it('names the destination in the sign-off message', () => {
-    expect(designRow('onExit', 'Signed off').message).toContain('{{toColumn}}');
-  });
-});
 
 describe('board turn-end contracts: Code Review', () => {
   it('ends a Ready pass on exactly the On to Testing line', () => {
@@ -285,6 +185,11 @@ describe('board turn-end contracts: Code Review', () => {
 describe('board turn-end contracts: Testing', () => {
   const skillPath = '.claude/skills/pull-request/SKILL.md';
 
+  it('enters on /pull-request', () => {
+    const messageRow = board.columns.find((column) => column.name === 'Testing')?.automations?.onEnter?.[0];
+    expect(messageRow?.message).toBe('/pull-request');
+  });
+
   it('has /pull-request print the On to Merge line in Step 8 and name the row that reads it', () => {
     const pullRequestSkill = readRepositoryFile(skillPath);
     const reportStep = sectionOf(pullRequestSkill, skillPath, '## Step 8 - Report');
@@ -292,14 +197,13 @@ describe('board turn-end contracts: Testing', () => {
     expectTextIn(pullRequestSkill, skillPath, '"On to Merge"');
   });
 
-  it('keeps the escalation line from reading as ready to merge', () => {
+  it('leaves a run that gave up in Testing, on the line the app reads', () => {
     const pullRequestSkill = readRepositoryFile(skillPath);
     const escalateStep = sectionOf(pullRequestSkill, skillPath, '## Step 8b - Escalate');
-    expectTextIn(escalateStep, `${skillPath} Step 8b`, '`PR: blocked`');
-    expect(
-      matchFinalLine(finalLineOf('Testing', 'On to Merge'), 'Three rounds failed.\n\nPR: blocked').met,
-      'PR: blocked matches the On to Merge row',
-    ).toBe(false);
+    expectTextIn(escalateStep, `${skillPath} Step 8b`, '`Needs owner: <the question>`');
+    const message = 'Three rounds failed.\n\nNeeds owner: is the old limit still right?';
+    expect(matchFinalLine(finalLineOf('Testing', 'On to Merge'), message).met, 'it must not move on').toBe(false);
+    expect(needsOwnerQuestion(message)).toBe('is the old limit still right?');
   });
 });
 
@@ -325,21 +229,17 @@ describe('board turn-end contracts: Executing', () => {
     expect(matchFinalLine(matcher, 'Two findings left.').met, 'any other reply is nudged').toBe(true);
     expectTextIn(turnEndRow('Executing', 'Apply findings').message ?? '', 'the Apply findings message', 'a line that starts "Needs owner:"');
   });
-
-  // The release task's route is Executing alone, so this line is the only thing that takes a
-  // shipped release's card to Done and starts the kangentic.com sync behind it. A reworded row
-  // would leave both waiting with nothing erroring.
-  it('has the /release-workflow release brief end on exactly the On to Code Review line', () => {
-    const skillPath = '.claude/skills/release-workflow/SKILL.md';
-    const releaseBrief = sectionOf(readRepositoryFile(skillPath), skillPath, '## The release brief');
-    expectTextIn(releaseBrief, `${skillPath} release brief`, `\`${finalLineOf('Executing', 'On to Code Review')}\``);
-  });
 });
 
 describe('board turn-end contracts: Merge', () => {
   const skillPath = '.claude/skills/merge-pull-request/SKILL.md';
   const mergePullRequestSkill = readRepositoryFile(skillPath);
   const outcomeSection = sectionOf(mergePullRequestSkill, skillPath, '## Outcome line');
+
+  it('enters on /merge-pull-request', () => {
+    const messageRow = board.columns.find((column) => column.name === 'Merge')?.automations?.onEnter?.[0];
+    expect(messageRow?.message).toBe('/merge-pull-request');
+  });
 
   it('has /merge-pull-request print the Finish line in Step 5 and name the row that reads it', () => {
     const reportStep = sectionOf(mergePullRequestSkill, skillPath, '## Step 5 - Report');

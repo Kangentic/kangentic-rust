@@ -4,16 +4,16 @@ title: Board config files
 description: How kangentic.json and kangentic.local.json define the shared board, which way each sync runs, how a hand edit ghosts or deletes a column, the file schema with its onEnter, onTurnEnd and onExit arrays and a column's firstMessage, the file format version and what an older build does with a newer file, which bad rows are skipped or keep their column, and where Shortcuts, saved Prompts and Board Profiles are stored.
 tags: [board, kangentic-json, sync, profiles, shortcuts, prompts]
 sources:
-  - resource: src/main/config/board-config/
-  - resource: src/main/config/board-config-manager.ts
-  - resource: src/shared/types.ts
+  - resource: crates/main/config/src/config/board/
+  - resource: crates/main/config/src/config/board/manager.rs
+  - resource: crates/shared/types/src/board_config.rs
     title: BoardConfig, BoardColumnConfig, BoardFirstMessageConfig, BoardAutomationFilter, TaskFilterList, BoardProfile
-  - resource: src/renderer/utils/template-vars.ts
-    title: ShortcutContext, resolveShortcutCommand, SHORTCUT_TEMPLATE_VARS
-  - resource: src/shared/board/board-prompts.ts
-    title: BoardPromptEntry, PROMPT_STARTERS, resolveBoardPrompts, applyBoardPromptChange
-  - resource: src/shared/board/board-prompts-legacy.ts
-  - resource: src/main/board-prompts/prompt-store.ts
+  - resource: crates/renderer/utils/text/src/template_vars.rs
+    title: ShortcutContext, resolve_shortcut_command, SHORTCUT_TEMPLATE_VARS
+  - resource: crates/shared/content/src/board/prompts.rs
+    title: BoardPromptEntry, PROMPT_STARTERS, resolve_board_prompts, apply_board_prompt_change
+  - resource: crates/shared/content/src/board/older_prompts.rs
+  - resource: crates/main/agent/launch/src/board_prompts/store.rs
 ---
 # Board config files
 
@@ -28,7 +28,7 @@ Each shortcut has a label, Lucide icon name and shell command. Every shortcut wi
 
 A new shortcut is saved once it has both a label and a command, and an edit that blanks either one is not saved. A file with no shortcuts has no `shortcuts` key.
 
-Template variables available in shortcut commands (defined in `src/renderer/utils/template-vars.ts`):
+Template variables available in shortcut commands (defined in `crates/renderer/utils/text/src/template_vars.rs`):
 
 | Variable | Value |
 |----------|-------|
@@ -37,14 +37,14 @@ Template variables available in shortcut commands (defined in `src/renderer/util
 | `{{taskTitle}}` | Task title, empty in a Command Terminal (shell-sanitized to prevent injection) |
 | `{{projectPath}}` | Project root directory path |
 
-IPC channels for shortcuts are in the Board Config group: `boardConfig:getShortcuts` and `boardConfig:setShortcuts`. A change to `kangentic.local.json` is applied to the open board, and `boardConfig:localApplied` tells the renderer to reload the board and its shortcuts. A remote project sends it after its open-time apply too, which waits for the host.
+The messages for shortcuts are in the Board Config group: `boardConfig:getShortcuts` and `boardConfig:setShortcuts`. A change to `kangentic.local.json` is applied to the open board, and `boardConfig:localApplied` tells the page to reload the board and its shortcuts. A remote project sends it after its open-time apply too, which waits for the host.
 
 ## Prompts
 
 Saved prompts sit under a top-level `prompts` list in the same two files, as Shortcuts do: a team
 prompt in `kangentic.json` and a personal one in `kangentic.local.json`. Settings > Prompts and the
 [prompt tools](../integrations/mcp-server/prompt-tools.md) write them through
-`applyBoardPromptChange` (`src/shared/board/board-prompts.ts`), and `prompt-store.ts` writes only the
+`apply_board_prompt_change` (`crates/shared/content/src/board/prompts.rs`), and `crates/main/agent/launch/src/board_prompts/store.rs` writes only the
 files a change touched.
 
 Kangentic ships four starters (`PROMPT_STARTERS`): Review my board, Right-size models, Review my
@@ -74,13 +74,13 @@ agent, at claim time for one held for the task's next agent, and dropped for a C
 which has no task.
 
 **Prompts saved before format 5** lived in `.kangentic/config.json` (`boardPrompts`). While the
-local file has no `prompts` key, the read converts them (`board-prompts-legacy.ts`): each custom
+local file has no `prompts` key, the read converts them (`crates/shared/content/src/board/older_prompts.rs`): each custom
 prompt becomes a personal prompt, a customized Plan a workflow becomes one too, and the four
 starters are listed as removed, so the menu looks as it did. Nothing is written on read. The next
 prompt write saves that local list and clears the old key. An emptied personal list stays in the
 file as `prompts: []`, so the old key is never read again.
 
-IPC channels are in the Board Config group: `boardConfig:getPrompts`,
+The messages are in the Board Config group: `boardConfig:getPrompts`,
 `boardConfig:applyPromptChange`, and the `boardConfig:promptsChanged` push.
 
 ## Board Profiles
@@ -126,8 +126,8 @@ with three distinct states per setting:
 | key set to `null` | Clear to the agent default, overriding the column's own pin |
 | key set to a value | Use that value in this column |
 
-That third state is why the resolver (`src/main/transition-engine/column-strategy.ts`) branches on
-key *presence* and never `??`: under `??`, "run the agent default here even though the column pins
+That third state is why the resolver (`crates/main/transition-engine/engine/src/column_strategy.rs`) branches on whether the key
+is *there*, not on whether it has a value: if `null` read as absent, "run the agent default here even though the column pins
 one" is indistinguishable from "inherit", and a profile could only ever add pins, never remove them.
 
 A task's assignment lives in the per-project database (`tasks.profile_id`), not in config: the
@@ -137,9 +137,9 @@ same is true of `tasks.run_mode`, which records which of the dialog's two branch
 (see [tasks table](../database/board-tables.md#tasks-table)).
 
 Profiles are mutually exclusive with the task's Advanced agent/model/effort/permission pins and with
-`run_mode: 'agent_override'`, enforced at write time in `TaskRepository`.
+`run_mode: 'agent_override'`, enforced at write time in the task repository.
 
-IPC channels are in the Board Config group: `boardConfig:getBoardProfiles`,
+The messages are in the Board Config group: `boardConfig:getBoardProfiles`,
 `boardConfig:setBoardProfiles`, `boardConfig:boardProfilesChanged`. Agents can read and edit
 profiles (including across projects) via the `kangentic_*_board_profile` MCP tools - see
 [Board Profiles](../integrations/mcp-server/profile-tools.md#board-profiles).
@@ -156,7 +156,7 @@ Kangentic supports shareable board configuration via JSON files in the project r
 When both files exist, `kangentic.local.json` is merged over `kangentic.json` by matching columns by ID. An unmatched local entry with a `name` is inserted before the Done column; an unmatched entry with no `name` is ignored. A column's automations merge as a WHOLE list, not row by row: a local column that declares `automations` replaces the team file's list for that column outright, because an ordered list has no stable key to merge a row against once names can change.
 
 The database holds the merged board, so the write-back sends each value back to the file it came
-from (`board-config/split-config.ts`). Nothing in `kangentic.local.json` reaches `kangentic.json`:
+from (`crates/main/config/src/config/board/split.rs`). Nothing in `kangentic.local.json` reaches `kangentic.json`:
 
 - **A key a local column entry sets** keeps the team file's value in `kangentic.json`. An edit to
   that field, from the Column Manager or `kangentic_update_column`, is saved to
@@ -305,7 +305,7 @@ Ghost columns are invisible on the board but still exist in the database. Once a
 
 ```json
 {
-  "version": 1,
+  "version": 6,
   "columns": [
     {
       "id": "uuid",
@@ -406,9 +406,9 @@ cannot change it.
 **Automations nest under the column that owns them, as three named arrays** (`onEnter`,
 `onTurnEnd`, `onExit`). Array order IS the run order within its group, an empty group is an absent
 key, and the type's own fields sit flat on the row beside `name`, `type`, `enabled`, `condition`,
-`finalLine`, `filter` and `maxRuns` rather than under a `with` object. Those seven keys are reserved:
-`automation-manifest-reserved-keys.test.ts` fails an adapter that declares a field colliding with
-one, which is what keeps the flat shape safe as the reserved set grows. `finalLine` is only read
+`finalLine`, `filter` and `maxRuns` rather than under a `with` object. Those seven keys are reserved
+(`RESERVED_AUTOMATION_KEYS`): no adapter may declare a field with one of these names, which is what
+keeps the flat shape safe as the reserved set grows. `finalLine` is only read
 now (below), and stays reserved so an adapter field can never take the name.
 
 `enabled` is omitted when true, so a switched-off row is the only one that carries it; `condition`,
@@ -484,28 +484,27 @@ the export writes ahead of the three trigger arrays. It is not a trigger group a
 }
 ```
 
-The export writes only what differs from the default (`serializeFirstMessage`): `enabled` only as
+The export writes only what differs from the default (`serialize_first_message`): `enabled` only as
 `false`, `message` only when reworded, and the row's Condition only when it has one. `filter` is the
 Task lines in the shape a row's `filter` takes, priority levels by name. `condition` is the Agent
 evaluation as a string. An absent key is the default, on with
 `{{task_xml}}{{workflow_xml}}{{attachments}}` and no Condition, not "keep what is here", so a
 teammate who resets the row reaches every machine. A message equal to the default is stored as no
-message. The reader (`readFirstMessageConfig`) takes `enabled`, `message`, `filter` and
+message. The reader (`read_first_message_config`) takes `enabled`, `message`, `filter` and
 `condition`: anything but `false` is on, and a message that is not non-blank text is the default. A
 `filter` it cannot read, a priority level the project does not have, or a `condition` that is not
 text warns and keeps the column's current Condition, and the write-back leaves the file alone until
-it reads (`fileHoldsUnreadableAutomations`). To Do and Done never carry it, and the apply resets theirs to the default.
+it reads (`holds_unreadable_automations`). To Do and Done never carry it, and the apply resets theirs to the default.
 The database holds the value, so the export never carries the file's own `firstMessage` across as
 an unknown key. See [The column's first message](../architecture/automations/transition-engine.md#the-columns-first-message).
 
 #### File format version
 
-`version` is the file's format, `CURRENT_VERSION` in `config-helpers.ts`. It is bumped on any change
-to what the export can write, and `tests/unit/board-config-format-version.test.ts` fails a change to
-the written shape that does not bump it. The test serializes a board with every key set and
-compares it to the signature recorded for each version.
+`version` is the file's format, `CURRENT_VERSION` in
+`crates/main/config/src/config/board/format.rs`. Bump it on any change to what the export can
+write.
 
-The export stamps the oldest version that holds what the file uses (`fileFormatVersionFor`).
+The export stamps the oldest version that holds what the file uses (`file_format_version_for`).
 Version 2 (#872) added a row's `filter` and a `condition` holding both `text` and `agent`, so a
 board that uses neither stays version 1 and a teammate on an older build keeps saving it. The
 first row with a `filter` or both kinds moves the file to 2. Version 3 (#965) added a column's
@@ -541,7 +540,7 @@ about a newer version and still write the file back. On 2026-11-12, one of them 
 team that shares `kangentic.json` should still update Kangentic together.**
 
 **Legacy keys are tied to the version, and a file is migrated on update.** Each key an older format
-wrote and a newer one replaced is listed in `LEGACY_FILE_KEYS` with the last version that could
+wrote and a newer one replaced is a `LegacyKey` in `format.rs` with the last version that could
 carry it: `finalLine`, a string `condition`, the `send_command` type and its `command` key,
 `autoCommand` (its `autoCommandMode` has no entry of its own and is read as the converted
 message's mode), `permissionStrategy` and the old `permissionMode` values, and
@@ -556,8 +555,7 @@ of a later version, a legacy key is retired and is never silently ignored. A ret
 message keeps the column's current automations, a retired permission key keeps the column's
 current permission mode, and retired `actions` and `transitions` are skipped. Each case warns.
 `kangentic.local.json` carries no version, so its legacy keys still convert. This repo's own
-`kangentic.json` carries no `finalLine` since #1078, and `board-turn-end-contracts.test.ts` keeps it
-that way.
+`kangentic.json` carries no `finalLine` since #1078.
 
 **Keys this build does not know are kept.** When the export rebuilds a column's `automations`, it
 carries over any automation list, row type, or row key it does not recognize from the file it last
@@ -571,7 +569,7 @@ more. The first save after upgrading therefore rewrites `kangentic.json` and dro
 is a real diff in a tracked file: see the release notes.
 
 A bad automation never fails the whole file. Nothing validates automations before apply; the
-reader in `apply-automations.ts` reports each problem as a warning and applies the rest of the
+reader in `crates/main/config/src/config/board/automations.rs` reports each problem as a warning and applies the rest of the
 board:
 
 - A row that is not an object, has no name, or has a `type` outside the registry is skipped.
@@ -612,7 +610,7 @@ Whenever a column keeps its current automations for one of these reasons, the wr
 both files as they are until the file reads. It rebuilds a column's automations from the database,
 so writing would replace what the file says with what this machine had, and the commit after that
 would take it from the team. The check runs on the files on disk at each write
-(`fileHoldsUnreadableAutomations`), so a hand edit that landed since the last apply counts too. The
+(`holds_unreadable_automations`), so a hand edit that landed since the last apply counts too. The
 board's warning banner says board edits are not saved to the file until it is fixed, so a fix made
 in the Column Manager meanwhile is not mistaken for one that reached the file.
 
@@ -626,7 +624,7 @@ file until it is fixed. The open-time export and the write-back after a board ed
 logged. A profile, shortcut, or base branch save is refused with an error the user sees (a toast,
 or an MCP command's error), so a save refused for an unreadable file is never reported as saved. A
 write that fails on disk is a different case: a profile or Stop script save rethrows it to the
-caller, and a shortcut or base branch save only logs it (`console.warn`). Board edits made meanwhile
+caller, and a shortcut or base branch save only logs it. Board edits made meanwhile
 stay in the local database, and the fixed file applies over them when it changes on disk. An
 unreadable `kangentic.local.json` is reported the same way and the team file applies without it.
 
@@ -654,7 +652,7 @@ The `stopScript` field names a project's Stop script: a shell command Kangentic 
 }
 ```
 
-It lives here, and only here, because how to stop a stack is a fact about the repository, and teammates want it without setting it on each machine. Settings > Git > Leftover processes writes it for the project the panel is editing, and an empty field removes the key. `CONFIG_GET` lays it on `AppConfig.git.stopScript` for that row, and nothing else reads that copy. It has no database representation, so `buildBoardConfigFromDb` carries it across a write-back. An individual can replace it in `kangentic.local.json`, or turn it off on one machine with `"stopScript": ""`. While that file holds the key, the row edits it there, since a change to the team's value would not reach this machine, and an empty field leaves `""`. A project with no `kangentic.json` still reads the script from `kangentic.local.json` alone. A script committed here runs on every teammate's machine with no prompt, as a committed Run script automation does when a project opens. There is no per-script trust record for either. The one difference is an edit that lands while the project is open: a Run script automation waits for the reconciliation banner when `skipBoardConfigConfirm` is off, and `stopScript` is read straight from the file, so it takes effect at once.
+It lives here, and only here, because how to stop a stack is a fact about the repository, and teammates want it without setting it on each machine. Settings > Git > Leftover processes writes it for the project the panel is editing, and an empty field removes the key. `config:get` lays it on `AppConfig.git.stopScript` for that row, and nothing else reads that copy. It has no database representation, so `assemble_board_config` carries it across a write-back. An individual can replace it in `kangentic.local.json`, or turn it off on one machine with `"stopScript": ""`. While that file holds the key, the row edits it there, since a change to the team's value would not reach this machine, and an empty field leaves `""`. A project with no `kangentic.json` still reads the script from `kangentic.local.json` alone. A script committed here runs on every teammate's machine with no prompt, as a committed Run script automation does when a project opens. There is no per-script trust record for either. The one difference is an edit that lands while the project is open: a Run script automation waits for the reconciliation banner when `skipBoardConfigConfirm` is off, and `stopScript` is read straight from the file, so it takes effect at once.
 
 ## serve
 
@@ -681,7 +679,7 @@ A chain is safest in a package script, which npm runs in its own shell: this rep
 port is freed once the server's session has ended.
 Both keys must be non-empty strings, or the project reads as naming no command. There is no
 settings UI. `kangentic.local.json` replaces the whole object, and it has no database
-representation, so `buildBoardConfigFromDb` carries it across a write-back, as written. Only a
+representation, so `assemble_board_config` carries it across a write-back, as written. Only a
 `serve` that reads as a command moves the file to format 6. A command committed here runs on every
 teammate's machine whenever a task's Design agent starts, with no prompt, as `stopScript`
 does. It is read straight from the file, so an edit pulled while the project is open applies at the

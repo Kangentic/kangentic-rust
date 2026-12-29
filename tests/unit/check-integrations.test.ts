@@ -28,7 +28,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { __testing } from '../../scripts/check-integrations.mjs';
-import { __testing as distribution } from '../../scripts/check-distribution.mjs';
 import { DOCS_BASE_URL } from '../../src/shared/docs-links';
 import {
   TRELLO_API_BASE,
@@ -934,40 +933,13 @@ describe('main', () => {
 describe('the workflow that runs it', () => {
   const source = fs.readFileSync(path.join(REPO_ROOT, '.github/workflows/integrations.yml'), 'utf8').replace(/\r\n/g, '\n');
 
-  /** The entries under the pull_request trigger's `paths:`, by a line scan. */
-  function pullRequestPaths(): string[] {
-    const lines = source.split('\n');
-    const start = lines.findIndex((line) => /^ {2}pull_request:\s*$/.test(line));
-    const header = lines.findIndex((line, index) => index > start && /^ {4}paths:\s*$/.test(line));
-    const entries: string[] = [];
-    for (const line of lines.slice(header + 1)) {
-      const entry = /^ {6}- ['"]?([^'"\s]+)['"]?\s*$/.exec(line);
-      if (!entry) break;
-      entries.push(entry[1]);
-    }
-    return entries;
-  }
-
-  it('re-runs on a pull request that changes anything either check reads', () => {
-    // The workflow runs this script and scripts/check-distribution.mjs, one job each.
-    const everything = new Set([
-      ...SOURCE_FILES,
-      ...distribution.SOURCE_FILES,
-      'scripts/check-integrations.mjs',
-      'scripts/check-distribution.mjs',
-      'scripts/lib/check-report.mjs',
-      '.github/workflows/integrations.yml',
-    ]);
-    expect(pullRequestPaths().sort()).toEqual([...everything].sort());
-  });
-
   it('runs each script in a job of its own, so one failing does not hide the other', () => {
     expect(source).toMatch(/^ {2}sign-ins:\n[\s\S]*?run: node scripts\/check-integrations\.mjs$/m);
     expect(source).toMatch(/^ {2}distribution:\n[\s\S]*?run: node scripts\/check-distribution\.mjs$/m);
   });
 
-  it('runs daily and on demand, and holds no secret', () => {
-    expect(source).toMatch(/^ {2}schedule:/m);
+  // Neither daily nor on a pull request in this repo: port-workflow-triggers.test.ts.
+  it('runs on demand, and holds no secret', () => {
     expect(source).toMatch(/^ {2}workflow_dispatch:/m);
     expect(source).not.toContain('secrets.');
   });

@@ -4,6 +4,11 @@ description: >-
   running it again. scripts/tested-tree.mjs holds the decision and prints the branch it took.
   Needs a checkout, and the job needs checks, contents and pull-requests read.
 
+inputs:
+  required:
+    description: The checks that have to have passed on the head, one a line. Without it those of ci.yml.
+    default: ''
+
 outputs:
   tested:
     description: "'true' when the pushed tree passed on its PR's head. Any doubt answers 'false'."
@@ -16,4 +21,5 @@ runs:
       shell: bash
       env:
         GITHUB_TOKEN: ${{ github.token }}
+        REQUIRED_CHECKS: ${{ inputs.required }}
       run: node scripts/tested-tree.mjs "$GITHUB_SHA"

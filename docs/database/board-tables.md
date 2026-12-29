@@ -4,11 +4,11 @@ title: Board tables
 description: Columns, defaults, indexes and write rules for the board tables, covering swimlanes, tasks (worktree, PR, override pins, workflow route), column_automations, automation_runs, background_calls, workflows, task_links, task_issue_links, task_moves, backlog, attachments, project_meta and remote_item_cache.
 tags: [database, schema, tasks, swimlanes, automations]
 sources:
-  - resource: src/main/db/migrations/project-schema.ts
+  - resource: crates/main/db/database/src/schema/project.sql
     title: board, automation, workflow and backlog tables
-  - resource: src/main/db/migrations/automations-migration.ts
-  - resource: src/main/db/repositories/remote-item-cache-repository.ts
-  - resource: src/main/background-calls/record-background-call.ts
+  - resource: crates/main/db/database/src/upkeep.rs
+  - resource: crates/main/db/repositories/src/remote_item_cache.rs
+  - resource: crates/main/automations/src/background_calls.rs
 ---
 # Board tables
 
@@ -46,31 +46,29 @@ sources:
 
 Valid role values: `todo`, `done`, or NULL (custom column). The column has no CHECK constraint, and
 roles that have since left the union (`planning`, `running`, `backlog`) genuinely shipped, so the
-value is never trusted on the way in or out: `applyBoardConfigToDb` normalizes a role arriving from
-`kangentic.json`, `SwimlaneRepository.mapRow` narrows on read via `normalizeSwimlaneRole`, and an
-unconditional migration clears any stray value already on disk (migration 59). `role` is write-once
-at create and is deliberately absent from `SwimlaneUpdateInput`.
+value is never trusted on the way in or out: `apply_board_config` normalizes a role arriving from
+`kangentic.json`, `SwimlaneRepository` narrows it on read, and every open of a project database
+clears any other value (`upkeep.rs`). `role` is write-once at create and is deliberately absent from
+`SwimlaneUpdateInput`.
 
 Valid permission_mode values: `default`, `plan`, `acceptEdits`, `dontAsk`, `bypassPermissions`,
 `auto`, or NULL when the column sets none and the global `agent.permissionMode` applies (see
 [Permission Mode Resolution](../settings/cascade.md#permission-mode-resolution-priority-order)).
 
 `auto_command` and `auto_command_mode` are RETIRED. The column's message to its agent is a
-`send_message` row in `column_automations` now; the automations migration moved every non-empty
-value into one, nulled the first field and reset the second, and nothing writes either any more.
-The few places that still read `auto_command` (a workflow agent's column summary, the renderer's
-pending-command label) find it empty.
-They are left in place so an older build can still open the database. The per-TASK `auto_command`
-on `tasks` is unaffected and still MCP-only.
+`send_message` row in `column_automations`, and nothing writes either column any more. The few places
+that still read `auto_command` (a workflow agent's column summary, the page's pending-command label)
+find it empty. They stay because the schema is that of 0.74.0. The per-TASK `auto_command` on `tasks`
+is unaffected and still MCP-only.
 
 `plan_approval` is who approves a plan made in this column: `manual` (the user, in the agent's
 terminal) or `automatic` (Kangentic, through the agent's plan approval hook). It is read only while
-the column's `permission_mode` is `plan`, and `mapRow` reads any other stored value as `manual`. A
+the column's `permission_mode` is `plan`, and a read takes any other stored value as `manual`. A
 workflow task follows its own `plan_approval` instead, else the plan columns on its route (see the
 `tasks` table above), and a task with `automations_disabled` set is always `manual`.
 
 `max_agents` is how many agents run in the column at once: NULL for no limit, or a number of at
-least 1, and `mapRow` reads anything else as NULL. The UI offers only 1. Other tasks wait in the
+least 1, and a read takes anything else as NULL. The UI offers only 1. Other tasks wait in the
 column and start from its top card down, so `tasks.position` is the column's line (see
 [a column's agent limit](../architecture/sessions/spawn-flow.md#a-columns-agent-limit)). It is the column's own, so every Board
 Profile shares it.
@@ -80,7 +78,7 @@ a task's first agent in the column opens on (see
 [The column's first message](../architecture/automations/transition-engine.md#the-columns-first-message)).
 `first_message` is NULL for the default, `{{task_xml}}{{workflow_xml}}{{attachments}}`, and
 `SwimlaneRepository` writes and reads a blank message or the default spelled out as NULL
-(`normalizeFirstMessage`). On with
+(`normalize_first_message`). On with
 NULL is what a first agent got before the row existed. To Do and Done always hold the default.
 Every Board Profile shares both.
 
@@ -88,11 +86,11 @@ Every Board Profile shares both.
 lines as JSON in the two-list shape `column_automations.filter_json` holds, and its Agent
 evaluation as text. NULL is none, and the row then opens every task's first agent. A task the
 Condition misses gets no first message for that spawn. `BACKLOG_REMAP_PRIORITIES` remaps the levels
-in `first_message_filter` with the tasks' own (`remapFirstMessageFilterPriorities`).
+in `first_message_filter` with the tasks' own (`remap_first_message_filter_priorities`).
 
-Per-column session model (two orthogonal axes; see `src/shared/types.ts` and [Isolated Sessions](../architecture/sessions/spawn-flow.md#isolated-sessions-per-column-session-model)):
-- `session_target` (renamed from the original `session_strategy`): `main` (default, the task's main session) or `isolated` (a separate, context-isolated session keyed by the swimlane id). See `SessionTarget`.
-- `session_spawn_strategy`: `create_or_resume` (default, resume the target track's session or spawn one) or `always_spawn_new` (always spawn fresh on entry, retiring the prior session for that `(task, target)`). See `SessionSpawnStrategy`. The fresh-vs-resume pairing with `session_target` is applied by the writers, not by `resolveForceFresh`: this column is `NOT NULL DEFAULT 'create_or_resume'` and `SwimlaneRepository.create` writes a concrete string, so the resolver's context-aware fallback never evaluates for a stored row. The two INTERACTIVE writers, the Column Manager and the MCP `create_column` / `update_column` handlers, route through `snapSpawnStrategyToTarget`, which moves this to `always_spawn_new` when a column becomes `isolated` and back when it returns to `main`, in both cases only while it still sits at the outgoing track's default. The `kangentic.json` sync is the exception: `apply-config.ts` applies each key exactly as the file gives it, with no pairing. That is harmless for a file the app wrote, since `build-config.ts` emits both keys whenever either is non-default, but a HAND-EDITED `kangentic.json` naming only `sessionTarget: isolated` applies as `isolated` + `create_or_resume`, which resumes one long review instead of running a fresh pass per entry. Spell both keys out when editing that file by hand.
+Per-column session model (two orthogonal axes; see `crates/shared/types/src/swimlanes.rs` and [Isolated Sessions](../architecture/sessions/spawn-flow.md#isolated-sessions-per-column-session-model)):
+- `session_target`: `main` (default, the task's main session) or `isolated` (a separate, context-isolated session keyed by the swimlane id). See `SessionTarget`.
+- `session_spawn_strategy`: `create_or_resume` (default, resume the target track's session or spawn one) or `always_spawn_new` (always spawn fresh on entry, retiring the prior session for that `(task, target)`). See `SessionSpawnStrategy`. The fresh-vs-resume pairing with `session_target` is applied by the writers, not by `resolve_force_fresh`: this column is `NOT NULL DEFAULT 'create_or_resume'` and `SwimlaneRepository.create` writes a concrete string, so the resolver's context-aware fallback never evaluates for a stored row. The two INTERACTIVE writers, the Column Manager and the MCP `create_column` / `update_column` handlers, route through `snap_spawn_strategy_to_target`, which moves this to `always_spawn_new` when a column becomes `isolated` and back when it returns to `main`, in both cases only while it still sits at the outgoing track's default. The `kangentic.json` sync is the exception: `apply.rs` applies each key exactly as the file gives it, with no pairing. That is harmless for a file the app wrote, since `columns.rs` writes both keys whenever either is non-default, but a HAND-EDITED `kangentic.json` naming only `sessionTarget: isolated` applies as `isolated` + `create_or_resume`, which resumes one long review instead of running a fresh pass per entry. Spell both keys out when editing that file by hand.
 
 ## tasks table
 
@@ -171,23 +169,23 @@ The nine workflow columns are NULL on an ordinary task. `workflow_id` names the 
 `workflow_project_id` the project whose database holds it (the task's own project unless the
 workflow put it on another board). The route is `route_start_swimlane_id` (NULL: the first column
 after To Do), `route_last_swimlane_id` (NULL: the column before Done) and `skipped_swimlane_ids` (a
-JSON array, NULL for none), read through `src/shared/workflows/workflow-route.ts`. `wait_swimlane_ids` (a
+JSON array, NULL for none), read through `crates/shared/domain/src/workflows/route.rs`. `wait_swimlane_ids` (a
 JSON array, NULL for none) is the task's Asked Waits (#1333): the route columns where the card
 stops for the user once that column's agent is done, because the user or the project's
 instructions asked for it. A Board Wait, a column whose own rows make it a person's gate, is read
-live from the rows and never stored here (`src/main/workflows/workflow-wait.ts`). A planned task
+live from the rows and never stored here (`crates/main/workflows/src/wait.rs`). A planned task
 carries the same list as `WorkflowDraftTask.wait_swimlane_ids` in the plan JSON. `canvas_x` /
 `canvas_y` are where a hand placed the card on the Workflows canvas. None of them is in `update()`'s
-column list: `setWorkflowMembership`, `setRoute`, `setWaits`, `setCanvasPosition` and
-`setPlanApproval` write them
+column list: `set_workflow_membership`, `set_route`, `set_waits`, `set_canvas_position` and
+`set_plan_approval` write them
 without bumping `updated_at`, so a canvas drag never re-indexes the task.
 
 `plan_approval` is a workflow task's own plan approval: `automatic`, `manual`, or NULL. NULL
 follows the plan columns on its route (a route column whose permission mode, after the task's Board
 Profile, is `plan`): Automatic only when every one is Automatic and runs an agent that can approve
-plans, Manual otherwise (`taskPlanApproval`, `src/shared/workflows/plan-approval.ts`). Where no plan column's
+plans, Manual otherwise (`task_plan_approval`, `crates/shared/domain/src/workflows/plan_approval.rs`). Where no plan column's
 agent can approve plans it reads Manual whatever is stored. A value equal to the columns' own is
-stored as NULL (`normalizeTaskPlanApproval`), so the task keeps following them. While the workflow
+stored as NULL (`normalize_task_plan_approval`), so the task keeps following them. While the workflow
 still holds a legacy value (`workflows.plan_approval`, below), NULL would read as that value, so a
 pick is stored as given and following the columns is stored as their value. A copied legacy value
 is kept as it was, so each task keeps the pick it had. Leaving the workflow clears it with the
@@ -198,20 +196,20 @@ in the order added (`TaskArtifact`; see [Artifacts](../integrations/artifacts.md
 `user`, `agent`, `publish` or `detected`. `name_from` is `publish`, `borrowed` or `link` for a name nobody
 chose, and absent for a chosen one. `account_id` is the agent account a publish came from, an id in
 the global `agent_accounts` table (never an email), and absent on any other row. `dismissed_artifacts` is a JSON array of the links a person or an agent took
-off the task, as `artifactKey` strings, so detection never adds one back. Neither is in `update()`'s
-column list: both are written by `writeArtifactChanges`, one read-merge-write inside the caller's
-transaction. `TaskRepository.applyArtifactChanges` (detection) leaves `updated_at` alone, so a link
-an agent publishes mid-run does not reorder the board; `update({ artifactChanges })` bumps it like
-any other edit. `rowToTask` parses `artifacts` onto the shared `Task` and strips
-`dismissed_artifacts`, which main reads through `getDismissedArtifacts`.
+off the task, as `artifact_key` strings, so detection never adds one back. Neither is in `update()`'s
+column list: both are written by one read-merge-write inside the caller's
+transaction (`crates/main/db/repositories/src/tasks.rs`). `TaskRepository.apply_artifact_changes` (detection) leaves `updated_at` alone, so a link
+an agent publishes mid-run does not reorder the board; an `update` that carries artifact changes bumps it like
+any other edit. A read parses `artifacts` onto the shared `Task` and leaves
+`dismissed_artifacts` off it, which the core reads through `get_dismissed_artifacts`.
 
 `local_artifacts` indexes the task's local artifacts (#1370), a JSON array of
 `LocalArtifactSummary` (`{ id, name, kind, latestVersion, originalKind, originalUrl, createdAt, updatedAt }`). The files under
-`<project>/.kangentic/artifacts/<taskId>/` are the truth: main rewrites the index from disk after every
-save and delete (`refreshLocalArtifactIndex`, one at a time per task) and when an Artifacts view lists
-them. It is not in `update()`'s column list. `TaskRepository.setLocalArtifacts` writes it, returns
-whether it changed, and leaves `updated_at` alone. `rowToTask` parses it onto `Task.local_artifacts`
-through `parseLocalArtifactSummaries`, which drops a malformed entry. See
+`<project>/.kangentic/artifacts/<taskId>/` are the truth: the core rewrites the index from disk after every
+save and delete (one at a time per task) and when an Artifacts view lists
+them. It is not in `update()`'s column list. `TaskRepository.set_local_artifacts` writes it, returns
+whether it changed, and leaves `updated_at` alone. A read parses it onto `Task.local_artifacts`
+through `parse_local_artifact_summaries`, which drops a malformed entry. See
 [Artifact tools](../integrations/mcp-server/artifact-tools.md).
 
 `design_agent_conversation` is the conversation the task's Design agent last had (#1370), a JSON
@@ -219,16 +217,16 @@ object `{ agentName, agentSessionId, sessionId, cwd, cliTarget, accountId, lastT
 `lastTurnMs` is how long its last turn took, for the Designer bar. It is null while one runs, before
 the first ends, and after one that the session's end cut off. The next
 Design agent for the task resumes it when the same agent in the same place still has it
-(`src/main/artifacts/design-agent-conversation.ts`). Written once the agent has had a message, and
-cleared at Done, a To Do reset and a delete. `setDesignAgentConversation` writes it and leaves
-`updated_at` alone, and it is not on the shared `Task`: main reads it through
-`getDesignAgentConversation`.
+(`crates/main/artifacts/src/artifacts/design_agent_conversation.rs`). Written once the agent has had a message, and
+cleared at Done, a To Do reset and a delete. `set_design_agent_conversation` writes it and leaves
+`updated_at` alone, and it is not on the shared `Task`: the core reads it through
+`get_design_agent_conversation`.
 
 `worktree_folder` is the DIRECTORY NAME of the task's worktree, written once and never rewritten
-(`TaskRepository.setWorktreeFolder` guards on `worktree_folder IS NULL`). New tasks get
-`String(display_id)`, or `<display_id>-<taskId8>` when another installation's worktree holds the
+(`TaskRepository.set_worktree_folder` guards on `worktree_folder IS NULL`). New tasks get
+the `display_id` as text, or `<display_id>-<taskId8>` when another installation's worktree holds the
 number; tasks predating that scheme keep their legacy `<slug>-<taskId8>` name. On an SSH
-host it is the name the host picked, and a To Do reset there clears it (`clearWorktreeFolder`). Whenever
+host it is the name the host picked, and a To Do reset there clears it (`clear_worktree_folder`). Whenever
 `worktree_path` is non-null, `basename(worktree_path)` equals it. See
 [Worktree lifecycle](../architecture/worktrees/worktree-lifecycle.md#worktree-directory-naming) for why the name has to be
 stored rather than recomputed.
@@ -236,23 +234,23 @@ stored rather than recomputed.
 `worktree_skip_reason` records WHY the task's last spawn ran without a worktree, i.e. in the shared
 project checkout: one of `'disabled' | 'not-a-repo' | 'nested-worktree' | 'no-commits' |
 'remote-agent' | 'worktree-missing'` (the `WorktreeSkipReason` union), or NULL while the task has a
-worktree or no spawn has decided yet. Written only by `TaskRepository.setWorktreeSkipReason` (spawn
-telemetry, so no `updated_at` bump) and cleared by `recordWorktree`, a To Do reset, and a Done move;
+worktree or no spawn has decided yet. Written only by `TaskRepository.set_worktree_skip_reason` (spawn
+telemetry, so no `updated_at` bump) and cleared by `record_worktree`, a To Do reset, and a Done move;
 the generic `update()` never touches it. It is the ground truth for any surface that wants to say
 "running in the checkout the app runs from" rather than infer it from a null `worktree_path`, but
-today it is recorded and exposed with no renderer reader: the 12px card glyph that drew it was
+today it is recorded and exposed with no reader in the page: the 12px card glyph that drew it was
 reviewed out as too small to tell apart. The task card's marker and the detail header's "Project
 folder" chip still read `worktree_path`.
 See [Worktree lifecycle](../architecture/worktrees/worktree-lifecycle.md#when-a-worktree-is-not-created).
 
 `fork_point_sha` is the commit the task's branch was cut from, read from the branch tip right after
-`createWorktree` cuts it (null when the worktree attached to a branch that already existed, since
-that branch's start is not this task's). `recordWorktree` writes it in the same transaction as the
+the worktree creation cuts it (null when the worktree attached to a branch that already existed, since
+that branch's start is not this task's). `record_worktree` writes it in the same transaction as the
 worktree, and clears it when it records a different branch with no fork point of its own.
 `update()` clears it, in the same statement, whenever `branch_name` is set to null, so it follows
 the branch's lifecycle: cleared at a To Do reset and a missing-worktree cleanup, kept at Done and
-through a rename. Main reads it only
-through `getForkPointSha`: `rowToTask` strips it, so it is not on the shared `Task`. The completed
+through a rename. The core reads it only
+through `get_fork_point_sha`: it is not on the shared `Task`. The completed
 task resolver (`git:taskChanges`) uses it as one candidate start of an unmerged branch's range,
 beside the merge-base and the reflog's creation point.
 
@@ -271,19 +269,14 @@ settings applies) or `'agent_override'` (pin agent/model/effort/permission for t
 life). It is stored rather than derived from "does the task carry a pin", because Agent Override with
 all four fields left on inherit writes exactly the same nulls as Column Settings while meaning the
 opposite - the first locks all four on first spawn or on leaving To Do, the second never locks.
-Deriving it silently dropped that choice on every save. The migration backfills `'agent_override'`
-for any row that
-already carries one of the four pins **and** has a NULL `profile_id`, reproducing the old derivation
-exactly, so upgraded boards behave identically. The `profile_id IS NULL` clause is belt-and-braces -
-a profile task cannot carry a pin, so it changes no row today - but it makes the backfill correct by
-construction rather than by trusting an invariant enforced in another file.
+Deriving it silently dropped that choice on every save.
 
 `profile_id`, `run_mode`, and the four Advanced pins (`agent_override`, `model_override`,
 `effort_override`, `permission_mode`) are **mutually exclusive**, enforced at write time in
-`TaskRepository` (`applyProfileExclusivity`): setting the profile nulls all four pins and forces
+`TaskRepository` (`apply_profile_exclusivity`): setting the profile nulls all four pins and forces
 `run_mode = 'column_settings'`; setting any of the four (or asking for `'agent_override'` directly)
 nulls the profile and sets `run_mode = 'agent_override'`. That exclusivity is what keeps
-`lockAdvancedOverridesOnFirstSpawn` correct - a profile task is never in override mode, so the
+`lock_advanced_overrides_on_first_spawn` correct - a profile task is never in override mode, so the
 lock never fires for it. `auto_command` is deliberately **not** in the exclusivity set:
 it is an MCP-only escape hatch, so a task may carry both a profile and its own auto-command, and it
 never implies override mode.
@@ -292,28 +285,33 @@ never implies override mode.
 every column's automations: see [Automation triggers > Disabling automations for one
 task](../architecture/automations/triggers.md#disabling-automations-for-one-task). It is written by `create()` and
 `update()`, and with no caller asking it is cleared only when the task joins a workflow
-(`setWorkflowMembership()`). `move()` and `unarchive()` never touch it, out of a `done` column
-too. A running or paused workflow's task cannot set it, and a migration cleared it on every
-workflow task outside Done, writing `plan_approval = 'manual'`, since a hold read Automatic as Manual.
+(`set_workflow_membership()`). `move_to()` and `unarchive()` never touch it, out of a `done` column
+too. A running or paused workflow's task cannot set it.
 
 ## schema_meta table
 
-Key/value flags for data migrations that cannot answer "have I run" from the data itself.
+Key/value flags for changes to rows that cannot answer "have I run" from the data itself.
 
 | Column | Type | Constraints | Default |
 |--------|------|-------------|---------|
 | key | TEXT | PRIMARY KEY | |
 | value | TEXT | NOT NULL | |
 
-Eight keys so far. `folder_owner_token` is this database's half of the ownership proof, mirrored in `.kangentic/project-owner.json` and written only when the database claims the folder (see [On Project Open](../architecture/worktrees/worktree-lifecycle.md#on-project-open)). The automations migration writes `automations_migrated_at`. That migration is one-way and deliberately
-leaves its source rows in `actions` and `swimlane_transitions` for an older build to read, so the
-presence of converted rows proves nothing: a board could legitimately have automations and no
-transitions, or both.
+Eight keys so far. `folder_owner_token` is this database's half of the ownership proof, mirrored in
+`.kangentic/project-owner.json` and written only when the database claims the folder (see
+[On Project Open](../architecture/worktrees/worktree-lifecycle.md#on-project-open)).
+
+Five keys mark one-time changes that 0.74.0 made to rows: `automations_migrated_at`,
+`artifacts_folded_at`, `workflow_task_holds_released_at`, `text_match_not_stripped_at` and
+`task_filters_two_lists_at`. The app never runs those changes. It writes the five keys into a new
+project database, and it refuses a file that lacks one, because such a file holds rows that 0.74.0
+would read wrongly (`crates/main/db/database/src/schema.rs`). The presence of converted rows proves
+nothing: a board could legitimately have automations and no transitions, or both.
 
 `tool_breakdown_duration_repair` marks the one-time repair of `sessions.tool_breakdown` durations
-saved while tool events were paired by name (`ipc/helpers/tool-breakdown-repair.ts`). After a cold
-project open, the retrieval worker replays each finished record's own
-`.kangentic/sessions/<id>/events.jsonl`, and main patches a row's `totalDurationMs` and
+saved while tool events were paired by name (`crates/main/ipc/helpers/src/tool_breakdown_repair.rs`).
+After a cold project open, the search worker replays each finished record's own
+`.kangentic/sessions/<id>/events.jsonl`, and the core patches a row's `totalDurationMs` and
 `waitedCount` only where the replay saw the same call counts. A record whose log was already pruned
 keeps its stored values. The key is written only after every batch succeeds and every log that
 exists was read to its end, so an open with the worker down retries the whole list next time.
@@ -321,28 +319,6 @@ exists was read to its end, so an open with the worker down retries the whole li
 `tool_breakdown_duration_repair_retry` holds a JSON array of the record ids whose log exists but
 could not be read to its end (a lock, a permission error). The next open replays only those, and
 the key is deleted when the repair flag is written.
-
-`workflow_task_holds_released_at` marks the one run of `releaseWorkflowTaskHolds`, which clears
-holds left on workflow tasks. A task whose workflow is gone or finished may be held again, so a
-repeat run could not tell that hold from the old kind. That one run cannot tell either, since a
-task's workflow can live in another database, so it also releases such a task once.
-
-`text_match_not_stripped_at` marks the one run of `stripLegacyTextMatchNot`, which takes a leading
-`!` off every saved `column_automations.final_line` (migration 107 in
-[migrations.md](migrations.md)). A leading `!` was ignored as punctuation before; after this key is
-written it is one a user typed, meaning not, and a repeat run would strip it.
-
-`artifacts_folded_at` marks the one run of `foldStoredArtifacts` (migration 113 in
-[migrations.md](migrations.md)), which folds the artifact rows stored before a Claude link's fragment
-stopped being part of its `artifactKey`. It also re-keys `dismissed_artifacts` and gives a nameless
-row the name another task in the project gives the link. A later change to the key rules gets its
-own key, so the fold does not rerun.
-
-`task_filters_two_lists_at` marks the one run of `rewriteTaskFiltersToTwoLists` (migration 121 in
-[migrations.md](migrations.md)), which rewrites every `column_automations.filter_json` from the bare
-lists builds before #1303 wrote to the `{ with, without }` form per kind. An empty filter becomes
-NULL, and a blob that does not parse is left as it is. The reader still takes a bare list, so the
-key only spares every later open a full scan of the table.
 
 Distinct from `project_meta`, which holds live per-project state (the `display_id` high-water
 mark) rather than migration bookkeeping.
@@ -372,7 +348,7 @@ one column.
 | filter_json | TEXT | | NULL |
 
 `config_json` and `filter_json` hold the `ColumnAutomation` interface's `config` and `filter`
-fields (`src/shared/types.ts`) as JSON.
+fields (`crates/shared/types/src/automations.rs`) as JSON.
 
 Valid types: `send_message`, `run_script`, `webhook`, `notify`, `move_to_column`, plus legacy
 `spawn_agent` on boards that already had one. `trigger` is `enter`, `turn_end` (each time the
@@ -385,14 +361,14 @@ runs; NULL (or blank) means the row has no Agent evaluation. `final_line` is the
 match line, which may sit beside `condition` and `filter_json` on one row, all of them holding
 (#872): patterns checked in code against the agent's last line, or the user's messages in
 the turn when `text_match_source` is `'user'`, with no agent call
-(`src/shared/automations/final-line-match.ts`), one per line joined by a line break, each trimmed with blank
-lines dropped (`normalizeTextMatch`). A pattern that starts with `!` means not. A row may hold both
-kinds, and both must hold (#872): the runner checks the Text match first. `AutomationRepository.replaceForColumn`
+(`crates/shared/content/src/automations/final_line_match.rs`), one per line joined by a line break, each trimmed with blank
+lines dropped (`normalize_text_match`). A pattern that starts with `!` means not. A row may hold both
+kinds, and both must hold (#872): the runner checks the Text match first. `AutomationRepository.replace_for_column`
 stores `final_line` only on a `turn_end` row, so a writer that slips past the editor, the file
 reader and the MCP refusals still cannot leave a Text match on a trigger with no final message.
 `filter_json` is the Condition's Task lines (#872), each kind two lists since #1303:
 `{ "priorities": { "with": [levels], "without": [levels] }, "labels": { "with": [...], "without": [...] } }`,
-levels by number as `tasks.priority` holds them (`src/shared/automations/automation-filter.ts`). `with` holds
+levels by number as `tasks.priority` holds them (`crates/shared/content/src/automations/filter.rs`). `with` holds
 for a task that has one of its values and `without` for one that has none, each list checked only
 when it has entries. The database always stores this object form, and the reader still takes a bare
 list as `with`. An older build reads an object-form kind as no Task lines, so it runs the row for
@@ -401,8 +377,7 @@ The runner drops a row whose filter the task does not match before every other g
 run. `BACKLOG_REMAP_PRIORITIES` remaps the levels on backlog items, board tasks, `filter_json` and
 each column's `first_message_filter` together when the project's priority list is edited. `max_runs` is its Frequency,
 the most times it may run on one task across every visit since a person last moved the task to
-another column, or it last left Done; NULL means no limit. All four are nullable so a build from
-before them still inserts into a database that has them.
+another column, or it last left Done; NULL means no limit. All four are nullable.
 
 `text_match_source` says whose message the Text match reads (#1078): NULL for the agent's last
 line, `'user'` for the user's messages in the turn, the newest one that matches a pattern deciding
@@ -414,7 +389,7 @@ What Kangentic itself typed, which such a row must never read as the user's, is 
 `position` is assigned PER TRIGGER, so each group numbers from 0 independently and the three can
 never interleave.
 
-The foreign key is genuine and enforced (`database.ts` sets `foreign_keys = ON`). The one on
+The foreign key is genuine and enforced (`crates/main/db/database/src/connection.rs` sets `foreign_keys = ON`). The one on
 `swimlane_transitions.from_swimlane_id` had to be dropped for its `'*'` wildcard; this table has no
 wildcard. `SwimlaneRepository.delete` also cascades explicitly, rather than relying on a pragma
 being set.
@@ -425,15 +400,14 @@ Indices:
   every move.
 - `idx_column_automations_name` UNIQUE on (swimlane_id, name COLLATE NOCASE) - what makes per-column
   name uniqueness TRUE rather than merely validated in the editor, so a hand-edited `kangentic.json`
-  or an MCP write cannot break it. `COLLATE NOCASE` folds ASCII only while the editor's
-  `toLowerCase()` folds Unicode, so the editor rejects a superset, which is the safe direction. The
-  migration dedupes names BEFORE creating this index, or it fails.
+  or an MCP write cannot break it. `COLLATE NOCASE` folds ASCII only while the editor
+  folds Unicode, so the editor rejects a superset, which is the safe direction.
 
 ## automation_runs table
 
 One row per execution, written `running` before the attempt and closed on every exit path. This is
 the durable record; the failure toast is the rationed interruption, following
-`auto-command-outcome.ts`.
+`auto_command_outcome.rs`.
 
 | Column | Type | Constraints | Default |
 |--------|------|-------------|---------|
@@ -461,14 +435,14 @@ reason, the error, or a one-line success (`HTTP 204`, `exit 0`). `condition_met`
 one-line reason), NULL for a row without one. `final_line_met` and `final_line_reason` hold a Text
 match's result the same way, the reason quoting the line it read (`The final line reads "..."`).
 They are separate columns, not `condition_met`, because the task report's Background calls rows
-(`task-report-assemble.ts`) read `condition_met` as an Automation agent answer, and a Text match
+(`task_report_assemble.rs`) read `condition_met` as an Automation agent answer, and a Text match
 makes no call. `background_call_id` names the `background_calls` row
 of the check that answered it, or of a check that ran without answering (a timeout), so the run log
 can show the check's model and tokens. One batched check answers several rows, so several runs
 share an id. No foreign key: the call record outlives the run's 200-row prune, and a run from before
 calls were recorded has none.
 
-`AutomationRun.check` (`AutomationRunCheck` in `src/shared/types.ts`) is not a column. The run log
+`AutomationRun.check` (`AutomationRunCheck` in `crates/shared/types/src/automations.rs`) is not a column. The run log
 reads it from the `background_calls` row `background_call_id` names: `callId`, `agent`, `model`,
 `modelReported`, `effort`, `inputTokens`, `cacheCreationInputTokens`, `cacheReadInputTokens`,
 `outputTokens`, `costUsd`, `durationMs`, `outcome`, and `rowsAnswered`. It is null when the row has
@@ -497,34 +471,35 @@ prefix is `workflow-step` for `workflow_step`, `workflow-stalled` for `workflow_
 
 | `type` | Written by | What it holds |
 |--------|------------|---------------|
-| `workflow_step` | the step check (`recordWorkflowStep`) | Its answer: `succeeded` (done) or `skipped` (not done) with `condition_met` 1 or 0. A check that could not answer has `condition_met` NULL: `failed` when the call failed, `skipped` once a visit when no Automation agent can run one. A NULL row judged nothing, so it never counts as an answer (`hasWorkflowStepSince`). |
-| `workflow_recovery` | each recovery attempt (`recordWorkflowRecovery`) | `succeeded` for a nudge sent, rewritten to `failed` when its turn failed. Also `failed` for a nudge not delivered, or one whose keys reached a permission prompt (which does not count), and `skipped` for one held off while the user was there, or held once per low spell while memory read low. A restart counts these to resume the schedule. |
-| `workflow_stalled` | the stall notice (`recordWorkflowStall`) | The notice's latch and what the card's pennant reads (`listStalledTasks`). `condition_reason` is why, and `attempts` holds the nudges that had run by then. |
-| `workflow_waiting` | a wait on the user that was told (`recordWorkflowWaiting`) | The boundary a fresh recovery counts from, and what keeps a task waiting on a question from being armed again (`isWaitingOnUser`). |
-| `workflow_recovery_start` | a recovery that starts over (`recordWorkflowRecoveryStart`) | After a stall, a turn recovery did not start stopped again. The row is where the next recovery counts from, so that stall gets its own nudges and its own notice. Also written, with its reason in `detail`, when Kangentic started the agent again after a restart. |
-| `workflow_interrupt` | the hang check (`recordWorkflowInterrupt`) | A turn shown working whose agent wrote nothing past its limit, interrupted with the CLI's own key. Never counted as a recovery attempt. |
+| `workflow_step` | the step check (`record_workflow_step`) | Its answer: `succeeded` (done) or `skipped` (not done) with `condition_met` 1 or 0. A check that could not answer has `condition_met` NULL: `failed` when the call failed, `skipped` once a visit when no Automation agent can run one. A NULL row judged nothing, so it never counts as an answer (`has_workflow_step_since`). |
+| `workflow_recovery` | each recovery attempt (`record_workflow_recovery`) | `succeeded` for a nudge sent, rewritten to `failed` when its turn failed. Also `failed` for a nudge not delivered, or one whose keys reached a permission prompt (which does not count), and `skipped` for one held off while the user was there, or held once per low spell while memory read low. A restart counts these to resume the schedule. |
+| `workflow_stalled` | the stall notice (`record_workflow_stall`) | The notice's latch and what the card's pennant reads (`list_stalled_tasks`). `condition_reason` is why, and `attempts` holds the nudges that had run by then. |
+| `workflow_waiting` | a wait on the user that was told (`record_workflow_waiting`) | The boundary a fresh recovery counts from, and what keeps a task waiting on a question from being armed again (`is_waiting_on_user`). |
+| `workflow_recovery_start` | a recovery that starts over (`record_workflow_recovery_start`) | After a stall, a turn recovery did not start stopped again. The row is where the next recovery counts from, so that stall gets its own nudges and its own notice. Also written, with its reason in `detail`, when Kangentic started the agent again after a restart. |
+| `workflow_interrupt` | the hang check (`record_workflow_interrupt`) | A turn shown working whose agent wrote nothing past its limit, interrupted with the CLI's own key. Never counted as a recovery attempt. |
 
 **A stopped card's rows.** Two more types name no column automation, on any task, in a workflow or
-not. `automation_id` carries the cause, so `columnStop` reads the visit's newest row as the card's
-stop. `automations/stopped-mark.ts` draws `agent-stopped` from it, and a prune keeps a task's stop
+not. `automation_id` carries the cause, so `column_stop` reads the visit's newest row as the card's
+stop. `crates/main/automations/src/stopped_mark.rs` draws `agent-stopped` from it, and a prune keeps a task's stop
 rows in the column it is in now.
 
 | `type` | Written by | What it holds |
 |--------|------------|---------------|
-| `column_stopped` | the end of a turn-end pass (`recordColumnStop`) | The board stopped the card. `automation_id` is `column-stop:spent-row` (a spent move row would have run, sticky for the visit) or `column-stop:reply` (the agent's words, replaced by the next judged turn). `condition_reason` is why. |
-| `column_stop_cleared` | a later turn (`recordColumnStopCleared`) | The agent's words no longer bear out a `reply` stop. `automation_id` is `column-stop:cleared`. |
+| `column_stopped` | the end of a turn-end pass (`record_column_stop`) | The board stopped the card. `automation_id` is `column-stop:spent-row` (a spent move row would have run, sticky for the visit) or `column-stop:reply` (the agent's words, replaced by the next judged turn). `condition_reason` is why. |
+| `column_stop_cleared` | a later turn (`record_column_stop_cleared`) | The agent's words no longer bear out a `reply` stop. `automation_id` is `column-stop:cleared`. |
 
 Three indices, one per question the log is asked:
 
 | Index | Columns | Serves |
 |-------|---------|--------|
 | `idx_automation_runs_task` | (task_id, started_at DESC) | A task's own run history, newest first (`automation:runsForTask`) |
-| `idx_automation_runs_automation` | (automation_id, started_at DESC) | Runs by automation, newest first, for the MCP run history tool's per-automation listing (`listForAutomation`) |
+| `idx_automation_runs_automation` | (automation_id, started_at DESC) | Runs by automation, newest first, for the MCP run history tool's per-automation listing (`list_for_automation`) |
 | `idx_automation_runs_background_call` | (background_call_id) | How many runs one check answered, for the run log's check line |
 
-**Project-open sweep.** In the same pass that runs `retryFailedDoneCleanups`, two things happen.
-`markStaleRunsInterrupted(startedBefore)` stamps every row still `running` as `interrupted`, and
-`pruneTo(200)` keeps the newest 200 rows per project, because nothing else bounds the table, plus
+**Project-open sweep.** In the cleanup of a project open
+(`crates/main/transition-engine/engine/src/resource_cleanup.rs`), two things happen.
+`mark_stale_runs_interrupted(started_before)` stamps every row still `running` as `interrupted`, and
+`prune_to(200)` keeps the newest 200 rows per project, because nothing else bounds the table, plus
 every counted run of an automation with a Frequency limit on a task that is not archived, plus a
 workflow task's own rows (the six types above) in the column it is in now, while it is not
 archived, plus any task's stop rows (`column_stopped` and `column_stop_cleared`) on the same terms.
@@ -536,16 +511,16 @@ now, when that column is not To Do or Done. The startup reconcile reads it to le
 whose agent failed to start after its enter group ran, rather than run that group again at every
 launch, and the prune runs unawaited beside that reconcile.
 And it keeps every run of a task in a workflow still running or paused, or done for less than 24
-hours (`workflowIdsKeepingRuns`, task #952), so the night a workflow ran can still be read the
+hours (`workflow_ids_keeping_runs`, task #952), so the night a workflow ran can still be read the
 morning after. A workflow homed on another board is read from that board's own database. When
 the sweep cannot tell which workflows keep their runs, it prunes nothing that open.
-The sweep is required for honesty: `synchronous-shutdown.md` forbids awaiting a drain on quit, so a
+The sweep is required for honesty: a quit does not wait for a running automation, so a
 `running` row at boot is a known orphan, and without this "these always run" is false on every
 restart.
 
-`startedBefore` is the process start time, and it is load-bearing rather than defensive. The sweep
-runs on a COLD project open, which includes the boot-time activation of every OTHER project five
-seconds in, and inside one project's activation block the sweep is fired without awaiting while that
+`started_before` is the process start time, and it is load-bearing rather than defensive. The sweep
+runs on a COLD project open, which includes the boot-time activation of every OTHER project (once the open one has its agents back,
+or 5 seconds after the first page loaded at the latest; 0.74.0 always waited 5 seconds), and inside one project's activation block the sweep is fired without awaiting while that
 same project's auto-spawn runs. An unbounded sweep would stamp a genuinely in-flight enter
 automation as `interrupted` and raise a toast saying it did not finish.
 
@@ -556,7 +531,7 @@ blind, so the user gets Run again on the row instead.
 
 One row per headless agent call Kangentic makes on the user's behalf, with what the CLI reported it
 cost. None of these is a session, so none reaches `usage_history`. Written by
-`startRecordedCall` (`src/main/background-calls/record-background-call.ts`) when the CLI settles,
+`BackgroundCalls::start` (`crates/main/automations/src/background_calls.rs`) when the CLI settles,
 including a check whose caller stopped waiting, since that run is still paid for.
 
 | Column | Type | Constraints | Default |
@@ -591,7 +566,7 @@ Antigravity reports tokens but no model, price or cache write, so its rows keep 
 
 No foreign key to tasks: spend outlives a deleted task, as `usage_history`'s does. Rows are kept,
 like `usage_history` and the turn ledger (about 200 calls a day on a busy board, roughly 10 to 15 MB
-a year). The usage dashboard reads them through `listBackgroundCallGroups`, never into the session
+a year). The usage dashboard reads them through `BackgroundCallRepository.list_groups`, never into the session
 figures.
 
 | Index | Columns | Serves |
@@ -660,18 +635,18 @@ workflow's tasks are on, through the adapter's readable directories (Claude's `-
 so every later start and resume reads them; it changes no plan, so `revision` stays.
 
 `agent_pty_cols` / `agent_pty_rows` are the workflow agent's last PTY grid, written on every resize the
-desktop makes (`persistPtyGrid`), as a task session's are on `sessions.last_pty_cols/rows`. A start
+desktop makes (`crates/main/ipc/task-handlers/src/session_grid_persistence.rs`), as a task session's are on `sessions.last_pty_cols/rows`. A start
 with no grid measured (after a restart) spawns at it, so the agent's first frame is drawn at the
 pane's size rather than the spawn default.
 
-`paused_at` is when a paused workflow was paused, stamped by `setState` on Pause and cleared by
+`paused_at` is when a paused workflow was paused, stamped by `set_state` on Pause and cleared by
 every other state, so it is set only while the workflow is paused. The Workflows picker reads it
-for the paused row's "Paused yesterday 18:20". A workflow paused before the column existed has none.
+for the paused row's "Paused yesterday 18:20".
 
 `reopened_tasks` is set only on a pause a reopen made (#1334): a JSON array of
 `{ "taskId", "reopenedAt" }`, the done tasks a person took back out of Done and the UTC time of
 each reopen. The engine resumes the workflow once every listed task still in it is back in Done
-with `archived_at` later than its `reopenedAt`. `setState` writes it with the pause and clears it
+with `archived_at` later than its `reopenedAt`. `set_state` writes it with the pause and clears it
 on every other state, so a manual Resume ends the wait. NULL is any other pause, which waits for
 Resume. A read drops an entry that is not that shape.
 
@@ -679,8 +654,8 @@ Resume. A read drops an entry that is not that shape.
 v0.50.0 wrote from the inspector and `kangentic_save_workflow`. Nothing writes it now; plan approval
 is per task (`tasks.plan_approval`, and `plan_approval` on each draft task). The first read of a
 workflow that still holds one copies it onto every draft task and every unfinished task that has
-no value of its own, on whichever board each sits, then clears it (`adoptLegacyPlanApproval`,
-`src/main/plan-approval/workflow-plan-approval.ts`). A per-database migration cannot do this,
+no value of its own, on whichever board each sits, then clears it (`adopt_legacy_plan_approval`,
+`crates/main/agent/launch/src/plan_approval/workflow.rs`). Opening one database cannot do this,
 since a workflow's tasks can sit in other projects' databases. A board whose database will not
 read leaves the value set, so the next read retries, and until it is cleared every reader takes it
 as the value of a task that has none. The copy changes nothing a task gets, so it moves no
@@ -704,7 +679,7 @@ Index: `idx_workflows_state` on (state), so the engine's "anything running?" pro
 
 No foreign key to tasks: either end can be a task in another project's database. A task delete
 removes the links that name it in its own database (`TaskRepository.delete`). When that removal
-failed, the engine drops a link whose end is provably gone (`linkEndState`): the task's row is
+failed, the engine drops a link whose end is provably gone (`link_end_state`): the task's row is
 missing, it moved to another workflow, or its project is no longer registered. A blocker whose
 project's database will not open still holds its task. Indexes: `idx_task_links_workflow`,
 `idx_task_links_blocker`, `idx_task_links_blocked`, and `idx_task_links_pair` UNIQUE on
@@ -734,8 +709,8 @@ Exactly one of `task_id` and `backlog_task_id` is set. Neither is a foreign key:
 promote or demote moves them. `tracker` is an `ARTIFACT_PLATFORMS` id (`github`, `azuredevops`,
 `jira`, `linear`, `gitlab`, `trello`, `bitbucket`), for the logo. `issue_id` is the tracker's own id (`1089`,
 `ENG-12`) and `display_id` what the card shows (`#1089`, `ENG-12`). `url` is the canonical link,
-re-derived from its parse on every write. An add skips a link whose `issueLinkKey` matches one the
-owner holds, or one earlier in the same batch. `issueLinkKey` is the url, except that an Azure DevOps
+re-derived from its parse on every write. An add skips a link whose `issue_link_key` matches one the
+owner holds, or one earlier in the same batch. `issue_link_key` is the url, except that an Azure DevOps
 work item's project is left out, since the same item opens under the project's name and its GUID.
 Rows saved before that check may hold one work item under both urls.
 
@@ -761,19 +736,18 @@ from ("has this row run since the task came into the column?"), and a workflow t
 | at | TEXT | NOT NULL | |
 | owner_requested | INTEGER | NOT NULL | 0 |
 
-Written by `TaskRepository` inside the same transaction as the move (`move`, `unarchive`, and a
-create into a column), so no move lands without its record, including the ones that bypass
-`handleTaskMove` (the Phase 3 rollback, unarchive, create). A reorder within a column writes
-nothing. `origin` is who moved it: `renderer`, `agent`, `mobile`, `auto-move`, `automation`,
-`workflow`, `rollback`, `unarchive` or `create`. `reason` is the Move to column row's name, or a
-workflow's step. `from_swimlane_id` is NULL for a task born into the column. `owner_requested` is 1
-on an `agent` move the owner asked for (`TaskMoveProvenance.ownerRequested`, set by the MCP move
-path from the calling session: any Command Terminal's move, one from a client outside Kangentic
-that names no session, or one whose turn the owner started, read from the transcript), which
-starts a row's Frequency over as a person's move does. `recordMove` writes 0 for every other
-origin, whatever the caller passed. Only
-`countRuns` reads it, so `TaskMoveRecord` leaves it out. It comes last because an `ALTER TABLE`
-added it.
+Written by `TaskRepository` inside the same transaction as the move (`move_to`, `unarchive`, and a
+create into a column), so no move lands without its record, including the ones that do not go
+through `crates/main/ipc/task-handlers/src/task_move.rs` (a rollback, unarchive, create). A reorder
+within a column writes nothing. `origin` is who moved it: `renderer`, `agent`, `mobile`,
+`auto-move`, `automation`, `workflow`, `rollback`, `unarchive` or `create`. `reason` is the Move to
+column row's name, or a workflow's step. `from_swimlane_id` is NULL for a task born into the column.
+`owner_requested` is 1 on an `agent` move the owner asked for (`owner_requested` of the move's
+provenance, set by the MCP move path from the calling session: any Command Terminal's move, one from
+a client outside Kangentic that names no session, or one whose turn the owner started, read from the
+transcript), which starts a row's Frequency over as a person's move does. `record_move` writes 0 for
+every other origin, whatever the caller passed. Only `count_runs` reads it, so `TaskMoveRecord`
+leaves it out.
 
 There is no foreign key to `swimlanes`: deleting a column must not delete a task's history.
 
@@ -782,8 +756,10 @@ Indices: `idx_task_moves_task` on (task_id, at DESC) for a task's latest entry i
 
 ## actions table (retired)
 
-Kept in the schema so an older build can still open the database, and never read after the
-automations migration. Was: `id`, `name`, `type`, `config_json`, `created_at`.
+Kept because the schema is that of 0.74.0, and no move reads it. Each open of a project database
+still rewrites the config of its `spawn_agent` rows as 0.74.0 did (`upkeep.rs`), and a
+`kangentic.json` with the legacy keys still writes it. Columns: `id`, `name`, `type`, `config_json`,
+`created_at`.
 
 ## swimlane_transitions table (retired)
 
@@ -799,9 +775,7 @@ Note: `from_swimlane_id` has no foreign key constraint. This allows a wildcard v
 
 Index: `idx_transitions_from_to` on (from_swimlane_id, to_swimlane_id).
 
-Retired with `actions`, and for the same reason: it is left in place only so an older build can
-open the database. Every row was converted to a `column_automations` row on the `to` column by the
-automations migration, and nothing reads either table now.
+Retired with `actions`, and for the same reason. No move reads it.
 
 ## task_attachments table
 
@@ -844,7 +818,7 @@ Indexes: `idx_backlog_position` on (position), `idx_backlog_external` on (extern
 
 `external_repository` is the saved source's `repository` the item was imported from (#872), and
 promote carries it onto the task's own `external_repository`, as demote carries it back. The
-"already imported" check (`BacklogRepository.findByExternalIds`) matches by it as well as by
+"already imported" check (`BacklogRepository.find_by_external_ids`) matches by it as well as by
 provider, so two sources of one provider holding the same id (two Script sources, two GitHub
 repos) do not mark each other's items imported. NULL on a row imported before the column existed,
 which still matches by provider alone.
@@ -890,4 +864,4 @@ Persistent cache of remote board items for the Import dialog, keyed by `(externa
 | payload | TEXT | NOT NULL | |
 | fetched_at | TEXT | NOT NULL | |
 
-`payload` is the JSON-serialized list-level `ExternalIssue` (body is the description only; Azure DevOps comments are deferred to import time). Optional fields a provider adds (`displayId`, `priority`, `stateOrder`, which Linear sets, and GitLab sets all but `priority`) ride in the payload with no schema change; a row cached before a provider set one simply lacks it until that item changes or a full pass rewrites it. `state_category` is the normalized `'open' | 'closed'` bucket, kept for a future SQL-level filter; the copy the dialog actually reads is `stateCategory` inside `payload`, so treat the payload as the source of truth and write both together. The column cannot simply be dropped: the table is created with `CREATE TABLE IF NOT EXISTS`, which does not reshape a database that already has it, so removing the column from the DDL would leave a NOT NULL column that every insert then omits. Retiring it needs its own migration. `remote_updated_at` mirrors `ExternalIssue.updatedAt`, canonicalized to UTC ISO 8601 on write because the column is TEXT and its MAX is compared lexicographically; that MAX is the incremental `since` watermark. `MIN(fetched_at)` is when the cache was last known complete, which is how the reconcile decides a provider with no cheap id listing is overdue for a full pass. Timestamps are UTC ISO 8601 written via `toISOString()`. The composite PK bounds every read to one source's rows (the `(external_source, repository)` prefix scan, and the MAX watermark and DESC sort within that range), so no separate index is needed at these sizes. Repository: `RemoteItemCacheRepository` (`src/main/db/repositories/remote-item-cache-repository.ts`).
+`payload` is the JSON-serialized list-level `ExternalIssue` (body is the description only; Azure DevOps comments are deferred to import time). Optional fields a provider adds (`displayId`, `priority`, `stateOrder`, which Linear sets, and GitLab sets all but `priority`) ride in the payload with no schema change; a row cached before a provider set one simply lacks it until that item changes or a full pass rewrites it. `state_category` is the normalized `'open' | 'closed'` bucket, kept for a future SQL-level filter; the copy the dialog actually reads is `stateCategory` inside `payload`, so treat the payload as the source of truth and write both together. The column stays because the schema is that of 0.74.0, and it is NOT NULL, so every insert writes it. `remote_updated_at` mirrors `ExternalIssue.updatedAt`, canonicalized to UTC ISO 8601 on write because the column is TEXT and its MAX is compared lexicographically; that MAX is the incremental `since` watermark. `MIN(fetched_at)` is when the cache was last known complete, which is how the reconcile decides a provider with no cheap id listing is overdue for a full pass. Timestamps are UTC ISO 8601. The composite PK bounds every read to one source's rows (the `(external_source, repository)` prefix scan, and the MAX watermark and DESC sort within that range), so no separate index is needed at these sizes. Repository: `RemoteItemCacheRepository` (`crates/main/db/repositories/src/remote_item_cache.rs`).

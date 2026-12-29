@@ -4,19 +4,19 @@ title: Aider
 description: Aider's --message prompt delivery, the permission-mode flags, a per-session --chat-history-file that carries resume, the transcript, the model and the token and cost telemetry, --model and --reasoning-effort, the answer run's usage, and what Aider lacks (hooks, MCP, trust). Built from Aider's docs, with its flags checked against a real --help capture and no Aider session run yet.
 tags: [agents, adapter, aider]
 sources:
-  - resource: src/main/agent/adapters/aider/aider-adapter.ts
-  - resource: src/main/agent/adapters/aider/history-paths.ts
-    title: aiderHistoryPath (one chat history file per session)
-  - resource: src/main/agent/adapters/aider/chat-history-markdown.ts
+  - resource: crates/main/agent/adapters/aider/src/adapter.rs
+  - resource: crates/main/agent/adapters/aider/src/history_paths.rs
+    title: aider_history_path (one chat history file per session)
+  - resource: crates/main/agent/adapters/aider/src/chat_history_markdown.rs
     title: The history and stdout line readers (model, tokens, cost)
-  - resource: src/main/agent/adapters/aider/session-history-parser.ts
+  - resource: crates/main/agent/adapters/aider/src/session_history_parser.rs
     title: AiderSessionHistoryParser (the usage card's live model, tokens and cost)
-  - resource: src/main/agent/adapters/aider/transcript-parser.ts
-    title: parseAiderTranscript, aiderTranscriptUsage
-  - resource: src/main/agent/adapters/aider/capability-discovery.ts
-    title: discoverAiderCapabilities
-  - resource: src/main/agent/adapters/aider/command-injection-verifier.ts
-    title: createAiderCommandInjectionVerifier (the session's own history file, confirm-only)
+  - resource: crates/main/agent/adapters/aider/src/transcript_parser.rs
+    title: parse_aider_transcript and the transcript usage
+  - resource: crates/main/agent/adapters/aider/src/capability_discovery.rs
+    title: What aider --help says it can do
+  - resource: crates/main/agent/adapters/aider/src/command_injection_verifier.rs
+    title: The command verifier (the session's own history file, confirm-only)
 ---
 # Aider
 
@@ -39,7 +39,7 @@ Detection is the shared `AgentDetector`: check `config.agent.cliPaths.aider`, fa
 
 ## Command Building
 
-`src/main/agent/adapters/aider/aider-adapter.ts`
+`crates/main/agent/adapters/aider/src/adapter.rs`
 
 ```
 aider [--model <id>] [--reasoning-effort <level>] [--chat-history-file <file>] [--message "prompt text"]
@@ -52,7 +52,7 @@ Each bracketed flag is sent only when it applies: the permission-mode flags per 
 when the session has an events file.
 
 - `--model` and `--reasoning-effort` carry the column's model and effort. They come ahead of the
-  prompt, so `configuredModelFromCommand` never reads a `--model` out of task text.
+  prompt, so `configured_model_from_command` never reads a `--model` out of task text.
 - `--chat-history-file` names the session's own history file (see
   [Chat history and resume](#chat-history-and-resume)).
 - `--message` delivers the prompt on a fresh start and on a resume, with shell-safe quoting. The
@@ -61,7 +61,7 @@ when the session has an events file.
 - `--no-auto-commits` prevents Aider from auto-committing, because Kangentic manages git.
 - `--no-suggest-shell-commands` turns off Aider's shell command suggestions (on by default,
   `args.py`), which would print noise into a Kangentic-managed session.
-- `--notifications --notifications-command` runs `node <event-bridge> <events file> idle` when Aider waits for input. Aider runs it through its own shell, so the paths are written bare when they allow it. A path that cannot be carried through the outer shell drops the pair, and the prompt regex stays the idle signal (see `isBareShellToken` in [Shells and paths](../../platforms/shells-and-paths.md#path-handling))
+- `--notifications --notifications-command` runs `agent-hook event-bridge <events file> idle` when Aider waits for input. Aider runs it through its own shell, so the paths are written bare when they allow it. A path that cannot be carried through the outer shell drops the pair, and the prompt regex stays the idle signal (see `is_bare_shell_token` in [Shells and paths](../../platforms/shells-and-paths.md#path-handling))
 
 ## Chat history and resume
 
@@ -70,15 +70,15 @@ and `--chat-history-file` points it at another file. `--restore-chat-history` lo
 messages into the next run (`Coder.__init__` reads it through `split_chat_history_markdown`).
 
 Kangentic gives each session its own file: `<cwd>/.aider.chat.history.<agentSessionId>.md`
-(`aiderHistoryPath`, `history-paths.ts`). The adapter declares `supportsCallerSessionId`, so the
+(`aider_history_path`, `history_paths.rs`). The adapter declares `supports_caller_session_id`, so the
 engine mints the id, stores it as the session's `agent_session_id` and passes it to
-`buildCommand`. Aider never sees it as an id.
+`build_command`. Aider never sees it as an id.
 
-- **Resume.** A resume adds `--restore-chat-history` for the same file. `resumePromptDelivery` is
+- **Resume.** A resume adds `--restore-chat-history` for the same file. `resume_prompt_delivery` is
   `command-line`, so a resume's message rides `--message`. That is one reply and an exit, the same
   run a fresh start makes. A resume with no message opens the restored conversation interactive.
   `typed` was rejected. A typed message waits only for the PTY to go quiet
-  (`waitForTurnCompletion`), and Aider sits quiet at a confirm prompt (`(Y)es/(N)o`), which
+  (`wait_for_turn_completion`), and Aider sits quiet at a confirm prompt (`(Y)es/(N)o`), which
   would take the message as its answer.
 - **Where the file lives.** It sits flat in the working directory, beside Aider's own `.aider.*`
   files, which keeps `locate(agentSessionId, cwd)` a pure path function. Aider's `.gitignore` entry
@@ -88,9 +88,9 @@ engine mints the id, stores it as the session's `agent_session_id` and passes it
 - **A session with no id.** A Command Terminal mints no id for an adapter whose id is caller-owned,
   so it keeps Aider's default file, which every Aider run in that folder shares.
 - **What reads the file.**
-  - the session usage card (`runtime.sessionHistory`)
-  - `locateSessionHistoryFile` (handoff)
-  - `parseTranscript` and `transcriptUsage`
+  - the session usage card (`runtime.session_history`)
+  - `locate_session_history_file` (handoff)
+  - `parse_transcript` and `transcript_usage`
   - the command-injection verifier
 
 ### What the history holds
@@ -119,7 +119,7 @@ Aider 0.86.2's `base_coder.py` writes none of these.
 
 ### Live telemetry
 
-`AiderSessionHistoryParser` reads the whole file (`isFullRewrite`):
+`AiderSessionHistoryParser` reads the whole file (`is_full_rewrite`):
 
 - The **model** is the newest announcement, marked `reportedByAgent`. When the file names none,
   the patch leaves `model` out. Otherwise the usage merge would replace a model seeded from
@@ -133,7 +133,7 @@ Aider 0.86.2's `base_coder.py` writes none of these.
 
 ### Transcript
 
-`parseTranscript` (`transcript-parser.ts`) splits the file the way Aider's own reader,
+`parse_transcript` (`transcript_parser.rs`) splits the file the way Aider's own reader,
 `split_chat_history_markdown`, does:
 
 - `####` lines are the user
@@ -156,21 +156,21 @@ On top of that:
 - The read is the shared bounded tail with its truncation notice.
 - Uuids are `<id>:<line>`.
 
-The file records no time per entry, so entries carry `ts: 0` and `transcriptHasTimestamps` is
-false. There is no `readTranscriptPage`, so the viewer reads the tail alone. `transcriptUsage` adds
+The file records no time per entry, so entries carry `ts: 0` and `transcript_has_timestamps` is
+false. There is no `read_transcript_page`, so the viewer reads the tail alone. `transcript_usage` adds
 up every `Tokens:` report, window by window.
 
 ## Model and effort
 
-- **Discovery.** `discoverCapabilities` (`capability-discovery.ts`) reads `aider --help` for
+- **Discovery.** `discover_capabilities` (`capability_discovery.rs`) reads `aider --help` for
   `--model`, through `wsl.exe` for a distro path. It reports no model list: `--list-models` needs
   a search term and searches LiteLLM's whole catalog, not the models this user can run. It reports
   no effort levels either: `/reasoning-effort` takes "a number or low/medium/high depending on
   model".
-- **The model seed.** `configuredModelFromCommand` names the `--model` the builder wrote. The
+- **The model seed.** `configured_model_from_command` names the `--model` the builder wrote. The
   provider prefix is dropped, and an Anthropic id is humanized (`claude-sonnet-4-5` is "Sonnet
   4.5"). Any other name is shown as written.
-- **Live swap.** A Command Terminal changes model and effort live with `getInjectionSequence`,
+- **Live swap.** A Command Terminal changes model and effort live with `injection_sequence`,
   which sends `/model <name>` and `/reasoning-effort <level>`.
 
 ## Accounts
@@ -179,15 +179,15 @@ Aider has no login, so each account in Settings > Accounts is a key file the use
 
 ## WSL
 
-An Aider installed in a WSL distro runs there (`supportsWslCli`) when its CLI path names it (`\\wsl.localhost\<distro>\...`). The session starts Aider's Linux path in a `wsl -d <distro>` shell, and `--chat-history-file` is handed over in the distro's form (`/mnt/c/...`). Its idle notification is the WSL hook transport's `event idle` (`wsl-hook-transport.ts`) instead of `node event-bridge.js ... idle`, and the command ends in `</dev/null`: Aider runs it with `subprocess.run(command, shell=True, capture_output=True)` and passes no stdin (`aider/io.py` `ring_bell`), so it inherits the terminal, and the transport's stdin read would otherwise wait on the user's keyboard. A Knowledge Graph answer runs through `wsl.exe`, with `--chat-history-file` and `--input-history-file` in the distro's form. The history files Kangentic reads are in the project folder, which Windows reads as before. Not yet run against an Aider installed in a distro.
+An Aider installed in a WSL distro runs there (`supports_wsl_cli`) when its CLI path names it (`\\wsl.localhost\<distro>\...`). The session starts Aider's Linux path in a `wsl -d <distro>` shell, and `--chat-history-file` is handed over in the distro's form (`/mnt/c/...`). Its idle notification is the WSL hook transport's `event idle` (`wsl_hook_transport.rs`) instead of `agent-hook event-bridge ... idle`, and the command ends in `</dev/null`: Aider runs it with `subprocess.run(command, shell=True, capture_output=True)` and passes no stdin (`aider/io.py` `ring_bell`), so it inherits the terminal, and the transport's stdin read would otherwise wait on the user's keyboard. A Knowledge Graph answer runs through `wsl.exe`, with `--chat-history-file` and `--input-history-file` in the distro's form. The history files Kangentic reads are in the project folder, which Windows reads as before. Not yet run against an Aider installed in a distro.
 
 ## SSH
 
-An Aider on a remote host over SSH (#913) runs as `aider`, found by the host's login `PATH` (`remoteCliName`), so it must be installed there. Its command is checked against a fake host in `tests/unit/aider-ssh-remote.test.ts`, and Aider 0.86.2's real history crossed the real helper and relay in a Linux container, a resume included (`tests/unit/remote-transcript-real-cli.test.ts`). It has not been started by the app on a real host. Aider writes nothing outside its session folder, so `remoteFiles()` declares none.
+An Aider on a remote host over SSH (#913) runs as `aider`, found by the host's login `PATH` (`remote_cli_name`), so it must be installed there. Its command is checked against a fake host. In 0.74.0, Aider 0.86.2's real history crossed the real helper and relay in a Linux container, a resume included. It has not been started by the app on a real host. Aider writes nothing outside its session folder, so `remote_files()` declares none.
 
 - The idle notification is the WSL hook transport's `event idle </dev/null`, named by the script's path on the host, which the session relay pushes with the session folder. No node is needed on the host.
 - Each session keeps its own chat history file in the project's folder on the host, named by the session id Kangentic minted (`--chat-history-file`, by its host path), and a resume restores it with `--restore-chat-history`.
-- That file is copied to the same name in the working folder's stand-in on this computer (`remoteTranscriptFiles()`), where the conversation readers and the ledger look. A session with no id, a Command Terminal, keeps Aider's shared default file, which is not copied. The copy goes with the stand-in when a worktree is removed, as the history in a local worktree does.
+- That file is copied to the same name in the working folder's stand-in on this computer (`remote_transcript_files()`), where the conversation readers and the ledger look. A session with no id, a Command Terminal, keeps Aider's shared default file, which is not copied. The copy goes with the stand-in when a worktree is removed, as the history in a local worktree does.
 - Not available: the live reader for cost and tokens stays off for a host, so the card shows no cost or token count while a session runs. The command verifier reads the copy, which lags the host, so it can confirm a command Kangentic types late. It is confirm-only, so a late answer never restarts the session.
 
 ## Permission Modes
@@ -201,21 +201,21 @@ An Aider on a remote host over SSH (#913) runs as `aider`, found by the host's l
 
 The selector offers the four Aider modes. `dontAsk` and `auto` are not offered, and a stored one maps as the table shows.
 
-`defaultPermission` is `bypassPermissions`.
+`default_permission` is `bypassPermissions`.
 
 `--yes-always` is the flag `aider/args.py` defines. The adapter used to send `--yes`, which worked
 only because argparse accepts an unambiguous prefix of an option.
 
 ## Knowledge Graph answers
 
-`answerFromContext` sends the prompt with `--message-file` in `--chat-mode ask`, with `--no-git`,
+`answer_from_context` sends the prompt with `--message-file` in `--chat-mode ask`, with `--no-git`,
 `--yes-always`, `--no-auto-commits`, `--no-pretty`, `--no-stream`, no update check, no model
 warnings, no shell command suggestions and `--no-restore-chat-history`. It adds `--model <id>` when
-a model is chosen (`answerCapabilities.model`). Its history files go in the run directory.
-`extractAiderAnswer` trims the banner and the
-token report, including a `Cost:` half on its own line. `aiderAnswerUsage` reads the banner's
+a model is chosen (`answer_capabilities.model`). Its history files go in the run directory.
+`extract_aider_answer` trims the banner and the
+token report, including a `Cost:` half on its own line. `aider_answer_usage` reads the banner's
 `Model:` line and the `Tokens:` / `Cost:` report into the run's `AgentCallUsage`, which goes to
-`onUsage`:
+`on_usage`:
 
 - `sent` is reported as input tokens. It is the call's prompt tokens as Aider reports them, and
   may include cached ones.
@@ -225,14 +225,13 @@ token report, including a `Cost:` half on its own line. `aiderAnswerUsage` reads
 ## Built from documentation
 
 One part is checked against the real CLI. `aider --help` from Aider 0.86.2 was captured with
-`uvx --from aider-chat aider --help` (no session, no model call), sanitized, and committed as
-`tests/fixtures/aider-help-0.86.2.txt`. `aider-capability-discovery.test.ts` runs discovery
-against it, and holds every flag the session builder and the answer run send to it, including
-`--yes-always` and the absence of a bare `--yes`.
+`uvx --from aider-chat aider --help` (no session, no model call), sanitized, and committed as the fixture
+`aider-help-0.86.2.txt`. The recordings in `crates/main/agent/adapters/aider/tests/recordings/`
+run discovery against it.
 
 The history readers replay Aider's published examples, which are not captures.
-`tests/fixtures/aider-published-chat-history.md` holds whole runs from `tests/fixtures/chat-history.md`
-in Aider's repository at `v0.86.2`, written by Aider v0.48 to v0.51 in August 2024.
+The fixture `aider-published-chat-history.md` holds whole runs from `chat-history.md`, a test fixture
+of Aider's repository at `v0.86.2`, written by Aider v0.48 to v0.51 in August 2024.
 `aider-published-chat-history.source.md` beside it names the commit, the lines, the fetch date and
 the one substitution, a home directory in the logged command lines. Aider's 14
 `aider/website/examples` transcripts and the `tests/basic` files that mention `Tokens:` hold no
@@ -254,12 +253,12 @@ session, because that needs a model reply:
   so they come back as an assistant message at the head of the restored conversation. Whether a
   provider accepts a conversation that opens on an assistant message is unknown. Sending the
   prompt with `--message-file` would keep it out of the logged command line. That was not done:
-  the prompt would then not be in the command at all, which `resume-prompt-delivery-parity.test.ts`
-  holds every `command-line` adapter to, and nobody has yet seen the spill break a restore.
+  the prompt would then not be in the command at all, which 0.74.0 held every
+  `command-line` adapter to in a test, and nobody has yet seen the spill break a restore.
 - the model, token and cost readers over a file 0.86.2 writes
-- `parseTranscript` and `transcriptUsage` over such a file
+- `parse_transcript` and `transcript_usage` over such a file
 - `--model` and `--reasoning-effort` on the command
-- `configuredModelFromCommand` and `getInjectionSequence`
+- `configured_model_from_command` and `injection_sequence`
 - the answer run's usage
 
 Some fixtures stay shaped to Aider's source because Aider publishes nothing to replay. No published
@@ -282,15 +281,15 @@ A future capture would follow these steps, each a run that makes model calls:
 - No hooks. Tool start and end, question and approval waits, subagents, compaction, session start
   and end and prompt submit never reach the event bridge.
 - No structured status output. Idle comes from the prompt regex. The notifications command above
-  writes its `idle` line to `events.jsonl`, but the adapter declares no `runtime.statusFile`, and
+  writes its `idle` line to `events.jsonl`, but the adapter declares no `runtime.status_file`, and
   `StatusFileReader` parses events only through that hook. It hands the raw lines on for session id
   capture alone, so the engine never reads the line. Wiring it as a turn end would also be wrong:
   `ring_bell` fires at the first wait after each LLM response, and `confirm_ask` and `prompt_ask`
   are such waits as well as `get_input`. So it can fire on a confirm prompt mid-turn.
-- A confirm prompt (`(Y)es/(N)o ... [Yes]:`) is not told apart from a finished turn: the card shows the envelope for both (GitHub #452). Telling it apart needs an edge-triggered match on the prompt in a `streamOutput` parser, and an end on the first output after the answer. No capture shows the prompt's bytes yet, so nothing is wired
+- A confirm prompt (`(Y)es/(N)o ... [Yes]:`) is not told apart from a finished turn: the card shows the envelope for both (GitHub #452). Telling it apart needs an edge-triggered match on the prompt in a `StreamParser`, and an end on the first output after the answer. No capture shows the prompt's bytes yet, so nothing is wired
 - No MCP client through v0.86.1. The options reference lists none.
 - No trust mechanism, and no settings merge.
 - No plan exit. Ask mode is a read-only chat.
 - Images are added with `/add <image>` or `/paste`. Nothing says a pasted path attaches, so
-  `pastedImageNativeExtensions` waits on a probe.
+  `pasted_image_native_extensions` waits on a probe.
 - No TUI alternate screen - uses streaming text output

@@ -76,13 +76,10 @@ the one who did the thing.
   quotes, and emoji in a markdown heading, across `src/`, `scripts/`, `docs/`, `demo/`, `.claude/rules`,
   `.claude/skills`, `.claude/agents`, `README.md`, `AGENTS.md`, and `CLAUDE.md`. Runs in CI via
   `npm run test:unit`.
-- **Review:** the `writing-style.md` line in `/code-review`'s Project Conventions list is checked by
-  the always-on conventions finder, which runs whatever files changed. That is what gives a
-  docs-only or markdown-only change a prose reviewer. The `platform-guard` agent also flags dashes,
-  and its `/code-review` gate fires on an em-dash in any hunk, not only on its path globs. Across
-  the trees the test above already scans, that overlaps the test rather than adding cover, and it
-  checks characters only. So this rule leans on the test for the characters and on the conventions
-  finder for the judgment, never on `platform-guard`.
+- **Review:** one finder of `/code-review` reads the whole change against this file, whatever files
+  changed. That is what gives a
+  docs-only or markdown-only change a prose reviewer. So this rule leans on the test for the
+  characters and on the finder for the judgment.
 
 Everything past the character checks is judgment and stays review-only. Two things are left
 unmechanized on purpose rather than left as a silent gap:

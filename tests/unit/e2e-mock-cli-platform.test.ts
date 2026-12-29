@@ -15,21 +15,21 @@ import path from 'node:path';
 // dismissed the dialog four times.
 //
 // Every mock in tests/fixtures ships a `.cmd` sibling that shells out to node.
-// `resolveMockAgentPath` in tests/e2e/helpers.ts picks the right one. This scan
+// `resolveMockAgentPath` in tests/app/end-to-end/helpers.ts picks the right one. This scan
 // fails any spec that hand-rolls the path instead, so the trap cannot be re-set.
 
 const REPO_ROOT = path.resolve(__dirname, '../..');
-const E2E_DIR = path.join(REPO_ROOT, 'tests/e2e');
+const E2E_DIRS = ['tests/app/end-to-end', 'tests/e2e'].map((directory) => path.join(REPO_ROOT, directory));
 const FIXTURES_DIR = path.join(REPO_ROOT, 'tests/fixtures');
 
 /** A fixtures-relative reference to a mock CLI's `.js` file. */
 const MOCK_JS_REFERENCE = /['"`](mock-[\w-]+)\.js['"`]/g;
 
 function listSpecs(): string[] {
-  return fs
-    .readdirSync(E2E_DIR)
+  return E2E_DIRS.flatMap((directory) => fs
+    .readdirSync(directory)
     .filter((entry) => entry.endsWith('.ts'))
-    .map((entry) => path.join(E2E_DIR, entry));
+    .map((entry) => path.join(directory, entry)));
 }
 
 describe('E2E mock CLI paths are platform-correct', () => {
@@ -87,7 +87,7 @@ describe('E2E mock CLI paths are platform-correct', () => {
       'These specs build a mock CLI path from a bare .js with no Windows handling. '
       + 'On Windows that spawns the "Select an app to open this .js file" dialog '
       + 'instead of the agent, so the session never starts and the spec can pass '
-      + 'vacuously. Use resolveMockAgentPath() from tests/e2e/helpers.ts. '
+      + 'vacuously. Use resolveMockAgentPath() from tests/app/end-to-end/helpers.ts. '
       + 'Offenders:\n' + offenders.join('\n'),
     ).toEqual([]);
   });

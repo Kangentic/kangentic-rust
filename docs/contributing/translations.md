@@ -32,40 +32,40 @@ the translated READMEs are made.
 
 A machine drafts every translation first, and people correct it. Claude drafts the first pass for
 every language. A local model refills the strings that change after that, so a contributor who
-rewords a string can keep the other 14 languages current on their own machine.
+rewords a string can keep the other 14 languages current on their own machine. The harness takes the English texts
+from the code of 0.74.0, which is frozen, so it does not see a text that only `crates/` has. Such a text stops the build of the app
+([Working on the Rust app](rust-app.md)).
 
 ## The review mark
 
 A machine translation carries the PO `fuzzy` flag:
 
 ```po
-#: src/renderer/components/settings/tabs/LanguageTab.tsx
 #, fuzzy
 msgid "Select display language"
 msgstr "Anzeigesprache auswählen"
 ```
 
-The flag means nobody has reviewed the entry yet. The UI still shows the translation:
-`lingui compile` and the Vite plugin read `msgstr` and ignore flags, and `lingui extract` keeps
-the flag on every run. `tests/unit/i18n-translation-harness.test.ts` pins both behaviours, so a
-Lingui update that started dropping fuzzy entries, as gettext's own compiler does, would fail
-there rather than quietly switching every draft back to English.
+The flag means nobody has reviewed the entry yet. The UI still shows the translation: the app's build
+(`crates/shared/i18n/build/po.rs`) reads `msgstr` and skips flags, where gettext's own compiler drops a
+fuzzy entry. `lingui extract` keeps the flag on every run.
 
 An entry with a translation and no flag counts as reviewed. The harness never changes it.
 
 ## Refining a translation
 
 1. Open the locale's PO file for the area, say `src/locales/de/settings.po`. Each entry names the
-   source file it comes from.
+   source file of 0.74.0 it was extracted from.
 2. Edit the `msgstr`. Keep every `{placeholder}`, every `<0>...</0>` tag and the ICU plural
    syntax. A plural needs a case for each category the language uses (Polish and Russian need
    `one`, `few`, `many` and `other`).
 3. Delete the `#, fuzzy` line. Poedit's "Needs work" toggle does the same thing.
 4. Never edit `msgid` or `msgctxt`. They identify the message.
-5. Make the same change in every other area of the locale that holds the message. The renderer
-   merges a locale's areas and the last one wins, so a corrected copy does not show while another
-   copy differs, and `tests/unit/i18n-boundaries.test.ts` fails until they match.
-6. Run `npm run i18n:check`, then commit the PO files.
+5. Make the same change in every other area of the locale that holds the message. The app
+   keeps one translation per message, so its build stops while two copies differ
+   (`crates/shared/i18n/build/main.rs`).
+6. Run `npm run i18n:check`, then commit the PO files. Every language is compiled into the app, so the
+   correction shows after the next build.
 
 A reviewed entry stays reviewed until its English changes. Rewording a string gives it a new ID,
 so every language gets a fresh draft, and the old translation goes along as a hint (below).
@@ -133,8 +133,7 @@ Every result is checked before it is written:
 - the rebuilt message compiles as ICU, with valid plural keys for the language;
 - every token and tag comes back exactly, and the number never drops out of a plural case;
 - kept names and fixed terms from the glossary are there;
-- a settings description still fits its one-line budget (60, 66 or 54 columns, from the settings
-  card scan in `tests/unit/helpers/settings-card-scan.ts`), with a CJK character counted as two.
+- a settings description still fits its one-line budget (60, 66 or 54 columns), with a CJK character counted as two.
 
 A result that fails goes back to the model with the problems, up to two more times. One that still
 fails stays untranslated, so the UI shows its English, and the report lists it.
@@ -235,8 +234,8 @@ Nothing fails when a translation falls behind. Feature commits edit README.md in
 them. A stale translation still helps its reader, the way an untranslated UI string falls back to
 English.
 
-`/release` catches them up. Its Step 1.6 runs `--stale` and stops the release when a translation
-cannot be made, so a refresh never skips quietly.
+`npm run i18n:translate-readme -- --stale` catches them up. It fails when a translation cannot be made, so a
+refresh never skips quietly. Run it before a release.
 
 `tests/unit/readme-translations.test.ts` holds the files to `SHIPPED_LOCALES`: one translation per
 shipped language in `i18n/` and none at the root, every switcher listing exactly the shipped
@@ -246,7 +245,7 @@ Adding a language fails it until
 
 ### Correcting a translation
 
-Edit the file. The fix lasts until README.md changes and a release redrafts that file. A fix that
+Edit the file. The fix lasts until README.md changes and a refresh redrafts that file. A fix that
 should last goes where the drafts come from: a name in `README_KEEP` or the glossary, or a rule in
 the system prompt in `scripts/i18n/translate-readme.mjs`.
 
@@ -341,9 +340,8 @@ contributor's existing Claude Code login with no API key, adds no SDK dependency
 reply against a JSON Schema itself. `--bare` was rejected for the same reason: it reads only
 `ANTHROPIC_API_KEY`.
 
-**`fuzzy` over a translator comment as the review mark.** Both survive `lingui extract`. Checked in
-Lingui 6.10's source and pinned in a test: the formatter keeps flags, and compile and the Vite
-plugin serve a fuzzy entry's translation. `fuzzy` won because PO editors and reviewers already read
+**`fuzzy` over a translator comment as the review mark.** Both survive `lingui extract`, and
+the app shows a fuzzy entry's translation like any other. `fuzzy` won because PO editors and reviewers already read
 it as "needs review".
 
 **The reworded-string hint comes from git.** The catalog gate runs `check sync --clean`, so a

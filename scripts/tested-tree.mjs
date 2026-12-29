@@ -17,12 +17,12 @@
  * read the head, so 13 of 31 merges answered "still running: cla" and tested main a second time.
  *
  * Usage (from .github/actions/tested-tree): node scripts/tested-tree.mjs <sha>
- * Reads GITHUB_REPOSITORY and GITHUB_TOKEN, and writes `tested=` to GITHUB_OUTPUT.
+ * Reads GITHUB_REPOSITORY, GITHUB_TOKEN and REQUIRED_CHECKS, and writes `tested=` to GITHUB_OUTPUT.
  */
 import { appendFileSync } from 'node:fs';
 import { isEntrypoint } from './lib/is-entrypoint.mjs';
 
-/** The checks a tree must have passed. Each is a ci.yml job, so a rename fails tested-tree.test.ts. */
+/** The checks a tree must have passed for ci.yml. Each is a job of it, so a rename fails tested-tree.test.ts. */
 export const REQUIRED_PASSES = [
   'Lint, Typecheck, Build',
   'Unit tests (Vitest)',
@@ -47,12 +47,19 @@ const PASSING_CONCLUSIONS = new Set(['success', 'skipped', 'neutral']);
  * @property {(sha: string) => Promise<Array<{ name: string, status: string, conclusion: string | null, app?: { slug: string } | null }>>} checksOn
  */
 
+/** The names a workflow hands in, one a line, or those of ci.yml. */
+export function requiredFrom(text = '') {
+  const names = text.split('\n').map((name) => name.trim()).filter(Boolean);
+  return names.length > 0 ? names : REQUIRED_PASSES;
+}
+
 /**
  * @param {string} sha the pushed commit
  * @param {Api} api
+ * @param {string[]} required the checks that have to have passed
  * @returns {Promise<{ tested: boolean, reason: string }>}
  */
-export async function decideTestedTree(sha, api) {
+export async function decideTestedTree(sha, api, required = REQUIRED_PASSES) {
   let pulls;
   try {
     pulls = await api.pullsForCommit(sha);
@@ -66,14 +73,14 @@ export async function decideTestedTree(sha, api) {
 
   const reasons = [];
   for (const pull of merged) {
-    const verdict = await judgePull(sha, pull, api);
+    const verdict = await judgePull(sha, pull, api, required);
     if (verdict.tested) return verdict;
     reasons.push(verdict.reason);
   }
   return { tested: false, reason: reasons.join('; ') };
 }
 
-async function judgePull(sha, pull, api) {
+async function judgePull(sha, pull, api, required) {
   const label = `PR #${pull.number}`;
   try {
     const [pushedTree, headTree] = await Promise.all([api.treeOf(sha), api.treeOf(pull.head.sha)]);
@@ -90,7 +97,7 @@ async function judgePull(sha, pull, api) {
     if (failing.length > 0) {
       return { tested: false, reason: `${label}: did not pass on its head: ${failing.join(', ')}` };
     }
-    const absent = REQUIRED_PASSES.filter((name) =>
+    const absent = required.filter((name) =>
       !checks.some((check) => check.name === name && check.conclusion === 'success' && check.app?.slug === 'github-actions'));
     if (absent.length > 0) {
       return { tested: false, reason: `${label}: no passing run on its head of: ${absent.join(', ')}` };
@@ -133,9 +140,9 @@ export function githubApi(repository, token, fetchResponse = fetch) {
 
 async function main() {
   const sha = process.argv[2];
-  const { GITHUB_REPOSITORY: repository, GITHUB_TOKEN: token, GITHUB_OUTPUT: outputPath } = process.env;
+  const { GITHUB_REPOSITORY: repository, GITHUB_TOKEN: token, GITHUB_OUTPUT: outputPath, REQUIRED_CHECKS: required } = process.env;
   const decision = sha && repository && token
-    ? await decideTestedTree(sha, githubApi(repository, token))
+    ? await decideTestedTree(sha, githubApi(repository, token), requiredFrom(required))
     : { tested: false, reason: 'the sha, GITHUB_REPOSITORY or GITHUB_TOKEN is missing' };
   console.log(`[tested-tree] ${decision.tested ? 'skipping the tests' : 'running the tests'}: ${decision.reason}`);
   if (outputPath) appendFileSync(outputPath, `tested=${decision.tested}\n`);

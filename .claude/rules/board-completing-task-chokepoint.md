@@ -97,19 +97,19 @@ dropping. See `src/renderer/stores/board-store/lane-pins.ts`.
   leave a newer pin for the same task intact) and the `EMPTY_LANE_PINS` identity that keeps
   `tasksPerLane`'s memo from invalidating on every store write. Runs in CI via
   `npm run test:unit`.
-- **Test (behavioral):** `tests/ui/move-to-done-reload-no-source-flash.spec.ts` drags a task to
+- **Test (behavioral):** `tests/app/screens/move-to-done-reload-no-source-flash.spec.ts` drags a task to
   Done, fires a `loadBoard()` mid-flight, and asserts the card never reappears in its source
   lane (parametrized across multiple source columns). It goes red the moment the chokepoint
-  guard is removed. `tests/ui/move-to-done-worktree-await-no-source-flash.spec.ts` covers the
+  guard is removed. `tests/app/screens/move-to-done-worktree-await-no-source-flash.spec.ts` covers the
   second window: a worktree task with a slowed `checkPendingChanges` probe must never return to
   full opacity in its source lane during the await. It goes red if the synchronous
-  `addCompletingTaskId` on drop is removed. `tests/ui/move-to-done-continuous-visibility.spec.ts`
+  `addCompletingTaskId` on drop is removed. `tests/app/screens/move-to-done-continuous-visibility.spec.ts`
   asserts the stronger property: with a slowed probe, every frame from drop onward shows either a
   `.drag-overlay` or a `.flying-card` (no blank window), and the task is not archived before the
   probe resolves (the persistence gate). It goes red if `setCompletingTask` moves back after the
   probe, or if persistence stops being gated.
 
-  For the `lanePins` guard, `tests/ui/move-stale-reload-no-lane-flash.spec.ts` is the equivalent
+  For the `lanePins` guard, `tests/app/screens/move-stale-reload-no-lane-flash.spec.ts` is the equivalent
   end-to-end regression: it freezes a `tasks.list()` payload from BEFORE the move's write, holds
   the move IPC open, delivers the stale payload mid-flight, and samples every frame from the drop
   onward. Two properties make it non-vacuous, and both must be preserved if it is ever rewritten.

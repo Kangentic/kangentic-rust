@@ -4,22 +4,22 @@ title: Task detail and terminal panel
 description: The bottom terminal panel (session tabs and indicators, Activity tab, image paste, file drop), the task detail dialog's header pills, kebab menu and Close on Outside Click, the Changes panel (the Pull request section and Send to agent, staging, comments on lines, History graph, scopes, image diffs, per-file windows), the Browser pane, the Shell pane, the Artifacts view, and a completed task's Summary, Changes, Conversation and Usage tabs.
 tags: [terminal, dialog, changes, diff, browser, shell]
 sources:
-  - resource: src/renderer/components/shell-pane/ShellPane.tsx
-  - resource: src/renderer/components/terminal/TerminalPanel.tsx
-  - resource: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
-  - resource: src/renderer/components/dialogs/task-detail/QueuedPlaceholder.tsx
-  - resource: src/renderer/components/dialogs/task-detail/changes/
-  - resource: src/renderer/components/PrLink.tsx
-  - resource: src/renderer/components/issue-links/
-  - resource: src/main/issue-links/
-  - resource: src/shared/issue-links/issue-reference.ts
-  - resource: src/renderer/lib/pr-state.ts
-  - resource: src/renderer/hooks/usePrChecks.ts
-  - resource: src/main/git/task-changes.ts
-  - resource: src/main/git/diff-service.ts
-  - resource: src/main/git/remote-presence.ts
-  - resource: src/main/changes-comments/
-  - resource: src/renderer/components/dialogs/task-detail/changes/changes-pick-diff.ts
+  - resource: crates/renderer/components/terminal/panes/src/shell_pane.rs
+  - resource: crates/renderer/components/terminal/panes/src/terminal_panel.rs
+  - resource: crates/renderer/components/dialogs/task-detail/window/src/task_detail_header.rs
+  - resource: crates/renderer/components/dialogs/task-detail/window/src/queued_placeholder.rs
+  - resource: crates/renderer/components/dialogs/task-detail/changes/
+  - resource: crates/renderer/components/common/src/pr_link.rs
+  - resource: crates/renderer/components/backlog/src/issue_links/
+  - resource: crates/main/agent/launch/src/issue_links.rs
+  - resource: crates/shared/domain/src/issue_links.rs
+  - resource: crates/renderer/hooks/src/pr_state.rs
+  - resource: crates/renderer/app/src/hooks/use_pr_checks.rs
+  - resource: crates/main/git/worktrees/src/task_changes.rs
+  - resource: crates/main/git/core/src/diff_service.rs
+  - resource: crates/main/git/worktrees/src/remote_presence.rs
+  - resource: crates/main/automations/src/changes_comments.rs
+  - resource: crates/renderer/components/dialogs/task-detail/changes/src/changes_pick_diff.rs
 ---
 # Task detail and terminal panel
 
@@ -44,7 +44,7 @@ Each tab shows the same mark as its task's card on the board, so the two always 
 
 The waits are amber. Hover a tab to read what its agent is doing or how long it has waited, with the tab's shell on the line below.
 
-The amber marks replace the previous auto-focus behavior (which switched the panel to the idle session automatically). Auto-focus is still available as an opt-in setting under Behavior > Auto-Focus Idle Sessions, but defaults to off.
+The amber marks replace the previous auto-focus behavior (which switched the panel to the idle session automatically). Auto-focus is still available as an opt-in setting under Behavior > Auto-focus idle sessions, but defaults to off.
 
 ### Activity Tab
 
@@ -78,7 +78,7 @@ Click a task card to open the detail dialog. From here you can:
 
 - View the task's **display ID** (e.g., `#42`) in the header - click it to copy to clipboard
 - See the task's **priority** as a level meter at the start of the row under the description, ahead of its label pills, when a priority is set. The header carries no priority badge. The board card draws the meter in its title row instead, and the Task tab's Priority and Labels settings, which hide them on cards, do not change this row
-- View **Markdown-rendered descriptions** with full GitHub Flavored Markdown support (tables, task lists, strikethrough, links)
+- View **Markdown-rendered descriptions** with full GitHub Flavored Markdown support (tables, task lists, strikethrough, links). What is nested more than 100 levels deep shows as plain text
 - Edit the task title, description, priority, and labels (type `@` in the description field for file path autocomplete)
 - View and manage attachments of any file type (drag-and-drop files onto the dialog, or paste from clipboard)
 - Right-click an attachment thumbnail to copy the image to clipboard
@@ -87,7 +87,7 @@ Click a task card to open the detail dialog. From here you can:
 - View session status, usage stats, and model info
 - Pause or resume the agent session using the circular play/pause button in the header. Pausing also closes the detail window, so you do not have to dismiss it separately; the session stays paused and resumable from the board
 - Run shortcuts from the header bar (configurable pills that launch external tools)
-- Open the **Commands & Skills** popover to browse and run Claude Code commands (`.claude/commands/`) and skills (`.claude/skills/`) from the project directory. Search by name, navigate with arrow keys, press Enter to invoke.
+- Open **Commands** in the kebab menu to browse and run Claude Code commands (`.claude/commands/`) and skills (`.claude/skills/`) from the project directory. Search by name, navigate with arrow keys, press Enter to invoke.
 - Open the task's transcript in the read-only [conversation viewer](knowledge-graph.md#the-conversation-viewer) via the **View conversation** pill (speech-bubble icon). Muted until the task has session history, live or historical. A task opened from the Agent Monitor has no View conversation, since the viewer opens on the board.
 - Send a saved prompt to the task's agent with the **Prompts** button (feather icon), after View conversation. A running agent gets it at once, an agent still starting gets it as soon as it is up, and a task with no running agent holds it for its next one. A Done or archived task has neither the button nor the kebab's Prompts row. See [Prompts](settings.md#prompts).
 - Open the linked **pull request** from the Changes panel's **Pull request** section: the icon at the right end of its header opens the PR, and its tooltip names the PR's number and state. The task window draws no pull request pill. The task card does: a glyph for what the PR is, its number, then whether it can merge as an icon and a one-word state (Ready, Checks, Conflicts, Blocked, Queued, Running, Open, Draft, Merged, Closed), all in the state's tint. Green is ready (clicking Merge right now would succeed, a stronger claim than "no conflicts") or open; sky is checks queued or running, with a still clock; amber is blocked by a review or branch rule; red is a failed check or a conflict, the two things an agent can fix, so both show the same red X and the word tells them apart; grey is draft or closed; purple is merged. The word shows only when it fits whole: a narrower pill keeps the icon, and the narrowest keeps the number alone. The pill's tooltip names the state in full. The Agent Monitor's card keeps the older pill: one glyph for the state, a conflict glyph for a conflict, and a slow pulse while checks run. See [PR connector model](../integrations/pull-requests/connector-model.md#merge-readiness) for what each verdict promises and which Git settings change it.
@@ -102,16 +102,17 @@ Click a task card to open the detail dialog. From here you can:
   - **Commit...**, **Push** (**Publish branch** the first time) and **Create pull request...** - see [Commit, push and create a pull request](#commit-push-and-create-a-pull-request). Each shows when there is something for it to do.
   - **Refresh pull request** and **Open pull request** - read the linked pull request's state again, or open it. Both show once a PR is linked. PR URLs are populated automatically when an agent runs `gh pr create` or `gh pr view` (GitHub), explicitly via the `kangentic_create_task` / `kangentic_update_task` MCP tools (any platform), or manually through the PR URL field in edit mode. Those, and Create pull request, are the only ways to link a PR: writing a PR URL into the task description does not link it, so you can cite another task's PR as background without it being mistaken for this task's own. Also a clickable badge on the task card.
   - **Link issue...** and **Open issue #n** - open the edit form at its Issues field, or open the linked issue (an Issues submenu when there are several)
-  - **Commands & Skills** - submenu of available Claude Code commands and skills (same as the header popover)
+  - **Commands** - submenu of available Claude Code commands and skills
   - **Show artifacts** / **Hide artifacts** - open or close the Artifacts view over the window body (see [Artifacts](artifacts.md))
   - **Pause / Resume session** - manually suspend or resume the agent (pausing closes the detail window, same as the header button)
   - **Move to** - submenu listing all other columns as move targets. Picking one closes the window once the move lands. On the board, a refused or failed move still closes it and a toast says why, so the links a running workflow lights on the card are in view. In a task's own window or the Agent Monitor, the window stays open with the toast.
+  - **Send to Backlog** - take the task off the board and into the [Backlog](backlog.md)
   - **Archive** - move the task to Done and archive it
   - **Delete** - permanently delete the task, session, and worktree
 
 Archive and Delete close a task detail at once, and a failure shows as a toast. A task in its own window waits instead: it closes only once the change lands, so a failure's toast is still in front of you.
 
-**Closing by clicking outside.** Task-detail windows are modeless, so clicking empty space outside one closes it. The rule is a denylist, not an allowlist: a control, a task card, or a running terminal still acts on your first click, so clicking outside never costs you a click you meant for something else, and overlays mounted outside the window shell (the settings panel, palettes, dialogs) never dismiss it either. Set the policy at **Settings > Behavior > Windows > Close on Outside Click**: `Off`, `Single Window` (only when one is open), `Focused Window` (the default), or `All Windows`. Closing a window never kills its session; the agent keeps running and reattaches when you reopen the task.
+**Closing by clicking outside.** Task-detail windows are modeless, so clicking empty space outside one closes it. The rule is a denylist, not an allowlist: a control, a task card, or a running terminal still acts on your first click, so clicking outside never costs you a click you meant for something else, and overlays mounted outside the window shell (the settings panel, palettes, dialogs) never dismiss it either. Set the policy at **Settings > Behavior > Windows > Close on outside click**: `Off`, `Single` (only when one is open), `Focused` (the default), or `All`. Closing a window never kills its session; the agent keeps running and reattaches when you reopen the task.
 
 **Closing with unsaved edits.** Closing a window while its edit form has unsaved changes (the X, Escape, Mod+Shift+W, a middle-click on the header, or a click outside) asks first. **Save** writes the edits and closes the window, even when the task's agent is running. **Discard** drops them and closes. **Keep editing** returns to the form. Enter picks the focused button, and focus starts on Save. When the custom branch name is invalid the form cannot save, so the prompt offers only Discard and Keep editing. Mod+S in the form saves the same way its Save button does.
 
@@ -171,6 +172,8 @@ Right-click a file for its menu, in four groups: open it (in your editor, or its
 
 The diff toolbar's **View options** menu collects the rendering choices as named, checkable items rather than icons you have to hover to identify: ignore whitespace, collapse unchanged regions, wrap long lines, and render inline when the pane is narrow. All four are app-wide preferences shared with **Settings > Changes**, and the menu's **Open settings** item jumps straight there. The same menu carries the **blame** toggle (off by default, per file, never remembered), which annotates each line of the modified editor with its short hash and author via a left-gutter column, with the full hash/author/date on hover. Blame reflects the file's current working-tree content, so it is unavailable while browsing a historical commit and for a file open from **Staged Changes**, and for binary or deleted files, which have no current content to annotate. The menu stays reachable even with no file selected, so you can set up how diffs render before there is anything to review.
 
+The diff pane has no hover types or help, no faded unused names, no names on folded regions and no `F8` step to the next error. It also has no command list on `F1`, no `Ctrl+K` key pairs, no growing of the selection by syntax and no color picker. 0.74.0 had them.
+
 A markdown file opens on its text diff, and the eye button renders it the way GitHub shows the file. The HTML a README carries renders too: centered headers, badges, `<picture>` screenshots. Anything GitHub strips (scripts, styles, event handlers) is stripped here, and HTML comments are hidden. A `<picture>` written for light and dark follows the app's theme rather than the system's. Images named by a relative path load from the same revision as the diff. A relative link to a file in the list opens that file, on its rendered view when it is markdown or an SVG, and a `#section` link scrolls to that heading. In a file's own window, such a link opens the linked file in a window of its own, on its diff. A link to a file the list does not hold is plain text, and its tooltip says the file has no changes in this view. Links to websites open in your browser. GitHub alerts (`> [!NOTE]`, `> [!WARNING]` and the rest) render as alerts, and fenced code is highlighted in the language its fence names.
 
 Images open as pictures. A changed PNG, JPEG, GIF, WebP, BMP, ICO, or AVIF shows its old and new versions. An SVG opens on its text diff, and the eye button in the toolbar previews both versions as images; an SVG that `.gitattributes` marks binary opens straight into the images. A row under the images picks how to compare them: **Side by side** (it reads **Stacked** when the layout toggle is set to inline), **Slider** to drag a divider across the two, **Overlay** to fade one into the other, and **Diff** to paint the changed pixels over a faded copy of the new image and report what share of pixels changed. The choice holds while you step through files, and the next-change keys roll from one image to the next. A bar above that row lists each version's dimensions and file size, and dimensions that changed are highlighted. An added or deleted image shows its one version. A version over 10 MB shows its size instead of the picture, and a Git LFS pointer or data that is not an image is labeled as such. A version that could not be read says so, and Diff reports that it could not compare when the combined canvas holds more pixels than a 4096 by 4096 one (about 16.8 million).
@@ -179,7 +182,7 @@ Images open as pictures. A changed PNG, JPEG, GIF, WebP, BMP, ICO, or AVIF shows
 
 The panel persists its expanded/collapsed state, selected file, selected commit, the diff scope, which files you have marked viewed, History's height, and the divider positions across dialog reopens. Those are per-task; whether Pull request and History are open, and the View options above, are app-wide.
 
-Each file also remembers where you had scrolled it. Open a file for the first time and it opens centred on its first change; leave it and come back and it returns to where you left off. That memory is per task and per diff scope, and it is held in memory rather than in the database, so it lasts as long as the app is running and a restart puts every file back on its first change. When you click another file, the diff pane draws it once, already folded and in position: it shows nothing for a moment while the new diff is laid out, and a file whose diff takes longer than about 200 ms shows its steps instead.
+Each file also remembers where you had scrolled it. Open a file for the first time and it opens centred on its first change; leave it and come back and it returns to where you left off. That memory is per task and per diff scope, and it is held in memory rather than in the database, so it lasts as long as the window is open. After you close the window or restart, every file is back on its first change. When you click another file, the diff pane draws it once, already folded and in position: it shows nothing for a moment while the new diff is laid out, and a file whose diff takes longer than about 200 ms shows its steps instead.
 
 The whole panel can also detach into its own OS window - click the pop-out icon in its header - not just a single file's diff. Unlike the properties above, this is not preserved through a close: while the window is open the header pill still reads **Hide changes**, but closing the window leaves the panel closed instead of restoring it inline; click **Show changes** again to reopen it.
 
@@ -195,15 +198,19 @@ The **Artifacts** button in the header, left of Search, covers the window body w
 
 ### Browser Pane
 
-Tasks can host an embedded browser inside the task detail dialog. Use it to preview your dev server, capture screenshots with annotations, and submit framed prompts back to the agent without leaving Kangentic. Each task gets its own persistent webview partition (cookie jar), so two tasks logged into dev servers on the same localhost host don't clobber each other's sessions. Non-localhost logins are shared: signing into an identity provider (Google, GitHub, your SSO) in one task's pane carries to the project's other tasks through a per-project identity jar, so you sign in once per project rather than once per task. Holding two different accounts at the same provider across tasks at the same time is unsupported; the Clear Browser Data action wipes every jar, identity included.
+Tasks can host an embedded browser inside the task detail dialog. Use it to preview your dev server, capture screenshots with annotations, and submit framed prompts back to the agent without leaving Kangentic. Each task gets its own persistent cookie jar, so two tasks logged into dev servers on the same localhost host don't clobber each other's sessions. Non-localhost logins are shared: signing into an identity provider (Google, GitHub, your SSO) in one task's pane carries to the project's other tasks through a per-project identity jar, so you sign in once per project rather than once per task. Holding two different accounts at the same provider across tasks at the same time is unsupported; the Clear Browser Data action wipes every jar, identity included.
+
+The pane's engine is WebView2 on Windows and a Chromium of the app's own on Linux and macOS. The app's own Chromium plays no H.264, H.265 or AAC, and shows no message about it.
 
 Settings > Browser turns the pane on or off for a project and holds the project's default URL, which is saved the first time you navigate the pane. Clear browser data is there too.
 
 Agents can drive the pane themselves through the `kangentic_browser_*` MCP tools (navigate, screenshot, DOM queries, click, type, eval), governed by the [Browser automation](settings.md#browser-automation) settings tab. An agent can also open and close its own task's pane rather than waiting for you to do it. It never shows, raises or focuses a window to do so: with the task's window closed, the pane runs out of sight, and opening the task shows it on the same page.
 
-**Hiding the pane is not the same as closing it.** The Browser pill only hides: the page stays loaded so you get it back exactly as you left it, which also means the agent driving it is never interrupted by you reclaiming the space. Closing the task's window while its agent is still running keeps it the same way. A loaded page costs real memory (roughly 120 MB, more for a heavy app), so when you are genuinely finished with a task's browser, use **Close browser** in the pane's toolbar, or the same item in the task menu when the pane is hidden. That ends the page and frees the memory. The task's URL is remembered either way, so showing the pane again reopens the same address on a fresh page. A page behind the terminal or in a closed window also closes by itself after 30 minutes unused, unless you turn off [Idle browsers](settings.md#performance-settings).
+**Hiding the pane is not the same as closing it.** The Browser pill only hides: the page stays loaded so you get it back exactly as you left it, which also means the agent driving it is never interrupted by you reclaiming the space. Closing the task's window while its agent is still running keeps it the same way. A loaded page costs real memory (roughly 120 MB in 0.74.0, more for a heavy app), so when you are genuinely finished with a task's browser, use **Close browser** in the pane's toolbar, or the same item in the task menu when the pane is hidden. That ends the page and frees the memory. The task's URL is remembered either way, so showing the pane again reopens the same address on a fresh page. A page behind the terminal or in a closed window also closes by itself after 30 minutes unused, unless you turn off [Idle browsers](settings.md#performance-settings).
 
 While a task's browser is loaded, its Browser button carries a green badge and a green globe appears on the task's card. The badge is a pulsing Play while an agent drives the page, and a still clock when none does. If the page stops (it ran out of memory, or crashed), the pane covers it with **This page stopped**, the reason, and a **Reload** button. While it is stopped the button's badge is a red X and the card's globe is red, so you see it even with the pane hidden. A successful load clears both.
+
+On macOS, press Cmd where the table says Ctrl.
 
 | Action | Shortcut |
 |--------|----------|
@@ -211,14 +218,14 @@ While a task's browser is loaded, its Browser button carries a green badge and a
 | Zoom out | **Ctrl+-** (or **Ctrl+wheel down** inside the page) |
 | Reset zoom to 100% | **Ctrl+0** |
 | Reload page | **F5** or **Ctrl+R** (outside the embedded page) |
-| Mark the page | **Ctrl+Shift+C** (**Cmd+Shift+C** on macOS), also while a note has focus |
+| Mark the page | **Ctrl+Shift+C**, also while a note has focus |
 | End Mark | **Esc** |
 | Undo the last mark | **Ctrl+Z** in an empty note, or with focus outside the notes |
 | Start the next annotation | **Enter** in an annotation's note |
 | Send every annotation | **Ctrl+Enter** in any note |
 | Send the capture to the agent | **Enter** in the note field, while nothing is annotated |
 
-Zoom snaps to a Chrome-compatible ladder (25%, 33%, 50%, 67%, 75%, 80%, 90%, 100%, 110%, 125%, 150%, ... up to 500%). Ctrl+wheel zoom inside the webview uses a smoother multiplicative step but stays clamped to the same range. The toolbar shows a zoom pill with the current factor, plus dedicated zoom-out / reset / zoom-in buttons.
+Zoom snaps to a Chrome-compatible ladder (25%, 33%, 50%, 67%, 75%, 80%, 90%, 100%, 110%, 125%, 150%, ... up to 500%). Ctrl+wheel zoom inside the page uses a smoother multiplicative step but stays clamped to the same range. The toolbar shows a zoom pill with the current factor, plus dedicated zoom-out / reset / zoom-in buttons.
 
 #### Annotations
 
@@ -240,7 +247,7 @@ A plain shell beside the agent, for the commands you run yourself. Click the **t
 
 The shell opens beside the terminal, half and half, on the side Changes, Browser and the description share. One of them shows at a time, and they keep the same split. The pane's header shows the folder, **Expand** to give the shell the whole window, and **Open in new window**.
 
-The shell is always attached. Hiding it, opening Changes over it, closing its window, pausing the agent or closing the task's window leaves it running, and the next Show brings it back with its scrollback. Typing `exit` ends it and closes the pane, and the next Show starts a fresh one. Keys typed into the shell, Ctrl+C included, go to the shell. Resetting the agent's session, or a move that fails, keeps it too. Moving the task to To Do keeps the shell running when the task has no worktree. When the move removes the worktree, the shell goes with it. Moving the task to Done, sending it to the backlog, deleting it, or quitting Kangentic ends the shell. It is not restored after a restart, and it never counts toward the limit on running agents.
+The shell is always attached. Hiding it, opening Changes over it, closing its window, pausing the agent or closing the task's window leaves it running, and the next Show brings it back with its scrollback. Typing `exit` ends it and closes the pane, and the next Show starts a fresh one. Keys typed into the shell, Ctrl+C included, go to the shell. Resetting the agent's session, or a move that fails, keeps it too. Moving the task to To Do keeps the shell running when the task has no worktree. When the move removes the worktree, the shell goes with it. Moving the task to Done, sending it to the backlog, deleting it, or quitting Kangentic ends the shell. Closing the Kangentic window does not. It is not restored after a restart, and it never counts toward the limit on running agents.
 
 The task's agent can read what the shell printed (the `kangentic_get_shell_output` MCP tool), so you can point it at an error there. It cannot type into the shell. A paired phone never sees the shell.
 

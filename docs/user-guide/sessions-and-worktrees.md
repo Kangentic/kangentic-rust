@@ -4,8 +4,8 @@ title: Sessions and worktrees
 description: "Where an agent runs and how its session survives: per-task git worktrees versus the project folder, branch naming and base branch order, the FIFO session queue, resume after restart and user-paused sessions, and pausing idle agents after an idle timer."
 tags: [sessions, worktrees, queue, resume, pausing]
 sources:
-  - resource: src/main/git/worktree-manager.ts
-  - resource: src/main/pty/session-queue.ts
+  - resource: crates/main/git/worktrees/src/worktree_manager.rs
+  - resource: crates/main/pty/sessions/src/queue.rs
 ---
 # Sessions and worktrees
 
@@ -13,7 +13,9 @@ sources:
 
 When worktrees are enabled (default), each task gets its own git branch and working directory. This allows multiple agents to work in parallel without merge conflicts.
 
-A project with a Post-worktree script keeps one spare worktree with the script already run. The next new task that uses the project's default base and an auto-named branch starts in it, which skips most of the install, and Kangentic makes the next spare once no script is running. That task's folder under `.kangentic/worktrees/` is named `spare_<8 hex>` instead of its number, for as long as the task lives. When a spare saves no time, as with `npm ci`, which reinstalls everything on every run, Kangentic stops making spares for that script.
+Each project that uses worktrees keeps one spare worktree, one more checkout on disk, with its Post-worktree script, if it has one, already run. The next new task that uses the project's default base and an auto-named branch starts in it, and Kangentic makes the next spare once no script is running. 0.74.0 kept a spare only for a project with a script.
+
+With a script, the spare skips most of the install, and the task keeps the folder name `spare_<8 hex>` under `.kangentic/worktrees/` for as long as it lives. Without one, the spare skips the checkout and moves to the folder with the task's number. When a spare saves no time, as with `npm ci`, which reinstalls everything on every run, Kangentic stops making spares for that script.
 
 A task WITHOUT a worktree runs in the project folder itself: the checkout you have open in your editor (and the one Kangentic runs from), shared with every other task that has no worktree. Nothing prevents two such agents from editing the same tree at once; Kangentic only refuses to switch that folder's branch under a live agent. This happens when you choose Project instead of Worktree in the Branch row, and also when the project cannot have a worktree at all: it is not a git repository, it has no commits yet, or the project folder is itself a git worktree (git cannot nest them). A remote-execution agent gets no local worktree either, but runs in its server directory rather than the project folder.
 
@@ -63,13 +65,15 @@ The limit counts agents, not memory. It is Settings > Performance > Agent queue,
 
 ## Session Persistence
 
-Sessions survive app restarts. When you close Kangentic:
+Closing the window ends nothing. Kangentic's core, the terminals and the agents go on, and the next start opens a window on them. 0.74.0 ended the agents when the app closed. On macOS, Cmd+Q also ends only the window.
 
-1. All running sessions are marked as `suspended` in the database
-2. PTY processes are closed or force-killed. Claude Code on Windows and Linux is closed the way a terminal window closes, and it exits on its own, so its SessionEnd hook runs and its transcript is written. On macOS and for other agents, a session still in its first moments after spawn gets a brief grace first (its exit command, then the force-kill about 1.5 s later) so the agent's own startup bookkeeping is not cut off mid-boot
+Sessions also survive a restart. The core ends on a restart that the app asks for, such as after a setting that needs one, when you sign out of Windows or the computer shuts down, and when you start the app with the word `stop`. Then:
+
+1. All running sessions are marked as `suspended` in the database. An agent on an SSH host is left running, and the next start takes it back
+2. Terminals are closed or force-killed. Claude Code on Windows and Linux is closed the way a terminal window closes, and it exits on its own, so its SessionEnd hook runs and its transcript is written. On macOS and for other agents, a session still in its first moments after spawn gets a brief grace first (its exit command, then the force-kill about 1.5 s later) so the agent's own startup bookkeeping is not cut off mid-boot
 3. On next launch, sessions are automatically resumed via `--resume` using the saved session ID
 
-Because Claude Code supports `--resume`, conversation context is fully preserved even when a session is killed rather than exited. If the app crashes, orphaned sessions are detected and recovered on the next launch.
+Because Claude Code supports `--resume`, conversation context is fully preserved even when a session is killed rather than exited. If the core crashes, orphaned sessions are detected and recovered on the next launch.
 
 If Claude Code has already deleted a conversation (it removes transcripts older than its `cleanupPeriodDays`), the resume starts a new conversation from a recap of the old one instead, and an info toast says so.
 
@@ -77,7 +81,7 @@ A Claude Code session resumed in the column it was paused in comes back in the p
 
 ### User-Paused Sessions
 
-Sessions paused manually by the user (via the pause button in the task detail dialog or its kebab menu, the Pause session row in a task's right-click menu, or from a paired phone; see [Capability verbs](../integrations/mobile-bridge/capability-verbs.md)) are remembered across restarts. On relaunch, user-paused sessions remain paused instead of auto-resuming. This respects user intent. If you paused an agent, it will not start back up on its own. An agent Kangentic paused for you on the idle timer (see [Pausing agents](#pausing-agents)) stays paused across a restart too, until you open its task or move it into a column that starts agents. Only system-suspended sessions (those suspended by shutdown or column moves) auto-resume.
+Sessions paused manually by the user (via the pause button in the task detail dialog or its kebab menu, the Pause session row in a task's right-click menu, or from a paired phone; see [Capability verbs](../integrations/mobile-bridge/capability-verbs.md)) are remembered across restarts. After one, user-paused sessions remain paused instead of auto-resuming. This respects user intent. If you paused an agent, it will not start back up on its own. An agent Kangentic paused for you on the idle timer (see [Pausing agents](#pausing-agents)) stays paused across a restart too, until you open its task or move it into a column that starts agents. Only system-suspended sessions (those suspended by a shutdown, a restart or column moves) auto-resume.
 
 ## Pausing agents
 
@@ -96,6 +100,10 @@ minutes start over when you close it. A task shown only in the bottom panel is n
 you left open in a project you switched away from still counts, so its agent keeps running: close
 the window to let the agent pause. A window you leave open overnight keeps its agent running, and a project's Stop script does
 not run for it.
+
+Closing Kangentic's own window closes the task windows of the project you had in front. Their agents go on
+working, and one that then waits on you for the whole time is paused. A window left open in another project still
+counts.
 
 The agent stays paused until you come back to it, and a restart does not bring it back. Open the
 task and it resumes at once, from its card, a toast, search, or anywhere else that opens it. The

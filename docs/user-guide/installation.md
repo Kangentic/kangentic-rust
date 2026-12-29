@@ -1,94 +1,72 @@
 ---
 type: Guide
 title: Installation
-description: Installing Kangentic with npx kangentic, Homebrew, winget or a native installer (NSIS, DMG, deb, rpm), prerequisites, the Intel Mac Knowledge Graph gap, SmartScreen, the Windows install-folder icacls grant for a launch that closes at once, macOS Gatekeeper, uninstalling, and --data-dir or KANGENTIC_DATA_DIR.
-tags: [install, npx, packaging, uninstall]
+description: Installing the app from an installer you build yourself (NSIS, DMG, deb, rpm), since it has no release yet, with the prerequisites, the Intel Mac Knowledge Graph gap, SmartScreen, macOS Gatekeeper, running from source, uninstalling, and KANGENTIC_DATA_DIR.
+tags: [install, packaging, uninstall]
 sources:
-  - resource: packages/launcher/bin/kangentic.js
-  - resource: electron-builder.yml
-  - resource: src/main/config/paths.ts
-    title: "--data-dir and KANGENTIC_DATA_DIR resolution"
-  - resource: src/shared/retrieval/embedding-runtime-gaps.json
-  - resource: packages/launcher/
-  - resource: scripts/release-channels.js
-    title: "The Homebrew cask, including what --zap removes"
-  - resource: src/main/updater.ts
-    title: "The in-app updater standing down on a pacman-owned install"
+  - resource: crates/app/src/package.rs
+  - resource: crates/app/tauri.conf.json
+  - resource: crates/app/tauri.linux.conf.json
+  - resource: crates/app/tauri.macos.conf.json
+  - resource: crates/app/installer/
+  - resource: crates/main/config/src/config/paths.rs
+    title: Where the data folder is
+  - resource: crates/app/src/place.rs
+    title: KANGENTIC_DATA_DIR
+  - resource: crates/shared/domain/src/git.rs
+    title: The oldest Git for worktrees
 ---
 # Installation
+
+**The app has no release yet.** You build the installer yourself, on the system it is for.
+`npx kangentic`, Homebrew, winget and the downloads on GitHub install 0.74.0, the Electron app, and
+none of them knows this one. [Deployment](../releases/deployment.md) has what a release needs.
+
+**An installed build is for looking at the app today.** Until this app replaces 0.74.0 it starts no agent and no terminal,
+and opens only projects in the `test-projects` folder of its data folder. Agents run in a preview on Windows, see
+[Agents and terminals in a preview](../contributing/rust-app.md#agents-and-terminals-in-a-preview).
 
 ## Prerequisites
 
 - **At least one agent CLI**, such as Claude Code, Codex CLI, or Gemini CLI, installed, signed in, and on your PATH. The app opens without one but needs one to run tasks. See [supported agents](../../README.md#supported-agents).
-- **Node.js 20 or later** to run `npx kangentic`. The app itself does not need Node.
-- **Git 2.26+** -- required for worktree support. Run `git --version` to check.
-- **macOS 13 (Ventura) or later** on a Mac. Electron 44 and later do not start on macOS 12.
+- **Git 2.26 or later** for worktrees. Run `git --version` to check.
+- **Windows:** the WebView2 runtime. Windows 11 has it, and the installer downloads it where it is missing.
+- **macOS 13 (Ventura) or later.** Nobody has run the app on a Mac yet.
+- **Linux:** WebKitGTK 2.52 or later, and glibc 2.38 or later when the package was built on Ubuntu 24.04. Ubuntu 24.04 with its updates has both. Ubuntu 22.04 and Debian 12 do not.
 
-## Quick Install (Recommended)
+The app needs no Node.js, and neither do the hooks it gives your agents. Some agent CLIs need Node themselves.
 
-```bash
-npx kangentic
-```
-
-This downloads the pre-built binary for your platform, installs it, and launches the app. After the first run, the app updates itself. While Automatic updates is on (the default), Windows and macOS also install a downloaded update when you quit. On every platform, **Restart to update** on the Updates page installs it.
-
-The first launch after an update opens on the Updates page, so you can read what changed. One click or Escape takes you back to your project. See [Deployment](../releases/deployment.md).
-
-To open a specific project:
+## Build and install
 
 ```bash
-npx kangentic /path/to/your/project
+cargo run -p kangentic-app -- package
 ```
 
-To install a specific version:
+This makes the installer of the system you run it on. The build needs Rust, the two tools that build the
+screens, and `npm install` run once in the checkout, so it needs Node.js where the app does not. The steps are in
+[Working on the Rust app](../contributing/rust-app.md#from-a-clean-checkout-to-a-preview) and
+[Packaging and security](../platforms/packaging-and-security.md).
 
-```bash
-npx kangentic@0.2.0
-```
+| Platform | Installer | Notes |
+|----------|-----------|-------|
+| Windows | `.exe` (NSIS) | Installs for your user alone. |
+| macOS | `.dmg` | Drag to Applications. On an Intel Mac the Knowledge Graph is unavailable, see [below](#intel-macs). |
+| Debian, Ubuntu | `.deb` | `sudo apt install ./<file>.deb` |
+| Fedora, RHEL | `.rpm` | `sudo dnf install ./<file>.rpm` |
+| openSUSE | `.rpm` | `sudo zypper install ./<file>.rpm` |
 
-## Package managers
-
-```bash
-# macOS (Homebrew)
-brew install kangentic/tap/kangentic
-
-# Windows (winget)
-winget install Kangentic.Kangentic
-```
-
-The app still updates itself after either one, and neither package manager gets in its way. Neither needs Node.js.
-
-Pick one install route on a Mac. `npx kangentic` installs to `~/Applications`, so running it after a Homebrew install leaves a second copy beside the one in `/Applications`.
-
-## Manual Download
-
-Download the latest release for your platform from [GitHub Releases](https://github.com/Kangentic/kangentic/releases/latest).
-
-| Platform | File | Notes |
-|----------|------|-------|
-| Windows (x64) | `Kangentic-Setup-X.Y.Z.exe` | NSIS installer. Auto-updates. Runs on Windows on ARM under emulation. |
-| macOS (Apple Silicon) | `Kangentic-X.Y.Z-arm64.dmg` | Drag to Applications. See [Gatekeeper note](#macos-gatekeeper). |
-| macOS (Intel) | `Kangentic-X.Y.Z-x64.dmg` | Drag to Applications. The Knowledge Graph is unavailable on Intel Macs, see [below](#intel-macs). |
-| Linux x64 (Debian/Ubuntu) | `kangentic_X.Y.Z_amd64.deb` | `sudo apt install ./kangentic_*.deb` |
-| Linux x64 (Fedora/RHEL/openSUSE) | `kangentic-X.Y.Z-1.x86_64.rpm` | `sudo dnf install kangentic-*.rpm` |
-| Linux arm64 (Debian/Ubuntu) | `kangentic_X.Y.Z_arm64.deb` | `sudo apt install ./kangentic_*.deb` |
-| Linux arm64 (Fedora/RHEL/openSUSE) | `kangentic-X.Y.Z-1.aarch64.rpm` | `sudo dnf install kangentic-*.rpm` |
-
-`npx kangentic` picks the right file itself. On a Mac it installs the Apple Silicon build even
-when an Intel build of Node runs it under Rosetta.
+**The app does not update itself yet.** To move to a newer version, install it over the old one.
+The Updates page shows the release history.
 
 ### Windows
 
-1. Download the `.exe` installer.
-2. Run it -- the NSIS installer handles installation and creates a Start Menu shortcut.
-3. If Windows SmartScreen warns about an unrecognized app, click **More info** then **Run anyway**. Releases are code-signed, but SmartScreen can still warn about a new release until enough people have downloaded it.
-4. Auto-updates are built in. New versions install silently on restart.
+1. Run the `.exe`. It shows no pages. It asks only when the app is still running, and opens the app at the end.
+2. The installer is not signed. If Windows SmartScreen warns about an unrecognized app, click **More info** then **Run anyway**.
 
 ### macOS
 
-1. Download the `.dmg` for your Mac: `arm64` for Apple Silicon, `x64` for Intel.
-2. Open it and drag Kangentic to your Applications folder.
-3. Releases are signed and notarized, so macOS opens them normally. If Gatekeeper blocks the app anyway, see [Gatekeeper bypass](#macos-gatekeeper) below.
+Open the `.dmg` and drag the app to your Applications folder. The build is signed for the Mac that made
+it and for no other.
 
 #### Intel Macs
 
@@ -99,58 +77,24 @@ conversations, tasks and commits by keyword.
 
 #### macOS Gatekeeper
 
-A build you made yourself is not notarized, and macOS blocks it on first launch:
+A build you made yourself is not notarized, and macOS blocks it on another Mac:
 
 1. Open **System Settings > Privacy & Security**.
-2. Scroll to the bottom -- you'll see a message about Kangentic being blocked.
+2. Scroll to the bottom. You'll see a message about the app being blocked.
 3. Click **Open Anyway**.
-4. Alternatively, right-click the app in Finder, select **Open**, then click **Open** in the dialog.
 
 ### Linux
 
-Install with your package manager:
-
-```bash
-# Debian/Ubuntu (on arm64: kangentic_X.Y.Z_arm64.deb)
-sudo apt install ./kangentic_X.Y.Z_amd64.deb
-
-# Fedora/RHEL (on arm64: kangentic-X.Y.Z-1.aarch64.rpm)
-sudo dnf install kangentic-X.Y.Z-1.x86_64.rpm
-
-# openSUSE (on arm64: kangentic-X.Y.Z-1.aarch64.rpm)
-sudo zypper install kangentic-X.Y.Z-1.x86_64.rpm
-```
-
 `apt install` and `dnf install` resolve and fetch missing dependencies automatically. `dpkg -i`
-and `rpm -i` (still supported) do not - a missing library fails with a raw dependency error
-instead of being installed.
-
-Linux has built-in auto-updates: the app downloads the new deb/rpm and installs it when you click
-"Restart to update", asking for your password once. Unlike Windows and macOS there is no
-install-on-quit. See [Linux auto-update](../releases/deployment.md#linux-auto-update). On an
-install pacman owns, the app leaves updates to pacman.
+and `rpm -i` do not: a missing library fails with a dependency error instead of being installed.
 
 ### WSL Note
 
-Kangentic is a GUI desktop application. If you use WSL, install the **Windows** version -- it runs as a native Windows app and can use WSL shells for agent sessions. Do not attempt to install the Linux version inside WSL. An agent CLI installed inside a distro runs there when you set its path in Settings > Agent to the distro path, such as `\\wsl.localhost\Ubuntu\home\dev\.local\bin\claude`. Which agents support that is listed in [WSL Support](../platforms/shells-and-paths.md#wsl-support).
+If you use WSL, install the **Windows** version. It runs as a Windows app and can use WSL shells for agent sessions. Do not install the Linux version inside WSL. An agent CLI installed inside a distro runs there when you set its path in Settings > Agent to the distro path, such as `\\wsl.localhost\Ubuntu\home\dev\.local\bin\claude`. Which agents support that is listed in [WSL Support](../platforms/shells-and-paths.md#wsl-support).
 
 ## From Source
 
-For contributors or users who want to run from source:
-
-```bash
-git clone https://github.com/Kangentic/kangentic.git
-cd kangentic
-npm install
-npm run dev
-```
-
-Requires:
-- Node.js 22.14+ or 24+ (better-sqlite3 13 needs Node-API 10, and older Node 22 releases crash on the first database open instead of reporting it)
-- C++ build tools, on Linux and macOS only
-  - **Windows:** none. Every native module ships a prebuilt Windows binary
-  - **macOS:** Xcode Command Line Tools (`xcode-select --install`), which a macOS package build needs for node-pty's `spawn-helper`
-  - **Linux:** `build-essential` and `python3` (`sudo apt install build-essential python3`), needed only on an architecture node-pty ships no binary for (it ships x64 and arm64)
+[Working on the Rust app](../contributing/rust-app.md) has the tools, the commands and live updates.
 
 ## Troubleshooting
 
@@ -165,82 +109,36 @@ codex --version
 
 If the CLI is installed somewhere PATH does not reach, set its location in **Settings > Agent > CLI path**.
 
-### Windows SmartScreen warning
-
-Releases are code-signed, but SmartScreen can still warn about a new release until enough people
-have downloaded it. Click **More info** then **Run anyway** to proceed.
-
-### Windows: Kangentic closes right after it starts
-
-Since 0.44, Kangentic checks at startup that its sandboxed processes can read the install folder.
-On a few machines the per-user install folder carries an access entry left by a packaged app but no
-read grant for packaged apps, and Kangentic exits before its window opens. The installer adds that
-grant on every install and update. If an install still closes at once, run this in PowerShell and
-start Kangentic again:
-
-```powershell
-icacls "$env:LOCALAPPDATA\Programs\Kangentic" /grant "*S-1-15-2-1:(OI)(CI)(RX)"
-```
-
 ### macOS "app is damaged" error
 
 If you see "app is damaged and can't be opened", the quarantine attribute needs to be removed:
 
 ```bash
-xattr -cr /Applications/Kangentic.app
+xattr -cr /Applications/<app>.app
 ```
-
-### Native module build failures
-
-If `npm install` fails on native modules:
-
-- On Linux, ensure `build-essential` and `python3` are installed (see [From Source](#from-source) above). node-pty compiles there only on an architecture it ships no binary for (it ships x64 and arm64).
-- Try clearing the npm cache: `npm cache clean --force` then `npm install` again.
 
 ## Uninstall
 
-### Windows
+- **Windows:** open **Settings > Apps > Installed apps**, find the app and click **Uninstall**.
+- **macOS:** drag the app from Applications to the Trash.
+- **Linux:** remove the package with `apt`, `dnf` or `zypper`.
 
-1. Open **Settings > Apps > Installed apps**.
-2. Find "Kangentic" and click **Uninstall**.
-3. Or run the uninstaller directly: `"%LOCALAPPDATA%\Programs\Kangentic\Uninstall Kangentic.exe"`, or `winget uninstall Kangentic.Kangentic`.
-4. To remove all data: delete `%APPDATA%\kangentic\`
-
-### macOS
-
-1. Drag Kangentic from Applications to the Trash, or run `brew uninstall --cask kangentic`.
-2. To remove all data: delete `~/Library/Application Support/kangentic/`, or uninstall with `brew uninstall --cask --zap kangentic` to remove the app and its data together.
-
-### Linux
-
-```bash
-# Debian/Ubuntu
-sudo dpkg -r kangentic
-
-# Fedora/RHEL
-sudo rpm -e kangentic
-```
-
-To remove all data: delete `~/.config/kangentic/`
+Your data stays. To remove it too, delete the app's data folder. **Do not delete a folder of the table below for that:** until this
+app replaces 0.74.0, those hold the data of 0.74.0. [Data, and what the app refuses](../contributing/rust-app.md#data-and-what-the-app-refuses)
+names this app's own.
 
 ## Custom Data Directory
 
-By default, Kangentic stores its global database and project data in:
+0.74.0 stores its global database, its settings and the projects' databases in:
 
 | Platform | Default path |
 |----------|-------------|
 | Windows | `%APPDATA%\kangentic\` |
 | macOS | `~/Library/Application Support/kangentic/` |
-| Linux | `~/.config/kangentic/` |
+| Linux | `$XDG_CONFIG_HOME/kangentic/`, or `~/.config/kangentic/` |
 
-To use a custom location, pass `--data-dir` or set the `KANGENTIC_DATA_DIR` environment variable:
+Until this app replaces 0.74.0 it keeps out of that folder and uses one of its own
+([Data, and what the app refuses](../contributing/rust-app.md#data-and-what-the-app-refuses)).
 
-```bash
-# Using the flag
-npx kangentic --data-dir=/path/to/data
-
-# Using the environment variable
-KANGENTIC_DATA_DIR=/path/to/data npx kangentic
-```
-
-If both are set, the environment variable takes priority. This is useful for running separate dev and production instances side by side.
+To use another location, set the `KANGENTIC_DATA_DIR` environment variable before you start the app.
+0.74.0 also takes `--data-dir`. This app does not take it yet.

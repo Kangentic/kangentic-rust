@@ -451,13 +451,13 @@ async function loadAppText() {
 /**
  * The design that measures what ships: nothing is laid over the mirrored tool list, the answers
  * end on the app's own lines (`design-roles.ts`), and the column message is this repo's own
- * Design column's (`kangentic.json`). `taskEdit` is `task-edit-note.ts`, whose answer line an
+ * Design column's (`tests/fixtures/desktop-board.json`). `taskEdit` is `task-edit-note.ts`, whose answer line an
  * update to a task with a running agent ends on. It needs a mirror taken per role.
  */
 export function shippedDesign(roles, boardConfig, taskEdit) {
   const designColumn = (boardConfig.columns ?? []).find((column) => column.name === 'Design');
   const contract = Object.values(designColumn?.automations ?? {}).flat().find((automation) => automation?.name === 'Design contract');
-  if (typeof contract?.message !== 'string') throw new Error('kangentic.json has no Design column with a "Design contract" message.');
+  if (typeof contract?.message !== 'string') throw new Error('The board file has no Design column with a "Design contract" message.');
   return {
     name: SHIPPED_DESIGN,
     columnMessage: contract.message,
@@ -506,7 +506,7 @@ export function withAppRefusal(design, shipped) {
 async function loadShippedDesign() {
   const roles = await importTsModule(path.join(PROJECT_ROOT, 'src', 'main', 'artifacts', 'design-roles.ts'));
   const taskEdit = await importTsModule(path.join(PROJECT_ROOT, 'src', 'main', 'agent', 'commands', 'task-edit-note.ts'));
-  return shippedDesign(roles, JSON.parse(fs.readFileSync(path.join(PROJECT_ROOT, 'kangentic.json'), 'utf8')), taskEdit);
+  return shippedDesign(roles, JSON.parse(fs.readFileSync(path.join(PROJECT_ROOT, 'tests/fixtures/desktop-board.json'), 'utf8')), taskEdit);
 }
 
 async function run(options) {

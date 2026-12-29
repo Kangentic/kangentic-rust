@@ -4,10 +4,10 @@ title: Conversation memory and Knowledge Graph
 description: "The on-device conversation index (keyword and semantic search, the conversation viewer with column tabs) and the Knowledge Graph map (Mod+Shift+A): flying the 3D map, colour modes, filters, asking questions, Index card sources, task summaries, and source code indexing."
 tags: [knowledge-graph, search, embeddings, conversations, summaries]
 sources:
-  - resource: src/renderer/components/knowledge-graph/
-  - resource: src/renderer/components/conversation/
-  - resource: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
-  - resource: src/renderer/components/layout/AppRail.tsx
+  - resource: crates/renderer/components/knowledge-graph/
+  - resource: crates/renderer/components/conversation/
+  - resource: crates/renderer/components/settings/tabs/src/knowledge_graph_tab.rs
+  - resource: crates/renderer/components/conversation/src/layout/app_rail.rs
     title: The Graph item that opens the map
 ---
 # Conversation memory and Knowledge Graph
@@ -22,7 +22,7 @@ The structured transcript of each session: user turns, assistant replies (includ
 
 ### Keyword and Semantic Search
 
-Keyword (full-text) search is always available while indexing is on. Turning on the **Knowledge Graph** in Settings > Knowledge Graph downloads a small embedding model once and then runs fully offline (it is unavailable on Intel Macs, see [Knowledge Graph](../architecture/knowledge-graph.md)). The **Search quality** row picks it: **Best** is IBM's Granite embedding English R2 (153 MB), **Light** is bge-small (33 MB). The status row under it reads **Downloading** over a progress track, then **Local model** with the model's name, size and where it runs, or **Download failed** in red, and a **License** line links the model's license. It powers the [Knowledge Graph](#knowledge-graph) and hybrid `kangentic_search` for agents; Quick Find stays keyword-only. Embedding runs in an isolated background process, duty-cycle throttled so backfills never peg the CPU, with a **Model acceleration** setting (Auto / GPU / CPU). Changing Search quality re-indexes in the background by itself. **Rebuild the index**, in the Index card, reads every source again in every project without deleting anything: the open project now, every other one the next time you open it. It is only needed if search misses something you know is there, or after a new agent or model, when it also rewrites the task summaries written the old way. Every failure path (no model yet, slow embedding) degrades transparently to keyword-only.
+Keyword (full-text) search is always available while indexing is on. Turning on the **Knowledge Graph** in Settings > Knowledge Graph downloads a small embedding model once and then runs fully offline (it is unavailable on Intel Macs, see [Knowledge Graph](../architecture/knowledge-graph.md)). The **Search quality** row picks it: **Best** is IBM's Granite embedding English R2 (153 MB), **Light** is bge-small (33 MB). The status row under it reads **Downloading** over a progress track, then **Local model** with the model's name, size and where it runs, or **Download failed** in red, and a **License** line links the model's license. It powers the [Knowledge Graph](#knowledge-graph) and hybrid `kangentic_search` for agents; Quick Find stays keyword-only. Embedding runs in a background process of its own, duty-cycle throttled so backfills never peg the CPU, with a **Model acceleration** setting (Auto / GPU / CPU). Changing Search quality re-indexes in the background by itself. **Rebuild the index**, in the Index card, reads every source again in every project without deleting anything: the open project now, every other one the next time you open it. It is only needed if search misses something you know is there, or after a new agent or model, when it also rewrites the task summaries written the old way. Every failure path (no model yet, slow embedding) degrades transparently to keyword-only.
 
 ### Where It Surfaces
 
@@ -37,7 +37,7 @@ Keyword (full-text) search is always available while indexing is on. Turning on 
 
 A read-only window on the same layer as task detail windows: drag, resize, snap, tile, and maximize it like any other window. Open viewers persist in the workspace across project switches and app restarts. Each turn renders cleanly with per-message copy buttons, and the header keeps two one-tap actions, **Open task** (jump to the owning task's detail window) and **Copy conversation as Markdown**, both also available from the window's kebab menu.
 
-The viewer opens positioned at the latest message, or centered on the turn matching where you had scrolled in the live terminal, so it lands where you were looking. A search bar at the top does debounced substring search across the loaded part of the transcript (the placeholder says "Search loaded messages" while older history is not loaded) with snippet results and prev/next navigation; press **Mod+F** (Ctrl+F on Windows/Linux, Cmd+F on macOS) to focus it, and click a result to jump straight to that turn. Very long transcripts (tens of thousands of messages) stay smooth via row virtualization and a custom overlay scrollbar with a "jump to latest" pill. A transcript larger than the newest 16 MB each session shows loads its earlier history as you scroll up, and the scrollbar spans the whole conversation: dragging the thumb past the loaded part shows placeholder rows and the date under the pointer (none for an agent without timestamps), then loads the page there once the pointer rests, and "Jump to start" in the window menu goes to the first message.
+The viewer opens positioned at the latest message, or centered on the turn matching where you had scrolled in the live terminal, so it lands where you were looking. A search bar at the top does substring search across the loaded part of the transcript (the placeholder says "Search loaded messages" while older history is not loaded) with snippet results and prev/next navigation; press **Mod+F** (Ctrl+F on Windows/Linux, Cmd+F on macOS) to focus it, and click a result to jump straight to that turn. Very long transcripts (tens of thousands of messages) stay smooth via row virtualization and a custom overlay scrollbar with a "jump to latest" pill. A transcript larger than the newest 16 MB each session shows loads its earlier history as you scroll up, and the scrollbar spans the whole conversation: dragging the thumb past the loaded part shows placeholder rows and the date under the pointer (none for an agent without timestamps), then loads the page there once the pointer rests, and "Jump to start" in the window menu goes to the first message. A live conversation is read again half a second after the last read, and at most 2.5 seconds after it when reads are slow, as from a host.
 
 A task that worked in two or more columns gets a row of tabs under the title bar: **All**, then one tab per column of its Route, with the column's icon. All is the whole conversation, with a line naming the column wherever the task moved. A column tab keeps only the turns from that column, and each stay in it opens with its date. A column that ran an isolated session ends its tab name, and its line on All, in a split icon. A column the agent never ran in says so. When the names do not fit, every tab except the selected one shows only its icon, named on hover, and the split icon goes with the name; with even less room the row scrolls. Search and Copy conversation cover the tab you are on, and a search hit from the Search Palette always opens on All. Turns from before Kangentic logged the task's moves show on All only.
 
@@ -97,7 +97,7 @@ The left panel holds four cards, and each one collapses: **Filter** (projects, t
 **Regions** (detail and the region list), **Display** (colour and what shows), and **Index**, which
 opens beside the panel.
 
-**Colour** switches what the points encode:
+**Color by** switches what the points encode:
 
 - **Topic** - the region each conversation belongs to.
 - **Recency** - warm is recent, cool is old. Shows where your attention has moved, and which
@@ -164,7 +164,7 @@ and None still act on every region, which is what the "N of M shown" count above
 
 Position and links are not equally precise, and the surface says so rather than letting you assume:
 **links are exact** (computed in the embedding's full dimensionality), while **position is
-approximate** - reducing 1024 dimensions to three loses information, so "nearby" is a strong hint
+approximate**. Reducing 768 dimensions (384 with the Light model) to three loses information, so "nearby" is a strong hint
 rather than a guarantee. Follow the links when you want certainty.
 
 **Asking.** Type a question in the box and press Enter: "what was the most expensive task?", "why

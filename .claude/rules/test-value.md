@@ -1,5 +1,10 @@
 ---
 paths:
+  - "crates/**/tests/**"
+  - "crates/**/*tests*.rs"
+  - "crates/**/fixtures/**"
+  - "tests/app/tests-plan.json"
+  - "tests/app/lines-not-run.json"
   - "tests/**"
   - ".github/workflows/**"
   - "playwright.config.ts"
@@ -16,7 +21,35 @@ from growing back.
 
 ## The rule
 
-### The tier
+### The Rust app: a row, a test, a line
+
+What the app does stands in `tests/app/tests-plan.json`, one row for each behavior: what a user loses when it breaks, the ways it can
+fail, the level that shows it, and the tests that prove it.
+
+- **A new behavior comes with its row and its test,** in the same change. A changed one changes its row.
+  `node scripts/port-tests-plan.mjs find <words>` shows rows, `merge <file>` adds and changes them, and `check` says what is wrong.
+- **Pick the lowest level that can fail for the reason the bug would.** `logic` is a function or a state machine with fakes.
+  `crate` is a crate as others use it, with a real git, a real database, a real folder. `markup` is what a screen draws, with no
+  browser. `container` is a real terminal, a mock agent, the end of a process. `screen` and `whole-program` are Playwright on the
+  page and on the app. The lowest one has all cases. A higher one has one test that the parts are connected.
+- **Each way to fail in the row gets a test that fails when it happens.** What no test can show stands in the row under `open` or
+  `untested` with the reason. A row with `harm` never has either: a lost or wrong file, a text sent to an agent, an ended process,
+  a secret, a way in for others.
+- **A crate's tests are one program.** Every file below `tests/` is a module of `tests/main.rs`, because each program is linked by
+  itself: a new file gets its `mod` line there. A test that sets something for the whole process, such as a language or a watcher,
+  is a program of its own under `[[test]]`.
+- **Each line is run by a test.** `node scripts/port-lines.mjs` counts. A line no test can run stands in
+  `tests/app/lines-not-run.json` with its function and the reason. A line that is run is not yet a line that is checked. So a test
+  that only runs lines does not get added.
+- **What can be foreseen has a test. Sentry is for the rest.** Each place that reports or handles an error is a failure somebody
+  foresaw. Its test makes that failure, and checks what the user sees and what is kept.
+- **A fault from a user's computer first gets a test that fails,** then its fix. The test and its row stay.
+- **A recording stays** where the port has to answer as 0.74.0 did, also when no row names it. It is the proof that the app was
+  replaced one to one.
+- **Every git command has a test with a real git, and one where it fails.** An answer made up in a test shows what we think git
+  says. Names with spaces, quotes and other alphabets belong to it.
+
+### The tier in the Electron app's tests
 
 Pick the lowest tier that can fail for the reason the bug would.
 
@@ -32,6 +65,19 @@ Pick the lowest tier that can fail for the reason the bug would.
 
 A behavior belongs to one tier. The lower tier owns the logic, and a higher tier keeps one test that
 proves the wiring, not a copy of the logic's cases.
+
+### The tier of a test of the Rust app
+
+The tiers above are those of the frozen Electron app. A test of the Rust app takes the first of these that can fail for
+the reason the bug would. `docs/contributing/rust-app.md` says how to write each.
+
+- **In its crate:** logic, a store, a parser, the markup of a component. Most tests are here.
+- **`tests/app/screens/`:** what only a page in a browser shows: focus, keys, dragging, clipping, what is drawn when.
+- **`tests/app/end-to-end/`:** the whole program with a mock agent: a terminal, a restart, a kill, a real work tree.
+- **`crates/app/drive*.mjs`:** the real window: a second start, a window of its own, a Browser pane, the installed program.
+
+The specs there play on both programs. One for what 0.74.0 does not have ends in `.rust.spec.ts`. A file of `tests/ui/` or
+`tests/e2e/` belongs to the Electron app, and `tests/app/tests-plan-old-tests.json` says for each what covers it in the Rust app.
 
 ### The bar for a test
 
@@ -56,8 +102,11 @@ proves the wiring, not a copy of the logic's cases.
 
 ### The bar for a CI job or workflow
 
+`rust-ci.yml` is the workflow of this repo, and `docs/contributing/github-checks.md` says how it is built.
+The numbers and the other workflows named here are those of the Electron app's CI. The points below hold for both.
+
 - **Cost is slots, not minutes.** The repo is public, so standard runners are free. What is scarce is
-  20 concurrent jobs and 5 macOS jobs for the whole account. Spend one by giving one up.
+  60 concurrent jobs and 5 macOS jobs for the whole account. Spend one by giving one up.
 - **A check that is not required still costs a PR.** `/pull-request` waits on every check and fixes
   anything red. A path-filtered check that flakes costs an unrelated PR a fix round, and a slow one
   sets its time to green. Count both.
@@ -82,12 +131,27 @@ proves the wiring, not a copy of the logic's cases.
 
 ## Enforcement (self-maintaining)
 
+- **Script (the Rust app):** `node scripts/port-check.mjs` fails when a row has no test, when a test that a row names is gone, when a
+  row with `harm` leaves a failure open, and when no test runs a line that the branch changed. Rows with `waits` came before their test,
+  and the task `test-rest` gives them one. A new row cannot wait, and neither can one that lost its test. It also fails on a row that is
+  gone, and on one whose tests all carry `#[ignore]` at a level that runs here.
+- **Gap (the Rust app):** a test of another crate that ran a line and is gone is not noticed until that line's crate is counted again.
+- **Script (the Rust app):** `node scripts/port-safety.mjs` fails on a file below `tests/` that no program has, because its tests would never run.
+- **Gap (the Rust app):** the page has no counters. So new lines of a crate that draws a screen are not held, and the tests of the
+  screens have to show them. Lines of `crates/libraries/` are not held either, until the card for their tests turns it on in `isHeld`.
+- **Gap (the Rust app):** a new function that no run compiled is named and does not fail, because it may be for another system or for
+  the tools of developers. A generic one that nobody uses looks the same.
+- **By hand (the Rust app):** `node scripts/port-box.mjs mutants <crate>` breaks the code in the container, one place at a time, and
+  names each break that no test noticed. It is the answer to "does this test check anything", and too slow for every card.
 - **Test (mechanical, CI):** `tests/unit/test-value-budget.test.ts` fails when `ci.yml`'s concurrent
-  jobs plus the CLA check pass 21, when the workflows one lockfile edit starts on a PR take more than
+  jobs plus the CLA check pass 21, the limit of its own time, when the workflows one lockfile edit starts on a PR take more than
   5 macOS jobs, when a PR-gated workflow runs on `push` to main without the `tested-tree` gate or an
   allowlisted reason, when a spec sets `retries` other than on Windows, and when `test-builder`'s
   worker counts stop matching `playwright.config.ts`. Each case mutates a real workflow in memory, so
   a collector that stopped matching fails rather than passes.
+- **Test (mechanical, CI):** `tests/unit/port-ci.test.ts` counts the jobs that a pull request starts in `rust-ci.yml` and compares them
+  with the numbers in its head. It also fails when the last job does not wait for every other one. `tests/unit/port-workflow-computers.test.ts`
+  fails when any workflow runs on something other than a standard computer, which is free in a public repo.
 - **Test (mechanical, CI):** `tests/unit/tested-tree.test.ts` runs the gate's decision through every
   way it must keep running the tests, and fails on a job in a gated workflow that does not answer to
   it. `tests/unit/ci-workflow-hygiene.test.ts` pins `--fail-on-flaky-tests` and the path filters.
@@ -108,6 +172,6 @@ proves the wiring, not a copy of the logic's cases.
 
 ## Scope
 
-Tests under `tests/`, `.github/workflows/`, and the two runner configs. Existing tests are not
-findings: the audit classified them, and a test kept there needs no new justification. Marketing
+Tests under `crates/` and `tests/`, `.github/workflows/`, and the two runner configs. Existing tests are not
+findings: the audit classified the ones of the Electron app, and a test kept there needs no new justification. Marketing
 captures under `tests/captures/` are not tests of behavior and are out of scope.

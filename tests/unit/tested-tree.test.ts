@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { NOT_ABOUT_THE_TREE, REQUIRED_PASSES, decideTestedTree, githubApi } from '../../scripts/tested-tree.mjs';
+import { NOT_ABOUT_THE_TREE, REQUIRED_PASSES, decideTestedTree, githubApi, requiredFrom } from '../../scripts/tested-tree.mjs';
 import { readWorkflow } from './helpers/read-workflow';
 
 // The gate that lets a push to main skip its tests. A wrong yes lands a tree nothing tested, so
@@ -226,6 +226,22 @@ describe('githubApi over recorded GitHub responses', () => {
     const decision = await decide(recorded, failing);
     expect(decision.tested).toBe(false);
     expect(decision.reason).toContain('answered 502');
+  });
+});
+
+describe('a workflow that names its own checks', () => {
+  const passed = (name: string) => ({ name, status: 'completed', conclusion: 'success', app: { slug: 'github-actions' } });
+
+  it('is judged by those and not by the ones of ci.yml', async () => {
+    const api = fakeApi({ checks: [passed('Rust app')] });
+    expect((await decideTestedTree(PUSHED_SHA, api, ['Rust app'])).tested).toBe(true);
+    expect((await decideTestedTree(PUSHED_SHA, api)).tested).toBe(false);
+    expect((await decideTestedTree(PUSHED_SHA, fakeApi({ checks: [passed('Chosen part only')] }), ['Rust app'])).tested).toBe(false);
+  });
+
+  it('writes them one a line, and gets those of ci.yml when it names none', () => {
+    expect(requiredFrom('Rust app\n  Another one \n')).toEqual(['Rust app', 'Another one']);
+    for (const nothing of [undefined, '', ' \n']) expect(requiredFrom(nothing)).toBe(REQUIRED_PASSES);
   });
 });
 

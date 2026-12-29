@@ -112,10 +112,10 @@ can do all of this, so the check lives in the app, not in a warning to whoever r
   `tests/unit/session-resume-worktree-gone.test.ts` pins the runtime demotion on real git, and
   `task-git-remote-worktree-skip.test.ts` that a row the caller's copy disagrees with, or a project
   folder that is gone, demotes nothing.
-  `tests/e2e/project-folder-ownership.spec.ts` replays the incident across real launches: a second
+  `tests/app/end-to-end/project-folder-ownership.spec.ts` replays the incident across real launches: a second
   instance on a copied `index.db` sweeps nothing, the owner then does, and a card whose worktree went
   while the app was closed reads Worktree missing and comes back through Resume.
-  `tests/ui/card-start-blocked.spec.ts` pins each footer and tip, and
+  `tests/app/screens/card-start-blocked.spec.ts` pins each footer and tip, and
   `session-queue-folder-recheck.test.ts` that every refusal leaves the reason on a row.
 - **Review:** `/code-review` flags a new pass that removes folders on a row's absence with no proof.
   Row-driven cleanup (a To Do reset, a Done retry) acts on what a row names and is not a guess.

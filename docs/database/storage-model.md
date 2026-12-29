@@ -1,20 +1,19 @@
 ---
 type: Reference
 title: Storage model
-description: The two-database split, where index.db and each project database live (KANGENTIC_DATA_DIR override), the WAL pragmas and checkpoint policy, the dialog and softly() fallback when index.db cannot be read, the global tables, connection helpers and the seven default swimlanes.
+description: The two-database split, where index.db and each project database live (KANGENTIC_DATA_DIR override), the connection settings and checkpoint policy, the dialog and soft reads when index.db cannot be read, the global tables, the connection methods and the seven default swimlanes.
 tags: [database, sqlite, wal, storage]
 sources:
-  - resource: src/main/db/database.ts
-  - resource: src/main/db/global-db-dialog.ts
-  - resource: src/main/db/soft-db.ts
-  - resource: src/main/db/write-lock-probe.ts
-  - resource: src/main/config/data-dir-failure.ts
-  - resource: src/main/db/migrations/global-schema.ts
-  - resource: src/main/db/migrations/default-data.ts
-  - resource: src/main/retrieval/checkpoint-driver.ts
-  - resource: src/main/retrieval/worker/checkpoint-pacing.ts
-  - resource: src/main/retrieval/worker/checkpoint-runner.ts
-  - resource: src/main/retrieval/worker/checkpoint-thread/checkpoint-thread-entry.ts
+  - resource: crates/main/config/src/databases/open.rs
+  - resource: crates/main/config/src/databases/dialog.rs
+  - resource: crates/main/config/src/databases/soft.rs
+  - resource: crates/main/config/src/databases/lock_probe.rs
+  - resource: crates/main/config/src/config/data_folder.rs
+  - resource: crates/main/db/database/src/connection.rs
+  - resource: crates/main/db/database/src/schema/global.sql
+  - resource: crates/main/db/database/src/upkeep.rs
+  - resource: crates/main/retrieval/index/src/checkpoint_driver.rs
+  - resource: crates/main/retrieval/worker/src/worker/checkpoints.rs
 ---
 # Storage model
 
@@ -26,11 +25,11 @@ Kangentic uses a two-database design:
 - **Per-project DB** (`<configDir>/projects/<projectId>.db`) -- stores tasks, swimlanes, actions, and sessions for a single project.
 
 This separation keeps project data isolated. Deleting a project removes its database file. First it
-takes its tasks out of the workflows other databases hold (`detachProjectFromWorkflows`): links in
-other homes that name its tasks go, tasks on other boards in a workflow it was home to become
-ordinary tasks, and a running or paused workflow homed elsewhere that is left with no task is
-deleted from its home database (only when every board could be read). Nothing else in another
-project's database changes.
+takes its tasks out of the workflows other databases hold (`detach_project` in
+`crates/main/workflows/src/project_removal.rs`): links in other homes that name its tasks go, tasks on
+other boards in a workflow it was home to become ordinary tasks, and a running or paused workflow
+homed elsewhere that is left with no task is deleted from its home database (only when every board
+could be read). Nothing else in another project's database changes.
 
 ## Database Locations
 
@@ -42,125 +41,89 @@ The config directory is platform-dependent:
 | macOS | `~/Library/Application Support/kangentic/` |
 | Linux | `$XDG_CONFIG_HOME/kangentic/` (defaults to `~/.config/kangentic/`) |
 
-Overridable via the `KANGENTIC_DATA_DIR` environment variable. When set, all database files are stored under that directory instead of the platform default.
+That is 0.74.0's folder. Until this app replaces 0.74.0 it uses one of its own
+([Data, and what the app refuses](../contributing/rust-app.md#data-and-what-the-app-refuses)).
+
+The `KANGENTIC_DATA_DIR` environment variable names another folder, and all database files are then stored
+under it. 0.74.0 also takes a `--data-dir` option, which this app refuses today.
 
 ## Configuration
 
-All database connections are opened with three pragmas, in this order:
+A connection is set up in this order (`crates/main/db/database/src/connection.rs`):
 
-- `busy_timeout = 5000` -- wait up to 5 seconds on locked databases before returning SQLITE_BUSY
-- `journal_mode = WAL` -- concurrent reads without blocking writers
-- `foreign_keys = ON` -- enforce referential integrity on all foreign key constraints
+1. `busy_timeout = 5000`, so a statement waits up to 5 seconds for a lock before `SQLITE_BUSY`.
+2. The file's tables are compared with 0.74.0's ([Migrations](migrations.md#opening-a-file)).
+3. Defensive mode on, and double-quoted strings off, as 0.74.0's SQLite driver was built.
+4. `cache_size = -16000`, a page cache of about 16 MB.
+5. `journal_mode = WAL`, so reads do not block the writer.
+6. `synchronous = NORMAL`, only when the journal did become WAL.
+7. `foreign_keys = ON`.
 
-`synchronous` is left unset on purpose. better-sqlite3 compiles SQLite with
-`SQLITE_DEFAULT_WAL_SYNCHRONOUS=1`, so a connection in WAL mode already runs at NORMAL: a commit
-appends to the WAL without syncing it to disk, and the sync happens at checkpoint. Measured with
-the app's build, thirty commits take 0.4 ms at that default and 26 ms at FULL. NORMAL in WAL mode
-keeps the database consistent and gives up only the last few commits on a power cut or OS crash.
-The switch to WAL fails silently where the filesystem cannot support it (the pragma returns the old
-mode rather than throwing), and such a database keeps the FULL default, which is the safe setting
-for a rollback journal. Setting NORMAL explicitly would take that fallback away, which is why
-`tests/unit/global-db-degradation.test.ts` pins the exact three.
+The busy timeout comes first because it covers only the statements after it, and the switch to WAL
+takes a lock: it creates the `-wal` and `-shm` sidecars. It is the statement most likely to collide.
 
-A project connection adds two more after those. `journal_size_limit = 67108864` truncates a WAL
-that grew past 64 MB in a burst back to that size when a checkpoint resets it. `wal_autocheckpoint`
-decides who checkpoints. SQLite runs an auto-checkpoint on the connection whose commit crosses the
-limit, so on main it put the copy into the database file, and its sync, on the main thread (a sums
-write that normally takes a few ms reached 19 ms). While the retrieval worker is up, main sets it to
-0 and main asks the worker for a PASSIVE checkpoint of every project database it has open every
-5 s (`src/main/retrieval/checkpoint-driver.ts` sends the worker's `db.checkpoint` method, and the
-worker's checkpoint thread does the copy), skipping a tick while the last one is still running. PASSIVE never waits for or blocks a writer, which is why it is
-the only mode used: FULL, RESTART and TRUNCATE wait on writers and would make main wait. The
-worker's and the pty host's connections set 0 too, so no checkpoint runs inside a commit. With the
-default of 1000 pages on the worker, its next commit after a terminal flood also checkpointed every
-page the pty host had written since the last checkpoint, 363 to 479 ms inside a 16-row commit, and
-every request behind it waited. At 5 s a checkpoint copies at most 5 s of writes; on a 30 s interval
-the same flood made one 476 ms step of 65,897 pages. The 5 s request waits behind a long worker
-job, so the worker also checkpoints a connection after its own commits, at most once a second
-(`src/main/retrieval/worker/checkpoint-pacing.ts`, run by `writeTransaction`'s after-commit hook):
-during the Source code fill its checkpoints stayed at 19 ms or less. The bulk upkeep jobs write
-through the same transactions, so the same pacer covers them. When the worker goes down
-(restarting, or latched off after repeated crashes), main sets 1000 back at once, so no WAL grows
-unchecked.
+At NORMAL in WAL mode a commit appends to the WAL without syncing it to disk, and the sync happens at
+checkpoint. In 0.74.0 thirty commits took 0.4 ms at NORMAL and 26 ms at FULL. NORMAL keeps the database
+consistent and gives up only the last few commits on a power cut or OS crash. The switch to WAL fails
+without an error where the file system cannot support it, and such a database keeps the FULL default,
+which is the safe setting for a rollback journal.
 
-Both kinds of checkpoint run on the worker's checkpoint thread
-(`src/main/retrieval/worker/checkpoint-thread/checkpoint-thread-entry.ts`, started by
-`checkpoint-runner.ts`), a `worker_threads` thread with its own better-sqlite3 connection to each
-file. A checkpoint copies every page written since the last one, so its length follows the WAL and
-the disk. On the worker's request loop it held every call behind it. One Fedora install's worker
-was killed five times in 80 minutes with `transcript.trailRead` unanswered behind it (Sentry
-DESKTOP-4P), and each kill threw the copy away, so the next worker met the same WAL. Measured on a
-304 MB WAL, the checkpoint held its calling thread for 527 to 683 ms on an SSD, while on the thread
-the loop saw no gap over 65 ms. The thread joins a request for a file whose checkpoint is still
-running, closes its connection when a project is closed for deletion, and is given up for good if
-it fails to start or dies. The checkpoints then run on the loop again, under their own watchdog
-labels (`db:checkpoint-tick` for main's request, `db:checkpoint-after-write` for the pacer). Main
-does not kill a worker whose watchdog names one of those labels for up to a minute
-(`CHECKPOINT_HOLD_MAX_MS` in `retrieval-client.ts`). A PASSIVE checkpoint holds no write lock, and a held write lock is why a
-stuck worker is killed. For the same reason, a call that times out in a background app whose
-worker holds its App Nap activity fails without a kill, unless `anotherConnectionHoldsWriteLock`
-(`src/main/db/write-lock-probe.ts`) finds another connection holding a project database's write
-lock. It tries `BEGIN IMMEDIATE` with a zero busy timeout and rolls back, so it never waits.
+A project connection adds two more. `journal_size_limit = 67108864` cuts a WAL that grew past 64 MB in
+a burst back to that size when a checkpoint resets it. `wal_autocheckpoint` decides who checkpoints.
 
-The order matters. `busy_timeout` is a connection setting that covers only the statements after
-it, and `journal_mode = WAL` takes a lock: it creates the `-wal` and `-shm` sidecars. Setting the
-timeout second would leave the WAL switch, the one statement most likely to collide, with no retry
-window at all.
+### Checkpoints
 
-All queries are synchronous via **better-sqlite3** -- they block the Node.js event loop briefly but avoid callback complexity.
+SQLite runs an auto-checkpoint on the connection whose commit crosses the limit (1,000 pages by
+default), so that commit waits for the copy and its sync. The terminal host's connection sets the limit
+to 0. While the search worker runs, the worker and the core do too, and the core asks the worker for a PASSIVE
+checkpoint of every project database it has open every 5 s (`db.checkpoint`,
+`crates/main/retrieval/index/src/checkpoint_driver.rs`). It skips a round while the last one is still
+running. PASSIVE never waits for or blocks a writer, which is why it is the only mode used: FULL,
+RESTART and TRUNCATE wait on writers. When the worker goes down, the core sets 1,000 back at once, so
+no WAL grows unchecked.
 
-A connection is published to its module cache only after the pragmas and migrations have both
-succeeded. On failure the half-built handle is closed and the error is rethrown, so a retry
-reopens rather than reusing a connection that never ran migrations. `resetGlobalDb()` drops the
-cached global connection deliberately, which is what the Retry button below reopens through.
+The worker also checkpoints a database after its own commits, at most once a second, because the 5 s
+request waits behind a long job. In 0.74.0, with auto-checkpoint on in the worker, its next commit after
+a terminal flood copied every page the terminal host had written: 363 to 479 ms inside a 16-row commit.
+
+Both kinds of checkpoint run on a thread of the worker with its own connection to each file
+(`crates/main/retrieval/worker/src/worker/checkpoints.rs`). A checkpoint copies every page written since
+the last one, so its length follows the WAL and the disk. On the request loop it held every call behind
+it: in 0.74.0 a worker was killed five times in 80 minutes that way, and each kill threw the copy away.
+Two requests for one file share a copy, and the thread closes its connection when a project is closed
+for deletion. When the thread does not start or ends, the checkpoints run on the request loop, under
+their own watchdog labels (`db:checkpoint-tick`, `db:checkpoint-after-write`). The core leaves a worker
+whose watchdog names one of those labels running for up to a minute (`CHECKPOINT_HOLD_MAX`).
+
+A PASSIVE checkpoint holds no write lock, and a held write lock is why a stuck worker is killed. For the
+same reason, a call that times out while the app is in the background and the worker holds its App Nap
+activity fails without a kill, unless `another_connection_holds_write_lock`
+(`crates/main/config/src/databases/lock_probe.rs`) finds a project database's write lock held. It tries
+`BEGIN IMMEDIATE` with a zero busy timeout and rolls back, so it never waits.
 
 ## When the global database cannot be read
 
-`SQLITE_IOERR`, `SQLITE_READONLY`, and `SQLITE_BUSY` on `index.db` are environmental: an antivirus
-scan, a OneDrive or Dropbox sync lock, a read-only or full volume, or failing storage. There is
-nothing to fix in the query, so the policy is to say so rather than to retry silently or fail
-opaquely.
+`SQLITE_IOERR`, `SQLITE_READONLY`, and `SQLITE_BUSY` on `index.db` come from outside: an antivirus
+scan, a OneDrive or Dropbox sync lock, a read-only or full volume, or failing storage. There is nothing
+to fix in the query, so the policy is to say so rather than to retry silently or fail opaquely.
 
-**At startup.** `ensureGlobalDbReadable()` (`src/main/db/global-db-dialog.ts`) opens the database
-early in the `app.whenReady()` body, before the MCP server starts and before any window exists. A
-failure shows a modal naming the resolved file path, the SQLite code (or the plain error message
-when the failure carries no `SQLITE_*` code, such as a native addon that will not load), and the
-likely causes, with Retry and Quit. Retry drops the cached connection and reopens; a lock is usually over within
-seconds, so this recovers without a relaunch. A directory `ensureDirs()` could not create reaches
-the same modal with its own copy: "Kangentic can't create its data folder", the folder that failed
-(the config, projects or models directory), the raw error, and the cause when
-`src/main/config/data-dir-failure.ts` can name one (a missing drive, a dangling link, an invalid
-character). Quit counts an `app_error` and calls `app.exit(0)`,
-which is correct rather than `app.quit()` because `registerAllIpc` has not run yet and
-`performShutdown` would throw reaching for a board config manager that does not exist. Under
-`NODE_ENV=test` the dialog is skipped so the E2E tier never hangs on a modal nobody can click.
+Reads of the global database go through `softly` (`crates/main/config/src/databases/soft.rs`), which
+returns a fallback instead of failing and logs once per operation. `project:list` and
+`projectGroup:list` answer with an empty list and raise a dialog. `project:getCurrent` answers null and
+raises none, because `project:list` already speaks for both.
 
-**While running.** Global-database reads go through `softly()` (`src/main/db/soft-db.ts`), which
-returns a fallback instead of throwing and logs once per operation. Four operations are softened:
-`project:list`, `projectGroup:list` and `project:getCurrent` in
-`src/main/ipc/handlers/projects.ts`, plus `lastOpenedProject`, which is read at two call sites
-inside `createWindow()`: once to resolve the boot project path, and again inside the
-`preloadPromise` catch block when that path turns out to be missing. Neither is an IPC handler,
-and the first is the first global-database touch on the whole boot path, which is exactly where
-DESKTOP-9 threw. Both share the one operation name, so a failure at either logs once for the pair.
+The dialog (`crates/main/config/src/databases/dialog.rs`) names the file, the error and the likely
+causes, with Retry and Quit. When the data folder cannot be made, it says so and names the folder, with
+the cause when `crates/main/config/src/config/data_folder.rs` can tell one (a missing drive, a dangling
+link, an invalid character). Retry closes the cached connection and opens the file again. When that
+works, the dialog can come again for a later failure, and the page loads the project list again. Quit
+closes the app. There is one dialog for as long as the database cannot be read, and none under
+`NODE_ENV=test`.
 
-Only the two list reads raise the dialog, once per incident: a successful Retry re-arms it, so a
-later outage can still speak. `project:getCurrent` does not, because `project:list` already speaks
-for the pair and it answers null on the cold-boot path anyway.
+Writes are never softened: a change that swallows its failure reports a success that did not happen
+(see `.claude/rules/project-scoped-ipc.md`).
 
-`createWindow()` is additionally wrapped in `try`/`finally`, because the `lastOpenedProject` read
-sits below its own `loadURL` call. A throw there used to skip `initUpdater`, `initAnnouncements`
-and `markStartupComplete`, leaving a live renderer invoking `announcements:get` with nobody
-listening (Sentry DESKTOP-3/4, the Windows event). Softening the read and making the block
-throw-proof are two layers against the same failure, not separate concerns.
-
-Writes are never softened: a mutation that swallows its failure reports a success that did not
-happen (see `.claude/rules/project-scoped-ipc.md`).
-
-Advisory tables opt out of the notification. The dev-port lease ledger degrades on every unit-tier
-CI run by design, so it passes `level: 'warn'` and no `notify`; wiring the dialog into the
-combinator itself would show it to production users and consume the one notification the project
-list needs.
+Advisory tables raise no dialog. A failed read of the dev-port ledger only logs.
 
 ## Global DB Schema
 
@@ -207,8 +170,8 @@ NULL when the host signs in through the user's SSH config. `key_created` is 1 wh
 so removing the host also deletes it and its line on the host.
 
 `removed_at` is NULL for a host in use. Removing a host sets it and keeps the row, which hides the host's
-projects without deleting them: `ProjectRepository.list()`, `getById()` and `getLastOpened()` leave them out,
-and `listIncludingHidden()`, `listHidden()` and `listOnHost()` still find them. Adding the same address again
+projects without deleting them: `ProjectRepository::list()`, `get_by_id()` and `get_last_opened()` leave them out,
+and `list_including_hidden()`, `list_hidden()` and `list_on_host()` still find them. Adding the same address again
 clears it, so each project's `remote_host_id` still points at the host, and sets `reveal_pending`. That is 1
 until the host's first connection has ended what it still runs for those projects and started them, so a restart
 in between does not resume an agent beside one a Remove could not stop.
@@ -249,10 +212,10 @@ sibling task cannot be handed one in between. `port` stays the primary key, so a
 PORT still cannot be held twice.
 
 A row is ADVISORY, never authoritative: whether a port is actually usable is
-answered by a bind-and-connect probe (`src/main/dev-ports/dev-port-allocator.ts`),
+answered by a bind-and-connect probe (`crates/main/pty/host/src/dev_ports.rs`),
 which is what lets a stale reservation self-correct instead of permanently
 burning a port. Rows are released when the task is deleted
-(`TaskRepository.delete`) or its project is removed (`ProjectRepository.delete`);
+(`TaskRepository::delete`) or its project is removed (`ProjectRepository::delete`);
 there is no background reclaim.
 
 ### agent_accounts table
@@ -307,13 +270,13 @@ is the agent's only account again ([agent accounts](../integrations/accounts.md)
 history. `last_usage_json` holds the account's last usage windows, read when no session runs on it.
 `absent_windows_json` holds the ids of the agent's declared usage windows the account's plan does not
 have (a Claude plan with no 5h limit), as a JSON array. Only an idle usage read writes it, a live
-report of one of those windows takes it off, and `clearUsage` clears it with the usage.
+report of one of those windows takes it off, and `clear_usage` clears it with the usage.
 `usage_source` says what stored the account's readings (task #1494): `idle` once an idle usage read
 stored one, `live` when the first reading came from a running session's report and no idle read
-stored one since. It never moves from `idle` back to `live`, and `clearUsage` clears it. A live
+stored one since. It never moves from `idle` back to `live`, and `clear_usage` clears it. A live
 report on a row that held a reading before the column leaves it null, until an idle read sets it to
 `idle`. It is not a field of `AgentAccount`: only the
-`no-cache` usage report reads it (`usageSourceOf`).
+`no-cache` usage report reads it (`usage_source_of`).
 Each project database's `sessions.account_id` names the row of the home a session was spawned in,
 written at insert. A live session whose home changes login follows the new login in memory only, so
 the column keeps the spawn-time row.
@@ -323,8 +286,8 @@ the column keeps the spawn-time row.
 The name each account removed from the list had, by its id (task #1248). A task's artifact links
 store the account id they were published from (`TaskArtifact.account_id`), and the login can still
 open them after the account's row is gone, so the artifacts menu keeps naming it.
-`AgentAccountRepository.delete` writes the row in the same transaction as the delete, for an account
-that has a name (`accountDisplayName`). `hide` writes it the same way for the own login it hides
+`AgentAccountRepository::delete` writes the row in the same transaction as the delete, for an account
+that has a name (`account_display_name`). `hide` writes it the same way for the own login it hides
 (task #1347), and `reveal` deletes it again, since a listed account is not removed. Local only,
 like the accounts.
 
@@ -337,25 +300,31 @@ like the accounts.
 
 ## Connection Management
 
-- `getGlobalDb()` -- singleton, created on first access.
-- `getProjectDb(projectId)` -- cached per project ID, reused across the app lifecycle. On main it
-  creates, migrates and seeds a database that is not there.
-- `getExistingProjectDb(projectId)` reads an id another record stored (a workflow's home, a link's
-  far end, a planned task's board), which can outlive its project. It returns the open connection,
-  or opens one only when the file is there, and returns null otherwise. It never creates a file.
-- `getOpenProjectDb(projectId)` returns the open connection and never opens one, for a late
-  transcript flush.
-- `peekProjectDb(projectId, read)` runs `read` on a throwaway connection: no WAL switch (only a
-  100 ms busy timeout), no migrations, no cached handle, closed after. It returns null when the
-  file does not exist. The workflow engine looks at an unopened board through it. The connection
-  is read-write but only reads, since closing a read-only connection to a WAL database leaves its
-  `-wal` and `-shm` behind.
-- `closeProjectDb(projectId)` -- close and remove from cache on project delete.
-- `closeAll()` -- close all connections on app shutdown.
+`Databases` (`crates/main/config/src/databases/open.rs`) holds every open database of a process. All
+queries are synchronous through `rusqlite`, and one thread at a time has the databases, so nothing gets
+between two statements of one piece of work. The same thread can ask again while it holds a connection.
+
+- `global()`: the global database, opened on first use.
+- `project(id)`: a project's database, opened on first use and cached. In the core it creates, repairs
+  and seeds. In the search worker (`ProjectAccess::Guest`) it only opens a file that is there.
+- `existing_project(id)` reads an id another record stored (a workflow's home, a link's far end, a
+  planned task's board), which can outlive its project. It returns the open connection, or opens one
+  only when the file is there, and returns none otherwise. It never creates a file.
+- `open_project(id)` returns the open connection and never opens one, for late work such as a last
+  transcript write.
+- `peek_project(id, read)` runs `read` on a connection it closes again: a 100 ms busy timeout, no
+  repairs, not cached. It returns none when the file does not exist. The workflow engine looks at an
+  unopened board through it. The connection is read-write but only reads, since closing a read-only
+  connection to a WAL database leaves its `-wal` and `-shm` behind.
+- `close_project(id)`: close and remove from the cache on project delete.
+- `close_all()`: close all connections when the app quits.
+
+A connection is cached only after the open succeeded. A failed one is closed, so a retry opens the file
+again. The terminal host writes transcripts on a connection of its own.
 
 ## Default Seed Data
 
-New projects are seeded with 7 default swimlanes:
+New projects are seeded with 7 default swimlanes, and so is a board that has no column when it opens:
 
 1. **To Do** (role: `todo`)
 2. **Planning** (`permission_mode = 'plan'`, `plan_exit_target_id` = Executing)
@@ -367,25 +336,19 @@ New projects are seeded with 7 default swimlanes:
 
 Planning through Merge are seeded `auto_spawn = 1`, so a task moved into any of them starts an
 agent; To Do and Done are seeded `auto_spawn = 0`. Every lane seeds `auto_command` as null and no
-automations (`DEFAULT_SWIMLANES` in `src/main/db/migrations/default-data.ts`).
+automations (`DEFAULT_SWIMLANES` in `crates/main/db/database/src/upkeep.rs`).
 
 Done is the one lane seeded archived, and that is structural rather than a user choice: the board
-renders it as the collapsed `DoneSwimlane` instead of a normal column, and `apply-config.ts` forces
-the flag back on for the `done` role on every board-config apply. Anything that filters swimlanes on
-`is_archived` therefore drops Done unless it carves the role out, which is why the MCP read tools
-have explicit done-column handling. See
+renders it as the collapsed `DoneSwimlane` instead of a normal column, and
+`crates/main/config/src/config/board/apply.rs` sets the flag from the `done` role on every board-config
+apply. Anything that filters swimlanes on `is_archived` therefore drops Done unless it carves the role
+out, which is why the MCP read tools have explicit done-column handling. See
 [kangentic_list_columns](../integrations/mcp-server/column-tools.md#kangentic_list_columns).
 
 No lane is seeded with a `description`: it is left empty for the user to fill in, because a
 `description` round-trips into the project's committed `kangentic.json` and a prefilled one would
-land in every user's repo. The seed is bound to the UI tier's mock copy by
-`tests/unit/default-swimlanes-seed-parity.test.ts`.
+land in every user's repo.
 
-**No automations are seeded either, and no actions or transitions.** A fresh board starts with an
-empty automations list on every column, which is also how the old seed behaved: each of the three
-rows it created was a no-op or a duplicate of the move path. Kill Session found no active session
-at Priority 4, and Start Planning Agent carried exactly the prompt template the fallback spawn
-already uses. `seedActionsAndTransitions` and `seedDefaultActions` are gone with them.
-
-Planning still opens its agent in plan mode. That comes from the column's own `permission_mode`,
-not from a seeded row.
+**No automations are seeded, and no actions or transitions.** A fresh board starts with an empty
+automations list on every column. Planning still opens its agent in plan mode, which comes from the
+column's own `permission_mode`.

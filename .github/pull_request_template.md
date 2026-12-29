@@ -1,6 +1,6 @@
 <!--
 Thanks for contributing to Kangentic! Please fill out the sections below.
-See CONTRIBUTING.md for conventions, the CI gate, and what to expect.
+See CONTRIBUTING.md for conventions, the check a branch has to pass, and what to expect.
 
 Open a PR only when the change is ready for review. Work in progress stays on your branch until
 then, not in a draft PR.
@@ -34,7 +34,7 @@ commit type (e.g. feat!:) and describe the migration. If none, write "None". -->
 - [ ] No em-dashes or `--` used as punctuation
 - [ ] Tests added or updated for this change
 - [ ] Docs updated if anchor source changed (types, IPC channels, migrations, adapters, settings)
-- [ ] Ran `npm run lint`, `npm run typecheck`, and the relevant tests locally
+- [ ] `node scripts/port-check.mjs main` ended on `Rust checks: passed`, on this system:
 - [ ] Artifact, screenshots, or clip included for UI changes
 - [ ] Feature, design, or architecture change has already been reviewed in an issue or discussion
 - [ ] CLA signed (or will sign on first PR)

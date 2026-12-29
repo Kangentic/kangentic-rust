@@ -12,7 +12,8 @@ import { readWorkflow } from './helpers/read-workflow';
 // once. These pins are what catches either before a CI run does. Tier: Unit.
 
 const REPO_ROOT = path.resolve(__dirname, '../..');
-const UI_DIRECTORY = path.join(REPO_ROOT, 'tests', 'ui');
+/** The screen specs are in the first. The second has those that only the frozen Electron app still plays. */
+const UI_DIRECTORIES = ['tests/app/screens', 'tests/ui'];
 
 /** What a line does that only the Vite dev server can answer. */
 interface DevServerNeed {
@@ -49,15 +50,17 @@ function usesDevServerUrl(source: string): boolean {
   return /import \{[^}]*\bDEV_SERVER_URL\b[^}]*\} from '\.\/dev-server'/.test(source);
 }
 
-function uiTestFiles(): string[] {
-  return fs.readdirSync(UI_DIRECTORY, { recursive: true, encoding: 'utf8' })
-    .filter((name) => name.endsWith('.ts') && !name.endsWith('.d.ts'))
+function uiTestFiles(): { name: string; file: string }[] {
+  return UI_DIRECTORIES.flatMap((directory) => fs.readdirSync(path.join(REPO_ROOT, directory), { recursive: true, encoding: 'utf8' })
     .map((name) => name.replace(/\\/g, '/'))
-    .sort();
+    // Beside the specs, the second has only files that hand on what is in the first.
+    .filter((name) => (directory === 'tests/ui' ? name.endsWith('.spec.ts') : name.endsWith('.ts') && !name.endsWith('.d.ts')))
+    .sort()
+    .map((name) => ({ name, file: `${directory}/${name}` })));
 }
 
 describe('a UI spec that needs the dev server says so', () => {
-  const files = uiTestFiles().map((name) => ({ name, source: fs.readFileSync(path.join(UI_DIRECTORY, name), 'utf8') }));
+  const files = uiTestFiles().map(({ name, file }) => ({ name, file, source: fs.readFileSync(path.join(REPO_ROOT, file), 'utf8') }));
 
   it('reads the UI specs (proves the walk still matches)', () => {
     expect(files.length).toBeGreaterThan(300);
@@ -79,15 +82,15 @@ describe('a UI spec that needs the dev server says so', () => {
     expect(findDevServerNeeds('const modules = window.__kangenticTestModules;\n')).toEqual([]);
   });
 
-  it('takes its URL from tests/ui/dev-server.ts whenever it does something only the dev server answers', () => {
+  it('takes its URL from tests/app/screens/dev-server.ts whenever it does something only the dev server answers', () => {
     const offenders = files
       .filter((file) => file.name !== 'dev-server.ts' && !usesDevServerUrl(file.source))
-      .flatMap((file) => findDevServerNeeds(file.source).map((need) => `tests/ui/${file.name}:${need.line} ${need.reason}`));
+      .flatMap((file) => findDevServerNeeds(file.source).map((need) => `${file.file}:${need.line} ${need.reason}`));
     expect(
       offenders,
       'These lines work against the Vite dev server and not against the bundle CI serves the UI tier. '
       + 'Read the module through window.__kangenticTestModules or window.__zustandStores (src/renderer/App.tsx), '
-      + 'or load the page from DEV_SERVER_URL (tests/ui/dev-server.ts).',
+      + 'or load the page from DEV_SERVER_URL (tests/app/screens/dev-server.ts).',
     ).toEqual([]);
   });
 
@@ -101,7 +104,7 @@ describe('a UI spec that needs the dev server says so', () => {
     // A spec on the dev server pays its slow boot. One that stopped needing it should come back.
     const stale = files
       .filter((file) => usesDevServerUrl(file.source) && findDevServerNeeds(file.source).length === 0)
-      .map((file) => `tests/ui/${file.name}`);
+      .map((file) => file.file);
     expect(stale).toEqual([]);
   });
 
@@ -110,8 +113,8 @@ describe('a UI spec that needs the dev server says so', () => {
     // that outruns a 15 s test. stats-lazy-retry.spec.ts flaked that way in two of four runs.
     const cold = files
       .filter((file) => usesDevServerUrl(file.source) && !/\bawait warmDevServer\(\)/.test(file.source))
-      .map((file) => `tests/ui/${file.name}`);
-    expect(cold, 'Call warmDevServer() (tests/ui/dev-server.ts) before the first boot from DEV_SERVER_URL.').toEqual([]);
+      .map((file) => file.file);
+    expect(cold, 'Call warmDevServer() (tests/app/screens/dev-server.ts) before the first boot from DEV_SERVER_URL.').toEqual([]);
   });
 
   it('finds the specs known to need it', () => {

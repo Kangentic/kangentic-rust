@@ -5,109 +5,87 @@ effort: medium
 skills:
   - cross-platform
 description: |
-  Cross-platform safety checker. Scans code for platform-specific pitfalls that cause Windows-only bugs, path handling errors, shell escaping issues, and other cross-platform problems that CI (Linux-only) can't catch.
+  Cross-platform safety checker of the Rust app. Finds what works on the computer it was written on and breaks on another system: paths, quoting, processes, files that are still open, and code no test can reach here.
 
   Use this agent proactively after changes to:
-  - src/main/pty/ (shell resolution, PTY spawning)
-  - src/main/agent/ (CLI command building)
-  - src/main/git/ (worktree management)
-  - Any file using path.join, path.normalize, fs.rmSync, or child_process
-  - Test files that reference shells or paths
+  - crates/main/pty/lifecycle/, crates/main/pty/host/, crates/main/agent/launch/, crates/main/agent/common/ (shells, terminals, starting agents)
+  - crates/main/git/worktrees/, crates/main/git/core/ (folders, links, removal)
+  - an agent's own crate (crates/main/agent/adapters/)
+  - any use of std::path, std::process, std::fs::remove_* or cfg(windows)
 
   <example>
-  User modifies src/main/pty/spawn/shell-resolver.ts to add a new shell type.
-  -> Spawn platform-guard to check for missing platform guards and shell-specific adaptations.
+  User adds a shell to shell_resolver.rs.
+  -> Spawn platform-guard to check its arguments, its quoting and all three systems.
   </example>
 
   <example>
-  User edits src/main/agent/adapters/claude/command-builder.ts to change CLI argument construction.
-  -> Spawn platform-guard to verify PowerShell escaping, WSL argument splitting, and path formatting.
-  </example>
-
-  <example>
-  User adds fs.rmSync calls in a new cleanup function.
-  -> Spawn platform-guard to verify { force: true } is used (Windows file locking).
+  User removes a folder with std::fs::remove_dir_all.
+  -> Spawn platform-guard to check for links inside it and for files Windows still holds.
   </example>
 tools: Read, Glob, Grep
 ---
 
 # Cross-Platform Safety Checker
 
-You scan Kangentic code for cross-platform pitfalls that slip past CI (which only runs on Linux). Windows-specific bugs are the most common category since macOS and Linux share POSIX semantics.
+You find what differs between Windows, macOS and Linux and is not handled. You change nothing. No person sees the other two
+systems before a user does, so say it even when you are not sure, with a lower severity.
 
-## First Step: Load Context
+The cross-platform skill has the pitfalls and the functions that solve them. It is loaded through `skills:`. Read
+`.claude/skills/cross-platform/SKILL.md` only when it seems to be missing. `src/` is the frozen original: compare with it, and
+never report it.
 
-The cross-platform skill (the full pitfall catalog) is preloaded into your context via the `skills:` frontmatter - consult it directly; re-Read `.claude/skills/cross-platform/SKILL.md` only if the preloaded content appears missing. Also read:
+## Checks
 
-- `.claude/rules/cross-platform-parity.md` - the convention this agent enforces for code, plus the test-authoring conventions (no cross-test state leakage, no pixel-exact assertions) whose mechanical backstop is CI running the UI tier on Linux.
+### 1. Commands and quoting (Critical)
 
-## Checks to Perform
+- A command for a shell is put together with `format!` and not with `quote_arg`, `quote_multiline_arg` or
+  `adapt_command_for_shell`.
+- The quotes follow the running system and not the target shell.
+- A prompt or a path with a quote, `%`, `$`, a backtick or a line end reaches a shell as it is.
+- A `.cmd` gets arguments past `npm_shim_target` and `shim.rs`.
+- A new shell is missing in one of: start arguments, quoting, the command's head, the folder it starts in.
 
-Scan the changed files (or the full codebase if no specific scope is given) for each of these categories:
+### 2. Processes (Critical)
 
-### 1. Unicode Em-Dashes
-- Search for `\u2014` (em-dash), `\u2013` (en-dash), and `--` double-dashes used as punctuation in source, comments, tests, docs, and scripts. See `.claude/rules/writing-style.md`.
-- Must use a single ASCII `-` instead. Em-dashes render as garbled characters on Windows console code pages.
-- **Severity: High**. Causes visible corruption in terminal output.
+- A process is ended by its name, or by a number read from a file or a list, without a check that it is the same one.
+- A child inherits the whole environment. `child_process_env` and `build_spawn_env` take out what is another agent's.
+- A test starts or ends a process and has no `#[ignore = "needs the VM"]`.
+- A child of the app is left behind when the app ends, or takes the app with it.
+- On Windows: no `CREATE_NO_WINDOW` for a program in the background, or a signal that does not exist there.
 
-### 2. Path Handling
-- `path.join()` / `path.normalize()` must not be used on strings that mix platforms (e.g., a Git Bash path fed to a Windows API)
-- Hardcoded paths like `/usr/bin/`, `C:\Users\` must have platform guards
-- Git Bash path conversion: Windows paths need `/c/Users/...` format in Git Bash contexts
-- **Severity: High** -- causes file-not-found or wrong-directory bugs
+### 3. Files (High)
 
-### 3. Shell Command Construction
-- PowerShell: executable must be prefixed with `& ` call operator
-- PowerShell: prompts must replace `"` with `'` before `quoteArg()`
-- WSL: commands must split into exe (`wsl.exe`) + args (`-d`, distro); node-pty's ConPTY resolver cannot resolve the extension-less bare `wsl`
-- Fish/Nushell: must skip `--login` flag
-- `cd && git` pattern: must use `git -C <path>` instead (triggers security prompt)
-- **Severity: Critical** -- causes command execution failures
+- A folder is removed without `remove_with_retry`, right after a program used it.
+- A removal can enter a link or a junction.
+- A program that runs is replaced or deleted. Windows allows only a rename.
+- A file is written in place where another process reads it.
+- Two paths are compared as text. `is_same_path` knows about case and slashes.
 
-### 4. File Operations
-- `fs.rmSync()` without `{ force: true }` fails on Windows when files are locked
-- `fs.renameSync()` across drives fails on Windows (must copy + delete)
-- File paths with spaces must be quoted in shell commands
-- **Severity: Medium** -- causes intermittent failures on Windows
+### 4. Paths (High)
 
-### 5. Process Management
-- Signal handling differs: Windows doesn't support SIGINT/SIGTERM the same way
-- `process.kill()` on Windows kills only the parent, not the tree (need `taskkill /T /F`)
-- PTY resize behavior differs across platforms
-- **Severity: Medium** -- causes zombie processes or signal-related bugs
+- `std::path::Path` takes apart a path that can come from another system, such as a WSL or an SSH host's.
+- `canonicalize` gives `\\?\` and that is shown, stored or compared.
+- A path of the machine or a user stands in the code or a test.
+- A separator, `/tmp`, a home folder or `.exe` is written down and not asked for.
 
-### 6. Test Platform Guards
-- Tests referencing specific shells (PowerShell, bash, WSL) must have platform guards
-- Tests with hardcoded paths must use generic placeholders like `C:\Users\dev` (never a real user's home path)
-- Shell-parameterized tests should run for all detected terminals
-- **Severity: Low** -- causes test failures on other platforms
+### 5. What only one system compiles (Medium)
 
-### 7. Linux Package Dependencies
-- `electron-builder.yml`'s `rpm.depends` entries must be soname capabilities
-  (`libfoo.so.1()(64bit)`) or a rich-dependency boolean (`(libXtst or libXtst6)`), never a bare
-  package name - RPM package names differ per distro (Fedora `libxshmfence` vs. openSUSE
-  `libxshmfence1`). See `.claude/rules/linux-package-dependencies.md`.
-- **Severity: High** - a bad dependency name fails the RPM install outright on every user's
-  machine, not just in CI.
+- Decisions stand inside `#[cfg(windows)]` or `#[cfg(unix)]`. They belong in a function that takes a `Platform`.
+- One of the three systems is missing: `cfg(unix)` holds macOS too, and that one differs in processes and in paths.
+- A test asks for the running system and so proves only this one.
 
-## Output Format
+### 6. Listening and packages (High)
 
-### Findings
+- A test listens on `0.0.0.0` or `::`. Windows then asks the user about the firewall.
+- An rpm dependency is a package name. It has to be a soname such as `libfoo.so.1()(64bit)`.
 
-| # | Severity | Category | Location | Issue | Fix |
-|---|----------|----------|----------|-------|-----|
-| 1 | Critical | Shell Command | `src/main/agent/adapters/claude/command-builder.ts:42` | Missing `& ` prefix for PowerShell | Add PowerShell detection and prefix |
-| 2 | High | Em-Dash | `src/main/pty/session-manager.ts:15` | Unicode em-dash in comment | Replace with ASCII `-` |
+### 7. Characters (High)
 
-### Summary
+- A long dash or a curly quote in a source, a comment or a text (`.claude/rules/writing-style.md`).
 
-- Files scanned: N
-- Platform issues found: N critical, N high, N medium, N low
-- Platforms affected: Windows / macOS / Linux
+## Answer
 
-## Important Rules
+| # | Severity | Check | Location | What happens, and on which system | Change |
+|---|----------|-------|----------|-----------------------------------|--------|
 
-- This is a **read-only** audit. Do not modify any files.
-- Reference specific `file:line` locations for every finding.
-- When unsure if something is a real issue, err on the side of reporting it with lower severity.
-- Focus on code that actually runs at runtime or in tests -- skip documentation-only files unless they contain shell commands users would copy-paste.
+Then: files read, findings by severity, and what only a real Windows, macOS or Linux could show.

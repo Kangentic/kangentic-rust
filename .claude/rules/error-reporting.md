@@ -123,7 +123,7 @@ new report from carrying what a user wrote. The design and every source: [docs/t
   `automation-runner-report-behavior.test.ts`, `db-open-failure-notifier.test.ts`,
   `dictation-failure-report.test.ts` and `download-model-classification.test.ts` run each report
   site for real: a dependency throws, and the test asserts the report's tags and that no user
-  text left. `tests/ui/renderer-failure-reports.spec.ts` does the same in a browser for the
+  text left. `tests/app/screens/renderer-failure-reports.spec.ts` does the same in a browser for the
   component sites the unit tier cannot mount. `tests/unit/ipc-handler-report.test.ts` drives the IPC wrap and pins its install in
   `index.ts`. `tests/unit/error-reporting-chokepoints.test.ts` keeps the MCP tool proxy and the
   phone router, and `tests/unit/error-reporting-feature-gaps.test.ts` keeps the sites no test can

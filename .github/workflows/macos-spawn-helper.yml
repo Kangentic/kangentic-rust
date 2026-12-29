@@ -27,37 +27,9 @@ name: macOS spawn-helper
 # package-lock.json is in the filter because a node-pty bump is the change most
 # likely to break the helper's contract.
 
+# Starts only by hand in this repo. The triggers of the desktop repo are in this file at ce556826c,
+# and a comment here about a pull request, a push or a night is about that repo.
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - 'build/spawn-helper/**'
-      - 'build/install-spawn-helper.js'
-      - 'build/afterPack.js'
-      - 'build/afterSign.js'
-      - 'package-lock.json'
-      - 'src/main/pty/spawn/typed-launch.ts'
-      - 'src/main/pty/launch-output-class.ts'
-      - 'src/main/pty/agent-launch-report.ts'
-      - 'src/main/pty/lifecycle/session-spawn-flow.ts'
-      - 'tests/unit/typed-launch-round-trip.test.ts'
-      - 'tests/unit/launch-failure-real-shell.test.ts'
-      - '.github/workflows/macos-spawn-helper.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'build/spawn-helper/**'
-      - 'build/install-spawn-helper.js'
-      - 'build/afterPack.js'
-      - 'build/afterSign.js'
-      - 'package-lock.json'
-      - 'src/main/pty/spawn/typed-launch.ts'
-      - 'src/main/pty/launch-output-class.ts'
-      - 'src/main/pty/agent-launch-report.ts'
-      - 'src/main/pty/lifecycle/session-spawn-flow.ts'
-      - 'tests/unit/typed-launch-round-trip.test.ts'
-      - 'tests/unit/launch-failure-real-shell.test.ts'
-      - '.github/workflows/macos-spawn-helper.yml'
   workflow_dispatch:
 
 permissions:

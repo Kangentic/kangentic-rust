@@ -111,7 +111,7 @@ stated here and held by the components.
   every tab, so it cannot pass vacuously. Runs in CI via `npm run test:unit`.
 - **Type system:** the removed row components no longer exist, so `npm run typecheck` fails an
   import of one.
-- **Test (behavior):** `tests/ui/toggle-card.spec.ts` asserts that every switch on the Git tab
+- **Test (behavior):** `tests/app/screens/toggle-card.spec.ts` asserts that every switch on the Git tab
   ends on one right edge, that a click on a header or row flips its switch, and that a click on an
   `InfoTip` does not.
 - **Structural:** the alignment is computed in `settings-card.tsx`, so it holds with no check.

@@ -1,76 +1,60 @@
 ---
 type: Guide
 title: Board test gate
-description: How the Code Review, Testing and Merge columns gate a change on this repo's own board, what each column's skill runs, how a red check in Merge sends the task back to Testing and the cap on that loop, why a review pass commits in the task's own worktree, and the Ready or Blocked verdict and ledger it leaves.
-tags: [contributing, testing, code-review, ci, board]
+description: How the Code Review, Testing and Merge columns gate a change on this repo's own board through a pull request and its checks on GitHub, what each column's skill runs, how a red check in Merge sends the task back to Testing and the cap on that loop, why a review pass commits in the task's own worktree, and the Ready or Blocked verdict and ledger it leaves.
+tags: [contributing, testing, code-review, board]
 sources:
   - resource: .claude/skills/code-review/SKILL.md
   - resource: .claude/skills/pull-request/SKILL.md
   - resource: .claude/skills/merge-pull-request/SKILL.md
   - resource: scripts/review-verdict.mjs
-  - resource: scripts/tested-tree.mjs
 ---
 # Board test gate
 
-The expensive and flaky tiers run on CI as PR checks, not on the local machine. Moving a task into
-the **Testing** column runs `/pull-request`: it creates a PR and drives its CI checks (lint,
-typecheck, unit, build, the UI shards, and the Linux Electron E2E shards) to all-green, auto-fixing
-the code and de-flaking or rewriting tests along the way, then stops without merging. Moving it into
-**Merge** runs `/merge-pull-request`: it merges the green PR and fast-forwards the local `main`
-checkout for HMR. PRs are the normal path to `main` (CI gates it); `/merge-back` stays a direct
-quick-push escape hatch for admins. `/test` is for **manual local runs** only and is not wired to a
-column.
+The maintainers work on this repo from a Kangentic board, and a card lands through a pull request. A contributor needs
+none of it: [CONTRIBUTING.md](../../CONTRIBUTING.md) has the way in through a pull request of their own. Moving a task into the **Testing** column runs `/pull-request`: it rebases the branch onto
+`origin/main`, checks format and compile, pushes, opens the pull request, waits for its checks on GitHub, and fixes what they find.
+Moving it into **Merge** runs `/merge-pull-request`: it merges the pull request when every check is green and the branch is up to date,
+then fast-forwards local `main`. `/test` is for **manual local runs** only and is not wired to a column.
 
-Merge runs one agent at a time (`maxAgents: 1`), so each PR rebases onto the one merged before it,
-and its checks run again on that base. When Merge rebases onto a moved `main` and a check goes red, the task goes back to Testing on
-its own: `/merge-pull-request` ends on `PR: checks red`, the Merge column's "Back to Testing" row
-moves the task, `/pull-request` fixes or de-flakes the check (a flake that came in from `main`
-included), and its `PR: ready to merge` brings the task back to Merge. Leaving Merge frees its slot
-at once. On 2026-11-07 two red stops instead waited in Merge for a person and held that one slot for
-about 30 minutes each, until the idle pause. The back-route runs at most twice on a task, and
-Testing's "On to Merge" row allows one more run than that, since a row's Frequency counts across the
-board's own moves. A third red stop finds the row spent, and the board holds the card in Merge with
-the `agent-stopped` mark, so a `main` that stays red cannot bounce a task forever. A stop that needs
-a person (a rebase conflict that needs judgment, a merge refused for anything but the missing review,
-the realign and main-checkout stops) ends on `Needs owner:` and stays in Merge.
+What the checks are, and how to run one of them here, is in [Checks on GitHub](github-checks.md). `main` needs the check `Rust app` and a
+branch that is up to date. So the tree that lands is the tree that was tested, and the push to `main` does not test it again.
 
-The merge deletes the PR's head branch. The worktree's own slug-hex branch reaches GitHub only when
-an agent pushes it, to run a probe workflow for example, so after the merge `/merge-pull-request`
-checks `origin/<branch>`. When `git cherry` shows every commit on it already in `main`, it deletes
-the branch. Otherwise it keeps the branch and reports it, which every squash merge does
-(`.claude/rules/scratch-probes.md`).
+Each push starts a whole run, so there are few. The documents get their second look before the first push, one push mends every failure of
+a run, and a branch catches up with `main` once, in Merge.
 
-The push to `main` that a merge makes does not run those checks again. `main` requires a PR to be
-up to date and PRs land by rebase, so the push carries the tree the PR's head already passed on, and
-the run's `Tree already tested` job passes it in seconds (`scripts/tested-tree.mjs`). A `/merge-back`
-has no PR behind it, so its push runs everything, and so does any doubt about the tree: a check on the
-head that failed or has not finished. The CLA check is the one the job does not read. It says who
-signed, not whether the tree works, and `cla.yml` runs it again when the PR closes, so it was still
-in progress when the push run looked and 13 of 31 merges tested `main` a second time.
+**Executing** and **Code Review** check on this computer, and only the crates the card changed: `node scripts/port-check.mjs main --own`.
+The crates that use those, the screens and the test container are left to the pull request. A whole check here fills the computer, and
+then few cards can work side by side.
 
-One thing the skipped jobs did still has to happen: saving `main`'s `node_modules` cache. A PR can
-restore a cache saved on its own ref or on `main`, never one another PR saved. So after a lockfile
-change, the job fills that cache itself when it skips the suite, and takes about two minutes for
-that one push. Without it every PR after the change ran `npm ci` in all 20 jobs, about 107 seconds on
-each. The fill cannot fail the run, and it saves only an install that finished.
+Before each push both skills run `node scripts/public-scan.mjs` over the new commits, because everybody can read them from then on.
 
-What earns a check here, and what one costs an unrelated PR, is in `.claude/rules/test-value.md`.
+Each run ends on a line the board reads. `PR: ready to merge` moves the task to Merge, and
+`PR: merged` moves it to Done. A stop that needs a person ends on `Needs owner:` and stays where
+it is, with the `agent-stopped` mark and a notice.
 
-A contributor's PR from a fork goes through the same two columns with three differences, each spelled
-out in the two skills. Main is merged in rather than rebased onto, so the contributor's history
-stays. Every push is a bare `git push` to the fork, after checking that the contributor has not
-pushed since, because `git push origin` would create a branch on this repository that the PR never
-sees. The merge is a squash with an English subject and body, and the contributor's branch is not
-deleted.
+Merge runs one agent at a time (`maxAgents: 1`), because each landing moves `main`, and a second one would have to rebase and wait for
+its checks again. Testing runs two, since GitHub does the work. It can be more once two pull requests side by side were green and no job waited long
+for a computer.
+
+When a check goes red after the rebase in Merge, `/merge-pull-request` ends on `PR: checks red`, the Merge column's "Back
+to Testing" row moves the task, and `/pull-request` fixes it there. The back-route runs at most twice on
+a task, and Testing's "On to Merge" row allows one more run than that, since a row's Frequency counts
+across the board's own moves. A third failure finds the row spent and the card stops in Merge, so a
+`main` that stays broken cannot bounce a task forever.
 
 ## The Code Review column
 
 Upstream of both, the **Code Review** column runs `/code-review` as an isolated column agent in the
 task's OWN worktree (`isolated` isolates the conversation, not the filesystem; see
 [Isolated Sessions](../architecture/sessions/spawn-flow.md#isolated-sessions-per-column-session-model)). Entering the
-column suspends the task agent's session and kills its PTY, so the two never overlap, but it leaves
+column suspends the task agent's session and ends its terminal, so the two never overlap, but it leaves
 that agent's UNCOMMITTED work in the shared tree, which is why the review pass commits by set math
 over `git status` and never `git add -A`.
+
+It measures a port branch against the original it ports. One finder per range of the change compares the
+Rust with the TypeScript and names branches no recording reaches, and one more reads for everything
+else.
 
 The pass fixes every finding it verifies (Lows included), applies its recommended option on a
 decision and lists the alternative, adds tests, and commits that pass itself, so Testing can open on

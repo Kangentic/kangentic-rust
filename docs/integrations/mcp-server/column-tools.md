@@ -4,13 +4,13 @@ title: Column tools
 description: "Reading and editing board columns over MCP: list_columns and get_column_detail output, update_column and create_column parameters (autoSpawn, session track, planApproval, the first message and its Condition, model and effort overrides), the cross-project no-reconcile rule, and what delete_column refuses."
 tags: [mcp, columns, board]
 sources:
-  - resource: src/main/agent/mcp-http/task-tools.ts
+  - resource: crates/main/agent/mcp-http/src/task_tools.rs
     title: Column tool registrations
-  - resource: src/main/agent/commands/column-commands.ts
-  - resource: src/main/agent/commands/inventory-commands.ts
-  - resource: src/main/agent/commands/analytics-commands.ts
-  - resource: src/main/agent/commands/column-enums.ts
-  - resource: src/main/agent/commands/column-resolver.ts
+  - resource: crates/main/agent/commands/src/columns.rs
+  - resource: crates/main/agent/commands/src/inventory.rs
+  - resource: crates/main/agent/commands/src/column_detail.rs
+  - resource: crates/main/agent/commands/src/column_enums.rs
+  - resource: crates/main/agent/commands/src/column_resolver.rs
 ---
 # Column tools
 
@@ -23,8 +23,8 @@ No parameters beyond the optional `project` selector.
 **The done-role column is included, and it is the one an agent most needs.** It reports a completed
 count rather than a live task count, because moving a task there archives it off the board, so its
 live count is structurally zero. Read the roles rather than assuming the last column in the list is
-the finish line: on the default board the last non-done column is Merge, which auto-spawns
-`/merge-pull-request`.
+the finish line: on the default board the last non-done column is Merge, which starts an
+agent.
 
 A column a *user* archived deliberately stays hidden. The carve-out is the `done` role alone, not
 "any archived column".
@@ -53,7 +53,7 @@ A column whose own turn-end rows make it a person's gate (a Board Wait, see
 `Only a person moves a card out of it.` on an indented line below its own, and its entry in
 `data` carries `personGate: true`. A workflow card always waits there, so any agent learns it from
 this survey, not only the workflow agent from its prompt. The handler reads it with
-`boardWaitColumnIds` on the board's order, since the survey has no route.
+`board_wait_column_ids` on the board's order, since the survey has no route.
 
 ## kangentic_get_column_detail
 
@@ -62,6 +62,7 @@ Get detailed column configuration: description, auto-spawn, permission mode, ses
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `column` | string | Yes | Column name (case-insensitive) |
+| `project` | string | No | Project selector (name or UUID). Defaults to the URL-path project. |
 
 `Session`, `On enter`, `Handoff context`, `Agents at once`, and `Plan approval` always print, even at their defaults. `Agents at once` reads `no limit` or the number.
 The overrides below them print only when set, because "no override" is the absence of a value; a
@@ -125,6 +126,7 @@ The role columns (To Do, Done) are editable here like any other: rename, describ
 | `sessionSpawnStrategy` | string | No | `create_or_resume` or `always_spawn_new`. What the column does with that session on entry. Not nullable; pass `"create_or_resume"` to go back to the default. |
 | `planExitTargetColumn` | string \| null | No | Column to auto-move the task to when an agent in plan mode exits planning. `null` disables. |
 | `planApproval` | string | No | `automatic` or `manual`. Who approves a plan when the agent in this column finishes planning; only matters while `permissionMode` is `plan`. `manual` waits for the user in the agent's terminal; `automatic` has Kangentic approve it, so the task moves on to `planExitTargetColumn` by itself. A question the agent asks the user still waits. A workflow task can override it for itself (`planApproval` on the task), and a task with its automations disabled always waits for the user. Not nullable; pass `"manual"` to go back to the default. |
+| `project` | string | No | Project selector (name or UUID). Defaults to the URL-path project. |
 
 At least one updatable field is required.
 
@@ -140,7 +142,7 @@ already has changes nothing. To get a persistent isolated track (one long side c
 resumes), pass `sessionTarget: "isolated"` and `sessionSpawnStrategy: "create_or_resume"` together.
 
 This mirrors the Column Manager's "Which conversation this column uses" and On enter fields exactly; the rule is shared code
-(`src/shared/sessions/session-track.ts`), not two implementations.
+(`snap_spawn_strategy_to_target` in `crates/shared/domain/src/sessions.rs`), not two implementations.
 
 **Cross-project edits write the setting but do not reconcile.** When you target another board with
 `project`, the column is updated and persisted to that project's `kangentic.json`, but no session
@@ -149,7 +151,8 @@ assumption that the project is idle: a background project CAN have live sessions
 and the sidebar's per-project agent counts exist for exactly that). Spawning creates a worktree and
 checks out a branch in a checkout the user is not looking at, so the reconcile is held back and the
 project's tasks pick the new settings up when they next spawn. The cost is that turning `autoSpawn`
-off on a non-focused project leaves its agents running until it is next opened.
+off on a non-focused project leaves its agents running until it is next opened. One thing does start: when
+the edit raises or removes a limit, agents already waiting in line for a place, of any project, may start.
 
 **The reply says when `kangentic.json` was not written.** `kangentic_create_column`,
 `kangentic_update_column`, `kangentic_delete_column` and `kangentic_set_automations` succeed once
@@ -187,6 +190,7 @@ every lane, including the archived Done lane.
 | `planExitTargetColumn` | string | No | Column to auto-move the task to when an agent in plan mode exits planning |
 | `planApproval` | string | No | `automatic` or `manual` (default). Who approves a plan when the agent in this column finishes planning; only matters while `permissionMode` is `plan`. See [kangentic_update_column](#kangentic_update_column). |
 | `position` | number | No | Zero-based ordinal slot among the board's columns (not a raw stored `position`); later columns shift right. Clamped between the role columns: a value below the lowest legal slot lands immediately after To Do (so `position: 0` does not come first), and a value at or past Done lands immediately before Done, never after it. Omit for the default placement just before Done. |
+| `project` | string | No | Project selector (name or UUID). Defaults to the URL-path project. |
 
 Roles are structural and cannot be set: every board already has its To Do and Done columns.
 
@@ -227,5 +231,6 @@ database on project open, so a delete that left the file alone would be undone o
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `column` | string | Yes | Column name to delete (case-insensitive) |
+| `project` | string | No | Project selector (name or UUID). Defaults to the URL-path project. |
 
 This cannot be undone.

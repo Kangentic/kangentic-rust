@@ -1260,43 +1260,13 @@ describe.runIf(HAS_JQ)('deploy-demo.yml README stills release choice, executed',
   });
 });
 
-// The /release-workflow release brief ends Step 7's wait at three jobs instead of the whole run:
-// the ones kangentic.com's release gate reads (the published release, npm, and the deployed demo
-// whose scenes.json follows the poster zip). poster-gate runs on after them and only ever becomes a
-// line in the release summary. Two edits would break that without a word. A renamed job leaves the brief's wait
-// matching nothing, so the release card holds for the whole run again. A job that starts waiting
-// for poster-gate makes skipping it unsafe.
-const RELEASE_WORKFLOW_SKILL_PATH = path.join(REPO_ROOT, '.claude', 'skills', 'release-workflow', 'SKILL.md');
-
-describe('the /release-workflow brief waits only for jobs release.yml still has', () => {
-  const brief = fs.readFileSync(RELEASE_WORKFLOW_SKILL_PATH, 'utf8');
-
-  it('names publish-release, publish-npm and deploy-demo\'s deploy job, and each exists', () => {
-    expect(brief).toContain("@('publish-release', 'publish-npm', 'deploy-demo / deploy')");
-    for (const name of ['publish-release', 'publish-npm', 'deploy-demo']) {
-      expect(jobs.find((job) => job.name === name), `release.yml has no job named ${name}`).toBeDefined();
-    }
-    // GitHub names a reusable workflow's job "<caller job> / <called job>", so the brief's
-    // "deploy-demo / deploy" is release.yml's deploy-demo calling deploy-demo.yml's deploy.
-    expect(deployDemoJobs.find((job) => job.name === 'deploy')).toBeDefined();
-  });
-
-  it('leaves poster-gate with nothing waiting for it, which is what lets the brief skip it', () => {
-    expect(jobs.find((job) => job.name === 'poster-gate')?.needs).toEqual(['demo-posters']);
-    expect(jobs.filter((job) => job.needs.includes('poster-gate')).map((job) => job.name)).toEqual([]);
-    expect(deployDemoJobs.filter((job) => job.needs.includes('poster-gate')).map((job) => job.name)).toEqual([]);
-  });
-});
-
 // package-smoke.yml packages the app on the runners the release legs use, so a packaged build is
 // launched before a tag exists. A runner the release gains and this workflow lacks is a platform
 // whose first packaged launch happens after the tag, which is the gap the workflow was added to
-// close. Its path filter has the mirror hazard: build/afterPack.js reads
-// src/shared/retrieval/embedding-runtime-gaps.json to decide whether a missing embed runtime is a known gap
-// or a packaging fault, so an edit to that file changes the packaged result and must trigger the
-// smoke run.
+// close. In this repo it starts by hand only (port-workflow-triggers.test.ts), so it has no path filter
+// and no nightly run to pin.
 //
-// Both reads go through a function that throws on a miss, and the runner lists are also pinned to
+// The reads go through a function that throws on a miss, and the runner lists are also pinned to
 // a literal five entries. Two regexes that broke the same way would both return [] and an equality
 // between them would pass with nothing checked.
 const SMOKE_WORKFLOW_PATH = path.join(REPO_ROOT, '.github', 'workflows', 'package-smoke.yml');
@@ -1328,22 +1298,6 @@ function pullRequestExcludes(jobBody: string): string[] {
     .map((match) => match[1]);
 }
 
-/** The `pull_request` path filter, entry by entry. */
-function smokePathFilter(source: string): string[] {
-  const lines = source.split(/\r?\n/);
-  const start = lines.findIndex((line) => line === '    paths:');
-  if (start === -1) {
-    throw new Error('package-smoke.yml has no pull_request `paths:` filter at four spaces (was it moved?)');
-  }
-  const entries: string[] = [];
-  for (const line of lines.slice(start + 1)) {
-    const entry = line.match(/^ {6}- '(.+)'$/);
-    if (!entry) break;
-    entries.push(entry[1]);
-  }
-  return entries;
-}
-
 describe('package-smoke.yml mirrors the release workflow', () => {
   const smokeBody = parseJobs(smokeWorkflowSource).find((job) => job.name === 'smoke')?.body ?? '';
   const releaseBody = jobs.find((job) => job.name === 'release')?.body ?? '';
@@ -1356,14 +1310,8 @@ describe('package-smoke.yml mirrors the release workflow', () => {
     expect([...smokeRunners].sort()).toEqual([...RELEASE_RUNNERS].sort());
   });
 
-  it('takes only the Linux arm64 and Intel macOS legs off a pull request, and still runs them nightly', () => {
+  it('would take only the Linux arm64 and Intel macOS legs off a pull request', () => {
     expect(pullRequestExcludes(smokeBody).sort()).toEqual(['macos-26-intel', 'ubuntu-24.04-arm']);
-    // A leg that left the PR path with no schedule would first package after the tag exists.
-    expect(smokeWorkflowSource).toMatch(/^ {2}schedule:\r?\n(?: {4}#.*\r?\n)* {4}- cron: /m);
-  });
-
-  it('re-runs when the embedding runtime gap list changes', () => {
-    expect(smokePathFilter(smokeWorkflowSource)).toContain('src/shared/retrieval/embedding-runtime-gaps.json');
   });
 });
 

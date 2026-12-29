@@ -1,5 +1,16 @@
 # Log
 
+## 2026-12-28
+
+**Changed:** every concept describes the Rust app. `sources:` name the files under `crates/`, and a page names a file of the Electron app only
+where it speaks of 0.74.0. What differs from 0.74.0 on purpose stands in the page of that feature. `audits/` and `research/` stay as they
+were, and so does `telemetry/`.
+
+**Changed:** `releases/` says that releases come from the desktop repo and that this repository publishes none, and has the original text back where it
+still holds. `contributing/board-test-gate.md` describes the board's columns for somebody who does not work on it.
+
+**New check:** `node scripts/port-docs.mjs` fails when a page names a path, command, setting, message, tool or column that is not there.
+
 ## 2026-11-29
 
 **New concept:** `platforms/stay-awake.md`, how Stay awake keeps the computer from idle-sleeping

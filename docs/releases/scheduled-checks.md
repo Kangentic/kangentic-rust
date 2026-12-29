@@ -11,9 +11,11 @@ sources:
   - resource: scripts/lib/check-report.mjs
   - resource: scripts/probe-ssh-rig/transcript-clis.sh
   - resource: scripts/probe-ssh-rig/transcript-summary.mjs
-  - resource: tests/unit/scheduled-workflows.test.ts
 ---
 # Scheduled checks
+
+**The schedule runs in the [desktop repo](https://github.com/Kangentic/kangentic),** where the releases come from. The same workflow files are in this
+repository, and here they start only by hand. `/release` on this page is the release skill of the desktop repo.
 
 Some failures need no commit. A certificate reaches its end date, an agreement goes unaccepted, a
 vendor ships a CLI that writes its transcript somewhere new. No pull request check can see these,
@@ -30,9 +32,8 @@ out before a user or a release does.
 | `agent-clis.yml` | Nightly, 06:11 | Seven agent CLIs at their newest versions still write what Kangentic reads | `/release` reports the newest scheduled run and does not stop on it |
 | `codeql.yml` | Mondays, 04:27 | Code scanning against newly published queries | Its findings are code scanning alerts. Nothing reads the run's conclusion |
 
-A scheduled run that nothing reads is not a check. `tests/unit/scheduled-workflows.test.ts` fails
-when a workflow with a `schedule:` is neither read by the release skill
-(`.claude/skills/release/SKILL.md`, step 8) nor listed in that test with the reason.
+A scheduled run that nothing reads is not a check. In the desktop repo a test fails when a workflow with a `schedule:` is neither
+read by `/release` nor listed in that test with the reason.
 
 GitHub also emails a failed scheduled run to whoever last edited the workflow's `cron` line. That
 is one person's inbox, which is why `/release` reads the runs itself.
@@ -46,7 +47,7 @@ release does:
 
 - **Azure Trusted Signing.** A Windows job signs in to Azure exactly as the release's Windows leg
   does: `azure/login` with GitHub's OIDC token, in the `release-windows` environment, with no
-  client secret (see [Deployment](deployment.md), Code Signing Secrets). It builds a throwaway
+  client secret (see [Signing](deployment.md#signing)). It builds a throwaway
   library, signs it through `build/windowsSign.js` (the hook electron-builder calls) and requires
   `Get-AuthenticodeSignature` to report `Valid` with a timestamp. This also covers the
   `TrustedSigning` PowerShell module, which the hook installs from the PowerShell Gallery with no
@@ -61,7 +62,7 @@ release does:
 - **Sentry token.** The same job asks Sentry whether the symbol-upload token authenticates.
 
 It adds no secret, uploads nothing, and never runs on a pull request.
-`tests/unit/scheduled-workflows.test.ts` fails when `release.yml` reads a secret the nightly does
+A test of the desktop repo fails when `release.yml` reads a secret the nightly does
 not, when the two sign with a different endpoint, account or profile, or when they sign in to
 Azure differently. The Homebrew tap's deploy key is excused there on purpose: `/release` stops on a
 red nightly, and a package manager channel must not stop a release.
@@ -70,7 +71,7 @@ red nightly, and a package manager channel must not stop a release.
 
 | Job | Likely cause | Fix |
 |---|---|---|
-| Azure Trusted Signing, at the sign-in, with `AADSTS700213: No matching federated identity record found for presented assertion subject` | The federated credential was deleted, or its subject no longer matches (the repository, the organization or the `release-windows` environment was renamed). The error prints the subject GitHub presented | Add the credential again on the app registration with the three values in [Deployment](deployment.md), Code Signing Secrets, or change its subject to the one the error prints |
+| Azure Trusted Signing, at the sign-in, with `AADSTS700213: No matching federated identity record found for presented assertion subject` | The federated credential was deleted, or its subject no longer matches (the repository, the organization or the `release-windows` environment was renamed). The error prints the subject GitHub presented | Add the credential again on the app registration (issuer `https://token.actions.githubusercontent.com`, subject `repo:Kangentic/kangentic:environment:release-windows`, audience `api://AzureADTokenExchange`), or change its subject to the one the error prints |
 | Azure Trusted Signing, "no code signing token" or at the signing step | The app registration lost its signing role on the account, or the PowerShell module changed | Give the app the Trusted Signing Certificate Profile Signer role again. For the module, pin or update the install in `build/windowsSign.js` |
 | Azure Trusted Signing, waiting and then timed out | Someone added a reviewer rule to the `release-windows` environment | Approve the run, or move the rule off that environment |
 | Azure Trusted Signing, "no timestamp" | The signature would stop verifying when its short-lived certificate ends | Name a timestamp server in `build/windowsSign.js` |
@@ -91,8 +92,7 @@ moved to GitHub's OIDC federation.
 
 The workflow was proven on a scratch branch on 2026-11-17 before it reached main: one green run,
 and a red run for each of a made-up certificate profile, a removed sign step, a 4,000 day
-certificate threshold and a made-up Sentry token. Its first run is also what found that the
-installers had no timestamp (see [Deployment](deployment.md), Code Signing Secrets).
+certificate threshold and a made-up Sentry token.
 
 The federated sign-in was proven the same way on 2026-11-18, with the Windows job alone and no
 client secret in the workflow. One run signed and timestamped the probe file. One run with the job
@@ -108,7 +108,7 @@ flag, moves a session file or changes a transcript's format. `agent-clis.yml` ru
 `scripts/probe-ssh-rig/transcript-clis.sh` installs the newest release of Kimi Code, Goose, OpenCode
 1 and 2, Codex, Gemini, Aider and Droid into a throwaway container and points each at a local
 stand-in for a model API, so a run needs no account and costs no quota. Then
-`tests/unit/remote-transcript-real-cli.test.ts` runs each CLI through a conversation and a resume
+a test runs each CLI through a conversation and a resume
 and requires Kangentic's own readers to read the result.
 
 `scripts/probe-ssh-rig/transcript-summary.mjs` gives the verdict. The step summary lists each CLI,
@@ -147,7 +147,7 @@ install, and every probe is a request a stranger could make.
 
 | Check | What it asks | Fails on |
 |---|---|---|
-| release, latest tag | `github.com/<owner>/<repo>/releases/latest`, the address electron-updater follows to find the release to offer | No `vX.Y.Z` tag. The other release rows and the npm row are then not run |
+| release, latest tag | `github.com/<owner>/<repo>/releases/latest`, the address the updater of 0.74.0 follows to find the release to offer | No `vX.Y.Z` tag. The other release rows and the npm row are then not run |
 | release, highest version | GitHub's release feed (`releases.atom`) | A published `vX.Y.Z` higher than the latest tag. A release re-created for an older tag can take "latest" back, and installed apps then stop at the older version |
 | release, assets | A `HEAD` for every file the release must carry, and the content of each update feed | A file that answers 404, a file it could not ask about, or a `latest-mac.yml` that does not list a zip for each Mac arch. The verdict is the publish gate's own (`verifyReleaseAssets` in `scripts/verify-release-assets.js`) |
 | release, feed versions | The `version:` of each update feed | A feed that names another version, or did not download |
@@ -159,7 +159,7 @@ install, and every probe is a request a stranger could make.
 - **Values.** The repository comes from `electron-builder.yml`'s `publish:` block, the package from
   the launcher's `package.json`, the site from `DOCS_BASE_URL` and the relay host from
   `KANGENTIC_HOSTED_RELAY_URL`, all read from the checkout. A value that is gone fails the run.
-  `tests/unit/check-distribution.test.ts` holds each equal to its source and drives every verdict
+  A unit test holds each equal to its source and drives every verdict
   with canned answers. It sends no request.
 - **The expected files come from the released tag.** `scripts/release-assets.js` on main describes
   the next release, and it changed twice in five weeks. Checked against main's list, the row would
@@ -191,8 +191,8 @@ Each of these can also break with no commit. None has a scheduled check, by deci
 | Dependency | Who notices today | Why no check |
 |---|---|---|
 | The response shapes of Trello, Linear, Jira, Asana, Azure DevOps and GitLab | A user, then Sentry, since the board clients report | A probe needs a test account per service, and three of those tokens expire within a year. The check would join the class it guards |
-| Jira's board issues endpoint | A user, then Sentry | Atlassian's Jira Software spec marked `GET /rest/agile/1.0/board/{boardId}/issue` deprecated when read on 2026-11-18, beside an "enhanced" twin under `/rest/software/1.0/`. The changelog pages read that day gave no removal date. `boardIssues` in `jira/client.ts` moves to the twin when Atlassian announces one. A board and its columns have no twin and are not marked |
-| Model downloads from Hugging Face | A user. Sentry for dictation models | Thirteen of the URLs follow `main` with no checksum. Pinning them to commits would remove the failure, and is the fix if it ever happens |
+| Jira's board issues endpoint | A user, then Sentry | Atlassian's Jira Software spec marked `GET /rest/agile/1.0/board/{boardId}/issue` deprecated when read on 2026-11-18, beside an "enhanced" twin under `/rest/software/1.0/`. The changelog pages read that day gave no removal date. The request in `crates/main/boards/adapters/jira/src/client.rs` moves to the twin when Atlassian announces one. A board and its columns have no twin and are not marked |
+| Model downloads from Hugging Face | A user. Sentry for dictation models | Thirteen of the URLs follow `main`. Pinning them to commits would remove the failure, and is the fix if it ever happens |
 | The mobile app's Apple Distribution certificate and profile | Whoever runs the next iOS device build | They live in the mobile repository's CI, which is where a check belongs |
 | Push notifications | A user | The desktop posts to Expo with no credential, and the push keys Expo holds have no end date |
 | The App Store and Play listings | Apple or Google emails the account holder | The desktop has no listing of its own |

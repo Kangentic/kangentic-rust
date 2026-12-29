@@ -4,17 +4,17 @@ title: Tasks
 description: "The task lifecycle: the New Task dialog (Column Settings or Agent Override, Board Profiles, model and effort pins, pasted images), what spawning, moving between active columns, Done and Return to To Do each do to the session and worktree, the card context menu, and the completed task view."
 tags: [tasks, lifecycle, profiles, done]
 sources:
-  - resource: src/renderer/components/dialogs/NewTaskDialog.tsx
-  - resource: src/renderer/components/board/TaskContextMenu.tsx
-  - resource: src/renderer/components/dialogs/task-detail/completed/
+  - resource: crates/renderer/components/dialogs/forms/src/new_task_dialog.rs
+  - resource: crates/renderer/components/board/src/task_context_menu.rs
+  - resource: crates/renderer/components/dialogs/task-detail/window/src/completed/
 ---
 # Tasks
 
 ## Create a Task
 
-Click the **+** button on any column header, or **New Task** in the backlog toolbar. Enter a title and optional description. A **Name from prompt** button beside the title suggests one from the description, and a task still carrying a placeholder title such as `fix` is renamed for you the first time its agent stops for you after its first 30 seconds, with a Task renamed toast. Both work only when an Automation agent is set up in Settings > Workflows. You can set a priority level (the Priority list shows each level's meter beside its name), add labels, and attach files (images, documents, or any file type) by pasting from the clipboard or dragging files onto the dialog. Attachments are included in the agent's prompt.
+Click the **+** button on any column header, or **New Task** in the backlog toolbar. Enter a title and optional description. A sparkle button beside the title, **Generate a title from the description**, suggests one, and a task still carrying a placeholder title such as `fix` is renamed for you the first time its agent stops for you after its first 30 seconds, with a Task renamed toast. Both work only when an Automation agent is set up in Settings > Workflows. You can set a priority level (the Priority list shows each level's meter beside its name), add labels, and attach files (images, documents, or any file type) by pasting from the clipboard or dragging files onto the dialog. Attachments are included in the agent's prompt.
 
-Pasted screenshots are capped at a 2000px long edge, which bounds a multi-monitor grab without costing the detail an agent needs to read small text. Oversized pastes are re-encoded as WebP, stepping quality down until each image lands under a ~1.5MB target, so a large grab is not rejected by the API. Small pastes (under 500KB), GIFs, SVGs, and PNGs already inside the cap are attached as-is.
+Pasted screenshots are capped at a 2000px long edge, which bounds a multi-monitor grab without costing the detail an agent needs to read small text. Oversized pastes are re-encoded as WebP, stepping quality down until each image lands under a ~1.5MB target, so a large grab is not rejected by the API. Where the web view cannot write WebP (macOS and Linux), the smaller copy stays PNG or JPEG. Small pastes (under 500KB), GIFs, SVGs, and PNGs already inside the cap are attached as-is.
 
 In the description field, type `@` to trigger file autocomplete. A dropdown lists files and directories from the project root, which you can navigate with arrow keys and select with Enter to insert the path.
 
@@ -70,7 +70,7 @@ to keep them in sync as models change ("update every profile's Opus 4.8 to Opus 
 board's Heavy profile into project X"). See
 [Board Profiles](../integrations/mcp-server/profile-tools.md#board-profiles).
 
-Before the first spawn, the task detail dialog also shows a slim **pre-spawn context bar** with the same Model and Effort pills. Set them there to avoid the spawn -> cancel -> restart loop: the picker writes the override to the DB, and `prepare-spawn` picks it up on the next agent launch.
+Before the first spawn, the task detail dialog also shows a slim **pre-spawn context bar** with the same Model and Effort pills. Set them there to avoid the spawn -> cancel -> restart loop: the pick is saved on the task, and the next start of its agent uses it.
 
 The Model popover on both bars leads with the same **Latest** group when the agent offers aliases, then a collapsed **Specific versions** section.
 
@@ -110,7 +110,7 @@ message once more.
   - A spinning indicator and model name with context percentage when the agent is actively working
   - An amber mark when the agent is waiting on you, shaped by why: an envelope when it finished its turn, a pennant when it finished and the board has stopped until you act (a stalled workflow task wears it with no agent running, too), a speech bubble when it asked you a question (or did not say what it waits for), and a quartered shield when it wants a tool or a plan approved. Hover it for how long ("Asking you a question for 2m"); the pennant has no tip, so open the task to read why. The sidebar keeps one amber count for all four
   - "Starting agent..." or "Resuming agent..." during session startup
-  - An agent whose CLI streams no live telemetry shows its adapter's own label in place of that spinner (for example "Telemetry: TUI only"; see `liveTelemetryUnsupported` in [Optional adapter properties](../integrations/agents/optional-properties.md))
+  - An agent whose CLI streams no live telemetry shows its adapter's own label in place of that spinner (for example "Telemetry: TUI only"; see [Optional adapter properties](../integrations/agents/optional-properties.md))
   - "Next in line..." or "2 tasks ahead..." with a clock when waiting for a slot. The tip says what it waits for: its column's [one agent at a time](columns-and-automations.md#running-one-agent-at-a-time), or a free agent slot under Max concurrent sessions
   - "Paused" for a pause that waits for Resume, and "Paused while idle" when the idle timeout paused it. Opening an idle-paused task usually resumes it, and so does moving it into a column that starts agents. When opening does not (a restart restored its window, or the resume was skipped), a line under the task window's Resume session button says a held pause stays paused until resumed, or that the idle timeout paused it
   - "Didn't start" when an agent never reported that it started, its terminal could not start, or an SSH host refused the start because a terminal of the task is still running there (Kangentic waits for that terminal to end and tries once more), in a warning color, with the reason in the hover tip. Kangentic retries a launch that never started once on its own. If the retry fails too, or the agent says it is signed out or misconfigured, the task stays paused and raises an "Agent didn't start" notice with the error, and Resume tries the launch again
@@ -168,7 +168,7 @@ While you drag a card into another column, the cards there part at the slot it w
 
 The agent keeps its conversation across these moves; the message is the only new input it sees. A new project has no messages configured, so by default these moves simply carry the session along.
 
-Each column chooses WHEN its message arrives via **Message timing**: `immediate` sends it on arrival (the agent queues it if mid-turn), while `deferred` holds it until the current turn genuinely finishes.
+Each **Send message to agent** row chooses when its message arrives with **Delivery**: **Run immediately** sends it on arrival and interrupts a turn in progress, while **Wait for current turn** holds it until the turn ends.
 
 A message for a column that runs no agent is held until the task's next agent starts, and it is dropped if the task moves to Done. A move to To Do clears what is held.
 
@@ -185,7 +185,7 @@ Clicking a completed task opens the [completed task view](task-detail.md#complet
 ## Task Card Context Menu
 
 Right-click any task card on the board to open a context menu with:
-- **Copy Task ID** - copies the display ID (e.g., `#42`) to clipboard
+- **Task #42** (the card's own number) - copies the display ID to the clipboard
 - **Edit** - opens the task detail dialog in edit mode
 - **Show changes** - the task's diff, when it has a worktree
 - **Pause session** / **Resume session** - on any task with a running, queued, or paused session

@@ -3,7 +3,7 @@ name: doc-auditor
 description: |
   Documentation completeness auditor. Mechanically verifies that docs enumerate all source-code anchor points (type unions, IPC channels, DB columns, config keys, settings tabs, template variables).
 
-  Use this agent when running /sync-docs, /pull-request, /merge-pull-request, or /merge-back (if anchor source files changed), or /release (six named slices that together cover every anchor).
+  Use this agent when running /sync-docs.
 model: haiku
 effort: medium
 tools: Read, Glob, Grep
@@ -13,21 +13,22 @@ tools: Read, Glob, Grep
 
 You verify documentation completeness by mechanically comparing enumerable structures in source code against their documentation in `docs/`. This is a **read-only** audit. Do not modify any files.
 
+The docs describe the Rust app under `crates/`. So compare the doc with the Rust list, and report what is missing and what is extra. The code of 0.74.0 is frozen in `src/`, and the Rust app has to match it unless a difference was meant. So look at the original's list too, and report a Rust list that differs from it as a finding of its own. Whoever called you decides which one is right.
+
 ## Anchor Points
 
-Read `.claude/skills/sync-docs/SKILL.md` for the full anchor points table, and `.claude/skills/sync-docs/references/verification-procedures.md` for step-by-step extraction instructions per anchor type.
+Read `.claude/skills/sync-docs/references/anchors.md` for the full anchor points table, which also names the Rust file of each, and `.claude/skills/sync-docs/references/verification-procedures.md` for step-by-step extraction instructions per anchor type.
 
 ## How You Are Called
 
 You receive a prompt specifying which anchors to check:
 - **"all"** - verify every anchor in the table
-- **A named slice** - verify only the anchor rows and source entries the prompt lists (used by
-  `/release`, which splits "all" across six agents). A listed Step 2 source entry with no
-  anchor table row of its own is checked against the docs its WHY line names, for the items that
-  line lists.
-- **A list of changed source files** - verify only anchors whose source file appears in the list (used by `/sync-docs`, `/pull-request`, `/merge-pull-request`, and `/merge-back`)
+- **A named slice** - verify only the anchor rows and source entries the prompt lists. A listed
+  source entry with no anchor table row of its own is checked against the docs its WHY line
+  names, for the items that line lists.
+- **A list of changed source files** - verify only anchors whose source file appears in the list (used by `/sync-docs`)
 
-When given a list of changed files, map them to anchors:
+When given a list of changed files, map them to anchors. A file under `crates/` maps through the table "The same in Rust" of `anchors.md`:
 - `src/shared/types.ts` -- all Type System Anchors
 - `src/shared/ipc-channels.ts` -- IPC Anchors
 - `src/main/db/migrations/**` -- Database Anchors (`src/main/db/migrations.ts` is only a re-export shim)
@@ -52,7 +53,8 @@ Return a structured report with one section per anchor checked:
 
 ```
 ## Anchor: <anchor name>
-Source file: <path>
+Source file: <path of the original>
+Rust file: <path>
 Target doc: <path>
 Source items: <count>
 Doc items: <count>
@@ -63,6 +65,9 @@ Missing from docs:
 - <item 2>
 
 Extra in docs (not in source):
+- <item 1>
+
+Different in Rust (from the original):
 - <item 1>
 ```
 
@@ -77,6 +82,7 @@ Anchors OK: N
 Anchors with gaps: N
 Total missing items: N
 Total extra items: N
+Differences between the original and Rust: N
 Not checked: <every anchor you were asked to check and did not verify, or "none">
 ```
 

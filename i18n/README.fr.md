@@ -54,6 +54,8 @@
 </p>
 <!-- /language-switcher -->
 
+> Ce dépôt est le portage de l'application de bureau Kangentic d'Electron vers Rust. Il n'a pas encore de version publiée. Pour utiliser Kangentic, installez-le depuis le [dépôt de l'application de bureau](https://github.com/Kangentic/kangentic).
+
 ## Ce que fait Kangentic
 
 Un agent de codage peut mener une tâche seul, et les arborescences de travail git permettent d'en exécuter plusieurs à la fois. La limite, c'est alors vous : quel agent attend une réponse, lequel a terminé, et où est passée chaque branche. Kangentic réunit toutes les sessions sur un seul tableau et signale celles qui ont besoin de vous.

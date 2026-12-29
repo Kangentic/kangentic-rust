@@ -54,6 +54,8 @@
 </p>
 <!-- /language-switcher -->
 
+> 本仓库是 Kangentic 桌面应用从 Electron 到 Rust 的移植版，目前还没有发布版本。要使用 Kangentic，请从[桌面版仓库](https://github.com/Kangentic/kangentic)安装。
+
 ## 功能简介
 
 编码智能体可以独立完成一项任务,而 Git 工作树让多个智能体可以同时运行。这时,瓶颈就变成了你自己:哪个智能体在等待提示、哪个已经完成、每个分支去了哪里。Kangentic 将所有会话放在一个看板上,并标记出需要你处理的会话。

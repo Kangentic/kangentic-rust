@@ -74,6 +74,16 @@ describe('bash-guard', () => {
     });
   });
 
+  describe('keeps the keys of the environment out of the transcript', () => {
+    it.each(['env', ' env ', '/usr/bin/env', 'printenv', 'set', 'export', 'export -p', 'declare -x', 'declare -px', 'env > all.txt'])('blocks %j', (command) => {
+      expect(runGuard(command)?.hookSpecificOutput.permissionDecisionReason).toContain('printenv NAME');
+    });
+
+    it.each(['printenv PATH', 'env CARGO_BUILD_JOBS=16 node scripts/port-check.mjs main', 'set -e', 'export NAME=value', 'node env', 'git add env'])('allows %j', (command) => {
+      expect(runGuard(command)).toBeNull();
+    });
+  });
+
   describe('blocks command substitution wherever bash expands it', () => {
     // Bash expands backticks and $( ) inside DOUBLE quotes. A node -e string
     // holding Markdown backticks once slipped past the old outside-quotes-only
@@ -143,6 +153,19 @@ describe('bash-guard', () => {
       expect(runGuard("sed -n '/a/,/b/p' src/main/index.ts")).toBeNull();
       expect(runGuard('grep -rn tool-results src')).toBeNull();
       expect(runGuard('cat docs/projects/tool-results.md')).toBeNull();
+    });
+  });
+
+  describe('keeps a sed script on node_modules readable', () => {
+    it('blocks a $ and a space in double quotes', () => {
+      const result = runGuard('sed -n "/^import/,$ p" node_modules/recharts/es6/cartesian/Bar.js');
+      expect(result?.hookSpecificOutput.permissionDecisionReason).toContain('single quotes');
+    });
+
+    it('allows the same script in single quotes, and on a file of the worktree', () => {
+      expect(runGuard("sed -n '/^import/,$ p' node_modules/recharts/es6/cartesian/Bar.js")).toBeNull();
+      expect(runGuard('sed -n "/^mod tests/,$ p" crates/main/git/worktrees/src/work_state.rs')).toBeNull();
+      expect(runGuard('sed -n "/^import/p" node_modules/recharts/es6/index.js')).toBeNull();
     });
   });
 

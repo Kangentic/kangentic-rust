@@ -7,6 +7,10 @@ import { WORKFLOWS_DIR, readWorkflow } from './helpers/read-workflow';
 // job cap with nothing to notice, and seven jobs queued for 85-208s on every PR until the 2026-11-02
 // audit found it. These pins are what would have failed.
 //
+// In this repo no workflow starts on a pull request or a push (port-workflow-triggers.test.ts), so the
+// macOS budget and the push gate have nothing to count. Their red cases put a trigger into a real
+// workflow, and the checks count the first one that gets a trigger back.
+//
 // The collectors read the YAML with line-anchored regexes, like ci-workflow-hygiene.test.ts, because
 // js-yaml is only a transitive dependency. Each one throws on a shape it cannot read, and the red
 // cases mutate a real workflow in memory, so a collector that stops matching fails instead of passing.
@@ -20,9 +24,7 @@ const PR_JOB_CEILING = 21;
 const MACOS_JOB_CAP = 5;
 
 /** Workflows that run on a push to main with no tested-tree gate, each with why. */
-const PUSH_WITHOUT_GATE_ALLOWED: Record<string, string> = {
-  'codeql.yml': 'Scanning never ran on the PR, so the push is the only scan the merged tree gets.',
-};
+const PUSH_WITHOUT_GATE_ALLOWED: Record<string, string> = {};
 
 function workflowNames(): string[] {
   return fs.readdirSync(WORKFLOWS_DIR).filter((name) => /\.ya?ml$/.test(name)).sort();
@@ -33,6 +35,11 @@ function replaceExactly(source: string, needle: string, replacement: string): st
     throw new Error(`The mutation needle ${JSON.stringify(needle)} is not in the source, so this red case would prove nothing.`);
   }
   return source.split(needle).join(replacement);
+}
+
+/** A real workflow with a trigger put into it. */
+function startedOn(name: string, trigger: string): string {
+  return replaceExactly(readWorkflow(name), '\non:\n', `\non:\n${trigger}`);
 }
 
 interface Job {
@@ -183,8 +190,9 @@ describe('the concurrency budget', () => {
 describe('the macOS budget', () => {
   const lockfileWorkflows = workflowNames().filter((name) => pullRequestPaths(readWorkflow(name)).includes('package-lock.json'));
 
-  it('finds the workflows a lockfile edit starts (proves the collector still matches)', () => {
-    expect(lockfileWorkflows).toEqual(expect.arrayContaining(['package-smoke.yml', 'task-reap-real-processes.yml', 'macos-spawn-helper.yml']));
+  it('finds a workflow that a lockfile edit starts', () => {
+    const started = startedOn('package-smoke.yml', "  pull_request:\n    branches: [main]\n    paths:\n      - 'build/**'\n      - 'package-lock.json'\n");
+    expect(pullRequestPaths(started)).toEqual(['build/**', 'package-lock.json']);
   });
 
   it('holds a lockfile PR inside the account macOS cap', () => {
@@ -204,10 +212,9 @@ describe('the macOS budget', () => {
 });
 
 describe('push runs on main', () => {
-  it('finds the workflows that run on a push to a branch (proves the collector still matches)', () => {
-    const onPush = workflowNames().filter((name) => runsOnBranchPush(readWorkflow(name)));
-    expect(onPush).toEqual(expect.arrayContaining(['ci.yml', 'codeql.yml', 'task-reap-real-processes.yml']));
-    expect(onPush).not.toContain('release.yml');
+  it('finds a workflow that runs on a push to a branch', () => {
+    expect(runsOnBranchPush(startedOn('ci.yml', '  push:\n    branches: [main]\n'))).toBe(true);
+    expect(runsOnBranchPush(startedOn('release.yml', "  push:\n    tags:\n      - 'v*'\n"))).toBe(false);
   });
 
   it('gates every one of them, or names why not', () => {
@@ -221,7 +228,9 @@ describe('push runs on main', () => {
   });
 
   it('catches the gate dropped from a real workflow', () => {
-    const regressed = replaceExactly(readWorkflow('shell-quoting-posix.yml'), 'uses: ./.github/actions/tested-tree', 'run: echo removed');
+    const onPush = startedOn('shell-quoting-posix.yml', '  push:\n    branches: [main]\n');
+    expect(hasTestedTreeGate(onPush)).toBe(true);
+    const regressed = replaceExactly(onPush, 'uses: ./.github/actions/tested-tree', 'run: echo removed');
     expect(hasTestedTreeGate(regressed)).toBe(false);
     expect(runsOnBranchPush(regressed)).toBe(true);
   });
@@ -236,7 +245,7 @@ describe('push runs on main', () => {
 
 describe('per-spec retries', () => {
   it('sets none, other than on Windows', () => {
-    const offenders = ['ui', 'e2e', 'demo'].flatMap((tier) =>
+    const offenders = ['ui', 'e2e', 'app', 'demo'].flatMap((tier) =>
       walkSpecs(path.join(REPO_ROOT, 'tests', tier)).flatMap((file) =>
         findSpecRetries(fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n')).map((line) => `${path.relative(REPO_ROOT, file)}:${line}`)));
     expect(offenders, '--fail-on-flaky-tests turns a pass on retry into a failure, so a per-spec retry only adds time.').toEqual([]);

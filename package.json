@@ -39,6 +39,8 @@
     "i18n:compile": "node scripts/i18n-catalogs.js compile",
     "i18n:translate": "node scripts/i18n/translate.mjs",
     "i18n:translate-readme": "node scripts/i18n/translate-readme.mjs",
+    "test:screens": "node scripts/port-spec.mjs screens --whole --devtools",
+    "test:end-to-end": "node scripts/port-box.mjs specs end-to-end",
     "test:demo": "playwright test --project=demo",
     "demo:measure": "node demo/measure.mjs",
     "demo:serve": "node demo/measure.mjs --serve",

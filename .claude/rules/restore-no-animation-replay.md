@@ -48,7 +48,7 @@ when the same UI is reconstructed or re-pointed by a restore.
 - **Test (window restore):** `tests/unit/window-workspace.test.ts` locks that `deserializeWorkspace`
   stamps `skipEnterAnimation: true` on every rebuilt window and that `serializeWorkspace` never
   persists it. Runs in CI via `npm run test:unit`. UI-tier coverage of the end-to-end restore
-  (flat paint) lives in `tests/ui/window-no-entrance-animation-on-restore.spec.ts`.
+  (flat paint) lives in `tests/app/screens/window-no-entrance-animation-on-restore.spec.ts`.
 - **Review (new surfaces):** `/code-review` flags a newly added entrance/transition/pulse that
   would replay on a project switch or restore. A brand-new keyframe on a brand-new surface is not
   mechanically detectable (the scans cover only the two known mechanisms above), so this is the

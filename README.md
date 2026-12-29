@@ -51,6 +51,8 @@
 </p>
 <!-- /language-switcher -->
 
+> This repository is the port of the Kangentic desktop app from Electron to Rust. It has no releases yet. To use Kangentic, install it from the [desktop repository](https://github.com/Kangentic/kangentic).
+
 ## What it does
 
 A coding agent can carry a task on its own, and git worktrees let several run at once. The limit then becomes you: which agent is waiting on a prompt, which one finished, and where each branch went. Kangentic puts every session on one board and marks the ones that need you.
@@ -145,13 +147,13 @@ Start with the [quickstart](https://www.kangentic.com/getting-started/), then th
 
 ## Development
 
-Building from source needs Node.js 22.14 or later, or 24 or later.
+Building from source needs Rust 1.93 or later, and Node.js 22.14 or later, or 24 or later. [CONTRIBUTING.md](CONTRIBUTING.md#getting-started) names what else, and why the app opens only throwaway projects.
 
 ```bash
-git clone https://github.com/Kangentic/kangentic.git
-cd kangentic
+git clone https://github.com/Kangentic/kangentic-rust.git
+cd kangentic-rust
 npm install
-npm start
+cargo run -p kangentic-app -- live
 ```
 
 ## Contributing
@@ -169,3 +171,5 @@ To report a security issue, see [SECURITY.md](SECURITY.md).
 ## License
 
 [AGPL-3.0](LICENSE). For a commercial license, email licensing@kangentic.com.
+
+Code, fonts and icons of others keep their own licenses, listed in [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES). The names and logos of other companies belong to their owners and are shown only to name their products.

@@ -81,7 +81,7 @@ describe('tool names in agent-facing text', () => {
   });
 
   it('the Design column message sends the design to the Design agent, with the call every tool text names', () => {
-    const board = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'kangentic.json'), 'utf-8')) as {
+    const board = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'tests/fixtures/desktop-board.json'), 'utf-8')) as {
       columns: Array<{ name: string; automations?: Record<string, Array<{ name: string; message?: string }>> }>;
     };
     const contract = board.columns

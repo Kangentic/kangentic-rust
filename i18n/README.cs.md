@@ -54,6 +54,8 @@
 </p>
 <!-- /language-switcher -->
 
+> Tento repozitář je port desktopové aplikace Kangentic z Electronu do Rustu. Zatím nemá žádná vydání. Chcete-li Kangentic používat, nainstalujte jej z [desktopového repozitáře](https://github.com/Kangentic/kangentic).
+
 ## Co aplikace dělá
 
 Programovací agent zvládne úkol sám a díky pracovním stromům Gitu jich může běžet několik najednou. Omezením se pak stáváte vy: který agent čeká na pokyn, který už skončil a kam se poděly jednotlivé větve. Kangentic soustředí všechny relace na jednu nástěnku a označí ty, které vás potřebují.

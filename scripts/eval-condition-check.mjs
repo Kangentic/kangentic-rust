@@ -554,7 +554,7 @@ export function withConversationContext(prompt, { plan, conversation }) {
  */
 export function isApplyFindingsPrompt(text) {
   const value = String(text ?? '').trim();
-  return value.length <= 1_500
+  return value.length <= 2_000
     && value.includes(`"${FINDINGS_LINE}"`)
     && /\bfindings\b/i.test(value.replace(`"${FINDINGS_LINE}"`, ''))
     && !value.startsWith('Code Review sent this back');

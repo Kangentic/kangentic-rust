@@ -559,14 +559,14 @@ alternatives live in [docs/architecture/renderer/command-terminal.md](../../docs
   crash's exit code, `command-terminal-leftovers.test.ts` the reaper's skip,
   `session-spawn-flow.test.ts` the name through a promotion, and `command-terminal.spec.ts`
   ("Restart restore") the panel opened during the restore, a queued terminal, the reopen and no
-  reopen. `tests/e2e/command-terminal-restart.spec.ts` quits and relaunches the real app, stops a
+  reopen. `tests/app/end-to-end/command-terminal-restart.spec.ts` quits and relaunches the real app, stops a
   restored terminal and checks that what it started before the quit dies, and kills a real pty host.
   `command-terminal-reopen-panel.test.ts` pins when the panel reopens, the Updates page wait
   included.
 - **Test (search):** `tests/unit/earlier-search.test.ts` pins the renderer's match and
   `tests/unit/command-terminal-conversation-index.test.ts` the corpus on real parsers and SQLite (no
   session, no ledger, no vectors, no reach from the other searches, the purge and the sweep cap).
-  `tests/ui/command-terminal.spec.ts` pins the scroll, the menu, a rename, Remove's confirm, the two
+  `tests/app/screens/command-terminal.spec.ts` pins the scroll, the menu, a rename, Remove's confirm, the two
   steps of a search with no row moving, the empty state and the indexing-off note, and
   `command-terminal-rail.spec.ts` the short panel.
 - **Test (spawn and branch):** `tests/unit/transient-session-spawn-dirty-guard.test.ts`,
@@ -598,21 +598,21 @@ alternatives live in [docs/architecture/renderer/command-terminal.md](../../docs
   `tests/unit/pop-out-window-manager.test.ts` (the project params check) and
   `tests/unit/pop-out-changed.test.ts` (the open hides the panel; the close reopens it only for
   the current project with a terminal running).
-- **Test (UI):** `tests/ui/command-terminal.spec.ts` covers the panel (layout, move, resize,
+- **Test (UI):** `tests/app/screens/command-terminal.spec.ts` covers the panel (layout, move, resize,
   maximize), the rail and Earlier, Expand, Swap, Open in new window (including a page booted as
   the detached window that adopts its running terminal and starts no second one), a removal push
   closing its window, and a branch switch keeping it. `command-terminal-branch.spec.ts` and
   `sidebar-command-terminals.spec.ts` cover the branch pill and the sidebar indicator.
-- **Test (empty panel):** `tests/ui/command-terminal.spec.ts` ("Opening with nothing running") pins
+- **Test (empty panel):** `tests/app/screens/command-terminal.spec.ts` ("Opening with nothing running") pins
   that an open starts nothing, that a click, Enter or an Earlier row starts exactly one, that a held
   Enter starts none, that a reattach never shows the target, that a terminal gone live elsewhere
   takes its window, that a start of this renderer's own that lands late takes one beside others while
   a phone's does not, that a start whose slot is taken begins in the next one (and toasts once all
   are) and takes a later Earlier click with it, and Add terminal absent at zero; the detached window has a case of its own.
-- **Test (the two controls):** `tests/ui/app-rail.spec.ts` (the item's place, tone, tip, lit state and
-  the rail's 600px floor) and `tests/ui/toolbar-narrow-window.spec.ts` (the button dropping its word,
+- **Test (the two controls):** `tests/app/screens/app-rail.spec.ts` (the item's place, tone, tip, lit state and
+  the rail's 600px floor) and `tests/app/screens/toolbar-narrow-window.spec.ts` (the button dropping its word,
   then tightening with the chevron at the narrow end on both views).
-- **Test (a picked prompt):** `tests/ui/board-prompts.spec.ts` pins that the panel and the overlay
+- **Test (a picked prompt):** `tests/app/screens/board-prompts.spec.ts` pins that the panel and the overlay
   show while the start is held, that the New conversation target never appears, that a prompt still
   being delivered shows its terminal, that a taken slot moves the prompt to the next one, that a
   switch, a hide, a page that spans projects and a detached window each run it once in its own
@@ -621,8 +621,8 @@ alternatives live in [docs/architecture/renderer/command-terminal.md](../../docs
   `tests/unit/command-terminal-resume-request.test.ts` pins that each hand-off is taken once, and
   `transient-session-board-prompt-and-remote-slots.test.ts` that main frees the slot of a prompt
   still being typed in once, never the next start's.
-- **Test (pages that span projects):** `tests/ui/workflows-page.spec.ts` ("the page has no
-  Command Terminal") and `tests/ui/cross-project-pages-command-terminal.spec.ts` (Usage, Monitor,
+- **Test (pages that span projects):** `tests/app/screens/workflows-page.spec.ts` ("the page has no
+  Command Terminal") and `tests/app/screens/cross-project-pages-command-terminal.spec.ts` (Usage, Monitor,
   Graph) assert the title bar shows no project name on the page and one on the board, that the page
   covers the toolbar's button while the rail's item stays and opens the panel, that the shortcut leaves the panel shut and the page open, and that an open from
   elsewhere closes the page and shows the panel. The second also opens Usage over an open panel
@@ -631,11 +631,11 @@ alternatives live in [docs/architecture/renderer/command-terminal.md](../../docs
   clear, the namer's setter refused after either), `command-terminal-namer.test.ts` (no agent call
   for a user-named terminal), `command-terminal-history.test.ts` (a rename and a clear reach the
   row, an unchanged push writes nothing, an early rename is held until the row exists),
-  `transient-session-rename-handler.test.ts`, and `tests/ui/command-terminal-rename.spec.ts` (the
+  `transient-session-rename-handler.test.ts`, and `tests/app/screens/command-terminal-rename.spec.ts` (the
   pencil, the kebab, the off state while starting, the Running row's menu).
 - **Test (rail):** `tests/unit/command-terminal-rail.test.ts` pins the resolved width (narrowed,
   never written, the strip), `tests/unit/config-store-command-terminal-rail.test.ts` that a refetch
-  reads another window's rail write back and that adopting it writes nothing, and `tests/ui/command-terminal-rail.spec.ts` the 300px default, a drag
+  reads another window's rail write back and that adopting it writes nothing, and `tests/app/screens/command-terminal-rail.spec.ts` the 300px default, a drag
   that grows the panel by as much and refits no terminal, the panel at its minimum pushed out the
   same way, the maximized panel where the terminals give the room, Escape putting the rail and the
   panel back, the hold at 200, the live fold past 100 that shrinks the panel with no terminal
@@ -647,7 +647,7 @@ alternatives live in [docs/architecture/renderer/command-terminal.md](../../docs
 - **Test (Browser pane):** `tests/unit/mcp-caller-command-terminal.test.ts` (the caller resolves
   to its slot, never a task), `tests/unit/command-terminal-browser-cleanup.test.ts` (a final end
   closes the pane, lanes, pop-out, URL and layout; a respawn keeps them), and
-  `tests/ui/command-terminal-browser.spec.ts` (the pill, the split, exclusivity with Changes, the
+  `tests/app/screens/command-terminal-browser.spec.ts` (the pill, the split, exclusivity with Changes, the
   same registered guest across a hide, an agent's open with no focus moved, an own-work open
   mounting the pane held with the panel hidden and with it showing, the same guest kept through a
   pill hide and through Changes opening over it, Stop ending a held pane, a failed start dropping

@@ -4,40 +4,39 @@ title: Browser panes
 description: "How agents open, list, close, pop out and resize the embedded Browser pane over MCP: the policy that makes it the only browser an agent drives, surface handles and surface-gone, the one-surface-per-task rule with its offscreen lane fallback and hand-off, Command Terminal panes, a Design agent's hidden page, Browser automation gating, passkeys going to a virtual authenticator while an agent drives, set_viewport's zoom-to-fit emulation, and throttle's network, CPU and per-URL slowdowns."
 tags: [mcp, browser, panes]
 sources:
-  - resource: src/main/agent/mcp-http/browser-tools.ts
-  - resource: src/main/browser/browser-pane-opener.ts
-  - resource: src/main/browser/browser-pane-reason.ts
-  - resource: src/main/browser/browser-engine.ts
-  - resource: src/renderer/utils/agent-pane-open.ts
-  - resource: src/main/browser/browser-pane-registry.ts
-  - resource: src/main/browser/browser-lane-manager.ts
-  - resource: src/main/browser/browser-lane-handoff.ts
-  - resource: src/main/browser/browser-pane-detach.ts
-  - resource: src/main/browser/cdp/guest-capture-hold.ts
-  - resource: src/renderer/window-manager/bridge/pane-open-action.ts
-  - resource: src/renderer/window-manager/bridge/useBrowserPaneRequestBridge.ts
-  - resource: src/main/browser/viewport-override.ts
-  - resource: src/main/browser/throttle.ts
-  - resource: src/main/browser/throttle-store.ts
-  - resource: src/main/browser/browser-automation-config.ts
-  - resource: src/main/agent/mcp-http/server-instructions.ts
-  - resource: src/main/agent/shared/browser-policy-hook.ts
-  - resource: src/main/browser/no-caller-refusal.ts
-  - resource: src/main/agent/mcp-http/caller-task.ts
-  - resource: src/shared/browser/browser-owner.ts
-  - resource: src/main/browser/design-browser.ts
-  - resource: src/main/browser/surface-reach.ts
-  - resource: src/main/browser/passkey-guard.ts
-  - resource: src/main/browser/browser-pane-driver.ts
-  - resource: src/main/browser/cdp/drive-tier-context.ts
+  - resource: crates/main/agent/mcp-http/src/browser_tools.rs
+  - resource: crates/main/browser/sessions/src/pane_opener.rs
+  - resource: crates/main/browser/sessions/src/pane_reasons.rs
+  - resource: crates/main/browser/sessions/src/engine.rs
+  - resource: crates/renderer/utils/board/src/agent_pane_open.rs
+  - resource: crates/main/browser/sessions/src/registry.rs
+  - resource: crates/main/browser/sessions/src/lanes.rs
+  - resource: crates/main/browser/sessions/src/lane_handoff.rs
+  - resource: crates/main/browser/sessions/src/pane_detach.rs
+  - resource: crates/main/browser/cdp/src/capture_hold.rs
+  - resource: crates/renderer/window-manager/src/bridge/pane_open_action.rs
+  - resource: crates/renderer/window-manager/src/bridge/use_browser_pane_request_bridge.rs
+  - resource: crates/main/browser/sessions/src/viewport.rs
+  - resource: crates/main/browser/sessions/src/throttle.rs
+  - resource: crates/main/browser/cdp/src/throttle.rs
+  - resource: crates/main/browser/sessions/src/automation_config.rs
+  - resource: crates/main/agent/mcp-http/src/server_instructions.rs
+  - resource: crates/main/agent/common/src/agent/browser_policy_hook.rs
+  - resource: crates/main/browser/sessions/src/surface_reach.rs
+  - resource: crates/main/agent/mcp-http/src/caller_task.rs
+  - resource: crates/shared/domain/src/browser/owner.rs
+  - resource: crates/main/browser/sessions/src/design_browser.rs
+  - resource: crates/main/browser/sessions/src/passkeys.rs
+  - resource: crates/main/browser/sessions/src/pane_driver.rs
+  - resource: crates/main/browser/cdp/src/drive_tier.rs
 ---
 # Browser panes
 
 ## Browser automation tool surface (`kangentic_browser_*`)
 
-These **shipped** tools let an agent drive the embedded **Browser pane** of a task (an Electron `<webview>` showing the user's own dev server, e.g. `ng serve` on `http://localhost:4200`). They are distinct from the dev-only `kangentic_devtools_*` tools in [Dev-only inspection tools](devtools.md), which debug Kangentic itself. They attach Chrome DevTools Protocol to the pane's guest webContents in-process (no HTTP bridge, no lockfile). Implementation: `src/main/agent/mcp-http/browser-tools.ts` plus `src/main/browser/` (pane registry, driver, shared CDP driver).
+These **shipped** tools let an agent drive the embedded **Browser pane** of a task (a browser page showing the user's own dev server, e.g. `ng serve` on `http://localhost:4200`; [which browser draws it](../../architecture/embedded-browser/browser-pane.md#which-browser-draws-it) depends on the system). They are distinct from the dev-only `kangentic_devtools_*` tools in [Dev-only inspection tools](devtools.md), which debug the app itself. The core attaches the Chrome DevTools Protocol to the pane's page itself (no HTTP bridge, no lockfile). Implementation: `crates/main/agent/mcp-http/src/browser_tools.rs` plus `crates/main/browser/` (pane registry, driver, shared CDP driver).
 
-Targeting is scoped to the connection's own project (the `<projectId>` segment of the MCP URL). Every **driving** tool (navigate, observe, interact, eval) takes an optional `sessionId` or `taskId`. `sessionId` is a **browser surface handle** (`pane_<8hex>` for a visible pane, `lane_<8hex>` for an offscreen lane), as returned by `kangentic_browser_open_pane` and `kangentic_browser_list_panes`; it is not a Kangentic agent session id. A handle names exactly one guest webContents (one tab) for its whole life: registering the same guest again (a `/clear` rotates the owning session) keeps it, and a new guest always gets a new one, so a handle can never silently retarget to a different tab. When the tab behind a handle is gone, the call fails with `surface-gone`, which says why it went (the task window was closed, the lane was closed, the tab was destroyed), how long ago, that per-tab state (`sessionStorage`, in-memory app state) did not carry over while cookies and `localStorage` did, and names the task's current surface to use instead. A value that was never a handle (an agent session id, say) is refused as `no-pane-open` with the same pointer. Either target must name a surface in the caller's project; one in another project is refused with the `foreign-project` error kind.
+Targeting is scoped to the connection's own project (the `<projectId>` segment of the MCP URL). Every **driving** tool (navigate, observe, interact, eval) takes an optional `sessionId` or `taskId`. `sessionId` is a **browser surface handle** (`pane_<8hex>` for a visible pane, `lane_<8hex>` for an offscreen lane), as returned by `kangentic_browser_open_pane` and `kangentic_browser_list_panes`; it is not a Kangentic agent session id. A handle names exactly one page (one tab) for its whole life: registering the same page again (a `/clear` rotates the owning session) keeps it, and a new page always gets a new one, so a handle can never silently retarget to a different tab. When the tab behind a handle is gone, the call fails with `surface-gone`, which says why it went (the task window was closed, the lane was closed, the tab was destroyed), how long ago, that per-tab state (`sessionStorage`, in-memory app state) did not carry over while cookies and `localStorage` did, and names the task's current surface to use instead. A value that was never a handle (an agent session id, say) is refused as `no-pane-open` with the same pointer. Either target must name a surface in the caller's project; one in another project is refused with the `foreign-project` error kind.
 
 Omit both and the implicit default is **own-task-only** for a caller bound to a task: it resolves among that task's surfaces, ranked visible pane first, then the offscreen form of it, and refuses `multiple-panes` (with candidates) when two share the best rank or `no-pane-open` when the task has none. It never falls through to another task's pane, however many are open in the project; that fall-through was observed navigating a sibling task's logged-in app to an identity-provider URL. A Command Terminal's agent gets the same rule for its own pane (see [Command Terminal panes](#command-terminal-panes)). Only a connection that names no session (a human-driven client, or the two-segment `.kangentic/mcp-config.json` URL) uses the project-wide rule: a surface its own session owns, then the single pane open in the project, else `multiple-panes` with candidates. An explicit `taskId` ranks the same way. `kangentic_browser_list_panes` lists the surfaces you can drive.
 
@@ -46,15 +45,15 @@ No tool in the family takes a `project` argument, so there is no way to *drive* 
 - `kangentic_browser_open_pane` takes neither `sessionId` nor `taskId`, because it always targets the caller's own task.
 - `kangentic_browser_close_pane` reaches other projects only on an explicit `includeOtherProjects`, which widens `all` and also lets an explicitly named foreign `sessionId` / `taskId` resolve. That is a deliberate carve-out for "close all browsers": closing a pane is not reading or controlling someone else's page, and retention keeps a backgrounded project's panes alive, so those are exactly what such a request should reach. Without the flag it stays scoped like everything else. Note the asymmetry - a foreign pane can be *seen* (`list_panes` with `includeOtherProjects`) and *closed*, never driven.
 
-Gating: the global **Browser automation** settings tab controls the family, read live per request. `browserAutomation.enabled` is the master switch: when off, the entire `kangentic_browser_*` family is not registered, so the tools never appear in `tools/list` and the instructions omit their guidance section (they would be unusable anyway, and advertising them is wasted context). When `enabled` is on, the sub-capability gates apply: `allowInteraction` gates click/type/keypress/drag (off = observe-only); `allowNavigation` gates navigate; `allowEval` gates eval (off by default); `restrictNavigationToLocalhost` confines navigation to localhost/private hosts (off by default). With `enabled` on, each tool returns an actionable `{ kind, detail }` error when one of those sub-capabilities is gated off, when no driveable pane exists (`no-pane-open`), or when the named pane belongs to another project (`foreign-project`). Every tool works with Kangentic covered or minimized, screenshots included: a capture holds the guest and Kangentic's compositor running for its own length, so nothing has to come to the front. That holds under the Backlog view too. A window hidden outright (macOS Cmd+H) composites nothing the hold can reach, so a capture there fails after a short bound with a `driver-error`, and non-pixel tools (`query_dom`, `click`, `type`, and the rest) keep working. Those results are from Windows: macOS and Linux have not been measured, and a capture there that gets no frame fails in the same bound.
+Gating: the global **Browser automation** settings tab controls the family, read live per request. `browserAutomation.enabled` is the master switch: when off, the entire `kangentic_browser_*` family is not registered, so the tools never appear in `tools/list` and the instructions omit their guidance section (they would be unusable anyway, and advertising them is wasted context). When `enabled` is on, the sub-capability gates apply: `allowInteraction` gates click/type/keypress/drag (off = observe-only); `allowNavigation` gates navigate; `allowEval` gates eval (off by default); `restrictNavigationToLocalhost` confines navigation to localhost/private hosts (off by default). With `enabled` on, each tool returns an actionable `{ kind, detail }` error when one of those sub-capabilities is gated off, when no driveable pane exists (`no-pane-open`), or when the named pane belongs to another project (`foreign-project`). A screenshot needs nothing in front: the app draws a pane whether or not anybody sees it ([what bounds a capture](browser-actions.md#kangentic_browser_screenshot)). A capture that gets no frame fails after a short bound with a `driver-error`, and the tools that need no pixels (`query_dom`, `click`, `type`, and the rest) keep working.
 
 ### The only browser an agent drives
 
 While `browserAutomation.enabled` is on, the Kangentic browser is the only browser an agent drives, for any page (localhost, staging, production, a third-party site) and any purpose: checking the app, screenshots or DOM for its own work or an artifact, comparing production with a local build, scraping. This came from a session that drove a project's own Playwright MCP server for a whole task, capturing a production page for an artifact, while these tools sat in its tool list (task #977). The old guidance named Claude in Chrome by prefix but Playwright only as "a script", scoped the pane to verifying the running app, and said not to drive a browser proactively, so the agent judged its capture work out of scope. Three layers say it now:
 
-- **The MCP instructions** (`server-instructions.ts`, every agent): a short `BROWSER` section that states the policy, names `mcp__playwright__*`, `mcp__claude-in-chrome__*`, chrome-devtools and puppeteer servers, computer use and hand-written scripts, and says "open a browser only when the work needs one". Claude Code cuts a server's instructions at 4,096 characters, so the builder keeps under `MCP_INSTRUCTIONS_CHARACTER_CAP`: a pane URL is cut at 80 characters and the project list is shortened, ending in the `kangentic_list_projects` pointer, when the rest would pass it. `tests/unit/mcp-server-instructions-cap.test.ts` fails when the fixed text leaves too little room for a typical list.
+- **The MCP instructions** (`server_instructions.rs`, every agent): a short `BROWSER` section that states the policy, names `mcp__playwright__*`, `mcp__claude-in-chrome__*`, chrome-devtools and puppeteer servers, computer use and hand-written scripts, and says "open a browser only when the work needs one". Claude Code cuts a server's instructions at 4,096 characters, so the builder keeps under `MCP_INSTRUCTIONS_CHARACTER_CAP`: a pane URL is cut at 80 characters and the project list is shortened, ending in the `kangentic_list_projects` pointer, when the rest would pass it. A recording of the instructions holds the text (`crates/main/agent/mcp-http/fixtures/server-instructions.json`).
 - **System prompt text** (Claude and Droid): `--append-system-prompt` with `BROWSER_POLICY_PROMPT` at spawn while the switch is on, and for Claude `--no-chrome`. A resumed conversation keeps the system prompt it started with until it compacts, and a subagent never gets it, so this is guidance, not the guarantee (see [Claude Code](../agents/claude-code.md#new-session)).
-- **A PreToolUse deny hook** (Claude and Droid, the guarantee): `browser-policy-bridge.js` denies a browser server's tool with a reason that names `kangentic_browser_open_pane`, reading the switch live, so it holds for subagents and resumed sessions and lets go the moment the switch goes off. Servers are found by package in the configs each CLI loads, whatever the user named them. Droid's half was built from Factory's hooks reference and not run against its CLI (see [Droid](../agents/droid.md#browser-policy)). See [`browser-policy-bridge.js`](../agents/bridge-scripts.md#browser-policy-bridgejs).
+- **A PreToolUse deny hook** (Claude and Droid, the guarantee): the app's `browser-policy-bridge` hook denies a browser server's tool with a reason that names `kangentic_browser_open_pane`, reading the switch live, so it holds for subagents and resumed sessions and lets go the moment the switch goes off. Servers are found by package in the configs each CLI loads, whatever the user named them. Droid's half was built from Factory's hooks reference and not run against its CLI (see [Droid](../agents/droid.md#browser-policy)). See [`browser-policy-bridge.js`](../agents/bridge-scripts.md#browser-policy-bridgejs).
 
 There is no switch to allow another browser while this one is on: turn Browser automation off to use one. The hook cannot see whether the user named another browser, so "unless the user names it" is gone from the instructions too. Bash is left alone: running a project's own `npx playwright test` is not driving a browser.
 
@@ -72,12 +71,12 @@ Tool categories (27 tools):
 
 ### Which tools lock the pane
 
-A tool that acts on the page takes the pane from the user while it runs and for about 5 s after. During that lock the pane shows a veil and the "Agent is ..." label, the user's clicks do not reach the page, the keys they type go to their terminal instead, and the page's passkey requests go to the virtual authenticator below. A tool that only reads takes none of that: the user keeps clicking and typing in the page while it runs. Every tool's description ends with the sentence that says which kind it is.
+A tool that acts on the page takes the pane from the user while it runs and for about 5 s after. During that lock the pane shows the "Agent is ..." label and a ring, the keys the user types go to their terminal, and the page's passkey requests go to the virtual authenticator below. On Windows the page is also tinted and takes no click. On Linux and macOS a click still reaches the page, which 0.74.0 blocked on every system. A tool that only reads takes none of that: the user keeps clicking and typing in the page while it runs. Every tool's description ends with the sentence that says which kind it is.
 
 - **Lock the pane.** `kangentic_browser_open_pane`, `kangentic_browser_navigate`, `kangentic_browser_history`, `kangentic_browser_click`, `kangentic_browser_hover`, `kangentic_browser_type`, `kangentic_browser_keypress`, `kangentic_browser_scroll`, `kangentic_browser_drag`, `kangentic_browser_select_option`, `kangentic_browser_drop_files`, `kangentic_browser_handle_dialog`, `kangentic_browser_set_viewport`, `kangentic_browser_throttle`, `kangentic_browser_pop_out`, `kangentic_browser_dock`, `kangentic_browser_eval`
 - **Leave the pane to the user.** `kangentic_browser_list_panes`, `kangentic_browser_close_pane`, `kangentic_browser_screenshot`, `kangentic_browser_screenshot_element`, `kangentic_browser_query_dom`, `kangentic_browser_query_all`, `kangentic_browser_bounding_box`, `kangentic_browser_console`, `kangentic_browser_network`, `kangentic_browser_wait`
 
-The split follows each tool's capability tier: `observe` tools and the two that attach no CDP leave the pane alone, and `interact`, `navigate` and `eval` tools lock it (`capabilityTakesPane` in `browser-pane-driver.ts`). A runtime guard keeps an observe tool honest: the CDP primitives that send input or scroll the page throw `ObserveTierInputError` when an observe tool's body reaches them, so a read can never type into a page the user is using. `tests/unit/mcp-tool-list-parity.test.ts` checks that the two lists above and each description match the tiers.
+The split follows each tool's capability tier: `observe` tools and the two that attach no CDP leave the pane alone, and `interact`, `navigate` and `eval` tools lock it (`capability_takes_pane` in `pane_driver.rs`). A runtime guard keeps an observe tool honest: each step of the driver that sends input or scrolls asks `assert_may_act_on_page` first, which refuses with `ObserveTierInputError` inside an observe call, so a read can never type into a page the user is using. `tests/unit/mcp-tool-list-parity.test.ts` checks the two lists above.
 
 This matters when the agent needs the user in the pane. To have the user sign in, the agent opens the pane `for-user`, asks the user to sign in, and then makes only calls that leave the pane alone until the user says they are done. `kangentic_browser_wait` is the call for noticing it, polling for an element the signed-in page shows. The MCP instructions and the Claude system prompt say this in one line each. Before task #1290 every call locked the pane, so an agent that polled `wait` at 250 ms after asking for a sign-in held the user out of the very page they were signing in to. One lock remains in that flow: `open_pane` navigates, so the pane is veiled for about 5 s after it opens, while the user is reading the agent's message.
 
@@ -85,9 +84,9 @@ This matters when the agent needs the user in the pane. To have the user sign in
 
 ### Passkeys while an agent drives
 
-A sign-in page often asks for a passkey as it loads (passkey autofill), so a saved one can show in its email field. A preload in every guest frame holds that request on every surface, an agent's or a person's, so it never opens the operating system's passkey dialog (decision 51). An explicit request, from a person pressing "Sign in with a passkey" or from a page script, still reaches the OS (Windows' "Choose a passkey"), and on an agent's surface nobody is there to answer it. So while an agent controls a surface, its explicit passkey (WebAuthn) requests go to an empty virtual authenticator instead (`src/main/browser/passkey-guard.ts`, decision 47 in the [decision log](../../architecture/embedded-browser/decision-log.md)). No OS dialog opens. A passkey sign-in fails at once with `NotAllowedError` or `OperationError`, so an agent reads a failure rather than waiting on a prompt, and the `open_pane` and `navigate` tool descriptions say so. The agent signs in another way, or asks the user to sign in in the pane. A passkey the page creates while the agent drives works when the page asks for it by credential id, and is gone when the user takes the pane back.
+A sign-in page often asks for a passkey as it loads (passkey autofill), so a saved one can show in its email field. A script in every frame of a page holds that request on every surface, an agent's or a person's, so it never opens the operating system's passkey dialog (decision 51). An explicit request, from a person pressing "Sign in with a passkey" or from a page script, still reaches the OS (Windows' "Choose a passkey"), and on an agent's surface nobody is there to answer it. So while an agent controls a surface, its explicit passkey (WebAuthn) requests go to an empty virtual authenticator instead (`crates/main/browser/sessions/src/passkeys.rs`, decision 47 in the [decision log](../../architecture/embedded-browser/decision-log.md)). No OS dialog opens. A passkey sign-in fails at once with `NotAllowedError` or `OperationError`, so an agent reads a failure rather than waiting on a prompt, and the `open_pane` and `navigate` tool descriptions say so. The agent signs in another way, or asks the user to sign in in the pane. A passkey the page creates while the agent drives works when the page asks for it by credential id, and is gone when the user takes the pane back.
 
-The authenticator is in place before the page's first load, because a request already handed to the OS never moves: a lane is armed before it loads, every call to a tool that locks the pane arms the surface it drives, and a pane `open_pane` mounts (or a pop-out, dock or lane reclaim builds) is armed as its guest is created. It comes off at the user's first mouse press or key in the page outside a drive, so their own passkey sign-ins reach Windows Hello and their phone as before, and the agent's next locking call puts it back. A read (a screenshot, `wait`) does not put it back, because the user has the pane, so the OS passkey dialog can open for the user while the agent only watches. A page that only offers passkeys through autofill needs no reload after the user takes the pane back, because its request is still pending. A pane only the user has used is never armed. The arm does not cover an explicit request from an OAuth popup a pane opens; the popup's autofill request is held like any other.
+The authenticator is in place before the page's first load, because a request already handed to the OS never moves: a lane is armed before it loads, every call to a tool that locks the pane arms the surface it drives, and a pane `open_pane` mounts (or a pop-out, dock or lane reclaim builds) is armed as its page is created. It comes off at the user's first mouse press or key in the page outside a drive, so their own passkey sign-ins reach Windows Hello and their phone as before, and the agent's next locking call puts it back. A read (a screenshot, `wait`) does not put it back, because the user has the pane, so the OS passkey dialog can open for the user while the agent only watches. A page that only offers passkeys through autofill needs no reload after the user takes the pane back, because its request is still pending. A pane only the user has used is never armed. The arm does not cover an explicit request from an OAuth popup a pane opens; the popup's autofill request is held like any other.
 
 ### kangentic_browser_open_pane
 
@@ -103,17 +102,17 @@ A task has exactly one browser surface, so there is no surface to choose: see
 [One browser surface per task](#one-browser-surface-per-task) for the `isolated` argument that
 used to be here and why it was removed.
 
-`purpose` and `reason` are decision 46 in the [decision log](../../architecture/embedded-browser/decision-log.md). A call without them, with another purpose, or with a reason that is empty or over 80 characters is refused before anything opens: the tool's input schema fails, and the agent gets a tool error naming each field and what to send. The reason is kept per owner (`src/main/browser/browser-pane-reason.ts`): the next call replaces it, and the agent's `close_pane`, the user's Close browser, or the session ending clears it. Nothing is inferred from turns.
+`purpose` and `reason` are decision 46 in the [decision log](../../architecture/embedded-browser/decision-log.md). A call without them, with another purpose, or with a reason that is empty or over 80 characters is refused before anything opens: the tool's input schema fails, and the agent gets a tool error naming each field and what to send. The reason is kept per owner (`crates/main/browser/sessions/src/pane_reasons.rs`): the next call replaces it, and the agent's `close_pane`, the user's Close browser, or the session ending clears it. Nothing is inferred from turns.
 
-The URL is part of the same call by necessity: a pane with no URL renders the empty state and registers no `<webview>` guest, so it is invisible to `list_panes`, `navigate`, `screenshot`, and every other tool in the family. An open-without-navigate would strand the agent in a state nothing can act on. When no `url` is passed and neither fallback exists, the tool fails with `no-url` rather than opening an unusable pane.
+The URL is part of the same call by necessity: a pane with no URL renders the empty state and registers no page, so it is invisible to `list_panes`, `navigate`, `screenshot`, and every other tool in the family. An open-without-navigate would strand the agent in a state nothing can act on. When no `url` is passed and neither fallback exists, the tool fails with `no-url` rather than opening an unusable pane.
 
 Behavior worth knowing:
 
-- **It never opens, raises or focuses a window.** With the task's window closed, the pane mounts in a window born parked: hidden, driveable, screenshots included, and reported as `visibility: parked`. The user opening the task shows that same guest. This reversed an earlier decision, that opening the window was the price of avoiding a dead end (decision 44 in the [decision log](../../architecture/embedded-browser/decision-log.md)). Parked gives the agent the pane without the window.
-- **It returns only once the pane is registered and driveable**, resolved through the same `withGuest` chokepoint every driving tool uses, so the agent's very next call cannot race it. The wait is bounded (10s), after which it fails with `pane-open-timeout`. The detail says which half probably failed. Either a page was still loading (a guest exists that has not registered, which a pane does at `dom-ready`), or no loading page was found, so the pane probably did not mount and the address is probably not the cause. The one exception is a call that navigates nothing (the pane is already open and no `url` was passed): that returns the pane's registry status directly, having confirmed the guest is live but not that it is driveable.
+- **It never opens, raises or focuses a window.** With the task's window closed, the pane mounts in a window born parked: hidden, driveable, screenshots included, and reported as `visibility: parked`. The user opening the task shows that same page. This reversed an earlier decision, that opening the window was the price of avoiding a dead end (decision 44 in the [decision log](../../architecture/embedded-browser/decision-log.md)). Parked gives the agent the pane without the window.
+- **It returns only once the pane is registered and driveable**, resolved through the same `with_guest` chokepoint every driving tool uses, so the agent's very next call cannot race it. The wait is bounded (10s), after which it fails with `pane-open-timeout`. The detail says which half probably failed. Either a page was still loading (a page exists that has not registered, which a pane does once its page is ready), or no loading page was found, so the pane probably did not mount and the address is probably not the cause. The one exception is a call that navigates nothing (the pane is already open and no `url` was passed): that returns the pane's registry status directly, having confirmed the page is live but not that it is driveable.
 - **It is idempotent.** Called again with a different `url`, it navigates the existing pane rather than reopening it; the response's `opened` / `navigated` flags say which happened.
-- **The purpose decides what the user sees.** A `for-user` call shows a pane the user hid with the Browser pill (held) in a window the user has open: the same guest and tab, nothing reloads. An `own-work` call never changes what is on screen: a pane not yet open mounts HELD behind the terminal (the Browser button's badge lights, and the user can open it to watch), a held pane stays held, and a showing pane stays showing. On the warm path an own-work call sends the renderer nothing; on the cold path the open push carries the purpose. A Command Terminal's pane follows the same rule with its panel showing. Either way a window the user closed (parked) stays closed however often the agent calls, and the agent goes on driving the page in it. Only `close_pane` discards.
-- **The drive label says why.** While the agent drives the page, the pane's existing "Agent is driving" label reads "Agent is <reason>", centred on the page's bottom edge and held clear of the annotation bar in either bottom corner. It comes and goes with the veil and the ring, so it is never on screen after the agent's work in the pane is done. The reason rides the agent-input push (`BROWSER_AGENT_INPUT`), looked up by the guest's owner when a drive starts.
+- **The purpose decides what the user sees.** A `for-user` call shows a pane the user hid with the Browser pill (held) in a window the user has open: the same page and tab, nothing reloads. An `own-work` call never changes what is on screen: a pane not yet open mounts HELD behind the terminal (the Browser button's badge lights, and the user can open it to watch), a held pane stays held, and a showing pane stays showing. On the warm path an own-work call sends the app's page nothing; on the cold path the open push carries the purpose. A Command Terminal's pane follows the same rule with its panel showing. Either way a window the user closed (parked) stays closed however often the agent calls, and the agent goes on driving the page in it. Only `close_pane` discards.
+- **The drive label says why.** While the agent drives the page, the pane's existing "Agent is driving" label reads "Agent is <reason>", centred on the page's bottom edge and held clear of the annotation bar in either bottom corner. It comes and goes with the veil and the ring, so it is never on screen after the agent's work in the pane is done. The reason rides the agent-input push (`BROWSER_AGENT_INPUT`), looked up by the page's owner when a drive starts.
 - **The pane it returns carries `visibility`**, the same field [`kangentic_browser_list_panes`](#kangentic_browser_list_panes) reports (`showing` / `hidden` / `parked`, or `offscreen` for a lane). Every value is driveable; it tells you whether the user can currently see what you are doing. On a warm `for-user` call this is a snapshot taken BEFORE the push is applied, so a held pane can still report `hidden` here even though it is being shown. Call `list_panes` afterwards if you need the settled value.
 - **It names the pane's engine.** A successful response carries `engine`, the same object [`kangentic_browser_list_panes`](#kangentic_browser_list_panes) returns. See [The pane's engine](#the-panes-engine).
 - **It carries the `navigate` capability tier**, since it always loads a URL. Turning off "Allow navigation" in the Browser automation settings therefore disables this tool too. The tier is checked before anything happens, so a gated-off call never mounts a pane or seeds a URL first.
@@ -122,7 +121,7 @@ Behavior worth knowing:
 
 ### kangentic_browser_close_pane
 
-`kangentic_browser_close_pane` discards panes exactly as the user's Close browser control does (the Browser pill only hides, keeping the guest alive for you). It closes the pane, never the task-detail window hosting it. A pane detached into its own OS window by `pop_out` is closed by closing that window.
+`kangentic_browser_close_pane` discards panes exactly as the user's Close browser control does (the Browser pill only hides, keeping the page alive for you). It closes the pane, never the task-detail window hosting it. A pane detached into its own OS window by `pop_out` is closed by closing that window.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -141,11 +140,11 @@ Cookie isolation is per task (`persist:kng-<projectId>-<taskId>`) so concurrent 
 
 ### Command Terminal panes
 
-Every Command Terminal has its own Browser pane, the task window's pane at parity, and its agent drives it with the same tools. Its MCP URL names its session, as a task's agent's does, and `resolveMcpCaller` (`src/main/agent/mcp-http/caller-task.ts`) resolves that session to its Command Terminal slot. It never hands out the session's synthetic task id, so the task-keyed tools (the workflow lock, dev ports, steering, automations) see no task. The browser tools key the terminal's surface by its owner key, `command-terminal::<projectId>::<slot>` (`src/shared/browser/browser-owner.ts`), which rides every field a task id rides: the registry entry, the lane, the saved URL, the pop-out window key. `list_panes` reports `owner` (`task`, `command-terminal` or `design-agent`), `commandTerminalSlot` and `commandTerminalName` (the name its header shows), so that `taskId` value is never read as a task.
+Every Command Terminal has its own Browser pane, the task window's pane at parity, and its agent drives it with the same tools. Its MCP URL names its session, as a task's agent's does, and `resolve_mcp_caller` (`crates/main/agent/mcp-http/src/caller_task.rs`) resolves that session to its Command Terminal slot. It never hands out the session's synthetic task id, so the task-keyed tools (the workflow lock, dev ports, steering, automations) see no task. The browser tools key the terminal's surface by its owner key, `command-terminal::<projectId>::<slot>` (`crates/shared/domain/src/browser/owner.rs`), which rides every field a task id rides: the registry entry, the lane, the saved URL, the pop-out window key. `list_panes` reports `owner` (`task`, `command-terminal` or `design-agent`), `commandTerminalSlot` and `commandTerminalName` (the name its header shows), so that `taskId` value is never read as a task.
 
 - **It resolves only its own surface.** A bare call from a Command Terminal never takes the single pane open in the project, which it used to whenever exactly one task had a pane. An explicit `taskId` or handle from `list_panes` still reaches a task's pane in the same project.
 - **`open_pane` shows nothing.** With the panel hidden, it stays hidden: the pane mounts out of sight and the user opening the panel shows it. With the project backgrounded, the surface comes up offscreen as a task's does. The terminal must be running, or the call answers `command-terminal-not-running`.
-- **Hiding the panel never reloads the page.** The pane lives outside the panel, so Ctrl+Shift+P, a project switch, Expand, a swap and a branch switch keep the same guest, handle and `sessionStorage`.
+- **Hiding the panel never reloads the page.** The pane lives outside the panel, so Ctrl+Shift+P, a project switch, Expand, a swap and a branch switch keep the same page, handle and `sessionStorage`.
 - **`pop_out` and `dock` work**, with one refusal: `pop-out-unavailable` when the terminal's panel is already in a window of its own, since the page would show in both.
 - **The browser ends with the terminal.** Stop, a phone's end and the agent exiting close the pane, its pop-out and any offscreen lane, and clear the saved URL and layout. A branch switch and a resume in place do not.
 
@@ -153,11 +152,11 @@ Every Command Terminal has its own Browser pane, the task window's pane at parit
 
 A task's Design agent does not use the task's Browser pane. Its browser is a hidden page of its own,
 an offscreen lane filed under the owner key `design-agent::<taskId>`
-(`src/shared/browser/browser-owner.ts`), so the user, the task's agent and the Design agent can each
+(`crates/shared/domain/src/browser/owner.rs`), so the user, the task's agent and the Design agent can each
 use a browser at the same time (#1517, decision 56 in the
 [decision log](../../architecture/embedded-browser/decision-log.md)). Its caller task is still the
 task it designs for, so the artifact tools, dev ports and the workflow lock read that task. Only
-the browser tools get the other key (`callerBrowserOwner`).
+the browser tools get the other key (`caller_browser_owner`).
 
 - **Nothing it does reaches the task's pane.** Its `open_pane` opens, shows, navigates, resizes and
   locks nothing of the task's, writes no saved URL, and answers `offscreen: true` with a `laneId`
@@ -167,7 +166,7 @@ the browser tools get the other key (`callerBrowserOwner`).
 - **Each side is refused the other's surface.** A Design agent that passes the task's `taskId` or a
   task pane's handle gets `foreign-surface`, and so does any other caller that names a Design
   agent's handle. The text says to omit `sessionId` and `taskId`. The rule is one function,
-  `callerMayReachSurface` (`src/main/browser/surface-reach.ts`).
+  `caller_may_reach_surface` (`crates/main/browser/sessions/src/surface_reach.rs`).
 - **Only its Design agent sees it.** `list_panes` and the server instructions leave the page out for
   every other caller. A Design agent's own listing has the project's panes with `driveable: false`
   on all but its page, and `owner: 'design-agent'` on that one. `close_pane` with `all` closes only
@@ -206,34 +205,34 @@ A browser an agent is using belongs to the agent, not to a piece of UI. The user
 task detail, move around the board, and switch projects without disconnecting an agent midway through
 verifying something.
 
-An Electron `<webview>` guest dies the instant its DOM node unmounts, so a visible pane that
-genuinely unmounts (a hard reload, the pane detaching into a pop-out, a task-detail window that had
-to be dropped) is destroyed. When that happens and the task still has a live agent session, main
-hands the page off to an offscreen lane at the same URL, registered under a NEW `lane_` handle for
-the same task. An agent that omits `sessionId` resolves to it through the own-task rule, which ranks
-a hand-off lane right behind the visible pane. An agent holding the old `pane_` handle is told the
-truth rather than retargeted: that handle now returns `surface-gone`, naming the lane and saying
-that per-tab state did not carry over (the lane is a fresh document in the same cookie jar).
-Reopening the task's Browser pane stands the hand-off lane down, because the visible pane is the
-better answer whenever it exists and two surfaces for one task would make every implicit call
+A pane can go while an agent uses its page. A detach into a pop-out takes the page along, with its handle. When no other pane takes the page,
+such as after a task-detail window that had to be dropped, and the task still has a live agent session, the core
+keeps the page as an offscreen lane, registered under a NEW `lane_` handle for the same task. It is the same
+document, so nothing reloads. A page that cannot be kept, such as one that crashed, is replaced by a new lane at the
+same URL, which is a fresh document in the same cookie jar. An agent that omits `sessionId` resolves to the lane
+through the own-task rule, which ranks a hand-off lane right behind the visible pane. An agent holding the old
+`pane_` handle is told the truth rather than retargeted: that handle now returns `surface-gone`, naming the lane and
+saying whether per-tab state carried over.
+Reopening the task's Browser pane takes the kept page back, under a new `pane_` handle, and a lane that was loaded anew
+closes. Either way the hand-off lane is gone then, because the visible pane is the better answer whenever it exists and two surfaces for one task would make every implicit call
 ambiguous. `open_pane` does the same only when the task's detail is open: with it closed, a pane
-would be just as hidden as the lane and cost a reload, so the lane stays and the call returns it. A
+would be just as hidden as the lane, so the lane stays and the call returns it. A
 pane the agent put away with `close_pane` is never handed off, and neither is a page that closed
 itself (below).
 
-This is distinct from retention (`.claude/rules/retained-pane-never-remounts.md`), which keeps the
-guest mounted, hidden, so it never unmounts at all: across a project switch, when the user closes a
+This is distinct from retention, which keeps the
+page open, hidden, so it never closes at all: across a project switch, when the user closes a
 task window whose agent is still live (the window is parked and reopening re-attaches the same tab),
 and when the user hides the pane with the Browser pill or opens Changes over it (the pane is held
 behind the full-width terminal and showing it again is a style change). In every one of those the
 handle, the CDP session, `sessionStorage`, and in-memory state are intact, and the tools keep working
-on the hidden page. Retention covers the guest surviving; the hand-off covers the guest genuinely
-going away. Four things discard a pane: `close_pane`, the session ending, a page that closes itself
+on the hidden page. Retention covers a pane that stays; the hand-off covers a pane that
+goes away. Four things discard a pane: `close_pane`, the session ending, a page that closes itself
 (below), and the user's own Close browser (the red button at the far left of the pane's navigation
 bar, or the same item in the task menu, which is how a hidden or parked pane is closed). The user's
 hide never does. A user stop retires the handle with reason
 `user-closed` and deliberately stands up NO hand-off lane, since the user closed it to get the
-guest's memory back; the agent's next call gets `surface-gone: the user closed the browser` with
+page's memory back; the agent's next call gets `surface-gone: the user closed the browser` with
 the `open_pane` hint, and reopening is allowed.
 
 A page that closes itself (`window.close()`, as a mail compose window does after Send) is a closed
@@ -247,18 +246,18 @@ never got a handle, and its pane closes the same way (decision 49 in
 
 ### One browser surface per task
 
-A task has exactly ONE browser surface. It is normally the visible `<webview>` pane; when no pane
-can be mounted it comes up OFFSCREEN instead, as a main-process `BrowserWindow` whose handle is a
+A task has exactly ONE browser surface. It is normally the visible pane; when no pane
+can be mounted it comes up OFFSCREEN instead, as a hidden pane in the main window whose handle is a
 `lane_` id. Both forms answer to the same tools and the same handle rules. There is no argument for
 a second surface, and none for choosing the offscreen form.
 
 `kangentic_browser_open_pane` took an `isolated: true` argument until 2026-09-21, and it is gone.
 The case for it was concurrency: several agents under one task would otherwise resolve to the same
 pane and interleave navigations, clicks and screenshots while each believed it had exclusive
-control. That concurrency was never real - parallel callers already contend for a single guest and
+control. That concurrency was never real - parallel callers already contend for a single page and
 are serialized by the drive queue, so four lanes bought a queue with four heads rather than four
-workers. The cost was real. An offscreen surface sets no entry in the renderer map the card globe
-and the Browser pill read (written only on a `<webview>`'s `dom-ready`), so nothing in the UI said
+workers. The cost was real. In 0.74.0 an offscreen surface set no entry in the map the card globe
+and the Browser pill read, so nothing in the UI said
 one existed, the user could not close it, and every supervision guard built for the pane - the
 veil, the accent ring, the label, the pointer block - reached none of it. Reported from live use: a
 user closed the Browser pane, and the agent completed a whole verification run in a lane with no
@@ -276,16 +275,16 @@ What replaces it:
   `laneId`, so an agent can say the user is not watching rather than reporting a browser they
   cannot see. The fallback stays because removing it recreates a dead end: every drive returns
   `no-pane-open`, whose hint says to call `open_pane`, which used to refuse `project-not-open`.
-- **The offscreen surface is visible in the UI.** Main pushes the set of tasks holding one to the
-  renderer, so the task card's globe and the task-detail Browser pill light up for it exactly as
+- **The offscreen surface is visible in the UI.** The core pushes the set of tasks holding one to the
+  page, so the task card's globe and the task-detail Browser pill light up for it exactly as
   they do for a pane, and the task menu's "Close browser" destroys it.
-- **Opening the Browser pill RECLAIMS it.** The pane mounts at the offscreen surface's current URL
-  (read from the live guest, not from the saved sidecar, which an offscreen page writes only when it closes for being idle), and the
-  pane's registration destroys the offscreen one. Mechanically a re-create rather than a move: a
-  `webContents` cannot migrate from a `BrowserWindow` into a `<webview>` tag, so the page reloads
-  and `sessionStorage` is lost. Cookies and localStorage survive (same partition). The agent's old
-  handle answers `surface-gone` naming the replacement, which is the same compromise `pop_out` and
-  `dock` already make.
+- **Opening the Browser pill RECLAIMS it.** A page that was the user's pane before its window closed is the same page all
+  along: it goes on out of sight when the window closes, and comes back as it is. Its handle
+  changes each time. An offscreen page that an agent opened is loaded again: its pane mounts at the offscreen surface's current URL
+  (read from the live page, not from the saved sidecar, which an offscreen page writes only when it closes for being idle), and the
+  pane's registration destroys the offscreen one, so `sessionStorage` is lost. Cookies and
+  localStorage survive (same jar). In both cases the agent's old handle answers `surface-gone` naming the
+  replacement.
 - **A second surface for one task is refused** (`surface-exists`, naming the one that exists).
   Both callers check first, so this is a structural guarantee rather than a path an agent reaches.
   The reachable neighbour is `surface-opening`: a surface enters its bookkeeping before it loads
@@ -327,17 +326,18 @@ Returns `{ automationEnabled, projectId, location, panes, otherProjectPaneCount,
 
 ### The pane's engine
 
-The pane is a `<webview>` in Kangentic's own Electron, and Electron's Chromium trails Chrome
-stable. In December 2026, Electron 45 was on Chromium 156 while Chrome stable had
+The pane runs WebView2 on Windows and a Chromium the app brings along on Linux and macOS, and either
+can trail Chrome stable. In December 2026, 0.74.0's Chromium was 156 while Chrome stable had
 reached 159, and Chrome 158 had started blocking script `focus()` in a sandboxed frame. A page
 checked in the pane passed where it failed for every visitor on current Chrome.
 
 So `open_pane` and `list_panes` both return `engine`
-(`src/main/browser/browser-engine.ts`): `chromium` (the full version), `chromiumMajor`, `electron`,
+(`crates/main/browser/sessions/src/engine.rs`): `chromium` (the full version of the browser that draws
+the panes), `chromiumMajor`, `electron` (always `unknown`, where 0.74.0 named its Electron version),
 `location: 'local'`, and a `note` telling the agent what to do with it. When a result depends on
 recent browser behavior (focus, sandboxed frames, permissions, a new CSS or API feature), the agent
-says which Chromium it checked on and asks the user to confirm in their own browser. Main and every
-guest run one binary, so the value is main's `process.versions`, read with no eval and no guest.
+says which Chromium it checked on and asks the user to confirm in their own browser. The version is
+read once, with no eval and no page.
 
 ### Choosing a viewport
 
@@ -348,25 +348,25 @@ A docked pane is only as wide as the task window's split leaves it, which in pra
 | `set_viewport` on a docked pane (device emulation) | Exact width and height, any value, including larger than the physical screen | Preserved. No reload; `sessionStorage`, in-memory state, scroll and auth all survive | Unchanged |
 | `set_viewport`'s `zoom`, on any surface | Renders larger or smaller. Does not change the requested layout size: the override is scaled to compensate | Preserved | Unchanged |
 | `set_viewport` on an offscreen surface or an already-detached window | Real pixels, capped by the display for a window, uncapped offscreen | Preserved, because nothing moves | Unchanged |
-| `pop_out` / `dock` (the move itself) | Not a viewport control, a relocation | **Lost.** Fresh `<webview>`, the page reloads, `sessionStorage` gone. Cookies and localStorage survive, since the jar is keyed by task | **New.** The old handle answers `surface-gone` naming the replacement |
+| `pop_out` / `dock` (the move itself) | Not a viewport control, a relocation | Preserved. The page moves as it is. When it cannot be moved it reloads, `sessionStorage` is gone, and `note` says so. Cookies and localStorage survive either way | Unchanged. **New** after a reload: the old handle answers `surface-gone` naming the replacement |
 
-So the context-preserving route to any resolution is `set_viewport` on the surface you already hold, and it is the one to reach for mid-flow. `pop_out` buys real OS pixels and a window the user can drag, and charges the page's in-memory state for it.
+So `set_viewport` on the surface you already hold gives any resolution and opens no window. `pop_out` buys real OS pixels and a window the user can drag.
 
 **Asking for a size zooms the pane to fit it.** Emulation changes the layout viewport without changing the widget, so a 1920px layout in a 740px pane would show only its left third while the pane's chip claimed 1920 - the number and the picture disagreeing. So a docked pane is zoomed out to fit, and the user sees the whole layout. Pass `zoom: 1` to opt out and get the 1:1 crop instead.
 
 **A width-only request fills the pane.** The fit zooms to whichever axis is tighter, so a short height draws a thin strip. One agent asked for 1900x200, and the page drew as a 740x78 strip with 90% of the 749px pane blank. So on a docked pane that has reported its size, an omitted height is the pane's height divided by the zoom the width gets, which fills the pane at any width, and this wins over a height an earlier call asked for. A call that names no width keeps the size last asked for. Every reply carries `paneHeightFill`, the share of the pane's height the layout covers, and when an explicit height leaves it under half, `note` says to omit the height or reset.
 
-Three measured facts make that work, and none is obvious:
+Three facts, measured on 0.74.0, make that work, and none is obvious:
 
 - **Zoom multiplies an override.** A page lays out at override divided by zoom, so a 1920px override at zoom 0.4 produced a 4800px layout. The override is therefore pre-scaled by the zoom, which puts the requested number back in `innerWidth`.
-- **A screenshot is the pane's pixels, whatever the layout.** A fitted 1600x1000 layout in a 740x749 pane comes back 740x463 on a 100% display, and about 1480x926 at 200%. The override is sent at the display's own scale factor, so the page's `devicePixelRatio` is that factor times the zoom, the same as any page zoomed out that far. The first version sent `deviceScaleFactor = 1/zoom` to keep screenshots at the requested resolution, and that is what made every capture come back tiled: a guest capture cannot hold more pixels than its pane (see [`kangentic_browser_screenshot`](browser-actions.md#kangentic_browser_screenshot)). The "came back at 1920x1079" that justified it checked the image's decoded size and never its pixels. For detail, `kangentic_browser_screenshot_element` captures a region at up to 1:1 even on a fitted page, and `pop_out` gives a real window whose viewport screenshots are 1:1. A popped-out pane is still a `<webview>`, so a full page or an element larger than that window is scaled to fit it the same way.
+- **A screenshot is the pane's pixels, whatever the layout.** A fitted 1600x1000 layout in a 740x749 pane comes back 740x463 on a 100% display, and about 1480x926 at 200%. The override is sent at the display's own scale factor, so the page's `devicePixelRatio` is that factor times the zoom, the same as any page zoomed out that far. The first version sent `deviceScaleFactor = 1/zoom` to keep screenshots at the requested resolution, and that is what made every capture come back tiled: a pane capture cannot hold more pixels than its pane (see [`kangentic_browser_screenshot`](browser-actions.md#kangentic_browser_screenshot)). The "came back at 1920x1079" that justified it checked the image's decoded size and never its pixels. For detail, `kangentic_browser_screenshot_element` captures a region at up to 1:1 even on a fitted page, and `pop_out` gives a real window whose viewport screenshots are 1:1. A popped-out pane is still a pane, so a full page or an element larger than that window is scaled to fit it the same way.
 - **`scale` is deliberately never sent.** Chromium's own fit-to-widget scaling is the one configuration where CDP mouse coordinates stop matching `DOM.getBoxModel`: measured at `scale: 0.385`, a click on a box-model centroid landed on `<html>` instead of the target and still reported success. The zoom-based fit above is what replaces it, and a click still lands under it.
 
-Two smaller behaviours worth knowing:
+Four smaller behaviours worth knowing:
 
-- **A maximized window is un-maximized before it is resized.** `setContentSize` is silently ignored while a window is maximized or full screen, so an agent that popped out maximized and then asked for half the size got the same bounds back twice. Asking for a specific size is taken as a request to leave that state.
-- **A window resize CONVERGES rather than correcting once.** Measured live: a 1280x720 request came back 1203x601, and the next request came back 1203x601 again, because `unmaximize()` animates and discards a same-tick `setContentSize`. The resize now measures, asks for the shortfall and measures again, up to three passes, and reports whatever it reached.
-- **A window is kept on its display, and can be placed on it.** `setContentSize` keeps the top-left and grows right and down, so a window part-way across a multi-monitor desktop and sized to the full work area runs onto the next screen. It is pulled back inside after every resize, and `position` places it deliberately. The bound is `getDisplayMatching(...).workArea`, re-read per call, so an ultrawide gets its real width, a laptop beside an external is bounded by whichever screen holds the window, and different scale factors are handled.
+- **A maximized window is un-maximized before it is resized.** A resize is silently ignored while a window is maximized or full screen, so an agent that popped out maximized and then asked for half the size got the same bounds back twice. Asking for a specific size is taken as a request to leave that state.
+- **A window resize CONVERGES rather than correcting once.** Measured live: a 1280x720 request came back 1203x601, and the next request came back 1203x601 again, because leaving the maximized state animates and discards a resize sent at the same moment. The resize now measures, asks for the shortfall and measures again, up to three passes, and reports whatever it reached.
+- **A window is kept on its display, and can be placed on it.** A resize keeps the top-left and grows right and down, so a window part-way across a multi-monitor desktop and sized to the full work area runs onto the next screen. It is pulled back inside after every resize, and `position` places it deliberately. The bound is the work area of the window's display, read again per call, so an ultrawide gets its real width, a laptop beside an external is bounded by whichever screen holds the window, and different scale factors are handled.
 - **The measurement is `innerWidth`, not the content box.** `Page.getLayoutMetrics` reports `clientWidth`, which has the scrollbar removed, so a 1920 request measured 1905 on any scrolling page and `exact` went false for a reason that was not a clamp.
 
 ### kangentic_browser_set_viewport
@@ -379,7 +379,7 @@ Set the viewport a Browser surface lays out against, and report the one it actua
 | `taskId` | string | No | Target a surface by task. |
 | `width` | number | No | Viewport width in CSS pixels, 128 to 8192. Omit to keep the width last asked for, or the current one if none was. |
 | `height` | number | No | Viewport height in CSS pixels, 128 to 8192. Omit on a docked pane that has reported its size to fill the user's pane at this width; otherwise, and on a detached window or a lane, omit to keep the height last asked for, or the current one if none was. |
-| `deviceScaleFactor` | number | No | The `devicePixelRatio` the page sees, 0 to 4, for testing hidpi assets. Default 0, meaning the display's own, scaled by the zoom like any zoomed page. Docked panes only; a window renders at its display's own factor, and the response says the value was ignored. It changes which assets the page loads, and a screenshot's density follows it only as far as the pane's pixels allow: a small viewport at a high ratio can come back denser, while a fitted desktop layout stays at the pane's resolution. Leave it out otherwise: a ratio the display does not have is emulated, and a canvas sized from device pixels can draw blank under it. Measured on the web demo, xterm's WebGL terminals went black at `deviceScaleFactor: 1` on a fitted pane and rendered normally at the default. |
+| `deviceScaleFactor` | number | No | The `devicePixelRatio` the page sees, 0 to 4, for testing hidpi assets. Default 0, meaning the display's own, scaled by the zoom like any zoomed page. Docked panes only; a window renders at its display's own factor, and the response says the value was ignored. It changes which assets the page loads, and a screenshot's density follows it only as far as the pane's pixels allow: a small viewport at a high ratio can come back denser, while a fitted desktop layout stays at the pane's resolution. Leave it out otherwise: a ratio the display does not have is emulated, and a canvas sized from device pixels can draw blank under it. Measured on the web demo in 0.74.0, xterm's WebGL terminals went black at `deviceScaleFactor: 1` on a fitted pane and rendered normally at the default. |
 | `zoom` | number | No | Page zoom factor, the same one the pane's zoom pill shows. Omitted, a docked pane is zoomed to fit the requested size. Pass 1 to show the user a 1:1 crop instead. Screenshots are the whole viewport either way. |
 | `position` | string | No | Where to put a DETACHED window on its display: `top-left`, `top`, `top-right`, `left`, `center`, `right`, `bottom-left`, `bottom`, `bottom-right`. With `width` and `height` this is a window snap: half the display width plus `left` docks it to the left half. Ignored with an explanation on a docked pane and on a lane. |
 | `reset` | boolean | No | Drop the override, restore the zoom the fit changed, and return the surface to its natural size. Ignores `width` and `height`. |
@@ -404,13 +404,13 @@ Slow a Browser surface down the way a slow visitor's machine would: the network,
 | `latencyMs` | number | No | Added round trip per request, 0 to 60000 ms. Adjusts the named preset, or the profile in force when none is named. |
 | `downloadKbps` | number | No | Download limit in kilobits per second, above 0 and at most 1,000,000. |
 | `uploadKbps` | number | No | Upload limit in kilobits per second, above 0 and at most 1,000,000. |
-| `cpuSlowdown` | number | No | How many times slower the renderer runs, 1 to 20. DevTools offers 4 and 6; 1 lifts it. |
+| `cpuSlowdown` | number | No | How many times slower the page's process runs, 1 to 20. DevTools offers 4 and 6; 1 lifts it. |
 | `delays` | array | No | Up to 10 `{ urlContains, delayMs }` entries. Each request whose URL contains `urlContains` is held `delayMs` (1 to 60000) before it is sent; the first matching entry wins. Replaces the list in force, and `[]` lifts every hold and sends any held request on at once. |
 | `reset` | boolean | No | Lift all three. Ignores the other fields. |
 
 Returns `{ inForce: { network, cpuSlowdown, delays }, held: { now, total }, frames, note }`. `network` is null when the network is not throttled, and otherwise `{ preset, offline, latencyMs, downloadKbps, uploadKbps }`, where `preset` is `custom` for numbers that match no preset and a null throughput has no limit. `held.now` counts requests held right now, and `held.total` those held since the current delays were first set. `frames` counts the out-of-process iframes the throttle reaches. A call that names no axis reports the state and changes nothing.
 
-The presets are DevTools' own numbers (`front_end/core/sdk/NetworkManager.ts`):
+The presets are DevTools' own numbers:
 
 | Preset | Latency | Download | Upload |
 |---|---|---|---|
@@ -421,17 +421,17 @@ The presets are DevTools' own numbers (`front_end/core/sdk/NetworkManager.ts`):
 
 Behavior worth knowing:
 
-- **Each axis is independent and lasts until lifted.** An omitted axis keeps what is in force, so two calls stack. All three are CDP-session scoped, so they survive navigation and reloads. They end on `reset: true`, when the agent's session ends (`releaseThrottlesForSession`, beside the viewport release), when the pane closes, or when the user opens DevTools on the pane, which detaches the debugger. `pop_out` and `dock` move the page into a new guest, which starts with none. A session's end lifts only what that session set last, and a bare call never takes a throttle over. `reset` lifts it for any caller that can reach the pane. A network profile with no latency and no limit is a lift too.
+- **Each axis is independent and lasts until lifted.** An omitted axis keeps what is in force, so two calls stack. All three are CDP-session scoped, so they survive navigation and reloads. They end on `reset: true`, when the agent's session ends (`release_for_session` in `throttle.rs`, beside the viewport release), or when the pane closes. `pop_out` and `dock` lift them, and a viewport override too. A session's end lifts only what that session set last, and a bare call never takes a throttle over. `reset` lifts it for any caller that can reach the pane. A network profile with no latency and no limit is a lift too.
 - **A delay holds the request, not the response.** `Fetch.enable` at the Request stage, with one `*<text>*` pattern per entry (`*`, `?` and `\` escaped). To the page the two read the same: the response arrives `delayMs` late. One side of a race arrives late, where a network profile makes every request late and can shift both sides together.
-- **Every paused request is sent on.** A request no current entry matches goes on at once, a held one when its timer fires, and a lift sends every held request on before it disables `Fetch`. A request nothing answers would hang the user's page, so the listener in `cdp.ts` holds to this the way the dialog handler answers every dialog.
-- **The page and its iframes, cross-site ones included.** A cross-site iframe runs in its own renderer and is its own CDP target, so a command sent to the page never reaches it. While any axis is in force, `Target.setAutoAttach` (iframes only, `flatten`, `waitForDebuggerOnStart`) attaches each frame as a child session. A frame that attaches gets every axis in force, `Network.enable` and `Console.enable`, then is always resumed with `Runtime.runIfWaitingForDebugger`. Every command and the resume are sent in one pass before any answer is awaited: CDP runs them in order, and a setting refused or never answered cannot hold the frame, or the page's load, paused. That pass runs one task after `Target.attachedToTarget`, never inside it: on Electron 45, with the commands sent from inside the event that announces the frame, every frame stayed paused. A frame inside a frame attaches through its parent's session and is forgotten with its parent, since Chromium sends no detach of its own for it. Every later change goes to each frame after the page and waits at most 2 s for a frame's answer, so a frame that never answers cannot hold the call or a session's release. A held frame request is continued on the frame's own session, and once nothing is in force the frames are detached. Because the frames enable `Network` and `Console`, `kangentic_browser_network` lists their requests and `kangentic_browser_console` their messages while a throttle is on. A worker's own fetches are not held. `frames` can trail by a moment after the call that turned the throttle on, since frames attach as Chromium reports them.
+- **Every paused request is sent on.** A request no current entry matches goes on at once, a held one when its timer fires, and a lift sends every held request on before it disables `Fetch`. A request nothing answers would hang the user's page, so the listener in `crates/main/browser/cdp/src/throttle.rs` holds to this the way the dialog handler answers every dialog.
+- **The page and its iframes, cross-site ones included.** A cross-site iframe runs in its own renderer and is its own CDP target, so a command sent to the page never reaches it. While any axis is in force, `Target.setAutoAttach` (iframes only, `flatten`, `waitForDebuggerOnStart`) attaches each frame as a child session. A frame that attaches gets every axis in force, `Network.enable` and `Console.enable`, then is always resumed with `Runtime.runIfWaitingForDebugger`. Every command and the resume are sent in one pass before any answer is awaited: CDP runs them in order, and a setting refused or never answered cannot hold the frame, or the page's load, paused. That pass runs one task after `Target.attachedToTarget`, never inside it: on 0.74.0, with the commands sent from inside the event that announces the frame, every frame stayed paused. A frame inside a frame attaches through its parent's session and is forgotten with its parent, since Chromium sends no detach of its own for it. Every later change goes to each frame after the page and waits at most 2 s for a frame's answer, so a frame that never answers cannot hold the call or a session's release. A held frame request is continued on the frame's own session, and once nothing is in force the frames are detached. Because the frames enable `Network` and `Console`, `kangentic_browser_network` lists their requests and `kangentic_browser_console` their messages while a throttle is on. A worker's own fetches are not held. `frames` can trail by a moment after the call that turned the throttle on, since frames attach as Chromium reports them.
 - **A delay on the page's own URL delays its load too**, and `kangentic_browser_navigate` can time out waiting for it.
 - **No pane indicator, by the owner's decision.** It is an agent capability: the response, and `kangentic_browser_network`'s `throttle` field, say what is in force. The user sees their pane slowed, so the description asks the agent to reset when done.
 - Error modes beyond the shared set: `invalid-throttle` for a value outside its range, and `driver-error` when Chromium refuses a throttle. The axes before the refused one stay applied, and the message says to read the state back with a bare call.
 
 ### kangentic_browser_pop_out
 
-Detach the **caller's own** task Browser pane into its own OS window, optionally at a given size. Capability tier: `navigate`, since the move reloads the page at its URL. Takes no `sessionId` / `taskId`, for the same reason `open_pane` does not.
+Detach the **caller's own** task Browser pane into its own OS window, optionally at a given size. Capability tier: `navigate`, since a page that cannot be moved reloads at its URL. Takes no `sessionId` / `taskId`, for the same reason `open_pane` does not.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -440,7 +440,7 @@ Detach the **caller's own** task Browser pane into its own OS window, optionally
 | `maximized` | boolean | No | Open the window maximized instead of at a given size. |
 | `position` | string | No | Where to place the window on its display, as the nine-point anchor `set_viewport` takes. |
 
-Returns `{ moved, pane, sessionId, viewport?, note }`. **Use the returned `sessionId` from then on:** the window mounts a fresh `<webview>`, so the previous handle is dead and answers `surface-gone`. Like `open_pane`, it returns only once the new pane is registered and driveable, bounded at 20s (`detach-timeout` past that).
+Returns `{ moved, pane, sessionId, viewport?, note }`. **Use the returned `sessionId` from then on:** it is the same handle when the page moved as it is. After a reload the previous handle is dead and answers `surface-gone`. `note` says which of the two happened. Like `open_pane`, it returns only once the new pane is registered and driveable, bounded at 20s (`detach-timeout` past that).
 
 **A detach that cannot finish closes its window.** Opening the window has already unmounted the in-app pane, so every failure after that point closes the window again, which docks the pane back into the task window. The error keeps its own kind (`detach-timeout`, `pane-destroyed`, or the sizing failure), and its detail says the window was closed and names the surface the task has now: the pane back in the task window, or the offscreen surface the opener brought up when the pane did not come back. Use that handle from then on. When no surface came back at all, the detail says so and points at `open_pane`.
 
@@ -459,4 +459,4 @@ Other refusals: `no-caller-task`, `pop-out-unavailable` (a Command Terminal whos
 
 Put the caller's detached Browser window back into the task, undoing `kangentic_browser_pop_out`. Capability tier: `navigate`. Takes no parameters.
 
-Returns the same shape as `pop_out`. Docking moves the page too, so it reloads and mints another new handle: use the `sessionId` this returns. Error mode beyond the shared set: `not-detached` when the pane is already in the task window.
+Returns the same shape as `pop_out`. Docking moves the page as it is too, and reloads it only when it cannot. Use the `sessionId` this returns. Error mode beyond the shared set: `not-detached` when the pane is already in the task window.

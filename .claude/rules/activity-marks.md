@@ -102,11 +102,11 @@ measurements, and the upstream geometry history live in
   agent ring, and the envelope's 18 x 16 box, as the guard against a silent upstream reshape.
   Runs in CI via `npm run test:unit`.
 - **Test (render):** `tests/unit/activity-mark-render.test.ts` covers the injected markup and the
-  motion classes. `tests/ui/activity-marks.spec.ts` covers the rendered marks.
-- **Test (clicks):** `tests/ui/command-terminal.spec.ts` covers both hazard variants, a mark flip
+  motion classes. `tests/app/screens/activity-marks.spec.ts` covers the rendered marks.
+- **Test (clicks):** `tests/app/screens/command-terminal.spec.ts` covers both hazard variants, a mark flip
   and an element-type swap, with red-green mouse-level tests, but only for `StopButtonIcon`. The
   other adoptions ride on the shared component.
-- **Test (OS preference):** `tests/e2e/os-reduced-motion.spec.ts` launches the real app on CI's
+- **Test (OS preference):** `tests/app/end-to-end/os-reduced-motion.spec.ts` launches the real app on CI's
   Linux with a GTK `settings.ini` that turns animations off. It first checks that the OS really
   asks for less motion, then asserts Chromium's own value and the renderer's both report no
   preference, so deleting the switch fails it. The renderer read lifts Playwright's default

@@ -641,10 +641,10 @@ describe('allowlisted breadcrumb tags carry no interpolated user content', () =>
     expect(CONSOLE_BREADCRUMB_TAGS.filter((tag) => !usedTags.has(tag))).toEqual([]);
   });
 
-  // Both docs write the allowlist out as a parenthesized list of backticked
+  // The doc writes the allowlist out as a parenthesized list of backticked
   // tags. The one holding any allowlisted tag must hold exactly the allowlist,
   // so a tag added or removed on either side fails here.
-  it.each(['docs/telemetry/error-reporting.md', '.claude/skills/sentry/SKILL.md'])('%s lists exactly the allowlisted tags', (docPath) => {
+  it.each(['docs/telemetry/error-reporting.md'])('%s lists exactly the allowlisted tags', (docPath) => {
     const docText = fs.readFileSync(path.join(REPO_ROOT, docPath), 'utf-8');
     const tagLists = [...docText.matchAll(/\((`\[[^\]`]+\]`(?:,\s*`\[[^\]`]+\]`)*)\)/g)]
       .map((match) => [...match[1].matchAll(/`(\[[^\]`]+\])`/g)].map((tagMatch) => tagMatch[1]))

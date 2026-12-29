@@ -4,39 +4,35 @@ title: Agent accounts
 description: How one agent runs on several logins, an ordered list of accounts per agent, the account folder whose history links back to the agent's own home, the adapter contract, usage per account, and the continuation at a usage limit.
 tags: [accounts, agents, subscriptions, rate-limits, adapters]
 sources:
-  - resource: src/shared/agent/agent-accounts.ts
-  - resource: src/main/accounts/
-  - resource: src/main/accounts/account-report.ts
-  - resource: src/main/accounts/account-continuation.ts
-  - resource: src/main/accounts/account-identity.ts
-  - resource: src/main/accounts/account-login-watch.ts
-  - resource: src/main/accounts/inherited-home-env.ts
-  - resource: src/main/pty/spawn/account-home-env.ts
-  - resource: src/main/shell-env.ts
-  - resource: src/main/agent/adapters/claude/accounts.ts
-  - resource: src/main/agent/adapters/claude/command-builder.ts
-  - resource: src/main/agent/adapters/claude/startup-failure.ts
-  - resource: src/main/agent/adapters/claude/plan-carry.ts
-  - resource: src/main/agent/adapters/claude/transcript-carry.ts
-  - resource: src/main/agent/adapters/claude/home-transcript.ts
+  - resource: crates/shared/domain/src/agent/accounts.rs
+  - resource: crates/main/agent/launch/src/accounts.rs
+    title: the account support an adapter declares
+  - resource: crates/main/accounts/
+  - resource: crates/main/pty/lifecycle/src/spawn/account_home_env.rs
+  - resource: crates/main/startup/src/shell_env.rs
+  - resource: crates/main/agent/adapters/claude/adapter/src/claude/accounts.rs
+  - resource: crates/main/agent/adapters/claude/sessions/src/claude/command_builder.rs
+  - resource: crates/main/agent/adapters/claude/sessions/src/claude/startup_failure.rs
+  - resource: crates/main/agent/adapters/claude/adapter/src/claude/plan_carry.rs
+  - resource: crates/main/agent/adapters/claude/adapter/src/claude/transcript_carry.rs
+  - resource: crates/main/agent/adapters/claude/adapter/src/claude/home_transcript.rs
     title: where one Claude home holds a conversation's transcript
-  - resource: src/main/agent/adapters/claude/tool-results-written.ts
-  - resource: src/main/agent/adapters/claude/auto-memory-folder.ts
-  - resource: src/main/agent/adapters/codex/accounts.ts
-  - resource: src/main/agent/adapters/codex/rate-limits.ts
-  - resource: src/main/agent/adapters/gemini/accounts.ts
-  - resource: src/main/agent/adapters/grok/accounts.ts
-  - resource: src/main/db/repositories/agent-account-repository.ts
-  - resource: src/main/ipc/handlers/accounts.ts
-  - resource: src/renderer/components/settings/tabs/AccountsTab.tsx
-  - resource: src/renderer/components/settings/accounts/
-  - resource: src/renderer/stores/accounts-store.ts
-  - resource: src/renderer/utils/account-cards.ts
+  - resource: crates/main/agent/adapters/claude/sessions/src/claude/tool_results_written.rs
+  - resource: crates/main/agent/adapters/claude/adapter/src/claude/auto_memory_folder.rs
+  - resource: crates/main/agent/adapters/codex/src/codex/accounts.rs
+  - resource: crates/main/agent/adapters/codex/src/codex/rate_limits.rs
+  - resource: crates/main/agent/adapters/gemini/src/gemini/accounts.rs
+  - resource: crates/main/agent/adapters/grok/src/accounts.rs
+  - resource: crates/main/db/repositories/src/agent_accounts.rs
+  - resource: crates/main/ipc/handlers/src/accounts.rs
+  - resource: crates/renderer/components/settings/tabs/src/accounts_tab.rs
+  - resource: crates/renderer/stores/app/src/accounts.rs
+  - resource: crates/renderer/utils/board/src/account_cards.rs
 ---
 # Agent accounts
 
 A user with more than one subscription for an agent signs in to each once, in Settings > Accounts,
-and Kangentic picks an account per session. Each agent has one ordered list. A new session starts on
+and the app picks an account per session. Each agent has one ordered list. A new session starts on
 the first account in it with room. A user with one account sees no change anywhere: the list holds
 the login they already have, and a spawn sets no extra variable.
 
@@ -44,9 +40,9 @@ the login they already have, and a spawn sets no extra variable.
 
 | Kind | What it is | What a spawn sets |
 |---|---|---|
-| `default` | The agent's own home (`~/.claude`), account #1. Kangentic never moves, renames or overwrites what is in it. Remove hides its row instead of deleting it ("Removing the own login" below). | Nothing. |
-| `folder` | A folder of Kangentic's, `<configDir>/accounts/<agent>/<n>`, holding only that account's login. | The CLI's home variable (`CLAUDE_CONFIG_DIR`), or for Grok the variable naming its login file. |
-| `key-file` | An API key in a file the user owns. Kangentic stores the path and the variable names, never a key. | The file's keys the agent reads. |
+| `default` | The agent's own home (`~/.claude`), account #1. The app never moves, renames or overwrites what is in it. Remove hides its row instead of deleting it ("Removing the own login" below). | Nothing. |
+| `folder` | A folder of the app's, `<configDir>/accounts/<agent>/<n>`, holding only that account's login. | The CLI's home variable (`CLAUDE_CONFIG_DIR`), or for Grok the variable naming its login file. |
+| `key-file` | An API key in a file the user owns. The app stores the path and the variable names, never a key. | The file's keys the agent reads. |
 
 Accounts live in the global database, table `agent_accounts`: one row per account with its agent,
 kind, folder or key file path, the email, organization (`org_id`) and plan the CLI reports, a status
@@ -55,12 +51,12 @@ last usage windows. A session records the account whose home it started in, in `
 Two more columns hold a refusal mark (task #1278, "A plan that ran out" below): `refused_at`, the UTC
 time the provider first refused a turn on the account, and `refused_text`, the provider's first
 sentence. While `refused_at` is set, a row whose stored status is `ok` reads `no-subscription`
-(`effectiveStatus` in the repository), so a sign-in read cannot clear it by writing `ok`.
+(`crates/main/db/repositories/src/agent_accounts.rs`), so a sign-in read cannot clear it by writing `ok`.
 `picked_at` (task #1279) is the UTC time Switch to picked the account under Automatic order, set on at
 most one row per agent (see "Order"). The repository reads it through its own query
-(`pickedFor`), and it is not a field of `AgentAccount`.
+(`picked_for`), and it is not a field of `AgentAccount`.
 `hidden_at` (task #1347) is the UTC time the user removed the agent's own login, set only on a
-`default` row (`AgentAccount.hiddenAt`, see "Removing the own login").
+`default` row (`AgentAccount::hidden_at`, see "Removing the own login").
 The two settings are global, under `agent.accounts`: `orderMode` (`automatic` or `manual`) and
 `autoSwitchAtLimit`.
 
@@ -82,10 +78,10 @@ a copy there (see below).
 | `settings.json` | Rebuilt from the home's file part by part before each spawn (each top-level key, environment variable, enabled plugin, permission rule and other permission key). A part the account changed or removed stays that way on that account until the home changes the same part. Then the home's replaces it, and that is reported. |
 | `keybindings.json` | A copy, refreshed before each spawn, since the CLI saves it by replacing the file. A change made on the account stays while the home has no such file. Once it has one, the change is replaced, and reported. |
 | `CLAUDE.md` | One line importing the home's file. Text the account's own file held is moved aside first. |
-| `.claude.json` | Rebuilt from the home's file with the login, the install ids and the caches left out, and each folder's trust merged. A server or approval changed on the account is replaced, and reported. A folder Kangentic made (a task worktree, a dev preview project) that the home no longer holds is dropped from the account too. Kangentic trusts such a folder in the home before any account spawns there, so its absence means its removal dropped it ([Claude Code](agents/claude-code.md#removed-worktree-entries)). Before this, every account kept its own copy of thousands of them, and a sweep of one file was refilled from the other. |
+| `.claude.json` | Rebuilt from the home's file with the login, the install ids and the caches left out, and each folder's trust merged. A server or approval changed on the account is replaced, and reported. A folder Kangentic made (a task worktree, a dev preview project) that the home no longer holds is dropped from the account too. The app trusts such a folder in the home before any account spawns there, so its absence means its removal dropped it ([Claude Code](agents/claude-code.md#removed-worktree-entries)). Before this, every account kept its own copy of thousands of them, and a sweep of one file was refilled from the other. |
 | The login, `sessions/`, caches and logs | The account's own. Never shared. |
 
-`provisionAccountFolder` (`account-folder.ts`) makes and refreshes it, before every spawn on that
+`provision` (`crates/main/accounts/src/folder.rs`) makes and refreshes it, before every spawn on that
 account. The rules it holds:
 
 - The agent's home is a parameter, never computed inside. Under test it refuses the real home.
@@ -95,14 +91,14 @@ account. The rules it holds:
 - A folder it links is made empty in the home when the home has none, a setup folder included.
   A folder an agent keeps beside its home (`~/.agents`, which Gemini reads) is made the same way.
 - A conversation folder it cannot link sets the account `link-failed`, and the account takes no
-  session until the link is made. A conversation never lands where Kangentic cannot read it.
-- A link Kangentic made under another default home is made again to this one, never blocked. The
+  session until the link is made. A conversation never lands where the app cannot read it.
+- A link the app made under another default home is made again to this one, never blocked. The
   link must point at the same entry in the CLI's built-in home (`~/.claude`), at the same entry
   of another account folder (`<configDir>/accounts/<agent>/<id>/projects` for `projects`, and
   nothing deeper), or at the same entry in the home the folder's links were last made to. That
   home is recorded as `linkedHome` in the folder's `.kangentic-home-record.json`, a local path
   that is never sent. Only the link is replaced, and what it pointed at stays where it is. A link
-  anywhere else is the user's, and still blocks the account. This is Sentry DESKTOP-4S. Kangentic
+  anywhere else is the user's, and still blocks the account. This is Sentry DESKTOP-4S. The app
   started once with an inherited `CLAUDE_CONFIG_DIR` and once without sees two default homes, and
   each run's links point at its own.
 - A `history.jsonl` it cannot hard link (another drive) leaves that account's prompt history its
@@ -115,8 +111,8 @@ account. The rules it holds:
 A link writes into the home, so a conversation, a skill or a plugin made from an account session
 is everyone's. A copy and a rebuilt file run one way, home to account, so a change made there
 lasts until that account's next spawn. `settings.json` is the exception: a part the account
-changed lasts until the home changes the same part. Kangentic does not copy a change back: the home's files are
-the user's, and a write into them from another account's session is not Kangentic's to make. What
+changed lasts until the home changes the same part. The app does not copy a change back: the home's files are
+the user's, and a write into them from another account's session is not the app's to make. What
 it does instead is keep a person's text, keep a setting the account changed until the home changes
 it too, and say when a change was replaced.
 
@@ -159,27 +155,27 @@ ever held it.
 its state file between refreshes: measured on 2.1.328, one session changed eight shared top-level
 keys by itself (`numStartups`, `tipsHistory`, `lastReleaseNotesSeen`, `githubRepoPaths` and
 others) and each folder's `last*` fields. So each refresh records what the home held, as hashes,
-in `.kangentic-home-record.json` in the account folder (`home-record.ts`):
+in `.kangentic-home-record.json` in the account folder (`home_record.rs`):
 
 - **The account's own**: a part the account holds differently from what the home held at the last
   refresh.
 - **Replaced**: the account's own, and the refresh writes something else over it. Only this is
   reported, as `folder-change-replaced`, once the write has landed.
 
-`settings.json` keeps the account's own parts instead of replacing them (`keepAccountParts`).
+`settings.json` keeps the account's own parts instead of replacing them (`keep_account_parts`).
 A part the account changed, or removed, while the home's stayed as recorded is written back as
 the account has it. Only a part the home changed too is replaced, and reported. The record keeps
 the home's side, so a kept part stays kept at every later refresh. A part is a top-level key, or
 one environment variable (`env/<name>`), one enabled plugin (`enabledPlugins/<id>`), one
 permission rule (`permissions/allow/<rule>`, and the same for `deny` and `ask`) or another
-permission key (`permissions/<key>`) (`claudeSettingsParts`). While the home's `settings.json` is
+permission key (`permissions/<key>`) (`claude_settings_parts`). While the home's `settings.json` is
 missing, empty or caught half written, the account's file is left as it is. A leading byte order
 mark is read past. A link at the account's `settings.json` is the user's: it is left in place and
 reported as `folder-entry-user-owned`, as for a copy. The first refresh
 after task #1243 reads the whole-file record the copy left: when the home's file is still the
 one recorded, every part the account holds differently is its own.
 
-Refreshes of one account folder run one at a time (`provisionAccountFolder`). A refresh reads
+Refreshes of one account folder run one at a time (`provision`). A refresh reads
 the record at its start and saves it at its end, and waits on the `.claude.json` lock in
 between. Two that overlapped, while the home's `settings.json` changed between them, judged the
 copy the first one wrote against a record it had not saved yet, and reported a change nobody
@@ -187,18 +183,18 @@ made. Several resumes after a restart refresh one folder at once. Other folders 
 
 A copied file is one part, compared as parsed JSON, so a file the CLI wrote again in another
 layout is unchanged. The state file's parts are what a user configures in it
-(`claudeUserConfigParts`): each user-scope MCP server, each folder's local-scope servers and
+(`claude_user_config_parts`): each user-scope MCP server, each folder's local-scope servers and
 approval lists (`allowedTools`, `enabledMcpjsonServers`, `disabledMcpjsonServers`,
 `disabledMcpServers`), and the keys Claude's settings reference scopes to "Global config". That
 last list is copied from the reference, so a key Claude adds later is not watched until it is
-added here. The `kangentic` server is left out of `enabledMcpjsonServers`: Kangentic's own trust
+added here. The `kangentic` server is left out of `enabledMcpjsonServers`: the app's own trust
 step approves it in every folder it spawns in, so no user put it there.
 
 Measured on copies of the dogfooding machine's files (a 1.4 MB home state file with 6,643
 folders): the record is 1.2 KB and holds seven parts for the state file, a refresh after one
 session's own writes reports nothing, a local-scope server added on the account is reported once,
 and the three passes that find the parts add about 5 ms to a 40 to 60 ms refresh. Counting
-Kangentic's own server, the record was 1.4 MB with 6,153 parts.
+the app's own server, the record was 1.4 MB with 6,153 parts.
 
 A copied or rebuilt file with nothing recorded is recorded and not judged, which is each of them
 on the first refresh of a folder made before the record existed. `CLAUDE.md` is the exception:
@@ -214,7 +210,7 @@ Measured on Claude Code 2.1.319 with three real accounts: a second login in its 
 first signed in, a session wrote its transcript through the link into the home, a conversation with
 a signed thinking block started on one account resumed on another, two accounts writing at once left
 both transcripts whole, and deleting an account folder removed no transcript. Since 2.1.339 a resume on
-another account opens a prompt first, which Kangentic turns off (see
+another account opens a prompt first, which the app turns off (see
 [Claude's account prompt](#claudes-account-prompt)).
 
 A Write through a link is a different case. Claude checks the path it was asked to write and the
@@ -235,7 +231,7 @@ project root. So:
   as a link only, never what it points at, and makes an empty folder. The plans already in the
   home stay there. A link that names anything but the home's `plans` is the user's and stays,
   including one whose target is offline.
-- **A resume carries the plan file** (`carryConversation`, `plan-carry.ts`). Claude names a plan
+- **A resume carries the plan file** (`carry_conversation`, `plan_carry.rs`). Claude names a plan
   file after the conversation's slug, which a resume keeps, and looks for it only in the home it
   runs on. Resumed on an account without the file, ExitPlanMode opened a bare "Exit plan mode?"
   with no plan. With the file copied in, it opened the plan as usual. On every resume the account
@@ -244,7 +240,7 @@ project root. So:
   `plans/<slug>-agent-<id>.md` from any home, keeping their modified time. Into an account folder a
   copy replaces an older one. Into the agent's own home it only adds a missing file. A failed copy
   is logged and never stops the spawn.
-- **A resume carries a conversation left in `~/.claude`** (`transcript-carry.ts`, ahead of the plan
+- **A resume carries a conversation left in `~/.claude`** (`transcript_carry.rs`, ahead of the plan
   file). Every account's `projects` links to the agent's own home, which is an inherited
   `CLAUDE_CONFIG_DIR` when there is one. A conversation written before that variable was set is in
   `~/.claude`, and Claude answers "No conversation found" (GitHub #1269). Measured on 2.1.347
@@ -255,7 +251,7 @@ project root. So:
   account gets this too.
 - **Auto memory stays shared.** An account session's `--settings` sets `autoMemoryDirectory` to
   the home's own memory folder for the project, by its real path, and that Write ran with no
-  prompt (`auto-memory-folder.ts`). Claude names the folder after the main checkout, measured for
+  prompt (`auto_memory_folder.rs`). Claude names the folder after the main checkout, measured for
   a worktree, a folder inside a repository and a checkout whose git directory sits apart, and
   after the session's folder outside git. An `autoMemoryDirectory` the user or the project set is
   left alone. A linked worktree of a repository whose git directory sits apart gets none, since
@@ -294,18 +290,18 @@ names it as `filePath`. The tool descriptions say to copy that, and the browser 
 [browser-actions.md](mcp-server/browser-actions.md)).
 
 A user who already runs Claude with `CLAUDE_CONFIG_DIR` keeps that folder as account #1, and
-Kangentic's own writes follow it: trust, the diff-panel key and project relocation go to the
-`.claude.json` inside that folder (`claudeJsonPath`, `claudeHomeDir` in `claude-json-lock.ts`).
+the app's own writes follow it: trust, the diff-panel key and project relocation go to the
+`.claude.json` inside that folder (`claude_json_path`, `claude_home_dir` in `claude_json_lock.rs`).
 They used to go to `~/.claude.json` whatever the variable said, a file that user's Claude never
 read.
 
-An inherited home variable that names one of Kangentic's own account folders is not the agent's
+An inherited home variable that names one of the app's own account folders is not the agent's
 home. A session on a folder account runs with the CLI's home variable naming that folder, and its
-terminal keeps it, so Kangentic started from that terminal (`npx kangentic`, `npm start`) inherited
-it. Account #1 then read the folder account's login, and its Sign in, its sessions and every CLI run
+terminal keeps it, so an app started from that terminal (`npx kangentic`, `npm start`) inherits
+it. Before 0.74.0 dropped it, account #1 then read the folder account's login, and its Sign in, its sessions and every CLI run
 with no env of its own went to that folder (Sentry DESKTOP-4R). So at boot, before anything starts a
-child, `dropInheritedAccountHomes` (`inherited-home-env.ts`) removes each folder adapter's
-`homeEnvVars` whose absolute value is inside `<configDir>/accounts/`, by real path or as written,
+child, `drop_account_homes` (`crates/main/accounts/src/inherited_home.rs`) removes each folder adapter's
+`home_env_vars` whose absolute value is inside `<configDir>/accounts/`, by real path or as written,
 and logs the variable's name. Codex's `CODEX_HOME` is covered the same way. Only the instance's own
 `configDir` is checked, so a `/preview` started from an account session's terminal, whose data
 folder is elsewhere, keeps the variable as before.
@@ -322,18 +318,18 @@ A shell's startup files can replace the variable a session's terminal was given.
 24.04 in WSL2: a login shell started with `CLAUDE_CONFIG_DIR` set, and a `~/.bashrc`, `~/.zshrc` or
 `config.fish` that exports another value, ran its command with the file's value in bash, zsh and
 fish alike. An account session would then run in that folder, and a `/login` there could land a
-folder account's login in another home. So the typed line sets each of the adapter's `homeEnvVars`
-again after the clear (`buildEnvReassertPrelude` in `typed-launch.ts`): `export` for bash, zsh, sh,
+folder account's login in another home. So the typed line sets each of the adapter's `home_env_vars`
+again after the clear (`build_env_reassert_prelude` in `crates/main/pty/lifecycle/src/spawn/typed_launch.rs`): `export` for bash, zsh, sh,
 dash and ksh, `set -gx` for fish, and nothing on Windows or for any other shell, none of which was
 measured.
 
 Account #1's sessions set no home variable, so an rc file that exports `CLAUDE_CONFIG_DIR` moves
-them to its folder. Kangentic started from a desktop launcher used to read `~/.claude` all the
+them to its folder. The app started from a desktop launcher would read `~/.claude` all the
 same, so their conversations landed where it did not look, and a launch from a terminal saw the
-other home. So on macOS and Linux the login shell probe that restores `PATH` (`restoreShellEnv`)
-also reads the folder adapters' `homeEnvVars`, and `adoptShellHomeVariables` sets one Kangentic
-was not started with, unless it is relative or names a Kangentic account folder. The agent's own
-home is then the folder its sessions use, however Kangentic was started. A value Kangentic was
+other home. So on macOS and Linux the login shell probe that restores `PATH` (`restore_shell_env`)
+also reads the folder adapters' `home_env_vars`, and `adopt_shell_homes` sets one the app
+was not started with, unless it is relative or names one of the app's account folders. The agent's own
+home is then the folder its sessions use, however the app was started. A value the app was
 started with still wins.
 
 A CLI installed in a WSL distro keeps the one login it has. A Windows junction cannot point into a
@@ -341,36 +337,36 @@ distro, so its card says so and a spawn there sets no account.
 
 ## The adapter contract
 
-An adapter declares `accounts` (`account-support.ts`), and the generic layer in `src/main/accounts/`
+An adapter declares `accounts` (the types are in `crates/main/agent/launch/src/accounts.rs`), and the generic layer in `crates/main/accounts/`
 reads only that. Nothing outside `adapters/` branches on an agent's name. An adapter that declares
 nothing gets no card.
 
-- **Folder** (`FolderAccountSupport`): `accountEnv(accountFolder, defaultHome)` (the variables
-  that put a run on the folder), `homeEnvVars` (those of them that name a place inside the folder,
-  held to `accountEnv` by `inherited-home-env.test.ts`), `defaultHome()`, `loginArgs` (the arguments that run the CLI's own sign-in), the shared entries,
-  `identify(cliPath, home)`, and optionally `builtinHome()` (the home with no variable set, whose
-  links an account folder may hold), `readHomeIdentity` and `loginFiles` (the cheap reads
-  that notice a replaced login), `loginEmailArgs`, `readIdleUsage`, `isUsageLimitFailure`,
-  `carryConversation` (copies a resumed conversation's own files into the home it runs on),
-  `accountDataSubfolder`, `loginIsInteractive`, `homeLoginsKeptApart` (no account's process can
-  write another home's login; see "A login replaced inside a session"), `conversationsStayOnAccount`, `unproven` (built
+- **Folder** (`FolderAccountSupport`): `account_env(account_folder, default_home)` (the variables
+  that put a run on the folder), `home_env_vars` (those of them that name a place inside the folder,
+  and each agent's recordings compare both with 0.74.0), `default_home`, `login_args` (the arguments that run the CLI's own sign-in), the shared entries,
+  `identify(cli_path, home)`, and optionally `builtin_home` (the home with no variable set, whose
+  links an account folder may hold), `read_home_identity` and `login_files` (the cheap reads
+  that notice a replaced login), `login_email_args`, `read_idle_usage`, `is_usage_limit_failure`,
+  `carry_conversation` (copies a resumed conversation's own files into the home it runs on),
+  `account_data_subfolder`, `login_is_interactive`, `home_logins_kept_apart` (no account's process can
+  write another home's login; see "A login replaced inside a session"), `conversations_stay_on_account`, `unproven` (built
   with no second account to run it on, so its sign-in and session failures are reported),
-  `isConversationRefusal` (the provider's words for a conversation tied to another account) and
-  `checkPlan(cliPath, home)` (one short check turn that returns a `PlanCheck`, `answered` or
+  `is_conversation_refusal` (the provider's words for a conversation tied to another account) and
+  `check_plan(cli_path, home)` (one short check turn that returns a `PlanCheck`, `answered` or
   `refused` with the provider's first sentence, or throws `PlanCheckError` when the run gave no
   answer; see "A plan that ran out").
-  Both kinds may declare `isPlanRefusal(detail)`: whether a failed turn's words are the provider
+  Both kinds may declare `is_plan_refusal(detail)`: whether a failed turn's words are the provider
   refusing the account itself for its plan, the only signal that sets the refusal mark. An adapter
-  that declares it on a folder agent declares `checkPlan` too, or nothing could clear the mark.
+  that declares it on a folder agent declares `check_plan` too, or nothing could clear the mark.
   Claude Code declares it. Codex, Gemini CLI and Grok Build have one built and not enabled (see Per agent).
   A shared entry says what a user configures in it when a replaced change should be reported:
-  `reportReplaced` on a copied file, `userParts` on a derived one, whose `derive` is also told
-  which parts the home dropped (`removedFromHome`). A `derive` that drops an account's parts by
-  its own rule names them in `discardedParts`, and the refresh does not report them as replaced:
+  `report_replaced` on a copied file, `user_parts` on a derived one, whose `derive` is also told
+  which parts the home dropped (`removed_from_home`). A `derive` that drops an account's parts by
+  its own rule names them in `discarded_parts`, and the refresh does not report them as replaced:
   no copy of the home's wrote over them. Claude's derive names a removed worktree's parts there.
-  A derived entry with `keepAccountParts` is told the parts the account changed while the home's
-  stayed as recorded (`accountOwnParts`) and keeps them. Claude's `settings.json` does. A derived
-  entry's `writeSource` names the `safeWriteJson` source its account file is written under, since
+  A derived entry with `keep_account_parts` is told the parts the account changed while the home's
+  stayed as recorded (`account_own_parts`) and keeps them. Claude's `settings.json` does. A derived
+  entry's `write_source` names the `safe_write_json` source its account file is written under, since
   a write that lands clears its source's failure latch: `agent_account_state` by default, and
   `agent_account_settings` for Claude's `settings.json`. An
   account file that is missing, empty, `{}` or unreadable has no parts of its own and gets the
@@ -380,50 +376,50 @@ nothing gets no card.
 - **Key file** (`KeyFileAccountSupport`): the variable names a key file may set (a name ending
   in `*` is a prefix). Aider, Cursor, Droid and Warp declare it. Their own login is one per
   machine and stays account #1. Qwen Code has one built and not enabled.
-  Optionally `envFileVar`, a variable naming a file the CLI loads after its own `.env` files. Aider
+  Optionally `env_file_var`, a variable naming a file the CLI loads after its own `.env` files. Aider
   loads `~/.env` and the project's `.env` over the environment, so a session on an Aider key-file
   account also sets `AIDER_ENV_FILE` to the key file, which Aider loads last.
 
-`overridingCredentialEnvVars` names the variables a CLI uses ahead of any stored login. Kangentic
-never removes one from a session's environment. When one is set where Kangentic started, the
+`overriding_credential_env_vars` names the variables a CLI uses ahead of any stored login. The app
+never removes one from a session's environment. When one is set where the app started, the
 agent's card shows one line naming it.
 
-`usageWindows`, on either kind, names the usage windows the CLI's plans have, shortest first, as an
+`usage_windows`, on either kind, names the usage windows the CLI's plans have, shortest first, as an
 id, label, icon and duration. Each row in the tab draws a line per declared window the account has.
 A window the account has but has not opened reads Not started: Claude reports a 5h window in its
 status line only once the account has run in it. A window the account does not have at all draws
 no line. Not every Claude plan has a 5h limit, and Claude's own cached usage says so with
-`five_hour: null`, so the idle read names it absent (`IdleUsageReading.absentWindowIds`) and the
-row keeps it in `absent_windows_json` (`AgentAccount.absentWindowIds`). Rows of one agent can then
+`five_hour: null`, so the idle read names it absent (`IdleUsageReading::absent_window_ids`) and the
+row keeps it in `absent_windows_json` (`AgentAccount::absent_window_ids`). Rows of one agent can then
 differ in height. Only the idle read sets that list, since a status line that leaves a window out
 says nothing about the plan. A live report of a window the list holds takes it off again, which is
 a plan that gained the window. Claude declares its 5h and 7d windows from `RATE_LIMIT_WINDOWS`
-(`status-parser.ts`), the table its status line is parsed with.
+(`claude/status_parser.rs`), the table its status line is parsed with.
 
 ## Which account a session runs on
 
-Every spawn asks `resolveSpawnAccount` (`account-service.ts`) and merges the answer's variables over
-the adapter's own (`buildSessionEnv`): the two task chokepoints, the Command Terminal and the
-workflow agent. It runs after the adapter's `ensureTrust`, because the account folder takes its
-trust entries from the home (`tests/unit/account-spawn-order.test.ts`).
+Every spawn asks `resolve_spawn_account` (`crates/main/accounts/src/service/spawn.rs`) and merges the answer's variables over
+the adapter's own (`build_session_env`): the two task chokepoints, the Command Terminal and the
+workflow agent. It runs after the adapter's `ensure_trust`, because the account folder takes its
+trust entries from the home (`crates/main/workflows/src/tests/agent.rs` holds the order).
 
 Each candidate account is tried once, in order. One whose folder cannot be prepared is passed
 over, and a refresh that throws does not stop the rest. When an agent has accounts and none can be
 prepared, the spawn runs on the agent's own login and `spawn-account-unresolved` is reported. The
 same holds for an account a continuation or a Switch to named: it is taken only while its status
 is `ok`. Before that fallback, when the agent's own row is `replaced`, its home is checked once
-(`recoverOwnRow`) and the list ranked again, because the first spawn after a launch can come before
+(`recover_own_row`) and the list ranked again, because the first spawn after a launch can come before
 the first sign-in read. Switch to refuses an account that is not, and one at its usage limit (task #1247), since
 each moved session's next turn would hit the limit and move away again. `kangentic_switch_account`
 refuses a full account the same way.
 
-Automatic order (`automaticOrder`) puts accounts with room first. Among them it sorts by the longest
+Automatic order (`automatic_order`) puts accounts with room first. Among them it sorts by the longest
 window each account reports, soonest reset first, so an allowance is used before it resets. When an
 account's longest window has reset since its last reading, a shorter window does not stand in. For a
 Claude account, the 5h reset is hours away, but a week that just rolled over resets in about 7 days.
 That account orders with the accounts that have no reading until the next read. Accounts at their
 limit come next, the one that frees first on top. An account frees when its last full window resets
-(`accountFreesAt`, `src/shared/agent/agent-accounts.ts`), so one with both windows full frees at the later
+(`account_frees_at`, `crates/shared/domain/src/agent/accounts.rs`), so one with both windows full frees at the later
 reset. Accounts that cannot run go last. While any account has room, the top row is the Active one.
 The Order row says it in one line: "Soonest reset first, full accounts last."
 
@@ -440,18 +436,18 @@ follows the order mode drops every agent's pick, since the Manual it sets is glo
 agent that reports no usage sets no mode and drops only its own pick. Under Manual,
 Switch to moves the account to the top of the saved order, as before. The Order row draws nothing
 for a pick: the account shows as the Active top row.
-Saving the accounts settings (Order or the auto-switch switch) pushes `accounts:changed` from
-`CONFIG_SET` (`accounts-config-changed.ts`), so the tab lists again once the write has landed. Lists overlap, because each one detects every
+Saving the accounts settings (Order or the auto-switch switch) pushes `accounts:changed`
+(`crates/main/accounts/src/config_changed.rs`), so the tab lists again once the write has landed. Lists overlap, because each one detects every
 agent's CLI, so the store applies only the answer to its latest request.
 That holds for an agent that reports usage. One that reports none has no reset to sort by, so its
-list is always the saved order (`followsOrderMode` in `account-service.ts`), and a drag or Switch
+list is always the saved order (`follows_order_mode` in `order_follow.rs`), and a drag or Switch
 to on it leaves the order mode alone.
 A drag only reorders, for new sessions. Switch to is a deliberate switch: the account goes to the top
 and the agent's running sessions move to it, task sessions, Command Terminals and workflow agents
 alike, each at its first safe point (below). For an agent whose conversations stay on their account
 (Codex), Switch to moves no running session, and its tip says so. The call answers once each
-session has been looked at once, and the renderer raises one toast from it
-(`describeAccountSwitchResult`): how many running sessions moved, how many working ones move at
+session has been looked at once, and the page raises one toast from it
+(`describe_account_switch_result`): how many running sessions moved, how many working ones move at
 their next pause, that new sessions start on the account when none was running, or that some could
 not move. A task session that could not move stays on its account; a Command Terminal or workflow
 agent whose start failed after its stop is ended or paused, with its conversation kept.
@@ -462,10 +458,10 @@ window at 100%. A window at 100% stays there until its reset, whatever a later r
 No spawn chooses from a reading that has run out, in either order mode. Manual skips a full
 account, so the read below runs in both modes and an old reading is refreshed before it ranks.
 Before a spawn that is not named to an account, for an agent with two or more accounts whose usage
-can be read idle (`readIdleUsage`),
-`resolveForSpawn` asks the refresher to read every `ok` account with no reading, a reading older
-than a scheduled pass should leave (`USAGE_STALE_FOR_RANKING_MS`, 20 minutes), or a window whose
-reset has passed since (`needsReadBeforeRanking`). The spawn waits up to 10 seconds for those
+can be read idle (`read_idle_usage`),
+`resolve_for_spawn` asks the refresher to read every `ok` account with no reading, a reading older
+than a scheduled pass should leave (`USAGE_STALE_FOR_RANKING`, 20 minutes), or a window whose
+reset has passed since (`needs_read_before_ranking`). The spawn waits up to 10 seconds for those
 accounts' reads, never for reads of other accounts, then ranks on whatever is stored, and logs
 when the wait ran out. An account is asked this way at most once a minute, so a read that keeps
 failing costs one CLI run, not one per spawn, and a spawn that finds the read already queued or
@@ -475,9 +471,9 @@ after every account with one.
 
 A resume follows the list like any other spawn. The shared folders, and the carry of what each home
 keeps on its own (Claude's plan file, `carryConversation`), let any account resume any
-conversation. The exception is an agent that declares `conversationsStayOnAccount`: both task
-spawn chokepoints hand `resolveSpawnAccount` the account on the conversation's session record
-(`conversationAccountOf`), and the resume runs there while that account is signed in.
+conversation. The exception is an agent that declares `conversations_stay_on_account`: both task
+spawn chokepoints hand `resolve_spawn_account` the account on the conversation's session record
+(`conversation_account_of`), and the resume runs there while that account is signed in.
 
 ### Running sessions follow the order
 
@@ -488,9 +484,9 @@ new week while the new leader's last days run out unused. On 2026-11-24 two task
 for 8 and 11 minutes, until they were paused, and an app that stays up for days had nothing else to
 move them.
 
-`AutomaticOrderFollower` (`account-order-follow.ts`) compares the agent's top account with room
-(`topAccountWithRoom`, never the first row, so a full account is never the target) with the one it
-last saw. It looks after each usage read and each pass of the refresher (`onReadSettled`), the pass
+`AutomaticOrderFollower` (`crates/main/accounts/src/order_follow.rs`) compares the agent's top account with room
+(`top_account_with_room`, never the first row, so a full account is never the target) with the one it
+last saw. It looks after each usage read and each pass of the refresher (`on_read_settled`), the pass
 its reset timer starts 30 seconds after a window resets included, and after the accounts settings
 are saved. It never looks on an `accounts:changed` push: a dogfood app sent about 2,000 of those in
 one day. When the top changed, every running session of the agent on another account waits to move
@@ -502,20 +498,19 @@ back to Automatic, asks too; startup recovery already put its sessions on the to
 is normally a no-op. Manual moves nothing. An agent that reports no usage, or whose conversations
 stay on their account, moves nothing.
 
-`SessionAccountMover` (`account-session-move.ts`) moves each waiting session at its first safe
+`SessionAccountMover` (`crates/main/accounts/src/session_move.rs`) moves each waiting session at its first safe
 point, one at a time, for the follower and Switch to alike. A newer target replaces the one a
 session waited for, and a session found on its target, or on another row of the same login, no
 longer waits. A session the usage-limit continuation holds is left to it. A safe point is:
 
-- no tool call in flight and no permission prompt or question open (`automatedKeysBlocker`);
-- no background shell or subagent of the session alive (`getOpenWork`, and the engine's subagent
+- no tool call in flight and no permission prompt or question open (`automated_keys_blocker`);
+- no background shell or subagent of the session alive (its open work, and the engine's subagent
   depth, which counts a background subagent from its start), since each dies with the restart. A
   shell the agent marked as a service is not one, as for the idle pause;
-- nothing typed into its input box, which the restart would throw away (read again from the pty
+- nothing typed into its input box, which the restart would throw away (read again from the terminal
   host just before the restart);
 - and, mid-turn, the transcript holds the result of every tool call in the message whose call just
-  ended (`transcriptToolResultsWritten`, read in the retrieval worker as
-  `transcript.toolResultsWritten`).
+  ended (`transcript_tool_results_written`, read in the search worker).
 
 The last point is measured. On Claude Code 2.1.331 a call's result is not in the transcript when its
 PostToolUse hook fires: Claude appends a message's results when its next call starts, or 130 to
@@ -526,12 +521,12 @@ restart there would lose it. So after a tool end that leaves nothing open, the m
 window cuts the reply the model is writing, which `Continue.` asks for again. An agent without the
 capability, or one tracked from its PTY output alone, moves only when idle.
 
-A between-tools point holds only for `BETWEEN_TOOLS_SAFE_FOR_MS` (3 s) after the call ended (task
+A between-tools point holds only for `BETWEEN_TOOLS_SAFE_FOR` (3 s) after the call ended (task
 #1248). Claude sends its next model request as soon as a result is written, so a session still
 "between tools" much later is generating. On 2026-11-29 a session whose last call ended 12.8 s
 earlier was restarted with its next request still running, and the resumed conversation opened on
-Claude's "No response requested." The handler stamps each tool end with the time
-(`lastToolEnd`), and `safePoint` and `stillAt` refuse a point past the bound, the results-written
+Claude's "No response requested." The handler stamps each tool end with the time,
+and `safe_point` and `still_at` refuse a point past the bound, the results-written
 answer it already cached included. The bound sits a margin past the last recheck at 2.5 s, which
 fires late and queues behind the mover's other looks. A session past it waits for its next tool end
 or its turn end.
@@ -542,11 +537,11 @@ point moves at its turn end, which fires only once background work has drained. 
 bound: a long-running background job holds the move until it ends. The safe point is asked again
 under the task's lock, or just before the stop, and a session that left it waits for the next one.
 
-Each kind restarts in place its own way: a task session through `restartTaskOn`
-(`restartSessionForSettingsChange`), a workflow's agent through `restartWorkflowAgentOn`
+Each kind restarts in place its own way: a task session through `restart_task_on`,
+a workflow's agent through its own restart
 (suspended, then started again on its conversation with the account named), and a Command Terminal
-through `restartCommandTerminalOn`. The terminal's end is marked a respawn
-(`Session.commandTerminalRespawn`): its window stays and adopts the slot's next terminal, and its
+through its own restart. The terminal's end is marked a respawn
+(`command_terminal_respawn` on the session): its window stays and adopts the slot's next terminal, and its
 Browser pane stays. The leftover reaper waits while the slot's next start is in flight, then leaves
 what the old agent left running alone when a terminal runs under its tag again, and reaps it, after
 the background-session stop, when none does. The conversation is claimed in the same tick as the
@@ -565,7 +560,7 @@ A switch to Manual cancels the moves Automatic order asked for that still wait, 
 Switch to asked for. Switch to's own request replaces the target of every session still waiting on
 a follow move, and forgets the ones already on its account, so a follow move to another account
 never outlives it. The handler then hands the follower the switched account as the top it has seen
-(`AutomaticOrderFollower.noteTop`), so the next read asks no second move there. That second request
+(`AutomaticOrderFollower::note_top`), so the next read asks no second move there. That second request
 would raise another Following notice and take the waiting moves over as follow moves, which a later
 switch to Manual would cancel. A newer target that lands while a session's restart runs moves the
 replacement session there too.
@@ -576,47 +571,47 @@ Every move tells the agent which account it now runs on (task #1248): the mover'
 continuation's and the per-task switch's, idle moves included for an agent that can be told as it
 starts (the one gap is below). Before this, a session heard only
 `Continue.`, or nothing when idle, and one found out from failed Artifact publishes against a canvas
-its old account held. `accountMoveNotice` (`account-move-notice.ts`) names the account as Settings >
+its old account held. `account_move_notice` (`crates/main/accounts/src/move_notice.rs`) names the account as Settings >
 Accounts does, says that artifacts and connectors made under the previous account cannot be reached,
 and names `kangentic_switch_account` as the way back.
 
 The notice must not spend a turn, and Claude keeps a resumed conversation's original system prompt,
-so `--append-system-prompt` cannot carry it. It rides `CommandOptions.sessionStartContext` instead.
-An adapter that declares `deliversSessionStartContext` hands it to the model as the session starts:
+so `--append-system-prompt` cannot carry it. It rides the command's session start context instead.
+An adapter that declares `delivers_session_start_context` hands it to the model as the session starts:
 Claude's SessionStart hook prints it as `hookSpecificOutput.additionalContext` through the event
 bridge's `replyJson` directive. Probed headless (`-p --resume`) on Claude Code 2.1.332: the hook runs with
 `source: "resume"` and the resumed conversation reads the text. It lives only in the session's
-settings file. The task restart (`restartTaskInLock`), `restartCommandTerminalOn` and
-`restartWorkflowAgentOn` each pass it.
+settings file. The task restart (`restart_task_in_lock`), the Command Terminal restart and
+the workflow agent's restart each pass it.
 
-A Claude in WSL or on an SSH host runs its hooks through the transport (`wsl-hook-transport.ts`),
+A Claude in WSL or on an SSH host runs its hooks through the transport (`wsl_hook_transport.rs`),
 whose event command prints nothing. Its SessionStart gets a second entry instead, a reply request of
-kind `session-start-context` that carries the reply in its spec, and Kangentic's half of the
+kind `session-start-context` that carries the reply in its spec, and the app's half of the
 transport (`WslHookInbox`) answers it with that reply.
 
 One gap stays. An agent without the capability gets the notice in front of the prompt the move
 sends anyway (between tools), and nothing on an idle move, since a prompt of its own would spend a
 turn and no other agent's start channel was measured. That copy says "another agent account" and
-names none (`ACCOUNT_MOVE_PROMPT_NOTICE`), so the notice puts no email into a prompt a session row
+names none (`move_notice.rs`), so the notice puts no email into a prompt a session row
 stores. The per-task switch's own message still names the account it was asked for.
 
 ### Claude's account prompt
 
 Since Claude Code 2.1.339, a conversation resumed on another account than the one it ran on opens
 "This session belongs to another account". Its focused choice is **Exit Claude Code**, and nothing
-runs until someone answers, so every session Kangentic moved stopped there. Kangentic sets
-`CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG=1` on every Claude session (`accountDialogEnvironment` in the
+runs until someone answers, so every session the app moved would stop there. The app sets
+`CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG=1` on every Claude session (`account_dialog_environment` in the
 Claude command builder), local, in WSL and on an SSH host. Every session has it because any spawn can
 be the one that crosses accounts. The cost is that someone who runs `/login` in a session is not asked
 before its conversation goes to the new account.
 
-A user's own value wins, so `0` should bring the prompt back. It can be exported where Kangentic
+A user's own value wins, so `0` should bring the prompt back. It can be exported where the app
 starts, or set under `env` in Claude's `settings.json`, which Claude applies over its environment. A
 Claude in a WSL distro or on an SSH host does not read this computer's exported value, so there it
-goes in that machine's `settings.json`. A Kangentic started from inside a Claude session ignores an
+goes in that machine's `settings.json`. An app started from inside a Claude session ignores an
 exported value, which may be that session's. Neither form has been run against the prompt yet.
 
-With the prompt back on, Kangentic's own keys wait while it is on screen (`promptHoldingKeys`, see
+With the prompt back on, the app's own keys wait while it is on screen (`prompt_holding_keys`, see
 [the automated keystrokes guard](../architecture/automations/command-injection.md#the-automated-keystrokes-guard)).
 No hook reports it: SessionStart fires before it is answered.
 
@@ -625,35 +620,35 @@ Claude also drops a conversation's earlier thinking when it resumes in another o
 
 ### A removed account keeps its name
 
-`AgentAccountRepository.delete` records the removed account's name by its id in
+`AgentAccountRepository::delete` records the removed account's name by its id in
 `removed_agent_accounts` (global database) in the same transaction. A task's artifact links store
-the account id they were published from (`TaskArtifact.account_id`, [artifacts](artifacts.md)), and
+the account id they were published from (`TaskArtifact::account_id`, [artifacts](artifacts.md)), and
 the login can still open them after its row is gone, so the artifacts menu keeps naming it. The
-list Settings > Accounts receives carries the names as `AgentAccountsList.removedNames`. A hidden
+list Settings > Accounts receives carries the names as `AgentAccountsList::removed_names`. A hidden
 own login keeps its name there the same way (`hide`), and drops it when it is listed again (`reveal`).
 
 ### Removing the own login
 
 The agent's own login (`default`) is the CLI's own home and what a spawn falls back on, so Remove
-never deletes its row (task #1347). `AccountService.remove` sets `hidden_at` (a UTC time, global
+never deletes its row (task #1347). `AccountService::remove` sets `hidden_at` (a UTC time, global
 database) instead, and only while another account is listed; with none it returns false. Nothing
 in `~/.claude` changes, and the login stays signed in for the user's own terminal.
 
 A hidden row is left out of `ordered()`, so the tab, the order follower, the continuation, Switch
-to and `kangentic_switch_account` never offer it, and `switchTo` refuses its id. A spawn takes a
+to and `kangentic_switch_account` never offer it, and `switch_to` refuses its id. A spawn takes a
 listed account, and runs on the own login only when none can be prepared, as before. A resume of
-a conversation that stays on its account (`conversationsStayOnAccount`) still finds the hidden row
+a conversation that stays on its account (`conversations_stay_on_account`) still finds the hidden row
 that wrote it. A session already running on the hidden row still moves at its limit: the
-continuation and the switch tool look its account up by id (`accountById`), and a session on it
-is not counted against the accounts it can move to. The row gets no check turn (`checkPlan`
+continuation and the switch tool look its account up by id (`account_by_id`), and a session on it
+is not counted against the accounts it can move to. The row gets no check turn (`check_plan`
 answers from its mark), no usage read and no read before ranking. Each scheduled pass runs only
-the cheap home check on it (`checkHomeIdentity`, no CLI run unless the home's record names another
+the cheap home check on it (`check_home_identity`, no CLI run unless the home's record names another
 login), first, ahead of the refused branch. The login watch and the home check still count the
 hidden row, so the home stays watched.
 
 It is listed again, with no UI of its own, when:
 
-- its home takes a login no row lists (`applyIdentity`'s `to-new` or `merged`, or any read whose
+- its home takes a login no row lists (`apply_identity`'s `to-new` or `merged`, or any read whose
   login differs from the stored one). The removed login is kept on no row: `to-new` adds no
   set-aside row, and in `merged` the row that named the new login is left with no login.
 - another row takes the hidden row's login because the hidden row cannot run (`merged` naming it).
@@ -663,7 +658,7 @@ It is listed again, with no UI of its own, when:
 - Add account signs in its login while its own home is signed in too. The duplicate check lists the
   hidden row again and removes the new one, and the dialog names it. With the home signed out, the
   new row keeps the login and the hidden row stays hidden, naming none, until its home takes another.
-- it is the agent's only account again (`revealOwnLoginWhenAlone`): after a Remove of another
+- it is the agent's only account again (`reveal_own_login_when_alone`): after a Remove of another
   row, or a sign-in that did not finish and removed the row Add account made.
 
 When the hidden row's own home takes a login that another row lists and is signed in to, it stays
@@ -671,12 +666,12 @@ hidden (`to-listed`).
 
 ## Usage
 
-Each rate-limit window carries the account it was read for (`RateLimitWindow.accountId`). Main's
-ledger and the renderer's snapshot key a window by account and id (`rateLimitWindowKey`), so two
+Each rate-limit window carries the account it was read for (`RateLimitWindow::account_id`). The core's
+ledger and the page's snapshot key a window by account and id (`rate_limit_window_key`), so two
 accounts' weekly windows never overwrite each other, and a session's context bar draws its own
 account's.
 
-An account with no session running is read through the CLI (`readIdleUsage`). For Claude that is
+An account with no session running is read through the CLI (`read_idle_usage`). For Claude that is
 `claude -p /usage --no-session-persistence --safe-mode`, then the account's own cached usage.
 Measured: about 1.2 seconds, no model turn, no cost, and nothing added to the shared prompt history
 or the conversations. Typing `/usage` into a hidden terminal added both, so that route was dropped.
@@ -688,22 +683,21 @@ The read when the app opens waits for the launch to settle
 ([Crash recovery](../architecture/sessions/crash-recovery.md#when-a-launch-has-settled)), and
 never runs sooner than 20 s after registration. It runs a CLI per account, and on the old fixed
 20 s timer those runs landed while the resumed agents were still starting. A read a spawn asks for
-(`readBeforeRanking`) and the tab's own read do not wait.
+(`read_before_ranking`) and the tab's own read do not wait.
 
-Building the cards (`AccountService.cards`) runs no account CLI. Every field of a card is a row in
+Building the cards (`AccountService`, `service/cards.rs`) runs no account CLI. Every field of a card is a row in
 `agent_accounts`, and the one thing it waits for is whether each agent's CLI is installed. The
-tab's answer (`accounts:list`, `AccountService.listForTab`) does not wait for that, as below. The
-build asks for all of them at once through `listCliPath`, which takes a remembered
+tab's answer (`accounts:list`, `list_for_tab`) does not wait for that, as below. The
+build asks for all of them at once through `listed_cli_path`, which takes a remembered
 detection ([Shells and paths](../platforms/shells-and-paths.md)) where nothing has started the
 agent this launch, so drawing a card never starts a CLI nobody is using. Everything that runs a
-CLI (a sign-in read, a usage read, a spawn) detects it through `resolveCliPath`, which always
-probes.
+CLI (a sign-in read, a usage read, a spawn) detects it through `cli_path`.
 
 The tab still waited for that check, though. After a restart the first two lists took 12.3 s and
 the next two 4.3 s, while the startup detection ran, and Settings > Accounts drew nothing all that
-time (task #1202). So the tab lists through `AccountService.listForTab`, and `accounts:list` answers
+time (task #1202). So the tab lists through `list_for_tab`, and `accounts:list` answers
 `{ cards, checked }`. Until a check has landed in this run, it answers at once from the agents the
-last checked list held (`<configDir>/accounts-listed.json`, `listed-agents-file.ts`, each with its `unsupportedTarget`) and
+last checked list held (`<configDir>/accounts-listed.json`, `listed_agents.rs`, each with its `unsupportedTarget`) and
 their saved rows and usage, with `checked: false`. It writes no row and starts no CLI. It also starts
 one check, and when that lands it saves the listed agents (only when they changed, and again on the next check when the write failed) and pushes
 `accounts:changed`, so the tab lists again, checked. A saved agent with no rows, or whose adapter no
@@ -736,7 +730,7 @@ cache is a fault whatever the home's readings were. Not measured on Windows or m
 An account whose sign-in read says it has no subscription (`no-subscription`) is not read for idle usage at all, because such a login
 has no plan windows. A Claude cache whose
 windows are all null is `no-windows`. A cache with some null windows is a reading, and names the
-null ones absent (`absentWindowIds`): the plan does not have them (see "The adapter contract"). One whose `utilization` names none
+null ones absent (`absent_window_ids`): the plan does not have them (see "The adapter contract"). One whose `utilization` names none
 of the windows the reader knows is `usage-read-unreadable` instead, with its keys, and so is one
 with no `utilization` record at all, with the cache's keys. Either is a Claude Code release renaming
 the fields, which would empty every Claude account's reading.
@@ -744,23 +738,23 @@ the fields, which would empty every Claude account's reading.
 A failed run (`run-failed`) is reported from the second read in a row that fails for the same
 account. One failed run during a network drop is not a defect. A good read, or any read whose run
 worked, starts the count again. The adapter hands on
-the error it caught and how the run ended (`EmptyUsageReadError`'s `cause` and `runFailure`, from
-`execRunFailureOf`), and the report carries that as tags with the CLI's version, so a timeout,
+the error it caught and how the run ended (`EmptyUsageReadError`'s `cause` and `run_failure`, from
+`exec_run_failure_of`), and the report carries that as tags with the CLI's version, so a timeout,
 an exit and a CLI that would not start no longer read the same.
 
 Claude Code before 2.1.169 does not know `--safe-mode`. In a Linux container 2.1.138 and 2.1.168
-answer `unknown option` and exit 1, and 2.1.169 takes it. Through 0.74.0 every read there failed and
-one report was filed, Sentry DESKTOP-4E on 2.1.138. Now `safe-mode.ts` in the Claude adapter holds
+answer `unknown option` and exit 1, and 2.1.169 takes it. Before 0.74.0 checked for it, every read there failed and
+one report was filed, Sentry DESKTOP-4E on 2.1.138. `safe_mode.rs` in the Claude adapter holds
 that version, and the runs that pass the flag ask it first: this read, the plan check below, and the
 model list (its handshake and the `/model` picker). On an older CLI none of them runs. They are not
 run without the flag, since that would start the user's hooks and MCP servers in the background.
 The read says `cli-too-old`, which is counted in usage analytics once per streak (`cli_too_old`)
 and never reported. A CLI whose version nothing could read still gets the flag. Such an account
-shows its last usage, as it did before, and Kangentic shows no notice to update.
+shows its last usage, as it did before, and the app shows no notice to update.
 
-The CLI runs in the pty host, so a timeout can be the OS not running the host (a hidden Mac with
+The CLI runs in the terminal host, so a timeout can be the OS not running the host (a hidden Mac with
 no agent working holds no App Nap activity). The service marks the host's `process not scheduled`
-lines before each run and reads them `HOST_STDERR_SETTLE_MS` after a timeout, as `host_gap`. When
+lines before each run and reads them `HOST_STDERR_SETTLE` after a timeout, as `host_gap`. When
 every failed run in the streak timed out with `host_gap: yes`, the streak is counted once in
 usage analytics (`run_timed_out_host_not_scheduled`) and never reported. A streak with any other ending,
 or a gap whose line landed after the settle, reports as above. The watchdog writes a line for every
@@ -785,8 +779,8 @@ from 2.1.312 and from 2.1.345, which is newer than 2.1.319, so an old CLI does n
 Two calls to `accounts:refreshUsage` that overlap, as a tab that mounts twice sends, share one
 in-flight batch of sign-in and usage reads instead of running each CLI twice.
 
-**A full window holds until its reset** (`keepFullWindows`, `account-order.ts`). Both writers of a
-row apply it: a live report (`recordUsage`) and an idle read (`refreshUsage`). A report that would
+**A full window holds until its reset** (`keep_full_windows`, `crates/main/accounts/src/order.rs`). Both writers of a
+row apply it: a live report (`record_usage`) and an idle read (`refresh_usage`). A report that would
 lower a stored 100 is dropped while that window's reset is ahead, unless the report names a later
 reset, which is the next window. The two may round the reset apart by up to 10 minutes
 (`SAME_WINDOW_SLACK_SECONDS`) and still be one window. A window with no reset time is never held.
@@ -796,21 +790,21 @@ read stored 100 and moved the session. Another session still on the account wrot
 within 72 seconds, and the next column move spawned on the spent account again.
 
 Claude's cache also says outright when a window is spent: `cachedUsageUtilization.limits[]` holds
-entries with a `kind`, a `percent`, a `severity` and `is_active`. `readClaudeCachedUsage` reads an
+entries with a `kind`, a `percent`, a `severity` and `is_active`. `read_claude_cached_usage` reads an
 active entry at `percent` 100 or more with no `scope` as a full window. An active entry under 100 was never
 measured, so it leaves the window at its own percentage. Only `weekly_all` (the 7d window) is mapped, since it
 is the only kind measured spent. A scoped entry (`weekly_scoped`, one model's allowance) leaves the
 account usable for other models and is ignored.
 
-Who is signed in is read by `refreshIdentity`, which sets an account's status. The tab reads every
+Who is signed in is read by `refresh_identity`, which sets an account's status. The tab reads every
 account's sign-in when it opens. For an agent with two or more accounts, the startup pass reads
 every account's sign-in, and each scheduled pass reads the sign-in of any account that is not `ok`
-before its usage. `refreshUsage` skips an account that is signed out, so without those passes
+before its usage. `refresh_usage` skips an account that is signed out, so without those passes
 nothing but the tab set one back. A sign-in read that gives no answer (a timeout, a CLI
 mid-update, JSON with no `loggedIn`) throws `IdentityReadError` from the adapter: the account keeps
 the status it had. An answer the adapter cannot read (`unreadable`) is reported as
 `identity-read-failed` on the first read, since it means the CLI changed what it prints. The report
-says the answer's shape and a size range (`describeUnreadableCliOutput`) and the CLI's version, never
+says the answer's shape and a size range (`describe_unreadable_cli_output`) and the CLI's version, never
 any of the answer, which holds an email. A failed
 run (`run-failed`) is reported from the second in a row for the account, as a usage read's failed
 run is, because one timeout on a host out of memory is not a defect (Sentry DESKTOP-60). Two reads
@@ -833,14 +827,14 @@ failure of a sign-in or usage read is a defect, reported through the `accounts` 
 Codex reports its plan's windows in its own session files: each rollout `token_count` record
 carries a `rate_limits` snapshot (`primary` and `secondary`, each `used_percent`,
 `window_minutes` and `resets_at`, per `RateLimitSnapshot` in Codex's protocol). The Codex history
-parser reads it (`adapters/codex/rate-limits.ts`), and usage from a history file is stamped with
+parser reads it (`codex/rate_limits.rs`), and usage from a history file is stamped with
 the session's agent and account like usage from a status line. A session on an API key writes a
 null snapshot, so it shows no windows.
 
 ## A login replaced inside a session
 
 A home holds one login, so a `/login` in any session on it, or `claude auth login` in a terminal,
-replaces the login of that home. No hook fires and the status line names no account, so Kangentic
+replaces the login of that home. No hook fires and the status line names no account, so the app
 notices it itself. Before task #1113 the next sign-in read rewrote the row's email: a `/login` in a
 session on the agent's own home, to a login folder account 3 held, left the tab listing that login
 twice and the login the home held before listed nowhere.
@@ -848,10 +842,10 @@ twice and the login the home held before listed nowhere.
 **One login is its email and organization.** `claude auth status` reports `email` and `orgId`, and
 the home's state file records `oauthAccount.emailAddress` and `organizationUuid`. Two identities name
 one login when the emails match ignoring case and the org ids match where both are known
-(`sameLogin`, `account-identity.ts`), so one email in two organizations is two accounts, and a row
+(`same_login`, `crates/main/accounts/src/identity.rs`), so one email in two organizations is two accounts, and a row
 stored before org ids still matches its own login.
 
-**A row never silently becomes another login.** Every sign-in read goes through `decideIdentity`,
+**A row never silently becomes another login.** Every sign-in read goes through `decide_identity`,
 which is pure and idempotent, and the service applies its answer:
 
 | The home now holds | The home's row | The list |
@@ -903,7 +897,7 @@ A `to-listed`, `merged` or `to-new` report also says where the new login could h
 because Sentry DESKTOP-4R's `to-listed` events on a Mac could not tell a user's `/login` from a
 folder account's own Claude process writing into the default home (probe P5 below):
 
-- `kangentic_sign_in: yes` means a Kangentic Sign in or Add account terminal for this agent ended
+- `kangentic_sign_in: yes` means an in-app Sign in or Add account terminal for this agent ended
   since the row's last read found its own login. It points at that sign-in landing in the wrong
   home. It counts a sign-in that read back signed out too, since that is how one landing elsewhere
   looks from its own folder. With `since_own_read: unknown` no read in this run found the row's
@@ -921,7 +915,7 @@ folder account's own Claude process writing into the default home (probe P5 belo
 
 Route (b), a folder account's own Claude process writing the default home's login, cannot happen:
 Claude keys each config folder's login apart, on macOS too by its code and docs (probe P5). The
-Claude adapter says so with `homeLoginsKeptApart`, and only an adapter that sets it gets the count
+Claude adapter says so with `home_logins_kept_apart`, and only an adapter that sets it gets the count
 below. For such an agent, a `to-listed` change with `kangentic_sign_in: no` and
 `listed_home_holds: yes` is a sign-in outside Kangentic when no Kangentic window held the focus from
 15 minutes before the row last read its own login until the change. It is counted once per agent per
@@ -939,33 +933,33 @@ the row's own login this run there is no window to judge, and it reports.
 **Sessions follow the login, not the home.** A live session keeps two accounts: `homeAccountId`, the
 home it was spawned in, which never changes, and `accountId`, the login it runs as. When a home's
 login changes, every live session spawned there is re-pointed to the row that names the login the
-home now holds (`SessionManager.repointAccount`), and pushed so its context bar follows. Its usage
+home now holds (`SessionManager`'s `repoint_account`), and pushed so its context bar follows. Its usage
 reports, the continuation at a limit, and Switch to read `accountId`. A background-session stop, a
 Command Terminal's reap and the session's record keep the home, which is where the CLI keeps what
 they reach. Every session on the home follows, which assumes a running session reads the new login;
 probe P2 below decides that.
 
-**Usage never lands on the wrong row.** `refreshUsage` skips a `replaced` row, and after an idle read
+**Usage never lands on the wrong row.** `refresh_usage` skips a `replaced` row, and after an idle read
 it compares the home's state file with the row: a home holding another login is reconciled instead
-of stored. `recordUsage` drops a live report stamped with a `replaced` row.
+of stored. `record_usage` drops a live report stamped with a `replaced` row.
 
-**Detection.** The adapter declares two cheap reads on its account support: `readHomeIdentity` (the
-state file, no CLI run) and `loginFiles` (`<home>/.credentials.json` on Windows and Linux, nothing on
-macOS, where the login is in the Keychain). For an agent with two or more accounts, Kangentic
-watches each home's login file (`account-login-watch.ts`, debounced two seconds, started 20 s
+**Detection.** The adapter declares two cheap reads on its account support: `read_home_identity` (the
+state file, no CLI run) and `login_files` (`<home>/.credentials.json` on Windows and Linux, nothing on
+macOS, where the login is in the Keychain). For an agent with two or more accounts, the app
+watches each home's login file (`login_watch.rs`, debounced two seconds, started 20 s
 after registration by the usage refresher, since registration reads no database), and checks a
 session's home at each turn end and when the session ends. Every scheduled pass checks every `ok`
 row the same way. A check runs `claude auth status` only when the state file names another login
 than the row. A `replaced` row whose home names a login listed on a row that cannot run is asked at
-most once a minute while the answer leaves it set aside (`checkSetAsideRow`), and spawns that
+most once a minute while the answer leaves it set aside (`check_set_aside_row`), and spawns that
 overlap share the run. A new login in the home or a new status on the listed row asks at once.
 Signing in again to the same login inside that minute is noticed at the next check after it.
 Startup and the tab opening read every row through the CLI, as before. The state file
 is parsed again only when its size or time changed. A CLI in a WSL distro keeps its login in the
 distro, so its homes get no cheap check and its own home no Sign in from this side.
 
-**Sign in beyond a folder row.** `loginCommand` covers the agent's own home too, run with no home variable as
-the user's own terminal does, and `loginEmailArgs` fills in the row's email (`claude auth login
+**Sign in beyond a folder row.** `login_command` covers the agent's own home too, run with no home variable as
+the user's own terminal does, and `login_email_args` fills in the row's email (`claude auth login
 --email`). The browser still signs in whatever claude.ai login it holds. A Sign in that lands
 another listed login leaves the row set aside and the dialog names the row that login belongs to.
 An Add account that signs in the login of a row that is set aside, signed out or without its links
@@ -983,7 +977,7 @@ the MCP server reads, says to use it instead of suggesting `/login`
 ([session tools](mcp-server/session-tools.md#kangentic_switch_account)). The server's instructions
 carry no line for it: they are capped at 4,096 characters and the worst case is already at the cap.
 
-Kangentic never refuses or delays a `/login` or `/logout`: no setting, hook or wrapper makes one
+The app never refuses or delays a `/login` or `/logout`: no setting, hook or wrapper makes one
 fail. Every guard above acts after the command lands. Claude's `forceLoginOrgUUID` would refuse a
 `/login` to another organization, so it is not used.
 
@@ -1032,7 +1026,7 @@ move there would rename an item rather than a file, which nothing has measured.
 ## At a usage limit
 
 With `autoSwitchAtLimit` on, a task's session that reaches its account's limit continues on the
-next account (`account-continuation.ts`). A failed turn triggers it when two facts hold together:
+next account (`crates/main/accounts/src/continuation.rs`). A failed turn triggers it when two facts hold together:
 
 1. The turn failed, and the adapter reads the failure as a usage limit.
 2. A read of that account, made then, shows it has no room.
@@ -1047,7 +1041,7 @@ prompt instead.
 When every account is full, the session waits where it is, one toast names the first reset, and it
 continues once a later read shows room. A Command Terminal or a workflow's own agent is not
 continued: at its limit it waits as before. A session the continuation is deciding, or holds
-waiting, is left to it by a move that follows the order (`isHandling`).
+waiting, is left to it by a move that follows the order (`is_handling`).
 
 The read that proved an account full is the stored 100, which holds until the window resets (see
 "Usage"). So every later spawn, a column move included, passes over that account.
@@ -1058,7 +1052,7 @@ limit can end with no hook but its start. Measured in task #1147 on 2.1.330: the
 minutes later. No prompt, no `StopFailure`, so no failed turn ever reached the continuation, and
 the opening prompt (the Testing column's handoff) never reached the conversation.
 
-A task session's first `SessionStart` now calls `onSessionStarted`. It acts only on a resumed
+A task session's first `SessionStart` now calls `on_session_started`. It acts only on a resumed
 session (`resuming`). A fresh session at a limit fails its turn, which fires, and a move at its
 start could cut it short before its conversation was written. A later `SessionStart` in the same
 session, after a compact or a clear, is not a start. When the row of the account it started on
@@ -1074,7 +1068,7 @@ whose stored 99 came from a live report before any read stored its 100. The call
 never awaited, since the spawn may still hold the task's lock that a restart takes.
 
 A session moved during its return recap keeps the column's message waiting on that recap: the
-restart carries the recap mark to the session that replaces it (`carryRecapAcross`), so the
+restart carries the recap mark to the session that replaces it, so the
 message goes there once the replacement's recap turn ends, never dropped with the old session. A
 restart that resumes idle, with no prompt, takes no recap turn, so the message goes at once. While
 the session waits with every account full, the recap's 20-minute bound is paused.
@@ -1082,7 +1076,7 @@ the session waits with every account full, the recap's 20-minute bound is paused
 ## A plan that ran out
 
 On 2026-12-01 account #1's Ultra plan expired and Claude refused every turn on it, while Kangentic
-kept it Active and kept sending sessions to it (task #1278). Nothing Kangentic reads while idle
+kept it Active and kept sending sessions to it (task #1278). Nothing the app reads while idle
 tells a lapsed plan from a working one: `claude auth status` kept answering `loggedIn: true` with
 the old plan from a cached profile, the state file kept the old plan name, and `claude -p /usage`
 exited 0 with the old figures (its cache simply went stale, which a network drop also does). A
@@ -1091,14 +1085,14 @@ refused turn is the only proof. A stale usage read is the hint that asks for one
 Automatic then ranked it first on the 7d reset it kept and moved running sessions onto it.
 
 **A stale usage read checks the plan.** A read that comes back `cache-stale` runs a check turn on an
-unmarked account before it returns (`checkPlanWhenInDoubt` from `noteEmptyUsageRead`), at most once
+unmarked account before it returns (`check_plan_when_in_doubt` from `note_empty_usage_read`), at most once
 per account per 15 minutes. That covers the startup pass, the 15-minute pass, the tab's refresh and a
 spawn's read before ranking. The read waits for the check, up to 10 seconds
-(`STALE_READ_CHECK_WAIT_MS`). The refresher reads one account at a time and the follower evaluates
+(`STALE_READ_CHECK_WAIT`). The refresher reads one account at a time and the follower evaluates
 after each read, so whatever ranks next sees a refused account already marked. A refused or
 answered turn returns within that time. With no network every account reads stale and a check can
 run to its own 60 s bound, so past 10 seconds the read returns and the check finishes on its own; a
-mark it sets then re-places the running sessions through `onRefused`. Such a pass takes up to 10
+mark it sets then re-places the running sessions through `on_refused`. Such a pass takes up to 10
 seconds per stale account, once per account per 15 minutes, and a spawn still waits no longer than
 its own read-before-ranking bound. A check with no answer changes nothing. After the wait the read
 looks at the row again: a check that marked it refused turns the read's report into a count. The
@@ -1116,13 +1110,13 @@ Only a fresh read ends a stale streak, so a demotion would outlast an answered c
 **The signal.** Claude's StopFailure hook names the refusal in its `error` field:
 `oauth_org_not_allowed` for the lapsed plan (measured on 2.1.333). The hooks reference also lists
 `account_on_hold` and `billing_error`, with no meanings given; each refuses the account rather than
-one turn, so `isPlanRefusal` on the adapter reads all three. None of them is a retry word, so the
+one turn, so `is_plan_refusal` on the adapter reads all three. None of them is a retry word, so the
 event stays `turn_failed`. No refusal string is matched outside the adapter.
 
-**The mark.** A refused turn calls `AccountService.notePlanRefused`, which sets `refused_at` once,
+**The mark.** A refused turn calls `note_plan_refused`, which sets `refused_at` once,
 logs it, and reports `plan-refused` (see "What is reported"). The row then reads `no-subscription`,
-which every check that keys on `status === 'ok'` already passes over: `hasRoom`, Automatic order
-(the row sorts last), `topAccountWithRoom`, the spawn chooser, Switch to, and
+which every check that keys on `status === 'ok'` already passes over: `has_room`, Automatic order
+(the row sorts last), `top_account_with_room`, the spawn chooser, Switch to, and
 `kangentic_switch_account`, which refuses it with its own reason. Under Automatic the follower then
 moves the agent's other running sessions off it by itself. A marked account is not read for idle
 usage. A sign-in read cannot clear the mark, since it writes only `status`; a sign-in that lands
@@ -1131,8 +1125,8 @@ the refusal was the old login's. In `merged`, a mark on the row that named the n
 that login. A row set aside (`replaced`) loses its mark too, so the next login
 its home takes starts unmarked, and the row that keeps a replaced login starts unmarked.
 
-**The continuation.** A refused task session is moved on its own branch (`decideRefused`): its
-account is not read first, since a read finds room and `decide()` would leave the session alone.
+**The continuation.** A refused task session is moved on its own branch (`continuation.rs`): its
+account is not read first, since a read finds room and `decide` would leave the session alone.
 Each candidate is read before it is chosen, as at a limit, and the session restarts on the first
 with room with `Continue.`. The toast is titled No subscription. This branch ignores
 `autoSwitchAtLimit`, which is about usage limits: nothing runs on a refused account at all. With no
@@ -1141,7 +1135,7 @@ moves it once an account has room, its own included once the mark clears. A resu
 starts on a marked account takes the same branch from its SessionStart, so its toast names the
 refusal, not a limit.
 
-**The way back.** `checkPlan` runs one short turn on the account (`claude -p hi --output-format
+**The way back.** `check_plan` runs one short turn on the account (`claude -p hi --output-format
 json --no-session-persistence --safe-mode`). Measured on 2.1.333 against the lapsed plan: exit 1,
 `is_error: true`, `api_error_status` 403, `api_error_type` `permission_error`, `api_error_code`
 `oauth_not_allowed_for_organization`, and Claude's message in `result`. A refused turn costs
@@ -1151,7 +1145,7 @@ organization has not enabled) is no answer. Answered clears the mark and the sig
 again, unless a refused turn marked the account while the check ran; refused keeps the mark and
 stores Claude's first sentence as `refused_text`; a run with no answer (a timeout, no network)
 throws `PlanCheckError`, an expected failure, and changes nothing. Checks that overlap for one
-account share one turn, whoever asked. An adapter that recognizes a refusal also runs `checkPlan`,
+account share one turn, whoever asked. An adapter that recognizes a refusal also declares `check_plan`,
 since an answered check is the only thing that clears the mark. It runs:
 
 - Once just after the mark is set, for Claude's words.
@@ -1159,19 +1153,18 @@ since an answered check is the only thing that clears the mark. It runs:
   the sign-in read that cannot clear it.
 - On the row's Try again, through `accounts:checkPlan`. A refusal raises the Still no subscription
   toast, which names the agent by its display name; an answer shows on the row, with no toast. A
-  check with no answer raises Couldn't check account, with the reason main gave.
+  check with no answer raises Couldn't check account, with the reason the core gave.
 - After a background run on the account failed, or after a usage read on it came back
   `cache-stale`, at most once per account per 15 minutes for both together
-  (`checkPlanWhenInDoubt`). A run's own error text is not the hook's code, and a stale cache is how a
+  (`check_plan_when_in_doubt`). A run's own error text is not the hook's code, and a stale cache is how a
   lapsed plan's read looks. A run that was stopped (an abort) asks for nothing. A report from either
   carries the stage `plan_check_after_failed_run` or `plan_check_after_stale_usage`.
 
 **Background runs follow the list.** The Automation agent's runs (terminal and task names,
 condition checks, commit and pull request drafts) and the Knowledge Graph's answers and summaries
-start on the top account with room, through `resolveBackgroundRunAccount`, for an agent with folder
+start on the top account with room, through `resolve_background_run_account`, for an agent with folder
 accounts. It ranks on the readings already held, so a run never waits on a usage read the way a
-spawn does. The account's home variable reaches the adapter as `accountEnv` on `SummarizeOptions`,
-`AnswerFromContextOptions` and `AnswerSessionInput`; a warm answer session is keyed by its account
+spawn does. The account's home variable reaches the adapter as `account_env` in the options of a title, an answer and an answer session; a warm answer session is keyed by its account
 too. A key-file agent's runs stay on its own login, since a key file's variables are keys, and a
 CLI in WSL keeps its one login.
 
@@ -1184,12 +1177,12 @@ reads Checking with the spinner the tab uses for a usage read, and takes no clic
 **Move log lines.** Each move request writes one `[ACCOUNTS]` line naming who asked (`switch` or
 `follow`), the agent, the target row id and how many moved now, wait or failed, and each restarted
 session writes one more (`move ...` or `continuation ...`). Row ids only, never an email. A line
-written about a session goes to that session's project log (`runWithProjectLogContext` carries the
+written about a session goes to that session's project log (it carries the
 project's folder, which the log mirror prefers over the open project's).
 
 ## The tab
 
-Settings > Accounts lays out its agents with the pure helpers in `utils/account-cards.ts`. An agent
+Settings > Accounts lays out its agents with the pure helpers in `crates/renderer/utils/board/src/account_cards.rs`. An agent
 gets a card of its own when it has two accounts, reports usage, has a variable that outranks its
 accounts, or runs in WSL. Every other installed agent is one line on the More agents card, whose
 one Add account opens a menu of those agents. The Account switching card holds Order and the
@@ -1199,7 +1192,7 @@ usage, so its description names those agents.
 Rows carry no number. The list's order is the position, and the Active pill marks where new
 sessions start. A row shows its drag grip only while the list is in the user's order: Manual, or an
 agent that reports no usage, which Automatic cannot sort. Usage lines come from
-`accountUsageLines` (`utils/rate-limit-window.ts`), one per declared window the account has and
+`account_usage_lines` (`crates/renderer/utils/text/src/rate_limit_window.rs`), one per declared window the account has and
 then any other window the CLI reported. A declared window the account does not have draws no line,
 so two rows of one agent can differ in height. A reset reads as a countdown (`41m`, `3h 14m`, `1d 4h`) and its tip gives
 the moment. The percent beside the bar is what is used. The bar's tip says how much of the window
@@ -1213,8 +1206,8 @@ mutes, whichever window is full, while the label and the menu stay at full stren
 
 Each row's menu sits after its action slot. A folder row offers Sign in while it reads Not signed in,
 then Remove, in every state. The own row (task #1347) offers Sign in on the same terms where
-Kangentic can run its CLI's sign-in (a folder agent not in WSL), and Remove only while
-`isOwnLoginRemovable` holds: another account is listed, and the agent keeps its own card without
+the app can run its CLI's sign-in (a folder agent not in WSL), and Remove only while
+`is_own_login_removable` holds: another account is listed, and the agent keeps its own card without
 the row. An agent that reports no usage would otherwise drop to a More agents line, which
 draws no rows. A one-account card's signed-in own row has no menu. Remove asks first, with one
 confirm for every row: "Remove account?" over "<name> will be removed from the account list.", or
@@ -1226,20 +1219,20 @@ outline the size of Add account, and one `AccountRowSkeleton` row is built on `A
 layout. That row is 104 px, the same as a real row with two usage lines, so a first account lands
 in its place. "No agents with accounts" shows only once a checked list is empty. The tab's own usage
 read takes 13 to 35 s, and while it runs each card whose agent reports usage has a spinner after its
-name, with the tip "Reading usage" (`usageReads` in the accounts store). The bars meanwhile show the
+name, with the tip "Reading usage" (`usage_reads` in the accounts store). The bars meanwhile show the
 last saved read, and a window whose reset has passed draws as Not started. None of these swaps
 animates, so a restore replays nothing.
 
 ## Signing in
 
 Add account runs the CLI's own sign-in (`claude auth login`) in a terminal of its own
-(`account-login.ts`), pointed at a new account folder. It is a raw PTY in the pty host and not an
-agent session, so it has no registry row, no hooks and no task tag. Kangentic reads nothing from
+(`crates/main/accounts/src/login.rs`), pointed at a new account folder. It is a raw PTY in the terminal host and not an
+agent session, so it has no registry row, no hooks and no task tag. The app reads nothing from
 that screen. When the terminal ends, `identify` asks the CLI who signed in. A login already in the
 list (the same email and, when both report one, the same organization) adds no row. The dialog
 names the existing account, or that account takes the new folder when its own is not signed in. A sign-in that did not finish removes the row it made, and so does one
 whose terminal could not start. The folder stays. The dialog opens on the click, with the
-terminal's box empty, because main may first have to find the CLI. Closing it before main answers
+terminal's box empty, because the core may first have to find the CLI. Closing it before the core answers
 cancels the sign-in that then starts.
 
 Add account also finds the login the agent's own home holds while account #1 names no email yet.
@@ -1263,15 +1256,15 @@ What ships is what was run on real accounts, or cannot touch a conversation:
 | Kimi Code, Copilot, OpenCode, Goose, Antigravity, Ollama | Not built | See the end of this section. |
 
 **Built, not enabled** means the declaration, its tests and its docs are in the tree
-(`adapters/<agent>/accounts.ts`) and the adapter does not declare `accounts`, so the agent has no
-card. Enabling one is two lines: `readonly accounts = <AGENT>_ACCOUNT_SUPPORT` on the adapter, and
-the agent's name in `tests/unit/agent-accounts-enabled.test.ts`, which pins the enabled set over
-the real registry. Each `accounts.ts` header names the run that has to pass first. The order they
+(`accounts.rs` in the adapter's crate) and the adapter does not declare `accounts`, so the agent has no
+card. Enabling one takes `accounts` on its adapter in `crates/main/agent/core/src/adapter/`, and
+`crates/main/agent/core/tests/agents/registry.rs` holds what each agent declares to what 0.74.0
+declares. Each `accounts.rs` header names the run that has to pass first. The order they
 are closest to ready: Grok (one real sign-in and a session on a current version), Qwen (one
 session seen using a key file), Codex (two ChatGPT logins, `scripts/probe-agent-accounts.mjs`),
 then Gemini, which has the most parts and the only failure modes that touch stored chats.
 
-The rest of this section describes the four as built. Each adapter's `accounts.ts` header says
+The rest of this section describes the four as built. Each adapter's `accounts.rs` header says
 what was measured and what was not.
 
 | Agent | An account is | Shared with the user's home | Sign-in | Usage | Not proven |
@@ -1288,11 +1281,11 @@ What each one adds to the shared shape:
   measured to break: a shared row holds a path through the account folder, and with that folder
   gone the user's own home could not resume the conversation. An account spawn sets
   `CODEX_SQLITE_HOME` to its folder, and the `config.toml` copy drops a top-level `sqlite_home`.
-- **A Codex conversation stays on its account** (`conversationsStayOnAccount`). Rollouts hold
+- **A Codex conversation stays on its account** (`conversations_stay_on_account`). Rollouts hold
   encrypted reasoning, and OpenAI's backend has refused a resume across logins. So a resume runs on
   the account its session record names while that account is signed in, even when the list has
   moved it or it is full, and Switch to leaves Codex's running sessions where they are. Codex also
-  declares no `isUsageLimitFailure`, so it is never continued on another account at a limit.
+  declares no `is_usage_limit_failure`, so it is never continued on another account at a limit.
 - **Gemini's project registry is copied before every spawn** (`required`). With an empty registry
   a second home claimed the storage slot of a project folder that had no ownership marker, and the
   owner's chats were then filed under another project (measured). A copy that cannot be made
@@ -1302,15 +1295,15 @@ What each one adds to the shared shape:
   chats from the shared folder. The account gets every setting but the sign-in method. If the
   user's file cannot be read, the account is blocked instead of run on default retention.
 - **Gemini account sessions share one trust file and keep their login in a file.** The account's
-  env points `GEMINI_CLI_TRUSTED_FOLDERS_PATH` at the file Kangentic's trust step writes, and
+  env points `GEMINI_CLI_TRUSTED_FOLDERS_PATH` at the file the app's trust step writes, and
   sets `GEMINI_FORCE_ENCRYPTED_FILE_STORAGE=false`: set to `true`, Gemini keeps the Google login in
   one keychain entry every home shares and deletes the folder's own file. On macOS the seatbelt
   sandbox's runtime folder (`<home>/.cache/.gemini`) is linked whole, since that sandbox keeps the
   chats there. A Gemini account is always a Google sign-in: an API key typed into Gemini's dialog
   goes to one keychain entry.
-- **Gemini has no sign-in command** (`loginIsInteractive`). Add account starts Gemini itself in
+- **Gemini has no sign-in command** (`login_is_interactive`). Add account starts Gemini itself in
   the account folder, the user signs in on its screen and exits, and the dialog says so.
-- **Grok reads its plan usage with no session** (`readGrokIdleUsage`): `initialize`, then the
+- **Grok reads its plan usage with no session** (`read_idle_usage`): `initialize`, then the
   `_x.ai/billing` request, over `grok agent --no-leader stdio`. Measured on 1.0.0: about half a
   second, no model turn, no session folder. The share used is `config.creditUsagePercent`, which
   xAI's backend leaves out at zero, so a missing value reads 0. With usage known, a Grok session
@@ -1339,8 +1332,10 @@ Researched and not built as folder accounts:
 
 ## What is reported
 
-Most of these declarations could not be run on a real second account, so a wrong guess first
-shows on a user's machine. `account-report.ts` sends each of these to error reporting once per
+The app sends no error reports and no usage analytics. `crates/main/accounts/src/report.rs` builds each report below as 0.74.0 did. The core writes a report to the log and drops a usage count. Read "reported", "sent" and "counted" on this page with that.
+
+Most of these declarations could not be run on a real second account, so in 0.74.0 a wrong guess first
+showed on a user's machine. 0.74.0 sent each of these to error reporting once per
 run, tagged with the agent and the problem, and grouped as one issue per agent and problem. The one
 exception is `spawn-account-unresolved`, whose `all-signed-out` reason has its own issue and level:
 
@@ -1352,12 +1347,12 @@ exception is `spawn-account-unresolved`, whose `all-signed-out` reason has its o
 | `sign-in-not-recognized` | A sign-in's terminal ended by itself and no login read back. Unproven agents only. |
 | `session-not-signed-in` | A session on an account read as signed in started signed out. Unproven agents only. |
 | `turn-failed-after-move` | A turn failed within ten minutes of its session being moved to another account. |
-| `conversation-refused` | A turn failed with the adapter's words for a conversation tied to another account (`isConversationRefusal`). |
-| `plan-refused` | The provider refused a turn on the account itself (`isPlanRefusal`: a plan that ran out, an organization that no longer allows it, an account on hold), so it was marked. Sent once per agent and code per run, with the hook's code as the `error_code` tag (`oauth_org_not_allowed`) and as the `reason`. Never the provider's words, which the row shows and nothing sends. A marked account is not read for idle usage, so it stops sending `usage-read-empty`. |
+| `conversation-refused` | A turn failed with the adapter's words for a conversation tied to another account (`is_conversation_refusal`). |
+| `plan-refused` | The provider refused a turn on the account itself (`is_plan_refusal`: a plan that ran out, an organization that no longer allows it, an account on hold), so it was marked. Sent once per agent and code per run, with the hook's code as the `error_code` tag (`oauth_org_not_allowed`) and as the `reason`. Never the provider's words, which the row shows and nothing sends. A marked account is not read for idle usage, so it stops sending `usage-read-empty`. |
 | `usage-read-unreadable` | The CLI answered a usage read in a shape the adapter does not know, with the answer's field names (`keys`). For Claude, a fresh cache whose `utilization` names none of the known windows, or is missing or not a record. |
-| `usage-read-empty` | A usage read gave no windows, with the account's kind and a fixed reason (`run-failed`, `state-unreadable`, `state-not-record`, `no-cache`, `cache-stale`, `no-windows`, `no-answer`). `no-cache` is not sent for an account that never stored a reading, and carries `reading_source` (`idle`, `live` or `unknown`) and `agent_cli_version`. `run-failed` is sent from the second failed run in a row, with the tags `run_failure`, `run_exit` and `agent_cli_version`, and for a `timeout` `host_gap` (`yes`, `no`, `unknown`): whether the pty host, which runs the CLI, wrote a `process not scheduled` line during the run. When every failed run in the streak timed out with `host_gap: yes`, it is counted once in usage analytics (`reason: run_timed_out_host_not_scheduled`) and not sent: the OS did not run the host, as on a hidden Mac with no agent working (Sentry DESKTOP-4E). `cache-stale` is sent from the second stale read in a row, with `cache_age` (`under_1h`, `1h_to_1d`, `over_1d` or `unknown`), `plan_check` (what the plan check after the read did: `answered_ok`, `refused`, `no_answer`, `failed`, `pending`, `skipped_recent`, `skipped_marked`) and `agent_cli_version`. A stale streak whose account a check has marked refused by then is counted once (`cache_stale_plan_refused`) and not sent. `no-windows` carries `agent_cli_version`. |
+| `usage-read-empty` | A usage read gave no windows, with the account's kind and a fixed reason (`run-failed`, `state-unreadable`, `state-not-record`, `no-cache`, `cache-stale`, `no-windows`, `no-answer`). `no-cache` is not sent for an account that never stored a reading, and carries `reading_source` (`idle`, `live` or `unknown`) and `agent_cli_version`. `run-failed` is sent from the second failed run in a row, with the tags `run_failure`, `run_exit` and `agent_cli_version`, and for a `timeout` `host_gap` (`yes`, `no`, `unknown`): whether the terminal host, which runs the CLI, wrote a `process not scheduled` line during the run. When every failed run in the streak timed out with `host_gap: yes`, it is counted once in usage analytics (`reason: run_timed_out_host_not_scheduled`) and not sent: the OS did not run the host, as on a hidden Mac with no agent working (Sentry DESKTOP-4E). `cache-stale` is sent from the second stale read in a row, with `cache_age` (`under_1h`, `1h_to_1d`, `over_1d` or `unknown`), `plan_check` (what the plan check after the read did: `answered_ok`, `refused`, `no_answer`, `failed`, `pending`, `skipped_recent`, `skipped_marked`) and `agent_cli_version`. A stale streak whose account a check has marked refused by then is counted once (`cache_stale_plan_refused`) and not sent. `no-windows` carries `agent_cli_version`. |
 | `identity-read-failed` | A sign-in read gave no answer, with the account's kind and a fixed reason (`run-failed`, `unreadable`). The account kept its status. `unreadable` is sent on the first read. `run-failed` is sent from the second failed run in a row, counted apart from usage reads, with the tags `run_failure`, `run_exit`, `agent_cli_version` and, for a `timeout`, `host_gap`. A streak whose every failed run timed out with `host_gap: yes` is counted once in usage analytics (`run_timed_out_host_not_scheduled`) and not sent, as for a usage read. |
-| `identity-changed` | A home's login was replaced, with the account's kind, how it was reconciled (`to-listed`, `to-new`, `merged`, `already-listed`, `duplicate`), `default_home` and `previous_status` (the row's status before the read), or `stage: repoint` and `reason: repoint` when its sessions could not be moved. A `to-listed`, `merged` or `to-new` report adds `moved_sessions` (`0`, `1`, `2+`, `unknown`), `kangentic_sign_in` (`yes`, `no`) and `since_own_read` (`<5m`, `5-60m`, `1-6h`, `6h+`, `unknown`), and, when a row named the login the home now holds, `listed_kind` (that row's kind) and `listed_home_holds` (`yes`, `no`, `unknown`). For an agent whose adapter sets `homeLoginsKeptApart`, a `to-listed` change with `kangentic_sign_in: no` and `listed_home_holds: yes`, while no Kangentic window held the focus from 15 minutes before the row last read its own login, is counted once per agent per run (`outside_sign_in_while_away`) and not sent. How to read them is under [A login replaced inside a session](#a-login-replaced-inside-a-session). |
+| `identity-changed` | A home's login was replaced, with the account's kind, how it was reconciled (`to-listed`, `to-new`, `merged`, `already-listed`, `duplicate`), `default_home` and `previous_status` (the row's status before the read), or `stage: repoint` and `reason: repoint` when its sessions could not be moved. A `to-listed`, `merged` or `to-new` report adds `moved_sessions` (`0`, `1`, `2+`, `unknown`), `kangentic_sign_in` (`yes`, `no`) and `since_own_read` (`<5m`, `5-60m`, `1-6h`, `6h+`, `unknown`), and, when a row named the login the home now holds, `listed_kind` (that row's kind) and `listed_home_holds` (`yes`, `no`, `unknown`). For an agent whose adapter sets `home_logins_kept_apart`, a `to-listed` change with `kangentic_sign_in: no` and `listed_home_holds: yes`, while no Kangentic window held the focus from 15 minutes before the row last read its own login, is counted once per agent per run (`outside_sign_in_while_away`) and not sent. How to read them is under [A login replaced inside a session](#a-login-replaced-inside-a-session). |
 
 Only fixed facts are sent: the agent, the problem, an entry's name, a count. Never a folder path,
 an email or a key. `default_home` says where the agent's own home came from, never the home
@@ -1372,7 +1367,7 @@ itself. It is one of four words:
 same kind, about the app's own state. None adds a data class, so Settings > Privacy is unchanged.
 
 A provider's own error text is never sent, because its words can name the
-user's organization: a `detail` fact goes as its class (`classifyFailureDetail`: `usage_limit`,
+user's organization: a `detail` fact goes as its class (`classify_failure_detail`: `usage_limit`,
 `auth`, `network`, `server`, `refused`, `empty` or `other`) and its length. A caller's error goes
 as its class and errno only. A caller's tag is kept only when its value is one short token (a
 fixed word, a number, a version), so no path or sentence can ride one. Each problem reports once
@@ -1393,7 +1388,7 @@ agent, so the next spawn passes over it and its row offers Sign in.
   another account at a limit. Codex shows usage only while a session runs: a read with none would start
   its app-server, and each start that is stopped early leaves a plugin clone behind in the home's
   `.tmp`. Gemini has no usage read.
-- `isUsageLimitFailure` for Claude reads the documented `rate_limit` error. A capture of a real
+- `is_usage_limit_failure` for Claude reads the documented `rate_limit` error. A capture of a real
   spent plan has not been taken, so the read of the account's usage is what tells it from a
   momentary limit.
 - Non-task sessions are not continued at a limit.

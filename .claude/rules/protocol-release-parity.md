@@ -4,6 +4,10 @@ paths:
 ---
 # Rule: every published protocol version has a changelog entry
 
+**The package is never released from this repo.** The release skills below live only in the repo of the
+Electron app, `Kangentic/kangentic`. Never tag or publish from here. The rest of this file is that repo's
+rule, kept as reference.
+
 `@kangentic/protocol` ships on its own cadence through `/release-protocol`, which bumps the
 version, writes a `CHANGELOG.md` entry, commits `chore(protocol-release): protocol-vX.Y.Z`, tags,
 and pushes. The tag push is what triggers `publish-protocol.yml`, so a tag is a publish.

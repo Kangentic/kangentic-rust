@@ -31,16 +31,17 @@ import { resolvePlaywrightCli } from './lib/playwright-cli.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-/** The UI tier's spec directory and the timings file, as repo-relative posix paths. */
-export const UI_SPEC_DIRECTORY = 'tests/ui';
+/** The UI tier's spec directories and the timings file, as repo-relative posix paths. The timings name a spec by its old place. */
+export const UI_SPEC_DIRECTORIES = ['tests/app/screens', 'tests/ui'];
 export const TIMINGS_FILE = 'tests/ui/shard-timings.json';
 
 /** What a test costs when the timings file holds no test at all. Only a missing file reaches it. */
 const FALLBACK_SECONDS_PER_TEST = 4;
 
 /**
- * Every `*.spec.ts` under tests/ui, as sorted repo-relative posix paths. That is the form
- * Playwright's --test-list compares against (a path relative to the config's directory).
+ * Every `*.spec.ts` of the ui project, as sorted repo-relative posix paths. That is the form
+ * Playwright's --test-list compares against (a path relative to the config's directory). The project
+ * ignores a `*.rust.spec.ts`, so it is not planned.
  */
 export function listSpecFiles(repoRoot = REPO_ROOT) {
   const found = [];
@@ -48,10 +49,10 @@ export function listSpecFiles(repoRoot = REPO_ROOT) {
     for (const entry of fs.readdirSync(path.join(repoRoot, relativeDirectory), { withFileTypes: true })) {
       const relativePath = `${relativeDirectory}/${entry.name}`;
       if (entry.isDirectory()) walk(relativePath);
-      else if (entry.name.endsWith('.spec.ts')) found.push(relativePath);
+      else if (entry.name.endsWith('.spec.ts') && !entry.name.endsWith('.rust.spec.ts')) found.push(relativePath);
     }
   };
-  walk(UI_SPEC_DIRECTORY);
+  for (const directory of UI_SPEC_DIRECTORIES) walk(directory);
   return found.sort();
 }
 
@@ -83,7 +84,7 @@ export function weighSpecs(specFiles, timings, readSource) {
   const measuredTests = measured.reduce((total, entry) => total + entry.tests, 0);
   const secondsPerTest = measuredTests > 0 ? measuredSeconds / measuredTests : FALLBACK_SECONDS_PER_TEST;
   return specFiles.map((file) => {
-    const timing = timings.files[file];
+    const timing = timings.files[file] ?? timings.files[file.replace('tests/app/screens/', 'tests/ui/')];
     if (timing) return { file, seconds: timing.seconds, measured: true };
     return { file, seconds: countDeclaredTests(readSource(file)) * secondsPerTest, measured: false };
   });
@@ -117,7 +118,7 @@ export function planShards(weighedSpecs, shardTotal) {
   return shards;
 }
 
-/** The plan for this checkout: every spec under tests/ui, weighed and assigned. */
+/** The plan for this checkout: every spec of the ui project, weighed and assigned. */
 export function planForRepo(shardTotal, repoRoot = REPO_ROOT) {
   const specFiles = listSpecFiles(repoRoot);
   const weighed = weighSpecs(specFiles, readTimings(repoRoot), (file) => fs.readFileSync(path.join(repoRoot, file), 'utf8'));

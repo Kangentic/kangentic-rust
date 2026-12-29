@@ -10,7 +10,7 @@ Include whatever you have:
 
 - What the issue is, and how bad you think it is
 - Steps to reproduce, or a proof of concept
-- The Kangentic version you are running and your OS
+- The Kangentic version you are running and your OS. For the Rust app, the commit you built
 - Relevant logs, with file paths and project names stripped out
 
 We aim to acknowledge reports within a few business days and will keep you posted as we work on a
@@ -21,11 +21,14 @@ fix. If you do not hear back within a week, send a follow-up: the message may ha
 Only the latest release. Kangentic auto-updates, so fixes ship in the next release and there are no
 backported patches for older versions.
 
+The Rust app in this repository has no release. Report a problem in it against the current `main`.
+
 ## Scope
 
 **In scope:**
 
 - The desktop app (Electron main, preload, and renderer processes)
+- The Rust app under `crates/`
 - The local MCP server Kangentic exposes to agent sessions
 - The mobile bridge, its pairing flow, and the hosted relay
 - The published npm packages, `kangentic` and `@kangentic/protocol`

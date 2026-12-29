@@ -37,47 +37,9 @@ name: Task reap against real processes
 # throwaway pings and prints the branch it took; a run with no collision in its
 # budget skips with the reason.
 
+# Starts only by hand in this repo. The triggers of the desktop repo are in this file at ce556826c,
+# and a comment here about a pull request, a push or a night is about that repo.
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - 'package-lock.json'
-      - 'src/main/pty/process-tag/**'
-      - 'src/main/pty/host/host-process-table.ts'
-      - 'src/main/activity-engine/background-shell/process-tree.ts'
-      - 'src/main/git/zombie-reaper.ts'
-      - 'src/main/shared/process-liveness.ts'
-      - 'src/main/shared/child-tree-stop.ts'
-      - 'scripts/probe-taskkill-stale-parent.mjs'
-      - 'tests/unit/taskkill-stale-parent.test.ts'
-      - 'tests/unit/session-reap-real-processes.test.ts'
-      - 'tests/unit/task-process-readers.test.ts'
-      - 'tests/unit/task-reap-plan.test.ts'
-      - 'tests/unit/task-tagged-reap.test.ts'
-      - 'tests/unit/process-label.test.ts'
-      - 'tests/unit/local-connections.test.ts'
-      - 'vitest.config.mts'
-      - '.github/workflows/task-reap-real-processes.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'package-lock.json'
-      - 'src/main/pty/process-tag/**'
-      - 'src/main/pty/host/host-process-table.ts'
-      - 'src/main/activity-engine/background-shell/process-tree.ts'
-      - 'src/main/git/zombie-reaper.ts'
-      - 'src/main/shared/process-liveness.ts'
-      - 'src/main/shared/child-tree-stop.ts'
-      - 'scripts/probe-taskkill-stale-parent.mjs'
-      - 'tests/unit/taskkill-stale-parent.test.ts'
-      - 'tests/unit/session-reap-real-processes.test.ts'
-      - 'tests/unit/task-process-readers.test.ts'
-      - 'tests/unit/task-reap-plan.test.ts'
-      - 'tests/unit/task-tagged-reap.test.ts'
-      - 'tests/unit/process-label.test.ts'
-      - 'tests/unit/local-connections.test.ts'
-      - 'vitest.config.mts'
-      - '.github/workflows/task-reap-real-processes.yml'
   workflow_dispatch:
 
 permissions:

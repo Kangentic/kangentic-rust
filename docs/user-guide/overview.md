@@ -30,7 +30,7 @@ Drag a task card into an active column to spawn an agent. Drag it to Done to com
 
 ### Backlog & Import
 
-Stage tasks in a backlog before promoting them to the board. Import issues from GitHub Issues, GitHub Projects, Azure DevOps, Asana, Jira, Linear, Trello, and GitLab with their titles, descriptions, labels, and images, or from Obsidian or a command that prints JSON tasks. Azure DevOps, Asana, Jira and Trello also bring file attachments, and Azure DevOps and Jira bring comments. Imports are one-way, and re-importing skips items already imported. Multi-select items for bulk operations, drag to reorder, and right-click for context menus. See the [Backlog](backlog.md#backlog) for details.
+Stage tasks in a backlog before promoting them to the board. Import issues from GitHub Issues, GitHub Projects, Azure DevOps, Asana, Jira, Linear, Trello, and GitLab with their titles, descriptions, labels, and images, pull requests from Bitbucket, or tasks from Obsidian or a command that prints JSON tasks. Azure DevOps, Asana, Jira and Trello also bring file attachments, and Azure DevOps and Jira bring comments. Imports are one-way, and re-importing skips items already imported. Multi-select items for bulk operations, drag to reorder, and right-click for context menus. See the [Backlog](backlog.md#backlog) for details.
 
 ### Board Filtering
 
@@ -38,7 +38,7 @@ Filter board tasks by priority level and label using the filter popover at the t
 
 ### Search Palette
 
-Press Ctrl+Shift+F (Cmd+Shift+F on macOS) or Ctrl+F to open a global search palette that searches across tasks (active and archived), backlog items, session events, and registered projects. Type `#<number>` (e.g. `#42`) to search by ticket number: only tasks whose display ID prefix-matches. Default scope is the current project; toggle to "All projects" to search across every registered project. Selecting a hit jumps to the right place: a task opens its detail dialog, a session event scrolls the Activity Log to the matching event with a brief highlight, a backlog hit switches to the backlog view and opens the item, a project hit switches projects.
+Press Ctrl+Shift+F (Cmd+Shift+F on macOS), or Ctrl+F when you are not on the board, to open a global search palette that searches across tasks (active and archived), backlog items, session events, and registered projects. Type `#<number>` (e.g. `#42`) to search by ticket number: only tasks whose display ID prefix-matches. Default scope is the current project; toggle to "All projects" to search across every registered project. Selecting a hit jumps to the right place: a task opens its detail dialog, a session event scrolls the Activity Log to the matching event with a brief highlight, a backlog hit switches to the backlog view and opens the item, a project hit switches projects.
 
 ### Markdown Descriptions
 
@@ -74,7 +74,7 @@ Native installers for Windows (NSIS), macOS (DMG), and Linux (deb/rpm). Kangenti
 
 ### Real-Time Terminal
 
-Embedded xterm.js terminals with WebGL acceleration, full scrollback, resize support, and per-session tabs. Watch agent output live or review history at any time.
+Embedded terminals, drawn with WebGL, with scrollback, resize support, and per-session tabs. Watch agent output live or review history at any time.
 
 ### Activity Detection
 
@@ -117,12 +117,15 @@ Kangentic is an **agent orchestration desktop app** - a visual control surface f
 
 | Layer        | Technology                                      |
 | ------------ | ----------------------------------------------- |
-| Runtime      | Electron 45, Node 24                            |
-| Frontend     | React 19, Zustand, Tailwind CSS 4, Lucide icons |
-| Backend      | better-sqlite3, node-pty, git                    |
-| Build        | Vite (renderer), esbuild (main), electron-builder |
-| Testing      | Playwright (E2E + UI), Vitest (unit)              |
-| Distribution | NSIS (Windows), DMG (macOS), deb/rpm (Linux)      |
+| Program      | Rust. The core and the terminals are processes of their own, without a browser |
+| Window       | Tauri's window and web view libraries: WebView2 (Windows), WebKit (macOS, Linux) |
+| Screens      | Dioxus, compiled to WebAssembly, and Tailwind CSS 4 |
+| Terminals    | A terminal of the app's own that follows xterm.js, drawn with WebGL |
+| Browser pane | WebView2 (Windows), Chromium (macOS, Linux) |
+| Data         | SQLite, and the Git on your computer |
+| Distribution | NSIS (Windows), DMG (macOS), deb/rpm (Linux). No release yet, see [Installation](installation.md) |
+
+[System overview](../architecture/system-overview.md) has how the parts fit together.
 
 ## Target Audience
 

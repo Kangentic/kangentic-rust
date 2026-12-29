@@ -91,7 +91,7 @@ as the `mayTakeArrivalFocus` option, so the hook stays surface-agnostic.
   returns before it asks the arbiter when focus is in a text field inside that terminal's
   `data-terminal-host`, because tier 2 allows a window's own terminal without looking at what has
   focus. A replay landing mid-search otherwise pulls the keyboard out of the field. The obligation
-  is still discharged. `tests/ui/terminal-find-bar.spec.ts` pins it with a held replay.
+  is still discharged. `tests/app/screens/terminal-find-bar.spec.ts` pins it with a held replay.
 - **Do not reuse the word "focused" for this.** `focused-terminals.ts` already owns it for the
   PTY-stream focused SET (which sessions main forwards bytes for). This is keyboard focus, and
   exactly one terminal holds it.
@@ -110,10 +110,10 @@ as the `mayTakeArrivalFocus` option, so the hook stays surface-agnostic.
   particular, that a `claim-mismatch` and a `window-mismatch` both DENY rather than fall through.
   Every mismatch case is constructed so the next tier down would have allowed it, and the tier-0
   cases deny a hidden terminal that a claim, its focused window, or tier 3 would have allowed.
-- **Test (hidden):** `tests/ui/terminal-arrival-focus-hidden.spec.ts` holds the panel terminal's
+- **Test (hidden):** `tests/app/screens/terminal-arrival-focus-hidden.spec.ts` holds the panel terminal's
   replays, opens a Delete confirm or the Agent Monitor over it, and asserts the reload is decided
   `hidden` and focus stays where the user is. Red with the probe forced to report visible.
-- **Test (behavior):** `tests/ui/terminal-arrival-focus.spec.ts` drives the real race with a
+- **Test (behavior):** `tests/app/screens/terminal-arrival-focus.spec.ts` drives the real race with a
   per-session replay delay and asserts focus stays in the just-opened detail, plus that a panel tab
   click still focuses its own terminal. Its fourth case is the obligation: it delays a
   focus-bearing reload past `SCROLLBACK_WATCHDOG_MS` so the watchdog pre-empts the decision, and

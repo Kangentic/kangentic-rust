@@ -85,15 +85,14 @@ It also writes `.cursor/agents/<name>.md` for every `.claude/agents/<name>.md`:
 - Cursor then runs every subagent on the session's model. Claude Code keeps the `haiku` and
   `sonnet` routing, because it reads `.claude/agents/`.
 
-It runs from three places: `npm run cursor:rules`, `prepare` (every `npm install`, which a fresh
-task worktree needs before anything else), and `scripts/dev.js` (every `npm start`, which catches a
-pull that changed a rule or agent with no reinstall). It rewrites a file only when its text changed.
+It runs from three places: `npm run cursor:rules`, `prepare` (every `npm install`), and
+`scripts/dev.js` (every start of the Electron app). It rewrites a file only when its text changed.
 It removes a generated file whose source is gone. It never overwrites or removes a file a developer
 wrote by hand, including one with the name of a generated file: only a file that carries the
 generated marker is its to rewrite.
 
 The output is gitignored on purpose. A committed copy would need a parity test, and then every edit
-to a team rule or agent would have to rerun the script or fail CI. What CI checks instead is the
+to a team rule or agent would have to rerun the script. What is checked instead is the
 translation: `tests/unit/cursor-rules.test.ts` translates every live rule and agent, so one the
 translator cannot carry fails there first. It refuses a rule with no `# Rule:` title, a `paths:`
 entry holding a comma or a brace (a comma-separated list cannot carry either, so split such an entry
@@ -115,7 +114,7 @@ one floor.
 ## Working in Cursor
 
 `npm install` writes the rules and the subagents. After a pull that changed `.claude/rules/` or
-`.claude/agents/`, `npm start` or `npm run cursor:rules` refreshes them. Edit the file under
+`.claude/agents/`, `npm run cursor:rules` refreshes them. Edit the file under
 `.claude/`, never the copy.
 
 `.cursor/mcp.json` is not committed. Kangentic's own Cursor adapter merges its MCP entry into that
@@ -163,7 +162,7 @@ was refused with Cursor's "ask mode" wording. The `@AGENTS.md` line in `CLAUDE.m
 The contributor's subagent list showed no model and no read-only mark beside a name. The model
 showed on the run.
 
-A path-scoped rule attaches. With no renderer file in context the session held only the always-on
+A path-scoped rule attaches. This was tried on the code and the rules of 0.74.0. With no renderer file in context the session held only the always-on
 rules, and `hmr-patterns` was not among them. Reading `src/renderer/utils/hmr-generation.ts`
 attached it with 11 other rules, under the generated `description`, `globs: src/renderer/**` and
 `alwaysApply: false`. Reading `src/renderer/App.tsx`, which matches 13 rules, attached 12 and left

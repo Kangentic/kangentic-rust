@@ -4,17 +4,17 @@ title: Task read tools
 description: "Read-only MCP tools for tasks and board totals: list_tasks ordinal positions, find_task by display ID, branch or PR number with Knowledge Graph lines, get_task_report's route, commits and per-file changes, get_current_task from a worktree, board_summary label vocabulary, palette and priority scale, and get_task_stats and get_usage_stats cost, token and subagent fan-out figures."
 tags: [mcp, tasks, stats, usage]
 sources:
-  - resource: src/main/agent/mcp-http/task-tools.ts
+  - resource: crates/main/agent/mcp-http/src/task_tools.rs
     title: Task read tool registrations
-  - resource: src/main/agent/mcp-http/usage-tools.ts
-  - resource: src/main/agent/commands/inventory-commands.ts
-  - resource: src/main/agent/commands/search-commands.ts
-  - resource: src/main/agent/commands/label-and-priority.ts
-  - resource: src/shared/board/label-palette.ts
-  - resource: src/main/agent/commands/task-report-commands.ts
-  - resource: src/main/agent/commands/analytics-commands.ts
-  - resource: src/main/agent/commands/usage-commands.ts
-  - resource: src/main/agent/commands/task-knowledge-lines.ts
+  - resource: crates/main/agent/mcp-http/src/usage_tools.rs
+  - resource: crates/main/agent/commands/src/inventory.rs
+  - resource: crates/main/agent/commands/src/search.rs
+  - resource: crates/main/agent/commands/src/label_and_priority.rs
+  - resource: crates/shared/content/src/board/label_palette.rs
+  - resource: crates/main/agent/commands/src/task_report.rs
+  - resource: crates/main/agent/commands/src/board_stats.rs
+  - resource: crates/main/agent/commands/src/usage.rs
+  - resource: crates/main/agent/commands/src/task_knowledge_lines.rs
 ---
 # Task read tools
 
@@ -25,6 +25,7 @@ List tasks, optionally filtered by column. Tasks come back in board order (top t
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `column` | string | No | Filter by column name. If omitted, returns all tasks. |
+| `project` | string | No | Project selector (name or UUID). Defaults to the URL-path project. |
 
 This lists tasks on the board. Filtering by the done column resolves and returns nothing, since a
 task moved there is archived off the board; reach completed tasks with
@@ -55,12 +56,13 @@ Find a task or backlog item by display ID, UUID, branch name, title keyword, or 
 | `branch` | string | No | Git branch name (matches the `tasks.branch_name` column, partial). Board-only. |
 | `title` | string | No | Title keyword (case-insensitive). Matches board tasks and backlog items. |
 | `prNumber` | number | No | Pull request number. Board-only. |
+| `project` | string | No | Project selector (name or UUID). Defaults to the URL-path project. |
 
 `displayId`, `branch`, and `prNumber` are skipped against the backlog because backlog items don't carry those fields. At least one parameter is required.
 
-Under each matched board task's line the message prints its description, indented (`taskDescriptionLines`). The agent reads the message, not `data`, so a task looked up for what it asks needs it there. A lone match shows up to 4,000 characters, and each of several matches up to 400, with a last line saying how many more characters were left out. A task with no description prints nothing.
+Under each matched board task's line the message prints its description, indented (`task_description_lines`). The agent reads the message, not `data`, so a task looked up for what it asks needs it there. A lone match shows up to 4,000 characters, and each of several matches up to 400, with a last line saying how many more characters were left out. A task with no description prints nothing.
 
-Under each of the first five matched board tasks the message carries what the Knowledge Graph knows about it, read from the index (`src/main/retrieval/task-knowledge.ts`, formatted by `src/main/agent/commands/task-knowledge-lines.ts`):
+Under each of the first five matched board tasks the message carries what the Knowledge Graph knows about it, read from the index (`crates/main/retrieval/index/src/task_knowledge.rs`, formatted by `crates/main/agent/commands/src/task_knowledge_lines.rs`):
 
 - **Summary.** For a finished task (archived or in a Done column), the sentence or two an agent wrote when it finished, with the date: `summary (2026-09-20): ...`. A finished task without one reads `summary: not written yet`, or says Task summaries are switched off. A written summary shows whatever that switch says: the switch stops new ones, and the written ones keep helping, as they do in search and Ask.
 - **Commits.** The default-branch commits linked to the task, newest first, at most three with the total: `commits linked by subject (5, newest first): <sha> <date> <subject>; ...; and 2 more`. The link is where the subject was first written, not a merge record (measured 1,254 of 1,272 right). A squash-merge's `(#812)` is spelled `(PR 812)`, since `#N` names a task. A finished task with none reads `commits: none linked to this task`.
@@ -72,14 +74,14 @@ A task whose column automations are paused says `automations paused` in its task
 
 ## kangentic_get_task_report
 
-Read what a task's completed view shows that `kangentic_find_task` does not, as JSON in the protocol's `TaskReportWire` shape (`packages/protocol/src/capabilities/task-report.ts`). The phone reads the same result through `board-tool-read` with `tool: "get_task_report"`.
+Read what a task's completed view shows that `kangentic_find_task` does not, as JSON in the protocol's `TaskReportWire` shape (`crates/protocol/src/capabilities/task_report.rs`). The phone reads the same result through `board-tool-read` with `tool: "get_task_report"`.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `taskId` | string | Yes | Numeric display ID (e.g. `"42"`) or full UUID. |
 | `project` | string | No | Project name or UUID, to read a task in a different project. |
 
-The handler (`src/main/agent/commands/task-report-commands.ts`) calls the view's own two reads, `readTaskReport` and `readTaskChanges`, through `CommandContext` callbacks, and runs them together:
+The handler (`crates/main/agent/commands/src/task_report.rs`) asks for the view's own two reads, the report and the changes, through `CommandContext`, and runs them together:
 
 - **Route.** Each working column the task stayed in, in board order, with its total time and its stays (`visits`, oldest first, at most 50 per column, with `visitCount`).
 - **Span.** `startedAt` is the earlier of the first move into a working column and the first session start; `endedAt` is the last move into Done, else the last session end.
@@ -138,7 +140,7 @@ its name (`regression #f97316 (4)`), so a caller can see which labels are colore
 are taken. Passing an existing label back as a plain string still keeps its color.
 
 **Label palette.** A `Label palette` line names the colors the Labels editor offers
-(`src/shared/board/label-palette.ts`), the same list the label tools' descriptions carry, so an agent that
+(`crates/shared/content/src/board/label_palette.rs`), the same list the label tools' descriptions carry, so an agent that
 colors a new label picks a color a person could have picked. Nothing is colored for it: a plain name
 stays uncolored.
 
@@ -185,7 +187,7 @@ Reads the durable usage ledgers (`usage_history` per-session cost and
 `conversation_turn_usage` per-turn tokens, plus `background_calls` for the Background line below), so totals survive task and session deletion.
 Usage from in-flight sessions is excluded until they finalize.
 
-Every read runs in the retrieval worker. While that worker cannot answer (restarting after a crash,
+Every read runs in the search worker. While that worker cannot answer (restarting after a crash,
 or shut down at quit), the tool returns an error, `Usage stats were not read. The Knowledge Graph
 index is restarting. Try again in a moment.`, rather than totals that leave out the projects it
 never reached. A project whose own database cannot be read is handled apart. It is skipped, its
@@ -262,7 +264,7 @@ totals directly above.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `taskId` | string | No | Specific task ID. If omitted, returns aggregate stats across completed tasks (no subagent breakdown). |
-| `query` | string | No | Filter completed tasks by keyword in title or description before aggregating |
+| `taskId` | string | No | Specific task ID. If omitted, returns aggregate stats across all tasks, completed and on the board (no subagent breakdown). |
+| `query` | string | No | Filter those tasks by keyword in title or description before aggregating |
 | `sortBy` | string | No | Sort metric, descending: "tokens" (the default), "cost", "duration", "toolCalls", "linesChanged". Applies only when querying multiple tasks |
 | `project` | string | No | Project name or UUID to target a different project than the active one. |

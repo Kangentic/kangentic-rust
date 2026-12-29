@@ -1,121 +1,82 @@
 ---
 name: add-migration
-description: Add a new database migration
-allowed-tools: Read, Glob, Grep, Edit, Bash(npm:*), Agent
-argument-hint: <description>
+description: Change the tables of the Rust app's database, or the rows an older version left in it
+allowed-tools: Read, Glob, Grep, Edit, Write, Bash(cargo:*), Bash(node:*), Agent
+argument-hint: <what changes>
 ---
 
-# Add Migration
+# Add a migration
 
-Add a new database migration to the project, following the established idempotent migration pattern.
-
-**Usage:** `/add-migration <description>`
-
-Example: `/add-migration Add priority column to tasks table`
+**Usage:** `/add-migration Add a priority column to tasks`
 
 **Arguments:** $ARGUMENTS
 
-## Instructions
+## May you?
 
-1. **Read current schema:**
-   - Read `src/main/db/migrations/global-schema.ts` and `src/main/db/migrations/project-schema.ts` to understand existing tables, columns, and migration patterns (`src/main/db/migrations.ts` is only a 2-line re-export)
-   - Identify which migration function to modify: `runGlobalMigrations()` (for `index.db`) or `runProjectMigrations()` (for per-project `<projectId>.db`)
-   - Most migrations go in `runProjectMigrations()` -- global is only for the projects list
+**Not during the port.** The tables are those of 0.74.0, word for word, so that both programs can open one file.
+`crates/main/db/database/tests/` compares them with the original. A table that seems wrong is ported as it is and named in the
+report. When a task cannot be done without a change of a table, end on `Needs owner: <the change and why>`.
 
-2. **Determine migration type** and apply the correct pattern:
+The rest of this page is for the time after parity.
 
-### Column Addition
-```typescript
-const hasColumn = (db.pragma('table_info(table_name)') as Array<{ name: string }>)
-  .some((column) => column.name === 'new_column');
-if (!hasColumn) {
-  db.exec('ALTER TABLE table_name ADD COLUMN new_column TEXT DEFAULT NULL');
-}
-```
+## How a file is opened
 
-### Table Addition
-```typescript
-const hasTable = (db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=?").get('new_table')) != null;
-if (!hasTable) {
-  db.exec(`CREATE TABLE new_table (
-    id TEXT PRIMARY KEY,
-    ...
-  )`);
-}
-```
+`crates/main/db/database/src/connection.rs` compares the file with the schema, before it writes anything:
 
-### Destructive Changes (column removal, type change, FK changes)
-SQLite has no `ALTER TABLE DROP COLUMN` for older versions. Use table recreation:
-```typescript
-db.exec(`CREATE TABLE IF NOT EXISTS table_name_new (
-  id TEXT PRIMARY KEY,
-  ... -- new schema without the dropped column
-)`);
-db.exec('INSERT INTO table_name_new SELECT id, ... FROM table_name');
-db.exec('DROP TABLE table_name');
-db.exec('ALTER TABLE table_name_new RENAME TO table_name');
-// Recreate any indexes
-```
+| Answer | What happens |
+|--------|--------------|
+| `Empty` | `Schema::create` runs the script. A project also gets `upkeep::seed` |
+| `Current` | `Schema::restore` makes the missing indexes and triggers. A project also gets `upkeep::repair` |
+| `Other` | the file is refused and stays as it was |
 
-### Data Backfill
-```typescript
-const rows = db.prepare('SELECT id, config FROM table_name WHERE ...').all() as Array<{ id: string; config: string }>;
-for (const row of rows) {
-  try {
-    const parsed = JSON.parse(row.config);
-    // Transform data
-    db.prepare('UPDATE table_name SET config = ? WHERE id = ?').run(JSON.stringify(parsed), row.id);
-  } catch {
-    // Skip malformed data
-  }
-}
-```
+All of it is one `write_transaction`. There is no list of migrations and no version number, because the port reads
+data from 0.74.0 and up only.
 
-3. **Placement rules:**
-   - `runProjectMigrations()` is one unversioned function of self-guarding steps. Add a new step at its END, and give it the next number in `docs/database/migrations.md`'s "Key Migrations" list
-   - Wrap multi-statement migrations that move data in `writeTransaction` (`src/main/db/transaction.ts`); `transaction-helper.test.ts` fails on a bare `.transaction(` under `src`
-   - Use `db.exec()` for DDL (CREATE, ALTER, DROP)
-   - Use `db.prepare().run()` for parameterized DML (INSERT, UPDATE, DELETE)
+What a file may have beyond the schema: a column that may be left out in a new row. 0.74.0 reads such a file too. A new
+column that must be filled is refused, because 0.74.0 could add no row.
 
-4. **Match defaults to TypeScript types:**
-   - Optional fields: `DEFAULT NULL`
-   - Required strings: `DEFAULT ''`
-   - Required numbers: `DEFAULT 0`
-   - Required booleans: `DEFAULT 0` (SQLite uses 0/1)
+## Which change
 
-5. **Update TypeScript types** in `src/shared/types.ts`:
-   - Add new properties to the relevant interface (e.g., `Task`, `Swimlane`, `SessionRecord`)
-   - Mark optional fields with `?` if `DEFAULT NULL`
+**A new column that may be empty.** The usual one, and the only one an older version survives.
 
-6. **Update repository** in `src/main/db/repositories/`:
-   - Add the new column to SELECT queries
-   - Add the new column to INSERT/UPDATE queries
-   - Add any new query methods needed
+1. Add it to `src/schema/project.sql` or `global.sql`.
+2. A file from before has no such column, so `compare` calls it `Other`. Give `Schema` a list `added` of
+   `(table, column, statement)`. `compare` takes a column of that list out of the differences, and `restore` runs its
+   `ALTER TABLE .. ADD COLUMN`. The first change of this kind writes that list.
+3. `restore` runs on each open, so it adds only what `compare` found missing. That is the guard.
 
-7. **Run typecheck:**
-   - `npm run typecheck`
-   - Fix any type errors
+**A new table or index.** Add it to the script. For a table, `compare` answers `Other` today, so it goes into `added`
+too. A missing index is made again without more, unless it stands in `made_once`.
 
-8. **Verify with the `migration-safety` agent (fresh context):**
-   - Spawn the `migration-safety` agent (read-only: `Read`, `Glob`, `Grep`) to confirm the migration is idempotent (guarded by `pragma table_info` / `sqlite_master`), that DEFAULT values align with the TypeScript types, and that repository queries cover the new column.
-   - This is delegation, not forking - the skill stays in the main loop and hands only the verification pass to the auditor for an unbiased check.
-   - Fix any issues the auditor reports before finishing.
+**Other rows.** Write the change as a function beside `upkeep::repair`. When it may run once only, put its key in
+`changes_made`, write the key in the same transaction, and let `compare` tell a file without the key from a broken one.
 
-9. **Remind about docs:**
-   - Suggest running `/sync-docs` to update `docs/database/migrations.md` and the table concept the migration changed (`board-tables.md`, `session-tables.md` or `knowledge-graph-tables.md`)
+**A column that goes away, or gets another type.** An older version can no longer open the file. Do not do it. Leave the
+column, and stop writing it. When it has to be, make the new table, copy, drop, rename, make the indexes again, and
+end on `Needs owner:` first.
 
-## Checklist
+## Rules
 
-Before finalizing, verify:
-- [ ] Migration is idempotent (safe to run multiple times)
-- [ ] `pragma table_info` or `sqlite_master` guard is present
-- [ ] DEFAULT value matches TypeScript type
-- [ ] Repository queries include the new column
-- [ ] TypeScript types updated
-- [ ] Typecheck passes
+- **Safe to run twice.** Look before you change. Never depend on an error to tell you.
+- **One transaction.** `write_transaction` of `transaction.rs`, never `BEGIN` by hand.
+- **Times come from `Stamps`,** as UTC ISO 8601 text (`.claude/rules/utc-timestamps.md`). Never `CURRENT_TIMESTAMP`.
+- **Defaults fit the type.** `Option` is `DEFAULT NULL`, a text `DEFAULT ''`, a number or a bool `DEFAULT 0`.
+- **A row that cannot be read is skipped,** not a reason to refuse the board.
+- The user's databases are never opened to try something out. Make one in a folder of the test.
 
-## Allowed Tools
+## The rest of the change
 
-Use `Read`, `Glob`, `Grep`, `Edit`, `Bash` (for `npm run typecheck`), and `Agent` (to spawn the `migration-safety` verification agent at the end).
+1. The field in `crates/shared/types/src/`, with the JSON name the messages use.
+2. The repository in `crates/main/db/repositories/src/`: the columns it reads, the row it builds, `INSERT` and `UPDATE`.
+3. A column of the board that a team shares also goes to `kangentic.json` and the tools
+   (`.claude/rules/rust-board-fields.md`).
+4. The counts in `every_statement_of_a_script_is_read` of `schema.rs`.
 
-**CRITICAL: No chained commands.** Every Bash call must contain exactly ONE command. Never use `&&`, `||`, `|`, or `;`.
+## Check
+
+- A test opens a file from before the change, and finds the rows whole and the column there. It opens it again, and nothing is
+  written.
+- A test that a file from before still opens in the version before, when that is promised.
+- `cargo test -p kangentic-database -p kangentic-db-repositories`
+- The `migration-safety` agent reads the change. Mend what it finds.
+- `docs/database/migrations.md` and the page of the table, through `/sync-docs`.

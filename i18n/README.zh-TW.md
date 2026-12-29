@@ -54,6 +54,8 @@
 </p>
 <!-- /language-switcher -->
 
+> 本儲存庫是 Kangentic 桌面應用程式從 Electron 到 Rust 的移植版，目前還沒有發行版本。要使用 Kangentic，請從[桌面版儲存庫](https://github.com/Kangentic/kangentic)安裝。
+
 ## 功能介紹
 
 程式碼代理程式可以自行完成一項工作，而 Git 工作樹可讓多個代理程式同時執行。這時瓶頸就變成您自己：哪個代理程式在等候提示、哪個已經完成，以及每個分支到哪裡去了。Kangentic 將所有工作階段放在同一個看板上，並標示出需要您處理的工作階段。

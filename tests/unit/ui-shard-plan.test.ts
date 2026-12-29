@@ -122,8 +122,11 @@ describe('the plan for this repository', () => {
 
   it('finds the UI specs (proves the walk still matches)', () => {
     expect(specFiles.length).toBeGreaterThan(100);
-    expect(specFiles).toContain('tests/ui/app.spec.ts');
-    expect(specFiles.every((file) => file.startsWith('tests/ui/') && file.endsWith('.spec.ts'))).toBe(true);
+    expect(specFiles).toContain('tests/app/screens/app.spec.ts');
+    // Playwright's ui project plays both folders, and no file of the Rust app alone.
+    expect(specFiles).toContain('tests/ui/published-canvas.spec.ts');
+    expect(specFiles.every((file) => /^tests\/(app\/screens|ui)\/.*\.spec\.ts$/.test(file))).toBe(true);
+    expect(specFiles.filter((file) => file.endsWith('.rust.spec.ts'))).toEqual([]);
   });
 
   it('assigns every spec on disk to exactly one of the shards CI runs, and leaves no shard empty', () => {
@@ -152,13 +155,13 @@ describe('the plan for this repository', () => {
     expect(Math.max(...seconds)).toBeLessThanOrEqual(average * 1.1);
   });
 
-  it('has timings for the specs, in the path form the plan compares', () => {
+  it('has timings for the specs, which it names by their old place', () => {
     const timings = readTimings(REPO_ROOT);
     const timedFiles = Object.keys(timings.files);
     expect(timedFiles.length).toBeGreaterThan(100);
     expect(timedFiles.every((file) => /^tests\/ui\/[\w./-]+\.spec\.ts$/.test(file))).toBe(true);
     // Most specs on disk are measured. A file that matches none would weigh every spec by count.
-    const measuredOnDisk = specFiles.filter((file) => timings.files[file] !== undefined);
+    const measuredOnDisk = weighSpecs(specFiles, timings, () => '').filter((spec: { measured: boolean }) => spec.measured);
     expect(measuredOnDisk.length).toBeGreaterThan(specFiles.length * 0.5);
   });
 });

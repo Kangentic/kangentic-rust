@@ -54,6 +54,8 @@
 </p>
 <!-- /language-switcher -->
 
+> To repozytorium jest portem aplikacji desktopowej Kangentic z Electrona na Rust. Nie ma jeszcze wydań. Aby używać Kangentic, zainstaluj go z [repozytorium aplikacji desktopowej](https://github.com/Kangentic/kangentic).
+
 ## Do czego służy
 
 Agent kodujący potrafi samodzielnie poprowadzić zadanie, a drzewa robocze Git pozwalają uruchomić kilku agentów naraz. Ograniczeniem stajesz się wtedy Ty: musisz wiedzieć, który agent czeka na polecenie, który skończył i gdzie trafiła każda gałąź. Kangentic umieszcza wszystkie sesje na jednej tablicy i oznacza te, które wymagają Twojej uwagi.

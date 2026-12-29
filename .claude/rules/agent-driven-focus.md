@@ -491,7 +491,7 @@ reveals what that one cannot avoid.
   `assertMayActOnPage` first (comments stripped, so a commented-out guard does not count). Verified
   red-green. `tests/unit/mcp-tool-list-parity.test.ts` fails a tool description whose lock note
   does not match its tier, and a docs list in browser-panes.md that does not.
-- **Test (visible):** `tests/ui/browser-pane-agent-input-focus.spec.ts` pins that a drive marks the
+- **Test (visible):** `tests/app/screens/browser-pane-agent-input-focus.spec.ts` pins that a drive marks the
   pane, un-marks it when the drive ends, says it in words, takes no pointer events, and never marks
   a pane whose guest is not the one being driven, and that it swallows the pointer while driving
   and HANDS IT BACK afterwards (both the scrim and the guest's own `pointerEvents`, since a pane
@@ -540,7 +540,7 @@ reveals what that one cannot avoid.
   since mouse input is hit-tested and is how the pane gets focus. `browser-pane-driver.test.ts` pins the `pane-not-focused` kind, and
   `browser-tools-drive-bodies.test.ts` pins `keypress`'s click-then-press order. Whether
   `focusedFrame` still tracks routing is Chromium behavior no unit tier can see, so
-  `tests/e2e/browser-agent-key-focus.spec.ts` drives the real tools against a live guest on CI's
+  `tests/app/end-to-end/browser-agent-key-focus.spec.ts` drives the real tools against a live guest on CI's
   Linux: a selector-less key with the terminal focused is refused and reaches neither the host
   document nor the page, and a selector delivers it to the page. Verified red-green: with the
   check removed, the agent's key reached the host document. The spec waits for the terminal's
@@ -563,16 +563,16 @@ reveals what that one cannot avoid.
 - **Test (store):** `tests/unit/window-store-parked-open.test.ts` pins that a parked open moves
   nothing, that it is one store write, that an existing window is left as it is, and that it never
   reaches the persisted workspace.
-- **Test (behavior):** `tests/ui/agent-open-pane-focus.spec.ts` focuses task A's terminal, fires the
+- **Test (behavior):** `tests/app/screens/agent-open-pane-focus.spec.ts` focuses task A's terminal, fires the
   `open_pane` push for task B, and asserts B is not shown, A keeps focus and the top of the stack,
   and no `requestOpen` went out, which is the proof no agent open reaches `focusWindowOf`. It repeats
   that with B already parked and pushed twice, plus the CONVERSE, that a user's click raises B on the
   same guest with its terminal focused (a "fix" that merely stopped windows opening would pass the
   first and break the app). Verified red-green: putting `setDetailTaskId` back in the bridge fails
   four of its five cases and leaves the user's own open passing.
-  `tests/ui/browser-pane-agent-input-focus.spec.ts` covers the guard and the keystroke routing, to
+  `tests/app/screens/browser-pane-agent-input-focus.spec.ts` covers the guard and the keystroke routing, to
   a terminal AND to the pane's note input, plus that an intercepted Enter still does not Send.
-- **Test (dictation, real flow):** `tests/ui/dictation-note-input.spec.ts` drives the actual
+- **Test (dictation, real flow):** `tests/app/screens/dictation-note-input.spec.ts` drives the actual
   push-to-talk hotkey against the real note input, so it exercises both things a store write cannot
   reach: the target resolved from `document.activeElement` inside the capture-phase press handler,
   and the native-setter write reaching React rather than only the DOM node. It is the only spec in
@@ -580,7 +580,7 @@ reveals what that one cannot avoid.
   device; no assertion depends on the audio content. Its converse case (focus a terminal, and the
   transcript still goes to the PTY with the note input untouched) is what stops a "fix" that merely
   stopped routing to terminals from passing.
-- **Test (real guest):** `tests/e2e/browser-popup-window.spec.ts` is the only tier with a live
+- **Test (real guest):** `tests/app/end-to-end/browser-popup-window.spec.ts` is the only tier with a live
   `<webview>`, so it is the only place the popup's origin title and shared `Session` can be checked.
 - **Review:** `/code-review` flags a new agent-reachable path that focuses, and a new `openWindow`
   call reachable from an IPC push.

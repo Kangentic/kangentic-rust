@@ -4,14 +4,14 @@ title: Artifacts
 description: "The Artifacts view from a first canvas to a published one: opening it, starting a canvas or bringing in a link or a file, looking around, leaving notes with Draw and Select, Edit, the Design agent and its design guide, versions and the Timeline, Copy image, Publish, the view in a window of its own, and what to do when a send, a copy or a publish fails."
 tags: [artifacts, canvas, design, publish]
 sources:
-  - resource: src/renderer/components/artifacts/view/
-  - resource: src/renderer/components/artifacts/artifact-agent-state.ts
-  - resource: src/renderer/components/artifacts/publish-toasts.ts
-  - resource: src/renderer/stores/local-artifacts-store.ts
-  - resource: src/main/artifacts/design-agent.ts
-  - resource: src/main/design-serve/design-serve.ts
-  - resource: src/main/artifacts/first-design-agent.ts
-  - resource: src/shared/artifacts/design-guide.ts
+  - resource: crates/renderer/components/artifacts/src/artifacts/view/
+  - resource: crates/renderer/components/artifacts/src/artifacts/artifact_agent_state.rs
+  - resource: crates/renderer/components/artifacts/src/artifacts/publish_toasts.rs
+  - resource: crates/renderer/stores/app/src/local_artifacts.rs
+  - resource: crates/main/artifacts/src/artifacts/design_agent.rs
+  - resource: crates/main/design-serve/src/lib.rs
+  - resource: crates/main/artifacts/src/artifacts/first_design_agent.rs
+  - resource: crates/shared/content/src/artifacts/design_guide.rs
 ---
 # Artifacts
 
@@ -75,7 +75,7 @@ once there is a v1.
 |---|---|
 | A claude.ai Design canvas | Each of its boards, in its own place |
 | A web page, or a claude.ai artifact made in a chat | A copy of the page as one board. A Markdown artifact cannot be copied |
-| A picture, PDF, video or sound | The file, shown or played in the view |
+| A picture, PDF, video or sound | The file, shown or played in the view. A HEIC picture is a card with its name (0.74.0 showed it) |
 | Markdown, CSV or TSV | A page, or a table |
 | Other text | The text |
 | Anything else | A card with its name, type and size. The agent can still read the file |
@@ -101,7 +101,8 @@ good copy. No agent's browser tools can reach the real page.
 
 ## Look around
 
-A canvas is a column of boards that share one left edge.
+A canvas is a column of boards that share one left edge. On Linux, after boards changed places, the Tab key still goes through
+them in the old order.
 
 | To | Do this |
 |---|---|

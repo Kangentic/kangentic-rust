@@ -54,6 +54,8 @@
 </p>
 <!-- /language-switcher -->
 
+> Bu depo, Kangentic masaüstü uygulamasının Electron'dan Rust'a taşınmış halidir. Henüz sürümü yok. Kangentic'i kullanmak için [masaüstü deposundan](https://github.com/Kangentic/kangentic) yükleyin.
+
 ## Ne yapar?
 
 Bir kodlama ajanı bir görevi kendi başına yürütebilir, git çalışma ağaçları da birkaç ajanın aynı anda çalışmasını sağlar. Bu durumda sınır siz olursunuz: hangi ajan bir istem bekliyor, hangisi bitirdi ve her dal nereye gitti. Kangentic tüm oturumları tek bir panoda toplar ve size ihtiyaç duyanları işaretler.

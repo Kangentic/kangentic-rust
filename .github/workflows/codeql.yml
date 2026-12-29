@@ -26,7 +26,7 @@
 # ci.yml and checks it against a captured snapshot of main's branch protection
 # (it does not re-read the API), so a job added there would need both that
 # snapshot and the protection rule updated.
-# tests/unit/repo-hygiene.test.ts pins the missing pull_request trigger.
+# In this repo tests/unit/port-workflow-triggers.test.ts pins the missing pull_request trigger.
 #
 # Default setup (the repo-settings toggle) is the other way to get scanning. It
 # was rejected for exactly one reason: it always adds its Analyze jobs to PRs
@@ -37,12 +37,9 @@
 # exclusion lives next to it.
 name: CodeQL
 
+# Starts only by hand in this repo. The triggers of the desktop repo are in this file at ce556826c,
+# and a comment here about a pull request, a push or a night is about that repo.
 on:
-  push:
-    branches: [main]
-  schedule:
-    # Mondays, 04:27 UTC. Off the hour so it does not land in the cron rush.
-    - cron: "27 4 * * 1"
   workflow_dispatch:
 
 permissions:

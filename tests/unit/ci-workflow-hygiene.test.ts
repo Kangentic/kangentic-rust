@@ -13,7 +13,9 @@ import path from 'node:path';
 // 2. Every literal `paths:` filter entry names a file or directory that exists. A filter entry for
 //    a renamed file never matches again, so the workflow stops firing when that file changes and
 //    nothing reports it. vitest.config.ts became vitest.config.mts and three workflows carried the
-//    old name in both their `pull_request` and `push` filters.
+//    old name in both their `pull_request` and `push` filters. In this repo no workflow has a filter,
+//    because each one starts by hand only (port-workflow-triggers.test.ts). The check reads the first one
+//    that gets a filter back.
 //
 // 3. Every Playwright run in ci.yml and deploy-demo.yml passes --fail-on-flaky-tests. CI retries
 //    each test once, and without the flag a test that fails and then passes on that retry leaves
@@ -42,7 +44,8 @@ import path from 'node:path';
 //    install scripts could then write cache entries ci.yml and publish-protocol.yml restore. CodeQL's
 //    cache-poisoning query cannot hold this: it skips any job with a write permission (deploy-demo's
 //    build held Pages write and went unflagged), it credits no guard on a dispatch run, and codeql.yml
-//    has no pull_request trigger, so it sees a new workflow only after it merges.
+//    has no pull_request trigger, so it sees a new workflow only after it merges, and here only when
+//    somebody starts it.
 //
 // The collectors read the YAML with line-anchored regexes, like release-workflow-gates.test.ts,
 // because js-yaml is only a transitive dependency. A collector that quietly matches nothing would
@@ -488,25 +491,19 @@ function formatMissingEntries(missing: PathFilterEntry[]): string {
 }
 
 describe('GitHub Actions paths: filters', () => {
-  it('extracts the filter entries it is meant to check (proves the collector still matches)', () => {
+  it('reads each filter there is (the red cases below put one into a real file)', () => {
     const workflows = readWorkflows();
     const collections = workflows.map((workflow) => ({
       name: workflow.name,
       source: workflow.source,
       collection: collectPathFilterEntries(workflow.name, workflow.source),
     }));
-    expect(collections.reduce((total, current) => total + current.collection.entries.length, 0)).toBeGreaterThan(0);
-
     // A loose count of paths: lines against the strict count of blocks the collector read: a
     // spelling the strict regex stops matching would drop a whole block without any error.
     for (const { name, source, collection } of collections) {
       const looseBlockCount = source.split('\n').filter((line) => /^\s*paths:/.test(line)).length;
       expect(collection.blockCount, `${name} has ${looseBlockCount} paths: key(s) but the collector read ${collection.blockCount}`).toBe(looseBlockCount);
     }
-
-    const taskReap = collections.find((current) => current.name === 'task-reap-real-processes.yml');
-    const taskReapTriggers = new Set(taskReap?.collection.entries.map((entry) => entry.trigger));
-    expect([...taskReapTriggers].sort()).toEqual(['pull_request', 'push']);
   });
 
   it('only names files and directories that exist', () => {
@@ -574,9 +571,10 @@ describe('collectPathFilterEntries', () => {
   });
 
   it.each(['shell-quoting-posix.yml', 'shell-quoting-windows.yml', 'task-reap-real-processes.yml'])(
-    'catches the dead vitest.config.ts name put back into the real %s filters',
+    'catches a filter with the dead vitest.config.ts name put into the real %s',
     (workflowName) => {
-      const regressed = replaceExactly(readWorkflowSource(workflowName), "'vitest.config.mts'", "'vitest.config.ts'");
+      const filter = "    paths:\n      - 'vitest.config.mts'\n      - 'vitest.config.ts'\n";
+      const regressed = replaceExactly(readWorkflowSource(workflowName), '\non:\n', `\non:\n  pull_request:\n${filter}  push:\n${filter}`);
       const missing = findMissingPathFilterEntries(workflowName, regressed, repoPathExists);
       expect(missing.map((candidate) => [candidate.trigger, candidate.entry])).toEqual([
         ['pull_request', 'vitest.config.ts'],

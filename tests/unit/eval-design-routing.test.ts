@@ -33,7 +33,7 @@ import * as designRoles from '../../src/main/artifacts/design-roles';
 import * as taskEditNote from '../../src/main/agent/commands/task-edit-note';
 
 const ROOT = path.resolve(__dirname, '../..');
-const boardConfig = JSON.parse(fs.readFileSync(path.join(ROOT, 'kangentic.json'), 'utf8')) as Record<string, unknown>;
+const boardConfig = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/desktop-board.json'), 'utf8')) as Record<string, unknown>;
 const shipped = shippedDesign(designRoles, boardConfig, taskEditNote);
 
 interface Call { name: string; input: Record<string, unknown> }

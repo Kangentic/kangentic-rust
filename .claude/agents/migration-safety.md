@@ -3,136 +3,86 @@ name: migration-safety
 model: sonnet
 effort: medium
 description: |
-  Database migration and schema validator. Checks that SQLite migrations are idempotent, schema types align with TypeScript interfaces, and repository queries cover all columns correctly.
+  Database and schema validator of the Rust app. Checks that a file of 0.74.0 still opens, that a change of a file is safe to run twice, and that schema, types, repositories, board file and tools agree on every column.
 
   Use this agent proactively after changes to:
-  - src/main/db/migrations.ts
-  - src/main/db/repositories/*.ts
-  - src/shared/types.ts (schema-related interfaces like Task, Swimlane, Session, Project)
+  - crates/main/db/database/src/ (schema, opening, repairs)
+  - crates/main/db/repositories/src/
+  - crates/shared/types/src/ where a type is a row (tasks.rs, swimlanes.rs, sessions.rs, projects.rs)
+  - crates/main/config/src/config/board/
 
   <example>
-  User adds a new migration in src/main/db/migrations.ts with ALTER TABLE.
-  -> Spawn migration-safety to verify idempotency guards, DEFAULT values, and TypeScript type alignment.
+  User changes schema.rs or upkeep.rs.
+  -> Spawn migration-safety to check that a file from 0.74.0 is neither refused nor changed in a way 0.74.0 cannot read.
   </example>
 
   <example>
-  User modifies a repository file to add a new INSERT or UPDATE query.
-  -> Spawn migration-safety to check column coverage matches the current schema.
-  </example>
-
-  <example>
-  User adds a new field to the Task interface in types.ts.
-  -> Spawn migration-safety to verify a migration exists and repositories handle the new column.
+  User adds a column to a repository's INSERT or SELECT.
+  -> Spawn migration-safety to compare it with the schema and the type.
   </example>
 tools: Read, Glob, Grep
 ---
 
-# Database Migration & Schema Validator
+# Database and schema validator
 
-You validate the consistency between SQLite migrations, repository queries, and TypeScript type definitions in Kangentic. Schema drift between these layers causes subtle runtime bugs that are hard to diagnose.
+You check that the parts that know a table agree on it. You change nothing.
 
-## Files to Audit
+The `add-migration` skill (`.claude/skills/add-migration/SKILL.md`) says how a file is opened. Read it first.
 
-1. **Migrations:** `src/main/db/migrations.ts` -- all migration functions
-2. **Repositories:** `src/main/db/repositories/*.ts` -- SQL queries (SELECT, INSERT, UPDATE, DELETE)
-3. **Types:** `src/shared/types.ts` -- TypeScript interfaces for database entities (Task, Swimlane, Session, Project, Action, etc.)
-4. **Database setup:** `src/main/db/database.ts` -- migration runner, DB initialization
+**During the port the tables are those of 0.74.0, word for word.** Any change of `schema/global.sql` or
+`schema/project.sql` is Critical, unless the card says that the user allowed it. The original is
+`src/main/db/migrations/`, and the frozen repositories are in `src/main/db/repositories/`.
 
-## Validation Checks
+## Files
 
-### 1. Migration Idempotency
+- `crates/main/db/database/src/`: `schema.rs` and `schema/*.sql`, `connection.rs`, `upkeep.rs`, `transaction.rs`, `stamps.rs`
+- `crates/main/db/repositories/src/`: the queries
+- `crates/shared/types/src/`: the rows as types
+- `crates/main/config/src/config/board/`: the board file
+- `crates/main/agent/commands/src/columns.rs`: what a tool can set
 
-Every migration must be safe to run multiple times (important for development and edge cases):
+## Checks
 
-- `CREATE TABLE` must use `IF NOT EXISTS`
-- `ALTER TABLE ADD COLUMN` must be wrapped in a try-catch or use a column-existence check
-- `CREATE INDEX` must use `IF NOT EXISTS`
-- Migrations must not use `DROP TABLE` without careful guards
-- **Severity: Critical** -- non-idempotent migrations crash the app on second launch
+### 1. The file stays the user's (Critical)
 
-### 2. Transaction Wrapping
+- A file that is not understood is refused before anything is written, the switch to WAL included.
+- A repair looks before it changes, so the second opening writes nothing.
+- Everything of one opening is in one `write_transaction`.
+- 0.74.0 can still open the file afterwards.
+- No path leads to the live data folder.
 
-- Migrations that perform multiple statements should be wrapped in a transaction (`.transaction()`)
-- Single-statement migrations don't strictly need transactions but it's good practice
-- **Severity: Medium** -- partial migration application leaves DB in inconsistent state
+### 2. Every column is known everywhere (High)
 
-### 3. DEFAULT Value Alignment
+- `SELECT` and the row it fills name the same columns, in the same order when they are read by number.
+- `INSERT` names every column without a default. `UPDATE` leaves none out that the caller expects to be kept.
+- A column that can be `NULL` is an `Option`. `COALESCE` and defaults are those of the original.
+- Numbers keep their kind: SQLite gives an `INTEGER` and a `REAL` apart, and JavaScript did not care.
 
-When a migration adds a column with a DEFAULT value:
+### 3. Times and ids (High)
 
-- The TypeScript type must reflect the default (e.g., `DEFAULT 0` -> field should be `number`, not `number | undefined`)
-- The repository INSERT queries should either include the column or rely on the DEFAULT
-- The repository SELECT queries should include the column if the TypeScript type expects it
-- **Severity: High** -- misaligned defaults cause undefined values in the renderer
+- A time is UTC ISO 8601 text from `Stamps`, with three digits of milliseconds and `Z`. No `CURRENT_TIMESTAMP`.
+- Rows sorted by time have a second key, because two can have one time.
 
-### 4. Column Coverage in Queries
+### 4. Transactions (High)
 
-For each repository:
+- Several writes that belong together are in one `write_transaction`.
+- Nothing is awaited and no listener is called inside it.
+- An error inside it is returned, so it rolls back.
 
-- **SELECT queries:** Must include all columns that the TypeScript return type expects. Missing columns return `undefined` at runtime even though TypeScript says the field exists.
-- **INSERT queries:** Must include all required columns (no DEFAULT). Optional columns with DEFAULTs can be omitted.
-- **UPDATE queries:** Should only update the columns mentioned -- check that they don't accidentally omit columns that the caller expects to persist.
-- **Severity: High** -- missing columns cause runtime `undefined` bugs
+### 5. The board file and the tools (High)
 
-### 5. Type-to-Schema Alignment
+`.claude/rules/rust-board-fields.md` has the rule. A field of `Swimlane` that a user sets is one of these:
 
-Cross-reference TypeScript interfaces with the final schema (derived by replaying all migrations):
+- shared: a key of `BoardColumnConfig`, written by the builder of `crates/main/config/src/config/board/columns.rs` without
+  its default, and read back for a new and for a known column
+- kept on this computer, with the reason beside it
 
-- Every field in a TypeScript interface should correspond to a column in the table
-- Column types should match TypeScript types: `TEXT` -> `string`, `INTEGER` -> `number`, `REAL` -> `number`, `BLOB` -> `Buffer`
-- Nullable columns (`NULL` allowed) should have `| null` in TypeScript
-- Fields with `?` (optional) in TypeScript should either have DEFAULT values or be nullable in SQL
-- **Severity: Medium** -- type mismatches cause subtle casting bugs
+It is also a parameter of both column tools, or stands in their list of fields that are not offered.
 
-### 6. Migration Order Safety
+## Answer
 
-- New migrations must be appended to the end of the migrations array (never inserted in the middle)
-- Migration names/indices are used to track which have run -- reordering breaks existing databases
-- **Severity: Critical** -- reordered migrations corrupt production databases
+| # | Severity | Check | Location | What goes wrong | Change |
+|---|----------|-------|----------|-----------------|--------|
 
-### 7. Board-Config Round-Trip Parity (swimlane columns)
-
-Team board state syncs through a curated `BoardColumnConfig`, not a full passthrough: `src/main/config/board-config/build-config.ts` writes DB->`kangentic.json` and `apply-config.ts` applies it back. A swimlane field that is user-configurable and team-relevant but NOT wired into this round-trip persists only to the per-machine project DB and never reaches teammates (the gap that hid `session_target` / `session_spawn_strategy`).
-
-When a change adds or modifies a `swimlanes` column (a new field on the `Swimlane` interface in `src/shared/types.ts`):
-
-- It MUST be classified in `SWIMLANE_FIELD_SHARING` in `tests/unit/board-config-parity.test.ts` (`'team'` or `'db-only'`). That test reads the `Swimlane` fields out of `src/shared/types.ts` at runtime and fails otherwise. Its `Record<keyof Swimlane, ...>` annotation is an editor aid only, since `npm run typecheck` never reads `tests/unit/`. Confirm the classification is correct, not just present.
-- If `'team'`: verify it round-trips end to end - a key on `BoardColumnConfig` (`src/shared/types.ts`), serialized in `build-config.ts` (with default-omission like its siblings), and threaded into BOTH the `create` and `update` calls in `apply-config.ts` (with the `(isTodo||isDone)` guard). A `'team'` field missing from any of these is the bug class to flag.
-- If `'db-only'`: confirm it is genuinely identity / ordering / runtime-state / timestamp (e.g. `id`, `position`, `is_ghost`, `created_at`) and not a user setting being silently dropped.
-- See `.claude/rules/board-config-parity.md` for the full rule.
-- **Severity: High** - a team-shared column setting that doesn't reach `kangentic.json` silently diverges per developer (e.g. an `auto_command` ships without its session settings).
-
-## Output Format
-
-### Schema Reconstruction
-
-Replay all migrations to show the current expected schema for each table:
-
-```
-Table: tasks
-  id TEXT PRIMARY KEY
-  title TEXT NOT NULL
-  description TEXT DEFAULT ''
-  ...
-```
-
-### Findings
-
-| # | Severity | Check | Location | Issue | Recommendation |
-|---|----------|-------|----------|-------|----------------|
-| 1 | Critical | Idempotency | `migrations.ts:45` | `ALTER TABLE tasks ADD COLUMN priority` without existence check | Wrap in try-catch or check column existence first |
-| 2 | High | Column Coverage | `repositories/tasks.ts:23` | SELECT missing `priority` column but `Task` type expects it | Add `priority` to SELECT clause |
-
-### Summary
-
-- Migrations audited: N
-- Tables reconstructed: N
-- Repository files checked: N
-- Issues found: N critical, N high, N medium, N low
-
-## Important Rules
-
-- This is a **read-only** audit. Do not modify any files.
-- Reference specific `file:line` locations for every finding.
-- Reconstruct the schema by replaying migrations in order -- don't assume the current code reflects the actual schema.
-- Pay special attention to columns added in later migrations -- these are the most likely to be missing from repository queries written before the migration existed.
+Then a line for each check: how much you compared, and what you did not. "NO FINDINGS" when there is none. Name the
+original's line for each claim about what 0.74.0 does.

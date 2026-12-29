@@ -16,10 +16,9 @@ name: Publish @kangentic/protocol
 # track Kangentic's own releases more closely -- see the comment left in
 # release.yml's publish-npm job.
 
+# Starts only by hand in this repo. The triggers of the desktop repo are in this file at ce556826c,
+# and a comment here about a pull request, a push or a night is about that repo.
 on:
-  push:
-    tags:
-      - 'protocol-v*'
   workflow_dispatch:
 
 permissions:
@@ -32,6 +31,7 @@ env:
 
 jobs:
   publish-protocol:
+    if: github.repository == 'Kangentic/kangentic'
     # Distinct from (and shorter than) the workflow name above, since GitHub
     # concatenates them as "Publish @kangentic/protocol / <job name>" in the
     # checks list and run summary -- repeating the package name in both

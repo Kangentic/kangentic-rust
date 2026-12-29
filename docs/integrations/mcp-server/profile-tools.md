@@ -4,8 +4,8 @@ title: Board profile tools
 description: "Board Profiles over MCP: named per-column agent, model and effort presets stored in kangentic.json and keyed by column name, the omit, null and value three-state rule, merge versus replaceColumns, and the live-session effects of editing or deleting a profile."
 tags: [mcp, profiles, board]
 sources:
-  - resource: src/main/agent/mcp-http/profile-tools.ts
-  - resource: src/main/agent/commands/profile-commands.ts
+  - resource: crates/main/agent/mcp-http/src/profile_tools.rs
+  - resource: crates/main/agent/commands/src/profiles.rs
 ---
 # Board profile tools
 
@@ -54,9 +54,9 @@ have no effect.
 
 A column's message to its agent is NOT one of them. It is a `send_message` automation now, and
 automations are shared by every profile, which is what the Column Manager's pane says and why that
-pane is read-only under a profile. The retired `autoCommand` and `autoCommandMode` keys are refused
-with a pointer to [kangentic_set_automations](automation-tools.md#kangentic_set_automations) rather than accepted and
-ignored.
+pane is read-only under a profile. The retired `autoCommand` and `autoCommandMode` keys are not in the
+tools' parameters, so they are dropped without a word, as in 0.74.0. Use
+[kangentic_set_automations](automation-tools.md#kangentic_set_automations).
 
 ## kangentic_list_board_profiles
 
@@ -90,8 +90,8 @@ Rename a profile, change its description, or retune its per-column settings.
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `profile` | string | Yes | Profile name (case-insensitive) or id |
-| `name` | string | No | New name. Must stay unique on the board. |
-| `description` | string | No | New description. Pass an empty string to clear it. |
+| `name` | string | No | New name. Must stay unique on the board. Max 100 chars. |
+| `description` | string | No | New description (max 500 chars). Pass an empty string to clear it. |
 | `columns` | object | No | Per-column settings keyed by column name |
 | `replaceColumns` | boolean | No | Replace the profile's entire column set instead of merging into it. Default `false`. |
 | `project` | string | No | Update a profile on another project's board |

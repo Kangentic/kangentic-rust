@@ -4,7 +4,7 @@ title: Backlog
 description: "The backlog staging view: creating and editing items, labels and the priority scale, filtering, bulk Move to Board, drag reorder, and Import, which pulls GitHub Issues, GitHub Projects, Azure DevOps, Asana, Jira, Linear, Trello and GitLab items, Bitbucket pull requests, Obsidian notes and checklist items, and a project script, with incremental sync and duplicate detection."
 tags: [backlog, import, labels, priorities]
 sources:
-  - resource: src/renderer/components/backlog/
+  - resource: crates/renderer/components/backlog/
 ---
 # Backlog
 
@@ -90,14 +90,14 @@ Click **Import** in the backlog toolbar to pull tasks from external project mana
 - **GitHub:** The `gh` CLI must be installed and authenticated. For GitHub Projects, the `project` scope is required (`gh auth refresh -s project`).
 - **Azure DevOps:** The `az` CLI must be installed, authenticated (`az login`), and the azure-devops extension installed (`az extension add --name azure-devops`).
 - **Asana:** a Personal Access Token, created at `app.asana.com/0/my-apps`. The first time you pick Asana, a setup dialog asks for it, checks it against Asana, and stores it encrypted on this machine.
-- **Jira:** a sign-in for the site, asked for the first time a link names it. **Connect Jira** asks the site whether it runs Cloud or Data Center. Jira Cloud takes your Atlassian email and an API token (created at `id.atlassian.com`; a token with scopes works too, and to read boards it needs `read:board-scope:jira-software`, `read:board-scope.admin:jira-software`, `read:issue-details:jira` and `read:project:jira`). Jira Data Center offers two ways in: a personal access token from your Jira profile, or your username and password. The sign-in is checked against Jira and stored encrypted on this machine, one per site. A build that carries Kangentic's Atlassian client id also offers **Sign in with Atlassian** for Jira Cloud, beside the API token: it opens Atlassian's approval page in your browser and waits there ("Waiting for Atlassian in your browser", with **Open the page again** for a tab you closed). Approving Kangentic closes the dialog. If you decline, or your account can't open the site ("This sign-in can't open acme.atlassian.net."), the dialog goes back to the two choices with the reason. A browser sign-in renews itself: on an import, and about once a week in the background while Kangentic is open, so Atlassian asks you to sign in again only after 90 days with Kangentic closed. The sign-in and every renewal, the background one included, go through Kangentic's sign-in service at kangentic.com, which holds the secret Atlassian requires and seals the tokens to this computer before they reach your browser.
+- **Jira:** a sign-in for the site, asked for the first time a link names it. **Connect Jira** asks the site whether it runs Cloud or Data Center. Jira Cloud takes your Atlassian email and an API token (created at `id.atlassian.com`; a token with scopes works too, and to read boards it needs `read:board-scope:jira-software`, `read:board-scope.admin:jira-software`, `read:issue-details:jira` and `read:project:jira`). Jira Data Center offers two ways in: a personal access token from your Jira profile, or your username and password. The sign-in is checked against Jira and stored encrypted on this machine, one per site. A build that carries Kangentic's Atlassian client id also offers **Sign in with Atlassian** for Jira Cloud, beside the API token: it opens Atlassian's approval page in your browser and waits there ("Waiting for Atlassian in your browser", with **Open the page again** for a tab you closed). Approving Kangentic closes the dialog. If you decline, or your account can't open the site ("This sign-in can't open acme.atlassian.net."), the dialog goes back to the two choices with the reason. A browser sign-in renews itself: on an import, and about once a week in the background while Kangentic is running, so Atlassian asks you to sign in again only after 90 days without Kangentic running. The sign-in and every renewal, the background one included, go through Kangentic's sign-in service at kangentic.com, which holds the secret Atlassian requires and seals the tokens to this computer before they reach your browser.
 - **Linear:** the first time you pick Linear, **Connect Linear** asks for a personal API key. Create
   one in Linear under Settings > Account > Security & Access (Read access is enough), paste it, and
   Kangentic checks it against Linear and stores it encrypted on this machine. A build that carries a
   Linear OAuth client id also offers **Sign in with Linear** beside the key: it opens Linear's
   approval page in your browser, and approving Kangentic closes the dialog. A browser sign-in renews
-  itself: on an import, and about once a week in the background while Kangentic is open, so Linear
-  asks you to sign in again only after 30 days with Kangentic closed.
+  itself: on an import, and about once a week in the background while Kangentic is running, so Linear
+  asks you to sign in again only after 30 days without Kangentic running.
 - **Trello:** the first time you pick Trello, **Connect Trello** asks for an API key and a token.
   Make a Trello app at `trello.com/apps/admin`, generate its API key on the app's Trello Auth tab,
   and paste it. **Open Trello's approval page** then asks Trello for a read-only token that never
@@ -148,7 +148,7 @@ GitLab token or Bitbucket token, or a Linear or Atlassian sign-in that lapsed), 
 **Connect Jira**, **Connect Linear**, **Connect Trello**, **Connect GitLab** or **Connect Bitbucket** button. It reopens the setup dialog
 the way you signed in: Sign in with Atlassian starts the browser sign-in again, and a Jira token
 reopens its steps with the site and email filled in, as a GitLab token does with the server. Once the new credential works the dialog syncs.
-Add Source does the same for Jira and GitLab: pasting a link on a site whose saved sign-in is refused opens Connect with the reason, and the source is added once you have signed in again.
+Add Source does the same for Jira, GitLab and Bitbucket: pasting a link on a site whose saved sign-in is refused opens Connect with the reason, and the source is added once you have signed in again.
 If Atlassian or Kangentic's sign-in service is down, a browser sign-in is kept and the banner offers
 **Retry** instead. If an Obsidian source's folder moved, its drive is gone, or it is no longer
 inside a vault, the banner says "Folder not found" or "Not in a vault" and carries **Choose
@@ -271,6 +271,6 @@ the one beside the note first. An embedded note and a wiki-link stay as text. A 
 skipped attachment when it cannot be found, is over 10 MB, sits in a dot folder, or is on a network
 share.
 
-Items that have already been imported are detected by `external_source` + `external_id` and shown with a checkmark. Re-importing the same source skips duplicates automatically.
+Items that have already been imported are recognized by their source and their id there, and are shown with a checkmark. Re-importing the same source skips duplicates automatically.
 
 Saved sources persist in `.kangentic/config.json` per project and appear in the Import dropdown for quick re-syncing.

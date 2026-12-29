@@ -54,6 +54,8 @@
 </p>
 <!-- /language-switcher -->
 
+> Este repositório é a migração do aplicativo desktop Kangentic do Electron para o Rust. Ele ainda não tem versões publicadas. Para usar o Kangentic, instale-o a partir do [repositório do aplicativo desktop](https://github.com/Kangentic/kangentic).
+
 ## O que ele faz
 
 Um agente de programação consegue conduzir uma tarefa sozinho, e as árvores de trabalho do Git permitem que vários sejam executados ao mesmo tempo. O limite passa a ser você: qual agente está esperando um prompt, qual terminou e onde foi parar cada branch. O Kangentic coloca todas as sessões em um só quadro e marca as que precisam de você.

@@ -102,10 +102,9 @@ A test must pass on CI's headless Linux runner, not merely on local Windows. Con
   `tests/unit/test-fs-writes-sandboxed.test.ts` statically scans `tests/**` for a write call
   (`mkdirSync`, `writeFileSync`, `rmSync`, `mkdtempSync`, and the rest) whose first argument is a
   hardcoded absolute string literal, and fails before the test ever runs. It rides the unit tier,
-  so it runs on CI as a PR check (caught and fixed by the Testing column's `/pull-request`
-  monitor-and-fix loop) and also locally in `/merge-back` Step 0 for a direct push and in a manual
-  `/test` run. Because it is a static scan it flags the absolute-write subclass on any OS, without a
-  Linux runner, closing the "green locally, red on CI" gap that let `main` go red by design.
+  so it runs in a manual `/test electron`. Because it is a
+  static scan it flags the absolute-write subclass on any OS, without a Linux runner, closing the
+  "green locally, red on CI" gap that let `main` go red by design.
 - **Test for utility-process stdio:** `tests/unit/stderr-tail.test.ts` pins `UTILITY_PROCESS_STDIO`
   and fails when it mixes `inherit` with a real handle. A companion scan in the same file walks
   `src/main/**/*.ts` and fails on any `utilityProcess.fork` call that does not pass
@@ -134,10 +133,8 @@ A test must pass on CI's headless Linux runner, not merely on local Windows. Con
   builder's output into each. Neither quotes like POSIX sh, so `quoteArg` has a branch for each,
   and the unit tier, which has neither shell, checks only their string pins. Path-filtered and not
   a required check.
-- **Review for code:** the `platform-guard` agent audits `src/main/pty`, `src/main/agent`,
-  `src/main/git`, and any `path` / `fs.rm` / `child_process` usage for the code rules above
-  (hardcoded `C:\\Users\\`, missing platform guards, missing `{ force: true }`, em-dashes and
-  en-dashes).
+- **Review for code:** the `platform-guard` agent audits the same traps in the Rust crates (quoting,
+  processes, paths, removal, em-dashes and en-dashes). Start it by hand. `/code-review` does not.
   `/code-review` flags the test-fragility patterns on changes under `tests/`.
 - **Specialist:** the `test-builder` agent encodes the Windows/CI quirks (workers=1 lock,
   single-instance bypass, scrollback races) and is the right tool for de-flaking an

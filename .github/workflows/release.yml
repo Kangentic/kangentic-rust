@@ -1,9 +1,8 @@
 name: Release
 
+# Starts only by hand in this repo. The triggers of the desktop repo are in this file at ce556826c,
+# and a comment here about a pull request, a push or a night is about that repo.
 on:
-  push:
-    tags:
-      - 'v*'
   workflow_dispatch:
     inputs:
       version:
@@ -23,7 +22,7 @@ env:
 jobs:
   # When triggered manually, create and push the tag first.
   create-tag:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'Kangentic/kangentic'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -72,6 +71,7 @@ jobs:
   # create-draft-release does not: a required reviewer or wait timer here would
   # stall the whole release on an approval gate.
   preflight-symbols:
+    if: github.repository == 'Kangentic/kangentic'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -108,6 +108,7 @@ jobs:
   # and both lists are reported before the job fails, so one run names
   # everything missing.
   preflight-signing:
+    if: github.repository == 'Kangentic/kangentic'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

@@ -1,5 +1,7 @@
 # Research
 
+These pages are history. Each was written before the thing it is about was built, and nobody brings them up to date.
+
 ## Research
 
 * [Open Knowledge Format for agent-read docs](okf-knowledge-format.md) - What the Open Knowledge Format is, why its pattern should help an agent find and trust documentation, what Kangentic's own measurements showed, and the design rules the docs follow as a result.

@@ -1,17 +1,17 @@
 ---
 type: Guide
 title: Keyboard shortcuts
-description: Every default shortcut by area (general toggles, terminal and project cycling, task detail, description editor, window snapping and dragging, terminal copy and paste), which ones are rebindable in Settings > Hotkeys, and which are fixed.
+description: Every default shortcut by area (general toggles, terminal and project cycling, dictation, task detail, the Changes panel, description editor, window snapping and dragging, terminal copy and paste), which ones are rebindable in Settings > Hotkeys, and which are fixed.
 tags: [shortcuts, hotkeys, keybindings]
 sources:
-  - resource: src/shared/keybindings/keybindings.ts
+  - resource: crates/shared/content/src/keybindings/registry.rs
     title: KEYBINDINGS
-  - resource: src/renderer/hooks/useCycleShortcuts.ts
-  - resource: src/renderer/utils/cycle-targets.ts
+  - resource: crates/renderer/hooks/src/use_cycle_shortcuts.rs
+  - resource: crates/renderer/utils/board/src/cycle_targets.rs
 ---
 # Keyboard shortcuts
 
-Every shortcut is declared in a central registry, and nearly all are **rebindable** under Settings > Hotkeys, where each can be bound to a key chord or a mouse button (middle or side buttons). A click on a link is not a shortcut: it opens the browser chosen under Settings > Behavior > Links, and Ctrl or Cmd click opens the other. Hotkeys also flags conflicts and combos already claimed by the OS or another app. The description-editor keys below are the exception: they are **fixed**, because they are the platform conventions for text formatting. Fixed keys are still listed in Hotkeys for reference, just not editable. `Mod` below is Cmd on macOS and Ctrl on every other platform. `Ctrl` is the Control key everywhere, macOS included. The cycle keys use it because macOS keeps Cmd+Tab and Cmd+\` for itself.
+Nearly all shortcuts are **rebindable** under Settings > Hotkeys, where each can be bound to a key chord or a mouse button (middle or side buttons). A click on a link is not a shortcut: it opens the browser chosen under Settings > Behavior > Links, and Ctrl or Cmd click opens the other. Hotkeys also flags conflicts and combos already claimed by the OS or another app. Some keys are **fixed**, such as the description-editor keys below and copy and paste, because they are the platform conventions. Hotkeys lists most of them for reference, just not editable. `Mod` below is Cmd on macOS and Ctrl on every other platform. `Ctrl` is the Control key everywhere, macOS included. The cycle keys use it because macOS keeps Cmd+Tab and Cmd+\` for itself.
 
 The cycle keys work while a terminal has focus, and the agent loses nothing: the terminal sends Ctrl+Tab as a plain Tab, and Claude Code binds neither Ctrl+Tab nor Ctrl+\`. They do nothing while a dialog, Settings, Quick Find, the Agent Monitor, the Knowledge Graph, Usage Stats, the Workflows page or the Announcements page is open, and a terminal inside one of them, such as an Agent Monitor terminal, never receives them either, so a press there cannot reach the agent as Tab or Shift+Tab. On macOS, the system's automatic window tabbing can claim Ctrl+Tab ("Show Next Tab") before the app sees it. If Ctrl+Tab does nothing there, rebind it in Hotkeys.
 
@@ -38,9 +38,15 @@ General:
 - **Mod+S** - Save the open form the same way its Save, Create or Done button does: New Task, New Backlog Task, the task edit form, the Column Manager and the dialogs it opens, Rename workflow, the workflow agent prompt, Connect Asana, Connect Jira's token and password steps, Connect Linear's API key step, and Connect GitLab's token step. With one dialog over another, the one on top takes the key. Does nothing while that button is disabled. In the task edit form, a To Do task's window closes and a task with a running session goes back to its terminal
 - **Escape** - Close any open dialog or the search palette. A task edit form with unsaved changes asks to save first
 
+- **Mod+F** in a Conversation window - Find in that conversation
+
+Dictation:
+
+- **Back side button of the mouse** - Hold to dictate, and release to put the text into the focused terminal or text field (see [Settings](settings.md))
+
 Task detail (whichever panel is open):
 
-- **Mod+Shift+M** - Maximize the command terminal, the task detail dialog (view or edit mode), or a create dialog (New Task / New Backlog Task)
+- **Mod+Shift+M** - Maximize the command terminal, the task detail dialog (view or edit mode), a create dialog (New Task / New Backlog Task), or the Column Manager
 - **Mod+Shift+W** - Close the command terminal, the task detail dialog, or a create dialog (New Task / New Backlog Task). Escape also closes any modal. A task edit form with unsaved changes asks to save first (see [Task detail](task-detail.md))
 - **Mod+Shift+B** - Toggle the Kangentic browser inside the task detail dialog
 - **Mod+Shift+G** - Toggle the changes (diff) panel inside the task detail dialog
@@ -52,6 +58,12 @@ Task detail (whichever panel is open):
 - **Enter** in the Artifacts view - At a mark, add the note you typed. Anywhere else, send every note to the agent. **Mod+Enter** sends from a mark too, and **Shift+Enter** starts a new line. Fixed, and not listed in Settings > Hotkeys
 - **Alt+Shift+Left** / **Alt+Shift+Right** - Move the open task one column left / right without closing its window. Stops at the first and last board columns; Done is never a target. Column automations and move confirmations apply exactly as they do for the kebab's "Move to"
 - **Middle-click the window header** - Close a modeless task-detail window (default `Mouse:Middle`; routes through the same unsaved-edits guard as the close button)
+
+Changes panel in the task detail dialog:
+
+- **Alt+Down** or **F7** / **Alt+Up** or **Shift+F7** - Next / previous change in the diff. Past a file's last change it goes on in the next file
+- **Alt+Shift+Down** / **Alt+Shift+Up** - Next / previous changed file
+- **Mod+C** - Copy the selected diff text. Fixed
 
 Description editor (mounts in task detail and in the New Task / New Backlog Task dialogs). All four are fixed, not rebindable:
 

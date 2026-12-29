@@ -3,7 +3,7 @@
 ## Getting started
 
 * [Product overview](overview.md) - What Kangentic is and is not, the problem it solves, each feature in a paragraph (multi-agent handoff, backlog import, search palette, worktrees, session persistence, themes), the six-step board workflow, the tech stack and the target audience.
-* [Installation](installation.md) - Installing Kangentic with npx kangentic, Homebrew, winget or a native installer (NSIS, DMG, deb, rpm), prerequisites, the Intel Mac Knowledge Graph gap, SmartScreen, the Windows install-folder icacls grant for a launch that closes at once, macOS Gatekeeper, uninstalling, and --data-dir or KANGENTIC_DATA_DIR.
+* [Installation](installation.md) - Installing the app from an installer you build yourself (NSIS, DMG, deb, rpm), since it has no release yet, with the prerequisites, the Intel Mac Knowledge Graph gap, SmartScreen, macOS Gatekeeper, running from source, uninstalling, and KANGENTIC_DATA_DIR.
 * [Board basics](board-basics.md) - First launch and the welcome screen, the seven default columns, the Quick Find search palette (Ctrl+Shift+F, #42 ticket search) and filter popover, kangentic.json team sharing, the app rail, the project sidebar, announcements, the status bar and the npx kangentic CLI.
 
 ## Working with tasks
@@ -28,5 +28,5 @@
 ## Settings and help
 
 * [Settings](settings.md) - Every Settings tab in the unified panel: project tabs (General with Move project, Theme, Agent, Git worktree and PR settings, Browser, Shortcuts, Prompts) and shared tabs (Accounts, Board, Task, Changes, Terminal, Behavior, Performance, Hotkeys, Notifications, Language, Workflows, Dictation, Knowledge Graph, MCP Server, Browser automation, Artifacts, Mobile Devices, SSH, Privacy, Developer).
-* [Keyboard shortcuts](keyboard-shortcuts.md) - Every default shortcut by area (general toggles, terminal and project cycling, task detail, description editor, window snapping and dragging, terminal copy and paste), which ones are rebindable in Settings > Hotkeys, and which are fixed.
-* [Troubleshooting](troubleshooting.md) - The window vanishing with no crash dialog when the Chromium graphics process fails: Kangentic turns off Graphics acceleration, and gpu-process-gone crash records say what happened.
+* [Keyboard shortcuts](keyboard-shortcuts.md) - Every default shortcut by area (general toggles, terminal and project cycling, dictation, task detail, the Changes panel, description editor, window snapping and dragging, terminal copy and paste), which ones are rebindable in Settings > Hotkeys, and which are fixed.
+* [Troubleshooting](troubleshooting.md) - What to do when the app's window vanishes or stays blank because its graphics process fails: the agents go on, when Graphics acceleration goes off by itself, how to turn it off yourself, and what to attach to a bug report.

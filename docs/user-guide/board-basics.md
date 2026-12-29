@@ -4,19 +4,19 @@ title: Board basics
 description: "First launch and the welcome screen, the seven default columns, the Quick Find search palette (Ctrl+Shift+F, #42 ticket search) and filter popover, kangentic.json team sharing, the app rail, the project sidebar, announcements, the status bar and the npx kangentic CLI."
 tags: [board, sidebar, search, columns]
 sources:
-  - resource: src/main/ipc/helpers/project-setup.ts
-  - resource: src/renderer/components/layout/WelcomeScreen.tsx
-  - resource: src/renderer/components/layout/welcome-readiness.ts
-  - resource: src/renderer/components/search/SearchPalette.tsx
-  - resource: src/renderer/components/FilterPopover.tsx
-  - resource: src/renderer/components/sidebar/ProjectSidebar.tsx
-  - resource: src/renderer/components/sidebar/project-sidebar/sidebar-project-order.ts
-  - resource: src/renderer/components/sidebar/project-sidebar/useSidebarDragDrop.ts
-  - resource: src/renderer/components/sidebar/project-sidebar/sidebar-drop.ts
-  - resource: src/renderer/components/sidebar/project-sidebar/SidebarDropSlot.tsx
-  - resource: src/renderer/components/sidebar/project-sidebar/SidebarFooterActions.tsx
-  - resource: src/renderer/components/layout/AppRail.tsx
-  - resource: src/renderer/components/announcements/AnnouncementsPage.tsx
+  - resource: crates/main/ipc/helpers/src/project_setup.rs
+  - resource: crates/renderer/components/conversation/src/layout/welcome_screen.rs
+  - resource: crates/renderer/components/conversation/src/layout/welcome_readiness.rs
+  - resource: crates/renderer/components/workflows/src/search_palette.rs
+  - resource: crates/renderer/components/common/src/filter_popover.rs
+  - resource: crates/renderer/components/sidebar/src/sidebar/project_sidebar.rs
+  - resource: crates/renderer/components/sidebar/src/sidebar/project_sidebar/sidebar_project_order.rs
+  - resource: crates/renderer/components/sidebar/src/sidebar/project_sidebar/use_sidebar_drag_drop.rs
+  - resource: crates/renderer/components/sidebar/src/sidebar/project_sidebar/sidebar_drop.rs
+  - resource: crates/renderer/components/sidebar/src/sidebar/project_sidebar/sidebar_drop_slot.rs
+  - resource: crates/renderer/components/sidebar/src/sidebar/project_sidebar/sidebar_footer_actions.rs
+  - resource: crates/renderer/components/conversation/src/layout/app_rail.rs
+  - resource: crates/renderer/components/conversation/src/announcements/announcements_page.rs
 ---
 # Board basics
 
@@ -25,13 +25,15 @@ projects, the CLI and the status bar. Tasks themselves are in [Tasks](tasks.md).
 
 ## First Launch
 
-When you first open Kangentic with no existing projects, a welcome screen greets you with an **Open a Project** button. Click it to select a project folder and get started.
+When you first open Kangentic with no existing projects, a welcome screen greets you with an **Open a project** button. Click it to select a project folder and get started.
 
 The welcome screen also detects Git and your installed agent CLIs, showing each one's version, or an install link when it is missing and a login command when it is found but unauthenticated. Setup counts as ready once Git and one agent that is not signed out are found. The setup panel then starts collapsed and names what it found. An agent that is installed but signed out does not block a working setup: it is listed after the ready agents with a **Copy login** link. The panel opens and asks you to sign in only when no agent can run. Two links in the footer open in your browser: **Read the setup guide** and **Pair a phone**, the latter covering the mobile companion app (see [Mobile bridge overview](../integrations/mobile-bridge/overview.md)).
 
-On subsequent launches, Kangentic automatically re-opens the last activated project so you pick up right where you left off. If you launch with the `--cwd` flag, that path takes priority.
+On later launches, Kangentic reopens the project you last had open. 0.74.0 also opens a path given with `--cwd`. The app takes no path yet.
 
-When a project is opened, Kangentic initializes a `.kangentic/` directory inside the project folder and creates a board with default columns. A folder where Kangentic cannot write to `.kangentic/` is not added. Adding one from the app shows a toast, and passing one with `--cwd` opens the app with no project.
+Closing the window does not end your agents. They go on working, and the next start opens a window on them.
+
+When a project is opened, Kangentic initializes a `.kangentic/` directory inside the project folder and creates a board with default columns. A folder where Kangentic cannot write to `.kangentic/` is not added, and a toast says so.
 
 Kangentic never edits your repository's `.gitignore`. The `.kangentic/` folder carries a `.gitignore` of its own, and the first open adds `.kangentic/`, `.claude/settings.local.json` and `kangentic.local.json` to the clone's `.git/info/exclude`, which git never commits and which covers every task worktree. Kangentic writes that block once, so a personal file you delete from it stays deleted. Delete the block's `# kangentic: local project files` line too and the next open adds the block again. Some agents add `.kangentic/` back when they start, because their hooks keep a copy there.
 
@@ -84,15 +86,15 @@ The board supports filtering to help you focus on relevant tasks across all colu
 
 ### Search Palette
 
-Press **Ctrl+Shift+F** (Cmd+Shift+F on macOS) or **Ctrl+F** (Cmd+F) to open the global search palette. The same overlay is also reachable from **Find** on the app rail. The palette searches across:
+Press **Ctrl+Shift+F** (Cmd+Shift+F on macOS) to open the global search palette. **Ctrl+F** (Cmd+F) opens it too, except on the board, where it goes to the board search. The same overlay is also reachable from **Find** on the app rail. The palette searches across:
 
 - Tasks (active and archived) by title and description
 - Backlog items by title and description
-- Session events (tool calls, agent activity from `events.jsonl`)
+- Session events (tool calls and agent activity)
 - Registered projects by name and path
 - Past agent conversations, by the words in them - see [Conversation Memory](knowledge-graph.md#conversation-memory)
 
-Quick Find matches words only, and it is instant: it starts no embedding model. Its last row, **Ask the Knowledge Graph: "what you typed"**, hands the query to the [Knowledge Graph](knowledge-graph.md#knowledge-graph), which answers by meaning. A typed question usually has no keyword matches, and then that row is selected, so Enter asks it.
+Quick Find matches words only, and it is instant: it searches from the first key and starts no embedding model. Its last row, **Ask the Knowledge Graph: "what you typed"**, hands the query to the [Knowledge Graph](knowledge-graph.md#knowledge-graph), which answers by meaning. A typed question usually has no keyword matches, and then that row is selected, so Enter asks it.
 
 Type `#<number>` (e.g. `#42`) to search by **ticket number**: the palette matches tasks whose display ID (`#N`) prefix-matches the number (`#4` matches #4, #40, #41, ...) and shows only those, skipping the other result kinds. The board search box (Ctrl+F on the board) accepts the same `#<number>` syntax to filter the board by ticket number.
 
@@ -138,11 +140,12 @@ The app rail runs down the left edge of the window, beside the sidebar. Each ite
 | **Monitor** | Opens the [Agent Monitor](agent-monitor.md#agent-monitor). |
 | **Graph** | Opens the [Knowledge Graph](knowledge-graph.md#knowledge-graph). |
 | **Usage** | Opens [Usage Stats](agent-monitor.md#usage-stats-dashboard). |
-| **Update** | Opens the Updates page: the update status, Restart to update or Check for updates, and the release notes. Always there; its cloud shows the status, and turns blue once an update is ready. |
+| **Workflows** | Opens the [Workflows page](workflows.md). Its icon moves while a workflow works. |
+| **Update** | Opens the Updates page: the update status and the release notes. The app does not update itself yet, so no update is found. |
 | **News** | Opens [Announcements](#announcements). Its badge counts the ones you have not read. |
 | **Settings** | Opens [Settings](settings.md) as a drawer beside the rail. The rail stays live while it is open: any other item closes Settings and goes there. |
 
-Monitor, Graph, Usage and News each open as a page beside the rail, so the rail stays in reach, and the item of the page that is showing is lit. A page you moved to a window of its own leaves the rail on Projects, and its item brings that window to the front. On the Monitor, Graph, Usage and Workflows pages, which cover every project, the title bar hides the project name.
+Monitor, Graph, Usage, Workflows, Update and News each open as a page beside the rail, so the rail stays in reach, and the item of the page that is showing is lit. A page you moved to a window of its own leaves the rail on Projects, and its item brings that window to the front. On the Monitor, Graph, Usage and Workflows pages, which cover every project, the title bar hides the project name.
 
 ## Sidebar
 
@@ -188,14 +191,16 @@ mechanics.
 
 ## CLI
 
-Open a project directly from the terminal:
+`npx kangentic` installs and opens 0.74.0, the Electron app. The app has no release yet, so this command does not install or open it.
+
+With 0.74.0 you can also open a project from the terminal:
 
 ```bash
 npx kangentic /path/to   # Open a specific project path
 npx kangentic            # No path: reopen your last project
 ```
 
-If the project doesn't exist yet, it's created automatically. Without a path, Kangentic reopens the project you last had active (or shows the welcome screen on a first run).
+The app takes no path and no `--cwd` yet. It reopens the project you last had open, or shows the welcome screen on a first run.
 
 ## Status Bar
 
@@ -205,10 +210,12 @@ The status bar runs along the bottom of the window, providing at-a-glance metric
 |---------|-------------|
 | **Agents** | Count of actively running agent sessions (green when > 0), plus queued count if any |
 | **Tasks** | Count of active (non-done) tasks on the board |
+| **Agent not found** | Named in red when the CLI of the project's agent is not on this computer |
+| **Version** | The app's version. A click opens the Updates page |
 
 ## Tips
 
 - **Plan mode workflow:** Use a Planning column with Permission Mode set to Plan and **After Plan Mode** pointing to your Executing column. The agent plans first, then auto-moves to execution when the plan is approved. Set **Plan approval** to Automatic to have Kangentic approve each plan, so the task moves on without waiting for you. With it, MCP tools your Claude allow rules name also run while the agent plans, without a prompt.
 - **Column messages:** Add a **Send message to agent** automation on a Code Review column to automatically ask the agent to review its own code when tasks arrive. Prose works: "Review the diff on this branch and fix what you would change."
-- **Concurrent agents:** Increase `maxConcurrentSessions` to run more agents in parallel. Each needs its own worktree to avoid conflicts.
+- **Concurrent agents:** Raise **Max concurrent sessions** (Settings > Performance) to run more agents in parallel. Each needs its own worktree to avoid conflicts.
 - **Resume from Done:** Unarchive a completed task and drag it back to an active column. Kangentic recreates the worktree from the preserved branch on the fly, and the agent picks up exactly where it left off. If the agent deleted that conversation in the meantime, it starts a new one from a recap instead (see [Session Persistence](sessions-and-worktrees.md#session-persistence)).

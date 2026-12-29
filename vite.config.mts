@@ -180,7 +180,7 @@ export default defineConfig(({ mode }) => ({
       // Ignore non-renderer directories to prevent unnecessary HMR triggers.
       // .kangentic/ contains worktrees and session data, .claude/ has agent configs,
       // docs/ and tests/ are markdown/test files that don't affect the renderer.
-      ignored: ['**/.kangentic/**', '**/.claude/**', '**/.codex/**', '**/.aider/**', '**/.qwen/**', '**/docs/**', '**/tests/**', '**/kangentic.json', '**/kangentic.local.json'],
+      ignored: ['**/.kangentic/**', '**/.claude/**', '**/.codex/**', '**/.aider/**', '**/.qwen/**', '**/docs/**', '**/tests/**', '**/target/**', '**/kangentic.json', '**/kangentic.local.json'],
     },
   },
   // Renderer deps pre-bundled at dev-server boot. The list lives in

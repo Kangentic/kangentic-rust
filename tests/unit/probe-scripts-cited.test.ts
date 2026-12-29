@@ -23,6 +23,8 @@ const THIS_TEST = 'tests/unit/probe-scripts-cited.test.ts';
 const PROBE_PREFIX = 'scripts/probe-';
 /** Larger files are data (a lockfile, a captured transcript), not where a decision is written down. */
 const MAX_ROOT_BYTES = 4 * 1024 * 1024;
+/** The recordings in `crates/` are data too, and all of them joined pass the longest string V8 allows. */
+const PORT_TEXT = /\.(?:rs|md|toml|css|[cm]?[jt]s)$/;
 
 interface ProbeCorpus {
   /** Probe name (a file's basename or a folder's name) to the text of its file or every file in its folder. */
@@ -96,6 +98,7 @@ function readCorpus(): ProbeCorpus {
       continue;
     }
     if (file.startsWith('scripts/') || file === THIS_TEST) continue;
+    if (file.startsWith('crates/') && !PORT_TEXT.test(file)) continue;
     const text = readText(file);
     if (text !== null) rootTexts.push(text);
   }

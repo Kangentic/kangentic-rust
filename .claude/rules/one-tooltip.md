@@ -63,9 +63,9 @@ the trigger as an `aria-description`.
   `title` attribute, SVG `<title>`, or object spread carrying `title`, naming each site.
   `src/renderer/components/debug/` (dev-only, built out of production) is the one exemption. Runs
   in CI via `npm run test:unit`.
-- **Test:** `tests/ui/controls-have-names.spec.ts` strips every `title` before React renders and
+- **Test:** `tests/app/screens/controls-have-names.spec.ts` strips every `title` before React renders and
   fails on a control with no accessible name, which is what a migrated control that leaned on its
-  title becomes. `tests/ui/tooltip.spec.ts` pins the timing, placement, Escape and description.
+  title becomes. `tests/app/screens/tooltip.spec.ts` pins the timing, placement, Escape and description.
 - **Test:** `tests/unit/tooltip-copy.test.ts` parses every renderer `.ts` and `.tsx` and fails on
   any string literal, template (so `t` and `msg`) or JSX text (so `<Trans>`) that opens with
   "Click to". It reads strings rather than Tooltip props, so a tip built in a local or a helper is
@@ -90,5 +90,5 @@ looks the same as every other tip. One action is the label tip. A URL with two a
 link whose text is not its address, is a stacked tip (`data-shape="stack"`): the destination line,
 a rule, then one row per action, drawn with the same tooltip color tokens and the same classes
 `Tooltip`'s own `rows` shape uses (`STACK_TIP_*` in `utils/tooltip.ts`).
-`tests/ui/terminal-link-click.spec.ts` pins both, and `tests/ui/pr-link-badge.spec.ts` the
+`tests/app/screens/terminal-link-click.spec.ts` pins both, and `tests/app/screens/pr-link-badge.spec.ts` the
 `Tooltip` one.

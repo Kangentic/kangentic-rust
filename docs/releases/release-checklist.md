@@ -4,17 +4,18 @@ title: Release smoke checklist
 description: The manual smoke test run against a packaged build with a real authenticated OpenCode CLI (create, plan, finish, resume, conversation continuity), the macOS launch overlay check, and what to do when a step fails.
 tags: [release, smoke-test, opencode, manual]
 sources:
-  - resource: .claude/skills/release/SKILL.md
-  - resource: .github/workflows/release.yml
+  - resource: crates/app/src/package.rs
   - resource: scripts/verify-release-assets.js
 ---
 # Release smoke checklist
 
-Manual validation against real, authenticated agent CLIs, run against a release's built artifacts. Automated tests use mock fixtures (`tests/fixtures/mock-*.{js,cmd}`) which exercise spawn, capture, and resume mechanics but do not exercise real model latency, real tool calls, or conversation continuity across resume. This checklist closes that gap.
+Manual validation against real, authenticated agent CLIs, run against a release's built artifacts. The tests use mock agents, which show that an agent starts, that its session is found and that it resumes. They show nothing of a real model's delays, of real tool calls, or of a conversation that goes on after a resume. This checklist closes that gap.
 
-Run from a packaged build (`npm run make`) on the platform you primarily ship from, against a project that has the agent CLI installed and authenticated. Use a throwaway project directory so file writes do not pollute real work.
+Run from a packaged build (`npm run make` in the [desktop repo](https://github.com/Kangentic/kangentic), where the releases come from) on the platform you primarily ship from, against a project that has the agent CLI installed and authenticated. Use a throwaway project directory so file writes do not pollute real work.
 
-If any step fails, file a bug, fix forward, and cut a new tag. The lever is [Rollback](deployment.md#rollback), not withholding the release: `publish-release` publishes as soon as the builds succeed, and no human decides whether the draft goes live. Never publish a draft by hand either, least of all while the builds are still running. That is how v0.39.0 shipped with none of its assets. See [Draft Releases Are Invisible to Auto-Updater](deployment.md#draft-releases-are-invisible-to-auto-updater).
+**The Rust app cannot be checked this way.** `cargo run -p kangentic-app -- package` builds its installer, but an installed build starts no agent and opens no project outside its `test-projects` folder (`crates/app/src/core/may_start.rs`, `crates/main/run-guard`).
+
+If any step fails, file a bug, fix it, and release again. What helps meanwhile is [Rollback](deployment.md#rollback), not holding the release back. Never publish a draft by hand, least of all while the builds are still running. That is how v0.39.0 shipped with none of its files. See [Draft Releases Are Invisible to Auto-Updater](deployment.md#draft-releases-are-invisible-to-auto-updater).
 
 ## OpenCode
 

@@ -38,7 +38,7 @@ A build that reads a file it cannot fully read must never write it back. On 2026
 
   The map also carries a `Record<keyof Swimlane, 'team' | 'db-only'>` annotation, and until 2026-09-15 this section claimed that annotation made `npm run typecheck` fail on an unclassified field. It never did in CI: `tsconfig.json` includes only `src/**` and `packages/protocol/src/**`, so tsc never reads `tests/unit/`. The annotation is an editor aid; the runtime test is the guarantee. Do not replace it with a type-level check.
 - **Test (file format):** `tests/unit/board-config-format-version.test.ts` serializes a board with every key set from a real database and fails when its shape differs from the signature recorded for `CURRENT_VERSION`. Its coverage checks fail when the fixture stops setting a `BoardColumnConfig` key, a `BoardConfig` key, a manifest field, or a Condition variant, so a new key cannot pass by never being written. It also fails when the export writes a `LEGACY_FILE_KEYS` key or the registry gains an entry with no check. `board-config-write-refusal-edges.test.ts` pins that a newer file and a file with an unreadable guard are left byte-identical. Runs in CI via `npm run test:unit`.
-- **Review:** the `migration-safety` agent (`.claude/agents/migration-safety.md`, check #7) flags an unsynced new column field during `/code-review`.
+- **Review:** the `migration-safety` agent (`.claude/agents/migration-safety.md`, check 5) flags a column field that does not reach the board file. Start it by hand.
 
 Do not weaken these by classifying a real team setting as `'db-only'` to silence the test - that reintroduces the gap.
 

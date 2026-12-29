@@ -137,14 +137,14 @@ Two more causes were found by live testing, neither visible to any DOM-presence 
 
 ## Enforcement (self-maintaining)
 
-- **Test (identity, load-bearing):** `tests/ui/browser-pane-registration.spec.ts` asserts the
+- **Test (identity, load-bearing):** `tests/app/screens/browser-pane-registration.spec.ts` asserts the
   registered `webContentsId` is unchanged and that no unregister carries it (across a zoom
-  broadcast and a session rotation), and `tests/ui/browser-pane-park-on-close.spec.ts` asserts
+  broadcast and a session rotation), and `tests/app/screens/browser-pane-park-on-close.spec.ts` asserts
   the same across a close and reopen: the parked window keeps its id, its webview element, and
   its guest, and un-parks in place. It also pins that a guest computes `visible` under the Backlog
   view, parked or in a window left open, and that the edit form keeps a live pane's guest: no
   unregister going into the form or coming back, a full-size hidden slot, and a window closed from
-  its form reopening on its view with the same guest. `tests/ui/browser-pane-hold-on-hide.spec.ts` asserts it
+  its form reopening on its view with the same guest. `tests/app/screens/browser-pane-hold-on-hide.spec.ts` asserts it
   across a pill hide and show, across Changes opening over the pane, and that the hold parks on
   close, ends when the session stops, and yields to an agent's `close_pane`. These are the only
   assertions that separate "survived" from "silently replaced"; a DOM-presence check passes
@@ -158,7 +158,7 @@ Two more causes were found by live testing, neither visible to any DOM-presence 
   board layer supplies the policy and mounts the reaper.
 - **Test (hold release):** `tests/unit/window-parking-sweep.test.ts` pins that a held Command
   Terminal key survives the sweep and the reaper's own wake, and that a held task key with no
-  running session is still released beside it. `tests/ui/command-terminal-browser.spec.ts` drives
+  running session is still released beside it. `tests/app/screens/command-terminal-browser.spec.ts` drives
   it in the main window, the one renderer that mounts the reaper.
 - **Test:** `tests/unit/browser-screenshot-timeout.test.ts` bounds the non-composited capture, so
   a mis-hidden pane degrades to an actionable error instead of a hung tool call.

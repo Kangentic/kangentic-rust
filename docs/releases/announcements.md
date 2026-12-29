@@ -4,25 +4,25 @@ title: In-app announcements
 description: How the desktop app polls announcements.json every 4 hours, filters entries by version, platform and expiry, counts unread ones on News in the app rail, shows them on an Announcements page, keeps a 50-entry local archive with per-entry read state, and how to publish or retract an entry safely.
 tags: [announcements, feed, archive]
 sources:
-  - resource: src/main/announcements.ts
-  - resource: src/main/announcements-archive.ts
-  - resource: src/shared/release/announcements.ts
+  - resource: crates/main/startup/src/announcements.rs
+    title: The poll and the local archive
+  - resource: crates/shared/domain/src/release/announcements.rs
     title: Announcement feed schema and selection
-  - resource: src/renderer/components/announcements/AnnouncementsPage.tsx
+  - resource: crates/renderer/components/conversation/src/announcements/announcements_page.rs
     title: The Announcements page (Latest, Earlier, read marks)
-  - resource: src/renderer/components/announcements/AnnouncementContent.tsx
+  - resource: crates/renderer/components/conversation/src/announcements/announcement_content.rs
     title: An announcement's body, sections and QR links
-  - resource: src/renderer/stores/announcements-store.ts
+  - resource: crates/renderer/stores/app/src/announcements.rs
     title: Page state, read-state writes and the unread count
 ---
 # In-app announcements
 
-The desktop app periodically fetches a static JSON feed, `announcements.json` on this repo's
-`main` branch (served via `raw.githubusercontent.com`), and folds each active announcement into a
+The desktop app periodically fetches a static JSON feed, `announcements.json` on the `main` branch of the
+[desktop repo](https://github.com/Kangentic/kangentic) (served via `raw.githubusercontent.com`), and folds each active announcement into a
 local archive. There is no backend and no account: an unreachable, malformed, or empty feed simply
 means nothing new arrives (offline and self-hosted setups lose nothing). The poll runs 10 seconds
-after launch and every 4 hours (`src/main/announcements.ts`), is skipped entirely under
-`NODE_ENV=test`, and never emits error telemetry.
+after launch and every 4 hours (`crates/main/startup/src/announcements.rs`), does not run in a test, and never reports an
+error. The variable `KANGENTIC_ANNOUNCEMENTS_URL` names another feed, for a try.
 
 **News on the app rail** (always present, at the rail's foot above Settings, below the Update
 item) is the one place a new announcement shows: it carries a badge counting unread
@@ -39,7 +39,7 @@ card is wide enough. **Earlier** sits over the rest as cards, each showing its d
 the start of its body. A card opens in place, at the page's full width, and shows what the latest
 shows. An unread card has a blue edge and a **New** chip, and a read one says **Read**.
 
-Feed schema (`src/shared/release/announcements.ts`): each entry carries `id`, `title` (the heading on
+Feed schema (`crates/shared/domain/src/release/announcements.rs`): each entry carries `id`, `title` (the heading on
 the page and on its Earlier card), `body` (markdown intro), `links` (label + https URL; a link flagged `qr: true` renders a large
 scannable QR code above its button, for phone-destined links like store opt-in pages), optional
 `sections` (titled sub-messages, each `{ heading?, body?, links? }`, for one announcement that
@@ -54,7 +54,8 @@ reaches every released client within one poll cycle (about 4 hours, plus ~5 minu
 cache). Set targeting fields conservatively and put an `expiresAt` on every entry.
 `tests/unit/announcements-json-valid.test.ts` validates the committed file through the real
 parser on every push, so a typo'd entry (which production would silently drop) fails CI on the
-content PR instead of shipping invisible.
+content PR instead of shipping invisible. That push and that PR are in the desktop repo. Installs of
+0.74.0 and the Rust app read the same feed, and the `announcements.json` of this repository reaches nobody.
 
 **Deleting an expired entry is allowed.** Clients keep their own archive (below), so removing a
 long-expired entry from the feed no longer takes it away from anyone who already saw it. Deleting
@@ -80,9 +81,8 @@ guarantee holds everywhere except a preview (see the end of this section).
 **Read-state lives on the archive entry.** Its `readAt` stops the News badge counting it, and it
 outlives the announcement's time in the feed. An announcement is read once the page has shown it
 in full: the latest counts as read as soon as the page shows it, and an Earlier card when it is
-opened. The badge counts every unread entry, expired ones included. The renderer sends each read
-to main even when its own copy already has it, because that copy is a cache of main's and can lag
-the push that carried a new announcement.
+opened. The badge counts every unread entry, expired ones included. The page tells the core of each
+read even when its own copy already has it, because that copy can be behind the message that brought a new announcement.
 
 **Keep an announcement short.** The page scrolls, so nothing is cut off, but the latest
 announcement is written out in full at the top of the page and a long one pushes every earlier
@@ -93,12 +93,9 @@ the first paragraph of `body` as plain text, cut at two lines, so open with the 
 says what the announcement is. If a message wants more, it should be a link to a web page, not a
 longer announcement.
 
-**The ephemeral preview seeds the archive read.** A `/preview` boot wipes its data directory,
-which takes the archive with it, so the first poll used to re-append every announcement as unread
-and relight the badge on every launch. Before Electron starts, `scripts/dev.js` now writes the
-archive with every entry's `readAt` stamped. `--fresh` skips the seed, so the first-launch
-experience still shows announcements unread. A regular `npm start` is unaffected: it uses the real
-data directory and its real read-state.
+**The ephemeral preview seeds the archive read.** A preview starts with an empty data folder, and so with no
+archive. The first poll would then light the badge on every start. So the preview writes the archive before the app starts, with every entry as
+read (`crates/app/src/preview/data.rs`). `--fresh` leaves that out, so what a first start shows can still be seen.
 
 Two limits are deliberate. The seed reads the repo's committed `announcements.json`, so an
 announcement published to `main` after this worktree branched is absent from it and still arrives

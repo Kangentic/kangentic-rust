@@ -4,8 +4,8 @@ title: Workflow tools
 description: "Workflows over MCP: routes, Waits and blockers, the task lock while a workflow runs, save, start, pause, resume, rename and delete, adding, linking and rerouting tasks, and request_project_access for a workflow's own agent."
 tags: [mcp, workflows]
 sources:
-  - resource: src/main/agent/mcp-http/workflow-tools.ts
-  - resource: src/main/agent/commands/workflow-commands.ts
+  - resource: crates/main/agent/mcp-http/src/workflow_tools.rs
+  - resource: crates/main/agent/commands/src/workflows.rs
 ---
 # Workflow tools
 
@@ -24,7 +24,7 @@ which the route does not visit (skipped, or past its last column) moves the task
 column instead. A row that sends the task back keeps the column it names.
 
 A route is chosen from the columns' purposes, by one rule (`WORKFLOW_ROUTE_RULE`,
-`src/shared/workflows/workflow-route-rule.ts`) that the in-app planner's first message and the `skip` field of
+`crates/shared/domain/src/workflows/prompt.rs`) that the in-app planner's first message and the `skip` field of
 [kangentic_save_workflow](#kangentic_save_workflow) and
 [kangentic_add_workflow_task](#kangentic_add_workflow_task) share: a column whose purpose names the
 work it is for goes only on tasks doing that work, a column only a person moves a card out of goes
@@ -252,8 +252,8 @@ whether the task is that work.
 ## kangentic_start_workflow
 
 Start a planned workflow: its tasks appear in To Do on their boards and each starts on its own when
-nothing it waits for is left, up to the free agent slots, in To Do order. A start fetches the base
-first, so a task is cut from its blockers' merged code. The task the workflow was made from moves
+nothing it waits for is left, up to the free agent slots, in To Do order. A start fetches the base,
+so a task is cut from its blockers' merged code. The task the workflow was made from moves
 to Done, unless the plan took it in.
 
 A board task the plan takes in that reached Done (or the archive) since the save no longer fails
@@ -337,7 +337,7 @@ and `failed`.
 ## kangentic_rename_workflow
 
 Rename a workflow in any state: not started, running, paused or finished. It is the Workflows
-view's Rename (`renameWorkflow`), so the view, every board holding its tasks and a paired phone
+view's Rename, so the view, every board holding its tasks and a paired phone
 redraw with the new name. The reply names both titles: `Renamed "Release 0.74.0" to "Release
 0.73.1".` A rename bumps the workflow's revision, so for one that has not started the reply adds the
 new revision to pass to `kangentic_save_workflow`. Other workflow tools then find it by its new
@@ -468,7 +468,7 @@ start and resume reads it too. A running agent picks it up at its next idle: Kan
 on the same conversation with that checkout added (Claude's `--add-dir`, Gemini's `--include-directories`) and tells it where the
 checkout is. The agent already reads every project its workflow's tasks are on, and a checkout
 missing from disk is left out. An agent whose CLI cannot widen its reads
-(`supportsReadableDirectories`) keeps reading its own project only.
+(`supports_readable_directories`) keeps reading its own project only.
 
 The workflow agent's server instructions name this tool, since Claude Code defers MCP tools when
 there are many and the agent then sees only a tool's name until it searches. An agent that does

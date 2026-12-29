@@ -64,6 +64,10 @@ const SINGLE_FILE_CAP_BYTES = 1024 * 1024;
 // records how often the corpus hits this ceiling.
 const PACK_HUNK_SECTION_CAP_BYTES = 100 * 1024;
 
+// Files a tool wrote, listed and never shown. port-check.mjs proves a recording matches its original,
+// and its inputs are in record.ts, so showing one would only buy more finders to read it.
+const GENERATED_FILE = /^(crates\/(?:[^/]+\/)+fixtures\/[^/]+\.json|Cargo\.lock)$/;
+
 // A body is packed as windows around its changed hunks instead of in full when that saves a
 // worthwhile share of its bytes. Most of a large file's body is unchanged code that no finder's
 // criteria reach, and every pack byte is re-read by up to 11 finders while a file left out is
@@ -93,6 +97,8 @@ const WINDOW_MAX_SHARE_OF_FULL = 0.85; // skip windowing unless it saves at leas
 //                    a future call site cannot inherit a personal value.
 //   renames          off, a renamed-and-modified file scores zero churn (its numstat key never
 //                    matches a real path) and ranks last instead of first.
+//   renameLimit      git gives up on inexact renames past 1,000 files by default. A move of every
+//                    crate then reads as 388,000 changed lines, and as 17,000 with this limit.
 // These are the values the pack is DEFINED against, not a claim about any git version's
 // defaults (rename detection, for one, only defaults on from git 2.9). For anyone on stock
 // config they change nothing.
@@ -104,6 +110,7 @@ const GIT_CONFIG_OVERRIDES = [
   'diff.dstPrefix=b/',
   'diff.context=3',
   'diff.renames=true',
+  'diff.renameLimit=30000',
 ];
 
 function git(...args) {
@@ -570,13 +577,14 @@ function hunkSectionFor(entry) {
   }
   const { bytes } = rendered;
   const section = { heading, body: rendered.text, bytes, lineCount: rendered.lineCount, stubbed: false };
-  if (bytes > PACK_HUNK_SECTION_CAP_BYTES) {
+  const generated = GENERATED_FILE.test(entry.relPath);
+  if (generated || bytes > PACK_HUNK_SECTION_CAP_BYTES) {
     const addedCount = entry.hunks.reduce((sum, hunk) => sum + hunk.newLength, 0);
     const removedCount = entry.hunks.reduce((sum, hunk) => sum + hunk.removed.length, 0);
     const deleted = entry.parsed !== null && entry.parsed.deleted;
     section.heading =
       `## Changed hunks omitted: ${entry.relPath} (+${addedCount}/-${removedCount} lines in ${hunkCount} ${hunkWord}; ` +
-      `section ${(bytes / 1024).toFixed(0)}KB, over the per-file hunk cap; ${deleted ? 'deleted file' : 'read on demand'}${entry.headingSuffix})`;
+      `section ${(bytes / 1024).toFixed(0)}KB, ${generated ? 'generated' : 'over the per-file hunk cap'}; ${deleted ? 'deleted file' : 'read on demand'}${entry.headingSuffix})`;
     section.body = null;
     section.lineCount = 0;
     section.stubbed = true;
@@ -600,7 +608,7 @@ function buildPack(packEntries, capBytes) {
     // PR337 three files). Windowing and the dedupe then only shrink what that set costs. The
     // written bytes can exceed the charged budget slightly (one marker byte per line plus the
     // removed lines); the summary prints both numbers for that reason.
-    if (entry.kind === 'body-candidate' && bodyBudgetUsed + entry.plainFullBytes <= capBytes) {
+    if (entry.kind === 'body-candidate' && !GENERATED_FILE.test(entry.relPath) && bodyBudgetUsed + entry.plainFullBytes <= capBytes) {
       bodyBudgetUsed += entry.plainFullBytes;
       // The marked full body's size follows from the plain cost without rendering it: one marker
       // byte per line plus the removed lines. So a file that windows never pays a full render.
@@ -645,7 +653,7 @@ function buildPack(packEntries, capBytes) {
   // would prompt the re-read the windowing A/B measured for.
   const notIncluded = [];
   for (const { entry, tier } of sections) {
-    if (tier === 'stub') notIncluded.push({ relPath: entry.relPath, churn: entry.churn, reason: 'changed hunks over the per-file hunk cap' });
+    if (tier === 'stub') notIncluded.push({ relPath: entry.relPath, churn: entry.churn, reason: GENERATED_FILE.test(entry.relPath) ? 'generated' : 'changed hunks over the per-file hunk cap' });
     else if (tier === 'note' && entry.parsed && entry.parsed.binary) notIncluded.push({ relPath: entry.relPath, churn: entry.churn, reason: 'binary' });
     else if (tier === 'note' && !entry.parsed && entry.lines === null) notIncluded.push({ relPath: entry.relPath, churn: entry.churn, reason: 'binary, missing, or >1MB' });
   }

@@ -11,6 +11,9 @@
  * directory the file sits under. A concept that lists the file only for some of its parts is
  * followed by those parts in brackets, from the entries' `title`. /sync-docs uses it to map a
  * changed source file to its docs.
+ *
+ * The docs name the Electron files. A Rust file under `crates/` is followed by the originals it
+ * ports, each with the concepts that name it.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -313,6 +316,40 @@ export function coveredPartsOf(repoPath, concept) {
   return titles.length > 0 && titles.every((title) => title.length > 0) ? [...new Set(titles)].join('; ') : null;
 }
 
+/**
+ * The originals a file under `crates/` ports: the ones its crate declares under
+ * `[package.metadata.port]`, or only those of them that the first paragraph of the file's own `//!`
+ * head names. A later paragraph names an original in passing. A name with a folder in it, such as
+ * `launch/shim.ts`, stands for that one alone. Empty for any other file, and for a crate that ports
+ * nothing.
+ */
+export function originalsOf(repoPath, projectRoot = PROJECT_ROOT) {
+  let crate = normalizeRepoPath(repoPath);
+  if (!crate.startsWith('crates/')) return [];
+  do crate = path.posix.dirname(crate); while (crate !== '.' && !fs.existsSync(path.join(projectRoot, crate, 'Cargo.toml')));
+  if (!crate.startsWith('crates/')) return [];
+  const manifest = path.join(projectRoot, crate, 'Cargo.toml');
+  const section = fs.readFileSync(manifest, 'utf8').split(/^\[package\.metadata\.port\][ \t]*$/m)[1] ?? '';
+  const list = /^sources\s*=\s*\[([^\]]*)\]/m.exec(section.split(/^\[/m)[0])?.[1] ?? '';
+  const declared = [...list.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
+  const file = path.join(projectRoot, normalizeRepoPath(repoPath));
+  if (!file.endsWith('.rs') || !fs.existsSync(file)) return declared;
+  const head = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter((line) => line.startsWith('//!'));
+  const end = head.findIndex((line) => line.trim() === '//!');
+  const paragraph = head.slice(0, end === -1 ? undefined : end).join('\n');
+  const named = [...paragraph.matchAll(/[\w./-]+\.(?:tsx?|m?js)\b/g)].map((match) => `/${match[0]}`);
+  const own = declared.filter((original) => named.some((name) => `/${original}`.endsWith(name)));
+  return own.length > 0 ? own : declared;
+}
+
+function describeCovering(repoPath, concepts) {
+  const covering = conceptsForSource(repoPath, concepts).map((concept) => {
+    const parts = coveredPartsOf(repoPath, concept);
+    return parts === null ? concept.path : `${concept.path} [${parts}]`;
+  });
+  return `${repoPath}: ${covering.length === 0 ? '(no concept lists it)' : covering.join(', ')}`;
+}
+
 function main(argv) {
   const [mode, ...paths] = argv;
   if (mode !== 'sources' || paths.length === 0) {
@@ -321,11 +358,8 @@ function main(argv) {
   }
   const concepts = listConcepts();
   for (const repoPath of paths) {
-    const covering = conceptsForSource(repoPath, concepts).map((concept) => {
-      const parts = coveredPartsOf(repoPath, concept);
-      return parts === null ? concept.path : `${concept.path} [${parts}]`;
-    });
-    console.log(`${repoPath}: ${covering.length === 0 ? '(no concept lists it)' : covering.join(', ')}`);
+    console.log(describeCovering(repoPath, concepts));
+    for (const original of originalsOf(repoPath)) console.log(`  ports ${describeCovering(original, concepts)}`);
   }
   return 0;
 }

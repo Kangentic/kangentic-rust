@@ -54,6 +54,8 @@
 </p>
 <!-- /language-switcher -->
 
+> Dieses Repository ist die Portierung der Kangentic-Desktop-App von Electron nach Rust. Es hat noch keine Releases. Um Kangentic zu nutzen, installieren Sie es aus dem [Desktop-Repository](https://github.com/Kangentic/kangentic).
+
 ## Was Kangentic macht
 
 Ein Coding-Agent kann eine Aufgabe selbstständig bearbeiten, und dank Git-Worktrees können mehrere gleichzeitig laufen. Der Engpass sind dann Sie: welcher Agent auf eine Eingabe wartet, welcher fertig ist und wo die einzelnen Branches geblieben sind. Kangentic zeigt alle Sitzungen auf einem Board und markiert diejenigen, die Sie brauchen.

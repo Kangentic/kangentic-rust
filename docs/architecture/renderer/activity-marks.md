@@ -4,15 +4,21 @@ title: Activity marks
 description: Why the fifteen activity glyphs live upstream in @kangentic/branding, how a question, an approval, a finished turn and a stopped card each get their own mark, why motion must be composited, the cascade and swallowed-click incidents, why the OS reduced-motion preference never stops motion, mark sizing, color, and what stays lucide.
 tags: [activity-marks, branding, motion, design]
 sources:
-  - resource: src/renderer/components/ActivityMark.tsx
-  - resource: src/renderer/components/board/agent-wait.ts
-  - resource: src/renderer/components/board/useActivityReasonTip.ts
-  - resource: src/renderer/components/terminal/TerminalPanel.tsx
-  - resource: src/renderer/components/IconSlot.tsx
-  - resource: src/renderer/components/board/ActivityCellContent.tsx
-  - resource: src/renderer/components/workflows/WorkflowProgressPill.tsx
-  - resource: src/renderer/utils/icon-registry.ts
-  - resource: src/renderer/utils/icon-catalog.ts
+  - resource: crates/renderer/components/common/src/activity_mark.rs
+  - resource: crates/renderer/components/common/src/marks/data.rs
+    title: The shapes, generated from @kangentic/branding
+  - resource: crates/renderer/components/board/src/agent_wait.rs
+  - resource: crates/renderer/components/board/src/use_activity_reason_tip.rs
+  - resource: crates/renderer/components/terminal/panes/src/terminal_panel.rs
+  - resource: crates/renderer/components/common/src/icon_slot.rs
+  - resource: crates/renderer/components/board/src/activity_cell_content.rs
+  - resource: crates/renderer/components/workflows/src/workflow_progress_pill.rs
+  - resource: crates/renderer/utils/text/src/icon_registry.rs
+  - resource: crates/app/src/pages.rs
+    title: What the app starts its browser with on Windows
+  - resource: crates/app/src/webkit/on_linux.rs
+  - resource: crates/app/src/screen/page_motion.rs
+    title: Motion on macOS
 ---
 # Activity marks
 
@@ -24,14 +30,16 @@ which is what you need when editing a mark consumer, is
 ## Why they live upstream
 
 The marks are owned in `@kangentic/branding` (`assets/activity/`), not hand-authored in this
-repo, so desktop, web, and mobile cannot drift from each other.
-`src/renderer/components/ActivityMark.tsx` is the only consumer: it imports each mark with
-`?raw`, strips the packaged `<svg>` wrapper, and injects the inner markup into a `<g>` under a
-React-authored root.
+repo, so desktop, web, and mobile cannot drift from each other. Their shapes are in
+`crates/renderer/components/common/src/marks/data.rs`, which `fixtures/marks.mjs` of that crate writes from branding 2.19.0.
+Their motion is `crates/renderer/kit/styles/activity.css`, an unchanged copy of the package's file: a test
+(`crates/renderer/kit/tests/styles.rs`) fails when either one changes.
+`ActivityMark` (`crates/renderer/components/common/src/activity_mark.rs`) is the only component that draws them. It puts the shapes into a `<g>`
+inside an `<svg>` of its own.
 
-The root has to be React-authored rather than `BrandMark`'s wrapper-`<span>` form because it is
-the element a caller's Tooltip wraps: `TaskCard` shows the activity reason that way, so the root
-`<svg>` takes the tip's handlers itself. It used to carry a native `<title>` child for the same job.
+That `<svg>` is the root, with no element around it, because it is
+what a caller's Tooltip wraps: `TaskCard` shows the activity reason that way, so the root
+takes the tip's handlers itself. It used to carry a native `<title>` child for the same job.
 
 ## Four waits, four marks
 
@@ -52,28 +60,28 @@ The envelope alone cannot say a card has stopped, because it looks the same on a
 seconds later and on one nothing will move. Tasks 984 and 985 sat in Code Review that way, and their
 stop read as an automation that did not fire. `agent-stopped` shows only when we know: a pass off a
 workflow asks after its rows have run and none moved the card or messaged the agent
-(`automations/turn-end/column-stop.ts`), a workflow task shows it when it waits on its owner or
-stalled, and `automations/stopped-mark.ts` reads the answer from the run log, so it survives a
-restart. Main sets `stopped` on the idle reason, and the phone's wire reason carries it (protocol 0.28.0,
+(`crates/main/automations/src/turn_end/column_stop.rs`), a workflow task shows it when it waits on its owner or
+stalled, and `crates/main/automations/src/stopped_mark.rs` reads the answer from the run log, so it survives a
+restart. The core sets `stopped` on the idle reason, and the phone's wire reason carries it (protocol 0.28.0,
 see [data feeds](../../integrations/mobile-bridge/data-feeds.md)). The mark
 has no tooltip, because a person opens the task to read why, and its accessible name is "Stopped".
 
 A stall outlives the agent it happened to, so a stalled task's card keeps the pennant while its
-session is paused or ended, and wears it when no session ever started (`isStallFlagged` in
-`components/board/agent-wait.ts`, fed by the workflow's own `stallReason`). It replaced a warning
+session is paused or ended, and wears it when no session ever started (`is_stall_flagged` in
+`crates/renderer/components/board/src/agent_wait.rs`, fed by the workflow's own `stall_reason`). It replaced a warning
 triangle on the card's strip and in the open workflow's header, which said the same thing twice
 (#1432). A running session keeps the mark its own reason gives it, so a stalled task whose agent
 works shows the ring and its card and its session tab agree. The cost: an agent that hung and
 ignored the interrupt can still read as working, and then only the rail's amber Workflows icon and
 the stall notice say it stalled.
 
-All four stay amber. The kind comes from the engine's permission reason (`waitKind`, see
+All four stay amber. The kind comes from the engine's permission reason (`wait_kind`, see
 [the activity engine](../activity/activity-engine.md)), and one function picks the mark for every
-surface that draws an agent's: `agentActivityMark` in `components/board/agent-wait.ts`, read by
-`TaskCard`, the Workflows inspector and agent pane, `monitorActivityMark` (the Agent Monitor's
-cards and list), and the bottom panel's session tab, which asks it through `titleRowMark` over the
+place that draws an agent's: `agent_activity_mark` in the same `agent_wait.rs`, read by
+`TaskCard`, the Workflows inspector and agent pane, `monitor_activity_mark` (the Agent Monitor's
+cards and list), and the bottom panel's session tab, which asks it through `title_row_mark` over the
 card's own display state, so a tab draws exactly what its card draws. The state decides a wait is open and the reason only what it is for, because the
-reason can lag the state: the web demo seeds states with no reason, and a wait of unknown kind takes
+reason can lag the state. A wait of unknown kind takes
 the bubble, the general "waiting on your answer", as its notification falls back to "Agent needs
 your input".
 
@@ -93,7 +101,7 @@ It is static and gray, since a paused agent is at rest and waits on nobody. A ca
 and the project sidebar's paused count draw it at 16px. In the sidebar row it comes last, after
 every live indicator. The footer first drew it at 12, the size of the lucide glyph it replaced, and
 in use the bars were hard to make out. At 16 it sits on the footer's 16px text line without growing
-the bar. The sidebar counts a card whose latest session is suspended with no `startBlockedReason`,
+the bar. The sidebar counts a card whose latest session is suspended with no `start_blocked_reason`,
 the same rule the footer follows, so the two never disagree.
 
 Branding 2.19.0 redrew the bars for 16px: 3 units wide and 9 tall, at x 7.5 and 13.5. At 16 one
@@ -104,13 +112,13 @@ scaling, where their edges land half a pixel off.
 
 The Agent Monitor draws it too, for a paused or queued session: the Paused summary tile, a card's
 state glyph (in `MonitorCard`'s `IconSlot`) and the table's Activity cell (`ActivityCellContent`), each at the size of the
-marks beside it. The workflow Paused chip and the waiting bar still draw lucide's `CirclePause`,
+marks beside it. The workflow Paused chip and the waiting bar still draw lucide's `CIRCLE_PAUSE`,
 because a paused workflow is not a paused agent. The Pause and Resume controls stay lucide too.
 
 ## Motion has to be composited
 
-Chromium composites only `transform` and `opacity`. A non-composited animation stops producing
-frames for exactly as long as the renderer's main thread is blocked. Measured on a real session:
+A browser engine moves only `transform` and `opacity` without the page's help. Any other animation stops producing
+frames for exactly as long as the page is busy. Measured on a real session of the Electron app:
 194 stalls in 3.6 hours, worst 703ms, and the indicators visibly hitched.
 
 Which primitive a mark gets is decided by its geometry, not by taste. To travel a dash along a
@@ -130,7 +138,15 @@ rounded rect cannot carry a composited one, so the working chip was redesigned r
 stalling.
 
 All primitives share a 1400ms period, which is what keeps a rotating agent ring in lockstep with
-a blinking chip in the same sidebar row.
+a blinking chip in the same sidebar row. `ActivityMark` ties each animation to the page's own timeline, so a mark is in
+step whenever it came.
+
+### A mark out of view rests
+
+Beside 80 agents most marks are outside the picture, and each one that moves there is a layer
+the browser sorts again for every frame. So a mark carries `content-visibility: auto` and rests until it
+comes into view, in step again. It gets that only once its motion runs: the browser decides at the start of a motion
+whether it can run without the page, and one that starts at rest never can. 0.74.0 moved every mark.
 
 ### Which element blinks
 
@@ -142,13 +158,12 @@ solid.
 
 ### The cascade incident
 
-`ActivityMark` imports the packaged CSS from node_modules, so `.kng-spin` arrives unlayered and
+The marks' styles are imported beside Tailwind's (`crates/renderer/kit/styles/app.css`), so `.kng-spin` is unlayered and
 outranks every Tailwind utility, which compile into `@layer utilities`. An un-important override
 loses the cascade outright and does nothing.
 
-`MonitorSummaryCards`' zero-state Active tile is the only consumer that freezes motion, and it
-did nothing at all from the day it adopted the shared marks until a rendered test caught it. The
-lucide era before that had simply omitted `animate-spin` and never fought the cascade.
+`MonitorSummaryCards`' zero-state Active tile is the only consumer that freezes motion, with `[animation:none]!`. Without
+the `!` it did nothing at all from the day it adopted the shared marks until a rendered test caught it.
 
 Two related traps: `ActivityMark`'s timeline anchor must select every motion class, because none
 of the primitives is phase-invariant (the rotating arc is dashed, and a restarted blink can land
@@ -158,108 +173,72 @@ mid-off); and the packaged CSS must ship no animation fill mode, or a stopped bl
 ## The OS preference never stops motion
 
 The packaged `activity.css` sets `animation: none` on every motion class under
-`prefers-reduced-motion: reduce`. On 2026-10-20 that froze every mark in the dev instance at once:
-board cards, the sidebar project row, and the Command Terminal header. The renderer reported
-`reduce` while Windows had Animation effects on. A probe placed the stale value in Electron's
-browser process, not in one page. A fresh Electron 44.5.1 on the same machine reported no
-preference, and a new `<webview>` created inside the running app reported `reduce`. Re-broadcasting
-`SPI_SETCLIENTAREAANIMATION` with `SPIF_SENDCHANGE` did not clear it. Only a relaunch did.
+`prefers-reduced-motion: reduce`. On 2026-10-20 that froze every mark of the running 0.74.0 at once:
+board cards, the sidebar project row, and the Command Terminal header. Its page reported
+`reduce` while Windows had Animation effects on. The browser engine held a stale value for the whole process, and only a
+relaunch cleared it.
 
 The decision is that Kangentic's motion does not depend on the OS preference. The preference, real
 or stale, does not stop it, and the only off switch is Settings > Performance > Animations
 (`.no-motion` on `<html>`).
 
-The mechanism is one line in `src/main/index.ts`: main appends Chromium's
-`force-prefers-no-reduced-motion` switch at module scope. Chromium fills every web contents'
-`prefers_reduced_motion` from `gfx::Animation::PrefersReducedMotion()`. That function checks
-`--force-prefers-reduced-motion` first, then this switch, and reads its cached OS value only after
-both. So the switch beats whatever the cache holds. `--force-prefers-reduced-motion` on a launch
-still wins over it, which is how to look at the reduced-motion styles on desktop.
+Each system needs its own way to hold that:
 
-I measured it on Linux, where Chromium takes the OS value from GTK's `gtk-enable-animations`. With a
-`settings.ini` that turns animations off, Electron 44.5.1 reported `reduce` in the main window and
-in a `<webview>` guest. With the switch appended the way the app appends it, both reported no
-preference. `tests/e2e/os-reduced-motion.spec.ts` repeats that against the real app on CI. It
-was also run against a Linux build of the real app before it reached CI: it passed with the switch,
-and with the built switch name broken it failed on `prefersReducedMotion` after its GTK
-precondition had held. Windows
-and macOS read a system-wide setting a test cannot scope to one process, so CI's Linux run is the
-only red-green. One trap for any test of this: Playwright emulates
-`prefers-reduced-motion: no-preference` on every page it drives by default, so a renderer read
-under Playwright reports no preference with or without the switch. The spec asserts on
-`systemPreferences.getAnimationSettings().prefersReducedMotion` in main, which emulation cannot
-reach, and lifts the override (`emulateMedia({ reducedMotion: null })`) before it reads the
-renderer.
+- **Windows.** The app starts WebView2 with `--force-prefers-no-reduced-motion` (`BROWSER_ARGUMENTS` in
+  `crates/app/src/pages.rs`). The switch beats whatever value the engine holds. The test
+  `motion_never_follows_the_system` keeps it there.
+- **Linux.** WebKitGTK asks GTK, so the app sets GTK's `gtk-enable-animations` for its own process, which goes before the
+  desktop's setting (`crates/app/src/webkit/on_linux.rs`).
+- **macOS.** `WKWebView` has neither a switch nor a setting. The page answers its own question with no: it wraps
+  `matchMedia` and changes the media rules of its style sheets (`crates/app/src/screen/page_motion.rs`).
 
-The switch is process-wide, so it reaches further than Kangentic's own code:
+It reaches further than Kangentic's own code. **Browser pane pages and agent browser lanes** report no preference
+either: on Windows they run in the same browser, and the Chromium of the other systems gets the same switch
+(`crates/main/browser/chromium/src/helper.rs`). The cost is that a user whose OS really asks for reduced
+motion does not see it in their own dev server inside the pane. An agent or the page's developer tools can still
+emulate it.
 
-- **Browser pane guests and agent browser lanes** report no preference. They had latched the same
-  stale `reduce`, so this fixes them too. The cost is that a user whose OS really asks for reduced
-  motion does not see it in their own dev server inside the pane. The guest's DevTools can still
-  emulate it. Keeping the real value for guests would mean CDP media emulation on every app window
-  instead of one switch, plus overriding the branding CSS's own media rule.
-- **Third-party code in the app's own windows.** Monaco and recharts read the query too, and
-  neither leaves motion the Animations setting cannot stop. Every recharts element Kangentic
-  draws passes `isAnimationActive` explicitly (tooltips `false`, series from `motionReduced()`),
-  so recharts' own `'auto'` default never runs. Monaco's reduced-motion classes never land in the
-  standalone diff viewer at all: its accessibility service stamps `monaco-enable-motion` or
-  `monaco-reduce-motion` only on editor containers that exist when it is built, and the standalone
-  layout service never announces a later one (`onDidAddContainer` is `Event.None`). A UI run with
-  a diff open found neither class anywhere, whatever the preference, so an OS reduce never
-  reached Monaco's CSS here either. Driving monaco's `workbench.reduceMotion` from the setting was
-  tried and dropped: a change event stamps the classes onto editors already open, so a toggle
-  would leave the motion-gated rules on some editors and not on ones mounted later.
-
-Kangentic's own readers are unchanged: `motionReduced()`, the reduced-motion blocks in
-`index.css`, `OverseerMascot`, and the branding CSS still read the query. In the desktop app it
-never matches. Pop-out windows get `.no-motion` too, since every surface boots through
-`usePopOutBootstrap`, which loads the config the class follows.
-
-The web demo keeps the visitor's preference. It runs the same renderer bundle in a visitor's own
-browser, where no Electron switch exists, and it autoplays on a public page, where a real
-reduced-motion request is one WCAG 2.2.2 asks the page to respect. So the reduced-motion CSS is
-live there and is not dead code, and the UI tier's reduced-motion specs exercise it through
-`emulateMedia`. The split comes from the switch, not from a renderer branch, so the web build is
-still the real renderer ([`web-demo-parity.md`](../../../.claude/rules/web-demo-parity.md)).
+Kangentic's own readers are unchanged: `motion_reduced()`, the reduced-motion blocks in
+`crates/renderer/kit/styles/original.css`, `OverseerMascot`, and the branding CSS still read the query, which
+never matches. Pop-out windows get `.no-motion` too, since every one boots through
+`use_pop_out_bootstrap`, which loads the config the class follows.
 
 One consequence for `.no-motion`: it zeroes `animation-duration` for every element, but it does
 not touch transitions. Every transition the reduced-motion styles stopped needs its own
-`.no-motion` line, or the desktop app has no way to stop it at all.
-`tests/unit/no-motion-parity.test.ts` holds both the `index.css` blocks and the Tailwind
-`motion-reduce:` utilities to a counterpart.
+`.no-motion` line, or the app has no way to stop it at all.
 
 ## The click the mark ate
 
 The injected `<g>` is `pointer-events: none`, and that is load-bearing for any mark inside a
-button. Re-assigning its `innerHTML` on a `mark` change destroys the node the cursor is over, and
+button. A `mark` change replaces what is in it, which destroys the node the cursor is over, and
 Chromium then drops the click outright. This shipped as "the first Stop click never registers".
-Measured: the injected ink covered 15% of the pause button, and `control-stop`'s filled square
+Measured: the injected ink covered 15% of the pause button, and the stop control's filled square
 covers the exact centre.
 
-Hits have to land on the React-authored `<svg>`, which survives a `mark` change. So the
+Hits have to land on the root `<svg>`, which survives a `mark` change. So the
 `pointer-events: none` never moves up to the root, which `TaskCard`'s Tooltip needs
-hit-testable, and the `<g>` never gets `key={mark}`.
+hit-testable, and the `<g>` never gets a `key` of the mark.
 
 That covers a mark FLIP only. An icon that changes element type between states (lucide at rest,
 `ActivityMark` when active) unmounts the `<svg>` too, which no change inside `ActivityMark` can
-reach. Those render every branch through `components/IconSlot.tsx`, a fixed-size `<span>` (a minimum
-width with `grow`) all branches share: React reconciles the one span in place across the swap, so the node under the
+reach. Those render every branch through `IconSlot` (`crates/renderer/components/common/src/icon_slot.rs`), a fixed-size `<span>` (a minimum
+width with `grow`) all branches share: the one span stays in place across the swap, so the node under the
 pointer survives, and the span absorbs the pointer on the glyph's behalf.
 
-Adopted so far: `StopButtonIcon`, `PauseButtonIcon`, `MonitorCard`'s `StateGlyph` and
-`ActivityCellContent`, the Activity cell of the Agent Monitor's table and a Workflows row, which
-replaced the table's unwrapped `StateCell` (#1407). The
+Adopted by `StopButtonIcon`, `PauseButtonIcon`, `MonitorCard`'s `StateGlyph`,
+`ActivityCellContent` (the Activity cell of the Agent Monitor's table and a Workflows row), and the Command Terminal
+control, whose glyph turns into a spinner while the panel waits to open. The
 Workflows tab in `ViewToggle` was one until #1351 moved Workflows to the app rail, whose item is
 always an `ActivityMark` (`workflow-idle` or `workflow-working`), a mark flip. `StateGlyph` is why the neutralization is scoped
 to the glyph rather than put on the button, since its clickable is a whole card carrying other
 interactive children. It also shows where a tip goes on a slotted mark: the card's `Tooltip` wraps
-the `IconSlot`, which forwards the pointer, focus and `aria-description` props the Tooltip clones
-onto it, because the mark inside takes no pointer and a tip around it would never open.
+the `IconSlot`, which passes on the pointer, focus and `aria-description` attributes the Tooltip gives
+it, because the mark inside takes no pointer and a tip around it would never open.
 `TerminalPanel`'s session tab left the unwrapped list when it moved from a lucide spinner and a
 dot to one `ActivityMark` in every state (#1135): it is a mark flip, like `TaskCard`.
 
 A Workflows progress pill's working dot is not a mark, but it moves beside one, so it keeps the
-marks' clock. `.kng-pill-breathe` (`index.css`) fades the dot to 35% and back over 2800ms, twice
+marks' clock. `.kng-pill-breathe` (`crates/renderer/kit/styles/original.css`) fades the dot to 35% and back over 2800ms, twice
 the shared 1400ms period, so it never beats against a working mark in the same row.
 `WorkflowProgressPill` anchors each animation's `startTime` to 0 on the document timeline, as
 `PrLink` does for its pulse, so every dot in the app breathes in phase and a project switch never
@@ -284,9 +263,8 @@ Upstream geometry has moved three times:
 | 2.6.0 | Reversed both, to 18 x 14.4 |
 | 2.7.1 | Moved the envelope to 18 x 16 so its y edges sit on the integer lattice at 4 and 20 |
 
-`tests/unit/activity-mark.test.ts` pins the r=10 control ring, the r=9 agent ring, the
-18 x 16 envelope, and the bubble's and the shield's outlines as the guard against a silent
-upstream reshape.
+A new version of the package changes nothing here until `fixtures/marks.mjs` writes the shapes again, so a reshape
+upstream shows as a diff of `marks/data.rs`.
 
 The envelope's height is load-bearing beyond legibility. A card swaps idle for working in place,
 so what the eye judges is apparent size. At 18 x 18 the envelope enclosed 26% more than the ring
@@ -311,13 +289,13 @@ values that mobile and web deliberately diverge from.
 
 There is no `-rest` mark. Rest is the `-idle` geometry in a muted tone. `data-rest` on the root
 is the reduced-motion strategy (`static` / `keep-dash` / `drop-dash`), not a tone; test selectors
-key off `data-mark`. Only the web build ever applies it, since the desktop app never matches the
+key off `data-mark`. The app never applies it, since it never matches the
 reduced-motion query.
 
 ## What stays lucide
 
-Everything else, across 140+ files. Column and shortcut icons are persisted as kebab-case names in
-the DB, so any lucide glyph can come back by name. `utils/icon-registry.ts` resolves the ones a
-stock board names from named imports and loads lucide's whole glyph map (`utils/icon-catalog.ts`)
+Everything else. Column and shortcut icons are persisted as kebab-case names in
+the DB, so any lucide glyph can come back by name. `crates/renderer/utils/text/src/icon_registry.rs` resolves the ones a
+stock board names from a small list. The catalog with every glyph is a text in the app, half a megabyte, and is read
 only when the icon picker opens, when an Icon button in the Board Manager or the Shortcuts
-settings is hovered or focused, or when a persisted name outside that set has to paint.
+settings is hovered or focused, or when a persisted name outside that list has to paint.
