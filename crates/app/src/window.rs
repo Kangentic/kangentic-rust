@@ -435,8 +435,8 @@ pub fn open_preview(guard: &RunGuard, preview: &PreviewWindow) -> Result<ExitCod
     // Behind everything else is the taskbar.
     let in_background = preview.opens_in_background();
     let how = How {
-        // The app comes back as it was, maximized too, and a preview stays small.
-        unfocused: in_background && !is_live,
+        // Else it takes the keyboard from the program in front, small as it is.
+        unfocused: in_background,
         minimized: in_background,
         is_preview: !is_live,
         has_supervisor: true,
