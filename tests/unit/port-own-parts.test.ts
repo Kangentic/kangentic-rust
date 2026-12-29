@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { markOf } from '../../scripts/port-lines.mjs';
-import { ELSEWHERE, partsOf, resultOf, splitAt } from '../../scripts/port-own-parts.mjs';
+import { ELSEWHERE, ONLY_ON, partsOf, resultOf, splitAt } from '../../scripts/port-own-parts.mjs';
 import { alone, partsWithPages, readArguments, serve, withoutAnswers } from '../../scripts/port-page-tests.mjs';
 
 const folders: string[] = [];
@@ -45,6 +45,16 @@ describe('a part is held to its own tests', () => {
     expect(partsOf(['crates/main/pty/host/src/system_terminals/posix.rs'])).toEqual(['pty-host']);
     expect(partsOf(['crates/main/pty/host/src/lib.rs', 'crates/main/git/worktrees/src/lib.rs'])).toEqual([]);
     for (const start of Object.values(ELSEWHERE)) expect(fs.existsSync(start) || fs.existsSync(`${start}.rs`), start).toBe(true);
+  });
+
+  it('asks for a file of one system on that system alone', () => {
+    const windows = 'crates/main/pty/host/src/system_terminals/conpty.rs';
+    const notSeen = (system: string) => resultOf([{ file: windows, text }], [], [], undefined, system).notSeen.length;
+    expect([notSeen('win32'), notSeen('linux'), notSeen('darwin')]).toEqual([3, 0, 0]);
+    // A line that a run compiled and did not run is open wherever it was counted.
+    const counted = { [windows]: { mark: markOf(text), run: '1-3', open: '4-7' } };
+    expect(resultOf([{ file: windows, text }], [counted], [], undefined, 'linux').rows).toEqual([`${windows}: two: 4-7`]);
+    for (const only of Object.keys(ONLY_ON)) expect(fs.existsSync(only), only).toBe(true);
   });
 
   it('leaves out what the list names, and no row of another part is a problem', () => {
