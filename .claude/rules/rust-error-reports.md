@@ -45,8 +45,8 @@ app that "just closed". A report that says too much sends a title or a path of t
   `Faults::here()` of `crates/libraries/page`, or tells its user through an event, and gives two fixed words: its name and the fault. A fault is what should never happen.
   What also happens when a window closes is none. Keep all parts together under 25 faults, the number of different reports that a window sends.
 - **A question of the page that failed is reported by the core** (`core/message_failures.rs`), and the answer carries `SeenByCore`, so that the page
-  does not report it again. The page reports the failure of a message that only this app has. Its report is the one that has the message's name in its fingerprint, against `error-reporting.md`, because its
-  error has no frame that tells two apart.
+  does not report it again. Its report is the one that has the message's name in its fingerprint, against `error-reporting.md`, because its
+  error has no frame that tells two apart. The page reports the failure of a message that only this app has.
 
 **Nothing of the user.**
 

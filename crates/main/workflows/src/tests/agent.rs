@@ -1,5 +1,7 @@
 //! A workflow's agent, against `fixtures/record/agent.ts`: what it is told, its start, and its life.
 
+use std::ptr::from_ref;
+
 use kangentic_shared_types::{Number, Workflow, WorkflowAgentStatus};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -179,8 +181,8 @@ fn a_workflows_agent_pauses_ends_and_starts_again() {
     replay("agent-lives", call);
 }
 
-/// Opens the agent of a new workflow in a world with these changes. Answers whether it runs, and what was asked.
-fn asked_at_a_start(changes: Value) -> (Result<bool, String>, Vec<String>) {
+/// A world with a new workflow and these changes.
+fn new_workflow(changes: Value) -> Value {
     let mut world = json!({
         "config": { "workflows": { "agent": "planner", "model": "big", "agentPrompt": "Plan." } },
         "rows": { "a": ["INSERT INTO workflows (id, title, state, created_at) VALUES ('w', 'W', 'draft', 't')"] },
@@ -188,8 +190,29 @@ fn asked_at_a_start(changes: Value) -> (Result<bool, String>, Vec<String>) {
     for (key, value) in changes.as_object().unwrap() {
         world[key] = value.clone();
     }
+    world
+}
+
+#[test]
+fn both_who_wait_for_a_start_get_the_very_error_that_was_reported() {
+    let fails = json!({ "agents": { "planner": { "trustFails": true } } });
+    with_world(new_workflow(fails), |app| {
+        let open = || app.workflows.open_agent("a", "w", AgentGrid::default());
+        let (one, other) = (open(), open());
+        for answer in [app.run(one), app.run(other)] {
+            let Err(WorkflowError::Shared(error)) = answer else {
+                panic!("the start did not fail for both");
+            };
+            assert_eq!(from_ref(&*error).addr(), app.reported_at());
+        }
+        assert_eq!(app.asked(), ["trust", "preflight"]);
+    });
+}
+
+/// Opens the agent of a new workflow in a world with these changes. Answers whether it runs, and what was asked.
+fn asked_at_a_start(changes: Value) -> (Result<bool, String>, Vec<String>) {
     let mut outcome = (Ok(false), Vec::new());
-    with_world(world, |app| {
+    with_world(new_workflow(changes), |app| {
         let started = app.run(app.workflows.open_agent("a", "w", AgentGrid::default()));
         let runs = started.map(|status| status.session.is_some());
         outcome = (runs.map_err(|error| error.to_string()), app.asked());

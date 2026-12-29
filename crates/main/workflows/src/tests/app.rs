@@ -11,6 +11,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::error::Error;
 use std::ops::Deref;
 use std::pin::pin;
+use std::ptr::from_ref;
 use std::rc::{Rc, Weak};
 use std::task::Poll;
 
@@ -126,9 +127,9 @@ impl Stamps for TestStamps {
     }
 }
 
-/// What the calls asked of the rest of the app, in order.
+/// What the calls asked of the rest of the app, in order, and where the error of the last failed start lay.
 #[derive(Default)]
-struct Log(RefCell<Vec<Value>>);
+struct Log(RefCell<Vec<Value>>, Cell<usize>);
 
 impl Log {
     fn push(&self, event: Value) {
@@ -164,6 +165,7 @@ impl Reports for Log {
     }
 
     fn report_preflight_failure(&self, error: &WorkflowError) {
+        self.1.set(from_ref(error).addr());
         self.push(json!(["preflight", error.to_string()]));
     }
 }
@@ -1042,6 +1044,11 @@ impl TestApp {
             .iter()
             .map(|event| event[0].as_str().unwrap().to_owned());
         names.collect()
+    }
+
+    /// Where the error of the last failed start lay when it was reported.
+    pub(super) fn reported_at(&self) -> usize {
+        self.fake.log.1.get()
     }
 
     /// A function that adds to the list of what was asked.

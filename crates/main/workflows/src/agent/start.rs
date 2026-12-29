@@ -171,7 +171,8 @@ impl Workflows {
         let workflow_id = request.workflow_id.clone();
         let home_project_id = request.home_project_id.clone();
         let start = async move {
-            let started = workflows.start_agent(&request).await;
+            // It lies where it stays before it is reported, because that is how its report is known again.
+            let started = workflows.start_agent(&request).await.map_err(Rc::new);
             if let Err(error) = &started {
                 workflows.app.reports.report_preflight_failure(error);
             }
@@ -181,7 +182,7 @@ impl Workflows {
                 .borrow_mut()
                 .shift_remove(&request.workflow_id);
             drop(opening);
-            started.map_err(Rc::new)
+            started
         };
         let start = start.boxed_local().shared();
         self.agent.openings.borrow_mut().insert(
