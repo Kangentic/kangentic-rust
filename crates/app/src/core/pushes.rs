@@ -184,6 +184,12 @@ impl Pushes {
         });
     }
 
+    /// Whether the start found no project to open. It is asked once, by who can mend it.
+    pub fn take_trouble(&self) -> bool {
+        self.line
+            .change(|started| (Vec::new(), started.trouble.take().is_some()))
+    }
+
     /// False when no window is there to hear it.
     pub fn write_failed(&self, message: &str) -> bool {
         let is_heard = self.line.is_followed();

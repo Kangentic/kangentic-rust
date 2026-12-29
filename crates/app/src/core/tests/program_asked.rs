@@ -380,3 +380,110 @@ async fn a_window_passes_on_what_the_system_tells() {
         (&json!("clean"), &json!(by))
     );
 }
+
+/// A core whose `index.db` holds no database, and the window that hears it. The good one is given back.
+async fn core_with_a_broken_database(
+    guard: &RunGuard,
+) -> (
+    tokio::task::JoinHandle<std::result::Result<(), kangentic_core_link::LinkError>>,
+    Window,
+    Vec<u8>,
+) {
+    let before = DeskThread::start(guard, Handle::current()).unwrap();
+    before.finish().await;
+    let file = guard.data_dir().join("index.db");
+    let good = std::fs::read(&file).unwrap();
+    std::fs::write(&file, NO_DATABASE).unwrap();
+    let claim = claim(guard, Role::Core).unwrap();
+    let desk = DeskThread::start(guard, Handle::current()).unwrap();
+    let core = tokio::spawn(async move { serve(claim, &desk, String::new()).await });
+    let window = Window::connect(guard, Role::Core).await.unwrap();
+    (core, window, good)
+}
+
+const NO_DATABASE: &str = "not a database, only a line of text that is long enough for one page. It is \
+    longer than the head of a file of SQLite, which has one hundred bytes.";
+
+/// Answers each question of the core until it asks for this act of the main window. Gives back the messages.
+async fn answered_until(
+    window: &Window,
+    button: usize,
+    is_last: WindowAct,
+    before_the_answer: impl Fn(),
+) -> Vec<String> {
+    let mut asks = window.follow::<WindowAsks>().await.unwrap();
+    assert!(matches!(asks.next().await.unwrap(), Update::Whole { .. }));
+    let (page, now) = (None, Standing::default());
+    window.request(&WindowStands { page, now }).await.unwrap();
+    window.request(&BoardCanBeUsed {}).await.unwrap();
+    let mut shown = Vec::new();
+    let answers = async {
+        loop {
+            let Update::Change { change, .. } = asks.next().await.unwrap() else {
+                panic!("the line starts over");
+            };
+            let mut answer = Value::Null;
+            let mut ends = false;
+            match change.call {
+                WindowCall::ShowMessage(message) => {
+                    shown.push(message.message);
+                    before_the_answer();
+                    answer = json!(button);
+                }
+                WindowCall::OnWindow { page: None, act } => ends = act == is_last,
+                _ => {}
+            }
+            let (id, answer) = (change.id, Ok(answer));
+            window.request(&WindowAnswer { id, answer }).await.unwrap();
+            if ends {
+                return;
+            }
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(30), answers)
+        .await
+        .unwrap();
+    shown
+}
+
+// runs-here: the core is a task of this test, and the only process is git, in a temp folder
+#[tokio::test]
+async fn a_start_without_its_database_goes_on_once_a_retry_opens_it() {
+    let (_folder, guard) = data_of_a_test();
+    let (core, window, good) = core_with_a_broken_database(&guard).await;
+    let file = guard.data_dir().join("index.db");
+    let mend = || std::fs::write(&file, &good).unwrap();
+    let shown = answered_until(&window, 0, WindowAct::Reload, mend).await;
+    assert_eq!(shown, ["Kangentic can't read its database"]);
+    // It is answered once the start is over, and a start that gave up answers it too.
+    window.request(&crash_notice::Take {}).await.unwrap();
+    assert!(guard.data_dir().join("analytics-run.json").exists());
+    let current = window
+        .request(&project_messages::GetCurrent {})
+        .await
+        .unwrap();
+    assert!(current.is_some(), "the last project is open");
+    let mut pushes = window.follow::<AppPushes>().await.unwrap();
+    let Update::Whole { state, .. } = pushes.next().await.unwrap() else {
+        panic!("a line begins with its state");
+    };
+    assert_eq!(state.trouble, None);
+    let _ = window.request(&StopCore {}).await;
+    core.await.unwrap().unwrap();
+}
+
+// runs-here: the core is a task of this test, and nothing starts
+#[tokio::test]
+async fn a_start_without_its_database_ends_the_app_and_leaves_the_file() {
+    let (_folder, guard) = data_of_a_test();
+    let (core, window, _good) = core_with_a_broken_database(&guard).await;
+    let shown = answered_until(&window, 1, WindowAct::Destroy, || {}).await;
+    assert_eq!(shown.len(), 1);
+    tokio::time::timeout(Duration::from_secs(10), core)
+        .await
+        .expect("the core ends by itself")
+        .unwrap()
+        .unwrap();
+    let left = std::fs::read(guard.data_dir().join("index.db")).unwrap();
+    assert_eq!(left, NO_DATABASE.as_bytes());
+}
