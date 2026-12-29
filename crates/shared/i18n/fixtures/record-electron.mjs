@@ -154,7 +154,7 @@ function describe(node) {
   if (node.type === Fragment) return describe(node.props.children);
   return [{ element: node.props['data-index'], children: describe(node.props.children) }];
 }
-const pieces = (message, values) => describe(Trans({ id: 'id', message, values, components: elements, lingui: { i18n: { _: (_id, given) => translator('en', message)._('id', given) } } }).props.children);
+const pieces = (message, values, components = elements) => describe(Trans({ id: 'id', message, values, components, lingui: { i18n: { _: (_id, given) => translator('en', message)._('id', given) } } }).props.children);
 const TAGGED = [
   '', 'plain', '<0>a</0>', 'x <0>a</0> y <1/> z', '<0>a <1>b</1> c</0>', '<0></0>', '<0>a</0><0>b</0>', '<0>never closed', 'closed</0> only',
   'uses <workflow> and <task>', '<0>a</1>b</0>', '< 0>a</ 0>', 'a < b > c', '<<0>a</0>>', '<0>line\nbreak</0>', '<0/>', '<0>a<0>b</0>c</0>', '<0>{value}</0>', '{value} <0>x</0>', '<0 >a</0>',
@@ -266,6 +266,209 @@ write('relative-times', ['Intl.RelativeTimeFormat'], ['long', 'narrow'].flatMap(
   input: [style, unit, count + 0],
   output: APP_LOCALES.map((locale) => new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style }).format(count, unit)),
 })))));
+
+// ---- Edges, and samples from a fixed seed ----
+
+const { lexer } = await fromRoot('node_modules/@messageformat/parser/lib/lexer.js');
+const { parse } = await import('@messageformat/parser');
+
+/** The same row of numbers for the same seed. Every sample has a row of its own, so one can change alone. */
+function generator(start) {
+  let state = start;
+  const pick = (count) => { state = (state * 48271) % 2147483647; return state % count; };
+  const from = (values) => values[pick(values.length)];
+  return { pick, from };
+}
+
+/**
+ * What the head of src/icu_message.rs says it refuses although Lingui reads it: braces with no name, a
+ * format, an offset, a case twice, no `other`, and a name with another character.
+ */
+function isRefusedHere(message) {
+  const isName = (name) => /^[\p{Alphabetic}\p{N}_]+$/u.test(name);
+  const hasOddCases = (tokens) => tokens.some(({ cases }) => cases && (
+    new Set(cases.map(({ key }) => key)).size < cases.length || !cases.some(({ key }) => key === 'other') || cases.some(({ tokens: inside }) => hasOddCases(inside))
+  ));
+  try {
+    if (hasOddCases(parse(message))) return true;
+  } catch {
+    // Lingui cannot read it either.
+    return false;
+  }
+  return [...lexer.reset(message)].some(({ type, value }) => (
+    (type === 'content' && value.startsWith('{')) || type === 'offset' || type.startsWith('func-')
+    || (type === 'argument' && !isName(value)) || (type === 'case' && !isName(value.replace(/^=/, '')))
+  ));
+}
+
+/** Lingui writes a line for each message it cannot read and each tag without a component. */
+function silently(call) {
+  const { error } = console;
+  console.error = () => {};
+  try {
+    return call();
+  } finally {
+    console.error = error;
+  }
+}
+/** What Lingui shows, also of a message it cannot read. That one stays as it is. */
+const shownText = (message, values, locale) => silently(() => setupI18n({ locale, messages: { [locale]: { id: compileMessage(message) } } })._('id', values));
+
+const asText = (value) => (Object.is(value, -0) ? '-0' : String(value));
+/** Values as [type, text], because JSON has no -0 or NaN. */
+const typed = (values) => Object.fromEntries(Object.entries(values).map(([name, value]) => [name, [typeof value, asText(value)]]));
+const messageCase = (message, values, locales) => ({ input: [message, typed(values), locales], output: locales.map((locale) => shownText(message, values, locale)) });
+
+// The cases marked with a file are those of Lingui's own tests in packages/message-utils and packages/core, in other words.
+const EDGE_VALUES = [
+  { value: 0, name: 'Zoë', count: 1, few_1: 2, gender: 'male' },
+  { value: 1, name: '#', count: 5, few_1: 1, gender: 'female' },
+  { value: 22, name: "{value} '' <0>$&</0>", count: 1234567.891, few_1: 0, gender: 'other' },
+  {},
+];
+const EDGE_MESSAGES = [
+  // compileMessage.test.ts
+  '', 'Nothing to fill in', 'Hello {name}', "Hello '{name}'", "The ''word'' is '{name}'",
+  '{value, plural, one {{value} page} other {# pages}}', '{value, plural, one {} other {# pages}}', '{value, plural, =0 {no page} one {# page} other {# pages}}',
+  '{gender, select, male {he} female {she} other {they}}',
+  '{count, plural, one {{gender, select, male {his} female {her} other {their}} page} other {{gender, select, male {his} female {her} other {their}} # pages}}',
+  // i18n.test.ts
+  '{value, plural, one {day} other {# days}} {count, plural, one {hour} other {# hours}}', '{name} and {name}', '{missing}', 'Broken {name',
+  // A `#` belongs to the plural right around it, and a choice in between hides it.
+  '# {value, plural, other {# {count, plural, other {#}} #}} #',
+  '{value, plural, other {{gender, select, other {# {count, plural, other {# {name}}} #}} #}}',
+  "{value, plural, other {{name}'#'{name}}}", "{value, plural, other {'#'#}}", "{value, plural, other {'#''}'}}", '{value, plural, other {{name} #}}',
+  '{gender, select, male {#} other {{value, plural, other {#}} #}}',
+  // Quotes.
+  "'", "''", "'''", "''''", "'{'", "'}'", "'#'", "'{'''", "'{a''}b'''", "it's {name}'s", "'{'{name}'}'", "{name}'", "'{name} '{name}", "'#{'",
+  // A backslash is a letter as any other.
+  'C:\\build\\{name}\\', '\\', '\\{name}', '{name}\\n\\u12 \\x4 \\xg1 \\u123g \\',
+  // Names, cases and white space.
+  '{имя} {値} {_a1} {0}', '{few_1, plural, one {#a} two {#b} few {#c} many {#d} zero {#e} other {#f}}', '{value,plural,=1{a}=22{b}=0{c}other{d}}',
+  '{\n\tvalue\r\n,\tplural\n,\n one\n{ a }\n other\n{ b }\n} {\u00a0name\u00a0}', '{name, select, Zoë {a} שלום {b} other {c}}', '{value, plural, =00 {a} =01 {b} other {c}}',
+  // Right to left, and letters built of two characters.
+  'שלום {name}، # e\u0301 {value, plural, one {קובץ #} two {שני קבצים} other {# קבצים}} \u200f\u202b!', '👩‍💻 {name} 🚀',
+  // What nobody can read stays as it stands.
+  'a } b', 'a } {name}', '{name,', '{value, plural}', '{value, plural, one {a}', '{value, plural, uno {a} other {b}}', '{value, plural, one a other {b}}', '{name, select, =1 {a} other {b}}', '{name name}', '{value, plural, other {a}', "{value, plural, other {'{a}}",
+];
+const refusedEdge = EDGE_MESSAGES.find(isRefusedHere);
+if (refusedEdge !== undefined) throw new Error(`Rust refuses this one on purpose: ${refusedEdge}`);
+const LONG = [
+  ['{name} ', { name: 'é🚀' }], ["''", { name: '' }], ["'{'", { name: '' }], ['{value, plural, one {# a} other {# b}}', { value: 1234 }],
+].map(([piece, values]) => messageCase(piece.repeat(500), values, ['hu']));
+const nested = (depth) => (depth === 0 ? '{name}' : `{value, plural, one {{gender, select, male {#} other {${nested(depth - 1)}}}} other {b #}}`);
+write('messages', ['@lingui/core', '@lingui/message-utils'], [
+  ...EDGE_MESSAGES.flatMap((message) => EDGE_VALUES.map((values) => messageCase(message, values, APP_LOCALES))),
+  ...LONG,
+  messageCase(nested(12), { value: 1, name: 'in', gender: 'female' }, ['pl']),
+]);
+
+const PIECES = [
+  'a ', 'x', ' ', '\n', "it''s ", "it's ", "' ", '#', "'#'", "'{'", "'}'", "'{value}'", "'{a''b}'", 'é', 'e\u0301', 'ж', 'שלום', 'العربية', '保存', '🚀', '|', '<0>', '$&', '\\build', '\\ ', '} ', '\u00a0',
+];
+const PLURAL_CASES = ['=0', '=1', '=5', 'zero', 'one', 'two', 'few', 'many'];
+const CHOICES = ['five', 'one', '_1', 'שלום', '5'];
+const NAMES = ['five', "it's {odd} # $&", '', 'שלום', '<0>x</0>', 'one', '_1', '5', 'constructor'];
+
+/** Small counts most of the time, then large ones, then ones with decimals. */
+function randomNumber({ pick }) {
+  const size = [() => pick(4), () => pick(130), () => pick(1e9) * pick(1e6), () => pick(1e7) / 10 ** (1 + pick(5)), () => Number(`${1 + pick(9)}e${pick(16)}`)][pick(5)]();
+  return pick(5) === 0 ? -size : size;
+}
+function randomMessage(random, depth = 0) {
+  const { pick, from } = random;
+  const space = () => from(['', ' ', ' ', '\n  ']);
+  let message = '';
+  for (let left = 1 + pick(depth === 0 ? 5 : 3); left > 0; left -= 1) {
+    const kind = pick(10);
+    if (kind < 5 || depth === 3) message += from(PIECES);
+    else if (kind < 7) message += `{${space()}${from(['value', 'name', '0', 'missing'])}${space()}}`;
+    else {
+      const isPlural = kind < 9;
+      const cases = (isPlural ? PLURAL_CASES : CHOICES).filter(() => pick(3) === 0);
+      cases.splice(pick(cases.length + 1), 0, 'other');
+      const written = cases.map((key) => `${space()}${key}${space()}{${randomMessage(random, depth + 1)}}`).join('');
+      message += `{${space()}${isPlural ? from(['value', 'value', '0', 'missing']) : from(['name', 'name', 'value', 'missing'])}${space()},${space()}${isPlural ? 'plural' : 'select'}${space()},${written}${space()}}`;
+    }
+  }
+  return message;
+}
+/** One character of the grammar goes, comes or changes. */
+function broken(message, { pick, from }) {
+  const characters = [...message];
+  characters.splice(pick(characters.length + 1), pick(2), ...from([[], ['{'], ['}'], ["'"], [','], ['#'], ['=']]));
+  return characters.join('');
+}
+const forMessages = generator(11);
+const randomMessages = [];
+while (randomMessages.length < 600) {
+  const isBroken = forMessages.pick(4) === 0;
+  const whole = randomMessage(forMessages);
+  const message = isBroken ? broken(whole, forMessages) : whole;
+  const count = randomNumber(forMessages);
+  const values = { value: forMessages.pick(6) === 0 ? ` ${count}` : count, name: forMessages.from(NAMES), 0: randomNumber(forMessages) };
+  if (message.length > 300 || isRefusedHere(message)) continue;
+  randomMessages.push(messageCase(message, values, [APP_LOCALES[randomMessages.length % APP_LOCALES.length]]));
+}
+write('random-messages', ['@lingui/core', '@lingui/message-utils'], randomMessages);
+
+const TAG_PIECES = ['<0>', '</0>', '<0>', '</0>', '<1>', '</1>', '<0/>', '<1/>', '<b>', '</b>', '<a-b>', '</a-b>', '<', '>', '/', '</', '/>', 'a ', 'é', '🚀', '\n', 'שלום'];
+const forTags = generator(13);
+write('random-rich-text', ['@lingui/react'], Array.from({ length: 300 }, () => {
+  const message = Array.from({ length: 1 + forTags.pick(14) }, () => forTags.from(TAG_PIECES)).join('');
+  return { input: [message, {}], output: silently(() => pieces(message, {})) };
+}));
+
+// A component can have a word for its name.
+const named = Object.fromEntries(['branch', 'Branch', 'a.b', 'a-b', 'a_b', '0', '10'].map((name) => [name, createElement('b', { 'data-index': name })]));
+write('named-tags', ['@lingui/react'], ['in <branch/> of <0>it</0>', '<branch>a <0>b</0></branch>', '<Branch>a</Branch><branch>a</Branch></branch>', '<a.b>x</a.b> <a-b/> <a_b/>', '<10>a</10><0>b</0>'].map((message) => ({
+  input: [message], output: pieces(message, {}, named),
+})));
+
+const forNumbers = generator(17);
+const LARGE_AND_SMALL = [5e-324, -5e-324, 1e-10, 1.7976931348623157e308, -1.7976931348623157e308, 9007199254740993, 123456789012345680000, 999999.9995, 0.9995, -0.5, -0.4, 2.5, 4.35];
+const randomNumbers = [...LARGE_AND_SMALL, ...Array.from({ length: 120 }, () => randomNumber(forNumbers))];
+write('random-numbers', ['Intl.NumberFormat'], randomNumbers.map((value) => {
+  // Every other one is an amount of money.
+  const minimumFractionDigits = forNumbers.pick(2) === 0 ? 2 : forNumbers.pick(4);
+  const maximumFractionDigits = minimumFractionDigits + (minimumFractionDigits === 2 ? 0 : forNumbers.pick(4));
+  return {
+    input: [asText(value), minimumFractionDigits, maximumFractionDigits],
+    output: APP_LOCALES.map((locale) => new Intl.NumberFormat(locale, { minimumFractionDigits, maximumFractionDigits }).format(value)),
+  };
+}));
+write('random-percents', ['Intl.NumberFormat'], randomNumbers.map((value) => ({
+  input: [asText(value)],
+  output: APP_LOCALES.map((locale) => new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(value)),
+})));
+
+// Above these ICU does not read every digit, see `plural_form`.
+const forPlurals = generator(19);
+const LARGE_COUNTS = [1e15, 1e15 + 1, 1.5e15, 5e15, 6000000000000001, Number.MAX_SAFE_INTEGER];
+write('random-plurals', ['Intl.PluralRules'], [...LARGE_COUNTS, ...Array.from({ length: 250 }, () => randomNumber(forPlurals))].map((value) => ({
+  input: [asText(value)],
+  output: APP_LOCALES.map((locale) => new Intl.PluralRules(locale).select(value)),
+})));
+write('plural-categories', ['Intl.PluralRules'], APP_LOCALES.map((locale) => ({ input: [locale], output: new Intl.PluralRules(locale).resolvedOptions().pluralCategories.toSorted() })));
+
+const forDates = generator(23);
+const randomMoment = () => {
+  const year = forDates.pick(3) === 0 ? 1 + forDates.pick(9999) : 1970 + forDates.pick(130);
+  return `${String(year).padStart(4, '0')}-${two(1 + forDates.pick(12))}-${two(1 + forDates.pick(28))}T${two(forDates.pick(24))}:${two(forDates.pick(60))}:${two(forDates.pick(60))}`;
+};
+write('random-dates', ['Intl.DateTimeFormat'], Array.from({ length: 300 }, (_, index) => {
+  const form = Object.keys(DATE_FORMS)[index % Object.keys(DATE_FORMS).length];
+  const moment = randomMoment();
+  return { input: [form, moment], output: APP_LOCALES.map((locale) => dateFormatter(locale, form).format(at(moment))) };
+}));
+
+const forRelativeTimes = generator(29);
+write('random-relative-times', ['Intl.RelativeTimeFormat'], Array.from({ length: 200 }, () => {
+  const style = forRelativeTimes.from(['long', 'narrow']);
+  const unit = forRelativeTimes.from(UNITS);
+  const count = Math.trunc(randomNumber(forRelativeTimes)) + 0;
+  return { input: [style, unit, count], output: APP_LOCALES.map((locale) => new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style }).format(count, unit)) };
+}));
 
 // ---- src/browser_data.rs ----
 

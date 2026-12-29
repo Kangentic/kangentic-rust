@@ -12,6 +12,10 @@ pub enum Piece {
     },
 }
 
+/// How many tags inside each other are read. What lies deeper stays text, so that no title a user pastes can use up the
+/// stack.
+const DEEPEST: usize = 64;
+
 /// Splits a shown text at its tags, as `@lingui/react` does. A tag that is never closed, such as the
 /// `<task>` in a command line, stays text.
 ///
@@ -20,6 +24,13 @@ pub enum Piece {
 /// gives an element named `b`, which no screen has. Draw what is inside it, `hi`.
 #[must_use]
 pub fn pieces(text: &str) -> Vec<Piece> {
+    pieces_within(text, DEEPEST)
+}
+
+fn pieces_within(text: &str, depth: usize) -> Vec<Piece> {
+    if depth == 0 {
+        return vec![Piece::Text(text.to_owned())];
+    }
     let mut found = Vec::new();
     let mut plain = 0;
     let mut from = 0;
@@ -33,7 +44,7 @@ pub fn pieces(text: &str) -> Vec<Piece> {
         }
         found.push(Piece::Element {
             name: name.to_owned(),
-            inside: pieces(inside),
+            inside: pieces_within(inside, depth - 1),
         });
         from = open + end;
         plain = from;
