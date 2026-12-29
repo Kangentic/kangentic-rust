@@ -312,6 +312,20 @@ describe('the check that a merge needs', () => {
     expect(gate.condition).toBe('${{ always() }}');
   });
 
+  // It fetches no other file, so one import more would end it, and with it every merge.
+  it('fetches the script and all that it imports', () => {
+    const fetched = /^ {10}sparse-checkout: \|\n((?: {12}.*\n)+)/m.exec(gate.body)![1].trim().split(/\s+/);
+    const reached = new Set<string>();
+    const follow = (file: string): void => {
+      if (reached.has(file)) return;
+      reached.add(file);
+      for (const [, target] of read(file).matchAll(/(?:from|import)\s*\(?\s*'(\.[^']+)'/g)) follow(path.posix.join(path.posix.dirname(file), target));
+    };
+    follow('scripts/port-ci/gate.mjs');
+    expect(fetched.sort()).toEqual([...reached].sort());
+    expect(gate.body).toContain('sparse-checkout-cone-mode: false');
+  });
+
   it('has the name that tested-tree looks for, and another one for a run by hand', () => {
     expect(gate.body).toContain("name: ${{ github.event_name == 'workflow_dispatch' && 'Result' || 'Rust app' }}");
     // No job of the other two may have it either.

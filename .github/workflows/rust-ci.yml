@@ -492,8 +492,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
+      # The script and what it imports. The whole repo takes 15 seconds, and every check waits for this job.
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            scripts/port-ci/gate.mjs
+            scripts/lib/is-entrypoint.mjs
+          sparse-checkout-cone-mode: false
       - name: Ask each job
         run: node scripts/port-ci/gate.mjs
         env:
