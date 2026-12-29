@@ -388,7 +388,7 @@ impl Processes for HeldStarts {
     fn spawn(&self, command: &str, args: &[String], options: &SpawnOptions) -> Child {
         self.has_begun.store(true, Ordering::SeqCst);
         // A test that failed has let go of its end.
-        drop(lock(&self.may_end).recv());
+        let _ended = lock(&self.may_end).recv();
         self.programs.spawn(command, args, options)
     }
 

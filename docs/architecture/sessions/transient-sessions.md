@@ -144,7 +144,7 @@ A saved prompt can also go to an agent that is already running (`crates/main/age
 Command Terminal's menu sends it over `session:sendBoardPrompt`, refused unless the session is a
 running, writable Command Terminal whose agent has shown it started. A task's header and menu send it over `task:sendBoardPrompt`
 with the project stamped at the click. A live, writable session gets the text pasted, with the
-task's template variables filled in (`interpolate_prompt_for_task()`),
+task's template variables filled in (`prompt_template_vars_for_task()`),
 and answers `sent`. One whose agent is still starting also answers `sent`, and gets it from
 held-messages once the agent runs. Any other task holds it through held-messages and answers `held`, and its
 next agent gets it in its opening message. A held prompt is stored as written with the row's

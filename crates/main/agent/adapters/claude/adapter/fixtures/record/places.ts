@@ -138,7 +138,7 @@ const shellWalks: (Step | AskShells)[][] = [
   [put(SHELL_FILE, 0, ended('a')), shells('b'), ['remove', SHELL_FILE], shells('a'), put(SHELL_FILE, 1, ended('a')), shells('a')],
   ...['failed', 'killed', 'cancelled', 'aborted', 'stopped', 'running', 'Completed', '', 'completed '].map((status) => [put(SHELL_FILE, 0, ended('a', status)), shells('a')]),
   [put(SHELL_FILE, 0, monitor('live', '[metro] Waiting') + ended('shell')), shells('live', 'shell')],
-  ...['[Monitor timed out. Again?]', ' \n[Monitor expired after 15m]', 'x [Monitor expired', '[Monitor went on]', '[monitor expired]'].map((event) => [put(SHELL_FILE, 0, monitor('m', event)), shells('m')]),
+  ...['[Monitor timed out. Again?]', '[Monitor expired after 15m]', ' \n[Monitor expired after 15m]', 'x [Monitor expired', '[Monitor went on]', '[monitor expired]'].map((event) => [put(SHELL_FILE, 0, monitor('m', event)), shells('m')]),
   [put(SHELL_FILE, 0, notice('<task-id>q</task-id><summary>"[Monitor expired after 3m]"</summary><event>[rig] boots</event>')), shells('q')],
   // One block without an end, and one that names several commands.
   [put(SHELL_FILE, 0, '<task-notification><task-id>open</task-id><task-notification><task-id>a</task-id><status>completed</status>\n<task-id>b</task-id></task-notification><task-id>c</task-id><status>failed</status>\n'), shells('open', 'a', 'b', 'c')],

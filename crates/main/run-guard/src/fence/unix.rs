@@ -224,9 +224,10 @@ mod tests {
         assert_eq!(numbers, [1, 2, 15, 9]);
     }
 
-    /// The number of one that is gone may be another's by now.
+    /// The number of one that is gone may be another's by now. All tests here share the notes, so this one notes nobody but itself:
+    /// whoever is noted can be ended.
     #[test]
-    fn a_new_note_forgets_who_is_gone_and_keeps_who_runs() {
+    fn a_new_note_forgets_who_is_gone() {
         const NOBODY: u32 = 0x7FFF_FFF0;
         let own = std::process::id();
         OwnChildren::note(own);
@@ -234,7 +235,7 @@ mod tests {
             .lock()
             .unwrap()
             .insert(NOBODY, "a while ago".to_owned());
-        OwnChildren::note(std::os::unix::process::parent_id().max(1));
+        OwnChildren::note(own);
         let noted = STARTED.lock().unwrap();
         assert!(noted.contains_key(&own) && !noted.contains_key(&NOBODY));
     }
@@ -248,7 +249,8 @@ mod tests {
         assert_eq!(error_of(0), Ok(()));
     }
 
-    // runs-here: every signal is refused, because nobody started these.
+    // runs-here: every signal is refused, because nobody started these. A guard that let one pass would still end nobody: the last
+    // question says no, and no group has that number.
     #[test]
     fn a_stranger_is_let_be() {
         let fence = Fence(Behind::Nothing);
@@ -256,14 +258,14 @@ mod tests {
         // A container has nobody above its first program.
         if parent > 1 {
             assert_eq!(
-                fence.signal(parent, ProcessSignal::Kill, || true),
-                Err(NotEnded::Outside)
-            );
-            assert_eq!(
-                fence.signal_group(parent, ProcessSignal::Kill),
+                fence.signal(parent, ProcessSignal::Kill, || false),
                 Err(NotEnded::Outside)
             );
         }
+        assert_eq!(
+            fence.signal_group(0x7FFF_FFF0, ProcessSignal::Kill),
+            Err(NotEnded::Outside)
+        );
         for nobody in [0, 1] {
             assert_eq!(
                 fence.signal(nobody, ProcessSignal::Kill, || true),
@@ -285,8 +287,10 @@ mod tests {
                 .spawn()
                 .unwrap()
         };
-        let (mut own, mut stranger) = (sleeper(), sleeper());
+        let (mut own, mut stranger, mut later) = (sleeper(), sleeper(), sleeper());
         OwnChildren::note(own.id());
+        // A second note keeps the first, because that one still runs.
+        OwnChildren::note(later.id());
         let fence = Fence(Behind::Nothing);
         let kill = |pid| fence.signal(pid, ProcessSignal::Kill, || true);
         assert_eq!(kill(stranger.id()), Err(NotEnded::Outside));
@@ -303,6 +307,8 @@ mod tests {
         assert_eq!(kill(stranger.id()), Err(NotEnded::Gone));
         assert_eq!(kill(own.id()), Ok(()));
         own.wait().unwrap();
+        assert_eq!(kill(later.id()), Ok(()));
+        later.wait().unwrap();
         assert!(
             stranger.try_wait().unwrap().is_none(),
             "the stranger still runs"
