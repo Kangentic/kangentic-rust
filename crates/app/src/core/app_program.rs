@@ -1318,7 +1318,8 @@ impl AppProgram {
         self.app.desktop.on_crashed(Rc::new(move |gone| {
             if let Some(this) = this.upgrade() {
                 this.app.process_gone(gone);
-                if gone.what == BrowserProcess::Browser {
+                // A run of the end to end tests always draws with the card.
+                if gone.what == BrowserProcess::Browser && !is_played() {
                     this.program.browser_ended();
                 }
             }

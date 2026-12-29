@@ -3750,6 +3750,8 @@ this".
   recovery decision is safe, because it reads the record at module scope before any GPU process
   exists, and the software mode it engages never writes. What can be lost is the report of something
   the previous run survived: a fallback, or a crash loop that reached the report threshold.
+  In the Rust app on Windows the core outlives its browser. When the card has ended the browser, the core clears the record and
+  reports it at once, with `previousRunExit: 'abrupt'` (`browser_ended` in `crates/main/startup/src/program/graphics.rs`).
 
   Only FAULT deaths count toward the report and the recovery, and the record is judged when it is
   read, so a record an older version wrote is judged the same way. A fault death

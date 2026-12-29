@@ -563,6 +563,23 @@ async fn a_folder_that_the_start_names_opens_once_a_retry_opens_the_database() {
     core.await.unwrap().unwrap();
 }
 
+// runs-here: the core is a task of this test, and the only process is git, in a temp folder
+#[tokio::test]
+async fn a_named_folder_that_does_not_open_after_a_retry_leaves_the_last_project() {
+    let (_folder, guard) = data_of_a_test();
+    let (core, window, good) = core_with_a_broken_database(&guard, "").await;
+    let gone = guard.test_projects_dir().join("not there");
+    crate::window::open_project(&window, gone.display().to_string()).await;
+    let file = guard.data_dir().join("index.db");
+    let mend = || std::fs::write(&file, &good).unwrap();
+    answered_until(&window, 0, WindowAct::Reload, mend).await;
+    let current = window.request(&project_messages::GetCurrent {}).await;
+    let current = current.unwrap().expect("the last project is open");
+    assert_ne!(std::path::PathBuf::from(current.path), gone);
+    let _ = window.request(&StopCore {}).await;
+    core.await.unwrap().unwrap();
+}
+
 // runs-here: the core is a task of this test, and no project opens, so nothing starts
 #[tokio::test]
 async fn a_retry_says_which_folder_is_gone_to_the_page_that_loads_again() {

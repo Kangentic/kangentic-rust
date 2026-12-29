@@ -83,8 +83,9 @@ pub const OWN_WORK: &[(&str, usize, &str)] = &[
     ),
     (
         "core/database_dialog.rs",
-        2,
-        "the question when the list of projects cannot be read, and the end that a person picks there",
+        3,
+        "the question when the list of projects cannot be read, the end that a person picks there, and the word that a \
+         folder is gone for the page that loads again",
     ),
     (
         "core/design_agents.rs",
