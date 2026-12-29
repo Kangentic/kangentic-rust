@@ -5,6 +5,10 @@
 //! at every HEAD just then refuses what origin sent: `fatal: bad object worktrees/<name>/HEAD`. The branch stays where
 //! it was, and a task would start from there without a word. The refusal says nothing about origin, so the fetch runs
 //! again. Seen with git 2.51.
+//!
+//! For a new branch that starts on origin's, `git worktree add` also writes into the repository's settings from where the
+//! branch pulls. Windows then lets nobody else open that file for a moment, and a fetch that begins just then ends with
+//! `fatal: unknown error occurred while reading the configuration files`. Seen with git 2.56, once in some hundred starts.
 
 use std::time::Duration;
 
@@ -25,10 +29,12 @@ const PAUSES: [Duration; 4] = [
     Duration::from_millis(1000),
 ];
 
-/// Whether git refused a fetch because of a worktree that has no commit yet, by what it said.
+/// Whether git refused a fetch because of a worktree that has no commit yet, or because the settings were being written
+/// for one, by what it said.
 #[must_use]
 pub fn met_half_made_worktree(said: &str) -> bool {
     said.contains("bad object worktrees/")
+        || said.contains("unknown error occurred while reading the configuration files")
 }
 
 /// The same of a git that failed.
@@ -108,10 +114,17 @@ mod tests {
     const REFUSAL: &str =
         "fatal: bad object worktrees/half/HEAD\nerror: origin did not send all necessary objects";
 
+    const LOCKED_SETTINGS: &str = "warning: unable to access '.git/config': Permission denied\n\
+         fatal: unknown error occurred while reading the configuration files";
+
     fn refusal() -> RemoteGitResult {
+        refusal_with(REFUSAL)
+    }
+
+    fn refusal_with(said: &str) -> RemoteGitResult {
         RemoteGitResult {
             code: 1,
-            stderr: REFUSAL.to_owned(),
+            stderr: said.to_owned(),
             ..RemoteGitResult::default()
         }
     }
@@ -157,6 +170,20 @@ mod tests {
         remote.answer(RemoteGitResult::default());
         fake.git.fetch_all_remotes_if_stale("/p", false).await;
         assert_eq!(remote.asked().len(), 3, "which repository, and two fetches");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_fetch_that_could_not_read_the_settings_runs_again() {
+        let fake = fake_git();
+        let remote = FakeRemote::answering_for(&fake.git, "");
+        remote.answer(refusal_with(LOCKED_SETTINGS));
+        remote.answer(RemoteGitResult::default());
+        let fetched = fake
+            .git
+            .fetch_if_stale("/p", "main", FetchOptions::default())
+            .await;
+        assert_eq!(fetched.outcome, FetchIfStaleOutcome::Fetched);
+        assert_eq!(remote.asked().len(), 2);
     }
 
     #[tokio::test(start_paused = true)]
@@ -237,6 +264,45 @@ mod tests {
             async {
                 tokio::time::sleep(PAUSES[0]).await;
                 clone.write(&head, format!("{first}\n").as_bytes());
+            }
+        );
+        assert_eq!(fetched.outcome, FetchIfStaleOutcome::Fetched);
+        assert_eq!(clone.git(&["rev-parse", "origin/main"]).trim(), newest);
+    }
+
+    /// Holds the words of the git that is installed for settings that another program has open for itself alone.
+    // runs-here: it starts only git, in repositories of its own, one a clone of the other.
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn git_says_so_and_fetches_once_the_settings_are_free() {
+        use std::os::windows::fs::OpenOptionsExt;
+
+        let origin = Repository::new();
+        origin.commit_file("first");
+        let clone = origin.clone_here();
+        let newest = origin.commit_file("on origin");
+        let hold = || {
+            let mut options = std::fs::OpenOptions::new();
+            let held = options.read(true).share_mode(0);
+            held.open(clone.at(".git/config")).unwrap()
+        };
+
+        let git = real_git();
+        let folder = clone.path();
+        let held = hold();
+        let args = ["fetch", "origin", "main"];
+        let limit = GitSpawnOptions::within(Duration::from_secs(20));
+        let refused = git
+            .run_git_with_timeout(&folder, &args, limit)
+            .await
+            .unwrap_err();
+        assert!(met_half_made_worktree(&refused.to_string()), "{refused}");
+
+        let (fetched, ()) = tokio::join!(
+            git.fetch_if_stale(&folder, "main", FetchOptions::default()),
+            async {
+                tokio::time::sleep(PAUSES[0]).await;
+                drop(held);
             }
         );
         assert_eq!(fetched.outcome, FetchIfStaleOutcome::Fetched);
