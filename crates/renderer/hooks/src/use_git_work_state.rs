@@ -1,9 +1,10 @@
 //! What is left to commit, push or merge in a checkout, read once for every place that shows it.
 
+use kangentic_ui_stores_board::screen::use_effect_each_drawing;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use dioxus::core::{queue_effect, schedule_update, use_hook};
+use dioxus::core::{schedule_update, use_hook};
 use dioxus::prelude::use_context;
 use indexmap::IndexMap;
 use kangentic_shared_domain::activity_engine::is_active;
@@ -347,6 +348,6 @@ pub fn use_git_work_state(
     let asked = request.clone();
     let is_working = use_store(sessions, move |state| is_working(state, asked.as_ref()));
     let state = badge.draw(request.as_ref());
-    queue_effect(move || badge.after_draw(is_working));
+    use_effect_each_drawing(move || badge.after_draw(is_working));
     state
 }

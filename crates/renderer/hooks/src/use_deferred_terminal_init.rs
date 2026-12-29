@@ -3,10 +3,10 @@
 //! The drawing that shows a pane costs enough by itself, and a tab that is not shown has no size to build for.
 //! Whose turn it is comes from the window's [`TerminalInitQueue`].
 
+use kangentic_ui_stores_board::screen::use_effect_each_drawing;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use dioxus::core::queue_effect;
 use dioxus::prelude::{use_context, use_hook};
 use kangentic_ui_stores::Subscription;
 use kangentic_ui_utils_text::terminal_init_queue::TerminalInitQueue;
@@ -179,6 +179,6 @@ pub fn use_deferred_terminal_init<MadeWith: PartialEq + 'static>(
     let queue = use_context::<Rc<TerminalInitQueue>>();
     let init = use_hook(|| Rc::new(DeferredTerminalInit::<HtmlElement, MadeWith>::new(queue)));
     let is_initialized = init.is_initialized();
-    queue_effect(move || init.after_draw(pane, made_with, Box::new(build), callbacks));
+    use_effect_each_drawing(move || init.after_draw(pane, made_with, Box::new(build), callbacks));
     is_initialized
 }

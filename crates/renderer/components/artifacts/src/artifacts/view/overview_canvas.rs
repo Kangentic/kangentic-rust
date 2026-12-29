@@ -1,7 +1,7 @@
+use kangentic_ui_stores_board::screen::use_effect_each_drawing;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use dioxus::core::queue_effect;
 use dioxus::prelude::*;
 use js_sys::{Array, Object, Reflect};
 use kangentic_shared_content::artifacts::marks::moved_past_slop;
@@ -444,7 +444,7 @@ pub fn OverviewCanvas(
         })
     });
     // After every drawing, because a card may have come or gone.
-    queue_effect({
+    use_effect_each_drawing({
         let canvas = Rc::clone(&canvas);
         move || canvas.settle()
     });
