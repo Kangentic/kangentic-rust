@@ -31,6 +31,17 @@ export const ELSEWHERE = {
   'pty-host': 'crates/main/pty/host/src/system_terminals',
 };
 
+/**
+ * Files of which only one system has anything, by the systems that do. On another one nobody asks for them, and `port-box.mjs lines` counts
+ * those of Linux.
+ */
+export const ONLY_ON = {
+  'crates/main/pty/host/src/system_terminals/conpty.rs': ['win32'],
+  'crates/main/pty/host/src/system_terminals/console_library.rs': ['win32'],
+  'crates/main/pty/host/src/system_terminals/posix.rs': ['linux', 'darwin'],
+  'crates/main/pty/host/src/system_terminals/posix/spawned.rs': ['darwin'],
+};
+
 /** The parts that a changed file belongs to. */
 export function partsOf(changed) {
   const inLibraries = changed.map((file) => /^crates\/libraries\/([^/]+)\//.exec(file)?.[1]).filter(Boolean);
@@ -47,11 +58,11 @@ const filesOf = (name) => {
  * What the runs of a part say about its own files: how many lines ran, and a row for each function with open ones. With `changed`, which
  * has the changed lines of each file, only those have a row.
  */
-export function resultOf(files, runs, list, changed) {
+export function resultOf(files, runs, list, changed, system = process.platform) {
   const code = codeOfApp(files);
   const joined = joinRuns(code, runs.map((seen) => stillTrue(seen, code)));
   const { left } = withoutListed(joined, list.filter(({ file }) => code.has(file)));
-  const isListed = (file, { name }) => list.some((row) => row.file === file && row.function === name);
+  const isListed = (file, { name }) => ONLY_ON[file]?.includes(system) === false || list.some((row) => row.file === file && row.function === name);
   const isChanged = (file, { first, last }) => [...(changed.get(file) ?? [])].some((line) => line >= first && line <= last);
   const count = (of) => [...joined.values()].reduce((sum, one) => sum + of(one), 0);
   return {
