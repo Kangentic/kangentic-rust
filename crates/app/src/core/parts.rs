@@ -63,7 +63,6 @@ use super::git::{GitHandlers, GitSide, NoUsage, ServiceClients};
 use super::hosts::{self, HostSide, HostsFrom, PartsForHosts};
 use super::intervals::IntervalSide;
 use super::live::LiveAgents;
-use super::may_start::MayStart;
 use super::moves::mover;
 use super::outside::Log;
 use super::owner_words::approvals;
@@ -192,7 +191,7 @@ impl PartsOfCore {
         if let Some(live) = live {
             live.git_is_made(&git);
         }
-        let reaches_others = starting.may_start.and_then(MayStart::in_test_box).is_some();
+        let reaches_others = starting.reaches_others();
         let hosts = live.filter(|_| reaches_others).map(|live| {
             HostSide::new(
                 desk,

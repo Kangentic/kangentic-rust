@@ -217,6 +217,8 @@ pub struct DeskThread {
     window: WindowLink,
     /// Whether agents run in this core.
     pub has_sessions: bool,
+    /// Whether it has SSH hosts and phones.
+    pub reaches_others: bool,
     /// The variables of the core.
     pub homes: OwnHomes,
     /// Asks the core to end.
@@ -249,6 +251,7 @@ struct Begun {
     looks_ahead: LooksAhead,
     registering: Vec<Registering>,
     has_sessions: bool,
+    reaches_others: bool,
     homes: OwnHomes,
 }
 
@@ -307,6 +310,7 @@ impl DeskThread {
             pushes: begun.pushes,
             window: begun.window,
             has_sessions: begun.has_sessions,
+            reaches_others: begun.reaches_others,
             homes: begun.homes,
             stop,
             records: records.clone(),
@@ -674,6 +678,7 @@ fn run(
             registry,
             program,
             has_sessions,
+            reaches_others,
             homes,
         }) => {
             let _ = ready.send(Ok(Begun {
@@ -682,6 +687,7 @@ fn run(
                 looks_ahead: LooksAhead::new(AppProjects::new(&desk), desk.runtime.clone()),
                 registering: registry.registering,
                 has_sessions,
+                reaches_others,
                 homes,
             }));
             (desk, registry.handlers, program)
@@ -724,6 +730,7 @@ struct Made {
     registry: Registry,
     program: Rc<AppProgram>,
     has_sessions: bool,
+    reaches_others: bool,
     homes: OwnHomes,
 }
 
@@ -948,6 +955,7 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
         registry,
         program,
         has_sessions,
+        reaches_others: starting.reaches_others(),
         homes: known.homes,
     })
 }

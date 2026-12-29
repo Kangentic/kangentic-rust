@@ -195,7 +195,7 @@ async fn serve(
     let stop = Arc::clone(&desk.stop);
     let mut services = Services::new();
     services.share(desk.pushes.state())?;
-    nothing_yet::answer(&mut services, desk.has_sessions)?;
+    nothing_yet::answer(&mut services, desk.has_sessions, desk.reaches_others)?;
     desk.register(&mut services)?;
     services.answer(move |_, AskBuild {}| {
         let build = build.clone();
