@@ -1,8 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { chosen, chosenCommands, groupSteps, linuxPackages, play, recordingPart, run, rustVersion } from '../../scripts/port-ci.mjs';
 import { annotate, annotation } from '../../scripts/port-ci/annotate.mjs';
+import { dropUnused } from '../../scripts/port-ci/before-sccache.mjs';
 import { conflictsIn } from '../../scripts/port-ci/desktop.mjs';
 import { judge, main as endGate, ONLY_CHOSEN, ONLY_ON_MAIN, PLAN } from '../../scripts/port-ci/gate.mjs';
 import { brokenLibraries, librarySteps, ownSteps } from '../../scripts/port-ci/libraries.mjs';
@@ -57,6 +59,41 @@ const CRATES = [
   crate('crates/shared/types', { runsInPage: true }),
   crate('crates/new-part'),
 ];
+
+describe('the answers of the compiler', () => {
+  const since = Date.now() - 60_000;
+  function folderWith(answers: Record<string, number>): string {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'port-ci-answers-'));
+    for (const [name, time] of Object.entries(answers)) {
+      fs.mkdirSync(path.join(folder, name[0]), { recursive: true });
+      fs.writeFileSync(path.join(folder, name[0], name), name);
+      fs.utimesSync(path.join(folder, name[0], name), new Date(time), new Date(time));
+    }
+    return folder;
+  }
+
+  it('that no build of this job used are not saved again', () => {
+    const folder = folderWith({ used: since + 1000, old: since - 1000, older: since - 90_000 });
+    expect(dropUnused(folder, since)).toEqual({ kept: 1, dropped: 2 });
+    expect(fs.existsSync(path.join(folder, 'u', 'used'))).toBe(true);
+    expect(fs.existsSync(path.join(folder, 'o', 'old'))).toBe(false);
+    fs.rmSync(folder, { recursive: true, force: true });
+  });
+
+  it('stay when none was used or nobody knows the time, and the job fails', () => {
+    const folder = folderWith({ old: since - 1000 });
+    expect(() => dropUnused(folder, since)).toThrow('No answer was used');
+    expect(() => dropUnused(folder, Number(undefined))).toThrow('since when');
+    expect(fs.existsSync(path.join(folder, 'o', 'old'))).toBe(true);
+    fs.rmSync(folder, { recursive: true, force: true });
+  });
+
+  it('are looked through before each save', () => {
+    const saves = jobs.filter(({ body }) => /cache\/save@[\s\S]*path: dist\/port-ci\/sccache/.test(body));
+    expect(saves.map(({ id }) => id)).toEqual(['libraries', 'kept-pages']);
+    for (const { body } of saves) expect(body).toMatch(/run: node scripts\/port-ci\.mjs drop-unused\n {6}- name: Save what the compiler answered\n/);
+  });
+});
 
 describe('the workflow file', () => {
   it('is read whole', () => {
