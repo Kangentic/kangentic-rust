@@ -9,7 +9,7 @@ use kangentic_symbols::error::SymbolsError;
 use kangentic_symbols::linker_map::functions_at;
 use kangentic_symbols::list::{PAGE, Symbols, check};
 use kangentic_symbols::number::number_of;
-use kangentic_symbols::page::{Functions, divide};
+use kangentic_symbols::page::{Functions, blank_folder, divide};
 use kangentic_symbols::report::name_all;
 use kangentic_symbols::take::{begin, divide_page, take};
 use kangentic_symbols::whole::names_at;
@@ -19,6 +19,13 @@ use wasm_encoder::{
     CodeSection, CustomSection, EntityType, Function, FunctionSection, ImportSection, Module,
     NameMap, NameSection, TypeSection,
 };
+
+/// Of whoever built the small page.
+const HOME: &str = "C:/Users/dev";
+
+fn has(page: &[u8], text: &str) -> bool {
+    page.windows(text.len()).any(|part| part == text.as_bytes())
+}
 
 /// Two functions of its own behind one of the browser.
 fn small_page() -> Vec<u8> {
@@ -69,8 +76,6 @@ fn a_page_is_divided_into_two_with_one_number_and_one_code() {
     assert_eq!(bodies(&page.shipped), bodies(&whole));
     assert_eq!(bodies(&whole).len(), 2);
     assert!(page.shipped.len() < page.with_names.len());
-    let has =
-        |page: &[u8], text: &str| page.windows(text.len()).any(|part| part == text.as_bytes());
     for text in ["the_page", "secret"] {
         assert!(
             has(&page.with_names, text) && !has(&page.shipped, text),
@@ -88,6 +93,17 @@ fn a_page_is_divided_into_two_with_one_number_and_one_code() {
     assert_eq!(divide(&whole).unwrap().number, page.number);
     assert!(divide(&page.shipped).is_none(), "it has no names to keep");
     assert!(divide(b"no page").is_none());
+}
+
+#[test]
+fn a_page_names_no_folder_of_its_builder() {
+    let mut text = br"C:\Users\dev\a.svg C:/Users/dev/b.svg C:\Users\dev".to_vec();
+    blank_folder(&mut text, r"C:\Users\dev");
+    let expected = br"____________\a.svg ____________/b.svg ____________";
+    assert_eq!(text, expected);
+    // A computer that does not say where its home is.
+    blank_folder(&mut text, "");
+    assert_eq!(text, expected);
 }
 
 #[test]
@@ -135,7 +151,9 @@ impl Build {
         fs::create_dir_all(&screens).unwrap();
         fs::write(screens.join("app.wasm"), small_page()).unwrap();
         let names = build.folder.path().join("names");
-        let number = divide_page(screens.parent().unwrap(), &names).unwrap();
+        let number = divide_page(screens.parent().unwrap(), &names, Path::new(HOME)).unwrap();
+        let kept = fs::read(names.join(format!("{number}.wasm"))).unwrap();
+        assert!(!has(&kept, HOME) && has(&kept, "____________/secret"));
         take(&names.join(format!("{number}.wasm")), &build.kept(), None).unwrap();
         build
     }

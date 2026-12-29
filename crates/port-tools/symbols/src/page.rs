@@ -110,6 +110,28 @@ pub fn plain(name: &str) -> String {
     format!("{:#}", rustc_demangle::demangle(name))
 }
 
+/// Writes over this folder wherever the page names it, with as many letters. Dioxus puts the whole path of each picture into
+/// the page, for its own bundler. The page only tells its pictures apart by it, and shows them by another name.
+pub fn blank_folder(page: &mut [u8], folder: &str) {
+    if folder.is_empty() {
+        return;
+    }
+    for spelling in [folder.to_owned(), folder.replace('\\', "/")] {
+        let mut from = 0;
+        while let Some(rest) = page.get_mut(from..) {
+            let mut places = rest.windows(spelling.len());
+            let Some(at) = places.position(|part| part == spelling.as_bytes()) else {
+                break;
+            };
+            rest.iter_mut()
+                .skip(at)
+                .take(spelling.len())
+                .for_each(|letter| *letter = b'_');
+            from += at + spelling.len();
+        }
+    }
+}
+
 /// A page in two copies with one number and the same code.
 pub struct Divided {
     pub number: String,
