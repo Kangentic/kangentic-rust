@@ -176,7 +176,9 @@ fn rule_end(text: &str, start: usize) -> Option<usize> {
         return None;
     }
     let after_lines = run_end(text, end, usize::MAX, |character| character == '\n');
-    (after_lines > end || char_at(text, end).is_none_or(is_line_break)).then_some(after_lines)
+    char_at(text, end)
+        .is_none_or(is_line_break)
+        .then_some(after_lines)
 }
 
 fn without_rules(text: &str) -> String {
@@ -360,13 +362,7 @@ fn without_heading_marks(text: &str) -> String {
             output.push_str(&text[copied..start]);
             output.push_str(line_break);
             copied = last_break;
-            let is_after_break =
-                last_break > start && char_before(text, last_break).is_some_and(is_line_break);
-            from = if is_after_break {
-                last_break
-            } else {
-                after(text, last_break)
-            };
+            from = last_break;
         } else {
             from = after(text, end);
         }

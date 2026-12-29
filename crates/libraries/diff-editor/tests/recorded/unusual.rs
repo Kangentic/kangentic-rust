@@ -1,10 +1,13 @@
 //! The characters that look like others or cannot be seen, against what monaco marks and tells.
 
-use kangentic_diff_editor::ranges::Range;
+use kangentic_diff_editor::ranges::{Position, Range};
 use kangentic_diff_editor::tokens::{Known, LanguageId, Theme};
 use kangentic_diff_editor::view::coloring::Coloring;
 use kangentic_diff_editor::view::text::Text;
-use kangentic_diff_editor::view::unusual::{Character, Found, Unusual, is_in_comment};
+use kangentic_diff_editor::view::told::{Message, Word, long_line_message};
+use kangentic_diff_editor::view::unusual::{
+    Character, Found, Unusual, is_in_comment, may_have_unusual,
+};
 use kangentic_port_fixtures::load;
 
 /// The recordings have none where there are too many.
@@ -66,4 +69,51 @@ fn tells_why_a_character_is_marked() {
             .collect();
         case.assert_returns(&told);
     }
+}
+
+#[test]
+fn looks_only_where_a_text_has_more_than_plain_characters() {
+    assert!(!may_have_unusual(&Text::new("let a = 1;\n\tb\r\n")));
+    assert!(may_have_unusual(&Text::new("let a = 1;\nlet \u{430} = 2;")));
+}
+
+/// One that is told beside its characters too is told a character further on each side.
+#[test]
+fn a_message_is_told_at_its_place_alone() {
+    let line = |line, start, end| Range::new(Position::new(line, start), Position::new(line, end));
+    let told_at = |is_wider: bool| {
+        let message = Message {
+            range: line(3, 5, 8),
+            words: Vec::new(),
+            copied: None,
+            is_wider,
+        };
+        assert!(!message.is_about(line(2, 5, 6)) && !message.is_about(line(4, 5, 6)));
+        let columns = (1..12).filter(|column| message.is_about(line(3, *column, column + 1)));
+        columns.collect::<Vec<_>>()
+    };
+    assert_eq!(told_at(false), [5, 6, 7]);
+    assert_eq!(told_at(true), [4, 5, 6, 7, 8]);
+}
+
+/// The numbers of `MarkdownHoverParticipant.computeSync`.
+#[test]
+fn says_why_a_long_line_is_not_drawn_or_colored() {
+    let setting = |length: usize, column: usize| {
+        let place = Range::new(Position::new(1, column), Position::new(1, column + 1));
+        let message = long_line_message(length, place)?;
+        assert_eq!(message.range, place);
+        message.words.into_iter().find_map(|word| match word {
+            Word::Code(setting) => Some(setting),
+            _ => None,
+        })
+    };
+    assert_eq!(setting(10_000, 10_000), None);
+    assert_eq!(setting(10_001, 9_999), None);
+    let drawn = Some("editor.stopRenderingLineAfter".to_owned());
+    assert_eq!(setting(10_001, 10_000), drawn);
+    assert_eq!(setting(30_000, 10_000), drawn);
+    let colored = Some("editor.maxTokenizationLineLength".to_owned());
+    assert_eq!(setting(19_999, 9_999), None);
+    assert_eq!(setting(20_000, 9_999), colored);
 }

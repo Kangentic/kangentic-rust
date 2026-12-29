@@ -104,6 +104,11 @@
     {"input":["<b>x  <img src=\"i\"></b> y"],"output":"**x  ![](i)**  y"},
     {"input":["x <img src=\"i\"> <b> <img src=\"j\">z</b>"],"output":"x ![](i) **![](j)z**"},
     {"input":["<div>a <input></div> "],"output":"a"},
-    {"input":["<p>a</p> <b> </b> "],"output":"a"}
+    {"input":["<p>a</p> <b> </b> "],"output":"a"},
+    {"input":["<strong><video></video></strong>x"],"output":"x"},
+    {"input":["<table><colgroup><col></colgroup><tr><th>a</th></tr></table>"],"output":"<table><colgroup><col></colgroup><tbody><tr><th>a</th></tr></tbody></table>"},
+    {"input":["<table><thead><tr><td>x</td></tr></thead><tbody><tr><th>a</th></tr></tbody></table>"],"output":"| x |\n| --- |\n| a |"},
+    {"input":["a <b>b</b><img src=\"i\"> "],"output":"a **b**![](i)"},
+    {"input":["<pre>a </pre><b> b </b><pre> c</pre>"],"output":"a \n\n**b**\n\n c"}
   ]
 }

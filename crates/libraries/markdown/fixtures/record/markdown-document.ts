@@ -27,6 +27,7 @@ const written = [
   '<blockquote><!-- c --> <p>[!NOTE]\nx</p></blockquote>', '<div data-alert="note">Fake</div>',
   '> [!NOTE]\n> text\n>\n> > [!TIP]\n> > inside',
   '<script>alert(1)</script>\n\n<style>p{}</style>\n\n<iframe src="https://a.example"></iframe>after',
+  'a@b.example_ c@d.example- e@f.example1', 'a@b.c-', 'a@b.c_ x', '(a@b.c-)', '\\a@b.c_ x, *a@b.c-*',
   '[bad](javascript:alert(1)) [ok](./docs/a.md) [mail](mailto:a@b.example) [x](a/b:c) [q](?a:b) [h](#a:b) [i](irc://x)',
   '<a href="JAVASCRIPT:x">a</a> <a href="vbscript:x" title="t">b</a> <img src="data:image/png;base64,AA" longdesc="ftp://x">',
   'A note[^1] and again[^1], and[^b].\n\n[^1]: The note.\n[^b]: Another\n\n    with a paragraph',
@@ -64,6 +65,8 @@ const written = [
   // A break and an empty line where only a part of the text is markup.
   'a <math><mi>x  \ny</mi><annotation-xml encoding="text/html">x  \ny</annotation-xml><mo>  \nz</mo></math>', '```\n\nx\n```', 'x <title></b></i></p> y </title> z', 'x <title></font></i></p> y </title> z', 'x <title></b></h1></p> y </title> z', 'x <title></div></b></p> y </title> z',
   '<table><tr><td><select><option>a</th>b</td><td>c</table>', '<table><tr><td><select><option>a</table>b', '<select><option>a</td>b</select>',
+  // One in an SVG is no such list, also where a real one came before.
+  '<svg><select><tr><td>a</td></tr><input></select></svg>b', '<select><option>a</select><svg><select><tr><td>b</td></tr><input></select></svg>c',
   // Parts of a table that end each other, in a table and in none.
   '<tr></thead>a', '<tr></tbody>a', '<thead></table>a', '<tbody></table>a', '<table><tr></thead>a<td>b</table>', '<table><tr><td>a</thead>b<td>c</table>', '<table><thead><tr><td>a<caption>b</table>', '<svg><a xmlns="x" xml:lang="y">a</a></svg>', '<table><thead><tr></tfoot>a</thead><tr><td>b</table>', '<thead><tr><td>a<tbody>b</td>c</tbody>d',
   '<thead><caption>a</caption>b', '<thead><col>a<tr>b</tr>', '<table><thead><caption>a</caption><tr><td>b</table>', '<thead><tr><tfoot>a</tfoot>b', '<tr>a<thead>b',

@@ -432,6 +432,16 @@ const folded = Array.from({ length: 30 }, (_, index) => {
   }
   return [original, modified, 3, 3, steps] as const;
 });
+const numbered = (count: number) => Array.from({ length: count }, (_, index) => `l${index + 1}`).join('\n');
+const foldedByHand: [string, string, number, number, Step[]][] = [
+  // What was shown ends where the new fold starts in one text, and lies over the start of it in the other.
+  [numbered(40), numbered(45), 3, 3, [['compare', [[5, 5, 5, 10, null]]], ['compare', [[4, 5, 4, 5, null], [30, 30, 30, 35, null]]]]],
+  // Changed text that fills whole lines, in the middle of both texts, at the end of one of them, and of both.
+  ['aaa\nbbb\nccc', 'aaa\nxx\nccc', 3, 3, [['compare', [[2, 3, 2, 3, [[2, 1, 2, 4, 2, 1, 2, 3]]]]]]],
+  ['aaa\nbbb\nccc', 'aaa\nxx', 3, 3, [['compare', [[2, 4, 2, 3, [[2, 1, 2, 4, 2, 1, 2, 3]]]]]]],
+  ['aaa\nbbb', 'aaa\nxx\nccc', 3, 3, [['compare', [[2, 3, 2, 4, [[2, 1, 2, 4, 2, 1, 2, 3]]]]]]],
+  ['aaa\nbbb', 'aaa\nxx', 3, 3, [['compare', [[2, 3, 2, 3, [[2, 1, 2, 4, 2, 1, 2, 3]]]]]]],
+];
 
 const aligned = Array.from({ length: 36 }, (_, index) => {
   const [original, modified] = edited(index + 90, 16, 1 + (index % 6));
@@ -462,7 +472,7 @@ export default {
   'texts': { call: readText, inputs: TEXTS.map((text) => [text, PLACES] as const) },
   'rows': { call: mapRows, inputs: mapped },
   'heights': { call: layOut, inputs: laidOut },
-  'folds': { call: fold, inputs: folded },
+  'folds': { call: fold, inputs: [...folded, ...foldedByHand] },
   'aligned-texts': { call: alignTexts, inputs: aligned },
   'ordered-zones': { call: orderZones, inputs: ordered },
   'drawn-spaces': { call: drawSpaces, inputs: spaced },

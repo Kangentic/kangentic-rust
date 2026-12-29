@@ -91,6 +91,8 @@ const places = [
   [WINDOW, { ...EDITOR, left: 690 }, row(400, 90), 0, 62, SIZE, 'above'], [WINDOW, { ...EDITOR, left: 5 }, row(0, 90), 100, 62, SIZE, 'above'],
   [WINDOW, { ...EDITOR, left: 690 }, row(400, 90), 0, 62, { width: 1180, height: 34 }, 'above'], [WINDOW, EDITOR, row(900, 90), 0, 62, SIZE, 'above'],
   [{ width: 400, height: 60 }, { ...EDITOR, top: 10 }, row(4, 0), 0, 62, SIZE, 'above'], [WINDOW, EDITOR, row(0, 90), 0, 62, SIZE, 'below'], [WINDOW, { ...EDITOR, top: 300 }, row(0, 330), 0, 62, SIZE, 'below'],
+  // The text is scrolled so far that the box would lie to the left of the whole editor.
+  [WINDOW, { ...EDITOR, left: 400 }, row(0, 90), 300, 62, SIZE, 'above'],
 ] as const;
 
 export default {

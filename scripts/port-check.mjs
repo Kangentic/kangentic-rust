@@ -52,6 +52,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { affectedBy, changesALibrary, closest, cratesWith, isForGitHub, owedAfter, runOnGitHub, toCountAgain } from './port-check-base.mjs';
 import { isOfPage } from './port-check-features.mjs';
+import { examplesToBuild } from './port-ci/steps.mjs';
 import { testCount, whyItFailed } from './port-check-output.mjs';
 import { recordingsToPlay } from './port-check-recordings.mjs';
 import { REPO_TESTS, reachesEveryCrate } from './port-check-scope.mjs';
@@ -278,9 +279,7 @@ let allCounted = true;
 const count = (label, names) => step(`tests with counters, ${names.length} ${label}`, process.execPath, [LINES, 'run', ...names], { isTests: true });
 if (counted.length > 0) allCounted = count('crates with new lines', counted);
 if (affected.size > 0) {
-  // A test may start an example of its crate. The examples of a screen crate are pages, checked above. Built
-  // for this computer they are of no use, and all of them would be written to the same pages.exe.
-  const examples = [...affected].filter((name) => !members.get(name).drawsScreens).flatMap((name) => members.get(name).examples);
+  const examples = examplesToBuild([...affected].map((name) => members.get(name)));
   if (examples.length > 0) step('build of the examples a test may start', 'cargo', ['build', ...selected, ...examples.flatMap((name) => ['--example', name])]);
   const plain = [...affected].filter((name) => !counted.includes(name));
   if (plain.length > 0) step(`tests, ${plain.length} of ${members.size} crates`, 'cargo', ['test', ...plain.flatMap((name) => ['-p', name]), '--tests', '--no-fail-fast'], { isTests: true });

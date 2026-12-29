@@ -208,6 +208,9 @@ for (const ratio of [1, 1.25, 1.5, 2]) {
   }
 }
 
+// The next whole pixel is just inside the window, and just outside of it.
+for (const height of [34, 34.4]) places.push([{ width: 800, height: 600 }, { width: 162, height: 34 }, { width: 162, height }, { top: 563.7, left: 50, width: 1, height: 2 }, 1]);
+
 export default {
   'beside-deleted': {
     call: besideDeleted,

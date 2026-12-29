@@ -19,6 +19,8 @@ export default defineConfig({
   outputDir: fromScript('PORT_PAGE_OUTPUT'),
   tsconfig: path.join(root, 'scripts', 'port-spec', 'tsconfig.json'),
   retries: 0,
+  // A file with long drags held up all others. A recording is played one by one, because each test writes into the file of its answers.
+  fullyParallel: !process.env.PORT_PAGE_RECORDS,
   // A quarter of the processors, so the owner can work meanwhile. The page server of the library builds a page while it answers.
   workers: process.env.PORT_PAGE_RECORDS ? 1 : Math.min(6, Math.max(2, Math.floor(os.availableParallelism() / 4))),
   timeout: process.env.PORT_PAGE_RECORDS ? 60_000 : 20_000,

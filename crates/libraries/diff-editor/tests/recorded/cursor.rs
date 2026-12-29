@@ -226,6 +226,14 @@ fn finds_no_words_in_a_text_with_too_many_lines() {
     }
 }
 
+/// `LARGE_FILE_SIZE_THRESHOLD`, 20 MB. Such a text gets no colors.
+#[test]
+fn a_text_is_huge_by_its_length_too() {
+    let longest = 20 * 1024 * 1024;
+    assert!(!Text::new(&"a".repeat(longest)).is_huge());
+    assert!(Text::new(&"a".repeat(longest + 1)).is_huge());
+}
+
 #[test]
 fn finds_the_word_of_an_older_text_as_monaco_does() {
     for case in load(FOLDER, "words-beyond") {

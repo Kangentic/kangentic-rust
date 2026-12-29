@@ -361,7 +361,7 @@ export default {
     ],
   },
   camera: { call: camera, inputs: list(SAMPLES * 3, someCamera) },
-  turns: { call: turned, inputs: [[[1, 0, 0, 0]], [[0, 1, 0, 0]], [[0, 0, 1, 0]], [[0, 0, 0, 1]], ...list(SAMPLES * 5, () => [someTurn()])] },
+  turns: { call: turned, inputs: [[[1, 0, 0, 0]], [[0, 1, 0, 0]], [[0, 0, 1, 0]], [[0, 0, 0, 1]], [[1, 1, 0, 0]], [[1, 0, 1, 0]], [[0, 1, 1, 0]], [[1, -1, 0, 0]], [[1, 0, -1, 0]], [[0, 1, -1, 0]], ...list(SAMPLES * 5, () => [someTurn()])] },
   'looking-at': {
     call: (eye: Triple, target: Triple, up: Triple): number[] => new Matrix4().lookAt(new Vector3(...eye), new Vector3(...target), new Vector3(...up)).elements,
     inputs: [
@@ -372,6 +372,10 @@ export default {
   inverse: {
     call: (elements: number[]): number[] => new Matrix4().fromArray(elements).invert().elements,
     inputs: [[list(16, () => 0)], [list(16, (index) => index)], [list(16, () => 1)], ...list(SAMPLES, () => [list(16, () => between(-9, 9))])],
+  },
+  transformed: {
+    call: (place: Triple, elements: number[]): Triple => new Vector3(...place).applyMatrix4(new Matrix4().fromArray(elements)).toArray() as Triple,
+    inputs: list(SAMPLES, () => [place(9), list(16, () => between(-9, 9))]),
   },
   'pick-random': { call: pick, inputs: list(SAMPLES * 5, somePick) },
   'css-color-random': {
@@ -436,6 +440,10 @@ export default {
       [SETTING, [START, ...frames(3), { do: 'truck', x: 5, y: 7, animate: true }, ...frames(50), { do: 'forward', distance: -8, animate: true }, ...frames(50)]],
       // Straight from above, and a canvas that got smaller and moved.
       [SETTING, [{ do: 'look', position: [0, 90, 0], target: [0, 0, 0], animate: false }, ...frames(2), ...drag(1).slice(7), { do: 'area', area: { x: 0, y: 0, width: 500, height: 900 } }, ...drag(2).slice(7), wheel(-200, 50, 50), ...frames(40)]],
+      // Exactly as far from its end as counts as there, and exactly as far as it still glides.
+      ...[0.01, 0.00001].map((x): [Setting, Step[]] => [SETTING, [
+        { do: 'look', position: [0, 0, 50], target: [0, 0, 0], animate: false }, ...frames(1), { do: 'look', position: [x, 0, 50], target: [x, 0, 0], animate: true }, ...frames(3),
+      ]]),
       [SETTING, mixed(11, 500)], [SETTING, mixed(29, 500)], [{ ...SETTING, dollyToCursor: false }, mixed(43, 300)], [{ ...SETTING, maxDistance: 90 }, mixed(71, 500)],
     ],
   },
@@ -456,6 +464,8 @@ export default {
       [cloud, [30, 40, 120], [0, 0], 2.2], [cloud, [30, 40, 120], [0.2, -0.1], 2.2], [cloud, [30, 40, 120], [0.2, -0.1], 8],
       [cloud, [3, 4, 5], [0.5, 0.5], 4], [cloud, [30, 40, 120], [0.98, 0.98], 2.2], [[], [30, 40, 120], [0, 0], 2.2],
       [[0, 0, 0], [0, 0, 50], [0, 0], 2.2], [[0, 0, 0], [0, 0, 50], [0.9, 0.9], 2.2],
+      // Beside a single point, and a point exactly as far from the ray as is still too far.
+      [[0, 0, 0], [0, 0, 50], [0, 0.07], 2.2], [[3, 0, 0, 0, 0, 0], [0, 0, 50], [0, 0], 3],
     ],
   },
   'css-color': {

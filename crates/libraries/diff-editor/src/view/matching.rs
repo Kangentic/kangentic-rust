@@ -206,3 +206,24 @@ pub fn compare(one: &str, other: &str, typed: &str) -> Ordering {
         .then_with(|| other.ends_with(typed).cmp(&one.ends_with(typed)))
         .then_with(|| places_of(&one).cmp(&places_of(&other)))
 }
+
+#[cfg(test)]
+mod tests {
+    use kangentic_port_fixtures::load;
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn a_label_fits_what_is_typed_as_in_monaco() {
+        for case in load(env!("CARGO_MANIFEST_DIR"), "fitting-labels") {
+            let (typed, label): (String, String) = (case.argument(0), case.argument(1));
+            let pieces = matches(&typed, &label).map(|pieces| {
+                let pieces = pieces.into_iter();
+                let pieces = pieces.map(|piece| json!({ "start": piece.start, "end": piece.end }));
+                pieces.collect::<Vec<_>>()
+            });
+            case.assert_returns(&pieces);
+        }
+    }
+}

@@ -11,6 +11,8 @@ import { EditorOptions } from '../../../../node_modules/monaco-editor/esm/vs/edi
 // @ts-expect-error the same
 import * as find from '../../../../node_modules/monaco-editor/esm/vs/editor/contrib/find/browser/findController.js';
 // @ts-expect-error the same
+import { FindDecorations } from '../../../../node_modules/monaco-editor/esm/vs/editor/contrib/find/browser/findDecorations.js';
+// @ts-expect-error the same
 import { FindWidget } from '../../../../node_modules/monaco-editor/esm/vs/editor/contrib/find/browser/findWidget.js';
 // @ts-expect-error the same
 import { AddSelectionToNextFindMatchAction, MultiCursorSelectionController, SelectHighlightsAction, SelectionHighlighter } from '../../../../node_modules/monaco-editor/esm/vs/editor/contrib/multicursor/browser/multicursor.js';
@@ -273,6 +275,34 @@ const withSeveral = Array.from({ length: 120 }, (_, index) => {
   return [text, 400, steps, true] as const;
 });
 
+/** Several selections that touch each other, with what stands over their border. */
+const touching: Step[] = [['find'], ['selects', [[1, 1, 1, 3], [1, 3, 1, 5], [2, 1, 2, 4]]], ['scope'], ['type', 'aa'], ['next'], ['next'], ['type', 'aaa'], ['next']];
+/** One that is widened to whole lines, and another one in the last of them. A text in both is found once. */
+const widened: Step[] = [['find'], ['selects', [[6, 12, 7, 31], [7, 33, 7, 34]]], ['scope'], ['type', 'k'], ['next'], ['next']];
+/** Two empty matches in one line. A pattern that looks at the ends of lines goes on with the next line after the first. */
+const twoInALine: Step[] = [['find'], ['pattern'], ['type', '^|$'], ['move', 1, 1], ...Array.from({ length: 5 }, (): Step => ['next']), ...Array.from({ length: 6 }, (): Step => ['previous'])];
+
+/** Every match in one range of a text. */
+function matchesIn(text: string, range: [number, number, number, number], searched: string, isPattern: boolean, inCase: boolean, wholeWords: boolean) {
+  const found = kept(text).findMatches(searched, [new Range(...range)], isPattern, inCase, wholeWords ? SEPARATORS : null, false);
+  return found.map((match: { range: PlainRange }) => numbersOf(match.range));
+}
+const inRanges = Array.from({ length: 600 }, (_, index) => {
+  const next = counter(index + 9100);
+  const text = TEXTS[index % 3];
+  const lines = text.split(/\r?\n/);
+  const place = (from: number): [number, number] => {
+    const line = from + next(Math.min(2, lines.length - from + 1));
+    return [line, 1 + next(lines[line - 1].length + 1)];
+  };
+  const start = place(1 + next(lines.length));
+  const [first, last] = [start, place(start[0])].sort(inOrder);
+  const isPattern = next(2) === 0;
+  // Never one that starts or ends in the middle of a character, because no selection does.
+  const range = numbersOf(kept(text).validateRange(new Range(...[...first, ...last] as [number, number, number, number]))) as [number, number, number, number];
+  return [text, range, (isPattern ? PATTERNS : TYPED)[next(isPattern ? PATTERNS.length : TYPED.length)], isPattern, next(2) === 0, next(3) === 0] as const;
+});
+
 const counts: Parameters<typeof count>[] = [
   ['one two\n  two', '', 0, 0, null], ['one two\n  two', 'three', 0, 0, null], ['one two\n  two', 'three', 0, 0, [1, 5, 1, 8]],
   ['one two\n  two', 'two', 0, 2, null], ['one two\n  two', 'two', 1, 2, [1, 5, 1, 8]], ['one two\n  two', 'two', 2, 2, [2, 3, 2, 6]],
@@ -280,11 +310,20 @@ const counts: Parameters<typeof count>[] = [
   ['a', 'a', 1, 19998, [1, 1, 1, 2]], ['a', 'a', 0, 19999, null], ['a', 'a', 19999, 19999, [1, 1, 1, 2]],
 ];
 
+/** How each kind of mark looks. */
+function lookOf(name: string) {
+  const { className, inlineClassName, isWholeLine, showIfCollapsed, zIndex, overviewRuler } = FindDecorations[name];
+  return { class: className, inlineClass: inlineClassName, isWholeLine, showsEmpty: showIfCollapsed, order: zIndex, isInRuler: overviewRuler !== null };
+}
+const LOOKS = ['_FIND_MATCH_DECORATION', '_CURRENT_FIND_MATCH_DECORATION', '_FIND_MATCH_NO_OVERVIEW_DECORATION', '_RANGE_HIGHLIGHT_DECORATION', '_FIND_SCOPE_DECORATION', '_FIND_MATCH_ONLY_OVERVIEW_DECORATION'].map((name) => [name] as const);
+
 export default {
+  'find-looks': { call: lookOf, inputs: LOOKS },
+  'matches-in-ranges': { call: matchesIn, inputs: inRanges },
   'told-counts': { call: count, inputs: counts },
-  'finds-of-several': { call: findIn, inputs: [...withSeveral, [Array.from({ length: 21000 }, (_, index) => (index % 3 === 0 ? 'ab a' : 'a')).join('\n'), 400, pastInScopes, true] as const] },
+  'finds-of-several': { call: findIn, inputs: [...withSeveral, [TEXTS[2], 400, touching, true] as const, [CODE, 400, widened, true] as const, [Array.from({ length: 21000 }, (_, index) => (index % 3 === 0 ? 'ab a' : 'a')).join('\n'), 400, pastInScopes, true] as const] },
   'finds': {
     call: findIn,
-    inputs: [...random, [CODE, 400, swaps] as const, [manyLines(3000), 400, many] as const, [manyLines(1400), 900, many.slice(0, 9)] as const, [Array.from({ length: 21000 }, (_, index) => (index % 3 === 0 ? 'ab a' : 'a')).join('\n'), 400, past] as const, [Array.from({ length: 21000 }, (_, index) => (index % 3 === 0 ? 'ab a' : 'a')).join('\n'), 400, [['find'], ...pastInScope]] as const, [Array.from({ length: 21000 }, () => 'a').join('\n'), 400, pastOverLines] as const],
+    inputs: [...random, [TEXTS[2], 400, twoInALine] as const, [CODE, 400, swaps] as const, [manyLines(3000), 400, many] as const, [manyLines(1400), 900, many.slice(0, 9)] as const, [Array.from({ length: 21000 }, (_, index) => (index % 3 === 0 ? 'ab a' : 'a')).join('\n'), 400, past] as const, [Array.from({ length: 21000 }, (_, index) => (index % 3 === 0 ? 'ab a' : 'a')).join('\n'), 400, [['find'], ...pastInScope]] as const, [Array.from({ length: 21000 }, () => 'a').join('\n'), 400, pastOverLines] as const],
   },
 };

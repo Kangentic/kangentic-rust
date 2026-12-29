@@ -22,9 +22,9 @@ use serde_json::json;
 const WIDTH: f64 = 6.6;
 
 /// Rows as wide as their columns. Every eleventh has its characters in two pieces, and every seventh begins further right.
-struct Columns {
+pub struct Columns {
     /// How many columns of a long row are drawn, when not all are.
-    drawn_to: Option<usize>,
+    pub drawn_to: Option<usize>,
 }
 
 impl Measure for Columns {

@@ -111,6 +111,16 @@ describe('port-tests-rows', () => {
     expect(problems('tests/app/gone.spec.ts#a card is dragged')).toHaveLength(1);
   });
 
+  it('takes a test of the page of one of our own parts', () => {
+    const page = 'crates/libraries/drag/tests/page/lists.spec.ts';
+    const titles = (file: string) => (file === page ? ['a row is dragged'] : undefined);
+    const problems = (test: string) => problemsOfTests([row({ level: 'screen', tests: [test] })], tests, { titles });
+    expect(problems(`${page}#a row is dragged`)).toEqual([]);
+    expect(problems(`${page}#a row is thrown`)).toHaveLength(1);
+    expect(problems('crates/libraries/drag/tests/page/gone.spec.ts#a row is dragged')).toHaveLength(1);
+    expect(problems('crates/renderer/board/tests/lists.spec.ts#a row is dragged')).toHaveLength(1);
+  });
+
   it('finds the sentence of a check of the real window in its program', () => {
     const texts = new Map([['crates/app/drive.mjs', "// said('moved nothing');\nsaid('moved a card\\'s place');"], ['crates/main/pane/checks.rs', 'check("a page is drawn")']]);
     const problems = (test: string) => problemsOfTests([row({ level: 'screen', tests: [test] })], tests, { textOf: (file: string) => texts.get(file) });

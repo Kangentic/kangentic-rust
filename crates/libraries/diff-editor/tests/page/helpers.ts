@@ -44,22 +44,28 @@ export const drawn = (page: Page) => page.evaluate(() => new Promise<void>((done
 
 /**
  * Waits until the texts are compared, have their colors, and nothing of the diff has changed for a while. Both pages look 200 ms after
- * a drawing how wide its long rows are, and the bar below them has its length only then.
+ * a drawing how wide its long rows are, and the bar below them has its length only then. Our page says which timers it still waits for, so
+ * three frames with no change are enough there once it has none of up to 250 ms. A test that means a longer one waits for it.
  */
 export async function settled(page: Page) {
   await page.waitForFunction(() => window.stage.isReady());
   await page.evaluate((quiet) => new Promise<void>((done) => {
     const stage = document.querySelector('#stage');
     if (!stage) throw new Error('no diff is open');
-    const finish = () => {
+    let changed = performance.now();
+    let quietFrames = 0;
+    const watcher = new MutationObserver(() => {
+      changed = performance.now();
+      quietFrames = 0;
+    });
+    const timers = window.shortTimers?.isThere() ? window.shortTimers.waiting : undefined;
+    const look = () => {
+      quietFrames = timers?.size === 0 ? quietFrames + 1 : 0;
+      if (quietFrames < 3 && performance.now() - changed < quiet) return requestAnimationFrame(look);
       watcher.disconnect();
       done();
     };
-    let timer = setTimeout(finish, quiet);
-    const watcher = new MutationObserver(() => {
-      clearTimeout(timer);
-      timer = setTimeout(finish, quiet);
-    });
+    requestAnimationFrame(look);
     watcher.observe(stage, { subtree: true, childList: true, attributes: true, characterData: true });
   }), 250);
   await drawn(page);

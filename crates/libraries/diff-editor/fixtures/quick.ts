@@ -1,6 +1,7 @@
 // The box over a text in which a line to go to is typed, and the one with a list to choose from, as monaco-editor draws them.
 import './monaco-languages';
 import { modelFor } from './layout';
+import { counter } from './samples';
 import { onPage, type PlainElement, PlainMouseEvent, type PlainPage, whileOnPage } from './markup';
 // @ts-expect-error monaco has no types for its own modules
 import * as monaco from '../../../../node_modules/monaco-editor/esm/vs/editor/editor.main.js';
@@ -24,6 +25,8 @@ import { ShowExcludeOptions } from '../../../../node_modules/monaco-editor/esm/v
 import { InMemoryStorageService, IStorageService } from '../../../../node_modules/monaco-editor/esm/vs/platform/storage/common/storage.js';
 // @ts-expect-error the same
 import { StandaloneGotoLineQuickAccessProvider } from '../../../../node_modules/monaco-editor/esm/vs/editor/standalone/browser/quickAccess/standaloneGotoLineQuickAccess.js';
+// @ts-expect-error the same
+import { matchesFuzzy } from '../../../../node_modules/monaco-editor/esm/vs/base/common/filters.js';
 
 const { Emitter } = monaco;
 interface PlainRange { startLineNumber: number; startColumn: number; endLineNumber: number; endColumn: number }
@@ -103,7 +106,7 @@ function boxOver(page: PlainPage, model: unknown, size: { width: number; height:
   };
 }
 
-type Focus = 'First' | 'Last' | 'Next' | 'Previous' | 'NextPage' | 'PreviousPage';
+type Focus = 'First' | 'Last' | 'Next' | 'Previous' | 'NextPage' | 'PreviousPage' | 'NextSeparator' | 'PreviousSeparator';
 type Step = ['type' | 'ask', string] | ['focus', Focus] | ['press' | 'pressMiddle' | 'pressRight', number] | ['accept' | 'stay' | 'hide' | 'leave' | 'leaveFar' | 'moved' | 'zeroBased'];
 const settled = () => new Promise((resolve) => { setTimeout(resolve, 0); });
 
@@ -196,6 +199,7 @@ const adjusted: [unknown, { width: number; height: number }, Step[]][] = [
   [alike(0x430, LOCALES), LOW, focused('Next', 'Next', 'Next', 'Next', 'Next', 'Previous', 'Previous', 'Previous', 'Previous', 'Previous', 'Previous', 'Previous', 'Next')],
   [alike(0x430, LOCALES), LOW, [...focused('NextPage', 'NextPage', 'NextPage', 'NextPage', 'NextPage', 'Previous', 'PreviousPage', 'PreviousPage', 'Next', 'PreviousPage', 'Last', 'First', 'Last'), ['type', 'dis'], ['type', '']]],
   [alike(0x430, LOCALES), { width: 700, height: 60 }, focused('Next', 'NextPage', 'NextPage', 'PreviousPage', 'Last')],
+  [alike(0x430, LOCALES), LOW, focused('Next', 'NextSeparator', 'NextSeparator', 'NextSeparator', 'PreviousSeparator', 'PreviousSeparator', 'Last', 'PreviousSeparator')],
   [alike(0x430, []), { width: 900, height: 340 }, []],
   [alike(0x430, ['ru', 'uk']), LARGE, [['type', 'dis'], ['type', 'exc'], ['type', 'zzz'], ['accept'], ['type', ''], ['focus', 'Next'], ['accept']]],
   [alike(0x430, ['_common', 'cs', 'zh-hant', 'zh-hans'], { inComment: true, inString: true }), LARGE, [['focus', 'Previous'], ['focus', 'Next'], ['focus', 'Last'], ['focus', 'First'], ['focus', 'NextPage'], ['focus', 'NextPage'], ['focus', 'PreviousPage'], ['type', 'char'], ['type', 'highl'], ['type', 'HC'], ['type', ' of  '], ['type', 'un ch'], ['type', '"c'], ['accept']]],
@@ -248,7 +252,22 @@ const steps: Step[][] = [
   [['type', ''], ['press', 9], ['type', 'zz'], ['focus', 'Next'], ['accept'], ['press', 0], ['hide'], ['hide'], ['accept']],
 ];
 
+const PARTS = ['Go', 'to', 'Line', 'A', 'b', 'HTML', 'camelCase', '42', '7', '(x)', '/', '\u00c4rger', 'of', 'Unicode', 'ABC', 'Z'];
+/** Labels made of words, and what is typed made of pieces of them. The first ones lie on the limits of what counts as words. */
+const fitted = [
+  ['ad', 'ABC DEFGab'], ['ad', 'ABCDDEFGab'], ['a2', 'Abc1def2gh'], ['ae', 'Abc--=/ef.'], ['gl', 'Go to Line'], ['', 'Go'], ['x', ''], ['x', '  '],
+  ...Array.from({ length: 300 }, (_, index) => {
+    const next = counter(index + 9100);
+    const label = Array.from({ length: 1 + next(6) }, () => PARTS[next(PARTS.length)]).join([' ', '', ' '][next(3)]);
+    const start = next(label.length);
+    const typed = next(3) === 0 ? label.slice(start, start + 1 + next(5)) : [...label].filter((letter) => (/[A-Z0-9]/.test(letter) ? next(3) > 0 : next(5) === 0)).join(['', '', '*'][next(3)]);
+    return [next(2) === 0 ? typed.toLowerCase() : typed, label] as [string, string];
+  }),
+// The box has no label without a small letter.
+].filter(([, label]) => label.trim() === '' || /[a-z]/.test(label)) as [string, string][];
+
 export default {
+  'fitting-labels': { call: (typed: string, label: string) => matchesFuzzy(typed, label), inputs: fitted },
   'go-to-line': { call: goToLine, inputs: [...steps.map((own) => [TEXT, LARGE, own] as [string, typeof LARGE, Step[]]), ['', { width: 500, height: 90 }, []] as [string, typeof LARGE, Step[]]] },
   'providers-on-a-mac': { call: goToLine, inputs: [[TEXT, LARGE, [['type', '']]]] as [string, typeof LARGE, Step[]][], platform: 'darwin' as const },
   'adjusted': { call: adjust, inputs: adjusted },

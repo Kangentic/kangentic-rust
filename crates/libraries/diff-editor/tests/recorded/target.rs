@@ -1,12 +1,17 @@
 //! What is at a height of a text, and scrolling to several cursors. The page tests compare the same with monaco.
 
+use std::rc::Rc;
+
 use crate::cursor::colored;
 use crate::find::FONT;
+use crate::overlays::Columns;
 use kangentic_diff_editor::ranges::{Position, Range};
-use kangentic_diff_editor::tokens::Theme;
+use kangentic_diff_editor::tokens::{Known, LanguageId, Theme};
+use kangentic_diff_editor::view::coloring::Coloring;
 use kangentic_diff_editor::view::cursor::Selection;
 use kangentic_diff_editor::view::layout::Zone;
-use kangentic_diff_editor::view::pane::{Pane, PaneOptions};
+use kangentic_diff_editor::view::overlays::{Decoration, Look};
+use kangentic_diff_editor::view::pane::{Owner, Pane, PaneOptions};
 use kangentic_diff_editor::view::reveal::RevealAcross;
 use kangentic_diff_editor::view::target::{Nearest, down_in_row, end_of_row, nearest, zone_at};
 use kangentic_diff_editor::view::text::Text;
@@ -173,4 +178,155 @@ fn several_pieces_have_to_fit_across() {
     assert!(several > 1600, "{several}");
     // By the mouse there is no room beside it.
     assert_eq!(several - moved(2, (1900.0, 2000.0), true), 30);
+}
+
+#[test]
+fn keeps_its_place_in_the_text_when_the_rows_change() {
+    let words = "word ".repeat(30);
+    let mut pane = pane();
+    pane.replace(
+        &[words.as_str(); 60].join("\n"),
+        colored(&Text::new("a"), "plaintext", Theme::Dark),
+    );
+    let wraps = |wraps: bool| PaneOptions {
+        wraps,
+        has_glyphs: false,
+    };
+    // At the start of the text it stays there.
+    pane.note_drawn(1);
+    assert_eq!(pane.kept_place(), None);
+    pane.scroll_down(20 * 18 + 5);
+    pane.note_drawn(21);
+    assert_eq!(pane.kept_place(), Some((Position::new(21, 1), 5)));
+    pane.set_options(wraps(true));
+    let row = pane.rows().count() / 60 * 20;
+    assert!(row > 20);
+    assert_eq!(pane.down().position(), i64::try_from(row * 18 + 5).unwrap());
+    pane.note_drawn(row + 1);
+    pane.set_options(wraps(false));
+    assert_eq!(pane.down().position(), 20 * 18 + 5);
+}
+
+#[test]
+fn the_lines_at_the_top_are_drawn_again_when_the_numbers_get_another_width() {
+    let mut pane = pane();
+    pane.touch();
+    let before = pane.sticky_version();
+    pane.set_options(PaneOptions {
+        wraps: false,
+        has_glyphs: true,
+    });
+    assert_ne!(pane.sticky_version(), before);
+}
+
+/// Four columns and the scrollbar are free after the widest row: `_computeContentWidth`.
+#[test]
+fn a_text_scrolls_past_its_widest_row() {
+    let mut pane = pane();
+    pane.saw_width(700);
+    assert_eq!(pane.across().size(), pane.sizes().content);
+    assert_eq!(pane.across().content(), 700 + 4 * 7 + 14);
+}
+
+#[test]
+fn colors_line_by_line_until_all_are_done() {
+    let mut pane = pane();
+    let coloring = Coloring::new(Known { json: true }, LanguageId::new("json"), Theme::Dark);
+    pane.replace("{\n\"a\": 1\n}", coloring);
+    let more: Vec<bool> = (0..4).map(|_| pane.color_next()).collect();
+    assert_eq!(more, [true, true, true, false]);
+    let done = colored(pane.text(), "json", Theme::Dark);
+    let tokens = |coloring: &Coloring| coloring.tokens(pane.text(), 2);
+    assert_eq!(tokens(pane.coloring()), tokens(&done));
+    assert!(tokens(&done).len() > 1);
+}
+
+#[test]
+fn knows_whether_a_place_is_marked_by_an_owner() {
+    let mut pane = pane();
+    let range = Range::new(Position::new(3, 2), Position::new(3, 5));
+    let look = Rc::new(Look::default());
+    pane.mark(Owner::Words, vec![Decoration { range, look }]);
+    let at = |owner, line, column| pane.is_marked(owner, Position::new(line, column));
+    let columns: Vec<usize> = (1..=6)
+        .filter(|column| at(Owner::Words, 3, *column))
+        .collect();
+    assert_eq!(columns, [2, 3, 4, 5]);
+    assert!(!at(Owner::Words, 2, 3) && !at(Owner::Words, 4, 3) && !at(Owner::Found, 3, 3));
+}
+
+#[test]
+fn draws_the_signs_for_blanks_in_the_color_of_the_theme() {
+    let mut pane = pane();
+    pane.set_space_color("#123456");
+    pane.select(Selection {
+        anchor: Position::new(1, 1),
+        cursor: Position::new(1, 7),
+    });
+    let view = pane.visible();
+    let rows: Vec<_> = (view.first..=view.last)
+        .map(|row| pane.draw_row(row, &[]))
+        .collect();
+    let shown: Vec<_> = rows.iter().map(|row| &row.shown).collect();
+    let drawn = pane.draw_overlays(&view, &shown, &[], &mut Columns { drawn_to: None });
+    assert!(drawn.content.concat().contains("#123456"));
+}
+
+#[test]
+fn a_mark_colors_exactly_its_characters() {
+    let mut pane = pane();
+    let range = Range::new(Position::new(3, 2), Position::new(3, 5));
+    let look = Rc::new(Look {
+        inline_class: Some("marked".into()),
+        ..Look::default()
+    });
+    pane.mark(Owner::App, vec![Decoration { range, look }]);
+    let html = |row| pane.draw_row(row, &pane.marks_between(1, 9)).line.html;
+    let marked = html(3);
+    let class = marked
+        .split_once("marked\">")
+        .map(|(_, rest)| rest.split('<').next());
+    assert_eq!(class, Some(Some("ine")));
+    assert!(!html(2).contains("marked") && !html(4).contains("marked"));
+}
+
+/// Another text keeps the width of a tab until it is guessed again.
+#[test]
+fn guesses_the_width_of_a_tab_only_when_asked() {
+    let indented = "{\n  a\n    b\n  c\n    d\n}";
+    let mut pane = pane();
+    let before = pane.text().tab_size();
+    pane.replace(
+        indented,
+        colored(&Text::new(indented), "plaintext", Theme::Dark),
+    );
+    assert_eq!(pane.text().tab_size(), before);
+    pane.guess_tab_size();
+    assert_eq!(pane.text().tab_size(), Text::new(indented).tab_size());
+    assert_ne!(pane.text().tab_size(), before);
+}
+
+/// Monaco tells of a move only when a cursor is elsewhere in the text, not in the rows.
+#[test]
+fn a_cursor_is_the_same_when_only_the_rows_are_others() {
+    let mut pane = pane();
+    pane.replace(
+        &["word ".repeat(30).as_str(); 5].join("\n"),
+        colored(&Text::new("a"), "plaintext", Theme::Dark),
+    );
+    pane.select(Selection {
+        anchor: Position::new(3, 2),
+        cursor: Position::new(3, 9),
+    });
+    let before = pane.cursors().clone();
+    pane.set_options(PaneOptions {
+        wraps: true,
+        has_glyphs: false,
+    });
+    assert!(pane.cursors().are_same_in_text(&before) && *pane.cursors() != before);
+    pane.select(Selection {
+        anchor: Position::new(3, 2),
+        cursor: Position::new(3, 10),
+    });
+    assert!(!pane.cursors().are_same_in_text(&before));
 }

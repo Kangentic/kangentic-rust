@@ -157,10 +157,7 @@ impl Lexer<'_> {
         has_end_of_line: bool,
         embedded: &EmbeddedState,
     ) -> Result<LineState, Stuck> {
-        let mut inner = Collector {
-            language: embedded.language,
-            ..Collector::default()
-        };
+        let mut inner = Collector::default();
         let state = tokenize_part(
             self.known,
             embedded.language,

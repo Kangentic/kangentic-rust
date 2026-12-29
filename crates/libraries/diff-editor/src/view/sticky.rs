@@ -19,7 +19,7 @@ const DEEPEST: usize = 1_000;
 /// `stickyScroll.maxLineCount`
 const MOST_LINES: usize = 5;
 
-/// Lines that belong to the first of them, with the blocks inside.
+/// Lines that belong to the first of them, with the blocks inside. It has two lines or more.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Block {
     pub first: usize,
@@ -196,8 +196,7 @@ impl Finder {
         for block in &blocks[index_at(blocks, self.first)..=index_at(blocks, self.last)] {
             let after = block.last + 1;
             // Monaco knows no line after the last, so a block that goes to the end of the text never stays.
-            let can_stay = after > block.first + 1
-                && self.first <= after + 1
+            let can_stay = self.first <= after + 1
                 && block.first <= self.last + 1
                 && block.first != last_first
                 && after <= self.line_count;

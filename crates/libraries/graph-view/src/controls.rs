@@ -89,7 +89,7 @@ const RIGHT: u16 = 2;
 const MIDDLE: u16 = 4;
 
 /// What the pointers that are down do now.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy)]
 struct Action {
     rotate: bool,
     truck: bool,
@@ -181,7 +181,6 @@ pub struct Controls {
     needs_update: bool,
     updated_last_time: bool,
 
-    action: Action,
     area: Area,
     pointers: Vec<Down>,
     drag_needs_update: bool,
@@ -219,7 +218,6 @@ impl Controls {
             has_rested: true,
             needs_update: true,
             updated_last_time: false,
-            action: Action::default(),
             area,
             pointers: Vec::new(),
             drag_needs_update: true,
@@ -285,8 +283,8 @@ impl Controls {
         };
         down.x = pointer.x;
         down.y = pointer.y;
-        self.action = self.action_of(pointer);
-        self.drag(camera);
+        let action = self.action_of(pointer);
+        self.drag(camera, action);
     }
 
     /// Also when the browser takes the pointer away.
@@ -294,11 +292,6 @@ impl Controls {
         if let Some(at) = self.pointers.iter().position(|down| down.id == pointer.id) {
             self.pointers.remove(at);
         }
-        self.action = if pointer.kind == PointerKind::Touch {
-            Action::of_touches(self.pointers.len())
-        } else {
-            Action::default()
-        };
         self.last_drag = self.middle();
         self.drag_needs_update = false;
         if self.pointers.is_empty() {
@@ -364,14 +357,13 @@ impl Controls {
             self.pinch_distance = distance(middle, (second.x, second.y));
             self.last_drag = ((first.x + second.x) * 0.5, (first.y + second.y) * 0.5);
         }
-        self.action = self.action_of(pointer);
         // What the drag is about to move stops where it is.
         let Action {
             rotate,
             truck,
             dolly,
             pinch,
-        } = self.action;
+        } = self.action_of(pointer);
         if rotate {
             self.end.around.theta = self.now.around.theta;
             self.end.around.phi = self.now.around.phi;
@@ -390,7 +382,7 @@ impl Controls {
     }
 
     /// Once for each [`Self::update`]. Between two of them a move only remembers where the pointer is.
-    fn drag(&mut self, camera: &mut Camera) {
+    fn drag(&mut self, camera: &mut Camera, action: Action) {
         if !self.drag_needs_update {
             return;
         }
@@ -403,7 +395,7 @@ impl Controls {
             truck,
             dolly,
             pinch,
-        } = self.action;
+        } = action;
         if rotate {
             self.rotate_by(delta);
             self.dragged.rotate = true;

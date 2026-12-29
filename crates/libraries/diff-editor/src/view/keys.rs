@@ -434,6 +434,52 @@ mod tests {
         assert_eq!(in_text(backspace, System::Windows), Some(Command::Refused));
     }
 
+    /// A command that is not known does nothing, so one that was forgotten would only be missed by whoever presses it.
+    #[test]
+    fn each_command_of_monaco_is_known_or_does_nothing_here() {
+        let recorded = [
+            include_str!("../../fixtures/keys-windows.json"),
+            include_str!("../../fixtures/keys-mac.json"),
+            include_str!("../../fixtures/keys-linux.json"),
+        ];
+        let mut names = std::collections::BTreeSet::new();
+        for recorded in recorded {
+            let recorded: Recorded = serde_json::from_str(recorded).unwrap();
+            let rows = recorded.cases.into_iter().flat_map(|case| case.output);
+            names.extend(rows.map(|row| row.5));
+        }
+        let unknown = names
+            .iter()
+            .filter(|name| command(name) == Command::Nothing);
+        let missing = [
+            "editor.action.accessibleDiffViewer.next",
+            "editor.action.accessibleDiffViewer.prev",
+            "editor.action.marker.next",
+            "editor.action.marker.nextInFiles",
+            "editor.action.marker.prev",
+            "editor.action.marker.prevInFiles",
+            "editor.action.quickCommand",
+            "editor.action.smartSelect.expand",
+            "editor.action.smartSelect.shrink",
+            "first of two keys",
+        ];
+        // These do nothing in a text that cannot be changed and has no menu, and in a box with no check marks.
+        let without_use = [
+            "editor.action.insertCursorAbove",
+            "editor.action.insertCursorBelow",
+            "editor.action.removeBrackets",
+            "editor.action.replaceAll",
+            "editor.action.replaceOne",
+            "editor.action.showContextMenu",
+            "editor.action.startFindReplaceAction",
+            "quickInput.toggleCheckbox",
+            "quickInput.toggleHover",
+        ];
+        let mut expected = [missing.as_slice(), without_use.as_slice()].concat();
+        expected.sort_unstable();
+        assert_eq!(unknown.collect::<Vec<_>>(), expected);
+    }
+
     #[test]
     fn escape_does_one_thing_at_a_time() {
         let recorded = include_str!("../../fixtures/escapes.json");

@@ -21,6 +21,9 @@ async function find(page: Page, side: 'original' | 'modified' = 'modified') {
   await still(page);
 }
 
+/** A search is kept half a second after the last letter of it. */
+const kept = (page: Page) => page.waitForTimeout(600);
+
 const button = (page: Page, name: RegExp) => page.locator('.editor.modified .find-widget').getByRole('button', { name });
 const toggle = (page: Page, name: RegExp) => page.locator('.editor.modified .find-widget').getByRole('checkbox', { name });
 
@@ -86,6 +89,7 @@ test('case, whole word and pattern, by their toggles and keys', async ({ page, s
   await find(page);
   await page.keyboard.type('Item');
   same('plain', await found(page));
+  await kept(page);
   await toggle(page, /^Match Case/).click();
   same('case', await found(page));
   await toggle(page, /^Match Whole Word/).click();
@@ -203,6 +207,7 @@ test('keys of the field and of the buttons', async ({ page, same }) => {
   await page.keyboard.type('count');
   await page.keyboard.press('Control+ArrowDown');
   same('down into the text', await found(page));
+  await kept(page);
   await page.keyboard.press('Control+f');
   await page.keyboard.press('Tab');
   same('to the first toggle', await found(page));
@@ -356,13 +361,16 @@ test('another search while it is closed makes the field lower', async ({ page, s
   await page.keyboard.press('Control+Enter');
   await page.keyboard.type('item');
   same('two lines', await found(page));
+  await kept(page);
   await page.keyboard.press('Escape');
   await into(page, 'modified', 8, 8);
   // This one gives the search the word, and leaves the widget closed.
   await page.keyboard.press('Control+d');
   same('the word at the cursor', await found(page));
+  await kept(page);
   await page.keyboard.press('Control+f');
-  await still(page);
+  // The toggles go two seconds after the search was changed.
+  await page.locator('.editor.modified .findOptionsWidget').waitFor({ state: 'hidden' });
   same('open with one line', await found(page));
 });
 

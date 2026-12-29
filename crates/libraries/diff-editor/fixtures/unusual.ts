@@ -70,7 +70,7 @@ const mixed = (seed: number) => {
 const LOCALES = ['en-US', 'ru', 'de', 'de-DE', 'ja', 'zh-hans', 'zh-Hans', 'pt-BR', '_common', 'qps-ploc', ''];
 
 const TOLD: [string, string][] = [
-  ['const \u0430 = "\u0430\u200B"; // \u0430\u200B\nlet b\u0430; /* \u0430 */ /*\u0430*/x /*x\u0430\n\u0430b\n*/ \u0430b `\u0430${\u0430b}`\n// \u0430', 'typescript'],
+  ['const \u0430 = "\u0430\u200B"; // \u0430\u200B\nlet b\u0430; /* \u0430 */ /*\u0430*/x /*x\u0430\n\u0430b\n*/ \u0430b `\u0430${\u0430b}`\n`${x}\u0430` + `\u0430${x}`\n// \u0430', 'typescript'],
   ['a { content: "\u0430"; /* \u0430 */ } \uFF1Bb { }', 'css'],
   ['# \u0430\nprint("\u0430", \'a\uFF07\') # \u200B', 'python'],
   ['\u0430 \u200B b\u2019 \u{1D41A}bc \u{E0041}x \u2028 \u01C3 \uFF0C \u037E', 'plaintext'],

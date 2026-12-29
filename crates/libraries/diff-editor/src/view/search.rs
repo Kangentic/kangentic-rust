@@ -219,6 +219,8 @@ impl Search {
     }
 
     /// Every match in a range, up to `most`. What is around the range does not count, for whole words either.
+    /// Kept from 0.74.0: a text that starts in the range and goes on past its end is a match, unless whole words are
+    /// looked for.
     #[must_use]
     pub fn within(&self, text: &Text, range: Range, most: usize) -> Vec<Range> {
         if self.goes_over_lines {
@@ -226,10 +228,16 @@ impl Search {
             let found = self.matches(&joined.units, 0).take(most);
             return found.map(|span| joined.range(&span)).collect();
         }
+        let may_go_past = !self.whole_words && !matches!(self.needle, Needle::Pattern(_));
         let mut found = Vec::new();
         for line in range.start.line..=range.end.line {
-            let (units, from) = piece(text, line, range.start, range.end);
+            let (mut units, from) = piece(text, line, range.start, range.end);
+            let end = units.len();
+            if may_go_past && line == range.end.line {
+                units = &text.line(line)[from..];
+            }
             let matches = self.matches(units, 0).take(most - found.len());
+            let matches = matches.take_while(|span| !may_go_past || span.start < end);
             found.extend(matches.map(|span| in_line(line, from, &span)));
             if found.len() == most {
                 break;

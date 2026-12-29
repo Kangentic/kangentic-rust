@@ -27,6 +27,9 @@ import { WorkerBasedDocumentDiffProvider } from '../../../../node_modules/monaco
 // @ts-expect-error the same
 import { LegacyLinesDiffComputer } from '../../../../node_modules/monaco-editor/esm/vs/editor/common/diff/legacyLinesDiffComputer.js';
 
+// @ts-expect-error the same
+import { LcsDiff } from '../../../../node_modules/monaco-editor/esm/vs/base/common/diff/diff.js';
+
 interface PlainRange { startLineNumber: number; startColumn: number; endLineNumber: number; endColumn: number }
 interface PlainLines { startLineNumber: number; endLineNumberExclusive: number }
 interface PlainChange { original: PlainLines; modified: PlainLines; innerChanges?: { originalRange: PlainRange; modifiedRange: PlainRange }[] }
@@ -119,6 +122,15 @@ const alike = Array.from({ length: 640 }, (_, index) => {
 /** Two edits in one line with more than 500 characters between them. */
 const farApart = ['word ', 'a'].map((piece) => ['advanced', `one${piece.repeat(700)}two`, `other${piece.repeat(700)}more`, false, 0] as const);
 
+/** Two long changes with nothing in common and so many empty lines between them, and a word or none. */
+const emptyBetween = [3, 4, 5, 6, 7].flatMap((count) => ['', 'word'].map((word) => {
+  const text = (piece: string) => [...Array.from({ length: 8 }, (_, index) => piece.repeat(index + 2)), ...Array.from({ length: count }, (_, index) => (index === 1 ? word : '')), ...Array.from({ length: 8 }, (_, index) => piece.repeat(index + 2))].join('\n');
+  return ['advanced', text('abcdefgh'), text('12345678'), false, 0] as const;
+}));
+
+/** Every diagonal of a small table and some beside it, for each middle one. */
+const diagonals = [2, 3, 4].flatMap((count) => Array.from({ length: count }, (_, base) => base).flatMap((base) => [0, 1, 2, 3].flatMap((step) => [-2, -1, 0, count - 1, count, count + 1].map((diagonal) => [diagonal, step, base, count]))));
+
 const both = (['advanced', 'legacy'] as const).flatMap((algorithm) => [false, true].flatMap((ignore) => pairs.map(([original, modified]) => [algorithm, original, modified, ignore, 0] as const)));
 
 // Past 1,700 lines and 500 characters, the comparison takes its other way. The lines repeat, so the file stays small.
@@ -156,6 +168,7 @@ export default {
   ...styles,
   ...swatches,
   ...unusual,
-  'compare-lines': { call: compare, inputs: [...both, ...alike, ...farApart, ...manyLines, ...outOfTime, ['legacy', ...longLines, false, 0] as const] },
+  'clipped-diagonals': { call: (...values: number[]) => LcsDiff.prototype.ClipDiagonalBound(...values), inputs: diagonals },
+  'compare-lines': { call: compare, inputs: [...both, ...alike, ...farApart, ...emptyBetween, ...manyLines, ...outOfTime, ['legacy', ...longLines, false, 0] as const] },
   'compare-texts': { call: compareTexts, inputs: [['', ''], ['', 'a'], ['', 'a\nb'], ['', 'a\nb\n'], ['', '\n'], ['a', ''], ['a\nb\n', '']] as [string, string][] },
 };

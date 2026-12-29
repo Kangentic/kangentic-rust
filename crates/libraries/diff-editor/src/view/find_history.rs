@@ -39,7 +39,7 @@ impl History {
     }
 
     fn follow(&self, place: &mut HistoryPlace) {
-        if place.version != self.version || place.index > self.texts.len() + 1 {
+        if place.version != self.version {
             place.version = self.version;
             place.index = self.texts.len() + 1;
         }
@@ -72,15 +72,7 @@ impl History {
         let found = match way {
             Way::Next => self.at(place, place.index + 1),
             // From the first one it does not go back.
-            Way::Previous if place.index != 1 => {
-                let index = place.index.saturating_sub(1);
-                if self.at(place, index).is_some() {
-                    self.text_at(*place)
-                } else {
-                    self.at(place, 1)
-                }
-            }
-            Way::Previous => self.at(place, 1),
+            Way::Previous => self.at(place, place.index.saturating_sub(1).max(1)),
         };
         found.map(str::to_owned)
     }
