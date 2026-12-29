@@ -82,7 +82,7 @@ test proves. Porting one piece, step by step, is `.claude/skills/port-module/SKI
 network, databases and windows. The logic takes the trait, the tests pass a fake, and the real one is a
 thin type with no decisions in it. A test that needs the real one, and starts an agent or ends a
 process, carries `#[ignore = "needs the VM"]`. The VM is the test container, `scripts/port-box.mjs`, and a Windows machine for
-what only Windows shows. `scripts/port-safety.mjs` finds a test without the mark, and then no
+what only Windows shows. `cargo tools safety` finds a test without the mark, and then no
 test runs. The same goes for a test that listens on every network address (`0.0.0.0`, `::`): Windows covers
 your screen with a firewall prompt for each new program that does. Listen on `127.0.0.1`, or mark
 it for the VM. A test that is harmless for another reason says so above it: `// runs-here: <why>`.
@@ -127,7 +127,7 @@ The error, unsafe and trait rules follow Microsoft's
   memory is short, Claude Code stops the background commands of a session whose turn has ended. Wait with
   `node scripts/port-wait.mjs <output file> <pattern>`, again after ten minutes. The check goes on after an error and
   names it only at the end. So start this beside every check, in the background too, and mend a failure as soon as it
-  names one, while the rest still runs: `node scripts/port-wait.mjs target/port-check.log '\.\.\. FAILED$|^error(\[|:)|^Rust checks:' 60 --new`. `cargo tools licenses` and `node scripts/port-safety.mjs` are two of its steps.
+  names one, while the rest still runs: `node scripts/port-wait.mjs target/port-check.log '\.\.\. FAILED$|^error(\[|:)|^Rust checks:' 60 --new`. `cargo tools licenses` and `cargo tools safety` are two of its steps.
 - **Script:** `node scripts/port-own-parts.mjs <part>` names each line of a part that none of its own tests runs, in a page too. It is a step
   of `port-check` for a part the branch changed: all lines of the parts in its list `HELD`, and the changed lines of the others.
 - **Gap:** GitHub plays no page test of a part, and `port-check` none of a part that only uses a changed crate. After a change of such a

@@ -2,11 +2,11 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
-use std::thread;
 
 use indexmap::{IndexMap, IndexSet};
 use serde_json::Value;
 
+use crate::at_once::at_once;
 use crate::error::{ToolError, of_file, of_json};
 use crate::git::git_says;
 use crate::patterns::pattern;
@@ -205,23 +205,6 @@ fn words_of(text: &str) -> impl Iterator<Item = &str> {
     text.split(|letter: char| !is_word(letter))
         .map(|word| word.trim_start_matches(|letter: char| letter.is_ascii_digit()))
         .filter(|word| word.len() > 1)
-}
-
-/// Does the same for each part of a list on all processors, and gives the answers in the order of the list.
-fn at_once<'list, One: Sync, Answer: Send>(
-    list: &'list [One],
-    work: impl Fn(&'list [One]) -> Answer + Sync,
-) -> Vec<Answer> {
-    let threads = thread::available_parallelism().map_or(4, usize::from);
-    let work = &work;
-    thread::scope(|scope| {
-        let parts = list.chunks(list.len().div_ceil(threads).max(1));
-        let running: Vec<_> = parts.map(|part| scope.spawn(move || work(part))).collect();
-        let answers = running.into_iter().map(thread::ScopedJoinHandle::join);
-        answers
-            .map(|answer| answer.unwrap_or_else(|panic| std::panic::resume_unwind(panic)))
-            .collect()
-    })
 }
 
 fn read(root: &Path, file: &str) -> Result<String, ToolError> {

@@ -1,5 +1,5 @@
 // What scripts/port-lines.mjs asks about the Rust code: which of it is there only for tests, which function a line belongs to,
-// and which lines nothing runs. It reads text, like port-safety.mjs, so it needs no build.
+// and which lines nothing runs. It reads text, like `cargo tools safety`, so it needs no build.
 import path from 'node:path';
 import { blank } from './port-safety.mjs';
 

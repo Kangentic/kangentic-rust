@@ -58,7 +58,7 @@ You write tests that fail when the app is wrong and pass every other time. What 
 8. No real name, path or address in a test. `C:\Users\dev` is fine.
 
 A test that starts or ends a process carries `#[ignore = "needs the VM"]`. One that looks like it and is harmless says why
-above it: `// runs-here: <why>`. `node scripts/port-safety.mjs` fails on one that does neither.
+above it: `// runs-here: <why>`. `cargo tools safety` fails on one that does neither.
 
 ## Where the expected value comes from
 
@@ -145,7 +145,7 @@ Never use `--debug`, `--ui` or `--headed`. They open windows on the user's scree
 4. Write it. See it fail, then pass.
 5. A test with waits, threads or tasks runs 20 times, from one build:
    `node -e 'for (let run = 0; run < 20; run += 1) require("child_process").execSync("cargo test -p <crate> <name> --quiet", { stdio: "inherit" })'`
-6. `node scripts/port-format.mjs`, `cargo clippy --all-targets -p <crate>`, and `node scripts/port-safety.mjs`.
+6. `node scripts/port-format.mjs`, `cargo clippy --all-targets -p <crate>`, and `cargo tools safety`.
 7. For a new recording: `node scripts/port-record.mjs crates/<place>/fixtures/record.ts --check`.
 
 ## Report

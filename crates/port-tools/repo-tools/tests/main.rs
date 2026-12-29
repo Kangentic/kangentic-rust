@@ -12,6 +12,7 @@ mod licenses;
 mod notices;
 mod public_scan;
 mod review_pack;
+mod safety;
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
