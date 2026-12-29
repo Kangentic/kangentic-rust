@@ -225,6 +225,9 @@ describe('the check that a merge needs', () => {
     expect(isGreen(results({}, []), true)).toBe(false);
     expect(isGreen(results({ 'chosen-linux': 'success' }, []), true)).toBe(true);
     expect(isGreen(results({ 'chosen-linux': 'success', 'chosen-windows': 'failure' }, []), true)).toBe(false);
+    // Somebody asked for the caches.
+    expect(isGreen(results(Object.fromEntries(ONLY_ON_MAIN.map((id) => [id, 'success'])), []), true)).toBe(true);
+    expect(isGreen(results({ ...Object.fromEntries(ONLY_ON_MAIN.map((id) => [id, 'success'])), libraries: 'failure' }, []), true)).toBe(false);
   });
 
   it('leaves the name of the commit it was green on, for the next run of the pull request', () => {
