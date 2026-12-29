@@ -638,7 +638,13 @@ mod tests {
         assert!(terminal.is_open());
         terminal.write("ls\r").unwrap();
         let resized = |columns, rows| terminal.resize(columns, rows).unwrap_err().to_string();
-        assert_eq!(resized(80, 24), "ioctl(2) failed, ENOTTY");
+        // Linux says that a socket is no terminal. Each system has its own error for that.
+        let refusal = resized(80, 24);
+        if cfg!(target_os = "linux") {
+            assert_eq!(refusal, "ioctl(2) failed, ENOTTY");
+        } else {
+            assert!(refusal.starts_with("ioctl(2) failed"), "{refusal}");
+        }
         assert_eq!(resized(0, 24), check_size(0, 24).unwrap_err().to_string());
         drop(shared);
         assert_eq!(resized(80, 24), "ioctl(2) failed, EBADF");

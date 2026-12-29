@@ -117,7 +117,7 @@ impl RefReader<'_> {
         self.read_ahead(revisions).await;
     }
 
-    /// Asks for these revisions at once, and once more when something moved the refs while git answered.
+    /// Asks for these revisions at once, and again for as long as something moves the refs while git answers.
     pub async fn read_ahead(&self, mut revisions: Vec<String>) {
         loop {
             let (unread, times_forgotten) = self.take_unread(revisions);
@@ -323,23 +323,26 @@ mod tests {
         let fake = fake_git();
         let reader = fake.git.ref_reader("/repository");
         let fetch = async {
-            let asked_before = fake.processes.last();
-            reader.forget();
-            asked_before.prints(&format!("{OLD} commit 200\n"));
-            while fake.processes.lines().len() < 2 {
-                tokio::task::yield_now().await;
+            // The refs move a second time while git is asked again.
+            for asked in [2, 3] {
+                let asked_before = fake.processes.last();
+                reader.forget();
+                asked_before.prints(&format!("{OLD} commit 200\n"));
+                while fake.processes.lines().len() < asked {
+                    tokio::task::yield_now().await;
+                }
+                assert_eq!(
+                    fake.processes.last().asked()[0],
+                    Asked::Write("origin/main^{commit}\n".to_owned())
+                );
             }
-            let again = fake.processes.last();
-            assert_eq!(
-                again.asked()[0],
-                Asked::Write("origin/main^{commit}\n".to_owned())
-            );
-            again.prints(&format!("{NEW} commit 200\n"));
+            let last = fake.processes.last();
+            last.prints(&format!("{NEW} commit 200\n"));
         };
         let both = async { tokio::join!(biased; reader.peel("origin/main"), fetch).0 };
         let peeled = tokio::time::timeout(std::time::Duration::from_secs(5), both).await;
         assert_eq!(peeled.unwrap(), Some(NEW.to_owned()));
         assert_eq!(reader.peel("origin/main").await, Some(NEW.to_owned()));
-        assert_eq!(fake.processes.lines().len(), 2);
+        assert_eq!(fake.processes.lines().len(), 3);
     }
 }

@@ -44,9 +44,14 @@ mod tests {
 
     #[test]
     fn a_name_is_tried_in_each_folder_of_the_path_it_starts_with() {
+        let here = if cfg!(target_os = "macos") {
+            "./zsh"
+        } else {
+            "zsh"
+        };
         assert_eq!(
             exec_candidates("zsh", &with_path("/opt/bin::/bin")),
-            ["/opt/bin/zsh", &format!("{HERE}zsh"), "/bin/zsh"]
+            ["/opt/bin/zsh", here, "/bin/zsh"]
         );
         assert_eq!(exec_candidates("zsh", &Environment::default()).len(), 2);
     }

@@ -1,4 +1,4 @@
-//! Short random programs, each about one part of the terminal, against what the original did. `fixtures/parts.ts`
+//! Short random programs, each about one part of the terminal, against what xterm did. `fixtures/parts.ts`
 //! makes them from a seed. A case that differs is named by its part and seed.
 
 use kangentic_port_fixtures::{Case, load};

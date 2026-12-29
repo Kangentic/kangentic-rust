@@ -94,8 +94,10 @@ proptest::proptest! {
         noise in proptest::collection::vec(proptest::num::u8::ANY, 0..12),
     ) {
         let text = pieces.concat() + &String::from_utf8_lossy(&noise);
-        let held: HashSet<&str> = text.split(|character: char| !character.is_ascii_digit()).collect();
-        let is_held = |pid: u32| held.contains(pid.to_string().as_str());
+        // As numbers, because `07` is 7.
+        let runs = text.split(|character: char| !character.is_ascii_digit());
+        let held: HashSet<u32> = runs.filter_map(|run| run.parse().ok()).collect();
+        let is_held = |pid: u32| held.contains(&pid);
         let rows = [parse_process_rows_from_json(&text), parse_process_rows_from_ps(&text)].concat();
         for row in rows {
             proptest::prop_assert!(is_held(row.pid) && (row.ppid == 0 || is_held(row.ppid)), "{row:?} of {text}");

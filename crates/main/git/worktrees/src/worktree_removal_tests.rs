@@ -257,7 +257,7 @@ fn names_how_long_a_folder_stayed_and_what_would_not_go() {
     assert_eq!(holder_tree_of(&[holder(false), holder(true)]), "kangentic");
 }
 
-/// The words are the ones 0.74.0 counts its failures under.
+/// Failures are counted under these words, over all versions of the app.
 #[test]
 fn each_caller_has_its_word() {
     use WorktreeRemovalCaller as Caller;
@@ -1121,7 +1121,7 @@ async fn the_log_has_each_step_and_who_holds_the_folder() {
     );
 }
 
-/// Without git there is no error of the disk, so the report names the program that did not start.
+/// Without git there is no error of the disk, so the report has the code of the start that failed.
 #[tokio::test]
 async fn a_git_that_is_gone_is_named_as_what_failed() {
     let project = Scripted::playing(|_| Said::Down("the host is away")).await;
@@ -1151,18 +1151,19 @@ async fn a_git_that_is_gone_is_named_as_what_failed() {
             .unwrap()
     );
     let report = &nowhere.reports.all()[0];
-    for part in ["errno=ENOENT", "path_class=other", " syscall=other"] {
+    for part in ["errno=ENOENT", "path_class=none", " syscall=none"] {
         assert!(report.contains(part), "{part} is not in {report}");
     }
+    let errno = if cfg!(windows) { -4058 } else { -2 };
     let line = format!(
-        "WARN [WorktreeManager] Could not remove worktree after retries: {} (code=ENOENT errno=? \
-         syscall=spawn git path=git): spawn git ENOENT",
+        "WARN [WorktreeManager] Could not remove worktree after retries: {} (code=ENOENT errno={errno} \
+         syscall=? path=?): spawn git ENOENT",
         real.tree()
     );
     log.assert_has(&line);
 }
 
-/// The original waits for a listener inside a `try`, so one that throws is only reported.
+/// It is only reported.
 #[tokio::test]
 async fn a_listener_that_panics_does_not_stop_the_removal() {
     let real = Real::new().await;

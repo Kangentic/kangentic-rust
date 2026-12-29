@@ -232,7 +232,7 @@ mod tests {
         assert_eq!(WorktreeError::plain("no").disk_code(), "unknown");
     }
 
-    /// The reports tell errors apart by the name the original's class has.
+    /// The reports tell errors apart by these names.
     #[tokio::test]
     async fn an_error_is_reported_under_its_own_name() {
         let refused = || async { Err(disk_error("EBUSY")) };

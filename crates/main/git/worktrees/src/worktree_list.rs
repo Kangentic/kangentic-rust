@@ -5,6 +5,7 @@
 
 use kangentic_agent_common::shared::map_with_concurrency::map_with_concurrency;
 use kangentic_agent_common::shared::paths::is_same_path;
+use kangentic_db_repositories::{ProjectRepository, RepositoryError};
 use kangentic_git_core::git_client::GitClient;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
@@ -65,6 +66,20 @@ struct MappedWorktree {
     /// Where git runs for it. `None` when that is nowhere under the project.
     git_directory: Option<String>,
     local_path: Option<String>,
+}
+
+/// The projects to list: this one, or each a person can pick.
+///
+/// # Errors
+/// When the database cannot be read.
+pub fn projects_to_list(
+    repository: &ProjectRepository<'_>,
+    project_id: Option<&str>,
+) -> Result<Vec<Project>, RepositoryError> {
+    match project_id.filter(|id| !id.is_empty()) {
+        Some(id) => Ok(repository.get_by_id(id)?.into_iter().collect()),
+        None => repository.list(),
+    }
 }
 
 /// `isHostMainCheckout(entryPath, index, entries, paths)`: git lists it first, unless one has the very name.
@@ -133,7 +148,7 @@ async fn count_left_right(git: &GitClient, reference: &str) -> Option<(f64, f64)
 }
 
 impl Worktrees {
-    /// `enumerateWorktrees(options)`: those of these projects.
+    /// `enumerateWorktrees(options)`, for the projects of [`projects_to_list`].
     pub async fn enumerate_worktrees(
         &self,
         projects: &[Project],
@@ -295,6 +310,8 @@ impl Worktrees {
 mod tests {
     use super::*;
     use crate::test_support::{FakeWorktrees, Said, ScriptedRemote, fake_worktrees_at_host};
+    use kangentic_database::{SystemStamps, global_in_memory};
+    use kangentic_db_repositories::{DevPortListeners, FailureLog, ProjectRoots, SoftAccess};
     use std::sync::{Arc, Mutex};
 
     struct Here(String);
@@ -679,5 +696,33 @@ mod tests {
             .map(|record| record.local_path.clone().unwrap())
             .collect();
         assert_eq!(local, [shell.clone(), format!("{shell}/task")]);
+    }
+
+    #[test]
+    fn lists_one_project_or_all() {
+        struct Nobody;
+        impl FailureLog for Nobody {
+            fn report(&self, _: &(dyn std::error::Error + 'static), _: &'static str) {}
+            fn degraded(&self, _: &(dyn std::error::Error + 'static), _: SoftAccess) {}
+        }
+        impl ProjectRoots for Nobody {
+            fn remember(&self, _: &[&str]) {}
+        }
+        let database = global_in_memory(&SystemStamps).unwrap();
+        let rows = "INSERT INTO projects (id, name, path, position, last_opened, created_at)
+            VALUES ('one', 'One', '/one', 0, '', ''), ('two', 'Two', '/two', 1, '', '')";
+        database.execute_batch(rows).unwrap();
+        let listeners = DevPortListeners::default();
+        let repository =
+            ProjectRepository::new(&database, &SystemStamps, &listeners, &Nobody, &Nobody);
+        let ids = |project_id| {
+            let projects = projects_to_list(&repository, project_id).unwrap();
+            let ids = projects.into_iter().map(|project| project.id);
+            ids.collect::<Vec<_>>()
+        };
+        assert_eq!(ids(None), ["one", "two"]);
+        assert_eq!(ids(Some("")), ["one", "two"]);
+        assert_eq!(ids(Some("two")), ["two"]);
+        assert!(ids(Some("gone")).is_empty());
     }
 }

@@ -557,7 +557,7 @@ mod tests {
 
     /// Without delays of the caller's own: at once, and after 0.2, 0.5, 1 and 2 seconds more.
     #[tokio::test(start_paused = true)]
-    async fn waits_as_long_as_the_original_between_its_passes() {
+    async fn waits_longer_after_each_pass() {
         let folder = TempFolder::new();
         folder.write("tree/held.txt", "a");
         let disk = FaultyDisk::default();

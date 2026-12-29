@@ -557,11 +557,8 @@ mod tests {
     fn words_any_other_failure_as_node_does() {
         let shut = io::Error::from(io::ErrorKind::PermissionDenied);
         let error = node_error_of(notify::Error::io(shut), "/project");
-        let words = "operation not permitted, watch '/project'";
-        assert!(
-            error.message.ends_with(words) || error.code.as_deref() == Some("EACCES"),
-            "{error:?}"
-        );
+        assert_eq!(error.code.as_deref(), Some("EACCES"));
+        assert_eq!(error.message, "EACCES: permission denied, watch '/project'");
         let error = node_error_of(notify::Error::generic("no reason"), "/project");
         assert_eq!(error.message, "UNKNOWN: unknown error, watch '/project'");
     }
@@ -677,6 +674,26 @@ mod tests {
                 !tree.watcher.watched.contains(&"nested".to_owned()),
                 "{told}"
             );
+        }
+    }
+
+    #[test]
+    fn a_new_folder_that_is_shut_or_gone_already_is_no_failure() {
+        for refusal in [
+            ErrorKind::Io(io::ErrorKind::PermissionDenied.into()),
+            ErrorKind::PathNotFound,
+        ] {
+            let (_outside, root) = folder();
+            let made = Event::new(EventKind::Create(notify::event::CreateKind::Any));
+            let (to_tree, told) = mpsc::channel();
+            let made = made.add_path(root.join("src"));
+            to_tree.send(Told::Event(Ok(made))).unwrap();
+            to_tree.send(Told::Stop).unwrap();
+            let (mut tree, events) = scripted(&root, Arc::new(|_| false));
+            tree.watcher.refused = Some(("src", refusal));
+            tree.listen(&told);
+            let heard: Vec<_> = events.try_iter().collect();
+            assert_eq!(heard, [WatchEvent::Changed("src".to_owned())]);
         }
     }
 
