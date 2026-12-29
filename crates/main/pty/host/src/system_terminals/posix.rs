@@ -582,7 +582,7 @@ pub fn start_terminal(start: &TerminalStart<'_>) -> Result<StartedTerminal, Star
     })
 }
 
-/// None of these starts a program. `tests/real_terminals.rs` does.
+/// None of these starts a program. `tests/real_terminals.rs` and `tests/node_pty.rs` do.
 #[cfg(test)]
 mod tests {
     use std::os::unix::net::UnixStream;
