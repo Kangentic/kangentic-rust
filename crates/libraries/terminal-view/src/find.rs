@@ -112,11 +112,9 @@ fn join_lines(content: &Content, first: i32) -> Joined {
 
 /// How many cells the first `offset` characters of a line take.
 fn columns_of(content: &Content, row: i32, mut offset: i32) -> i32 {
-    let Some(line) = content.buffer().line_at(row) else {
-        return 0;
-    };
+    let line = content.buffer().line_at(row);
     let mut column = 0;
-    while column < offset && (column as usize) < line.len() {
+    while let Some(line) = line.filter(|line| column < offset && (column as usize) < line.len()) {
         let units = line.units(column as usize) as i32;
         if units > 1 {
             offset -= units - 1;

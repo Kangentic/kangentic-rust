@@ -60,9 +60,6 @@ impl View {
     }
 
     fn look_in_answers(&mut self, at: Point) {
-        if !self.hover.has_answers() {
-            self.hover.start_line(at.y);
-        }
         let mut is_answered = false;
         for finder in 0..self.finders {
             if self.hover.is_known(finder) {

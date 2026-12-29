@@ -245,3 +245,27 @@ impl WheelLines {
         is_line
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_program_that_asked_for_nothing_gets_no_report() {
+        let press = Report {
+            column: 1,
+            row: 1,
+            x: 4,
+            y: 5,
+            button: Button::Left,
+            action: MouseAction::Down,
+            held: Held::default(),
+        };
+        let mut reporter = Reporter::default();
+        let sgr = MouseEncoding::Sgr;
+        assert_eq!(reporter.report(press, MouseProtocol::None, sgr), None);
+        // It was not kept as the last one either.
+        let sent = reporter.report(press, MouseProtocol::Any, sgr);
+        assert_eq!(sent, Some(Encoded::Text("\x1b[<0;1;1M".to_owned())));
+    }
+}

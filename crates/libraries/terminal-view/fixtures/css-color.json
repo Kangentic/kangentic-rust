@@ -1,0 +1,21 @@
+{
+  "sources": ["src/renderer/utils/terminal-query-replies.ts","src/shared/terminal/xterm-unicode11.ts"],
+  "cases": [
+    {"input":["#fff"],"output":[4294967295,"#ffffff"]},
+    {"input":["#F80"],"output":[4287103231,"#ff8800"]},
+    {"input":["#1234"],"output":[287454020,"#11223344"]},
+    {"input":["#ABCD"],"output":[2864434397,"#aabbccdd"]},
+    {"input":["#abcdef"],"output":[2882400255,"#abcdef"]},
+    {"input":["#ABCDEF80"],"output":[2882400128,"#abcdef80"]},
+    {"input":["#00000000"],"output":[0,"#00000000"]},
+    {"input":["#010203"],"output":[16909311,"#010203"]},
+    {"input":["rgb(1,2,3)"],"output":[16909311,"#010203"]},
+    {"input":["rgb( 255 , 0 , 7 )"],"output":[4278192127,"#ff0007"]},
+    {"input":["rgb(1, 2, 3, 0.5)"],"output":[16909184,"#01020380"]},
+    {"input":["rgba(1, 2, 3)"],"output":[16909311,"#010203"]},
+    {"input":["rgba(58, 130, 246, 0.35)"],"output":[981661273,"#3a82f659"]},
+    {"input":["rgba(1,2,3,1)"],"output":[16909311,"#010203"]},
+    {"input":["rgba(1,2,3,0)"],"output":[16909056,"#01020300"]},
+    {"input":["rgba(200,100,50,.5)"],"output":[3362009728,"#c8643280"]}
+  ]
+}

@@ -18,7 +18,9 @@ use kangentic_terminal_view::draw::scene::{
 use kangentic_terminal_view::draw::size::CellSize;
 use kangentic_terminal_view::input::compose::TextBox;
 use kangentic_terminal_view::input::{Held, Platform};
+use kangentic_terminal_view::links::Link;
 use kangentic_terminal_view::model::{CursorStyle, Dirty, Options, Terminal};
+use kangentic_terminal_view::select::Point;
 use kangentic_terminal_view::view::{Effect, MouseEvent, Timer, View};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -53,7 +55,7 @@ impl Look {
 }
 
 /// As `THEME` in `fixtures/draw.ts`.
-fn theme() -> Theme {
+pub(super) fn theme() -> Theme {
     let color = |text: &str| Color::parse(text).unwrap();
     Theme {
         foreground: color("#e4e4e7"),
@@ -531,13 +533,15 @@ impl Page {
         }
     }
 
-    fn draw(&mut self, rows: Dirty) {
+    /// Returns the rows it drew.
+    fn draw(&mut self, rows: Dirty) -> Dirty {
         let mut scene = std::mem::take(&mut self.scene);
         let mut glyphs = Named {
             names: std::mem::take(&mut self.glyphs.names),
         };
-        scene.update(&self.view, rows, &self.setting(), &mut glyphs);
+        let drawn = scene.update(&self.view, rows, &self.setting(), &mut glyphs);
         (self.scene, self.glyphs) = (scene, glyphs);
+        drawn
     }
 
     fn follow(&mut self) {
@@ -689,21 +693,36 @@ impl Page {
     }
 }
 
-fn draw_screens(case: &Case) -> Value {
-    let look = case.argument::<Look>(0);
-    let (columns, rows) = case.argument(1);
-    let [cursor, unfocused]: [String; 2] = case.argument(2);
+/// A page with a terminal on it that nothing was written to yet.
+fn open_page(look: &Look, (columns, rows): (usize, usize), finders: usize) -> Page {
     let options = Options {
         scrollback: 20,
         ..Options::default()
     };
     let terminal = Terminal::new(columns, rows, options);
-    let mut view = View::new(terminal, Platform::Windows, 0, |_| false);
+    let mut view = View::new(terminal, Platform::Windows, finders, |_| false);
     view.set_find_limit(50);
     let style = look.style();
     let (cell_width, cell_height) = style.cell.cell_on_page();
     view.set_cell_size(cell_width, cell_height);
-    view.set_cursor(
+    Page {
+        view,
+        scene: Scene::default(),
+        glyphs: Named {
+            names: vec![String::new()],
+        },
+        style,
+        unfocused_cursor: CursorShape::None,
+        now: 0,
+        jobs: Vec::new(),
+    }
+}
+
+fn draw_screens(case: &Case) -> Value {
+    let look = case.argument::<Look>(0);
+    let [cursor, unfocused]: [String; 2] = case.argument(2);
+    let mut page = open_page(&look, case.argument(1), 0);
+    page.view.set_cursor(
         match cursor.as_str() {
             "block" => CursorStyle::Block,
             "underline" => CursorStyle::Underline,
@@ -711,22 +730,12 @@ fn draw_screens(case: &Case) -> Value {
         },
         false,
     );
-    let mut page = Page {
-        view,
-        scene: Scene::default(),
-        glyphs: Named {
-            names: vec![String::new()],
-        },
-        style,
-        unfocused_cursor: match unfocused.as_str() {
-            "block" => CursorShape::Block,
-            "underline" => CursorShape::Underline,
-            "bar" => CursorShape::Bar,
-            "outline" => CursorShape::Outline,
-            _ => CursorShape::None,
-        },
-        now: 0,
-        jobs: Vec::new(),
+    page.unfocused_cursor = match unfocused.as_str() {
+        "block" => CursorShape::Block,
+        "underline" => CursorShape::Underline,
+        "bar" => CursorShape::Bar,
+        "outline" => CursorShape::Outline,
+        _ => CursorShape::None,
     };
     let mut last = BTreeMap::new();
     let mut seen = Vec::new();
@@ -817,4 +826,268 @@ fn blinks_as_the_original() {
         }
         json!(runs(&seen))
     });
+}
+
+const PLAIN: Look = Look {
+    letter: (8.0, 17.0),
+    size: 14.0,
+    ratio: 1.0,
+    line_height: 1.0,
+    spacing: 0.0,
+};
+
+const fn rows(first: i32, last: i32) -> Dirty {
+    Dirty { first, last }
+}
+
+/// Without it the user does not see what a click would open.
+#[test]
+fn draws_the_line_under_a_link_as_the_original() {
+    compare("link-line", |case| {
+        let look = case.argument::<Look>(0);
+        let size: (usize, usize) = case.argument(1);
+        let [x1, y1, x2, y2]: [i32; 4] = case.argument(4);
+        let (column, row): (f64, f64) = case.argument(5);
+        let mut page = open_page(&look, size, 1);
+        page.view.write(&case.argument::<String>(2));
+        page.wait(1000);
+        page.view.scroll_lines(case.argument(3));
+        page.wait(1000);
+        let (cell_width, cell_height) = page.style.cell.cell_on_page();
+        let event = MouseEvent {
+            x: (column + 0.5) * cell_width,
+            y: (row + 0.5) * cell_height,
+            button: 0,
+            buttons: 0,
+            clicks: 0,
+            held: Held::default(),
+            time: 0.0,
+        };
+        let _ = page.view.mouse_move(&event, true);
+        for effect in page.view.take_effects() {
+            if let Effect::Ask(ask) = effect {
+                let link = Link {
+                    text: "link".to_owned(),
+                    start: Point { x: x1, y: y1 },
+                    end: Point { x: x2, y: y2 },
+                };
+                page.view.answer(&ask, Some(vec![link]));
+            }
+        }
+        page.draw(rows(0, size.1 as i32 - 1));
+        let lines = page.scene.above().iter().map(|line| {
+            let (sides, color) = read_rect(line);
+            format!("rect {} {}", hex(color), place(&sides))
+        });
+        lines.collect()
+    });
+}
+
+/// A font that finished loading, or a canvas that is new, needs every row again.
+#[test]
+fn draws_every_row_after_it_forgot_them() {
+    let mut page = open_page(&PLAIN, (6, 3), 0);
+    page.view.write("ab\r\ncd\r\nef");
+    page.draw(rows(0, 2));
+    let shown = page.rows();
+    assert_eq!(page.draw(rows(1, 1)), rows(1, 1));
+    page.scene.clear();
+    assert_eq!(page.draw(rows(1, 1)), rows(0, 2));
+    assert_eq!(page.rows(), shown);
+}
+
+/// Moves every glyph once it has handed out `left` more, as an atlas that is full.
+struct Moving {
+    layout: u16,
+    left: u32,
+    /// How far each glyph begins to the left of its cell.
+    to_left: i16,
+}
+
+impl Glyphs for Moving {
+    fn glyph(&mut self, _text: Text<'_>, _cells: u32, _paint: Paint) -> Glyph {
+        if self.left > 0 {
+            self.left -= 1;
+            self.layout += u16::from(self.left == 0);
+        }
+        Glyph {
+            y: self.layout,
+            width: 6,
+            height: 12,
+            left: self.to_left,
+            ..Glyph::default()
+        }
+    }
+
+    fn layout(&self) -> u64 {
+        self.layout.into()
+    }
+}
+
+/// Else a screen shows letters from places where others are by now.
+#[test]
+fn draws_all_again_when_the_glyphs_move_on_the_way() {
+    let mut page = open_page(&PLAIN, (6, 2), 0);
+    page.view.write("abcdef\r\nghijkl");
+    let mut glyphs = Moving {
+        layout: 1,
+        left: 4,
+        to_left: 0,
+    };
+    let mut scene = Scene::default();
+    let layouts = |scene: &Scene| {
+        let mut quads = Vec::new();
+        scene.push_glyphs(&mut quads);
+        let quads = quads.as_chunks::<16>().0.iter();
+        quads.map(|quad| read_quad(quad).0.y).collect::<Vec<_>>()
+    };
+    scene.update(&page.view, rows(0, 1), &page.setting(), &mut glyphs);
+    assert_eq!(layouts(&scene), [2; 12]);
+
+    page.view.write("\x1b[HX");
+    glyphs.left = 1;
+    let drawn = scene.update(&page.view, rows(0, 0), &page.setting(), &mut glyphs);
+    assert_eq!(drawn, rows(0, 1));
+    assert_eq!(layouts(&scene), [3; 12]);
+}
+
+/// xterm asks for a texture of less than nothing here, which shows nothing either.
+#[test]
+fn a_glyph_wholly_left_of_a_cell_with_another_background_is_not_drawn() {
+    let mut page = open_page(&PLAIN, (4, 1), 0);
+    page.view.write("x\x1b[41my\x1b[42mz\x1b[43mw");
+    let count = |to_left| {
+        let mut glyphs = Moving {
+            layout: 1,
+            left: 0,
+            to_left,
+        };
+        let mut scene = Scene::default();
+        scene.update(&page.view, rows(0, 0), &page.setting(), &mut glyphs);
+        let mut quads = Vec::new();
+        scene.push_glyphs(&mut quads);
+        quads.as_chunks::<16>().0.len()
+    };
+    assert_eq!(count(0), 4);
+    assert!(count(20) <= 1, "only the first cell can be without an edge");
+}
+
+fn large_atlas(marks: &Rc<RefCell<Vec<String>>>, picture: [i64; 5]) -> Atlas<Marks> {
+    let look = Look {
+        letter: (60.0, 110.0),
+        size: 90.0,
+        ..PLAIN
+    };
+    Atlas::new(Marks::new(Rc::clone(marks), picture), look.style())
+}
+
+/// The graphics card gets only these rows, so a wrong one leaves letters out.
+#[test]
+fn an_atlas_says_which_rows_of_a_page_are_new() {
+    let marks = Rc::new(RefCell::new(Vec::new()));
+    let mut atlas = large_atlas(&marks, [4, 4, 100, 100, 120]);
+    assert!((atlas.style().size - 90.0).abs() < f64::EPSILON);
+    let glyphs: Vec<Glyph> = "abcdefg"
+        .chars()
+        .map(|letter| atlas.glyph(Text::One(letter), 1, Paint::default()))
+        .collect();
+    let [page] = atlas.pages() else {
+        panic!("{} pages", atlas.pages().len());
+    };
+    let filled = |glyph: &Glyph| (u32::from(glyph.y), u32::from(glyph.y + glyph.height));
+    let (first, last) = (filled(&glyphs[0]), filled(&glyphs[6]));
+    assert!(first.1 <= last.0, "seven of them take two rows");
+    assert_eq!(page.size(), 512);
+    assert_eq!(page.changes(), 7);
+    assert_eq!(page.filled_since(0), Some((first.0, last.1)));
+    assert_eq!(page.filled_since(6), Some(last));
+    assert_eq!(page.filled_since(7), None);
+    assert_eq!(page.filled_since(8), None);
+}
+
+#[test]
+fn an_atlas_draws_joined_letters_once() {
+    let marks = Rc::new(RefCell::new(Vec::new()));
+    let mut atlas = large_atlas(&marks, [4, 4, 100, 100, 120]);
+    let bold = Paint {
+        fg: 0x0800_0000,
+        ..Paint::default()
+    };
+    let glyph = atlas.glyph(Text::Joined("e\u{301}"), 1, Paint::default());
+    let count = marks.borrow().len();
+    assert_eq!(
+        atlas.glyph(Text::Joined("e\u{301}"), 1, Paint::default()),
+        glyph
+    );
+    assert_eq!(marks.borrow().len(), count);
+    assert_ne!(atlas.glyph(Text::Joined("e\u{301}"), 1, bold), glyph);
+    assert!(marks.borrow().len() > count);
+}
+
+/// No page has room for it, and looking for one must end.
+#[test]
+fn a_glyph_as_wide_as_the_largest_page_is_left_out() {
+    let marks = Rc::new(RefCell::new(Vec::new()));
+    let look = Look {
+        letter: (2100.0, 1.0),
+        size: 1.0,
+        ..PLAIN
+    };
+    let picture = Marks::new(marks, [0, 0, 100_000, 100_000, 120]);
+    let mut atlas = Atlas::new(picture, look.style());
+    let glyph = atlas.glyph(Text::One('W'), 1, Paint::default());
+    assert_eq!(glyph, Glyph::default());
+    assert!(atlas.pages().is_empty());
+}
+
+/// A timer that was on its way when the keyboard went elsewhere rings once more.
+#[test]
+fn a_cursor_at_rest_does_not_blink() {
+    let mut blink = Blink::default();
+    blink.start();
+    blink.pause();
+    let step = blink.step(600.0);
+    assert!(step.wait.is_none() && !step.draws && !step.counts_idle);
+    assert!(blink.is_on());
+}
+
+/// Before the font is measured nothing can be drawn, and a canvas of no size is an error.
+#[test]
+fn a_cell_is_known_once_its_font_is_measured() {
+    assert!(PLAIN.cell().is_known());
+    assert!(!CellSize::default().is_known());
+    assert!(!CellSize::new(8.0, 0.0, 1.0, 1.0, 0.0).is_known());
+    assert!(!CellSize::new(0.0, 17.0, 1.0, 1.0, 0.0).is_known());
+}
+
+/// A terminal whose page has no search shows a match like any other text.
+#[test]
+fn a_match_looks_like_any_text_without_colors_for_it() {
+    let mut page = open_page(&PLAIN, (8, 2), 0);
+    page.view.write("a word\r\nword");
+    page.view.find("word", false);
+    page.view.clear_selection();
+    page.wait(400);
+    let colors_of = |page: &Page, find: Option<FindColors>| {
+        let setting = Setting {
+            find,
+            ..page.setting()
+        };
+        let mut scene = Scene::default();
+        let mut glyphs = Named {
+            names: vec![String::new()],
+        };
+        let all = Dirty { first: 0, last: 1 };
+        scene.update(&page.view, all, &setting, &mut glyphs);
+        let mut behind = Vec::new();
+        scene.push_behind(&setting, &mut behind);
+        let rects = behind.as_chunks::<20>().0.iter().chain(scene.above());
+        let of_find = [FIND.found, FIND.current, FIND.current_edge];
+        rects
+            .map(|rect| read_rect(rect).1)
+            .filter(|color| of_find.contains(color))
+            .count()
+    };
+    assert!(colors_of(&page, Some(FIND)) > 0);
+    assert_eq!(colors_of(&page, None), 0);
 }

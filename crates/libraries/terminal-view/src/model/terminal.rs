@@ -704,24 +704,23 @@ impl Content {
         // Where the line that was just left is now, counted from the cursor.
         let old_row = if buffer.y == buffer.scroll_bottom + 1 {
             buffer.y -= 1;
-            let has_height = buffer.scroll_top != buffer.scroll_bottom || buffer.scroll_top == 0;
             self.scroll(true);
-            has_height.then_some(-1)
+            -1
         } else if buffer.y > last_row {
             buffer.y = last_row;
             buffer.set_wrapped(last_row, true);
-            Some(0)
+            0
         } else {
             let row = buffer.y;
             buffer.set_wrapped(row, true);
-            Some(-1)
+            -1
         };
         let buffer = self.buffer_mut();
         let row = buffer.y;
         if buffer.line(row).is_none() {
             return false;
         }
-        if let Some(line) = old_row.and_then(|offset| buffer.line_mut(row + offset)) {
+        if let Some(line) = buffer.line_mut(row + old_row) {
             (left..columns).for_each(|column| line.set_blank(column, attributes));
         }
         true

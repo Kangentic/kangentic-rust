@@ -19,7 +19,7 @@ export interface Look {
 export type Picture = [left: number, top: number, width: number, height: number, delta: number];
 export type Packed = [text: string, bg: number, fg: number, ext: number];
 
-const THEME = {
+export const THEME = {
   background: '#0c0c0c', foreground: '#e4e4e7', cursor: '#f0e0d0', cursorAccent: '#0c0c0c', selectionBackground: 'rgba(58, 130, 246, 0.35)', selectionInactiveBackground: 'rgba(90, 90, 90, 0.5)',
   black: '#18181b', red: '#C50F1F', green: '#13A10E', yellow: '#C19C00', blue: '#0037DA', magenta: '#881798', cyan: '#3A96DD', white: '#CCCCCC',
   brightBlack: '#767676', brightRed: '#E74856', brightGreen: '#16C60C', brightYellow: '#F9F1A5', brightBlue: '#3B78FF', brightMagenta: '#B4009E', brightCyan: '#61D6D6', brightWhite: '#F2F2F2',
@@ -231,6 +231,27 @@ export function sizes(look: Look, size: [number, number]): object {
   return answer;
 }
 
+/** The line under a link once the mouse is on it: a rectangle for each of its rows that can be seen. */
+export function linkLine(look: Look, size: [number, number], text: string, scrolled: number, range: [number, number, number, number], at: [column: number, row: number]): string[] {
+  const { terminal, renderer: { dimensions: { device, css } } } = open(look, size, { scrollback: 20 });
+  terminal.registerLinkProvider({
+    provideLinks: (_, callback) => callback([{ text: 'link', range: { start: { x: range[0], y: range[1] }, end: { x: range[2], y: range[3] } }, activate: () => undefined }]),
+  });
+  terminal.write(text);
+  wait(100);
+  terminal.scrollLines(scrolled);
+  wait(1000);
+  marks = [];
+  const { screenElement } = (terminal as unknown as { _core: { screenElement: PageElement } })._core;
+  dispatch(screenElement, 'mousemove', { clientX: (at[0] + 0.5) * css.cell.width, clientY: (at[1] + 0.5) * css.cell.height, button: 0, buttons: 0 });
+  const drawn = marks.filter((mark) => {
+    const top = Number(mark.split(',')[1]) / 1000;
+    return mark.startsWith('rect') && top >= 0 && top < device.canvas.height;
+  });
+  close(terminal);
+  return drawn;
+}
+
 /** Whether the cursor is there, every 50 ms, while the terminal gets and loses the keyboard. */
 export async function blinking(steps: [at: number, what: 'focus' | 'blur' | 'move' | 'click'][], end: number): Promise<string> {
   const { terminal, renderer, textBox } = open({ letter: [10, 20], size: 14, ratio: 1, lineHeight: 1, spacing: 0 }, [10, 2], { cursorBlink: true });
@@ -367,6 +388,9 @@ export const SCREEN_HABITS: ScreenCase[] = [
   [LOOKS[0], [8, 3], ['bar', 'block'], [{ write: 'ab' }, { write: '\x1b[?1049l' }]],
   // The keyboard comes back while the selection is drawn where it was before a resize.
   [LOOKS[0], [8, 4], ['block', 'outline'], [{ write: 'abcdefghijkl\r\nmno\r\npqr\r\nstu\r\nvw' }, { focus: true }, { select: [1, 2, 4] }, { focus: false }, { size: [5, 4] }, { focus: true }]],
+  // The second screen with rows past its lines.
+  [LOOKS[0], [25, 2], ['block', 'outline'], [{ size: [14, 9] }, { size: [19, 4] }, { write: '\x1b[9B\x1b[?1047h\x1bD\x1b[9Ac' }, { size: [8, 9] }, { write: 'x' }]],
+  [LOOKS[0], [2, 3], ['block', 'outline'], [{ size: [2, 2] }, { write: '\x1b[?1049h' }, { write: '日本語日本語日本語' }, { write: '\x1b[r' }, { size: [2, 3] }, { write: '\r\n' }, { size: [2, 4] }, { write: 'x' }]],
 ];
 
 export function randomScreen(seed: number, length: number): ScreenCase {
@@ -390,6 +414,14 @@ export function randomScreen(seed: number, length: number): ScreenCase {
   });
   return [pick(LOOKS), size(), [pick(['block', 'underline', 'bar'] as const), pick(['block', 'underline', 'bar', 'outline', 'none'] as const)], steps];
 }
+
+/** Letters so large that a dot of a dotted line is wider than a pixel, with the line begun at each place it can. */
+export const DOTTED: Parameters<typeof glyphs>[] = [30, 45, 64].map((size) => [
+  { letter: [size * 0.6, size * 1.2], size, ratio: 1.5, lineHeight: 1, spacing: 1 },
+  [6, 5, 5, 9, 120],
+  ['a', 'g', '日'].flatMap((text) => Array.from({ length: 8 }, (_, variant): Packed => [text, 0x10000000, 0x10000000, 4 * 0x4000000 + variant * 0x20000000])),
+  2000,
+]);
 
 const UNDERLINES = [0, 1, 2, 3, 4, 5];
 const PICTURES: Picture[] = [[6, 5, 5, 9, 120], [0, 0, 40, 40, 120], [2, 3, 30, 4, 90], [7, 12, 3, 13, 200], [5, 6, 8, 8, 4], [4, 30, 8, 2, 120]];

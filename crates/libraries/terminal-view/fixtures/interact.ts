@@ -32,6 +32,10 @@ export type Act =
   | { call: 'selectAll' | 'clearSelection' | 'scrollToBottom' | 'reset' }
   | { closeFind: true }
   | { scroll: number }
+  | { line: number }
+  | { keeps: boolean }
+  | { slow: boolean }
+  | { release: 'first' | 'last' }
   | { select: [column: number, row: number, length: number] }
   | { find: string; older: boolean }
   | { links: [row: number, provider: number, links: [x1: number, y1: number, x2: number, y2: number, text: string][]][] };
@@ -79,19 +83,25 @@ export function interact(size: [number, number], scrollback: number, acts: Act[]
   terminal.onBinary((data) => { log.push(`binary ${data}`); });
   terminal.onSelectionChange(() => { log.push('selection'); });
   search.onDidChangeResults(({ resultIndex, resultCount }) => { log.push(`found ${resultIndex} of ${resultCount}`); hasMovedLines = false; });
+  /** Whether the page keeps its keys to itself, and whether its link finders take their time. */
+  let [keepsKeys, isSlow] = [false, false];
+  const waiting: (() => void)[] = [];
+  terminal.attachCustomKeyEventHandler(() => !keepsKeys);
   let answers = new Map<string, [number, number, number, number, string][]>();
   for (const provider of [0, 1]) {
     terminal.registerLinkProvider({
       provideLinks(row, callback) {
         const links = answers.get(`${row} ${provider}`);
         log.push(`links ${provider} on ${row}`);
-        callback(links?.map(([x1, y1, x2, y2, text]) => ({
+        const answer = (): void => callback(links?.map(([x1, y1, x2, y2, text]) => ({
           text,
           range: { start: { x: x1, y: y1 }, end: { x: x2, y: y2 } },
           activate: () => { log.push(`open ${text}`); },
           hover: () => { log.push(`enter ${text}`); },
           leave: () => { log.push(`leave ${text}`); },
         })));
+        if (isSlow) waiting.push(answer);
+        else answer();
       },
     });
   }
@@ -144,6 +154,10 @@ export function interact(size: [number, number], scrollback: number, acts: Act[]
     else if ('focus' in step) core.textarea[step.focus ? 'focus' : 'blur']();
     else if ('call' in step) terminal[step.call]();
     else if ('scroll' in step) terminal.scrollLines(step.scroll);
+    else if ('line' in step) terminal.scrollToLine(step.line);
+    else if ('keeps' in step) keepsKeys = step.keeps;
+    else if ('slow' in step) isSlow = step.slow;
+    else if ('release' in step) (step.release === 'first' ? waiting.shift() : waiting.pop())?.();
     else if ('select' in step) terminal.select(...step.select);
     else if ('find' in step) search[step.older ? 'findPrevious' : 'findNext'](step.find, { decorations: DECORATIONS });
     else answers = new Map(step.links.map(([row, provider, links]) => [`${row} ${provider}`, links]));

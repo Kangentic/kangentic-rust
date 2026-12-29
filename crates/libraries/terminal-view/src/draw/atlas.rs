@@ -144,18 +144,20 @@ pub struct Atlas<P> {
     pen: P,
     style: Style,
     size: u32,
+    largest: u32,
     pages: Vec<Page>,
     one: HashMap<(char, Paint), Glyph>,
     joined: HashMap<String, HashMap<Paint, Glyph>>,
     layout: u64,
 }
 
-impl<P: Pen> Atlas<P> {
+impl<P> Atlas<P> {
     pub fn new(pen: P, style: Style) -> Self {
         Self {
             pen,
             style,
             size: FIRST_SIZE,
+            largest: LARGEST_SIZE,
             pages: Vec::new(),
             one: HashMap::new(),
             joined: HashMap::new(),
@@ -198,7 +200,7 @@ impl<P: Pen> Atlas<P> {
             }
             if self.pages.len() < MOST_PAGES && drawn.width.max(drawn.height) < self.size {
                 self.pages.push(Page::new(self.size));
-            } else if self.size < LARGEST_SIZE {
+            } else if self.size < self.largest {
                 self.size *= 2;
                 self.clear();
             } else if drawn.width.max(drawn.height) < self.size {
@@ -208,9 +210,11 @@ impl<P: Pen> Atlas<P> {
             }
         }
     }
+}
 
+impl<P: Pen> Atlas<P> {
     fn draw(&mut self, text: &str, cells: u32, paint: Paint) -> Glyph {
-        glyph::draw(&mut self.pen, &self.style, text, cells, paint, LARGEST_SIZE)
+        glyph::draw(&mut self.pen, &self.style, text, cells, paint, self.largest)
             .map_or_else(Glyph::default, |drawn| self.place(&drawn))
     }
 }
@@ -242,5 +246,63 @@ impl<P: Pen> Glyphs for Atlas<P> {
 
     fn layout(&self) -> u64 {
         self.layout
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::draw::color::{Color, Colors, Theme};
+    use crate::draw::size::CellSize;
+
+    fn square(size: u32) -> Drawn {
+        Drawn {
+            width: size,
+            height: size,
+            left: 0,
+            top: 0,
+            pixels: vec![1; (size * size * 4) as usize],
+        }
+    }
+
+    /// More glyphs than the largest pages hold: all are forgotten, and the new one gets a place.
+    #[test]
+    fn full_pages_of_the_largest_size_are_emptied() {
+        let black = Color(0xFF);
+        let theme = Theme {
+            foreground: black,
+            background: black,
+            cursor: black,
+            cursor_accent: black,
+            selection: black,
+            selection_inactive: None,
+            selection_foreground: None,
+            palette: [black; 16],
+        };
+        let style = Style {
+            family: String::new(),
+            size: 1.0,
+            weight: String::new(),
+            bold_weight: String::new(),
+            cell: CellSize::default(),
+            colors: Colors::from(&theme),
+        };
+        let mut atlas = Atlas::new((), style);
+        (atlas.size, atlas.largest) = (8, 8);
+        for number in 0..MOST_PAGES * 4 {
+            let glyph = atlas.place(&square(4));
+            let place = (glyph.page as usize, glyph.x, glyph.y);
+            let expected = [(0, 0), (4, 0), (0, 4), (4, 4)][number % 4];
+            assert_eq!(place, (number / 4, expected.0, expected.1));
+        }
+        assert_eq!((atlas.pages.len(), atlas.layout), (MOST_PAGES, 1));
+
+        let glyph = atlas.place(&square(4));
+        assert_eq!((glyph.page, glyph.x, glyph.y, glyph.width), (0, 0, 0, 4));
+        assert_eq!((atlas.pages.len(), atlas.layout), (1, 2));
+        assert_eq!(atlas.pages[0].size(), 8);
+        // One as large as a page is left out, and takes nothing away.
+        assert_eq!(atlas.place(&square(8)), Glyph::default());
+        assert_eq!((atlas.pages.len(), atlas.layout), (1, 2));
     }
 }

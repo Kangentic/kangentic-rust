@@ -19,7 +19,7 @@ pub struct Point {
 
 /// xterm keeps the ends it last told the page about as the same objects it goes on changing, so a
 /// selection that moved up with its lines still counts as told.
-type Place = Rc<Cell<Point>>;
+pub(crate) type Place = Rc<Cell<Point>>;
 
 fn place(x: i32, y: i32) -> Place {
     Rc::new(Cell::new(Point { x, y }))
@@ -457,10 +457,6 @@ impl Selection {
         self.length = (last - first + 1) * content.columns() as i32;
     }
 
-    pub(crate) const fn is_started(&self) -> bool {
-        self.start.is_some()
-    }
-
     /// Takes the selection to where the mouse is. `scroll` is above 0 when it is below the terminal and
     /// below 0 when it is above. Returns whether the end moved.
     pub(crate) fn drag(&mut self, content: &Content, at: Point, scroll: i32) -> bool {
@@ -507,10 +503,7 @@ impl Selection {
     }
 
     /// Takes the end along after the view scrolled under a drag.
-    pub(crate) fn follow_scroll(&self, content: &Content, scroll: i32) {
-        let Some(end) = &self.end else {
-            return;
-        };
+    pub(crate) fn follow_scroll(&self, end: &Cell<Point>, content: &Content, scroll: i32) {
         let buffer = content.buffer();
         let mut at = end.get();
         if self.unit != Unit::Column {
@@ -528,7 +521,8 @@ impl Selection {
         end.set(at);
     }
 
-    pub(crate) const fn is_dragging(&self) -> bool {
-        self.start.is_some() && self.end.is_some()
+    /// Where a drag is now. None before the first one, and after its text went out of the history.
+    pub(crate) fn dragged_to(&self) -> Option<Place> {
+        self.start.as_ref().and(self.end.clone())
     }
 }
