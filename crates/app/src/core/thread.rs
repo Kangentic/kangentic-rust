@@ -75,7 +75,7 @@ use super::waiting_window::WaitingWindow;
 use super::window_link::WindowLink;
 use crate::messages::{FirstBoard, PageFailed, PageHears};
 use crate::page_logged::PageLogged;
-use crate::page_logged::take_window_kind;
+use crate::page_logged::{take_seen_by_core, take_window_kind};
 use crate::window_messages::{ClaimPage, Happened, SecondStart};
 
 /// The settings, in the data folder.
@@ -366,9 +366,10 @@ impl DeskThread {
         let crashes = Arc::clone(&self.records.diagnostics.crashes);
         services.answer(move |_, mut report: CrashReport| {
             let window_kind = take_window_kind(&mut report.record);
+            let is_seen = take_seen_by_core(&mut report.record);
             // Only the app's own pages have a way to the core.
             crashes.page_reported(&report.record, true);
-            reports::page_reported(&report.record, window_kind);
+            reports::page_reported(&report.record, window_kind, is_seen);
             async { Ok(()) }
         })?;
         services.answer(move |_, failed: PageFailed| {
@@ -432,11 +433,13 @@ impl DeskThread {
             if let Err(refused) = checked {
                 return Some(Box::pin(std::future::ready(Err(refused.into()))));
             }
-            let answering = handlers.ask(page, asked)?;
             let reports = Rc::clone(&desk.message_reports);
-            Some(Box::pin(
-                async move { reports.run(R::NAME, answering).await },
-            ))
+            // A part of the handler can run right here, before anybody waits for its answer.
+            let began = reports.begin();
+            let answering = handlers.ask(page, asked)?;
+            Some(Box::pin(async move {
+                reports.run(R::NAME, began, answering).await
+            }))
         })
     }
 

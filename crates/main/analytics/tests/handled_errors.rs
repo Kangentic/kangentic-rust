@@ -525,18 +525,18 @@ async fn a_failed_handler_is_reported_once_with_its_channel() {
     let reports = FakeReports::new(false);
     let (handlers, clock) = handlers(&reports);
     let answer = handlers
-        .run_handler("config:get", async { Ok("theme") })
+        .run_handler("config:get", handlers.begin(), async { Ok("theme") })
         .await;
     assert_eq!(answer.unwrap(), "theme");
 
     for (ran_for, times) in [(7_000, 1), (10, 1)] {
         let failed = defect("reading 'title' in task Fix Acme billing");
-        let handler = async {
-            clock.wait(ran_for);
-            Err::<(), _>(failed.clone())
-        };
+        let began = handlers.begin();
+        // This part runs as the handler is called.
+        clock.wait(ran_for);
+        let handler = std::future::ready(Err::<(), _>(failed.clone()));
         let rejection = handlers
-            .run_handler("task:move", handler)
+            .run_handler("task:move", began, handler)
             .await
             .unwrap_err();
         assert!(
@@ -560,7 +560,7 @@ async fn a_rejection_that_was_sent_is_marked() {
         let failed = defect("handler defect");
         let handler = std::future::ready(Err::<(), _>(failed.clone()));
         let rejection = handlers
-            .run_handler("session:resume", handler)
+            .run_handler("session:resume", handlers.begin(), handler)
             .await
             .unwrap_err();
         assert_eq!(
@@ -583,7 +583,10 @@ async fn a_rejection_that_was_sent_is_marked() {
         marked,
     ] {
         let handler = std::future::ready(Err::<(), _>(failed.clone()));
-        let rejection = handlers.run_handler("other", handler).await.unwrap_err();
+        let rejection = handlers
+            .run_handler("other", handlers.begin(), handler)
+            .await
+            .unwrap_err();
         assert!(rejection.is_same(&failed));
     }
     assert_eq!(reports.count(), 1);
@@ -600,24 +603,20 @@ async fn handlers_have_more_keys_than_other_reporters() {
     for index in 0..IPC_HANDLER_KEY_CAP + 5 {
         let handler = std::future::ready(Err::<(), _>(defect("defect")));
         let answer = handlers
-            .run_handler(&format!("channel:{index}"), handler)
+            .run_handler(&format!("channel:{index}"), handlers.begin(), handler)
             .await;
         assert!(answer.is_err());
     }
     assert_eq!(reports.count(), IPC_HANDLER_KEY_CAP);
 }
 
-#[tokio::test]
-async fn a_failed_listener_is_reported_and_ends_there() {
+#[test]
+fn a_failed_listener_is_reported() {
     let reports = FakeReports::new(true);
     let (handlers, _clock) = handlers(&reports);
-    let fails = |error: Caught| std::future::ready(Err(error));
-    let window = handlers.run_listener("window:minimize", fails(defect("Fix Acme billing")));
-    window.await;
+    handlers.listener_failed("window:minimize", &defect("Fix Acme billing"));
     let aborted = Caught::named("AbortError", "aborted");
-    handlers
-        .run_listener("git:diffSubscribe", fails(aborted))
-        .await;
+    handlers.listener_failed("git:diffSubscribe", &aborted);
     assert_eq!(reports.count(), 1);
     let sent = reports.tags(0);
     assert_eq!(sent["channel"], "window:minimize");

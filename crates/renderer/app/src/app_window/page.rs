@@ -2,6 +2,7 @@
 
 use js_sys::{Function, Promise, Reflect};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_shared_types::SeenByCore;
 use kangentic_ui_common::page::{self, Listener};
 use kangentic_ui_stores_board::Subscription;
 use wasm_bindgen::{JsCast as _, JsValue};
@@ -87,6 +88,10 @@ impl StorePage for BrowserStorePage {
             |name| {
                 let reason = js_sys::Error::new(&error.message);
                 reason.set_name(name);
+                if !error.seen.is_no() {
+                    // Fails only on a frozen object, and this one is new.
+                    let _ = Reflect::set(&reason, &SeenByCore::MEMBER.into(), &JsValue::TRUE);
+                }
                 reason.into()
             },
         );

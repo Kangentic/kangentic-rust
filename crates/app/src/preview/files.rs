@@ -255,9 +255,8 @@ fn inside(worktree: &Path) -> PathBuf {
     worktree.join(".kangentic")
 }
 
-/// A file that is not there is as good, and one that stays is looked at again by the next start.
 pub fn forget(file: &Path) {
-    // The next start looks at one that stays.
+    // A file that is not there is as good, and one that stays is looked at again by the next start.
     let _ = fs::remove_file(file);
 }
 

@@ -21,6 +21,9 @@ describe('port-dropped', () => {
     expect(silent('fn a() {\n    let _ = done.await;\n}')).toEqual([2]);
     expect(silent('fn a() {\n    match b() {\n        Ok(c) => c,\n        Err(_) => {}\n    }\n}')).toEqual([4]);
     expect(silent('fn a() {\n    match b() {\n        Ok(_) | Err(_) => (),\n    }\n}')).toEqual([3]);
+    expect(silent('fn a() {\n    match b() {\n        Ok(c) => c,\n        Err(_) if late => {}\n    }\n}')).toEqual([4]);
+    expect(silent('fn a() {\n    drop(pane.send(session, "Page.enable", json!({})));\n}')).toEqual([2]);
+    expect(silent('fn a() {\n    match b {\n        C => drop(pane.send(turned(wheel))),\n    }\n}')).toEqual([3]);
   });
 
   it('leaves alone what is no error that goes', () => {
@@ -32,6 +35,7 @@ describe('port-dropped', () => {
     expect(places('fn a() { let _ = use_live(shown()); }')).toEqual([]);
     expect(places('fn a() -> Result<()> { let _ = read()?; }')).toEqual([]);
     expect(places('fn a() { select! { _ = late.recv() => stop(), _ = b() => {} } }')).toEqual([]);
+    expect(places('fn a() { drop(guard); drop(work.start()); let _guard = lock(it); }')).toEqual([]);
     expect(places('fn a() { let words = "let _ = b();"; }\n// let _ = c();')).toEqual([]);
   });
 
@@ -57,6 +61,11 @@ describe('port-dropped', () => {
     expect(silent('async fn a() { let (tell, told) = oneshot::channel(); let _ = tell.send(1); let _ = told.await; }')).toEqual([]);
     expect(silent('fn a(mail: &Mail) { let _ = mail.send(letter); }')).toEqual([1]);
     expect(silent('async fn a(tell: Request) { let _ = tell.send().await; }')).toEqual([1]);
+    // The type is that of another name.
+    expect(silent('fn a(mail: &Mail, tell: Sender<u8>) { let _ = mail.send(letter); }')).toEqual([1]);
+    expect(silent('fn a(tell: Arc<Mutex<HashMap<u8, Sender<u8>>>>, mail: &Mail) { drop(tell.send(1)); }')).toEqual([]);
+    expect(silent('struct A(Mail, Sender<u8>);\nimpl A { fn b(&self) { let _ = self.0.send(1); } }')).toEqual([2]);
+    expect(silent('struct A(Fn(u8) -> u8, Sender<u8>);\nimpl A { fn b(&self) { let _ = self.1.send(1); } }')).toEqual([]);
     // A full queue is not one whose other end has gone.
     expect(silent('fn a(tell: Sender<u8>) { let _ = tell.try_send(1); }')).toEqual([1]);
   });
@@ -65,6 +74,7 @@ describe('port-dropped', () => {
     expect(silent('struct A(OnceLock<u8>);\nimpl A { fn b(&self) { let _ = self.0.set(1); } }')).toEqual([]);
     expect(silent('struct A { app: OnceCell<App> }\nimpl A { fn b(&self) { let _ = self.app.set(app); } }')).toEqual([]);
     expect(silent('struct A { store: Store }\nimpl A { fn b(&self) { let _ = self.store.set(1); } }')).toEqual([2]);
+    expect(silent('struct A { store: Store, app: OnceCell<App> }\nimpl A { fn b(&self) { let _ = self.store.set(1); } }')).toEqual([2]);
     expect(silent('use std::fmt::{self, Write as _};\nfn a() { let _ = write!(text, "{b}"); }')).toEqual([]);
     expect(silent('use std::io::Write;\nfn a() { let _ = write!(file, "{b}"); }')).toEqual([2]);
     expect(silent('use std::fmt::Write as _;\nuse std::io::{self, Write as _};\nfn a() { let _ = writeln!(file, "{b}"); }')).toEqual([3]);

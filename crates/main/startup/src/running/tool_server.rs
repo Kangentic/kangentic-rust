@@ -2,6 +2,8 @@
 //! `agent-core`.
 
 use std::cell::RefCell;
+use std::error::Error;
+use std::io::ErrorKind;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -13,15 +15,17 @@ use kangentic_agent_core::server::{
 };
 use kangentic_agent_core::server_start_failure::McpServerStartFailure;
 use kangentic_agent_mcp_http::session_send::SessionSends;
+use kangentic_analytics::analytics::caught::Caught;
 use kangentic_browser_sessions::automation_config::resolve_browser_automation_config;
 use kangentic_config::config::{ConfigManager, Values, app_config};
 use kangentic_ipc_helpers::app as app_services;
 use kangentic_mcp_server::{NetworkConfig, StartError};
 use kangentic_pty_lifecycle::readers::wsl_mcp_relay::McpRelayServer;
+use kangentic_shared_content::error_reporting::handled_error_copy::ErrorCode;
 use kangentic_shared_types::Secret;
 use kangentic_workflows::agent_app::McpConnection;
 
-use super::outside::ToolServer;
+use super::outside::{ToolServer, caught};
 use crate::program::{Later, Program, ToolServerAddress, serves_tools};
 use crate::quit::clean_up::StepError;
 
@@ -66,6 +70,39 @@ fn browser_config(settings: SettingsNow) -> BrowserConfigReader {
     Arc::new(move || {
         resolve_browser_automation_config(app_config(&settings()).browser_automation.as_ref())
     })
+}
+
+/// A failed start of the server as a report takes it. An address that this computer does not have is a setting of the
+/// user, and the report knows it by its code.
+#[must_use]
+pub fn caught_start_failure(error: &(dyn Error + 'static)) -> Caught {
+    let failure = caught(error);
+    let Some(code) = error.downcast_ref().and_then(code_of) else {
+        return failure;
+    };
+    let mut facts = failure.facts().clone();
+    facts.error.code = Some(ErrorCode::Text(code.to_owned()));
+    facts.error.syscall = Some("listen".to_owned());
+    Caught::new(facts, None)
+}
+
+fn code_of(error: &StartError) -> Option<&'static str> {
+    let source = match error {
+        StartError::UnknownAddress(_) => return Some("ENOTFOUND"),
+        StartError::Listen { source, .. } => source,
+        StartError::Token(_) => return None,
+    };
+    match source.kind() {
+        ErrorKind::AddrInUse => Some("EADDRINUSE"),
+        ErrorKind::AddrNotAvailable => Some("EADDRNOTAVAIL"),
+        ErrorKind::PermissionDenied => Some("EACCES"),
+        // Looking up a name fails with one of Windows' codes `WSAHOST_NOT_FOUND`, `WSATRY_AGAIN` and `WSANO_DATA`,
+        // and elsewhere with none at all.
+        _ if matches!(source.raw_os_error(), None | Some(11001 | 11002 | 11004)) => {
+            Some("ENOTFOUND")
+        }
+        _ => None,
+    }
 }
 
 /// A server that listens.
@@ -204,6 +241,7 @@ mod tests {
     use std::sync::Mutex;
 
     use futures_util::FutureExt as _;
+    use kangentic_analytics::analytics::handled_report::is_expected_failure;
     use kangentic_ipc_helpers::app::ToolServer as _;
     use serde_json::{Value, json};
 
@@ -215,6 +253,40 @@ mod tests {
         let value = Arc::new(Mutex::new(json!({})));
         let read = value.clone();
         (value, Arc::new(move || settings_of(&read)))
+    }
+
+    #[test]
+    fn a_report_of_a_failed_start_has_the_code_of_its_cause() {
+        let listen = |source| StartError::Listen {
+            address: "192.0.2.1".to_owned(),
+            source,
+        };
+        let of_kind = |kind: ErrorKind| listen(kind.into());
+        let of_system = |code| listen(std::io::Error::from_raw_os_error(code));
+        let unknown = StartError::UnknownAddress("nowhere".to_owned());
+        let lookup = listen(std::io::Error::other("failed to lookup address"));
+        for (error, code, is_expected) in [
+            (of_kind(ErrorKind::AddrInUse), Some("EADDRINUSE"), false),
+            (of_kind(ErrorKind::PermissionDenied), Some("EACCES"), false),
+            (
+                of_kind(ErrorKind::AddrNotAvailable),
+                Some("EADDRNOTAVAIL"),
+                true,
+            ),
+            (unknown, Some("ENOTFOUND"), true),
+            (of_system(11001), Some("ENOTFOUND"), true),
+            (lookup, Some("ENOTFOUND"), true),
+            (of_system(8), None, false),
+        ] {
+            let caught = caught_start_failure(&error);
+            let expected = code.map(|code| ErrorCode::Text(code.to_owned()));
+            assert_eq!(caught.error().code, expected, "{error:?}");
+            assert_eq!(
+                is_expected_failure(&caught, false),
+                is_expected,
+                "{error:?}"
+            );
+        }
     }
 
     #[test]

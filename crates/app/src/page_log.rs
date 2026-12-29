@@ -15,7 +15,7 @@ use kangentic_artifact_viewer::bridge::crash::{
 };
 use kangentic_artifact_viewer::bridge::messages::own::CrashReport;
 use kangentic_core_link::Request;
-use kangentic_shared_types::{CrashRecord, Number};
+use kangentic_shared_types::{CrashRecord, Number, SeenByCore};
 use tracing::field::{Field, Visit};
 #[cfg(not(feature = "devtools"))]
 use tracing::span::{Attributes, Id, Record};
@@ -27,7 +27,7 @@ use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::console;
 
 use crate::dev::IS_DEV;
-use crate::page_logged::{PageLogged, give_window_kind};
+use crate::page_logged::{PageLogged, give_seen_by_core, give_window_kind};
 use crate::screen::place_again::page_has_panicked;
 
 #[wasm_bindgen]
@@ -161,10 +161,12 @@ pub fn install() {
         if HAS_PANICKED.load(Ordering::Relaxed) {
             return;
         }
-        report(unhandled_rejection(
-            &thrown(&member(&event, "reason")),
-            now(),
-        ));
+        let reason = member(&event, "reason");
+        let mut record = unhandled_rejection(&thrown(&reason), now());
+        if member(&reason, SeenByCore::MEMBER).is_truthy() {
+            give_seen_by_core(&mut record);
+        }
+        report(record);
     });
 }
 

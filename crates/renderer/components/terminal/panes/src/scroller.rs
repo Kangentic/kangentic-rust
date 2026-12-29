@@ -13,7 +13,7 @@ pub(crate) trait Scroller {
     /// `scrollHeight - clientHeight`
     fn max_offset(&self) -> f64;
     fn scroll_to(&self, offset: f64);
-    /// As in the list that is told about it.
+    /// Told by the list when the height of its rows is no number any more.
     fn height_unknown(&self) {}
 }
 

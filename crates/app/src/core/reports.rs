@@ -210,8 +210,11 @@ pub fn page_failed(failed: PageFailed) {
 }
 
 /// An error that nobody caught in a page of the app. `window_kind` is `main`, or what the window beside it is for.
-pub fn page_reported(record: &CrashRecord, window_kind: Option<String>) {
-    if let Some(reports) = here()
+/// `is_seen` is for the failure of a question: the core reported it with its answer, or found that nothing is wrong
+/// with the app.
+pub fn page_reported(record: &CrashRecord, window_kind: Option<String>, is_seen: bool) {
+    if !is_seen
+        && let Some(reports) = here()
         && !is_ignored(record)
     {
         let mut error = uncaught(record);

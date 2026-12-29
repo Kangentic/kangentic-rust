@@ -25,6 +25,7 @@ sources:
   - resource: crates/app/src/window_crashes.rs
   - resource: crates/app/src/core/reports.rs
   - resource: crates/app/src/core/message_failures.rs
+  - resource: crates/app/src/core/reported_starts.rs
   - resource: crates/app/src/screen/reports.rs
   - resource: crates/libraries/page/src/faults.rs
   - resource: crates/app/src/package/names.rs
@@ -85,13 +86,14 @@ windows (`screen/place_again.rs`). When it fails twice in a minute it stays as i
 and not saved is lost. In 0.74.0 React kept the rest of the window alive.
 
 **A question of the page that the core could not answer is reported by the core,** with the source `ipc_handler`, as 0.74.0 does. The answer
-says so to the page (`SeenByCore`), which then sends no second report. The error has no stack of the place it was made at, so such a report is
+says so to the page (`SeenByCore`), which then sends no second report, also when nothing in the page catches the failure. A start of an agent that was
+reported as `agent_launch` is not reported again as the message that asked for it (`core/reported_starts.rs`). The error has no stack of the place it was made at, so such a report is
 grouped by the name of its message. A message that only this app has is not among them, and the page reports its failure.
 
 ## The parts that stand in for a library
 
 The terminal, the diff viewer, the charts, the graph, the canvas of a workflow, the dragging and the long lists are code of this repo, where 0.74.0 has a
-library. Each says when something in it went wrong that should not happen, such as letters that the graphics card refused, and goes on. It
+library. Each says when something in it went wrong that should not happen, such as letters that the browser did not hand to the graphics card, and goes on. It
 knows nothing of the app. It hands the name of the part and one fixed word to `Faults` (`crates/libraries/page`) or to whoever uses it, and the window makes a
 report of it, once for each word in a run.
 
@@ -109,8 +111,8 @@ The server for the agents' tools is the eighth. A request with an address that n
 
 ## A failure that is passed over
 
-Where the code goes on after a failure and reports nothing, a comment beside it says why. `node scripts/port-dropped.mjs` finds each such place, and fails
-on one without a comment. A few kinds need none, such as a message to a listener that has left. `--count` shows how many there are of each kind.
+Where the code goes on after a failure and reports nothing, a comment beside it says why. `node scripts/port-dropped.mjs` finds `let _ =`, `.ok();`, an
+empty `Err` arm and a dropped `.send(..)`, and fails on one without a comment. It does not see an error that becomes a default, such as in `if let Ok`. A few kinds need none, such as a message to a listener that has left. `--count` shows how many there are of each kind.
 
 ## What no program can catch in itself
 

@@ -91,7 +91,7 @@ it for the VM. A test that is harmless for another reason says so above it: `// 
 - A crate returns its own `thiserror` enum. No `unwrap`, `expect` or `panic!` outside tests, which clippy
   denies. For a true invariant, override it on that one item with
   `#[expect(clippy::expect_used, reason = "...")]`. Use `expect`, not `allow`, so a stale override shows.
-- **No failure is dropped without a reason.** `let _ =`, `.ok();` and an empty `Err` arm need a `//` comment right above or on the line that
+- **No failure is dropped without a reason.** `let _ =`, `.ok();`, `drop(it.send(..))` and an empty `Err` arm need a `//` comment right above or on the line that
   says why nobody has to hear of it, or what happens instead. One comment covers the drops that follow it without a gap. Where the original
   reports, report. A few kinds need no comment, such as a message to a receiver that has gone. `KINDS` in `scripts/port-dropped.mjs` has them, each with its
   reason. Never add a kind to get a place through.

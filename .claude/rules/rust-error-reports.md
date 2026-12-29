@@ -18,6 +18,7 @@ paths:
   - "**/src/main.rs"
   - "**/src/bin/**"
   - "crates/app/src/core/message_failures.rs"
+  - "crates/app/src/core/reported_starts.rs"
   - "crates/libraries/page/src/faults.rs"
   - "scripts/port-symbols.mjs"
 ---
@@ -44,7 +45,7 @@ app that "just closed". A report that says too much sends a title or a path of t
   `Faults::here()` of `crates/libraries/page`, or tells its user through an event, and gives two fixed words: its name and the fault. A fault is what should never happen.
   What also happens when a window closes is none. Keep all parts together under 25 faults, the number of different reports that a window sends.
 - **A question of the page that failed is reported by the core** (`core/message_failures.rs`), and the answer carries `SeenByCore`, so that the page
-  does not report it again. Its report is the one that has the message's name in its fingerprint, against `error-reporting.md`, because its
+  does not report it again. The page reports the failure of a message that only this app has. Its report is the one that has the message's name in its fingerprint, against `error-reporting.md`, because its
   error has no frame that tells two apart.
 
 **Nothing of the user.**
@@ -77,7 +78,8 @@ also fails when a program names the home folder of its builder, so a new compile
   day of failures in which every title, path, branch and host holds a marker that may not arrive.
   `node scripts/port-box.mjs ignored kangentic-app --devtools` plays it. GitHub plays only the crashes, because its build has no tools for
   developers. So a change of what a report holds runs this command before its pull request.
-- **Test:** `tests/app/screens/parts-tell-faults.rust.spec.ts` makes the browser refuse what each part asks, and looks for one report.
+- **Test:** `tests/app/screens/parts-tell-faults.rust.spec.ts` makes the browser refuse what a part asks, and looks for one report. The faults
+  of `virtual_list`, and `bar_not_finite`, `place_not_finite` and `numbers_refused`, come from numbers and are held by the tests of their crates.
 - **Script:** `node scripts/port-symbols.mjs check` runs at the end of `package`. `tests/unit/port-symbols.test.ts` holds what it refuses.
 - **Gap:** no test sees a part that is given a sink of its own, or a tag that holds free text. `/code-review` reads for both.
 

@@ -142,7 +142,7 @@ impl ElementPane {
     }
 
     fn tell(&self, name: &str, given: &[JsValue]) {
-        // A pane that is closing or has no page yet refuses it, and its next page asks for all of this again.
+        // A pane that is closing or has no page yet refuses it, and there is nothing in it to load, scroll or focus.
         let _ = self.call(name, given);
     }
 

@@ -4,12 +4,13 @@
 //   node scripts/port-dropped.mjs --count   how many places there are, by kind
 //   node scripts/port-dropped.mjs --table   each place: file:line, kind, code
 //
-// It looks for `let _ = call();`, `_ = call();`, `call().ok();` and an `Err` arm that does nothing. A place is fine when a comment
-// says why: right above it, above a group of such lines, on its line, or inside the arm. It is fine without one when it is of a kind
-// that is settled here (KINDS). A `// SAFETY:` comment says why a call is allowed, and not why its error may go.
+// It looks for `let _ = call();`, `_ = call();`, `call().ok();`, `drop(it.send(..));` and an `Err` arm that does nothing. A place is
+// fine when a comment says why: right above it, above a group of such lines, on its line, or inside the arm. It is fine without one
+// when it is of a kind that is settled here (KINDS). A `// SAFETY:` comment says why a call is allowed, and not why its error may go.
 //
 // It reads text, not types. A kind is taken only when the same file shows what the value is. Whether a reason is true is for the
-// review. An error that becomes a default (`unwrap_or_default`, `if let Ok`) is out of its reach.
+// review. Out of its reach are an error that becomes a default (`unwrap_or_default`, `if let Ok`), any other `drop(call())`, because
+// work that goes on by itself is let go that way, and a result with a name that nobody reads, because a lock is held that way.
 //
 // Clippy has `let_underscore_must_use` and `unused_result_ok`. They read no comments, so each of these places would need an attribute
 // of its own, the settled kinds too.
@@ -20,8 +21,29 @@ import { blank, readCrates } from './port-safety.mjs';
 const escaped = (name) => name.replace(/[$()*+.?[\\\]^{|}]/g, '\\$&');
 /** The last name of `self.inner.answer`, or undefined when it ends in a call. */
 const lastName = (receiver) => /(?:^|[.\s*&(:])([A-Za-z_]\w*|\d)\s*\)?$/.exec(receiver.trim())?.[1];
+/** The type that begins at `start`, up to the comma, bracket or sign that ends it. */
+function typeAt(code, start) {
+  let depth = 0;
+  for (let index = start; index < code.length; index += 1) {
+    const sign = code[index];
+    if ('<(['.includes(sign)) depth += 1;
+    else if (sign === '>' && '-='.includes(code[index - 1])) continue;
+    else if ('>)]'.includes(sign)) { if (depth === 0) return code.slice(start, index); depth -= 1; } else if (';={}'.includes(sign) || (sign === ',' && depth === 0)) return code.slice(start, index);
+  }
+  return code.slice(start);
+}
+/** The type of a field that has a number for a name. */
+function typeOfField(code, start, number) {
+  let at = start;
+  for (let field = 0; field < number; field += 1) { at += typeAt(code, at).length; if (code[at] !== ',') return ''; at += 1; }
+  return typeAt(code, at);
+}
 /** Whether the file declares that name with a type that matches. */
-const isDeclared = (code, name, type) => (/^\d$/.test(name) ? new RegExp(`\\bstruct\\s+\\w+(?:<[^>]*>)?\\s*\\([^;={}]{0,160}?${type}`) : new RegExp(`\\b${escaped(name)}\\s*:\\s*[^;={}]{0,160}?${type}`)).test(code);
+function isDeclared(code, name, type) {
+  const isNumber = /^\d$/.test(name);
+  const declared = isNumber ? /\bstruct\s+\w+(?:<[^>]*>)?\s*\(/g : new RegExp(`\\b${escaped(name)}\\s*:(?!:)`, 'g');
+  return [...code.matchAll(declared)].some((match) => { const start = match.index + match[0].length; return new RegExp(type).test(isNumber ? typeOfField(code, start, Number(name)) : typeAt(code, start)); });
+}
 const isChannelEnd = (code, name, place) => new RegExp(`\\blet\\s*\\(\\s*${place === 0 ? `(?:mut\\s+)?${escaped(name)}\\s*,[^)]*` : `[^,)]*,\\s*(?:mut\\s+)?${escaped(name)}\\s*`}\\)[^;=]*=[^;]*\\b(?:channel|unbounded_channel|unbounded)\\b`).test(code);
 
 /** What needs no reason at its place, because this is the reason for all of them. `is` gets the call, its file and its crate. */
@@ -157,7 +179,13 @@ export function findDrops({ file, text, inPage = false }) {
     if (/^\s*(?:let|return|break)\b/.test(statement) || hasOutside(statement, GIVES)) continue;
     add(start, match.index + match[0].length - 1, statement);
   }
-  for (const match of code.matchAll(/\bErr\s*\(\s*(?:_\w*|\.\.)\s*\)\s*=>\s*(?:\{\s*\}|\(\s*\))/g)) add(match.index, match.index + match[0].length, 'Err(_) => {}');
+  for (const match of code.matchAll(/(?<=(?:[;{}]|=>)\s*)drop\s*\(/g)) {
+    const from = match.index + match[0].length;
+    const end = endOf(code, from);
+    const call = code.slice(from, end);
+    if (/\.\s*send\s*\([^;]*\)\s*$/.test(call)) add(match.index, end + 1, call);
+  }
+  for (const match of code.matchAll(/\bErr\s*\(\s*(?:_\w*|\.\.)\s*\)\s*(?:if\b[^{};]*?)?=>\s*(?:\{\s*\}|\(\s*\))/g)) add(match.index, match.index + match[0].length, 'Err(_) => {}');
   places.sort((left, right) => left.start - right.start);
 
   const lines = text.split('\n');

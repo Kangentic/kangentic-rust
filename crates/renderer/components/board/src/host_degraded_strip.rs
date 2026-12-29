@@ -62,9 +62,8 @@ pub fn HostDegradedStrip(project: Shared<Project>) -> Element {
     let reconnect = move |_| {
         is_reconnecting.set(true);
         let answer = page.ssh.reconnect_host(&status_id);
-        // The host's own state says whether it worked.
         spawn(async move {
-            // The state of the host says it, and the core has reported it.
+            // The host's own state says whether it worked.
             let _ = answer.await;
             is_reconnecting.set(false);
         });

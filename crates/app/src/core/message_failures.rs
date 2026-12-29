@@ -6,18 +6,20 @@ use std::future::Future;
 use std::sync::Arc;
 
 use kangentic_analytics::analytics::handled_report::ErrorReports;
-use kangentic_analytics::analytics::ipc_handler_report::IpcHandlerReports;
+use kangentic_analytics::analytics::ipc_handler_report::{Began, IpcHandlerReports};
 use kangentic_analytics::outside::SystemClock;
 use kangentic_core_link::Failure;
 use kangentic_ipc_handlers::app::Failure as HandlerFailure;
-use kangentic_ipc_handlers::register_all::messages::{caught, link_failure, link_failure_of};
+use kangentic_ipc_handlers::register_all::messages::link_failure_of;
 use kangentic_shared_content::error_reporting::reported_failure_marker::{
     has_reported_failure_marker, without_reported_failure_marker,
 };
 use kangentic_shared_types::SeenByCore;
 use kangentic_shared_types::ipc;
 
-/// The messages whose answer the original's page does not wait for.
+use super::reported_starts::ReportedStarts;
+
+/// The messages whose answer the page does not wait for.
 const LISTENERS: [&str; 21] = [
     ipc::ACCOUNTS_LOGIN_INPUT,
     ipc::ACCOUNTS_LOGIN_RESIZE,
@@ -42,37 +44,62 @@ const LISTENERS: [&str; 21] = [
     ipc::WINDOW_MINIMIZE,
 ];
 
-/// A message that only this app has is no handler of the original's. The page reports it as a failure of its own.
-fn is_of_the_original(name: &str) -> bool {
+/// Whether the core reports a failure of this message. The page reports one of any other message itself.
+fn is_reported_here(name: &str) -> bool {
     ipc::ALL.iter().any(|(_, channel)| *channel == name)
 }
 
 /// The one of a core.
-pub struct MessageFailures(IpcHandlerReports);
+pub struct MessageFailures {
+    reports: IpcHandlerReports,
+    /// Whoever reports a failed start says so here.
+    pub starts: ReportedStarts,
+}
 
 impl MessageFailures {
     pub fn new(reports: Arc<dyn ErrorReports>) -> Self {
-        Self(IpcHandlerReports::new(reports, Arc::new(SystemClock)))
+        Self {
+            reports: IpcHandlerReports::new(reports, Arc::new(SystemClock)),
+            starts: ReportedStarts::default(),
+        }
+    }
+
+    /// Has to be taken before the handler is called.
+    pub fn begin(&self) -> Began {
+        self.reports.begin()
     }
 
     /// Waits for what the handler of `name` answers.
     pub async fn run<Answer>(
         &self,
         name: &'static str,
+        began: Began,
         answering: impl Future<Output = Result<Answer, HandlerFailure>>,
     ) -> Result<Answer, Failure> {
         if LISTENERS.contains(&name) {
             return answering.await.map_err(|error| {
-                let error = caught(&*error);
-                self.0.listener_failed(name, &error);
+                let error = self.starts.end(&*error);
+                self.reports.listener_failed(name, &error);
                 link_failure_of(&error, SeenByCore::Seen)
             });
         }
-        if !is_of_the_original(name) {
-            return answering.await.map_err(|error| link_failure(&*error));
+        if !is_reported_here(name) {
+            return answering.await.map_err(|error| {
+                let error = self.starts.end(&*error);
+                let is_known = error.is_reported();
+                link_failure_of(
+                    &error,
+                    if is_known {
+                        SeenByCore::Seen
+                    } else {
+                        SeenByCore::No
+                    },
+                )
+            });
         }
-        let answering = async { answering.await.map_err(|error| caught(&*error)) };
-        self.0.run_handler(name, answering).await.map_err(|error| {
+        let answering = async { answering.await.map_err(|error| self.starts.end(&*error)) };
+        let answered = self.reports.run_handler(name, began, answering);
+        answered.await.map_err(|error| {
             let mut failure = link_failure_of(&error, SeenByCore::Seen);
             if has_reported_failure_marker(&failure.message) {
                 failure.seen = SeenByCore::Reported;
@@ -90,7 +117,9 @@ mod tests {
     use std::sync::atomic::{AtomicBool, Ordering};
 
     use kangentic_analytics::analytics::caught::Caught;
-    use kangentic_analytics::analytics::handled_report::ReportDetails;
+    use kangentic_analytics::analytics::handled_report::{
+        ChokepointDetails, ChokepointReporter, ReportDetails,
+    };
     use kangentic_shared_content::error_reporting::refusal::RefusalError;
 
     use super::*;
@@ -134,7 +163,8 @@ mod tests {
     }
 
     async fn failed(messages: &MessageFailures, name: &'static str) -> Failure {
-        messages.run(name, ready(broken())).await.unwrap_err()
+        let answer = messages.run(name, messages.begin(), ready(broken()));
+        answer.await.unwrap_err()
     }
 
     #[tokio::test]
@@ -158,7 +188,9 @@ mod tests {
         failed(&messages, ipc::TASK_MOVE).await;
         failed(&messages, ipc::TASK_UPDATE).await;
         assert_eq!(told.tags().len(), 2);
-        let answer = messages.run(ipc::TASK_MOVE, ready(Ok(3))).await;
+        let answer = messages
+            .run(ipc::TASK_MOVE, messages.begin(), ready(Ok(3)))
+            .await;
         assert_eq!(answer, Ok(3));
     }
 
@@ -167,7 +199,11 @@ mod tests {
         let told = Arc::<Told>::default();
         let messages = MessageFailures::new(told.clone());
         let refused: HandlerFailure = RefusalError::new("This task is running.").into();
-        let answer = messages.run(ipc::TASK_MOVE, ready(Err::<(), _>(refused)));
+        let answer = messages.run(
+            ipc::TASK_MOVE,
+            messages.begin(),
+            ready(Err::<(), _>(refused)),
+        );
         let failure = answer.await.unwrap_err();
         assert_eq!(failure.name, "RefusalError");
         assert_eq!(failure.seen, SeenByCore::Seen);
@@ -195,10 +231,30 @@ mod tests {
         assert_eq!(told.tags().len(), 1);
     }
 
+    #[tokio::test]
+    async fn a_failed_start_that_was_reported_is_not_reported_again_as_a_message() {
+        let told = Arc::<Told>::default();
+        let messages = MessageFailures::new(told.clone());
+        for (name, seen) in [
+            (ipc::TASK_MOVE, SeenByCore::Reported),
+            (ipc::WINDOW_MINIMIZE, SeenByCore::Seen),
+            (ipc::SESSION_READY_TRANSIENT, SeenByCore::Seen),
+        ] {
+            let starts = ChokepointReporter::new("agent_launch", told.clone());
+            let error: HandlerFailure = TEXT.into();
+            let marked = messages.starts.report(&*error);
+            assert!(starts.report(&marked, ChokepointDetails::default()));
+            let answer = messages.run(name, messages.begin(), ready(Err::<(), _>(error)));
+            let failure = answer.await.unwrap_err();
+            assert_eq!((failure.seen, &*failure.message), (seen, TEXT), "{name}");
+        }
+        assert_eq!(told.tags(), [["agent_launch"]; 3]);
+    }
+
     #[test]
-    fn each_message_nobody_waits_for_is_one_of_the_original() {
+    fn each_message_nobody_waits_for_is_reported_here() {
         for name in LISTENERS {
-            assert!(is_of_the_original(name), "{name}");
+            assert!(is_reported_here(name), "{name}");
         }
     }
 }

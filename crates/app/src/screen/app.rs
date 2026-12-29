@@ -995,7 +995,7 @@ fn provide_screens(app: &App) {
     use_context_provider(|| board.drag_page());
     let help = use_hook(|| Rc::new(Help(FocusWay::follow())));
     provide_drag_help(help);
-    provide_faults(use_hook(|| faults_of_parts(&app.failures)));
+    provide_faults(use_hook(|| app.terminals.faults.clone()));
     use_command_terminal_page_provider(|| app.command.clone());
     use_terminals_page_provider(|| app.screens.terminals.clone());
     use_browser_app_provider(|| app.browser.clone());

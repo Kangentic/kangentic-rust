@@ -9,7 +9,9 @@ use kangentic_shared_types::{CrashRecordKind, UpdatePhase};
 
 use super::*;
 use crate::messages::PageFailed;
-use crate::page_logged::{PageLogged, give_window_kind, take_window_kind};
+use crate::page_logged::{
+    PageLogged, give_seen_by_core, give_window_kind, take_seen_by_core, take_window_kind,
+};
 use crate::window_messages::{
     BrowserProcess, ProcessGone, SecondStart, Standing, SystemEvent, SystemTold, WindowAct,
     WindowAnswer, WindowAsks, WindowCall, WindowStands,
@@ -232,6 +234,9 @@ async fn a_page_that_crashed_is_written_down_and_loads_again() {
     let mut report: CrashReport = message(json!({ "record": record }));
     give_window_kind(&mut report.record, "stats");
     let mut own = report.record.clone();
+    assert!(!take_seen_by_core(&mut own));
+    give_seen_by_core(&mut own);
+    assert!(take_seen_by_core(&mut own));
     assert_eq!(take_window_kind(&mut own).as_deref(), Some("stats"));
     assert_eq!((json!(own), take_window_kind(&mut own)), (record, None));
     window.request(&report).await.unwrap();

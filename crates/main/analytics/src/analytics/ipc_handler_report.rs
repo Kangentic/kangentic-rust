@@ -22,6 +22,10 @@ use crate::outside::Clock;
 pub const IPC_HANDLER_REPORT_SOURCE: &str = "ipc_handler";
 pub const IPC_HANDLER_KEY_CAP: usize = 100;
 
+/// When a handler was called.
+#[derive(Debug, Clone, Copy)]
+pub struct Began(i64);
+
 /// Runs the handlers of the window's requests.
 pub struct IpcHandlerReports {
     reporter: ChokepointReporter,
@@ -72,6 +76,12 @@ impl IpcHandlerReports {
         }
     }
 
+    /// Has to be taken before the handler is called, because a part of it can run right then.
+    #[must_use]
+    pub fn begin(&self) -> Began {
+        Began(self.clock.now())
+    }
+
     /// Runs the handler of a request the window waits for.
     ///
     /// # Errors
@@ -79,11 +89,11 @@ impl IpcHandlerReports {
     pub async fn run_handler<Answer>(
         &self,
         channel: &str,
+        began: Began,
         handler: impl Future<Output = Result<Answer, Caught>>,
     ) -> Result<Answer, Caught> {
-        let started_at = self.clock.now();
         handler.await.map_err(|error| {
-            let ran_for = ran_for_bucket(self.clock.now() - started_at);
+            let ran_for = ran_for_bucket(self.clock.now() - began.0);
             let details = ChokepointDetails {
                 tags: tags([("channel", channel)]),
                 detail_tags: tags([("ran_for", ran_for.as_str())]),
@@ -93,17 +103,6 @@ impl IpcHandlerReports {
             self.reporter.report(&error, details);
             rejection_to_rethrow(&error)
         })
-    }
-
-    /// Runs the handler of a message the window does not wait on. A failure ends here.
-    pub async fn run_listener(
-        &self,
-        channel: &str,
-        listener: impl Future<Output = Result<(), Caught>>,
-    ) {
-        if let Err(error) = listener.await {
-            self.listener_failed(channel, &error);
-        }
     }
 
     /// Reports the failure of a message the window does not wait on.

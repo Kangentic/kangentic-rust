@@ -268,7 +268,7 @@ impl GlCanvas {
         }
     }
 
-    /// Sends the pages what they do not have yet. False when the graphics card refused a part. The next draw
+    /// Sends the pages what they do not have yet. False when the browser threw at a part. The next draw
     /// sends that part again.
     fn follow(&mut self, pages: &[Page], layout: u64) -> bool {
         let gl = &self.gl;

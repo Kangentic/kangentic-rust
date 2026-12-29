@@ -113,6 +113,7 @@ fn act(shown: &ShownPane, act: PageAct) {
         PageAct::Reload => drop(shown.page.reload()),
         PageAct::Back => drop(pane.go_back()),
         PageAct::Forward => drop(pane.go_forward()),
+        // Neither does such a page scroll any more.
         PageAct::Wheel(wheel) => drop(pane.send(None, "Input.dispatchMouseEvent", turned(wheel))),
         PageAct::Zoom(factor) => shown.guest.page.set_zoom_factor(factor),
         PageAct::Focus => drop(pane.focus()),

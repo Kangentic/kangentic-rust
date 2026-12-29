@@ -167,7 +167,7 @@ async function openTerminal(page: Page): Promise<void> {
   }, { timeout: 10_000 }).toBe(true);
 }
 
-test('a terminal says that the graphics card refuses its letters, and once only', async () => {
+test('a terminal says that its letters did not reach the graphics card, and once only', async () => {
   await withBoard(async (page) => {
     await page.evaluate(() => {
       WebGL2RenderingContext.prototype.texSubImage2D = () => { throw new Error('acme'); };
@@ -278,6 +278,7 @@ test('dragging says that it cannot read where an element was moved to, and the c
     await page.locator('.drag-overlay').waitFor({ state: 'visible', timeout: 5000 });
     await page.mouse.move(to.x + to.width / 2, to.y + 80, { steps: 20 });
     await page.mouse.up();
+    await expect(target.getByText(USER_TEXT)).toBeVisible();
     await expectFaults(page, 'drag', ['transform_unreadable']);
   });
 });
