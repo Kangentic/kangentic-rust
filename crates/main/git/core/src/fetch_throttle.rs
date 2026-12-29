@@ -321,7 +321,7 @@ mod tests {
     use crate::error::PlainError;
     use crate::remote_git::RemoteGitResult;
     use crate::test_support::{
-        FakeClock, FakeGit, FakeRemote, Repository, fake_git, fake_git_on, git_in, real_git_at,
+        FakeClock, FakeGit, FakeRemote, Log, Repository, fake_git, fake_git_on, git_in, real_git_at,
     };
     use kangentic_agent_common::Platform;
     use kangentic_agent_common::process::{ChildEvent, ExitStatus};
@@ -369,6 +369,7 @@ mod tests {
             (fetched.start_point, fetched.outcome)
         };
         let origin = "origin/main".to_owned();
+        let is_fresh = |project: &str| fake.git.has_fetched_lately(project, "main");
         remote.answer(refused("fatal: couldn't find remote ref main"));
         assert_eq!(
             fetch("C:\\p").await,
@@ -382,6 +383,7 @@ mod tests {
                 }
             )
         );
+        assert!(!is_fresh("C:\\p"));
         for _ in 0..4 {
             remote.answer(worked(""));
         }
@@ -390,11 +392,14 @@ mod tests {
             (origin.clone(), FetchIfStaleOutcome::Fetched)
         );
         fake.clock.advance(FETCH_THROTTLE_MS - 1);
+        assert!(is_fresh("c:\\P") && !is_fresh("C:\\p-two"));
+        assert!(!fake.git.has_fetched_lately("C:\\p", "other"));
         assert_eq!(
             fetch("c:\\P").await,
             (origin, FetchIfStaleOutcome::Throttled)
         );
         fake.clock.advance(1);
+        assert!(!is_fresh("C:\\p"));
         assert_eq!(fetch("C:\\p").await.1, FetchIfStaleOutcome::Fetched);
         assert_eq!(fetch("C:\\p-two").await.1, FetchIfStaleOutcome::Fetched);
 
@@ -644,5 +649,28 @@ mod tests {
         let here = std::path::Path::new(&worktree);
         assert_eq!(git_in(here, &["rev-parse", "other/main"]).trim(), newest);
         assert_eq!(git_in(here, &["branch", "-r", "--list", "other/over"]), "");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn says_when_origin_took_too_long() {
+        let fake = fake_git();
+        let log = Log::listen();
+        let fetched = fake
+            .git
+            .fetch_if_stale("/p", "main", FetchOptions::default())
+            .await;
+        assert_eq!(fetched.start_point, "main");
+        let reason = match fetched.outcome {
+            FetchIfStaleOutcome::Failed { reason, .. } => reason,
+            outcome => panic!("{outcome:?}"),
+        };
+        assert_eq!(reason, FetchFailureReason::Timeout);
+        let late = "WARN [FETCH] timed out after 15s, falling back to local branch main";
+        assert_eq!(log.take(), [late]);
+
+        fake.git.fetch_all_remotes_if_stale("/p", false).await;
+        let late = "WARN [FETCH] all-remotes refresh timed out after 5s; using existing refs";
+        assert_eq!(log.take(), [late]);
+        assert_eq!(fake.git.last_all_remotes_fetch_at("/p").await, None);
     }
 }

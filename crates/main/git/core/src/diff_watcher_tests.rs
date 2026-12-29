@@ -998,3 +998,51 @@ fn watches_a_folder_here_beside_one_on_a_host() {
         assert!(host.asked().is_empty());
     });
 }
+
+/// The system may tell of a change a moment after its watch was given up.
+#[test]
+fn a_lost_watch_that_still_speaks_is_not_heard() {
+    play(async {
+        let setup = Setup::new();
+        let (calls, _teardown) = setup.subscribe(PROJECT).await;
+        let lost = setup.watch(PROJECT);
+        setup.fails(PROJECT).await;
+        pass(REARM_DELAYS[0]).await;
+        assert_eq!(setup.opened(PROJECT), 2);
+        pass(DEBOUNCE).await;
+        let told = calls.count();
+        lost.changes("src/file.ts");
+        lost.fails();
+        settle().await;
+        pass(DEBOUNCE).await;
+        assert_eq!(calls.count(), told);
+        assert!(!setup.watch(PROJECT).is_closed());
+        setup.changes(PROJECT, "src/file.ts").await;
+        pass(DEBOUNCE).await;
+        assert_eq!(calls.count(), told + 1);
+    });
+}
+
+/// Another thread closes the entry while its work goes on.
+#[test]
+fn a_closed_entry_tells_nobody_opens_nothing_and_keeps_no_task() {
+    play(async {
+        let setup = Setup::new();
+        let (calls, _teardown) = setup.subscribe(PROJECT).await;
+        let entry = Arc::clone(&setup.watcher.known().entries[PROJECT]);
+        entry.close();
+        entry.dispatch();
+        assert_eq!(calls.count(), 0);
+
+        let task = tokio::spawn(std::future::pending::<()>());
+        entry.keep(&mut lock(&entry.opened), task.abort_handle());
+        assert!(task.await.unwrap_err().is_cancelled());
+        assert!(lock(&entry.opened).tasks.is_empty());
+
+        let attempts = setup.attempts(PROJECT);
+        let mut driver = Driver::new(setup.watcher.clone(), entry);
+        let opening = driver.open(WatchKind::Tree);
+        assert!(tokio::time::timeout(TICK, opening).await.is_err());
+        assert_eq!(setup.attempts(PROJECT), attempts);
+    });
+}

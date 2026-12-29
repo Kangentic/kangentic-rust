@@ -436,7 +436,11 @@ impl Driver {
     }
 
     /// Runs until the entry closes, which ends the task. `first` is empty for a folder on a host.
-    async fn run(mut self, mut told: UnboundedReceiver<Told>, first: Vec<(WatchKind, Opening)>) {
+    async fn run(
+        mut self,
+        mut told: UnboundedReceiver<Told>,
+        first: Vec<(WatchKind, Opening)>,
+    ) -> ! {
         let is_here = !first.is_empty();
         for (kind, opening) in first {
             self.settle_first_arm(kind, opening);
@@ -445,20 +449,22 @@ impl Driver {
             self.ask_for_the_git_directory();
         }
         loop {
-            let next = self.timers.iter().map(|(at, _)| *at).min();
-            let timer = async {
+            let next = (0..self.timers.len()).min_by_key(|index| self.timers[*index].0);
+            let next = next.map(|index| (index, self.timers[index].0));
+            let due = async {
                 match next {
-                    Some(at) => tokio::time::sleep_until(at).await,
+                    Some((index, at)) => {
+                        tokio::time::sleep_until(at).await;
+                        index
+                    }
                     None => std::future::pending().await,
                 }
             };
             tokio::select! {
                 biased;
-                message = told.recv() => match message {
-                    Some(message) => self.hear(message).await,
-                    None => return,
-                },
-                () = timer => self.run_due_timer().await,
+                // The entry can always tell something, because this holds it.
+                Some(message) = told.recv() => self.hear(message).await,
+                index = due => self.run_timer(index).await,
             }
         }
     }
@@ -484,19 +490,7 @@ impl Driver {
         }
     }
 
-    async fn run_due_timer(&mut self) {
-        let now = Instant::now();
-        let due = self
-            .timers
-            .iter()
-            .enumerate()
-            .min_by_key(|(_, (at, _))| *at);
-        let Some(index) = due
-            .filter(|(_, (at, _))| *at <= now)
-            .map(|(index, _)| index)
-        else {
-            return;
-        };
+    async fn run_timer(&mut self, index: usize) {
         match self.timers.remove(index).1 {
             Timer::Debounce => self.entry.dispatch(),
             Timer::Rearm(kind, error) => self.rearm(kind, error).await,

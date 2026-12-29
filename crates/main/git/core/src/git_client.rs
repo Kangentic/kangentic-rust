@@ -527,12 +527,14 @@ mod tests {
     use super::*;
     use crate::error::as_a;
     use crate::git_command_error::GitFailureCause;
+    use crate::git_worktree_report::facts_of;
     use crate::remote_git::RemoteGitResult;
     use crate::test_support::{FakeRemote, Repository, fake_git, fake_git_on, printed, real_git};
     use crate::worktree_errors::is_users_to_fix;
     use kangentic_agent_common::Platform;
     use kangentic_agent_common::utility_process::off_main_exec::ExecOutput;
     use kangentic_port_fixtures::load;
+    use kangentic_shared_content::error_reporting::handled_error_copy::ErrorCode;
     use serde_json::{Value, json};
 
     fn stat_as_json(summary: &GitDiffSummary) -> Value {
@@ -727,6 +729,7 @@ mod tests {
         assert_eq!(too_much.to_string(), "stdout maxBuffer length exceeded");
         let lost = fake.git.run_git_command("/p", &args).await.unwrap_err();
         assert_eq!(lost.to_string(), "The host stopped");
+        assert_eq!(as_a::<GitRunError>(&lost).unwrap().code(), None);
     }
 
     #[tokio::test]
@@ -778,6 +781,14 @@ mod tests {
             .unwrap_err();
         assert!(as_a::<GitNotOnPathError>(&error).is_some() && is_users_to_fix(&error));
         assert_eq!(error.to_string(), "spawn git ENOENT");
+        let cause = as_a::<GitNotOnPathError>(&error).unwrap().source();
+        let cause = cause.unwrap().downcast_ref::<ExecFailure>().unwrap();
+        assert_eq!(cause.code.as_deref(), Some("ENOENT"));
+        // What a report would say of it, if it were not the user's to fix.
+        let facts = facts_of(&error);
+        assert_eq!(facts.error.code, Some(ErrorCode::Text("ENOENT".to_owned())));
+        assert_eq!(facts.error.name.as_deref(), Some("GitNotOnPathError"));
+        assert_eq!(facts_of(cause).killed, Some(false));
     }
 
     #[tokio::test]

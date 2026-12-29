@@ -51,11 +51,9 @@ pub fn prepare_worktree_folder(
     if is_set(&task.worktree_folder) || is_set(&task.worktree_path) {
         return Ok(());
     }
-    let recovered = tasks.recover_legacy_worktree_folder(
-        &task.id,
-        &worktrees_root_for(project_path, platform),
-        &|root, cwd| worktree_folder_under_root(root, Some(cwd), platform),
-    )?;
+    let root = worktrees_root_for(project_path, platform);
+    let folder_of = |root: &str, cwd: &str| worktree_folder_under_root(root, Some(cwd), platform);
+    let recovered = tasks.recover_legacy_worktree_folder(&task.id, &root, &folder_of)?;
     if let Some(folder) = recovered.filter(|folder| !folder.is_empty()) {
         task.worktree_folder = Some(folder);
     }
@@ -164,5 +162,10 @@ mod tests {
         has_folder.worktree_folder = Some("pinned".to_owned());
         assert_eq!(prepare(&mut has_folder).as_deref(), Some("pinned"));
         assert_eq!(prepare(&mut task).as_deref(), Some("dns-setup-aaaa1111"));
+        // A task whose sessions cannot be read gets no other folder.
+        connection.execute("DROP TABLE sessions", []).unwrap();
+        task.worktree_folder = None;
+        let failed = prepare_worktree_folder(&mut task, &tasks, "/p", Platform::Linux);
+        assert!(failed.is_err() && task.worktree_folder.is_none());
     }
 }

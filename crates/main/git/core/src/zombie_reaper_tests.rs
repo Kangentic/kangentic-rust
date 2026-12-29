@@ -4,7 +4,8 @@
 
 use super::*;
 use crate::error::PlainError;
-use crate::test_support::{FakeGit, RunAnswer, fake_git_on, printed};
+use crate::test_support::{FakeChild, FakeGit, Log, RunAnswer, fake_git_on, printed};
+use kangentic_agent_common::process::{ExitStatus, NodeError};
 use kangentic_agent_common::utility_process::off_main_exec::{ExecCommand, ExecFailure};
 use kangentic_port_fixtures::load;
 use serde_json::json;
@@ -198,6 +199,10 @@ async fn words_a_scan_that_failed() {
             "powershell exited with code 3: access denied",
         ),
         (failed(Some("ENOENT"), None, false, ""), "Command failed"),
+        (
+            Err(ExecError::HostExited("The host stopped".to_owned())),
+            "The host stopped",
+        ),
     ];
     for (answer, message) in answers {
         fake.answer(answer.clone());
@@ -528,5 +533,42 @@ async fn does_not_keep_a_scan_from_before_it_ended_one() {
         let fresh = start(&reaper);
         asks.recv().await.unwrap().send(printed(INIT)).unwrap();
         assert_eq!(fresh.await.unwrap().len(), 1);
+    }
+}
+
+/// It is written down only when the process is still there.
+#[tokio::test(start_paused = true)]
+async fn writes_why_an_end_by_pid_did_not_work_on_windows() {
+    type Play = fn(&FakeChild);
+    let missing = |child: &FakeChild| {
+        child.tell(ChildEvent::Failed(NodeError {
+            message: "spawn taskkill ENOENT".to_owned(),
+            code: Some("ENOENT".to_owned()),
+        }));
+    };
+    let plays: [(Play, &str); 5] = [
+        (missing, "spawn taskkill ENOENT"),
+        (|child| child.falls_silent(), "taskkill gave no exit code"),
+        (
+            |child| {
+                child.tell(ChildEvent::Spawned);
+                child.exits(128);
+            },
+            "taskkill exited with code 128",
+        ),
+        (
+            |child| child.tell(ChildEvent::Exit(ExitStatus::default())),
+            "taskkill exited with code -1",
+        ),
+        (|_| {}, "taskkill timed out after 0ms"),
+    ];
+    for (play, reason) in plays {
+        let (fake, reaper) = reaper_on(Platform::Windows);
+        let log = Log::listen();
+        tokio::join!(reaper.kill_process(200), async {
+            play(&fake.processes.last());
+        });
+        let line = format!("WARN [REAPER] taskkill failed for pid=200: {reason}");
+        assert_eq!(log.take(), [line]);
     }
 }

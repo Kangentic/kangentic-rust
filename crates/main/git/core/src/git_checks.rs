@@ -153,13 +153,16 @@ pub fn is_auto_generated_branch(branch_name: &str, task_id: &str, task_title: &s
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::error::PlainError;
     use crate::test_support::{
-        FakeRemote, Repository, fake_git, fake_git_on, git_in, printed, real_git,
+        FakeRemote, Repository, ScriptedFiles, fake_git, fake_git_on, fake_git_over, git_in,
+        printed, real_git,
     };
     use kangentic_agent_common::Platform;
     use kangentic_agent_common::utility_process::off_main_exec::ExecError;
     use kangentic_port_fixtures::load;
     use std::fs;
+    use std::sync::Arc;
 
     #[test]
     fn knows_a_branch_the_app_named() {
@@ -247,6 +250,18 @@ mod tests {
         let repository = Repository::new();
         repository.commit_file("one");
         assert!(git.has_commits(&repository.path()).await);
+    }
+
+    #[tokio::test]
+    async fn makes_none_in_a_folder_that_cannot_be_read() {
+        let files = Arc::new(ScriptedFiles::holding(0, b"").shutting_after(1));
+        let start = Arc::new(|| Err(PlainError::new("the test has no worker")));
+        let fake = fake_git_over(Platform::current(), files, start);
+        assert_eq!(
+            fake.git.ensure_git_repo("folder").await,
+            EnsureGitRepoResult::failed("That folder could not be read.")
+        );
+        assert!(fake.lines().is_empty());
     }
 
     #[tokio::test]

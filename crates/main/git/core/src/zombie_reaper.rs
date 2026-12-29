@@ -477,6 +477,10 @@ impl ZombieReaper {
             Err(error) => error,
         };
         let failure = exec_run_failure_of(&source);
+        let stderr = match &source {
+            ExecError::Failed(failure) => js::trim(&failure.stderr).to_owned(),
+            _ => String::new(),
+        };
         Err(match (failure.kind, failure.exit_code) {
             (ExecFailureKind::Timeout, _) => ScanError::TimedOut {
                 command,
@@ -486,10 +490,7 @@ impl ZombieReaper {
             (ExecFailureKind::ExitCode, Some(exit_code)) => ScanError::Exited {
                 command,
                 exit_code,
-                stderr: match &source {
-                    ExecError::Failed(failure) => js::trim(&failure.stderr).to_owned(),
-                    _ => String::new(),
-                },
+                stderr,
                 source,
             },
             _ => ScanError::Run(source),

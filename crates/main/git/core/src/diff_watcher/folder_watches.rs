@@ -210,8 +210,8 @@ impl Drop for EachFolder {
     }
 }
 
-struct Tree {
-    watcher: RecommendedWatcher,
+struct Tree<Watches> {
+    watcher: Watches,
     translator: Translator,
     ignore: Ignore,
     is_closed: Arc<AtomicBool>,
@@ -224,13 +224,11 @@ fn open_each_folder(
 ) -> notify::Result<Box<dyn OpenWatch>> {
     let (to_thread, told) = mpsc::channel();
     let from_library = to_thread.clone();
-    let watcher = RecommendedWatcher::new(
-        move |event| {
-            // Nobody listens once the watch is closed.
-            let _ = from_library.send(Told::Event(event));
-        },
-        config(),
-    )?;
+    let pass_on = move |event| {
+        // Nobody listens once the watch is closed.
+        let _ = from_library.send(Told::Event(event));
+    };
+    let watcher = RecommendedWatcher::new(pass_on, config())?;
     let is_closed = Arc::new(AtomicBool::new(false));
     let mut tree = Tree {
         watcher,
@@ -265,7 +263,7 @@ fn is_passed_over(error: &notify::Error) -> bool {
     }
 }
 
-impl Tree {
+impl<Watches: Watcher> Tree<Watches> {
     fn watch_folder(&mut self, folder: &Path) -> notify::Result<()> {
         self.watcher.watch(folder, RecursiveMode::NonRecursive)
     }
@@ -553,5 +551,159 @@ mod tests {
             error.message,
             "ENOSPC: System limit for number of file watchers reached, watch '/project'"
         );
+    }
+
+    #[test]
+    fn words_any_other_failure_as_node_does() {
+        let shut = io::Error::from(io::ErrorKind::PermissionDenied);
+        let error = node_error_of(notify::Error::io(shut), "/project");
+        let words = "operation not permitted, watch '/project'";
+        assert!(
+            error.message.ends_with(words) || error.code.as_deref() == Some("EACCES"),
+            "{error:?}"
+        );
+        let error = node_error_of(notify::Error::generic("no reason"), "/project");
+        assert_eq!(error.message, "UNKNOWN: unknown error, watch '/project'");
+    }
+
+    /// The end of the system's watch is told, and a change of the folder itself names no path inside it.
+    #[test]
+    fn tells_of_a_failure_and_of_paths_inside_the_folder_alone() {
+        let (_outside, root) = folder();
+        let (tell, events) = listener();
+        let translator = Translator::new(root.to_str().unwrap(), tell);
+        let at = |path: &Path| Event::new(EventKind::Any).add_path(path.to_owned());
+        translator.translate(Ok(at(&root)));
+        translator.translate(Ok(at(&root.with_file_name("beside"))));
+        assert!(events.try_recv().is_err());
+        translator.translate(Ok(at(&root.join("src"))));
+        assert_eq!(events.try_recv(), Ok(WatchEvent::Changed("src".to_owned())));
+        translator.translate(Err(notify::Error::new(ErrorKind::MaxFilesWatch)));
+        let Ok(WatchEvent::Failed(error)) = events.try_recv() else {
+            panic!("nothing was told");
+        };
+        assert_eq!(error.code.as_deref(), Some("ENOSPC"));
+    }
+
+    /// Notes what is watched. A folder with this name cannot be.
+    struct Scripted {
+        watched: Vec<String>,
+        refused: Option<(&'static str, ErrorKind)>,
+    }
+
+    impl Watcher for Scripted {
+        fn new<F: notify::EventHandler>(_: F, _: Config) -> notify::Result<Self> {
+            Ok(Self {
+                watched: Vec::new(),
+                refused: None,
+            })
+        }
+
+        fn watch(&mut self, path: &Path, _: RecursiveMode) -> notify::Result<()> {
+            let name = path.file_name().unwrap().to_str().unwrap().to_owned();
+            if let Some((_, kind)) = self.refused.take_if(|(refused, _)| *refused == name) {
+                return Err(notify::Error::new(kind));
+            }
+            self.watched.push(name);
+            Ok(())
+        }
+
+        fn unwatch(&mut self, _: &Path) -> notify::Result<()> {
+            Ok(())
+        }
+
+        fn kind() -> notify::WatcherKind {
+            notify::WatcherKind::NullWatcher
+        }
+    }
+
+    fn scripted(root: &Path, ignore: Ignore) -> (Tree<Scripted>, Receiver<WatchEvent>) {
+        let (tell, events) = listener();
+        let tree = Tree {
+            watcher: Scripted::new(|_| {}, config()).unwrap(),
+            translator: Translator::new(root.to_str().unwrap(), tell),
+            ignore,
+            is_closed: Arc::default(),
+        };
+        (tree, events)
+    }
+
+    #[test]
+    fn a_folder_that_goes_away_while_the_tree_is_read_is_passed_over() {
+        let (_outside, root) = folder();
+        // Both folders of the root have their watch, and then the first of them goes.
+        let first = std::sync::Mutex::new(None::<PathBuf>);
+        let top = root.clone();
+        let ignore: Ignore = Arc::new(move |name| {
+            let mut first = first.lock().unwrap();
+            match &*first {
+                None => *first = Some(top.join(name)),
+                Some(gone) if gone.exists() => fs::remove_dir_all(gone).unwrap(),
+                Some(_) => {}
+            }
+            false
+        });
+        let (mut tree, _events) = scripted(&root, ignore);
+        tree.watch_below(&root).unwrap();
+        for name in ["src", "skipped"] {
+            assert!(tree.watcher.watched.iter().any(|watched| watched == name));
+        }
+        // The tree itself has to be there.
+        fs::remove_dir_all(&root).unwrap();
+        assert!(tree.watch_below(&root).is_err());
+    }
+
+    #[test]
+    fn only_a_folder_that_is_gone_or_shut_costs_no_watch_of_the_others() {
+        let io_error = |kind: io::ErrorKind| ErrorKind::Io(kind.into());
+        for (kind, is_passed_over) in [
+            (ErrorKind::PathNotFound, true),
+            (io_error(io::ErrorKind::NotFound), true),
+            (io_error(io::ErrorKind::PermissionDenied), true),
+            (io_error(io::ErrorKind::NotADirectory), true),
+            (io_error(io::ErrorKind::StorageFull), false),
+            (ErrorKind::MaxFilesWatch, false),
+        ] {
+            let (_outside, root) = folder();
+            let (mut tree, _events) = scripted(&root, Arc::new(|_| false));
+            let told = format!("{kind:?}");
+            tree.watcher.refused = Some(("nested", kind));
+            assert_eq!(tree.watch_below(&root).is_ok(), is_passed_over, "{told}");
+            for name in ["src", "skipped"] {
+                let is_watched = tree.watcher.watched.iter().any(|watched| watched == name);
+                assert!(is_watched || !is_passed_over, "{told}: {name}");
+            }
+            assert!(
+                !tree.watcher.watched.contains(&"nested".to_owned()),
+                "{told}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_new_folder_the_system_has_no_watch_for_is_told_as_a_failure() {
+        let (_outside, root) = folder();
+        let made = Event::new(EventKind::Create(notify::event::CreateKind::Any));
+        let made = made.add_path(root.join("src"));
+        let (to_tree, told) = mpsc::channel();
+        to_tree.send(Told::Event(Ok(made.clone()))).unwrap();
+        to_tree.send(Told::Stop).unwrap();
+        let (mut tree, events) = scripted(&root, Arc::new(|_| false));
+        tree.watcher.refused = Some(("nested", ErrorKind::MaxFilesWatch));
+        tree.listen(&told);
+        assert_eq!(events.try_recv(), Ok(WatchEvent::Changed("src".to_owned())));
+        let Ok(WatchEvent::Failed(error)) = events.try_recv() else {
+            panic!("nothing was told");
+        };
+        assert_eq!(error.code.as_deref(), Some("ENOSPC"));
+
+        // Once it is closed, nothing that waited is told and no more folders are read.
+        to_tree.send(Told::Event(Ok(made))).unwrap();
+        let (mut tree, events) = scripted(&root, Arc::new(|_| false));
+        tree.is_closed.store(true, Ordering::SeqCst);
+        tree.watch_below(&root).unwrap();
+        assert!(tree.watcher.watched.is_empty());
+        tree.listen(&told);
+        assert!(events.try_recv().is_err());
     }
 }

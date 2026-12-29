@@ -117,55 +117,16 @@ impl Reading {
                 stop_git: true,
             }))
         };
-        if let Self::Header(received) = self {
-            received.extend_from_slice(data);
-            let Some(newline) = received.iter().position(|byte| *byte == b'\n') else {
-                return Ok(None);
-            };
-            let rest = received.split_off(newline + 1);
-            let line = String::from_utf8_lossy(&received[..newline]);
-            let Some(header) = parse_object_header(&line) else {
-                return Err(PlainError::new(
-                    "git cat-file wrote a header this reader does not recognise",
-                ));
-            };
-            let GitObjectHeader::Object {
+        let received = match self {
+            Self::Header(received) => received,
+            Self::Content {
                 object_id,
-                kind,
                 size,
-            } = header
-            else {
-                return stopped(GitObjectRead::Missing);
-            };
-            if kind != "blob" {
-                return stopped(GitObjectRead::Missing);
-            }
-            if options.known_object_id.as_ref() == Some(&object_id) {
-                return stopped(GitObjectRead::Unchanged { object_id });
-            }
-            let Some(length) = usize::try_from(size)
-                .ok()
-                .filter(|_| size <= options.max_bytes)
-            else {
-                return stopped(GitObjectRead::TooLarge { object_id, size });
-            };
-            *self = Self::Content {
-                object_id,
-                size: length,
-                bytes: Vec::with_capacity(length),
-            };
-            return self.take(&rest, options);
-        }
-        if let Self::Content {
-            object_id,
-            size,
-            bytes,
-        } = self
-        {
-            let missing = *size - bytes.len();
-            bytes.extend_from_slice(&data[..missing.min(data.len())]);
-            if bytes.len() == *size {
-                return Ok(Some(Finished {
+                bytes,
+            } => {
+                let missing = *size - bytes.len();
+                bytes.extend_from_slice(&data[..missing.min(data.len())]);
+                return Ok((bytes.len() == *size).then(|| Finished {
                     read: GitObjectRead::Blob {
                         object_id: std::mem::take(object_id),
                         bytes: std::mem::take(bytes),
@@ -173,8 +134,44 @@ impl Reading {
                     stop_git: false,
                 }));
             }
+        };
+        received.extend_from_slice(data);
+        let Some(newline) = received.iter().position(|byte| *byte == b'\n') else {
+            return Ok(None);
+        };
+        let rest = received.split_off(newline + 1);
+        let line = String::from_utf8_lossy(&received[..newline]);
+        let Some(header) = parse_object_header(&line) else {
+            return Err(PlainError::new(
+                "git cat-file wrote a header this reader does not recognise",
+            ));
+        };
+        let GitObjectHeader::Object {
+            object_id,
+            kind,
+            size,
+        } = header
+        else {
+            return stopped(GitObjectRead::Missing);
+        };
+        if kind != "blob" {
+            return stopped(GitObjectRead::Missing);
         }
-        Ok(None)
+        if options.known_object_id.as_ref() == Some(&object_id) {
+            return stopped(GitObjectRead::Unchanged { object_id });
+        }
+        let Some(length) = usize::try_from(size)
+            .ok()
+            .filter(|_| size <= options.max_bytes)
+        else {
+            return stopped(GitObjectRead::TooLarge { object_id, size });
+        };
+        *self = Self::Content {
+            object_id,
+            size: length,
+            bytes: Vec::with_capacity(length),
+        };
+        self.take(&rest, options)
     }
 }
 
@@ -414,7 +411,7 @@ mod tests {
     #[tokio::test]
     async fn says_why_there_is_no_answer() {
         type Play = fn(&FakeChild);
-        let plays: [(Play, &str); 4] = [
+        let plays: [(Play, &str); 5] = [
             (
                 |child| child.prints("this is not a header\n"),
                 "git cat-file wrote a header this reader does not recognise",
@@ -437,6 +434,10 @@ mod tests {
             ),
             (
                 |child| child.tell(ChildEvent::Close(Default::default())),
+                "git cat-file exited with null before it answered",
+            ),
+            (
+                |child| child.falls_silent(),
                 "git cat-file exited with null before it answered",
             ),
         ];

@@ -109,4 +109,19 @@ mod tests {
         }
         assert_eq!(fake.lines(), ["git --version"; 3]);
     }
+
+    /// The app may outlive the folder it was started in.
+    #[tokio::test]
+    async fn asks_without_a_folder_when_there_is_none() {
+        let fake = fake_git();
+        fake.lose_the_current_directory();
+        fake.answer(Err(ExecError::Other("spawn git ENOENT".to_owned())));
+        fake.answer(printed("git version 2.43.0\n"));
+        assert_eq!(fake.git.get_installed_git_version().await, None);
+        let version = fake.git.get_installed_git_version().await;
+        assert_eq!(version.as_deref(), Some("2.43.0"));
+        assert_eq!(fake.lines(), ["git --version"; 2]);
+        let requests = fake.requests();
+        assert!(requests.iter().all(|request| request.options.cwd.is_none()));
+    }
 }

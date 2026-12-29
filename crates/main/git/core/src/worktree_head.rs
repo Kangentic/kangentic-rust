@@ -1097,4 +1097,13 @@ mod tests {
             assert_eq!(reports.len(), reported, "{has_git} {is_remote} {reports:?}");
         }
     }
+
+    #[tokio::test]
+    async fn lists_no_commits_for_a_head_without_a_name() {
+        let checkout = Checkout::answering(&[Some("\n"), Some("3\n")]);
+        let git = &checkout.fake.git;
+        let read = git.read_commits_since(checkout.path(), SHA, 5).await;
+        assert!(read.is_none());
+        assert_eq!(checkout.fake.lines().len(), 2);
+    }
 }

@@ -4,7 +4,7 @@ use std::collections::VecDeque;
 use std::path::Path;
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Once};
 use std::time::Duration;
 
 use kangentic_agent_common::Platform;
@@ -25,6 +25,9 @@ use kangentic_agent_common::utility_process::restart_policy::UtilityRestartPolic
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails, ReportLevel};
 use tokio::sync::mpsc::{self, UnboundedSender};
+use tracing::field::{Field, Visit};
+use tracing::span::{Attributes, Id, Record};
+use tracing::{Event, Metadata, Subscriber};
 
 use crate::error::{GitError, PlainError};
 use crate::git::{Git, GitParts};
@@ -34,6 +37,99 @@ use crate::remote_git::{
     RemoteAnswer, RemoteGitResult, RemoteGitRunner, RemoteLineCount, RemoteWorkingFile,
 };
 use crate::spawn_with_abort::ShellLaunch;
+
+/// The lines this thread writes to the log, each behind its level.
+pub(crate) struct Log {
+    lines: Arc<Mutex<Vec<String>>>,
+    _listening: tracing::subscriber::DefaultGuard,
+}
+
+impl Log {
+    /// Every other thread has a listener too, whose lines nobody reads. Without it, a test that reaches a log line first
+    /// makes `tracing` remember for all threads that nobody listens.
+    pub fn listen() -> Self {
+        static EVERY_THREAD_LISTENS: Once = Once::new();
+        EVERY_THREAD_LISTENS
+            .call_once(|| tracing::subscriber::set_global_default(Lines(None)).unwrap());
+        let lines = Arc::default();
+        Self {
+            _listening: tracing::subscriber::set_default(Lines(Some(Arc::clone(&lines)))),
+            lines,
+        }
+    }
+
+    /// The lines since the last call, with each time that was taken as `0ms`.
+    pub fn take(&self) -> Vec<String> {
+        let lines = std::mem::take(&mut *self.lines.lock().unwrap());
+        lines.iter().map(|line| without_times(line)).collect()
+    }
+
+    /// Whether a line since the last [`Log::take`] begins so.
+    pub fn assert_has(&self, start: &str) {
+        let lines = self.take();
+        assert!(
+            lines.iter().any(|line| line.starts_with(start)),
+            "{start}\nis not in\n{}",
+            lines.join("\n")
+        );
+    }
+}
+
+fn without_times(line: &str) -> String {
+    let mut words = String::new();
+    let mut rest = line;
+    while let Some(start) = rest.find(|character: char| character.is_ascii_digit()) {
+        let digits = rest[start..]
+            .find(|character: char| !character.is_ascii_digit())
+            .unwrap_or(rest.len() - start);
+        let (before, number) = (&rest[..start], &rest[start..start + digits]);
+        rest = &rest[start + digits..];
+        let is_time = rest.starts_with("ms") && before.ends_with([' ', '=']);
+        words.push_str(before);
+        words.push_str(if is_time { "0" } else { number });
+    }
+    words + rest
+}
+
+struct Message(String);
+
+impl Visit for Message {
+    fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
+        if field.name() == "message" {
+            self.0 = format!("{value:?}");
+        }
+    }
+}
+
+/// Keeps every line, or none.
+struct Lines(Option<Arc<Mutex<Vec<String>>>>);
+
+impl Subscriber for Lines {
+    fn enabled(&self, _: &Metadata<'_>) -> bool {
+        true
+    }
+
+    fn new_span(&self, _: &Attributes<'_>) -> Id {
+        Id::from_u64(1)
+    }
+
+    fn record(&self, _: &Id, _: &Record<'_>) {}
+
+    fn record_follows_from(&self, _: &Id, _: &Id) {}
+
+    fn event(&self, event: &Event<'_>) {
+        let mut message = Message(String::new());
+        event.record(&mut message);
+        if let Some(lines) = &self.0 {
+            let line = format!("{} {}", event.metadata().level(), message.0);
+            lines.lock().unwrap().push(line);
+        }
+    }
+
+    fn enter(&self, _: &Id) {}
+
+    fn exit(&self, _: &Id) {}
+}
 
 /// What was asked of a [`FakeChild`].
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -52,7 +148,7 @@ pub(crate) struct FakeChild {
     hosted: bool,
     status: Mutex<ExitStatus>,
     asked: Mutex<Vec<Asked>>,
-    events: UnboundedSender<ChildEvent>,
+    events: Mutex<Option<UnboundedSender<ChildEvent>>>,
 }
 
 impl FakeChild {
@@ -60,7 +156,14 @@ impl FakeChild {
         if let ChildEvent::Exit(status) = &event {
             *self.status.lock().unwrap() = status.clone();
         }
-        let _ = self.events.send(event);
+        if let Some(events) = &*self.events.lock().unwrap() {
+            let _ = events.send(event);
+        }
+    }
+
+    /// Nothing comes any more, not even that it ended.
+    pub fn falls_silent(&self) {
+        self.events.lock().unwrap().take();
     }
 
     pub fn prints(&self, text: &str) {
@@ -135,7 +238,7 @@ impl FakeProcesses {
             hosted,
             status: Mutex::default(),
             asked: Mutex::default(),
-            events,
+            events: Mutex::new(Some(events)),
         });
         self.started.lock().unwrap().push(Arc::clone(&fake));
         Child {
@@ -273,6 +376,8 @@ pub(crate) struct ScriptedFiles {
     contents: Vec<u8>,
     failing: Vec<(&'static str, i32)>,
     is_slow: bool,
+    /// After so many looks a path is there and cannot be looked at.
+    shuts_after: usize,
     /// How many are open, and the most that were.
     open: Mutex<(usize, usize)>,
     looks: AtomicUsize,
@@ -286,6 +391,7 @@ impl ScriptedFiles {
             contents: contents.to_vec(),
             failing: Vec::new(),
             is_slow: false,
+            shuts_after: usize::MAX,
             open: Mutex::default(),
             looks: AtomicUsize::new(0),
         }
@@ -300,6 +406,12 @@ impl ScriptedFiles {
     /// Each read takes a while.
     pub fn slow(mut self) -> Self {
         self.is_slow = true;
+        self
+    }
+
+    /// After so many looks no path can be looked at.
+    pub fn shutting_after(mut self, looks: usize) -> Self {
+        self.shuts_after = looks;
         self
     }
 
@@ -339,7 +451,9 @@ macro_rules! on_the_real_disk {
 impl Files for ScriptedFiles {
     /// Every path is a file, but one that ends with a separator or has no dot is a folder.
     fn stat(&self, path: &str) -> std::io::Result<FileStat> {
-        self.looks.fetch_add(1, Ordering::SeqCst);
+        if self.looks.fetch_add(1, Ordering::SeqCst) >= self.shuts_after {
+            return Err(std::io::Error::from_raw_os_error(Self::denied()));
+        }
         let is_file = path.contains('.');
         Ok(FileStat {
             kind: if is_file {
@@ -416,9 +530,15 @@ pub(crate) struct FakeGit {
     environment: Arc<Mutex<Environment>>,
     on_path: Arc<Mutex<Vec<String>>>,
     look_ups: Arc<AtomicUsize>,
+    folder: Arc<Mutex<Option<String>>>,
 }
 
 impl FakeGit {
+    /// The folder the app was started in is gone.
+    pub fn lose_the_current_directory(&self) {
+        self.folder.lock().unwrap().take();
+    }
+
     pub fn answer(&self, answer: RunAnswer) {
         self.answers.lock().unwrap().push_back(answer);
     }
@@ -510,6 +630,7 @@ pub(crate) fn fake_git_over(
     let environment = Arc::new(Mutex::new(Environment::default()));
     let on_path = Arc::new(Mutex::new(Vec::<String>::new()));
     let look_ups = Arc::new(AtomicUsize::new(0));
+    let folder = Arc::new(Mutex::new(current_directory()));
     let git = Git::new(GitParts {
         off_main: Arc::new(off_main),
         files,
@@ -518,7 +639,10 @@ pub(crate) fn fake_git_over(
             let environment = Arc::clone(&environment);
             Arc::new(move || environment.lock().unwrap().clone())
         },
-        current_directory: Arc::new(current_directory),
+        current_directory: {
+            let folder = Arc::clone(&folder);
+            Arc::new(move || folder.lock().unwrap().clone())
+        },
         look_up: {
             let (on_path, look_ups) = (Arc::clone(&on_path), Arc::clone(&look_ups));
             Arc::new(move |_program| {
@@ -543,6 +667,7 @@ pub(crate) fn fake_git_over(
         environment,
         on_path,
         look_ups,
+        folder,
     }
 }
 

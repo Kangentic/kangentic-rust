@@ -1,6 +1,5 @@
 //! `base-ref.ts`: what a task's base names, a branch, a tag or a commit, and where to cut from it.
 
-use std::convert::Infallible;
 use std::sync::LazyLock;
 use std::time::Duration;
 
@@ -110,64 +109,61 @@ fn is_plausible_ref_name(name: &str) -> bool {
 static SHA_SHAPE: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new("^[0-9a-f]{4,64}$", "i"));
 
 /// `classifyBaseRefWith(peel, base)`. `peel` gives the commit a ref leads to.
-pub async fn classify_base_ref_with<Peeled, Failure>(
-    peel: impl Fn(String) -> Peeled,
-    base: &str,
-) -> Result<BaseRef, Failure>
+pub async fn classify_base_ref_with<Peeled>(peel: impl Fn(String) -> Peeled, base: &str) -> BaseRef
 where
-    Peeled: Future<Output = Result<Option<String>, Failure>>,
+    Peeled: Future<Output = Option<String>>,
 {
     let name = js::trim(base);
     if !is_plausible_ref_name(name) {
-        return Ok(BaseRef::Unresolved);
+        return BaseRef::Unresolved;
     }
-    let (local_sha, remote_sha) = tokio::try_join!(
+    let (local_sha, remote_sha) = tokio::join!(
         peel(format!("refs/heads/{name}")),
         peel(format!("refs/remotes/origin/{name}")),
-    )?;
+    );
     if local_sha.is_some() || remote_sha.is_some() {
-        return Ok(BaseRef::Branch {
+        return BaseRef::Branch {
             local_sha,
             remote_sha,
-        });
+        };
     }
     let reference = format!("{TAG_REF_PREFIX}{name}");
-    if let Some(sha) = peel(reference.clone()).await? {
-        return Ok(BaseRef::Tag { reference, sha });
+    if let Some(sha) = peel(reference.clone()).await {
+        return BaseRef::Tag { reference, sha };
     }
     if SHA_SHAPE.is_match(name) {
-        let commit = peel(name.to_owned()).await?;
+        let commit = peel(name.to_owned()).await;
         let is_its_start = |sha: &String| sha.to_lowercase().starts_with(&name.to_lowercase());
         if let Some(sha) = commit.filter(is_its_start) {
-            return Ok(BaseRef::Commit { sha });
+            return BaseRef::Commit { sha };
         }
     }
-    Ok(BaseRef::Unresolved)
+    BaseRef::Unresolved
 }
 
 /// `chooseBranchForm(localSha, remoteSha, isAncestor)`: origin, unless the branch here is ahead of it.
 /// `is_ancestor` is asked about an ancestor and a descendant.
-pub async fn choose_branch_form<Asked, Failure>(
+pub async fn choose_branch_form<Asked>(
     local_sha: Option<&str>,
     remote_sha: Option<&str>,
     is_ancestor: impl FnOnce(String, String) -> Asked,
-) -> Result<Option<BranchForm>, Failure>
+) -> Option<BranchForm>
 where
-    Asked: Future<Output = Result<bool, Failure>>,
+    Asked: Future<Output = bool>,
 {
-    Ok(match (local_sha, remote_sha) {
+    match (local_sha, remote_sha) {
         (None, None) => None,
         (Some(_), None) => Some(BranchForm::Local),
         (None, Some(_)) => Some(BranchForm::Remote),
         (Some(local), Some(remote)) if local == remote => Some(BranchForm::Remote),
         (Some(local), Some(remote)) => {
-            if is_ancestor(remote.to_owned(), local.to_owned()).await? {
+            if is_ancestor(remote.to_owned(), local.to_owned()).await {
                 Some(BranchForm::Local)
             } else {
                 Some(BranchForm::Remote)
             }
         }
-    })
+    }
 }
 
 impl Git {
@@ -207,10 +203,9 @@ impl Git {
     ) -> Option<BranchForm> {
         let is_ancestor = |ancestor: String, descendant: String| async move {
             let args = ["merge-base", "--is-ancestor", &ancestor, &descendant];
-            Ok::<_, Infallible>(self.exec_git(project_path, &args).await.is_ok())
+            self.exec_git(project_path, &args).await.is_ok()
         };
-        let Ok(form) = choose_branch_form(local_sha, remote_sha, is_ancestor).await;
-        form
+        choose_branch_form(local_sha, remote_sha, is_ancestor).await
     }
 
     /// [`RefReader::preferred_branch_start_point`], for a caller that asks nothing else.
@@ -280,8 +275,7 @@ impl Git {
                     .await;
                 let sha = match form {
                     Some(BranchForm::Local) => local_sha,
-                    Some(BranchForm::Remote) => remote_sha,
-                    None => None,
+                    _ => remote_sha,
                 };
                 sha.map(|sha| (GitResolveRefResultOkKind::Branch, sha))
             }
@@ -320,10 +314,8 @@ impl RefReader<'_> {
         if is_plausible_ref_name(name) {
             self.read_ahead(revisions_of_base(name).to_vec()).await;
         }
-        let peel =
-            |reference: String| async move { Ok::<_, Infallible>(self.peel(&reference).await) };
-        let Ok(base_ref) = classify_base_ref_with(peel, base).await;
-        base_ref
+        let peel = |reference: String| async move { self.peel(&reference).await };
+        classify_base_ref_with(peel, base).await
     }
 
     /// `preferredBranchStartPoint(projectPath, name, known)`. The branch here goes by its full ref, so a tag of
@@ -401,10 +393,9 @@ mod tests {
             let known: BTreeMap<String, String> = case.argument(1);
             let peel = |reference: String| {
                 let sha = known.get(&reference).cloned();
-                async move { Ok::<_, Infallible>(sha) }
+                async move { sha }
             };
-            let Ok(base_ref) = classify_base_ref_with(peel, &base).await;
-            case.assert_returns(&match base_ref {
+            case.assert_returns(&match classify_base_ref_with(peel, &base).await {
                 BaseRef::Branch {
                     local_sha,
                     remote_sha,
@@ -486,6 +477,35 @@ mod tests {
         let (why, said) = reason(show("v9.9.9").await);
         assert_eq!(why, GitResolveRefFailure::Git);
         assert!(said.starts_with("fatal:"), "{said}");
+
+        for (reference, is_here) in [
+            ("release", true),
+            (&*second, true),
+            ("v9.9.9", false),
+            ("--output=pwned", false),
+            ("", false),
+        ] {
+            let resolves = git.ref_resolves_locally(&folder, reference).await;
+            assert_eq!(resolves, is_here, "{reference}");
+        }
+        assert!(!std::path::Path::new(&repository.at("pwned")).exists());
+    }
+
+    // runs-here: it starts only git, in repositories of its own, one a clone of the other.
+    #[tokio::test]
+    async fn shows_the_commit_of_origin_until_the_branch_here_is_ahead() {
+        let origin = Repository::new();
+        origin.commit_file("first");
+        let clone = origin.clone_here();
+        let newest = origin.commit_file("second");
+        clone.git(&["fetch", "-q"]);
+        let (git, folder) = (real_git(), clone.path());
+        let show = async || git.resolve_ref_for_display(&folder, "main", false).await;
+        let branch = |sha: &str| resolved(GitResolveRefResultOkKind::Branch, sha);
+        assert_eq!(show().await, branch(&newest));
+        clone.git(&["merge", "-q", "--ff-only", "origin/main"]);
+        let ahead = clone.commit_file("third");
+        assert_eq!(show().await, branch(&ahead));
     }
 
     #[tokio::test]

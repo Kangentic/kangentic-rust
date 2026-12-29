@@ -912,4 +912,16 @@ mod tests {
             assert_eq!(output.stdout, kept);
         }
     }
+
+    /// What it printed is all there is, so it counts as a run that ended with nothing to say of its end.
+    #[tokio::test]
+    async fn a_run_whose_end_is_never_told_ends_without_a_code() {
+        let fake = fake_git();
+        let running = start(&fake, SCRIPT, within(60)).await;
+        let child = fake.processes.last();
+        child.prints("half");
+        child.falls_silent();
+        let failure = running.await.unwrap().unwrap_err();
+        assert_eq!((failure.exit_code, failure.signal), (None, None));
+    }
 }
