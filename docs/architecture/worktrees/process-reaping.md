@@ -117,7 +117,7 @@ That covers what a tree kill finds under a pid. The pid itself must still name t
 | Task reap (`plan.rs`) | tag and directory | children created after their parent, never through a process with no identity | the reader re-checks the creation time on the handle it terminates through |
 | Stop from the leftover list (`subtree_of`) | the report's pid and start key | the same | the same |
 | Dead-shell orphan cleanup | children created inside the shell's own lifetime | children created after their parent | creation time re-checked on the terminating handle |
-| Removal-failure reap (`reap_processes_for_worktree`) | path needle and orphan gate | the app's own tree end, as above | the pid its scan read, which can be 5 s old |
+| Removal-failure reap (`reap_processes_for_worktree`) | path needle and orphan gate | the app's own tree end, as above | on Windows the creation time from the scan, re-checked on the handle it terminates through; elsewhere the pid its scan read, which can be 5 s old |
 | CLI runs, a project's scripts, run-script, the project search's git, one-shot `ssh` | the run's own child | the app's own tree end | held by the terminal host until the end is done (`pin_run`) |
 | PTY shells | the session | none | pinned from its pid to its exit (`pin_root`) |
 
@@ -130,7 +130,7 @@ None of this arises on Linux or macOS: an orphan is handed to init, a subreaper 
 What still names a bare pid, and why it stays:
 
 - After a terminal host crash, the core stops each lost PTY's tree, and each run the host was running, by pid (`stop_lost_pty_tree`), and at quit it stops every CLI run's tree by pid (`stop_all_cli_runs`). The host that held their handles is gone or going. A run that outlives the app is left out of both: a quit stops no script, run-script row or shortcut command, and after a host crash the caller that was waiting on a script or a run-script row ends what it left by pid itself (`spawn_with_abort.rs`, the run-script adapter), while a shortcut command is never stopped.
-- The removal-failure reap names one pid from a scan up to 5 s old. Linux and macOS hand out pids in order. On Windows nothing looks at the pid again before the end, so one that was reused since the scan ends another program. 0.74.0 compares the creation time there first.
+- The removal-failure reap names one pid from a scan up to 5 s old. Linux and macOS hand out pids in order. On Windows the terminal host compares the creation time with the scan's before the end (`stop_by_identity`, `crates/app/src/core/live_sessions.rs`), and a pid that names another process by then is left alone.
 - DCP's `stop-process-tree`, which Aspire runs for a stack's resource trees once its AppHost stops. The reap starts it by killing the AppHost, and no creation-time check reaches the pids it follows (see "A .NET Aspire stack").
 
 ## What the user is told, and the setting

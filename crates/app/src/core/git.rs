@@ -228,6 +228,7 @@ impl GitSide {
             worktree_folders_of,
         });
         worktrees.set_remote_worktree_resolver(Some(desk.hosts.worktrees()));
+        // Windows tells a watcher of a folder that is gone about it without an end.
         let watchers = [Arc::new(watcher.clone()), Arc::clone(&watcher_of_phones)];
         worktrees.set_worktree_removing_listener(Some(Arc::new(move |path| {
             for watcher in &watchers {

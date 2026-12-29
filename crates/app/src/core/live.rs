@@ -30,7 +30,7 @@ use super::agents::AgentSide;
 use super::captures::Captures;
 use super::desk::{Desk, Result};
 use super::git::GitSide;
-use super::live_sessions::{LiveSessions, SessionsAfar};
+use super::live_sessions::{LiveSessions, SessionsAfar, stop_by_identity};
 use super::live_typing::{Later, LiveKeys, LivePasteErrors, LiveTyping, TypingParts};
 use super::log::Records;
 use super::may_start::MayStart;
@@ -154,6 +154,12 @@ impl LiveAgents {
         // Each is set once, because the core has one of these.
         let _ = self.pull_requests.set(Arc::clone(&git.pull_requests));
         let _ = self.gitlab.set(git.clients.gitlab.clone());
+        // From here on what holds a worktree is ended only while its number still names the process that was seen.
+        let stop = stop_by_identity(
+            self.afar.0.clone(),
+            SessionManager::stop_process_by_creation_time,
+        );
+        git.reaper.set_identity_tree_stop(Some(stop));
     }
 
     /// `none` answers what is not connected here.

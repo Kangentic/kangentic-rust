@@ -6,6 +6,7 @@
 use std::any::Any;
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -19,6 +20,8 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_artifacts::artifacts::{ArtifactError, outside as artifacts};
 use kangentic_automations::app::{StoppedTasks, TaskStop};
 use kangentic_config::outside::Later;
+use kangentic_git_core::error::Cause;
+use kangentic_git_core::zombie_reaper::IdentityTreeStop;
 use kangentic_ipc_helpers::app::{ColumnSlots, Failure, QueuedStart, SessionPathContext, Sessions};
 use kangentic_ipc_helpers::command_terminal_leftovers::{LaterReapOutcome, ReapReportHold};
 use kangentic_ipc_helpers::directory_occupant::find_live_session_in_directory;
@@ -41,14 +44,15 @@ use kangentic_retrieval_index::retrieval_service::{
     IndexedSession, IndexedSessions, SessionListener, SessionNews,
 };
 use kangentic_shared_types::{
-    ActivityReason, ActivityState, Number, Session, SessionStatus, SpawnSessionInput,
-    StoredCliTarget,
+    ActivityReason, ActivityState, LeftoverStopOutcome, Number, Session, SessionStatus,
+    SpawnSessionInput, StoredCliTarget,
 };
 use kangentic_transition_engine::cleanup_outside::SessionEnds;
 use kangentic_transition_engine::column_capacity::ColumnHolder;
 use kangentic_transition_engine::transition_engine::{AgentStart, LaunchAgent as _, StartSessions};
 use kangentic_workflows::WorkflowError;
 use kangentic_workflows::app as workflows;
+use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 
 use kangentic_agent_bridge::BridgedAgents;
@@ -561,6 +565,28 @@ impl SessionsAfar {
     }
 }
 
+/// Ends a process through the process of the terminals, and only when it was created at the time the scan read. The
+/// worktrees ask from any thread. Once the sessions are gone nothing is ended.
+pub fn stop_by_identity<Manager: 'static, Stopped>(
+    sessions: AppThread<Manager>,
+    stop: fn(&Manager, u32, i64) -> Stopped,
+) -> IdentityTreeStop
+where
+    Stopped: Future<Output = LeftoverStopOutcome> + 'static,
+{
+    Arc::new(move |target| {
+        let (tell, told) = oneshot::channel();
+        sessions.tell(move |manager| {
+            let stopped = stop(manager, target.pid, target.started_at_ms);
+            tokio::task::spawn_local(async move {
+                // Nobody waits any more when this fails.
+                let _ = tell.send(stopped.await);
+            });
+        });
+        Box::pin(async move { told.await.map_err(|error| Arc::new(error) as Cause) })
+    })
+}
+
 impl SessionTurns for SessionsAfar {
     fn activity(&self, session_id: &str) -> Option<ActivityState> {
         self.of(session_id, |manager, id| activity_of(manager, id))
@@ -725,10 +751,63 @@ impl IndexedSessions for SessionsAfar {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::RefCell;
+
     use kangentic_artifacts::artifacts::outside::Sessions as _;
+    use kangentic_git_core::zombie_reaper::StopTarget;
     use kangentic_ipc_session_handlers::app_thread::app_thread;
+    use tokio::task::LocalSet;
 
     use super::*;
+
+    /// What it was asked to end.
+    type Asked = RefCell<Vec<(u32, i64)>>;
+
+    fn stop(
+        asked: &Asked,
+        pid: u32,
+        started_at_ms: i64,
+    ) -> impl Future<Output = LeftoverStopOutcome> + use<> {
+        asked.borrow_mut().push((pid, started_at_ms));
+        async {
+            // The process of the terminals takes its time.
+            tokio::task::yield_now().await;
+            LeftoverStopOutcome::Ended
+        }
+    }
+
+    const TARGET: StopTarget = StopTarget {
+        pid: 7,
+        started_at_ms: 1_700_000_000_123,
+    };
+
+    #[tokio::test]
+    async fn a_worktrees_process_is_stopped_by_its_number_and_its_time_from_any_thread() {
+        let (sessions, jobs) = app_thread::<Asked>();
+        let stop = stop_by_identity(sessions, stop);
+        let asked = Rc::new(Asked::default());
+        let work = LocalSet::new();
+        work.spawn_local(jobs.serve(&asked));
+        let answers = work.run_until(async {
+            let elsewhere = tokio::task::spawn_blocking({
+                let stop = Arc::clone(&stop);
+                move || stop(TARGET)
+            });
+            let elsewhere = elsewhere.await.unwrap().await;
+            (elsewhere, stop(TARGET).await)
+        });
+        let (elsewhere, here) = answers.await;
+        assert_eq!(elsewhere.unwrap(), LeftoverStopOutcome::Ended);
+        assert_eq!(here.unwrap(), LeftoverStopOutcome::Ended);
+        assert_eq!(*asked.borrow(), [(TARGET.pid, TARGET.started_at_ms); 2]);
+    }
+
+    #[tokio::test]
+    async fn nothing_is_stopped_once_the_sessions_are_gone() {
+        let (sessions, jobs) = app_thread::<Asked>();
+        drop(jobs);
+        assert!(stop_by_identity(sessions, stop)(TARGET).await.is_err());
+    }
 
     /// Whoever asks from another thread must not wait for sessions that the end of the app took away.
     #[tokio::test]

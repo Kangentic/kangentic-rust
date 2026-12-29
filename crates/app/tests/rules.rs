@@ -1020,3 +1020,107 @@ fn only_the_windows_of_the_app_may_ask_the_core() {
         assert!(!needs.contains("tauri"), "{crate_of_pages} takes Tauri");
     }
 }
+
+/// The setters by which one part hands another what it needs: `set_` and a value that is called or that can be missing.
+fn slots_in(code: &str) -> Vec<String> {
+    let takes = ["Option<", "impl Fn", "Arc<dyn", "Rc<dyn", "Box<dyn"];
+    let code = code.split_whitespace().collect::<Vec<_>>().join(" ");
+    let setters = code.split("pub fn set_").skip(1).filter_map(|rest| {
+        let (name, parameters) = rest.split_once('(')?;
+        let parameters = parameters.trim_start().strip_prefix("&self,")?;
+        let (_, kind) = parameters.split_once(':')?;
+        let kind = kind.trim_start();
+        // A value that can be missing is one of the user's when it is a number or a text.
+        let is_plain = ["Option<u", "Option<f", "Option<String", "Option<&"]
+            .iter()
+            .any(|plain| kind.starts_with(plain));
+        (!is_plain && takes.iter().any(|take| kind.starts_with(take)))
+            .then(|| format!("set_{name}"))
+    });
+    setters.collect()
+}
+
+/// How often the code calls it. Its own `fn` line is no call.
+fn calls_of(code: &str, setter: &str) -> usize {
+    let called = |before: &str| {
+        !before.ends_with("fn ")
+            && !before.ends_with(|last: char| last.is_alphanumeric() || last == '_')
+    };
+    let call = format!("{setter}(");
+    code.match_indices(&call)
+        .filter(|(at, _)| called(&code[..*at]))
+        .count()
+}
+
+/// Setters that nothing calls, and why the app is whole without them.
+const HANDED_IN_BY_NOBODY: [(&str, &str); 4] = [
+    (
+        "set_app_nap_source",
+        "a word in an error report, and the port sends none",
+    ),
+    ("set_open_failure_notifier", "only sends an error report"),
+    (
+        "set_source",
+        "words in error reports, and the port sends none",
+    ),
+    (
+        "set_sqlite_busy_source",
+        "a word in an error report, and the port sends none",
+    ),
+];
+
+/// A part that waits for another one works without it, only worse, so nobody sees that the two were never connected. And
+/// the second of two calls takes away what the first one gave.
+#[test]
+fn what_one_part_needs_of_another_is_handed_in_once() {
+    assert_eq!(
+        slots_in(
+            "pub fn set_stop(&self, stop: Option<Stop>) {}\npub fn set_name(&self, name: Option<String>) {}"
+        ),
+        ["set_stop"]
+    );
+    assert_eq!(
+        calls_of(
+            "pub fn set_stop(&self) {}\nit.set_stop(None);\nreset_stop(1)",
+            "set_stop"
+        ),
+        1
+    );
+    // `running.rs` starts the app as the original did, and only its tests start it.
+    let sources: Vec<_> = all_sources()
+        .into_iter()
+        .filter(|(file, _)| {
+            file != "main/startup/src/running.rs" && !file.ends_with("test_support.rs")
+        })
+        .collect();
+    let mut slots = BTreeMap::<String, usize>::new();
+    for (_, code) in sources.iter().filter(|(file, _)| file.starts_with("main/")) {
+        for slot in slots_in(code) {
+            *slots.entry(slot).or_default() += 1;
+        }
+    }
+    assert!(slots.len() > 20, "only {} were found", slots.len());
+    let calls_below = |folder: &str, slot: &str| -> usize {
+        let here = sources.iter().filter(|(file, _)| file.starts_with(folder));
+        here.map(|(_, code)| calls_of(code, slot)).sum()
+    };
+    let never: BTreeSet<&str> = slots
+        .keys()
+        .filter(|slot| calls_below("", slot) == 0)
+        .map(String::as_str)
+        .collect();
+    let allowed: BTreeSet<&str> = HANDED_IN_BY_NOBODY.iter().map(|(slot, _)| *slot).collect();
+    assert_eq!(
+        never, allowed,
+        "only tests call these, so the app runs without them"
+    );
+    // Two setters with one name belong to two parts.
+    let twice: Vec<_> = slots
+        .iter()
+        .filter(|(slot, parts)| calls_below("app/src/", slot) > **parts)
+        .collect();
+    assert!(
+        twice.is_empty(),
+        "the second call replaces the first: {twice:#?}"
+    );
+}
