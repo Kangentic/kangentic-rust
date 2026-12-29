@@ -12,6 +12,8 @@ import path from 'node:path';
 export const DX_VERSION = '0.7.10';
 export const TAILWIND_VERSION = '4.3.5';
 export const SCCACHE_VERSION = '0.19.0';
+/** As scripts/port-box/setup.sh has it for the container. */
+export const LLVM_COV_VERSION = '0.9.4';
 
 export const DOWNLOADS = {
   linux: {
@@ -37,6 +39,25 @@ export const SCCACHE = {
   linux: sccache('x86_64-unknown-linux-musl', 'aa73c7270c997894038c0d8f0d297865f57569e1687883322bc431713d4bb9dd'),
   win32: sccache('x86_64-pc-windows-msvc', '130e4f8eb672e76590e9993c2ab890c4763b88238577bb11d8062158c7698353'),
 };
+
+/** What counts the lines a test runs. The container has its own, so this is the one for Windows. */
+export const LLVM_COV = {
+  url: `https://github.com/taiki-e/cargo-llvm-cov/releases/download/v${LLVM_COV_VERSION}/cargo-llvm-cov-x86_64-pc-windows-msvc.tar.gz`,
+  sha256: '143edde62449357235268790a7a30577636d977100e37e5177b91ded2c84389f',
+};
+
+/** Puts it where scripts/port-lines.mjs looks. One that is there stays. */
+export async function fetchLineCounter(folder) {
+  const program = path.join(folder, 'cargo-llvm-cov.exe');
+  if (fs.existsSync(program)) return program;
+  fs.mkdirSync(folder, { recursive: true });
+  const packed = path.join(folder, 'cargo-llvm-cov.tar.gz');
+  fs.writeFileSync(packed, await fetched(LLVM_COV));
+  const { status } = spawnSync('tar', ['-xzf', 'cargo-llvm-cov.tar.gz'], { cwd: folder, stdio: 'inherit' });
+  fs.rmSync(packed);
+  if (status !== 0 || !fs.existsSync(program)) throw new Error('cargo-llvm-cov could not be unpacked');
+  return program;
+}
 
 /** Puts sccache into a folder and gives back its place. */
 export async function fetchSccache(folder, platform = process.platform) {

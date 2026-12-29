@@ -32,8 +32,11 @@ a run, and a branch catches up with `main` once, in Merge.
 checks those crates whole, once, on this computer: `node scripts/port-check.mjs main --own`. The crates that use them, the screens and the
 test container are left to the pull request. A whole check here fills the computer, and then few cards can work side by side.
 
-Code Review does not play on GitHub. One whole check takes 43 of the 60 computers of the account, so with three pull requests at once jobs
-already waited up to five minutes for one.
+The size of the card decides where. When it changed more than three crates, or the app, `port-check.mjs` plays only the short steps here and names the command
+for GitHub, and Code Review reads the code while that runs. It takes three computers: Linux, Windows, and one more on Windows that counts whether
+a test runs each new line. One crate takes a minute here when nothing else builds. With five other cards at it the same check took 29 minutes.
+
+Code Review does not start the whole check. That takes 46 of the 60 computers of the account.
 
 Before each push both skills run `node scripts/public-scan.mjs` over the new commits, because everybody can read them from then on.
 

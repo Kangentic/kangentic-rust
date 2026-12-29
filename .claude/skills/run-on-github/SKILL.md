@@ -20,7 +20,10 @@ check of a pull request.
 | Tests that start agents | `container` | none for all, or crates |
 | End to end files | `end-to-end` | none for all, or files |
 
-`crates` runs on Linux and Windows. `-f system=linux` or `-f system=windows` takes one of them.
+`crates` runs on Linux and Windows. `-f system=linux` or `-f system=windows` takes one of them. `-f lines=true` adds a third job, which fails
+when no test runs a line that the branch changed.
+
+`node scripts/port-check.mjs main --own` prints this command with the crates of the branch when they are too many for this computer.
 
 **Every `gh` command names the repository:** `--repo Kangentic/kangentic-rust`. Everybody can read what is pushed, so the scan of Step 1
 comes first.

@@ -20,6 +20,9 @@ Review what this branch adds, fix what holds up, commit, and end on the verdict 
 ## 1. See the change
 
 1. Start `node scripts/port-check.mjs <base> --own` with `run_in_background`, because a first build can pass the 10 minutes a foreground call gets. Keep your turn open until it has ended, here and in the last run: when memory is short, Claude Code stops the background commands of a session whose turn has ended. Wait with `node scripts/port-wait.mjs target/port-check.log "^Rust checks:" 10 --new`, and again after ten minutes. Read its result before step 3. A step it reports as failed is a Critical finding, and a run that was cut off is no result.
+   **When it ends on `Rust checks: the crates on GitHub`,** the branch changed too much for this computer. It played the short steps here and printed the
+   command for the rest. Do Steps 1 to 3 of `.claude/skills/run-on-github/SKILL.md` with that command, in the background, and read the code meanwhile.
+   Read the file and do the steps. Do not invoke the skill. A red job is a Critical finding too. GitHub sees commits only, so name in the report what was open.
 2. Run `git diff <base>...HEAD --stat`, `git status --porcelain`, and `git log --grep="(review)" --format="%H%n%B" <base>..HEAD`. The last one shows earlier passes and what they settled. Do not raise a settled point again without new evidence.
 3. With no commit and no open file, run `node scripts/review-verdict.mjs --no-changes <base>`, paste its output as your whole last message, and stop.
 4. Build the pack: `node scripts/build-review-pack.mjs <from> --out-dir <reviewDir> --shard-lines 2500`. `<from>` is the base. After an earlier pass it is the parent of the first commit of the newest pass, so only that pass's fixes and what came after them are read again. Commits that a command made, such as a move of folders or a new format, are not for finders: the branch has them first, each with its command in the commit body. Run each command again on the commit before it, in a throwaway clone, and compare the trees. A difference is a finding. Then `<from>` is the last of these commits. The script also writes the files that were already open to `<reviewDir>/REVIEW_PREEXISTING_DIRTY.tmp`.
@@ -65,6 +68,9 @@ Then run `node scripts/port-format.mjs`, and `node scripts/port-check.mjs <base>
 
 When that last check failed in tests only, mend them and run it again. It then takes only the crates of those tests and what you changed. Never add `--again`.
 
+**With the crates on GitHub** the order is another one. Commit your fixes first (section 4). Then run `port-check.mjs` as above, push to the same `trial/` branch and
+start its command again. Mend what that run finds in one more commit, and play it once more. At the end take the branch away (Step 5 of that skill).
+
 With `--own` the check covers the crates the branch changed. Start nothing here for the crates that only use them, for the screens or for the test container: the pull request plays all of these on GitHub, and `/pull-request` fixes what they find.
 
 ## 4. Commit
@@ -75,7 +81,7 @@ Only what this pass changed, never `git add -A`: the files open now, minus the o
 2. Write `<reviewDir>/commit-1.tmp`, and the next number for each later commit, because Write refuses a used file and git would commit the old text: `fix(review):`, `refactor(review):` or `test(review):` with a subject, one line per fix, an empty line, and the ledger as printed. The scope is always `review`, because the next pass finds this commit by it.
 3. `git add` the new files, then `git commit <every path> -F <that file>`. Without the paths, git commits whatever else was staged.
 
-With nothing to commit but a ledger to keep: `git commit --allow-empty --only -F <that file>`. Never push and never amend.
+With nothing to commit but a ledger to keep: `git commit --allow-empty --only -F <that file>`. Never amend. Never push the branch of the card or `main`: the `trial/` branch of a run on GitHub is the only push.
 
 ## 5. Report
 

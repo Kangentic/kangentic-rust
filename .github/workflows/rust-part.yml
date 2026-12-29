@@ -19,6 +19,10 @@ on:
         type: choice
         options: [both, linux, windows]
         default: both
+      lines:
+        description: 'For crates: also whether a test runs each line that the branch changed since main'
+        type: boolean
+        default: false
       id:
         description: 'A word that whoever starts the run finds it by'
         type: string
@@ -80,3 +84,20 @@ jobs:
           packages: 'true'
           libraries: windows-2025
       - run: node scripts/port-ci.mjs chosen
+
+  # Which lines are new comes from Git, so it takes no names. Our crates are compiled with counters here, and the jobs above without.
+  new-lines:
+    name: New lines (Windows)
+    if: inputs.run == 'crates' && inputs.lines
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/rust-setup
+        with:
+          rust: 'true'
+          packages: 'true'
+          libraries: windows-2025
+      - run: node scripts/port-ci.mjs new-lines
