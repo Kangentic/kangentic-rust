@@ -1,0 +1,2472 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 12:13-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: tr\n"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{automationName}\" failed against the task's current state."
+msgstr "\"{automationName}\", görevin güncel durumunda başarısız oldu."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{automationName}\" is still running against the task's current state."
+msgstr "\"{automationName}\", görevin güncel durumunda hâlâ çalışıyor."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{automationName}\" succeeded against the task's current state."
+msgstr "\"{automationName}\", görevin güncel durumunda başarılı oldu."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{automationName}\" was interrupted against the task's current state."
+msgstr "\"{automationName}\", görevin güncel durumunda kesintiye uğradı."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{automationName}\" was skipped against the task's current state."
+msgstr "\"{automationName}\", görevin güncel durumunda atlandı."
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "\"{projectName}\" is now at {projectPath}."
+msgstr "\"{projectName}\" artık {projectPath} konumunda."
+
+#: src/renderer/hooks/useAgentDrivenInvalidation.ts
+#, fuzzy
+msgid "\"{swimlaneName}\""
+msgstr "\"{swimlaneName}\""
+
+#: src/renderer/hooks/useAgentDrivenInvalidation.ts
+#, fuzzy
+msgid "\"{taskTitle}\""
+msgstr "\"{taskTitle}\""
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "\"{taskTitle}\" continues on {accountName}."
+msgstr "\"{taskTitle}\" {accountName} hesabında devam ediyor."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{taskTitle}\" did not run {command}."
+msgstr "\"{taskTitle}\", {command} komutunu çalıştırmadı."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{taskTitle}\" exited with code {exitCode}."
+msgstr "\"{taskTitle}\", {exitCode} çıkış koduyla sonlandı."
+
+#: src/renderer/hooks/useAgentDrivenInvalidation.ts
+#, fuzzy
+msgid "\"{taskTitle}\" in {columnName}."
+msgstr "\"{taskTitle}\", {columnName} sütununda."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{taskTitle}\" is {phase}."
+msgstr "\"{taskTitle}\" durumu: {phase}."
+
+#: src/renderer/stores/board-store/task-completion-slice.ts
+#, fuzzy
+msgid "\"{taskTitle}\" is archived."
+msgstr "\"{taskTitle}\" arşivlendi."
+
+#: src/renderer/utils/idle-toast.ts
+#, fuzzy
+msgid "\"{taskTitle}\" is asking you a question."
+msgstr "\"{taskTitle}\" size bir soru soruyor."
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#, fuzzy
+msgid "\"{taskTitle}\" is back in {columnName}."
+msgstr "\"{taskTitle}\" tekrar {columnName} sütununda."
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#, fuzzy
+msgid "\"{taskTitle}\" is back on the board."
+msgstr "\"{taskTitle}\" tekrar panoda."
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#: src/renderer/stores/board-store/task-slice.ts
+#, fuzzy
+msgid "\"{taskTitle}\" is running."
+msgstr "\"{taskTitle}\" çalışıyor."
+
+#: src/renderer/utils/idle-toast.ts
+#, fuzzy
+msgid "\"{taskTitle}\" is waiting for your approval."
+msgstr "\"{taskTitle}\" onayınızı bekliyor."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{taskTitle}\" is waiting on the git queue."
+msgstr "\"{taskTitle}\" git kuyruğunda bekliyor."
+
+#: src/renderer/utils/idle-toast.ts
+#, fuzzy
+msgid "\"{taskTitle}\" is waiting on you."
+msgstr "\"{taskTitle}\" sizi bekliyor."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{taskTitle}\" ran {command} and cleared your unsent text."
+msgstr "\"{taskTitle}\", {command} komutunu çalıştırdı ve gönderilmemiş metninizi temizledi."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{taskTitle}\" ran {command} and interrupted the agent mid-task."
+msgstr "\"{taskTitle}\", {command} komutunu çalıştırdı ve ajanı görevin ortasında kesintiye uğrattı."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{taskTitle}\" ran {command} and restarted the session to deliver it."
+msgstr "\"{taskTitle}\", {command} komutunu çalıştırdı ve iletmek için oturumu yeniden başlattı."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{taskTitle}\" ran {command}, cleared your unsent text and restarted the session to deliver it."
+msgstr "\"{taskTitle}\", {command} komutunu çalıştırdı, gönderilmemiş metninizi temizledi ve iletmek için oturumu yeniden başlattı."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{taskTitle}\" ran {command}, interrupted the agent mid-task and restarted the session to deliver it."
+msgstr "\"{taskTitle}\", {command} komutunu çalıştırdı, ajanı görevin ortasında kesintiye uğrattı ve iletmek için oturumu yeniden başlattı."
+
+#: src/renderer/lib/auto-name-scheduler.ts
+#, fuzzy
+msgid "\"{taskTitle}\" replaces the placeholder title."
+msgstr "Geçici başlığın yerini \"{taskTitle}\" aldı."
+
+#: src/renderer/lib/conversation-expired.ts
+#, fuzzy
+msgid "\"{taskTitle}\" started fresh because its conversation from {lastActive} expired."
+msgstr "\"{taskTitle}\", {lastActive} tarihli konuşmasının süresi dolduğu için sıfırdan başladı."
+
+#: src/renderer/lib/conversation-expired.ts
+#, fuzzy
+msgid "\"{taskTitle}\" started fresh because its last conversation expired."
+msgstr "\"{taskTitle}\", son konuşmasının süresi dolduğu için sıfırdan başladı."
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "\"{taskTitle}\" waits until an account can take it."
+msgstr "\"{taskTitle}\", bir hesap devralabilene kadar bekliyor."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{taskTitle}\" was idle for {timeoutMinutes, plural, one {# minute} other {# minutes}}."
+msgstr "{timeoutMinutes, plural, one {\"{taskTitle}\", # dakika boyunca boşta kaldı.} other {\"{taskTitle}\", # dakika boyunca boşta kaldı.}}"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{taskTitle}\": \"{automationName}\" failed on {columnName}."
+msgstr "\"{taskTitle}\": \"{automationName}\", {columnName} sütununda başarısız oldu."
+
+#: src/renderer/lib/stop-script-toast.ts
+#, fuzzy
+msgid "\"{taskTitle}\": {detail}"
+msgstr "\"{taskTitle}\": {detail}"
+
+#: src/renderer/lib/stop-script-toast.ts
+#, fuzzy
+msgid "\"{taskTitle}\": exited with code {exitCode}."
+msgstr "\"{taskTitle}\": {exitCode} koduyla çıkıldı."
+
+#: src/renderer/lib/stop-script-toast.ts
+#, fuzzy
+msgid "\"{taskTitle}\": timed out after {minutes, plural, one {# minute} other {# minutes}}."
+msgstr "{minutes, plural, one {\"{taskTitle}\": # dakika sonra zaman aşımına uğradı.} other {\"{taskTitle}\": # dakika sonra zaman aşımına uğradı.}}"
+
+#: src/renderer/lib/stop-script-toast.ts
+#, fuzzy
+msgid "\"{taskTitle}\": timed out after {seconds, plural, one {# second} other {# seconds}}."
+msgstr "{seconds, plural, one {\"{taskTitle}\": # saniye sonra zaman aşımına uğradı.} other {\"{taskTitle}\": # saniye sonra zaman aşımına uğradı.}}"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "{agentName} sessions continue {resetMoment}, when the first account resets."
+msgstr "{agentName} oturumları {resetMoment}, ilk hesap sıfırlandığında devam eder."
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "{agentName} sessions continue in {duration}, when the first account resets."
+msgstr "{agentName} oturumları {duration} sonra, ilk hesap sıfırlandığında devam eder."
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "{agentName} sessions continue when the first account resets."
+msgstr "{agentName} oturumları ilk hesap sıfırlandığında devam eder."
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "{agentName} still refuses {accountName}."
+msgstr "{agentName} hâlâ {accountName} hesabını reddediyor."
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "{basePill} will be checked out in the project folder"
+msgstr "{basePill} proje klasöründe kullanıma alınacak"
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "{branchPill} exists and will be checked out in a new worktree"
+msgstr "{branchPill} mevcut ve yeni bir çalışma ağacında kullanıma alınacak"
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "{branchPill} exists and will be checked out in the project folder"
+msgstr "{branchPill} mevcut ve proje klasöründe kullanıma alınacak"
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "{branchPill} will be created from {basePill} in a new worktree"
+msgstr "{branchPill}, {basePill} temel alınarak yeni bir çalışma ağacında oluşturulacak"
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "{branchPill} will be created from {basePill} in the project folder"
+msgstr "{branchPill}, {basePill} temel alınarak proje klasöründe oluşturulacak"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "{count, plural, one {Couldn't pause # agent} other {Couldn't pause # agents}}"
+msgstr "{count, plural, one {# ajan duraklatılamadı} other {# ajan duraklatılamadı}}"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "{count, plural, one {Counted # task as finished} other {Counted # tasks as finished}}"
+msgstr "{count, plural, one {# görev tamamlanmış sayıldı} other {# görev tamamlanmış sayıldı}}"
+
+#: src/renderer/components/TemplateTextField.tsx
+#, fuzzy
+msgid "{count, plural, one {Unknown variable: {variableNames}. It will be sent as written.} other {Unknown variables: {variableNames}. They will be sent as written.}}"
+msgstr "{count, plural, one {Bilinmeyen değişken: {variableNames}. Yazıldığı gibi gönderilecek.} other {Bilinmeyen değişkenler: {variableNames}. Yazıldığı gibi gönderilecek.}}"
+
+#: src/renderer/utils/rate-limit-window.ts
+#, fuzzy
+msgid "{count}h session"
+msgstr "{count} sa oturum"
+
+#: src/renderer/utils/rate-limit-window.ts
+#, fuzzy
+msgid "{count}m session"
+msgstr "{count} dk oturum"
+
+#: src/renderer/utils/format-session.ts
+#: src/renderer/utils/rate-limit-window.ts
+#, fuzzy
+msgid "{days}d"
+msgstr "{days} g"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "{failed, plural, one {# running session could not move.} other {# running sessions could not move.}}"
+msgstr "{failed, plural, one {# çalışan oturum taşınamadı.} other {# çalışan oturum taşınamadı.}}"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "{failedCount, plural, one {Couldn't stop # process from \"{taskTitle}\", and {keptCount, plural, one {# more is still running.} other {# more are still running.}}} other {Couldn't stop # processes from \"{taskTitle}\", and {keptCount, plural, one {# more is still running.} other {# more are still running.}}}}"
+msgstr "{failedCount, plural, one {\"{taskTitle}\" görevine ait # işlem durdurulamadı ve {keptCount, plural, one {# işlem daha hâlâ çalışıyor.} other {# işlem daha hâlâ çalışıyor.}}} other {\"{taskTitle}\" görevine ait # işlem durdurulamadı ve {keptCount, plural, one {# işlem daha hâlâ çalışıyor.} other {# işlem daha hâlâ çalışıyor.}}}}"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "{failedCount, plural, one {Couldn't stop # process from \"{taskTitle}\".} other {Couldn't stop # processes from \"{taskTitle}\".}}"
+msgstr "{failedCount, plural, one {\"{taskTitle}\" görevine ait # işlem durdurulamadı.} other {\"{taskTitle}\" görevine ait # işlem durdurulamadı.}}"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "{failedCount, plural, one {Couldn't stop # process from {taskCount, plural, other {# tasks}}, and {keptCount, plural, one {# more is still running.} other {# more are still running.}}} other {Couldn't stop # processes from {taskCount, plural, other {# tasks}}, and {keptCount, plural, one {# more is still running.} other {# more are still running.}}}}"
+msgstr "{failedCount, plural, one {{taskCount, plural, one {# göreve} other {# göreve}} ait # işlem durdurulamadı ve {keptCount, plural, one {# işlem daha hâlâ çalışıyor.} other {# işlem daha hâlâ çalışıyor.}}} other {{taskCount, plural, one {# göreve} other {# göreve}} ait # işlem durdurulamadı ve {keptCount, plural, one {# işlem daha hâlâ çalışıyor.} other {# işlem daha hâlâ çalışıyor.}}}}"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "{failedCount, plural, one {Couldn't stop # process from {taskCount, plural, other {# tasks}}.} other {Couldn't stop # processes from {taskCount, plural, other {# tasks}}.}}"
+msgstr "{failedCount, plural, one {{taskCount, plural, one {# göreve} other {# göreve}} ait # işlem durdurulamadı.} other {{taskCount, plural, one {# göreve} other {# göreve}} ait # işlem durdurulamadı.}}"
+
+#: src/renderer/utils/project-folder-toast.ts
+#, fuzzy
+msgid "{folderPath} is still on disk."
+msgstr "{folderPath} hâlâ diskte."
+
+#: src/renderer/utils/format-session.ts
+#, fuzzy
+msgid "{hours}h"
+msgstr "{hours} sa"
+
+#: src/renderer/utils/format-session.ts
+#, fuzzy
+msgid "{hours}h {minutes}m"
+msgstr "{hours}sa {minutes}dk"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "{interruptedCount, plural, one {# automation didn't finish before Kangentic closed.} other {# automations didn't finish before Kangentic closed.}}"
+msgstr "{interruptedCount, plural, one {# otomasyon Kangentic kapanmadan önce tamamlanmadı.} other {# otomasyon Kangentic kapanmadan önce tamamlanmadı.}}"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "{interruptedCount, plural, one {Automation interrupted} other {Automations interrupted}}"
+msgstr "{interruptedCount, plural, one {Otomasyon kesintiye uğradı} other {Otomasyonlar kesintiye uğradı}}"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "{keptCount, plural, one {# process from \"{taskTitle}\" is still running.} other {# processes from \"{taskTitle}\" are still running.}}"
+msgstr "{keptCount, plural, one {\"{taskTitle}\" görevine ait # işlem hâlâ çalışıyor.} other {\"{taskTitle}\" görevine ait # işlem hâlâ çalışıyor.}}"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "{keptCount, plural, one {# process from {taskCount, plural, other {# tasks}} is still running.} other {# processes from {taskCount, plural, other {# tasks}} are still running.}}"
+msgstr "{keptCount, plural, one {{taskCount, plural, one {# göreve} other {# göreve}} ait # işlem hâlâ çalışıyor.} other {{taskCount, plural, one {# göreve} other {# göreve}} ait # işlem hâlâ çalışıyor.}}"
+
+#: src/renderer/utils/format-session.ts
+#, fuzzy
+msgid "{minutes}m"
+msgstr "{minutes} dk"
+
+#: src/renderer/utils/format-session.ts
+#, fuzzy
+msgid "{minutes}m {seconds}s"
+msgstr "{minutes}dk {seconds}sn"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "{moved, plural, one {# running session} other {# running sessions}} moved to {accountName}."
+msgstr "{moved, plural, one {# çalışan oturum {accountName} hesabına taşındı.} other {# çalışan oturum {accountName} hesabına taşındı.}}"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "{moved, plural, one {# session moved} other {# sessions moved}} to {accountName}, {pending} more at the next pause."
+msgstr "{moved, plural, one {# oturum {accountName} hesabına taşındı, {pending} oturum daha sonraki duraklamada taşınacak.} other {# oturum {accountName} hesabına taşındı, {pending} oturum daha sonraki duraklamada taşınacak.}}"
+
+#: src/renderer/components/MarkdownRenderer.tsx
+#, fuzzy
+msgid "{path} has no changes in this view"
+msgstr "{path} bu görünümde değişiklik içermiyor"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "{pending, plural, one {# working session moves} other {# working sessions move}} to {accountName} at the next pause."
+msgstr "{pending, plural, one {# etkin oturum sonraki duraklamada {accountName} hesabına taşınacak.} other {# etkin oturum sonraki duraklamada {accountName} hesabına taşınacak.}}"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "{processCount, plural, one {\"{taskTitle}\" left # process running.} other {\"{taskTitle}\" left # processes running.}}"
+msgstr "{processCount, plural, one {\"{taskTitle}\" görevi # işlemi çalışır durumda bıraktı.} other {\"{taskTitle}\" görevi # işlemi çalışır durumda bıraktı.}}"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "{processCount, plural, one {{taskCount, plural, other {# tasks}} left # process running.} other {{taskCount, plural, other {# tasks}} left # processes running.}}"
+msgstr "{processCount, plural, one {{taskCount, plural, one {# görev} other {# görev}} # işlemi çalışır durumda bıraktı.} other {{taskCount, plural, one {# görev} other {# görev}} # işlemi çalışır durumda bıraktı.}}"
+
+#: src/renderer/utils/format-session.ts
+#, fuzzy
+msgid "{seconds}s"
+msgstr "{seconds} sn"
+
+#: src/renderer/components/ProjectsPicker.tsx
+#, fuzzy
+msgid "{selectedCount, plural, one {# project} other {# projects}}"
+msgstr "{selectedCount, plural, one {# proje} other {# proje}}"
+
+#: src/renderer/components/ProjectsPicker.tsx
+#, fuzzy
+msgid "{selectedCount} of {selectableCount}"
+msgstr "{selectedCount}/{selectableCount}"
+
+#: src/renderer/components/ProjectsPicker.tsx
+#, fuzzy
+msgid "{selectedCount} of {selectableCount} shown"
+msgstr "{selectedCount}/{selectableCount} gösteriliyor"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "{sessionIdShort} exited with code {exitCode}."
+msgstr "{sessionIdShort}, {exitCode} çıkış koduyla sonlandı."
+
+#: src/renderer/utils/idle-toast.ts
+#, fuzzy
+msgid "{sessionIdShort} is asking you a question."
+msgstr "{sessionIdShort} size bir soru soruyor."
+
+#: src/renderer/utils/idle-toast.ts
+#, fuzzy
+msgid "{sessionIdShort} is waiting for your approval."
+msgstr "{sessionIdShort} onayınızı bekliyor."
+
+#: src/renderer/utils/idle-toast.ts
+#, fuzzy
+msgid "{sessionIdShort} is waiting on you."
+msgstr "{sessionIdShort} sizi bekliyor."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "{sessionIdShort} was idle for {timeoutMinutes, plural, one {# minute} other {# minutes}}."
+msgstr "{timeoutMinutes, plural, one {{sessionIdShort}, # dakika boyunca boşta kaldı.} other {{sessionIdShort}, # dakika boyunca boşta kaldı.}}"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "{stoppedCount, plural, one {Stopped # leftover process from \"{taskTitle}\".} other {Stopped # leftover processes from \"{taskTitle}\".}}"
+msgstr "{stoppedCount, plural, one {\"{taskTitle}\" görevinden kalan # işlem durduruldu.} other {\"{taskTitle}\" görevinden kalan # işlem durduruldu.}}"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "{stoppedCount, plural, one {Stopped # leftover process from {taskCount, plural, other {# tasks}}.} other {Stopped # leftover processes from {taskCount, plural, other {# tasks}}.}}"
+msgstr "{stoppedCount, plural, one {{taskCount, plural, one {# görevden} other {# görevden}} kalan # işlem durduruldu.} other {{taskCount, plural, one {# görevden} other {# görevden}} kalan # işlem durduruldu.}}"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#, fuzzy
+msgid "{taskCount, plural, one {# task is back in {columnName}.} other {# tasks are back in {columnName}.}}"
+msgstr "{taskCount, plural, one {# görev tekrar {columnName} sütununda.} other {# görev tekrar {columnName} sütununda.}}"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#, fuzzy
+msgid "{taskCount, plural, one {# task is back on the board.} other {# tasks are back on the board.}}"
+msgstr "{taskCount, plural, one {# görev tekrar panoda.} other {# görev tekrar panoda.}}"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "{taskCount, plural, one {It resumes automatically when Task {taskLabels} is moved to Done.} other {It resumes automatically when Tasks {taskLabels} are moved to Done.}}"
+msgstr "{taskCount, plural, one {{taskLabels} görevi Tamamlandı sütununa taşındığında otomatik olarak devam eder.} other {{taskLabels} görevleri Tamamlandı sütununa taşındığında otomatik olarak devam eder.}}"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "{taskCount, plural, one {Task {taskLabels} was moved to Done.} other {Tasks {taskLabels} were moved to Done.}}"
+msgstr "{taskCount, plural, one {{taskLabels} görevi Tamamlandı sütununa taşındı.} other {{taskLabels} görevleri Tamamlandı sütununa taşındı.}}"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "{taskCount, plural, one {The task of \"{workflowTitle}\" is in Done.} other {All # tasks of \"{workflowTitle}\" are in Done.}}"
+msgstr "{taskCount, plural, one {\"{workflowTitle}\" iş akışının görevi Tamamlandı sütununda.} other {\"{workflowTitle}\" iş akışının # görevinin tümü Tamamlandı sütununda.}}"
+
+#: src/renderer/components/ColumnPicker.tsx
+#, fuzzy
+msgid "{value} (not on this board)"
+msgstr "{value} (bu panoda değil)"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#, fuzzy
+msgid "{worktreeCount, plural, one {{failedCount} of # worktree could not be cleaned up.} other {{failedCount} of # worktrees could not be cleaned up.}}"
+msgstr "{worktreeCount, plural, one {# çalışma ağacından {failedCount} tanesi temizlenemedi.} other {# çalışma ağacından {failedCount} tanesi temizlenemedi.}}"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "#{displayId} stays in To Do. {reason}"
+msgstr "#{displayId} Yapılacaklar sütununda kalıyor. {reason}"
+
+#: src/renderer/components/ProjectsPicker.tsx
+#, fuzzy
+msgid "1 project"
+msgstr "1 proje"
+
+#: src/renderer/utils/rate-limit-window.ts
+#, fuzzy
+msgid "7d weekly"
+msgstr "7 g haftalık"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "A check or build failed as of the last PR refresh"
+msgstr "Son PR yenilemesine göre bir denetim veya derleme başarısız oldu"
+
+#: src/renderer/hooks/useUpdateToasts.ts
+#, fuzzy
+msgid "A new update to Kangentic is available"
+msgstr "Kangentic için yeni bir güncelleme mevcut"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "A new window opens without your unsaved edits to this task."
+msgstr "Yeni pencere, bu görevdeki kaydedilmemiş düzenlemeleriniz olmadan açılır."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "A project"
+msgstr "Bir proje"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "A session continues on {accountName}."
+msgstr "Bir oturum {accountName} hesabında devam ediyor."
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "A session waits until an account can take it."
+msgstr "Bir oturum, bir hesap devralabilene kadar bekliyor."
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "A tmux server. Stopping it ends all your tmux sessions."
+msgstr "Bir tmux sunucusu. Durdurmak tüm tmux oturumlarınızı sonlandırır."
+
+#: src/renderer/components/KebabMenu.tsx
+#, fuzzy
+msgid "Actions"
+msgstr "Eylemler"
+
+#: src/renderer/utils/agent-display-name.ts
+#, fuzzy
+msgid "Agent"
+msgstr "Ajan"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Agent didn't start"
+msgstr "Ajan başlamadı"
+
+#: src/renderer/utils/idle-toast.ts
+#, fuzzy
+msgid "Agent finished"
+msgstr "Ajan tamamladı"
+
+#: src/renderer/utils/idle-toast.ts
+#, fuzzy
+msgid "Agent has a question"
+msgstr "Ajanın bir sorusu var"
+
+#: src/renderer/utils/idle-toast.ts
+#, fuzzy
+msgid "Agent needs your approval"
+msgstr "Ajan onayınızı bekliyor"
+
+#: src/renderer/utils/idle-toast.ts
+#, fuzzy
+msgid "Agent needs your input"
+msgstr "Ajan girdinizi bekliyor"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Agent paused"
+msgstr "Ajan duraklatıldı"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#: src/renderer/stores/board-store/task-slice.ts
+#, fuzzy
+msgid "Agent resumed"
+msgstr "Ajan sürdürüldü"
+
+#: src/renderer/stores/board-store/task-slice.ts
+#, fuzzy
+msgid "Agent started"
+msgstr "Ajan başlatıldı"
+
+#: src/renderer/utils/dev-restart.ts
+#, fuzzy
+msgid "Agents pause during a restart and resume after."
+msgstr "Ajanlar yeniden başlatma sırasında duraklar ve ardından devam eder."
+
+#: src/renderer/components/ProjectsPicker.tsx
+#, fuzzy
+msgid "All"
+msgstr "Tümü"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "All accounts at their limit"
+msgstr "Tüm hesaplar sınırda"
+
+#: src/renderer/components/ProjectsPicker.tsx
+#, fuzzy
+msgid "All projects"
+msgstr "Tüm projeler"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Already in Done: {tasks}."
+msgstr "Zaten Done sütununda: {tasks}."
+
+#: src/renderer/components/ErrorBoundary.tsx
+#, fuzzy
+msgid "An unexpected error occurred."
+msgstr "Beklenmeyen bir hata oluştu."
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "Auto-generated branch will be created from {basePill} in a new worktree"
+msgstr "Otomatik oluşturulan dal, {basePill} temel alınarak yeni bir çalışma ağacında oluşturulacak"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Automation failed"
+msgstr "Otomasyon başarısız oldu"
+
+#: src/renderer/utils/keybindings.ts
+#, fuzzy
+msgid "Back Click"
+msgstr "Geri tıklama"
+
+#: src/renderer/components/DescriptionEditor.tsx
+#, fuzzy
+msgid "Back to writing markdown"
+msgstr "Markdown yazmaya dön"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Base branch not refreshed"
+msgstr "Temel dal yenilenmedi"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "blocked"
+msgstr "engellendi"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgctxt "PR state on a board card"
+msgid "Blocked"
+msgstr "Engellendi"
+
+#: src/renderer/hooks/useBoardDragDrop.ts
+#, fuzzy
+msgid "Can't move To Do"
+msgstr "Yapılacaklar taşınamaz"
+
+#: src/renderer/components/MarkdownRenderer.tsx
+#, fuzzy
+msgctxt "markdown alert"
+msgid "Caution"
+msgstr "Dikkat"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Change not saved to disk"
+msgstr "Değişiklik diske kaydedilmedi"
+
+#: src/renderer/utils/board-prompt-start.ts
+#, fuzzy
+msgid "Check the terminal to see if the opening message arrived."
+msgstr "Açılış mesajının ulaşıp ulaşmadığını görmek için terminali kontrol edin."
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgctxt "PR state on a board card"
+msgid "Checks"
+msgstr "Denetimler"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "checks failing"
+msgstr "denetimler başarısız"
+
+#: src/renderer/hooks/useAddProject.ts
+#, fuzzy
+msgid "Choose a project folder"
+msgstr "Bir proje klasörü seçin"
+
+#: src/renderer/hooks/useAddProject.ts
+#, fuzzy
+msgid "Choose folder"
+msgstr "Klasör seç"
+
+#: src/renderer/components/MultiSelectDropdown.tsx
+#, fuzzy
+msgctxt "Action"
+msgid "Clear"
+msgstr "Temizle"
+
+#: src/renderer/components/FilterPopover.tsx
+#, fuzzy
+msgid "Clear all filters"
+msgstr "Tüm filtreleri temizle"
+
+#: src/renderer/components/ToolbarSearchFilter.tsx
+#, fuzzy
+msgid "Clear search"
+msgstr "Aramayı temizle"
+
+#: src/renderer/utils/keybindings.ts
+#, fuzzy
+msgctxt "mouse button, drawn as a key chip after Ctrl or Cmd"
+msgid "Click"
+msgstr "Tıklama"
+
+#: src/renderer/pop-out/PopOutWindowControls.tsx
+#, fuzzy
+msgid "Close"
+msgstr "Kapat"
+
+#: src/renderer/components/PanelErrorBoundary.tsx
+#, fuzzy
+msgctxt "Action"
+msgid "Close"
+msgstr "Kapat"
+
+#: src/renderer/window-manager/components/ConversationWindow.tsx
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#: src/renderer/window-manager/components/WindowTitleBar.tsx
+#, fuzzy
+msgid "Close window"
+msgstr "Pencereyi kapat"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "closed"
+msgstr "kapalı"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgctxt "PR state on a board card"
+msgid "Closed"
+msgstr "Kapalı"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Closing now will discard your unsaved edits to this task."
+msgstr "Şimdi kapatırsanız bu görevde kaydedilmemiş düzenlemeleriniz atılır."
+
+#: src/renderer/hooks/useAgentDrivenInvalidation.ts
+#, fuzzy
+msgid "Column changed by agent"
+msgstr "Sütun ajan tarafından değiştirildi"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Command didn't run"
+msgstr "Komut çalışmadı"
+
+#: src/renderer/utils/shell-display-name.ts
+#, fuzzy
+msgid "Command Prompt"
+msgstr "Komut İstemi"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Command ran"
+msgstr "Komut çalıştı"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "Command terminal"
+msgstr "Komut terminali"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "conflicts"
+msgstr "çakışmalar"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgctxt "PR state on a board card"
+msgid "Conflicts"
+msgstr "Çakışmalar"
+
+#: src/renderer/components/PrLink.tsx
+#, fuzzy
+msgid "Connect {hostName} in Backlog > Import Tasks"
+msgstr "Backlog > Görevleri içe aktar bölümünden {hostName} bağlantısı kurun"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Conversation moved"
+msgstr "Konuşma taşındı"
+
+#: src/renderer/window-manager/components/ConversationWindow.tsx
+#, fuzzy
+msgid "Copy conversation"
+msgstr "Konuşmayı kopyala"
+
+#: src/renderer/window-manager/components/ConversationWindow.tsx
+#, fuzzy
+msgid "Copy conversation as Markdown"
+msgstr "Konuşmayı Markdown olarak kopyala"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Copy task ID"
+msgstr "Görev kimliğini kopyala"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "Copying <0>{copiedEntries}</0> of <1>{totalEntries}</1>..."
+msgstr "<0>{copiedEntries}</0> / <1>{totalEntries}</1> kopyalanıyor..."
+
+#: src/renderer/hooks/useAddProject.ts
+#, fuzzy
+msgid "Couldn't add project"
+msgstr "Proje eklenemedi"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't add the task"
+msgstr "Görev eklenemedi"
+
+#: src/renderer/stores/board-store/board-config-slice.ts
+#, fuzzy
+msgid "Couldn't apply kangentic.json"
+msgstr "kangentic.json uygulanamadı"
+
+#: src/renderer/stores/board-store/task-slice.ts
+#: src/renderer/stores/session-store/transient-session-slice.ts
+#, fuzzy
+msgid "Couldn't apply model or effort"
+msgstr "Model veya efor uygulanamadı"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't change plan approval"
+msgstr "Plan onayı değiştirilemedi"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't change the route"
+msgstr "Rota değiştirilemedi"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't change where the task waits"
+msgstr "Görevin beklediği yer değiştirilemedi"
+
+#: src/renderer/stores/accounts-store.ts
+#, fuzzy
+msgid "Couldn't check account"
+msgstr "Hesap denetlenemedi"
+
+#: src/renderer/utils/board-prompt-start.ts
+msgid "Couldn't check out branch"
+msgstr "Dala geçilemedi"
+
+#: src/renderer/stores/board-store/task-completion-slice.ts
+#, fuzzy
+msgid "Couldn't complete task"
+msgstr "Görev tamamlanamadı"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't create the workflow"
+msgstr "İş akışı oluşturulamadı"
+
+#: src/renderer/utils/project-folder-toast.ts
+#, fuzzy
+msgid "Couldn't delete project folder"
+msgstr "Proje klasörü silinemedi"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#: src/renderer/stores/board-store/task-slice.ts
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't delete task"
+msgstr "Görev silinemedi"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#, fuzzy
+msgid "Couldn't delete tasks"
+msgstr "Görevler silinemedi"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't delete the workflow"
+msgstr "İş akışı silinemedi"
+
+#: src/renderer/components/NameFromPromptButton.tsx
+#, fuzzy
+msgid "Couldn't generate title"
+msgstr "Başlık oluşturulamadı"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't link the tasks"
+msgstr "Görevler bağlanamadı"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't list the board's tasks"
+msgstr "Panodaki görevler listelenemedi"
+
+#: src/renderer/pop-out/roots/PopOutCommandTerminalRoot.tsx
+#, fuzzy
+msgid "Couldn't load the terminals for this window."
+msgstr "Bu pencerenin terminalleri yüklenemedi."
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "Couldn't move every session"
+msgstr "Oturumların tümü taşınamadı"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#: src/renderer/stores/project-store.ts
+#, fuzzy
+msgid "Couldn't move project"
+msgstr "Proje taşınamadı"
+
+#: src/renderer/stores/board-store/task-slice.ts
+#, fuzzy
+msgid "Couldn't move task"
+msgstr "Görev taşınamadı"
+
+#: src/renderer/stores/project-store.ts
+#, fuzzy
+msgid "Couldn't open project"
+msgstr "Proje açılamadı"
+
+#: src/renderer/hooks/useAddProject.ts
+#, fuzzy
+msgid "Couldn't open that folder"
+msgstr "Bu klasör açılamadı"
+
+#: src/renderer/utils/task-automations.ts
+#, fuzzy
+msgid "Couldn't pause automations"
+msgstr "Otomasyonlar duraklatılamadı"
+
+#: src/renderer/utils/session-toggle.ts
+#, fuzzy
+msgid "Couldn't pause session"
+msgstr "Oturum duraklatılamadı"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't pause the workflow"
+msgstr "İş akışı duraklatılamadı"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't pause the workflow agent"
+msgstr "İş akışı ajanı duraklatılamadı"
+
+#: src/renderer/stores/backlog-store.ts
+#, fuzzy
+msgid "Couldn't promote tasks"
+msgstr "Görevler aktarılamadı"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Couldn't reach the MCP server"
+msgstr "MCP sunucusuna ulaşılamadı"
+
+#: src/renderer/hooks/useAddProject.ts
+#, fuzzy
+msgid "Couldn't read that folder"
+msgstr "Bu klasör okunamadı"
+
+#: src/renderer/stores/accounts-store.ts
+#, fuzzy
+msgid "Couldn't remove account"
+msgstr "Hesap kaldırılamadı"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't remove the link"
+msgstr "Bağlantı kaldırılamadı"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't remove the task"
+msgstr "Görev kaldırılamadı"
+
+#: src/renderer/stores/project-store.ts
+#, fuzzy
+msgid "Couldn't rename project"
+msgstr "Proje yeniden adlandırılamadı"
+
+#: src/renderer/lib/auto-name-scheduler.ts
+#, fuzzy
+msgid "Couldn't rename task"
+msgstr "Görev yeniden adlandırılamadı"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't rename the workflow"
+msgstr "İş akışı yeniden adlandırılamadı"
+
+#: src/renderer/stores/board-store/swimlane-slice.ts
+#, fuzzy
+msgid "Couldn't reorder columns"
+msgstr "Sütunlar yeniden sıralanamadı"
+
+#: src/renderer/stores/project-store.ts
+#, fuzzy
+msgid "Couldn't reorder groups"
+msgstr "Gruplar yeniden sıralanamadı"
+
+#: src/renderer/stores/project-store.ts
+#, fuzzy
+msgid "Couldn't reorder projects"
+msgstr "Projeler yeniden sıralanamadı"
+
+#: src/renderer/stores/board-store/task-slice.ts
+#, fuzzy
+msgid "Couldn't reorder task"
+msgstr "Görev yeniden sıralanamadı"
+
+#: src/renderer/utils/dev-restart.ts
+#, fuzzy
+msgid "Couldn't restart Kangentic"
+msgstr "Kangentic yeniden başlatılamadı"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#, fuzzy
+msgid "Couldn't restore task"
+msgstr "Görev geri yüklenemedi"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#, fuzzy
+msgid "Couldn't restore tasks"
+msgstr "Görevler geri yüklenemedi"
+
+#: src/renderer/utils/task-automations.ts
+#, fuzzy
+msgid "Couldn't resume automations"
+msgstr "Otomasyonlar sürdürülemedi"
+
+#: src/renderer/utils/session-toggle.ts
+#, fuzzy
+msgid "Couldn't resume session"
+msgstr "Oturum sürdürülemedi"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't resume the workflow"
+msgstr "İş akışı sürdürülemedi"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't resume the workflow agent"
+msgstr "İş akışı ajanı sürdürülemedi"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Couldn't run again"
+msgstr "Yeniden çalıştırılamadı"
+
+#: src/renderer/utils/board-prompt-start.ts
+#, fuzzy
+msgid "Couldn't run the prompt"
+msgstr "İstem çalıştırılamadı"
+
+#: src/renderer/stores/board-store/swimlane-slice.ts
+#, fuzzy
+msgid "Couldn't save profiles"
+msgstr "Profiller kaydedilemedi"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't save the layout"
+msgstr "Düzen kaydedilemedi"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't save the task"
+msgstr "Görev kaydedilemedi"
+
+#: src/renderer/utils/terminal-file-place.ts
+#, fuzzy
+msgid "Couldn't send the file to the host"
+msgstr "Dosya ana makineye gönderilemedi"
+
+#: src/renderer/hooks/usePromptSender.ts
+#, fuzzy
+msgid "Couldn't send the prompt"
+msgstr "İstem gönderilemedi"
+
+#: src/renderer/utils/terminal-links/register-terminal-links.ts
+#, fuzzy
+msgid "Couldn't show file"
+msgstr "Dosya gösterilemedi"
+
+#: src/renderer/stores/session-store/shell-pane-slice.ts
+#, fuzzy
+msgid "Couldn't start shell"
+msgstr "Kabuk başlatılamadı"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't start the workflow"
+msgstr "İş akışı başlatılamadı"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't start the workflow agent"
+msgstr "İş akışı ajanı başlatılamadı"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Couldn't stop it. Try again, or close it yourself."
+msgstr "Durdurulamadı. Yeniden deneyin veya kendiniz kapatın."
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Couldn't stop processes"
+msgstr "İşlemler durdurulamadı"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "Couldn't switch account"
+msgstr "Hesap değiştirilemedi"
+
+#: src/renderer/stores/project-store.ts
+#, fuzzy
+msgid "Couldn't update group"
+msgstr "Grup güncellenemedi"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Delete"
+msgstr "Sil"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Delete task"
+msgstr "Görevi sil"
+
+#: src/renderer/components/DescriptionEditor.tsx
+#, fuzzy
+msgid "Describe the task for the agent..."
+msgstr "Görevi ajan için açıklayın..."
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "Designer"
+msgstr "Tasarımcı"
+
+#: src/renderer/hooks/useDictation.ts
+#, fuzzy
+msgid "Dictation could not start: {reason}"
+msgstr "Dikte başlatılamadı: {reason}"
+
+#: src/renderer/hooks/useDictation.ts
+#, fuzzy
+msgid "Dictation could not start."
+msgstr "Dikte başlatılamadı."
+
+#: src/renderer/hooks/useDictation.ts
+#, fuzzy
+msgid "Dictation failed to start"
+msgstr "Dikte başlatılamadı"
+
+#: src/renderer/hooks/useDictation.ts
+#, fuzzy
+msgid "Dictation failed: {reason}"
+msgstr "Dikte başarısız oldu: {reason}"
+
+#: src/renderer/hooks/useDictation.ts
+#, fuzzy
+msgid "Dictation failed."
+msgstr "Dikte başarısız oldu."
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Discard"
+msgstr "At"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Discard unsaved changes?"
+msgstr "Kaydedilmemiş değişiklikler atılsın mı?"
+
+#: src/renderer/window-manager/bridge/useBrowserDownloadToast.ts
+#, fuzzy
+msgid "Download didn't finish"
+msgstr "İndirme tamamlanmadı"
+
+#: src/renderer/window-manager/bridge/useBrowserDownloadToast.ts
+#, fuzzy
+msgid "Downloaded"
+msgstr "İndirildi"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "draft"
+msgstr "taslak"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgctxt "PR state on a board card"
+msgid "Draft"
+msgstr "Taslak"
+
+#: src/renderer/hooks/useBoardDragDrop.ts
+#, fuzzy
+msgid "Drag failed"
+msgstr "Sürükleme başarısız oldu"
+
+#: src/renderer/components/DataTable.tsx
+#, fuzzy
+msgid "Drag to reorder"
+msgstr "Yeniden sıralamak için sürükleyin"
+
+#: src/renderer/utils/dnd-accessibility.ts
+#, fuzzy
+msgid "Draggable item is no longer over a drop area."
+msgstr "Sürüklenebilir öğe artık bir bırakma alanının üzerinde değil."
+
+#: src/renderer/utils/dnd-accessibility.ts
+#, fuzzy
+msgid "Draggable item was dropped at position {position} of {total}."
+msgstr "Sürüklenebilir öğe bırakıldı. Konum: {position}/{total}."
+
+#: src/renderer/utils/dnd-accessibility.ts
+#, fuzzy
+msgid "Draggable item was dropped."
+msgstr "Sürüklenebilir öğe bırakıldı."
+
+#: src/renderer/utils/dnd-accessibility.ts
+#, fuzzy
+msgid "Draggable item was moved over a drop area."
+msgstr "Sürüklenebilir öğe bir bırakma alanının üzerine taşındı."
+
+#: src/renderer/utils/dnd-accessibility.ts
+#, fuzzy
+msgid "Draggable item was moved to position {position} of {total}."
+msgstr "Sürüklenebilir öğe taşındı. Konum: {position}/{total}."
+
+#: src/renderer/utils/dnd-accessibility.ts
+#, fuzzy
+msgid "Dragging was cancelled. Draggable item was dropped."
+msgstr "Sürükleme iptal edildi. Sürüklenebilir öğe bırakıldı."
+
+#: src/renderer/hooks/useTerminalFileDrop.ts
+#, fuzzy
+msgid "Drop it again once the agent's current tool call ends."
+msgstr "Ajanın geçerli araç çağrısı bittiğinde dosyayı yeniden bırakın."
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Edit Task"
+msgstr "Görevi düzenle"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Enable"
+msgstr "Etkinleştir"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Enable worktree?"
+msgstr "Çalışma ağacı etkinleştirilsin mi?"
+
+#: src/renderer/components/PanelErrorBoundary.tsx
+#, fuzzy
+msgid "Failed to load the {panelLabel}"
+msgstr "{panelLabel} yüklenemedi"
+
+#: src/renderer/pop-out/roots/PopOutChangesRoot.tsx
+#, fuzzy
+msgid "Failed to load the Changes panel"
+msgstr "Değişiklikler paneli yüklenemedi"
+
+#: src/renderer/window-manager/components/WindowContent.tsx
+#, fuzzy
+msgid "Failed to load the Command Terminal"
+msgstr "Komut terminali yüklenemedi"
+
+#: src/renderer/window-manager/components/WindowContent.tsx
+#, fuzzy
+msgid "Failed to load the Conversation"
+msgstr "Konuşma yüklenemedi"
+
+#: src/renderer/pop-out/roots/PopOutChangesFileRoot.tsx
+#, fuzzy
+msgid "Failed to load the File diff"
+msgstr "Dosya farkı yüklenemedi"
+
+#: src/renderer/components/PanelErrorBoundary.tsx
+#, fuzzy
+msgid "Failed to load the panel"
+msgstr "Panel yüklenemedi"
+
+#: src/renderer/window-manager/components/WindowContent.tsx
+#, fuzzy
+msgid "Failed to load this task"
+msgstr "Bu görev yüklenemedi"
+
+#: src/renderer/components/NumberStepper.tsx
+#, fuzzy
+msgid "Fewer: {ariaLabel}"
+msgstr "Azalt: {ariaLabel}"
+
+#: src/renderer/hooks/useTerminalFileDrop.ts
+#, fuzzy
+msgid "File not sent"
+msgstr "Dosya gönderilmedi"
+
+#: src/renderer/hooks/useDescriptionMentions.ts
+#, fuzzy
+msgid "File search unavailable."
+msgstr "Dosya arama kullanılamıyor."
+
+#: src/renderer/components/ToolbarSearchFilter.tsx
+#, fuzzy
+msgid "Filter"
+msgstr "Filtrele"
+
+#: src/renderer/components/ProjectsPicker.tsx
+#, fuzzy
+msgid "Find a project"
+msgstr "Proje bul"
+
+#: src/renderer/window-manager/components/ConversationWindow.tsx
+#, fuzzy
+msgid "Float this window out of the tiled layout"
+msgstr "Bu pencereyi döşeli düzenin dışına çıkar"
+
+#: src/renderer/pop-out/PopOutButton.tsx
+#, fuzzy
+msgid "Focus detached window"
+msgstr "Ayrılmış pencereye odaklan"
+
+#: src/renderer/utils/keybindings.ts
+#, fuzzy
+msgid "Forward Click"
+msgstr "İleri tıklama"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "From:"
+msgstr "Kaynak:"
+
+#: src/renderer/components/NameFromPromptButton.tsx
+#, fuzzy
+msgid "Generate a title from the description"
+msgstr "Açıklamadan başlık oluştur"
+
+#: src/renderer/components/NameFromPromptButton.tsx
+#, fuzzy
+msgid "Generating a title"
+msgstr "Başlık oluşturuluyor"
+
+#: src/renderer/hooks/useAddProject.ts
+#, fuzzy
+msgid "Git setup failed"
+msgstr "Git kurulumu başarısız oldu"
+
+#: src/renderer/utils/gpu-notice.ts
+#, fuzzy
+msgid "Graphics acceleration off"
+msgstr "Grafik hızlandırma kapalı"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Has an open window."
+msgstr "Açık bir penceresi var."
+
+#: src/renderer/hooks/usePromptSender.ts
+#, fuzzy
+msgid "Held for the next agent"
+msgstr "Sonraki ajan için bekletiliyor"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Hide workflow"
+msgstr "İş akışını gizle"
+
+#: src/renderer/components/MarkdownRenderer.tsx
+#, fuzzy
+msgctxt "markdown alert"
+msgid "Important"
+msgstr "Önemli"
+
+#: src/renderer/stores/board-store/task-slice.ts
+#, fuzzy
+msgid "Initializing..."
+msgstr "Başlatılıyor..."
+
+#: src/renderer/hooks/useBranchSettings.ts
+#, fuzzy
+msgid "Invalid git branch name"
+msgstr "Geçersiz git dalı adı"
+
+#: src/renderer/components/IsolatedBadge.tsx
+#, fuzzy
+msgid "Isolated"
+msgstr "Yalıtılmış"
+
+#: src/renderer/components/IsolatedBadge.tsx
+#, fuzzy
+msgid "Isolated session"
+msgstr "Yalıtılmış oturum"
+
+#: src/renderer/hooks/useAddProject.ts
+#, fuzzy
+msgid "It may have been moved or renamed."
+msgstr "Taşınmış veya yeniden adlandırılmış olabilir."
+
+#: src/renderer/components/IsolatedBadge.tsx
+#, fuzzy
+msgid "Its own context, separate from the main conversation"
+msgstr "Ana konuşmadan ayrı, kendi bağlamı var"
+
+#: src/renderer/stores/project-store.ts
+#, fuzzy
+msgid "Its record could not be found after refreshing the project list."
+msgstr "Proje listesi yenilendikten sonra projenin kaydı bulunamadı."
+
+#: src/renderer/window-manager/components/ConversationWindow.tsx
+#, fuzzy
+msgid "Jump to start"
+msgstr "Başa git"
+
+#: src/renderer/lib/datetime.ts
+#, fuzzy
+msgid "just now"
+msgstr "az önce"
+
+#: src/renderer/components/ProjectsPicker.tsx
+#, fuzzy
+msgid "Just the open project"
+msgstr "Yalnızca açık proje"
+
+#: src/renderer/hooks/useAddProject.ts
+#, fuzzy
+msgid "Kangentic can't write to that folder."
+msgstr "Kangentic bu klasöre yazamıyor."
+
+#: src/renderer/utils/crash-notice.ts
+#, fuzzy
+msgid "Kangentic crashed"
+msgstr "Kangentic çöktü"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "Kangentic will move the folder on disk. All tasks, history, and worktrees move with it."
+msgstr "Kangentic klasörü diskte taşıyacak. Tüm görevler, geçmiş ve çalışma ağaçları da onunla birlikte taşınır."
+
+#: src/renderer/stores/board-store/board-config-slice.ts
+#, fuzzy
+msgid "kangentic.json warning"
+msgstr "kangentic.json uyarısı"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Keep editing"
+msgstr "Düzenlemeye devam et"
+
+#: src/renderer/components/FilterPopover.tsx
+#, fuzzy
+msgid "Labels"
+msgstr "Etiketler"
+
+#: src/renderer/utils/format-tokens.ts
+#, fuzzy
+msgid "Latest"
+msgstr "En son"
+
+#: src/renderer/utils/format-tokens.ts
+#, fuzzy
+msgid "Latest {modelFamily}"
+msgstr "En son {modelFamily}"
+
+#: src/renderer/utils/format-tokens.ts
+#, fuzzy
+msgid "Latest {modelFamily}, currently {currentModel}"
+msgstr "En son {modelFamily}, şu anda {currentModel}"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Leftover processes"
+msgstr "Kalan işlemler"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Leftover processes stopped"
+msgstr "Kalan işlemler durduruldu"
+
+#: src/renderer/utils/dev-restart.ts
+#, fuzzy
+msgid "Main process changed"
+msgstr "Ana süreç değişti"
+
+#: src/renderer/hooks/useAddProject.ts
+#, fuzzy
+msgid "Make a first commit so each task gets its own worktree."
+msgstr "Her görevin kendi çalışma ağacı olması için ilk commit'i oluşturun."
+
+#: src/renderer/pop-out/PopOutWindowControls.tsx
+#, fuzzy
+msgid "Maximize"
+msgstr "Ekranı kapla"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "Merge blocked by reviews or branch rules as of the last PR refresh"
+msgstr "Son PR yenilemesine göre birleştirme, incelemeler veya dal kuralları nedeniyle engellendi"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "Merge conflicts with the base branch as of the last PR refresh"
+msgstr "Son PR yenilemesine göre temel dalla birleştirme çakışmaları var"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "merged"
+msgstr "birleştirildi"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgctxt "PR state on a board card"
+msgid "Merged"
+msgstr "Birleştirildi"
+
+#: src/renderer/hooks/useDictation.ts
+#, fuzzy
+msgid "Microphone access was denied. Enable it in your OS settings."
+msgstr "Mikrofon erişimi reddedildi. İşletim sistemi ayarlarınızdan etkinleştirin."
+
+#: src/renderer/utils/keybindings.ts
+#, fuzzy
+msgid "Middle Click"
+msgstr "Orta tıklama"
+
+#: src/renderer/pop-out/PopOutWindowControls.tsx
+#, fuzzy
+msgid "Minimize"
+msgstr "Simge durumuna küçült"
+
+#: src/renderer/stores/board-store/task-slice.ts
+#, fuzzy
+msgid "Model change saved"
+msgstr "Model değişikliği kaydedildi"
+
+#: src/renderer/components/NumberStepper.tsx
+#, fuzzy
+msgid "More: {ariaLabel}"
+msgstr "Artır: {ariaLabel}"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "Move <0>\"{pendingProjectName}\"</0> to a new folder?"
+msgstr "<0>\"{pendingProjectName}\"</0> yeni bir klasöre taşınsın mı?"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "Move Folder"
+msgstr "Klasörü taşı"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "Move Project Folder"
+msgstr "Proje klasörünü taşı"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Moved \"{taskTitle}\" to {columnName}."
+msgstr "\"{taskTitle}\", {columnName} sütununa taşındı."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Moved \"{taskTitle}\" to the next column."
+msgstr "\"{taskTitle}\" sonraki sütuna taşındı."
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "Moving project folder..."
+msgstr "Proje klasörü taşınıyor..."
+
+#: src/renderer/hooks/useBranchSettings.ts
+#, fuzzy
+msgid "Name a branch to start from a commit in the project folder"
+msgstr "Proje klasöründeki bir commit'ten başlamak için bir dal adı girin"
+
+#: src/renderer/hooks/useBranchSettings.ts
+#, fuzzy
+msgid "Name a branch to start from a tag in the project folder"
+msgstr "Proje klasöründeki bir etiketten başlamak için bir dal adı girin"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "New {agentName} sessions start on {accountName}."
+msgstr "Yeni {agentName} oturumları {accountName} hesabında başlar."
+
+#: src/renderer/lib/conversation-expired-toast.ts
+#, fuzzy
+msgid "New conversation"
+msgstr "Yeni konuşma"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "No active agent sessions."
+msgstr "Etkin ajan oturumu yok."
+
+#: src/renderer/pop-out/roots/PopOutBrowserRoot.tsx
+#, fuzzy
+msgid "No active session for this task"
+msgstr "Bu görev için etkin oturum yok"
+
+#: src/renderer/pop-out/roots/PopOutChangesFileRoot.tsx
+#, fuzzy
+msgid "No changes for this file"
+msgstr "Bu dosyada değişiklik yok"
+
+#: src/renderer/pop-out/roots/PopOutChangesRoot.tsx
+#, fuzzy
+msgid "No changes on this branch"
+msgstr "Bu dalda değişiklik yok"
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "No commits yet"
+msgstr "Henüz commit yok"
+
+#: src/renderer/components/DataTable.tsx
+#, fuzzy
+msgid "No data"
+msgstr "Veri yok"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "No longer running."
+msgstr "Artık çalışmıyor."
+
+#: src/renderer/hooks/useDescriptionMentions.ts
+#, fuzzy
+msgid "No matching files or folders."
+msgstr "Eşleşen dosya veya klasör yok."
+
+#: src/renderer/hooks/useDictation.ts
+#, fuzzy
+msgid "No microphone is available."
+msgstr "Kullanılabilir mikrofon yok."
+
+#: src/renderer/stores/session-store/transient-session-slice.ts
+#, fuzzy
+msgid "No project is currently open"
+msgstr "Şu anda açık proje yok"
+
+#: src/renderer/components/ProjectsPicker.tsx
+#, fuzzy
+msgid "No project matches that."
+msgstr "Eşleşen proje yok."
+
+#: src/renderer/hooks/useCommandBar.ts
+#, fuzzy
+msgid "No project open"
+msgstr "Açık proje yok"
+
+#: src/renderer/lib/ipc-error.ts
+#, fuzzy
+msgid "No reason was given."
+msgstr "Herhangi bir neden belirtilmedi."
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgctxt "an account with no plan the agent can use"
+msgid "No subscription"
+msgstr "Abonelik yok"
+
+#: src/renderer/components/ProjectsPicker.tsx
+#, fuzzy
+msgid "None"
+msgstr "Hiçbiri"
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "Not a git repository"
+msgstr "Git deposu değil"
+
+#: src/renderer/components/MarkdownRenderer.tsx
+#, fuzzy
+msgctxt "markdown alert"
+msgid "Note"
+msgstr "Not"
+
+#: src/renderer/components/DescriptionEditor.tsx
+#, fuzzy
+msgid "Nothing to preview"
+msgstr "Önizlenecek bir şey yok"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "Old folder not removed"
+msgstr "Eski klasör kaldırılmadı"
+
+#: src/renderer/utils/format-tokens.ts
+#, fuzzy
+msgid "Older versions"
+msgstr "Eski sürümler"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "open"
+msgstr "açık"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgctxt "PR state on a board card"
+msgid "Open"
+msgstr "Açık"
+
+#: src/renderer/hooks/useCommandBar.ts
+#, fuzzy
+msgid "Open a project first."
+msgstr "Önce bir proje açın."
+
+#: src/renderer/utils/link-open.ts
+#, fuzzy
+msgid "Open in default browser"
+msgstr "Varsayılan tarayıcıda aç"
+
+#: src/renderer/utils/link-open.ts
+#, fuzzy
+msgid "Open in Kangentic browser"
+msgstr "Kangentic tarayıcısında aç"
+
+#: src/renderer/pop-out/PopOutButton.tsx
+#, fuzzy
+msgid "Open in new window"
+msgstr "Yeni pencerede aç"
+
+#: src/renderer/components/PrLink.tsx
+#, fuzzy
+msgid "Open pull request"
+msgstr "Pull request'i aç"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Open settings"
+msgstr "Ayarları aç"
+
+#: src/renderer/window-manager/components/ConversationWindow.tsx
+#, fuzzy
+msgid "Open task"
+msgstr "Görevi aç"
+
+#: src/renderer/components/OptionalTag.tsx
+#, fuzzy
+msgid "Optional"
+msgstr "İsteğe bağlı"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Other work uses it too. Stopping it can break that work."
+msgstr "Başka işler de bunu kullanıyor. Durdurmak bu işleri bozabilir."
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Part of it runs outside this task's folders. Stopping it stops that too."
+msgstr "Bir kısmı bu görevin klasörlerinin dışında çalışıyor. Durdurmak onu da durdurur."
+
+#: src/renderer/components/DescriptionEditor.tsx
+#, fuzzy
+msgid "Paste or drop files here"
+msgstr "Dosyaları buraya yapıştırın veya bırakın"
+
+#: src/renderer/hooks/useAddProject.ts
+#, fuzzy
+msgid "Pick the folder that holds your code."
+msgstr "Kodunuzu içeren klasörü seçin."
+
+#: src/renderer/utils/dnd-accessibility.ts
+#, fuzzy
+msgid "Picked up draggable item."
+msgstr "Sürüklenebilir öğe alındı."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Plan complete"
+msgstr "Plan tamamlandı"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Plan complete: {taskTitle}"
+msgstr "Plan tamamlandı: {taskTitle}"
+
+#: src/renderer/utils/rate-limit-window.ts
+#, fuzzy
+msgid "Plan credits"
+msgstr "Plan kredileri"
+
+#: src/renderer/window-manager/components/ConversationWindow.tsx
+#, fuzzy
+msgid "Pop out"
+msgstr "Ayır"
+
+#: src/renderer/components/PrLink.tsx
+#, fuzzy
+msgid "PR"
+msgstr "PR"
+
+#: src/renderer/components/PrLink.tsx
+#, fuzzy
+msgid "PR #{prNumber}"
+msgstr "PR #{prNumber}"
+
+#: src/renderer/components/DescriptionEditor.tsx
+#, fuzzy
+msgid "Preview"
+msgstr "Önizleme"
+
+#: src/renderer/components/DescriptionEditor.tsx
+#, fuzzy
+msgid "Preview rendered markdown"
+msgstr "İşlenmiş markdown'ı önizle"
+
+#: src/renderer/components/FilterPopover.tsx
+#, fuzzy
+msgid "Priority"
+msgstr "Öncelik"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Processes from \"{taskTitle}\""
+msgstr "\"{taskTitle}\" görevine ait işlemler"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Processes from {taskCount, plural, other {# tasks}}"
+msgstr "{taskCount, plural, one {# göreve ait işlemler} other {# göreve ait işlemler}}"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Processes still running"
+msgstr "Hâlâ çalışan işlemler"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "Project moved"
+msgstr "Proje taşındı"
+
+#: src/renderer/stores/project-store.ts
+#, fuzzy
+msgid "Project not available"
+msgstr "Proje kullanılamıyor"
+
+#: src/renderer/components/ProjectsPicker.tsx
+#, fuzzy
+msgid "Projects"
+msgstr "Projeler"
+
+#: src/renderer/utils/board-prompt-start.ts
+#, fuzzy
+msgid "Prompt delivery uncertain"
+msgstr "İstemin iletilip iletilmediği belirsiz"
+
+#: src/renderer/components/PrLink.tsx
+#, fuzzy
+msgid "Pull request"
+msgstr "Pull request"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "queued"
+msgstr "sırada"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgctxt "PR state on a board card"
+msgid "Queued"
+msgstr "Sırada"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Ran again"
+msgstr "Yeniden çalıştırıldı"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Ran in the project folder."
+msgstr "Proje klasöründe çalıştı."
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Ran in the worktree."
+msgstr "Çalışma ağacında çalıştı."
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "ready"
+msgstr "hazır"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgctxt "PR state on a board card"
+msgid "Ready"
+msgstr "Hazır"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "Ready to merge as of the last PR refresh"
+msgstr "Son PR yenilemesine göre birleştirmeye hazır"
+
+#: src/renderer/utils/session-toggle.ts
+#, fuzzy
+msgid "Reconnected"
+msgstr "Yeniden bağlanıldı"
+
+#: src/renderer/components/ErrorBoundary.tsx
+#: src/renderer/components/PanelErrorBoundary.tsx
+#, fuzzy
+msgctxt "Action"
+msgid "Reload"
+msgstr "Yeniden yükle"
+
+#: src/renderer/components/LabelInput.tsx
+#, fuzzy
+msgid "Remove {text}"
+msgstr "Kaldır: {text}"
+
+#: src/renderer/utils/gpu-notice.ts
+#, fuzzy
+msgid "Repeated failures shut down your last run."
+msgstr "Tekrarlanan hatalar son çalıştırmanızı kapattı."
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "Required checks or policies are queued as of the last PR refresh"
+msgstr "Son PR yenilemesine göre gerekli denetimler veya ilkeler sırada"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "Required checks or policies are running as of the last PR refresh"
+msgstr "Son PR yenilemesine göre gerekli denetimler veya ilkeler çalışıyor"
+
+#: src/renderer/components/ErrorBoundary.tsx
+#: src/renderer/utils/dev-restart.ts
+#, fuzzy
+msgctxt "Action"
+msgid "Restart"
+msgstr "Yeniden başlat"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Resume now follows the agent's new conversation."
+msgstr "Devam ettirme artık ajanın yeni konuşmasını izliyor."
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#: src/renderer/utils/task-progress.ts
+#, fuzzy
+msgid "Resuming agent..."
+msgstr "Ajan sürdürülüyor..."
+
+#: src/renderer/components/PanelErrorBoundary.tsx
+#, fuzzy
+msgctxt "Action"
+msgid "Retry"
+msgstr "Yeniden dene"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Review"
+msgstr "İncele"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Run again"
+msgstr "Yeniden çalıştır"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "running"
+msgstr "çalışıyor"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgctxt "PR state on a board card"
+msgid "Running"
+msgstr "Çalışıyor"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "Running {agentName} sessions move to {accountName}."
+msgstr "Çalışan {agentName} oturumları {accountName} hesabına taşınıyor."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Running agents are resuming."
+msgstr "Çalışan ajanlar sürdürülüyor."
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "Runs in the project folder"
+msgstr "Proje klasöründe çalışır"
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "Runs in the project folder on {branchPill}"
+msgstr "Proje klasöründe {branchPill} üzerinde çalışır"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Runs in the project folder."
+msgstr "Proje klasöründe çalışıyor."
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Runs in the worktree."
+msgstr "Çalışma ağacında çalışıyor."
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "Runs on the remote server"
+msgstr "Uzak sunucuda çalışır"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Save"
+msgstr "Kaydet"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Save changes before closing?"
+msgstr "Kapatmadan önce değişiklikler kaydedilsin mi?"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Save changes first?"
+msgstr "Önce değişiklikler kaydedilsin mi?"
+
+#: src/renderer/hooks/useDescriptionMentions.ts
+#, fuzzy
+msgid "Searching files and folders..."
+msgstr "Dosya ve klasörler aranıyor..."
+
+#: src/renderer/hooks/useUpdateToasts.ts
+#, fuzzy
+msgid "See update"
+msgstr "Güncellemeyi gör"
+
+#: src/renderer/window-manager/components/ConversationWindow.tsx
+#, fuzzy
+msgid "Session"
+msgstr "Oturum"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Session ended"
+msgstr "Oturum sona erdi"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Settings"
+msgstr "Ayarlar"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Setup script failed"
+msgstr "Kurulum betiği başarısız oldu"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+msgid "Shell"
+msgstr "Kabuk"
+
+#: src/renderer/components/DataTable.tsx
+#, fuzzy
+msgid "Shift+Click adds a secondary sort"
+msgstr "Shift+Tıklama ikincil sıralama ekler"
+
+#: src/renderer/utils/terminal-links/link-tip.ts
+#, fuzzy
+msgid "Show in folder"
+msgstr "Klasörde göster"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Show workflow"
+msgstr "İş akışını göster"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#, fuzzy
+msgid "Some worktrees remain"
+msgstr "Bazı çalışma ağaçları kaldı"
+
+#: src/renderer/components/ErrorBoundary.tsx
+#, fuzzy
+msgid "Something went wrong"
+msgstr "Bir sorun oluştu"
+
+#: src/renderer/utils/dnd-accessibility.ts
+#, fuzzy
+msgctxt "screen reader: an item that can be dragged into a new order"
+msgid "sortable"
+msgstr "sıralanabilir"
+
+#: src/renderer/utils/format-tokens.ts
+#, fuzzy
+msgid "Specific versions"
+msgstr "Belirli sürümler"
+
+#: src/renderer/hooks/useAddProject.ts
+#, fuzzy
+msgid "Started a git repo"
+msgstr "Git deposu başlatıldı"
+
+#: src/renderer/utils/task-progress.ts
+#, fuzzy
+msgid "Starting agent..."
+msgstr "Ajan başlatılıyor..."
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "Still no subscription"
+msgstr "Hâlâ abonelik yok"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Still preparing"
+msgstr "Hâlâ hazırlanıyor"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Still preparing: {taskTitle}"
+msgstr "Hâlâ hazırlanıyor: {taskTitle}"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Still running: {tasks}."
+msgstr "Hâlâ çalışıyor: {tasks}."
+
+#: src/renderer/utils/board-prompt-start.ts
+#, fuzzy
+msgid "Stop a terminal first."
+msgstr "Önce bir terminali durdurun."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Stop script failed"
+msgstr "Durdurma betiği başarısız oldu"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "Switched account"
+msgstr "Hesap değiştirildi"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "Switching account"
+msgstr "Hesap değiştiriliyor"
+
+#: src/renderer/pop-out/useTaskPopOutOwnership.ts
+#, fuzzy
+msgid "Task"
+msgstr "Görev"
+
+#: src/renderer/stores/board-store/task-completion-slice.ts
+#, fuzzy
+msgid "Task completed"
+msgstr "Görev tamamlandı"
+
+#: src/renderer/hooks/useAgentDrivenInvalidation.ts
+#, fuzzy
+msgid "Task created by agent"
+msgstr "Görev ajan tarafından oluşturuldu"
+
+#: src/renderer/hooks/useAgentDrivenInvalidation.ts
+#, fuzzy
+msgid "Task deleted by agent"
+msgstr "Görev ajan tarafından silindi"
+
+#: src/renderer/lib/auto-name-scheduler.ts
+#, fuzzy
+msgid "Task renamed"
+msgstr "Görev yeniden adlandırıldı"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#, fuzzy
+msgid "Task restored"
+msgstr "Görev geri yüklendi"
+
+#: src/renderer/hooks/useAgentDrivenInvalidation.ts
+#, fuzzy
+msgid "Task updated by agent"
+msgstr "Görev ajan tarafından güncellendi"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#, fuzzy
+msgid "Tasks restored"
+msgstr "Görevler geri yüklendi"
+
+#: src/renderer/hooks/useAddProject.ts
+#, fuzzy
+msgid "Tasks will share one working tree in this folder."
+msgstr "Görevler bu klasörde tek bir çalışma ağacını paylaşacak."
+
+#: src/renderer/components/TemplateVariablePicker.tsx
+#, fuzzy
+msgid "Template variable"
+msgstr "Şablon değişkeni"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Terminals restarted"
+msgstr "Terminaller yeniden başlatıldı"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "That account can't take a session now."
+msgstr "Bu hesap şu anda oturum alamıyor."
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "The agent runs on a remote server"
+msgstr "Ajan uzak bir sunucuda çalışır"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "The agent still refuses this account."
+msgstr "Ajan bu hesabı hâlâ reddediyor."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "The automation did not start."
+msgstr "Otomasyon başlamadı."
+
+#: src/renderer/i18n/host-status-copy.ts
+#, fuzzy
+msgid "The connection has not come up."
+msgstr "Bağlantı kurulamadı."
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "The description is too long to start an agent with."
+msgstr "Açıklama, bir ajan başlatmak için çok uzun."
+
+#: src/renderer/utils/template-vars.ts
+#, fuzzy
+msgid "The folder the shortcut runs in: the task's worktree, else the project."
+msgstr "Kısayolun çalıştığı klasör: görevin çalışma ağacı, yoksa proje."
+
+#: src/renderer/utils/crash-notice.ts
+#, fuzzy
+msgid "The last run ended in a crash at {crashedAt}."
+msgstr "Son çalıştırma {crashedAt} saatinde çökmeyle sona erdi."
+
+#: src/renderer/utils/crash-notice.ts
+#, fuzzy
+msgid "The last run ended in a crash."
+msgstr "Son çalıştırma çökmeyle sona erdi."
+
+#: src/renderer/stores/project-store.ts
+#, fuzzy
+msgid "The list has been refreshed."
+msgstr "Liste yenilendi."
+
+#: src/renderer/lib/knowledge-graph-support.ts
+#, fuzzy
+msgid "The local model does not run on {platformName}."
+msgstr "Yerel model {platformName} üzerinde çalışmaz."
+
+#: src/renderer/lib/auto-name-scheduler.ts
+#, fuzzy
+msgid "The new title was not saved."
+msgstr "Yeni başlık kaydedilmedi."
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "The original copy remains at {originalPath}."
+msgstr "Özgün kopya {originalPath} konumunda duruyor."
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "The project folder is itself a git worktree"
+msgstr "Proje klasörünün kendisi bir git çalışma ağacı"
+
+#: src/renderer/stores/project-store.ts
+#, fuzzy
+msgid "The project list may be out of sync. Try again."
+msgstr "Proje listesi eşitlenmemiş olabilir. Yeniden deneyin."
+
+#: src/renderer/utils/template-vars.ts
+#, fuzzy
+msgid "The project's folder."
+msgstr "Projenin klasörü."
+
+#: src/renderer/stores/board-store/task-slice.ts
+#, fuzzy
+msgid "The running agent picks it up the next time it resumes."
+msgstr "Çalışan ajan, bir sonraki devam edişinde bunu uygular."
+
+#: src/renderer/utils/session-toggle.ts
+#, fuzzy
+msgid "The session was already running."
+msgstr "Oturum zaten çalışıyordu."
+
+#: src/renderer/pop-out/roots/PopOutShellRoot.tsx
+#, fuzzy
+msgid "The shell could not be read"
+msgstr "Kabuk okunamadı"
+
+#: src/renderer/pop-out/roots/PopOutShellRoot.tsx
+#, fuzzy
+msgid "The shell has ended"
+msgstr "Kabuk sona erdi"
+
+#: src/renderer/utils/template-vars.ts
+#, fuzzy
+msgid "The task's branch, or the terminals' branch in a Command Terminal."
+msgstr "Görevin dalı veya Komut Terminali'nde terminallerin dalı."
+
+#: src/renderer/pop-out/roots/PopOutChangesRoot.tsx
+#, fuzzy
+msgid "The task's changes could not be read"
+msgstr "Görevin değişiklikleri okunamadı"
+
+#: src/renderer/utils/template-vars.ts
+#, fuzzy
+msgid "The task's title. Empty in a Command Terminal."
+msgstr "Görevin başlığı. Komut Terminali'nde boştur."
+
+#: src/renderer/utils/crash-notice.ts
+#, fuzzy
+msgid "The window crashed and reloaded"
+msgstr "Pencere çöktü ve yeniden yüklendi"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "These active agent sessions will be stopped and resumed automatically at the new location:"
+msgstr "Şu etkin ajan oturumları durdurulacak ve yeni konumda otomatik olarak sürdürülecek:"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "This action cannot be undone."
+msgstr "Bu işlem geri alınamaz."
+
+#: src/renderer/i18n/host-status-copy.ts
+#, fuzzy
+msgid "This host is in use by another Kangentic installation ({ownerName})."
+msgstr "Bu ana bilgisayar başka bir Kangentic kurulumu tarafından kullanılıyor ({ownerName})."
+
+#: src/renderer/pop-out/roots/PopOutCommandTerminalRoot.tsx
+#, fuzzy
+msgid "This project is no longer in Kangentic."
+msgstr "Bu proje artık Kangentic'te değil."
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#: src/renderer/window-manager/components/WindowContent.tsx
+#, fuzzy
+msgid "This task is no longer available."
+msgstr "Bu görev artık kullanılamıyor."
+
+#: src/renderer/pop-out/roots/PopOutTaskDetailRoot.tsx
+#, fuzzy
+msgid "This task is no longer on the board"
+msgstr "Bu görev artık panoda değil"
+
+#: src/renderer/hooks/usePromptSender.ts
+#, fuzzy
+msgid "This task's next agent gets the prompt first."
+msgstr "İstem önce bu görevin sonraki ajanına iletilecek."
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "This will create an isolated worktree for this task. Your session history will be preserved and the agent will continue from where it left off in the new worktree."
+msgstr "Bu işlem, bu görev için yalıtılmış bir çalışma ağacı oluşturur. Oturum geçmişiniz korunur ve ajan yeni çalışma ağacında kaldığı yerden devam eder."
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "This will permanently delete the task, its session history, and any associated worktree."
+msgstr "Bu işlem görevi, oturum geçmişini ve ilişkili tüm çalışma ağaçlarını kalıcı olarak siler."
+
+#: src/renderer/components/MarkdownRenderer.tsx
+#, fuzzy
+msgctxt "markdown alert"
+msgid "Tip"
+msgstr "İpucu"
+
+#: src/renderer/hooks/useBoardDragDrop.ts
+#, fuzzy
+msgid "To Do must stay the first column."
+msgstr "Yapılacaklar ilk sütun olarak kalmalıdır."
+
+#: src/renderer/utils/dnd-accessibility.ts
+#, fuzzy
+msgid "To pick up a draggable item, press the space bar. While dragging, use the arrow keys to move the item. Press space again to drop the item in its new position, or press escape to cancel."
+msgstr "Sürüklenebilir bir öğeyi almak için boşluk çubuğuna basın. Sürüklerken öğeyi taşımak için ok tuşlarını kullanın. Öğeyi yeni konumuna bırakmak için yeniden boşluk çubuğuna, iptal etmek için Escape tuşuna basın."
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "To:"
+msgstr "Hedef:"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Toggle workflow"
+msgstr "İş akışını aç/kapat"
+
+#: src/renderer/components/ErrorBoundary.tsx
+#, fuzzy
+msgid "Try again"
+msgstr "Yeniden dene"
+
+#: src/renderer/components/LabelInput.tsx
+#, fuzzy
+msgid "Type to add..."
+msgstr "Eklemek için yazın..."
+
+#: src/renderer/hooks/useDescriptionMentions.ts
+#, fuzzy
+msgid "Type to search files and folders."
+msgstr "Dosya ve klasör aramak için yazın."
+
+#: src/renderer/lib/knowledge-graph-support.ts
+#, fuzzy
+msgid "Unavailable"
+msgstr "Kullanılamıyor"
+
+#: src/renderer/utils/shell-display-name.ts
+#, fuzzy
+msgid "Unknown"
+msgstr "Bilinmiyor"
+
+#: src/renderer/lib/ipc-error.ts
+#, fuzzy
+msgid "Unknown error"
+msgstr "Bilinmeyen hata"
+
+#: src/renderer/utils/rate-limit-window.ts
+#, fuzzy
+msgid "Usage"
+msgstr "Kullanım"
+
+#: src/renderer/hooks/useUpdateToasts.ts
+#, fuzzy
+msgid "Version {version} is ready to install."
+msgstr "{version} sürümü yüklenmeye hazır."
+
+#: src/renderer/components/MarkdownRenderer.tsx
+#, fuzzy
+msgctxt "markdown alert"
+msgid "Warning"
+msgstr "Uyarı"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "Workflow agent"
+msgstr "İş akışı ajanı"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Workflow complete"
+msgstr "İş akışı tamamlandı"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Workflow complete: {workflowTitle}"
+msgstr "İş akışı tamamlandı: {workflowTitle}"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Workflow paused"
+msgstr "İş akışı duraklatıldı"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Workflow resumed"
+msgstr "İş akışı devam ettirildi"
+
+#: src/renderer/utils/workflow-refusal.ts
+#, fuzzy
+msgid "Workflow running"
+msgstr "İş akışı çalışıyor"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Workflow stalled"
+msgstr "İş akışı takıldı"
+
+#: src/renderer/components/DescriptionEditor.tsx
+#, fuzzy
+msgid "Write"
+msgstr "Yaz"
+
+#: src/renderer/utils/crash-notice.ts
+#, fuzzy
+msgid "Your agents kept running."
+msgstr "Ajanlarınız çalışmaya devam etti."
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Your edits to this task are not saved."
+msgstr "Bu görevdeki düzenlemeleriniz kaydedilmedi."

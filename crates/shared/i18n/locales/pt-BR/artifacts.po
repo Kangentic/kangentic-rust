@@ -1,0 +1,834 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-11-10 20:36-0500\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: pt-BR\n"
+
+#: src/renderer/components/artifacts/publish-toasts.ts
+#, fuzzy
+msgid "\"{taskTitle}\""
+msgstr "\"{taskTitle}\""
+
+#: src/renderer/components/artifacts/publish-toasts.ts
+#, fuzzy
+msgid "\"{taskTitle}\" in {projectName}"
+msgstr "\"{taskTitle}\" em {projectName}"
+
+#: src/renderer/components/artifacts/view/ArtifactTimeline.tsx
+#, fuzzy
+msgid "{artifactName} {stopLabel}"
+msgstr "{artifactName} {stopLabel}"
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "{artifactName} {versionLabel}"
+msgstr "{artifactName} {versionLabel}"
+
+#: src/renderer/components/artifacts/ArtifactsChip.tsx
+#, fuzzy
+msgid "{count, plural, one {# artifact} other {# artifacts}}"
+msgstr "{count, plural, one {# artefato} many {# de artefatos} other {# artefatos}}"
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "{imagesLeft, plural, one {Couldn't send # image} other {Couldn't send # images}}"
+msgstr "{imagesLeft, plural, one {Não foi possível enviar # imagem} many {Não foi possível enviar # de imagens} other {Não foi possível enviar # imagens}}"
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "{missed, plural, one {Couldn't add # image} other {Couldn't add # images}}"
+msgstr "{missed, plural, one {Não foi possível adicionar # imagem} many {Não foi possível adicionar # de imagens} other {Não foi possível adicionar # imagens}}"
+
+#: src/renderer/components/artifacts/view/ArtifactCard.tsx
+#, fuzzy
+msgid "{name} {label}"
+msgstr "{name} {label}"
+
+#: src/renderer/components/artifacts/view/ArtifactsOverview.tsx
+#, fuzzy
+msgid "{sent} of {total} sent to the host"
+msgstr "{sent} de {total} enviados ao host"
+
+#: src/renderer/components/artifacts/view/ArtifactsOverview.tsx
+#, fuzzy
+msgid "A file not saved on this computer can be at most {limit}. Save it, then drop it from its folder."
+msgstr "Um arquivo que não está salvo neste computador pode ter no máximo {limit}. Salve-o e depois solte-o aqui a partir da pasta dele."
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "A message takes up to {MAX_VIEW_IMAGES} images that can be read."
+msgstr "Uma mensagem aceita até {MAX_VIEW_IMAGES} imagens que possam ser lidas."
+
+#: src/renderer/components/artifacts/ArtifactsField.tsx
+#, fuzzy
+msgid "A task keeps at most {limit} artifacts. Remove one to add another."
+msgstr "Uma tarefa mantém no máximo {limit} artefatos. Remova um para adicionar outro."
+
+#: src/renderer/components/artifacts/view/ArtifactNotesPanel.tsx
+#, fuzzy
+msgid "Add a message"
+msgstr "Adicione uma mensagem"
+
+#: src/renderer/components/artifacts/ArtifactsField.tsx
+#, fuzzy
+msgid "Add an artifact link"
+msgstr "Adicionar link de artefato"
+
+#: src/renderer/components/artifacts/ArtifactsField.tsx
+#, fuzzy
+msgid "Add artifact"
+msgstr "Adicionar artefato"
+
+#: src/renderer/components/artifacts/view/ArtifactCard.tsx
+#, fuzzy
+msgid "Added {age}"
+msgstr "Adicionado {age}"
+
+#: src/renderer/components/artifacts/view/ArtifactTimeline.tsx
+#, fuzzy
+msgid "Added from {origin}"
+msgstr "Adicionado de {origin}"
+
+#: src/renderer/components/artifacts/view/AgentBackButton.tsx
+#, fuzzy
+msgctxt "the task agent button in the Artifacts view"
+msgid "Agent"
+msgstr "Agente"
+
+#: src/renderer/components/artifacts/view/FloatingPill.tsx
+#, fuzzy
+msgid "All artifacts"
+msgstr "Todos os artefatos"
+
+#: src/renderer/components/artifacts/view/ArtifactsIntroCard.tsx
+#, fuzzy
+msgid "All local, every version kept"
+msgstr "Tudo local, com todas as versões mantidas"
+
+#: src/renderer/components/artifacts/ArtifactsField.tsx
+#, fuzzy
+msgid "Artifact name"
+msgstr "Nome do artefato"
+
+#: src/renderer/components/artifacts/ArtifactsChip.tsx
+#: src/renderer/components/artifacts/ArtifactsField.tsx
+#, fuzzy
+msgid "Artifacts"
+msgstr "Artefatos"
+
+#: src/renderer/components/artifacts/view/ArtifactsIntroCard.tsx
+#, fuzzy
+msgid "Ask your agent to publish one."
+msgstr "Peça ao seu agente para publicar um."
+
+#: src/renderer/components/artifacts/view/ArtifactCard.tsx
+#, fuzzy
+msgid "Audio"
+msgstr "Áudio"
+
+#: src/renderer/components/artifacts/view/FloatingPill.tsx
+#, fuzzy
+msgid "Back to all artifacts"
+msgstr "Voltar para todos os artefatos"
+
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+#, fuzzy
+msgid "Back to the saved copy"
+msgstr "Voltar para a cópia salva"
+
+#: src/renderer/components/artifacts/view/ArtifactsIntroCard.tsx
+#, fuzzy
+msgid "Bring in anything"
+msgstr "Traga qualquer coisa"
+
+#: src/renderer/components/artifacts/view/ArtifactVersionMenu.tsx
+#, fuzzy
+msgid "Building v{building}"
+msgstr "Gerando v{building}"
+
+#: src/renderer/components/artifacts/view/ArtifactsOverview.tsx
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: src/renderer/components/artifacts/view/ArtifactToolbar.tsx
+#, fuzzy
+msgid "Canvas tools"
+msgstr "Ferramentas de canvas"
+
+#: src/renderer/components/artifacts/view/ArtifactNoAgentRow.tsx
+#, fuzzy
+msgid "Choose agent"
+msgstr "Escolher agente"
+
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+msgid "Click and type in this board"
+msgstr ""
+
+#: src/renderer/components/artifacts/view/ArtifactsIntroCard.tsx
+#, fuzzy
+msgid "Click or circle it, then type or speak."
+msgstr "Clique ou circule e depois digite ou fale."
+
+#: src/renderer/components/artifacts/view/ArtifactsIntroCard.tsx
+#, fuzzy
+msgid "Comment on anything"
+msgstr "Comente em qualquer coisa"
+
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+#, fuzzy
+msgid "Copy"
+msgstr "Copiar"
+
+#: src/renderer/components/artifacts/view/ArtifactPictureMenu.tsx
+#, fuzzy
+msgid "Copy image"
+msgstr "Copiar imagem"
+
+#: src/renderer/components/artifacts/view/ArtifactsOverview.tsx
+#: src/renderer/components/artifacts/view/open-artifact-link.ts
+#, fuzzy
+msgid "Couldn't bring it in"
+msgstr "Não foi possível importar"
+
+#: src/renderer/components/artifacts/view/use-artifact-picture-menu.ts
+#, fuzzy
+msgid "Couldn't copy image"
+msgstr "Não foi possível copiar a imagem"
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "Couldn't delete"
+msgstr "Não foi possível excluir"
+
+#: src/renderer/components/artifacts/view/ArtifactsOverview.tsx
+#, fuzzy
+msgid "Couldn't list this task's artifacts."
+msgstr "Não foi possível listar os artefatos desta tarefa."
+
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+#, fuzzy
+msgid "Couldn't load this artifact."
+msgstr "Não foi possível carregar este artefato."
+
+#: src/renderer/components/artifacts/view/ArtifactsOverview.tsx
+#, fuzzy
+msgid "Couldn't make a canvas"
+msgstr "Não foi possível criar um canvas"
+
+#: src/renderer/components/artifacts/view/ArtifactsOverview.tsx
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "Couldn't open the artifact"
+msgstr "Não foi possível abrir o artefato"
+
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+#, fuzzy
+msgid "Couldn't open this artifact."
+msgstr "Não foi possível abrir este artefato."
+
+#: src/renderer/components/artifacts/publish-toasts.ts
+#, fuzzy
+msgid "Couldn't publish {artifactName}"
+msgstr "Não foi possível publicar {artifactName}"
+
+#: src/renderer/components/artifacts/view/ArtifactPublishButton.tsx
+#, fuzzy
+msgid "Couldn't publish {name}"
+msgstr "Não foi possível publicar {name}"
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "Couldn't send the notes"
+msgstr "Não foi possível enviar as notas"
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "Couldn't start the edit"
+msgstr "Não foi possível iniciar a edição"
+
+#: src/renderer/components/artifacts/view/ArtifactsIntroCard.tsx
+#, fuzzy
+msgid "Ctrl+wheel zooms. The wheel pans."
+msgstr "Ctrl+roda aplica zoom. A roda desloca."
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#: src/renderer/components/artifacts/view/ArtifactVersionMenu.tsx
+msgid "Delete"
+msgstr "Excluir"
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "Delete {name}?"
+msgstr "Excluir {name}?"
+
+#: src/renderer/components/artifacts/view/ArtifactVersionMenu.tsx
+#, fuzzy
+msgid "Delete previous versions"
+msgstr "Excluir versões anteriores"
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "Delete v{first} through v{last}?"
+msgstr "Excluir da v{first} até a v{last}?"
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "Delete v{first}?"
+msgstr "Excluir v{first}?"
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "Delete v{version}?"
+msgstr "Excluir v{version}?"
+
+#: src/renderer/components/artifacts/view/ArtifactVersionMenu.tsx
+#, fuzzy
+msgid "Delete v{versionNumber}"
+msgstr "Excluir v{versionNumber}"
+
+#: src/renderer/components/artifacts/design-guide-toast.ts
+#, fuzzy
+msgid "Design guide updated"
+msgstr "Guia de design atualizado"
+
+#: src/renderer/components/artifacts/view/ArtifactAgentDrawer.tsx
+#, fuzzy
+msgid "Designer"
+msgstr "Designer"
+
+#: src/renderer/components/artifacts/view/ArtifactToolbar.tsx
+#, fuzzy
+msgctxt "canvas tool"
+msgid "Draw"
+msgstr "Desenhar"
+
+#: src/renderer/components/artifacts/view/ArtifactsIntroCard.tsx
+#, fuzzy
+msgid "Drop a file or paste a link."
+msgstr "Solte um arquivo ou cole um link."
+
+#: src/renderer/components/artifacts/view/ArtifactsOverview.tsx
+#, fuzzy
+msgid "Drop any file here"
+msgstr "Solte qualquer arquivo aqui"
+
+#: src/renderer/components/artifacts/view/ArtifactNotesPanel.tsx
+#, fuzzy
+msgid "Drop to add it as a note"
+msgstr "Solte para adicionar como nota"
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "Edit"
+msgstr "Editar"
+
+#: src/renderer/components/artifacts/ArtifactsChip.tsx
+#, fuzzy
+msgid "Edit artifacts"
+msgstr "Editar artefatos"
+
+#: src/renderer/components/artifacts/view/ZoomControl.tsx
+#, fuzzy
+msgid "Fit view"
+msgstr "Ajustar visualização"
+
+#: src/renderer/components/artifacts/view/ZoomControl.tsx
+#, fuzzy
+msgid "Fit width"
+msgstr "Ajustar largura"
+
+#: src/renderer/components/artifacts/view/ArtifactsIntroCard.tsx
+#, fuzzy
+msgid "Got it"
+msgstr "Entendi"
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "Held for the next agent"
+msgstr "Reservado para o próximo agente"
+
+#: src/renderer/components/artifacts/view/AgentBackButton.tsx
+#, fuzzy
+msgid "Idle"
+msgstr "Ocioso"
+
+#: src/renderer/components/artifacts/view/ArtifactCard.tsx
+#, fuzzy
+msgid "Image"
+msgstr "Imagem"
+
+#: src/renderer/components/artifacts/view/ArtifactNotesPanel.tsx
+#, fuzzy
+msgid "Image {imageNumber}"
+msgstr "Imagem {imageNumber}"
+
+#: src/renderer/components/artifacts/view/use-artifact-picture-menu.ts
+#, fuzzy
+msgid "Image copied"
+msgstr "Imagem copiada"
+
+#: src/renderer/components/artifacts/publish-toasts.ts
+#, fuzzy
+msgid "In {projectName}. Its task was deleted."
+msgstr "Em {projectName}. A tarefa correspondente foi excluída."
+
+#: src/renderer/components/artifacts/view/ArtifactsIntroCard.tsx
+#, fuzzy
+msgid "It fills the task window, so your artifacts get the whole screen."
+msgstr "Ela preenche a janela da tarefa, para que seus artefatos ocupem a tela inteira."
+
+#: src/renderer/components/artifacts/publish-toasts.ts
+#, fuzzy
+msgid "Its task was deleted."
+msgstr "A tarefa correspondente foi excluída."
+
+#: src/renderer/components/artifacts/view/ArtifactAgentDrawer.tsx
+#, fuzzy
+msgid "Last turn"
+msgstr "Último turno"
+
+#: src/renderer/components/artifacts/view/LinkOpeningView.tsx
+#, fuzzy
+msgid "Leave the live page"
+msgstr "Sair da página ao vivo"
+
+#: src/renderer/components/artifacts/view/ArtifactsOverview.tsx
+#, fuzzy
+msgid "Link to bring in"
+msgstr "Link para importar"
+
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+#: src/renderer/components/artifacts/view/LiveLinkPage.tsx
+#, fuzzy
+msgid "Live"
+msgstr "Ao vivo"
+
+#: src/renderer/components/artifacts/view/ArtifactNotesPanel.tsx
+#, fuzzy
+msgid "Message about {artifactName}"
+msgstr "Mensagem sobre {artifactName}"
+
+#: src/renderer/components/artifacts/view/AgentBackButton.tsx
+#, fuzzy
+msgid "Needs you"
+msgstr "Precisa de você"
+
+#: src/renderer/components/artifacts/view/ArtifactsOverview.tsx
+#, fuzzy
+msgid "New canvas"
+msgstr "Novo canvas"
+
+#: src/renderer/components/artifacts/view/ArtifactsOverview.tsx
+#, fuzzy
+msgid "No artifacts yet"
+msgstr "Nenhum artefato ainda"
+
+#: src/renderer/components/artifacts/publish-toasts.ts
+#, fuzzy
+msgid "No link came back within 10 minutes."
+msgstr "Nenhum link foi retornado em 10 minutos."
+
+#: src/renderer/components/artifacts/view/ArtifactTimeline.tsx
+#, fuzzy
+msgid "No prompt"
+msgstr "Sem prompt"
+
+#: src/renderer/components/artifacts/view/ArtifactVersionMenu.tsx
+#, fuzzy
+msgid "No versions"
+msgstr "Nenhuma versão"
+
+#: src/renderer/components/artifacts/view/AgentBackButton.tsx
+#, fuzzy
+msgid "Not running"
+msgstr "Parado"
+
+#: src/renderer/components/artifacts/view/MarkNoteField.tsx
+#, fuzzy
+msgid "Note {number}"
+msgstr "Nota {number}"
+
+#: src/renderer/components/artifacts/view/ArtifactNotesPanel.tsx
+#, fuzzy
+msgid "Notes"
+msgstr "Notas"
+
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+msgctxt "design decision not yet settled"
+msgid "Open"
+msgstr ""
+
+#: src/renderer/components/artifacts/view/ArtifactsOverview.tsx
+#, fuzzy
+msgid "Open here"
+msgstr "Abrir aqui"
+
+#: src/renderer/components/artifacts/view/ArtifactsOverview.tsx
+#: src/renderer/components/artifacts/view/ArtifactVersionMenu.tsx
+#, fuzzy
+msgid "Open in default browser"
+msgstr "Abrir no navegador padrão"
+
+#: src/renderer/components/artifacts/view/ArtifactPublishButton.tsx
+#, fuzzy
+msgid "Open the published page"
+msgstr "Abrir a página publicada"
+
+#: src/renderer/components/artifacts/view/ArtifactsOverview.tsx
+#, fuzzy
+msgid "or"
+msgstr "ou"
+
+#: src/renderer/components/artifacts/view/ArtifactCard.tsx
+#: src/renderer/components/artifacts/view/ArtifactNotesPanel.tsx
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#: src/renderer/components/artifacts/view/ArtifactTimeline.tsx
+#: src/renderer/components/artifacts/view/ArtifactVersionMenu.tsx
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+#, fuzzy
+msgid "Original"
+msgstr "Original"
+
+#: src/renderer/components/artifacts/view/ArtifactsOverview.tsx
+#, fuzzy
+msgid "Paste a Figma, claude.ai or any link"
+msgstr "Cole um link do Figma, do claude.ai ou qualquer outro"
+
+#: src/renderer/components/artifacts/ArtifactsField.tsx
+#, fuzzy
+msgid "Paste a link to add an artifact"
+msgstr "Cole um link para adicionar um artefato"
+
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+#, fuzzy
+msgid "Play"
+msgstr "Reproduzir"
+
+#: src/renderer/components/artifacts/view/ArtifactTimeline.tsx
+#, fuzzy
+msgid "Prompt"
+msgstr "Prompt"
+
+#: src/renderer/components/artifacts/view/ArtifactPublishButton.tsx
+#, fuzzy
+msgid "Publish"
+msgstr "Publicar"
+
+#: src/renderer/components/artifacts/ArtifactsChip.tsx
+#: src/renderer/components/artifacts/view/ArtifactPublishButton.tsx
+#: src/renderer/components/artifacts/view/ArtifactVersionMenu.tsx
+#, fuzzy
+msgid "Published"
+msgstr "Publicado"
+
+#: src/renderer/components/artifacts/view/ArtifactPublishButton.tsx
+#, fuzzy
+msgid "Published {age}"
+msgstr "Publicado {age}"
+
+#: src/renderer/components/artifacts/publish-toasts.ts
+#, fuzzy
+msgid "Published {artifactName}"
+msgstr "{artifactName}: publicação concluída"
+
+#: src/renderer/components/artifacts/view/ArtifactPublishButton.tsx
+#, fuzzy
+msgid "Published from {account}"
+msgstr "Publicado de {account}"
+
+#: src/renderer/components/artifacts/view/ArtifactPublishButton.tsx
+#, fuzzy
+msgid "Published v{version} {age}"
+msgstr "Publicado v{version} {age}"
+
+#: src/renderer/components/artifacts/view/ArtifactPublishButton.tsx
+#, fuzzy
+msgid "Published v{version} from {account}"
+msgstr "Publicado v{version} de {account}"
+
+#: src/renderer/components/artifacts/view/ArtifactPublishButton.tsx
+#, fuzzy
+msgid "Publishing"
+msgstr "Publicando"
+
+#: src/renderer/components/artifacts/ArtifactsField.tsx
+#, fuzzy
+msgid "Remove artifact"
+msgstr "Remover artefato"
+
+#: src/renderer/components/artifacts/view/ArtifactNotesPanel.tsx
+#, fuzzy
+msgid "Remove note"
+msgstr "Remover nota"
+
+#: src/renderer/components/artifacts/view/ArtifactNotesPanel.tsx
+#, fuzzy
+msgid "Remove note {number}"
+msgstr "Remover nota {number}"
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "Removes every version ({bytes}). This can't be undone."
+msgstr "Remove todas as versões ({bytes}). Isso não pode ser desfeito."
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "Removes every version before v{version} ({bytes}). This can't be undone."
+msgstr "Remove todas as versões anteriores à v{version} ({bytes}). Isso não pode ser desfeito."
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "Removes the original and every version ({bytes}). This can't be undone."
+msgstr "Remove o original e todas as versões ({bytes}). Isso não pode ser desfeito."
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "Removes v{first} ({bytes}). This can't be undone."
+msgstr "Remove a v{first} ({bytes}). Isso não pode ser desfeito."
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "Removes v{version} ({bytes}). This can't be undone."
+msgstr "Remove a v{version} ({bytes}). Isso não pode ser desfeito."
+
+#: src/renderer/components/artifacts/ArtifactsField.tsx
+#, fuzzy
+msgid "Rename artifact"
+msgstr "Renomear artefato"
+
+#: src/renderer/components/artifacts/view/ZoomControl.tsx
+#, fuzzy
+msgid "Reset zoom"
+msgstr "Redefinir zoom"
+
+#: src/renderer/components/artifacts/view/ZoomControl.tsx
+#, fuzzy
+msgid "Reset zoom to 100%"
+msgstr "Redefinir zoom para 100%"
+
+#: src/renderer/components/artifacts/view/ArtifactAgentDrawer.tsx
+#, fuzzy
+msgid "Resize the agent drawer"
+msgstr "Redimensionar o painel do agente"
+
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+msgctxt "design decision settled"
+msgid "Resolved"
+msgstr ""
+
+#: src/renderer/components/artifacts/publish-toasts.ts
+#, fuzzy
+msgid "Retry"
+msgstr "Tentar novamente"
+
+#: src/renderer/components/artifacts/view/ArtifactToolbar.tsx
+#, fuzzy
+msgctxt "canvas tool"
+msgid "Select"
+msgstr "Selecionar"
+
+#: src/renderer/components/artifacts/view/ArtifactNotesPanel.tsx
+#, fuzzy
+msgid "Send a message to the Designer"
+msgstr "Envie uma mensagem ao Designer"
+
+#: src/renderer/components/artifacts/view/ArtifactNotesPanel.tsx
+#, fuzzy
+msgid "Send a message to the task's agent"
+msgstr "Envie uma mensagem ao agente da tarefa"
+
+#: src/renderer/components/artifacts/view/ArtifactNotesPanel.tsx
+#, fuzzy
+msgid "Send all"
+msgstr "Enviar tudo"
+
+#: src/renderer/components/artifacts/view/ArtifactNotesPanel.tsx
+#, fuzzy
+msgid "Send notes to the agent"
+msgstr "Enviar notas ao agente"
+
+#: src/renderer/components/artifacts/view/ArtifactNotesPanel.tsx
+#, fuzzy
+msgid "Sending"
+msgstr "Enviando"
+
+#: src/renderer/components/artifacts/view/ArtifactTimeline.tsx
+msgid "Sent by the task's agent"
+msgstr ""
+
+#: src/renderer/components/artifacts/view/ArtifactsOverview.tsx
+#, fuzzy
+msgid "Sent to the host"
+msgstr "Enviado ao host"
+
+#: src/renderer/components/artifacts/view/ArtifactNoAgentRow.tsx
+#, fuzzy
+msgid "Set up an agent to draw or send notes"
+msgstr "Configure um agente para desenhar ou enviar notas"
+
+#: src/renderer/components/artifacts/ArtifactsChip.tsx
+#, fuzzy
+msgid "Show artifacts"
+msgstr "Mostrar artefatos"
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "Still in the message box to send again."
+msgstr "Ainda na caixa de mensagem para enviar de novo."
+
+#: src/renderer/components/artifacts/view/ArtifactsIntroCard.tsx
+#, fuzzy
+msgid "Talk to the agent"
+msgstr "Fale com o agente"
+
+#: src/renderer/components/artifacts/view/ArtifactAgentDrawer.tsx
+#, fuzzy
+msgid "Task's agent"
+msgstr "Agente da tarefa"
+
+#: src/renderer/components/artifacts/view/ArtifactsIntroCard.tsx
+#, fuzzy
+msgid "Terminal one click away"
+msgstr "Terminal a um clique"
+
+#: src/renderer/components/artifacts/view/ArtifactCard.tsx
+#, fuzzy
+msgid "Text"
+msgstr "Texto"
+
+#: src/renderer/components/artifacts/ArtifactsField.tsx
+#, fuzzy
+msgid "That is not a link. Paste one that starts with http or https."
+msgstr "Isso não é um link. Cole um que comece com http ou https."
+
+#: src/renderer/components/artifacts/view/ArtifactsIntroCard.tsx
+#, fuzzy
+msgid "The agent's bar slides it up."
+msgstr "A barra do agente o faz deslizar para cima."
+
+#: src/renderer/components/artifacts/view/ArtifactsIntroCard.tsx
+#, fuzzy
+msgid "The Artifacts view"
+msgstr "A visualização Artefatos"
+
+#: src/renderer/components/artifacts/publish-toasts.ts
+#, fuzzy
+msgid "The Designer finished without a link."
+msgstr "O Designer terminou sem um link."
+
+#: src/renderer/components/artifacts/publish-toasts.ts
+#, fuzzy
+msgid "The Designer stopped before it published."
+msgstr "O Designer parou antes de publicar."
+
+#: src/renderer/components/artifacts/view/use-artifact-picture-menu.ts
+#, fuzzy
+msgid "The page did not finish drawing."
+msgstr "A página não terminou de ser desenhada."
+
+#: src/renderer/components/artifacts/publish-toasts.ts
+#, fuzzy
+msgid "The page was published, but its link could not be saved."
+msgstr "A página foi publicada, mas não foi possível salvar o link."
+
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+#, fuzzy
+msgid "The view lost its link to this artifact."
+msgstr "A visualização perdeu o vínculo com este artefato."
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "This artifact has no versions left."
+msgstr "Este artefato não tem mais versões."
+
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+#, fuzzy
+msgid "This canvas has a canvas.json the view cannot read."
+msgstr "Este canvas tem um canvas.json que a visualização não consegue ler."
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "This task's next agent gets your message first."
+msgstr "O próximo agente desta tarefa recebe sua mensagem primeiro."
+
+#: src/renderer/components/artifacts/view/ArtifactAgentDrawer.tsx
+#, fuzzy
+msgid "This turn"
+msgstr "Este turno"
+
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+#, fuzzy
+msgid "This version's files are gone."
+msgstr "Os arquivos desta versão não existem mais."
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "Timeline"
+msgstr "Linha do tempo"
+
+#: src/renderer/components/artifacts/view/LinkOpeningView.tsx
+#, fuzzy
+msgid "Try again"
+msgstr "Tentar novamente"
+
+#: src/renderer/components/artifacts/view/ArtifactCard.tsx
+#, fuzzy
+msgid "Updated {age}"
+msgstr "Atualizado {age}"
+
+#: src/renderer/components/artifacts/ArtifactsChip.tsx
+#: src/renderer/components/artifacts/publish-toasts.ts
+#: src/renderer/components/artifacts/view/ArtifactCard.tsx
+#: src/renderer/components/artifacts/view/ArtifactPublishButton.tsx
+#: src/renderer/components/artifacts/view/ArtifactsIntroCard.tsx
+#, fuzzy
+msgid "v{version}"
+msgstr "v{version}"
+
+#: src/renderer/components/artifacts/view/ArtifactVersionMenu.tsx
+#, fuzzy
+msgid "v{versionNumber}"
+msgstr "v{versionNumber}"
+
+#: src/renderer/components/artifacts/view/ArtifactTimeline.tsx
+#, fuzzy
+msgid "Version"
+msgstr "Versão"
+
+#: src/renderer/components/artifacts/view/ArtifactCard.tsx
+#, fuzzy
+msgid "Video"
+msgstr "Vídeo"
+
+#: src/renderer/components/artifacts/view/MarkNoteField.tsx
+#, fuzzy
+msgid "What should change here?"
+msgstr "O que deve mudar aqui?"
+
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+#, fuzzy
+msgid "Wireframe"
+msgstr "Wireframe"
+
+#: src/renderer/components/artifacts/view/ArtifactsIntroCard.tsx
+#, fuzzy
+msgid "Without leaving the canvas."
+msgstr "Sem sair do canvas."
+
+#: src/renderer/components/artifacts/view/AgentBackButton.tsx
+#, fuzzy
+msgid "Working"
+msgstr "Trabalhando"
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "Your images wait in the message box until an agent runs."
+msgstr "Suas imagens aguardam na caixa de mensagem até que um agente esteja em execução."
+
+#: src/renderer/components/artifacts/view/ArtifactsIntroCard.tsx
+#, fuzzy
+msgid "Zoom and pan"
+msgstr "Zoom e deslocamento"

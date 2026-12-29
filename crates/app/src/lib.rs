@@ -1,6 +1,7 @@
-//! The root of the screens, for the one other page that draws it: `crates/port-tools/spec-page`, where the original's tests
-//! run. It is empty in every build of the app, because the feature is off there.
-#![cfg(all(target_family = "wasm", feature = "spec-page"))]
+//! The root of the screens, for the pages that draw it with no window of the app around them: `crates/port-tools/spec-page`,
+//! where the original's tests run, and `crates/port-tools/demo-page`. It is empty in every build of the app, because the
+//! feature is off there.
+#![cfg(all(target_family = "wasm", feature = "element-panes"))]
 
 mod dev;
 mod first_board;
@@ -18,7 +19,7 @@ mod page_logged;
 // Not `expect`: on a module it is never met for dead code, although the lint reports the items without it.
 #[allow(
     dead_code,
-    reason = "the original's tests give the page its panes, so nothing asks a core for one"
+    reason = "the panes are elements of the page, so nothing asks a core for one"
 )]
 mod pane_messages;
 mod root;
@@ -26,35 +27,10 @@ mod screen;
 mod start_list;
 mod window_arguments;
 
-use std::rc::Rc;
+#[cfg(feature = "spec-page")]
+mod for_specs;
 
-use kangentic_ui_app::app_window::AppStores;
-use kangentic_ui_kit::link::FakeCore;
-use kangentic_ui_utils_text::terminal_webgl::WebglAttachments;
-
+#[cfg(feature = "spec-page")]
+pub use for_specs::{PageTerminals, use_page_stores, use_page_terminals};
 pub use root::{Root, launch};
 pub use window_arguments::{COMPUTER_ARGUMENT_PREFIX, WINDOW_ARGUMENTS};
-
-/// The stores that [`Root`] made. Call it in a component that is drawn after the root.
-pub fn use_page_stores() -> AppStores {
-    // It gives back the app that is there. Only a page without a root would make one with this core.
-    screen::app::the_app(|| Rc::new(FakeCore::default()))
-        .stores
-        .clone()
-}
-
-/// What holds the page's terminals still, for the tests that ask it. Call it as [`use_page_stores`].
-pub fn use_page_terminals() -> PageTerminals {
-    let app = screen::app::the_app(|| Rc::new(FakeCore::default()));
-    PageTerminals {
-        webgl: app.terminals.webgl.clone(),
-        is_resizing: Box::new(move || app.terminals.resize_gate.is_in_progress()),
-    }
-}
-
-pub struct PageTerminals {
-    /// Who draws with WebGL, and how many more may.
-    pub webgl: WebglAttachments,
-    /// Whether a window is being resized by hand right now: `isManagerResizeInProgress`.
-    pub is_resizing: Box<dyn Fn() -> bool>,
-}

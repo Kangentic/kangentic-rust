@@ -1,0 +1,54 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 12:10-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: tr\n"
+
+#: src/renderer/components/language/language-messages.ts
+#, fuzzy
+msgctxt "Display language prompt"
+msgid "Cancel"
+msgstr "İptal"
+
+#: src/renderer/components/language/language-messages.ts
+#, fuzzy
+msgctxt "Display language prompt"
+msgid "Change and restart"
+msgstr "Değiştir ve yeniden başlat"
+
+#: src/renderer/components/language/language-messages.ts
+#, fuzzy
+msgctxt "Display language prompt"
+msgid "Change the display language to {language}?"
+msgstr "Görüntüleme dili {language} olarak değiştirilsin mi?"
+
+#: src/renderer/components/language/useLanguageRestart.ts
+#, fuzzy
+msgid "Couldn't restart"
+msgstr "Yeniden başlatılamadı"
+
+#: src/renderer/components/language/language-messages.ts
+#, fuzzy
+msgctxt "Display language prompt"
+msgid "Kangentic restarts to change the language."
+msgstr "Kangentic, dili değiştirmek için yeniden başlatılır."
+
+#: src/renderer/components/language/useLanguageRestart.ts
+#, fuzzy
+msgid "Restart Kangentic to apply the change."
+msgstr "Değişikliği uygulamak için Kangentic'i yeniden başlatın."
+
+#: src/renderer/components/language/language-messages.ts
+#, fuzzy
+msgctxt "Display language prompt"
+msgid "Restart now"
+msgstr "Şimdi yeniden başlat"
+
+#: src/renderer/components/language/language-messages.ts
+#, fuzzy
+msgctxt "Display language prompt"
+msgid "Switch to {language}?"
+msgstr "{language} diline geçilsin mi?"

@@ -1,0 +1,742 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: pt-BR\n"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "\"{doneTaskTitle}\""
+msgstr "\"{doneTaskTitle}\""
+
+#: src/renderer/components/board/TaskCard.tsx
+#, fuzzy
+msgid "\"{movedTaskTitle}\" is now in {targetName}."
+msgstr "\"{movedTaskTitle}\" agora está em {targetName}."
+
+#: src/renderer/components/board/TaskCard.tsx
+#, fuzzy
+msgid "\"{movedTaskTitle}\" is now in column."
+msgstr "\"{movedTaskTitle}\" agora está na coluna."
+
+#: src/renderer/components/board/TaskCard.tsx
+#, fuzzy
+msgid "\"{taskTitle}\""
+msgstr "\"{taskTitle}\""
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "{ahead, plural, one {# task ahead...} other {# tasks ahead...}}"
+msgstr "{ahead, plural, one {# tarefa à frente...} many {# de tarefas à frente...} other {# tarefas à frente...}}"
+
+#: src/renderer/components/board/ViewToggle.tsx
+#, fuzzy
+msgid "{backlogItemCount, plural, one {Backlog, {backlogItemCountText} item} other {Backlog, {backlogItemCountText} items}}"
+msgstr "{backlogItemCount, plural, one {Backlog, {backlogItemCountText} item} many {Backlog, {backlogItemCountText} de itens} other {Backlog, {backlogItemCountText} itens}}"
+
+#: src/renderer/components/board/activity-reason-text.ts
+#, fuzzy
+msgid "{count, plural, one {# background shell ({shellIds})} other {# background shells ({shellIds})}}"
+msgstr "{count, plural, one {# shell em segundo plano ({shellIds})} many {# de shells em segundo plano ({shellIds})} other {# shells em segundo plano ({shellIds})}}"
+
+#: src/renderer/components/board/activity-reason-text.ts
+#, fuzzy
+msgid "{count, plural, one {# background shell} other {# background shells}}"
+msgstr "{count, plural, one {# shell em segundo plano} many {# de shells em segundo plano} other {# shells em segundo plano}}"
+
+#: src/renderer/components/board/activity-reason-text.ts
+#, fuzzy
+msgid "{count, plural, one {# subagent active} other {# subagents active}}"
+msgstr "{count, plural, one {# subagente ativo} many {# de subagentes ativos} other {# subagentes ativos}}"
+
+#: src/renderer/components/board/activity-reason-text.ts
+#, fuzzy
+msgid "{count, plural, one {# tool in flight} other {# tools in flight}}"
+msgstr "{count, plural, one {# ferramenta em execução} many {# de ferramentas em execução} other {# ferramentas em execução}}"
+
+#: src/renderer/components/board/CollapsedLane.tsx
+#, fuzzy
+msgid "{count, plural, one {Expand {columnName} column, # task} other {Expand {columnName} column, # tasks}}"
+msgstr "{count, plural, one {Expandir coluna {columnName}, # tarefa} many {Expandir coluna {columnName}, # de tarefas} other {Expandir coluna {columnName}, # tarefas}}"
+
+#: src/renderer/components/board/HostDegradedStrip.tsx
+#, fuzzy
+msgid "{hostName} is unreachable. Its agents keep running."
+msgstr "{hostName} está inacessível. Os agentes dele continuam em execução."
+
+#: src/renderer/components/board/column-automations.tsx
+#, fuzzy
+msgid "{total, plural, one {# automation runs here: {enterCount} on enter, {exitCount} on exit} other {# automations run here: {enterCount} on enter, {exitCount} on exit}}"
+msgstr "{total, plural, one {# automação é executada aqui: {enterCount} ao entrar, {exitCount} ao sair} many {# de automações são executadas aqui: {enterCount} ao entrar, {exitCount} ao sair} other {# automações são executadas aqui: {enterCount} ao entrar, {exitCount} ao sair}}"
+
+#: src/renderer/components/board/column-automations.tsx
+#, fuzzy
+msgid "{total, plural, one {# automation runs here: {enterCount} on enter, {turnEndCount} at a turn end, {exitCount} on exit} other {# automations run here: {enterCount} on enter, {turnEndCount} at a turn end, {exitCount} on exit}}"
+msgstr "{total, plural, one {# automação é executada aqui: {enterCount} ao entrar, {turnEndCount} ao fim de um turno, {exitCount} ao sair} many {# de automações são executadas aqui: {enterCount} ao entrar, {turnEndCount} ao fim de um turno, {exitCount} ao sair} other {# automações são executadas aqui: {enterCount} ao entrar, {turnEndCount} ao fim de um turno, {exitCount} ao sair}}"
+
+#: src/renderer/components/board/column-automations.tsx
+#, fuzzy
+msgid "{total, plural, one {# automation runs here: {enterCount} on enter, {turnEndCount} at a turn end} other {# automations run here: {enterCount} on enter, {turnEndCount} at a turn end}}"
+msgstr "{total, plural, one {# automação é executada aqui: {enterCount} ao entrar, {turnEndCount} ao fim de um turno} many {# de automações são executadas aqui: {enterCount} ao entrar, {turnEndCount} ao fim de um turno} other {# automações são executadas aqui: {enterCount} ao entrar, {turnEndCount} ao fim de um turno}}"
+
+#: src/renderer/components/board/column-automations.tsx
+#, fuzzy
+msgid "{total, plural, one {# automation runs here: {enterCount} on enter} other {# automations run here: {enterCount} on enter}}"
+msgstr "{total, plural, one {# automação é executada aqui: {enterCount} ao entrar} many {# de automações são executadas aqui: {enterCount} ao entrar} other {# automações são executadas aqui: {enterCount} ao entrar}}"
+
+#: src/renderer/components/board/column-automations.tsx
+#, fuzzy
+msgid "{total, plural, one {# automation runs here: {exitCount} on exit} other {# automations run here: {exitCount} on exit}}"
+msgstr "{total, plural, one {# automação é executada aqui: {exitCount} ao sair} many {# de automações são executadas aqui: {exitCount} ao sair} other {# automações são executadas aqui: {exitCount} ao sair}}"
+
+#: src/renderer/components/board/column-automations.tsx
+#, fuzzy
+msgid "{total, plural, one {# automation runs here: {turnEndCount} at a turn end, {exitCount} on exit} other {# automations run here: {turnEndCount} at a turn end, {exitCount} on exit}}"
+msgstr "{total, plural, one {# automação é executada aqui: {turnEndCount} ao fim de um turno, {exitCount} ao sair} many {# de automações são executadas aqui: {turnEndCount} ao fim de um turno, {exitCount} ao sair} other {# automações são executadas aqui: {turnEndCount} ao fim de um turno, {exitCount} ao sair}}"
+
+#: src/renderer/components/board/column-automations.tsx
+#, fuzzy
+msgid "{total, plural, one {# automation runs here: {turnEndCount} at a turn end} other {# automations run here: {turnEndCount} at a turn end}}"
+msgstr "{total, plural, one {# automação é executada aqui: {turnEndCount} ao fim de um turno} many {# de automações são executadas aqui: {turnEndCount} ao fim de um turno} other {# automações são executadas aqui: {turnEndCount} ao fim de um turno}}"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "{uncommittedFileCount, plural, one {{fileCountText} uncommitted file will be lost} other {{fileCountText} uncommitted files will be lost}}"
+msgstr "{uncommittedFileCount, plural, one {{fileCountText} arquivo sem commit será perdido} many {{fileCountText} arquivos sem commit serão perdidos} other {{fileCountText} arquivos sem commit serão perdidos}}"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "{uncommittedFileCount, plural, one {{fileCountText} uncommitted file} other {{fileCountText} uncommitted files}}"
+msgstr "{uncommittedFileCount, plural, one {{fileCountText} arquivo sem commit} many {{fileCountText} arquivos sem commit} other {{fileCountText} arquivos sem commit}}"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "{unpushedCommitCount, plural, one {{commitCountText} unpushed commit} other {{commitCountText} unpushed commits}}"
+msgstr "{unpushedCommitCount, plural, one {{commitCountText} commit não enviado} many {{commitCountText} commits não enviados} other {{commitCountText} commits não enviados}}"
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "A terminal for this task is still running on its host."
+msgstr "Um terminal desta tarefa ainda está em execução no host."
+
+#: src/renderer/components/board/Swimlane.tsx
+#, fuzzy
+msgid "Add task"
+msgstr "Adicionar tarefa"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "Always apply automatically"
+msgstr "Sempre aplicar automaticamente"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "Apply"
+msgstr "Aplicar"
+
+#: src/renderer/components/board/TaskContextMenu.tsx
+#, fuzzy
+msgid "Archive"
+msgstr "Arquivar"
+
+#: src/renderer/components/board/activity-line.ts
+#, fuzzy
+msgid "Asking you a question"
+msgstr "Fazendo uma pergunta a você"
+
+#: src/renderer/components/board/activity-line.ts
+#: src/renderer/components/board/activity-reason-text.ts
+#, fuzzy
+msgid "Asking you a question for {duration}"
+msgstr "Fazendo uma pergunta a você há {duration}"
+
+#: src/renderer/components/board/AutomationsDisabledStrip.tsx
+#, fuzzy
+msgid "Automations paused"
+msgstr "Automações pausadas"
+
+#: src/renderer/components/board/ViewToggle.tsx
+#, fuzzy
+msgid "Backlog"
+msgstr "Backlog"
+
+#: src/renderer/components/board/TaskContextMenu.tsx
+#, fuzzy
+msgctxt "Action"
+msgid "Backlog"
+msgstr "Backlog"
+
+#: src/renderer/components/board/ViewToggle.tsx
+#, fuzzy
+msgid "Board"
+msgstr "Quadro"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "Board configuration changed"
+msgstr "Configuração do quadro alterada"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "Branch <0>{displayBranch}</0> will be kept"
+msgstr "O branch <0>{displayBranch}</0> será mantido"
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "Browser page stopped"
+msgstr "Página do navegador parada"
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "Browser running"
+msgstr "Navegador em execução"
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "Browser running for the agent. Close it from the task menu to free memory."
+msgstr "Navegador em execução para o agente. Feche-o pelo menu da tarefa para liberar memória."
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "Changes detected in kangentic.json for \"{projectName}\". Apply the updated board configuration? This will switch to that project."
+msgstr "Alterações detectadas no kangentic.json de \"{projectName}\". Aplicar a configuração atualizada do quadro? Isso mudará para esse projeto."
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "Changes detected in kangentic.json for \"Unknown project\". Apply the updated board configuration? This will switch to that project."
+msgstr "Alterações detectadas no kangentic.json de \"Projeto desconhecido\". Aplicar a configuração atualizada do quadro? Isso mudará para esse projeto."
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "Changes detected in kangentic.json. Apply the updated board configuration?"
+msgstr "Alterações detectadas no kangentic.json. Aplicar a configuração atualizada do quadro?"
+
+#: src/renderer/components/board/ColumnHeaderMenu.tsx
+#, fuzzy
+msgid "Collapse column"
+msgstr "Recolher coluna"
+
+#: src/renderer/components/board/ColumnHeaderMenu.tsx
+#, fuzzy
+msgid "Column actions"
+msgstr "Ações da coluna"
+
+#: src/renderer/components/board/AutomationsDisabledStrip.tsx
+#, fuzzy
+msgid "Column automations don't run for this task. Resume them from the card's menu."
+msgstr "As automações de coluna não são executadas para esta tarefa. Retome-as no menu do cartão."
+
+#: src/renderer/components/board/ViewToggle.tsx
+msgid "Column Manager"
+msgstr "Gerenciador de colunas"
+
+#: src/renderer/components/board/CommandTerminalButton.tsx
+msgid "Command Terminal"
+msgstr "Terminal de comandos"
+
+#: src/renderer/components/board/DoneSwimlane.tsx
+#, fuzzy
+msgid "Completed ({archivedTotalCount})"
+msgstr "Concluídas ({archivedTotalCount})"
+
+#: src/renderer/components/board/ArchivedTaskContextMenu.tsx
+#: src/renderer/components/board/DeleteTaskDialog.tsx
+#: src/renderer/components/board/DoneSwimlane.tsx
+#: src/renderer/components/board/TaskContextMenu.tsx
+#, fuzzy
+msgid "Delete"
+msgstr "Excluir"
+
+#: src/renderer/components/board/DoneSwimlane.tsx
+#, fuzzy
+msgid "Delete completed task"
+msgstr "Excluir tarefa concluída"
+
+#: src/renderer/components/board/DeleteTaskDialog.tsx
+#, fuzzy
+msgid "Delete task"
+msgstr "Excluir tarefa"
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "Didn't start"
+msgstr "Não iniciou"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "Dismiss"
+msgstr "Dispensar"
+
+#: src/renderer/components/board/KanbanBoard.tsx
+#, fuzzy
+msgid "Dismiss warning"
+msgstr "Dispensar aviso"
+
+#: src/renderer/components/board/Swimlane.tsx
+#, fuzzy
+msgid "Drag to reorder"
+msgstr "Arraste para reordenar"
+
+#: src/renderer/components/board/DoneSwimlane.tsx
+#, fuzzy
+msgid "Drop here to complete"
+msgstr "Solte aqui para concluir"
+
+#: src/renderer/components/board/TaskContextMenu.tsx
+#, fuzzy
+msgid "Edit"
+msgstr "Editar"
+
+#: src/renderer/components/board/ColumnHeaderMenu.tsx
+#, fuzzy
+msgid "Edit column"
+msgstr "Editar coluna"
+
+#: src/renderer/components/board/activity-line.ts
+#, fuzzy
+msgctxt "Agent status"
+msgid "Finished"
+msgstr "Concluído"
+
+#: src/renderer/components/board/activity-line.ts
+#, fuzzy
+msgid "Finished {when}"
+msgstr "Concluído {when}"
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "Folder missing"
+msgstr "Pasta ausente"
+
+#: src/renderer/components/board/activity-line.ts
+#: src/renderer/components/board/useActivityReasonTip.ts
+#, fuzzy
+msgctxt "Agent status"
+msgid "Idle"
+msgstr "Ocioso"
+
+#: src/renderer/components/board/activity-line.ts
+#: src/renderer/components/board/activity-reason-text.ts
+#, fuzzy
+msgid "Idle for {duration}"
+msgstr "Ocioso há {duration}"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "If this task is resumed, the worktree will be recreated from the branch's last commit."
+msgstr "Se esta tarefa for retomada, a árvore de trabalho será recriada a partir do último commit do branch."
+
+#: src/renderer/components/board/task-card-view.tsx
+msgid "Its folder on the host isn't this task's. Resume says what to do."
+msgstr ""
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "Its launcher could not be read, so it could not start safely from this shell."
+msgstr "Não foi possível ler o inicializador, então não foi possível iniciar com segurança a partir deste shell."
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "Its prompt is too long for this agent to start with."
+msgstr "O prompt é longo demais para este agente iniciar."
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "Its worktree folder is gone. Resume makes it again from the branch."
+msgstr "A pasta da árvore de trabalho não existe mais. Retomar a recria a partir do branch."
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "Keep Working"
+msgstr "Continuar trabalhando"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "Local worktree will be deleted"
+msgstr "A árvore de trabalho local será excluída"
+
+#: src/renderer/components/board/PromptsMenu.tsx
+#, fuzzy
+msgid "Manage prompts"
+msgstr "Gerenciar prompts"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "Move"
+msgstr "Mover"
+
+#: src/renderer/components/board/TaskContextMenu.tsx
+#, fuzzy
+msgid "Move to"
+msgstr "Mover para"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "Move to Done?"
+msgstr "Mover para Concluído?"
+
+#: src/renderer/components/board/ViewToggle.tsx
+#, fuzzy
+msgid "New Task"
+msgstr "Nova tarefa"
+
+#: src/renderer/components/board/TaskContextMenu.tsx
+#, fuzzy
+msgid "New workflow"
+msgstr "Novo fluxo de trabalho"
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "Next in line..."
+msgstr "Próximo na fila..."
+
+#: src/renderer/components/board/DoneSwimlane.tsx
+#, fuzzy
+msgid "No completed tasks yet"
+msgstr "Nenhuma tarefa concluída ainda"
+
+#: src/renderer/components/board/PromptsMenu.tsx
+#, fuzzy
+msgid "No prompts yet"
+msgstr "Nenhum prompt ainda"
+
+#: src/renderer/components/board/ArchivedTaskContextMenu.tsx
+#, fuzzy
+msgctxt "Action"
+msgid "Open"
+msgstr "Abrir"
+
+#: src/renderer/components/board/workflow-menu-items.tsx
+#, fuzzy
+msgid "Open workflow"
+msgstr "Abrir fluxo de trabalho"
+
+#: src/renderer/components/board/TaskContextMenu.tsx
+#, fuzzy
+msgid "Pause automations"
+msgstr "Pausar automações"
+
+#: src/renderer/components/board/TaskContextMenu.tsx
+#, fuzzy
+msgid "Pause session"
+msgstr "Pausar sessão"
+
+#: src/renderer/components/board/activity-line.ts
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgctxt "Agent status"
+msgid "Paused"
+msgstr "Pausado"
+
+#: src/renderer/components/board/activity-line.ts
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgctxt "Agent status"
+msgid "Paused while idle"
+msgstr "Pausado por inatividade"
+
+#: src/renderer/components/board/PromptsButton.tsx
+#: src/renderer/components/board/PromptsMenu.tsx
+#, fuzzy
+msgid "Prompts"
+msgstr "Prompts"
+
+#: src/renderer/components/board/activity-line.ts
+#, fuzzy
+msgctxt "Agent status"
+msgid "Queued"
+msgstr "Na fila"
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "Queued..."
+msgstr "Na fila..."
+
+#: src/renderer/components/board/HostDegradedStrip.tsx
+#, fuzzy
+msgid "Reconnect"
+msgstr "Reconectar"
+
+#: src/renderer/components/board/HostDegradedStrip.tsx
+#, fuzzy
+msgid "Reconnect to {hostName}"
+msgstr "Reconectar a {hostName}"
+
+#: src/renderer/components/board/HostDegradedStrip.tsx
+#, fuzzy
+msgid "Reconnecting to {hostName}. Its agents keep running."
+msgstr "Reconectando a {hostName}. Os agentes dele continuam em execução."
+
+#: src/renderer/components/board/Swimlane.tsx
+#, fuzzy
+msgid "Removed from team config"
+msgstr "Removida da configuração da equipe"
+
+#: src/renderer/components/board/Swimlane.tsx
+#, fuzzy
+msgid "Removed from team config. Move tasks to continue."
+msgstr "Removida da configuração da equipe. Mova as tarefas para continuar."
+
+#: src/renderer/components/board/Swimlane.tsx
+#, fuzzy
+msgid "Reorder {columnName} column"
+msgstr "Reordenar coluna {columnName}"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgctxt "Action"
+msgid "Reset"
+msgstr "Redefinir"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "Reset task?"
+msgstr "Redefinir tarefa?"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "Resetting <0>\"{taskTitle}\"</0> will delete its worktree and destroy its session history."
+msgstr "Redefinir <0>\"{taskTitle}\"</0> excluirá a árvore de trabalho e apagará o histórico de sessão."
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "Resetting <0>\"{taskTitle}\"</0> will destroy its session history."
+msgstr "Redefinir <0>\"{taskTitle}\"</0> apagará o histórico de sessão."
+
+#: src/renderer/components/board/ArchivedTaskContextMenu.tsx
+#, fuzzy
+msgid "Restore to"
+msgstr "Restaurar para"
+
+#: src/renderer/components/board/TaskContextMenu.tsx
+#, fuzzy
+msgid "Resume automations"
+msgstr "Retomar automações"
+
+#: src/renderer/components/board/TaskContextMenu.tsx
+#, fuzzy
+msgid "Resume session"
+msgstr "Retomar sessão"
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "Resuming agent..."
+msgstr "Retomando agente..."
+
+#: src/renderer/components/board/activity-reason-text.ts
+#, fuzzy
+msgid "Running {toolName}"
+msgstr "Executando {toolName}"
+
+#: src/renderer/components/board/activity-line.ts
+#, fuzzy
+msgid "Running {toolName} for {duration}"
+msgstr "Executando {toolName} há {duration}"
+
+#: src/renderer/components/board/ViewToggle.tsx
+#, fuzzy
+msgid "Search backlog..."
+msgstr "Pesquisar no backlog..."
+
+#: src/renderer/components/board/ViewToggle.tsx
+#, fuzzy
+msgid "Search board..."
+msgstr "Pesquisar no quadro..."
+
+#: src/renderer/components/board/SendToBacklogDialog.tsx
+#, fuzzy
+msgid "Send to Backlog"
+msgstr "Enviar para o Backlog"
+
+#: src/renderer/components/board/TaskCard.tsx
+#, fuzzy
+msgid "Sent to backlog"
+msgstr "Enviada para o backlog"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "Session history will be kept"
+msgstr "O histórico de sessão será mantido"
+
+#: src/renderer/components/board/ArchivedTaskContextMenu.tsx
+#: src/renderer/components/board/TaskContextMenu.tsx
+#, fuzzy
+msgid "Show changes"
+msgstr "Mostrar alterações"
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "Starting agent..."
+msgstr "Iniciando agente..."
+
+#: src/renderer/components/board/activity-line.ts
+#: src/renderer/components/board/activity-reason-text.ts
+#, fuzzy
+msgctxt "Agent status"
+msgid "Stopped"
+msgstr "Parado"
+
+#: src/renderer/components/board/DoneSwimlane.tsx
+#, fuzzy
+msgid "Superseded by {workflowTitle}"
+msgstr "Substituído por {workflowTitle}"
+
+#: src/renderer/components/board/ArchivedTaskContextMenu.tsx
+#: src/renderer/components/board/TaskContextMenu.tsx
+#, fuzzy
+msgid "Task #{displayId}"
+msgstr "Tarefa #{displayId}"
+
+#: src/renderer/components/board/TaskCard.tsx
+#, fuzzy
+msgid "Task archived"
+msgstr "Tarefa arquivada"
+
+#: src/renderer/components/board/ArchivedTaskContextMenu.tsx
+#: src/renderer/components/board/TaskContextMenu.tsx
+#, fuzzy
+msgid "Task ID copied"
+msgstr "ID da tarefa copiado"
+
+#: src/renderer/components/board/TaskCard.tsx
+#, fuzzy
+msgid "Task moved"
+msgstr "Tarefa movida"
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "The agent never reported that it started."
+msgstr "O agente nunca informou que foi iniciado."
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "The folder this agent starts in is gone."
+msgstr "A pasta em que este agente inicia não existe mais."
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "The page in this task's browser crashed. Open the task to reload it."
+msgstr "A página no navegador desta tarefa travou. Abra a tarefa para recarregá-la."
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "The page in this task's browser ran out of memory. Open the task to reload it."
+msgstr "A página no navegador desta tarefa ficou sem memória. Abra a tarefa para recarregá-la."
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "The page in this terminal's browser crashed. Open the terminal to reload it."
+msgstr "A página no navegador deste terminal travou. Abra o terminal para recarregá-la."
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "The page in this terminal's browser ran out of memory. Open the terminal to reload it."
+msgstr "A página no navegador deste terminal ficou sem memória. Abra o terminal para recarregá-la."
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "The terminal could not start. Its window shows why."
+msgstr "Não foi possível iniciar o terminal. A janela dele mostra o motivo."
+
+#: src/renderer/components/board/activity-line.ts
+#: src/renderer/components/board/activity-reason-text.ts
+#: src/renderer/components/board/useActivityReasonTip.ts
+#, fuzzy
+msgctxt "Agent status"
+msgid "Thinking"
+msgstr "Pensando"
+
+#: src/renderer/components/board/DeleteTaskDialog.tsx
+#: src/renderer/components/board/DoneSwimlane.tsx
+#, fuzzy
+msgid "This action cannot be undone."
+msgstr "Esta ação não pode ser desfeita."
+
+#: src/renderer/components/board/SendToBacklogDialog.tsx
+#, fuzzy
+msgid "This will move \"{taskTitle}\" to the backlog and clean up its session and worktree."
+msgstr "Isso moverá \"{taskTitle}\" para o backlog e limpará a sessão e a árvore de trabalho."
+
+#: src/renderer/components/board/DeleteTaskDialog.tsx
+#, fuzzy
+msgid "This will permanently delete \"{taskTitle}\" and its session data."
+msgstr "Isso excluirá permanentemente \"{taskTitle}\" e os dados da sessão."
+
+#: src/renderer/components/board/DoneSwimlane.tsx
+#, fuzzy
+msgid "This will permanently delete the task, its session history, and any associated worktree."
+msgstr "Isso excluirá permanentemente a tarefa, seu histórico de sessão e qualquer árvore de trabalho associada."
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "Unable to verify pending changes. There may be unsaved work."
+msgstr "Não foi possível verificar as alterações pendentes. Pode haver trabalho não salvo."
+
+#: src/renderer/components/board/ViewToggle.tsx
+#, fuzzy
+msgid "View"
+msgstr "Exibir"
+
+#: src/renderer/components/board/DoneSwimlane.tsx
+#, fuzzy
+msgid "View all"
+msgstr "Ver tudo"
+
+#: src/renderer/components/board/ArchivedTaskContextMenu.tsx
+#, fuzzy
+msgid "View conversation"
+msgstr "Ver conversa"
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "Waiting for a free agent slot."
+msgstr "Aguardando um slot de agente livre."
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "Waiting for a slot in {columnName}."
+msgstr "Aguardando um slot em {columnName}."
+
+#: src/renderer/components/board/activity-line.ts
+#, fuzzy
+msgid "Waiting for your approval"
+msgstr "Aguardando sua aprovação"
+
+#: src/renderer/components/board/activity-line.ts
+#: src/renderer/components/board/activity-reason-text.ts
+#, fuzzy
+msgid "Waiting for your approval for {duration}"
+msgstr "Aguardando sua aprovação há {duration}"
+
+#: src/renderer/components/board/activity-line.ts
+#, fuzzy
+msgid "Waiting on you"
+msgstr "Aguardando você"
+
+#: src/renderer/components/board/activity-line.ts
+#: src/renderer/components/board/activity-reason-text.ts
+#, fuzzy
+msgid "Waiting on you for {duration}"
+msgstr "Aguardando você há {duration}"
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "Worktree missing"
+msgstr "Árvore de trabalho ausente"
+
+#: src/renderer/components/board/task-card-view.tsx
+msgid "Worktree taken"
+msgstr ""
+
+#: src/renderer/components/board/SendToBacklogDialog.tsx
+#, fuzzy
+msgid "You can move it back to the board later."
+msgstr "Você pode movê-la de volta para o quadro mais tarde."

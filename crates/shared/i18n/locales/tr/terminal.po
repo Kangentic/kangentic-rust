@@ -1,0 +1,443 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: tr\n"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "{cachedTokenText} cached (system) · {conversationTokenText} conversation"
+msgstr "{cachedTokenText} önbellekte (sistem) · {conversationTokenText} konuşma"
+
+#: src/renderer/components/terminal/ContextBarPopover.tsx
+#, fuzzy
+msgid "{contextLabel} context window"
+msgstr "{contextLabel} bağlam penceresi"
+
+#: src/renderer/components/terminal/ContextBarOverflow.tsx
+#, fuzzy
+msgid "{count, plural, one {Show # more} other {Show # more}}"
+msgstr "{count, plural, one {# tane daha göster} other {# tane daha göster}}"
+
+#: src/renderer/components/terminal/rate-limit-meter.tsx
+#, fuzzy
+msgid "{days}d"
+msgstr "{days} g"
+
+#: src/renderer/components/terminal/rate-limit-meter.tsx
+#, fuzzy
+msgid "{days}d {hours}h"
+msgstr "{days} g {hours} sa"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "{limit}+"
+msgstr "{limit}+"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "{limit}+ on screen"
+msgstr "Ekranda {limit}+"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "{lineCount, plural, one {No matches in the last # line} other {No matches in the last # lines}}"
+msgstr "{lineCount, plural, one {Son # satırda eşleşme yok} other {Son # satırda eşleşme yok}}"
+
+#: src/renderer/components/terminal/rate-limit-meter.tsx
+#, fuzzy
+msgid "{minutes}m"
+msgstr "{minutes} dk"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "{pct}% context"
+msgstr "%{pct} bağlam"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "{position} of {total}"
+msgstr "{position} / {total}"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "{position} of {total} on screen"
+msgstr "Ekranda {position} / {total}"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "{remainingPercent}% remaining"
+msgstr "%{remainingPercent} kaldı"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "{toolName} interrupted"
+msgstr "{toolName} kesintiye uğradı"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "{total} on screen"
+msgstr "Ekranda {total}"
+
+#: src/renderer/components/terminal/ContextBarOverflow.tsx
+#, fuzzy
+msgid "+{count}"
+msgstr "+{count}"
+
+#: src/renderer/components/terminal/TerminalPanel.tsx
+#, fuzzy
+msgid "Activity"
+msgstr "Etkinlik"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "Agent active time"
+msgstr "Ajan etkin süresi"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "All"
+msgstr "Tümü"
+
+#: src/renderer/components/terminal/ProfilePicker.tsx
+#, fuzzy
+msgid "Board Profile - the per-column agent, model, and effort this task follows"
+msgstr "Pano profili - bu görevin izlediği sütun bazlı ajan, model ve efor"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "Close find"
+msgstr "Bulmayı kapat"
+
+#: src/renderer/components/terminal/TerminalPanel.tsx
+#, fuzzy
+msgid "Collapse terminal panel"
+msgstr "Terminal panelini daralt"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Compacting context..."
+msgstr "Bağlam sıkıştırılıyor..."
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Config changed"
+msgstr "Yapılandırma değişti"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "Context tokens used / total window size"
+msgstr "Kullanılan bağlam token'ları / toplam pencere boyutu"
+
+#: src/renderer/components/terminal/ProfilePicker.tsx
+#, fuzzy
+msgid "Custom"
+msgstr "Özel"
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+#: src/renderer/components/terminal/ProfilePicker.tsx
+#, fuzzy
+msgctxt "Default value"
+msgid "Default"
+msgstr "Varsayılan"
+
+#: src/renderer/components/terminal/FileDropOverlay.tsx
+#, fuzzy
+msgid "Drop files to insert path"
+msgstr "Yolu eklemek için dosyaları bırakın"
+
+#: src/renderer/components/terminal/ProfilePicker.tsx
+#, fuzzy
+msgid "Each column's own settings"
+msgstr "Her sütunun kendi ayarları"
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+#, fuzzy
+msgid "Effort"
+msgstr "Efor"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "Elapsed session time"
+msgstr "Geçen oturum süresi"
+
+#: src/renderer/components/terminal/TerminalPanel.tsx
+#, fuzzy
+msgid "Expand terminal panel"
+msgstr "Terminal panelini genişlet"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgctxt "terminal find field"
+msgid "Find"
+msgstr "Bul"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "Find in terminal"
+msgstr "Terminalde bul"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "Find on screen"
+msgstr "Ekranda bul"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Idle (no activity detected)"
+msgstr "Boşta (etkinlik algılanmadı)"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Idle (waiting for input)"
+msgstr "Boşta (girdi bekleniyor)"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "Input / output tokens"
+msgstr "Girdi / çıktı token'ları"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "Loading conversation"
+msgstr "Konuşma yükleniyor"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+#, fuzzy
+msgid "Model"
+msgstr "Model"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Model done"
+msgstr "Model tamamlandı"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "Newer match"
+msgstr "Daha yeni eşleşme"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "No activity yet for {filteredLabel}..."
+msgstr "{filteredLabel} için henüz etkinlik yok..."
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "No matches on screen"
+msgstr "Ekranda eşleşme yok"
+
+#: src/renderer/components/terminal/ToolBreakdownPopover.tsx
+#, fuzzy
+msgid "No tool calls yet"
+msgstr "Henüz araç çağrısı yok"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Notice"
+msgstr "Bildirim"
+
+#: src/renderer/components/terminal/rate-limit-meter.tsx
+#, fuzzy
+msgctxt "when a usage window resets"
+msgid "now"
+msgstr "şimdi"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "Older match"
+msgstr "Daha eski eşleşme"
+
+#: src/renderer/components/terminal/QueuedContextBar.tsx
+#, fuzzy
+msgid "Pause this task to change it"
+msgstr "Değiştirmek için bu görevi duraklatın"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Plan approved automatically"
+msgstr "Plan otomatik olarak onaylandı"
+
+#: src/renderer/components/terminal/ProfilePicker.tsx
+#, fuzzy
+msgid "Profile - applies from the next column"
+msgstr "Profil - sonraki sütundan itibaren uygulanır"
+
+#: src/renderer/components/terminal/ProfilePicker.tsx
+#, fuzzy
+msgid "Profile unavailable"
+msgstr "Profil kullanılamıyor"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "Rate limits"
+msgstr "Hız sınırları"
+
+#: src/renderer/components/terminal/rate-limit-meter.tsx
+#, fuzzy
+msgid "Resets {resetMoment}"
+msgstr "Sıfırlanma: {resetMoment}"
+
+#: src/renderer/components/terminal/rate-limit-meter.tsx
+#, fuzzy
+msgid "Resets in {duration}"
+msgstr "{duration} içinde sıfırlanır"
+
+#: src/renderer/components/terminal/rate-limit-meter.tsx
+#, fuzzy
+msgid "Resets now"
+msgstr "Şimdi sıfırlanır"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "Resuming agent..."
+msgstr "Ajan sürdürülüyor..."
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Retrying"
+msgstr "Yeniden deneniyor"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Selecting tool..."
+msgstr "Araç seçiliyor..."
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Service error"
+msgstr "Hizmet hatası"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "Session API cost"
+msgstr "Oturum API maliyeti"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Session ended"
+msgstr "Oturum sona erdi"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Session started"
+msgstr "Oturum başladı"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "Starting agent..."
+msgstr "Ajan başlatılıyor..."
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Subagent"
+msgstr "Alt ajan"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Subagent done"
+msgstr "Alt ajan tamamlandı"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Task done"
+msgstr "Görev tamamlandı"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Teammate idle"
+msgstr "Ekip arkadaşı boşta"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Thinking..."
+msgstr "Düşünüyor..."
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+#, fuzzy
+msgid "This agent does not support changing the effort level from Kangentic"
+msgstr "Bu ajan, efor düzeyinin Kangentic üzerinden değiştirilmesini desteklemiyor"
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+#, fuzzy
+msgid "This agent does not support changing the model from Kangentic"
+msgstr "Bu ajan, modelin Kangentic üzerinden değiştirilmesini desteklemiyor"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Tool"
+msgstr "Araç"
+
+#: src/renderer/components/terminal/ToolBreakdownPopover.tsx
+#, fuzzy
+msgid "Tool calls"
+msgstr "Araç çağrıları"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "Tool calls across every run of this session"
+msgstr "Bu oturumun tüm çalıştırmalarındaki araç çağrıları"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "Tool calls: {toolCallCountText}"
+msgstr "Araç çağrıları: {toolCallCountText}"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "Updated {timeAgo}"
+msgstr "{timeAgo} güncellendi"
+
+#: src/renderer/components/terminal/ContextBarPopover.tsx
+#, fuzzy
+msgid "Use column default <0>({swimlaneDefaultText})</0>"
+msgstr "Sütun varsayılanını kullan <0>({swimlaneDefaultText})</0>"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "v{taskAgentVersionNumber}"
+msgstr "v{taskAgentVersionNumber}"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Waiting for agent activity..."
+msgstr "Ajan etkinliği bekleniyor..."
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Waiting for input"
+msgstr "Girdi bekleniyor"
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+#, fuzzy
+msgid "Waiting for the agent to report. Showing the model this session was started with. Click to change."
+msgstr "Ajanın bildirmesi bekleniyor. Bu oturumun başlatıldığı model gösteriliyor. Değiştirmek için tıklayın."
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+#, fuzzy
+msgid "Waiting for the agent to report. Showing the model this session was started with. This agent does not support changing it from Kangentic."
+msgstr "Ajanın bildirmesi bekleniyor. Bu oturumun başlatıldığı model gösteriliyor. Bu ajan, bunun Kangentic üzerinden değiştirilmesini desteklemiyor."
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+#, fuzzy
+msgid "Waiting for the agent to report. Showing your configured default. Click to change."
+msgstr "Ajanın bildirmesi bekleniyor. Yapılandırdığınız varsayılan gösteriliyor. Değiştirmek için tıklayın."
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+#, fuzzy
+msgid "Waiting for the agent to report. Showing your configured default. This agent does not support changing it from Kangentic."
+msgstr "Ajanın bildirmesi bekleniyor. Yapılandırdığınız varsayılan gösteriliyor. Bu ajan, bunun Kangentic üzerinden değiştirilmesini desteklemiyor."
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Worktree"
+msgstr "Çalışma ağacı"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Worktree removed"
+msgstr "Çalışma ağacı kaldırıldı"

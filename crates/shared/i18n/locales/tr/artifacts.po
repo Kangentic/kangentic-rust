@@ -1,0 +1,834 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-11-10 20:36-0500\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: tr\n"
+
+#: src/renderer/components/artifacts/publish-toasts.ts
+#, fuzzy
+msgid "\"{taskTitle}\""
+msgstr "\"{taskTitle}\""
+
+#: src/renderer/components/artifacts/publish-toasts.ts
+#, fuzzy
+msgid "\"{taskTitle}\" in {projectName}"
+msgstr "{projectName} projesinde \"{taskTitle}\""
+
+#: src/renderer/components/artifacts/view/ArtifactTimeline.tsx
+#, fuzzy
+msgid "{artifactName} {stopLabel}"
+msgstr "{artifactName} {stopLabel}"
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "{artifactName} {versionLabel}"
+msgstr "{artifactName} {versionLabel}"
+
+#: src/renderer/components/artifacts/ArtifactsChip.tsx
+#, fuzzy
+msgid "{count, plural, one {# artifact} other {# artifacts}}"
+msgstr "{count, plural, one {# yapıt} other {# yapıt}}"
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "{imagesLeft, plural, one {Couldn't send # image} other {Couldn't send # images}}"
+msgstr "{imagesLeft, plural, one {# görüntü gönderilemedi} other {# görüntü gönderilemedi}}"
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "{missed, plural, one {Couldn't add # image} other {Couldn't add # images}}"
+msgstr "{missed, plural, one {# görüntü eklenemedi} other {# görüntü eklenemedi}}"
+
+#: src/renderer/components/artifacts/view/ArtifactCard.tsx
+#, fuzzy
+msgid "{name} {label}"
+msgstr "{name} {label}"
+
+#: src/renderer/components/artifacts/view/ArtifactsOverview.tsx
+#, fuzzy
+msgid "{sent} of {total} sent to the host"
+msgstr "Ana makineye gönderilen: {sent} / {total}"
+
+#: src/renderer/components/artifacts/view/ArtifactsOverview.tsx
+#, fuzzy
+msgid "A file not saved on this computer can be at most {limit}. Save it, then drop it from its folder."
+msgstr "Bu bilgisayara kaydedilmemiş bir dosya en fazla {limit} olabilir. Dosyayı kaydedin, ardından klasöründen sürükleyip bırakın."
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "A message takes up to {MAX_VIEW_IMAGES} images that can be read."
+msgstr "Bir mesaj, okunabilen en fazla {MAX_VIEW_IMAGES} görüntü alır."
+
+#: src/renderer/components/artifacts/ArtifactsField.tsx
+#, fuzzy
+msgid "A task keeps at most {limit} artifacts. Remove one to add another."
+msgstr "Bir görev en fazla {limit} yapıt içerebilir. Yenisini eklemek için birini kaldırın."
+
+#: src/renderer/components/artifacts/view/ArtifactNotesPanel.tsx
+#, fuzzy
+msgid "Add a message"
+msgstr "Mesaj ekle"
+
+#: src/renderer/components/artifacts/ArtifactsField.tsx
+#, fuzzy
+msgid "Add an artifact link"
+msgstr "Yapıt bağlantısı ekle"
+
+#: src/renderer/components/artifacts/ArtifactsField.tsx
+#, fuzzy
+msgid "Add artifact"
+msgstr "Yapıt ekle"
+
+#: src/renderer/components/artifacts/view/ArtifactCard.tsx
+#, fuzzy
+msgid "Added {age}"
+msgstr "Eklendi: {age}"
+
+#: src/renderer/components/artifacts/view/ArtifactTimeline.tsx
+#, fuzzy
+msgid "Added from {origin}"
+msgstr "Eklendiği yer: {origin}"
+
+#: src/renderer/components/artifacts/view/AgentBackButton.tsx
+#, fuzzy
+msgctxt "the task agent button in the Artifacts view"
+msgid "Agent"
+msgstr "Ajan"
+
+#: src/renderer/components/artifacts/view/FloatingPill.tsx
+#, fuzzy
+msgid "All artifacts"
+msgstr "Tüm yapıtlar"
+
+#: src/renderer/components/artifacts/view/ArtifactsIntroCard.tsx
+#, fuzzy
+msgid "All local, every version kept"
+msgstr "Tümü yerel, her sürüm saklanır"
+
+#: src/renderer/components/artifacts/ArtifactsField.tsx
+#, fuzzy
+msgid "Artifact name"
+msgstr "Yapıt adı"
+
+#: src/renderer/components/artifacts/ArtifactsChip.tsx
+#: src/renderer/components/artifacts/ArtifactsField.tsx
+#, fuzzy
+msgid "Artifacts"
+msgstr "Yapıtlar"
+
+#: src/renderer/components/artifacts/view/ArtifactsIntroCard.tsx
+#, fuzzy
+msgid "Ask your agent to publish one."
+msgstr "Ajanınızdan bir tane yayımlamasını isteyin."
+
+#: src/renderer/components/artifacts/view/ArtifactCard.tsx
+#, fuzzy
+msgid "Audio"
+msgstr "Ses"
+
+#: src/renderer/components/artifacts/view/FloatingPill.tsx
+#, fuzzy
+msgid "Back to all artifacts"
+msgstr "Tüm yapıtlara dön"
+
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+#, fuzzy
+msgid "Back to the saved copy"
+msgstr "Kaydedilen kopyaya dön"
+
+#: src/renderer/components/artifacts/view/ArtifactsIntroCard.tsx
+#, fuzzy
+msgid "Bring in anything"
+msgstr "İstediğinizi ekleyin"
+
+#: src/renderer/components/artifacts/view/ArtifactVersionMenu.tsx
+#, fuzzy
+msgid "Building v{building}"
+msgstr "v{building} oluşturuluyor"
+
+#: src/renderer/components/artifacts/view/ArtifactsOverview.tsx
+msgid "Cancel"
+msgstr "İptal"
+
+#: src/renderer/components/artifacts/view/ArtifactToolbar.tsx
+#, fuzzy
+msgid "Canvas tools"
+msgstr "Tuval araçları"
+
+#: src/renderer/components/artifacts/view/ArtifactNoAgentRow.tsx
+#, fuzzy
+msgid "Choose agent"
+msgstr "Ajan seç"
+
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+msgid "Click and type in this board"
+msgstr ""
+
+#: src/renderer/components/artifacts/view/ArtifactsIntroCard.tsx
+#, fuzzy
+msgid "Click or circle it, then type or speak."
+msgstr "Tıklayın veya daire içine alın, ardından yazın veya konuşun."
+
+#: src/renderer/components/artifacts/view/ArtifactsIntroCard.tsx
+#, fuzzy
+msgid "Comment on anything"
+msgstr "Her şeye yorum yapın"
+
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+#, fuzzy
+msgid "Copy"
+msgstr "Kopyala"
+
+#: src/renderer/components/artifacts/view/ArtifactPictureMenu.tsx
+#, fuzzy
+msgid "Copy image"
+msgstr "Görüntüyü kopyala"
+
+#: src/renderer/components/artifacts/view/ArtifactsOverview.tsx
+#: src/renderer/components/artifacts/view/open-artifact-link.ts
+#, fuzzy
+msgid "Couldn't bring it in"
+msgstr "İçeri aktarılamadı"
+
+#: src/renderer/components/artifacts/view/use-artifact-picture-menu.ts
+#, fuzzy
+msgid "Couldn't copy image"
+msgstr "Görüntü kopyalanamadı"
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "Couldn't delete"
+msgstr "Silinemedi"
+
+#: src/renderer/components/artifacts/view/ArtifactsOverview.tsx
+#, fuzzy
+msgid "Couldn't list this task's artifacts."
+msgstr "Bu görevin yapıtları listelenemedi."
+
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+#, fuzzy
+msgid "Couldn't load this artifact."
+msgstr "Bu yapıt yüklenemedi."
+
+#: src/renderer/components/artifacts/view/ArtifactsOverview.tsx
+#, fuzzy
+msgid "Couldn't make a canvas"
+msgstr "Tuval oluşturulamadı"
+
+#: src/renderer/components/artifacts/view/ArtifactsOverview.tsx
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "Couldn't open the artifact"
+msgstr "Yapıt açılamadı"
+
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+#, fuzzy
+msgid "Couldn't open this artifact."
+msgstr "Bu yapıt açılamadı."
+
+#: src/renderer/components/artifacts/publish-toasts.ts
+#, fuzzy
+msgid "Couldn't publish {artifactName}"
+msgstr "{artifactName} yayımlanamadı"
+
+#: src/renderer/components/artifacts/view/ArtifactPublishButton.tsx
+#, fuzzy
+msgid "Couldn't publish {name}"
+msgstr "{name} yayımlanamadı"
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "Couldn't send the notes"
+msgstr "Notlar gönderilemedi"
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "Couldn't start the edit"
+msgstr "Düzenleme başlatılamadı"
+
+#: src/renderer/components/artifacts/view/ArtifactsIntroCard.tsx
+#, fuzzy
+msgid "Ctrl+wheel zooms. The wheel pans."
+msgstr "Ctrl+tekerlek yakınlaştırır. Tekerlek kaydırır."
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#: src/renderer/components/artifacts/view/ArtifactVersionMenu.tsx
+msgid "Delete"
+msgstr "Sil"
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "Delete {name}?"
+msgstr "{name} silinsin mi?"
+
+#: src/renderer/components/artifacts/view/ArtifactVersionMenu.tsx
+#, fuzzy
+msgid "Delete previous versions"
+msgstr "Önceki sürümleri sil"
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "Delete v{first} through v{last}?"
+msgstr "v{first} ile v{last} arasındaki sürümler (ikisi de dahil) silinsin mi?"
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "Delete v{first}?"
+msgstr "v{first} silinsin mi?"
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "Delete v{version}?"
+msgstr "v{version} silinsin mi?"
+
+#: src/renderer/components/artifacts/view/ArtifactVersionMenu.tsx
+#, fuzzy
+msgid "Delete v{versionNumber}"
+msgstr "v{versionNumber} sürümünü sil"
+
+#: src/renderer/components/artifacts/design-guide-toast.ts
+#, fuzzy
+msgid "Design guide updated"
+msgstr "Tasarım kılavuzu güncellendi"
+
+#: src/renderer/components/artifacts/view/ArtifactAgentDrawer.tsx
+#, fuzzy
+msgid "Designer"
+msgstr "Tasarımcı"
+
+#: src/renderer/components/artifacts/view/ArtifactToolbar.tsx
+#, fuzzy
+msgctxt "canvas tool"
+msgid "Draw"
+msgstr "Çiz"
+
+#: src/renderer/components/artifacts/view/ArtifactsIntroCard.tsx
+#, fuzzy
+msgid "Drop a file or paste a link."
+msgstr "Dosya bırakın veya bağlantı yapıştırın."
+
+#: src/renderer/components/artifacts/view/ArtifactsOverview.tsx
+#, fuzzy
+msgid "Drop any file here"
+msgstr "Herhangi bir dosyayı buraya bırakın"
+
+#: src/renderer/components/artifacts/view/ArtifactNotesPanel.tsx
+#, fuzzy
+msgid "Drop to add it as a note"
+msgstr "Not olarak eklemek için bırakın"
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "Edit"
+msgstr "Düzenle"
+
+#: src/renderer/components/artifacts/ArtifactsChip.tsx
+#, fuzzy
+msgid "Edit artifacts"
+msgstr "Yapıtları düzenle"
+
+#: src/renderer/components/artifacts/view/ZoomControl.tsx
+#, fuzzy
+msgid "Fit view"
+msgstr "Görünüme sığdır"
+
+#: src/renderer/components/artifacts/view/ZoomControl.tsx
+#, fuzzy
+msgid "Fit width"
+msgstr "Genişliğe sığdır"
+
+#: src/renderer/components/artifacts/view/ArtifactsIntroCard.tsx
+#, fuzzy
+msgid "Got it"
+msgstr "Anladım"
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "Held for the next agent"
+msgstr "Sonraki ajan için bekletiliyor"
+
+#: src/renderer/components/artifacts/view/AgentBackButton.tsx
+#, fuzzy
+msgid "Idle"
+msgstr "Boşta"
+
+#: src/renderer/components/artifacts/view/ArtifactCard.tsx
+#, fuzzy
+msgid "Image"
+msgstr "Görüntü"
+
+#: src/renderer/components/artifacts/view/ArtifactNotesPanel.tsx
+#, fuzzy
+msgid "Image {imageNumber}"
+msgstr "Görüntü {imageNumber}"
+
+#: src/renderer/components/artifacts/view/use-artifact-picture-menu.ts
+#, fuzzy
+msgid "Image copied"
+msgstr "Görüntü kopyalandı"
+
+#: src/renderer/components/artifacts/publish-toasts.ts
+#, fuzzy
+msgid "In {projectName}. Its task was deleted."
+msgstr "{projectName} projesinde. Görevi silindi."
+
+#: src/renderer/components/artifacts/view/ArtifactsIntroCard.tsx
+#, fuzzy
+msgid "It fills the task window, so your artifacts get the whole screen."
+msgstr "Görev penceresini kaplar, böylece yapıtlarınız tüm ekranı kullanır."
+
+#: src/renderer/components/artifacts/publish-toasts.ts
+#, fuzzy
+msgid "Its task was deleted."
+msgstr "Görevi silindi."
+
+#: src/renderer/components/artifacts/view/ArtifactAgentDrawer.tsx
+#, fuzzy
+msgid "Last turn"
+msgstr "Son tur"
+
+#: src/renderer/components/artifacts/view/LinkOpeningView.tsx
+#, fuzzy
+msgid "Leave the live page"
+msgstr "Canlı sayfadan ayrıl"
+
+#: src/renderer/components/artifacts/view/ArtifactsOverview.tsx
+#, fuzzy
+msgid "Link to bring in"
+msgstr "İçeri aktarılacak bağlantı"
+
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+#: src/renderer/components/artifacts/view/LiveLinkPage.tsx
+#, fuzzy
+msgid "Live"
+msgstr "Canlı"
+
+#: src/renderer/components/artifacts/view/ArtifactNotesPanel.tsx
+#, fuzzy
+msgid "Message about {artifactName}"
+msgstr "{artifactName} hakkında mesaj"
+
+#: src/renderer/components/artifacts/view/AgentBackButton.tsx
+#, fuzzy
+msgid "Needs you"
+msgstr "Sizi bekliyor"
+
+#: src/renderer/components/artifacts/view/ArtifactsOverview.tsx
+#, fuzzy
+msgid "New canvas"
+msgstr "Yeni tuval"
+
+#: src/renderer/components/artifacts/view/ArtifactsOverview.tsx
+#, fuzzy
+msgid "No artifacts yet"
+msgstr "Henüz yapıt yok"
+
+#: src/renderer/components/artifacts/publish-toasts.ts
+#, fuzzy
+msgid "No link came back within 10 minutes."
+msgstr "10 dakika içinde bağlantı gelmedi."
+
+#: src/renderer/components/artifacts/view/ArtifactTimeline.tsx
+#, fuzzy
+msgid "No prompt"
+msgstr "İstem yok"
+
+#: src/renderer/components/artifacts/view/ArtifactVersionMenu.tsx
+#, fuzzy
+msgid "No versions"
+msgstr "Sürüm yok"
+
+#: src/renderer/components/artifacts/view/AgentBackButton.tsx
+#, fuzzy
+msgid "Not running"
+msgstr "Çalışmıyor"
+
+#: src/renderer/components/artifacts/view/MarkNoteField.tsx
+#, fuzzy
+msgid "Note {number}"
+msgstr "Not {number}"
+
+#: src/renderer/components/artifacts/view/ArtifactNotesPanel.tsx
+#, fuzzy
+msgid "Notes"
+msgstr "Notlar"
+
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+msgctxt "design decision not yet settled"
+msgid "Open"
+msgstr ""
+
+#: src/renderer/components/artifacts/view/ArtifactsOverview.tsx
+#, fuzzy
+msgid "Open here"
+msgstr "Burada aç"
+
+#: src/renderer/components/artifacts/view/ArtifactsOverview.tsx
+#: src/renderer/components/artifacts/view/ArtifactVersionMenu.tsx
+#, fuzzy
+msgid "Open in default browser"
+msgstr "Varsayılan tarayıcıda aç"
+
+#: src/renderer/components/artifacts/view/ArtifactPublishButton.tsx
+#, fuzzy
+msgid "Open the published page"
+msgstr "Yayımlanan sayfayı aç"
+
+#: src/renderer/components/artifacts/view/ArtifactsOverview.tsx
+#, fuzzy
+msgid "or"
+msgstr "veya"
+
+#: src/renderer/components/artifacts/view/ArtifactCard.tsx
+#: src/renderer/components/artifacts/view/ArtifactNotesPanel.tsx
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#: src/renderer/components/artifacts/view/ArtifactTimeline.tsx
+#: src/renderer/components/artifacts/view/ArtifactVersionMenu.tsx
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+#, fuzzy
+msgid "Original"
+msgstr "Orijinal"
+
+#: src/renderer/components/artifacts/view/ArtifactsOverview.tsx
+#, fuzzy
+msgid "Paste a Figma, claude.ai or any link"
+msgstr "Figma, claude.ai veya herhangi bir bağlantı yapıştırın"
+
+#: src/renderer/components/artifacts/ArtifactsField.tsx
+#, fuzzy
+msgid "Paste a link to add an artifact"
+msgstr "Yapıt eklemek için bir bağlantı yapıştırın"
+
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+#, fuzzy
+msgid "Play"
+msgstr "Oynat"
+
+#: src/renderer/components/artifacts/view/ArtifactTimeline.tsx
+#, fuzzy
+msgid "Prompt"
+msgstr "İstem"
+
+#: src/renderer/components/artifacts/view/ArtifactPublishButton.tsx
+#, fuzzy
+msgid "Publish"
+msgstr "Yayımla"
+
+#: src/renderer/components/artifacts/ArtifactsChip.tsx
+#: src/renderer/components/artifacts/view/ArtifactPublishButton.tsx
+#: src/renderer/components/artifacts/view/ArtifactVersionMenu.tsx
+#, fuzzy
+msgid "Published"
+msgstr "Yayımlandı"
+
+#: src/renderer/components/artifacts/view/ArtifactPublishButton.tsx
+#, fuzzy
+msgid "Published {age}"
+msgstr "{age} yayımlandı"
+
+#: src/renderer/components/artifacts/publish-toasts.ts
+#, fuzzy
+msgid "Published {artifactName}"
+msgstr "{artifactName} yayımlandı"
+
+#: src/renderer/components/artifacts/view/ArtifactPublishButton.tsx
+#, fuzzy
+msgid "Published from {account}"
+msgstr "{account} hesabından yayımlandı"
+
+#: src/renderer/components/artifacts/view/ArtifactPublishButton.tsx
+#, fuzzy
+msgid "Published v{version} {age}"
+msgstr "v{version} {age} yayımlandı"
+
+#: src/renderer/components/artifacts/view/ArtifactPublishButton.tsx
+#, fuzzy
+msgid "Published v{version} from {account}"
+msgstr "v{version}, {account} hesabından yayımlandı"
+
+#: src/renderer/components/artifacts/view/ArtifactPublishButton.tsx
+#, fuzzy
+msgid "Publishing"
+msgstr "Yayımlanıyor"
+
+#: src/renderer/components/artifacts/ArtifactsField.tsx
+#, fuzzy
+msgid "Remove artifact"
+msgstr "Yapıtı kaldır"
+
+#: src/renderer/components/artifacts/view/ArtifactNotesPanel.tsx
+#, fuzzy
+msgid "Remove note"
+msgstr "Notu kaldır"
+
+#: src/renderer/components/artifacts/view/ArtifactNotesPanel.tsx
+#, fuzzy
+msgid "Remove note {number}"
+msgstr "{number} numaralı notu kaldır"
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "Removes every version ({bytes}). This can't be undone."
+msgstr "Tüm sürümleri kaldırır ({bytes}). Bu işlem geri alınamaz."
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "Removes every version before v{version} ({bytes}). This can't be undone."
+msgstr "v{version} öncesindeki tüm sürümleri kaldırır ({bytes}). Bu işlem geri alınamaz."
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "Removes the original and every version ({bytes}). This can't be undone."
+msgstr "Orijinali ve tüm sürümleri kaldırır ({bytes}). Bu işlem geri alınamaz."
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "Removes v{first} ({bytes}). This can't be undone."
+msgstr "v{first} sürümünü kaldırır ({bytes}). Bu işlem geri alınamaz."
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "Removes v{version} ({bytes}). This can't be undone."
+msgstr "v{version} sürümünü kaldırır ({bytes}). Bu işlem geri alınamaz."
+
+#: src/renderer/components/artifacts/ArtifactsField.tsx
+#, fuzzy
+msgid "Rename artifact"
+msgstr "Yapıtı yeniden adlandır"
+
+#: src/renderer/components/artifacts/view/ZoomControl.tsx
+#, fuzzy
+msgid "Reset zoom"
+msgstr "Yakınlaştırmayı sıfırla"
+
+#: src/renderer/components/artifacts/view/ZoomControl.tsx
+#, fuzzy
+msgid "Reset zoom to 100%"
+msgstr "Yakınlaştırmayı %100'e sıfırla"
+
+#: src/renderer/components/artifacts/view/ArtifactAgentDrawer.tsx
+#, fuzzy
+msgid "Resize the agent drawer"
+msgstr "Ajan çekmecesini yeniden boyutlandır"
+
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+msgctxt "design decision settled"
+msgid "Resolved"
+msgstr ""
+
+#: src/renderer/components/artifacts/publish-toasts.ts
+#, fuzzy
+msgid "Retry"
+msgstr "Yeniden dene"
+
+#: src/renderer/components/artifacts/view/ArtifactToolbar.tsx
+#, fuzzy
+msgctxt "canvas tool"
+msgid "Select"
+msgstr "Seç"
+
+#: src/renderer/components/artifacts/view/ArtifactNotesPanel.tsx
+#, fuzzy
+msgid "Send a message to the Designer"
+msgstr "Tasarımcıya mesaj gönder"
+
+#: src/renderer/components/artifacts/view/ArtifactNotesPanel.tsx
+#, fuzzy
+msgid "Send a message to the task's agent"
+msgstr "Görevin ajanına mesaj gönder"
+
+#: src/renderer/components/artifacts/view/ArtifactNotesPanel.tsx
+#, fuzzy
+msgid "Send all"
+msgstr "Tümünü gönder"
+
+#: src/renderer/components/artifacts/view/ArtifactNotesPanel.tsx
+#, fuzzy
+msgid "Send notes to the agent"
+msgstr "Notları ajana gönder"
+
+#: src/renderer/components/artifacts/view/ArtifactNotesPanel.tsx
+#, fuzzy
+msgid "Sending"
+msgstr "Gönderiliyor"
+
+#: src/renderer/components/artifacts/view/ArtifactTimeline.tsx
+msgid "Sent by the task's agent"
+msgstr ""
+
+#: src/renderer/components/artifacts/view/ArtifactsOverview.tsx
+#, fuzzy
+msgid "Sent to the host"
+msgstr "Ana makineye gönderildi"
+
+#: src/renderer/components/artifacts/view/ArtifactNoAgentRow.tsx
+#, fuzzy
+msgid "Set up an agent to draw or send notes"
+msgstr "Çizim yapmak veya not göndermek için bir ajan ayarlayın"
+
+#: src/renderer/components/artifacts/ArtifactsChip.tsx
+#, fuzzy
+msgid "Show artifacts"
+msgstr "Yapıtları göster"
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "Still in the message box to send again."
+msgstr "Yeniden göndermek için hâlâ mesaj kutusunda."
+
+#: src/renderer/components/artifacts/view/ArtifactsIntroCard.tsx
+#, fuzzy
+msgid "Talk to the agent"
+msgstr "Ajanla konuşun"
+
+#: src/renderer/components/artifacts/view/ArtifactAgentDrawer.tsx
+#, fuzzy
+msgid "Task's agent"
+msgstr "Görevin ajanı"
+
+#: src/renderer/components/artifacts/view/ArtifactsIntroCard.tsx
+#, fuzzy
+msgid "Terminal one click away"
+msgstr "Terminal bir tık uzağınızda"
+
+#: src/renderer/components/artifacts/view/ArtifactCard.tsx
+#, fuzzy
+msgid "Text"
+msgstr "Metin"
+
+#: src/renderer/components/artifacts/ArtifactsField.tsx
+#, fuzzy
+msgid "That is not a link. Paste one that starts with http or https."
+msgstr "Bu bir bağlantı değil. http veya https ile başlayan bir bağlantı yapıştırın."
+
+#: src/renderer/components/artifacts/view/ArtifactsIntroCard.tsx
+#, fuzzy
+msgid "The agent's bar slides it up."
+msgstr "Ajanın çubuğu onu yukarı kaydırarak açar."
+
+#: src/renderer/components/artifacts/view/ArtifactsIntroCard.tsx
+#, fuzzy
+msgid "The Artifacts view"
+msgstr "Yapıtlar görünümü"
+
+#: src/renderer/components/artifacts/publish-toasts.ts
+#, fuzzy
+msgid "The Designer finished without a link."
+msgstr "Tasarımcı bağlantı vermeden tamamlandı."
+
+#: src/renderer/components/artifacts/publish-toasts.ts
+#, fuzzy
+msgid "The Designer stopped before it published."
+msgstr "Tasarımcı yayımlamadan önce durdu."
+
+#: src/renderer/components/artifacts/view/use-artifact-picture-menu.ts
+#, fuzzy
+msgid "The page did not finish drawing."
+msgstr "Sayfanın çizimi tamamlanmadı."
+
+#: src/renderer/components/artifacts/publish-toasts.ts
+#, fuzzy
+msgid "The page was published, but its link could not be saved."
+msgstr "Sayfa yayımlandı ancak bağlantısı kaydedilemedi."
+
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+#, fuzzy
+msgid "The view lost its link to this artifact."
+msgstr "Görünümün bu yapıtla bağlantısı koptu."
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "This artifact has no versions left."
+msgstr "Bu yapıtın hiç sürümü kalmadı."
+
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+#, fuzzy
+msgid "This canvas has a canvas.json the view cannot read."
+msgstr "Bu tuvalde görünümün okuyamadığı bir canvas.json var."
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "This task's next agent gets your message first."
+msgstr "Mesajınızı önce bu görevin sonraki ajanı alır."
+
+#: src/renderer/components/artifacts/view/ArtifactAgentDrawer.tsx
+#, fuzzy
+msgid "This turn"
+msgstr "Bu tur"
+
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+#, fuzzy
+msgid "This version's files are gone."
+msgstr "Bu sürümün dosyaları artık yok."
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "Timeline"
+msgstr "Zaman çizelgesi"
+
+#: src/renderer/components/artifacts/view/LinkOpeningView.tsx
+#, fuzzy
+msgid "Try again"
+msgstr "Yeniden dene"
+
+#: src/renderer/components/artifacts/view/ArtifactCard.tsx
+#, fuzzy
+msgid "Updated {age}"
+msgstr "Güncellendi: {age}"
+
+#: src/renderer/components/artifacts/ArtifactsChip.tsx
+#: src/renderer/components/artifacts/publish-toasts.ts
+#: src/renderer/components/artifacts/view/ArtifactCard.tsx
+#: src/renderer/components/artifacts/view/ArtifactPublishButton.tsx
+#: src/renderer/components/artifacts/view/ArtifactsIntroCard.tsx
+#, fuzzy
+msgid "v{version}"
+msgstr "v{version}"
+
+#: src/renderer/components/artifacts/view/ArtifactVersionMenu.tsx
+#, fuzzy
+msgid "v{versionNumber}"
+msgstr "v{versionNumber}"
+
+#: src/renderer/components/artifacts/view/ArtifactTimeline.tsx
+#, fuzzy
+msgid "Version"
+msgstr "Sürüm"
+
+#: src/renderer/components/artifacts/view/ArtifactCard.tsx
+#, fuzzy
+msgid "Video"
+msgstr "Video"
+
+#: src/renderer/components/artifacts/view/MarkNoteField.tsx
+#, fuzzy
+msgid "What should change here?"
+msgstr "Burada ne değişmeli?"
+
+#: src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx
+#, fuzzy
+msgid "Wireframe"
+msgstr "Tel çerçeve"
+
+#: src/renderer/components/artifacts/view/ArtifactsIntroCard.tsx
+#, fuzzy
+msgid "Without leaving the canvas."
+msgstr "Tuvalden ayrılmadan."
+
+#: src/renderer/components/artifacts/view/AgentBackButton.tsx
+#, fuzzy
+msgid "Working"
+msgstr "Çalışıyor"
+
+#: src/renderer/components/artifacts/view/ArtifactsView.tsx
+#, fuzzy
+msgid "Your images wait in the message box until an agent runs."
+msgstr "Görüntüleriniz bir ajan çalışana kadar mesaj kutusunda bekler."
+
+#: src/renderer/components/artifacts/view/ArtifactsIntroCard.tsx
+#, fuzzy
+msgid "Zoom and pan"
+msgstr "Yakınlaştırma ve kaydırma"

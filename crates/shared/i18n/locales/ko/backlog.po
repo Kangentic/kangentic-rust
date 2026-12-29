@@ -1,0 +1,1168 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: ko\n"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "\"{fileName}\" could not be read."
+msgstr "\"{fileName}\" 파일을 읽을 수 없습니다."
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "\"{fileName}\" is over the 10 MB limit."
+msgstr "\"{fileName}\" 파일이 10MB 제한을 초과합니다."
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "{duplicateCount} already in the backlog"
+msgstr "{duplicateCount}개는 이미 백로그에 있음"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "{failedServer} is not a Bitbucket server."
+msgstr "{failedServer}은(는) Bitbucket 서버가 아닙니다."
+
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "{failedServer} is not a GitLab instance."
+msgstr "{failedServer}은(는) GitLab 인스턴스가 아닙니다."
+
+#: src/renderer/components/backlog/view/BacklogLabels.tsx
+#, fuzzy
+msgid "{hiddenCount, plural, one {# more label} other {# more labels}}"
+msgstr "{hiddenCount, plural, other {레이블 #개 더 보기}}"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "{importedCount} imported"
+msgstr "{importedCount}개 가져옴"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "{loadedCount, plural, one {# item loaded} other {# items loaded}}"
+msgstr "{loadedCount, plural, other {항목 #개 로드됨}}"
+
+#: src/renderer/components/backlog/manage-labels/PrioritiesPopover.tsx
+#, fuzzy
+msgid "{maxPriorityLevels, plural, one {Up to # level} other {Up to # levels}}"
+msgstr "{maxPriorityLevels, plural, other {최대 #단계}}"
+
+#: src/renderer/components/backlog/manage-labels/PrioritiesPopover.tsx
+#, fuzzy
+msgid "{pendingDeletePriorityCount, plural, one {# item} other {# items}} with this priority will be reset to \"{fallbackPriorityLabel}\"."
+msgstr "{pendingDeletePriorityCount, plural, other {이 우선순위가 지정된 항목 #개가 \"{fallbackPriorityLabel}\"(으)로 재설정됩니다.}}"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source"
+msgid "{provider} {sourceType}"
+msgstr "{provider} {sourceType}"
+
+#: src/renderer/components/backlog/BacklogDialogs.tsx
+#, fuzzy
+msgid "{selectedCount, plural, one {This will permanently delete # backlog task.} other {This will permanently delete # backlog tasks.}}"
+msgstr "{selectedCount, plural, other {백로그 작업 #개가 영구적으로 삭제됩니다.}}"
+
+#: src/renderer/components/backlog/BacklogBulkToolbar.tsx
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "{selectedCount} selected"
+msgstr "{selectedCount}개 선택됨"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "{shownCount} of {loadedCount, plural, one {# item} other {# items}}"
+msgstr "{loadedCount, plural, other {항목 #개 중 {shownCount}개}}"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "{skippedAttachmentCount, plural, one {# attachment skipped} other {# attachments skipped}}"
+msgstr "{skippedAttachmentCount, plural, other {첨부 파일 #개 건너뜀}}"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source"
+msgid "{sourceLabel} on {host}"
+msgstr "{host}의 {sourceLabel}"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "{summary}."
+msgstr "{summary}."
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "A command that prints JSON tasks"
+msgstr "JSON 작업을 출력하는 명령"
+
+#: src/renderer/components/backlog/ImportSourceForm.tsx
+#, fuzzy
+msgid "About {about}"
+msgstr "{about} 정보"
+
+#: src/renderer/components/backlog/manage-labels/LabelsPopover.tsx
+#, fuzzy
+msgid "Add Label"
+msgstr "레이블 추가"
+
+#: src/renderer/components/backlog/manage-labels/LabelsPopover.tsx
+#, fuzzy
+msgid "Add labels when creating tasks"
+msgstr "작업을 만들 때 레이블 추가"
+
+#: src/renderer/components/backlog/manage-labels/PrioritiesPopover.tsx
+#, fuzzy
+msgid "Add Priority"
+msgstr "우선순위 추가"
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+#, fuzzy
+msgid "Add Source"
+msgstr "소스 추가"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgctxt "import state filter"
+msgid "All"
+msgstr "모두"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "All items have been imported"
+msgstr "모든 항목을 가져왔습니다"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "API token"
+msgstr "API 토큰"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Approve Kangentic in your browser"
+msgstr "브라우저에서 Kangentic 승인"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgctxt "import filter"
+msgid "Assignee"
+msgstr "담당자"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Atlassian account email"
+msgstr "Atlassian 계정 이메일"
+
+#: src/renderer/components/backlog/connect/ConnectParts.tsx
+#: src/renderer/components/backlog/ImportSubmenu.tsx
+#, fuzzy
+msgctxt "button"
+msgid "Back"
+msgstr "뒤로"
+
+#: src/renderer/components/backlog/BacklogView.tsx
+#, fuzzy
+msgid "Backlog is empty"
+msgstr "백로그가 비어 있음"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Bitbucket rejected this token."
+msgstr "Bitbucket에서 이 토큰을 거부했습니다."
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Bitbucket sign-in did not finish."
+msgstr "Bitbucket 로그인이 완료되지 않았습니다."
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Board"
+msgstr "보드"
+
+#: src/renderer/components/backlog/connect/ConnectParts.tsx
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgctxt "button"
+msgid "Cancel"
+msgstr "취소"
+
+#: src/renderer/components/backlog/manage-labels/LabelsPopover.tsx
+#: src/renderer/components/backlog/manage-labels/PrioritiesPopover.tsx
+#, fuzzy
+msgid "Change color"
+msgstr "색상 변경"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Check the server address."
+msgstr "서버 주소를 확인하세요."
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Checklist items"
+msgstr "체크리스트 항목"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import folder dialog"
+msgid "Choose a folder in your Obsidian vault"
+msgstr "Obsidian 보관소에서 폴더 선택"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgctxt "import error banner"
+msgid "Choose folder"
+msgstr "폴더 선택"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "Clear filters"
+msgstr "필터 지우기"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "CLI check failed"
+msgstr "CLI 확인 실패"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "CLI not available"
+msgstr "CLI를 사용할 수 없음"
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+#, fuzzy
+msgid "CLI not available or not authenticated"
+msgstr "CLI를 사용할 수 없거나 인증되지 않았습니다"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgctxt "import state filter"
+msgid "Closed"
+msgstr "닫힘"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "Closing now will discard this new backlog task and its unsaved changes."
+msgstr "지금 닫으면 이 새 백로그 작업과 저장되지 않은 변경 사항이 삭제됩니다."
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "Closing now will discard your unsaved edits to this backlog task."
+msgstr "지금 닫으면 이 백로그 작업의 저장되지 않은 편집 내용이 삭제됩니다."
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+#, fuzzy
+msgid "Coming soon"
+msgstr "출시 예정"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "comments unavailable for {detailUnavailableCount, plural, one {# item} other {# items}}"
+msgstr "{detailUnavailableCount, plural, other {항목 #개의 댓글을 사용할 수 없음}}"
+
+#: src/renderer/components/backlog/connect/ConnectParts.tsx
+#: src/renderer/components/backlog/ImportSourceForm.tsx
+#, fuzzy
+msgid "Connect"
+msgstr "연결"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgctxt "import error banner"
+msgid "Connect {sourceTypeLabel}"
+msgstr "{sourceTypeLabel} 연결"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Connect Bitbucket"
+msgstr "Bitbucket 연결"
+
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Connect GitLab"
+msgstr "GitLab 연결"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "Couldn't attach file"
+msgstr "파일을 첨부할 수 없음"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "Couldn't delete backlog task"
+msgstr "백로그 작업을 삭제할 수 없음"
+
+#. placeholder {0}: result.detail
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Couldn't reach {failedServer}: {0}."
+msgstr "{failedServer}에 연결할 수 없습니다: {0}."
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Couldn't reach {failedServer}."
+msgstr "{failedServer}에 연결할 수 없습니다."
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "Couldn't remove attachment"
+msgstr "첨부 파일을 제거할 수 없음"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "Couldn't save backlog task"
+msgstr "백로그 작업을 저장할 수 없음"
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+#, fuzzy
+msgid "Couldn't save the source"
+msgstr "소스를 저장하지 못했습니다"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgctxt "button"
+msgid "Create"
+msgstr "만들기"
+
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Create a personal access token"
+msgstr "개인 액세스 토큰 만들기"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Create an API token with scopes"
+msgstr "범위가 지정된 API 토큰 만들기"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Create an HTTP access token"
+msgstr "HTTP 액세스 토큰 만들기"
+
+#: src/renderer/components/backlog/BacklogView.tsx
+#, fuzzy
+msgid "Create or import items to stage work before promoting to the board"
+msgstr "항목을 만들거나 가져와서 보드로 올리기 전에 작업을 준비하세요"
+
+#: src/renderer/components/backlog/BacklogView.tsx
+#, fuzzy
+msgid "Create your first task"
+msgstr "첫 작업 만들기"
+
+#: src/renderer/components/backlog/view/useBacklogColumns.tsx
+#, fuzzy
+msgid "Created {created}"
+msgstr "생성일 {created}"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "Created {createdAgo}, updated {updatedAgo}"
+msgstr "{createdAgo} 생성됨, {updatedAgo} 업데이트됨"
+
+#: src/renderer/components/backlog/manage-labels/ColorPickerPopover.tsx
+#, fuzzy
+msgid "Custom color"
+msgstr "사용자 지정 색"
+
+#: src/renderer/components/backlog/BacklogBulkToolbar.tsx
+#: src/renderer/components/backlog/BacklogContextMenu.tsx
+#: src/renderer/components/backlog/BacklogDialogs.tsx
+#: src/renderer/components/backlog/manage-labels/LabelsPopover.tsx
+#: src/renderer/components/backlog/manage-labels/PrioritiesPopover.tsx
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgctxt "button"
+msgid "Delete"
+msgstr "삭제"
+
+#: src/renderer/components/backlog/BacklogDialogs.tsx
+#, fuzzy
+msgid "Delete {selectedCount, plural, one {# backlog task} other {# backlog tasks}}"
+msgstr "{selectedCount, plural, other {백로그 작업 #개 삭제}}"
+
+#: src/renderer/components/backlog/BacklogContextMenu.tsx
+#: src/renderer/components/backlog/BacklogDialogs.tsx
+#, fuzzy
+msgid "Delete {selectedCount, plural, one {# item} other {# items}}"
+msgstr "{selectedCount, plural, other {항목 #개 삭제}}"
+
+#: src/renderer/components/backlog/BacklogDialogs.tsx
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "Delete backlog task"
+msgstr "백로그 작업 삭제"
+
+#: src/renderer/components/backlog/manage-labels/LabelsPopover.tsx
+#, fuzzy
+msgid "Delete label"
+msgstr "레이블 삭제"
+
+#: src/renderer/components/backlog/manage-labels/LabelsPopover.tsx
+#, fuzzy
+msgid "Delete label \"{pendingDeleteLabelName}\""
+msgstr "레이블 \"{pendingDeleteLabelName}\" 삭제"
+
+#: src/renderer/components/backlog/manage-labels/PrioritiesPopover.tsx
+#, fuzzy
+msgid "Delete priority"
+msgstr "우선순위 삭제"
+
+#: src/renderer/components/backlog/manage-labels/PrioritiesPopover.tsx
+#, fuzzy
+msgid "Delete priority \"{pendingDeletePriorityLabel}\""
+msgstr "우선순위 \"{pendingDeletePriorityLabel}\" 삭제"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "Discard"
+msgstr "삭제"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "Discard unsaved changes?"
+msgstr "저장되지 않은 변경 사항을 삭제할까요?"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "Drop files here"
+msgstr "여기에 파일 놓기"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Each - [ ] line becomes a task"
+msgstr "각 - [ ] 줄이 작업이 됩니다"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Each note becomes a task"
+msgstr "각 노트가 작업이 됩니다"
+
+#: src/renderer/components/backlog/BacklogContextMenu.tsx
+#, fuzzy
+msgctxt "button"
+msgid "Edit"
+msgstr "편집"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "Edit Backlog Task"
+msgstr "백로그 작업 편집"
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+#, fuzzy
+msgid "Edit source"
+msgstr "소스 편집"
+
+#: src/renderer/components/backlog/view/BacklogRowActions.tsx
+#, fuzzy
+msgid "Edit, move or delete"
+msgstr "편집, 이동 또는 삭제"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Enter your Atlassian account email."
+msgstr "Atlassian 계정 이메일을 입력하세요."
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#: src/renderer/components/backlog/ImportPopover.tsx
+#, fuzzy
+msgid "Failed to add source"
+msgstr "소스를 추가하지 못했습니다"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "Failed to sync issues"
+msgstr "이슈를 동기화하지 못했습니다"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "File too large"
+msgstr "파일이 너무 큼"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "Filter by ID, title, label, or assignee..."
+msgstr "ID, 제목, 레이블 또는 담당자로 필터링..."
+
+#: src/renderer/components/backlog/ImportSourceForm.tsx
+#, fuzzy
+msgid "From the folder name. Put on every task it imports."
+msgstr "폴더 이름에서 가져옵니다. 이 소스에서 가져오는 모든 작업에 붙습니다."
+
+#: src/renderer/components/backlog/ImportSourceForm.tsx
+#, fuzzy
+msgid "From the link. Put on every task it imports."
+msgstr "링크에서 가져옵니다. 이 소스에서 가져오는 모든 작업에 붙습니다."
+
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "GitLab rejected this token."
+msgstr "GitLab에서 이 토큰을 거부했습니다."
+
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "GitLab sign-in did not finish."
+msgstr "GitLab 로그인이 완료되지 않았습니다."
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Give it Repository write permission, then copy it."
+msgstr "리포지토리 쓰기 권한을 부여한 후 복사하세요."
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Group"
+msgstr "그룹"
+
+#: src/renderer/components/backlog/connect/ConnectParts.tsx
+#, fuzzy
+msgid "Hide"
+msgstr "숨기기"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "Hide imported items"
+msgstr "가져온 항목 숨기기"
+
+#: src/renderer/components/backlog/priority-labels.ts
+#, fuzzy
+msgctxt "priority"
+msgid "High"
+msgstr "높음"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "HTTP access token"
+msgstr "HTTP 액세스 토큰"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgctxt "button"
+msgid "Import"
+msgstr "가져오기"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "Import ({selectedCount})"
+msgstr "가져오기({selectedCount})"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Import cards from a Trello board"
+msgstr "Trello 보드에서 카드 가져오기"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "Import failed"
+msgstr "가져오기 실패"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Import from a GitHub Project board"
+msgstr "GitHub Project 보드에서 가져오기"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Import from a GitLab project, group or board"
+msgstr "GitLab 프로젝트, 그룹 또는 보드에서 가져오기"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Import from a Jira board, project, filter or search"
+msgstr "Jira 보드, 프로젝트, 필터 또는 검색에서 가져오기"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Import from a repository issue tracker"
+msgstr "리포지토리 이슈 트래커에서 가져오기"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Import from Azure DevOps boards"
+msgstr "Azure DevOps 보드에서 가져오기"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Import issues from a Linear team"
+msgstr "Linear 팀에서 이슈 가져오기"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Import open pull requests from a Bitbucket repository"
+msgstr "Bitbucket 리포지토리에서 열린 끌어오기 요청 가져오기"
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+#, fuzzy
+msgid "Import Sources"
+msgstr "가져오기 소스"
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+#, fuzzy
+msgid "Import Tasks"
+msgstr "작업 가져오기"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Import tasks from an Asana project"
+msgstr "Asana 프로젝트에서 작업 가져오기"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgctxt "import row badge"
+msgid "imported"
+msgstr "가져옴"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgctxt "import filter"
+msgid "Imported"
+msgstr "가져옴"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "Importing..."
+msgstr "가져오는 중..."
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Issues"
+msgstr "이슈"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "Issues imported"
+msgstr "이슈를 가져왔습니다"
+
+#: src/renderer/components/backlog/view/BacklogRowActions.tsx
+#, fuzzy
+msgid "Item actions"
+msgstr "항목 작업"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "Keep editing"
+msgstr "계속 편집"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgctxt "import filter"
+msgid "Label"
+msgstr "레이블"
+
+#: src/renderer/components/backlog/ImportSourceForm.tsx
+#, fuzzy
+msgctxt "import source field"
+msgid "Label"
+msgstr "레이블"
+
+#: src/renderer/components/backlog/manage-labels/LabelsPopover.tsx
+#, fuzzy
+msgid "Label name"
+msgstr "레이블 이름"
+
+#: src/renderer/components/backlog/view/useBacklogColumns.tsx
+#, fuzzy
+msgctxt "column header"
+msgid "Labels"
+msgstr "레이블"
+
+#: src/renderer/components/backlog/manage-labels/LabelsPopover.tsx
+#, fuzzy
+msgctxt "toolbar button"
+msgid "Labels"
+msgstr "레이블"
+
+#: src/renderer/components/backlog/priority-labels.ts
+#, fuzzy
+msgctxt "priority"
+msgid "Low"
+msgstr "낮음"
+
+#: src/renderer/components/backlog/priority-labels.ts
+#, fuzzy
+msgctxt "priority"
+msgid "Medium"
+msgstr "보통"
+
+#: src/renderer/components/backlog/BacklogContextMenu.tsx
+#, fuzzy
+msgid "Move {selectedCount, plural, one {# item} other {# items}} to"
+msgstr "{selectedCount, plural, other {항목 #개를 다음으로 이동}}"
+
+#: src/renderer/components/backlog/PromotePopover.tsx
+#, fuzzy
+msgid "Move to"
+msgstr "이동"
+
+#: src/renderer/components/backlog/BacklogContextMenu.tsx
+#, fuzzy
+msgctxt "menu header"
+msgid "Move to"
+msgstr "다음으로 이동"
+
+#: src/renderer/components/backlog/BacklogBulkToolbar.tsx
+#, fuzzy
+msgid "Move to Board"
+msgstr "보드로 이동"
+
+#: src/renderer/components/backlog/ImportSourceForm.tsx
+#, fuzzy
+msgctxt "import source field"
+msgid "Name"
+msgstr "이름"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "New Backlog Task"
+msgstr "새 백로그 작업"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "No items found"
+msgstr "항목이 없습니다"
+
+#: src/renderer/components/backlog/BacklogView.tsx
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "No items match your filters"
+msgstr "필터와 일치하는 항목 없음"
+
+#: src/renderer/components/backlog/manage-labels/LabelsPopover.tsx
+#, fuzzy
+msgid "No labels yet"
+msgstr "아직 레이블 없음"
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+#, fuzzy
+msgid "No sources configured. Add one to start."
+msgstr "구성된 소스가 없습니다. 소스를 추가하여 시작하세요."
+
+#: src/renderer/components/backlog/priority-labels.ts
+#, fuzzy
+msgctxt "priority"
+msgid "None"
+msgstr "없음"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Notes"
+msgstr "노트"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgctxt "import state filter"
+msgid "Open"
+msgstr "열림"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Open access tokens on {shownServer}"
+msgstr "{shownServer}에서 액세스 토큰 열기"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Open API tokens"
+msgstr "API 토큰 열기"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#: src/renderer/components/backlog/view/useBacklogColumns.tsx
+#, fuzzy
+msgid "Open file"
+msgstr "파일 열기"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#: src/renderer/components/backlog/view/useBacklogColumns.tsx
+#, fuzzy
+msgid "Open in {sourceName}"
+msgstr "{sourceName}에서 열기"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#: src/renderer/components/backlog/connect/ConnectParts.tsx
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Open the page again"
+msgstr "페이지 다시 열기"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Open your Atlassian API tokens"
+msgstr "Atlassian API 토큰 열기"
+
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Open your GitLab access tokens"
+msgstr "GitLab 액세스 토큰 열기"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Open your HTTP access tokens"
+msgstr "HTTP 액세스 토큰 열기"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Paste a Bitbucket Cloud or Data Center repository link."
+msgstr "Bitbucket Cloud 또는 Data Center 리포지토리 링크를 붙여넣으세요."
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Paste a GitLab project, group or board link."
+msgstr "GitLab 프로젝트, 그룹 또는 보드 링크를 붙여넣으세요."
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Paste a Jira link, or type JQL."
+msgstr "Jira 링크를 붙여넣거나 JQL을 입력하세요."
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+#, fuzzy
+msgid "Paste a search link so the site is known."
+msgstr "사이트를 식별할 수 있도록 검색 링크를 붙여 넣으세요."
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Paste a token from your Atlassian account"
+msgstr "Atlassian 계정의 토큰 붙여넣기"
+
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Paste a token from your GitLab settings"
+msgstr "GitLab 설정에서 토큰 붙여넣기"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Paste any Asana project URL (list, board, or calendar view)."
+msgstr "Asana 프로젝트 URL을 붙여넣으세요(목록, 보드 또는 캘린더 보기)."
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Paste any Azure DevOps project URL (boards, sprints, backlogs, etc.)"
+msgstr "Azure DevOps 프로젝트 URL을 붙여넣으세요(보드, 스프린트, 백로그 등)."
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Paste it here"
+msgstr "여기에 붙여넣기"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Paste the full URL to your GitHub Project"
+msgstr "GitHub Project의 전체 URL을 붙여넣으세요"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Paste the full URL to your GitHub repository"
+msgstr "GitHub 리포지토리의 전체 URL을 붙여넣으세요"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Paste the URL of a Trello board."
+msgstr "Trello 보드의 URL을 붙여넣으세요."
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Paste the URL of any page in your Linear team."
+msgstr "Linear 팀의 아무 페이지 URL이나 붙여넣으세요."
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Paste your token"
+msgstr "토큰 붙여넣기"
+
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Personal access token"
+msgstr "개인 액세스 토큰"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Pick Bitbucket, read on user, repos, pipelines and PRs, and write on PRs."
+msgstr "Bitbucket을 선택하고 사용자, 리포지토리, 파이프라인, PR에 읽기 권한을, PR에 쓰기 권한을 부여하세요."
+
+#: src/renderer/components/backlog/manage-labels/PrioritiesPopover.tsx
+#, fuzzy
+msgctxt "toolbar button"
+msgid "Priorities"
+msgstr "우선순위"
+
+#: src/renderer/components/backlog/view/useBacklogColumns.tsx
+#, fuzzy
+msgctxt "column header"
+msgid "Priority"
+msgstr "우선순위"
+
+#: src/renderer/components/backlog/priority-labels.ts
+#, fuzzy
+msgctxt "priority"
+msgid "Priority {number}"
+msgstr "우선순위 {number}"
+
+#: src/renderer/components/backlog/PriorityBadge.tsx
+#, fuzzy
+msgid "Priority: {label}"
+msgstr "우선순위: {label}"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Project"
+msgstr "프로젝트"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Projects"
+msgstr "프로젝트"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Pull requests"
+msgstr "끌어오기 요청"
+
+#: src/renderer/components/backlog/ImportSourceForm.tsx
+#, fuzzy
+msgid "Put on every task it imports."
+msgstr "이 소스에서 가져오는 모든 작업에 붙습니다."
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+#, fuzzy
+msgid "Reconnect {providerName}"
+msgstr "{providerName} 다시 연결"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "Refresh to check for new items"
+msgstr "새로 고쳐 새 항목 확인"
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+#, fuzzy
+msgctxt "import source menu"
+msgid "Remove"
+msgstr "제거"
+
+#: src/renderer/components/backlog/manage-labels/LabelsPopover.tsx
+#: src/renderer/components/backlog/manage-labels/PrioritiesPopover.tsx
+#, fuzzy
+msgctxt "button"
+msgid "Rename"
+msgstr "이름 바꾸기"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "Retry"
+msgstr "다시 시도"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Runs in the project folder with your terminal's shell and prints a JSON array of items with id and title."
+msgstr "터미널 셸로 프로젝트 폴더에서 실행되며 id와 title이 있는 항목의 JSON 배열을 출력합니다."
+
+#: src/renderer/components/backlog/ImportSourceForm.tsx
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgctxt "button"
+msgid "Save"
+msgstr "저장"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import provider"
+msgid "Script"
+msgstr "스크립트"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source field"
+msgid "Script"
+msgstr "스크립트"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "Select all"
+msgstr "모두 선택"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Server"
+msgstr "서버"
+
+#: src/renderer/components/backlog/connect/ConnectParts.tsx
+#, fuzzy
+msgid "Show"
+msgstr "표시"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "Show imported items"
+msgstr "가져온 항목 표시"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Sign in with Bitbucket"
+msgstr "Bitbucket으로 로그인"
+
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Sign in with GitLab"
+msgstr "GitLab으로 로그인"
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+#, fuzzy
+msgid "Source actions"
+msgstr "소스 작업"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgctxt "import filter"
+msgid "Status"
+msgstr "상태"
+
+#: src/renderer/components/backlog/connect/ConnectParts.tsx
+#, fuzzy
+msgid "Stored encrypted in your OS keychain."
+msgstr "OS 키체인에 암호화되어 저장됩니다."
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "Syncing..."
+msgstr "동기화 중..."
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "Task title"
+msgstr "작업 제목"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Team"
+msgstr "팀"
+
+#. api is GitLab's own name for the scope. Keep it as written.
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "The name and <0>api</0> scope are filled in. Create it, then copy it."
+msgstr "이름과 <0>api</0> 범위가 입력되어 있습니다. 토큰을 만든 다음 복사하세요."
+
+#: src/renderer/components/backlog/BacklogDialogs.tsx
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "This action cannot be undone."
+msgstr "이 작업은 실행 취소할 수 없습니다."
+
+#: src/renderer/components/backlog/manage-labels/LabelsPopover.tsx
+#, fuzzy
+msgid "This label is not assigned to any items."
+msgstr "이 레이블은 어떤 항목에도 할당되지 않았습니다."
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+#, fuzzy
+msgid "This sign-in can only read. Connect again to create merge requests."
+msgstr "이 로그인은 읽기만 가능합니다. 병합 요청을 만들려면 다시 연결하세요."
+
+#: src/renderer/components/backlog/BacklogDialogs.tsx
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "This will permanently delete the backlog task."
+msgstr "백로그 작업이 영구적으로 삭제됩니다."
+
+#: src/renderer/components/backlog/manage-labels/LabelsPopover.tsx
+#, fuzzy
+msgid "This will remove the label from {pendingDeleteLabelCount, plural, one {# item} other {# items}}."
+msgstr "{pendingDeleteLabelCount, plural, other {항목 #개에서 이 레이블이 제거됩니다.}}"
+
+#: src/renderer/components/backlog/view/useBacklogColumns.tsx
+#, fuzzy
+msgctxt "column header"
+msgid "Title"
+msgstr "제목"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgctxt "import filter"
+msgid "Type"
+msgstr "유형"
+
+#: src/renderer/components/backlog/view/useBacklogColumns.tsx
+#, fuzzy
+msgctxt "column header"
+msgid "Updated"
+msgstr "수정일"
+
+#: src/renderer/components/backlog/priority-labels.ts
+#, fuzzy
+msgctxt "priority"
+msgid "Urgent"
+msgstr "긴급"
+
+#: src/renderer/components/backlog/ImportSourceForm.tsx
+#, fuzzy
+msgctxt "import source field"
+msgid "URL"
+msgstr "URL"
+
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Use a personal access token"
+msgstr "개인 액세스 토큰 사용"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Use an API token"
+msgstr "API 토큰 사용"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Waiting for Bitbucket in your browser"
+msgstr "브라우저에서 Bitbucket 대기 중"
+
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Waiting for GitLab in your browser"
+msgstr "브라우저에서 GitLab 대기 중"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Work Items"
+msgstr "작업 항목"

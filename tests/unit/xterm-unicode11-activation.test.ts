@@ -13,7 +13,8 @@
  * 1. Site scan: every `new Terminal(` under src/ (INCLUDING src/devtools -
  *    the forensics re-parse diagnoses the other parsers and must not lie)
  *    and demo/ (the web build's replay emulator, which ships to visitors)
- *    calls activateUnicode11 from src/shared/terminal/xterm-unicode11.ts.
+ *    calls activateUnicode11: src/ from src/shared/terminal/xterm-unicode11.ts, and demo/ from its
+ *    copy in demo/from-app/wide-characters.ts (tests/unit/port-demo-parts.test.ts holds the two equal).
  * 2. The helper actually switches the table (loadAddon alone is a no-op).
  * 3. virtual-screen.ts takes its widths from wcwidthV11, not its own ranges.
  *
@@ -37,6 +38,10 @@ const SOURCE_ROOT = path.join(REPO_ROOT, 'src');
 const SCAN_ROOTS = [SOURCE_ROOT, path.join(REPO_ROOT, 'demo')];
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx']);
 const HELPER_RELATIVE_PATH = 'src/shared/terminal/xterm-unicode11.ts';
+/** The import that brings the helper into a file: the demo builds without src/ and has a copy. */
+function helperImportOf(relativePath: string): string {
+  return relativePath.startsWith('demo/') ? 'from-app/wide-characters' : 'shared/terminal/xterm-unicode11';
+}
 
 function collectSourceFiles(directory: string): string[] {
   const files: string[] = [];
@@ -87,13 +92,13 @@ describe('xterm Unicode 11 activation', () => {
       if (constructions === 0) continue;
       const activations = countMatches(lines, /\bactivateUnicode11\s*\(/g);
       const importsHelper = lines.some(
-        (line) => !isCommentLine(line) && stripInlineComments(line).includes('shared/terminal/xterm-unicode11'),
+        (line) => !isCommentLine(line) && stripInlineComments(line).includes(helperImportOf(relativePath)),
       );
       if (!importsHelper || activations < constructions) {
         violations.push(
           `${relativePath}: ${constructions} \`new Terminal(\` but ` +
           `${activations} activateUnicode11(...) call(s)` +
-          (importsHelper ? '' : ' and no import of shared/terminal/xterm-unicode11'),
+          (importsHelper ? '' : ` and no import of ${helperImportOf(relativePath)}`),
         );
       }
     }

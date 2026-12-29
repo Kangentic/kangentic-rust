@@ -1,0 +1,386 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: ko\n"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "{strokeCount, plural, one {Drawing, # stroke} other {Drawing, # strokes}}"
+msgstr "{strokeCount, plural, other {그림, 획 #개}}"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "{viewportWidth} x {viewportHeight}"
+msgstr "{viewportWidth} x {viewportHeight}"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "20 annotations is the most one send carries. Send these, then start again."
+msgstr "한 번에 보낼 수 있는 주석은 최대 20개입니다. 이 주석을 보낸 후 다시 시작하세요."
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "Add a note or a mark to send"
+msgstr "보낼 메모나 표시를 추가하세요"
+
+#. reason is the agent's own words, in English, written to follow 'Agent is'
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Agent is {driveReason}"
+msgstr "에이전트: {driveReason}"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Agent is driving"
+msgstr "에이전트가 조작 중"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Already at the largest zoom"
+msgstr "이미 최대 확대 상태입니다"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Already at the smallest zoom"
+msgstr "이미 최소 축소 상태입니다"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "An agent set this page to render at {viewportWidth} x {viewportHeight} CSS pixels. Reset to use the pane's own size again."
+msgstr "에이전트가 이 페이지를 {viewportWidth} x {viewportHeight} CSS 픽셀로 렌더링하도록 설정했습니다. 다시 창 크기를 사용하려면 재설정하세요."
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "Annotation {number}"
+msgstr "주석 {number}"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "Annotations"
+msgstr "주석"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "at {zoomPercent}%"
+msgstr "{zoomPercent}%"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Back"
+msgstr "뒤로"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgctxt "Action"
+msgid "Clear"
+msgstr "지우기"
+
+#: src/renderer/components/browser/annotations/AnnotationBar.tsx
+#, fuzzy
+msgid "Click an element or drag to draw"
+msgstr "요소를 클릭하거나 드래그하여 그리기"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Close browser"
+msgstr "브라우저 닫기"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Close the browser and free its memory. Show reopens the page."
+msgstr "브라우저를 닫고 메모리를 해제합니다. 표시하면 페이지가 다시 열립니다."
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Couldn't save URL"
+msgstr "URL을 저장할 수 없음"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Couldn't send to agent"
+msgstr "에이전트에 보낼 수 없음"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Default URL saved"
+msgstr "기본 URL 저장됨"
+
+#: src/renderer/components/browser/BrowserEmptyState.tsx
+#, fuzzy
+msgid "Enter a valid http:// or https:// URL."
+msgstr "올바른 http:// 또는 https:// URL을 입력하세요."
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Enter in the note also sends"
+msgstr "메모에서 Enter를 눌러도 전송됩니다"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Failed to load: {finalUrl}"
+msgstr "로드 실패: {finalUrl}"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Failed to load: {url}"
+msgstr "로드 실패: {url}"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Forward"
+msgstr "앞으로"
+
+#: src/renderer/components/browser/BrowserEmptyState.tsx
+#, fuzzy
+msgid "https://example.com or localhost:5173"
+msgstr "https://example.com 또는 localhost:5173"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Inspect failed"
+msgstr "검사 실패"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Invalid URL: {target}"
+msgstr "잘못된 URL: {target}"
+
+#: src/renderer/components/browser/BrowserCrashedState.tsx
+#, fuzzy
+msgid "It crashed."
+msgstr "충돌이 발생했습니다."
+
+#: src/renderer/components/browser/BrowserCrashedState.tsx
+#, fuzzy
+msgid "It ran out of memory."
+msgstr "메모리가 부족합니다."
+
+#: src/renderer/components/browser/BrowserEmptyState.tsx
+#, fuzzy
+msgid "Local dev server, staging, production, or any http(s) page. This task remembers where you were; other tasks keep their own."
+msgstr "로컬 개발 서버, 스테이징, 프로덕션 또는 모든 http(s) 페이지. 이 작업은 마지막 위치를 기억하며, 다른 작업은 각자의 위치를 유지합니다."
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "Made on {madeOn}. Still sent, with the capture taken there."
+msgstr "{madeOn}에서 작성됨. 해당 위치의 캡처와 함께 전송됩니다."
+
+#: src/renderer/components/browser/annotations/AnnotationBar.tsx
+#, fuzzy
+msgctxt "Browser pane tool that picks elements and draws on the page"
+msgid "Mark"
+msgstr "표시"
+
+#: src/renderer/components/browser/annotations/AnnotationBar.tsx
+#, fuzzy
+msgid "Move the annotation bar"
+msgstr "주석 표시줄 이동"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "New annotation"
+msgstr "새 주석"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "No earlier page"
+msgstr "이전 페이지 없음"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "No forward page"
+msgstr "다음 페이지 없음"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "Not on page"
+msgstr "페이지에 없음"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "Note for annotation {number}"
+msgstr "주석 {number}의 메모"
+
+#: src/renderer/components/browser/annotations/AnnotationBar.tsx
+#, fuzzy
+msgid "Nothing marked yet"
+msgstr "아직 표시한 항목 없음"
+
+#: src/renderer/components/browser/BrowserEmptyState.tsx
+#, fuzzy
+msgid "On Windows: if your dev server runs in WSL and `localhost` does not connect, run <0>{WSL_HOSTNAME_COMMAND}</0> and use that IP instead."
+msgstr "Windows: 개발 서버가 WSL에서 실행되고 `localhost`에 연결되지 않으면 <0>{WSL_HOSTNAME_COMMAND}</0>을(를) 실행하고 해당 IP를 대신 사용하세요."
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Only http:// and https:// URLs are allowed."
+msgstr "http:// 및 https:// URL만 허용됩니다."
+
+#: src/renderer/components/browser/BrowserEmptyState.tsx
+#, fuzzy
+msgctxt "Action"
+msgid "Open"
+msgstr "열기"
+
+#: src/renderer/components/browser/BrowserEmptyState.tsx
+#, fuzzy
+msgid "Open a URL to preview"
+msgstr "미리 볼 URL 열기"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Open in new window"
+msgstr "새 창에서 열기"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Or Ctrl+scroll wheel"
+msgstr "또는 Ctrl+마우스 휠"
+
+#: src/renderer/components/browser/BrowserEmptyState.tsx
+#, fuzzy
+msgid "Quick picks"
+msgstr "빠른 선택"
+
+#: src/renderer/components/browser/BrowserCrashedState.tsx
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgctxt "Action"
+msgid "Reload"
+msgstr "다시 로드"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "Remove {itemLabel}"
+msgstr "{itemLabel} 제거"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "Remove annotation {number}"
+msgstr "주석 {number} 제거"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "Remove this annotation"
+msgstr "이 주석 제거"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgctxt "Action"
+msgid "Reset"
+msgstr "재설정"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Reset this page to the pane's own size"
+msgstr "이 페이지를 창 크기로 재설정"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Reset viewport"
+msgstr "뷰포트 재설정"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Reset zoom (current {zoomPercent}%)"
+msgstr "확대/축소 재설정(현재 {zoomPercent}%)"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Reset zoom to 100%"
+msgstr "확대/축소를 100%로 재설정"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Save as project default"
+msgstr "프로젝트 기본값으로 저장"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Save as project default for all tasks"
+msgstr "모든 작업의 프로젝트 기본값으로 저장"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Send"
+msgstr "보내기"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "Send every annotation"
+msgstr "모든 주석 보내기"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Send to agent"
+msgstr "에이전트에 보내기"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "Start the next annotation. Enter in a note does the same."
+msgstr "다음 주석을 시작합니다. 메모에서 Enter를 눌러도 됩니다."
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "The Kangentic browser opens it for this project."
+msgstr "이 프로젝트에서는 Kangentic 브라우저가 이 URL을 엽니다."
+
+#: src/renderer/components/browser/captureComposite.ts
+#, fuzzy
+msgid "The page gave no screenshot"
+msgstr "페이지에서 스크린샷을 가져오지 못했습니다"
+
+#: src/renderer/components/browser/BrowserCrashedState.tsx
+#, fuzzy
+msgid "This page stopped"
+msgstr "이 페이지가 중지됨"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "This URL is the project default"
+msgstr "이 URL은 프로젝트 기본값입니다"
+
+#: src/renderer/components/browser/annotations/AnnotationBar.tsx
+#, fuzzy
+msgid "Undo"
+msgstr "실행 취소"
+
+#: src/renderer/components/browser/annotations/AnnotationBar.tsx
+#, fuzzy
+msgid "Undo the last mark"
+msgstr "마지막 표시 실행 취소"
+
+#: src/renderer/components/browser/BrowserEmptyState.tsx
+#, fuzzy
+msgid "Webpack, generic"
+msgstr "Webpack, 일반"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "What annotation {number} holds"
+msgstr "주석 {number}의 내용"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "What should change here?"
+msgstr "여기서 무엇을 변경해야 하나요?"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "What should the agent do with this?"
+msgstr "에이전트가 이것으로 무엇을 해야 하나요?"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Zoom in"
+msgstr "확대"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Zoom out"
+msgstr "축소"

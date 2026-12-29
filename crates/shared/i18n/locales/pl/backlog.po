@@ -1,0 +1,1168 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: pl\n"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "\"{fileName}\" could not be read."
+msgstr "Nie można odczytać pliku „{fileName}”."
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "\"{fileName}\" is over the 10 MB limit."
+msgstr "Plik „{fileName}” przekracza limit 10 MB."
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "{duplicateCount} already in the backlog"
+msgstr "{duplicateCount} już w backlogu"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "{failedServer} is not a Bitbucket server."
+msgstr "{failedServer} nie jest serwerem Bitbucket."
+
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "{failedServer} is not a GitLab instance."
+msgstr "{failedServer} nie jest instancją GitLab."
+
+#: src/renderer/components/backlog/view/BacklogLabels.tsx
+#, fuzzy
+msgid "{hiddenCount, plural, one {# more label} other {# more labels}}"
+msgstr "{hiddenCount, plural, one {# etykieta więcej} few {# etykiety więcej} many {# etykiet więcej} other {# etykiety więcej}}"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "{importedCount} imported"
+msgstr "Zaimportowano: {importedCount}"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "{loadedCount, plural, one {# item loaded} other {# items loaded}}"
+msgstr "{loadedCount, plural, one {Załadowano # element} few {Załadowano # elementy} many {Załadowano # elementów} other {Załadowano # elementu}}"
+
+#: src/renderer/components/backlog/manage-labels/PrioritiesPopover.tsx
+#, fuzzy
+msgid "{maxPriorityLevels, plural, one {Up to # level} other {Up to # levels}}"
+msgstr "{maxPriorityLevels, plural, one {Do # poziomu} few {Do # poziomów} many {Do # poziomów} other {Do # poziomu}}"
+
+#: src/renderer/components/backlog/manage-labels/PrioritiesPopover.tsx
+#, fuzzy
+msgid "{pendingDeletePriorityCount, plural, one {# item} other {# items}} with this priority will be reset to \"{fallbackPriorityLabel}\"."
+msgstr "{pendingDeletePriorityCount, plural, one {# element z tym priorytetem zostanie zresetowany do „{fallbackPriorityLabel}”.} few {# elementy z tym priorytetem zostaną zresetowane do „{fallbackPriorityLabel}”.} many {# elementów z tym priorytetem zostanie zresetowanych do „{fallbackPriorityLabel}”.} other {# elementu z tym priorytetem zostanie zresetowane do „{fallbackPriorityLabel}”.}}"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source"
+msgid "{provider} {sourceType}"
+msgstr "{provider} {sourceType}"
+
+#: src/renderer/components/backlog/BacklogDialogs.tsx
+#, fuzzy
+msgid "{selectedCount, plural, one {This will permanently delete # backlog task.} other {This will permanently delete # backlog tasks.}}"
+msgstr "{selectedCount, plural, one {Spowoduje to trwałe usunięcie # zadania z backlogu.} few {Spowoduje to trwałe usunięcie # zadań z backlogu.} many {Spowoduje to trwałe usunięcie # zadań z backlogu.} other {Spowoduje to trwałe usunięcie # zadania z backlogu.}}"
+
+#: src/renderer/components/backlog/BacklogBulkToolbar.tsx
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "{selectedCount} selected"
+msgstr "Zaznaczono: {selectedCount}"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "{shownCount} of {loadedCount, plural, one {# item} other {# items}}"
+msgstr "{loadedCount, plural, one {{shownCount} z # elementu} few {{shownCount} z # elementów} many {{shownCount} z # elementów} other {{shownCount} z # elementu}}"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "{skippedAttachmentCount, plural, one {# attachment skipped} other {# attachments skipped}}"
+msgstr "{skippedAttachmentCount, plural, one {Pominięto # załącznik} few {Pominięto # załączniki} many {Pominięto # załączników} other {Pominięto # załącznika}}"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source"
+msgid "{sourceLabel} on {host}"
+msgstr "{sourceLabel} na {host}"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "{summary}."
+msgstr "{summary}."
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "A command that prints JSON tasks"
+msgstr "Polecenie wypisujące zadania w formacie JSON"
+
+#: src/renderer/components/backlog/ImportSourceForm.tsx
+#, fuzzy
+msgid "About {about}"
+msgstr "Dotyczy: {about}"
+
+#: src/renderer/components/backlog/manage-labels/LabelsPopover.tsx
+#, fuzzy
+msgid "Add Label"
+msgstr "Dodaj etykietę"
+
+#: src/renderer/components/backlog/manage-labels/LabelsPopover.tsx
+#, fuzzy
+msgid "Add labels when creating tasks"
+msgstr "Dodawaj etykiety podczas tworzenia zadań"
+
+#: src/renderer/components/backlog/manage-labels/PrioritiesPopover.tsx
+#, fuzzy
+msgid "Add Priority"
+msgstr "Dodaj priorytet"
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+#, fuzzy
+msgid "Add Source"
+msgstr "Dodaj źródło"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgctxt "import state filter"
+msgid "All"
+msgstr "Wszystkie"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "All items have been imported"
+msgstr "Wszystkie elementy zostały zaimportowane"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "API token"
+msgstr "Token API"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Approve Kangentic in your browser"
+msgstr "Zatwierdź Kangentic w przeglądarce"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgctxt "import filter"
+msgid "Assignee"
+msgstr "Osoba przypisana"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Atlassian account email"
+msgstr "Adres e-mail konta Atlassian"
+
+#: src/renderer/components/backlog/connect/ConnectParts.tsx
+#: src/renderer/components/backlog/ImportSubmenu.tsx
+#, fuzzy
+msgctxt "button"
+msgid "Back"
+msgstr "Wstecz"
+
+#: src/renderer/components/backlog/BacklogView.tsx
+#, fuzzy
+msgid "Backlog is empty"
+msgstr "Backlog jest pusty"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Bitbucket rejected this token."
+msgstr "Bitbucket odrzucił ten token."
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Bitbucket sign-in did not finish."
+msgstr "Logowanie do Bitbucket nie zostało ukończone."
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Board"
+msgstr "Tablica"
+
+#: src/renderer/components/backlog/connect/ConnectParts.tsx
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgctxt "button"
+msgid "Cancel"
+msgstr "Anuluj"
+
+#: src/renderer/components/backlog/manage-labels/LabelsPopover.tsx
+#: src/renderer/components/backlog/manage-labels/PrioritiesPopover.tsx
+#, fuzzy
+msgid "Change color"
+msgstr "Zmień kolor"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Check the server address."
+msgstr "Sprawdź adres serwera."
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Checklist items"
+msgstr "Elementy listy kontrolnej"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import folder dialog"
+msgid "Choose a folder in your Obsidian vault"
+msgstr "Wybierz folder w swoim sejfie Obsidian"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgctxt "import error banner"
+msgid "Choose folder"
+msgstr "Wybierz folder"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "Clear filters"
+msgstr "Wyczyść filtry"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "CLI check failed"
+msgstr "Sprawdzanie CLI nie powiodło się"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "CLI not available"
+msgstr "CLI niedostępne"
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+#, fuzzy
+msgid "CLI not available or not authenticated"
+msgstr "CLI niedostępne lub nieuwierzytelnione"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgctxt "import state filter"
+msgid "Closed"
+msgstr "Zamknięte"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "Closing now will discard this new backlog task and its unsaved changes."
+msgstr "Zamknięcie teraz spowoduje odrzucenie nowego zadania w backlogu i jego niezapisanych zmian."
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "Closing now will discard your unsaved edits to this backlog task."
+msgstr "Zamknięcie teraz spowoduje odrzucenie niezapisanych zmian w tym zadaniu w backlogu."
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+#, fuzzy
+msgid "Coming soon"
+msgstr "Wkrótce"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "comments unavailable for {detailUnavailableCount, plural, one {# item} other {# items}}"
+msgstr "{detailUnavailableCount, plural, one {komentarze niedostępne dla # elementu} few {komentarze niedostępne dla # elementów} many {komentarze niedostępne dla # elementów} other {komentarze niedostępne dla # elementu}}"
+
+#: src/renderer/components/backlog/connect/ConnectParts.tsx
+#: src/renderer/components/backlog/ImportSourceForm.tsx
+#, fuzzy
+msgid "Connect"
+msgstr "Połącz"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgctxt "import error banner"
+msgid "Connect {sourceTypeLabel}"
+msgstr "Połącz {sourceTypeLabel}"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Connect Bitbucket"
+msgstr "Połącz z Bitbucket"
+
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Connect GitLab"
+msgstr "Połącz z GitLab"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "Couldn't attach file"
+msgstr "Nie można dołączyć pliku"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "Couldn't delete backlog task"
+msgstr "Nie można usunąć zadania z backlogu"
+
+#. placeholder {0}: result.detail
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Couldn't reach {failedServer}: {0}."
+msgstr "Nie można połączyć się z {failedServer}: {0}."
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Couldn't reach {failedServer}."
+msgstr "Nie można połączyć się z {failedServer}."
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "Couldn't remove attachment"
+msgstr "Nie można usunąć załącznika"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "Couldn't save backlog task"
+msgstr "Nie można zapisać zadania w backlogu"
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+#, fuzzy
+msgid "Couldn't save the source"
+msgstr "Nie udało się zapisać źródła"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgctxt "button"
+msgid "Create"
+msgstr "Utwórz"
+
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Create a personal access token"
+msgstr "Utwórz osobisty token dostępu"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Create an API token with scopes"
+msgstr "Utwórz token API z zakresami"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Create an HTTP access token"
+msgstr "Utwórz token dostępu HTTP"
+
+#: src/renderer/components/backlog/BacklogView.tsx
+#, fuzzy
+msgid "Create or import items to stage work before promoting to the board"
+msgstr "Utwórz lub zaimportuj elementy, aby przygotować pracę przed przeniesieniem jej na tablicę"
+
+#: src/renderer/components/backlog/BacklogView.tsx
+#, fuzzy
+msgid "Create your first task"
+msgstr "Utwórz pierwsze zadanie"
+
+#: src/renderer/components/backlog/view/useBacklogColumns.tsx
+#, fuzzy
+msgid "Created {created}"
+msgstr "Utworzono {created}"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "Created {createdAgo}, updated {updatedAgo}"
+msgstr "Utworzono {createdAgo}, zaktualizowano {updatedAgo}"
+
+#: src/renderer/components/backlog/manage-labels/ColorPickerPopover.tsx
+#, fuzzy
+msgid "Custom color"
+msgstr "Kolor niestandardowy"
+
+#: src/renderer/components/backlog/BacklogBulkToolbar.tsx
+#: src/renderer/components/backlog/BacklogContextMenu.tsx
+#: src/renderer/components/backlog/BacklogDialogs.tsx
+#: src/renderer/components/backlog/manage-labels/LabelsPopover.tsx
+#: src/renderer/components/backlog/manage-labels/PrioritiesPopover.tsx
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgctxt "button"
+msgid "Delete"
+msgstr "Usuń"
+
+#: src/renderer/components/backlog/BacklogDialogs.tsx
+#, fuzzy
+msgid "Delete {selectedCount, plural, one {# backlog task} other {# backlog tasks}}"
+msgstr "{selectedCount, plural, one {Usuń # zadanie z backlogu} few {Usuń # zadania z backlogu} many {Usuń # zadań z backlogu} other {Usuń # zadania z backlogu}}"
+
+#: src/renderer/components/backlog/BacklogContextMenu.tsx
+#: src/renderer/components/backlog/BacklogDialogs.tsx
+#, fuzzy
+msgid "Delete {selectedCount, plural, one {# item} other {# items}}"
+msgstr "{selectedCount, plural, one {Usuń # element} few {Usuń # elementy} many {Usuń # elementów} other {Usuń # elementu}}"
+
+#: src/renderer/components/backlog/BacklogDialogs.tsx
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "Delete backlog task"
+msgstr "Usuń zadanie z backlogu"
+
+#: src/renderer/components/backlog/manage-labels/LabelsPopover.tsx
+#, fuzzy
+msgid "Delete label"
+msgstr "Usuń etykietę"
+
+#: src/renderer/components/backlog/manage-labels/LabelsPopover.tsx
+#, fuzzy
+msgid "Delete label \"{pendingDeleteLabelName}\""
+msgstr "Usuń etykietę „{pendingDeleteLabelName}”"
+
+#: src/renderer/components/backlog/manage-labels/PrioritiesPopover.tsx
+#, fuzzy
+msgid "Delete priority"
+msgstr "Usuń priorytet"
+
+#: src/renderer/components/backlog/manage-labels/PrioritiesPopover.tsx
+#, fuzzy
+msgid "Delete priority \"{pendingDeletePriorityLabel}\""
+msgstr "Usuń priorytet „{pendingDeletePriorityLabel}”"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "Discard"
+msgstr "Odrzuć"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "Discard unsaved changes?"
+msgstr "Odrzucić niezapisane zmiany?"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "Drop files here"
+msgstr "Upuść pliki tutaj"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Each - [ ] line becomes a task"
+msgstr "Każda linia - [ ] staje się zadaniem"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Each note becomes a task"
+msgstr "Każda notatka staje się zadaniem"
+
+#: src/renderer/components/backlog/BacklogContextMenu.tsx
+#, fuzzy
+msgctxt "button"
+msgid "Edit"
+msgstr "Edytuj"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "Edit Backlog Task"
+msgstr "Edytuj zadanie w backlogu"
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+#, fuzzy
+msgid "Edit source"
+msgstr "Edytuj źródło"
+
+#: src/renderer/components/backlog/view/BacklogRowActions.tsx
+#, fuzzy
+msgid "Edit, move or delete"
+msgstr "Edytuj, przenieś lub usuń"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Enter your Atlassian account email."
+msgstr "Wprowadź adres e-mail konta Atlassian."
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#: src/renderer/components/backlog/ImportPopover.tsx
+#, fuzzy
+msgid "Failed to add source"
+msgstr "Nie udało się dodać źródła"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "Failed to sync issues"
+msgstr "Nie udało się zsynchronizować zgłoszeń"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "File too large"
+msgstr "Plik jest za duży"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "Filter by ID, title, label, or assignee..."
+msgstr "Filtruj wg ID, tytułu, etykiety lub osoby przypisanej..."
+
+#: src/renderer/components/backlog/ImportSourceForm.tsx
+#, fuzzy
+msgid "From the folder name. Put on every task it imports."
+msgstr "Z nazwy folderu. Dodawana do każdego importowanego zadania."
+
+#: src/renderer/components/backlog/ImportSourceForm.tsx
+#, fuzzy
+msgid "From the link. Put on every task it imports."
+msgstr "Z linku. Dodawana do każdego importowanego zadania."
+
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "GitLab rejected this token."
+msgstr "GitLab odrzucił ten token."
+
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "GitLab sign-in did not finish."
+msgstr "Logowanie do GitLab nie zostało ukończone."
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Give it Repository write permission, then copy it."
+msgstr "Nadaj mu uprawnienie zapisu do repozytorium, a następnie go skopiuj."
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Group"
+msgstr "Grupa"
+
+#: src/renderer/components/backlog/connect/ConnectParts.tsx
+#, fuzzy
+msgid "Hide"
+msgstr "Ukryj"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "Hide imported items"
+msgstr "Ukryj zaimportowane elementy"
+
+#: src/renderer/components/backlog/priority-labels.ts
+#, fuzzy
+msgctxt "priority"
+msgid "High"
+msgstr "Wysoki"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "HTTP access token"
+msgstr "Token dostępu HTTP"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgctxt "button"
+msgid "Import"
+msgstr "Importuj"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "Import ({selectedCount})"
+msgstr "Importuj ({selectedCount})"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Import cards from a Trello board"
+msgstr "Importuj karty z tablicy Trello"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "Import failed"
+msgstr "Import nie powiódł się"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Import from a GitHub Project board"
+msgstr "Importuj z tablicy GitHub Project"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Import from a GitLab project, group or board"
+msgstr "Importuj z projektu, grupy lub tablicy GitLab"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Import from a Jira board, project, filter or search"
+msgstr "Importuj z tablicy, projektu, filtra lub wyszukiwania Jira"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Import from a repository issue tracker"
+msgstr "Importuj z systemu zgłoszeń repozytorium"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Import from Azure DevOps boards"
+msgstr "Importuj z tablic Azure DevOps"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Import issues from a Linear team"
+msgstr "Importuj zgłoszenia z zespołu Linear"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Import open pull requests from a Bitbucket repository"
+msgstr "Importuj otwarte pull requesty z repozytorium Bitbucket"
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+#, fuzzy
+msgid "Import Sources"
+msgstr "Źródła importu"
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+#, fuzzy
+msgid "Import Tasks"
+msgstr "Importuj zadania"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Import tasks from an Asana project"
+msgstr "Importuj zadania z projektu Asana"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgctxt "import row badge"
+msgid "imported"
+msgstr "zaimportowany"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgctxt "import filter"
+msgid "Imported"
+msgstr "Zaimportowane"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "Importing..."
+msgstr "Importowanie..."
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Issues"
+msgstr "Zgłoszenia"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "Issues imported"
+msgstr "Zaimportowano zgłoszenia"
+
+#: src/renderer/components/backlog/view/BacklogRowActions.tsx
+#, fuzzy
+msgid "Item actions"
+msgstr "Akcje elementu"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "Keep editing"
+msgstr "Kontynuuj edycję"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgctxt "import filter"
+msgid "Label"
+msgstr "Etykieta"
+
+#: src/renderer/components/backlog/ImportSourceForm.tsx
+#, fuzzy
+msgctxt "import source field"
+msgid "Label"
+msgstr "Etykieta"
+
+#: src/renderer/components/backlog/manage-labels/LabelsPopover.tsx
+#, fuzzy
+msgid "Label name"
+msgstr "Nazwa etykiety"
+
+#: src/renderer/components/backlog/view/useBacklogColumns.tsx
+#, fuzzy
+msgctxt "column header"
+msgid "Labels"
+msgstr "Etykiety"
+
+#: src/renderer/components/backlog/manage-labels/LabelsPopover.tsx
+#, fuzzy
+msgctxt "toolbar button"
+msgid "Labels"
+msgstr "Etykiety"
+
+#: src/renderer/components/backlog/priority-labels.ts
+#, fuzzy
+msgctxt "priority"
+msgid "Low"
+msgstr "Niski"
+
+#: src/renderer/components/backlog/priority-labels.ts
+#, fuzzy
+msgctxt "priority"
+msgid "Medium"
+msgstr "Średni"
+
+#: src/renderer/components/backlog/BacklogContextMenu.tsx
+#, fuzzy
+msgid "Move {selectedCount, plural, one {# item} other {# items}} to"
+msgstr "{selectedCount, plural, one {Przenieś # element do} few {Przenieś # elementy do} many {Przenieś # elementów do} other {Przenieś # elementu do}}"
+
+#: src/renderer/components/backlog/PromotePopover.tsx
+#, fuzzy
+msgid "Move to"
+msgstr "Przenieś do"
+
+#: src/renderer/components/backlog/BacklogContextMenu.tsx
+#, fuzzy
+msgctxt "menu header"
+msgid "Move to"
+msgstr "Przenieś do"
+
+#: src/renderer/components/backlog/BacklogBulkToolbar.tsx
+#, fuzzy
+msgid "Move to Board"
+msgstr "Przenieś na tablicę"
+
+#: src/renderer/components/backlog/ImportSourceForm.tsx
+#, fuzzy
+msgctxt "import source field"
+msgid "Name"
+msgstr "Nazwa"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "New Backlog Task"
+msgstr "Nowe zadanie w backlogu"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "No items found"
+msgstr "Nie znaleziono elementów"
+
+#: src/renderer/components/backlog/BacklogView.tsx
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "No items match your filters"
+msgstr "Brak elementów pasujących do filtrów"
+
+#: src/renderer/components/backlog/manage-labels/LabelsPopover.tsx
+#, fuzzy
+msgid "No labels yet"
+msgstr "Brak etykiet"
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+#, fuzzy
+msgid "No sources configured. Add one to start."
+msgstr "Brak skonfigurowanych źródeł. Dodaj źródło, aby rozpocząć."
+
+#: src/renderer/components/backlog/priority-labels.ts
+#, fuzzy
+msgctxt "priority"
+msgid "None"
+msgstr "Brak"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Notes"
+msgstr "Notatki"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgctxt "import state filter"
+msgid "Open"
+msgstr "Otwarte"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Open access tokens on {shownServer}"
+msgstr "Otwórz tokeny dostępu na {shownServer}"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Open API tokens"
+msgstr "Otwórz tokeny API"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#: src/renderer/components/backlog/view/useBacklogColumns.tsx
+#, fuzzy
+msgid "Open file"
+msgstr "Otwórz plik"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#: src/renderer/components/backlog/view/useBacklogColumns.tsx
+#, fuzzy
+msgid "Open in {sourceName}"
+msgstr "Otwórz w {sourceName}"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#: src/renderer/components/backlog/connect/ConnectParts.tsx
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Open the page again"
+msgstr "Otwórz stronę ponownie"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Open your Atlassian API tokens"
+msgstr "Otwórz swoje tokeny API Atlassian"
+
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Open your GitLab access tokens"
+msgstr "Otwórz swoje tokeny dostępu GitLab"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Open your HTTP access tokens"
+msgstr "Otwórz swoje tokeny dostępu HTTP"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Paste a Bitbucket Cloud or Data Center repository link."
+msgstr "Wklej link do repozytorium Bitbucket Cloud lub Data Center."
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Paste a GitLab project, group or board link."
+msgstr "Wklej link do projektu, grupy lub tablicy GitLab."
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Paste a Jira link, or type JQL."
+msgstr "Wklej link Jira lub wpisz JQL."
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+#, fuzzy
+msgid "Paste a search link so the site is known."
+msgstr "Wklej link wyszukiwania, aby określić witrynę."
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Paste a token from your Atlassian account"
+msgstr "Wklej token ze swojego konta Atlassian"
+
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Paste a token from your GitLab settings"
+msgstr "Wklej token z ustawień GitLab"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Paste any Asana project URL (list, board, or calendar view)."
+msgstr "Wklej dowolny URL projektu Asana (widok listy, tablicy lub kalendarza)."
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Paste any Azure DevOps project URL (boards, sprints, backlogs, etc.)"
+msgstr "Wklej dowolny URL projektu Azure DevOps (tablice, sprinty, backlogi itp.)"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Paste it here"
+msgstr "Wklej go tutaj"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Paste the full URL to your GitHub Project"
+msgstr "Wklej pełny URL swojego projektu GitHub Project"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Paste the full URL to your GitHub repository"
+msgstr "Wklej pełny URL swojego repozytorium GitHub"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Paste the URL of a Trello board."
+msgstr "Wklej URL tablicy Trello."
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Paste the URL of any page in your Linear team."
+msgstr "Wklej URL dowolnej strony swojego zespołu Linear."
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Paste your token"
+msgstr "Wklej swój token"
+
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Personal access token"
+msgstr "Osobisty token dostępu"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Pick Bitbucket, read on user, repos, pipelines and PRs, and write on PRs."
+msgstr "Wybierz Bitbucket, odczyt dla użytkownika, repozytoriów, potoków i PR oraz zapis dla PR."
+
+#: src/renderer/components/backlog/manage-labels/PrioritiesPopover.tsx
+#, fuzzy
+msgctxt "toolbar button"
+msgid "Priorities"
+msgstr "Priorytety"
+
+#: src/renderer/components/backlog/view/useBacklogColumns.tsx
+#, fuzzy
+msgctxt "column header"
+msgid "Priority"
+msgstr "Priorytet"
+
+#: src/renderer/components/backlog/priority-labels.ts
+#, fuzzy
+msgctxt "priority"
+msgid "Priority {number}"
+msgstr "Priorytet {number}"
+
+#: src/renderer/components/backlog/PriorityBadge.tsx
+#, fuzzy
+msgid "Priority: {label}"
+msgstr "Priorytet: {label}"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Project"
+msgstr "Projekt"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Projects"
+msgstr "Projekty"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Pull requests"
+msgstr "Pull requesty"
+
+#: src/renderer/components/backlog/ImportSourceForm.tsx
+#, fuzzy
+msgid "Put on every task it imports."
+msgstr "Dodawana do każdego importowanego zadania."
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+#, fuzzy
+msgid "Reconnect {providerName}"
+msgstr "Połącz ponownie z {providerName}"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "Refresh to check for new items"
+msgstr "Odśwież, aby sprawdzić nowe elementy"
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+#, fuzzy
+msgctxt "import source menu"
+msgid "Remove"
+msgstr "Usuń"
+
+#: src/renderer/components/backlog/manage-labels/LabelsPopover.tsx
+#: src/renderer/components/backlog/manage-labels/PrioritiesPopover.tsx
+#, fuzzy
+msgctxt "button"
+msgid "Rename"
+msgstr "Zmień nazwę"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "Retry"
+msgstr "Ponów"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Runs in the project folder with your terminal's shell and prints a JSON array of items with id and title."
+msgstr "Uruchamiane w folderze projektu w powłoce terminala; wypisuje tablicę JSON elementów z polami id i title."
+
+#: src/renderer/components/backlog/ImportSourceForm.tsx
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgctxt "button"
+msgid "Save"
+msgstr "Zapisz"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import provider"
+msgid "Script"
+msgstr "Skrypt"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source field"
+msgid "Script"
+msgstr "Skrypt"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "Select all"
+msgstr "Zaznacz wszystko"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Server"
+msgstr "Serwer"
+
+#: src/renderer/components/backlog/connect/ConnectParts.tsx
+#, fuzzy
+msgid "Show"
+msgstr "Pokaż"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "Show imported items"
+msgstr "Pokaż zaimportowane elementy"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Sign in with Bitbucket"
+msgstr "Zaloguj się przez Bitbucket"
+
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Sign in with GitLab"
+msgstr "Zaloguj się przez GitLab"
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+#, fuzzy
+msgid "Source actions"
+msgstr "Akcje źródła"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgctxt "import filter"
+msgid "Status"
+msgstr "Status"
+
+#: src/renderer/components/backlog/connect/ConnectParts.tsx
+#, fuzzy
+msgid "Stored encrypted in your OS keychain."
+msgstr "Przechowywany w postaci zaszyfrowanej w pęku kluczy systemu."
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgid "Syncing..."
+msgstr "Synchronizowanie..."
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "Task title"
+msgstr "Tytuł zadania"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Team"
+msgstr "Zespół"
+
+#. api is GitLab's own name for the scope. Keep it as written.
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "The name and <0>api</0> scope are filled in. Create it, then copy it."
+msgstr "Nazwa i zakres <0>api</0> są już wypełnione. Utwórz token, a następnie go skopiuj."
+
+#: src/renderer/components/backlog/BacklogDialogs.tsx
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "This action cannot be undone."
+msgstr "Tej operacji nie można cofnąć."
+
+#: src/renderer/components/backlog/manage-labels/LabelsPopover.tsx
+#, fuzzy
+msgid "This label is not assigned to any items."
+msgstr "Ta etykieta nie jest przypisana do żadnych elementów."
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+#, fuzzy
+msgid "This sign-in can only read. Connect again to create merge requests."
+msgstr "To logowanie pozwala tylko na odczyt. Połącz ponownie, aby tworzyć merge requesty."
+
+#: src/renderer/components/backlog/BacklogDialogs.tsx
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "This will permanently delete the backlog task."
+msgstr "Spowoduje to trwałe usunięcie zadania z backlogu."
+
+#: src/renderer/components/backlog/manage-labels/LabelsPopover.tsx
+#, fuzzy
+msgid "This will remove the label from {pendingDeleteLabelCount, plural, one {# item} other {# items}}."
+msgstr "{pendingDeleteLabelCount, plural, one {Spowoduje to usunięcie etykiety z # elementu.} few {Spowoduje to usunięcie etykiety z # elementów.} many {Spowoduje to usunięcie etykiety z # elementów.} other {Spowoduje to usunięcie etykiety z # elementu.}}"
+
+#: src/renderer/components/backlog/view/useBacklogColumns.tsx
+#, fuzzy
+msgctxt "column header"
+msgid "Title"
+msgstr "Tytuł"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgctxt "import filter"
+msgid "Type"
+msgstr "Typ"
+
+#: src/renderer/components/backlog/view/useBacklogColumns.tsx
+#, fuzzy
+msgctxt "column header"
+msgid "Updated"
+msgstr "Zaktualizowano"
+
+#: src/renderer/components/backlog/priority-labels.ts
+#, fuzzy
+msgctxt "priority"
+msgid "Urgent"
+msgstr "Pilny"
+
+#: src/renderer/components/backlog/ImportSourceForm.tsx
+#, fuzzy
+msgctxt "import source field"
+msgid "URL"
+msgstr "URL"
+
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Use a personal access token"
+msgstr "Użyj osobistego tokenu dostępu"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Use an API token"
+msgstr "Użyj tokenu API"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Waiting for Bitbucket in your browser"
+msgstr "Oczekiwanie na Bitbucket w przeglądarce"
+
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Waiting for GitLab in your browser"
+msgstr "Oczekiwanie na GitLab w przeglądarce"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Work Items"
+msgstr "Elementy robocze"

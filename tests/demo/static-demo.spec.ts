@@ -25,8 +25,8 @@ import path from 'node:path';
 import { readdirSync, readFileSync } from 'node:fs';
 import { transformSync } from 'esbuild';
 import { parsePoFile } from '@lingui/format-po';
+import { demoDistDir } from '../../demo/dist-dir.mjs';
 import { startDemoServer } from '../../demo/static-server.mjs';
-import { isBenignRendererError } from '../ui/helpers';
 import { ARTIFACT_VIEWER_FRAME, PLANNED_BILLING_PAGE, PLANNED_HEADER_TOGGLE, SCENES, WORKFLOW_DARK_MODE, WORKFLOW_DARK_MODE_REQUEST, WORKFLOW_AGENT_TERMINAL, playsCycle, type SceneDefinition } from '../captures/scenes';
 import { SEND_TURN_TIMEOUT_MS } from '../../demo/send-turn';
 import INVOICE_PDF_PLAN from '../captures/fixtures/demo/workflow-plans/wf-cw-invoice-pdf.json';
@@ -42,10 +42,11 @@ import {
 import { DEMO_COMPLETED_TASK_REPORT, DEMO_COMPLETED_TASK_SUMMARY } from '../captures/helpers/demo-task-report';
 import { readAppVersion } from '../captures/helpers/demo-scrollback';
 import { DEMO_BROWSER_ANNOTATION_ELEMENTS } from '../captures/helpers/demo-browser-annotations';
-import { formatCost, formatSpan } from '../../src/renderer/utils/format-session';
-import { cropOnPage } from '../../src/main/artifacts/local/picture-size';
+import { isBenignRendererError } from '../../demo/from-app/benign-page-errors';
+import { formatCost, formatSpan } from '../../demo/from-app/format-session';
+import { cropOnPage } from '../../demo/from-app/picture-crop';
 
-const DIST_DIR = path.resolve(__dirname, '..', '..', 'dist', 'demo');
+const DIST_DIR = demoDistDir(path.resolve(__dirname, '..', '..'));
 
 /**
  * demo/boot.js gives itself 20s to reach the reveal; the cold module load rides on top of that.
@@ -1326,7 +1327,7 @@ test('a scene the site embeds under its earlier name lands on the renamed one', 
 // (demo/README.md, Display language). Lingui re-renders its subscribers and everything they render;
 // a component outside that re-render would keep its English, which the scan below catches.
 
-const GERMAN_CATALOG_DIR = path.resolve(__dirname, '..', '..', 'src', 'locales', 'de');
+const GERMAN_CATALOG_DIR = path.resolve(__dirname, '..', '..', 'crates', 'shared', 'i18n', 'locales', 'de');
 
 /**
  * The German renderer catalogs (main's src-main.po never loads in a window), as English message to

@@ -5,7 +5,7 @@
  * cannot draw a sandboxed board, so the picture is main's, never one drawn here.
  * demo/artifacts-entry.ts starts the clipboard write and hands this over as its promise.
  */
-import { cropOnPage, type PictureCrop } from '../src/main/artifacts/local/picture-size';
+import { cropOnPage, type PictureCrop } from './from-app/picture-crop';
 
 /** The recorded board picture at `url`, cut to `crop` with main's margin when one is given. */
 export async function boardPicture(url: string, crop: PictureCrop | undefined): Promise<Blob> {

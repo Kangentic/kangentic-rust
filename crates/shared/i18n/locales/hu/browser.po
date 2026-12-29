@@ -1,0 +1,386 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: hu\n"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "{strokeCount, plural, one {Drawing, # stroke} other {Drawing, # strokes}}"
+msgstr "{strokeCount, plural, one {Rajz, # vonás} other {Rajz, # vonás}}"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "{viewportWidth} x {viewportHeight}"
+msgstr "{viewportWidth} x {viewportHeight}"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "20 annotations is the most one send carries. Send these, then start again."
+msgstr "Egy küldés legfeljebb 20 annotációt tartalmazhat. Küldje el ezeket, majd kezdje újra."
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "Add a note or a mark to send"
+msgstr "Adjon hozzá megjegyzést vagy jelölést a küldéshez"
+
+#. reason is the agent's own words, in English, written to follow 'Agent is'
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Agent is {driveReason}"
+msgstr "Az ügynök: {driveReason}"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Agent is driving"
+msgstr "Az ügynök vezérel"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Already at the largest zoom"
+msgstr "Már a legnagyobb nagyításon áll"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Already at the smallest zoom"
+msgstr "Már a legkisebb nagyításon áll"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "An agent set this page to render at {viewportWidth} x {viewportHeight} CSS pixels. Reset to use the pane's own size again."
+msgstr "Egy ügynök {viewportWidth} x {viewportHeight} CSS-képpontos megjelenítésre állította ezt az oldalt. Állítsa vissza, hogy újra a panel saját méretét használja."
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "Annotation {number}"
+msgstr "{number}. annotáció"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "Annotations"
+msgstr "Annotációk"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "at {zoomPercent}%"
+msgstr "{zoomPercent}%-on"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Back"
+msgstr "Vissza"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgctxt "Action"
+msgid "Clear"
+msgstr "Törlés"
+
+#: src/renderer/components/browser/annotations/AnnotationBar.tsx
+#, fuzzy
+msgid "Click an element or drag to draw"
+msgstr "Kattintson egy elemre, vagy húzza az egeret a rajzoláshoz"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Close browser"
+msgstr "Böngésző bezárása"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Close the browser and free its memory. Show reopens the page."
+msgstr "A böngésző bezárása és memóriájának felszabadítása. A Megjelenítés újra megnyitja az oldalt."
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Couldn't save URL"
+msgstr "Nem sikerült menteni az URL-t"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Couldn't send to agent"
+msgstr "Nem sikerült elküldeni az ügynöknek"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Default URL saved"
+msgstr "Alapértelmezett URL mentve"
+
+#: src/renderer/components/browser/BrowserEmptyState.tsx
+#, fuzzy
+msgid "Enter a valid http:// or https:// URL."
+msgstr "Adjon meg egy érvényes http:// vagy https:// URL-t."
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Enter in the note also sends"
+msgstr "A jegyzetben az Enter is elküldi"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Failed to load: {finalUrl}"
+msgstr "Nem sikerült betölteni: {finalUrl}"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Failed to load: {url}"
+msgstr "Nem sikerült betölteni: {url}"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Forward"
+msgstr "Előre"
+
+#: src/renderer/components/browser/BrowserEmptyState.tsx
+#, fuzzy
+msgid "https://example.com or localhost:5173"
+msgstr "https://example.com vagy localhost:5173"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Inspect failed"
+msgstr "A vizsgálat sikertelen"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Invalid URL: {target}"
+msgstr "Érvénytelen URL: {target}"
+
+#: src/renderer/components/browser/BrowserCrashedState.tsx
+#, fuzzy
+msgid "It crashed."
+msgstr "Összeomlott."
+
+#: src/renderer/components/browser/BrowserCrashedState.tsx
+#, fuzzy
+msgid "It ran out of memory."
+msgstr "Elfogyott a memória."
+
+#: src/renderer/components/browser/BrowserEmptyState.tsx
+#, fuzzy
+msgid "Local dev server, staging, production, or any http(s) page. This task remembers where you were; other tasks keep their own."
+msgstr "Helyi fejlesztői szerver, staging, éles környezet vagy bármely http(s) oldal. Ez a feladat megjegyzi, hol tartott; a többi feladat a sajátját őrzi."
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "Made on {madeOn}. Still sent, with the capture taken there."
+msgstr "Készült: {madeOn}. Ettől még elküldésre kerül, az ott készült felvétellel."
+
+#: src/renderer/components/browser/annotations/AnnotationBar.tsx
+#, fuzzy
+msgctxt "Browser pane tool that picks elements and draws on the page"
+msgid "Mark"
+msgstr "Jelölés"
+
+#: src/renderer/components/browser/annotations/AnnotationBar.tsx
+#, fuzzy
+msgid "Move the annotation bar"
+msgstr "Annotációsáv áthelyezése"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "New annotation"
+msgstr "Új annotáció"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "No earlier page"
+msgstr "Nincs korábbi oldal"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "No forward page"
+msgstr "Nincs következő oldal"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "Not on page"
+msgstr "Nincs az oldalon"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "Note for annotation {number}"
+msgstr "{number}. annotáció megjegyzése"
+
+#: src/renderer/components/browser/annotations/AnnotationBar.tsx
+#, fuzzy
+msgid "Nothing marked yet"
+msgstr "Még nincs jelölés"
+
+#: src/renderer/components/browser/BrowserEmptyState.tsx
+#, fuzzy
+msgid "On Windows: if your dev server runs in WSL and `localhost` does not connect, run <0>{WSL_HOSTNAME_COMMAND}</0> and use that IP instead."
+msgstr "Windows rendszeren: ha a fejlesztői szerver WSL-ben fut, és a `localhost` nem csatlakozik, futtassa a(z) <0>{WSL_HOSTNAME_COMMAND}</0> parancsot, és használja helyette azt az IP-címet."
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Only http:// and https:// URLs are allowed."
+msgstr "Csak http:// és https:// URL-ek engedélyezettek."
+
+#: src/renderer/components/browser/BrowserEmptyState.tsx
+#, fuzzy
+msgctxt "Action"
+msgid "Open"
+msgstr "Megnyitás"
+
+#: src/renderer/components/browser/BrowserEmptyState.tsx
+#, fuzzy
+msgid "Open a URL to preview"
+msgstr "Nyisson meg egy URL-t az előnézethez"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Open in new window"
+msgstr "Megnyitás új ablakban"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Or Ctrl+scroll wheel"
+msgstr "Vagy Ctrl+görgetés"
+
+#: src/renderer/components/browser/BrowserEmptyState.tsx
+#, fuzzy
+msgid "Quick picks"
+msgstr "Gyors választás"
+
+#: src/renderer/components/browser/BrowserCrashedState.tsx
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgctxt "Action"
+msgid "Reload"
+msgstr "Újratöltés"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "Remove {itemLabel}"
+msgstr "{itemLabel} eltávolítása"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "Remove annotation {number}"
+msgstr "{number}. annotáció eltávolítása"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "Remove this annotation"
+msgstr "Az annotáció eltávolítása"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgctxt "Action"
+msgid "Reset"
+msgstr "Visszaállítás"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Reset this page to the pane's own size"
+msgstr "Az oldal visszaállítása a panel saját méretére"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Reset viewport"
+msgstr "Nézetablak visszaállítása"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Reset zoom (current {zoomPercent}%)"
+msgstr "Nagyítás visszaállítása (jelenleg {zoomPercent}%)"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Reset zoom to 100%"
+msgstr "Nagyítás visszaállítása 100%-ra"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Save as project default"
+msgstr "Mentés projekt alapértelmezettként"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Save as project default for all tasks"
+msgstr "Mentés projekt alapértelmezettként minden feladathoz"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Send"
+msgstr "Küldés"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "Send every annotation"
+msgstr "Minden annotáció küldése"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Send to agent"
+msgstr "Küldés az ügynöknek"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "Start the next annotation. Enter in a note does the same."
+msgstr "Következő annotáció indítása. Megjegyzésben az Enter ugyanezt teszi."
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "The Kangentic browser opens it for this project."
+msgstr "A Kangentic böngésző ezt nyitja meg ennél a projektnél."
+
+#: src/renderer/components/browser/captureComposite.ts
+#, fuzzy
+msgid "The page gave no screenshot"
+msgstr "Az oldal nem adott képernyőképet"
+
+#: src/renderer/components/browser/BrowserCrashedState.tsx
+#, fuzzy
+msgid "This page stopped"
+msgstr "Az oldal leállt"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "This URL is the project default"
+msgstr "Ez az URL a projekt alapértelmezettje"
+
+#: src/renderer/components/browser/annotations/AnnotationBar.tsx
+#, fuzzy
+msgid "Undo"
+msgstr "Visszavonás"
+
+#: src/renderer/components/browser/annotations/AnnotationBar.tsx
+#, fuzzy
+msgid "Undo the last mark"
+msgstr "Utolsó jelölés visszavonása"
+
+#: src/renderer/components/browser/BrowserEmptyState.tsx
+#, fuzzy
+msgid "Webpack, generic"
+msgstr "Webpack, általános"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "What annotation {number} holds"
+msgstr "{number}. annotáció tartalma"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "What should change here?"
+msgstr "Mit kellene itt módosítani?"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "What should the agent do with this?"
+msgstr "Mit tegyen ezzel az ügynök?"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Zoom in"
+msgstr "Nagyítás"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Zoom out"
+msgstr "Kicsinyítés"

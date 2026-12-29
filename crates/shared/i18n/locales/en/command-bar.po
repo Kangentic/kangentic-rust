@@ -1,0 +1,377 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: en\n"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+msgid "\"{query}\""
+msgstr "\"{query}\""
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+msgid "{name} (needs you)"
+msgstr "{name} (needs you)"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+msgid "{name} (resting)"
+msgstr "{name} (resting)"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+msgid "{name} (starting)"
+msgstr "{name} (starting)"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+msgid "{name} (working)"
+msgstr "{name} (working)"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+msgid "A terminal has this conversation open."
+msgstr "A terminal has this conversation open."
+
+#: src/renderer/components/command-bar/NewTerminalButton.tsx
+msgid "Add terminal"
+msgstr "Add terminal"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+msgid "Agent is driving"
+msgstr "Agent is driving"
+
+#: src/renderer/components/command-bar/useCommandTerminalRename.ts
+msgid "Available once the terminal starts"
+msgstr "Available once the terminal starts"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+msgid "Browser running for the agent. Close it from the terminal's menu to free memory."
+msgstr "Browser running for the agent. Close it from the terminal's menu to free memory."
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+msgid "Clear search"
+msgstr "Clear search"
+
+#: src/renderer/components/command-bar/StartConversationTarget.tsx
+msgid "Click here or press Enter to start"
+msgstr "Click here or press Enter to start"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+msgid "Close browser"
+msgstr "Close browser"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+msgid "Close find"
+msgstr "Close find"
+
+#: src/renderer/components/command-bar/CommandTerminalPanel.tsx
+msgid "Command Terminal"
+msgstr "Command Terminal"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+msgid "Command Terminals"
+msgstr "Command Terminals"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+msgid "Commands"
+msgstr "Commands"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+msgid "Couldn't check out branch"
+msgstr "Couldn't check out branch"
+
+#: src/renderer/components/command-bar/CommandTerminalLayer.tsx
+msgid "Couldn't open the window"
+msgstr "Couldn't open the window"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+msgid "Couldn't remove conversation"
+msgstr "Couldn't remove conversation"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+msgid "Couldn't rename conversation"
+msgstr "Couldn't rename conversation"
+
+#: src/renderer/components/command-bar/useCommandTerminalRename.ts
+msgid "Couldn't rename terminal"
+msgstr "Couldn't rename terminal"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+msgid "Couldn't resume conversation"
+msgstr "Couldn't resume conversation"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+msgid "Couldn't start Command Terminal"
+msgstr "Couldn't start Command Terminal"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+msgid "Couldn't stop the old terminal"
+msgstr "Couldn't stop the old terminal"
+
+#: src/renderer/components/command-bar/stop-command-terminal.ts
+msgid "Couldn't stop the terminal"
+msgstr "Couldn't stop the terminal"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+msgid "Couldn't switch branch"
+msgstr "Couldn't switch branch"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+msgid "Drag to resize"
+msgstr "Drag to resize"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+msgid "Earlier"
+msgstr "Earlier"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+msgid "Ends the terminal, and Earlier keeps its conversation if it was used"
+msgstr "Ends the terminal, and Earlier keeps its conversation if it was used"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+msgid "Expand terminal"
+msgstr "Expand terminal"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+msgid "Failed to load the Changes panel"
+msgstr "Failed to load the Changes panel"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+msgid "Find in terminal"
+msgstr "Find in terminal"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+msgid "Go to {name}"
+msgstr "Go to {name}"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+msgctxt "Command Terminal rail fold button"
+msgid "Hide"
+msgstr "Hide"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+msgid "Hide browser"
+msgstr "Hide browser"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+msgid "Hide changes"
+msgstr "Hide changes"
+
+#: src/renderer/components/command-bar/CommandTerminalPanel.tsx
+#: src/renderer/components/command-bar/useCommandTerminalControl.tsx
+msgid "Hide Command Terminal"
+msgstr "Hide Command Terminal"
+
+#: src/renderer/components/command-bar/CommandTerminalPanel.tsx
+msgid "Hide panel"
+msgstr "Hide panel"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+msgid "Hide rail"
+msgstr "Hide rail"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+msgid "Hide shell"
+msgstr "Hide shell"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+msgid "In conversations"
+msgstr "In conversations"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+msgid "Indexing is off, so conversation text was not searched"
+msgstr "Indexing is off, so conversation text was not searched"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+msgid "It leaves Earlier and can no longer be searched. The agent keeps its transcript."
+msgstr "It leaves Earlier and can no longer be searched. The agent keeps its transcript."
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#: src/renderer/components/command-bar/stop-command-terminal.ts
+msgid "Its process may still be running."
+msgstr "Its process may still be running."
+
+#: src/renderer/components/command-bar/CommandTerminalPanel.tsx
+msgid "Maximize panel"
+msgstr "Maximize panel"
+
+#: src/renderer/components/command-bar/CommandTerminalPanel.tsx
+msgid "Move to its own window"
+msgstr "Move to its own window"
+
+#: src/renderer/components/command-bar/StartConversationTarget.tsx
+msgid "New conversation"
+msgstr "New conversation"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+msgid "No conversations match"
+msgstr "No conversations match"
+
+#: src/renderer/components/command-bar/useCommandTerminalControl.tsx
+msgid "No terminals running"
+msgstr "No terminals running"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+msgid "Open folder"
+msgstr "Open folder"
+
+#: src/renderer/components/command-bar/CommandTerminalPanel.tsx
+msgid "Open in new window"
+msgstr "Open in new window"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+msgid "Open project folder"
+msgstr "Open project folder"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+msgid "Page crashed"
+msgstr "Page crashed"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+msgid "Page kept"
+msgstr "Page kept"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+msgid "Page ran out of memory"
+msgstr "Page ran out of memory"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+msgid "Rail width"
+msgstr "Rail width"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+msgid "Remove"
+msgstr "Remove"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+msgid "Remove this conversation?"
+msgstr "Remove this conversation?"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+msgid "Rename"
+msgstr "Rename"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+msgid "Rename terminal"
+msgstr "Rename terminal"
+
+#: src/renderer/components/command-bar/CommandTerminalPanel.tsx
+msgid "Restore panel"
+msgstr "Restore panel"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+msgid "Restore the grid"
+msgstr "Restore the grid"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+msgid "Resume"
+msgstr "Resume"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+msgid "Resume {name}"
+msgstr "Resume {name}"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+msgid "Resuming conversation..."
+msgstr "Resuming conversation..."
+
+#: src/renderer/components/command-bar/useCommandTerminalControl.tsx
+msgid "Resuming terminals..."
+msgstr "Resuming terminals..."
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+msgctxt "Agent status"
+msgid "Running"
+msgstr "Running"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+msgid "Search conversations"
+msgstr "Search conversations"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+msgid "Search conversations..."
+msgstr "Search conversations..."
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+msgid "Searching conversations..."
+msgstr "Searching conversations..."
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+msgid "Show browser"
+msgstr "Show browser"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+msgid "Show changes"
+msgstr "Show changes"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+msgid "Show rail"
+msgstr "Show rail"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+msgid "Show shell"
+msgstr "Show shell"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+msgid "Starting Command Terminal..."
+msgstr "Starting Command Terminal..."
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+msgid "Stop {name}"
+msgstr "Stop {name}"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+msgid "Stop one of the four to add another"
+msgstr "Stop one of the four to add another"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+msgid "Stop terminal"
+msgstr "Stop terminal"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+msgid "Stopping terminal"
+msgstr "Stopping terminal"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+msgid "Stopping..."
+msgstr "Stopping..."
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+msgid "Switch branch"
+msgstr "Switch branch"
+
+#: src/renderer/components/command-bar/CommandTerminalNameField.tsx
+msgid "Terminal name"
+msgstr "Terminal name"
+
+#: src/renderer/components/command-bar/CommandTerminalLayer.tsx
+msgid "The terminals are back in the panel."
+msgstr "The terminals are back in the panel."
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+msgid "Toggle browser"
+msgstr "Toggle browser"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+msgid "Toggle changes"
+msgstr "Toggle changes"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+msgid "Toggle shell"
+msgstr "Toggle shell"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+msgid "Untitled conversation"
+msgstr "Untitled conversation"
+
+#: src/renderer/components/command-bar/CommandTerminalLayer.tsx
+msgid "Wait for the terminals to start."
+msgstr "Wait for the terminals to start."

@@ -1,0 +1,4693 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: tr\n"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "{accountToRemoveName} will be removed from the account list."
+msgstr "{accountToRemoveName} hesap listesinden kaldırılacak."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "{agentName} does not take a key file."
+msgstr "{agentName} anahtar dosyası kullanmaz."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "{agentName} runs in WSL here, where it keeps the one login it has."
+msgstr "{agentName} burada WSL içinde çalışır ve sahip olduğu tek oturumu orada tutar."
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+#, fuzzy
+msgid "{agentName} sign-in"
+msgstr "{agentName} oturum açma"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "{agentName} uses this variable, set where Kangentic started, ahead of any account here."
+msgstr "{agentName}, Kangentic'in başlatıldığı ortamda ayarlanan bu değişkeni buradaki tüm hesaplardan önce kullanır."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "{allowedCount} of {totalCount} permissions allowed"
+msgstr "{allowedCount}/{totalCount} izin verildi"
+
+#: src/renderer/components/settings/tabs/McpServerTab.tsx
+#, fuzzy
+msgid "{blurb}. Opens the docs page."
+msgstr "{blurb}. Belgeler sayfasını açar."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "{clearCount, plural, one {Stop the running agents of this project and delete its boards, tasks and history for good? Its files on the host stay.} other {Stop the running agents of these # projects and delete their boards, tasks and history for good? Their files on the host stay.}}"
+msgstr "{clearCount, plural, one {Bu projenin çalışan ajanları durdurulup panoları, görevleri ve geçmişi kalıcı olarak silinsin mi? Ana bilgisayardaki dosyaları kalır.} other {Bu # projenin çalışan ajanları durdurulup panoları, görevleri ve geçmişi kalıcı olarak silinsin mi? Ana bilgisayardaki dosyaları kalır.}}"
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+#, fuzzy
+msgid "{comboName} is already in use by your OS or another app. Pick another."
+msgstr "{comboName} zaten işletim sisteminiz veya başka bir uygulama tarafından kullanılıyor. Başka birini seçin."
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "{conflictComboCount, plural, one {Conflict detected} other {Conflicts detected}}"
+msgstr "{conflictComboCount, plural, one {Çakışma algılandı} other {Çakışmalar algılandı}}"
+
+#: src/renderer/components/settings/tabs/DesignGuideCard.tsx
+#, fuzzy
+msgid "{count, plural, one {# change} other {# changes}}"
+msgstr "{count, plural, one {# değişiklik} other {# değişiklik}}"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "{count, plural, one {# file} other {# files}}"
+msgstr "{count, plural, one {# dosya} other {# dosya}}"
+
+#: src/renderer/components/settings/tabs/DesignGuideCard.tsx
+#, fuzzy
+msgid "{count, plural, one {This removes your change to it.} other {This removes your # changes to it.}}"
+msgstr "{count, plural, one {Yaptığınız değişiklik kaldırılır.} other {Yaptığınız # değişiklik kaldırılır.}}"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "{count} of {finished}"
+msgstr "{count} / {finished}"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "{count} of {finished}, {skipped} skipped"
+msgstr "{count} / {finished}, {skipped} atlandı"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "{displayName} - {accuracyLabel} ({sizeMb} MB)"
+msgstr "{displayName} - {accuracyLabel} ({sizeMb} MB)"
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+#, fuzzy
+msgid "{displayName} execution"
+msgstr "{displayName} yürütmesi"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "{displayName} not found - click to re-detect"
+msgstr "{displayName} bulunamadı - yeniden algılamak için tıklayın"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "{displayName} path"
+msgstr "{displayName} yolu"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "{displayName}, {approxSizeMb} MB"
+msgstr "{displayName}, {approxSizeMb} MB"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "{displayName}, {approxSizeMb} MB, {activeBackend}"
+msgstr "{displayName}, {approxSizeMb} MB, {activeBackend}"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "{displayName}, {percent}%"
+msgstr "{displayName}, %{percent}"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "{displayName}, {sizeMb} MB"
+msgstr "{displayName}, {sizeMb} MB"
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+#, fuzzy
+msgid "{duplicateEmail} is already in the list."
+msgstr "{duplicateEmail} zaten listede."
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "{elapsed}% of the window has passed."
+msgstr "Pencerenin %{elapsed} kadarı geçti."
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgid "{eventName} desktop notification"
+msgstr "{eventName} masaüstü bildirimi"
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgid "{eventName} sound: {valueName}"
+msgstr "{eventName} sesi: {valueName}"
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgid "{eventName} toast"
+msgstr "{eventName} bildirimi"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "{hostname} now presents a different key."
+msgstr "{hostname} artık farklı bir anahtar sunuyor."
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "{hours, plural, one {# hr left} other {# hr left}}"
+msgstr "{hours, plural, one {# sa kaldı} other {# sa kaldı}}"
+
+#: src/renderer/components/settings/settings-card.tsx
+#, fuzzy
+msgid "{label}, always on"
+msgstr "{label}, her zaman açık"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "{liveSessions, plural, one {# terminal running} other {# terminals running}}"
+msgstr "{liveSessions, plural, one {# terminal çalışıyor} other {# terminal çalışıyor}}"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "{minutes, plural, one {# min left} other {# min left}}"
+msgstr "{minutes, plural, one {# dk kaldı} other {# dk kaldı}}"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "{minutes, plural, one {Checks each open PR about every # minute; off, it checks only when you open the project.} other {Checks each open PR about every # minutes; off, it checks only when you open the project.}}"
+msgstr "{minutes, plural, one {Her açık PR'ı yaklaşık # dakikada bir denetler; kapalıyken yalnızca projeyi açtığınızda denetler.} other {Her açık PR'ı yaklaşık # dakikada bir denetler; kapalıyken yalnızca projeyi açtığınızda denetler.}}"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "{minutes, plural, one {Fetches every # minute so behind counts stay current; creating a worktree always fetches first.} other {Fetches every # minutes so behind counts stay current; creating a worktree always fetches first.}}"
+msgstr "{minutes, plural, one {Geride kalma sayıları güncel kalsın diye # dakikada bir getirir; çalışma ağacı oluşturmak her zaman önce getirir.} other {Geride kalma sayıları güncel kalsın diye # dakikada bir getirir; çalışma ağacı oluşturmak her zaman önce getirir.}}"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "{minutes, plural, one {retrying in # min} other {retrying in # min}}"
+msgstr "{minutes, plural, one {# dk içinde yeniden denenecek} other {# dk içinde yeniden denenecek}}"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "{percent}%, {displayName}"
+msgstr "%{percent}, {displayName}"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "{percent}%, {timeLeft}"
+msgstr "%{percent}, {timeLeft}"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "{projectCount, plural, one {# project} other {# projects}}"
+msgstr "{projectCount, plural, one {# proje} other {# proje}}"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "{releaseBufferMs} ms"
+msgstr "{releaseBufferMs} ms"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "{toWrite, plural, one {# task} other {# tasks}}"
+msgstr "{toWrite, plural, one {# görev} other {# görev}}"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "<0>{variable}</0> overrides these accounts."
+msgstr "<0>{variable}</0> bu hesapları geçersiz kılar."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "A browser in task windows for you and your agents."
+msgstr "Görev pencerelerinde sizin ve ajanlarınız için bir tarayıcı."
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "A call failed"
+msgstr "Bir çağrı başarısız oldu"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "A column with no tasks shrinks to the width of its name and opens again when a task arrives."
+msgstr "Görevi olmayan bir sütun adının genişliğine daralır ve bir görev geldiğinde yeniden açılır."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "A floating panel of each session's activity state and last transitions, also written to .kangentic/debug."
+msgstr "Her oturumun etkinlik durumunu ve son geçişlerini gösteren, .kangentic/debug konumuna da yazılan kayan panel."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "A key with a passphrase must be in your SSH agent."
+msgstr "Parola ifadesi olan bir anahtar SSH aracınızda bulunmalıdır."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "A name from your SSH config works too, which is how a jump host or a port is set."
+msgstr "SSH yapılandırmanızdaki bir ad da kullanılabilir; atlama sunucusu veya bağlantı noktası bu şekilde ayarlanır."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "A preset picks the live and refinement models for you. Custom lets you pick them."
+msgstr "Ön ayar, canlı ve iyileştirme modellerini sizin için seçer. Özel seçeneğiyle bunları kendiniz seçersiniz."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "A private key file; Kangentic keeps a copy in its own folder"
+msgstr "Özel anahtar dosyası; Kangentic kendi klasöründe bir kopyasını saklar"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "A random id for each mobile relay connection attempt, which the relay's own log also keeps for about a week"
+msgstr "Her mobil aktarıcı bağlantı denemesi için rastgele bir kimlik; aktarıcının kendi günlüğü de bunu yaklaşık bir hafta saklar"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "A relay you run"
+msgstr "Kendi çalıştırdığınız bir röle"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "A sentence or two per Done task, so questions find it."
+msgstr "Sorular bulabilsin diye her Tamamlanan görev için bir iki cümle."
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "A sentence or two per Done task, written in the background from its title, description, files and commits."
+msgstr "Tamamlanan her görev için başlığından, açıklamasından, dosyalarından ve commit'lerinden arka planda yazılan bir iki cümle."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "A small model answers as well and faster, but invents more details in task summaries."
+msgstr "Küçük bir model aynı iyilikte ve daha hızlı yanıtlar, ancak görev özetlerinde daha fazla ayrıntı uydurur."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "A small, fast model is usually enough to read one reply and answer yes or no."
+msgstr "Tek bir yanıtı okuyup evet ya da hayır demek için genellikle küçük, hızlı bir model yeterlidir."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "A toast with a button stays until you close it."
+msgstr "Düğme içeren bir bildirim, siz kapatana kadar kalır."
+
+#: src/renderer/components/settings/settings-card.tsx
+#, fuzzy
+msgid "About {label}"
+msgstr "{label} hakkında"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Account {folderNumber}"
+msgstr "Hesap {folderNumber}"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Account options"
+msgstr "Hesap seçenekleri"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Account switching"
+msgstr "Hesap değiştirme"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Accounts"
+msgstr "Hesaplar"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Act on agents, tasks and this computer"
+msgstr "Ajanlar, görevler ve bu bilgisayar üzerinde işlem yap"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgctxt "the account new sessions start on"
+msgid "Active"
+msgstr "Etkin"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Activity engine debug overlay"
+msgstr "Etkinlik motoru hata ayıklama katmanı"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Add account"
+msgstr "Hesap ekle"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Add host"
+msgstr "Ana bilgisayar ekle"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#, fuzzy
+msgid "Add prompt"
+msgstr "İstem ekle"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgid "Add shortcut"
+msgstr "Kısayol ekle"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Added by the mobile dev rig from a dev build."
+msgstr "Mobil geliştirme düzeneği tarafından bir geliştirme derlemesinden eklendi."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Address"
+msgstr "Adres"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Address of the running server (e.g. http://10.0.0.5:4096)"
+msgstr "Çalışan sunucunun adresi (ör. http://10.0.0.5:4096)"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgctxt "settings group"
+msgid "Advanced"
+msgstr "Gelişmiş"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Agent"
+msgstr "Ajan"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Agent active"
+msgstr "Ajan etkin"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Agent active time"
+msgstr "Ajan etkin süresi"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Agent CLI"
+msgstr "Ajan CLI"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Agent CLI version"
+msgstr "Ajan CLI sürümü"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Agent crash"
+msgstr "Ajan çökmesi"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#: src/renderer/components/settings/tabs/answer-agent-rows.tsx
+#, fuzzy
+msgid "Agent default"
+msgstr "Ajan varsayılanı"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Agent idle"
+msgstr "Ajan boşta"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Agent output"
+msgstr "Ajan çıktısı"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Agent queue"
+msgstr "Ajan kuyruğu"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Agent session starts, exit codes, and duration"
+msgstr "Ajan oturumu başlatmaları, çıkış kodları ve süre"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgctxt "close on outside click"
+msgid "All"
+msgstr "Tümü"
+
+#: src/renderer/components/settings/tabs/EditPhoneDialog.tsx
+#, fuzzy
+msgid "All {groupName} permissions"
+msgstr "Tüm {groupName} izinleri"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Allow eval"
+msgstr "Eval'e izin ver"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Allow interaction"
+msgstr "Etkileşime izin ver"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Allow navigation"
+msgstr "Gezinmeye izin ver"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Allow or deny what an agent asks to run"
+msgstr "Ajanın çalıştırmak istediklerine izin ver veya reddet"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Allow unsafe operations"
+msgstr "Güvenli olmayan işlemlere izin ver"
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+#, fuzzy
+msgid "Already default"
+msgstr "Zaten varsayılan"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Also saves info, debug and log output to .kangentic/logs, beside the errors and warnings always kept."
+msgstr "Her zaman tutulan hata ve uyarıların yanı sıra info, debug ve log çıktısını da .kangentic/logs konumuna kaydeder."
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+#, fuzzy
+msgid "Alt+F4 closes the window and is reserved by your OS."
+msgstr "Alt+F4 pencereyi kapatır ve işletim sisteminiz tarafından ayrılmıştır."
+
+#: src/renderer/components/settings/settings-card.tsx
+#, fuzzy
+msgid "Always on while the index is on"
+msgstr "Dizin açıkken her zaman açık"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Amount of detail shown on task cards"
+msgstr "Görev kartlarında gösterilen ayrıntı miktarı"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "an unbound key"
+msgstr "atanmamış bir tuş"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Analytics"
+msgstr "Analiz"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Analytics and data collection policy"
+msgstr "Analiz ve veri toplama politikası"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Analytics ID"
+msgstr "Analiz kimliği"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgctxt "between agent names"
+msgid "and"
+msgstr "ve"
+
+#: src/renderer/components/settings/settings-card.tsx
+#, fuzzy
+msgctxt "between two links"
+msgid "and"
+msgstr "ve"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Animations"
+msgstr "Animasyonlar"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#, fuzzy
+msgid "Another prompt already has this name."
+msgstr "Bu ad başka bir istemde zaten kullanılıyor."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "API key (optional)"
+msgstr "API anahtarı (isteğe bağlı)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "App crashes and errors (stack traces with machine-specific paths removed from app code)"
+msgstr "Uygulama çökmeleri ve hataları (uygulama kodundaki makineye özgü yolları kaldırılmış yığın izleri)"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "App icon badge"
+msgstr "Uygulama simgesi rozeti"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "App launches, operating system and version, architecture, and app language"
+msgstr "Uygulama başlatmaları, işletim sistemi ve sürümü, mimari ve uygulama dili"
+
+#: src/renderer/components/settings/tabs/ThemeTab.tsx
+#, fuzzy
+msgid "Appearance"
+msgstr "Görünüm"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Applies after a restart, and does not change agent output or terminal text."
+msgstr "Yeniden başlatmadan sonra uygulanır; ajan çıktısını veya terminal metnini değiştirmez."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Applies to agents that report usage: {agentNames}."
+msgstr "Kullanımı bildiren ajanlar için geçerlidir: {agentNames}."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Applies to agents that report usage."
+msgstr "Kullanımı bildiren ajanlar için geçerlidir."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Apply a detected kangentic.json change immediately instead of asking to confirm."
+msgstr "Algılanan kangentic.json değişikliğini onay istemeden hemen uygula."
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/ArtifactsTab.tsx
+#, fuzzy
+msgid "Artifact versions"
+msgstr "Yapıt sürümleri"
+
+#: src/renderer/components/settings/mcp-tool-manifest.ts
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "Artifacts"
+msgstr "Yapıtlar"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Ask us anything about what Kangentic collects."
+msgstr "Kangentic'in ne topladığıyla ilgili her şeyi bize sorun."
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Attach a photo or file to a task or agent"
+msgstr "Bir göreve veya ajana fotoğraf ya da dosya ekle"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Authentication"
+msgstr "Kimlik doğrulama"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgctxt "acceleration"
+msgid "Auto"
+msgstr "Otomatik"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Auto-apply changes"
+msgstr "Değişiklikleri otomatik uygula"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Auto-cleanup"
+msgstr "Otomatik temizleme"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgid "Auto-detect"
+msgstr "Otomatik algıla"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Auto-fetch remote"
+msgstr "Uzak depoyu otomatik getir"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Auto-focus idle sessions"
+msgstr "Boştaki oturumlara otomatik odaklan"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Auto-refresh PRs"
+msgstr "PR'leri otomatik yenile"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Auto-resume agents on restart"
+msgstr "Yeniden başlatmada ajanları otomatik sürdür"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Auto-submit"
+msgstr "Otomatik gönder"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Automatic"
+msgstr "Otomatik"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Automatic updates"
+msgstr "Otomatik güncellemeler"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Automatically switch accounts at the usage limit"
+msgstr "Kullanım sınırında hesapları otomatik değiştir"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Automatically switch the bottom panel to idle sessions. Idle tabs stay highlighted either way."
+msgstr "Alt paneli otomatik olarak boştaki oturumlara geçir. Boştaki sekmeler her durumda vurgulu kalır."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Automation agent"
+msgstr "Otomasyon ajanı"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgid "Background"
+msgstr "Arka plan"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgctxt "cursor style"
+msgid "Bar"
+msgstr "Çubuk"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Basic accuracy"
+msgstr "Temel doğruluk"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Before"
+msgstr "Önceki"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "Behavior"
+msgstr "Davranış"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Best accuracy"
+msgstr "En iyi doğruluk"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgctxt "cursor style"
+msgid "Block"
+msgstr "Blok"
+
+#: src/renderer/components/settings/mcp-tool-manifest.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "Board"
+msgstr "Pano"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+#, fuzzy
+msgid "Board layout"
+msgstr "Pano düzeni"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Boards"
+msgstr "Panolar"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+#, fuzzy
+msgctxt "diff scope"
+msgid "Branch"
+msgstr "Dal"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "Branches"
+msgstr "Dallar"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Browser"
+msgstr "Tarayıcı"
+
+#: src/renderer/components/settings/mcp-tool-manifest.ts
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "Browser automation"
+msgstr "Tarayıcı otomasyonu"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#, fuzzy
+msgid "Browser data"
+msgstr "Tarayıcı verileri"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#, fuzzy
+msgid "Browser data cleared"
+msgstr "Tarayıcı verileri temizlendi"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Build server"
+msgstr "Derleme sunucusu"
+
+#: src/renderer/components/settings/saved-list.tsx
+#, fuzzy
+msgctxt "saved item scope"
+msgid "Built in"
+msgstr "Yerleşik"
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Cancel"
+msgstr "İptal"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Card density"
+msgstr "Kart yoğunluğu"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Card preview"
+msgstr "Kart önizlemesi"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgid "Cards"
+msgstr "Kartlar"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgid "Change background"
+msgstr "Arka planı değiştir"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgid "Change cursor"
+msgstr "İmleci değiştir"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgid "Change foreground"
+msgstr "Ön planı değiştir"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/DesignGuideDialog.tsx
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Changes"
+msgstr "Değişiklikler"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Checking"
+msgstr "Denetleniyor"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgctxt "a check turn on an account is running"
+msgid "Checking"
+msgstr "Denetleniyor"
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+#: src/renderer/components/settings/tabs/answer-agent-rows.tsx
+#, fuzzy
+msgid "Checking..."
+msgstr "Denetleniyor..."
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgctxt "notification sound"
+msgid "Chime"
+msgstr "Çan"
+
+#: src/renderer/components/settings/tabs/answer-agent-rows.tsx
+#, fuzzy
+msgid "Choose a model"
+msgstr "Model seçin"
+
+#: src/renderer/components/settings/tabs/answer-agent-rows.tsx
+#, fuzzy
+msgid "Choose an agent"
+msgstr "Ajan seçin"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Choose each permission"
+msgstr "Her izni ayrı ayrı seç"
+
+#: src/renderer/components/settings/saved-list.tsx
+msgid "Choose icon"
+msgstr "Simge seç"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Choose…"
+msgstr "Seç…"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Claude 5h / weekly quota bars"
+msgstr "Claude 5 saatlik / haftalık kota çubukları"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Clear browser data"
+msgstr "Tarayıcı verilerini temizle"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#, fuzzy
+msgid "Clear browser data?"
+msgstr "Tarayıcı verileri temizlensin mi?"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Clear data"
+msgstr "Verileri temizle"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#, fuzzy
+msgid "Clearing..."
+msgstr "Temizleniyor..."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "CLI path"
+msgstr "CLI yolu"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Click empty space outside a task window to close it. Controls, task cards, and running terminals still act on the first click. The agent keeps running and reattaches when you reopen the task."
+msgstr "Kapatmak için görev penceresinin dışındaki boş alana tıklayın. Denetimler, görev kartları ve çalışan terminaller ilk tıklamaya yine yanıt verir. Ajan çalışmaya devam eder ve görevi yeniden açtığınızda yeniden bağlanır."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Click opens links in"
+msgstr "Tıklanan bağlantıların açılacağı yer"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Click, type and drag, or read-only when off."
+msgstr "Tıkla, yaz ve sürükle; kapalıyken salt okunur."
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgid "Clicking outside never closes a task window"
+msgstr "Dışarı tıklamak hiçbir görev penceresini kapatmaz"
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+#, fuzzy
+msgid "Close"
+msgstr "Kapat"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Close on outside click"
+msgstr "Dışarı tıklanınca kapat"
+
+#: src/renderer/components/settings/shared.tsx
+#, fuzzy
+msgid "Close settings"
+msgstr "Ayarları kapat"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgid "Closes a task window only when it is the only one open"
+msgstr "Görev penceresini yalnızca açık olan tek pencereyse kapatır"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgid "Closes every open task window"
+msgstr "Açık olan tüm görev pencerelerini kapatır"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgid "Closes the focused task window"
+msgstr "Odaktaki görev penceresini kapatır"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Closes unused browsers after 30 minutes."
+msgstr "Kullanılmayan tarayıcıları 30 dakika sonra kapatır."
+
+#: src/renderer/components/settings/tabs/DesignGuideDialog.tsx
+#, fuzzy
+msgid "Closing now will discard your edits to the design guide."
+msgstr "Şimdi kapatırsanız tasarım kılavuzunda yaptığınız düzenlemeler kaybolur."
+
+#: src/renderer/components/settings/tabs/WorkflowsTab.tsx
+#, fuzzy
+msgid "Closing now will discard your edits to the workflow agent prompt."
+msgstr "Şimdi kapatırsanız iş akışı ajanı istemindeki düzenlemeleriniz silinecek."
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Cloud endpoint"
+msgstr "Bulut uç noktası"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Cloud transcription API key"
+msgstr "Bulut transkripsiyon API anahtarı"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Cloud transcription endpoint"
+msgstr "Bulut transkripsiyon uç noktası"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Cloud transcription model"
+msgstr "Bulut transkripsiyon modeli"
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+#, fuzzy
+msgid "Cmd+Q quits the app and is reserved by macOS."
+msgstr "Cmd+Q uygulamadan çıkar ve macOS tarafından ayrılmıştır."
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+#, fuzzy
+msgid "Cmd+W is reserved by macOS for closing windows."
+msgstr "Cmd+W, macOS tarafından pencereleri kapatmak için ayrılmıştır."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Collapse unchanged regions"
+msgstr "Değişmeyen bölgeleri daralt"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Colors"
+msgstr "Renkler"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Column width"
+msgstr "Sütun genişliği"
+
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+#, fuzzy
+msgid "Column width and which panels show around the board."
+msgstr "Sütun genişliği ve panonun çevresinde gösterilen paneller."
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgctxt "card density"
+msgid "Comfortable"
+msgstr "Rahat"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgctxt "noun"
+msgid "Command"
+msgstr "Komut"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Command Terminals"
+msgstr "Komut terminalleri"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Commits"
+msgstr "Commit'ler"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Commits indexed"
+msgstr "Dizine eklenen commit'ler"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgctxt "card density"
+msgid "Compact"
+msgstr "Sıkı"
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+#, fuzzy
+msgctxt "hotkey state"
+msgid "Conflict"
+msgstr "Çakışma"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Connect a phone over an end-to-end encrypted relay."
+msgstr "Uçtan uca şifreli bir aktarıcı üzerinden telefon bağlayın."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Connected"
+msgstr "Bağlı"
+
+#: src/renderer/components/settings/tabs/McpServerTab.tsx
+#, fuzzy
+msgctxt "connection state"
+msgid "Connected"
+msgstr "Bağlandı"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Connecting…"
+msgstr "Bağlanıyor…"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgid "Context bar"
+msgstr "Bağlam çubuğu"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Context window"
+msgstr "Bağlam penceresi"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Continue"
+msgstr "Devam et"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgctxt "phone permission group"
+msgid "Control"
+msgstr "Denetim"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Conversations"
+msgstr "Konuşmalar"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Conversations embedded"
+msgstr "Gömülen konuşmalar"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Conversations, tasks, commits, summaries and source code are all rebuilt, in every project. {rebuildAsk, plural, one {The # summary written with an earlier model is rewritten} other {The # summaries written with an earlier model are rewritten}}, about {rewriteCalls, plural, one {# call} other {# calls}} in the background."
+msgstr "Tüm projelerde konuşmalar, görevler, commit'ler, özetler ve kaynak kodu yeniden oluşturulur. {rebuildAsk, plural, one {Önceki bir modelle yazılmış # özet} other {Önceki bir modelle yazılmış # özet}}, arka planda yaklaşık {rewriteCalls, plural, one {# çağrıyla} other {# çağrıyla}} yeniden yazılır."
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#, fuzzy
+msgid "Cookies and storage the Kangentic browser keeps."
+msgstr "Kangentic tarayıcısının sakladığı çerezler ve depolama."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Copied"
+msgstr "Kopyalandı"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Copied!"
+msgstr "Kopyalandı!"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#, fuzzy
+msgctxt "duplicated prompt name"
+msgid "copy"
+msgstr "kopya"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgctxt "duplicated shortcut name"
+msgid "copy"
+msgstr "kopya"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgctxt "verb"
+msgid "Copy"
+msgstr "Kopyala"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Copy \"{loginCommand}\" to clipboard"
+msgstr "\"{loginCommand}\" komutunu panoya kopyala"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Copy analytics ID"
+msgstr "Analiz kimliğini kopyala"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Copy files"
+msgstr "Dosyaları kopyala"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Copy pairing link"
+msgstr "Eşleştirme bağlantısını kopyala"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Copy, paste, interrupt and open links in a terminal."
+msgstr "Terminalde kopyalama, yapıştırma, kesme ve bağlantı açma."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Cost"
+msgstr "Maliyet"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Could not start pairing."
+msgstr "Eşleştirme başlatılamadı."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Couldn't add account"
+msgstr "Hesap eklenemedi"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Couldn't change permissions"
+msgstr "İzinler değiştirilemedi"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#, fuzzy
+msgid "Couldn't clear browser data"
+msgstr "Tarayıcı verileri temizlenemedi"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Couldn't rebuild the index"
+msgstr "Dizin yeniden oluşturulamadı"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+#, fuzzy
+msgid "Couldn't restart"
+msgstr "Yeniden başlatılamadı"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "Couldn't save base branch"
+msgstr "Temel dal kaydedilemedi"
+
+#: src/renderer/components/settings/tabs/EditPhoneDialog.tsx
+#, fuzzy
+msgid "Couldn't save phone"
+msgstr "Telefon kaydedilemedi"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgid "Couldn't save shortcuts"
+msgstr "Kısayollar kaydedilemedi"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "Couldn't save Stop script"
+msgstr "Durdurma betiği kaydedilemedi"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Couldn't start sign-in"
+msgstr "Oturum açma başlatılamadı"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Count merge bypass as ready"
+msgstr "Birleştirme atlamasını hazır say"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Counts agents across every project on this computer; a shell pane takes no slot."
+msgstr "Bu bilgisayardaki tüm projelerin ajanlarını sayar; kabuk bölmesi yer kaplamaz."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Crash and error reports go to Sentry so bugs can be diagnosed and fixed. Stack traces are recorded with machine-specific paths removed from app code; no task content, code, or personal data is attached."
+msgstr "Hataların teşhis edilip düzeltilebilmesi için çökme ve hata raporları Sentry'ye gönderilir. Yığın izleri, uygulama kodundaki makineye özgü yollar kaldırılarak kaydedilir; görev içeriği, kod veya kişisel veri eklenmez."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Crash reports"
+msgstr "Çökme raporları"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Create, edit and delete tasks; pause workflows"
+msgstr "Görev oluştur, düzenle ve sil; iş akışlarını duraklat"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "CSS font-family for the terminal"
+msgstr "Terminal için CSS font-family"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Cumulative tool invocations"
+msgstr "Toplam araç çağrıları"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgid "Cursor"
+msgstr "İmleç"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Cursor style"
+msgstr "İmleç stili"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgctxt "dictation mode"
+msgid "Custom"
+msgstr "Özel"
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+#, fuzzy
+msgctxt "hotkey state"
+msgid "Custom"
+msgstr "Özel"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgctxt "phone permissions"
+msgid "Custom"
+msgstr "Özel"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgctxt "relay"
+msgid "Custom"
+msgstr "Özel"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Custom commands accessible from the task detail dialog"
+msgstr "Görev ayrıntıları iletişim kutusundan erişilebilen özel komutlar"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgid "Custom commands in the task window's header and menu."
+msgstr "Görev penceresinin üst bilgisinde ve menüsünde özel komutlar."
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgid "Custom file..."
+msgstr "Özel dosya..."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Custom relay address"
+msgstr "Özel aktarma sunucusu adresi"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Customize the terminal background, foreground, and cursor color"
+msgstr "Terminalin arka plan, ön plan ve imleç rengini özelleştirin"
+
+#: src/renderer/components/settings/tabs/ThemeTab.tsx
+#, fuzzy
+msgctxt "theme base"
+msgid "Dark"
+msgstr "Koyu"
+
+#: src/renderer/components/settings/tabs/ThemeTab.tsx
+#, fuzzy
+msgid "Dark, when the system is dark"
+msgstr "Sistem koyu olduğunda koyu"
+
+#: src/renderer/components/settings/tabs/DeveloperTab.tsx
+#, fuzzy
+msgid "Debug overlays and logs for diagnosing sessions."
+msgstr "Oturum tanılama için hata ayıklama katmanları ve günlükler."
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Debug tools in development builds."
+msgstr "Geliştirme derlemelerindeki hata ayıklama araçları."
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgctxt "card density"
+msgid "Default"
+msgstr "Varsayılan"
+
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+#, fuzzy
+msgctxt "column width"
+msgid "Default"
+msgstr "Varsayılan"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Default base branch"
+msgstr "Varsayılan temel dal"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgctxt "click opens links in"
+msgid "Default browser"
+msgstr "Varsayılan tarayıcı"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Default diff scope"
+msgstr "Varsayılan fark kapsamı"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#, fuzzy
+msgid "Default Kangentic browser URL"
+msgstr "Varsayılan Kangentic tarayıcı URL'si"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Default layout for Git file diffs in the Changes panel: split (side by side) or inline (unified)."
+msgstr "Değişiklikler panelindeki Git dosya farkları için varsayılan düzen: bölünmüş (yan yana) veya satır içi (birleşik)."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Default URL"
+msgstr "Varsayılan URL"
+
+#: src/renderer/components/settings/tabs/ArtifactsTab.tsx
+#, fuzzy
+msgctxt "artifacts on done"
+msgid "Delete"
+msgstr "Sil"
+
+#: src/renderer/components/settings/tabs/ArtifactsTab.tsx
+#, fuzzy
+msgid "Deletes the task's artifacts when it reaches Done"
+msgstr "Görev Done sütununa ulaştığında yapıtlarını siler"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgctxt "card preview"
+msgid "Description"
+msgstr "Açıklama"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/DesignGuideDialog.tsx
+#, fuzzy
+msgid "Design guide"
+msgstr "Tasarım kılavuzu"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Designer"
+msgstr "Tasarımcı"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Designs from the Artifacts view's notes in the background, and unset leaves that to the task's own agent."
+msgstr "Yapıtlar görünümündeki notlara göre arka planda tasarım yapar; ayarlanmazsa bu iş görevin kendi ajanına kalır."
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgctxt "notification table column"
+msgid "Desktop"
+msgstr "Masaüstü"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Detected"
+msgstr "Algılandı"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Detected shell name"
+msgstr "Algılanan kabuk adı"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Dev"
+msgstr "Geliştirme"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Dev inspection bridge"
+msgstr "Geliştirici inceleme köprüsü"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Dev triggers"
+msgstr "Geliştirici tetikleyicileri"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Developer"
+msgstr "Geliştirici"
+
+#: src/renderer/components/settings/mcp-tool-manifest.ts
+#: src/renderer/components/settings/tabs/DeveloperTab.tsx
+#, fuzzy
+msgid "Diagnostics"
+msgstr "Tanılama"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Dictation"
+msgstr "Dikte"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Dictation stopped after repeated crashes ({workerError}). Restart Kangentic to try again."
+msgstr "Dikte, tekrarlanan çökmelerden sonra durdu ({workerError}). Yeniden denemek için Kangentic'i yeniden başlatın."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Dictation stopped after repeated crashes. Restart Kangentic to try again."
+msgstr "Dikte, tekrarlanan çökmelerden sonra durdu. Yeniden denemek için Kangentic'i yeniden başlatın."
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+#, fuzzy
+msgid "Diff view"
+msgstr "Fark görünümü"
+
+#: src/renderer/components/settings/SettingsEditorDialog.tsx
+#, fuzzy
+msgid "Discard"
+msgstr "At"
+
+#: src/renderer/components/settings/SettingsEditorDialog.tsx
+#, fuzzy
+msgid "Discard unsaved changes?"
+msgstr "Kaydedilmemiş değişiklikler atılsın mı?"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Disconnected"
+msgstr "Bağlantı kesildi"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/LanguageTab.tsx
+#, fuzzy
+msgid "Display language"
+msgstr "Görüntüleme dili"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Download failed"
+msgstr "İndirme başarısız oldu"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Downloading"
+msgstr "İndiriliyor"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Drag to reorder"
+msgstr "Yeniden sıralamak için sürükleyin"
+
+#: src/renderer/components/settings/saved-list.tsx
+#, fuzzy
+msgid "Duplicate"
+msgstr "Çoğalt"
+
+#: src/renderer/components/settings/tabs/McpServerTab.tsx
+#, fuzzy
+msgid "Each agent session gets a local MCP server and discovers these tools on its own. Tasks an agent creates appear on the board with a toast."
+msgstr "Her ajan oturumu yerel bir MCP sunucusu alır ve bu araçları kendi başına keşfeder. Bir ajanın oluşturduğu görevler, bir bildirimle birlikte panoda görünür."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgctxt "host row action"
+msgid "Edit"
+msgstr "Düzenle"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Edit name and permissions"
+msgstr "Adı ve izinleri düzenle"
+
+#: src/renderer/components/settings/tabs/EditPhoneDialog.tsx
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Edit phone"
+msgstr "Telefonu düzenle"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Effort"
+msgstr "Efor"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Elapsed time"
+msgstr "Geçen süre"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgid "Enter a label and a command."
+msgstr "Bir etiket ve komut girin."
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#, fuzzy
+msgid "Enter a name and a plain-text message."
+msgstr "Bir ad ve düz metin bir mesaj girin."
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Enter path manually"
+msgstr "Yolu elle girin"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Environment variables that turn telemetry off."
+msgstr "Telemetriyi kapatan ortam değişkenleri."
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgctxt "notification table column"
+msgid "Event"
+msgstr "Olay"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgid "Events"
+msgstr "Olaylar"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Every crash writes a record with its source-mapped stack to .kangentic/logs/crashes; it is always on."
+msgstr "Her çökme, kaynak eşlemeli yığın izini içeren bir kaydı .kangentic/logs/crashes konumuna yazar; bu her zaman açıktır."
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Every hotkey is at its default"
+msgstr "Tüm kısayollar varsayılan değerinde"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Everything, including what later updates add"
+msgstr "Sonraki güncellemelerle eklenenler dahil her şey"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Execution"
+msgstr "Yürütme"
+
+#: src/renderer/components/settings/tabs/PromptSettingField.tsx
+#, fuzzy
+msgid "Expand"
+msgstr "Genişlet"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+#, fuzzy
+msgctxt "sort files by"
+msgid "Extension"
+msgstr "Uzantı"
+
+#: src/renderer/components/settings/tabs/McpServerTab.tsx
+#, fuzzy
+msgctxt "connection state"
+msgid "Failed"
+msgstr "Başarısız"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Fair accuracy"
+msgstr "Orta doğruluk"
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgctxt "notification sound"
+msgid "Fall"
+msgstr "Alçalan"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+#, fuzzy
+msgid "File list"
+msgstr "Dosya listesi"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "File not found"
+msgstr "Dosya bulunamadı"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "File paths, project names, or code"
+msgstr "Dosya yolları, proje adları veya kod"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "File sort"
+msgstr "Dosya sıralama"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "File uploads"
+msgstr "Dosya yüklemeleri"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "Files to copy into a worktree"
+msgstr "Çalışma ağacına kopyalanacak dosyalar"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Files, folders and glob patterns copied into each new worktree before its agent starts."
+msgstr "Ajanı başlamadan önce her yeni çalışma ağacına kopyalanan dosyalar, klasörler ve glob kalıpları."
+
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+#, fuzzy
+msgctxt "column width"
+msgid "Fill"
+msgstr "Doldur"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Finds your work by meaning and answers questions."
+msgstr "Çalışmalarınızı anlamına göre bulur ve soruları yanıtlar."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Fingerprint"
+msgstr "Parmak izi"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Flat file list"
+msgstr "Düz dosya listesi"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgctxt "close on outside click"
+msgid "Focused"
+msgstr "Odaktaki"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Fold away large unchanged spans so a big file shows only the changed hunks with a little context."
+msgstr "Büyük dosyalarda yalnızca değişen parçaların biraz bağlamla gösterilmesi için değişmemiş uzun bölümleri katlayın."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Folder on disk this project points at. Move it to a new location; all tasks, history, and worktrees move with it."
+msgstr "Bu projenin işaret ettiği diskteki klasör. Yeni bir konuma taşıyın; tüm görevler, geçmiş ve çalışma ağaçları da onunla birlikte taşınır."
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "Folders to link into a worktree"
+msgstr "Çalışma ağacına bağlanacak klasörler"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Follow system appearance"
+msgstr "Sistem görünümünü izle"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Font family"
+msgstr "Yazı tipi ailesi"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Font size"
+msgstr "Yazı tipi boyutu"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For a crash while the app was closing, whether you, an update or the system closed it"
+msgstr "Uygulama kapanırken yaşanan bir çökmede uygulamayı sizin mi, bir güncellemenin mi yoksa sistemin mi kapattığı"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For a deleted project's folder that could not be removed, a range for how long the app tried, whether a process was left running there and whether what held it was the app's own (never which program)"
+msgstr "Silinen bir projenin kaldırılamayan klasörü için uygulamanın ne kadar süre denediğinin aralığı, orada çalışan bir işlem kalıp kalmadığı ve klasörü tutanın uygulamanın kendisine ait olup olmadığı (hangi program olduğu asla)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For a failed automation, its trigger and, for a pasted message, fixed codes for what the paste saw and a size range for the output after it (never the output)"
+msgstr "Başarısız bir otomasyon için tetikleyicisi ve yapıştırılan bir mesaj için yapıştırma işleminin gördüklerine dair sabit kodlar ile sonrasındaki çıktının boyut aralığı (çıktının kendisi asla)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For a failed git step, fixed codes for which git command failed, its exit code, what git refused, the reason the system gave, the kind of git file found and whether a task folder was left (never git's own text or its path)"
+msgstr "Başarısız bir git adımı için hangi git komutunun başarısız olduğuna, çıkış koduna, git'in neyi reddettiğine, sistemin verdiği nedene, bulunan git dosyasının türüne ve geride bir görev klasörü kalıp kalmadığına dair sabit kodlar (git'in kendi metni veya yolu asla)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For a handled error, its type, a fixed failure code and, for an interface crash, the names of the components it was in (never the error's own text)"
+msgstr "İşlenen bir hata için türü, sabit bir hata kodu ve arayüz çökmesinde içinde bulunduğu bileşenlerin adları (hatanın kendi metni asla)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For a page screenshot that timed out, whether the page was still loading, whether it answered the app, and whether it loaded again meanwhile (never which page)"
+msgstr "Zaman aşımına uğrayan bir sayfa ekran görüntüsü için sayfanın hâlâ yüklenip yüklenmediği, uygulamaya yanıt verip vermediği ve bu arada yeniden yüklenip yüklenmediği (hangi sayfa olduğu asla)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For a pull request read whose output could not be read, a fixed code for its shape, a size range, what asked for it and a range for how long it ran (never the output)"
+msgstr "Çıktısı okunamayan bir pull request okuması için biçimine dair sabit bir kod, bir boyut aralığı, onu neyin istediği ve ne kadar sürdüğüne dair bir aralık (çıktının kendisi asla)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For a task folder that could not be removed, whether the app had just stopped a process there and whether what held it was the app's own (never which program)"
+msgstr "Kaldırılamayan bir görev klasörü için uygulamanın orada az önce bir işlemi durdurup durdurmadığı ve klasörü tutanın uygulamanın kendisine ait olup olmadığı (hangi program olduğu asla)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For an agent account whose sign-in could not be read, a fixed code for the shape of the answer and a size range (never the answer)"
+msgstr "Oturum bilgisi okunamayan bir ajan hesabı için yanıtın biçimine dair sabit bir kod ve bir boyut aralığı (yanıtın kendisi asla)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For an agent that failed to start on an SSH host, whether a dropped connection lost the host's answer and whether the host had the request (never which host)"
+msgstr "Bir SSH ana bilgisayarında başlatılamayan bir ajan için kopan bir bağlantının ana bilgisayarın yanıtını kaybettirip kaybettirmediği ve ana bilgisayarın isteği alıp almadığı (hangi ana bilgisayar olduğu asla)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For an agent that failed to start, fixed codes for a command its shell's own startup could not run and for what the shell showed last (never the text)"
+msgstr "Başlatılamayan bir ajan için kabuğun kendi başlangıcında çalıştıramadığı bir komuta ve kabuğun en son gösterdiği şeye dair sabit kodlar (metin asla)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For an agent that failed to start, fixed codes for its last status and screen, how its previous run ended, and what became of the retry (never the text)"
+msgstr "Başlatılamayan bir ajan için son durumuna ve ekranına, önceki çalışmasının nasıl bittiğine ve yeniden denemenin sonucuna dair sabit kodlar (metin asla)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For an agent that failed to start, where its hooks found Node.js, the file type of its command, and a fixed code for a program the shell could not start (never its name)"
+msgstr "Başlatılamayan bir ajan için hook'larının Node.js'i nerede bulduğu, komutunun dosya türü ve kabuğun başlatamadığı bir programa dair sabit kod (adı asla)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For an agent that failed to start, whether the computer was online and could look up names (never which network)"
+msgstr "Başlatılamayan bir ajan için bilgisayarın çevrimiçi olup olmadığı ve adları çözümleyip çözümleyemediği (hangi ağ olduğu asla)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For an agent whose start failed or ran late, whether its CLI trusted Kangentic's hooks"
+msgstr "Başlatılması başarısız olan veya gecikmeli çalışan bir ajan için CLI'ının Kangentic'in kancalarına güvenip güvenmediği"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For an agent whose start failed or ran late, whether Kangentic marked its folder trusted for its CLI (never which folder)"
+msgstr "Başlatılması başarısız olan veya gecikmeli çalışan bir ajan için Kangentic'in klasörünü CLI'ı için güvenilir olarak işaretleyip işaretlemediği (hangi klasör olduğu asla)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For dictation that did not finish in time, the engine and model type, a range for how long the hold lasted, and how the dictation process answered (never what was said)"
+msgstr "Zamanında bitmeyen dikte için motor ve model türü, basılı tutmanın ne kadar sürdüğüne dair bir aralık ve dikte işleminin nasıl yanıt verdiği (söylenenler asla)"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgid "Foreground"
+msgstr "Ön plan"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Forwards encrypted traffic and never holds your keys."
+msgstr "Şifreli trafiği iletir ve anahtarlarınızı asla tutmaz."
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Full control"
+msgstr "Tam denetim"
+
+#: src/renderer/components/settings/tabs/DesignGuideDialog.tsx
+#, fuzzy
+msgid "Full text"
+msgstr "Tam metin"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "General"
+msgstr "Genel"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Get a push when an agent needs you"
+msgstr "Bir ajan size ihtiyaç duyduğunda anlık bildirim al"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "Git"
+msgstr "Git"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Git changes"
+msgstr "Git değişiklikleri"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Git-ignored folders each worktree shares through a link, so a change reaches the project and every task."
+msgstr "Her çalışma ağacının bir bağlantı üzerinden paylaştığı, Git tarafından yok sayılan klasörler; böylece bir değişiklik projeye ve tüm görevlere ulaşır."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Give agents tools to work with your board."
+msgstr "Ajanlara panonuzla çalışmaları için araçlar verin."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Gives tasks the option to run in their own git worktree."
+msgstr "Görevlere kendi git çalışma ağacında çalışma seçeneği sunar."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Good accuracy"
+msgstr "İyi doğruluk"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Graphics acceleration"
+msgstr "Grafik hızlandırma"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+#, fuzzy
+msgid "Hardware rendering and motion across the whole app."
+msgstr "Tüm uygulamada donanım işleme ve animasyonlar."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Hardware rendering for the app window and terminals."
+msgstr "Uygulama penceresi ve terminaller için donanım işleme."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Hide whitespace-only changes in the diff to filter reformatting noise."
+msgstr "Yeniden biçimlendirme gürültüsünü süzmek için farkta yalnızca boşluk içeren değişiklikleri gizle."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "High accuracy"
+msgstr "Yüksek doğruluk"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Higher effort answers slower and can help counts across many tasks; summaries always use the agent's default."
+msgstr "Yüksek efor daha yavaş yanıt verir ve birçok görevdeki sayımlara yardımcı olabilir; özetler her zaman ajanın varsayılanını kullanır."
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "History not shared"
+msgstr "Geçmiş paylaşılmıyor"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Hold prompt for script"
+msgstr "İstemi betik için beklet"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Hold push-to-talk to speak into a terminal or text field."
+msgstr "Bas-konuş tuşuyla terminale veya metin alanına konuşun."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Hold to record; release to insert the transcription. Rebind it in Hotkeys."
+msgstr "Kaydetmek için basılı tutun; transkripsiyonu eklemek için bırakın. Kısayol tuşları bölümünden yeniden atayın."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Hosts"
+msgstr "Ana bilgisayarlar"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Hotkeys"
+msgstr "Kısayol tuşları"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Hotkeys that work anywhere in the app."
+msgstr "Uygulamanın her yerinde çalışan kısayollar."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Hover a tile to try it on the whole app, click to keep it."
+msgstr "Tüm uygulamada denemek için bir kutucuğun üzerine gelin, korumak için tıklayın."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "How every agent lays out and draws what it saves."
+msgstr "Her ajanın kaydettiklerini nasıl düzenleyip çizdiği."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "How it works"
+msgstr "Nasıl çalışır"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "How Kangentic signs in"
+msgstr "Kangentic'in oturum açma yöntemi"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "How linked PRs are kept up to date."
+msgstr "Bağlı PR'ların nasıl güncel tutulacağı."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "How long an agent waits on you before the idle timer pauses it."
+msgstr "Boşta kalma zamanlayıcısı duraklatmadan önce bir ajanın sizi ne kadar bekleyeceği."
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgid "How long toasts appear, in seconds"
+msgstr "Bildirimlerin görünme süresi (saniye)"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "How many agents run at once before the rest wait in line."
+msgstr "Kalanlar sıraya girmeden aynı anda kaç ajanın çalışacağı."
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgid "How many show at once, and for how long."
+msgstr "Aynı anda kaç tane ve ne kadar süreyle gösterileceği."
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgid "How much each task card shows on the board."
+msgstr "Her görev kartının panoda ne kadar bilgi gösterdiği."
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgid "How task windows close and where they reopen."
+msgstr "Görev pencerelerinin nasıl kapanacağı ve nerede yeniden açılacağı."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "How the agent handles tool approvals"
+msgstr "Ajanın araç onaylarını nasıl işleyeceği"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+#, fuzzy
+msgid "How the changed files are sorted and grouped."
+msgstr "Değişen dosyaların nasıl sıralanıp gruplandığı."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "How the Changes panel orders files: by name, by status (added / modified / deleted), by size (most changes first), or by extension."
+msgstr "Değişiklikler panelinin dosyaları nasıl sıralayacağı: ada, duruma (eklenen / değiştirilen / silinen), boyuta (en çok değişiklik önce) veya uzantıya göre."
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+#, fuzzy
+msgid "How the Changes panel shows a file's diff."
+msgstr "Değişiklikler panelinin dosya farkını nasıl gösterdiği."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "How the relay works"
+msgstr "Röle nasıl çalışır"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "How this project stops what a task leaves running."
+msgstr "Bu projenin, görevden kalan işlemleri nasıl durduracağı."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "How to install and pair"
+msgstr "Yükleme ve eşleştirme"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "How wide a column with tasks is, or Fill to share the window's width between the columns."
+msgstr "Görev içeren bir sütunun genişliği ya da pencere genişliğini sütunlar arasında paylaştırmak için Doldur."
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgid "How you hear about each event."
+msgstr "Her olaydan nasıl haberdar olacağınız."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Idle browsers"
+msgstr "Boştaki tarayıcılar"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Ignore whitespace"
+msgstr "Boşlukları yoksay"
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+#, fuzzy
+msgid "In use by another app"
+msgstr "Başka bir uygulama kullanıyor"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Index"
+msgstr "İndeks"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Indexing and the local model that finds by meaning live in the <0>Knowledge Graph</0> tab, and run on your device with no API key. When you ask a question, the agent you choose there receives it with the board's task list, the conversation passages and code found for it, and the chat so far. To write a task summary, it receives that task's title, description, commits, changed files and closing messages."
+msgstr "Dizinleme ve anlama göre arama yapan yerel model <0>Bilgi Grafiği</0> sekmesinde bulunur ve API anahtarı olmadan cihazınızda çalışır. Bir soru sorduğunuzda, orada seçtiğiniz ajan soruyu panonun görev listesi, bunun için bulunan konuşma bölümleri ve kod ile o ana kadarki sohbetle birlikte alır. Bir görev özeti yazmak için o görevin başlığını, açıklamasını, commit'lerini, değişen dosyalarını ve kapanış mesajlarını alır."
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+#, fuzzy
+msgctxt "diff view mode"
+msgid "Inline"
+msgstr "Satır içi"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Inline when narrow"
+msgstr "Darken satır içi"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Input / output totals"
+msgstr "Girdi / çıktı toplamları"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Inspection bridge"
+msgstr "İnceleme köprüsü"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Install an agent that signs in, and its accounts show here."
+msgstr "Oturum açan bir ajan yükleyin, hesapları burada görünür."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Install new versions on their own while no agent is working."
+msgstr "Hiçbir ajan çalışmazken yeni sürümleri otomatik yükle."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Installing the app, pairing a phone, and push notifications."
+msgstr "Uygulamayı yükleme, telefon eşleştirme ve anlık bildirimler."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Issues"
+msgstr "Sorunlar"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Judges conditions and steps, names tasks, drafts commits."
+msgstr "Koşul ve adımları değerlendirir, görev adlandırır, commit yazar."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Kangentic browser"
+msgstr "Kangentic tarayıcısı"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgctxt "click opens links in"
+msgid "Kangentic browser"
+msgstr "Kangentic tarayıcısı"
+
+#: src/renderer/components/settings/AppSettingsPanel.tsx
+#, fuzzy
+msgid "Kangentic could not write its settings file."
+msgstr "Kangentic ayar dosyasını yazamadı."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Kangentic Mobile"
+msgstr "Kangentic Mobil"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+#, fuzzy
+msgid "Kangentic restarts to apply this. Running agents are suspended and resume after the restart."
+msgstr "Kangentic bunu uygulamak için yeniden başlar. Çalışan ajanlar askıya alınır ve yeniden başlatmadan sonra devam eder."
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Kangentic runs {wslAgentList} from WSL."
+msgstr "Kangentic, {wslAgentList} ajanlarını WSL üzerinden çalıştırır."
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+#, fuzzy
+msgid "Kangentic turned this off after repeated failures."
+msgstr "Kangentic, tekrarlanan hatalar nedeniyle bunu kapattı."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Kangentic uses your SSH config, agent and keys, the way a terminal does."
+msgstr "Kangentic, bir terminal gibi SSH yapılandırmanızı, aracınızı ve anahtarlarınızı kullanır."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Kangentic-operated relay"
+msgstr "Kangentic tarafından işletilen röle"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+#, fuzzy
+msgid "kangentic.json"
+msgstr "kangentic.json"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Keep"
+msgstr "Koru"
+
+#: src/renderer/components/settings/tabs/ArtifactsTab.tsx
+#, fuzzy
+msgctxt "artifacts on done"
+msgid "Keep"
+msgstr "Sakla"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Keep capturing briefly after release so the last word is not clipped."
+msgstr "Son kelimenin kesilmemesi için bıraktıktan sonra kısa bir süre kayda devam et."
+
+#: src/renderer/components/settings/SettingsEditorDialog.tsx
+#, fuzzy
+msgid "Keep editing"
+msgstr "Düzenlemeye devam et"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Keep signing in the way the host does now"
+msgstr "Ana bilgisayarın şu anki oturum açma yöntemini koru"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+#, fuzzy
+msgid "Keeps your computer awake while any agent is running."
+msgstr "Herhangi bir ajan çalışırken bilgisayarınızı uyanık tutar."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Key file"
+msgstr "Anahtar dosyası"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Keys for an open task window."
+msgstr "Açık bir görev penceresi için tuşlar."
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Keys for the Changes panel and its diff."
+msgstr "Değişiklikler paneli ve farkı için tuşlar."
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Keys for the Kangentic browser."
+msgstr "Kangentic tarayıcısı için tuşlar."
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Knowledge Graph"
+msgstr "Bilgi grafiği"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgctxt "noun"
+msgid "Label"
+msgstr "Etiket"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Labels"
+msgstr "Etiketler"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "Language"
+msgstr "Dil"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgctxt "card preview"
+msgid "Latest"
+msgstr "En son"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Launch options"
+msgstr "Başlatma seçenekleri"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Layout"
+msgstr "Düzen"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Leave blank if the server does not require credentials"
+msgstr "Sunucu kimlik bilgisi gerektirmiyorsa boş bırakın"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "Leftover processes"
+msgstr "Kalan işlemler"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Let agents drive the Kangentic browser."
+msgstr "Ajanların Kangentic tarayıcısını yönetmesine izin ver."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Lets the devtools tools run JavaScript in the renderer, inject activity events and send raw terminal input."
+msgstr "Geliştirici araçlarının oluşturucuda JavaScript çalıştırmasına, etkinlik olayları eklemesine ve ham terminal girdisi göndermesine izin verir."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "License"
+msgstr "Lisans"
+
+#: src/renderer/components/settings/tabs/ThemeTab.tsx
+#, fuzzy
+msgctxt "theme base"
+msgid "Light"
+msgstr "Açık"
+
+#: src/renderer/components/settings/tabs/ThemeTab.tsx
+#, fuzzy
+msgid "Light, when the system is light"
+msgstr "Sistem açık olduğunda açık"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgctxt "an account with no usage left"
+msgid "Limit reached"
+msgstr "Sınıra ulaşıldı"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Link folders"
+msgstr "Klasörleri bağla"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Link node_modules"
+msgstr "node_modules bağla"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgctxt "settings card"
+msgid "Links"
+msgstr "Bağlantılar"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Linux machines Kangentic runs agents on over SSH."
+msgstr "Kangentic'in SSH üzerinden ajan çalıştırdığı Linux makineler."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Live model"
+msgstr "Canlı model"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Live model downloaded"
+msgstr "Canlı model indirildi"
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+#, fuzzy
+msgctxt "execution mode"
+msgid "Local"
+msgstr "Yerel"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgctxt "relay"
+msgid "Local"
+msgstr "Yerel"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Local model"
+msgstr "Yerel model"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Logs each IPC call to .kangentic/logs with mutating channels redacted; on by default only in /preview."
+msgstr "Her IPC çağrısını, değiştiren kanallar gizlenmiş olarak .kangentic/logs içine kaydeder; varsayılan olarak yalnızca /preview içinde açıktır."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Looking for ssh…"
+msgstr "ssh aranıyor…"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Manual"
+msgstr "Manuel"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Max concurrent sessions"
+msgstr "En fazla eş zamanlı oturum"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgid "Maximum toasts on screen"
+msgstr "Ekrandaki en fazla bildirim sayısı"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "MCP connection"
+msgstr "MCP bağlantısı"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "MCP server"
+msgstr "MCP sunucusu"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "MCP Server"
+msgstr "MCP sunucusu"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#, fuzzy
+msgid "Message"
+msgstr "Mesaj"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Messages"
+msgstr "Mesajlar"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Minutes idle"
+msgstr "Boşta geçen dakika"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Mobile bridge"
+msgstr "Mobil köprü"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "Mobile Devices"
+msgstr "Mobil cihazlar"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Mode"
+msgstr "Mod"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Model"
+msgstr "Model"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Model (optional, e.g. whisper-1)"
+msgstr "Model (isteğe bağlı, ör. whisper-1)"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Model acceleration"
+msgstr "Model hızlandırma"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Model used for new sessions when no column or task override is set"
+msgstr "Sütun veya görev için geçersiz kılma ayarlanmadığında yeni oturumlarda kullanılan model"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "More agents"
+msgstr "Diğer ajanlar"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Move a task to another column"
+msgstr "Bir görevi başka bir sütuna taşı"
+
+#: src/renderer/components/settings/tabs/GeneralTab.tsx
+#, fuzzy
+msgid "Move..."
+msgstr "Taşı..."
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Moving between task windows and arranging them."
+msgstr "Görev pencereleri arasında geçiş ve düzenleme."
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Moving tasks"
+msgstr "Görevleri taşıma"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Mute notifications"
+msgstr "Bildirimleri sessize al"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "My SSH config"
+msgstr "SSH yapılandırmam"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#: src/renderer/components/settings/tabs/EditPhoneDialog.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Name"
+msgstr "Ad"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+#, fuzzy
+msgctxt "sort files by"
+msgid "Name"
+msgstr "Ad"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Names the heaviest functions of each main-process stall in the event-loop report."
+msgstr "Olay döngüsü raporunda her ana süreç takılmasının en ağır işlevlerini belirtir."
+
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+#, fuzzy
+msgctxt "column width"
+msgid "Narrow"
+msgstr "Dar"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "Needs a model"
+msgstr "Model gerekli"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Needs a supported agent"
+msgstr "Desteklenen bir ajan gerekli"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "Needs an agent"
+msgstr "Ajan gerekli"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Needs indexing"
+msgstr "Dizine eklenmesi gerekiyor"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "Needs the Knowledge Graph"
+msgstr "Bilgi Grafiği gerekli"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "New account"
+msgstr "Yeni hesap"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "New host key"
+msgstr "Yeni ana bilgisayar anahtarı"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgid "New shortcut"
+msgstr "Yeni kısayol"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "No agents with accounts"
+msgstr "Hesabı olan ajan yok"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "No camera? Copy the link and paste it into the app."
+msgstr "Kamera yok mu? Bağlantıyı kopyalayıp uygulamaya yapıştırın."
+
+#: src/renderer/components/settings/tabs/DesignGuideCard.tsx
+#, fuzzy
+msgid "No changes"
+msgstr "Değişiklik yok"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "No devices paired yet."
+msgstr "Henüz eşleştirilmiş cihaz yok."
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "No Done tasks yet"
+msgstr "Henüz tamamlanan görev yok"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "No hosts yet."
+msgstr "Henüz ana bilgisayar yok."
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+#, fuzzy
+msgid "No key detected. It may be reserved by your OS or another app."
+msgstr "Tuş algılanmadı. İşletim sisteminiz veya başka bir uygulama tarafından ayrılmış olabilir."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "No response"
+msgstr "Yanıt yok"
+
+#: src/renderer/components/settings/shared.tsx
+#, fuzzy
+msgid "No settings found for “{query}”"
+msgstr "“{query}” için ayar bulunamadı"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "No subscription"
+msgstr "Abonelik yok"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "No usage left until {freesAtMoment}"
+msgstr "{freesAtMoment} tarihine kadar kullanım hakkı kalmadı"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "No WSL support"
+msgstr "WSL desteği yok"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgctxt "no dictation model"
+msgid "None"
+msgstr "Yok"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Not checked"
+msgstr "Denetlenmedi"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Not found"
+msgstr "Bulunamadı"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Not on hosts yet"
+msgstr "Henüz ana makinelerde yok"
+
+#: src/renderer/components/settings/keybindings/KeyCombo.tsx
+#, fuzzy
+msgctxt "hotkey"
+msgid "Not set"
+msgstr "Ayarlanmadı"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Not signed in"
+msgstr "Oturum açılmadı"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgctxt "a usage window the account has not opened"
+msgid "Not started"
+msgstr "Başlamadı"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "Not yet indexed"
+msgstr "Henüz dizinlenmedi"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "Nothing committed yet"
+msgstr "Henüz commit yapılmadı"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Notifications"
+msgstr "Bildirimler"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Now"
+msgstr "Şimdiki"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgctxt "close on outside click"
+msgid "Off"
+msgstr "Kapalı"
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgctxt "notification sound"
+msgid "Off"
+msgstr "Kapalı"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgctxt "release buffer"
+msgid "Off"
+msgstr "Kapalı"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Offline"
+msgstr "Çevrimdışı"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Only localhost"
+msgstr "Yalnızca localhost"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Only localhost and private hosts, never public sites."
+msgstr "Sadece localhost ve özel sunucular, genel site yok."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Only the final clip is sent. The live preview stays on this machine."
+msgstr "Yalnızca son klip gönderilir. Canlı önizleme bu makinede kalır."
+
+#: src/renderer/components/settings/saved-list.tsx
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgid "Only yours, in kangentic.local.json"
+msgstr "Yalnızca sizin, kangentic.local.json içinde"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Open other URLs, or stay on the page you loaded when off."
+msgstr "Başka URL'ler aç; kapalıyken yüklediğin sayfada kal."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Open the surfaces a dev session cannot reach on its own."
+msgstr "Geliştirme oturumunun kendi başına ulaşamadığı yüzeyleri açar."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "OpenAI-compatible /v1/audio/transcriptions endpoint for the final text, used when Refinement model is Cloud endpoint. Only the final clip is sent; the live preview stays on this machine."
+msgstr "Son metin için OpenAI uyumlu /v1/audio/transcriptions uç noktası; İyileştirme modeli Bulut uç noktası olduğunda kullanılır. Yalnızca son kayıt gönderilir; canlı önizleme bu makinede kalır."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Opting out"
+msgstr "Devre dışı bırakma"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Optional startup features this agent CLI can turn off"
+msgstr "Bu ajan CLI'ının kapatabileceği isteğe bağlı başlangıç özellikleri"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Order"
+msgstr "Sıralama"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgctxt "settings group"
+msgid "Other"
+msgstr "Diğer"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Own prompt history"
+msgstr "Ayrı istem geçmişi"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Own sign-in"
+msgstr "Ayrı oturum açma"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Pair a device"
+msgstr "Cihaz eşle"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Paired {pairedDate}"
+msgstr "{pairedDate} tarihinde eşleştirildi"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Paired: {confirmedDeviceName}"
+msgstr "Eşleştirildi: {confirmedDeviceName}"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Pairing QR code"
+msgstr "Eşleştirme QR kodu"
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Password"
+msgstr "Parola"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Password for the host"
+msgstr "Ana bilgisayar parolası"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Past this, the oldest timed toast makes way for a new one."
+msgstr "Bu sayı aşılınca en eski süreli bildirim yenisine yer açar."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Path on the server for this project's tasks. Leave blank to use the server's own default directory"
+msgstr "Bu projenin görevleri için sunucudaki yol. Sunucunun kendi varsayılan dizinini kullanmak için boş bırakın"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Path to the private key"
+msgstr "Özel anahtarın yolu"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Pause a task's agent, keeping its conversation"
+msgstr "Görevin ajanını, konuşmasını koruyarak duraklat"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Pause an agent waiting on you this long, unless its task is open."
+msgstr "Görevi açık değilse sizi bu kadar süre bekleyen bir ajanı duraklat."
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+#, fuzzy
+msgid "Pausing agents"
+msgstr "Ajanları duraklatma"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "Performance"
+msgstr "Performans"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Permission prompts"
+msgstr "İzin istemleri"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/EditPhoneDialog.tsx
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Permissions"
+msgstr "İzinler"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Persistent console logs"
+msgstr "Kalıcı konsol günlükleri"
+
+#: src/renderer/components/settings/saved-list.tsx
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgctxt "saved item scope"
+msgid "Personal"
+msgstr "Kişisel"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Phones"
+msgstr "Telefonlar"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Phones paired to this desktop, identified by key fingerprint."
+msgstr "Bu masaüstüyle eşli telefonlar; anahtar parmak iziyle tanınır."
+
+#: src/renderer/components/settings/tabs/ThemeTab.tsx
+#, fuzzy
+msgid "Pick a theme, or follow the system with a light and dark pair."
+msgstr "Bir tema seçin veya açık-koyu bir çiftle sistemi takip edin."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Plan complete"
+msgstr "Plan tamamlandı"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Plans each workflow, and nothing starts until one is chosen."
+msgstr "Her iş akışını planlar; biri seçilene kadar hiçbir şey başlamaz."
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgid "Play {name}"
+msgstr "Çal: {name}"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Post-worktree script"
+msgstr "Çalışma ağacı sonrası betik"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#, fuzzy
+msgid "Presets"
+msgstr "Hazır ayarlar"
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+#, fuzzy
+msgid "Press a hotkey"
+msgstr "Bir kısayol tuşuna basın"
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+#, fuzzy
+msgid "Press a hotkey, or hold one or more mouse buttons (middle / side) together, then release. Esc to cancel."
+msgstr "Bir kısayol tuşuna basın veya bir ya da daha fazla fare düğmesini (orta / yan) birlikte basılı tutup bırakın. İptal etmek için Esc."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Press Enter after inserting, or leave the text for you to review and send."
+msgstr "Ekledikten sonra Enter'a basın ya da metni gözden geçirip göndermeniz için bırakın."
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+#, fuzzy
+msgid "Press the new hotkey or mouse button. Escape to cancel."
+msgstr "Yeni kısayol tuşuna veya fare düğmesine basın. İptal etmek için Escape."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Preview while you speak: streaming is instant, chunked is accurate."
+msgstr "Konuşurken önizleme: akış anlıktır, parçalı daha doğrudur."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Priority"
+msgstr "Öncelik"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "Privacy"
+msgstr "Gizlilik"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Private key"
+msgstr "Özel anahtar"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Program {version}"
+msgstr "Program {version}"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Program {version} (this app is {appVersion})"
+msgstr "Program {version} (bu uygulama {appVersion})"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Program version unknown"
+msgstr "Program sürümü bilinmiyor"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Progress bar"
+msgstr "İlerleme çubuğu"
+
+#: src/renderer/components/settings/tabs/GeneralTab.tsx
+#, fuzzy
+msgid "Project"
+msgstr "Proje"
+
+#: src/renderer/components/settings/shared.tsx
+#, fuzzy
+msgctxt "settings tab group"
+msgid "Project"
+msgstr "Proje"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Project default URL when a task has no per-task override. Auto-saved when you first navigate the Kangentic browser."
+msgstr "Görevin kendine özel bir geçersiz kılması olmadığında kullanılan proje varsayılan URL'si. Kangentic tarayıcısında ilk gezindiğinizde otomatik kaydedilir."
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Project defaults"
+msgstr "Proje varsayılanları"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Project location"
+msgstr "Proje konumu"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "Prompts"
+msgstr "İstemler"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "Pull requests"
+msgstr "Pull request'ler"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Push-to-talk"
+msgstr "Bas-konuş"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Push-to-talk and the other dictation keys."
+msgstr "Bas-konuş ve diğer dikte tuşları."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Questions"
+msgstr "Sorular"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Quote it to ask us to delete your data."
+msgstr "Verilerinizin silinmesini istemek için bu kimliği belirtin."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Rate limits"
+msgstr "Hız sınırları"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Re-detect agent"
+msgstr "Ajanı yeniden algıla"
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Reachable"
+msgstr "Erişilebilir"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Reachable, {relayLatencyMs} ms"
+msgstr "Erişilebilir, {relayLatencyMs} ms"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Read a task's diff"
+msgstr "Bir görevin diff'ini oku"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Reading usage"
+msgstr "Kullanım okunuyor"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Reads every source again, in every project."
+msgstr "Tüm projelerdeki her kaynağı yeniden okur."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Reasoning effort used for new sessions when no column or task override is set"
+msgstr "Sütun veya görev geçersiz kılması yoksa yeni oturumlarda kullanılan akıl yürütme eforu"
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Rebind"
+msgstr "Yeniden ata"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Rebind any hotkey, with conflicts and taken combos flagged."
+msgstr "Kısayolları yeniden ata; çakışan ve dolu tuşlar işaretlenir."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Rebind in the Hotkeys settings"
+msgstr "Kısayol tuşu ayarlarından yeniden atayın"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Rebind keyboard hotkeys"
+msgstr "Klavye kısayollarını yeniden ata"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Rebuild"
+msgstr "Yeniden oluştur"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Rebuild didn't start"
+msgstr "Yeniden oluşturma başlamadı"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Rebuild everything?"
+msgstr "Her şey yeniden oluşturulsun mu?"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Rebuild the index"
+msgstr "Dizini yeniden oluştur"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Rebuilding..."
+msgstr "Yeniden oluşturuluyor..."
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgctxt "card preview"
+msgid "Recent"
+msgstr "Son"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Reconnect"
+msgstr "Yeniden bağlan"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Reconnecting…"
+msgstr "Yeniden bağlanıyor…"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Record IPC traffic"
+msgstr "IPC trafiğini kaydet"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Refinement model"
+msgstr "İyileştirme modeli"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Refinement model downloaded"
+msgstr "İyileştirme modeli indirildi"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Refines the live draft into the accurate result on release. None keeps the live text as-is."
+msgstr "Bırakıldığında canlı taslağı doğru sonuca dönüştürür. Hiçbiri, canlı metni olduğu gibi bırakır."
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Relay"
+msgstr "Aktarıcı"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Relay address"
+msgstr "Röle adresi"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Relay address, the Kangentic-operated relay"
+msgstr "Röle adresi, Kangentic tarafından işletilen röle"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Relay v{relayVersion}"
+msgstr "Röle v{relayVersion}"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Release buffer"
+msgstr "Bırakma tamponu"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#, fuzzy
+msgid "Reload the Kangentic browser to apply."
+msgstr "Uygulamak için Kangentic tarayıcısını yeniden yükleyin."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Remember window size and position between launches"
+msgstr "Pencere boyutunu ve konumunu açılışlar arasında hatırla"
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+#, fuzzy
+msgctxt "execution mode"
+msgid "Remote"
+msgstr "Uzak"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#: src/renderer/components/settings/saved-list.tsx
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Remove"
+msgstr "Kaldır"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#, fuzzy
+msgid "Remove {deleteTargetName}? This can't be undone."
+msgstr "{deleteTargetName} kaldırılsın mı? Bu işlem geri alınamaz."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Remove a task's worktree when the task completes."
+msgstr "Görev tamamlandığında görevin çalışma ağacını kaldır."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Remove account?"
+msgstr "Hesap kaldırılsın mı?"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Remove host"
+msgstr "Ana bilgisayarı kaldır"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#, fuzzy
+msgid "Remove prompt"
+msgstr "İstemi kaldır"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Removing \"{removeName}\" forgets the connection, and nothing is deleted."
+msgstr "\"{removeName}\" kaldırıldığında bağlantı unutulur ve hiçbir şey silinmez."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Removing \"{removeName}\" hides its projects and suspends their agents until it is added again, and nothing is deleted."
+msgstr "\"{removeName}\" kaldırıldığında projeleri gizlenir ve yeniden eklenene kadar ajanları askıya alınır; hiçbir şey silinmez."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Render a narrow diff pane inline (unified) even when Side by side is selected, instead of squeezing two columns."
+msgstr "Yan yana seçili olsa bile dar bir fark bölmesini iki sütuna sıkıştırmak yerine satır içi (birleşik) göster."
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+#, fuzzy
+msgid "Rendering"
+msgstr "İşleme"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Reorder"
+msgstr "Yeniden sırala"
+
+#: src/renderer/components/settings/saved-list.tsx
+#, fuzzy
+msgid "Reorder {name}"
+msgstr "Yeniden sırala: {name}"
+
+#: src/renderer/components/settings/tabs/DesignGuideCard.tsx
+#, fuzzy
+msgid "Reset"
+msgstr "Sıfırla"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Reset all"
+msgstr "Tümünü sıfırla"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Reset all hotkeys?"
+msgstr "Tüm kısayollar sıfırlansın mı?"
+
+#: src/renderer/components/settings/tabs/DesignGuideCard.tsx
+#, fuzzy
+msgid "Reset the design guide?"
+msgstr "Tasarım kılavuzu sıfırlansın mı?"
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#: src/renderer/components/settings/tabs/PromptSettingField.tsx
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgid "Reset to default"
+msgstr "Varsayılana sıfırla"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+#, fuzzy
+msgid "Restart Kangentic to apply the change."
+msgstr "Değişikliği uygulamak için Kangentic'i yeniden başlatın."
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+#, fuzzy
+msgid "Restart now"
+msgstr "Şimdi yeniden başlat"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+#, fuzzy
+msgid "Restart with graphics acceleration?"
+msgstr "Grafik hızlandırmayla yeniden başlatılsın mı?"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+#, fuzzy
+msgid "Restart without graphics acceleration?"
+msgstr "Grafik hızlandırma olmadan yeniden başlatılsın mı?"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Restore every hotkey to its default"
+msgstr "Tüm kısayolları varsayılana döndür"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Restore window position"
+msgstr "Pencere konumunu geri yükle"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Resume agent sessions that were running when the project last closed. Turn off if resuming many at once slows your machine."
+msgstr "Proje son kapandığında çalışan ajan oturumlarını sürdür. Birçoğunu aynı anda sürdürmek makinenizi yavaşlatıyorsa kapatın."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Revoke"
+msgstr "Erişimi kaldır"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Revoke \"{revokeTargetName}\" ({revokeTargetFingerprint})? It loses access immediately and must be paired again to reconnect."
+msgstr "\"{revokeTargetName}\" ({revokeTargetFingerprint}) cihazının erişimi kaldırılsın mı? Cihaz erişimini hemen kaybeder ve yeniden bağlanmak için tekrar eşleştirilmesi gerekir."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Revoke device"
+msgstr "Cihaz erişimini kaldır"
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgctxt "notification sound"
+msgid "Rise"
+msgstr "Yükselen"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Run <0>{loginCommand}</0> in your terminal to authenticate."
+msgstr "Kimlik doğrulamak için terminalinizde <0>{loginCommand}</0> komutunu çalıştırın."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Run any JavaScript in the page, with its cookies."
+msgstr "Sayfada, çerezleriyle herhangi bir JavaScript çalıştır."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Run this agent locally, or attach to a server you run elsewhere"
+msgstr "Bu ajanı yerel olarak çalıştır veya başka yerde çalıştırdığın bir sunucuya bağlan"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Running sessions move here too"
+msgstr "Çalışan oturumlar da buraya taşınır"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Running sessions stay on their account"
+msgstr "Çalışan oturumlar kendi hesaplarında kalır"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Runs after a worktree is created. Runs through cmd.exe on Windows, so POSIX-only syntax will not carry over."
+msgstr "Bir çalışma ağacı oluşturulduktan sonra çalışır. Windows'ta cmd.exe üzerinden çalıştığından yalnızca POSIX'e özgü sözdizimi çalışmaz."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Runs on this machine unless you choose a cloud refinement."
+msgstr "Bulut iyileştirmesi seçmezseniz bu makinede çalışır."
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Runs one short turn to see if {agentName} takes this account again"
+msgstr "{agentName} ajanının bu hesabı yeniden kabul edip etmediğini görmek için kısa bir tur çalıştırır"
+
+#: src/renderer/components/settings/SettingsEditorDialog.tsx
+#: src/renderer/components/settings/tabs/EditPhoneDialog.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Save"
+msgstr "Kaydet"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#, fuzzy
+msgid "Saved URLs (per-task overrides and the project default) are kept."
+msgstr "Kaydedilen URL'ler (görev başına geçersiz kılmalar ve proje varsayılanı) korunur."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Scan a QR code with the Kangentic mobile app to pair a new phone."
+msgstr "Yeni bir telefon eşleştirmek için Kangentic mobil uygulamasıyla bir QR kodu tarayın."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Scan this code with the Kangentic app on your phone."
+msgstr "Bu kodu telefonunuzdaki Kangentic uygulamasıyla tarayın."
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgid "Scope"
+msgstr "Kapsam"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Search and read tasks, workflows and stats"
+msgstr "Görevleri, iş akışlarını ve istatistikleri ara ve oku"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Search model downloaded"
+msgstr "Arama modeli indirildi"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Search quality"
+msgstr "Arama kalitesi"
+
+#: src/renderer/components/settings/shared.tsx
+#, fuzzy
+msgid "Search settings..."
+msgstr "Ayarlarda ara..."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Secure storage is unavailable on this system, so a device identity cannot be created."
+msgstr "Bu sistemde güvenli depolama kullanılamıyor, bu nedenle cihaz kimliği oluşturulamıyor."
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "See columns, tasks and the backlog"
+msgstr "Sütunları, görevleri ve iş listesini gör"
+
+#: src/renderer/components/settings/tabs/LanguageTab.tsx
+#, fuzzy
+msgid "Select display language"
+msgstr "Görüntüleme dilini seçin"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Send a saved prompt to a new terminal or a running agent."
+msgstr "Kayıtlı bir istemi yeni terminale veya çalışan ajana gönder."
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Send an agent a message"
+msgstr "Bir ajana mesaj gönder"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Server URL"
+msgstr "Sunucu URL'si"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+#, fuzzy
+msgid "Server working directory"
+msgstr "Sunucu çalışma dizini"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Serves screenshots, input, DOM and state queries to the devtools MCP tools, on a localhost port with no auth."
+msgstr "Ekran görüntüleri, girdi, DOM ve durum sorgularını devtools MCP araçlarına, kimlik doğrulamasız bir localhost bağlantı noktasında sunar."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Session API cost"
+msgstr "Oturum API maliyeti"
+
+#: src/renderer/components/settings/mcp-tool-manifest.ts
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgid "Sessions"
+msgstr "Oturumlar"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Sessions at 100% continue on the next account in the list."
+msgstr "%100'e ulaşan oturumlar listedeki sonraki hesapta sürer."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Set <0>KANGENTIC_TELEMETRY=0</0> as an environment variable to disable all telemetry (analytics and error reporting). Set <1>KANGENTIC_ERROR_REPORTING=0</1> to disable only error reporting while keeping usage analytics."
+msgstr "Tüm telemetriyi (analiz ve hata raporlama) devre dışı bırakmak için <0>KANGENTIC_TELEMETRY=0</0> ortam değişkenini ayarlayın. Kullanım analizini koruyup yalnızca hata raporlamayı devre dışı bırakmak için <1>KANGENTIC_ERROR_REPORTING=0</1> ayarlayın."
+
+#: src/renderer/components/settings/AppSettingsPanel.tsx
+#, fuzzy
+msgid "Setting not saved"
+msgstr "Ayar kaydedilmedi"
+
+#: src/renderer/components/settings/shared.tsx
+#, fuzzy
+msgid "Settings"
+msgstr "Ayarlar"
+
+#: src/renderer/components/settings/saved-list.tsx
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgid "Shared with the team in kangentic.json"
+msgstr "kangentic.json içinde ekiple paylaşılır"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Shell"
+msgstr "Kabuk"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Shell name"
+msgstr "Kabuk adı"
+
+#: src/renderer/components/settings/saved-list.tsx
+#, fuzzy
+msgid "Ships with Kangentic. Edit it to save your own copy."
+msgstr "Kangentic ile birlikte gelir. Kendi kopyanızı kaydetmek için düzenleyin."
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgid "Shortcuts"
+msgstr "Kısayollar"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Show changed files as a flat list of full paths instead of a nested directory tree."
+msgstr "Değişen dosyaları iç içe dizin ağacı yerine tam yollardan oluşan düz bir liste olarak göster."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Show each task's #N number on its card"
+msgstr "Her görevin #N numarasını kartında göster"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Show each task's artifact links on its card"
+msgstr "Her görevin yapıt bağlantılarını kartında göster"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Show each task's labels on its card"
+msgstr "Her görevin etiketlerini kartında göster"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Show each task's linked issues on its card"
+msgstr "Her görevin bağlı sorunlarını kartında göster"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Show each task's priority meter on its card"
+msgstr "Her görevin öncelik göstergesini kartında göster"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Show each task's pull request on its card"
+msgstr "Her görevin pull request'ini kartında göster"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Show the status bar at the bottom of the window"
+msgstr "Durum çubuğunu pencerenin altında göster"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Show the terminal panel below the board"
+msgstr "Terminal panelini panonun altında göster"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Shows a PR as ready when you can bypass its required review, never past a failing check."
+msgstr "Gerekli incelemesini atlayabildiğiniz bir PR'ı hazır gösterir; başarısız bir denetimi asla atlamaz."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Shows how many agents need you, on the taskbar or dock."
+msgstr "Sizi bekleyen ajanları görev çubuğunda veya Dock'ta sayar."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Shrink empty columns"
+msgstr "Boş sütunları daralt"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+#, fuzzy
+msgid "Side by side"
+msgstr "Yan yana"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Sign in"
+msgstr "Oturum aç"
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+#, fuzzy
+msgid "Sign in here, then exit {agentName} to finish."
+msgstr "Burada oturum açın, ardından bitirmek için {agentName} uygulamasından çıkın."
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+#, fuzzy
+msgid "Sign in to {agentName}"
+msgstr "{agentName} için oturum açın"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Sign in to more than one account per agent and choose the order they run in."
+msgstr "Ajan başına birden fazla hesapta oturum açın ve çalışma sırasını seçin."
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Signed in on this machine"
+msgstr "Bu makinede oturum açıldı"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Silences all notifications on this machine until turned off."
+msgstr "Kapatılana dek bu makinedeki tüm bildirimleri susturur."
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Since {refusedSince}."
+msgstr "{refusedSince} tarihinden beri."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "since {since}"
+msgstr "{since} itibarıyla"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "since {sinceTime}"
+msgstr "{sinceTime} tarihinden beri"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgctxt "close on outside click"
+msgid "Single"
+msgstr "Tek"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+#, fuzzy
+msgctxt "sort files by"
+msgid "Size"
+msgstr "Boyut"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Soft-wrap long lines onto the next row instead of scrolling the diff horizontally."
+msgstr "Farkı yatay kaydırmak yerine uzun satırları sonraki satıra kaydır."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Soonest reset first, full accounts last"
+msgstr "Önce en yakın sıfırlanan, en son dolu hesaplar"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Soonest reset first, full accounts last."
+msgstr "Sıfırlaması en yakın olan önce, dolu hesaplar en sonda."
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgctxt "notification table column"
+msgid "Sound"
+msgstr "Ses"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Source code"
+msgstr "Kaynak kod"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "Source code embedded"
+msgstr "Kaynak kod gömüldü"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Spawn stalled"
+msgstr "Başlatma takıldı"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "SSH"
+msgstr "SSH"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "SSH client"
+msgstr "SSH istemcisi"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "ssh found"
+msgstr "ssh bulundu"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "ssh not found"
+msgstr "ssh bulunamadı"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Stall profiler"
+msgstr "Takılma profil oluşturucu"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Start and stop a project's Command Terminal"
+msgstr "Bir projenin komut terminalini başlat ve durdur"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Start or resume a task's agent"
+msgstr "Bir görevin ajanını başlat veya sürdür"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Starting agents"
+msgstr "Ajanları başlatma"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+#, fuzzy
+msgctxt "sort files by"
+msgid "Status"
+msgstr "Durum"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Status bar"
+msgstr "Durum çubuğu"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Stay awake"
+msgstr "Uyanık kal"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Stop leftover processes"
+msgstr "Artakalan işlemleri durdur"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "Stop script"
+msgstr "Durdurma betiği"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Stop what an agent left running in its folder when its task is done, back in To Do, or deleted, or its Command Terminal ends."
+msgstr "Görevi tamamlandığında, Yapılacaklar'a döndüğünde veya silindiğinde ya da Komut Terminali sona erdiğinde ajanın klasöründe çalışır bıraktığı şeyleri durdur."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Stopped"
+msgstr "Durduruldu"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Stops idle sleep while any agent is running, but a closed lid or the Sleep command still sleeps."
+msgstr "Herhangi bir ajan çalışırken boşta uykuyu engeller, ancak kapak kapatılınca veya Uyku komutuyla yine uykuya geçer."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Stops what a task left running after an idle pause or before it finishes, saved in kangentic.json."
+msgstr "Görevin boşta kalma duraklatmasından sonra ya da bitmeden önce çalışır durumda bıraktıklarını durdurur; kangentic.json dosyasına kaydedilir."
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "Summaries rewritten"
+msgstr "Özetler yeniden yazıldı"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "Summaries written"
+msgstr "Özetler yazıldı"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Switch to"
+msgstr "Geçiş yap"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Symlink the root node_modules into each worktree to skip a fresh install; workspace repos should turn it off."
+msgstr "Yeni kurulumu atlamak için kök node_modules klasörünü her çalışma ağacına sembolik bağla; çalışma alanı depolarında kapatılmalıdır."
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgctxt "notification sound"
+msgid "System"
+msgstr "Sistem"
+
+#: src/renderer/components/settings/shared.tsx
+#, fuzzy
+msgctxt "settings tab group"
+msgid "System"
+msgstr "Sistem"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Takes the Artifacts view's notes instead of the task's agent."
+msgstr "Yapıtlar görünümündeki notları görevin ajanı yerine alır."
+
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "Task"
+msgstr "Görev"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Task and project creation counts"
+msgstr "Görev ve proje oluşturma sayıları"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Task detail"
+msgstr "Görev ayrıntısı"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Task details"
+msgstr "Görev ayrıntıları"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Task edits"
+msgstr "Görev düzenlemeleri"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Task summaries"
+msgstr "Görev özetleri"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Task titles, descriptions, or any user-generated content"
+msgstr "Görev başlıkları, açıklamaları veya kullanıcının oluşturduğu herhangi bir içerik"
+
+#: src/renderer/components/settings/tabs/ArtifactsTab.tsx
+#, fuzzy
+msgid "Task's agent"
+msgstr "Görevin ajanı"
+
+#: src/renderer/components/settings/mcp-tool-manifest.ts
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Tasks"
+msgstr "Görevler"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Tasks embedded"
+msgstr "Gömülen görevler"
+
+#: src/renderer/components/settings/saved-list.tsx
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgctxt "saved item scope"
+msgid "Team"
+msgstr "Ekip"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgid "Terminal"
+msgstr "Terminal"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Terminal cursor appearance"
+msgstr "Terminal imlecinin görünümü"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Terminal input"
+msgstr "Terminal girişi"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Terminal links, the PR pill and a task's artifacts open here, and Ctrl or Cmd click opens the other browser."
+msgstr "Terminal bağlantıları, PR rozeti ve görevin yapıtları burada açılır; Ctrl veya Cmd ile tıklama diğer tarayıcıda açar."
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+#, fuzzy
+msgid "Terminal may intercept"
+msgstr "Terminal yakalayabilir"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Terminal panel"
+msgstr "Terminal paneli"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Terminal shell used for agent sessions"
+msgstr "Ajan oturumlarında kullanılan terminal kabuğu"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Terminal text size in pixels"
+msgstr "Piksel cinsinden terminal metin boyutu"
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+#: src/renderer/components/settings/tabs/McpServerTab.tsx
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Test connection"
+msgstr "Bağlantıyı test et"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "That file is already in the list."
+msgstr "Bu dosya zaten listede."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "The {agentName} sign-in did not start."
+msgstr "{agentName} oturum açma işlemi başlamadı."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "The agent gets its first prompt once the script succeeds, not at once while the script still runs."
+msgstr "Ajan ilk istemini, betik çalışırken hemen değil, betik başarılı olduğunda alır."
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "The agent, model and permissions new sessions start with."
+msgstr "Yeni oturumların başladığı ajan, model ve izinler."
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgid "The agent's newest message"
+msgstr "Ajanın en yeni mesajı"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgid "The agent's recent messages, one line each"
+msgstr "Ajanın son mesajları, her biri bir satır"
+
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+#, fuzzy
+msgid "The board your team shares: columns, automations and shortcuts."
+msgstr "Ekibinizin paylaştığı pano: sütunlar, otomasyonlar ve kısayollar."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "The branch new worktrees start from."
+msgstr "Yeni çalışma ağaçlarının başladığı dal."
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgid "The browser beside the task's terminal"
+msgstr "Görevin terminalinin yanındaki tarayıcı"
+
+#: src/renderer/components/settings/AppSettingsPanel.tsx
+#, fuzzy
+msgid "The change was not written."
+msgstr "Değişiklik yazılmadı."
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "The default branch's source and docs, kept current; tests, data files and files over 256 KB are skipped."
+msgstr "Varsayılan dalın kaynak kodu ve belgeleri, güncel tutulur; testler, veri dosyaları ve 256 KB üzerindeki dosyalar atlanır."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "The domain of an artifact link we do not recognise, once (never the rest of the link)"
+msgstr "Tanımadığımız bir yapıt bağlantısının alan adı, bir kez (bağlantının geri kalanı asla)"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "The file could not be read."
+msgstr "Dosya okunamadı."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "The file sets none of the keys {agentName} reads."
+msgstr "Dosya, {agentName} tarafından okunan anahtarların hiçbirini ayarlamıyor."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "The first message it gets for a new workflow."
+msgstr "Yeni bir iş akışı için aldığı ilk mesaj."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "The Kangentic relay"
+msgstr "Kangentic aktarıcısı"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "The key Kangentic made was added to the old address, so choose how to sign in to the new one."
+msgstr "Kangentic'in oluşturduğu anahtar eski adrese eklendi; yeni adreste nasıl oturum açılacağını seçin."
+
+#: src/renderer/components/settings/tabs/LanguageTab.tsx
+#, fuzzy
+msgid "The language of menus, settings and dialogs."
+msgstr "Menülerin, ayarların ve iletişim kutularının dili."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "The language you speak. The models adapt to your choice."
+msgstr "Konuştuğunuz dil. Modeller seçiminize uyum sağlar."
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "The local model could not load on this computer - showing keyword matches until Kangentic restarts."
+msgstr "Yerel model bu bilgisayarda yüklenemedi - Kangentic yeniden başlatılana kadar anahtar sözcük eşleşmeleri gösteriliyor."
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "The local model could not load on this computer - showing keyword matches until Kangentic restarts. ({workerError})"
+msgstr "Yerel model bu bilgisayarda yüklenemedi - Kangentic yeniden başlatılana kadar anahtar sözcük eşleşmeleri gösteriliyor. ({workerError})"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "The local model is unavailable - showing keyword matches."
+msgstr "Yerel model kullanılamıyor - anahtar sözcük eşleşmeleri gösteriliyor."
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "The local model is unavailable - showing keyword matches. ({workerError})"
+msgstr "Yerel model kullanılamıyor - anahtar sözcük eşleşmeleri gösteriliyor. ({workerError})"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "The local model that finds by meaning and draws the map; changing it re-indexes in the background."
+msgstr "Anlama göre bulan ve haritayı çizen yerel model; değiştirilirse arka planda yeniden dizinler."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "The model it designs with. Unset runs Opus on Claude, else the agent's own default."
+msgstr "Tasarım yaparken kullandığı model. Ayarlanmazsa Claude'da Opus, diğerlerinde ajanın kendi varsayılanı çalışır."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "The model it plans with. Required when the agent takes one."
+msgstr "Planlamada kullandığı model. Ajan model kabul ediyorsa gereklidir."
+
+#: src/renderer/components/settings/tabs/ArtifactsTab.tsx
+#, fuzzy
+msgid "The original and every saved version of a task's artifacts."
+msgstr "Bir görevin yapıtlarının özgün hâli ve kaydedilen tüm sürümleri."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "The phone companion app for checking on agents, answering prompts, and reviewing diffs. Links out to its docs, where the install instructions live."
+msgstr "Ajanları kontrol etmek, istemleri yanıtlamak ve farkları incelemek için telefon eşlik uygulaması. Kurulum talimatlarının bulunduğu belgelerine bağlantı verir."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "The project's code and docs, so answers can explain it."
+msgstr "Yanıtların açıklayabilmesi için projenin kodu ve belgeleri."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "The self-hosted relay to dial when Relay is set to Custom."
+msgstr "Aktarıcı Özel olarak ayarlandığında bağlanılacak kendi barındırılan aktarıcı."
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgid "The shell, font, cursor and colors every terminal uses."
+msgstr "Tüm terminallerin kullandığı kabuk, yazı tipi, imleç ve renkler."
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+#, fuzzy
+msgid "The sign-in did not finish."
+msgstr "Oturum açma işlemi tamamlanmadı."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "The ssh program on this computer that Kangentic connects with."
+msgstr "Bu bilgisayarda Kangentic'in bağlanırken kullandığı ssh programı."
+
+#: src/renderer/components/settings/tabs/ArtifactsTab.tsx
+#, fuzzy
+msgid "The task's artifacts stay after it is done"
+msgstr "Görevin yapıtları, görev tamamlandıktan sonra da kalır"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgid "The task's description"
+msgstr "Görevin açıklaması"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/ThemeTab.tsx
+#, fuzzy
+msgid "Theme"
+msgstr "Tema"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "These use their own sign-in."
+msgstr "Bunlar kendi oturum açma yöntemlerini kullanır."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "This account will be removed from the account list."
+msgstr "Bu hesap, hesap listesinden kaldırılacak."
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "This account's folder is on another drive, so its prompt history stays its own."
+msgstr "Bu hesabın klasörü başka bir sürücüde olduğundan istem geçmişi ayrı kalır."
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+#, fuzzy
+msgid "This hotkey is fixed and cannot be rebound"
+msgstr "Bu kısayol tuşu sabittir ve yeniden atanamaz"
+
+#. placeholder {0}: editProbe.hostname
+#. placeholder {0}: probe.hostname
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "This is the key {0} presents."
+msgstr "{0} tarafından sunulan anahtar budur."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "This project's path to the agent CLI (auto-detected if empty)"
+msgstr "Bu projenin ajan CLI yolu (boşsa otomatik algılanır)"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#, fuzzy
+msgid "This prompt changed elsewhere. Open it again to edit it."
+msgstr "Bu istem başka bir yerde değiştirildi. Düzenlemek için yeniden açın."
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "This restores every hotkey to its default. Your custom bindings will be removed."
+msgstr "Bu işlem tüm kısayolları varsayılana döndürür. Özel atamalarınız kaldırılır."
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#, fuzzy
+msgid "This wipes cookies, localStorage, IndexedDB, service workers, and HTTP/auth caches for the Kangentic browser across all tasks and projects. You will be signed out of any sites."
+msgstr "Bu işlem, tüm görevler ve projelerde Kangentic tarayıcısı için çerezleri, localStorage, IndexedDB, service worker'ları ve HTTP/kimlik doğrulama önbelleklerini siler. Tüm sitelerden oturumunuz kapatılır."
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgctxt "notification sound"
+msgid "Tick"
+msgstr "Tık"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Ticket numbers"
+msgstr "Bilet numaraları"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Ticking session duration"
+msgstr "İşleyen oturum süresi"
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgctxt "notification table column"
+msgid "Toast"
+msgstr "Bildirim"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgid "Toasts"
+msgstr "Bildirimler"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Token counts"
+msgstr "Token sayıları"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Tool calls"
+msgstr "Araç çağrıları"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Transcription"
+msgstr "Yazıya dökme"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Transition and motion effects."
+msgstr "Geçiş ve hareket efektleri."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Trust it only if it matches the host. Kangentic records it once, and refuses the host if its key ever changes."
+msgstr "Yalnızca ana bilgisayarla eşleşiyorsa güvenin. Kangentic anahtarı bir kez kaydeder ve anahtar değişirse ana bilgisayarı reddeder."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Trust it only if you know the host was rebuilt or reinstalled. Kangentic records it once and connects."
+msgstr "Yalnızca ana bilgisayarın yeniden oluşturulduğunu veya yeniden yüklendiğini biliyorsanız güvenin. Kangentic anahtarı bir kez kaydeder ve bağlanır."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Trust new key"
+msgstr "Yeni anahtara güven"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Trust this key"
+msgstr "Bu anahtara güven"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Trust this key and save"
+msgstr "Bu anahtara güven ve kaydet"
+
+#: src/renderer/components/settings/shared.tsx
+#, fuzzy
+msgid "Try a different search term"
+msgstr "Farklı bir arama terimi deneyin"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgctxt "check whether the provider takes an account again"
+msgid "Try again"
+msgstr "Yeniden dene"
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgid "Turn on Toast or Desktop to hear a sound"
+msgstr "Ses duymak için Toast veya Masaüstü seçeneğini açın"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Type"
+msgstr "Tür"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Type keys into an agent's terminal"
+msgstr "Bir ajanın terminaline tuş girişi yap"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgctxt "cursor style"
+msgid "Underline"
+msgstr "Alt çizgi"
+
+#: src/renderer/components/settings/tabs/DesignGuideDialog.tsx
+#, fuzzy
+msgid "Undo"
+msgstr "Geri al"
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Unreachable"
+msgstr "Erişilemiyor"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Unset runs at the agent's own level."
+msgstr "Ayarlanmazsa ajanın kendi düzeyinde çalışır."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Unset runs at the agent's recommended level."
+msgstr "Ayarlanmazsa ajanın önerilen düzeyinde çalışır."
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Usage"
+msgstr "Kullanım"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Usage analytics go to Kangentic's own server, which runs Umami, an open-source analytics platform. No cookies. Your IP address gives a country and region, and is never stored. An analytics ID, not linked to your name, email or account, is sent with each event."
+msgstr "Kullanım analizi, açık kaynaklı bir analiz platformu olan Umami'yi çalıştıran Kangentic'in kendi sunucusuna gönderilir. Çerez yok. IP adresinizden ülke ve bölge belirlenir; IP adresiniz asla saklanmaz. Her olayla birlikte adınıza, e-postanıza veya hesabınıza bağlı olmayan bir analiz kimliği gönderilir."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Usage bar and percentage"
+msgstr "Kullanım çubuğu ve yüzdesi"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Usage counts with an analytics ID, never your content."
+msgstr "Analiz kimliğiyle kullanım sayıları; içeriğiniz asla."
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgid "Use {TERMINAL_FONT_SIZE_MIN} to {TERMINAL_FONT_SIZE_MAX}."
+msgstr "{TERMINAL_FONT_SIZE_MIN} ile {TERMINAL_FONT_SIZE_MAX} arasında bir değer kullanın."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Use one theme when the system is light and another when it is dark."
+msgstr "Sistem açık moddayken bir tema, koyu moddayken başka bir tema kullanın."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Use the password once to add a key Kangentic makes. It is never stored"
+msgstr "Parolayı bir kez kullanarak Kangentic'in oluşturduğu anahtarı ekleyin. Parola asla saklanmaz"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Use your own ssh setup: its config, agent and keys, as a terminal does"
+msgstr "Kendi ssh kurulumunuzu kullanın: terminalde olduğu gibi yapılandırması, aracısı ve anahtarları"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Used / total tokens"
+msgstr "Kullanılan / toplam token"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Used once to add a key Kangentic makes for this host. It is never stored."
+msgstr "Kangentic'in bu ana bilgisayar için oluşturduğu anahtarı eklemek üzere bir kez kullanılır. Asla saklanmaz."
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+#, fuzzy
+msgid "Username"
+msgstr "Kullanıcı adı"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Usernames, emails, or account names"
+msgstr "Kullanıcı adları, e-postalar veya hesap adları"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Vector search is unavailable - showing keyword matches. ({vecError})"
+msgstr "Vektör araması kullanılamıyor - anahtar sözcük eşleşmeleri gösteriliyor. ({vecError})"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Vector search is unavailable on this platform - showing keyword matches."
+msgstr "Vektör araması bu platformda kullanılamıyor - anahtar sözcük eşleşmeleri gösteriliyor."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Version"
+msgstr "Sürüm"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgctxt "phone permission group"
+msgid "View"
+msgstr "Görüntüleme"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "View only"
+msgstr "Yalnızca görüntüleme"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Voice dictation"
+msgstr "Sesle dikte"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Waiting for your phone…"
+msgstr "Telefonunuz bekleniyor…"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Watch a task's conversation and terminal live"
+msgstr "Bir görevin konuşmasını ve terminalini canlı izleyin"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Watch agents and get notifications, nothing more"
+msgstr "Yalnızca ajanları izleyin ve bildirim alın"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Watch agents, boards and changes"
+msgstr "Ajanları, panoları ve değişiklikleri izleyin"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "What each card shows under its title: the agent's latest message, its recent messages, or the task description."
+msgstr "Her kartın başlığı altında gösterilen: ajanın son mesajı, son mesajları veya görev açıklaması."
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgid "What happens to sessions when idle, on restart and when done."
+msgstr "Boştayken, yeniden başlatmada ve bitince oturumlara ne olacağı."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "What happens to the task's artifacts."
+msgstr "Görevin yapıtlarına ne olacağı."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "What it may do without asking; under Bypass, the default, it rarely stops to ask in the Artifacts view's drawer."
+msgstr "Sormadan neler yapabileceği; varsayılan olan Bypass modunda, Yapıtlar görünümünün çekmecesinde nadiren durup sorar."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "What Quick Find and the Knowledge Graph search."
+msgstr "Hızlı Bul ve Bilgi Grafiği'nin aradığı içerik."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "What runs on this device, and what goes to the agent you choose."
+msgstr "Bu cihazda neyin çalıştığı ve seçtiğiniz ajana neyin gittiği."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "What we collect"
+msgstr "Topladıklarımız"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "What we don't collect"
+msgstr "Toplamadıklarımız"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "When a cleanup of leftover task folders stops itself, how many folders and tasks it counted and a range for the newest folder's age (never their names)"
+msgstr "Kalan görev klasörlerinin temizliği kendini durdurduğunda, kaç klasör ve görev saydığı ve en yeni klasörün yaşı için bir aralık (adları asla)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "When a database write had to wait, a range for how long a background write held the database"
+msgstr "Bir veritabanı yazması beklemek zorunda kaldığında, bir arka plan yazmasının veritabanını ne kadar süre tuttuğuna dair bir aralık"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "When a Designer publish gets no link or a resume is turned down, the agent and a fixed reason (never the link or the conversation)"
+msgstr "Bir tasarımcı yayını bağlantı almadığında veya bir sürdürme isteği reddedildiğinde, ajan ve sabit bir neden (bağlantı veya konuşma asla)"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "When a plan finishes and the task auto-moves"
+msgstr "Bir plan bittiğinde ve görev otomatik taşındığında"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "When a running workflow cannot move a task on by itself"
+msgstr "Çalışan bir iş akışı bir görevi kendi başına ilerletemediğinde"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "When a task spawn waits too long on the git queue while preparing"
+msgstr "Bir görev başlatılırken hazırlık sırasında git kuyruğunda çok uzun beklediğinde"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "When an agent finishes its turn, has a question, or needs your approval"
+msgstr "Bir ajan sırasını bitirdiğinde, bir sorusu olduğunda veya onayınız gerektiğinde"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "When an agent session ends unexpectedly. Desktop alerts on error exits only; toasts cover clean exits too."
+msgstr "Bir ajan oturumu beklenmedik şekilde sona erdiğinde. Masaüstü uyarıları yalnızca hatalı çıkışlarda gösterilir; bildirimler temiz çıkışları da kapsar."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "When an artifact or its picture does not draw, or a copied claude.ai page is laid out in a new way, a fixed reason (never the artifact or its link)"
+msgstr "Bir yapıt veya resmi çizilmediğinde ya da kopyalanan bir claude.ai sayfası yeni bir düzende olduğunda, sabit bir neden (yapıt veya bağlantısı asla)"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "When every task in a workflow reaches Done"
+msgstr "Bir iş akışındaki her görev Tamamlandı'ya ulaştığında"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "When idle"
+msgstr "Boştayken"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+#, fuzzy
+msgid "When Kangentic pauses agents that are waiting on you."
+msgstr "Kangentic'in sizi bekleyen ajanları ne zaman duraklatacağı."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "When moved to Done"
+msgstr "Done sütununa taşındığında"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "When no agent account could run a start, how many accounts had each sign-in status (never which accounts)"
+msgstr "Hiçbir ajan hesabı bir başlatmayı çalıştıramadığında, her oturum durumunda kaç hesap olduğu (hangi hesaplar olduğu asla)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "When the app holds many file handles, ranges for how many it held, of which kinds, and how long it had been running"
+msgstr "Uygulama çok sayıda dosya tanıtıcısı tuttuğunda, kaç tane tuttuğuna, hangi türlerde olduklarına ve ne kadar süredir çalıştığına dair aralıklar"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "When the app's search file is missing, a range for how many of the app's packages are missing"
+msgstr "Uygulamanın arama dosyası eksik olduğunda, uygulamanın kaç paketinin eksik olduğuna dair bir aralık"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "When the computer runs low on memory, ranges for how much the app, its agents and other programs were using"
+msgstr "Bilgisayarın belleği azaldığında, uygulamanın, ajanlarının ve diğer programların ne kadar kullandığına dair aralıklar"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "Where new work starts, and how current it stays."
+msgstr "Yeni işin nereden başladığı ve nasıl güncel kaldığı."
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Where the agent's command-line tool runs, and how it starts."
+msgstr "Ajanın komut satırı aracının çalıştığı yer ve nasıl başladığı."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Where the local model runs. Auto uses the GPU when there is one."
+msgstr "Yerel modelin çalıştığı yer. Otomatik, varsa GPU'yu kullanır."
+
+#: src/renderer/components/settings/tabs/GeneralTab.tsx
+#, fuzzy
+msgid "Where this project lives on disk."
+msgstr "Bu projenin diskteki konumu."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Whether agents can reach the MCP server, here and from any WSL distro a CLI path points into."
+msgstr "Ajanların MCP sunucusuna buradan ve bir CLI yolunun işaret ettiği herhangi bir WSL dağıtımından erişip erişemediği."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Which agent answers Conditions, names tasks and Command Terminals, and drafts commit messages; nothing runs until one is chosen."
+msgstr "Koşulları hangi ajanın yanıtlayacağı, görevleri ve Komut Terminallerini adlandıracağı ve commit mesajlarını hazırlayacağı; biri seçilene kadar hiçbir şey çalışmaz."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Which agent answers your questions and writes the task summaries."
+msgstr "Sorularınızı yanıtlayan ve görev özetlerini yazan ajan."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Which agent CLI to use for new sessions"
+msgstr "Yeni oturumlar için kullanılacak ajan CLI'ı"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Which agent plans each workflow, in the Workflows page's left pane. No workflow agent starts until one is chosen."
+msgstr "İş Akışları sayfasının sol bölmesinde her iş akışını planlayan ajan. Biri seçilene kadar hiçbir iş akışı ajanı başlamaz."
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgid "Which browser a click opens, with Cmd+Click for the other."
+msgstr "Tıklamanın açacağı tarayıcı; diğeri için Cmd+Tıklama."
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgid "Which browser a click opens, with Ctrl+Click for the other."
+msgstr "Tıklamanın açacağı tarayıcı; diğeri için Ctrl+Tıklama."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Which changes a freshly opened Changes panel shows: working (staged and uncommitted edits) or the full branch vs its base."
+msgstr "Yeni açılan Değişiklikler panelinin hangi değişiklikleri göstereceği: çalışma (hazırlanmış ve commit edilmemiş düzenlemeler) veya tabanına göre tüm dal."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Which features get used, as daily counts (never their content)"
+msgstr "Hangi özelliklerin kullanıldığı, günlük sayılar olarak (içerikleri asla)"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgid "Which stats show in the bar under a task's terminal."
+msgstr "Görev terminalinin altındaki çubukta gösterilecek istatistikler."
+
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+#, fuzzy
+msgctxt "column width"
+msgid "Wide"
+msgstr "Geniş"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Windows"
+msgstr "Windows"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgctxt "task windows"
+msgid "Windows"
+msgstr "Pencereler"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Wipe cookies, localStorage, IndexedDB, service workers, and HTTP/auth caches for the Kangentic browser. Saved URLs are kept."
+msgstr "Kangentic tarayıcısının çerezlerini, localStorage, IndexedDB, service worker ve HTTP/kimlik doğrulama önbelleklerini siler. Kaydedilen URL'ler korunur."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "With an error on a Mac, whether App Nap was held off and how hot the computer ran"
+msgstr "Mac'te bir hatayla birlikte, App Nap'in engellenip engellenmediği ve bilgisayarın ne kadar ısındığı"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "With an error, the app's state as fixed ranges: time running, time since the computer woke, which window it came from, whether the window was showing or focused, how long since it was last focused, and whether the processor was slowed"
+msgstr "Bir hatayla birlikte, uygulamanın durumu sabit aralıklar olarak: çalışma süresi, bilgisayarın uyanmasından bu yana geçen süre, hatanın hangi pencereden geldiği, pencerenin görünür veya odakta olup olmadığı, son odaklanmadan bu yana geçen süre ve işlemcinin yavaşlatılıp yavaşlatılmadığı"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Workflow agent"
+msgstr "İş akışı ajanı"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/WorkflowsTab.tsx
+#, fuzzy
+msgid "Workflow agent prompt"
+msgstr "İş akışı ajanı istemi"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Workflow complete"
+msgstr "İş akışı tamamlandı"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Workflow stalled"
+msgstr "İş akışı takıldı"
+
+#: src/renderer/components/settings/mcp-tool-manifest.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "Workflows"
+msgstr "İş akışları"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+#, fuzzy
+msgctxt "diff scope"
+msgid "Working"
+msgstr "Çalışma"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "Worktree init script"
+msgstr "Çalışma ağacı başlatma betiği"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Worktrees"
+msgstr "Çalışma ağaçları"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Wrap long lines"
+msgstr "Uzun satırları kaydır"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Write to <0>{PRIVACY_CONTACT_EMAIL}</0>."
+msgstr "<0>{PRIVACY_CONTACT_EMAIL}</0> adresine yazın."
+
+#. placeholder {0}: agent.cliTarget.distro
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "WSL: {0}"
+msgstr "WSL: {0}"
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+#, fuzzy
+msgid "Your browser signs in the account it already has open, so use its Switch account to add a different one."
+msgstr "Tarayıcınız zaten açık olan hesapta oturum açar; farklı bir hesap eklemek için tarayıcının Hesap değiştir seçeneğini kullanın."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Your order"
+msgstr "Kendi sıranız"
+
+#: src/renderer/components/settings/keybindings/OsHotkeyBanner.tsx
+#, fuzzy
+msgid "Your OS and other apps can claim a hotkey first. If one does nothing here, try another combination."
+msgstr "İşletim sisteminiz ve diğer uygulamalar bir kısayol tuşunu önce sahiplenebilir. Bir kısayol burada hiçbir şey yapmıyorsa başka bir kombinasyon deneyin."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Your phone shows this code too. Confirm there to finish pairing."
+msgstr "Bu kod telefonunuzda da görünüyor. Eşleştirmeyi tamamlamak için orada onaylayın."
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgid "Your system's default browser"
+msgstr "Sisteminizin varsayılan tarayıcısı"

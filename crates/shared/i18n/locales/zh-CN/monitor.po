@@ -1,0 +1,298 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: zh-CN\n"
+
+#: src/renderer/components/monitor/MonitorRowContextMenu.tsx
+msgid "\"{taskTitle}\": {reason}"
+msgstr "「{taskTitle}」：{reason}"
+
+#: src/renderer/components/monitor/MonitorSummaryCards.tsx
+msgid "{finishedCount, plural, one {# recently finished} other {# recently finished}}"
+msgstr "{finishedCount, plural, other {最近完成 # 个}}"
+
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+msgid "{projectOptionCount, plural, one {{representableSelectionCount} of # project} other {{representableSelectionCount} of # projects}}"
+msgstr "{projectOptionCount, plural, other {{representableSelectionCount}/# 个项目}}"
+
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+msgid "{totalSessionCount, plural, one {Filters are hiding {hiddenSessionCount} of # session} other {Filters are hiding {hiddenSessionCount} of # sessions}}"
+msgstr "{totalSessionCount, plural, other {筛选条件隐藏了 # 个会话中的 {hiddenSessionCount} 个}}"
+
+#: src/renderer/components/monitor/MonitorSummaryCards.tsx
+msgid "{workingProjectCount, plural, one {across # project} other {across # projects}}"
+msgstr "{workingProjectCount, plural, other {分布于 # 个项目}}"
+
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+msgid "<0>{visibleCount}</0>of<1>{totalSessionCount}</1>"
+msgstr "<0>{visibleCount}</0>/<1>{totalSessionCount}</1>"
+
+#: src/renderer/components/monitor/monitor-view-model.ts
+#: src/renderer/components/monitor/MonitorSummaryCards.tsx
+msgctxt "Agent status"
+msgid "Active"
+msgstr "活跃"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+#, fuzzy
+msgctxt "activity column"
+msgid "Activity"
+msgstr "活动"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+msgid "Agent"
+msgstr "智能体"
+
+#: src/renderer/components/monitor/MonitorPage.tsx
+msgid "Agent Monitor"
+msgstr "智能体监控"
+
+#: src/renderer/components/monitor/MonitorSummaryCards.tsx
+msgid "Agents actively running right now, across every project in view"
+msgstr "当前视图中所有项目里正在运行的智能体"
+
+#: src/renderer/components/monitor/MonitorSummaryCards.tsx
+msgid "Agents waiting on a response from you, across every project in view"
+msgstr "当前视图中所有项目里等待你回复的智能体"
+
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+msgid "All projects"
+msgstr "所有项目"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+msgid "Automations"
+msgstr "自动化"
+
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+msgid "Cards"
+msgstr "卡片"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+msgid "Column"
+msgstr "列"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+msgid "Context"
+msgstr "上下文"
+
+#: src/renderer/components/monitor/MonitorRowContextMenu.tsx
+msgid "Couldn't archive task"
+msgstr "无法归档任务"
+
+#: src/renderer/components/monitor/MonitorRowContextMenu.tsx
+#: src/renderer/components/monitor/MonitorTaskDetailHost.tsx
+msgid "Couldn't delete task"
+msgstr "无法删除任务"
+
+#: src/renderer/components/monitor/MonitorRowContextMenu.tsx
+msgid "Couldn't move task"
+msgstr "无法移动任务"
+
+#: src/renderer/components/monitor/MonitorRowContextMenu.tsx
+msgid "Couldn't send task to backlog"
+msgstr "无法将任务移至待办列表"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+msgctxt "Default value"
+msgid "Default"
+msgstr "默认"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+msgid "Effort"
+msgstr "推理强度"
+
+#: src/renderer/components/monitor/LazyMonitor.tsx
+msgid "Failed to load the agent monitor"
+msgstr "加载智能体监控失败"
+
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+msgid "Filter sessions"
+msgstr "筛选会话"
+
+#: src/renderer/components/monitor/MonitorCard.tsx
+msgid "Finished"
+msgstr "已完成"
+
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+msgid "Group"
+msgstr "分组"
+
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+msgid "Group sessions by"
+msgstr "会话分组方式"
+
+#: src/renderer/components/monitor/monitor-view-model.ts
+#: src/renderer/components/monitor/MonitorSummaryCards.tsx
+msgctxt "Agent status"
+msgid "Idle"
+msgstr "空闲"
+
+#: src/renderer/components/monitor/MonitorSummaryCards.tsx
+msgid "last active {when}"
+msgstr "上次活动于 {when}"
+
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+msgid "Layout"
+msgstr "布局"
+
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+msgid "List"
+msgstr "列表"
+
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+msgid "Live only"
+msgstr "仅运行中"
+
+#: src/renderer/components/monitor/MonitorSummaryCards.tsx
+msgid "longest since {when}"
+msgstr "最久等待始于 {when}"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+msgid "Model"
+msgstr "模型"
+
+#: src/renderer/components/monitor/MonitorCard.tsx
+msgid "Needs you"
+msgstr "待你处理"
+
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+msgid "Newest"
+msgstr "最新"
+
+#: src/renderer/components/monitor/MonitorBody.tsx
+msgid "No agents running"
+msgstr "没有正在运行的智能体"
+
+#: src/renderer/components/monitor/MonitorBody.tsx
+#: src/renderer/components/monitor/MonitorTable.tsx
+msgid "No sessions match the current filters."
+msgstr "没有与当前筛选条件匹配的会话。"
+
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+msgid "Oldest"
+msgstr "最早"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+msgctxt "automations state"
+msgid "On"
+msgstr "开启"
+
+#: src/renderer/components/monitor/MonitorRowContextMenu.tsx
+msgid "Open on board"
+msgstr "在看板上打开"
+
+#: src/renderer/components/monitor/monitor-view-model.ts
+#: src/renderer/components/monitor/MonitorCard.tsx
+#: src/renderer/components/monitor/MonitorSummaryCards.tsx
+msgctxt "Agent status"
+msgid "Paused"
+msgstr "已暂停"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+msgctxt "automations state"
+msgid "Paused"
+msgstr "已暂停"
+
+#: src/renderer/components/monitor/MonitorSummaryCards.tsx
+msgid "paused or waiting to start"
+msgstr "已暂停或等待启动"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+msgid "Permission"
+msgstr "权限"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+msgid "Permission mode the session was spawned under"
+msgstr "会话启动时使用的权限模式"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+msgid "Project"
+msgstr "项目"
+
+#: src/renderer/components/monitor/MonitorSummaryCards.tsx
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+msgid "Projects"
+msgstr "项目"
+
+#: src/renderer/components/monitor/MonitorSummaryCards.tsx
+msgid "Projects in view with at least one live session"
+msgstr "视图中至少有一个运行中会话的项目"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+msgid "Reasoning effort the session is running with"
+msgstr "会话当前使用的推理强度"
+
+#: src/renderer/components/monitor/monitor-view-model.ts
+msgid "Recently finished"
+msgstr "最近完成"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+msgid "Runtime"
+msgstr "运行时长"
+
+#: src/renderer/components/monitor/MonitorBody.tsx
+msgid "Sessions from every project appear here as soon as an agent starts."
+msgstr "所有项目的会话会在智能体启动后立即显示在此处。"
+
+#: src/renderer/components/monitor/MonitorSummaryCards.tsx
+msgid "Sessions you paused, plus any queued waiting for a free slot"
+msgstr "你暂停的会话，以及排队等待空闲名额的会话"
+
+#: src/renderer/components/monitor/MonitorRowContextMenu.tsx
+msgid "Show in project"
+msgstr "在项目中显示"
+
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+msgid "Show only sessions with a live agent, hiding paused and recently finished"
+msgstr "仅显示有运行中智能体的会话，隐藏已暂停和最近完成的会话"
+
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+msgid "Sort"
+msgstr "排序"
+
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+msgid "Sort sessions by"
+msgstr "会话排序方式"
+
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+msgid "Status"
+msgstr "状态"
+
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+msgid "Table"
+msgstr "表格"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+#: src/renderer/components/monitor/useMonitorDetailOwnership.ts
+msgid "Task"
+msgstr "任务"
+
+#: src/renderer/components/monitor/MonitorCard.tsx
+msgid "Waiting to start"
+msgstr "等待启动"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+#, fuzzy
+msgid "What the agent is doing, or how long it has waited on you"
+msgstr "智能体正在执行的操作，或已等待你多长时间"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+msgid "Whether the column's automations run for the task"
+msgstr "该列的自动化是否对此任务运行"
+
+#: src/renderer/components/monitor/MonitorSummaryCards.tsx
+msgid "with a live session"
+msgstr "有运行中的会话"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+msgid "Workflow"
+msgstr "工作流"
+
+#: src/renderer/components/monitor/MonitorCard.tsx
+msgid "Working"
+msgstr "工作中"

@@ -1,0 +1,93 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-12-03 22:57-0500\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: hu\n"
+
+#: src/renderer/components/issue-links/IssueChip.tsx
+#, fuzzy
+msgid "{count, plural, one {# issue} other {# issues}}"
+msgstr "{count, plural, one {# hibajegy} other {# hibajegy}}"
+
+#. placeholder {0}: describeIpcError(error)
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Couldn't look up the issue. {0}"
+msgstr "Nem sikerült lekérdezni a hibajegyet. {0}"
+
+#: src/renderer/components/issue-links/IssueChip.tsx
+#, fuzzy
+msgid "Edit issues"
+msgstr "Hibajegyek szerkesztése"
+
+#: src/renderer/components/issue-links/IssueChip.tsx
+#: src/renderer/components/issue-links/IssueKebabItems.tsx
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Issues"
+msgstr "Hibajegyek"
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Link an issue"
+msgstr "Hibajegy csatolása"
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Link issue"
+msgstr "Hibajegy csatolása"
+
+#: src/renderer/components/issue-links/IssueKebabItems.tsx
+#, fuzzy
+msgid "Link issue..."
+msgstr "Hibajegy csatolása..."
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Not an issue or pull request link from GitHub, GitLab, Bitbucket, Azure DevOps, Jira, Linear or Trello."
+msgstr "Ez nem GitHub-, GitLab-, Bitbucket-, Azure DevOps-, Jira-, Linear- vagy Trello-hibajegy, illetve pull request hivatkozása."
+
+#: src/renderer/components/issue-links/IssueChip.tsx
+#: src/renderer/components/issue-links/IssueKebabItems.tsx
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Open issue {displayId}"
+msgstr "{displayId} hibajegy megnyitása"
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Paste an issue link, or type #n"
+msgstr "Illesszen be egy hibajegy-hivatkozást, vagy írja be: #n"
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Paste an issue's link, or type #n for an issue in this repository."
+msgstr "Illessze be egy hibajegy hivatkozását, vagy írja be a #n azonosítót az adattárban lévő hibajegyhez."
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Remove issue"
+msgstr "Hibajegy eltávolítása"
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "That is this task's own pull request. It is on the card already."
+msgstr "Ez a feladat saját pull requestje. Már szerepel a kártyán."
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "That issue was not found."
+msgstr "A hibajegy nem található."
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "This project has no GitHub or Azure DevOps remote to find #n in. Paste the issue's link."
+msgstr "Ennek a projektnek nincs GitHub- vagy Azure DevOps-távoli tárolója, amelyben a #n kereshető lenne. Illessze be a hibajegy hivatkozását."
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Title not looked up yet"
+msgstr "A cím még nincs lekérdezve"

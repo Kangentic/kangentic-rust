@@ -1,0 +1,93 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-12-03 22:57-0500\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: de\n"
+
+#: src/renderer/components/issue-links/IssueChip.tsx
+#, fuzzy
+msgid "{count, plural, one {# issue} other {# issues}}"
+msgstr "{count, plural, one {# Issue} other {# Issues}}"
+
+#. placeholder {0}: describeIpcError(error)
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Couldn't look up the issue. {0}"
+msgstr "Das Issue konnte nicht abgerufen werden. {0}"
+
+#: src/renderer/components/issue-links/IssueChip.tsx
+#, fuzzy
+msgid "Edit issues"
+msgstr "Issues bearbeiten"
+
+#: src/renderer/components/issue-links/IssueChip.tsx
+#: src/renderer/components/issue-links/IssueKebabItems.tsx
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Issues"
+msgstr "Issues"
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Link an issue"
+msgstr "Ein Issue verknüpfen"
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Link issue"
+msgstr "Issue verknüpfen"
+
+#: src/renderer/components/issue-links/IssueKebabItems.tsx
+#, fuzzy
+msgid "Link issue..."
+msgstr "Issue verknüpfen..."
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Not an issue or pull request link from GitHub, GitLab, Bitbucket, Azure DevOps, Jira, Linear or Trello."
+msgstr "Kein Link zu einem Issue oder Pull Request von GitHub, GitLab, Bitbucket, Azure DevOps, Jira, Linear oder Trello."
+
+#: src/renderer/components/issue-links/IssueChip.tsx
+#: src/renderer/components/issue-links/IssueKebabItems.tsx
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Open issue {displayId}"
+msgstr "Issue {displayId} öffnen"
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Paste an issue link, or type #n"
+msgstr "Issue-Link einfügen oder #n eingeben"
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Paste an issue's link, or type #n for an issue in this repository."
+msgstr "Fügen Sie den Link eines Issues ein, oder geben Sie #n für ein Issue in diesem Repository ein."
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Remove issue"
+msgstr "Issue entfernen"
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "That is this task's own pull request. It is on the card already."
+msgstr "Das ist der eigene Pull Request dieser Aufgabe. Er ist bereits auf der Karte."
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "That issue was not found."
+msgstr "Dieses Issue wurde nicht gefunden."
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "This project has no GitHub or Azure DevOps remote to find #n in. Paste the issue's link."
+msgstr "Dieses Projekt hat kein GitHub- oder Azure DevOps-Remote, in dem #n gesucht werden kann. Fügen Sie den Link des Issues ein."
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Title not looked up yet"
+msgstr "Titel noch nicht abgerufen"

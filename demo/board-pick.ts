@@ -10,8 +10,7 @@
  * The copy carries the board's height reporter, which posts to its parent, this page. boot.js hears
  * only its own parent, so the report goes nowhere.
  */
-import { checkedPickRequest, isPicked, pickScript } from '../src/main/artifacts/local/board-pick-script';
-import type { ArtifactPickedElement } from '../src/shared/artifacts/artifact-viewer-protocol';
+import { checkedPickRequest, isPicked, pickScript, type ArtifactPickedElement } from './from-app/board-pick-script';
 
 /** The <webview> stand-in demo/webview-shim.js decorates, with the one method this reads. */
 interface DemoWebview extends HTMLElement {

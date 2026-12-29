@@ -1,0 +1,3795 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: en\n"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+msgid "{accountToRemoveName} will be removed from the account list."
+msgstr "{accountToRemoveName} will be removed from the account list."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+msgid "{agentName} does not take a key file."
+msgstr "{agentName} does not take a key file."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+msgid "{agentName} runs in WSL here, where it keeps the one login it has."
+msgstr "{agentName} runs in WSL here, where it keeps the one login it has."
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+msgid "{agentName} sign-in"
+msgstr "{agentName} sign-in"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+msgid "{agentName} uses this variable, set where Kangentic started, ahead of any account here."
+msgstr "{agentName} uses this variable, set where Kangentic started, ahead of any account here."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "{allowedCount} of {totalCount} permissions allowed"
+msgstr "{allowedCount} of {totalCount} permissions allowed"
+
+#: src/renderer/components/settings/tabs/McpServerTab.tsx
+msgid "{blurb}. Opens the docs page."
+msgstr "{blurb}. Opens the docs page."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "{clearCount, plural, one {Stop the running agents of this project and delete its boards, tasks and history for good? Its files on the host stay.} other {Stop the running agents of these # projects and delete their boards, tasks and history for good? Their files on the host stay.}}"
+msgstr "{clearCount, plural, one {Stop the running agents of this project and delete its boards, tasks and history for good? Its files on the host stay.} other {Stop the running agents of these # projects and delete their boards, tasks and history for good? Their files on the host stay.}}"
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+msgid "{comboName} is already in use by your OS or another app. Pick another."
+msgstr "{comboName} is already in use by your OS or another app. Pick another."
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "{conflictComboCount, plural, one {Conflict detected} other {Conflicts detected}}"
+msgstr "{conflictComboCount, plural, one {Conflict detected} other {Conflicts detected}}"
+
+#: src/renderer/components/settings/tabs/DesignGuideCard.tsx
+msgid "{count, plural, one {# change} other {# changes}}"
+msgstr "{count, plural, one {# change} other {# changes}}"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "{count, plural, one {# file} other {# files}}"
+msgstr "{count, plural, one {# file} other {# files}}"
+
+#: src/renderer/components/settings/tabs/DesignGuideCard.tsx
+msgid "{count, plural, one {This removes your change to it.} other {This removes your # changes to it.}}"
+msgstr "{count, plural, one {This removes your change to it.} other {This removes your # changes to it.}}"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "{count} of {finished}"
+msgstr "{count} of {finished}"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "{count} of {finished}, {skipped} skipped"
+msgstr "{count} of {finished}, {skipped} skipped"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "{displayName} - {accuracyLabel} ({sizeMb} MB)"
+msgstr "{displayName} - {accuracyLabel} ({sizeMb} MB)"
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+msgid "{displayName} execution"
+msgstr "{displayName} execution"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "{displayName} not found - click to re-detect"
+msgstr "{displayName} not found - click to re-detect"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "{displayName} path"
+msgstr "{displayName} path"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "{displayName}, {approxSizeMb} MB"
+msgstr "{displayName}, {approxSizeMb} MB"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "{displayName}, {approxSizeMb} MB, {activeBackend}"
+msgstr "{displayName}, {approxSizeMb} MB, {activeBackend}"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "{displayName}, {percent}%"
+msgstr "{displayName}, {percent}%"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "{displayName}, {sizeMb} MB"
+msgstr "{displayName}, {sizeMb} MB"
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+msgid "{duplicateEmail} is already in the list."
+msgstr "{duplicateEmail} is already in the list."
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+msgid "{elapsed}% of the window has passed."
+msgstr "{elapsed}% of the window has passed."
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+msgid "{eventName} desktop notification"
+msgstr "{eventName} desktop notification"
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+msgid "{eventName} sound: {valueName}"
+msgstr "{eventName} sound: {valueName}"
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+msgid "{eventName} toast"
+msgstr "{eventName} toast"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "{hostname} now presents a different key."
+msgstr "{hostname} now presents a different key."
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "{hours, plural, one {# hr left} other {# hr left}}"
+msgstr "{hours, plural, one {# hr left} other {# hr left}}"
+
+#: src/renderer/components/settings/settings-card.tsx
+msgid "{label}, always on"
+msgstr "{label}, always on"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "{liveSessions, plural, one {# terminal running} other {# terminals running}}"
+msgstr "{liveSessions, plural, one {# terminal running} other {# terminals running}}"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "{minutes, plural, one {# min left} other {# min left}}"
+msgstr "{minutes, plural, one {# min left} other {# min left}}"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "{minutes, plural, one {Checks each open PR about every # minute; off, it checks only when you open the project.} other {Checks each open PR about every # minutes; off, it checks only when you open the project.}}"
+msgstr "{minutes, plural, one {Checks each open PR about every # minute; off, it checks only when you open the project.} other {Checks each open PR about every # minutes; off, it checks only when you open the project.}}"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "{minutes, plural, one {Fetches every # minute so behind counts stay current; creating a worktree always fetches first.} other {Fetches every # minutes so behind counts stay current; creating a worktree always fetches first.}}"
+msgstr "{minutes, plural, one {Fetches every # minute so behind counts stay current; creating a worktree always fetches first.} other {Fetches every # minutes so behind counts stay current; creating a worktree always fetches first.}}"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "{minutes, plural, one {retrying in # min} other {retrying in # min}}"
+msgstr "{minutes, plural, one {retrying in # min} other {retrying in # min}}"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "{percent}%, {displayName}"
+msgstr "{percent}%, {displayName}"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "{percent}%, {timeLeft}"
+msgstr "{percent}%, {timeLeft}"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "{projectCount, plural, one {# project} other {# projects}}"
+msgstr "{projectCount, plural, one {# project} other {# projects}}"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "{releaseBufferMs} ms"
+msgstr "{releaseBufferMs} ms"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "{toWrite, plural, one {# task} other {# tasks}}"
+msgstr "{toWrite, plural, one {# task} other {# tasks}}"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+msgid "<0>{variable}</0> overrides these accounts."
+msgstr "<0>{variable}</0> overrides these accounts."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "A browser in task windows for you and your agents."
+msgstr "A browser in task windows for you and your agents."
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "A call failed"
+msgstr "A call failed"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "A column with no tasks shrinks to the width of its name and opens again when a task arrives."
+msgstr "A column with no tasks shrinks to the width of its name and opens again when a task arrives."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "A floating panel of each session's activity state and last transitions, also written to .kangentic/debug."
+msgstr "A floating panel of each session's activity state and last transitions, also written to .kangentic/debug."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "A key with a passphrase must be in your SSH agent."
+msgstr "A key with a passphrase must be in your SSH agent."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "A name from your SSH config works too, which is how a jump host or a port is set."
+msgstr "A name from your SSH config works too, which is how a jump host or a port is set."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "A preset picks the live and refinement models for you. Custom lets you pick them."
+msgstr "A preset picks the live and refinement models for you. Custom lets you pick them."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "A private key file; Kangentic keeps a copy in its own folder"
+msgstr "A private key file; Kangentic keeps a copy in its own folder"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "A random id for each mobile relay connection attempt, which the relay's own log also keeps for about a week"
+msgstr "A random id for each mobile relay connection attempt, which the relay's own log also keeps for about a week"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "A relay you run"
+msgstr "A relay you run"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "A sentence or two per Done task, so questions find it."
+msgstr "A sentence or two per Done task, so questions find it."
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "A sentence or two per Done task, written in the background from its title, description, files and commits."
+msgstr "A sentence or two per Done task, written in the background from its title, description, files and commits."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "A small model answers as well and faster, but invents more details in task summaries."
+msgstr "A small model answers as well and faster, but invents more details in task summaries."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "A small, fast model is usually enough to read one reply and answer yes or no."
+msgstr "A small, fast model is usually enough to read one reply and answer yes or no."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "A toast with a button stays until you close it."
+msgstr "A toast with a button stays until you close it."
+
+#: src/renderer/components/settings/settings-card.tsx
+msgid "About {label}"
+msgstr "About {label}"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+msgid "Account {folderNumber}"
+msgstr "Account {folderNumber}"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+msgid "Account options"
+msgstr "Account options"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+msgid "Account switching"
+msgstr "Account switching"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+msgid "Accounts"
+msgstr "Accounts"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgid "Act on agents, tasks and this computer"
+msgstr "Act on agents, tasks and this computer"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+msgctxt "the account new sessions start on"
+msgid "Active"
+msgstr "Active"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Activity engine debug overlay"
+msgstr "Activity engine debug overlay"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+msgid "Add account"
+msgstr "Add account"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Add host"
+msgstr "Add host"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+msgid "Add prompt"
+msgstr "Add prompt"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+msgid "Add shortcut"
+msgstr "Add shortcut"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Added by the mobile dev rig from a dev build."
+msgstr "Added by the mobile dev rig from a dev build."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Address"
+msgstr "Address"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Address of the running server (e.g. http://10.0.0.5:4096)"
+msgstr "Address of the running server (e.g. http://10.0.0.5:4096)"
+
+#: src/renderer/components/settings/settings-tabs.ts
+msgctxt "settings group"
+msgid "Advanced"
+msgstr "Advanced"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Agent"
+msgstr "Agent"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Agent active"
+msgstr "Agent active"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Agent active time"
+msgstr "Agent active time"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "Agent CLI"
+msgstr "Agent CLI"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Agent CLI version"
+msgstr "Agent CLI version"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Agent crash"
+msgstr "Agent crash"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#: src/renderer/components/settings/tabs/answer-agent-rows.tsx
+msgid "Agent default"
+msgstr "Agent default"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Agent idle"
+msgstr "Agent idle"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgid "Agent output"
+msgstr "Agent output"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Agent queue"
+msgstr "Agent queue"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "Agent session starts, exit codes, and duration"
+msgstr "Agent session starts, exit codes, and duration"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+msgctxt "close on outside click"
+msgid "All"
+msgstr "All"
+
+#: src/renderer/components/settings/tabs/EditPhoneDialog.tsx
+msgid "All {groupName} permissions"
+msgstr "All {groupName} permissions"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Allow eval"
+msgstr "Allow eval"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Allow interaction"
+msgstr "Allow interaction"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Allow navigation"
+msgstr "Allow navigation"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgid "Allow or deny what an agent asks to run"
+msgstr "Allow or deny what an agent asks to run"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Allow unsafe operations"
+msgstr "Allow unsafe operations"
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+msgid "Already default"
+msgstr "Already default"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Also saves info, debug and log output to .kangentic/logs, beside the errors and warnings always kept."
+msgstr "Also saves info, debug and log output to .kangentic/logs, beside the errors and warnings always kept."
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+msgid "Alt+F4 closes the window and is reserved by your OS."
+msgstr "Alt+F4 closes the window and is reserved by your OS."
+
+#: src/renderer/components/settings/settings-card.tsx
+msgid "Always on while the index is on"
+msgstr "Always on while the index is on"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Amount of detail shown on task cards"
+msgstr "Amount of detail shown on task cards"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "an unbound key"
+msgstr "an unbound key"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "Analytics"
+msgstr "Analytics"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Analytics and data collection policy"
+msgstr "Analytics and data collection policy"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "Analytics ID"
+msgstr "Analytics ID"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgctxt "between agent names"
+msgid "and"
+msgstr "and"
+
+#: src/renderer/components/settings/settings-card.tsx
+msgctxt "between two links"
+msgid "and"
+msgstr "and"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Animations"
+msgstr "Animations"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+msgid "Another prompt already has this name."
+msgstr "Another prompt already has this name."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "API key (optional)"
+msgstr "API key (optional)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "App crashes and errors (stack traces with machine-specific paths removed from app code)"
+msgstr "App crashes and errors (stack traces with machine-specific paths removed from app code)"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "App icon badge"
+msgstr "App icon badge"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "App launches, operating system and version, architecture, and app language"
+msgstr "App launches, operating system and version, architecture, and app language"
+
+#: src/renderer/components/settings/tabs/ThemeTab.tsx
+msgid "Appearance"
+msgstr "Appearance"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Applies after a restart, and does not change agent output or terminal text."
+msgstr "Applies after a restart, and does not change agent output or terminal text."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+msgid "Applies to agents that report usage: {agentNames}."
+msgstr "Applies to agents that report usage: {agentNames}."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+msgid "Applies to agents that report usage."
+msgstr "Applies to agents that report usage."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Apply a detected kangentic.json change immediately instead of asking to confirm."
+msgstr "Apply a detected kangentic.json change immediately instead of asking to confirm."
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/ArtifactsTab.tsx
+msgid "Artifact versions"
+msgstr "Artifact versions"
+
+#: src/renderer/components/settings/mcp-tool-manifest.ts
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+msgid "Artifacts"
+msgstr "Artifacts"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "Ask us anything about what Kangentic collects."
+msgstr "Ask us anything about what Kangentic collects."
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgid "Attach a photo or file to a task or agent"
+msgstr "Attach a photo or file to a task or agent"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Authentication"
+msgstr "Authentication"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgctxt "acceleration"
+msgid "Auto"
+msgstr "Auto"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Auto-apply changes"
+msgstr "Auto-apply changes"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Auto-cleanup"
+msgstr "Auto-cleanup"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+msgid "Auto-detect"
+msgstr "Auto-detect"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Auto-fetch remote"
+msgstr "Auto-fetch remote"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Auto-focus idle sessions"
+msgstr "Auto-focus idle sessions"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Auto-refresh PRs"
+msgstr "Auto-refresh PRs"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Auto-resume agents on restart"
+msgstr "Auto-resume agents on restart"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Auto-submit"
+msgstr "Auto-submit"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+msgid "Automatic"
+msgstr "Automatic"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Automatic updates"
+msgstr "Automatic updates"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Automatically switch accounts at the usage limit"
+msgstr "Automatically switch accounts at the usage limit"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Automatically switch the bottom panel to idle sessions. Idle tabs stay highlighted either way."
+msgstr "Automatically switch the bottom panel to idle sessions. Idle tabs stay highlighted either way."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Automation agent"
+msgstr "Automation agent"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+msgid "Background"
+msgstr "Background"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+msgctxt "cursor style"
+msgid "Bar"
+msgstr "Bar"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Basic accuracy"
+msgstr "Basic accuracy"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Before"
+msgstr "Before"
+
+#: src/renderer/components/settings/settings-tabs.ts
+msgid "Behavior"
+msgstr "Behavior"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Best accuracy"
+msgstr "Best accuracy"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+msgctxt "cursor style"
+msgid "Block"
+msgstr "Block"
+
+#: src/renderer/components/settings/mcp-tool-manifest.ts
+#: src/renderer/components/settings/settings-tabs.ts
+msgid "Board"
+msgstr "Board"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+msgid "Board layout"
+msgstr "Board layout"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgid "Boards"
+msgstr "Boards"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+msgctxt "diff scope"
+msgid "Branch"
+msgstr "Branch"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+msgid "Branches"
+msgstr "Branches"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "Browser"
+msgstr "Browser"
+
+#: src/renderer/components/settings/mcp-tool-manifest.ts
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+msgid "Browser automation"
+msgstr "Browser automation"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+msgid "Browser data"
+msgstr "Browser data"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+msgid "Browser data cleared"
+msgstr "Browser data cleared"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Build server"
+msgstr "Build server"
+
+#: src/renderer/components/settings/saved-list.tsx
+msgctxt "saved item scope"
+msgid "Built in"
+msgstr "Built in"
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Cancel"
+msgstr "Cancel"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Card density"
+msgstr "Card density"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Card preview"
+msgstr "Card preview"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+msgid "Cards"
+msgstr "Cards"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+msgid "Change background"
+msgstr "Change background"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+msgid "Change cursor"
+msgstr "Change cursor"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+msgid "Change foreground"
+msgstr "Change foreground"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/DesignGuideDialog.tsx
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgid "Changes"
+msgstr "Changes"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Checking"
+msgstr "Checking"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+msgctxt "a check turn on an account is running"
+msgid "Checking"
+msgstr "Checking"
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+#: src/renderer/components/settings/tabs/answer-agent-rows.tsx
+msgid "Checking..."
+msgstr "Checking..."
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+msgctxt "notification sound"
+msgid "Chime"
+msgstr "Chime"
+
+#: src/renderer/components/settings/tabs/answer-agent-rows.tsx
+msgid "Choose a model"
+msgstr "Choose a model"
+
+#: src/renderer/components/settings/tabs/answer-agent-rows.tsx
+msgid "Choose an agent"
+msgstr "Choose an agent"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgid "Choose each permission"
+msgstr "Choose each permission"
+
+#: src/renderer/components/settings/saved-list.tsx
+msgid "Choose icon"
+msgstr "Choose icon"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Choose…"
+msgstr "Choose…"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Claude 5h / weekly quota bars"
+msgstr "Claude 5h / weekly quota bars"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Clear browser data"
+msgstr "Clear browser data"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+msgid "Clear browser data?"
+msgstr "Clear browser data?"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Clear data"
+msgstr "Clear data"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+msgid "Clearing..."
+msgstr "Clearing..."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "CLI path"
+msgstr "CLI path"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Click empty space outside a task window to close it. Controls, task cards, and running terminals still act on the first click. The agent keeps running and reattaches when you reopen the task."
+msgstr "Click empty space outside a task window to close it. Controls, task cards, and running terminals still act on the first click. The agent keeps running and reattaches when you reopen the task."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Click opens links in"
+msgstr "Click opens links in"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Click, type and drag, or read-only when off."
+msgstr "Click, type and drag, or read-only when off."
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+msgid "Clicking outside never closes a task window"
+msgstr "Clicking outside never closes a task window"
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+msgid "Close"
+msgstr "Close"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Close on outside click"
+msgstr "Close on outside click"
+
+#: src/renderer/components/settings/shared.tsx
+msgid "Close settings"
+msgstr "Close settings"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+msgid "Closes a task window only when it is the only one open"
+msgstr "Closes a task window only when it is the only one open"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+msgid "Closes every open task window"
+msgstr "Closes every open task window"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+msgid "Closes the focused task window"
+msgstr "Closes the focused task window"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Closes unused browsers after 30 minutes."
+msgstr "Closes unused browsers after 30 minutes."
+
+#: src/renderer/components/settings/tabs/DesignGuideDialog.tsx
+msgid "Closing now will discard your edits to the design guide."
+msgstr "Closing now will discard your edits to the design guide."
+
+#: src/renderer/components/settings/tabs/WorkflowsTab.tsx
+msgid "Closing now will discard your edits to the workflow agent prompt."
+msgstr "Closing now will discard your edits to the workflow agent prompt."
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Cloud endpoint"
+msgstr "Cloud endpoint"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Cloud transcription API key"
+msgstr "Cloud transcription API key"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Cloud transcription endpoint"
+msgstr "Cloud transcription endpoint"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Cloud transcription model"
+msgstr "Cloud transcription model"
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+msgid "Cmd+Q quits the app and is reserved by macOS."
+msgstr "Cmd+Q quits the app and is reserved by macOS."
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+msgid "Cmd+W is reserved by macOS for closing windows."
+msgstr "Cmd+W is reserved by macOS for closing windows."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Collapse unchanged regions"
+msgstr "Collapse unchanged regions"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Colors"
+msgstr "Colors"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Column width"
+msgstr "Column width"
+
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+msgid "Column width and which panels show around the board."
+msgstr "Column width and which panels show around the board."
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+msgctxt "card density"
+msgid "Comfortable"
+msgstr "Comfortable"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+msgctxt "noun"
+msgid "Command"
+msgstr "Command"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgid "Command Terminals"
+msgstr "Command Terminals"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Commits"
+msgstr "Commits"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Commits indexed"
+msgstr "Commits indexed"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+msgctxt "card density"
+msgid "Compact"
+msgstr "Compact"
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+msgctxt "hotkey state"
+msgid "Conflict"
+msgstr "Conflict"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Connect a phone over an end-to-end encrypted relay."
+msgstr "Connect a phone over an end-to-end encrypted relay."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Connected"
+msgstr "Connected"
+
+#: src/renderer/components/settings/tabs/McpServerTab.tsx
+msgctxt "connection state"
+msgid "Connected"
+msgstr "Connected"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Connecting…"
+msgstr "Connecting…"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+msgid "Context bar"
+msgstr "Context bar"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Context window"
+msgstr "Context window"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Continue"
+msgstr "Continue"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgctxt "phone permission group"
+msgid "Control"
+msgstr "Control"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Conversations"
+msgstr "Conversations"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Conversations embedded"
+msgstr "Conversations embedded"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Conversations, tasks, commits, summaries and source code are all rebuilt, in every project. {rebuildAsk, plural, one {The # summary written with an earlier model is rewritten} other {The # summaries written with an earlier model are rewritten}}, about {rewriteCalls, plural, one {# call} other {# calls}} in the background."
+msgstr "Conversations, tasks, commits, summaries and source code are all rebuilt, in every project. {rebuildAsk, plural, one {The # summary written with an earlier model is rewritten} other {The # summaries written with an earlier model are rewritten}}, about {rewriteCalls, plural, one {# call} other {# calls}} in the background."
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+msgid "Cookies and storage the Kangentic browser keeps."
+msgstr "Cookies and storage the Kangentic browser keeps."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Copied"
+msgstr "Copied"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "Copied!"
+msgstr "Copied!"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+msgctxt "duplicated prompt name"
+msgid "copy"
+msgstr "copy"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+msgctxt "duplicated shortcut name"
+msgid "copy"
+msgstr "copy"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgctxt "verb"
+msgid "Copy"
+msgstr "Copy"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "Copy \"{loginCommand}\" to clipboard"
+msgstr "Copy \"{loginCommand}\" to clipboard"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "Copy analytics ID"
+msgstr "Copy analytics ID"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Copy files"
+msgstr "Copy files"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Copy pairing link"
+msgstr "Copy pairing link"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "Copy, paste, interrupt and open links in a terminal."
+msgstr "Copy, paste, interrupt and open links in a terminal."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Cost"
+msgstr "Cost"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Could not start pairing."
+msgstr "Could not start pairing."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+msgid "Couldn't add account"
+msgstr "Couldn't add account"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Couldn't change permissions"
+msgstr "Couldn't change permissions"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+msgid "Couldn't clear browser data"
+msgstr "Couldn't clear browser data"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Couldn't rebuild the index"
+msgstr "Couldn't rebuild the index"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+msgid "Couldn't restart"
+msgstr "Couldn't restart"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+msgid "Couldn't save base branch"
+msgstr "Couldn't save base branch"
+
+#: src/renderer/components/settings/tabs/EditPhoneDialog.tsx
+msgid "Couldn't save phone"
+msgstr "Couldn't save phone"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+msgid "Couldn't save shortcuts"
+msgstr "Couldn't save shortcuts"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+msgid "Couldn't save Stop script"
+msgstr "Couldn't save Stop script"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+msgid "Couldn't start sign-in"
+msgstr "Couldn't start sign-in"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Count merge bypass as ready"
+msgstr "Count merge bypass as ready"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Counts agents across every project on this computer; a shell pane takes no slot."
+msgstr "Counts agents across every project on this computer; a shell pane takes no slot."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "Crash and error reports go to Sentry so bugs can be diagnosed and fixed. Stack traces are recorded with machine-specific paths removed from app code; no task content, code, or personal data is attached."
+msgstr "Crash and error reports go to Sentry so bugs can be diagnosed and fixed. Stack traces are recorded with machine-specific paths removed from app code; no task content, code, or personal data is attached."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Crash reports"
+msgstr "Crash reports"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgid "Create, edit and delete tasks; pause workflows"
+msgstr "Create, edit and delete tasks; pause workflows"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "CSS font-family for the terminal"
+msgstr "CSS font-family for the terminal"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Cumulative tool invocations"
+msgstr "Cumulative tool invocations"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+msgid "Cursor"
+msgstr "Cursor"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Cursor style"
+msgstr "Cursor style"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgctxt "dictation mode"
+msgid "Custom"
+msgstr "Custom"
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+msgctxt "hotkey state"
+msgid "Custom"
+msgstr "Custom"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgctxt "phone permissions"
+msgid "Custom"
+msgstr "Custom"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgctxt "relay"
+msgid "Custom"
+msgstr "Custom"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Custom commands accessible from the task detail dialog"
+msgstr "Custom commands accessible from the task detail dialog"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+msgid "Custom commands in the task window's header and menu."
+msgstr "Custom commands in the task window's header and menu."
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+msgid "Custom file..."
+msgstr "Custom file..."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Custom relay address"
+msgstr "Custom relay address"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Customize the terminal background, foreground, and cursor color"
+msgstr "Customize the terminal background, foreground, and cursor color"
+
+#: src/renderer/components/settings/tabs/ThemeTab.tsx
+msgctxt "theme base"
+msgid "Dark"
+msgstr "Dark"
+
+#: src/renderer/components/settings/tabs/ThemeTab.tsx
+msgid "Dark, when the system is dark"
+msgstr "Dark, when the system is dark"
+
+#: src/renderer/components/settings/tabs/DeveloperTab.tsx
+msgid "Debug overlays and logs for diagnosing sessions."
+msgstr "Debug overlays and logs for diagnosing sessions."
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "Debug tools in development builds."
+msgstr "Debug tools in development builds."
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+msgctxt "card density"
+msgid "Default"
+msgstr "Default"
+
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+msgctxt "column width"
+msgid "Default"
+msgstr "Default"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Default base branch"
+msgstr "Default base branch"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+msgctxt "click opens links in"
+msgid "Default browser"
+msgstr "Default browser"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Default diff scope"
+msgstr "Default diff scope"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+msgid "Default Kangentic browser URL"
+msgstr "Default Kangentic browser URL"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Default layout for Git file diffs in the Changes panel: split (side by side) or inline (unified)."
+msgstr "Default layout for Git file diffs in the Changes panel: split (side by side) or inline (unified)."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Default URL"
+msgstr "Default URL"
+
+#: src/renderer/components/settings/tabs/ArtifactsTab.tsx
+msgctxt "artifacts on done"
+msgid "Delete"
+msgstr "Delete"
+
+#: src/renderer/components/settings/tabs/ArtifactsTab.tsx
+msgid "Deletes the task's artifacts when it reaches Done"
+msgstr "Deletes the task's artifacts when it reaches Done"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+msgctxt "card preview"
+msgid "Description"
+msgstr "Description"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/DesignGuideDialog.tsx
+msgid "Design guide"
+msgstr "Design guide"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Designer"
+msgstr "Designer"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Designs from the Artifacts view's notes in the background, and unset leaves that to the task's own agent."
+msgstr "Designs from the Artifacts view's notes in the background, and unset leaves that to the task's own agent."
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+msgctxt "notification table column"
+msgid "Desktop"
+msgstr "Desktop"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "Detected"
+msgstr "Detected"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Detected shell name"
+msgstr "Detected shell name"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Dev"
+msgstr "Dev"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Dev inspection bridge"
+msgstr "Dev inspection bridge"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Dev triggers"
+msgstr "Dev triggers"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "Developer"
+msgstr "Developer"
+
+#: src/renderer/components/settings/mcp-tool-manifest.ts
+#: src/renderer/components/settings/tabs/DeveloperTab.tsx
+msgid "Diagnostics"
+msgstr "Diagnostics"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "Dictation"
+msgstr "Dictation"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Dictation stopped after repeated crashes ({workerError}). Restart Kangentic to try again."
+msgstr "Dictation stopped after repeated crashes ({workerError}). Restart Kangentic to try again."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Dictation stopped after repeated crashes. Restart Kangentic to try again."
+msgstr "Dictation stopped after repeated crashes. Restart Kangentic to try again."
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+msgid "Diff view"
+msgstr "Diff view"
+
+#: src/renderer/components/settings/SettingsEditorDialog.tsx
+msgid "Discard"
+msgstr "Discard"
+
+#: src/renderer/components/settings/SettingsEditorDialog.tsx
+msgid "Discard unsaved changes?"
+msgstr "Discard unsaved changes?"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Disconnected"
+msgstr "Disconnected"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/LanguageTab.tsx
+msgid "Display language"
+msgstr "Display language"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Download failed"
+msgstr "Download failed"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Downloading"
+msgstr "Downloading"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+msgid "Drag to reorder"
+msgstr "Drag to reorder"
+
+#: src/renderer/components/settings/saved-list.tsx
+msgid "Duplicate"
+msgstr "Duplicate"
+
+#: src/renderer/components/settings/tabs/McpServerTab.tsx
+msgid "Each agent session gets a local MCP server and discovers these tools on its own. Tasks an agent creates appear on the board with a toast."
+msgstr "Each agent session gets a local MCP server and discovers these tools on its own. Tasks an agent creates appear on the board with a toast."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgctxt "host row action"
+msgid "Edit"
+msgstr "Edit"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Edit name and permissions"
+msgstr "Edit name and permissions"
+
+#: src/renderer/components/settings/tabs/EditPhoneDialog.tsx
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Edit phone"
+msgstr "Edit phone"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Effort"
+msgstr "Effort"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Elapsed time"
+msgstr "Elapsed time"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+msgid "Enter a label and a command."
+msgstr "Enter a label and a command."
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+msgid "Enter a name and a plain-text message."
+msgstr "Enter a name and a plain-text message."
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "Enter path manually"
+msgstr "Enter path manually"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "Environment variables that turn telemetry off."
+msgstr "Environment variables that turn telemetry off."
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+msgctxt "notification table column"
+msgid "Event"
+msgstr "Event"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+msgid "Events"
+msgstr "Events"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Every crash writes a record with its source-mapped stack to .kangentic/logs/crashes; it is always on."
+msgstr "Every crash writes a record with its source-mapped stack to .kangentic/logs/crashes; it is always on."
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "Every hotkey is at its default"
+msgstr "Every hotkey is at its default"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgid "Everything, including what later updates add"
+msgstr "Everything, including what later updates add"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Execution"
+msgstr "Execution"
+
+#: src/renderer/components/settings/tabs/PromptSettingField.tsx
+msgid "Expand"
+msgstr "Expand"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+msgctxt "sort files by"
+msgid "Extension"
+msgstr "Extension"
+
+#: src/renderer/components/settings/tabs/McpServerTab.tsx
+msgctxt "connection state"
+msgid "Failed"
+msgstr "Failed"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Fair accuracy"
+msgstr "Fair accuracy"
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+msgctxt "notification sound"
+msgid "Fall"
+msgstr "Fall"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+msgid "File list"
+msgstr "File list"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+msgid "File not found"
+msgstr "File not found"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "File paths, project names, or code"
+msgstr "File paths, project names, or code"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "File sort"
+msgstr "File sort"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgid "File uploads"
+msgstr "File uploads"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+msgid "Files to copy into a worktree"
+msgstr "Files to copy into a worktree"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Files, folders and glob patterns copied into each new worktree before its agent starts."
+msgstr "Files, folders and glob patterns copied into each new worktree before its agent starts."
+
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+msgctxt "column width"
+msgid "Fill"
+msgstr "Fill"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Finds your work by meaning and answers questions."
+msgstr "Finds your work by meaning and answers questions."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Fingerprint"
+msgstr "Fingerprint"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Flat file list"
+msgstr "Flat file list"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+msgctxt "close on outside click"
+msgid "Focused"
+msgstr "Focused"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Fold away large unchanged spans so a big file shows only the changed hunks with a little context."
+msgstr "Fold away large unchanged spans so a big file shows only the changed hunks with a little context."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Folder on disk this project points at. Move it to a new location; all tasks, history, and worktrees move with it."
+msgstr "Folder on disk this project points at. Move it to a new location; all tasks, history, and worktrees move with it."
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+msgid "Folders to link into a worktree"
+msgstr "Folders to link into a worktree"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Follow system appearance"
+msgstr "Follow system appearance"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Font family"
+msgstr "Font family"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Font size"
+msgstr "Font size"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "For a crash while the app was closing, whether you, an update or the system closed it"
+msgstr "For a crash while the app was closing, whether you, an update or the system closed it"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "For a deleted project's folder that could not be removed, a range for how long the app tried, whether a process was left running there and whether what held it was the app's own (never which program)"
+msgstr "For a deleted project's folder that could not be removed, a range for how long the app tried, whether a process was left running there and whether what held it was the app's own (never which program)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "For a failed automation, its trigger and, for a pasted message, fixed codes for what the paste saw and a size range for the output after it (never the output)"
+msgstr "For a failed automation, its trigger and, for a pasted message, fixed codes for what the paste saw and a size range for the output after it (never the output)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "For a failed git step, fixed codes for which git command failed, its exit code, what git refused, the reason the system gave, the kind of git file found and whether a task folder was left (never git's own text or its path)"
+msgstr "For a failed git step, fixed codes for which git command failed, its exit code, what git refused, the reason the system gave, the kind of git file found and whether a task folder was left (never git's own text or its path)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "For a handled error, its type, a fixed failure code and, for an interface crash, the names of the components it was in (never the error's own text)"
+msgstr "For a handled error, its type, a fixed failure code and, for an interface crash, the names of the components it was in (never the error's own text)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "For a page screenshot that timed out, whether the page was still loading, whether it answered the app, and whether it loaded again meanwhile (never which page)"
+msgstr "For a page screenshot that timed out, whether the page was still loading, whether it answered the app, and whether it loaded again meanwhile (never which page)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "For a pull request read whose output could not be read, a fixed code for its shape, a size range, what asked for it and a range for how long it ran (never the output)"
+msgstr "For a pull request read whose output could not be read, a fixed code for its shape, a size range, what asked for it and a range for how long it ran (never the output)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "For a task folder that could not be removed, whether the app had just stopped a process there and whether what held it was the app's own (never which program)"
+msgstr "For a task folder that could not be removed, whether the app had just stopped a process there and whether what held it was the app's own (never which program)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "For an agent account whose sign-in could not be read, a fixed code for the shape of the answer and a size range (never the answer)"
+msgstr "For an agent account whose sign-in could not be read, a fixed code for the shape of the answer and a size range (never the answer)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "For an agent that failed to start on an SSH host, whether a dropped connection lost the host's answer and whether the host had the request (never which host)"
+msgstr "For an agent that failed to start on an SSH host, whether a dropped connection lost the host's answer and whether the host had the request (never which host)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "For an agent that failed to start, fixed codes for a command its shell's own startup could not run and for what the shell showed last (never the text)"
+msgstr "For an agent that failed to start, fixed codes for a command its shell's own startup could not run and for what the shell showed last (never the text)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "For an agent that failed to start, fixed codes for its last status and screen, how its previous run ended, and what became of the retry (never the text)"
+msgstr "For an agent that failed to start, fixed codes for its last status and screen, how its previous run ended, and what became of the retry (never the text)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "For an agent that failed to start, where its hooks found Node.js, the file type of its command, and a fixed code for a program the shell could not start (never its name)"
+msgstr "For an agent that failed to start, where its hooks found Node.js, the file type of its command, and a fixed code for a program the shell could not start (never its name)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "For an agent that failed to start, whether the computer was online and could look up names (never which network)"
+msgstr "For an agent that failed to start, whether the computer was online and could look up names (never which network)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "For an agent whose start failed or ran late, whether its CLI trusted Kangentic's hooks"
+msgstr "For an agent whose start failed or ran late, whether its CLI trusted Kangentic's hooks"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "For an agent whose start failed or ran late, whether Kangentic marked its folder trusted for its CLI (never which folder)"
+msgstr "For an agent whose start failed or ran late, whether Kangentic marked its folder trusted for its CLI (never which folder)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "For dictation that did not finish in time, the engine and model type, a range for how long the hold lasted, and how the dictation process answered (never what was said)"
+msgstr "For dictation that did not finish in time, the engine and model type, a range for how long the hold lasted, and how the dictation process answered (never what was said)"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+msgid "Foreground"
+msgstr "Foreground"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Forwards encrypted traffic and never holds your keys."
+msgstr "Forwards encrypted traffic and never holds your keys."
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgid "Full control"
+msgstr "Full control"
+
+#: src/renderer/components/settings/tabs/DesignGuideDialog.tsx
+msgid "Full text"
+msgstr "Full text"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "General"
+msgstr "General"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgid "Get a push when an agent needs you"
+msgstr "Get a push when an agent needs you"
+
+#: src/renderer/components/settings/settings-tabs.ts
+msgid "Git"
+msgstr "Git"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "Git changes"
+msgstr "Git changes"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Git-ignored folders each worktree shares through a link, so a change reaches the project and every task."
+msgstr "Git-ignored folders each worktree shares through a link, so a change reaches the project and every task."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Give agents tools to work with your board."
+msgstr "Give agents tools to work with your board."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Gives tasks the option to run in their own git worktree."
+msgstr "Gives tasks the option to run in their own git worktree."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Good accuracy"
+msgstr "Good accuracy"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Graphics acceleration"
+msgstr "Graphics acceleration"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+msgid "Hardware rendering and motion across the whole app."
+msgstr "Hardware rendering and motion across the whole app."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Hardware rendering for the app window and terminals."
+msgstr "Hardware rendering for the app window and terminals."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Hide whitespace-only changes in the diff to filter reformatting noise."
+msgstr "Hide whitespace-only changes in the diff to filter reformatting noise."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "High accuracy"
+msgstr "High accuracy"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Higher effort answers slower and can help counts across many tasks; summaries always use the agent's default."
+msgstr "Higher effort answers slower and can help counts across many tasks; summaries always use the agent's default."
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+msgid "History not shared"
+msgstr "History not shared"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Hold prompt for script"
+msgstr "Hold prompt for script"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Hold push-to-talk to speak into a terminal or text field."
+msgstr "Hold push-to-talk to speak into a terminal or text field."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Hold to record; release to insert the transcription. Rebind it in Hotkeys."
+msgstr "Hold to record; release to insert the transcription. Rebind it in Hotkeys."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Hosts"
+msgstr "Hosts"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "Hotkeys"
+msgstr "Hotkeys"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "Hotkeys that work anywhere in the app."
+msgstr "Hotkeys that work anywhere in the app."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Hover a tile to try it on the whole app, click to keep it."
+msgstr "Hover a tile to try it on the whole app, click to keep it."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "How every agent lays out and draws what it saves."
+msgstr "How every agent lays out and draws what it saves."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "How it works"
+msgstr "How it works"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "How Kangentic signs in"
+msgstr "How Kangentic signs in"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+msgid "How linked PRs are kept up to date."
+msgstr "How linked PRs are kept up to date."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "How long an agent waits on you before the idle timer pauses it."
+msgstr "How long an agent waits on you before the idle timer pauses it."
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+msgid "How long toasts appear, in seconds"
+msgstr "How long toasts appear, in seconds"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "How many agents run at once before the rest wait in line."
+msgstr "How many agents run at once before the rest wait in line."
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+msgid "How many show at once, and for how long."
+msgstr "How many show at once, and for how long."
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+msgid "How much each task card shows on the board."
+msgstr "How much each task card shows on the board."
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+msgid "How task windows close and where they reopen."
+msgstr "How task windows close and where they reopen."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "How the agent handles tool approvals"
+msgstr "How the agent handles tool approvals"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+msgid "How the changed files are sorted and grouped."
+msgstr "How the changed files are sorted and grouped."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "How the Changes panel orders files: by name, by status (added / modified / deleted), by size (most changes first), or by extension."
+msgstr "How the Changes panel orders files: by name, by status (added / modified / deleted), by size (most changes first), or by extension."
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+msgid "How the Changes panel shows a file's diff."
+msgstr "How the Changes panel shows a file's diff."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "How the relay works"
+msgstr "How the relay works"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+msgid "How this project stops what a task leaves running."
+msgstr "How this project stops what a task leaves running."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "How to install and pair"
+msgstr "How to install and pair"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "How wide a column with tasks is, or Fill to share the window's width between the columns."
+msgstr "How wide a column with tasks is, or Fill to share the window's width between the columns."
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+msgid "How you hear about each event."
+msgstr "How you hear about each event."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Idle browsers"
+msgstr "Idle browsers"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Ignore whitespace"
+msgstr "Ignore whitespace"
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+msgid "In use by another app"
+msgstr "In use by another app"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Index"
+msgstr "Index"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "Indexing and the local model that finds by meaning live in the <0>Knowledge Graph</0> tab, and run on your device with no API key. When you ask a question, the agent you choose there receives it with the board's task list, the conversation passages and code found for it, and the chat so far. To write a task summary, it receives that task's title, description, commits, changed files and closing messages."
+msgstr "Indexing and the local model that finds by meaning live in the <0>Knowledge Graph</0> tab, and run on your device with no API key. When you ask a question, the agent you choose there receives it with the board's task list, the conversation passages and code found for it, and the chat so far. To write a task summary, it receives that task's title, description, commits, changed files and closing messages."
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+msgctxt "diff view mode"
+msgid "Inline"
+msgstr "Inline"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Inline when narrow"
+msgstr "Inline when narrow"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Input / output totals"
+msgstr "Input / output totals"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Inspection bridge"
+msgstr "Inspection bridge"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+msgid "Install an agent that signs in, and its accounts show here."
+msgstr "Install an agent that signs in, and its accounts show here."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Install new versions on their own while no agent is working."
+msgstr "Install new versions on their own while no agent is working."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Installing the app, pairing a phone, and push notifications."
+msgstr "Installing the app, pairing a phone, and push notifications."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Issues"
+msgstr "Issues"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Judges conditions and steps, names tasks, drafts commits."
+msgstr "Judges conditions and steps, names tasks, drafts commits."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Kangentic browser"
+msgstr "Kangentic browser"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+msgctxt "click opens links in"
+msgid "Kangentic browser"
+msgstr "Kangentic browser"
+
+#: src/renderer/components/settings/AppSettingsPanel.tsx
+msgid "Kangentic could not write its settings file."
+msgstr "Kangentic could not write its settings file."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Kangentic Mobile"
+msgstr "Kangentic Mobile"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+msgid "Kangentic restarts to apply this. Running agents are suspended and resume after the restart."
+msgstr "Kangentic restarts to apply this. Running agents are suspended and resume after the restart."
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "Kangentic runs {wslAgentList} from WSL."
+msgstr "Kangentic runs {wslAgentList} from WSL."
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+msgid "Kangentic turned this off after repeated failures."
+msgstr "Kangentic turned this off after repeated failures."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Kangentic uses your SSH config, agent and keys, the way a terminal does."
+msgstr "Kangentic uses your SSH config, agent and keys, the way a terminal does."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Kangentic-operated relay"
+msgstr "Kangentic-operated relay"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+msgid "kangentic.json"
+msgstr "kangentic.json"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Keep"
+msgstr "Keep"
+
+#: src/renderer/components/settings/tabs/ArtifactsTab.tsx
+msgctxt "artifacts on done"
+msgid "Keep"
+msgstr "Keep"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Keep capturing briefly after release so the last word is not clipped."
+msgstr "Keep capturing briefly after release so the last word is not clipped."
+
+#: src/renderer/components/settings/SettingsEditorDialog.tsx
+msgid "Keep editing"
+msgstr "Keep editing"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Keep signing in the way the host does now"
+msgstr "Keep signing in the way the host does now"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+msgid "Keeps your computer awake while any agent is running."
+msgstr "Keeps your computer awake while any agent is running."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Key file"
+msgstr "Key file"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "Keys for an open task window."
+msgstr "Keys for an open task window."
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "Keys for the Changes panel and its diff."
+msgstr "Keys for the Changes panel and its diff."
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "Keys for the Kangentic browser."
+msgstr "Keys for the Kangentic browser."
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "Knowledge Graph"
+msgstr "Knowledge Graph"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+msgctxt "noun"
+msgid "Label"
+msgstr "Label"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Labels"
+msgstr "Labels"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+msgid "Language"
+msgstr "Language"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+msgctxt "card preview"
+msgid "Latest"
+msgstr "Latest"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Launch options"
+msgstr "Launch options"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Layout"
+msgstr "Layout"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Leave blank if the server does not require credentials"
+msgstr "Leave blank if the server does not require credentials"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/GitTab.tsx
+msgid "Leftover processes"
+msgstr "Leftover processes"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Let agents drive the Kangentic browser."
+msgstr "Let agents drive the Kangentic browser."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Lets the devtools tools run JavaScript in the renderer, inject activity events and send raw terminal input."
+msgstr "Lets the devtools tools run JavaScript in the renderer, inject activity events and send raw terminal input."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "License"
+msgstr "License"
+
+#: src/renderer/components/settings/tabs/ThemeTab.tsx
+msgctxt "theme base"
+msgid "Light"
+msgstr "Light"
+
+#: src/renderer/components/settings/tabs/ThemeTab.tsx
+msgid "Light, when the system is light"
+msgstr "Light, when the system is light"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+msgctxt "an account with no usage left"
+msgid "Limit reached"
+msgstr "Limit reached"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Link folders"
+msgstr "Link folders"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Link node_modules"
+msgstr "Link node_modules"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+msgctxt "settings card"
+msgid "Links"
+msgstr "Links"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Linux machines Kangentic runs agents on over SSH."
+msgstr "Linux machines Kangentic runs agents on over SSH."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Live model"
+msgstr "Live model"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Live model downloaded"
+msgstr "Live model downloaded"
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+msgctxt "execution mode"
+msgid "Local"
+msgstr "Local"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgctxt "relay"
+msgid "Local"
+msgstr "Local"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Local model"
+msgstr "Local model"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Logs each IPC call to .kangentic/logs with mutating channels redacted; on by default only in /preview."
+msgstr "Logs each IPC call to .kangentic/logs with mutating channels redacted; on by default only in /preview."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Looking for ssh…"
+msgstr "Looking for ssh…"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+msgid "Manual"
+msgstr "Manual"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Max concurrent sessions"
+msgstr "Max concurrent sessions"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+msgid "Maximum toasts on screen"
+msgstr "Maximum toasts on screen"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "MCP connection"
+msgstr "MCP connection"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "MCP server"
+msgstr "MCP server"
+
+#: src/renderer/components/settings/settings-tabs.ts
+msgid "MCP Server"
+msgstr "MCP Server"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+msgid "Message"
+msgstr "Message"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgid "Messages"
+msgstr "Messages"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Minutes idle"
+msgstr "Minutes idle"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Mobile bridge"
+msgstr "Mobile bridge"
+
+#: src/renderer/components/settings/settings-tabs.ts
+msgid "Mobile Devices"
+msgstr "Mobile Devices"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Mode"
+msgstr "Mode"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Model"
+msgstr "Model"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Model (optional, e.g. whisper-1)"
+msgstr "Model (optional, e.g. whisper-1)"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Model acceleration"
+msgstr "Model acceleration"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Model used for new sessions when no column or task override is set"
+msgstr "Model used for new sessions when no column or task override is set"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+msgid "More agents"
+msgstr "More agents"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgid "Move a task to another column"
+msgstr "Move a task to another column"
+
+#: src/renderer/components/settings/tabs/GeneralTab.tsx
+msgid "Move..."
+msgstr "Move..."
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "Moving between task windows and arranging them."
+msgstr "Moving between task windows and arranging them."
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgid "Moving tasks"
+msgstr "Moving tasks"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Mute notifications"
+msgstr "Mute notifications"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "My SSH config"
+msgstr "My SSH config"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#: src/renderer/components/settings/tabs/EditPhoneDialog.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Name"
+msgstr "Name"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+msgctxt "sort files by"
+msgid "Name"
+msgstr "Name"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Names the heaviest functions of each main-process stall in the event-loop report."
+msgstr "Names the heaviest functions of each main-process stall in the event-loop report."
+
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+msgctxt "column width"
+msgid "Narrow"
+msgstr "Narrow"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "Needs a model"
+msgstr "Needs a model"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Needs a supported agent"
+msgstr "Needs a supported agent"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "Needs an agent"
+msgstr "Needs an agent"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Needs indexing"
+msgstr "Needs indexing"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "Needs the Knowledge Graph"
+msgstr "Needs the Knowledge Graph"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+msgid "New account"
+msgstr "New account"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "New host key"
+msgstr "New host key"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+msgid "New shortcut"
+msgstr "New shortcut"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+msgid "No agents with accounts"
+msgstr "No agents with accounts"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "No camera? Copy the link and paste it into the app."
+msgstr "No camera? Copy the link and paste it into the app."
+
+#: src/renderer/components/settings/tabs/DesignGuideCard.tsx
+msgid "No changes"
+msgstr "No changes"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "No devices paired yet."
+msgstr "No devices paired yet."
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "No Done tasks yet"
+msgstr "No Done tasks yet"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "No hosts yet."
+msgstr "No hosts yet."
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+msgid "No key detected. It may be reserved by your OS or another app."
+msgstr "No key detected. It may be reserved by your OS or another app."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "No response"
+msgstr "No response"
+
+#: src/renderer/components/settings/shared.tsx
+msgid "No settings found for “{query}”"
+msgstr "No settings found for “{query}”"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+msgid "No subscription"
+msgstr "No subscription"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+msgid "No usage left until {freesAtMoment}"
+msgstr "No usage left until {freesAtMoment}"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "No WSL support"
+msgstr "No WSL support"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgctxt "no dictation model"
+msgid "None"
+msgstr "None"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "Not checked"
+msgstr "Not checked"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "Not found"
+msgstr "Not found"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "Not on hosts yet"
+msgstr "Not on hosts yet"
+
+#: src/renderer/components/settings/keybindings/KeyCombo.tsx
+msgctxt "hotkey"
+msgid "Not set"
+msgstr "Not set"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "Not signed in"
+msgstr "Not signed in"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+msgctxt "a usage window the account has not opened"
+msgid "Not started"
+msgstr "Not started"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "Not yet indexed"
+msgstr "Not yet indexed"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "Nothing committed yet"
+msgstr "Nothing committed yet"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgid "Notifications"
+msgstr "Notifications"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Now"
+msgstr "Now"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+msgctxt "close on outside click"
+msgid "Off"
+msgstr "Off"
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+msgctxt "notification sound"
+msgid "Off"
+msgstr "Off"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgctxt "release buffer"
+msgid "Off"
+msgstr "Off"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Offline"
+msgstr "Offline"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Only localhost"
+msgstr "Only localhost"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Only localhost and private hosts, never public sites."
+msgstr "Only localhost and private hosts, never public sites."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Only the final clip is sent. The live preview stays on this machine."
+msgstr "Only the final clip is sent. The live preview stays on this machine."
+
+#: src/renderer/components/settings/saved-list.tsx
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+msgid "Only yours, in kangentic.local.json"
+msgstr "Only yours, in kangentic.local.json"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Open other URLs, or stay on the page you loaded when off."
+msgstr "Open other URLs, or stay on the page you loaded when off."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Open the surfaces a dev session cannot reach on its own."
+msgstr "Open the surfaces a dev session cannot reach on its own."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "OpenAI-compatible /v1/audio/transcriptions endpoint for the final text, used when Refinement model is Cloud endpoint. Only the final clip is sent; the live preview stays on this machine."
+msgstr "OpenAI-compatible /v1/audio/transcriptions endpoint for the final text, used when Refinement model is Cloud endpoint. Only the final clip is sent; the live preview stays on this machine."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "Opting out"
+msgstr "Opting out"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Optional startup features this agent CLI can turn off"
+msgstr "Optional startup features this agent CLI can turn off"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Order"
+msgstr "Order"
+
+#: src/renderer/components/settings/settings-tabs.ts
+msgctxt "settings group"
+msgid "Other"
+msgstr "Other"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+msgid "Own prompt history"
+msgstr "Own prompt history"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+msgid "Own sign-in"
+msgstr "Own sign-in"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Pair a device"
+msgstr "Pair a device"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Paired {pairedDate}"
+msgstr "Paired {pairedDate}"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Paired: {confirmedDeviceName}"
+msgstr "Paired: {confirmedDeviceName}"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Pairing QR code"
+msgstr "Pairing QR code"
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Password"
+msgstr "Password"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Password for the host"
+msgstr "Password for the host"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Past this, the oldest timed toast makes way for a new one."
+msgstr "Past this, the oldest timed toast makes way for a new one."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Path on the server for this project's tasks. Leave blank to use the server's own default directory"
+msgstr "Path on the server for this project's tasks. Leave blank to use the server's own default directory"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Path to the private key"
+msgstr "Path to the private key"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgid "Pause a task's agent, keeping its conversation"
+msgstr "Pause a task's agent, keeping its conversation"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Pause an agent waiting on you this long, unless its task is open."
+msgstr "Pause an agent waiting on you this long, unless its task is open."
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+msgid "Pausing agents"
+msgstr "Pausing agents"
+
+#: src/renderer/components/settings/settings-tabs.ts
+msgid "Performance"
+msgstr "Performance"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgid "Permission prompts"
+msgstr "Permission prompts"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/EditPhoneDialog.tsx
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Permissions"
+msgstr "Permissions"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Persistent console logs"
+msgstr "Persistent console logs"
+
+#: src/renderer/components/settings/saved-list.tsx
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+msgctxt "saved item scope"
+msgid "Personal"
+msgstr "Personal"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Phones"
+msgstr "Phones"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Phones paired to this desktop, identified by key fingerprint."
+msgstr "Phones paired to this desktop, identified by key fingerprint."
+
+#: src/renderer/components/settings/tabs/ThemeTab.tsx
+msgid "Pick a theme, or follow the system with a light and dark pair."
+msgstr "Pick a theme, or follow the system with a light and dark pair."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Plan complete"
+msgstr "Plan complete"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Plans each workflow, and nothing starts until one is chosen."
+msgstr "Plans each workflow, and nothing starts until one is chosen."
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+msgid "Play {name}"
+msgstr "Play {name}"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Post-worktree script"
+msgstr "Post-worktree script"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+msgid "Presets"
+msgstr "Presets"
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+msgid "Press a hotkey"
+msgstr "Press a hotkey"
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+msgid "Press a hotkey, or hold one or more mouse buttons (middle / side) together, then release. Esc to cancel."
+msgstr "Press a hotkey, or hold one or more mouse buttons (middle / side) together, then release. Esc to cancel."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Press Enter after inserting, or leave the text for you to review and send."
+msgstr "Press Enter after inserting, or leave the text for you to review and send."
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+msgid "Press the new hotkey or mouse button. Escape to cancel."
+msgstr "Press the new hotkey or mouse button. Escape to cancel."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Preview while you speak: streaming is instant, chunked is accurate."
+msgstr "Preview while you speak: streaming is instant, chunked is accurate."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Priority"
+msgstr "Priority"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+msgid "Privacy"
+msgstr "Privacy"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Private key"
+msgstr "Private key"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Program {version}"
+msgstr "Program {version}"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Program {version} (this app is {appVersion})"
+msgstr "Program {version} (this app is {appVersion})"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Program version unknown"
+msgstr "Program version unknown"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Progress bar"
+msgstr "Progress bar"
+
+#: src/renderer/components/settings/tabs/GeneralTab.tsx
+msgid "Project"
+msgstr "Project"
+
+#: src/renderer/components/settings/shared.tsx
+msgctxt "settings tab group"
+msgid "Project"
+msgstr "Project"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Project default URL when a task has no per-task override. Auto-saved when you first navigate the Kangentic browser."
+msgstr "Project default URL when a task has no per-task override. Auto-saved when you first navigate the Kangentic browser."
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "Project defaults"
+msgstr "Project defaults"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Project location"
+msgstr "Project location"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+msgid "Prompts"
+msgstr "Prompts"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/GitTab.tsx
+msgid "Pull requests"
+msgstr "Pull requests"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Push-to-talk"
+msgstr "Push-to-talk"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "Push-to-talk and the other dictation keys."
+msgstr "Push-to-talk and the other dictation keys."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "Questions"
+msgstr "Questions"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "Quote it to ask us to delete your data."
+msgstr "Quote it to ask us to delete your data."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Rate limits"
+msgstr "Rate limits"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "Re-detect agent"
+msgstr "Re-detect agent"
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Reachable"
+msgstr "Reachable"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Reachable, {relayLatencyMs} ms"
+msgstr "Reachable, {relayLatencyMs} ms"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgid "Read a task's diff"
+msgstr "Read a task's diff"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+msgid "Reading usage"
+msgstr "Reading usage"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Reads every source again, in every project."
+msgstr "Reads every source again, in every project."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Reasoning effort used for new sessions when no column or task override is set"
+msgstr "Reasoning effort used for new sessions when no column or task override is set"
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Rebind"
+msgstr "Rebind"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "Rebind any hotkey, with conflicts and taken combos flagged."
+msgstr "Rebind any hotkey, with conflicts and taken combos flagged."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Rebind in the Hotkeys settings"
+msgstr "Rebind in the Hotkeys settings"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Rebind keyboard hotkeys"
+msgstr "Rebind keyboard hotkeys"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Rebuild"
+msgstr "Rebuild"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Rebuild didn't start"
+msgstr "Rebuild didn't start"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Rebuild everything?"
+msgstr "Rebuild everything?"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Rebuild the index"
+msgstr "Rebuild the index"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Rebuilding..."
+msgstr "Rebuilding..."
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+msgctxt "card preview"
+msgid "Recent"
+msgstr "Recent"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Reconnect"
+msgstr "Reconnect"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Reconnecting…"
+msgstr "Reconnecting…"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Record IPC traffic"
+msgstr "Record IPC traffic"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Refinement model"
+msgstr "Refinement model"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Refinement model downloaded"
+msgstr "Refinement model downloaded"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Refines the live draft into the accurate result on release. None keeps the live text as-is."
+msgstr "Refines the live draft into the accurate result on release. None keeps the live text as-is."
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Relay"
+msgstr "Relay"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Relay address"
+msgstr "Relay address"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Relay address, the Kangentic-operated relay"
+msgstr "Relay address, the Kangentic-operated relay"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Relay v{relayVersion}"
+msgstr "Relay v{relayVersion}"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Release buffer"
+msgstr "Release buffer"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+msgid "Reload the Kangentic browser to apply."
+msgstr "Reload the Kangentic browser to apply."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Remember window size and position between launches"
+msgstr "Remember window size and position between launches"
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+msgctxt "execution mode"
+msgid "Remote"
+msgstr "Remote"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#: src/renderer/components/settings/saved-list.tsx
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Remove"
+msgstr "Remove"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+msgid "Remove {deleteTargetName}? This can't be undone."
+msgstr "Remove {deleteTargetName}? This can't be undone."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Remove a task's worktree when the task completes."
+msgstr "Remove a task's worktree when the task completes."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+msgid "Remove account?"
+msgstr "Remove account?"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Remove host"
+msgstr "Remove host"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+msgid "Remove prompt"
+msgstr "Remove prompt"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Removing \"{removeName}\" forgets the connection, and nothing is deleted."
+msgstr "Removing \"{removeName}\" forgets the connection, and nothing is deleted."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Removing \"{removeName}\" hides its projects and suspends their agents until it is added again, and nothing is deleted."
+msgstr "Removing \"{removeName}\" hides its projects and suspends their agents until it is added again, and nothing is deleted."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Render a narrow diff pane inline (unified) even when Side by side is selected, instead of squeezing two columns."
+msgstr "Render a narrow diff pane inline (unified) even when Side by side is selected, instead of squeezing two columns."
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+msgid "Rendering"
+msgstr "Rendering"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+msgid "Reorder"
+msgstr "Reorder"
+
+#: src/renderer/components/settings/saved-list.tsx
+msgid "Reorder {name}"
+msgstr "Reorder {name}"
+
+#: src/renderer/components/settings/tabs/DesignGuideCard.tsx
+msgid "Reset"
+msgstr "Reset"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "Reset all"
+msgstr "Reset all"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "Reset all hotkeys?"
+msgstr "Reset all hotkeys?"
+
+#: src/renderer/components/settings/tabs/DesignGuideCard.tsx
+msgid "Reset the design guide?"
+msgstr "Reset the design guide?"
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#: src/renderer/components/settings/tabs/PromptSettingField.tsx
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+msgid "Reset to default"
+msgstr "Reset to default"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+msgid "Restart Kangentic to apply the change."
+msgstr "Restart Kangentic to apply the change."
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+msgid "Restart now"
+msgstr "Restart now"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+msgid "Restart with graphics acceleration?"
+msgstr "Restart with graphics acceleration?"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+msgid "Restart without graphics acceleration?"
+msgstr "Restart without graphics acceleration?"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "Restore every hotkey to its default"
+msgstr "Restore every hotkey to its default"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Restore window position"
+msgstr "Restore window position"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Resume agent sessions that were running when the project last closed. Turn off if resuming many at once slows your machine."
+msgstr "Resume agent sessions that were running when the project last closed. Turn off if resuming many at once slows your machine."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Revoke"
+msgstr "Revoke"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Revoke \"{revokeTargetName}\" ({revokeTargetFingerprint})? It loses access immediately and must be paired again to reconnect."
+msgstr "Revoke \"{revokeTargetName}\" ({revokeTargetFingerprint})? It loses access immediately and must be paired again to reconnect."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Revoke device"
+msgstr "Revoke device"
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+msgctxt "notification sound"
+msgid "Rise"
+msgstr "Rise"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "Run <0>{loginCommand}</0> in your terminal to authenticate."
+msgstr "Run <0>{loginCommand}</0> in your terminal to authenticate."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Run any JavaScript in the page, with its cookies."
+msgstr "Run any JavaScript in the page, with its cookies."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Run this agent locally, or attach to a server you run elsewhere"
+msgstr "Run this agent locally, or attach to a server you run elsewhere"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+msgid "Running sessions move here too"
+msgstr "Running sessions move here too"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+msgid "Running sessions stay on their account"
+msgstr "Running sessions stay on their account"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Runs after a worktree is created. Runs through cmd.exe on Windows, so POSIX-only syntax will not carry over."
+msgstr "Runs after a worktree is created. Runs through cmd.exe on Windows, so POSIX-only syntax will not carry over."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Runs on this machine unless you choose a cloud refinement."
+msgstr "Runs on this machine unless you choose a cloud refinement."
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+msgid "Runs one short turn to see if {agentName} takes this account again"
+msgstr "Runs one short turn to see if {agentName} takes this account again"
+
+#: src/renderer/components/settings/SettingsEditorDialog.tsx
+#: src/renderer/components/settings/tabs/EditPhoneDialog.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Save"
+msgstr "Save"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+msgid "Saved URLs (per-task overrides and the project default) are kept."
+msgstr "Saved URLs (per-task overrides and the project default) are kept."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Scan a QR code with the Kangentic mobile app to pair a new phone."
+msgstr "Scan a QR code with the Kangentic mobile app to pair a new phone."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Scan this code with the Kangentic app on your phone."
+msgstr "Scan this code with the Kangentic app on your phone."
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+msgid "Scope"
+msgstr "Scope"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgid "Search and read tasks, workflows and stats"
+msgstr "Search and read tasks, workflows and stats"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Search model downloaded"
+msgstr "Search model downloaded"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Search quality"
+msgstr "Search quality"
+
+#: src/renderer/components/settings/shared.tsx
+msgid "Search settings..."
+msgstr "Search settings..."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Secure storage is unavailable on this system, so a device identity cannot be created."
+msgstr "Secure storage is unavailable on this system, so a device identity cannot be created."
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgid "See columns, tasks and the backlog"
+msgstr "See columns, tasks and the backlog"
+
+#: src/renderer/components/settings/tabs/LanguageTab.tsx
+msgid "Select display language"
+msgstr "Select display language"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Send a saved prompt to a new terminal or a running agent."
+msgstr "Send a saved prompt to a new terminal or a running agent."
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgid "Send an agent a message"
+msgstr "Send an agent a message"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Server URL"
+msgstr "Server URL"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+msgid "Server working directory"
+msgstr "Server working directory"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Serves screenshots, input, DOM and state queries to the devtools MCP tools, on a localhost port with no auth."
+msgstr "Serves screenshots, input, DOM and state queries to the devtools MCP tools, on a localhost port with no auth."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Session API cost"
+msgstr "Session API cost"
+
+#: src/renderer/components/settings/mcp-tool-manifest.ts
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+msgid "Sessions"
+msgstr "Sessions"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Sessions at 100% continue on the next account in the list."
+msgstr "Sessions at 100% continue on the next account in the list."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "Set <0>KANGENTIC_TELEMETRY=0</0> as an environment variable to disable all telemetry (analytics and error reporting). Set <1>KANGENTIC_ERROR_REPORTING=0</1> to disable only error reporting while keeping usage analytics."
+msgstr "Set <0>KANGENTIC_TELEMETRY=0</0> as an environment variable to disable all telemetry (analytics and error reporting). Set <1>KANGENTIC_ERROR_REPORTING=0</1> to disable only error reporting while keeping usage analytics."
+
+#: src/renderer/components/settings/AppSettingsPanel.tsx
+msgid "Setting not saved"
+msgstr "Setting not saved"
+
+#: src/renderer/components/settings/shared.tsx
+msgid "Settings"
+msgstr "Settings"
+
+#: src/renderer/components/settings/saved-list.tsx
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+msgid "Shared with the team in kangentic.json"
+msgstr "Shared with the team in kangentic.json"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Shell"
+msgstr "Shell"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Shell name"
+msgstr "Shell name"
+
+#: src/renderer/components/settings/saved-list.tsx
+msgid "Ships with Kangentic. Edit it to save your own copy."
+msgstr "Ships with Kangentic. Edit it to save your own copy."
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+msgid "Shortcuts"
+msgstr "Shortcuts"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Show changed files as a flat list of full paths instead of a nested directory tree."
+msgstr "Show changed files as a flat list of full paths instead of a nested directory tree."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Show each task's #N number on its card"
+msgstr "Show each task's #N number on its card"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Show each task's artifact links on its card"
+msgstr "Show each task's artifact links on its card"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Show each task's labels on its card"
+msgstr "Show each task's labels on its card"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Show each task's linked issues on its card"
+msgstr "Show each task's linked issues on its card"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Show each task's priority meter on its card"
+msgstr "Show each task's priority meter on its card"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Show each task's pull request on its card"
+msgstr "Show each task's pull request on its card"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Show the status bar at the bottom of the window"
+msgstr "Show the status bar at the bottom of the window"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Show the terminal panel below the board"
+msgstr "Show the terminal panel below the board"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Shows a PR as ready when you can bypass its required review, never past a failing check."
+msgstr "Shows a PR as ready when you can bypass its required review, never past a failing check."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Shows how many agents need you, on the taskbar or dock."
+msgstr "Shows how many agents need you, on the taskbar or dock."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Shrink empty columns"
+msgstr "Shrink empty columns"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+msgid "Side by side"
+msgstr "Side by side"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+msgid "Sign in"
+msgstr "Sign in"
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+msgid "Sign in here, then exit {agentName} to finish."
+msgstr "Sign in here, then exit {agentName} to finish."
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+msgid "Sign in to {agentName}"
+msgstr "Sign in to {agentName}"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Sign in to more than one account per agent and choose the order they run in."
+msgstr "Sign in to more than one account per agent and choose the order they run in."
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+msgid "Signed in on this machine"
+msgstr "Signed in on this machine"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Silences all notifications on this machine until turned off."
+msgstr "Silences all notifications on this machine until turned off."
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+msgid "Since {refusedSince}."
+msgstr "Since {refusedSince}."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "since {since}"
+msgstr "since {since}"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "since {sinceTime}"
+msgstr "since {sinceTime}"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+msgctxt "close on outside click"
+msgid "Single"
+msgstr "Single"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+msgctxt "sort files by"
+msgid "Size"
+msgstr "Size"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Soft-wrap long lines onto the next row instead of scrolling the diff horizontally."
+msgstr "Soft-wrap long lines onto the next row instead of scrolling the diff horizontally."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+msgid "Soonest reset first, full accounts last"
+msgstr "Soonest reset first, full accounts last"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Soonest reset first, full accounts last."
+msgstr "Soonest reset first, full accounts last."
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+msgctxt "notification table column"
+msgid "Sound"
+msgstr "Sound"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Source code"
+msgstr "Source code"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "Source code embedded"
+msgstr "Source code embedded"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Spawn stalled"
+msgstr "Spawn stalled"
+
+#: src/renderer/components/settings/settings-tabs.ts
+msgid "SSH"
+msgstr "SSH"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "SSH client"
+msgstr "SSH client"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "ssh found"
+msgstr "ssh found"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "ssh not found"
+msgstr "ssh not found"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Stall profiler"
+msgstr "Stall profiler"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgid "Start and stop a project's Command Terminal"
+msgstr "Start and stop a project's Command Terminal"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgid "Start or resume a task's agent"
+msgstr "Start or resume a task's agent"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgid "Starting agents"
+msgstr "Starting agents"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+msgctxt "sort files by"
+msgid "Status"
+msgstr "Status"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Status bar"
+msgstr "Status bar"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Stay awake"
+msgstr "Stay awake"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Stop leftover processes"
+msgstr "Stop leftover processes"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/GitTab.tsx
+msgid "Stop script"
+msgstr "Stop script"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Stop what an agent left running in its folder when its task is done, back in To Do, or deleted, or its Command Terminal ends."
+msgstr "Stop what an agent left running in its folder when its task is done, back in To Do, or deleted, or its Command Terminal ends."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Stopped"
+msgstr "Stopped"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Stops idle sleep while any agent is running, but a closed lid or the Sleep command still sleeps."
+msgstr "Stops idle sleep while any agent is running, but a closed lid or the Sleep command still sleeps."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Stops what a task left running after an idle pause or before it finishes, saved in kangentic.json."
+msgstr "Stops what a task left running after an idle pause or before it finishes, saved in kangentic.json."
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "Summaries rewritten"
+msgstr "Summaries rewritten"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "Summaries written"
+msgstr "Summaries written"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+msgid "Switch to"
+msgstr "Switch to"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Symlink the root node_modules into each worktree to skip a fresh install; workspace repos should turn it off."
+msgstr "Symlink the root node_modules into each worktree to skip a fresh install; workspace repos should turn it off."
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+msgctxt "notification sound"
+msgid "System"
+msgstr "System"
+
+#: src/renderer/components/settings/shared.tsx
+msgctxt "settings tab group"
+msgid "System"
+msgstr "System"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Takes the Artifacts view's notes instead of the task's agent."
+msgstr "Takes the Artifacts view's notes instead of the task's agent."
+
+#: src/renderer/components/settings/settings-tabs.ts
+msgid "Task"
+msgstr "Task"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "Task and project creation counts"
+msgstr "Task and project creation counts"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "Task detail"
+msgstr "Task detail"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgid "Task details"
+msgstr "Task details"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgid "Task edits"
+msgstr "Task edits"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Task summaries"
+msgstr "Task summaries"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "Task titles, descriptions, or any user-generated content"
+msgstr "Task titles, descriptions, or any user-generated content"
+
+#: src/renderer/components/settings/tabs/ArtifactsTab.tsx
+msgid "Task's agent"
+msgstr "Task's agent"
+
+#: src/renderer/components/settings/mcp-tool-manifest.ts
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Tasks"
+msgstr "Tasks"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Tasks embedded"
+msgstr "Tasks embedded"
+
+#: src/renderer/components/settings/saved-list.tsx
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+msgctxt "saved item scope"
+msgid "Team"
+msgstr "Team"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+msgid "Terminal"
+msgstr "Terminal"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Terminal cursor appearance"
+msgstr "Terminal cursor appearance"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgid "Terminal input"
+msgstr "Terminal input"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Terminal links, the PR pill and a task's artifacts open here, and Ctrl or Cmd click opens the other browser."
+msgstr "Terminal links, the PR pill and a task's artifacts open here, and Ctrl or Cmd click opens the other browser."
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+msgid "Terminal may intercept"
+msgstr "Terminal may intercept"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Terminal panel"
+msgstr "Terminal panel"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Terminal shell used for agent sessions"
+msgstr "Terminal shell used for agent sessions"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Terminal text size in pixels"
+msgstr "Terminal text size in pixels"
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+#: src/renderer/components/settings/tabs/McpServerTab.tsx
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Test connection"
+msgstr "Test connection"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+msgid "That file is already in the list."
+msgstr "That file is already in the list."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+msgid "The {agentName} sign-in did not start."
+msgstr "The {agentName} sign-in did not start."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "The agent gets its first prompt once the script succeeds, not at once while the script still runs."
+msgstr "The agent gets its first prompt once the script succeeds, not at once while the script still runs."
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "The agent, model and permissions new sessions start with."
+msgstr "The agent, model and permissions new sessions start with."
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+msgid "The agent's newest message"
+msgstr "The agent's newest message"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+msgid "The agent's recent messages, one line each"
+msgstr "The agent's recent messages, one line each"
+
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+msgid "The board your team shares: columns, automations and shortcuts."
+msgstr "The board your team shares: columns, automations and shortcuts."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "The branch new worktrees start from."
+msgstr "The branch new worktrees start from."
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+msgid "The browser beside the task's terminal"
+msgstr "The browser beside the task's terminal"
+
+#: src/renderer/components/settings/AppSettingsPanel.tsx
+msgid "The change was not written."
+msgstr "The change was not written."
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "The default branch's source and docs, kept current; tests, data files and files over 256 KB are skipped."
+msgstr "The default branch's source and docs, kept current; tests, data files and files over 256 KB are skipped."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "The domain of an artifact link we do not recognise, once (never the rest of the link)"
+msgstr "The domain of an artifact link we do not recognise, once (never the rest of the link)"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+msgid "The file could not be read."
+msgstr "The file could not be read."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+msgid "The file sets none of the keys {agentName} reads."
+msgstr "The file sets none of the keys {agentName} reads."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "The first message it gets for a new workflow."
+msgstr "The first message it gets for a new workflow."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "The Kangentic relay"
+msgstr "The Kangentic relay"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "The key Kangentic made was added to the old address, so choose how to sign in to the new one."
+msgstr "The key Kangentic made was added to the old address, so choose how to sign in to the new one."
+
+#: src/renderer/components/settings/tabs/LanguageTab.tsx
+msgid "The language of menus, settings and dialogs."
+msgstr "The language of menus, settings and dialogs."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "The language you speak. The models adapt to your choice."
+msgstr "The language you speak. The models adapt to your choice."
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "The local model could not load on this computer - showing keyword matches until Kangentic restarts."
+msgstr "The local model could not load on this computer - showing keyword matches until Kangentic restarts."
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "The local model could not load on this computer - showing keyword matches until Kangentic restarts. ({workerError})"
+msgstr "The local model could not load on this computer - showing keyword matches until Kangentic restarts. ({workerError})"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "The local model is unavailable - showing keyword matches."
+msgstr "The local model is unavailable - showing keyword matches."
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "The local model is unavailable - showing keyword matches. ({workerError})"
+msgstr "The local model is unavailable - showing keyword matches. ({workerError})"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "The local model that finds by meaning and draws the map; changing it re-indexes in the background."
+msgstr "The local model that finds by meaning and draws the map; changing it re-indexes in the background."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "The model it designs with. Unset runs Opus on Claude, else the agent's own default."
+msgstr "The model it designs with. Unset runs Opus on Claude, else the agent's own default."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "The model it plans with. Required when the agent takes one."
+msgstr "The model it plans with. Required when the agent takes one."
+
+#: src/renderer/components/settings/tabs/ArtifactsTab.tsx
+msgid "The original and every saved version of a task's artifacts."
+msgstr "The original and every saved version of a task's artifacts."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "The phone companion app for checking on agents, answering prompts, and reviewing diffs. Links out to its docs, where the install instructions live."
+msgstr "The phone companion app for checking on agents, answering prompts, and reviewing diffs. Links out to its docs, where the install instructions live."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "The project's code and docs, so answers can explain it."
+msgstr "The project's code and docs, so answers can explain it."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "The self-hosted relay to dial when Relay is set to Custom."
+msgstr "The self-hosted relay to dial when Relay is set to Custom."
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+msgid "The shell, font, cursor and colors every terminal uses."
+msgstr "The shell, font, cursor and colors every terminal uses."
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+msgid "The sign-in did not finish."
+msgstr "The sign-in did not finish."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "The ssh program on this computer that Kangentic connects with."
+msgstr "The ssh program on this computer that Kangentic connects with."
+
+#: src/renderer/components/settings/tabs/ArtifactsTab.tsx
+msgid "The task's artifacts stay after it is done"
+msgstr "The task's artifacts stay after it is done"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+msgid "The task's description"
+msgstr "The task's description"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/ThemeTab.tsx
+msgid "Theme"
+msgstr "Theme"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+msgid "These use their own sign-in."
+msgstr "These use their own sign-in."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+msgid "This account will be removed from the account list."
+msgstr "This account will be removed from the account list."
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+msgid "This account's folder is on another drive, so its prompt history stays its own."
+msgstr "This account's folder is on another drive, so its prompt history stays its own."
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+msgid "This hotkey is fixed and cannot be rebound"
+msgstr "This hotkey is fixed and cannot be rebound"
+
+#. placeholder {0}: editProbe.hostname
+#. placeholder {0}: probe.hostname
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "This is the key {0} presents."
+msgstr "This is the key {0} presents."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "This project's path to the agent CLI (auto-detected if empty)"
+msgstr "This project's path to the agent CLI (auto-detected if empty)"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+msgid "This prompt changed elsewhere. Open it again to edit it."
+msgstr "This prompt changed elsewhere. Open it again to edit it."
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "This restores every hotkey to its default. Your custom bindings will be removed."
+msgstr "This restores every hotkey to its default. Your custom bindings will be removed."
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+msgid "This wipes cookies, localStorage, IndexedDB, service workers, and HTTP/auth caches for the Kangentic browser across all tasks and projects. You will be signed out of any sites."
+msgstr "This wipes cookies, localStorage, IndexedDB, service workers, and HTTP/auth caches for the Kangentic browser across all tasks and projects. You will be signed out of any sites."
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+msgctxt "notification sound"
+msgid "Tick"
+msgstr "Tick"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Ticket numbers"
+msgstr "Ticket numbers"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Ticking session duration"
+msgstr "Ticking session duration"
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+msgctxt "notification table column"
+msgid "Toast"
+msgstr "Toast"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+msgid "Toasts"
+msgstr "Toasts"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Token counts"
+msgstr "Token counts"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Tool calls"
+msgstr "Tool calls"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Transcription"
+msgstr "Transcription"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Transition and motion effects."
+msgstr "Transition and motion effects."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Trust it only if it matches the host. Kangentic records it once, and refuses the host if its key ever changes."
+msgstr "Trust it only if it matches the host. Kangentic records it once, and refuses the host if its key ever changes."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Trust it only if you know the host was rebuilt or reinstalled. Kangentic records it once and connects."
+msgstr "Trust it only if you know the host was rebuilt or reinstalled. Kangentic records it once and connects."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Trust new key"
+msgstr "Trust new key"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Trust this key"
+msgstr "Trust this key"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Trust this key and save"
+msgstr "Trust this key and save"
+
+#: src/renderer/components/settings/shared.tsx
+msgid "Try a different search term"
+msgstr "Try a different search term"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+msgctxt "check whether the provider takes an account again"
+msgid "Try again"
+msgstr "Try again"
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+msgid "Turn on Toast or Desktop to hear a sound"
+msgstr "Turn on Toast or Desktop to hear a sound"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Type"
+msgstr "Type"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgid "Type keys into an agent's terminal"
+msgstr "Type keys into an agent's terminal"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+msgctxt "cursor style"
+msgid "Underline"
+msgstr "Underline"
+
+#: src/renderer/components/settings/tabs/DesignGuideDialog.tsx
+msgid "Undo"
+msgstr "Undo"
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Unreachable"
+msgstr "Unreachable"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Unset runs at the agent's own level."
+msgstr "Unset runs at the agent's own level."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Unset runs at the agent's recommended level."
+msgstr "Unset runs at the agent's recommended level."
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+msgid "Usage"
+msgstr "Usage"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "Usage analytics go to Kangentic's own server, which runs Umami, an open-source analytics platform. No cookies. Your IP address gives a country and region, and is never stored. An analytics ID, not linked to your name, email or account, is sent with each event."
+msgstr "Usage analytics go to Kangentic's own server, which runs Umami, an open-source analytics platform. No cookies. Your IP address gives a country and region, and is never stored. An analytics ID, not linked to your name, email or account, is sent with each event."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Usage bar and percentage"
+msgstr "Usage bar and percentage"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "Usage counts with an analytics ID, never your content."
+msgstr "Usage counts with an analytics ID, never your content."
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+msgid "Use {TERMINAL_FONT_SIZE_MIN} to {TERMINAL_FONT_SIZE_MAX}."
+msgstr "Use {TERMINAL_FONT_SIZE_MIN} to {TERMINAL_FONT_SIZE_MAX}."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Use one theme when the system is light and another when it is dark."
+msgstr "Use one theme when the system is light and another when it is dark."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Use the password once to add a key Kangentic makes. It is never stored"
+msgstr "Use the password once to add a key Kangentic makes. It is never stored"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Use your own ssh setup: its config, agent and keys, as a terminal does"
+msgstr "Use your own ssh setup: its config, agent and keys, as a terminal does"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Used / total tokens"
+msgstr "Used / total tokens"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Used once to add a key Kangentic makes for this host. It is never stored."
+msgstr "Used once to add a key Kangentic makes for this host. It is never stored."
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+msgid "Username"
+msgstr "Username"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "Usernames, emails, or account names"
+msgstr "Usernames, emails, or account names"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Vector search is unavailable - showing keyword matches. ({vecError})"
+msgstr "Vector search is unavailable - showing keyword matches. ({vecError})"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Vector search is unavailable on this platform - showing keyword matches."
+msgstr "Vector search is unavailable on this platform - showing keyword matches."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Version"
+msgstr "Version"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgctxt "phone permission group"
+msgid "View"
+msgstr "View"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgid "View only"
+msgstr "View only"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Voice dictation"
+msgstr "Voice dictation"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Waiting for your phone…"
+msgstr "Waiting for your phone…"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgid "Watch a task's conversation and terminal live"
+msgstr "Watch a task's conversation and terminal live"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgid "Watch agents and get notifications, nothing more"
+msgstr "Watch agents and get notifications, nothing more"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgid "Watch agents, boards and changes"
+msgstr "Watch agents, boards and changes"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "What each card shows under its title: the agent's latest message, its recent messages, or the task description."
+msgstr "What each card shows under its title: the agent's latest message, its recent messages, or the task description."
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+msgid "What happens to sessions when idle, on restart and when done."
+msgstr "What happens to sessions when idle, on restart and when done."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "What happens to the task's artifacts."
+msgstr "What happens to the task's artifacts."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "What it may do without asking; under Bypass, the default, it rarely stops to ask in the Artifacts view's drawer."
+msgstr "What it may do without asking; under Bypass, the default, it rarely stops to ask in the Artifacts view's drawer."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "What Quick Find and the Knowledge Graph search."
+msgstr "What Quick Find and the Knowledge Graph search."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "What runs on this device, and what goes to the agent you choose."
+msgstr "What runs on this device, and what goes to the agent you choose."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "What we collect"
+msgstr "What we collect"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "What we don't collect"
+msgstr "What we don't collect"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "When a cleanup of leftover task folders stops itself, how many folders and tasks it counted and a range for the newest folder's age (never their names)"
+msgstr "When a cleanup of leftover task folders stops itself, how many folders and tasks it counted and a range for the newest folder's age (never their names)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "When a database write had to wait, a range for how long a background write held the database"
+msgstr "When a database write had to wait, a range for how long a background write held the database"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "When a Designer publish gets no link or a resume is turned down, the agent and a fixed reason (never the link or the conversation)"
+msgstr "When a Designer publish gets no link or a resume is turned down, the agent and a fixed reason (never the link or the conversation)"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "When a plan finishes and the task auto-moves"
+msgstr "When a plan finishes and the task auto-moves"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "When a running workflow cannot move a task on by itself"
+msgstr "When a running workflow cannot move a task on by itself"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "When a task spawn waits too long on the git queue while preparing"
+msgstr "When a task spawn waits too long on the git queue while preparing"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "When an agent finishes its turn, has a question, or needs your approval"
+msgstr "When an agent finishes its turn, has a question, or needs your approval"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "When an agent session ends unexpectedly. Desktop alerts on error exits only; toasts cover clean exits too."
+msgstr "When an agent session ends unexpectedly. Desktop alerts on error exits only; toasts cover clean exits too."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "When an artifact or its picture does not draw, or a copied claude.ai page is laid out in a new way, a fixed reason (never the artifact or its link)"
+msgstr "When an artifact or its picture does not draw, or a copied claude.ai page is laid out in a new way, a fixed reason (never the artifact or its link)"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "When every task in a workflow reaches Done"
+msgstr "When every task in a workflow reaches Done"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "When idle"
+msgstr "When idle"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+msgid "When Kangentic pauses agents that are waiting on you."
+msgstr "When Kangentic pauses agents that are waiting on you."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "When moved to Done"
+msgstr "When moved to Done"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "When no agent account could run a start, how many accounts had each sign-in status (never which accounts)"
+msgstr "When no agent account could run a start, how many accounts had each sign-in status (never which accounts)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "When the app holds many file handles, ranges for how many it held, of which kinds, and how long it had been running"
+msgstr "When the app holds many file handles, ranges for how many it held, of which kinds, and how long it had been running"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "When the app's search file is missing, a range for how many of the app's packages are missing"
+msgstr "When the app's search file is missing, a range for how many of the app's packages are missing"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "When the computer runs low on memory, ranges for how much the app, its agents and other programs were using"
+msgstr "When the computer runs low on memory, ranges for how much the app, its agents and other programs were using"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+msgid "Where new work starts, and how current it stays."
+msgstr "Where new work starts, and how current it stays."
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "Where the agent's command-line tool runs, and how it starts."
+msgstr "Where the agent's command-line tool runs, and how it starts."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Where the local model runs. Auto uses the GPU when there is one."
+msgstr "Where the local model runs. Auto uses the GPU when there is one."
+
+#: src/renderer/components/settings/tabs/GeneralTab.tsx
+msgid "Where this project lives on disk."
+msgstr "Where this project lives on disk."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Whether agents can reach the MCP server, here and from any WSL distro a CLI path points into."
+msgstr "Whether agents can reach the MCP server, here and from any WSL distro a CLI path points into."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Which agent answers Conditions, names tasks and Command Terminals, and drafts commit messages; nothing runs until one is chosen."
+msgstr "Which agent answers Conditions, names tasks and Command Terminals, and drafts commit messages; nothing runs until one is chosen."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Which agent answers your questions and writes the task summaries."
+msgstr "Which agent answers your questions and writes the task summaries."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Which agent CLI to use for new sessions"
+msgstr "Which agent CLI to use for new sessions"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Which agent plans each workflow, in the Workflows page's left pane. No workflow agent starts until one is chosen."
+msgstr "Which agent plans each workflow, in the Workflows page's left pane. No workflow agent starts until one is chosen."
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+msgid "Which browser a click opens, with Cmd+Click for the other."
+msgstr "Which browser a click opens, with Cmd+Click for the other."
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+msgid "Which browser a click opens, with Ctrl+Click for the other."
+msgstr "Which browser a click opens, with Ctrl+Click for the other."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Which changes a freshly opened Changes panel shows: working (staged and uncommitted edits) or the full branch vs its base."
+msgstr "Which changes a freshly opened Changes panel shows: working (staged and uncommitted edits) or the full branch vs its base."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "Which features get used, as daily counts (never their content)"
+msgstr "Which features get used, as daily counts (never their content)"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+msgid "Which stats show in the bar under a task's terminal."
+msgstr "Which stats show in the bar under a task's terminal."
+
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+msgctxt "column width"
+msgid "Wide"
+msgstr "Wide"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Windows"
+msgstr "Windows"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgctxt "task windows"
+msgid "Windows"
+msgstr "Windows"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Wipe cookies, localStorage, IndexedDB, service workers, and HTTP/auth caches for the Kangentic browser. Saved URLs are kept."
+msgstr "Wipe cookies, localStorage, IndexedDB, service workers, and HTTP/auth caches for the Kangentic browser. Saved URLs are kept."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "With an error on a Mac, whether App Nap was held off and how hot the computer ran"
+msgstr "With an error on a Mac, whether App Nap was held off and how hot the computer ran"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "With an error, the app's state as fixed ranges: time running, time since the computer woke, which window it came from, whether the window was showing or focused, how long since it was last focused, and whether the processor was slowed"
+msgstr "With an error, the app's state as fixed ranges: time running, time since the computer woke, which window it came from, whether the window was showing or focused, how long since it was last focused, and whether the processor was slowed"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Workflow agent"
+msgstr "Workflow agent"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/WorkflowsTab.tsx
+msgid "Workflow agent prompt"
+msgstr "Workflow agent prompt"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Workflow complete"
+msgstr "Workflow complete"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Workflow stalled"
+msgstr "Workflow stalled"
+
+#: src/renderer/components/settings/mcp-tool-manifest.ts
+#: src/renderer/components/settings/settings-tabs.ts
+msgid "Workflows"
+msgstr "Workflows"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+msgctxt "diff scope"
+msgid "Working"
+msgstr "Working"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+msgid "Worktree init script"
+msgstr "Worktree init script"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Worktrees"
+msgstr "Worktrees"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Wrap long lines"
+msgstr "Wrap long lines"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "Write to <0>{PRIVACY_CONTACT_EMAIL}</0>."
+msgstr "Write to <0>{PRIVACY_CONTACT_EMAIL}</0>."
+
+#. placeholder {0}: agent.cliTarget.distro
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "WSL: {0}"
+msgstr "WSL: {0}"
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+msgid "Your browser signs in the account it already has open, so use its Switch account to add a different one."
+msgstr "Your browser signs in the account it already has open, so use its Switch account to add a different one."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+msgid "Your order"
+msgstr "Your order"
+
+#: src/renderer/components/settings/keybindings/OsHotkeyBanner.tsx
+msgid "Your OS and other apps can claim a hotkey first. If one does nothing here, try another combination."
+msgstr "Your OS and other apps can claim a hotkey first. If one does nothing here, try another combination."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Your phone shows this code too. Confirm there to finish pairing."
+msgstr "Your phone shows this code too. Confirm there to finish pairing."
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+msgid "Your system's default browser"
+msgstr "Your system's default browser"

@@ -1,0 +1,4693 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: fr\n"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "{accountToRemoveName} will be removed from the account list."
+msgstr "{accountToRemoveName} sera retiré de la liste des comptes."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "{agentName} does not take a key file."
+msgstr "{agentName} n'accepte pas de fichier de clés."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "{agentName} runs in WSL here, where it keeps the one login it has."
+msgstr "{agentName} s'exécute ici dans WSL, où il conserve son unique connexion."
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+#, fuzzy
+msgid "{agentName} sign-in"
+msgstr "Connexion à {agentName}"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "{agentName} uses this variable, set where Kangentic started, ahead of any account here."
+msgstr "{agentName} utilise cette variable, définie là où Kangentic a démarré, avant tout compte configuré ici."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "{allowedCount} of {totalCount} permissions allowed"
+msgstr "{allowedCount} autorisations accordées sur {totalCount}"
+
+#: src/renderer/components/settings/tabs/McpServerTab.tsx
+#, fuzzy
+msgid "{blurb}. Opens the docs page."
+msgstr "{blurb}. Ouvre la page de documentation."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "{clearCount, plural, one {Stop the running agents of this project and delete its boards, tasks and history for good? Its files on the host stay.} other {Stop the running agents of these # projects and delete their boards, tasks and history for good? Their files on the host stay.}}"
+msgstr "{clearCount, plural, one {Arrêter les agents en cours de ce projet et supprimer définitivement ses tableaux, tâches et historique ? Ses fichiers sur l'hôte sont conservés.} many {Arrêter les agents en cours de ces # de projets et supprimer définitivement leurs tableaux, tâches et historique ? Leurs fichiers sur l'hôte sont conservés.} other {Arrêter les agents en cours de ces # projets et supprimer définitivement leurs tableaux, tâches et historique ? Leurs fichiers sur l'hôte sont conservés.}}"
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+#, fuzzy
+msgid "{comboName} is already in use by your OS or another app. Pick another."
+msgstr "{comboName} est déjà utilisé par votre système ou une autre application. Choisissez-en un autre."
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "{conflictComboCount, plural, one {Conflict detected} other {Conflicts detected}}"
+msgstr "{conflictComboCount, plural, one {Conflit détecté} many {Conflits détectés} other {Conflits détectés}}"
+
+#: src/renderer/components/settings/tabs/DesignGuideCard.tsx
+#, fuzzy
+msgid "{count, plural, one {# change} other {# changes}}"
+msgstr "{count, plural, one {# modification} other {# modifications}}"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "{count, plural, one {# file} other {# files}}"
+msgstr "{count, plural, one {# fichier} many {# fichiers} other {# fichiers}}"
+
+#: src/renderer/components/settings/tabs/DesignGuideCard.tsx
+#, fuzzy
+msgid "{count, plural, one {This removes your change to it.} other {This removes your # changes to it.}}"
+msgstr "{count, plural, one {Votre modification sera supprimée.} other {Vos # modifications seront supprimées.}}"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "{count} of {finished}"
+msgstr "{count} sur {finished}"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "{count} of {finished}, {skipped} skipped"
+msgstr "{count} sur {finished}, {skipped} ignorés"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "{displayName} - {accuracyLabel} ({sizeMb} MB)"
+msgstr "{displayName} - {accuracyLabel} ({sizeMb} Mo)"
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+#, fuzzy
+msgid "{displayName} execution"
+msgstr "Exécution de {displayName}"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "{displayName} not found - click to re-detect"
+msgstr "{displayName} introuvable - cliquez pour relancer la détection"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "{displayName} path"
+msgstr "Chemin de {displayName}"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "{displayName}, {approxSizeMb} MB"
+msgstr "{displayName}, {approxSizeMb} Mo"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "{displayName}, {approxSizeMb} MB, {activeBackend}"
+msgstr "{displayName}, {approxSizeMb} Mo, {activeBackend}"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "{displayName}, {percent}%"
+msgstr "{displayName}, {percent} %"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "{displayName}, {sizeMb} MB"
+msgstr "{displayName}, {sizeMb} Mo"
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+#, fuzzy
+msgid "{duplicateEmail} is already in the list."
+msgstr "{duplicateEmail} est déjà dans la liste."
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "{elapsed}% of the window has passed."
+msgstr "{elapsed} % de la fenêtre est écoulé."
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgid "{eventName} desktop notification"
+msgstr "Notification de bureau pour {eventName}"
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgid "{eventName} sound: {valueName}"
+msgstr "Son {eventName} : {valueName}"
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgid "{eventName} toast"
+msgstr "Toast pour {eventName}"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "{hostname} now presents a different key."
+msgstr "{hostname} présente désormais une clé différente."
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "{hours, plural, one {# hr left} other {# hr left}}"
+msgstr "{hours, plural, one {# h restante} many {# h restantes} other {# h restantes}}"
+
+#: src/renderer/components/settings/settings-card.tsx
+#, fuzzy
+msgid "{label}, always on"
+msgstr "{label}, toujours activé"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "{liveSessions, plural, one {# terminal running} other {# terminals running}}"
+msgstr "{liveSessions, plural, one {# terminal en cours d'exécution} many {# de terminaux en cours d'exécution} other {# terminaux en cours d'exécution}}"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "{minutes, plural, one {# min left} other {# min left}}"
+msgstr "{minutes, plural, one {# min restante} many {# min restantes} other {# min restantes}}"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "{minutes, plural, one {Checks each open PR about every # minute; off, it checks only when you open the project.} other {Checks each open PR about every # minutes; off, it checks only when you open the project.}}"
+msgstr "{minutes, plural, one {Vérifie chaque PR ouverte environ toutes les # minute ; désactivé, vérifie uniquement à l'ouverture du projet.} many {Vérifie chaque PR ouverte environ toutes les # minutes ; désactivé, vérifie uniquement à l'ouverture du projet.} other {Vérifie chaque PR ouverte environ toutes les # minutes ; désactivé, vérifie uniquement à l'ouverture du projet.}}"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "{minutes, plural, one {Fetches every # minute so behind counts stay current; creating a worktree always fetches first.} other {Fetches every # minutes so behind counts stay current; creating a worktree always fetches first.}}"
+msgstr "{minutes, plural, one {Récupère toutes les # minute pour garder les retards à jour ; la création d'une arborescence de travail récupère toujours d'abord.} many {Récupère toutes les # minutes pour garder les retards à jour ; la création d'une arborescence de travail récupère toujours d'abord.} other {Récupère toutes les # minutes pour garder les retards à jour ; la création d'une arborescence de travail récupère toujours d'abord.}}"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "{minutes, plural, one {retrying in # min} other {retrying in # min}}"
+msgstr "{minutes, plural, one {nouvel essai dans # min} many {nouvel essai dans # min} other {nouvel essai dans # min}}"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "{percent}%, {displayName}"
+msgstr "{percent} %, {displayName}"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "{percent}%, {timeLeft}"
+msgstr "{percent} %, {timeLeft}"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "{projectCount, plural, one {# project} other {# projects}}"
+msgstr "{projectCount, plural, one {# projet} many {# de projets} other {# projets}}"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "{releaseBufferMs} ms"
+msgstr "{releaseBufferMs} ms"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "{toWrite, plural, one {# task} other {# tasks}}"
+msgstr "{toWrite, plural, one {# tâche} many {# tâches} other {# tâches}}"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "<0>{variable}</0> overrides these accounts."
+msgstr "<0>{variable}</0> remplace ces comptes."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "A browser in task windows for you and your agents."
+msgstr "Un navigateur dans les tâches, pour vous et vos agents."
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "A call failed"
+msgstr "Un appel a échoué"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "A column with no tasks shrinks to the width of its name and opens again when a task arrives."
+msgstr "Une colonne sans tâche se réduit à la largeur de son nom et se rouvre à l'arrivée d'une tâche."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "A floating panel of each session's activity state and last transitions, also written to .kangentic/debug."
+msgstr "Panneau flottant indiquant l'état d'activité et les dernières transitions de chaque session, également écrit dans .kangentic/debug."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "A key with a passphrase must be in your SSH agent."
+msgstr "Une clé protégée par une phrase secrète doit se trouver dans votre agent SSH."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "A name from your SSH config works too, which is how a jump host or a port is set."
+msgstr "Un nom de votre configuration SSH fonctionne aussi : c'est ainsi que se définit un hôte de rebond ou un port."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "A preset picks the live and refinement models for you. Custom lets you pick them."
+msgstr "Un préréglage choisit pour vous les modèles en direct et d'affinage. Personnalisé vous permet de les choisir."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "A private key file; Kangentic keeps a copy in its own folder"
+msgstr "Un fichier de clé privée ; Kangentic en garde une copie dans son propre dossier"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "A random id for each mobile relay connection attempt, which the relay's own log also keeps for about a week"
+msgstr "Un identifiant aléatoire pour chaque tentative de connexion au relais mobile, que le journal du relais conserve aussi pendant environ une semaine"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "A relay you run"
+msgstr "Un relais que vous hébergez"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "A sentence or two per Done task, so questions find it."
+msgstr "Une phrase ou deux par tâche terminée, pour que les questions la trouvent."
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "A sentence or two per Done task, written in the background from its title, description, files and commits."
+msgstr "Une ou deux phrases par tâche terminée, rédigées en arrière-plan à partir de son titre, sa description, ses fichiers et ses commits."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "A small model answers as well and faster, but invents more details in task summaries."
+msgstr "Un petit modèle répond aussi bien et plus vite, mais invente davantage de détails dans les résumés de tâches."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "A small, fast model is usually enough to read one reply and answer yes or no."
+msgstr "Un petit modèle rapide suffit généralement pour lire une réponse et répondre par oui ou non."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "A toast with a button stays until you close it."
+msgstr "Une notification avec un bouton reste affichée jusqu'à sa fermeture."
+
+#: src/renderer/components/settings/settings-card.tsx
+#, fuzzy
+msgid "About {label}"
+msgstr "À propos de {label}"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Account {folderNumber}"
+msgstr "Compte {folderNumber}"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Account options"
+msgstr "Options du compte"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Account switching"
+msgstr "Changement de compte"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Accounts"
+msgstr "Comptes"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Act on agents, tasks and this computer"
+msgstr "Agir sur les agents, les tâches et cet ordinateur"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgctxt "the account new sessions start on"
+msgid "Active"
+msgstr "Actif"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Activity engine debug overlay"
+msgstr "Superposition de débogage du moteur d'activité"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Add account"
+msgstr "Ajouter un compte"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Add host"
+msgstr "Ajouter un hôte"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#, fuzzy
+msgid "Add prompt"
+msgstr "Ajouter un prompt"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgid "Add shortcut"
+msgstr "Ajouter un raccourci"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Added by the mobile dev rig from a dev build."
+msgstr "Ajouté par le banc de test mobile depuis un build de développement."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Address"
+msgstr "Adresse"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Address of the running server (e.g. http://10.0.0.5:4096)"
+msgstr "Adresse du serveur en cours d'exécution (ex. http://10.0.0.5:4096)"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgctxt "settings group"
+msgid "Advanced"
+msgstr "Avancé"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Agent"
+msgstr "Agent"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Agent active"
+msgstr "Agent actif"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Agent active time"
+msgstr "Temps d'activité de l'agent"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Agent CLI"
+msgstr "CLI de l'agent"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Agent CLI version"
+msgstr "Version de la CLI de l'agent"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Agent crash"
+msgstr "Plantage de l'agent"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#: src/renderer/components/settings/tabs/answer-agent-rows.tsx
+#, fuzzy
+msgid "Agent default"
+msgstr "Agent par défaut"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Agent idle"
+msgstr "Agent inactif"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Agent output"
+msgstr "Sortie de l'agent"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Agent queue"
+msgstr "File d'attente des agents"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Agent session starts, exit codes, and duration"
+msgstr "Démarrages de sessions d'agent, codes de sortie et durée"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgctxt "close on outside click"
+msgid "All"
+msgstr "Toutes"
+
+#: src/renderer/components/settings/tabs/EditPhoneDialog.tsx
+#, fuzzy
+msgid "All {groupName} permissions"
+msgstr "Toutes les autorisations {groupName}"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Allow eval"
+msgstr "Autoriser eval"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Allow interaction"
+msgstr "Autoriser l'interaction"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Allow navigation"
+msgstr "Autoriser la navigation"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Allow or deny what an agent asks to run"
+msgstr "Autoriser ou refuser ce qu'un agent demande à exécuter"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Allow unsafe operations"
+msgstr "Autoriser les opérations non sécurisées"
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+#, fuzzy
+msgid "Already default"
+msgstr "Déjà par défaut"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Also saves info, debug and log output to .kangentic/logs, beside the errors and warnings always kept."
+msgstr "Enregistre aussi les sorties info, debug et log dans .kangentic/logs, en plus des erreurs et avertissements toujours conservés."
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+#, fuzzy
+msgid "Alt+F4 closes the window and is reserved by your OS."
+msgstr "Alt+F4 ferme la fenêtre et est réservé par votre système."
+
+#: src/renderer/components/settings/settings-card.tsx
+#, fuzzy
+msgid "Always on while the index is on"
+msgstr "Toujours activé tant que l'index est activé"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Amount of detail shown on task cards"
+msgstr "Quantité de détails affichés sur les cartes de tâche"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "an unbound key"
+msgstr "une touche non attribuée"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Analytics"
+msgstr "Analyses"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Analytics and data collection policy"
+msgstr "Analyses et politique de collecte des données"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Analytics ID"
+msgstr "ID d'analyse"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgctxt "between agent names"
+msgid "and"
+msgstr "et"
+
+#: src/renderer/components/settings/settings-card.tsx
+#, fuzzy
+msgctxt "between two links"
+msgid "and"
+msgstr "et"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Animations"
+msgstr "Animations"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#, fuzzy
+msgid "Another prompt already has this name."
+msgstr "Un autre prompt porte déjà ce nom."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "API key (optional)"
+msgstr "Clé API (facultative)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "App crashes and errors (stack traces with machine-specific paths removed from app code)"
+msgstr "Plantages et erreurs de l'app (traces de pile sans les chemins propres à la machine dans le code de l'app)"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "App icon badge"
+msgstr "Badge de l'icône de l'application"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "App launches, operating system and version, architecture, and app language"
+msgstr "Lancements de l'application, système d'exploitation et version, architecture et langue de l'application"
+
+#: src/renderer/components/settings/tabs/ThemeTab.tsx
+#, fuzzy
+msgid "Appearance"
+msgstr "Apparence"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Applies after a restart, and does not change agent output or terminal text."
+msgstr "S'applique après un redémarrage et ne modifie ni la sortie de l'agent ni le texte du terminal."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Applies to agents that report usage: {agentNames}."
+msgstr "S'applique aux agents qui signalent leur utilisation : {agentNames}."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Applies to agents that report usage."
+msgstr "S'applique aux agents qui signalent leur utilisation."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Apply a detected kangentic.json change immediately instead of asking to confirm."
+msgstr "Appliquer immédiatement une modification détectée de kangentic.json au lieu de demander confirmation."
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/ArtifactsTab.tsx
+#, fuzzy
+msgid "Artifact versions"
+msgstr "Versions des artefacts"
+
+#: src/renderer/components/settings/mcp-tool-manifest.ts
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "Artifacts"
+msgstr "Artefacts"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Ask us anything about what Kangentic collects."
+msgstr "Posez-nous vos questions sur ce que Kangentic collecte."
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Attach a photo or file to a task or agent"
+msgstr "Joindre une photo ou un fichier à une tâche ou à un agent"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Authentication"
+msgstr "Authentification"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgctxt "acceleration"
+msgid "Auto"
+msgstr "Auto"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Auto-apply changes"
+msgstr "Appliquer automatiquement les modifications"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Auto-cleanup"
+msgstr "Nettoyage automatique"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgid "Auto-detect"
+msgstr "Détection automatique"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Auto-fetch remote"
+msgstr "Récupération automatique du dépôt distant"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Auto-focus idle sessions"
+msgstr "Focus automatique sur les sessions inactives"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Auto-refresh PRs"
+msgstr "Actualiser les PR automatiquement"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Auto-resume agents on restart"
+msgstr "Reprendre les agents au redémarrage"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Auto-submit"
+msgstr "Envoi automatique"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Automatic"
+msgstr "Automatique"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Automatic updates"
+msgstr "Mises à jour automatiques"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Automatically switch accounts at the usage limit"
+msgstr "Changer automatiquement de compte à la limite d'utilisation"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Automatically switch the bottom panel to idle sessions. Idle tabs stay highlighted either way."
+msgstr "Basculer automatiquement le panneau inférieur vers les sessions inactives. Les onglets inactifs restent mis en évidence dans tous les cas."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Automation agent"
+msgstr "Agent d'automatisation"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgid "Background"
+msgstr "Arrière-plan"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgctxt "cursor style"
+msgid "Bar"
+msgstr "Barre"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Basic accuracy"
+msgstr "Précision basique"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Before"
+msgstr "Avant"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "Behavior"
+msgstr "Comportement"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Best accuracy"
+msgstr "Précision optimale"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgctxt "cursor style"
+msgid "Block"
+msgstr "Bloc"
+
+#: src/renderer/components/settings/mcp-tool-manifest.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "Board"
+msgstr "Tableau"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+#, fuzzy
+msgid "Board layout"
+msgstr "Disposition du tableau"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Boards"
+msgstr "Tableaux"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+#, fuzzy
+msgctxt "diff scope"
+msgid "Branch"
+msgstr "Branche"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "Branches"
+msgstr "Branches"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Browser"
+msgstr "Navigateur"
+
+#: src/renderer/components/settings/mcp-tool-manifest.ts
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "Browser automation"
+msgstr "Automatisation du navigateur"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#, fuzzy
+msgid "Browser data"
+msgstr "Données du navigateur"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#, fuzzy
+msgid "Browser data cleared"
+msgstr "Données du navigateur effacées"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Build server"
+msgstr "Serveur de build"
+
+#: src/renderer/components/settings/saved-list.tsx
+#, fuzzy
+msgctxt "saved item scope"
+msgid "Built in"
+msgstr "Intégré"
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Cancel"
+msgstr "Annuler"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Card density"
+msgstr "Densité des cartes"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Card preview"
+msgstr "Aperçu des cartes"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgid "Cards"
+msgstr "Cartes"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgid "Change background"
+msgstr "Modifier l'arrière-plan"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgid "Change cursor"
+msgstr "Modifier le curseur"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgid "Change foreground"
+msgstr "Modifier le premier plan"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/DesignGuideDialog.tsx
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Changes"
+msgstr "Modifications"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Checking"
+msgstr "Vérification"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgctxt "a check turn on an account is running"
+msgid "Checking"
+msgstr "Vérification"
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+#: src/renderer/components/settings/tabs/answer-agent-rows.tsx
+#, fuzzy
+msgid "Checking..."
+msgstr "Vérification..."
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgctxt "notification sound"
+msgid "Chime"
+msgstr "Carillon"
+
+#: src/renderer/components/settings/tabs/answer-agent-rows.tsx
+#, fuzzy
+msgid "Choose a model"
+msgstr "Choisir un modèle"
+
+#: src/renderer/components/settings/tabs/answer-agent-rows.tsx
+#, fuzzy
+msgid "Choose an agent"
+msgstr "Choisir un agent"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Choose each permission"
+msgstr "Choisir chaque autorisation"
+
+#: src/renderer/components/settings/saved-list.tsx
+msgid "Choose icon"
+msgstr "Choisir une icône"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Choose…"
+msgstr "Choisir…"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Claude 5h / weekly quota bars"
+msgstr "Barres de quota Claude 5 h / hebdo"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Clear browser data"
+msgstr "Effacer les données du navigateur"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#, fuzzy
+msgid "Clear browser data?"
+msgstr "Effacer les données du navigateur ?"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Clear data"
+msgstr "Effacer les données"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#, fuzzy
+msgid "Clearing..."
+msgstr "Effacement..."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "CLI path"
+msgstr "Chemin de la CLI"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Click empty space outside a task window to close it. Controls, task cards, and running terminals still act on the first click. The agent keeps running and reattaches when you reopen the task."
+msgstr "Cliquez dans un espace vide hors d'une fenêtre de tâche pour la fermer. Les contrôles, les cartes de tâche et les terminaux en cours réagissent toujours au premier clic. L'agent continue de s'exécuter et se rattache quand vous rouvrez la tâche."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Click opens links in"
+msgstr "Le clic ouvre les liens dans"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Click, type and drag, or read-only when off."
+msgstr "Cliquer, saisir et glisser ; lecture seule si désactivé."
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgid "Clicking outside never closes a task window"
+msgstr "Un clic à l'extérieur ne ferme jamais une fenêtre de tâche"
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+#, fuzzy
+msgid "Close"
+msgstr "Fermer"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Close on outside click"
+msgstr "Fermer au clic extérieur"
+
+#: src/renderer/components/settings/shared.tsx
+#, fuzzy
+msgid "Close settings"
+msgstr "Fermer les paramètres"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgid "Closes a task window only when it is the only one open"
+msgstr "Ferme une fenêtre de tâche uniquement si c'est la seule ouverte"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgid "Closes every open task window"
+msgstr "Ferme toutes les fenêtres de tâche ouvertes"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgid "Closes the focused task window"
+msgstr "Ferme la fenêtre de tâche active"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Closes unused browsers after 30 minutes."
+msgstr "Ferme les navigateurs inutilisés après 30 minutes."
+
+#: src/renderer/components/settings/tabs/DesignGuideDialog.tsx
+#, fuzzy
+msgid "Closing now will discard your edits to the design guide."
+msgstr "Si vous fermez maintenant, vos modifications du guide de conception seront perdues."
+
+#: src/renderer/components/settings/tabs/WorkflowsTab.tsx
+#, fuzzy
+msgid "Closing now will discard your edits to the workflow agent prompt."
+msgstr "Si vous fermez maintenant, vos modifications du prompt de l'agent de workflow seront perdues."
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Cloud endpoint"
+msgstr "Point de terminaison cloud"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Cloud transcription API key"
+msgstr "Clé API de transcription cloud"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Cloud transcription endpoint"
+msgstr "Point de terminaison de transcription cloud"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Cloud transcription model"
+msgstr "Modèle de transcription cloud"
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+#, fuzzy
+msgid "Cmd+Q quits the app and is reserved by macOS."
+msgstr "Cmd+Q quitte l'application et est réservé par macOS."
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+#, fuzzy
+msgid "Cmd+W is reserved by macOS for closing windows."
+msgstr "Cmd+W est réservé par macOS pour fermer les fenêtres."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Collapse unchanged regions"
+msgstr "Réduire les zones inchangées"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Colors"
+msgstr "Couleurs"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Column width"
+msgstr "Largeur des colonnes"
+
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+#, fuzzy
+msgid "Column width and which panels show around the board."
+msgstr "Largeur des colonnes et panneaux affichés autour du tableau."
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgctxt "card density"
+msgid "Comfortable"
+msgstr "Confortable"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgctxt "noun"
+msgid "Command"
+msgstr "Commande"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Command Terminals"
+msgstr "Terminaux de commandes"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Commits"
+msgstr "Commits"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Commits indexed"
+msgstr "Commits indexés"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgctxt "card density"
+msgid "Compact"
+msgstr "Compacte"
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+#, fuzzy
+msgctxt "hotkey state"
+msgid "Conflict"
+msgstr "Conflit"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Connect a phone over an end-to-end encrypted relay."
+msgstr "Connectez un mobile via un relais chiffré de bout en bout."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Connected"
+msgstr "Connecté"
+
+#: src/renderer/components/settings/tabs/McpServerTab.tsx
+#, fuzzy
+msgctxt "connection state"
+msgid "Connected"
+msgstr "Connecté"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Connecting…"
+msgstr "Connexion…"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgid "Context bar"
+msgstr "Barre de contexte"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Context window"
+msgstr "Fenêtre de contexte"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Continue"
+msgstr "Continuer"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgctxt "phone permission group"
+msgid "Control"
+msgstr "Contrôle"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Conversations"
+msgstr "Conversations"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Conversations embedded"
+msgstr "Conversations vectorisées"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Conversations, tasks, commits, summaries and source code are all rebuilt, in every project. {rebuildAsk, plural, one {The # summary written with an earlier model is rewritten} other {The # summaries written with an earlier model are rewritten}}, about {rewriteCalls, plural, one {# call} other {# calls}} in the background."
+msgstr "Les conversations, tâches, commits, résumés et le code source sont tous reconstruits, dans chaque projet. {rebuildAsk, plural, one {Le # résumé rédigé avec un modèle antérieur est réécrit} many {Les # de résumés rédigés avec un modèle antérieur sont réécrits} other {Les # résumés rédigés avec un modèle antérieur sont réécrits}}, en environ {rewriteCalls, plural, one {# appel} many {# d'appels} other {# appels}} en arrière-plan."
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#, fuzzy
+msgid "Cookies and storage the Kangentic browser keeps."
+msgstr "Cookies et stockage conservés par le navigateur Kangentic."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Copied"
+msgstr "Copié"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Copied!"
+msgstr "Copié !"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#, fuzzy
+msgctxt "duplicated prompt name"
+msgid "copy"
+msgstr "copie"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgctxt "duplicated shortcut name"
+msgid "copy"
+msgstr "copie"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgctxt "verb"
+msgid "Copy"
+msgstr "Copier"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Copy \"{loginCommand}\" to clipboard"
+msgstr "Copier « {loginCommand} » dans le presse-papiers"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Copy analytics ID"
+msgstr "Copier l'ID d'analyse"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Copy files"
+msgstr "Copier des fichiers"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Copy pairing link"
+msgstr "Copier le lien d'association"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Copy, paste, interrupt and open links in a terminal."
+msgstr "Copier, coller, interrompre et ouvrir des liens dans un terminal."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Cost"
+msgstr "Coût"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Could not start pairing."
+msgstr "Impossible de démarrer l'association."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Couldn't add account"
+msgstr "Impossible d'ajouter le compte"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Couldn't change permissions"
+msgstr "Impossible de modifier les autorisations"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#, fuzzy
+msgid "Couldn't clear browser data"
+msgstr "Impossible d'effacer les données du navigateur"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Couldn't rebuild the index"
+msgstr "Impossible de reconstruire l'index"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+#, fuzzy
+msgid "Couldn't restart"
+msgstr "Échec du redémarrage"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "Couldn't save base branch"
+msgstr "Impossible d'enregistrer la branche de base"
+
+#: src/renderer/components/settings/tabs/EditPhoneDialog.tsx
+#, fuzzy
+msgid "Couldn't save phone"
+msgstr "Impossible d’enregistrer le téléphone"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgid "Couldn't save shortcuts"
+msgstr "Impossible d'enregistrer les raccourcis"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "Couldn't save Stop script"
+msgstr "Impossible d'enregistrer le script d'arrêt"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Couldn't start sign-in"
+msgstr "Impossible de démarrer la connexion"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Count merge bypass as ready"
+msgstr "Considérer le contournement de fusion comme prêt"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Counts agents across every project on this computer; a shell pane takes no slot."
+msgstr "Compte les agents de tous les projets sur cet ordinateur ; un volet shell n'occupe aucun emplacement."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Crash and error reports go to Sentry so bugs can be diagnosed and fixed. Stack traces are recorded with machine-specific paths removed from app code; no task content, code, or personal data is attached."
+msgstr "Les rapports de plantage et d'erreur sont envoyés à Sentry pour diagnostiquer et corriger les bugs. Les traces de pile sont enregistrées sans les chemins propres à la machine dans le code de l'app ; aucun contenu de tâche, code ou donnée personnelle n'y est joint."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Crash reports"
+msgstr "Rapports de plantage"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Create, edit and delete tasks; pause workflows"
+msgstr "Créer, modifier et supprimer des tâches ; mettre en pause des workflows"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "CSS font-family for the terminal"
+msgstr "font-family CSS du terminal"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Cumulative tool invocations"
+msgstr "Appels d'outils cumulés"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgid "Cursor"
+msgstr "Curseur"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Cursor style"
+msgstr "Style du curseur"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgctxt "dictation mode"
+msgid "Custom"
+msgstr "Personnalisé"
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+#, fuzzy
+msgctxt "hotkey state"
+msgid "Custom"
+msgstr "Personnalisé"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgctxt "phone permissions"
+msgid "Custom"
+msgstr "Personnalisé"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgctxt "relay"
+msgid "Custom"
+msgstr "Personnalisé"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Custom commands accessible from the task detail dialog"
+msgstr "Commandes personnalisées accessibles depuis la boîte de dialogue des détails de la tâche"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgid "Custom commands in the task window's header and menu."
+msgstr "Commandes personnalisées dans l'en-tête et le menu de la tâche."
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgid "Custom file..."
+msgstr "Fichier personnalisé..."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Custom relay address"
+msgstr "Adresse de relais personnalisée"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Customize the terminal background, foreground, and cursor color"
+msgstr "Personnaliser les couleurs d'arrière-plan, de premier plan et du curseur du terminal"
+
+#: src/renderer/components/settings/tabs/ThemeTab.tsx
+#, fuzzy
+msgctxt "theme base"
+msgid "Dark"
+msgstr "Sombre"
+
+#: src/renderer/components/settings/tabs/ThemeTab.tsx
+#, fuzzy
+msgid "Dark, when the system is dark"
+msgstr "Sombre, si le système est en mode sombre"
+
+#: src/renderer/components/settings/tabs/DeveloperTab.tsx
+#, fuzzy
+msgid "Debug overlays and logs for diagnosing sessions."
+msgstr "Calques et journaux de débogage pour diagnostiquer les sessions."
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Debug tools in development builds."
+msgstr "Outils de débogage des versions de développement."
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgctxt "card density"
+msgid "Default"
+msgstr "Par défaut"
+
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+#, fuzzy
+msgctxt "column width"
+msgid "Default"
+msgstr "Par défaut"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Default base branch"
+msgstr "Branche de base par défaut"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgctxt "click opens links in"
+msgid "Default browser"
+msgstr "Navigateur par défaut"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Default diff scope"
+msgstr "Portée du diff par défaut"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#, fuzzy
+msgid "Default Kangentic browser URL"
+msgstr "URL par défaut du navigateur Kangentic"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Default layout for Git file diffs in the Changes panel: split (side by side) or inline (unified)."
+msgstr "Disposition par défaut des diffs de fichiers Git dans le panneau Modifications : côte à côte ou intégrée (unifiée)."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Default URL"
+msgstr "URL par défaut"
+
+#: src/renderer/components/settings/tabs/ArtifactsTab.tsx
+#, fuzzy
+msgctxt "artifacts on done"
+msgid "Delete"
+msgstr "Supprimer"
+
+#: src/renderer/components/settings/tabs/ArtifactsTab.tsx
+#, fuzzy
+msgid "Deletes the task's artifacts when it reaches Done"
+msgstr "Supprime les artefacts de la tâche lorsqu'elle atteint Done"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgctxt "card preview"
+msgid "Description"
+msgstr "Description"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/DesignGuideDialog.tsx
+#, fuzzy
+msgid "Design guide"
+msgstr "Guide de design"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Designer"
+msgstr "Designer"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Designs from the Artifacts view's notes in the background, and unset leaves that to the task's own agent."
+msgstr "Conçoit en arrière-plan à partir des notes de la vue Artefacts. Non défini : l'agent de la tâche s'en charge."
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgctxt "notification table column"
+msgid "Desktop"
+msgstr "Bureau"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Detected"
+msgstr "Détecté"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Detected shell name"
+msgstr "Nom du shell détecté"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Dev"
+msgstr "Dev"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Dev inspection bridge"
+msgstr "Pont d'inspection de dev"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Dev triggers"
+msgstr "Déclencheurs de dev"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Developer"
+msgstr "Développeur"
+
+#: src/renderer/components/settings/mcp-tool-manifest.ts
+#: src/renderer/components/settings/tabs/DeveloperTab.tsx
+#, fuzzy
+msgid "Diagnostics"
+msgstr "Diagnostics"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Dictation"
+msgstr "Dictée"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Dictation stopped after repeated crashes ({workerError}). Restart Kangentic to try again."
+msgstr "La dictée s'est arrêtée après des plantages répétés ({workerError}). Redémarrez Kangentic pour réessayer."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Dictation stopped after repeated crashes. Restart Kangentic to try again."
+msgstr "La dictée s'est arrêtée après des plantages répétés. Redémarrez Kangentic pour réessayer."
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+#, fuzzy
+msgid "Diff view"
+msgstr "Vue du diff"
+
+#: src/renderer/components/settings/SettingsEditorDialog.tsx
+#, fuzzy
+msgid "Discard"
+msgstr "Abandonner"
+
+#: src/renderer/components/settings/SettingsEditorDialog.tsx
+#, fuzzy
+msgid "Discard unsaved changes?"
+msgstr "Abandonner les modifications non enregistrées ?"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Disconnected"
+msgstr "Déconnecté"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/LanguageTab.tsx
+#, fuzzy
+msgid "Display language"
+msgstr "Langue d'affichage"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Download failed"
+msgstr "Échec du téléchargement"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Downloading"
+msgstr "Téléchargement"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Drag to reorder"
+msgstr "Faire glisser pour réorganiser"
+
+#: src/renderer/components/settings/saved-list.tsx
+#, fuzzy
+msgid "Duplicate"
+msgstr "Dupliquer"
+
+#: src/renderer/components/settings/tabs/McpServerTab.tsx
+#, fuzzy
+msgid "Each agent session gets a local MCP server and discovers these tools on its own. Tasks an agent creates appear on the board with a toast."
+msgstr "Chaque session d'agent dispose d'un serveur MCP local et découvre ces outils d'elle-même. Les tâches créées par un agent apparaissent sur le tableau avec une notification."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgctxt "host row action"
+msgid "Edit"
+msgstr "Modifier"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Edit name and permissions"
+msgstr "Modifier le nom et les autorisations"
+
+#: src/renderer/components/settings/tabs/EditPhoneDialog.tsx
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Edit phone"
+msgstr "Modifier le téléphone"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Effort"
+msgstr "Effort"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Elapsed time"
+msgstr "Temps écoulé"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgid "Enter a label and a command."
+msgstr "Saisissez un libellé et une commande."
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#, fuzzy
+msgid "Enter a name and a plain-text message."
+msgstr "Saisissez un nom et un message en texte brut."
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Enter path manually"
+msgstr "Saisir le chemin manuellement"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Environment variables that turn telemetry off."
+msgstr "Variables d'environnement qui désactivent la télémétrie."
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgctxt "notification table column"
+msgid "Event"
+msgstr "Événement"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgid "Events"
+msgstr "Événements"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Every crash writes a record with its source-mapped stack to .kangentic/logs/crashes; it is always on."
+msgstr "Chaque plantage écrit un rapport avec sa pile source-mappée dans .kangentic/logs/crashes ; toujours actif."
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Every hotkey is at its default"
+msgstr "Tous les raccourcis sont par défaut"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Everything, including what later updates add"
+msgstr "Tout, y compris les ajouts des futures mises à jour"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Execution"
+msgstr "Exécution"
+
+#: src/renderer/components/settings/tabs/PromptSettingField.tsx
+#, fuzzy
+msgid "Expand"
+msgstr "Développer"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+#, fuzzy
+msgctxt "sort files by"
+msgid "Extension"
+msgstr "Extension"
+
+#: src/renderer/components/settings/tabs/McpServerTab.tsx
+#, fuzzy
+msgctxt "connection state"
+msgid "Failed"
+msgstr "Échec"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Fair accuracy"
+msgstr "Précision correcte"
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgctxt "notification sound"
+msgid "Fall"
+msgstr "Descendant"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+#, fuzzy
+msgid "File list"
+msgstr "Liste des fichiers"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "File not found"
+msgstr "Fichier introuvable"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "File paths, project names, or code"
+msgstr "Chemins de fichiers, noms de projets ou code"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "File sort"
+msgstr "Tri des fichiers"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "File uploads"
+msgstr "Envoi de fichiers"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "Files to copy into a worktree"
+msgstr "Fichiers à copier dans une arborescence de travail"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Files, folders and glob patterns copied into each new worktree before its agent starts."
+msgstr "Fichiers, dossiers et motifs glob copiés dans chaque nouvelle arborescence de travail avant le démarrage de son agent."
+
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+#, fuzzy
+msgctxt "column width"
+msgid "Fill"
+msgstr "Remplir"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Finds your work by meaning and answers questions."
+msgstr "Trouve votre travail par le sens et répond aux questions."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Fingerprint"
+msgstr "Empreinte"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Flat file list"
+msgstr "Liste de fichiers à plat"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgctxt "close on outside click"
+msgid "Focused"
+msgstr "Active"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Fold away large unchanged spans so a big file shows only the changed hunks with a little context."
+msgstr "Replier les longues zones inchangées pour n'afficher que les blocs modifiés d'un gros fichier, avec un peu de contexte."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Folder on disk this project points at. Move it to a new location; all tasks, history, and worktrees move with it."
+msgstr "Dossier sur le disque ciblé par ce projet. Déplacez-le ailleurs : toutes les tâches, l'historique et les arborescences de travail le suivent."
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "Folders to link into a worktree"
+msgstr "Dossiers à lier dans une arborescence de travail"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Follow system appearance"
+msgstr "Suivre l'apparence du système"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Font family"
+msgstr "Police"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Font size"
+msgstr "Taille de police"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For a crash while the app was closing, whether you, an update or the system closed it"
+msgstr "Pour un plantage pendant la fermeture de l'application, si elle a été fermée par vous, une mise à jour ou le système"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For a deleted project's folder that could not be removed, a range for how long the app tried, whether a process was left running there and whether what held it was the app's own (never which program)"
+msgstr "Pour le dossier d'un projet supprimé qui n'a pas pu être retiré, une plage indiquant combien de temps l'app a essayé, si un processus y était encore en cours et si ce qui le bloquait appartenait à l'app (jamais le nom du programme)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For a failed automation, its trigger and, for a pasted message, fixed codes for what the paste saw and a size range for the output after it (never the output)"
+msgstr "Pour une automatisation en échec, son déclencheur et, pour un message collé, des codes fixes sur ce que le collage a observé et une plage de taille pour la sortie qui a suivi (jamais la sortie elle-même)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For a failed git step, fixed codes for which git command failed, its exit code, what git refused, the reason the system gave, the kind of git file found and whether a task folder was left (never git's own text or its path)"
+msgstr "Pour une étape git en échec, des codes fixes indiquant quelle commande git a échoué, son code de sortie, ce que git a refusé, la raison donnée par le système, le type de fichier git trouvé et si un dossier de tâche est resté (jamais le texte de git lui-même ni son chemin)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For a handled error, its type, a fixed failure code and, for an interface crash, the names of the components it was in (never the error's own text)"
+msgstr "Pour une erreur gérée, son type, un code d'échec fixe et, pour un plantage de l'interface, les noms des composants concernés (jamais le texte de l'erreur elle-même)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For a page screenshot that timed out, whether the page was still loading, whether it answered the app, and whether it loaded again meanwhile (never which page)"
+msgstr "Pour une capture de page qui a expiré, si la page était encore en chargement, si elle répondait à l'application et si elle s'est rechargée entre-temps (jamais quelle page)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For a pull request read whose output could not be read, a fixed code for its shape, a size range, what asked for it and a range for how long it ran (never the output)"
+msgstr "Pour une lecture de pull request dont la sortie n'a pas pu être lue, un code fixe pour sa forme, une plage de taille, ce qui l'a demandée et une plage pour sa durée d'exécution (jamais la sortie elle-même)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For a task folder that could not be removed, whether the app had just stopped a process there and whether what held it was the app's own (never which program)"
+msgstr "Pour un dossier de tâche qui n'a pas pu être supprimé, si l'app venait d'y arrêter un processus et si ce qui le bloquait appartenait à l'app (jamais le nom du programme)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For an agent account whose sign-in could not be read, a fixed code for the shape of the answer and a size range (never the answer)"
+msgstr "Pour un compte d'agent dont la connexion n'a pas pu être lue, un code fixe pour la forme de la réponse et une plage de taille (jamais la réponse elle-même)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For an agent that failed to start on an SSH host, whether a dropped connection lost the host's answer and whether the host had the request (never which host)"
+msgstr "Pour un agent qui n'a pas démarré sur un hôte SSH, si une connexion interrompue a fait perdre la réponse de l'hôte et si l'hôte avait reçu la requête (jamais l'hôte concerné)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For an agent that failed to start, fixed codes for a command its shell's own startup could not run and for what the shell showed last (never the text)"
+msgstr "Pour un agent qui n'a pas démarré, des codes fixes pour une commande que le shell n'a pas pu exécuter à son propre démarrage et pour ce que le shell a affiché en dernier (jamais le texte)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For an agent that failed to start, fixed codes for its last status and screen, how its previous run ended, and what became of the retry (never the text)"
+msgstr "Pour un agent qui n'a pas démarré, des codes fixes pour son dernier état et son dernier écran, la fin de son exécution précédente et le résultat de la nouvelle tentative (jamais le texte)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For an agent that failed to start, where its hooks found Node.js, the file type of its command, and a fixed code for a program the shell could not start (never its name)"
+msgstr "Pour un agent qui n'a pas démarré, où ses hooks ont trouvé Node.js, le type de fichier de sa commande et un code fixe pour un programme que le shell n'a pas pu démarrer (jamais son nom)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For an agent that failed to start, whether the computer was online and could look up names (never which network)"
+msgstr "Pour un agent qui n'a pas démarré, si l'ordinateur était en ligne et pouvait résoudre les noms (jamais le réseau utilisé)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For an agent whose start failed or ran late, whether its CLI trusted Kangentic's hooks"
+msgstr "Pour un agent dont le démarrage a échoué ou a pris du retard, si sa CLI faisait confiance aux hooks de Kangentic"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For an agent whose start failed or ran late, whether Kangentic marked its folder trusted for its CLI (never which folder)"
+msgstr "Pour un agent dont le démarrage a échoué ou a pris du retard, si Kangentic a marqué son dossier comme fiable pour sa CLI (jamais quel dossier)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For dictation that did not finish in time, the engine and model type, a range for how long the hold lasted, and how the dictation process answered (never what was said)"
+msgstr "Pour une dictée non terminée à temps, le moteur et le type de modèle, une plage indiquant la durée du maintien, et la réponse du processus de dictée (jamais ce qui a été dit)"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgid "Foreground"
+msgstr "Premier plan"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Forwards encrypted traffic and never holds your keys."
+msgstr "Relaie le trafic chiffré sans jamais détenir vos clés."
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Full control"
+msgstr "Contrôle total"
+
+#: src/renderer/components/settings/tabs/DesignGuideDialog.tsx
+#, fuzzy
+msgid "Full text"
+msgstr "Texte complet"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "General"
+msgstr "Général"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Get a push when an agent needs you"
+msgstr "Recevoir une notification push quand un agent a besoin de vous"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "Git"
+msgstr "Git"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Git changes"
+msgstr "Modifications Git"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Git-ignored folders each worktree shares through a link, so a change reaches the project and every task."
+msgstr "Dossiers ignorés par Git que chaque arborescence de travail partage via un lien : une modification atteint le projet et toutes les tâches."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Give agents tools to work with your board."
+msgstr "Donne aux agents des outils pour gérer votre tableau."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Gives tasks the option to run in their own git worktree."
+msgstr "Les tâches peuvent avoir leur arborescence de travail git."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Good accuracy"
+msgstr "Bonne précision"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Graphics acceleration"
+msgstr "Accélération graphique"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+#, fuzzy
+msgid "Hardware rendering and motion across the whole app."
+msgstr "Rendu matériel et animations dans toute l'application."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Hardware rendering for the app window and terminals."
+msgstr "Rendu matériel pour la fenêtre de l'application et les terminaux."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Hide whitespace-only changes in the diff to filter reformatting noise."
+msgstr "Masquer les modifications d'espaces blancs dans le diff pour filtrer le bruit de reformatage."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "High accuracy"
+msgstr "Haute précision"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Higher effort answers slower and can help counts across many tasks; summaries always use the agent's default."
+msgstr "Un effort plus élevé répond plus lentement et peut fiabiliser les décomptes sur de nombreuses tâches ; les résumés utilisent toujours le niveau par défaut de l'agent."
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "History not shared"
+msgstr "Historique non partagé"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Hold prompt for script"
+msgstr "Retenir le prompt pendant le script"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Hold push-to-talk to speak into a terminal or text field."
+msgstr "Maintenez push-to-talk pour dicter dans un terminal/champ."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Hold to record; release to insert the transcription. Rebind it in Hotkeys."
+msgstr "Maintenez pour enregistrer ; relâchez pour insérer la transcription. Modifiez-le dans Raccourcis."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Hosts"
+msgstr "Hôtes"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Hotkeys"
+msgstr "Raccourcis clavier"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Hotkeys that work anywhere in the app."
+msgstr "Raccourcis utilisables partout dans l'application."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Hover a tile to try it on the whole app, click to keep it."
+msgstr "Survolez une vignette pour l'essayer sur toute l'application, cliquez pour la garder."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "How every agent lays out and draws what it saves."
+msgstr "Comment chaque agent met en page et dessine ce qu'il enregistre."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "How it works"
+msgstr "Fonctionnement"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "How Kangentic signs in"
+msgstr "Comment Kangentic se connecte"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "How linked PRs are kept up to date."
+msgstr "Mode de mise à jour des PR liées."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "How long an agent waits on you before the idle timer pauses it."
+msgstr "Durée pendant laquelle un agent vous attend avant que le minuteur d'inactivité le mette en pause."
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgid "How long toasts appear, in seconds"
+msgstr "Durée d'affichage des notifications, en secondes"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "How many agents run at once before the rest wait in line."
+msgstr "Nombre d'agents actifs à la fois, les autres attendent."
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgid "How many show at once, and for how long."
+msgstr "Nombre affiché simultanément et durée d'affichage."
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgid "How much each task card shows on the board."
+msgstr "Quantité d'informations affichée par chaque carte sur le tableau."
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgid "How task windows close and where they reopen."
+msgstr "Fermeture des fenêtres de tâche et emplacement de réouverture."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "How the agent handles tool approvals"
+msgstr "Façon dont l'agent gère les approbations d'outils"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+#, fuzzy
+msgid "How the changed files are sorted and grouped."
+msgstr "Tri et regroupement des fichiers modifiés."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "How the Changes panel orders files: by name, by status (added / modified / deleted), by size (most changes first), or by extension."
+msgstr "Ordre des fichiers dans le panneau Modifications : par nom, par statut (ajouté / modifié / supprimé), par taille (plus de modifications en premier) ou par extension."
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+#, fuzzy
+msgid "How the Changes panel shows a file's diff."
+msgstr "Affichage du diff d'un fichier dans le panneau Modifications."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "How the relay works"
+msgstr "Fonctionnement du relais"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "How this project stops what a task leaves running."
+msgstr "Mode d'arrêt par ce projet de ce qu'une tâche laisse actif."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "How to install and pair"
+msgstr "Installer et associer"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "How wide a column with tasks is, or Fill to share the window's width between the columns."
+msgstr "Largeur d'une colonne contenant des tâches, ou Remplir pour répartir la largeur de la fenêtre entre les colonnes."
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgid "How you hear about each event."
+msgstr "Comment vous êtes averti de chaque événement."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Idle browsers"
+msgstr "Navigateurs inactifs"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Ignore whitespace"
+msgstr "Ignorer les espaces blancs"
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+#, fuzzy
+msgid "In use by another app"
+msgstr "Utilisé par une autre app"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Index"
+msgstr "Index"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Indexing and the local model that finds by meaning live in the <0>Knowledge Graph</0> tab, and run on your device with no API key. When you ask a question, the agent you choose there receives it with the board's task list, the conversation passages and code found for it, and the chat so far. To write a task summary, it receives that task's title, description, commits, changed files and closing messages."
+msgstr "L'indexation et le modèle local de recherche par le sens se trouvent dans l'onglet <0>Graphe de connaissances</0> et s'exécutent sur votre appareil sans clé API. Quand vous posez une question, l'agent choisi dans cet onglet la reçoit avec la liste des tâches du tableau, les passages de conversation et le code trouvés pour elle, ainsi que la discussion en cours. Pour rédiger le résumé d'une tâche, il reçoit son titre, sa description, ses commits, ses fichiers modifiés et ses messages de clôture."
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+#, fuzzy
+msgctxt "diff view mode"
+msgid "Inline"
+msgstr "En ligne"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Inline when narrow"
+msgstr "En ligne si étroit"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Input / output totals"
+msgstr "Totaux entrée / sortie"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Inspection bridge"
+msgstr "Pont d'inspection"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Install an agent that signs in, and its accounts show here."
+msgstr "Installez un agent avec connexion pour voir ses comptes ici."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Install new versions on their own while no agent is working."
+msgstr "Les mises à jour s'installent si aucun agent n'est actif."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Installing the app, pairing a phone, and push notifications."
+msgstr "Installation de l'application, association d'un téléphone et notifications push."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Issues"
+msgstr "Tickets"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Judges conditions and steps, names tasks, drafts commits."
+msgstr "Juge conditions et étapes, nomme les tâches, rédige les commits."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Kangentic browser"
+msgstr "Navigateur Kangentic"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgctxt "click opens links in"
+msgid "Kangentic browser"
+msgstr "Navigateur Kangentic"
+
+#: src/renderer/components/settings/AppSettingsPanel.tsx
+#, fuzzy
+msgid "Kangentic could not write its settings file."
+msgstr "Kangentic n'a pas pu écrire son fichier de paramètres."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Kangentic Mobile"
+msgstr "Kangentic Mobile"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+#, fuzzy
+msgid "Kangentic restarts to apply this. Running agents are suspended and resume after the restart."
+msgstr "Kangentic redémarre pour appliquer ce changement. Les agents en cours sont suspendus et reprennent après le redémarrage."
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Kangentic runs {wslAgentList} from WSL."
+msgstr "Kangentic exécute {wslAgentList} depuis WSL."
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+#, fuzzy
+msgid "Kangentic turned this off after repeated failures."
+msgstr "Kangentic a désactivé cette option après des échecs répétés."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Kangentic uses your SSH config, agent and keys, the way a terminal does."
+msgstr "Kangentic utilise votre configuration SSH, votre agent et vos clés, comme le fait un terminal."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Kangentic-operated relay"
+msgstr "Relais géré par Kangentic"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+#, fuzzy
+msgid "kangentic.json"
+msgstr "kangentic.json"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Keep"
+msgstr "Conserver"
+
+#: src/renderer/components/settings/tabs/ArtifactsTab.tsx
+#, fuzzy
+msgctxt "artifacts on done"
+msgid "Keep"
+msgstr "Conserver"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Keep capturing briefly after release so the last word is not clipped."
+msgstr "Continuer la capture brièvement après le relâchement pour ne pas couper le dernier mot."
+
+#: src/renderer/components/settings/SettingsEditorDialog.tsx
+#, fuzzy
+msgid "Keep editing"
+msgstr "Continuer la modification"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Keep signing in the way the host does now"
+msgstr "Continuer à se connecter comme l'hôte le fait actuellement"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+#, fuzzy
+msgid "Keeps your computer awake while any agent is running."
+msgstr "Empêche la mise en veille tant qu'un agent s'exécute."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Key file"
+msgstr "Fichier de clé"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Keys for an open task window."
+msgstr "Touches d'une fenêtre de tâche ouverte."
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Keys for the Changes panel and its diff."
+msgstr "Touches du panneau Modifications et de son diff."
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Keys for the Kangentic browser."
+msgstr "Touches du navigateur Kangentic."
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Knowledge Graph"
+msgstr "Graphe de connaissances"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgctxt "noun"
+msgid "Label"
+msgstr "Libellé"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Labels"
+msgstr "Étiquettes"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "Language"
+msgstr "Langue"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgctxt "card preview"
+msgid "Latest"
+msgstr "Dernier"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Launch options"
+msgstr "Options de lancement"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Layout"
+msgstr "Disposition"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Leave blank if the server does not require credentials"
+msgstr "Laisser vide si le serveur ne requiert pas d'identifiants"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "Leftover processes"
+msgstr "Processus résiduels"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Let agents drive the Kangentic browser."
+msgstr "Laisser les agents piloter le navigateur Kangentic."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Lets the devtools tools run JavaScript in the renderer, inject activity events and send raw terminal input."
+msgstr "Permet aux outils devtools d'exécuter du JavaScript dans le renderer, d'injecter des événements d'activité et d'envoyer des saisies brutes au terminal."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "License"
+msgstr "Licence"
+
+#: src/renderer/components/settings/tabs/ThemeTab.tsx
+#, fuzzy
+msgctxt "theme base"
+msgid "Light"
+msgstr "Clair"
+
+#: src/renderer/components/settings/tabs/ThemeTab.tsx
+#, fuzzy
+msgid "Light, when the system is light"
+msgstr "Clair, si le système est en mode clair"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgctxt "an account with no usage left"
+msgid "Limit reached"
+msgstr "Limite atteinte"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Link folders"
+msgstr "Lier des dossiers"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Link node_modules"
+msgstr "Lier node_modules"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgctxt "settings card"
+msgid "Links"
+msgstr "Liens"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Linux machines Kangentic runs agents on over SSH."
+msgstr "Machines Linux où Kangentic exécute des agents via SSH."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Live model"
+msgstr "Modèle en direct"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Live model downloaded"
+msgstr "Modèle en direct téléchargé"
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+#, fuzzy
+msgctxt "execution mode"
+msgid "Local"
+msgstr "Local"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgctxt "relay"
+msgid "Local"
+msgstr "Local"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Local model"
+msgstr "Modèle local"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Logs each IPC call to .kangentic/logs with mutating channels redacted; on by default only in /preview."
+msgstr "Journalise chaque appel IPC dans .kangentic/logs en masquant les canaux de modification ; activé par défaut uniquement dans /preview."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Looking for ssh…"
+msgstr "Recherche de ssh…"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Manual"
+msgstr "Manuel"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Max concurrent sessions"
+msgstr "Sessions simultanées max."
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgid "Maximum toasts on screen"
+msgstr "Nombre maximal de notifications à l'écran"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "MCP connection"
+msgstr "Connexion MCP"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "MCP server"
+msgstr "Serveur MCP"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "MCP Server"
+msgstr "Serveur MCP"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#, fuzzy
+msgid "Message"
+msgstr "Message"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Messages"
+msgstr "Messages"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Minutes idle"
+msgstr "Minutes d'inactivité"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Mobile bridge"
+msgstr "Passerelle mobile"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "Mobile Devices"
+msgstr "Appareils mobiles"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Mode"
+msgstr "Mode"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Model"
+msgstr "Modèle"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Model (optional, e.g. whisper-1)"
+msgstr "Modèle (facultatif, p. ex. whisper-1)"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Model acceleration"
+msgstr "Accélération du modèle"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Model used for new sessions when no column or task override is set"
+msgstr "Modèle utilisé pour les nouvelles sessions sans remplacement défini au niveau de la colonne ou de la tâche"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "More agents"
+msgstr "Autres agents"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Move a task to another column"
+msgstr "Déplacer une tâche vers une autre colonne"
+
+#: src/renderer/components/settings/tabs/GeneralTab.tsx
+#, fuzzy
+msgid "Move..."
+msgstr "Déplacer..."
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Moving between task windows and arranging them."
+msgstr "Navigation entre les fenêtres de tâches et disposition."
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Moving tasks"
+msgstr "Déplacement des tâches"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Mute notifications"
+msgstr "Couper les notifications"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "My SSH config"
+msgstr "Ma configuration SSH"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#: src/renderer/components/settings/tabs/EditPhoneDialog.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Name"
+msgstr "Nom"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+#, fuzzy
+msgctxt "sort files by"
+msgid "Name"
+msgstr "Nom"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Names the heaviest functions of each main-process stall in the event-loop report."
+msgstr "Nomme les fonctions les plus lourdes de chaque blocage du processus principal dans le rapport de boucle d'événements."
+
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+#, fuzzy
+msgctxt "column width"
+msgid "Narrow"
+msgstr "Étroite"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "Needs a model"
+msgstr "Nécessite un modèle"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Needs a supported agent"
+msgstr "Nécessite un agent pris en charge"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "Needs an agent"
+msgstr "Nécessite un agent"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Needs indexing"
+msgstr "Indexation requise"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "Needs the Knowledge Graph"
+msgstr "Nécessite le graphe de connaissances"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "New account"
+msgstr "Nouveau compte"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "New host key"
+msgstr "Nouvelle clé d'hôte"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgid "New shortcut"
+msgstr "Nouveau raccourci"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "No agents with accounts"
+msgstr "Aucun agent avec des comptes"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "No camera? Copy the link and paste it into the app."
+msgstr "Pas de caméra ? Copiez le lien et collez-le dans l'application."
+
+#: src/renderer/components/settings/tabs/DesignGuideCard.tsx
+#, fuzzy
+msgid "No changes"
+msgstr "Aucune modification"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "No devices paired yet."
+msgstr "Aucun appareil associé pour le moment."
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "No Done tasks yet"
+msgstr "Aucune tâche terminée pour l'instant"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "No hosts yet."
+msgstr "Aucun hôte pour l'instant."
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+#, fuzzy
+msgid "No key detected. It may be reserved by your OS or another app."
+msgstr "Aucune touche détectée. Elle est peut-être réservée par votre système ou une autre application."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "No response"
+msgstr "Aucune réponse"
+
+#: src/renderer/components/settings/shared.tsx
+#, fuzzy
+msgid "No settings found for “{query}”"
+msgstr "Aucun paramètre trouvé pour « {query} »"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "No subscription"
+msgstr "Aucun abonnement"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "No usage left until {freesAtMoment}"
+msgstr "Aucune utilisation restante jusqu'à {freesAtMoment}"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "No WSL support"
+msgstr "WSL non pris en charge"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgctxt "no dictation model"
+msgid "None"
+msgstr "Aucun"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Not checked"
+msgstr "Non vérifié"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Not found"
+msgstr "Introuvable"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Not on hosts yet"
+msgstr "Pas encore sur les hôtes"
+
+#: src/renderer/components/settings/keybindings/KeyCombo.tsx
+#, fuzzy
+msgctxt "hotkey"
+msgid "Not set"
+msgstr "Non défini"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Not signed in"
+msgstr "Non connecté"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgctxt "a usage window the account has not opened"
+msgid "Not started"
+msgstr "Non démarrée"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "Not yet indexed"
+msgstr "Pas encore indexé"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "Nothing committed yet"
+msgstr "Aucun commit pour l'instant"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Notifications"
+msgstr "Notifications"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Now"
+msgstr "Maintenant"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgctxt "close on outside click"
+msgid "Off"
+msgstr "Désactivé"
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgctxt "notification sound"
+msgid "Off"
+msgstr "Désactivé"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgctxt "release buffer"
+msgid "Off"
+msgstr "Désactivé"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Offline"
+msgstr "Hors ligne"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Only localhost"
+msgstr "Localhost uniquement"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Only localhost and private hosts, never public sites."
+msgstr "Seuls localhost et hôtes privés, aucun site public."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Only the final clip is sent. The live preview stays on this machine."
+msgstr "Seul l'extrait final est envoyé. L'aperçu en direct reste sur cette machine."
+
+#: src/renderer/components/settings/saved-list.tsx
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgid "Only yours, in kangentic.local.json"
+msgstr "Pour vous seul, dans kangentic.local.json"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Open other URLs, or stay on the page you loaded when off."
+msgstr "Ouvrir d'autres URL ; si désactivé, rester sur la page."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Open the surfaces a dev session cannot reach on its own."
+msgstr "Ouvrir les vues qu'une session de dev n'atteint pas seule."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "OpenAI-compatible /v1/audio/transcriptions endpoint for the final text, used when Refinement model is Cloud endpoint. Only the final clip is sent; the live preview stays on this machine."
+msgstr "Point de terminaison /v1/audio/transcriptions compatible OpenAI pour le texte final, utilisé lorsque le modèle d'affinage est Point de terminaison cloud. Seul l'extrait final est envoyé ; l'aperçu en direct reste sur cette machine."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Opting out"
+msgstr "Désactivation"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Optional startup features this agent CLI can turn off"
+msgstr "Fonctionnalités de démarrage facultatives que cette CLI d'agent peut désactiver"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Order"
+msgstr "Ordre"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgctxt "settings group"
+msgid "Other"
+msgstr "Autre"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Own prompt history"
+msgstr "Historique des prompts distinct"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Own sign-in"
+msgstr "Connexion distincte"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Pair a device"
+msgstr "Associer un appareil"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Paired {pairedDate}"
+msgstr "Associé le {pairedDate}"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Paired: {confirmedDeviceName}"
+msgstr "Associé : {confirmedDeviceName}"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Pairing QR code"
+msgstr "Code QR d'association"
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Password"
+msgstr "Mot de passe"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Password for the host"
+msgstr "Mot de passe de l'hôte"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Past this, the oldest timed toast makes way for a new one."
+msgstr "Au-delà, la plus ancienne notification temporisée laisse place à une nouvelle."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Path on the server for this project's tasks. Leave blank to use the server's own default directory"
+msgstr "Chemin sur le serveur pour les tâches de ce projet. Laissez vide pour utiliser le répertoire par défaut du serveur"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Path to the private key"
+msgstr "Chemin de la clé privée"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Pause a task's agent, keeping its conversation"
+msgstr "Mettre en pause l'agent d'une tâche en conservant sa conversation"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Pause an agent waiting on you this long, unless its task is open."
+msgstr "Mettre en pause un agent qui vous attend depuis ce délai, sauf si sa tâche est ouverte."
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+#, fuzzy
+msgid "Pausing agents"
+msgstr "Mise en pause des agents"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "Performance"
+msgstr "Performances"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Permission prompts"
+msgstr "Demandes d'autorisation"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/EditPhoneDialog.tsx
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Permissions"
+msgstr "Autorisations"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Persistent console logs"
+msgstr "Journaux de console persistants"
+
+#: src/renderer/components/settings/saved-list.tsx
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgctxt "saved item scope"
+msgid "Personal"
+msgstr "Personnel"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Phones"
+msgstr "Téléphones"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Phones paired to this desktop, identified by key fingerprint."
+msgstr "Téléphones associés à ce poste, identifiés par empreinte de clé."
+
+#: src/renderer/components/settings/tabs/ThemeTab.tsx
+#, fuzzy
+msgid "Pick a theme, or follow the system with a light and dark pair."
+msgstr "Choisissez un thème ou suivez le système (paire clair/sombre)."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Plan complete"
+msgstr "Plan terminé"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Plans each workflow, and nothing starts until one is chosen."
+msgstr "Planifie chaque workflow ; rien ne démarre sans agent choisi."
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgid "Play {name}"
+msgstr "Lire {name}"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Post-worktree script"
+msgstr "Script post-arborescence de travail"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#, fuzzy
+msgid "Presets"
+msgstr "Préréglages"
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+#, fuzzy
+msgid "Press a hotkey"
+msgstr "Appuyez sur un raccourci"
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+#, fuzzy
+msgid "Press a hotkey, or hold one or more mouse buttons (middle / side) together, then release. Esc to cancel."
+msgstr "Appuyez sur un raccourci, ou maintenez un ou plusieurs boutons de la souris (central / latéraux) ensemble, puis relâchez. Échap pour annuler."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Press Enter after inserting, or leave the text for you to review and send."
+msgstr "Appuyer sur Entrée après l'insertion, ou laisser le texte pour que vous le relisiez et l'envoyiez."
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+#, fuzzy
+msgid "Press the new hotkey or mouse button. Escape to cancel."
+msgstr "Appuyez sur le nouveau raccourci ou bouton de la souris. Échap pour annuler."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Preview while you speak: streaming is instant, chunked is accurate."
+msgstr "Aperçu pendant que vous parlez : le streaming est instantané, le mode par segments est précis."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Priority"
+msgstr "Priorité"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "Privacy"
+msgstr "Confidentialité"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Private key"
+msgstr "Clé privée"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Program {version}"
+msgstr "Programme {version}"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Program {version} (this app is {appVersion})"
+msgstr "Programme {version} (cette application est en {appVersion})"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Program version unknown"
+msgstr "Version du programme inconnue"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Progress bar"
+msgstr "Barre de progression"
+
+#: src/renderer/components/settings/tabs/GeneralTab.tsx
+#, fuzzy
+msgid "Project"
+msgstr "Projet"
+
+#: src/renderer/components/settings/shared.tsx
+#, fuzzy
+msgctxt "settings tab group"
+msgid "Project"
+msgstr "Projet"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Project default URL when a task has no per-task override. Auto-saved when you first navigate the Kangentic browser."
+msgstr "URL par défaut du projet si une tâche n'a pas de remplacement propre. Enregistrée automatiquement lors de votre première navigation dans le navigateur Kangentic."
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Project defaults"
+msgstr "Valeurs par défaut du projet"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Project location"
+msgstr "Emplacement du projet"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "Prompts"
+msgstr "Prompts"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "Pull requests"
+msgstr "Pull requests"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Push-to-talk"
+msgstr "Appuyer pour parler"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Push-to-talk and the other dictation keys."
+msgstr "Appuyer pour parler et autres touches de dictée."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Questions"
+msgstr "Questions"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Quote it to ask us to delete your data."
+msgstr "Indiquez-le pour nous demander de supprimer vos données."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Rate limits"
+msgstr "Limites de débit"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Re-detect agent"
+msgstr "Relancer la détection de l'agent"
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Reachable"
+msgstr "Accessible"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Reachable, {relayLatencyMs} ms"
+msgstr "Joignable, {relayLatencyMs} ms"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Read a task's diff"
+msgstr "Lire le diff d'une tâche"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Reading usage"
+msgstr "Lecture de l'utilisation"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Reads every source again, in every project."
+msgstr "Relit chaque source, dans chaque projet."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Reasoning effort used for new sessions when no column or task override is set"
+msgstr "Effort de raisonnement utilisé pour les nouvelles sessions sans remplacement de colonne ou de tâche"
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Rebind"
+msgstr "Réassigner"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Rebind any hotkey, with conflicts and taken combos flagged."
+msgstr "Modifiez les raccourcis ; conflits et touches prises signalés."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Rebind in the Hotkeys settings"
+msgstr "Réassigner dans les paramètres des raccourcis clavier"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Rebind keyboard hotkeys"
+msgstr "Réaffecter les raccourcis clavier"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Rebuild"
+msgstr "Reconstruire"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Rebuild didn't start"
+msgstr "La reconstruction n'a pas démarré"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Rebuild everything?"
+msgstr "Tout reconstruire ?"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Rebuild the index"
+msgstr "Reconstruire l'index"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Rebuilding..."
+msgstr "Reconstruction..."
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgctxt "card preview"
+msgid "Recent"
+msgstr "Récents"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Reconnect"
+msgstr "Reconnecter"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Reconnecting…"
+msgstr "Reconnexion…"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Record IPC traffic"
+msgstr "Enregistrer le trafic IPC"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Refinement model"
+msgstr "Modèle d'affinage"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Refinement model downloaded"
+msgstr "Modèle d'affinage téléchargé"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Refines the live draft into the accurate result on release. None keeps the live text as-is."
+msgstr "Affine le brouillon en direct en un résultat précis au relâchement. Aucun conserve le texte en direct tel quel."
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Relay"
+msgstr "Relais"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Relay address"
+msgstr "Adresse du relais"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Relay address, the Kangentic-operated relay"
+msgstr "Adresse du relais, le relais géré par Kangentic"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Relay v{relayVersion}"
+msgstr "Relais v{relayVersion}"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Release buffer"
+msgstr "Délai après relâchement"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#, fuzzy
+msgid "Reload the Kangentic browser to apply."
+msgstr "Rechargez le navigateur Kangentic pour appliquer."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Remember window size and position between launches"
+msgstr "Mémoriser la taille et la position de la fenêtre entre les lancements"
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+#, fuzzy
+msgctxt "execution mode"
+msgid "Remote"
+msgstr "Distant"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#: src/renderer/components/settings/saved-list.tsx
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Remove"
+msgstr "Retirer"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#, fuzzy
+msgid "Remove {deleteTargetName}? This can't be undone."
+msgstr "Retirer {deleteTargetName} ? Cette action est irréversible."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Remove a task's worktree when the task completes."
+msgstr "Supprimer l'arborescence de travail d'une tâche lorsque celle-ci est terminée."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Remove account?"
+msgstr "Retirer le compte ?"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Remove host"
+msgstr "Retirer l'hôte"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#, fuzzy
+msgid "Remove prompt"
+msgstr "Retirer le prompt"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Removing \"{removeName}\" forgets the connection, and nothing is deleted."
+msgstr "Retirer « {removeName} » oublie la connexion, et rien n'est supprimé."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Removing \"{removeName}\" hides its projects and suspends their agents until it is added again, and nothing is deleted."
+msgstr "Retirer « {removeName} » masque ses projets et suspend leurs agents jusqu'à ce qu'il soit ajouté de nouveau, et rien n'est supprimé."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Render a narrow diff pane inline (unified) even when Side by side is selected, instead of squeezing two columns."
+msgstr "Afficher un volet de différences étroit en mode inline (unifié) même si Côte à côte est sélectionné, au lieu de comprimer deux colonnes."
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+#, fuzzy
+msgid "Rendering"
+msgstr "Rendu"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Reorder"
+msgstr "Réorganiser"
+
+#: src/renderer/components/settings/saved-list.tsx
+#, fuzzy
+msgid "Reorder {name}"
+msgstr "Réorganiser {name}"
+
+#: src/renderer/components/settings/tabs/DesignGuideCard.tsx
+#, fuzzy
+msgid "Reset"
+msgstr "Réinitialiser"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Reset all"
+msgstr "Tout réinitialiser"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Reset all hotkeys?"
+msgstr "Réinitialiser tous les raccourcis ?"
+
+#: src/renderer/components/settings/tabs/DesignGuideCard.tsx
+#, fuzzy
+msgid "Reset the design guide?"
+msgstr "Réinitialiser le guide de design ?"
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#: src/renderer/components/settings/tabs/PromptSettingField.tsx
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgid "Reset to default"
+msgstr "Rétablir la valeur par défaut"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+#, fuzzy
+msgid "Restart Kangentic to apply the change."
+msgstr "Redémarrez Kangentic pour appliquer le changement."
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+#, fuzzy
+msgid "Restart now"
+msgstr "Redémarrer maintenant"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+#, fuzzy
+msgid "Restart with graphics acceleration?"
+msgstr "Redémarrer avec l'accélération graphique ?"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+#, fuzzy
+msgid "Restart without graphics acceleration?"
+msgstr "Redémarrer sans l'accélération graphique ?"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Restore every hotkey to its default"
+msgstr "Rétablir tous les raccourcis par défaut"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Restore window position"
+msgstr "Restaurer la position de la fenêtre"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Resume agent sessions that were running when the project last closed. Turn off if resuming many at once slows your machine."
+msgstr "Reprendre les sessions d'agent en cours lors de la dernière fermeture du projet. Désactivez si en reprendre beaucoup à la fois ralentit votre machine."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Revoke"
+msgstr "Révoquer"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Revoke \"{revokeTargetName}\" ({revokeTargetFingerprint})? It loses access immediately and must be paired again to reconnect."
+msgstr "Révoquer « {revokeTargetName} » ({revokeTargetFingerprint}) ? Il perd immédiatement l'accès et devra être associé à nouveau pour se reconnecter."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Revoke device"
+msgstr "Révoquer l'appareil"
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgctxt "notification sound"
+msgid "Rise"
+msgstr "Montant"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Run <0>{loginCommand}</0> in your terminal to authenticate."
+msgstr "Exécutez <0>{loginCommand}</0> dans votre terminal pour vous authentifier."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Run any JavaScript in the page, with its cookies."
+msgstr "Exécuter tout JavaScript dans la page, avec ses cookies."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Run this agent locally, or attach to a server you run elsewhere"
+msgstr "Exécuter cet agent localement ou se connecter à un serveur exécuté ailleurs"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Running sessions move here too"
+msgstr "Les sessions en cours sont aussi déplacées ici"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Running sessions stay on their account"
+msgstr "Les sessions en cours restent sur leur compte"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Runs after a worktree is created. Runs through cmd.exe on Windows, so POSIX-only syntax will not carry over."
+msgstr "S'exécute après la création d'une arborescence de travail. Passe par cmd.exe sous Windows : la syntaxe POSIX uniquement ne fonctionnera pas."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Runs on this machine unless you choose a cloud refinement."
+msgstr "S'exécute en local, sauf si vous choisissez un affinage cloud."
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Runs one short turn to see if {agentName} takes this account again"
+msgstr "Exécute un court tour pour voir si {agentName} accepte de nouveau ce compte"
+
+#: src/renderer/components/settings/SettingsEditorDialog.tsx
+#: src/renderer/components/settings/tabs/EditPhoneDialog.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Save"
+msgstr "Enregistrer"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#, fuzzy
+msgid "Saved URLs (per-task overrides and the project default) are kept."
+msgstr "Les URL enregistrées (remplacements par tâche et valeur par défaut du projet) sont conservées."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Scan a QR code with the Kangentic mobile app to pair a new phone."
+msgstr "Scannez un code QR avec l'application mobile Kangentic pour associer un nouveau téléphone."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Scan this code with the Kangentic app on your phone."
+msgstr "Scannez ce code avec l'application Kangentic sur votre téléphone."
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgid "Scope"
+msgstr "Portée"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Search and read tasks, workflows and stats"
+msgstr "Rechercher et lire les tâches, les workflows et les statistiques"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Search model downloaded"
+msgstr "Modèle de recherche téléchargé"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Search quality"
+msgstr "Qualité de la recherche"
+
+#: src/renderer/components/settings/shared.tsx
+#, fuzzy
+msgid "Search settings..."
+msgstr "Rechercher dans les paramètres..."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Secure storage is unavailable on this system, so a device identity cannot be created."
+msgstr "Le stockage sécurisé n'est pas disponible sur ce système : impossible de créer une identité d'appareil."
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "See columns, tasks and the backlog"
+msgstr "Voir les colonnes, les tâches et le backlog"
+
+#: src/renderer/components/settings/tabs/LanguageTab.tsx
+#, fuzzy
+msgid "Select display language"
+msgstr "Sélectionner la langue d'affichage"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Send a saved prompt to a new terminal or a running agent."
+msgstr "Envoyer un prompt enregistré à un nouveau terminal ou agent actif."
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Send an agent a message"
+msgstr "Envoyer un message à un agent"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Server URL"
+msgstr "URL du serveur"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+#, fuzzy
+msgid "Server working directory"
+msgstr "Répertoire de travail du serveur"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Serves screenshots, input, DOM and state queries to the devtools MCP tools, on a localhost port with no auth."
+msgstr "Fournit captures d'écran, saisies, requêtes DOM et d'état aux outils MCP devtools, sur un port localhost sans authentification."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Session API cost"
+msgstr "Coût API de la session"
+
+#: src/renderer/components/settings/mcp-tool-manifest.ts
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgid "Sessions"
+msgstr "Sessions"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Sessions at 100% continue on the next account in the list."
+msgstr "Les sessions à 100 % passent au compte suivant de la liste."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Set <0>KANGENTIC_TELEMETRY=0</0> as an environment variable to disable all telemetry (analytics and error reporting). Set <1>KANGENTIC_ERROR_REPORTING=0</1> to disable only error reporting while keeping usage analytics."
+msgstr "Définissez <0>KANGENTIC_TELEMETRY=0</0> comme variable d'environnement pour désactiver toute la télémétrie (analyses et rapports d'erreurs). Définissez <1>KANGENTIC_ERROR_REPORTING=0</1> pour désactiver uniquement les rapports d'erreurs tout en conservant les analyses d'utilisation."
+
+#: src/renderer/components/settings/AppSettingsPanel.tsx
+#, fuzzy
+msgid "Setting not saved"
+msgstr "Paramètre non enregistré"
+
+#: src/renderer/components/settings/shared.tsx
+#, fuzzy
+msgid "Settings"
+msgstr "Paramètres"
+
+#: src/renderer/components/settings/saved-list.tsx
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgid "Shared with the team in kangentic.json"
+msgstr "Partagé avec l'équipe dans kangentic.json"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Shell"
+msgstr "Shell"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Shell name"
+msgstr "Nom du shell"
+
+#: src/renderer/components/settings/saved-list.tsx
+#, fuzzy
+msgid "Ships with Kangentic. Edit it to save your own copy."
+msgstr "Fourni avec Kangentic. Modifiez-le pour enregistrer votre propre copie."
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgid "Shortcuts"
+msgstr "Raccourcis"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Show changed files as a flat list of full paths instead of a nested directory tree."
+msgstr "Afficher les fichiers modifiés sous forme de liste plate de chemins complets au lieu d'une arborescence de dossiers."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Show each task's #N number on its card"
+msgstr "Afficher le numéro #N de chaque tâche sur sa carte"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Show each task's artifact links on its card"
+msgstr "Afficher les liens d'artefacts de chaque tâche sur sa carte"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Show each task's labels on its card"
+msgstr "Afficher les étiquettes de chaque tâche sur sa carte"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Show each task's linked issues on its card"
+msgstr "Afficher les tickets liés de chaque tâche sur sa carte"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Show each task's priority meter on its card"
+msgstr "Afficher l'indicateur de priorité de chaque tâche sur sa carte"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Show each task's pull request on its card"
+msgstr "Afficher la pull request de chaque tâche sur sa carte"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Show the status bar at the bottom of the window"
+msgstr "Afficher la barre d'état en bas de la fenêtre"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Show the terminal panel below the board"
+msgstr "Afficher le panneau du terminal sous le tableau"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Shows a PR as ready when you can bypass its required review, never past a failing check."
+msgstr "Affiche une PR comme prête si vous pouvez contourner sa revue requise, jamais malgré une vérification en échec."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Shows how many agents need you, on the taskbar or dock."
+msgstr "Nombre d'agents en attente, dans la barre des tâches/Dock."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Shrink empty columns"
+msgstr "Réduire les colonnes vides"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+#, fuzzy
+msgid "Side by side"
+msgstr "Côte à côte"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Sign in"
+msgstr "Se connecter"
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+#, fuzzy
+msgid "Sign in here, then exit {agentName} to finish."
+msgstr "Connectez-vous ici, puis quittez {agentName} pour terminer."
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+#, fuzzy
+msgid "Sign in to {agentName}"
+msgstr "Se connecter à {agentName}"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Sign in to more than one account per agent and choose the order they run in."
+msgstr "Connectez-vous à plusieurs comptes par agent et choisissez leur ordre d'utilisation."
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Signed in on this machine"
+msgstr "Connecté sur cette machine"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Silences all notifications on this machine until turned off."
+msgstr "Coupe toutes les notifications ici jusqu'à désactivation."
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Since {refusedSince}."
+msgstr "Depuis {refusedSince}."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "since {since}"
+msgstr "depuis {since}"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "since {sinceTime}"
+msgstr "depuis {sinceTime}"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgctxt "close on outside click"
+msgid "Single"
+msgstr "Unique"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+#, fuzzy
+msgctxt "sort files by"
+msgid "Size"
+msgstr "Taille"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Soft-wrap long lines onto the next row instead of scrolling the diff horizontally."
+msgstr "Renvoyer les lignes longues à la ligne suivante au lieu de faire défiler le diff horizontalement."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Soonest reset first, full accounts last"
+msgstr "Réinitialisation la plus proche en premier, comptes saturés en dernier"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Soonest reset first, full accounts last."
+msgstr "Prochaine remise à zéro d'abord, comptes pleins à la fin."
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgctxt "notification table column"
+msgid "Sound"
+msgstr "Son"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Source code"
+msgstr "Code source"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "Source code embedded"
+msgstr "Code source vectorisé"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Spawn stalled"
+msgstr "Lancement bloqué"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "SSH"
+msgstr "SSH"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "SSH client"
+msgstr "Client SSH"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "ssh found"
+msgstr "ssh trouvé"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "ssh not found"
+msgstr "ssh introuvable"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Stall profiler"
+msgstr "Profileur de blocages"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Start and stop a project's Command Terminal"
+msgstr "Démarrer et arrêter le terminal de commandes d'un projet"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Start or resume a task's agent"
+msgstr "Démarrer ou reprendre l'agent d'une tâche"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Starting agents"
+msgstr "Démarrage des agents"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+#, fuzzy
+msgctxt "sort files by"
+msgid "Status"
+msgstr "État"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Status bar"
+msgstr "Barre d'état"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Stay awake"
+msgstr "Rester éveillé"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Stop leftover processes"
+msgstr "Arrêter les processus résiduels"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "Stop script"
+msgstr "Script d'arrêt"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Stop what an agent left running in its folder when its task is done, back in To Do, or deleted, or its Command Terminal ends."
+msgstr "Arrêter ce qu'un agent a laissé en cours d'exécution dans son dossier lorsque sa tâche est terminée, renvoyée dans To Do ou supprimée, ou que son Terminal de commandes se ferme."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Stopped"
+msgstr "Arrêté"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Stops idle sleep while any agent is running, but a closed lid or the Sleep command still sleeps."
+msgstr "Empêche la mise en veille pour inactivité tant qu'un agent s'exécute, mais fermer le capot ou la commande Veille met toujours en veille."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Stops what a task left running after an idle pause or before it finishes, saved in kangentic.json."
+msgstr "Arrête ce qu'une tâche a laissé en cours d'exécution après une pause pour inactivité ou avant sa fin. Enregistré dans kangentic.json."
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "Summaries rewritten"
+msgstr "Résumés réécrits"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "Summaries written"
+msgstr "Résumés rédigés"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Switch to"
+msgstr "Basculer vers"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Symlink the root node_modules into each worktree to skip a fresh install; workspace repos should turn it off."
+msgstr "Créer un lien symbolique du node_modules racine dans chaque arborescence de travail pour éviter une nouvelle installation ; à désactiver pour les dépôts de type workspace."
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgctxt "notification sound"
+msgid "System"
+msgstr "Système"
+
+#: src/renderer/components/settings/shared.tsx
+#, fuzzy
+msgctxt "settings tab group"
+msgid "System"
+msgstr "Système"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Takes the Artifacts view's notes instead of the task's agent."
+msgstr "Reçoit les notes de la vue Artefacts à la place de l'agent lié."
+
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "Task"
+msgstr "Tâche"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Task and project creation counts"
+msgstr "Nombre de tâches et de projets créés"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Task detail"
+msgstr "Détail de la tâche"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Task details"
+msgstr "Détails des tâches"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Task edits"
+msgstr "Modification des tâches"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Task summaries"
+msgstr "Résumés de tâches"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Task titles, descriptions, or any user-generated content"
+msgstr "Titres et descriptions de tâches, ou tout contenu créé par l'utilisateur"
+
+#: src/renderer/components/settings/tabs/ArtifactsTab.tsx
+#, fuzzy
+msgid "Task's agent"
+msgstr "Agent de la tâche"
+
+#: src/renderer/components/settings/mcp-tool-manifest.ts
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Tasks"
+msgstr "Tâches"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Tasks embedded"
+msgstr "Tâches vectorisées"
+
+#: src/renderer/components/settings/saved-list.tsx
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgctxt "saved item scope"
+msgid "Team"
+msgstr "Équipe"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgid "Terminal"
+msgstr "Terminal"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Terminal cursor appearance"
+msgstr "Apparence du curseur du terminal"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Terminal input"
+msgstr "Saisie dans le terminal"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Terminal links, the PR pill and a task's artifacts open here, and Ctrl or Cmd click opens the other browser."
+msgstr "Les liens du terminal, la pastille PR et les artefacts d'une tâche s'ouvrent ici, et Ctrl ou Cmd + clic ouvre l'autre navigateur."
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+#, fuzzy
+msgid "Terminal may intercept"
+msgstr "Le terminal peut l'intercepter"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Terminal panel"
+msgstr "Panneau du terminal"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Terminal shell used for agent sessions"
+msgstr "Shell du terminal utilisé pour les sessions d'agent"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Terminal text size in pixels"
+msgstr "Taille du texte du terminal en pixels"
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+#: src/renderer/components/settings/tabs/McpServerTab.tsx
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Test connection"
+msgstr "Tester la connexion"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "That file is already in the list."
+msgstr "Ce fichier figure déjà dans la liste."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "The {agentName} sign-in did not start."
+msgstr "La connexion à {agentName} n'a pas démarré."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "The agent gets its first prompt once the script succeeds, not at once while the script still runs."
+msgstr "L'agent reçoit son premier prompt une fois le script réussi, et non aussitôt pendant son exécution."
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "The agent, model and permissions new sessions start with."
+msgstr "L'agent, le modèle et les autorisations des nouvelles sessions."
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgid "The agent's newest message"
+msgstr "Le message le plus récent de l'agent"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgid "The agent's recent messages, one line each"
+msgstr "Les messages récents de l'agent, une ligne chacun"
+
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+#, fuzzy
+msgid "The board your team shares: columns, automations and shortcuts."
+msgstr "Tableau d'équipe partagé : colonnes, automatisations, raccourcis."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "The branch new worktrees start from."
+msgstr "La branche de départ des nouvelles arborescences de travail."
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgid "The browser beside the task's terminal"
+msgstr "Le navigateur à côté du terminal de la tâche"
+
+#: src/renderer/components/settings/AppSettingsPanel.tsx
+#, fuzzy
+msgid "The change was not written."
+msgstr "La modification n'a pas été écrite."
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "The default branch's source and docs, kept current; tests, data files and files over 256 KB are skipped."
+msgstr "Le code source et la documentation de la branche par défaut, tenus à jour ; les tests, fichiers de données et fichiers de plus de 256 Ko sont ignorés."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "The domain of an artifact link we do not recognise, once (never the rest of the link)"
+msgstr "Le domaine d'un lien d'artefact que nous ne reconnaissons pas, une seule fois (jamais le reste du lien)"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "The file could not be read."
+msgstr "Impossible de lire le fichier."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "The file sets none of the keys {agentName} reads."
+msgstr "Le fichier ne définit aucune des clés lues par {agentName}."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "The first message it gets for a new workflow."
+msgstr "Le premier message qu'il reçoit pour un nouveau workflow."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "The Kangentic relay"
+msgstr "Le relais Kangentic"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "The key Kangentic made was added to the old address, so choose how to sign in to the new one."
+msgstr "La clé créée par Kangentic a été ajoutée à l'ancienne adresse : choisissez comment vous connecter à la nouvelle."
+
+#: src/renderer/components/settings/tabs/LanguageTab.tsx
+#, fuzzy
+msgid "The language of menus, settings and dialogs."
+msgstr "La langue des menus, des paramètres et des boîtes de dialogue."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "The language you speak. The models adapt to your choice."
+msgstr "La langue que vous parlez. Les modèles s'adaptent à votre choix."
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "The local model could not load on this computer - showing keyword matches until Kangentic restarts."
+msgstr "Le modèle local n'a pas pu être chargé sur cet ordinateur - affichage des correspondances par mot-clé jusqu'au redémarrage de Kangentic."
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "The local model could not load on this computer - showing keyword matches until Kangentic restarts. ({workerError})"
+msgstr "Le modèle local n'a pas pu être chargé sur cet ordinateur - affichage des correspondances par mot-clé jusqu'au redémarrage de Kangentic. ({workerError})"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "The local model is unavailable - showing keyword matches."
+msgstr "Le modèle local est indisponible - affichage des correspondances par mot-clé."
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "The local model is unavailable - showing keyword matches. ({workerError})"
+msgstr "Le modèle local est indisponible - affichage des correspondances par mot-clé. ({workerError})"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "The local model that finds by meaning and draws the map; changing it re-indexes in the background."
+msgstr "Le modèle local qui recherche par le sens et dessine la carte ; le changer relance l'indexation en arrière-plan."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "The model it designs with. Unset runs Opus on Claude, else the agent's own default."
+msgstr "Le modèle utilisé pour le design. Non défini : Opus avec Claude, sinon le modèle par défaut de l'agent."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "The model it plans with. Required when the agent takes one."
+msgstr "Le modèle avec lequel il planifie. Requis si l'agent en accepte un."
+
+#: src/renderer/components/settings/tabs/ArtifactsTab.tsx
+#, fuzzy
+msgid "The original and every saved version of a task's artifacts."
+msgstr "L'original et chaque version enregistrée des artefacts."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "The phone companion app for checking on agents, answering prompts, and reviewing diffs. Links out to its docs, where the install instructions live."
+msgstr "L'application mobile compagnon pour suivre les agents, répondre aux invites et examiner les diffs. Renvoie à sa documentation, qui contient les instructions d'installation."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "The project's code and docs, so answers can explain it."
+msgstr "Le code et la documentation du projet, pour que les réponses puissent l'expliquer."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "The self-hosted relay to dial when Relay is set to Custom."
+msgstr "Le relais auto-hébergé à contacter lorsque Relais est défini sur Personnalisé."
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgid "The shell, font, cursor and colors every terminal uses."
+msgstr "Shell, police, curseur et couleurs de tous les terminaux."
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+#, fuzzy
+msgid "The sign-in did not finish."
+msgstr "La connexion n'a pas abouti."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "The ssh program on this computer that Kangentic connects with."
+msgstr "Programme ssh de ce poste avec lequel Kangentic se connecte."
+
+#: src/renderer/components/settings/tabs/ArtifactsTab.tsx
+#, fuzzy
+msgid "The task's artifacts stay after it is done"
+msgstr "Les artefacts de la tâche sont conservés une fois celle-ci terminée"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgid "The task's description"
+msgstr "La description de la tâche"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/ThemeTab.tsx
+#, fuzzy
+msgid "Theme"
+msgstr "Thème"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "These use their own sign-in."
+msgstr "Ceux-ci utilisent leur propre connexion."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "This account will be removed from the account list."
+msgstr "Ce compte sera retiré de la liste des comptes."
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "This account's folder is on another drive, so its prompt history stays its own."
+msgstr "Le dossier de ce compte se trouve sur un autre lecteur, son historique des prompts reste donc distinct."
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+#, fuzzy
+msgid "This hotkey is fixed and cannot be rebound"
+msgstr "Ce raccourci est fixe et ne peut pas être réattribué"
+
+#. placeholder {0}: editProbe.hostname
+#. placeholder {0}: probe.hostname
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "This is the key {0} presents."
+msgstr "Voici la clé que présente {0}."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "This project's path to the agent CLI (auto-detected if empty)"
+msgstr "Chemin de la CLI de l'agent pour ce projet (détecté automatiquement si vide)"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#, fuzzy
+msgid "This prompt changed elsewhere. Open it again to edit it."
+msgstr "Ce prompt a été modifié ailleurs. Rouvrez-le pour le modifier."
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "This restores every hotkey to its default. Your custom bindings will be removed."
+msgstr "Tous les raccourcis seront rétablis par défaut. Vos associations personnalisées seront supprimées."
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#, fuzzy
+msgid "This wipes cookies, localStorage, IndexedDB, service workers, and HTTP/auth caches for the Kangentic browser across all tasks and projects. You will be signed out of any sites."
+msgstr "Cette action supprime les cookies, localStorage, IndexedDB, service workers et caches HTTP/d'authentification du navigateur Kangentic pour toutes les tâches et tous les projets. Vous serez déconnecté de tous les sites."
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgctxt "notification sound"
+msgid "Tick"
+msgstr "Tic"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Ticket numbers"
+msgstr "Numéros de ticket"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Ticking session duration"
+msgstr "Durée de session en cours"
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgctxt "notification table column"
+msgid "Toast"
+msgstr "Toast"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgid "Toasts"
+msgstr "Notifications"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Token counts"
+msgstr "Nombre de tokens"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Tool calls"
+msgstr "Appels d'outils"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Transcription"
+msgstr "Transcription"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Transition and motion effects."
+msgstr "Effets de transition et d'animation."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Trust it only if it matches the host. Kangentic records it once, and refuses the host if its key ever changes."
+msgstr "Ne lui faites confiance que si elle correspond à l'hôte. Kangentic l'enregistre une fois et refuse l'hôte si sa clé change un jour."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Trust it only if you know the host was rebuilt or reinstalled. Kangentic records it once and connects."
+msgstr "Ne lui faites confiance que si vous savez que l'hôte a été reconstruit ou réinstallé. Kangentic l'enregistre une fois et se connecte."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Trust new key"
+msgstr "Faire confiance à la nouvelle clé"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Trust this key"
+msgstr "Faire confiance à cette clé"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Trust this key and save"
+msgstr "Faire confiance à cette clé et enregistrer"
+
+#: src/renderer/components/settings/shared.tsx
+#, fuzzy
+msgid "Try a different search term"
+msgstr "Essayez un autre terme de recherche"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgctxt "check whether the provider takes an account again"
+msgid "Try again"
+msgstr "Réessayer"
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgid "Turn on Toast or Desktop to hear a sound"
+msgstr "Activez Toast ou Bureau pour entendre un son"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Type"
+msgstr "Type"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Type keys into an agent's terminal"
+msgstr "Saisir des touches dans le terminal d'un agent"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgctxt "cursor style"
+msgid "Underline"
+msgstr "Souligné"
+
+#: src/renderer/components/settings/tabs/DesignGuideDialog.tsx
+#, fuzzy
+msgid "Undo"
+msgstr "Annuler"
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Unreachable"
+msgstr "Inaccessible"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Unset runs at the agent's own level."
+msgstr "Non défini : l'agent utilise son propre niveau."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Unset runs at the agent's recommended level."
+msgstr "Non défini : l'agent utilise son niveau recommandé."
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Usage"
+msgstr "Utilisation"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Usage analytics go to Kangentic's own server, which runs Umami, an open-source analytics platform. No cookies. Your IP address gives a country and region, and is never stored. An analytics ID, not linked to your name, email or account, is sent with each event."
+msgstr "Les analyses d'utilisation sont envoyées au serveur de Kangentic, qui exécute Umami, une plateforme d'analyse open source. Aucun cookie. Votre adresse IP permet de déduire un pays et une région, et n'est jamais stockée. Un ID d'analyse, non lié à votre nom, e-mail ou compte, est envoyé avec chaque événement."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Usage bar and percentage"
+msgstr "Barre d'utilisation et pourcentage"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Usage counts with an analytics ID, never your content."
+msgstr "Données d'utilisation avec un ID d'analyse, jamais votre contenu."
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgid "Use {TERMINAL_FONT_SIZE_MIN} to {TERMINAL_FONT_SIZE_MAX}."
+msgstr "Utilisez une valeur de {TERMINAL_FONT_SIZE_MIN} à {TERMINAL_FONT_SIZE_MAX}."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Use one theme when the system is light and another when it is dark."
+msgstr "Utiliser un thème quand le système est en mode clair et un autre en mode sombre."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Use the password once to add a key Kangentic makes. It is never stored"
+msgstr "Utiliser le mot de passe une seule fois pour ajouter une clé créée par Kangentic. Il n'est jamais stocké"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Use your own ssh setup: its config, agent and keys, as a terminal does"
+msgstr "Utiliser votre configuration ssh : sa config, son agent et ses clés, comme un terminal"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Used / total tokens"
+msgstr "Tokens utilisés / total"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Used once to add a key Kangentic makes for this host. It is never stored."
+msgstr "Utilisé une seule fois pour ajouter une clé créée par Kangentic pour cet hôte. Il n'est jamais stocké."
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+#, fuzzy
+msgid "Username"
+msgstr "Nom d'utilisateur"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Usernames, emails, or account names"
+msgstr "Noms d'utilisateur, e-mails ou noms de compte"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Vector search is unavailable - showing keyword matches. ({vecError})"
+msgstr "La recherche vectorielle est indisponible - affichage des correspondances par mot-clé. ({vecError})"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Vector search is unavailable on this platform - showing keyword matches."
+msgstr "La recherche vectorielle est indisponible sur cette plateforme - affichage des correspondances par mot-clé."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Version"
+msgstr "Version"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgctxt "phone permission group"
+msgid "View"
+msgstr "Consultation"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "View only"
+msgstr "Consultation seule"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Voice dictation"
+msgstr "Dictée vocale"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Waiting for your phone…"
+msgstr "En attente de votre téléphone…"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Watch a task's conversation and terminal live"
+msgstr "Suivre en direct la conversation et le terminal d’une tâche"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Watch agents and get notifications, nothing more"
+msgstr "Suivre les agents et recevoir des notifications, rien de plus"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Watch agents, boards and changes"
+msgstr "Suivre les agents, les tableaux et les modifications"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "What each card shows under its title: the agent's latest message, its recent messages, or the task description."
+msgstr "Contenu affiché sous le titre de chaque carte : dernier message de l'agent, ses messages récents ou description de la tâche."
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgid "What happens to sessions when idle, on restart and when done."
+msgstr "Sort des sessions en cas d'inactivité, au redémarrage et à la fin."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "What happens to the task's artifacts."
+msgstr "Ce que deviennent les artefacts de la tâche."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "What it may do without asking; under Bypass, the default, it rarely stops to ask in the Artifacts view's drawer."
+msgstr "Ce qu'il peut faire sans demander ; avec Bypass, la valeur par défaut, il s'arrête rarement pour demander dans le panneau de la vue Artefacts."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "What Quick Find and the Knowledge Graph search."
+msgstr "Portée de la Recherche rapide et du Graphe de connaissances."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "What runs on this device, and what goes to the agent you choose."
+msgstr "Ce qui s'exécute ici et ce qui est envoyé à l'agent choisi."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "What we collect"
+msgstr "Ce que nous collectons"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "What we don't collect"
+msgstr "Ce que nous ne collectons pas"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "When a cleanup of leftover task folders stops itself, how many folders and tasks it counted and a range for the newest folder's age (never their names)"
+msgstr "Lorsqu'un nettoyage des dossiers de tâches restants s'arrête de lui-même, combien de dossiers et de tâches il a comptés et une plage pour l'âge du dossier le plus récent (jamais leurs noms)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "When a database write had to wait, a range for how long a background write held the database"
+msgstr "Lorsqu'une écriture dans la base de données a dû attendre, une plage indiquant combien de temps une écriture en arrière-plan a occupé la base"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "When a Designer publish gets no link or a resume is turned down, the agent and a fixed reason (never the link or the conversation)"
+msgstr "Lorsqu'une publication Designer n'obtient aucun lien ou qu'une reprise est refusée, l'agent et un motif prédéfini (jamais le lien ni la conversation)"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "When a plan finishes and the task auto-moves"
+msgstr "Quand un plan se termine et que la tâche est déplacée automatiquement"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "When a running workflow cannot move a task on by itself"
+msgstr "Quand un workflow en cours ne peut pas faire avancer une tâche seul"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "When a task spawn waits too long on the git queue while preparing"
+msgstr "Quand le lancement d'une tâche attend trop longtemps dans la file git pendant la préparation"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "When an agent finishes its turn, has a question, or needs your approval"
+msgstr "Quand un agent termine son tour, pose une question ou demande votre approbation"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "When an agent session ends unexpectedly. Desktop alerts on error exits only; toasts cover clean exits too."
+msgstr "Quand une session d'agent se termine de façon inattendue. Les alertes bureau ne concernent que les sorties en erreur ; les toasts couvrent aussi les sorties normales."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "When an artifact or its picture does not draw, or a copied claude.ai page is laid out in a new way, a fixed reason (never the artifact or its link)"
+msgstr "Lorsqu'un artefact ou son image ne s'affiche pas, ou qu'une page claude.ai copiée présente une nouvelle mise en page, un motif prédéfini (jamais l'artefact ni son lien)"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "When every task in a workflow reaches Done"
+msgstr "Quand toutes les tâches d'un workflow atteignent Terminé"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "When idle"
+msgstr "En cas d'inactivité"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+#, fuzzy
+msgid "When Kangentic pauses agents that are waiting on you."
+msgstr "Quand Kangentic met en pause les agents qui vous attendent."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "When moved to Done"
+msgstr "Lors du passage à Done"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "When no agent account could run a start, how many accounts had each sign-in status (never which accounts)"
+msgstr "Lorsqu'aucun compte d'agent n'a pu exécuter un démarrage, le nombre de comptes dans chaque état de connexion (jamais lesquels)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "When the app holds many file handles, ranges for how many it held, of which kinds, and how long it had been running"
+msgstr "Lorsque l'application détient de nombreux descripteurs de fichiers, des plages indiquant combien elle en détenait, de quels types, et depuis combien de temps elle tournait"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "When the app's search file is missing, a range for how many of the app's packages are missing"
+msgstr "Lorsque le fichier de recherche de l'app est manquant, une plage indiquant combien de paquets de l'app sont manquants"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "When the computer runs low on memory, ranges for how much the app, its agents and other programs were using"
+msgstr "Lorsque l'ordinateur manque de mémoire, des plages indiquant combien en utilisaient l'application, ses agents et les autres programmes"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "Where new work starts, and how current it stays."
+msgstr "Point de départ du nouveau travail et sa mise à jour."
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Where the agent's command-line tool runs, and how it starts."
+msgstr "Où s'exécute la CLI de l'agent et comment elle démarre."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Where the local model runs. Auto uses the GPU when there is one."
+msgstr "Où s'exécute le modèle local. Auto utilise le GPU s'il y en a un."
+
+#: src/renderer/components/settings/tabs/GeneralTab.tsx
+#, fuzzy
+msgid "Where this project lives on disk."
+msgstr "Emplacement de ce projet sur le disque."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Whether agents can reach the MCP server, here and from any WSL distro a CLI path points into."
+msgstr "Indique si les agents peuvent joindre le serveur MCP, ici et depuis toute distribution WSL ciblée par un chemin de CLI."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Which agent answers Conditions, names tasks and Command Terminals, and drafts commit messages; nothing runs until one is chosen."
+msgstr "Agent qui répond aux Conditions, nomme les tâches et les Terminaux de commandes, et rédige les messages de commit ; rien ne s'exécute tant qu'aucun n'est choisi."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Which agent answers your questions and writes the task summaries."
+msgstr "Agent qui répond à vos questions et rédige les résumés de tâches."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Which agent CLI to use for new sessions"
+msgstr "CLI d'agent à utiliser pour les nouvelles sessions"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Which agent plans each workflow, in the Workflows page's left pane. No workflow agent starts until one is chosen."
+msgstr "Agent qui planifie chaque workflow, dans le volet gauche de la page Workflows. Aucun agent de workflow ne démarre tant qu'aucun n'est choisi."
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgid "Which browser a click opens, with Cmd+Click for the other."
+msgstr "Navigateur ouvert par un clic, ou par Cmd+Clic pour l'autre."
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgid "Which browser a click opens, with Ctrl+Click for the other."
+msgstr "Navigateur ouvert par un clic, ou par Ctrl+Clic pour l'autre."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Which changes a freshly opened Changes panel shows: working (staged and uncommitted edits) or the full branch vs its base."
+msgstr "Modifications affichées à l'ouverture du panneau Modifications : de travail (indexées et non commitées) ou toute la branche par rapport à sa base."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Which features get used, as daily counts (never their content)"
+msgstr "Fonctionnalités utilisées, en nombre quotidien (jamais leur contenu)"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgid "Which stats show in the bar under a task's terminal."
+msgstr "Statistiques affichées dans la barre sous le terminal de la tâche."
+
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+#, fuzzy
+msgctxt "column width"
+msgid "Wide"
+msgstr "Large"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Windows"
+msgstr "Windows"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgctxt "task windows"
+msgid "Windows"
+msgstr "Fenêtres"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Wipe cookies, localStorage, IndexedDB, service workers, and HTTP/auth caches for the Kangentic browser. Saved URLs are kept."
+msgstr "Efface les cookies, localStorage, IndexedDB, service workers et caches HTTP/auth du navigateur Kangentic. Les URL enregistrées sont conservées."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "With an error on a Mac, whether App Nap was held off and how hot the computer ran"
+msgstr "Avec une erreur sur Mac, si App Nap a été empêché et à quel point l'ordinateur chauffait"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "With an error, the app's state as fixed ranges: time running, time since the computer woke, which window it came from, whether the window was showing or focused, how long since it was last focused, and whether the processor was slowed"
+msgstr "Avec une erreur, l'état de l'application sous forme de plages fixes : durée d'exécution, temps écoulé depuis la sortie de veille de l'ordinateur, fenêtre d'origine, si la fenêtre était affichée ou active, temps écoulé depuis sa dernière activation, et si le processeur était ralenti"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Workflow agent"
+msgstr "Agent de workflow"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/WorkflowsTab.tsx
+#, fuzzy
+msgid "Workflow agent prompt"
+msgstr "Prompt de l'agent de workflow"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Workflow complete"
+msgstr "Workflow terminé"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Workflow stalled"
+msgstr "Workflow bloqué"
+
+#: src/renderer/components/settings/mcp-tool-manifest.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "Workflows"
+msgstr "Workflows"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+#, fuzzy
+msgctxt "diff scope"
+msgid "Working"
+msgstr "Arbre de travail"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "Worktree init script"
+msgstr "Script d'initialisation de l'arborescence de travail"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Worktrees"
+msgstr "Arborescences de travail"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Wrap long lines"
+msgstr "Renvoyer les lignes longues à la ligne"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Write to <0>{PRIVACY_CONTACT_EMAIL}</0>."
+msgstr "Écrivez à <0>{PRIVACY_CONTACT_EMAIL}</0>."
+
+#. placeholder {0}: agent.cliTarget.distro
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "WSL: {0}"
+msgstr "WSL : {0}"
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+#, fuzzy
+msgid "Your browser signs in the account it already has open, so use its Switch account to add a different one."
+msgstr "Votre navigateur connecte le compte déjà ouvert : utilisez sa fonction Changer de compte pour en ajouter un autre."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Your order"
+msgstr "Votre ordre"
+
+#: src/renderer/components/settings/keybindings/OsHotkeyBanner.tsx
+#, fuzzy
+msgid "Your OS and other apps can claim a hotkey first. If one does nothing here, try another combination."
+msgstr "Votre système d'exploitation et d'autres applications peuvent intercepter un raccourci en premier. Si l'un d'eux n'a aucun effet ici, essayez une autre combinaison."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Your phone shows this code too. Confirm there to finish pairing."
+msgstr "Ce code s'affiche aussi sur votre téléphone. Confirmez-le sur celui-ci pour terminer l'appairage."
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgid "Your system's default browser"
+msgstr "Le navigateur par défaut de votre système"

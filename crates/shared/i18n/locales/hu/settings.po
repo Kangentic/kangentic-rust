@@ -1,0 +1,4693 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: hu\n"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "{accountToRemoveName} will be removed from the account list."
+msgstr "A(z) {accountToRemoveName} fiók el lesz távolítva a fióklistából."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "{agentName} does not take a key file."
+msgstr "{agentName} nem használ kulcsfájlt."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "{agentName} runs in WSL here, where it keeps the one login it has."
+msgstr "{agentName} itt WSL-ben fut, ahol az egyetlen bejelentkezését tárolja."
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+#, fuzzy
+msgid "{agentName} sign-in"
+msgstr "{agentName} bejelentkezés"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "{agentName} uses this variable, set where Kangentic started, ahead of any account here."
+msgstr "{agentName} az itteni fiókok előtt ezt a változót használja, amely a Kangentic indítási környezetében van beállítva."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "{allowedCount} of {totalCount} permissions allowed"
+msgstr "{totalCount} engedélyből {allowedCount} megadva"
+
+#: src/renderer/components/settings/tabs/McpServerTab.tsx
+#, fuzzy
+msgid "{blurb}. Opens the docs page."
+msgstr "{blurb}. Megnyitja a dokumentációs oldalt."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "{clearCount, plural, one {Stop the running agents of this project and delete its boards, tasks and history for good? Its files on the host stay.} other {Stop the running agents of these # projects and delete their boards, tasks and history for good? Their files on the host stay.}}"
+msgstr "{clearCount, plural, one {Leállítja a projekt futó ügynökeit, és véglegesen törli a tábláit, feladatait és előzményeit? A gazdagépen lévő fájljai megmaradnak.} other {Leállítja e # projekt futó ügynökeit, és véglegesen törli a tábláikat, feladataikat és előzményeiket? A gazdagépen lévő fájljaik megmaradnak.}}"
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+#, fuzzy
+msgid "{comboName} is already in use by your OS or another app. Pick another."
+msgstr "A(z) {comboName} kombinációt már használja az operációs rendszer vagy egy másik alkalmazás. Válasszon másikat."
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "{conflictComboCount, plural, one {Conflict detected} other {Conflicts detected}}"
+msgstr "{conflictComboCount, plural, one {Ütközés észlelve} other {Ütközések észlelve}}"
+
+#: src/renderer/components/settings/tabs/DesignGuideCard.tsx
+#, fuzzy
+msgid "{count, plural, one {# change} other {# changes}}"
+msgstr "{count, plural, one {# módosítás} other {# módosítás}}"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "{count, plural, one {# file} other {# files}}"
+msgstr "{count, plural, one {# fájl} other {# fájl}}"
+
+#: src/renderer/components/settings/tabs/DesignGuideCard.tsx
+#, fuzzy
+msgid "{count, plural, one {This removes your change to it.} other {This removes your # changes to it.}}"
+msgstr "{count, plural, one {Ez eltávolítja a módosítását.} other {Ez eltávolítja a(z) # módosítását.}}"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "{count} of {finished}"
+msgstr "{count} / {finished}"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "{count} of {finished}, {skipped} skipped"
+msgstr "{count} / {finished}, {skipped} kihagyva"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "{displayName} - {accuracyLabel} ({sizeMb} MB)"
+msgstr "{displayName} – {accuracyLabel} ({sizeMb} MB)"
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+#, fuzzy
+msgid "{displayName} execution"
+msgstr "{displayName} végrehajtása"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "{displayName} not found - click to re-detect"
+msgstr "{displayName} nem található - kattintson az újbóli észleléshez"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "{displayName} path"
+msgstr "{displayName} elérési útja"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "{displayName}, {approxSizeMb} MB"
+msgstr "{displayName}, {approxSizeMb} MB"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "{displayName}, {approxSizeMb} MB, {activeBackend}"
+msgstr "{displayName}, {approxSizeMb} MB, {activeBackend}"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "{displayName}, {percent}%"
+msgstr "{displayName}, {percent}%"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "{displayName}, {sizeMb} MB"
+msgstr "{displayName}, {sizeMb} MB"
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+#, fuzzy
+msgid "{duplicateEmail} is already in the list."
+msgstr "{duplicateEmail} már szerepel a listában."
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "{elapsed}% of the window has passed."
+msgstr "Az időablak {elapsed}%-a telt el."
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgid "{eventName} desktop notification"
+msgstr "{eventName} – asztali értesítés"
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgid "{eventName} sound: {valueName}"
+msgstr "{eventName} hangja: {valueName}"
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgid "{eventName} toast"
+msgstr "{eventName} – felugró értesítés"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "{hostname} now presents a different key."
+msgstr "{hostname} most egy másik kulcsot mutat fel."
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "{hours, plural, one {# hr left} other {# hr left}}"
+msgstr "{hours, plural, one {# óra van hátra} other {# óra van hátra}}"
+
+#: src/renderer/components/settings/settings-card.tsx
+#, fuzzy
+msgid "{label}, always on"
+msgstr "{label}, mindig bekapcsolva"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "{liveSessions, plural, one {# terminal running} other {# terminals running}}"
+msgstr "{liveSessions, plural, one {# terminál fut} other {# terminál fut}}"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "{minutes, plural, one {# min left} other {# min left}}"
+msgstr "{minutes, plural, one {# perc van hátra} other {# perc van hátra}}"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "{minutes, plural, one {Checks each open PR about every # minute; off, it checks only when you open the project.} other {Checks each open PR about every # minutes; off, it checks only when you open the project.}}"
+msgstr "{minutes, plural, one {Minden nyitott PR-t nagyjából # percenként ellenőriz; kikapcsolva csak a projekt megnyitásakor.} other {Minden nyitott PR-t nagyjából # percenként ellenőriz; kikapcsolva csak a projekt megnyitásakor.}}"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "{minutes, plural, one {Fetches every # minute so behind counts stay current; creating a worktree always fetches first.} other {Fetches every # minutes so behind counts stay current; creating a worktree always fetches first.}}"
+msgstr "{minutes, plural, one {# percenként lekér, hogy a lemaradási számok naprakészek maradjanak; worktree létrehozása előtt mindig lekér.} other {# percenként lekér, hogy a lemaradási számok naprakészek maradjanak; worktree létrehozása előtt mindig lekér.}}"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "{minutes, plural, one {retrying in # min} other {retrying in # min}}"
+msgstr "{minutes, plural, one {újrapróbálás # perc múlva} other {újrapróbálás # perc múlva}}"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "{percent}%, {displayName}"
+msgstr "{percent}%, {displayName}"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "{percent}%, {timeLeft}"
+msgstr "{percent}%, {timeLeft}"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "{projectCount, plural, one {# project} other {# projects}}"
+msgstr "{projectCount, plural, one {# projekt} other {# projekt}}"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "{releaseBufferMs} ms"
+msgstr "{releaseBufferMs} ms"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "{toWrite, plural, one {# task} other {# tasks}}"
+msgstr "{toWrite, plural, one {# feladat} other {# feladat}}"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "<0>{variable}</0> overrides these accounts."
+msgstr "<0>{variable}</0> felülírja ezeket a fiókokat."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "A browser in task windows for you and your agents."
+msgstr "Böngésző a feladatablakokban Önnek és ágenseinek."
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "A call failed"
+msgstr "Egy hívás sikertelen volt"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "A column with no tasks shrinks to the width of its name and opens again when a task arrives."
+msgstr "A feladat nélküli oszlop a neve szélességére zsugorodik, és újra kinyílik, ha feladat érkezik bele."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "A floating panel of each session's activity state and last transitions, also written to .kangentic/debug."
+msgstr "Lebegő panel az egyes munkamenetek aktivitási állapotáról és utolsó átmeneteiről, a .kangentic/debug mappába is kiírva."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "A key with a passphrase must be in your SSH agent."
+msgstr "A jelmondattal védett kulcsnak az SSH-ügynökben kell lennie."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "A name from your SSH config works too, which is how a jump host or a port is set."
+msgstr "Az SSH-konfigurációban szereplő név is megadható, így állítható be ugrógép vagy port."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "A preset picks the live and refinement models for you. Custom lets you pick them."
+msgstr "Az előbeállítás kiválasztja az élő és a finomító modellt. Egyéni módban Ön választja ki őket."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "A private key file; Kangentic keeps a copy in its own folder"
+msgstr "Privát kulcsfájl; a Kangentic másolatot tárol róla a saját mappájában"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "A random id for each mobile relay connection attempt, which the relay's own log also keeps for about a week"
+msgstr "Véletlenszerű azonosító minden mobil relé-kapcsolódási kísérlethez, amelyet a relé saját naplója is megőriz nagyjából egy hétig"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "A relay you run"
+msgstr "Saját üzemeltetésű továbbító"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "A sentence or two per Done task, so questions find it."
+msgstr "Kész feladatonként egy-két mondat, hogy a kérdések megtalálják."
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "A sentence or two per Done task, written in the background from its title, description, files and commits."
+msgstr "Egy-két mondat minden kész feladatról, a háttérben készül a címe, leírása, fájljai és commitjai alapján."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "A small model answers as well and faster, but invents more details in task summaries."
+msgstr "Egy kis modell ugyanolyan jól és gyorsabban válaszol, de több részletet talál ki a feladatösszefoglalókban."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "A small, fast model is usually enough to read one reply and answer yes or no."
+msgstr "Egy válasz elolvasásához és igen/nem válaszhoz általában elég egy kis, gyors modell."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "A toast with a button stays until you close it."
+msgstr "A gombot tartalmazó értesítés a bezárásáig látható marad."
+
+#: src/renderer/components/settings/settings-card.tsx
+#, fuzzy
+msgid "About {label}"
+msgstr "Tudnivalók: {label}"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Account {folderNumber}"
+msgstr "{folderNumber}. fiók"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Account options"
+msgstr "Fiókbeállítások"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Account switching"
+msgstr "Fiókváltás"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Accounts"
+msgstr "Fiókok"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Act on agents, tasks and this computer"
+msgstr "Ügynökök, feladatok és a számítógép vezérlése"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgctxt "the account new sessions start on"
+msgid "Active"
+msgstr "Aktív"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Activity engine debug overlay"
+msgstr "Aktivitásmotor hibakereső rétege"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Add account"
+msgstr "Fiók hozzáadása"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Add host"
+msgstr "Gazdagép hozzáadása"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#, fuzzy
+msgid "Add prompt"
+msgstr "Prompt hozzáadása"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgid "Add shortcut"
+msgstr "Parancsikon hozzáadása"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Added by the mobile dev rig from a dev build."
+msgstr "A mobilos fejlesztői tesztkörnyezet adta hozzá egy fejlesztői buildből."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Address"
+msgstr "Cím"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Address of the running server (e.g. http://10.0.0.5:4096)"
+msgstr "A futó szerver címe (pl. http://10.0.0.5:4096)"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgctxt "settings group"
+msgid "Advanced"
+msgstr "Speciális"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Agent"
+msgstr "Ügynök"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Agent active"
+msgstr "Ügynök aktív"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Agent active time"
+msgstr "Ügynök aktív ideje"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Agent CLI"
+msgstr "Ágens CLI"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Agent CLI version"
+msgstr "Ágens CLI verziója"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Agent crash"
+msgstr "Ágens összeomlása"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#: src/renderer/components/settings/tabs/answer-agent-rows.tsx
+#, fuzzy
+msgid "Agent default"
+msgstr "Ügynök alapértelmezése"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Agent idle"
+msgstr "Ügynök tétlen"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Agent output"
+msgstr "Ügynök kimenete"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Agent queue"
+msgstr "Ügynöksor"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Agent session starts, exit codes, and duration"
+msgstr "Ágensmunkamenetek indítása, kilépési kódjai és időtartama"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgctxt "close on outside click"
+msgid "All"
+msgstr "Összes"
+
+#: src/renderer/components/settings/tabs/EditPhoneDialog.tsx
+#, fuzzy
+msgid "All {groupName} permissions"
+msgstr "Minden engedély: {groupName}"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Allow eval"
+msgstr "Eval engedélyezése"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Allow interaction"
+msgstr "Interakció engedélyezése"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Allow navigation"
+msgstr "Navigáció engedélyezése"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Allow or deny what an agent asks to run"
+msgstr "Az ügynök futtatási kéréseinek engedélyezése vagy elutasítása"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Allow unsafe operations"
+msgstr "Nem biztonságos műveletek engedélyezése"
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+#, fuzzy
+msgid "Already default"
+msgstr "Már alapértelmezett"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Also saves info, debug and log output to .kangentic/logs, beside the errors and warnings always kept."
+msgstr "Az info, debug és log kimenetet is a .kangentic/logs mappába menti, a mindig megőrzött hibák és figyelmeztetések mellé."
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+#, fuzzy
+msgid "Alt+F4 closes the window and is reserved by your OS."
+msgstr "Az Alt+F4 bezárja az ablakot, ezért az operációs rendszer számára fenntartott."
+
+#: src/renderer/components/settings/settings-card.tsx
+#, fuzzy
+msgid "Always on while the index is on"
+msgstr "Mindig bekapcsolva, amíg az index be van kapcsolva"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Amount of detail shown on task cards"
+msgstr "A feladatkártyákon megjelenő részletek mennyisége"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "an unbound key"
+msgstr "egy hozzá nem rendelt billentyű"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Analytics"
+msgstr "Analitika"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Analytics and data collection policy"
+msgstr "Analitika és adatgyűjtési szabályzat"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Analytics ID"
+msgstr "Analitikai azonosító"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgctxt "between agent names"
+msgid "and"
+msgstr "és"
+
+#: src/renderer/components/settings/settings-card.tsx
+#, fuzzy
+msgctxt "between two links"
+msgid "and"
+msgstr "és"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Animations"
+msgstr "Animációk"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#, fuzzy
+msgid "Another prompt already has this name."
+msgstr "Már van ilyen nevű prompt."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "API key (optional)"
+msgstr "API-kulcs (nem kötelező)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "App crashes and errors (stack traces with machine-specific paths removed from app code)"
+msgstr "Alkalmazásösszeomlások és hibák (veremkivonatok, az alkalmazáskódból eltávolított gépspecifikus útvonalakkal)"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "App icon badge"
+msgstr "Alkalmazásikon-jelvény"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "App launches, operating system and version, architecture, and app language"
+msgstr "Alkalmazásindítások, operációs rendszer és verziója, architektúra és az alkalmazás nyelve"
+
+#: src/renderer/components/settings/tabs/ThemeTab.tsx
+#, fuzzy
+msgid "Appearance"
+msgstr "Megjelenés"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Applies after a restart, and does not change agent output or terminal text."
+msgstr "Újraindítás után lép életbe, és nem módosítja az ágens kimenetét vagy a terminál szövegét."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Applies to agents that report usage: {agentNames}."
+msgstr "A használatot jelentő ügynökökre vonatkozik: {agentNames}."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Applies to agents that report usage."
+msgstr "A használatot jelentő ügynökökre vonatkozik."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Apply a detected kangentic.json change immediately instead of asking to confirm."
+msgstr "Az észlelt kangentic.json-változás azonnali alkalmazása megerősítés kérése nélkül."
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/ArtifactsTab.tsx
+#, fuzzy
+msgid "Artifact versions"
+msgstr "Artefaktumok verziói"
+
+#: src/renderer/components/settings/mcp-tool-manifest.ts
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "Artifacts"
+msgstr "Artefaktumok"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Ask us anything about what Kangentic collects."
+msgstr "Kérdezzen bármit arról, mit gyűjt a Kangentic."
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Attach a photo or file to a task or agent"
+msgstr "Fotó vagy fájl csatolása feladathoz vagy ügynökhöz"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Authentication"
+msgstr "Hitelesítés"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgctxt "acceleration"
+msgid "Auto"
+msgstr "Automatikus"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Auto-apply changes"
+msgstr "Változások automatikus alkalmazása"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Auto-cleanup"
+msgstr "Automatikus takarítás"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgid "Auto-detect"
+msgstr "Automatikus felismerés"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Auto-fetch remote"
+msgstr "Távoli tároló automatikus lekérése"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Auto-focus idle sessions"
+msgstr "Tétlen munkamenetek automatikus fókuszálása"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Auto-refresh PRs"
+msgstr "PR-ek automatikus frissítése"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Auto-resume agents on restart"
+msgstr "Ágensek automatikus folytatása újraindításkor"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Auto-submit"
+msgstr "Automatikus elküldés"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Automatic"
+msgstr "Automatikus"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Automatic updates"
+msgstr "Automatikus frissítések"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Automatically switch accounts at the usage limit"
+msgstr "Automatikus fiókváltás a használati korlát elérésekor"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Automatically switch the bottom panel to idle sessions. Idle tabs stay highlighted either way."
+msgstr "Az alsó panel automatikusan a tétlen munkamenetekre vált. A tétlen lapok így is, úgy is kiemelve maradnak."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Automation agent"
+msgstr "Automatizálási ágens"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgid "Background"
+msgstr "Háttér"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgctxt "cursor style"
+msgid "Bar"
+msgstr "Függőleges vonal"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Basic accuracy"
+msgstr "Alapszintű pontosság"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Before"
+msgstr "Korábban"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "Behavior"
+msgstr "Működés"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Best accuracy"
+msgstr "Legjobb pontosság"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgctxt "cursor style"
+msgid "Block"
+msgstr "Blokk"
+
+#: src/renderer/components/settings/mcp-tool-manifest.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "Board"
+msgstr "Tábla"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+#, fuzzy
+msgid "Board layout"
+msgstr "Tábla elrendezése"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Boards"
+msgstr "Táblák"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+#, fuzzy
+msgctxt "diff scope"
+msgid "Branch"
+msgstr "Ág"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "Branches"
+msgstr "Ágak"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Browser"
+msgstr "Böngésző"
+
+#: src/renderer/components/settings/mcp-tool-manifest.ts
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "Browser automation"
+msgstr "Böngészőautomatizálás"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#, fuzzy
+msgid "Browser data"
+msgstr "Böngészőadatok"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#, fuzzy
+msgid "Browser data cleared"
+msgstr "Böngészőadatok törölve"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Build server"
+msgstr "Buildkiszolgáló"
+
+#: src/renderer/components/settings/saved-list.tsx
+#, fuzzy
+msgctxt "saved item scope"
+msgid "Built in"
+msgstr "Beépített"
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Cancel"
+msgstr "Mégse"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Card density"
+msgstr "Kártyasűrűség"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Card preview"
+msgstr "Kártya előnézete"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgid "Cards"
+msgstr "Kártyák"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgid "Change background"
+msgstr "Háttér módosítása"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgid "Change cursor"
+msgstr "Kurzor módosítása"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgid "Change foreground"
+msgstr "Előtér módosítása"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/DesignGuideDialog.tsx
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Changes"
+msgstr "Módosítások"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Checking"
+msgstr "Ellenőrzés"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgctxt "a check turn on an account is running"
+msgid "Checking"
+msgstr "Ellenőrzés"
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+#: src/renderer/components/settings/tabs/answer-agent-rows.tsx
+#, fuzzy
+msgid "Checking..."
+msgstr "Ellenőrzés..."
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgctxt "notification sound"
+msgid "Chime"
+msgstr "Csengő"
+
+#: src/renderer/components/settings/tabs/answer-agent-rows.tsx
+#, fuzzy
+msgid "Choose a model"
+msgstr "Válasszon modellt"
+
+#: src/renderer/components/settings/tabs/answer-agent-rows.tsx
+#, fuzzy
+msgid "Choose an agent"
+msgstr "Válasszon ügynököt"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Choose each permission"
+msgstr "Engedélyek egyenkénti kiválasztása"
+
+#: src/renderer/components/settings/saved-list.tsx
+msgid "Choose icon"
+msgstr "Ikon kiválasztása"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Choose…"
+msgstr "Tallózás…"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Claude 5h / weekly quota bars"
+msgstr "Claude 5 órás / heti kvótasávok"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Clear browser data"
+msgstr "Böngészőadatok törlése"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#, fuzzy
+msgid "Clear browser data?"
+msgstr "Törli a böngészőadatokat?"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Clear data"
+msgstr "Adatok törlése"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#, fuzzy
+msgid "Clearing..."
+msgstr "Törlés..."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "CLI path"
+msgstr "CLI elérési útja"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Click empty space outside a task window to close it. Controls, task cards, and running terminals still act on the first click. The agent keeps running and reattaches when you reopen the task."
+msgstr "Kattintson a feladatablakon kívüli üres területre a bezárásához. A vezérlők, a feladatkártyák és a futó terminálok továbbra is az első kattintásra reagálnak. Az ágens tovább fut, és újracsatlakozik, amikor újra megnyitja a feladatot."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Click opens links in"
+msgstr "Hivatkozások megnyitása kattintásra:"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Click, type and drag, or read-only when off."
+msgstr "Kattintás, gépelés és húzás; kikapcsolva csak olvasás."
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgid "Clicking outside never closes a task window"
+msgstr "A külső kattintás soha nem zárja be a feladatablakot"
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+#, fuzzy
+msgid "Close"
+msgstr "Bezárás"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Close on outside click"
+msgstr "Bezárás külső kattintásra"
+
+#: src/renderer/components/settings/shared.tsx
+#, fuzzy
+msgid "Close settings"
+msgstr "Beállítások bezárása"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgid "Closes a task window only when it is the only one open"
+msgstr "Csak akkor zárja be a feladatablakot, ha az az egyetlen nyitott"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgid "Closes every open task window"
+msgstr "Bezárja az összes nyitott feladatablakot"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgid "Closes the focused task window"
+msgstr "Bezárja a fókuszban lévő feladatablakot"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Closes unused browsers after 30 minutes."
+msgstr "Bezárja a nem használt böngészőket 30 perc után."
+
+#: src/renderer/components/settings/tabs/DesignGuideDialog.tsx
+#, fuzzy
+msgid "Closing now will discard your edits to the design guide."
+msgstr "Ha most bezárja, a tervezési útmutató módosításai elvesznek."
+
+#: src/renderer/components/settings/tabs/WorkflowsTab.tsx
+#, fuzzy
+msgid "Closing now will discard your edits to the workflow agent prompt."
+msgstr "Ha most bezárja, a munkafolyamat-ügynök promptjának módosításai elvesznek."
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Cloud endpoint"
+msgstr "Felhőbeli végpont"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Cloud transcription API key"
+msgstr "Felhőalapú átírás API-kulcsa"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Cloud transcription endpoint"
+msgstr "Felhőalapú átírás végpontja"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Cloud transcription model"
+msgstr "Felhőalapú átírás modellje"
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+#, fuzzy
+msgid "Cmd+Q quits the app and is reserved by macOS."
+msgstr "A Cmd+Q kilép az alkalmazásból, ezért a macOS számára fenntartott."
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+#, fuzzy
+msgid "Cmd+W is reserved by macOS for closing windows."
+msgstr "A Cmd+W a macOS számára fenntartott az ablakok bezárásához."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Collapse unchanged regions"
+msgstr "Változatlan részek összecsukása"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Colors"
+msgstr "Színek"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Column width"
+msgstr "Oszlopszélesség"
+
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+#, fuzzy
+msgid "Column width and which panels show around the board."
+msgstr "Oszlopszélesség és a tábla körül megjelenő panelek."
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgctxt "card density"
+msgid "Comfortable"
+msgstr "Tágas"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgctxt "noun"
+msgid "Command"
+msgstr "Parancs"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Command Terminals"
+msgstr "Parancsterminálok"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Commits"
+msgstr "Commitok"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Commits indexed"
+msgstr "Indexelt commitok"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgctxt "card density"
+msgid "Compact"
+msgstr "Tömör"
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+#, fuzzy
+msgctxt "hotkey state"
+msgid "Conflict"
+msgstr "Ütközés"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Connect a phone over an end-to-end encrypted relay."
+msgstr "Telefon csatlakoztatása E2E-titkosított közvetítőn át."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Connected"
+msgstr "Csatlakozva"
+
+#: src/renderer/components/settings/tabs/McpServerTab.tsx
+#, fuzzy
+msgctxt "connection state"
+msgid "Connected"
+msgstr "Csatlakozva"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Connecting…"
+msgstr "Csatlakozás…"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgid "Context bar"
+msgstr "Környezetsáv"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Context window"
+msgstr "Környezetablak"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Continue"
+msgstr "Tovább"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgctxt "phone permission group"
+msgid "Control"
+msgstr "Vezérlés"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Conversations"
+msgstr "Beszélgetések"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Conversations embedded"
+msgstr "Beágyazott beszélgetések"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Conversations, tasks, commits, summaries and source code are all rebuilt, in every project. {rebuildAsk, plural, one {The # summary written with an earlier model is rewritten} other {The # summaries written with an earlier model are rewritten}}, about {rewriteCalls, plural, one {# call} other {# calls}} in the background."
+msgstr "A beszélgetések, feladatok, commitok, összefoglalók és a forráskód minden projektben újraépülnek. {rebuildAsk, plural, one {A korábbi modellel írt # összefoglaló újraíródik} other {A korábbi modellel írt # összefoglaló újraíródik}}, a háttérben nagyjából {rewriteCalls, plural, one {# hívással} other {# hívással}}."
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#, fuzzy
+msgid "Cookies and storage the Kangentic browser keeps."
+msgstr "A Kangentic böngésző által tárolt sütik és tárhelyadatok."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Copied"
+msgstr "Másolva"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Copied!"
+msgstr "Másolva!"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#, fuzzy
+msgctxt "duplicated prompt name"
+msgid "copy"
+msgstr "másolat"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgctxt "duplicated shortcut name"
+msgid "copy"
+msgstr "másolat"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgctxt "verb"
+msgid "Copy"
+msgstr "Másolás"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Copy \"{loginCommand}\" to clipboard"
+msgstr "„{loginCommand}” másolása a vágólapra"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Copy analytics ID"
+msgstr "Analitikai azonosító másolása"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Copy files"
+msgstr "Fájlok másolása"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Copy pairing link"
+msgstr "Párosítási hivatkozás másolása"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Copy, paste, interrupt and open links in a terminal."
+msgstr "Másolás, beillesztés, megszakítás és hivatkozások megnyitása terminálban."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Cost"
+msgstr "Költség"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Could not start pairing."
+msgstr "Nem sikerült elindítani a párosítást."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Couldn't add account"
+msgstr "Nem sikerült hozzáadni a fiókot"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Couldn't change permissions"
+msgstr "Nem sikerült módosítani az engedélyeket"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#, fuzzy
+msgid "Couldn't clear browser data"
+msgstr "Nem sikerült törölni a böngészőadatokat"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Couldn't rebuild the index"
+msgstr "Nem sikerült újraépíteni az indexet"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+#, fuzzy
+msgid "Couldn't restart"
+msgstr "Nem sikerült az újraindítás"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "Couldn't save base branch"
+msgstr "Nem sikerült menteni az alapágat"
+
+#: src/renderer/components/settings/tabs/EditPhoneDialog.tsx
+#, fuzzy
+msgid "Couldn't save phone"
+msgstr "Nem sikerült menteni a telefont"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgid "Couldn't save shortcuts"
+msgstr "Nem sikerült menteni a parancsikonokat"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "Couldn't save Stop script"
+msgstr "Nem sikerült menteni a leállító szkriptet"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Couldn't start sign-in"
+msgstr "Nem sikerült elindítani a bejelentkezést"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Count merge bypass as ready"
+msgstr "Egyesítési megkerülés készként számítva"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Counts agents across every project on this computer; a shell pane takes no slot."
+msgstr "A gépen lévő összes projekt ügynökeit számolja; a shellpanelek nem foglalnak helyet."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Crash and error reports go to Sentry so bugs can be diagnosed and fixed. Stack traces are recorded with machine-specific paths removed from app code; no task content, code, or personal data is attached."
+msgstr "Az összeomlás- és hibajelentések a Sentry szolgáltatáshoz kerülnek, hogy a hibákat diagnosztizálni és javítani lehessen. A veremkivonatok az alkalmazáskódból eltávolított gépspecifikus útvonalakkal kerülnek rögzítésre; feladattartalom, kód vagy személyes adat nem kerül csatolásra."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Crash reports"
+msgstr "Összeomlási jelentések"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Create, edit and delete tasks; pause workflows"
+msgstr "Feladatok létrehozása, szerkesztése és törlése; munkafolyamatok szüneteltetése"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "CSS font-family for the terminal"
+msgstr "A terminál CSS font-family értéke"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Cumulative tool invocations"
+msgstr "Összesített eszközhívások"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgid "Cursor"
+msgstr "Kurzor"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Cursor style"
+msgstr "Kurzorstílus"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgctxt "dictation mode"
+msgid "Custom"
+msgstr "Egyéni"
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+#, fuzzy
+msgctxt "hotkey state"
+msgid "Custom"
+msgstr "Egyéni"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgctxt "phone permissions"
+msgid "Custom"
+msgstr "Egyéni"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgctxt "relay"
+msgid "Custom"
+msgstr "Egyéni"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Custom commands accessible from the task detail dialog"
+msgstr "A feladat részletei párbeszédablakból elérhető egyéni parancsok"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgid "Custom commands in the task window's header and menu."
+msgstr "Egyéni parancsok a feladatablak fejlécében és menüjében."
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgid "Custom file..."
+msgstr "Egyéni fájl..."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Custom relay address"
+msgstr "Egyéni továbbító címe"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Customize the terminal background, foreground, and cursor color"
+msgstr "A terminál háttér-, előtér- és kurzorszínének testreszabása"
+
+#: src/renderer/components/settings/tabs/ThemeTab.tsx
+#, fuzzy
+msgctxt "theme base"
+msgid "Dark"
+msgstr "Sötét"
+
+#: src/renderer/components/settings/tabs/ThemeTab.tsx
+#, fuzzy
+msgid "Dark, when the system is dark"
+msgstr "Sötét, ha a rendszer sötét"
+
+#: src/renderer/components/settings/tabs/DeveloperTab.tsx
+#, fuzzy
+msgid "Debug overlays and logs for diagnosing sessions."
+msgstr "Hibakereső rétegek és naplók a munkamenetek diagnosztizálásához."
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Debug tools in development builds."
+msgstr "Hibakereső eszközök fejlesztői buildekben."
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgctxt "card density"
+msgid "Default"
+msgstr "Alapértelmezett"
+
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+#, fuzzy
+msgctxt "column width"
+msgid "Default"
+msgstr "Alapértelmezett"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Default base branch"
+msgstr "Alapértelmezett alapág"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgctxt "click opens links in"
+msgid "Default browser"
+msgstr "Alapértelmezett böngésző"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Default diff scope"
+msgstr "Alapértelmezett diff-hatókör"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#, fuzzy
+msgid "Default Kangentic browser URL"
+msgstr "A Kangentic böngésző alapértelmezett URL-je"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Default layout for Git file diffs in the Changes panel: split (side by side) or inline (unified)."
+msgstr "A Git-fájldiffek alapértelmezett elrendezése a Változások panelen: osztott (egymás mellett) vagy beágyazott (egyesített)."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Default URL"
+msgstr "Alapértelmezett URL"
+
+#: src/renderer/components/settings/tabs/ArtifactsTab.tsx
+#, fuzzy
+msgctxt "artifacts on done"
+msgid "Delete"
+msgstr "Törlés"
+
+#: src/renderer/components/settings/tabs/ArtifactsTab.tsx
+#, fuzzy
+msgid "Deletes the task's artifacts when it reaches Done"
+msgstr "Törli a feladat artefaktumait, amikor az a Kész oszlopba kerül"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgctxt "card preview"
+msgid "Description"
+msgstr "Leírás"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/DesignGuideDialog.tsx
+#, fuzzy
+msgid "Design guide"
+msgstr "Tervezési útmutató"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Designer"
+msgstr "Tervező"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Designs from the Artifacts view's notes in the background, and unset leaves that to the task's own agent."
+msgstr "A háttérben tervez az Artefaktumok nézet jegyzetei alapján; beállítás nélkül ez a feladat saját ügynökére marad."
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgctxt "notification table column"
+msgid "Desktop"
+msgstr "Asztali"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Detected"
+msgstr "Észlelve"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Detected shell name"
+msgstr "Az észlelt shell neve"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Dev"
+msgstr "Fejlesztői"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Dev inspection bridge"
+msgstr "Fejlesztői vizsgálóhíd"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Dev triggers"
+msgstr "Fejlesztői triggerek"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Developer"
+msgstr "Fejlesztői"
+
+#: src/renderer/components/settings/mcp-tool-manifest.ts
+#: src/renderer/components/settings/tabs/DeveloperTab.tsx
+#, fuzzy
+msgid "Diagnostics"
+msgstr "Diagnosztika"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Dictation"
+msgstr "Diktálás"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Dictation stopped after repeated crashes ({workerError}). Restart Kangentic to try again."
+msgstr "A diktálás ismétlődő összeomlások miatt leállt ({workerError}). Indítsa újra a Kangenticet az újrapróbálkozáshoz."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Dictation stopped after repeated crashes. Restart Kangentic to try again."
+msgstr "A diktálás ismétlődő összeomlások miatt leállt. Indítsa újra a Kangenticet az újrapróbálkozáshoz."
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+#, fuzzy
+msgid "Diff view"
+msgstr "Eltérésnézet"
+
+#: src/renderer/components/settings/SettingsEditorDialog.tsx
+#, fuzzy
+msgid "Discard"
+msgstr "Elvetés"
+
+#: src/renderer/components/settings/SettingsEditorDialog.tsx
+#, fuzzy
+msgid "Discard unsaved changes?"
+msgstr "Elveti a nem mentett módosításokat?"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Disconnected"
+msgstr "Leválasztva"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/LanguageTab.tsx
+#, fuzzy
+msgid "Display language"
+msgstr "Megjelenítési nyelv"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Download failed"
+msgstr "Sikertelen letöltés"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Downloading"
+msgstr "Letöltés"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Drag to reorder"
+msgstr "Húzza az átrendezéshez"
+
+#: src/renderer/components/settings/saved-list.tsx
+#, fuzzy
+msgid "Duplicate"
+msgstr "Duplikálás"
+
+#: src/renderer/components/settings/tabs/McpServerTab.tsx
+#, fuzzy
+msgid "Each agent session gets a local MCP server and discovers these tools on its own. Tasks an agent creates appear on the board with a toast."
+msgstr "Minden ügynökmunkamenet saját helyi MCP-kiszolgálót kap, és önállóan felderíti ezeket az eszközöket. Az ügynök által létrehozott feladatok értesítéssel jelennek meg a táblán."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgctxt "host row action"
+msgid "Edit"
+msgstr "Szerkesztés"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Edit name and permissions"
+msgstr "Név és engedélyek szerkesztése"
+
+#: src/renderer/components/settings/tabs/EditPhoneDialog.tsx
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Edit phone"
+msgstr "Telefon szerkesztése"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Effort"
+msgstr "Erőfeszítés"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Elapsed time"
+msgstr "Eltelt idő"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgid "Enter a label and a command."
+msgstr "Adjon meg egy feliratot és egy parancsot."
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#, fuzzy
+msgid "Enter a name and a plain-text message."
+msgstr "Adjon meg egy nevet és egy egyszerű szöveges üzenetet."
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Enter path manually"
+msgstr "Elérési út megadása kézzel"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Environment variables that turn telemetry off."
+msgstr "Környezeti változók a telemetria kikapcsolásához."
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgctxt "notification table column"
+msgid "Event"
+msgstr "Esemény"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgid "Events"
+msgstr "Események"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Every crash writes a record with its source-mapped stack to .kangentic/logs/crashes; it is always on."
+msgstr "Minden összeomlás rekordot ír forrásleképezett veremmel a .kangentic/logs/crashes mappába; mindig be van kapcsolva."
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Every hotkey is at its default"
+msgstr "Minden gyorsbillentyű az alapértelmezett"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Everything, including what later updates add"
+msgstr "Minden, a későbbi frissítések újdonságait is beleértve"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Execution"
+msgstr "Végrehajtás"
+
+#: src/renderer/components/settings/tabs/PromptSettingField.tsx
+#, fuzzy
+msgid "Expand"
+msgstr "Kibontás"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+#, fuzzy
+msgctxt "sort files by"
+msgid "Extension"
+msgstr "Kiterjesztés"
+
+#: src/renderer/components/settings/tabs/McpServerTab.tsx
+#, fuzzy
+msgctxt "connection state"
+msgid "Failed"
+msgstr "Sikertelen"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Fair accuracy"
+msgstr "Elfogadható pontosság"
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgctxt "notification sound"
+msgid "Fall"
+msgstr "Ereszkedő"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+#, fuzzy
+msgid "File list"
+msgstr "Fájllista"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "File not found"
+msgstr "A fájl nem található"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "File paths, project names, or code"
+msgstr "Fájlútvonalak, projektnevek vagy kód"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "File sort"
+msgstr "Fájlrendezés"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "File uploads"
+msgstr "Fájlfeltöltések"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "Files to copy into a worktree"
+msgstr "Worktree-be másolandó fájlok"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Files, folders and glob patterns copied into each new worktree before its agent starts."
+msgstr "Fájlok, mappák és glob minták, amelyek minden új worktree-be másolódnak az ágens indulása előtt."
+
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+#, fuzzy
+msgctxt "column width"
+msgid "Fill"
+msgstr "Kitöltés"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Finds your work by meaning and answers questions."
+msgstr "Jelentés alapján megtalálja a munkáit, és válaszol."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Fingerprint"
+msgstr "Ujjlenyomat"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Flat file list"
+msgstr "Egyszintű fájllista"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgctxt "close on outside click"
+msgid "Focused"
+msgstr "Fókuszban lévő"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Fold away large unchanged spans so a big file shows only the changed hunks with a little context."
+msgstr "A nagy, változatlan szakaszok összecsukása, így egy nagy fájl csak a módosított részeket mutatja kevés környezettel."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Folder on disk this project points at. Move it to a new location; all tasks, history, and worktrees move with it."
+msgstr "A lemezen lévő mappa, amelyre a projekt mutat. Áthelyezéskor minden feladat, előzmény és worktree vele együtt költözik."
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "Folders to link into a worktree"
+msgstr "Worktree-be linkelendő mappák"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Follow system appearance"
+msgstr "Rendszer megjelenésének követése"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Font family"
+msgstr "Betűcsalád"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Font size"
+msgstr "Betűméret"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For a crash while the app was closing, whether you, an update or the system closed it"
+msgstr "Az alkalmazás bezárása közbeni összeomlásnál az, hogy a felhasználó, egy frissítés vagy a rendszer zárta-e be"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For a deleted project's folder that could not be removed, a range for how long the app tried, whether a process was left running there and whether what held it was the app's own (never which program)"
+msgstr "Egy törölt projekt nem eltávolítható mappájánál az, hogy az alkalmazás nagyjából mennyi ideig próbálkozott (tartományként), maradt-e ott futó folyamat, és hogy a mappát az alkalmazás saját folyamata tartotta-e fogva (soha nem az, hogy melyik program)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For a failed automation, its trigger and, for a pasted message, fixed codes for what the paste saw and a size range for the output after it (never the output)"
+msgstr "Sikertelen automatizálásnál annak indítója, beillesztett üzenetnél pedig rögzített kódok arról, mit észlelt a beillesztés, valamint az utána érkező kimenet mérettartománya (soha nem maga a kimenet)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For a failed git step, fixed codes for which git command failed, its exit code, what git refused, the reason the system gave, the kind of git file found and whether a task folder was left (never git's own text or its path)"
+msgstr "Sikertelen git-lépésnél rögzített kódok arról, melyik git-parancs hiúsult meg, mi volt a kilépési kódja, mit utasított el a git, milyen okot adott meg a rendszer, milyen típusú git-fájlt talált, és maradt-e ott feladatmappa (soha nem a git saját szövege vagy elérési útja)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For a handled error, its type, a fixed failure code and, for an interface crash, the names of the components it was in (never the error's own text)"
+msgstr "Kezelt hibánál annak típusa, egy rögzített hibakód, felületi összeomlásnál pedig azoknak az összetevőknek a neve, amelyekben előfordult (soha nem a hiba saját szövege)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For a page screenshot that timed out, whether the page was still loading, whether it answered the app, and whether it loaded again meanwhile (never which page)"
+msgstr "Időtúllépéses oldalképernyőképnél az, hogy az oldal még töltődött-e, válaszolt-e az alkalmazásnak, és újratöltődött-e közben (soha nem az, hogy melyik oldal)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For a pull request read whose output could not be read, a fixed code for its shape, a size range, what asked for it and a range for how long it ran (never the output)"
+msgstr "Olyan pull request-lekérdezésnél, amelynek kimenete nem volt olvasható, egy rögzített kód a formájáról, egy mérettartomány, hogy mi kérte, és egy tartomány arról, mennyi ideig futott (soha nem maga a kimenet)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For a task folder that could not be removed, whether the app had just stopped a process there and whether what held it was the app's own (never which program)"
+msgstr "El nem távolítható feladatmappánál az, hogy az alkalmazás közvetlenül előtte leállított-e ott egy folyamatot, és hogy a mappát az alkalmazás saját folyamata tartotta-e fogva (soha nem az, hogy melyik program)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For an agent account whose sign-in could not be read, a fixed code for the shape of the answer and a size range (never the answer)"
+msgstr "Olyan ágensfióknál, amelynek bejelentkezése nem volt olvasható, egy rögzített kód a válasz formájáról és egy mérettartomány (soha nem maga a válasz)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For an agent that failed to start on an SSH host, whether a dropped connection lost the host's answer and whether the host had the request (never which host)"
+msgstr "SSH-gazdagépen nem induló ágensnél az, hogy egy megszakadt kapcsolat miatt elveszett-e a gazdagép válasza, és hogy a gazdagép megkapta-e a kérést (soha nem az, hogy melyik gazdagép)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For an agent that failed to start, fixed codes for a command its shell's own startup could not run and for what the shell showed last (never the text)"
+msgstr "Nem induló ügynöknél rögzített kódok arról a parancsról, amelyet a parancsértelmező a saját indulásakor nem tudott futtatni, és arról, amit a parancsértelmező utoljára megjelenített (soha nem a szöveg)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For an agent that failed to start, fixed codes for its last status and screen, how its previous run ended, and what became of the retry (never the text)"
+msgstr "Nem induló ügynöknél rögzített kódok az utolsó állapotáról és képernyőjéről, arról, hogyan ért véget az előző futása, és mi lett az újrapróbálkozás eredménye (soha nem a szöveg)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For an agent that failed to start, where its hooks found Node.js, the file type of its command, and a fixed code for a program the shell could not start (never its name)"
+msgstr "Nem induló ügynöknél az, hogy a hookjai hol találták meg a Node.js-t, a parancsának fájltípusa, valamint egy rögzített kód a parancsértelmező által el nem indítható programról (soha nem a neve)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For an agent that failed to start, whether the computer was online and could look up names (never which network)"
+msgstr "Nem induló ágensnél az, hogy a számítógép online volt-e, és fel tudott-e oldani neveket (soha nem az, hogy melyik hálózat)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For an agent whose start failed or ran late, whether its CLI trusted Kangentic's hooks"
+msgstr "Sikertelenül vagy késve induló ágensnél az, hogy a CLI-je megbízott-e a Kangentic hookjaiban"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For an agent whose start failed or ran late, whether Kangentic marked its folder trusted for its CLI (never which folder)"
+msgstr "Sikertelenül vagy késve induló ágensnél az, hogy a Kangentic megbízhatónak jelölte-e a mappáját a CLI-je számára (soha nem az, hogy melyik mappa)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For dictation that did not finish in time, the engine and model type, a range for how long the hold lasted, and how the dictation process answered (never what was said)"
+msgstr "Időben be nem fejeződött diktálásnál a motor és a modell típusa, egy tartomány arról, mennyi ideig tartott a lenyomva tartás, és hogyan válaszolt a diktálási folyamat (soha nem az, ami elhangzott)"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgid "Foreground"
+msgstr "Előtér"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Forwards encrypted traffic and never holds your keys."
+msgstr "Továbbítja a titkosított forgalmat, és sosem tárolja a kulcsait."
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Full control"
+msgstr "Teljes vezérlés"
+
+#: src/renderer/components/settings/tabs/DesignGuideDialog.tsx
+#, fuzzy
+msgid "Full text"
+msgstr "Teljes szöveg"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "General"
+msgstr "Általános"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Get a push when an agent needs you"
+msgstr "Leküldéses értesítés, ha egy ügynöknek szüksége van Önre"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "Git"
+msgstr "Git"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Git changes"
+msgstr "Git-módosítások"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Git-ignored folders each worktree shares through a link, so a change reaches the project and every task."
+msgstr "Git által figyelmen kívül hagyott mappák, amelyeket minden worktree linken keresztül használ, így a változás eléri a projektet és minden feladatot."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Give agents tools to work with your board."
+msgstr "Eszközök az ügynököknek a táblával való munkához."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Gives tasks the option to run in their own git worktree."
+msgstr "A feladatok saját git worktree-ben is futhatnak."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Good accuracy"
+msgstr "Jó pontosság"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Graphics acceleration"
+msgstr "Grafikus gyorsítás"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+#, fuzzy
+msgid "Hardware rendering and motion across the whole app."
+msgstr "Hardveres renderelés és animációk az egész alkalmazásban."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Hardware rendering for the app window and terminals."
+msgstr "Hardveres megjelenítés az alkalmazásablakhoz és a terminálokhoz."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Hide whitespace-only changes in the diff to filter reformatting noise."
+msgstr "Csak szóközt érintő változások elrejtése a diffben az újraformázási zaj kiszűréséhez."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "High accuracy"
+msgstr "Magas pontosság"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Higher effort answers slower and can help counts across many tasks; summaries always use the agent's default."
+msgstr "A nagyobb erőfeszítés lassabban válaszol, és segíthet a sok feladatra kiterjedő számlálásban; az összefoglalók mindig az ágens alapértelmezését használják."
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "History not shared"
+msgstr "Az előzmények nincsenek megosztva"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Hold prompt for script"
+msgstr "Prompt visszatartása a szkript végéig"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Hold push-to-talk to speak into a terminal or text field."
+msgstr "A beszédgombot tartva diktálhat terminálba vagy mezőbe."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Hold to record; release to insert the transcription. Rebind it in Hotkeys."
+msgstr "Tartsa lenyomva a felvételhez, engedje fel az átirat beszúrásához. Módosítás a Gyorsbillentyűk között."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Hosts"
+msgstr "Gazdagépek"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Hotkeys"
+msgstr "Gyorsbillentyűk"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Hotkeys that work anywhere in the app."
+msgstr "Az alkalmazásban bárhol működő gyorsbillentyűk."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Hover a tile to try it on the whole app, click to keep it."
+msgstr "Vigye az egeret egy csempe fölé a kipróbáláshoz, kattintson a megtartáshoz."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "How every agent lays out and draws what it saves."
+msgstr "Hogyan rendezze el és rajzolja meg minden ügynök, amit ment."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "How it works"
+msgstr "Működés"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "How Kangentic signs in"
+msgstr "Hogyan jelentkezik be a Kangentic"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "How linked PRs are kept up to date."
+msgstr "A csatolt PR-ek naprakészen tartásának módja."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "How long an agent waits on you before the idle timer pauses it."
+msgstr "Mennyi ideig várhat Önre egy ágens, mielőtt a tétlenségi időzítő szünetelteti."
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgid "How long toasts appear, in seconds"
+msgstr "Értesítések megjelenési ideje másodpercben"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "How many agents run at once before the rest wait in line."
+msgstr "Ennyi ügynök fut egyszerre, a többi sorban vár."
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgid "How many show at once, and for how long."
+msgstr "Egyszerre hány jelenjen meg, és mennyi ideig."
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgid "How much each task card shows on the board."
+msgstr "Mennyi információt mutasson a táblán az egyes feladatkártyák."
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgid "How task windows close and where they reopen."
+msgstr "Hogyan záródnak be a feladatablakok, és hol nyílnak meg újra."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "How the agent handles tool approvals"
+msgstr "Hogyan kezeli az ágens az eszközök jóváhagyását"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+#, fuzzy
+msgid "How the changed files are sorted and grouped."
+msgstr "A módosított fájlok rendezésének és csoportosításának módja."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "How the Changes panel orders files: by name, by status (added / modified / deleted), by size (most changes first), or by extension."
+msgstr "A Változások panel fájlrendezése: név, állapot (hozzáadott / módosított / törölt), méret (a legtöbb változás elöl) vagy kiterjesztés szerint."
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+#, fuzzy
+msgid "How the Changes panel shows a file's diff."
+msgstr "A Módosítások panel így jeleníti meg a fájlok eltéréseit."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "How the relay works"
+msgstr "A továbbító működése"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "How this project stops what a task leaves running."
+msgstr "Így állítja le a projekt, amit egy feladat futva hagy."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "How to install and pair"
+msgstr "Telepítés és párosítás"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "How wide a column with tasks is, or Fill to share the window's width between the columns."
+msgstr "Milyen széles egy feladatokat tartalmazó oszlop, vagy Kitöltés, hogy az oszlopok osztozzanak az ablak szélességén."
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgid "How you hear about each event."
+msgstr "Hogyan értesüljön az egyes eseményekről."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Idle browsers"
+msgstr "Tétlen böngészők"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Ignore whitespace"
+msgstr "Szóközök figyelmen kívül hagyása"
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+#, fuzzy
+msgid "In use by another app"
+msgstr "Egy másik alkalmazás használja"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Index"
+msgstr "Index"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Indexing and the local model that finds by meaning live in the <0>Knowledge Graph</0> tab, and run on your device with no API key. When you ask a question, the agent you choose there receives it with the board's task list, the conversation passages and code found for it, and the chat so far. To write a task summary, it receives that task's title, description, commits, changed files and closing messages."
+msgstr "Az indexelés és a jelentés alapján kereső helyi modell a <0>Tudásgráf</0> lapon található, és API-kulcs nélkül fut az eszközén. Amikor kérdést tesz fel, az ott kiválasztott ágens megkapja azt a tábla feladatlistájával, a hozzá talált beszélgetésrészletekkel és kóddal, valamint az eddigi csevegéssel együtt. Feladat-összefoglaló írásához megkapja az adott feladat címét, leírását, commitjait, módosított fájljait és záró üzeneteit."
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+#, fuzzy
+msgctxt "diff view mode"
+msgid "Inline"
+msgstr "Beágyazott"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Inline when narrow"
+msgstr "Keskeny nézetben egyesített"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Input / output totals"
+msgstr "Bemeneti / kimeneti összesítés"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Inspection bridge"
+msgstr "Vizsgálati híd"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Install an agent that signs in, and its accounts show here."
+msgstr "Bejelentkező ügynök telepítése után a fiókjai itt jelennek meg."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Install new versions on their own while no agent is working."
+msgstr "Új verziók automatikus telepítése, ha nem dolgozik ügynök."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Installing the app, pairing a phone, and push notifications."
+msgstr "Az alkalmazás telepítése, telefon párosítása és leküldéses értesítések."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Issues"
+msgstr "Hibajegyek"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Judges conditions and steps, names tasks, drafts commits."
+msgstr "Feltételt és lépést értékel, feladatot nevez el, commitot ír."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Kangentic browser"
+msgstr "Kangentic böngésző"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgctxt "click opens links in"
+msgid "Kangentic browser"
+msgstr "Kangentic böngésző"
+
+#: src/renderer/components/settings/AppSettingsPanel.tsx
+#, fuzzy
+msgid "Kangentic could not write its settings file."
+msgstr "A Kangentic nem tudta írni a beállításfájlját."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Kangentic Mobile"
+msgstr "Kangentic Mobile"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+#, fuzzy
+msgid "Kangentic restarts to apply this. Running agents are suspended and resume after the restart."
+msgstr "A Kangentic újraindul a módosítás alkalmazásához. A futó ügynökök felfüggesztődnek, és az újraindítás után folytatódnak."
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Kangentic runs {wslAgentList} from WSL."
+msgstr "A Kangentic a WSL-ből futtatja: {wslAgentList}."
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+#, fuzzy
+msgid "Kangentic turned this off after repeated failures."
+msgstr "A Kangentic ismételt hibák miatt kikapcsolta ezt."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Kangentic uses your SSH config, agent and keys, the way a terminal does."
+msgstr "A Kangentic az Ön SSH-konfigurációját, ügynökét és kulcsait használja, ahogy egy terminál is."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Kangentic-operated relay"
+msgstr "A Kangentic által üzemeltetett továbbító"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+#, fuzzy
+msgid "kangentic.json"
+msgstr "kangentic.json"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Keep"
+msgstr "Megtartás"
+
+#: src/renderer/components/settings/tabs/ArtifactsTab.tsx
+#, fuzzy
+msgctxt "artifacts on done"
+msgid "Keep"
+msgstr "Megtartás"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Keep capturing briefly after release so the last word is not clipped."
+msgstr "A felengedés után még rövid ideig rögzít, hogy az utolsó szó ne vágódjon le."
+
+#: src/renderer/components/settings/SettingsEditorDialog.tsx
+#, fuzzy
+msgid "Keep editing"
+msgstr "Szerkesztés folytatása"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Keep signing in the way the host does now"
+msgstr "Bejelentkezés a gazdagép jelenlegi módján"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+#, fuzzy
+msgid "Keeps your computer awake while any agent is running."
+msgstr "Ébren tartja a számítógépet, amíg bármely ügynök fut."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Key file"
+msgstr "Kulcsfájl"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Keys for an open task window."
+msgstr "Billentyűk a megnyitott feladatablakhoz."
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Keys for the Changes panel and its diff."
+msgstr "Billentyűk a Módosítások panelhez és annak diffjéhez."
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Keys for the Kangentic browser."
+msgstr "Billentyűk a Kangentic böngészőhöz."
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Knowledge Graph"
+msgstr "Tudásgráf"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgctxt "noun"
+msgid "Label"
+msgstr "Felirat"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Labels"
+msgstr "Címkék"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "Language"
+msgstr "Nyelv"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgctxt "card preview"
+msgid "Latest"
+msgstr "Legutóbbi"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Launch options"
+msgstr "Indítási beállítások"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Layout"
+msgstr "Elrendezés"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Leave blank if the server does not require credentials"
+msgstr "Hagyja üresen, ha a kiszolgáló nem kér hitelesítő adatokat"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "Leftover processes"
+msgstr "Visszamaradt folyamatok"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Let agents drive the Kangentic browser."
+msgstr "Az ágensek vezérelhetik a Kangentic böngészőt."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Lets the devtools tools run JavaScript in the renderer, inject activity events and send raw terminal input."
+msgstr "Engedi, hogy a devtools eszközök JavaScriptet futtassanak a rendererben, tevékenységeseményeket injektáljanak és nyers terminálbemenetet küldjenek."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "License"
+msgstr "Licenc"
+
+#: src/renderer/components/settings/tabs/ThemeTab.tsx
+#, fuzzy
+msgctxt "theme base"
+msgid "Light"
+msgstr "Világos"
+
+#: src/renderer/components/settings/tabs/ThemeTab.tsx
+#, fuzzy
+msgid "Light, when the system is light"
+msgstr "Világos, ha a rendszer világos"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgctxt "an account with no usage left"
+msgid "Limit reached"
+msgstr "Korlát elérve"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Link folders"
+msgstr "Mappák csatolása"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Link node_modules"
+msgstr "node_modules csatolása"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgctxt "settings card"
+msgid "Links"
+msgstr "Hivatkozások"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Linux machines Kangentic runs agents on over SSH."
+msgstr "Linux gépek, amelyeken a Kangentic SSH-n át ügynököket futtat."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Live model"
+msgstr "Élő modell"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Live model downloaded"
+msgstr "Élő modell letöltve"
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+#, fuzzy
+msgctxt "execution mode"
+msgid "Local"
+msgstr "Helyi"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgctxt "relay"
+msgid "Local"
+msgstr "Helyi"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Local model"
+msgstr "Helyi modell"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Logs each IPC call to .kangentic/logs with mutating channels redacted; on by default only in /preview."
+msgstr "Minden IPC-hívást naplóz a .kangentic/logs mappába, a módosító csatornákat kitakarva; alapértelmezésként csak a /preview módban van bekapcsolva."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Looking for ssh…"
+msgstr "ssh keresése…"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Manual"
+msgstr "Manuális"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Max concurrent sessions"
+msgstr "Egyidejű munkamenetek max. száma"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgid "Maximum toasts on screen"
+msgstr "Képernyőn lévő értesítések maximális száma"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "MCP connection"
+msgstr "MCP-kapcsolat"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "MCP server"
+msgstr "MCP-kiszolgáló"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "MCP Server"
+msgstr "MCP-kiszolgáló"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#, fuzzy
+msgid "Message"
+msgstr "Üzenet"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Messages"
+msgstr "Üzenetek"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Minutes idle"
+msgstr "Tétlen percek"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Mobile bridge"
+msgstr "Mobilhíd"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "Mobile Devices"
+msgstr "Mobileszközök"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Mode"
+msgstr "Mód"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Model"
+msgstr "Modell"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Model (optional, e.g. whisper-1)"
+msgstr "Modell (nem kötelező, pl. whisper-1)"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Model acceleration"
+msgstr "Modellgyorsítás"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Model used for new sessions when no column or task override is set"
+msgstr "Az új munkamenetek modellje, ha nincs oszlop- vagy feladatszintű felülbírálás"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "More agents"
+msgstr "További ügynökök"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Move a task to another column"
+msgstr "Feladat áthelyezése másik oszlopba"
+
+#: src/renderer/components/settings/tabs/GeneralTab.tsx
+#, fuzzy
+msgid "Move..."
+msgstr "Áthelyezés..."
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Moving between task windows and arranging them."
+msgstr "Váltás a feladatablakok között és elrendezésük."
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Moving tasks"
+msgstr "Feladatok áthelyezése"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Mute notifications"
+msgstr "Értesítések némítása"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "My SSH config"
+msgstr "Saját SSH-konfiguráció"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#: src/renderer/components/settings/tabs/EditPhoneDialog.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Name"
+msgstr "Név"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+#, fuzzy
+msgctxt "sort files by"
+msgid "Name"
+msgstr "Név"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Names the heaviest functions of each main-process stall in the event-loop report."
+msgstr "Megnevezi a fő folyamat egyes elakadásainak legterhelőbb függvényeit az eseményhurok-jelentésben."
+
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+#, fuzzy
+msgctxt "column width"
+msgid "Narrow"
+msgstr "Keskeny"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "Needs a model"
+msgstr "Modell szükséges"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Needs a supported agent"
+msgstr "Támogatott ágens szükséges"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "Needs an agent"
+msgstr "Ágens szükséges"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Needs indexing"
+msgstr "Indexelés szükséges"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "Needs the Knowledge Graph"
+msgstr "A tudásgráf szükséges"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "New account"
+msgstr "Új fiók"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "New host key"
+msgstr "Új gazdagépkulcs"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgid "New shortcut"
+msgstr "Új parancsikon"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "No agents with accounts"
+msgstr "Nincs fiókkal rendelkező ügynök"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "No camera? Copy the link and paste it into the app."
+msgstr "Nincs kamera? Másolja a hivatkozást, és illessze be az alkalmazásba."
+
+#: src/renderer/components/settings/tabs/DesignGuideCard.tsx
+#, fuzzy
+msgid "No changes"
+msgstr "Nincs módosítás"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "No devices paired yet."
+msgstr "Még nincs párosított eszköz."
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "No Done tasks yet"
+msgstr "Még nincs kész feladat"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "No hosts yet."
+msgstr "Még nincs gazdagép."
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+#, fuzzy
+msgid "No key detected. It may be reserved by your OS or another app."
+msgstr "Nem észlelhető billentyű. Lehet, hogy az operációs rendszer vagy egy másik alkalmazás foglalja."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "No response"
+msgstr "Nincs válasz"
+
+#: src/renderer/components/settings/shared.tsx
+#, fuzzy
+msgid "No settings found for “{query}”"
+msgstr "Nincs találat a következőre: „{query}”"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "No subscription"
+msgstr "Nincs előfizetés"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "No usage left until {freesAtMoment}"
+msgstr "Nincs több keret eddig: {freesAtMoment}"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "No WSL support"
+msgstr "Nincs WSL-támogatás"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgctxt "no dictation model"
+msgid "None"
+msgstr "Nincs"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Not checked"
+msgstr "Nincs ellenőrizve"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Not found"
+msgstr "Nem található"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Not on hosts yet"
+msgstr "Még nincs a gazdagépeken"
+
+#: src/renderer/components/settings/keybindings/KeyCombo.tsx
+#, fuzzy
+msgctxt "hotkey"
+msgid "Not set"
+msgstr "Nincs beállítva"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Not signed in"
+msgstr "Nincs bejelentkezve"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgctxt "a usage window the account has not opened"
+msgid "Not started"
+msgstr "Nem kezdődött el"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "Not yet indexed"
+msgstr "Még nincs indexelve"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "Nothing committed yet"
+msgstr "Még nincs commit"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Notifications"
+msgstr "Értesítések"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Now"
+msgstr "Most"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgctxt "close on outside click"
+msgid "Off"
+msgstr "Ki"
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgctxt "notification sound"
+msgid "Off"
+msgstr "Ki"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgctxt "release buffer"
+msgid "Off"
+msgstr "Ki"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Offline"
+msgstr "Offline"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Only localhost"
+msgstr "Csak localhost"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Only localhost and private hosts, never public sites."
+msgstr "Csak localhost és privát hostok, publikus oldal nem."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Only the final clip is sent. The live preview stays on this machine."
+msgstr "Csak a végső hangrészlet kerül elküldésre. Az élő előnézet ezen a gépen marad."
+
+#: src/renderer/components/settings/saved-list.tsx
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgid "Only yours, in kangentic.local.json"
+msgstr "Csak az öné, a kangentic.local.json fájlban"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Open other URLs, or stay on the page you loaded when off."
+msgstr "Más URL-ek megnyitása; kikapcsolva a nyitott oldalon marad."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Open the surfaces a dev session cannot reach on its own."
+msgstr "Olyan felületek megnyitása, amelyeket a dev munkamenet nem ér el."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "OpenAI-compatible /v1/audio/transcriptions endpoint for the final text, used when Refinement model is Cloud endpoint. Only the final clip is sent; the live preview stays on this machine."
+msgstr "OpenAI-kompatibilis /v1/audio/transcriptions végpont a végleges szöveghez, ha a finomító modell a felhővégpont. Csak a végső klip kerül elküldésre; az élő előnézet ezen a gépen marad."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Opting out"
+msgstr "Leiratkozás"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Optional startup features this agent CLI can turn off"
+msgstr "Opcionális indítási funkciók, amelyeket ez az ügynök CLI kikapcsolhat"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Order"
+msgstr "Sorrend"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgctxt "settings group"
+msgid "Other"
+msgstr "Egyéb"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Own prompt history"
+msgstr "Saját promptelőzmények"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Own sign-in"
+msgstr "Saját bejelentkezés"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Pair a device"
+msgstr "Eszköz párosítása"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Paired {pairedDate}"
+msgstr "Párosítva: {pairedDate}"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Paired: {confirmedDeviceName}"
+msgstr "Párosítva: {confirmedDeviceName}"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Pairing QR code"
+msgstr "Párosítási QR-kód"
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Password"
+msgstr "Jelszó"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Password for the host"
+msgstr "A gazdagép jelszava"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Past this, the oldest timed toast makes way for a new one."
+msgstr "Ezen felül a legrégebbi időzített értesítés helyet ad az újnak."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Path on the server for this project's tasks. Leave blank to use the server's own default directory"
+msgstr "A projekt feladatainak elérési útja a kiszolgálón. Hagyja üresen a kiszolgáló saját alapértelmezett könyvtárához"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Path to the private key"
+msgstr "A privát kulcs elérési útja"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Pause a task's agent, keeping its conversation"
+msgstr "Feladat ügynökének szüneteltetése a beszélgetés megőrzésével"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Pause an agent waiting on you this long, unless its task is open."
+msgstr "Az ennyi ideje Önre váró ügynök szüneteltetése, kivéve ha a feladata nyitva van."
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+#, fuzzy
+msgid "Pausing agents"
+msgstr "Ügynökök szüneteltetése"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "Performance"
+msgstr "Teljesítmény"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Permission prompts"
+msgstr "Engedélykérések"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/EditPhoneDialog.tsx
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Permissions"
+msgstr "Engedélyek"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Persistent console logs"
+msgstr "Állandó konzolnaplók"
+
+#: src/renderer/components/settings/saved-list.tsx
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgctxt "saved item scope"
+msgid "Personal"
+msgstr "Személyes"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Phones"
+msgstr "Telefonok"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Phones paired to this desktop, identified by key fingerprint."
+msgstr "Ehhez a géphez párosított telefonok, kulcsujjlenyomat alapján."
+
+#: src/renderer/components/settings/tabs/ThemeTab.tsx
+#, fuzzy
+msgid "Pick a theme, or follow the system with a light and dark pair."
+msgstr "Válasszon témát, vagy kövesse a rendszert világos-sötét párral."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Plan complete"
+msgstr "A terv elkészült"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Plans each workflow, and nothing starts until one is chosen."
+msgstr "A munkafolyamatok tervezője; kiválasztásáig semmi sem indul el."
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgid "Play {name}"
+msgstr "{name} lejátszása"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Post-worktree script"
+msgstr "Worktree utáni szkript"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#, fuzzy
+msgid "Presets"
+msgstr "Előbeállítások"
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+#, fuzzy
+msgid "Press a hotkey"
+msgstr "Nyomjon le egy gyorsbillentyűt"
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+#, fuzzy
+msgid "Press a hotkey, or hold one or more mouse buttons (middle / side) together, then release. Esc to cancel."
+msgstr "Nyomjon le egy gyorsbillentyűt, vagy tartson lenyomva egyszerre egy vagy több egérgombot (középső / oldalsó), majd engedje fel. Megszakítás: Esc."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Press Enter after inserting, or leave the text for you to review and send."
+msgstr "Enter lenyomása beszúrás után, vagy a szöveg meghagyása ellenőrzésre és küldésre."
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+#, fuzzy
+msgid "Press the new hotkey or mouse button. Escape to cancel."
+msgstr "Nyomja le az új gyorsbillentyűt vagy egérgombot. Megszakítás: Escape."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Preview while you speak: streaming is instant, chunked is accurate."
+msgstr "Előnézet beszéd közben: a streamelés azonnali, a darabolt pontos."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Priority"
+msgstr "Prioritás"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "Privacy"
+msgstr "Adatvédelem"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Private key"
+msgstr "Privát kulcs"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Program {version}"
+msgstr "Program {version}"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Program {version} (this app is {appVersion})"
+msgstr "Program {version} (ez az alkalmazás: {appVersion})"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Program version unknown"
+msgstr "Ismeretlen programverzió"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Progress bar"
+msgstr "Folyamatjelző sáv"
+
+#: src/renderer/components/settings/tabs/GeneralTab.tsx
+#, fuzzy
+msgid "Project"
+msgstr "Projekt"
+
+#: src/renderer/components/settings/shared.tsx
+#, fuzzy
+msgctxt "settings tab group"
+msgid "Project"
+msgstr "Projekt"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Project default URL when a task has no per-task override. Auto-saved when you first navigate the Kangentic browser."
+msgstr "A projekt alapértelmezett URL-je, ha a feladatnak nincs saját felülbírálása. Automatikusan mentődik, amikor először navigál a Kangentic böngészőben."
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Project defaults"
+msgstr "Projekt alapértelmezései"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Project location"
+msgstr "Projekt helye"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "Prompts"
+msgstr "Promptok"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "Pull requests"
+msgstr "Pull requestek"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Push-to-talk"
+msgstr "Gombnyomásra beszéd"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Push-to-talk and the other dictation keys."
+msgstr "Push-to-talk és a többi diktálási billentyű."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Questions"
+msgstr "Kérdések"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Quote it to ask us to delete your data."
+msgstr "Adatai törlésének kéréséhez hivatkozzon rá."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Rate limits"
+msgstr "Sebességkorlátok"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Re-detect agent"
+msgstr "Ügynök újbóli észlelése"
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Reachable"
+msgstr "Elérhető"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Reachable, {relayLatencyMs} ms"
+msgstr "Elérhető, {relayLatencyMs} ms"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Read a task's diff"
+msgstr "Feladat diffjének olvasása"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Reading usage"
+msgstr "Használat beolvasása"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Reads every source again, in every project."
+msgstr "Minden forrást újra beolvas, minden projektben."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Reasoning effort used for new sessions when no column or task override is set"
+msgstr "Új munkamenetekhez használt gondolkodási erőfeszítés, ha nincs oszlop- vagy feladatszintű felülbírálás"
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Rebind"
+msgstr "Újrakiosztás"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Rebind any hotkey, with conflicts and taken combos flagged."
+msgstr "Gyorsbillentyűk módosítása, ütköző és foglalt kombinációk jelzése."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Rebind in the Hotkeys settings"
+msgstr "Átállítás a Gyorsbillentyűk beállításaiban"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Rebind keyboard hotkeys"
+msgstr "Billentyűparancsok átállítása"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Rebuild"
+msgstr "Újraépítés"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Rebuild didn't start"
+msgstr "Az újraépítés nem indult el"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Rebuild everything?"
+msgstr "Mindent újraépít?"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Rebuild the index"
+msgstr "Index újraépítése"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Rebuilding..."
+msgstr "Újraépítés..."
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgctxt "card preview"
+msgid "Recent"
+msgstr "Előzmények"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Reconnect"
+msgstr "Újracsatlakozás"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Reconnecting…"
+msgstr "Újracsatlakozás…"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Record IPC traffic"
+msgstr "IPC-forgalom rögzítése"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Refinement model"
+msgstr "Finomító modell"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Refinement model downloaded"
+msgstr "Finomító modell letöltve"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Refines the live draft into the accurate result on release. None keeps the live text as-is."
+msgstr "Felengedéskor pontos eredménnyé finomítja az élő vázlatot. A Nincs változatlanul hagyja az élő szöveget."
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Relay"
+msgstr "Relé"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Relay address"
+msgstr "Továbbító címe"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Relay address, the Kangentic-operated relay"
+msgstr "Továbbító címe, a Kangentic által üzemeltetett továbbító"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Relay v{relayVersion}"
+msgstr "Továbbító v{relayVersion}"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Release buffer"
+msgstr "Elengedési puffer"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#, fuzzy
+msgid "Reload the Kangentic browser to apply."
+msgstr "Az érvényesítéshez töltse újra a Kangentic böngészőt."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Remember window size and position between launches"
+msgstr "Az ablak méretének és helyzetének megjegyzése indítások között"
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+#, fuzzy
+msgctxt "execution mode"
+msgid "Remote"
+msgstr "Távoli"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#: src/renderer/components/settings/saved-list.tsx
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Remove"
+msgstr "Eltávolítás"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#, fuzzy
+msgid "Remove {deleteTargetName}? This can't be undone."
+msgstr "Eltávolítja a következőt: {deleteTargetName}? Ez a művelet nem vonható vissza."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Remove a task's worktree when the task completes."
+msgstr "A feladat worktree-jének eltávolítása a feladat befejezésekor."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Remove account?"
+msgstr "Eltávolítja a fiókot?"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Remove host"
+msgstr "Gazdagép eltávolítása"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#, fuzzy
+msgid "Remove prompt"
+msgstr "Prompt eltávolítása"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Removing \"{removeName}\" forgets the connection, and nothing is deleted."
+msgstr "A(z) „{removeName}” eltávolítása elfelejti a kapcsolatot, semmi sem törlődik."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Removing \"{removeName}\" hides its projects and suspends their agents until it is added again, and nothing is deleted."
+msgstr "A(z) „{removeName}” eltávolítása elrejti a projektjeit és felfüggeszti az ügynökeiket, amíg újra hozzá nem adja, semmi sem törlődik."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Render a narrow diff pane inline (unified) even when Side by side is selected, instead of squeezing two columns."
+msgstr "Keskeny diff-panel egyesített nézetben jelenik meg akkor is, ha az Egymás mellett van kiválasztva, két oszlop összenyomása helyett."
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+#, fuzzy
+msgid "Rendering"
+msgstr "Renderelés"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Reorder"
+msgstr "Átrendezés"
+
+#: src/renderer/components/settings/saved-list.tsx
+#, fuzzy
+msgid "Reorder {name}"
+msgstr "{name} átrendezése"
+
+#: src/renderer/components/settings/tabs/DesignGuideCard.tsx
+#, fuzzy
+msgid "Reset"
+msgstr "Visszaállítás"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Reset all"
+msgstr "Összes visszaállítása"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Reset all hotkeys?"
+msgstr "Visszaállítja az összes gyorsbillentyűt?"
+
+#: src/renderer/components/settings/tabs/DesignGuideCard.tsx
+#, fuzzy
+msgid "Reset the design guide?"
+msgstr "Visszaállítja a tervezési útmutatót?"
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#: src/renderer/components/settings/tabs/PromptSettingField.tsx
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgid "Reset to default"
+msgstr "Visszaállítás alapértelmezettre"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+#, fuzzy
+msgid "Restart Kangentic to apply the change."
+msgstr "A módosítás alkalmazásához indítsa újra a Kangenticet."
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+#, fuzzy
+msgid "Restart now"
+msgstr "Újraindítás most"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+#, fuzzy
+msgid "Restart with graphics acceleration?"
+msgstr "Újraindítás grafikus gyorsítással?"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+#, fuzzy
+msgid "Restart without graphics acceleration?"
+msgstr "Újraindítás grafikus gyorsítás nélkül?"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Restore every hotkey to its default"
+msgstr "Minden gyorsbillentyű visszaállítása az alapértelmezettre"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Restore window position"
+msgstr "Ablakpozíció visszaállítása"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Resume agent sessions that were running when the project last closed. Turn off if resuming many at once slows your machine."
+msgstr "A projekt legutóbbi bezárásakor futó ügynök-munkamenetek folytatása. Kapcsolja ki, ha sok egyszerre folytatása lelassítja a gépet."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Revoke"
+msgstr "Visszavonás"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Revoke \"{revokeTargetName}\" ({revokeTargetFingerprint})? It loses access immediately and must be paired again to reconnect."
+msgstr "Visszavonja a(z) „{revokeTargetName}” ({revokeTargetFingerprint}) eszközt? Azonnal elveszíti a hozzáférést, és az újracsatlakozáshoz újra párosítani kell."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Revoke device"
+msgstr "Eszköz visszavonása"
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgctxt "notification sound"
+msgid "Rise"
+msgstr "Emelkedő"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Run <0>{loginCommand}</0> in your terminal to authenticate."
+msgstr "A hitelesítéshez futtassa a(z) <0>{loginCommand}</0> parancsot a terminálban."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Run any JavaScript in the page, with its cookies."
+msgstr "Bármilyen JavaScript futtatása az oldalon, annak sütijeivel."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Run this agent locally, or attach to a server you run elsewhere"
+msgstr "Az ügynök futtatása helyben, vagy csatlakozás egy máshol futtatott szerverhez"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Running sessions move here too"
+msgstr "A futó munkamenetek is ide kerülnek"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Running sessions stay on their account"
+msgstr "A futó munkamenetek a saját fiókjukon maradnak"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Runs after a worktree is created. Runs through cmd.exe on Windows, so POSIX-only syntax will not carry over."
+msgstr "Worktree létrehozása után fut. Windowson a cmd.exe futtatja, így a csak POSIX-szintaxis nem működik."
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Runs on this machine unless you choose a cloud refinement."
+msgstr "Ezen a gépen fut, hacsak nem felhőalapú finomítást választ."
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Runs one short turn to see if {agentName} takes this account again"
+msgstr "Egy rövid kört futtat, hogy kiderüljön, a(z) {agentName} újra elfogadja-e ezt a fiókot"
+
+#: src/renderer/components/settings/SettingsEditorDialog.tsx
+#: src/renderer/components/settings/tabs/EditPhoneDialog.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Save"
+msgstr "Mentés"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#, fuzzy
+msgid "Saved URLs (per-task overrides and the project default) are kept."
+msgstr "A mentett URL-ek (a feladatonkénti felülbírálások és a projekt alapértelmezése) megmaradnak."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Scan a QR code with the Kangentic mobile app to pair a new phone."
+msgstr "Olvasson be egy QR-kódot a Kangentic mobilalkalmazással új telefon párosításához."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Scan this code with the Kangentic app on your phone."
+msgstr "Olvassa be ezt a kódot a telefonján a Kangentic alkalmazással."
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgid "Scope"
+msgstr "Hatókör"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Search and read tasks, workflows and stats"
+msgstr "Feladatok, munkafolyamatok és statisztikák keresése és olvasása"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Search model downloaded"
+msgstr "Keresési modell letöltve"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Search quality"
+msgstr "Keresési minőség"
+
+#: src/renderer/components/settings/shared.tsx
+#, fuzzy
+msgid "Search settings..."
+msgstr "Beállítások keresése..."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Secure storage is unavailable on this system, so a device identity cannot be created."
+msgstr "A biztonságos tároló nem érhető el ezen a rendszeren, ezért nem hozható létre eszközidentitás."
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "See columns, tasks and the backlog"
+msgstr "Oszlopok, feladatok és a backlog megtekintése"
+
+#: src/renderer/components/settings/tabs/LanguageTab.tsx
+#, fuzzy
+msgid "Select display language"
+msgstr "Megjelenítési nyelv kiválasztása"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Send a saved prompt to a new terminal or a running agent."
+msgstr "Mentett prompt küldése új terminálba vagy futó ügynöknek."
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Send an agent a message"
+msgstr "Üzenet küldése egy ügynöknek"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Server URL"
+msgstr "Szerver URL-je"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+#, fuzzy
+msgid "Server working directory"
+msgstr "Szerver munkakönyvtára"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Serves screenshots, input, DOM and state queries to the devtools MCP tools, on a localhost port with no auth."
+msgstr "Képernyőképeket, bevitelt, DOM- és állapotlekérdezéseket szolgál ki a devtools MCP-eszközöknek, hitelesítés nélküli localhost porton."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Session API cost"
+msgstr "Munkamenet API-költsége"
+
+#: src/renderer/components/settings/mcp-tool-manifest.ts
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgid "Sessions"
+msgstr "Munkamenetek"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Sessions at 100% continue on the next account in the list."
+msgstr "100%-nál a munkamenet a következő fiókkal folytatódik."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Set <0>KANGENTIC_TELEMETRY=0</0> as an environment variable to disable all telemetry (analytics and error reporting). Set <1>KANGENTIC_ERROR_REPORTING=0</1> to disable only error reporting while keeping usage analytics."
+msgstr "Az összes telemetria (analitika és hibajelentés) letiltásához állítsa be a <0>KANGENTIC_TELEMETRY=0</0> környezeti változót. Ha csak a hibajelentést szeretné letiltani, a használati analitika megtartásával, állítsa be a <1>KANGENTIC_ERROR_REPORTING=0</1> értéket."
+
+#: src/renderer/components/settings/AppSettingsPanel.tsx
+#, fuzzy
+msgid "Setting not saved"
+msgstr "A beállítás nincs mentve"
+
+#: src/renderer/components/settings/shared.tsx
+#, fuzzy
+msgid "Settings"
+msgstr "Beállítások"
+
+#: src/renderer/components/settings/saved-list.tsx
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgid "Shared with the team in kangentic.json"
+msgstr "Megosztva a csapattal a kangentic.json fájlban"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Shell"
+msgstr "Shell"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Shell name"
+msgstr "Shell neve"
+
+#: src/renderer/components/settings/saved-list.tsx
+#, fuzzy
+msgid "Ships with Kangentic. Edit it to save your own copy."
+msgstr "A Kangentic része. Szerkessze saját másolat mentéséhez."
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgid "Shortcuts"
+msgstr "Parancsikonok"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Show changed files as a flat list of full paths instead of a nested directory tree."
+msgstr "A módosított fájlok teljes elérési utak sima listájaként jelennek meg beágyazott könyvtárfa helyett."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Show each task's #N number on its card"
+msgstr "A feladatok #N számának megjelenítése a kártyán"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Show each task's artifact links on its card"
+msgstr "A feladatok artefaktumhivatkozásainak megjelenítése a kártyán"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Show each task's labels on its card"
+msgstr "A feladatok címkéinek megjelenítése a kártyán"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Show each task's linked issues on its card"
+msgstr "A feladatok kapcsolódó hibajegyeinek megjelenítése a kártyán"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Show each task's priority meter on its card"
+msgstr "A feladatok prioritásjelzőjének megjelenítése a kártyán"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Show each task's pull request on its card"
+msgstr "A feladatok pull requestjének megjelenítése a kártyán"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Show the status bar at the bottom of the window"
+msgstr "Állapotsor megjelenítése az ablak alján"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Show the terminal panel below the board"
+msgstr "Terminálpanel megjelenítése a tábla alatt"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Shows a PR as ready when you can bypass its required review, never past a failing check."
+msgstr "A PR-t késznek jelzi, ha Ön megkerülheti a kötelező felülvizsgálatot, sikertelen ellenőrzéssel soha."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Shows how many agents need you, on the taskbar or dock."
+msgstr "Mutatja, hány ágens vár Önre, a tálcán vagy a Dockon."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Shrink empty columns"
+msgstr "Üres oszlopok összezsugorítása"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+#, fuzzy
+msgid "Side by side"
+msgstr "Egymás mellett"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Sign in"
+msgstr "Bejelentkezés"
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+#, fuzzy
+msgid "Sign in here, then exit {agentName} to finish."
+msgstr "Jelentkezzen be itt, majd a befejezéshez lépjen ki ebből: {agentName}."
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+#, fuzzy
+msgid "Sign in to {agentName}"
+msgstr "Bejelentkezés ide: {agentName}"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Sign in to more than one account per agent and choose the order they run in."
+msgstr "Jelentkezzen be ágensenként több fiókba, és válassza ki a futtatásuk sorrendjét."
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Signed in on this machine"
+msgstr "Bejelentkezve ezen a gépen"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Silences all notifications on this machine until turned off."
+msgstr "Minden értesítést elnémít ezen a gépen a kikapcsolásig."
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Since {refusedSince}."
+msgstr "Ekkor óta: {refusedSince}."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "since {since}"
+msgstr "{since} óta"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "since {sinceTime}"
+msgstr "{sinceTime} óta"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgctxt "close on outside click"
+msgid "Single"
+msgstr "Egyetlen"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+#, fuzzy
+msgctxt "sort files by"
+msgid "Size"
+msgstr "Méret"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Soft-wrap long lines onto the next row instead of scrolling the diff horizontally."
+msgstr "A hosszú sorok tördelése a következő sorba a diff vízszintes görgetése helyett."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Soonest reset first, full accounts last"
+msgstr "Legkorábbi visszaállítás elöl, betelt fiókok a végén"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Soonest reset first, full accounts last."
+msgstr "Elöl a leghamarabb nullázódó, a végén a betelt fiókok."
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgctxt "notification table column"
+msgid "Sound"
+msgstr "Hang"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Source code"
+msgstr "Forráskód"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "Source code embedded"
+msgstr "Forráskód beágyazva"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Spawn stalled"
+msgstr "Indítás elakadt"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "SSH"
+msgstr "SSH"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "SSH client"
+msgstr "SSH-kliens"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "ssh found"
+msgstr "ssh megtalálva"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "ssh not found"
+msgstr "ssh nem található"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Stall profiler"
+msgstr "Elakadás-profilozó"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Start and stop a project's Command Terminal"
+msgstr "Projekt parancstermináljának indítása és leállítása"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Start or resume a task's agent"
+msgstr "Feladat ügynökének indítása vagy folytatása"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Starting agents"
+msgstr "Ügynökök indítása"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+#, fuzzy
+msgctxt "sort files by"
+msgid "Status"
+msgstr "Állapot"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Status bar"
+msgstr "Állapotsor"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Stay awake"
+msgstr "Ébren tartás"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Stop leftover processes"
+msgstr "Visszamaradt folyamatok leállítása"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "Stop script"
+msgstr "Leállító szkript"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Stop what an agent left running in its folder when its task is done, back in To Do, or deleted, or its Command Terminal ends."
+msgstr "Leállítja, amit az ügynök futva hagyott a mappájában, ha a feladata kész, visszakerül a Teendők közé, törlődik, vagy a parancsterminálja bezárul."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Stopped"
+msgstr "Leállítva"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Stops idle sleep while any agent is running, but a closed lid or the Sleep command still sleeps."
+msgstr "Megakadályozza a tétlenségi alvást, amíg bármely ügynök fut, de lecsukott fedél vagy az Alvó állapot parancs esetén a gép elalszik."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Stops what a task left running after an idle pause or before it finishes, saved in kangentic.json."
+msgstr "Leállítja, amit egy feladat futva hagyott tétlenség miatti szünet után, illetve befejezés előtt; a kangentic.json fájlba mentve."
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "Summaries rewritten"
+msgstr "Összefoglalók újraírva"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "Summaries written"
+msgstr "Összefoglalók megírva"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Switch to"
+msgstr "Váltás erre"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Symlink the root node_modules into each worktree to skip a fresh install; workspace repos should turn it off."
+msgstr "A gyökér node_modules szimbolikus linkelése minden worktree-be az új telepítés elkerülésére; workspace tárolókban kapcsolja ki."
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgctxt "notification sound"
+msgid "System"
+msgstr "Rendszer"
+
+#: src/renderer/components/settings/shared.tsx
+#, fuzzy
+msgctxt "settings tab group"
+msgid "System"
+msgstr "Rendszer"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Takes the Artifacts view's notes instead of the task's agent."
+msgstr "A feladat ügynöke helyett fogadja az Artefaktumok nézet jegyzeteit."
+
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "Task"
+msgstr "Feladat"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Task and project creation counts"
+msgstr "Feladat- és projektlétrehozások száma"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Task detail"
+msgstr "Feladat részletei"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Task details"
+msgstr "Feladat részletei"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Task edits"
+msgstr "Feladatok szerkesztése"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Task summaries"
+msgstr "Feladat-összefoglalók"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Task titles, descriptions, or any user-generated content"
+msgstr "Feladatcímek, leírások vagy bármilyen felhasználó által létrehozott tartalom"
+
+#: src/renderer/components/settings/tabs/ArtifactsTab.tsx
+#, fuzzy
+msgid "Task's agent"
+msgstr "A feladat ügynöke"
+
+#: src/renderer/components/settings/mcp-tool-manifest.ts
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Tasks"
+msgstr "Feladatok"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Tasks embedded"
+msgstr "Beágyazott feladatok"
+
+#: src/renderer/components/settings/saved-list.tsx
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgctxt "saved item scope"
+msgid "Team"
+msgstr "Csapat"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgid "Terminal"
+msgstr "Terminál"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Terminal cursor appearance"
+msgstr "A terminál kurzorának megjelenése"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Terminal input"
+msgstr "Terminálbevitel"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Terminal links, the PR pill and a task's artifacts open here, and Ctrl or Cmd click opens the other browser."
+msgstr "A terminálhivatkozások, a PR-jelvény és a feladat artefaktumai itt nyílnak meg, a Ctrl vagy Cmd+kattintás pedig a másik böngészőt nyitja meg."
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+#, fuzzy
+msgid "Terminal may intercept"
+msgstr "A terminál elfoghatja"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Terminal panel"
+msgstr "Terminálpanel"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Terminal shell used for agent sessions"
+msgstr "Az ügynökmunkamenetekhez használt terminálhéj"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Terminal text size in pixels"
+msgstr "A terminál szövegmérete képpontban"
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+#: src/renderer/components/settings/tabs/McpServerTab.tsx
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Test connection"
+msgstr "Kapcsolat tesztelése"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "That file is already in the list."
+msgstr "Ez a fájl már szerepel a listában."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "The {agentName} sign-in did not start."
+msgstr "A(z) {agentName} bejelentkezése nem indult el."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "The agent gets its first prompt once the script succeeds, not at once while the script still runs."
+msgstr "Az ügynök a szkript sikeres lefutása után kapja meg az első promptot, nem pedig azonnal, a szkript futása közben."
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "The agent, model and permissions new sessions start with."
+msgstr "Az új munkamenetek kezdő ügynöke, modellje és engedélyei."
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgid "The agent's newest message"
+msgstr "Az ágens legújabb üzenete"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgid "The agent's recent messages, one line each"
+msgstr "Az ágens legutóbbi üzenetei, soronként egy"
+
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+#, fuzzy
+msgid "The board your team shares: columns, automations and shortcuts."
+msgstr "A csapat közös táblája: oszlopok, automatizálás, gyorsbillentyűk."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "The branch new worktrees start from."
+msgstr "Az ág, amelyből az új worktree-k indulnak."
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgid "The browser beside the task's terminal"
+msgstr "A feladat terminálja melletti böngésző"
+
+#: src/renderer/components/settings/AppSettingsPanel.tsx
+#, fuzzy
+msgid "The change was not written."
+msgstr "A módosítás nem lett kiírva."
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#, fuzzy
+msgid "The default branch's source and docs, kept current; tests, data files and files over 256 KB are skipped."
+msgstr "Az alapértelmezett ág forráskódja és dokumentációja, naprakészen tartva; a tesztek, az adatfájlok és a 256 KB-nál nagyobb fájlok kimaradnak."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "The domain of an artifact link we do not recognise, once (never the rest of the link)"
+msgstr "Egy általunk nem ismert artefaktumhivatkozás domainje, egyszer (soha nem a hivatkozás többi része)"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "The file could not be read."
+msgstr "A fájl nem olvasható."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "The file sets none of the keys {agentName} reads."
+msgstr "A fájl egyetlen olyan kulcsot sem állít be, amelyet {agentName} olvas."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "The first message it gets for a new workflow."
+msgstr "Az első üzenet, amelyet egy új munkafolyamathoz kap."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "The Kangentic relay"
+msgstr "A Kangentic relay"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "The key Kangentic made was added to the old address, so choose how to sign in to the new one."
+msgstr "A Kangentic által létrehozott kulcs a régi címhez lett hozzáadva, ezért válassza ki, hogyan jelentkezzen be az újhoz."
+
+#: src/renderer/components/settings/tabs/LanguageTab.tsx
+#, fuzzy
+msgid "The language of menus, settings and dialogs."
+msgstr "A menük, a beállítások és a párbeszédablakok nyelve."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "The language you speak. The models adapt to your choice."
+msgstr "Az Ön által beszélt nyelv. A modellek ehhez igazodnak."
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "The local model could not load on this computer - showing keyword matches until Kangentic restarts."
+msgstr "A helyi modell nem tölthető be ezen a számítógépen – a Kangentic újraindításáig kulcsszavas találatok láthatók."
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "The local model could not load on this computer - showing keyword matches until Kangentic restarts. ({workerError})"
+msgstr "A helyi modell nem tölthető be ezen a számítógépen – a Kangentic újraindításáig kulcsszavas találatok láthatók. ({workerError})"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "The local model is unavailable - showing keyword matches."
+msgstr "A helyi modell nem érhető el – kulcsszavas találatok láthatók."
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "The local model is unavailable - showing keyword matches. ({workerError})"
+msgstr "A helyi modell nem érhető el – kulcsszavas találatok láthatók. ({workerError})"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "The local model that finds by meaning and draws the map; changing it re-indexes in the background."
+msgstr "A helyi modell, amely jelentés alapján keres és a térképet rajzolja; módosításakor a háttérben újraindexel."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "The model it designs with. Unset runs Opus on Claude, else the agent's own default."
+msgstr "A tervezéshez használt modell. Beállítás nélkül Claude esetén Opus, egyébként az ügynök saját alapértelmezése fut."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "The model it plans with. Required when the agent takes one."
+msgstr "A modell, amellyel tervez. Kötelező, ha az ügynök támogatja."
+
+#: src/renderer/components/settings/tabs/ArtifactsTab.tsx
+#, fuzzy
+msgid "The original and every saved version of a task's artifacts."
+msgstr "A feladat artefaktumainak eredeti és összes mentett verziója."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "The phone companion app for checking on agents, answering prompts, and reviewing diffs. Links out to its docs, where the install instructions live."
+msgstr "A telefonos társalkalmazás az ügynökök ellenőrzéséhez, kérdések megválaszolásához és diffek áttekintéséhez. A dokumentációjára mutat, ahol a telepítési útmutató található."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "The project's code and docs, so answers can explain it."
+msgstr "A projekt kódja és dokumentációja, hogy a válaszok elmagyarázhassák."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "The self-hosted relay to dial when Relay is set to Custom."
+msgstr "A saját üzemeltetésű relay, amelyhez csatlakozik, ha a Relay értéke Egyéni."
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgid "The shell, font, cursor and colors every terminal uses."
+msgstr "Az összes terminál shellje, betűtípusa, kurzora és színei."
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+#, fuzzy
+msgid "The sign-in did not finish."
+msgstr "A bejelentkezés nem fejeződött be."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "The ssh program on this computer that Kangentic connects with."
+msgstr "Ezen a gépen lévő ssh program, amellyel a Kangentic csatlakozik."
+
+#: src/renderer/components/settings/tabs/ArtifactsTab.tsx
+#, fuzzy
+msgid "The task's artifacts stay after it is done"
+msgstr "A feladat artefaktumai a befejezése után is megmaradnak"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgid "The task's description"
+msgstr "A feladat leírása"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/ThemeTab.tsx
+#, fuzzy
+msgid "Theme"
+msgstr "Téma"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "These use their own sign-in."
+msgstr "Ezek saját bejelentkezést használnak."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "This account will be removed from the account list."
+msgstr "Ez a fiók el lesz távolítva a fióklistából."
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "This account's folder is on another drive, so its prompt history stays its own."
+msgstr "Ennek a fióknak a mappája másik meghajtón van, ezért a promptelőzményei különállók maradnak."
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+#, fuzzy
+msgid "This hotkey is fixed and cannot be rebound"
+msgstr "Ez a gyorsbillentyű rögzített, nem rendelhető át"
+
+#. placeholder {0}: editProbe.hostname
+#. placeholder {0}: probe.hostname
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "This is the key {0} presents."
+msgstr "{0} ezt a kulcsot mutatja fel."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "This project's path to the agent CLI (auto-detected if empty)"
+msgstr "A projekt ügynök CLI-útvonala (üresen automatikus észlelés)"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#, fuzzy
+msgid "This prompt changed elsewhere. Open it again to edit it."
+msgstr "Ez a prompt máshol megváltozott. A szerkesztéshez nyissa meg újra."
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "This restores every hotkey to its default. Your custom bindings will be removed."
+msgstr "Ez minden gyorsbillentyűt visszaállít az alapértelmezettre. Az egyéni hozzárendelések törlődnek."
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#, fuzzy
+msgid "This wipes cookies, localStorage, IndexedDB, service workers, and HTTP/auth caches for the Kangentic browser across all tasks and projects. You will be signed out of any sites."
+msgstr "Ez törli a Kangentic böngésző sütijeit, localStorage- és IndexedDB-adatait, service workereit, valamint HTTP- és hitelesítési gyorsítótárait az összes feladatban és projektben. Minden webhelyről ki lesz jelentkeztetve."
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgctxt "notification sound"
+msgid "Tick"
+msgstr "Kattanás"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Ticket numbers"
+msgstr "Jegyszámok"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Ticking session duration"
+msgstr "Futó munkamenet-időtartam"
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgctxt "notification table column"
+msgid "Toast"
+msgstr "Felugró"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgid "Toasts"
+msgstr "Értesítések"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Token counts"
+msgstr "Tokenszámok"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Tool calls"
+msgstr "Eszközhívások"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#, fuzzy
+msgid "Transcription"
+msgstr "Átírás"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Transition and motion effects."
+msgstr "Átmeneti és mozgási effektusok."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Trust it only if it matches the host. Kangentic records it once, and refuses the host if its key ever changes."
+msgstr "Csak akkor bízzon meg benne, ha egyezik a gazdagépével. A Kangentic egyszer rögzíti, és elutasítja a gazdagépet, ha a kulcsa valaha megváltozik."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Trust it only if you know the host was rebuilt or reinstalled. Kangentic records it once and connects."
+msgstr "Csak akkor bízzon meg benne, ha tudja, hogy a gazdagépet újraépítették vagy újratelepítették. A Kangentic egyszer rögzíti, és csatlakozik."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Trust new key"
+msgstr "Új kulcs megbízhatónak jelölése"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Trust this key"
+msgstr "Kulcs megbízhatónak jelölése"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Trust this key and save"
+msgstr "Kulcs megbízhatónak jelölése és mentés"
+
+#: src/renderer/components/settings/shared.tsx
+#, fuzzy
+msgid "Try a different search term"
+msgstr "Próbáljon másik keresőkifejezést"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgctxt "check whether the provider takes an account again"
+msgid "Try again"
+msgstr "Újrapróbálás"
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgid "Turn on Toast or Desktop to hear a sound"
+msgstr "A hanghoz kapcsolja be a Felugró vagy az Asztali értesítést"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Type"
+msgstr "Típus"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Type keys into an agent's terminal"
+msgstr "Billentyűleütések küldése egy ügynök termináljába"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgctxt "cursor style"
+msgid "Underline"
+msgstr "Aláhúzás"
+
+#: src/renderer/components/settings/tabs/DesignGuideDialog.tsx
+#, fuzzy
+msgid "Undo"
+msgstr "Visszavonás"
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Unreachable"
+msgstr "Nem érhető el"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Unset runs at the agent's own level."
+msgstr "Beállítás nélkül az ügynök saját szintjén fut."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Unset runs at the agent's recommended level."
+msgstr "Beállítás nélkül az ügynök ajánlott szintjén fut."
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Usage"
+msgstr "Használat"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Usage analytics go to Kangentic's own server, which runs Umami, an open-source analytics platform. No cookies. Your IP address gives a country and region, and is never stored. An analytics ID, not linked to your name, email or account, is sent with each event."
+msgstr "A használati analitika a Kangentic saját szerverére kerül, amelyen az Umami nyílt forráskódú analitikai platform fut. Sütik nincsenek. Az IP-címéből ország és régió állapítható meg, maga az IP-cím pedig soha nem kerül tárolásra. Minden eseménnyel egy analitikai azonosító kerül elküldésre, amely nincs összekapcsolva a nevével, e-mail-címével vagy fiókjával."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Usage bar and percentage"
+msgstr "Használati sáv és százalék"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Usage counts with an analytics ID, never your content."
+msgstr "Használati számok analitikai azonosítóval, tartalom nélkül."
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+#, fuzzy
+msgid "Use {TERMINAL_FONT_SIZE_MIN} to {TERMINAL_FONT_SIZE_MAX}."
+msgstr "{TERMINAL_FONT_SIZE_MIN} és {TERMINAL_FONT_SIZE_MAX} közötti érték adható meg."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Use one theme when the system is light and another when it is dark."
+msgstr "Egy téma világos, egy másik sötét rendszermegjelenés esetén."
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Use the password once to add a key Kangentic makes. It is never stored"
+msgstr "A jelszó egyszeri használatával hozzáad egy, a Kangentic által létrehozott kulcsot. A jelszót nem tárolja"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Use your own ssh setup: its config, agent and keys, as a terminal does"
+msgstr "Saját ssh-beállítások használata: konfiguráció, ügynök és kulcsok, ahogy egy terminál teszi"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Used / total tokens"
+msgstr "Felhasznált / összes token"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Used once to add a key Kangentic makes for this host. It is never stored."
+msgstr "Egyszer használatos: a Kangentic által ehhez a gazdagéphez létrehozott kulcs hozzáadásához. Sosem tárolódik."
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+#, fuzzy
+msgid "Username"
+msgstr "Felhasználónév"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Usernames, emails, or account names"
+msgstr "Felhasználónevek, e-mail-címek vagy fióknevek"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Vector search is unavailable - showing keyword matches. ({vecError})"
+msgstr "A vektoros keresés nem érhető el – kulcsszavas találatok láthatók. ({vecError})"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Vector search is unavailable on this platform - showing keyword matches."
+msgstr "A vektoros keresés ezen a platformon nem érhető el – kulcsszavas találatok láthatók."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Version"
+msgstr "Verzió"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgctxt "phone permission group"
+msgid "View"
+msgstr "Megtekintés"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "View only"
+msgstr "Csak megtekintés"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Voice dictation"
+msgstr "Hangalapú diktálás"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Waiting for your phone…"
+msgstr "Várakozás a telefonra…"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Watch a task's conversation and terminal live"
+msgstr "Feladat beszélgetésének és termináljának élő követése"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Watch agents and get notifications, nothing more"
+msgstr "Ügynökök figyelése és értesítések fogadása, semmi más"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Watch agents, boards and changes"
+msgstr "Ügynökök, táblák és módosítások figyelése"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "What each card shows under its title: the agent's latest message, its recent messages, or the task description."
+msgstr "Mit mutat a kártya a címe alatt: az ügynök legutóbbi üzenetét, a legutóbbi üzeneteit vagy a feladat leírását."
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgid "What happens to sessions when idle, on restart and when done."
+msgstr "Mi történik a munkamenetekkel tétlenül, újraindításkor és a végén."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "What happens to the task's artifacts."
+msgstr "Mi történjen a feladat artefaktumaival."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "What it may do without asking; under Bypass, the default, it rarely stops to ask in the Artifacts view's drawer."
+msgstr "Mit tehet meg kérdés nélkül; az alapértelmezett Bypass módban ritkán áll meg kérdezni az Artefaktumok nézet paneljén."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "What Quick Find and the Knowledge Graph search."
+msgstr "Amiben a Gyorskeresés és a Tudásgráf keres."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "What runs on this device, and what goes to the agent you choose."
+msgstr "Mi fut ezen az eszközön, és mi jut el a kiválasztott ágenshez."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "What we collect"
+msgstr "Amit gyűjtünk"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "What we don't collect"
+msgstr "Amit nem gyűjtünk"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "When a cleanup of leftover task folders stops itself, how many folders and tasks it counted and a range for the newest folder's age (never their names)"
+msgstr "Ha a megmaradt feladatmappák takarítása leállítja önmagát, az, hogy hány mappát és feladatot számolt meg, és egy tartomány a legújabb mappa korára (soha nem a nevük)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "When a database write had to wait, a range for how long a background write held the database"
+msgstr "Ha egy adatbázis-írásnak várnia kellett, egy tartomány arról, mennyi ideig foglalta az adatbázist egy háttérben futó írás"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "When a Designer publish gets no link or a resume is turned down, the agent and a fixed reason (never the link or the conversation)"
+msgstr "Ha egy tervezői közzététel nem kap hivatkozást, vagy egy folytatást elutasítanak, az ágens és egy rögzített ok (soha nem a hivatkozás vagy a beszélgetés)"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "When a plan finishes and the task auto-moves"
+msgstr "Amikor egy terv elkészül, és a feladat automatikusan továbblép"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "When a running workflow cannot move a task on by itself"
+msgstr "Amikor egy futó munkafolyamat nem tud magától továbbléptetni egy feladatot"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "When a task spawn waits too long on the git queue while preparing"
+msgstr "Amikor egy feladat indítása előkészítés közben túl sokáig vár a git-sorban"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "When an agent finishes its turn, has a question, or needs your approval"
+msgstr "Amikor egy ügynök befejezi a körét, kérdése van, vagy jóváhagyásra van szüksége"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "When an agent session ends unexpectedly. Desktop alerts on error exits only; toasts cover clean exits too."
+msgstr "Amikor egy ügynök munkamenete váratlanul véget ér. Asztali értesítés csak hibás kilépéskor; a felugró értesítések a szabályos kilépéseket is jelzik."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "When an artifact or its picture does not draw, or a copied claude.ai page is laid out in a new way, a fixed reason (never the artifact or its link)"
+msgstr "Ha egy artefaktum vagy a képe nem rajzolódik ki, vagy egy másolt claude.ai-oldal elrendezése megváltozott, egy rögzített ok (soha nem az artefaktum vagy a hivatkozása)"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "When every task in a workflow reaches Done"
+msgstr "Amikor egy munkafolyamat minden feladata eléri a Kész állapotot"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "When idle"
+msgstr "Tétlenség esetén"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+#, fuzzy
+msgid "When Kangentic pauses agents that are waiting on you."
+msgstr "Mikor szüneteltesse a Kangentic az Önre váró ügynököket."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "When moved to Done"
+msgstr "Kész oszlopba helyezéskor"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "When no agent account could run a start, how many accounts had each sign-in status (never which accounts)"
+msgstr "Ha egyetlen ágensfiók sem tudott végrehajtani egy indítást, hány fiók volt az egyes bejelentkezési állapotokban (soha nem az, hogy melyik fiókok)"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "When the app holds many file handles, ranges for how many it held, of which kinds, and how long it had been running"
+msgstr "Ha az alkalmazás sok fájlleírót tart nyitva, tartományok arról, hányat tartott nyitva, milyen fajtákat, és mióta futott"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "When the app's search file is missing, a range for how many of the app's packages are missing"
+msgstr "Ha az alkalmazás keresőfájlja hiányzik, tartomány arról, hány csomagja hiányzik az alkalmazásnak"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "When the computer runs low on memory, ranges for how much the app, its agents and other programs were using"
+msgstr "Ha a számítógépen fogy a memória, tartományok arról, mennyit használt az alkalmazás, az ügynökei és a többi program"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "Where new work starts, and how current it stays."
+msgstr "Honnan indul az új munka, és mennyire marad naprakész."
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "Where the agent's command-line tool runs, and how it starts."
+msgstr "Hol fut az ügynök parancssori eszköze, és hogyan indul."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Where the local model runs. Auto uses the GPU when there is one."
+msgstr "Hol fut a helyi modell. Az Automatikus a GPU-t használja, ha van."
+
+#: src/renderer/components/settings/tabs/GeneralTab.tsx
+#, fuzzy
+msgid "Where this project lives on disk."
+msgstr "A projekt helye a lemezen."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Whether agents can reach the MCP server, here and from any WSL distro a CLI path points into."
+msgstr "Elérik-e az ügynökök az MCP-kiszolgálót innen és bármely WSL-disztribúcióból, amelybe CLI-útvonal mutat."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Which agent answers Conditions, names tasks and Command Terminals, and drafts commit messages; nothing runs until one is chosen."
+msgstr "Melyik ügynök válaszol a Feltételekre, nevezi el a feladatokat és a Parancsterminálokat, és fogalmazza meg a commitüzeneteket; amíg nincs kiválasztva, semmi sem fut."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Which agent answers your questions and writes the task summaries."
+msgstr "Melyik ügynök válaszol a kérdéseire, és írja meg a feladatösszefoglalókat."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Which agent CLI to use for new sessions"
+msgstr "Az új munkamenetekhez használt ügynök-CLI"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Which agent plans each workflow, in the Workflows page's left pane. No workflow agent starts until one is chosen."
+msgstr "Melyik ügynök tervezi a munkafolyamatokat a Munkafolyamatok oldal bal paneljén. Amíg nincs kiválasztva, nem indul munkafolyamat-ügynök."
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgid "Which browser a click opens, with Cmd+Click for the other."
+msgstr "Melyik böngésző nyíljon kattintásra; a másik: Cmd+kattintás."
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgid "Which browser a click opens, with Ctrl+Click for the other."
+msgstr "Melyik böngésző nyíljon kattintásra; a másik: Ctrl+kattintás."
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Which changes a freshly opened Changes panel shows: working (staged and uncommitted edits) or the full branch vs its base."
+msgstr "Mely változásokat mutatja az újonnan megnyitott Változások panel: a munkapéldányét (előkészített és nem commitolt módosítások) vagy a teljes ágat az alapjához képest."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Which features get used, as daily counts (never their content)"
+msgstr "Mely funkciókat használják, napi számlálással (tartalmuk soha)"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+#, fuzzy
+msgid "Which stats show in the bar under a task's terminal."
+msgstr "A feladat terminálja alatti sávban megjelenő statisztikák."
+
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+#, fuzzy
+msgctxt "column width"
+msgid "Wide"
+msgstr "Széles"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Windows"
+msgstr "Ablakok"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgctxt "task windows"
+msgid "Windows"
+msgstr "Ablakok"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Wipe cookies, localStorage, IndexedDB, service workers, and HTTP/auth caches for the Kangentic browser. Saved URLs are kept."
+msgstr "A Kangentic böngésző sütijeinek, localStorage-ának, IndexedDB-jének, service workereinek és HTTP/hitelesítési gyorsítótárainak törlése. A mentett URL-ek megmaradnak."
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "With an error on a Mac, whether App Nap was held off and how hot the computer ran"
+msgstr "Mac gépen fellépő hibánál az, hogy meg volt-e akadályozva az App Nap, és mennyire melegedett a számítógép"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "With an error, the app's state as fixed ranges: time running, time since the computer woke, which window it came from, whether the window was showing or focused, how long since it was last focused, and whether the processor was slowed"
+msgstr "Hibánál az alkalmazás állapota rögzített tartományokként: futási idő, a számítógép felébredése óta eltelt idő, melyik ablakból származott, látható vagy fókuszban volt-e az ablak, mennyi idő telt el az utolsó fókusz óta, és le volt-e lassítva a processzor"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Workflow agent"
+msgstr "Munkafolyamat-ügynök"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/WorkflowsTab.tsx
+#, fuzzy
+msgid "Workflow agent prompt"
+msgstr "Munkafolyamat-ügynök promptja"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Workflow complete"
+msgstr "A munkafolyamat elkészült"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Workflow stalled"
+msgstr "A munkafolyamat elakadt"
+
+#: src/renderer/components/settings/mcp-tool-manifest.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "Workflows"
+msgstr "Munkafolyamatok"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+#, fuzzy
+msgctxt "diff scope"
+msgid "Working"
+msgstr "Munkaterület"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "Worktree init script"
+msgstr "Worktree inicializáló szkript"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Worktrees"
+msgstr "Worktree-k"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Wrap long lines"
+msgstr "Hosszú sorok tördelése"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Write to <0>{PRIVACY_CONTACT_EMAIL}</0>."
+msgstr "Írjon a(z) <0>{PRIVACY_CONTACT_EMAIL}</0> címre."
+
+#. placeholder {0}: agent.cliTarget.distro
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#, fuzzy
+msgid "WSL: {0}"
+msgstr "WSL: {0}"
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+#, fuzzy
+msgid "Your browser signs in the account it already has open, so use its Switch account to add a different one."
+msgstr "A böngésző a már megnyitott fiókkal jelentkezik be, ezért másik fiók hozzáadásához használja a böngésző Fiókváltás funkcióját."
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Your order"
+msgstr "Saját sorrend"
+
+#: src/renderer/components/settings/keybindings/OsHotkeyBanner.tsx
+#, fuzzy
+msgid "Your OS and other apps can claim a hotkey first. If one does nothing here, try another combination."
+msgstr "Az operációs rendszer és más alkalmazások előbb lefoglalhatnak egy gyorsbillentyűt. Ha egy itt nem működik, próbáljon másik kombinációt."
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Your phone shows this code too. Confirm there to finish pairing."
+msgstr "A telefonja is ezt a kódot mutatja. A párosítás befejezéséhez erősítse meg ott."
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgid "Your system's default browser"
+msgstr "A rendszer alapértelmezett böngészője"

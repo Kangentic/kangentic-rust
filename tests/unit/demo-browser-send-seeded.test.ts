@@ -17,7 +17,7 @@ import { BROWSER_SEND_NOTE, SCENES } from '../captures/scenes';
 
 const FIXTURES = path.resolve(__dirname, '..', 'captures', 'fixtures', 'demo');
 const DATASET = path.resolve(__dirname, '..', 'captures', 'helpers', 'demo-dataset.ts');
-const VITE_CONFIG = path.resolve(__dirname, '..', '..', 'demo', 'vite.config.mts');
+const VITE_CONFIG = path.resolve(__dirname, '..', '..', 'demo', 'assets.mts');
 const BOOT = path.resolve(__dirname, '..', '..', 'demo', 'boot.js');
 
 interface BrowserSend { file: string; sessionId: string; recording: string; note: string }

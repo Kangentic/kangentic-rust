@@ -1,0 +1,742 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: tr\n"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "\"{doneTaskTitle}\""
+msgstr "\"{doneTaskTitle}\""
+
+#: src/renderer/components/board/TaskCard.tsx
+#, fuzzy
+msgid "\"{movedTaskTitle}\" is now in {targetName}."
+msgstr "\"{movedTaskTitle}\" artık şurada: {targetName}."
+
+#: src/renderer/components/board/TaskCard.tsx
+#, fuzzy
+msgid "\"{movedTaskTitle}\" is now in column."
+msgstr "\"{movedTaskTitle}\" artık sütunda."
+
+#: src/renderer/components/board/TaskCard.tsx
+#, fuzzy
+msgid "\"{taskTitle}\""
+msgstr "\"{taskTitle}\""
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "{ahead, plural, one {# task ahead...} other {# tasks ahead...}}"
+msgstr "{ahead, plural, one {Önünde # görev var...} other {Önünde # görev var...}}"
+
+#: src/renderer/components/board/ViewToggle.tsx
+#, fuzzy
+msgid "{backlogItemCount, plural, one {Backlog, {backlogItemCountText} item} other {Backlog, {backlogItemCountText} items}}"
+msgstr "{backlogItemCount, plural, one {İş listesi, {backlogItemCountText} öğe} other {İş listesi, {backlogItemCountText} öğe}}"
+
+#: src/renderer/components/board/activity-reason-text.ts
+#, fuzzy
+msgid "{count, plural, one {# background shell ({shellIds})} other {# background shells ({shellIds})}}"
+msgstr "{count, plural, one {# arka plan kabuğu ({shellIds})} other {# arka plan kabuğu ({shellIds})}}"
+
+#: src/renderer/components/board/activity-reason-text.ts
+#, fuzzy
+msgid "{count, plural, one {# background shell} other {# background shells}}"
+msgstr "{count, plural, one {# arka plan kabuğu} other {# arka plan kabuğu}}"
+
+#: src/renderer/components/board/activity-reason-text.ts
+#, fuzzy
+msgid "{count, plural, one {# subagent active} other {# subagents active}}"
+msgstr "{count, plural, one {# etkin alt ajan} other {# etkin alt ajan}}"
+
+#: src/renderer/components/board/activity-reason-text.ts
+#, fuzzy
+msgid "{count, plural, one {# tool in flight} other {# tools in flight}}"
+msgstr "{count, plural, one {# araç çalışıyor} other {# araç çalışıyor}}"
+
+#: src/renderer/components/board/CollapsedLane.tsx
+#, fuzzy
+msgid "{count, plural, one {Expand {columnName} column, # task} other {Expand {columnName} column, # tasks}}"
+msgstr "{count, plural, one {{columnName} sütununu genişlet, # görev} other {{columnName} sütununu genişlet, # görev}}"
+
+#: src/renderer/components/board/HostDegradedStrip.tsx
+#, fuzzy
+msgid "{hostName} is unreachable. Its agents keep running."
+msgstr "{hostName} ana bilgisayarına erişilemiyor. Aracıları çalışmaya devam ediyor."
+
+#: src/renderer/components/board/column-automations.tsx
+#, fuzzy
+msgid "{total, plural, one {# automation runs here: {enterCount} on enter, {exitCount} on exit} other {# automations run here: {enterCount} on enter, {exitCount} on exit}}"
+msgstr "{total, plural, one {Burada # otomasyon çalışır: girişte {enterCount}, çıkışta {exitCount}} other {Burada # otomasyon çalışır: girişte {enterCount}, çıkışta {exitCount}}}"
+
+#: src/renderer/components/board/column-automations.tsx
+#, fuzzy
+msgid "{total, plural, one {# automation runs here: {enterCount} on enter, {turnEndCount} at a turn end, {exitCount} on exit} other {# automations run here: {enterCount} on enter, {turnEndCount} at a turn end, {exitCount} on exit}}"
+msgstr "{total, plural, one {Burada # otomasyon çalışır: girişte {enterCount}, tur sonunda {turnEndCount}, çıkışta {exitCount}} other {Burada # otomasyon çalışır: girişte {enterCount}, tur sonunda {turnEndCount}, çıkışta {exitCount}}}"
+
+#: src/renderer/components/board/column-automations.tsx
+#, fuzzy
+msgid "{total, plural, one {# automation runs here: {enterCount} on enter, {turnEndCount} at a turn end} other {# automations run here: {enterCount} on enter, {turnEndCount} at a turn end}}"
+msgstr "{total, plural, one {Burada # otomasyon çalışır: girişte {enterCount}, tur sonunda {turnEndCount}} other {Burada # otomasyon çalışır: girişte {enterCount}, tur sonunda {turnEndCount}}}"
+
+#: src/renderer/components/board/column-automations.tsx
+#, fuzzy
+msgid "{total, plural, one {# automation runs here: {enterCount} on enter} other {# automations run here: {enterCount} on enter}}"
+msgstr "{total, plural, one {Burada # otomasyon çalışır: girişte {enterCount}} other {Burada # otomasyon çalışır: girişte {enterCount}}}"
+
+#: src/renderer/components/board/column-automations.tsx
+#, fuzzy
+msgid "{total, plural, one {# automation runs here: {exitCount} on exit} other {# automations run here: {exitCount} on exit}}"
+msgstr "{total, plural, one {Burada # otomasyon çalışır: çıkışta {exitCount}} other {Burada # otomasyon çalışır: çıkışta {exitCount}}}"
+
+#: src/renderer/components/board/column-automations.tsx
+#, fuzzy
+msgid "{total, plural, one {# automation runs here: {turnEndCount} at a turn end, {exitCount} on exit} other {# automations run here: {turnEndCount} at a turn end, {exitCount} on exit}}"
+msgstr "{total, plural, one {Burada # otomasyon çalışır: tur sonunda {turnEndCount}, çıkışta {exitCount}} other {Burada # otomasyon çalışır: tur sonunda {turnEndCount}, çıkışta {exitCount}}}"
+
+#: src/renderer/components/board/column-automations.tsx
+#, fuzzy
+msgid "{total, plural, one {# automation runs here: {turnEndCount} at a turn end} other {# automations run here: {turnEndCount} at a turn end}}"
+msgstr "{total, plural, one {Burada # otomasyon çalışır: tur sonunda {turnEndCount}} other {Burada # otomasyon çalışır: tur sonunda {turnEndCount}}}"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "{uncommittedFileCount, plural, one {{fileCountText} uncommitted file will be lost} other {{fileCountText} uncommitted files will be lost}}"
+msgstr "{uncommittedFileCount, plural, one {Commit edilmemiş {fileCountText} dosya kaybolacak} other {Commit edilmemiş {fileCountText} dosya kaybolacak}}"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "{uncommittedFileCount, plural, one {{fileCountText} uncommitted file} other {{fileCountText} uncommitted files}}"
+msgstr "{uncommittedFileCount, plural, one {Commit edilmemiş {fileCountText} dosya} other {Commit edilmemiş {fileCountText} dosya}}"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "{unpushedCommitCount, plural, one {{commitCountText} unpushed commit} other {{commitCountText} unpushed commits}}"
+msgstr "{unpushedCommitCount, plural, one {Push edilmemiş {commitCountText} commit} other {Push edilmemiş {commitCountText} commit}}"
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "A terminal for this task is still running on its host."
+msgstr "Bu göreve ait bir terminal, ana makinesinde hâlâ çalışıyor."
+
+#: src/renderer/components/board/Swimlane.tsx
+#, fuzzy
+msgid "Add task"
+msgstr "Görev ekle"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "Always apply automatically"
+msgstr "Her zaman otomatik uygula"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "Apply"
+msgstr "Uygula"
+
+#: src/renderer/components/board/TaskContextMenu.tsx
+#, fuzzy
+msgid "Archive"
+msgstr "Arşivle"
+
+#: src/renderer/components/board/activity-line.ts
+#, fuzzy
+msgid "Asking you a question"
+msgstr "Size bir soru soruyor"
+
+#: src/renderer/components/board/activity-line.ts
+#: src/renderer/components/board/activity-reason-text.ts
+#, fuzzy
+msgid "Asking you a question for {duration}"
+msgstr "{duration} süredir size bir soru soruyor"
+
+#: src/renderer/components/board/AutomationsDisabledStrip.tsx
+#, fuzzy
+msgid "Automations paused"
+msgstr "Otomasyonlar duraklatıldı"
+
+#: src/renderer/components/board/ViewToggle.tsx
+#, fuzzy
+msgid "Backlog"
+msgstr "Bekleyenler"
+
+#: src/renderer/components/board/TaskContextMenu.tsx
+#, fuzzy
+msgctxt "Action"
+msgid "Backlog"
+msgstr "Bekleyen işler"
+
+#: src/renderer/components/board/ViewToggle.tsx
+#, fuzzy
+msgid "Board"
+msgstr "Pano"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "Board configuration changed"
+msgstr "Pano yapılandırması değişti"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "Branch <0>{displayBranch}</0> will be kept"
+msgstr "<0>{displayBranch}</0> dalı korunacak"
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "Browser page stopped"
+msgstr "Tarayıcı sayfası durdu"
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "Browser running"
+msgstr "Tarayıcı çalışıyor"
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "Browser running for the agent. Close it from the task menu to free memory."
+msgstr "Ajan için tarayıcı çalışıyor. Belleği boşaltmak için görev menüsünden kapatın."
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "Cancel"
+msgstr "İptal"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "Changes detected in kangentic.json for \"{projectName}\". Apply the updated board configuration? This will switch to that project."
+msgstr "\"{projectName}\" için kangentic.json dosyasında değişiklikler algılandı. Güncellenen pano yapılandırması uygulansın mı? Bu işlem o projeye geçiş yapacak."
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "Changes detected in kangentic.json for \"Unknown project\". Apply the updated board configuration? This will switch to that project."
+msgstr "\"Bilinmeyen proje\" için kangentic.json dosyasında değişiklikler algılandı. Güncellenen pano yapılandırması uygulansın mı? Bu işlem o projeye geçiş yapacak."
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "Changes detected in kangentic.json. Apply the updated board configuration?"
+msgstr "kangentic.json dosyasında değişiklikler algılandı. Güncellenen pano yapılandırması uygulansın mı?"
+
+#: src/renderer/components/board/ColumnHeaderMenu.tsx
+#, fuzzy
+msgid "Collapse column"
+msgstr "Sütunu daralt"
+
+#: src/renderer/components/board/ColumnHeaderMenu.tsx
+#, fuzzy
+msgid "Column actions"
+msgstr "Sütun işlemleri"
+
+#: src/renderer/components/board/AutomationsDisabledStrip.tsx
+#, fuzzy
+msgid "Column automations don't run for this task. Resume them from the card's menu."
+msgstr "Sütun otomasyonları bu görev için çalışmaz. Otomasyonları kartın menüsünden sürdürün."
+
+#: src/renderer/components/board/ViewToggle.tsx
+msgid "Column Manager"
+msgstr "Sütun yöneticisi"
+
+#: src/renderer/components/board/CommandTerminalButton.tsx
+msgid "Command Terminal"
+msgstr "Komut terminali"
+
+#: src/renderer/components/board/DoneSwimlane.tsx
+#, fuzzy
+msgid "Completed ({archivedTotalCount})"
+msgstr "Tamamlanan ({archivedTotalCount})"
+
+#: src/renderer/components/board/ArchivedTaskContextMenu.tsx
+#: src/renderer/components/board/DeleteTaskDialog.tsx
+#: src/renderer/components/board/DoneSwimlane.tsx
+#: src/renderer/components/board/TaskContextMenu.tsx
+#, fuzzy
+msgid "Delete"
+msgstr "Sil"
+
+#: src/renderer/components/board/DoneSwimlane.tsx
+#, fuzzy
+msgid "Delete completed task"
+msgstr "Tamamlanan görevi sil"
+
+#: src/renderer/components/board/DeleteTaskDialog.tsx
+#, fuzzy
+msgid "Delete task"
+msgstr "Görevi sil"
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "Didn't start"
+msgstr "Başlamadı"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "Dismiss"
+msgstr "Kapat"
+
+#: src/renderer/components/board/KanbanBoard.tsx
+#, fuzzy
+msgid "Dismiss warning"
+msgstr "Uyarıyı kapat"
+
+#: src/renderer/components/board/Swimlane.tsx
+#, fuzzy
+msgid "Drag to reorder"
+msgstr "Yeniden sıralamak için sürükleyin"
+
+#: src/renderer/components/board/DoneSwimlane.tsx
+#, fuzzy
+msgid "Drop here to complete"
+msgstr "Tamamlamak için buraya bırakın"
+
+#: src/renderer/components/board/TaskContextMenu.tsx
+#, fuzzy
+msgid "Edit"
+msgstr "Düzenle"
+
+#: src/renderer/components/board/ColumnHeaderMenu.tsx
+#, fuzzy
+msgid "Edit column"
+msgstr "Sütunu düzenle"
+
+#: src/renderer/components/board/activity-line.ts
+#, fuzzy
+msgctxt "Agent status"
+msgid "Finished"
+msgstr "Tamamlandı"
+
+#: src/renderer/components/board/activity-line.ts
+#, fuzzy
+msgid "Finished {when}"
+msgstr "{when} tamamlandı"
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "Folder missing"
+msgstr "Klasör eksik"
+
+#: src/renderer/components/board/activity-line.ts
+#: src/renderer/components/board/useActivityReasonTip.ts
+#, fuzzy
+msgctxt "Agent status"
+msgid "Idle"
+msgstr "Boşta"
+
+#: src/renderer/components/board/activity-line.ts
+#: src/renderer/components/board/activity-reason-text.ts
+#, fuzzy
+msgid "Idle for {duration}"
+msgstr "{duration} süredir boşta"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "If this task is resumed, the worktree will be recreated from the branch's last commit."
+msgstr "Bu görev sürdürülürse çalışma ağacı, dalın son commit'inden yeniden oluşturulacak."
+
+#: src/renderer/components/board/task-card-view.tsx
+msgid "Its folder on the host isn't this task's. Resume says what to do."
+msgstr ""
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "Its launcher could not be read, so it could not start safely from this shell."
+msgstr "Başlatıcısı okunamadı, bu nedenle bu kabuktan güvenle başlatılamadı."
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "Its prompt is too long for this agent to start with."
+msgstr "İstemi, bu ajanın başlayabilmesi için çok uzun."
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "Its worktree folder is gone. Resume makes it again from the branch."
+msgstr "Çalışma ağacı klasörü artık yok. Sürdür, onu daldan yeniden oluşturur."
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "Keep Working"
+msgstr "Çalışmaya devam et"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "Local worktree will be deleted"
+msgstr "Yerel çalışma ağacı silinecek"
+
+#: src/renderer/components/board/PromptsMenu.tsx
+#, fuzzy
+msgid "Manage prompts"
+msgstr "İstemleri yönet"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "Move"
+msgstr "Taşı"
+
+#: src/renderer/components/board/TaskContextMenu.tsx
+#, fuzzy
+msgid "Move to"
+msgstr "Taşı"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "Move to Done?"
+msgstr "Tamamlandı'ya taşınsın mı?"
+
+#: src/renderer/components/board/ViewToggle.tsx
+#, fuzzy
+msgid "New Task"
+msgstr "Yeni görev"
+
+#: src/renderer/components/board/TaskContextMenu.tsx
+#, fuzzy
+msgid "New workflow"
+msgstr "Yeni iş akışı"
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "Next in line..."
+msgstr "Sıradaki..."
+
+#: src/renderer/components/board/DoneSwimlane.tsx
+#, fuzzy
+msgid "No completed tasks yet"
+msgstr "Henüz tamamlanan görev yok"
+
+#: src/renderer/components/board/PromptsMenu.tsx
+#, fuzzy
+msgid "No prompts yet"
+msgstr "Henüz istem yok"
+
+#: src/renderer/components/board/ArchivedTaskContextMenu.tsx
+#, fuzzy
+msgctxt "Action"
+msgid "Open"
+msgstr "Aç"
+
+#: src/renderer/components/board/workflow-menu-items.tsx
+#, fuzzy
+msgid "Open workflow"
+msgstr "İş akışını aç"
+
+#: src/renderer/components/board/TaskContextMenu.tsx
+#, fuzzy
+msgid "Pause automations"
+msgstr "Otomasyonları duraklat"
+
+#: src/renderer/components/board/TaskContextMenu.tsx
+#, fuzzy
+msgid "Pause session"
+msgstr "Oturumu duraklat"
+
+#: src/renderer/components/board/activity-line.ts
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgctxt "Agent status"
+msgid "Paused"
+msgstr "Duraklatıldı"
+
+#: src/renderer/components/board/activity-line.ts
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgctxt "Agent status"
+msgid "Paused while idle"
+msgstr "Boştayken duraklatıldı"
+
+#: src/renderer/components/board/PromptsButton.tsx
+#: src/renderer/components/board/PromptsMenu.tsx
+#, fuzzy
+msgid "Prompts"
+msgstr "İstemler"
+
+#: src/renderer/components/board/activity-line.ts
+#, fuzzy
+msgctxt "Agent status"
+msgid "Queued"
+msgstr "Kuyrukta"
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "Queued..."
+msgstr "Sırada..."
+
+#: src/renderer/components/board/HostDegradedStrip.tsx
+#, fuzzy
+msgid "Reconnect"
+msgstr "Yeniden bağlan"
+
+#: src/renderer/components/board/HostDegradedStrip.tsx
+#, fuzzy
+msgid "Reconnect to {hostName}"
+msgstr "{hostName} ana bilgisayarına yeniden bağlan"
+
+#: src/renderer/components/board/HostDegradedStrip.tsx
+#, fuzzy
+msgid "Reconnecting to {hostName}. Its agents keep running."
+msgstr "{hostName} ana bilgisayarına yeniden bağlanılıyor. Aracıları çalışmaya devam ediyor."
+
+#: src/renderer/components/board/Swimlane.tsx
+#, fuzzy
+msgid "Removed from team config"
+msgstr "Ekip yapılandırmasından kaldırıldı"
+
+#: src/renderer/components/board/Swimlane.tsx
+#, fuzzy
+msgid "Removed from team config. Move tasks to continue."
+msgstr "Ekip yapılandırmasından kaldırıldı. Devam etmek için görevleri taşıyın."
+
+#: src/renderer/components/board/Swimlane.tsx
+#, fuzzy
+msgid "Reorder {columnName} column"
+msgstr "{columnName} sütununu yeniden sırala"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgctxt "Action"
+msgid "Reset"
+msgstr "Sıfırla"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "Reset task?"
+msgstr "Görev sıfırlansın mı?"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "Resetting <0>\"{taskTitle}\"</0> will delete its worktree and destroy its session history."
+msgstr "<0>\"{taskTitle}\"</0> sıfırlanırsa çalışma ağacı silinecek ve oturum geçmişi yok edilecek."
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "Resetting <0>\"{taskTitle}\"</0> will destroy its session history."
+msgstr "<0>\"{taskTitle}\"</0> sıfırlanırsa oturum geçmişi yok edilecek."
+
+#: src/renderer/components/board/ArchivedTaskContextMenu.tsx
+#, fuzzy
+msgid "Restore to"
+msgstr "Şuraya geri yükle"
+
+#: src/renderer/components/board/TaskContextMenu.tsx
+#, fuzzy
+msgid "Resume automations"
+msgstr "Otomasyonları sürdür"
+
+#: src/renderer/components/board/TaskContextMenu.tsx
+#, fuzzy
+msgid "Resume session"
+msgstr "Oturumu sürdür"
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "Resuming agent..."
+msgstr "Ajan sürdürülüyor..."
+
+#: src/renderer/components/board/activity-reason-text.ts
+#, fuzzy
+msgid "Running {toolName}"
+msgstr "{toolName} çalıştırılıyor"
+
+#: src/renderer/components/board/activity-line.ts
+#, fuzzy
+msgid "Running {toolName} for {duration}"
+msgstr "{duration} süredir {toolName} çalıştırıyor"
+
+#: src/renderer/components/board/ViewToggle.tsx
+#, fuzzy
+msgid "Search backlog..."
+msgstr "İş listesinde ara..."
+
+#: src/renderer/components/board/ViewToggle.tsx
+#, fuzzy
+msgid "Search board..."
+msgstr "Panoda ara..."
+
+#: src/renderer/components/board/SendToBacklogDialog.tsx
+#, fuzzy
+msgid "Send to Backlog"
+msgstr "Backlog'a gönder"
+
+#: src/renderer/components/board/TaskCard.tsx
+#, fuzzy
+msgid "Sent to backlog"
+msgstr "Bekleme listesine gönderildi"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "Session history will be kept"
+msgstr "Oturum geçmişi korunacak"
+
+#: src/renderer/components/board/ArchivedTaskContextMenu.tsx
+#: src/renderer/components/board/TaskContextMenu.tsx
+#, fuzzy
+msgid "Show changes"
+msgstr "Değişiklikleri göster"
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "Starting agent..."
+msgstr "Ajan başlatılıyor..."
+
+#: src/renderer/components/board/activity-line.ts
+#: src/renderer/components/board/activity-reason-text.ts
+#, fuzzy
+msgctxt "Agent status"
+msgid "Stopped"
+msgstr "Durduruldu"
+
+#: src/renderer/components/board/DoneSwimlane.tsx
+#, fuzzy
+msgid "Superseded by {workflowTitle}"
+msgstr "{workflowTitle} ile değiştirildi"
+
+#: src/renderer/components/board/ArchivedTaskContextMenu.tsx
+#: src/renderer/components/board/TaskContextMenu.tsx
+#, fuzzy
+msgid "Task #{displayId}"
+msgstr "Görev #{displayId}"
+
+#: src/renderer/components/board/TaskCard.tsx
+#, fuzzy
+msgid "Task archived"
+msgstr "Görev arşivlendi"
+
+#: src/renderer/components/board/ArchivedTaskContextMenu.tsx
+#: src/renderer/components/board/TaskContextMenu.tsx
+#, fuzzy
+msgid "Task ID copied"
+msgstr "Görev kimliği kopyalandı"
+
+#: src/renderer/components/board/TaskCard.tsx
+#, fuzzy
+msgid "Task moved"
+msgstr "Görev taşındı"
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "The agent never reported that it started."
+msgstr "Ajan başladığını hiç bildirmedi."
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "The folder this agent starts in is gone."
+msgstr "Bu ajanın başladığı klasör artık yok."
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "The page in this task's browser crashed. Open the task to reload it."
+msgstr "Bu görevin tarayıcısındaki sayfa çöktü. Yeniden yüklemek için görevi açın."
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "The page in this task's browser ran out of memory. Open the task to reload it."
+msgstr "Bu görevin tarayıcısındaki sayfanın belleği tükendi. Yeniden yüklemek için görevi açın."
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "The page in this terminal's browser crashed. Open the terminal to reload it."
+msgstr "Bu terminalin tarayıcısındaki sayfa çöktü. Yeniden yüklemek için terminali açın."
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "The page in this terminal's browser ran out of memory. Open the terminal to reload it."
+msgstr "Bu terminalin tarayıcısındaki sayfanın belleği tükendi. Yeniden yüklemek için terminali açın."
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "The terminal could not start. Its window shows why."
+msgstr "Terminal başlatılamadı. Nedeni penceresinde görünüyor."
+
+#: src/renderer/components/board/activity-line.ts
+#: src/renderer/components/board/activity-reason-text.ts
+#: src/renderer/components/board/useActivityReasonTip.ts
+#, fuzzy
+msgctxt "Agent status"
+msgid "Thinking"
+msgstr "Düşünüyor"
+
+#: src/renderer/components/board/DeleteTaskDialog.tsx
+#: src/renderer/components/board/DoneSwimlane.tsx
+#, fuzzy
+msgid "This action cannot be undone."
+msgstr "Bu işlem geri alınamaz."
+
+#: src/renderer/components/board/SendToBacklogDialog.tsx
+#, fuzzy
+msgid "This will move \"{taskTitle}\" to the backlog and clean up its session and worktree."
+msgstr "Bu işlem \"{taskTitle}\" görevini biriktirme listesine taşıyacak ve oturumunu ve çalışma ağacını temizleyecek."
+
+#: src/renderer/components/board/DeleteTaskDialog.tsx
+#, fuzzy
+msgid "This will permanently delete \"{taskTitle}\" and its session data."
+msgstr "Bu işlem \"{taskTitle}\" görevini ve oturum verilerini kalıcı olarak silecek."
+
+#: src/renderer/components/board/DoneSwimlane.tsx
+#, fuzzy
+msgid "This will permanently delete the task, its session history, and any associated worktree."
+msgstr "Bu işlem görevi, oturum geçmişini ve ilişkili tüm çalışma ağaçlarını kalıcı olarak siler."
+
+#: src/renderer/components/board/BoardDialogs.tsx
+#, fuzzy
+msgid "Unable to verify pending changes. There may be unsaved work."
+msgstr "Bekleyen değişiklikler doğrulanamadı. Kaydedilmemiş çalışmalar olabilir."
+
+#: src/renderer/components/board/ViewToggle.tsx
+#, fuzzy
+msgid "View"
+msgstr "Görünüm"
+
+#: src/renderer/components/board/DoneSwimlane.tsx
+#, fuzzy
+msgid "View all"
+msgstr "Tümünü görüntüle"
+
+#: src/renderer/components/board/ArchivedTaskContextMenu.tsx
+#, fuzzy
+msgid "View conversation"
+msgstr "Konuşmayı görüntüle"
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "Waiting for a free agent slot."
+msgstr "Boş bir aracı yuvası bekleniyor."
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "Waiting for a slot in {columnName}."
+msgstr "{columnName} sütununda yuva bekleniyor."
+
+#: src/renderer/components/board/activity-line.ts
+#, fuzzy
+msgid "Waiting for your approval"
+msgstr "Onayınızı bekliyor"
+
+#: src/renderer/components/board/activity-line.ts
+#: src/renderer/components/board/activity-reason-text.ts
+#, fuzzy
+msgid "Waiting for your approval for {duration}"
+msgstr "{duration} süredir onayınızı bekliyor"
+
+#: src/renderer/components/board/activity-line.ts
+#, fuzzy
+msgid "Waiting on you"
+msgstr "Sizi bekliyor"
+
+#: src/renderer/components/board/activity-line.ts
+#: src/renderer/components/board/activity-reason-text.ts
+#, fuzzy
+msgid "Waiting on you for {duration}"
+msgstr "{duration} süredir sizi bekliyor"
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "Worktree missing"
+msgstr "Çalışma ağacı eksik"
+
+#: src/renderer/components/board/task-card-view.tsx
+msgid "Worktree taken"
+msgstr ""
+
+#: src/renderer/components/board/SendToBacklogDialog.tsx
+#, fuzzy
+msgid "You can move it back to the board later."
+msgstr "Daha sonra panoya geri taşıyabilirsiniz."

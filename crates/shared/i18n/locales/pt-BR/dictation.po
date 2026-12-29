@@ -1,0 +1,69 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: pt-BR\n"
+
+#: src/renderer/components/dictation/LiveDictationChip.tsx
+#, fuzzy
+msgctxt "Action"
+msgid "Clear"
+msgstr "Limpar"
+
+#: src/renderer/components/dictation/LiveDictationChip.tsx
+#, fuzzy
+msgid "Clear and start over"
+msgstr "Limpar e recomeçar"
+
+#: src/renderer/components/dictation/LiveDictationChip.tsx
+#, fuzzy
+msgid "Dictation is off in password fields"
+msgstr "O ditado fica desativado em campos de senha"
+
+#: src/renderer/components/dictation/LiveDictationChip.tsx
+#, fuzzy
+msgid "Finishing in another window"
+msgstr "Finalizando em outra janela"
+
+#: src/renderer/components/dictation/LiveDictationChip.tsx
+#, fuzzy
+msgid "Inserting..."
+msgstr "Inserindo..."
+
+#: src/renderer/components/dictation/LiveDictationChip.tsx
+#, fuzzy
+msgid "Listening"
+msgstr "Ouvindo"
+
+#: src/renderer/components/dictation/LiveDictationChip.tsx
+#, fuzzy
+msgid "No terminal or input focused"
+msgstr "Nenhum terminal ou campo em foco"
+
+#: src/renderer/components/dictation/LiveDictationChip.tsx
+#, fuzzy
+msgid "Preparing model... {downloadPercent}%"
+msgstr "Preparando modelo... {downloadPercent}%"
+
+#: src/renderer/components/dictation/LiveDictationChip.tsx
+#, fuzzy
+msgid "Release to insert"
+msgstr "Solte para inserir"
+
+#: src/renderer/components/dictation/LiveDictationChip.tsx
+#, fuzzy
+msgid "Release to send"
+msgstr "Solte para enviar"
+
+#: src/renderer/components/dictation/LiveDictationChip.tsx
+#, fuzzy
+msgid "Sending..."
+msgstr "Enviando..."
+
+#: src/renderer/components/dictation/LiveDictationChip.tsx
+#, fuzzy
+msgid "Still sending the last one"
+msgstr "Ainda enviando o anterior"

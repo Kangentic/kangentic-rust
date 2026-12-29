@@ -1,0 +1,73 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: hu\n"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "{waitedCalls, plural, one {How long each tool ran. Leaves out the # call that waited for your answer or approval.} other {How long each tool ran. Leaves out the # calls that waited for your answer or approval.}}"
+msgstr "{waitedCalls, plural, one {Az egyes eszközök futási ideje. Nem tartalmazza a válaszra vagy jóváhagyásra váró # hívást.} other {Az egyes eszközök futási ideje. Nem tartalmazza a válaszra vagy jóváhagyásra váró # hívást.}}"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Average run time of the calls Time counts."
+msgstr "Az Idő oszlopban számolt hívások átlagos futási ideje."
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Avg"
+msgstr "Átl."
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Calls"
+msgstr "Hívások"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Cost"
+msgstr "Költség"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Estimated tokens this tool's output added to the main conversation. Not billed tokens; subagent calls are not counted."
+msgstr "Az eszköz kimenete által a fő beszélgetéshez adott becsült tokenek. Nem számlázott tokenek; az alügynök-hívások nem számítanak bele."
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Failed"
+msgstr "Sikertelen"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "How long each tool ran."
+msgstr "Az egyes eszközök futási ideje."
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "In"
+msgstr "Be"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Out"
+msgstr "Ki"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Time"
+msgstr "Idő"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Tokens"
+msgstr "Tokenek"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Tool"
+msgstr "Eszköz"

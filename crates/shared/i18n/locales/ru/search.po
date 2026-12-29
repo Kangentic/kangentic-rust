@@ -1,0 +1,138 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: ru\n"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "{matchCount, plural, one {# match} other {# matches}}"
+msgstr "{matchCount, plural, one {# совпадение} few {# совпадения} many {# совпадений} other {# совпадения}}"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "All projects"
+msgstr "Все проекты"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "archived"
+msgstr "в архиве"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Ask the Knowledge Graph: <0>\"{question}\"</0>"
+msgstr "Спросить граф знаний: <0>«{question}»</0>"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Backlog"
+msgstr "Бэклог"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Close search"
+msgstr "Закрыть поиск"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Conversations"
+msgstr "Беседы"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "History"
+msgstr "История"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Matched by meaning"
+msgstr "Совпадение по смыслу"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "No keyword matches in any project."
+msgstr "Нет совпадений по ключевым словам ни в одном проекте."
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "No keyword matches in this project."
+msgstr "Нет совпадений по ключевым словам в этом проекте."
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Opens the active terminal"
+msgstr "Открывает активный терминал"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Opens the conversation history"
+msgstr "Открывает историю беседы"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Projects"
+msgstr "Проекты"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Search across tasks, backlog, conversations, session events, and projects."
+msgstr "Поиск по задачам, бэклогу, беседам, событиям сеансов и проектам."
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Search failed"
+msgstr "Ошибка поиска"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Search tasks, backlog, conversations, session events, projects..."
+msgstr "Поиск задач, бэклога, бесед, событий сеансов, проектов..."
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Searching..."
+msgstr "Поиск..."
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Session events"
+msgstr "События сеансов"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "System"
+msgstr "Система"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Tasks"
+msgstr "Задачи"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Terminal"
+msgstr "Терминал"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "This project"
+msgstr "Этот проект"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Tool"
+msgstr "Инструмент"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Type to find by title, description, or tool call."
+msgstr "Введите название, описание или вызов инструмента для поиска."
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "You"
+msgstr "Вы"

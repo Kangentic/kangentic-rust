@@ -45,8 +45,8 @@
 (function () {
   'use strict';
 
-  // Every element the page's own code creates goes through these two calls, so the set names what
-  // the page made. A browser extension's content script runs in an isolated world with its own
+  // Every element the page's own code creates goes through these three calls, so the set names what
+  // the page made. The app copies most of its elements from a template (`cloneNode`). A browser extension's content script runs in an isolated world with its own
   // prototypes, so its calls never pass through here, and that difference is what the extension
   // shield below reads (Browser extensions, further down). Installed before anything else on the
   // page builds an element.
@@ -63,6 +63,17 @@
     pageCreated.add(element);
     return element;
   };
+  var nativeCloneNode = Node.prototype.cloneNode;
+  Node.prototype.cloneNode = function (deep) {
+    var copy = nativeCloneNode.call(this, deep);
+    if (copy.nodeType !== 1) return copy;
+    pageCreated.add(copy);
+    if (deep) {
+      var inner = copy.getElementsByTagName('*');
+      for (var index = 0; index < inner.length; index++) pageCreated.add(inner[index]);
+    }
+    return copy;
+  };
 
   // ---------------------------------------------------------------- the frame's clock
   // Every time the frame prints (an activity line, a session's age, a usage total that grows with
@@ -77,10 +88,21 @@
   var DEMO_CLOCK_START = Date.UTC(2026, 10, 9, 12, 0, 0);
   var DEMO_TIME_ZONE = 'UTC';
   var DEMO_LOCALE = 'en-US';
+  // A still frame's clock stands (`still`, below). The app's clocks set their next tick with
+  // setTimeout, so what they show can only be held by what they read. Nothing in this file waits by it.
+  // It stands at one moment while the sample install is made, and a little later for the app that shows it: a limit
+  // that resets in 2h 10m reads 2h 9m to an app that looks at it a moment after it was made.
+  var clockStands = false;
+  var STILL_CLOCK_MS = 100;
+  /** How long a terminal's cursor is there, and gone: `crates/libraries/terminal-view/src/draw/blink.rs`. */
+  var CURSOR_BLINK_MS = 600;
   (function pinClock() {
     var NativeDate = window.Date;
     var openedAt = NativeDate.now();
-    var demoNow = function () { return DEMO_CLOCK_START + (NativeDate.now() - openedAt); };
+    var demoNow = function () {
+      if (clockStands) return DEMO_CLOCK_START + (document.readyState === 'loading' ? 0 : STILL_CLOCK_MS);
+      return DEMO_CLOCK_START + NativeDate.now() - openedAt;
+    };
     window.Date = new Proxy(NativeDate, {
       construct: function (target, args, newTarget) {
         var resolved = args;
@@ -393,22 +415,25 @@
    */
   function clickTarget(target) {
     if (target.matches('input, textarea, [contenteditable="true"]')) {
-      var root = document.getElementById('root');
-      if (root && root.style.visibility === 'hidden') {
-        root.style.visibility = '';
-        root.style.opacity = '0';
-        root.style.pointerEvents = 'none';
+      var veil = document.body.style;
+      if (veil.visibility === 'hidden') {
+        veil.visibility = '';
+        veil.opacity = '0';
+        veil.pointerEvents = 'none';
       }
       target.focus({ preventScroll: true });
     }
     target.click();
   }
 
-  /** Lift the boot veil, in whichever of its two forms the steps left it. */
-  function unveil(root) {
-    root.style.visibility = '';
-    root.style.opacity = '';
-    root.style.pointerEvents = '';
+  /**
+   * Lift the boot veil, in whichever of its two forms the steps left it. It lies on `body`, because
+   * the app makes its root later than this runs, and draws its menus and tips beside that root.
+   */
+  function unveil() {
+    document.body.style.visibility = '';
+    document.body.style.opacity = '';
+    document.body.style.pointerEvents = '';
   }
 
   /**
@@ -893,9 +918,25 @@
       ' .kng-spin, .kng-blink, .kng-march { animation: none !important; }' +
       ' svg[data-rest="drop-dash"] * { stroke-dasharray: none !important; }',
     );
-    // The two ticking clocks seed their state synchronously and only tick through
-    // setInterval; the mock has no intervals of its own; the seed installs none.
+    clockStands = true;
+    // The original's two ticking clocks only tick through setInterval; the mock has no intervals
+    // of its own; the seed installs none.
     window.setInterval = function () { return 0; };
+    // A terminal's cursor blinks by a timeout that sets the next one. A still lets the first run out, so the cursor is
+    // gone in every capture, and takes no second one. What a blink sets, when the cursor moved meanwhile, is part of it.
+    var nativeSetTimeout = window.setTimeout;
+    var blinks = false;
+    window.setTimeout = function (callback, wait) {
+      if (typeof callback !== 'function') return nativeSetTimeout.apply(window, arguments);
+      if (blinks && wait === CURSOR_BLINK_MS) return 0;
+      if (!blinks && wait !== CURSOR_BLINK_MS) return nativeSetTimeout.apply(window, arguments);
+      var args = Array.prototype.slice.call(arguments);
+      args[0] = function () {
+        blinks = true;
+        try { return callback.apply(this, arguments); } finally { blinks = false; }
+      };
+      return nativeSetTimeout.apply(window, args);
+    };
     // A Web Animation is not a CSS animation, so the zeroed durations above do not reach it.
     // A timed toast's countdown line is one, and it would otherwise be drawn wherever its clock
     // had got to when the frame was shot. A still holds that line where it starts, so it is
@@ -1008,7 +1049,7 @@
       (function poll() {
         var element = document.querySelector(selector);
         if (element) return resolve(element);
-        if (Date.now() > deadline) return reject(new Error('Timed out waiting for ' + selector));
+        if (performance.now() > deadline) return reject(new Error('Timed out waiting for ' + selector));
         window.requestAnimationFrame(poll);
       })();
     });
@@ -1039,17 +1080,37 @@
   function waitForTerminalGridsToHold() {
     if (!document.querySelector('[data-terminal-host]')) return Promise.resolve();
     return new Promise(function (resolve) {
-      var capDeadline = Date.now() + TERMINAL_HOLD_CAP_MS;
+      var capDeadline = performance.now() + TERMINAL_HOLD_CAP_MS;
       var signature = terminalGridSignature();
-      var stableSince = Date.now();
+      var stableSince = performance.now();
       (function poll() {
-        var now = Date.now();
+        var now = performance.now();
         var next = terminalGridSignature();
         if (next !== signature) {
           signature = next;
           stableSince = now;
         }
         if (now - stableSince >= TERMINAL_HOLD_MS || now >= capDeadline) return resolve();
+        window.requestAnimationFrame(poll);
+      })();
+    });
+  }
+
+  /** The most ready waits for the app's own questions. A mock can leave one open for good. */
+  var ANSWERS_CAP_MS = 2000;
+  /**
+   * Resolves once the app has waited for no answer for three frames, or at the ANSWERS_CAP_MS cap. The app asks
+   * for much of what it shows only after the board is drawn, and the bottom panel's terminal comes with
+   * those answers. `demo/core.mts` counts the questions; the original's demo has no count and goes on at once.
+   */
+  function waitForAnswers() {
+    if (typeof window.__demoOpenQuestions !== 'function') return Promise.resolve();
+    return new Promise(function (resolve) {
+      var capDeadline = performance.now() + ANSWERS_CAP_MS;
+      var quietFrames = 0;
+      (function poll() {
+        quietFrames = window.__demoOpenQuestions() === 0 ? quietFrames + 1 : 0;
+        if (quietFrames >= 3 || performance.now() >= capDeadline) return resolve();
         window.requestAnimationFrame(poll);
       })();
     });
@@ -1329,10 +1390,14 @@
   }
 
   function runBootSteps() {
-    var root = document.getElementById('root');
-    var deadline = Date.now() + BOOT_TIMEOUT_MS;
+    var deadline = performance.now() + BOOT_TIMEOUT_MS;
     var veiled = effective.steps.length > 0 || choreographyHasPose;
-    if (veiled && root) root.style.visibility = 'hidden';
+    // Nothing takes the keyboard under a hidden page. That is wanted for a dialog's first field, which no poster shows
+    // with a caret, and not for the terminal of a restored window, which asks for the keyboard once, as it arrives.
+    // The original's terminals arrive after the steps, so its veil always hides.
+    var restoresWindow = typeof window.__demoOpenQuestions === 'function' && !!effective.config.workspaceByProject;
+    if (veiled && restoresWindow) document.body.style.opacity = '0';
+    else if (veiled) document.body.style.visibility = 'hidden';
     // The board is the gate every step waits behind; an empty install never mounts one, so its
     // gate is the app having rendered at all. It must NOT be the scene's own ready element: on an
     // empty-install scene whose steps are what REVEAL that element, the chain would wait for what
@@ -1345,13 +1410,15 @@
     effective.steps.forEach(function (step) {
       chain = chain.then(function () {
         if (typeof step.press === 'string') {
-          pressCombo(step.press);
-          return null;
+          // A hotkey goes to what has the keyboard, and a terminal takes it when its first screen has come.
+          return waitForAnswers().then(function () { pressCombo(step.press); });
         }
         // A step's target may mount a beat after the board (a restored window's panel, a lazy
         // chunk), so it is waited for like anything else, against the same deadline.
         var selector = typeof step.type === 'string' ? step.type : step.click;
-        return waitForSelector(selector, deadline).then(function (target) {
+        // A button that is still disabled swallows the click, as the setup list's does until the
+        // app knows which agents are here.
+        return waitForSelector(':is(' + selector + '):not(:disabled)', deadline).then(function (target) {
           if (typeof step.type === 'string') typeInto(target, step.text); else clickTarget(target);
         });
       }).then(function () {
@@ -1363,11 +1430,8 @@
     // testing, as `pointer-events: none` would, so the pose plays under the opacity veil alone.
     if (choreographyHasPose) {
       chain = chain.then(function () {
-        if (root) {
-          root.style.visibility = '';
-          root.style.opacity = '0';
-          root.style.pointerEvents = '';
-        }
+        unveil();
+        document.body.style.opacity = '0';
         return loadChoreography().then(function (player) { return player.playToPose(); });
       });
     }
@@ -1377,10 +1441,11 @@
     if (scene && scene.ready) {
       chain = chain.then(function () { return waitForSelector(scene.ready, deadline); });
     }
-    // And its terminals have taken their final grid (waitForTerminalGridsToHold).
-    chain = chain.then(waitForTerminalGridsToHold);
+    // And the app has what it asked for (waitForAnswers), and its terminals have taken their final
+    // grid (waitForTerminalGridsToHold).
+    chain = chain.then(waitForAnswers).then(waitForTerminalGridsToHold);
     chain.then(function () {
-      if (veiled && root) unveil(root);
+      if (veiled) unveil();
       markReady();
       if (choreography && loop && !still) {
         // A visitor's own input stops the loop, and the player that listens for it may still be
@@ -1400,7 +1465,7 @@
         });
       }
     }).catch(function (error) {
-      if (veiled && root) unveil(root);
+      if (veiled) unveil();
       var reason = error && error.message ? error.message : String(error);
       // A font's failure names the build's own file, so the host reads it whole. A step's
       // failure names its selector, and a scene's selector can name a session.

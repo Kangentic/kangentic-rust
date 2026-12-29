@@ -1,0 +1,58 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: zh-CN\n"
+
+#: src/renderer/components/dictation/LiveDictationChip.tsx
+msgctxt "Action"
+msgid "Clear"
+msgstr "清除"
+
+#: src/renderer/components/dictation/LiveDictationChip.tsx
+msgid "Clear and start over"
+msgstr "清除并重新开始"
+
+#: src/renderer/components/dictation/LiveDictationChip.tsx
+msgid "Dictation is off in password fields"
+msgstr "密码字段中听写已关闭"
+
+#: src/renderer/components/dictation/LiveDictationChip.tsx
+#, fuzzy
+msgid "Finishing in another window"
+msgstr "正在另一个窗口中完成"
+
+#: src/renderer/components/dictation/LiveDictationChip.tsx
+msgid "Inserting..."
+msgstr "正在插入..."
+
+#: src/renderer/components/dictation/LiveDictationChip.tsx
+msgid "Listening"
+msgstr "正在聆听"
+
+#: src/renderer/components/dictation/LiveDictationChip.tsx
+msgid "No terminal or input focused"
+msgstr "没有聚焦的终端或输入框"
+
+#: src/renderer/components/dictation/LiveDictationChip.tsx
+msgid "Preparing model... {downloadPercent}%"
+msgstr "正在准备模型... {downloadPercent}%"
+
+#: src/renderer/components/dictation/LiveDictationChip.tsx
+msgid "Release to insert"
+msgstr "松开以插入"
+
+#: src/renderer/components/dictation/LiveDictationChip.tsx
+msgid "Release to send"
+msgstr "松开以发送"
+
+#: src/renderer/components/dictation/LiveDictationChip.tsx
+msgid "Sending..."
+msgstr "正在发送..."
+
+#: src/renderer/components/dictation/LiveDictationChip.tsx
+msgid "Still sending the last one"
+msgstr "仍在发送上一条"

@@ -31,8 +31,12 @@ function between(source: string, start: string, end: string): string {
 interface GridHarness {
   /** Sets the canvas sizes the fake document reports; null means no terminal host at all. */
   setCanvasWidths(widths: string[] | null): void;
+  /** What the app waits for, by the time on the fake clock. A page that counts no questions has none. */
+  countQuestions(open: (nowMs: number) => number): void;
+  /** Runs the wait for the answers instead of the one for the terminals. */
+  runAnswers(untilMs: number): { resolvedAt: number | null };
   /** Runs the function, then advances the fake clock one 16 ms frame at a time to `untilMs`. */
-  run(untilMs: number, onFrame?: (nowMs: number) => void): { resolvedAt: number | null };
+  run(untilMs: number, onFrame?: (nowMs: number) => void, wait?: () => Promise<void>): { resolvedAt: number | null };
 }
 
 function gridHarness(): GridHarness {
@@ -44,17 +48,19 @@ function gridHarness(): GridHarness {
       querySelector: (selector: string) => (selector === '[data-terminal-host]' && widths !== null ? {} : null),
       querySelectorAll: () => (widths ?? []).map((width) => ({ style: { width, height: '100px' } })),
     },
-    window: { requestAnimationFrame: (callback: () => void) => { frames.push(callback); return 0; } },
-    Date: { now: () => nowMs },
+    window: { requestAnimationFrame: (callback: () => void) => { frames.push(callback); return 0; } } as Record<string, unknown>,
+    performance: { now: () => nowMs },
     Promise,
     result: undefined as unknown,
   };
   vm.createContext(sandbox);
-  vm.runInContext(`${between(BOOT, 'var TERMINAL_HOLD_MS', 'function notifyParent')}; this.waitForTerminalGridsToHold = waitForTerminalGridsToHold;`, sandbox);
-  const wait = (sandbox as unknown as { waitForTerminalGridsToHold: () => Promise<void> }).waitForTerminalGridsToHold;
+  vm.runInContext(`${between(BOOT, 'var TERMINAL_HOLD_MS', 'function notifyParent')}; this.waitForTerminalGridsToHold = waitForTerminalGridsToHold; this.waitForAnswers = waitForAnswers;`, sandbox);
+  const waits = sandbox as unknown as Record<'waitForTerminalGridsToHold' | 'waitForAnswers', () => Promise<void>>;
   return {
+    countQuestions(open) { sandbox.window.__demoOpenQuestions = () => open(nowMs); },
+    runAnswers(untilMs) { return this.run(untilMs, undefined, waits.waitForAnswers); },
     setCanvasWidths(next) { widths = next; },
-    run(untilMs, onFrame) {
+    run(untilMs, onFrame, wait = waits.waitForTerminalGridsToHold) {
       const outcome: { resolvedAt: number | null } = { resolvedAt: null };
       void wait().then(() => { outcome.resolvedAt = nowMs; });
       const drain = (): void => {
@@ -114,10 +120,35 @@ describe('boot.js waitForTerminalGridsToHold', () => {
   });
 
   it('runs before markReady in the ready chain', () => {
-    const chainAt = BOOT.indexOf('chain = chain.then(waitForTerminalGridsToHold);');
+    const chainAt = BOOT.indexOf('chain = chain.then(waitForAnswers).then(waitForTerminalGridsToHold);');
     const readyAt = BOOT.indexOf('markReady();', chainAt);
     expect(chainAt).toBeGreaterThan(0);
     expect(readyAt).toBeGreaterThan(chainAt);
+  });
+});
+
+describe('boot.js waitForAnswers', () => {
+  it('resolves at once on a page that counts no questions', async () => {
+    const outcome = gridHarness().runAnswers(5000);
+    await flush();
+    expect(outcome.resolvedAt).toBe(0);
+  });
+
+  it('waits until nothing was asked for three frames, a question that follows an answer included', async () => {
+    const harness = gridHarness();
+    // Quiet for two frames at 96 ms, and then the answer makes the app ask the next thing.
+    harness.countQuestions((nowMs) => (nowMs < 96 || (nowMs >= 128 && nowMs < 480) ? 1 : 0));
+    const outcome = harness.runAnswers(5000);
+    await flush();
+    expect(outcome.resolvedAt).toBe(480 + 2 * 16);
+  });
+
+  it('gives up on a question that is never answered at 2000 ms', async () => {
+    const harness = gridHarness();
+    harness.countQuestions(() => 1);
+    const outcome = harness.runAnswers(10_000);
+    await flush();
+    expect(outcome.resolvedAt).toBe(2000);
   });
 });
 

@@ -1,0 +1,138 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: pt-BR\n"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "{matchCount, plural, one {# match} other {# matches}}"
+msgstr "{matchCount, plural, one {# correspondência} many {# de correspondências} other {# correspondências}}"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "All projects"
+msgstr "Todos os projetos"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "archived"
+msgstr "arquivado"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Ask the Knowledge Graph: <0>\"{question}\"</0>"
+msgstr "Perguntar ao Grafo de Conhecimento: <0>\"{question}\"</0>"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Backlog"
+msgstr "Backlog"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Close search"
+msgstr "Fechar pesquisa"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Conversations"
+msgstr "Conversas"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "History"
+msgstr "Histórico"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Matched by meaning"
+msgstr "Correspondência por significado"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "No keyword matches in any project."
+msgstr "Nenhuma correspondência de palavra-chave em nenhum projeto."
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "No keyword matches in this project."
+msgstr "Nenhuma correspondência de palavra-chave neste projeto."
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Opens the active terminal"
+msgstr "Abre o terminal ativo"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Opens the conversation history"
+msgstr "Abre o histórico da conversa"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Projects"
+msgstr "Projetos"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Search across tasks, backlog, conversations, session events, and projects."
+msgstr "Pesquise em tarefas, backlog, conversas, eventos de sessão e projetos."
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Search failed"
+msgstr "Falha na pesquisa"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Search tasks, backlog, conversations, session events, projects..."
+msgstr "Pesquisar tarefas, backlog, conversas, eventos de sessão, projetos..."
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Searching..."
+msgstr "Pesquisando..."
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Session events"
+msgstr "Eventos de sessão"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "System"
+msgstr "Sistema"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Tasks"
+msgstr "Tarefas"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Terminal"
+msgstr "Terminal"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "This project"
+msgstr "Este projeto"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Tool"
+msgstr "Ferramenta"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Type to find by title, description, or tool call."
+msgstr "Digite para buscar por título, descrição ou chamada de ferramenta."
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "You"
+msgstr "Você"

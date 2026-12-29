@@ -34,8 +34,8 @@ import { DEMO_AGENT_OVERRIDES, DEMO_COLUMN_MODELS, DEMO_COMMAND_TERMINAL_EARLIER
 import { DEMO_COMPLETED_TASK_CHANGES, DEMO_COMPLETED_TASK_ID, DEMO_COMPLETED_TASK_REPORT } from './helpers/demo-task-report';
 import { DEMO_BROWSER_ANNOTATION_DRAFT } from './helpers/demo-browser-annotations';
 import { ADD_NOTE_FIELD } from '../../demo/add-note';
-import { DEFAULT_CONFIG } from '../../src/shared/types';
-import { summarizeLocalArtifact } from '../../src/shared/artifacts/local-artifacts';
+import DEFAULT_CONFIG from '../../demo/from-app/default-config.json';
+import { summarizeLocalArtifact } from '../../demo/from-app/local-artifacts';
 import { DEMO_FONT_STACKS, DEMO_TERMINAL_LINE_HEIGHT } from '../../scripts/lib/demo-fonts.mjs';
 import announcementsFeed from '../../announcements.json';
 import contosoHistory from './fixtures/demo/history/contoso-web.json';

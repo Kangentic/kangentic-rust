@@ -15,26 +15,21 @@
  * and demo/vite.config.mts serializes this module into the static build.
  */
 
-import { buildModelCapabilityFields, humanizeClaudeModelId } from '../../../src/main/agent/adapters/claude/model-display-name';
-import { buildDictationInfo } from '../../../src/main/transcription/dictation-info';
-import { selectEngine } from '../../../src/main/transcription/engines/engine-selection';
-import { DEFAULT_CONFIG } from '../../../src/shared/types';
-import type { PRChecks } from '../../../src/shared/types';
+import DEFAULT_CONFIG from '../../../demo/from-app/default-config.json';
+import { summarizeLocalArtifact, type LocalArtifact, type LocalArtifactSummary } from '../../../demo/from-app/local-artifacts';
+import { APP_RAIL_WIDTH_PX, COMMAND_RAIL_COLLAPSED_WIDTH_PX } from '../../../demo/from-app/rail-widths';
+import type { PerToolStat, PRChecks, ProjectRemote, SshHostConnectionState } from '../../../demo/from-app/row-types';
+import SAMPLE_ANSWERS from '../../../demo/from-app/sample-answers.json';
+import { boardEnds, routeSteps, taskPlace, type StepColumn, type StepTrack } from '../../../demo/from-app/workflow-route';
 import type {
   KnowledgeGraphClustering, KnowledgeGraphCoverageSummary, KnowledgeGraphEdge, KnowledgeGraphGranularity,
-  KnowledgeGraphIndexSummary, KnowledgeGraphStatus, LocalArtifact, LocalArtifactSummary, MonitorRowTrack, PerToolStat, ProjectRemote, SshHostConnectionState,
+  KnowledgeGraphIndexSummary, KnowledgeGraphStatus,
 } from '../../../src/shared/types';
-import { boardEnds, routeSteps, taskPlace, type StepColumn } from '../../../src/shared/workflows/workflow-route';
-import { resolveEmbeddingModel } from '../../../src/shared/retrieval/embedding-models';
-import { COMMAND_RAIL_COLLAPSED_WIDTH_PX } from '../../../src/shared/command-terminal/command-terminal-rail';
-import { APP_RAIL_WIDTH_PX } from '../../../src/renderer/components/layout/app-chrome';
-import { NO_SOURCE, sourceStatusOf, sumIndexCounts, summaryStatusOf } from '../../../src/shared/retrieval/index-summary';
 import archivedRunsFixture from '../fixtures/demo/archived/runs.json';
 import historyFixture from '../fixtures/demo/archived/history.json';
 import knowledgeGraphFixture from '../fixtures/demo/graph/knowledge-graph.json';
 import dictationRecordingFixture from '../fixtures/demo/dictation/settings-search.json';
 import subscriptionsLayoutArtifactFixture from '../fixtures/demo/artifacts/elz8laqg1362/artifact.json';
-import { summarizeLocalArtifact } from '../../../src/shared/artifacts/local-artifacts';
 
 export interface DemoScrollbackMap {
   /** Session id to the serialized terminal stream replayed into that session's xterm. */
@@ -448,8 +443,8 @@ export function demoLaneIds(): string[] {
  * track depends only on its board and its column, so one per column covers every row the sample
  * install seeds and every column a timeline moves a card into.
  */
-export function demoMonitorTracksByLane(): Record<string, MonitorRowTrack> {
-  const tracks: Record<string, MonitorRowTrack> = {};
+export function demoMonitorTracksByLane(): Record<string, StepTrack> {
+  const tracks: Record<string, StepTrack> = {};
   for (const [projectId, lanes] of Object.entries(DEMO_LANES_BY_PROJECT)) {
     const columns: StepColumn[] = lanes.map((lane, index) => ({
       id: demoLaneId(projectId, lane.slug), name: lane.name, color: lane.color, icon: lane.icon,
@@ -658,12 +653,12 @@ const MODEL_BY_AGENT: Record<string, { id: string; displayName: string }> = { cl
  */
 export const DEMO_COLUMN_MODELS = { opus: OPUS.id, sonnet: 'claude-sonnet-5', codex: CODEX.id } as const;
 /** Claude's model list: the two ids the columns name, plus the Haiku its picker lists beside them. */
-const CLAUDE_MODELS = [DEMO_COLUMN_MODELS.opus, DEMO_COLUMN_MODELS.sonnet, 'claude-haiku-4-5'];
+export const CLAUDE_MODELS = [DEMO_COLUMN_MODELS.opus, DEMO_COLUMN_MODELS.sonnet, 'claude-haiku-4-5'];
 /**
  * The floating aliases Claude's picker probe derives for that list, one per family, each naming
  * the version it ran at recording time. The Model fields list them in a "Latest" group.
  */
-const CLAUDE_ALIASES = [
+export const CLAUDE_ALIASES = [
   { id: 'opus', resolvesTo: DEMO_COLUMN_MODELS.opus },
   { id: 'sonnet', resolvesTo: DEMO_COLUMN_MODELS.sonnet },
   { id: 'haiku', resolvesTo: 'claude-haiku-4-5' },
@@ -862,10 +857,11 @@ export const DEMO_ARCHIVED_TASKS_WITHOUT_RUN: string[] = DEMO_ARCHIVED_TASKS
   .map((task) => task.id);
 
 /** A run's model as a card names it: the dataset's own name for the model the recordings ran on,
- *  otherwise the Claude adapter's humanized id. */
+ *  otherwise the Claude adapter's humanized id, kept in demo/from-app/sample-answers.json. */
 function runModelDisplayName(modelId: string): string {
+  const humanized: Record<string, string> = SAMPLE_ANSWERS.archivedModelNames;
   const known = Object.values(MODEL_BY_AGENT).find((model) => model.id === modelId);
-  return known?.displayName ?? humanizeClaudeModelId(modelId) ?? modelId;
+  return known?.displayName ?? humanized[modelId] ?? modelId;
 }
 
 export const DEMO_ARCHIVED_SUMMARIES: DemoArchivedSummary[] = DEMO_ARCHIVED_TASKS
@@ -974,7 +970,7 @@ export const DEMO_COMMAND_TERMINAL_EARLIER: DemoCommandTerminalConversation[] = 
  * field. Each block is whole, since the mock's merge is shallow.
  *
  *   - Claude: its --help effort levels, and the model fields from the adapter's own
- *     buildModelCapabilityFields, so a column on claude-opus-5 reads "Opus 5" and an `opus`
+ *     buildModelCapabilityFields (demo/from-app/record.mts), so a column on claude-opus-5 reads "Opus 5" and an `opus`
  *     column reads "Opus", as on the desktop.
  *   - Codex: no effort levels. Its effort is config.toml only, so Kangentic offers none
  *     (discoverCodexCapabilities), and its models come from session history: the one recorded.
@@ -996,7 +992,7 @@ export const DEMO_AGENT_OVERRIDES: Record<string, Record<string, unknown>> = {
     capabilities: {
       effortLevels: ['low', 'medium', 'high', 'xhigh', 'max'],
       supportsModelOverride: true,
-      ...buildModelCapabilityFields(CLAUDE_MODELS, CLAUDE_ALIASES),
+      ...SAMPLE_ANSWERS.claudeModelFields,
     },
   },
   codex: {
@@ -1017,7 +1013,7 @@ export const DEMO_AGENT_OVERRIDES: Record<string, Record<string, unknown>> = {
 
 /**
  * What the Dictation tab reads from `dictation.getInfo`, built by main's own `buildDictationInfo`
- * rather than written here. The mock's default answers with empty model lists, so both model rows
+ * (demo/from-app/record.mts) rather than written here. The mock's default answers with empty model lists, so both model rows
  * read None whatever the config says, which made the feature look switched off in every figure.
  *
  * The machine is the sample install's Windows box, and nothing renders the profile. What matters is
@@ -1030,17 +1026,10 @@ export const DEMO_AGENT_OVERRIDES: Record<string, Record<string, unknown>> = {
  * `dictation` scene's chip reads Listening rather than a model download. The answer is fixed at the
  * default config, so after a visitor changes Mode the model list still names these two.
  */
-const DEMO_DICTATION_HARDWARE = {
+export const DEMO_DICTATION_HARDWARE = {
   cpuModel: 'Unknown CPU', cpuCores: 8, totalRamGb: 16, hasAvx2: false, gpu: 'none', platform: 'win32', arch: 'x64',
 } as const;
-const DEMO_DICTATION_CONFIG = DEFAULT_CONFIG.dictation ?? {};
-const DEMO_DICTATION_SELECTION = selectEngine(DEMO_DICTATION_HARDWARE, DEMO_DICTATION_CONFIG);
-export const DEMO_DICTATION_INFO = buildDictationInfo(
-  DEMO_DICTATION_HARDWARE,
-  DEMO_DICTATION_CONFIG,
-  [DEMO_DICTATION_SELECTION.liveModelId, DEMO_DICTATION_SELECTION.finalModelId]
-    .filter((modelId): modelId is string => modelId !== null),
-);
+export const DEMO_DICTATION_INFO = SAMPLE_ANSWERS.dictationInfo;
 /**
  * What `tasks.listPrChecks` answers for the sample install's PRs whose rows read `failing`:
  * the Changes panel's Pull request section and the Changes button's badge read it. Task #7's
@@ -1066,8 +1055,8 @@ export const DEMO_PR_CHECKS: Record<string, PRChecks> = {
 
 /** The live and refinement models the default config runs on the sample install's machine. */
 export const DEMO_DICTATION_MODELS = {
-  liveModelId: DEMO_DICTATION_SELECTION.liveModelId,
-  finalModelId: DEMO_DICTATION_SELECTION.finalModelId,
+  liveModelId: DEMO_DICTATION_INFO.selectedLiveModelId,
+  finalModelId: DEMO_DICTATION_INFO.selectedFinalModelId,
 };
 
 /** One recorded utterance: what the engine streamed while the key was held, and what it committed on release. */
@@ -1180,28 +1169,10 @@ export const DEMO_KNOWLEDGE_GRAPH_CONFIG = { ...DEFAULT_CONFIG.knowledgeGraph, e
  * projects' counts the maps carry, so the tab's Index card and the map's agree. The model is the
  * configured default, present. `activeBackend` is left out because no embedding runs
  * in a browser, and `code` because source code is not indexed and main's estimate of a branch is a
- * read of the open project's repository, which this install has no copy of.
+ * read of the open project's repository, which this install has no copy of. The sums are kept in
+ * demo/from-app/sample-answers.json (demo/from-app/record.mts).
  */
-const DEMO_KNOWLEDGE_GRAPH_SUMMED = sumIndexCounts(Object.values(DEMO_KNOWLEDGE_GRAPH.projects).map((project) => project.index));
-const DEMO_KNOWLEDGE_GRAPH_MODEL = resolveEmbeddingModel(DEMO_KNOWLEDGE_GRAPH_CONFIG.localModel);
-export const DEMO_KNOWLEDGE_GRAPH_STATUS: KnowledgeGraphStatus = {
-  indexingEnabled: true,
-  semantic: 'hybrid',
-  model: {
-    id: DEMO_KNOWLEDGE_GRAPH_MODEL.id,
-    displayName: DEMO_KNOWLEDGE_GRAPH_MODEL.displayName,
-    tier: DEMO_KNOWLEDGE_GRAPH_MODEL.tier,
-    approxSizeMb: DEMO_KNOWLEDGE_GRAPH_MODEL.approxSizeMb,
-    dimensions: DEMO_KNOWLEDGE_GRAPH_MODEL.dimensions,
-    state: 'ready',
-  },
-  summaries: summaryStatusOf(DEMO_KNOWLEDGE_GRAPH_SUMMED.summaries, null),
-  sources: {
-    conversations: sourceStatusOf(DEMO_KNOWLEDGE_GRAPH_SUMMED, 'conversation', true, null) ?? NO_SOURCE,
-    tasks: sourceStatusOf(DEMO_KNOWLEDGE_GRAPH_SUMMED, 'task', true, null) ?? NO_SOURCE,
-    commits: sourceStatusOf(DEMO_KNOWLEDGE_GRAPH_SUMMED, 'commit', true, null) ?? NO_SOURCE,
-  },
-};
+export const DEMO_KNOWLEDGE_GRAPH_STATUS = SAMPLE_ANSWERS.knowledgeGraphStatus as KnowledgeGraphStatus;
 
 // ---------------------------------------------------------------- the applier
 /**

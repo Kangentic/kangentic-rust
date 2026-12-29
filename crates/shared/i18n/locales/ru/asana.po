@@ -1,0 +1,89 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: ru\n"
+
+#: src/renderer/components/asana/AsanaSetupDialog.tsx
+#, fuzzy
+msgid "Cancel"
+msgstr "Отмена"
+
+#: src/renderer/components/asana/AsanaSetupDialog.tsx
+#, fuzzy
+msgid "Connect"
+msgstr "Подключить"
+
+#: src/renderer/components/asana/AsanaSetupDialog.tsx
+#, fuzzy
+msgid "Connect Asana"
+msgstr "Подключение Asana"
+
+#: src/renderer/components/asana/AsanaSetupDialog.tsx
+#, fuzzy
+msgid "Could not save the token."
+msgstr "Не удалось сохранить токен."
+
+#: src/renderer/components/asana/AsanaSetupDialog.tsx
+#, fuzzy
+msgid "Create a Personal Access Token"
+msgstr "Создайте персональный токен доступа"
+
+#: src/renderer/components/asana/AsanaSetupDialog.tsx
+#, fuzzy
+msgid "Hide token"
+msgstr "Скрыть токен"
+
+#: src/renderer/components/asana/AsanaSetupDialog.tsx
+#, fuzzy
+msgid "Kangentic connects to Asana with a Personal Access Token. The whole setup takes about 30 seconds."
+msgstr "Kangentic подключается к Asana с помощью персонального токена доступа. Настройка занимает около 30 секунд."
+
+#: src/renderer/components/asana/AsanaSetupDialog.tsx
+#, fuzzy
+msgid "Open app.asana.com/0/my-apps"
+msgstr "Открыть app.asana.com/0/my-apps"
+
+#: src/renderer/components/asana/AsanaSetupDialog.tsx
+#, fuzzy
+msgid "Open Asana developer settings"
+msgstr "Откройте настройки разработчика Asana"
+
+#. The two highlighted phrases are labels in Asana's own English interface. Keep them as written.
+#: src/renderer/components/asana/AsanaSetupDialog.tsx
+#, fuzzy
+msgid "Open the <0>Personal access tokens</0> tab and click <1>Create new token</1>. Name it \"Kangentic\", accept the API terms, then copy the token Asana shows you (it is only displayed once)."
+msgstr "Откройте вкладку <0>Personal access tokens</0> и нажмите <1>Create new token</1>. Назовите токен «Kangentic», примите условия API, затем скопируйте токен, который покажет Asana (он отображается только один раз)."
+
+#: src/renderer/components/asana/AsanaSetupDialog.tsx
+#, fuzzy
+msgid "Paste it here"
+msgstr "Вставьте его сюда"
+
+#: src/renderer/components/asana/AsanaSetupDialog.tsx
+#, fuzzy
+msgid "Paste your Personal Access Token to continue."
+msgstr "Вставьте персональный токен доступа, чтобы продолжить."
+
+#: src/renderer/components/asana/AsanaSetupDialog.tsx
+#, fuzzy
+msgid "Paste your token"
+msgstr "Вставьте токен"
+
+#: src/renderer/components/asana/AsanaSetupDialog.tsx
+#, fuzzy
+msgid "Personal Access Token"
+msgstr "Персональный токен доступа"
+
+#: src/renderer/components/asana/AsanaSetupDialog.tsx
+#, fuzzy
+msgid "Show token"
+msgstr "Показать токен"
+
+#: src/renderer/components/asana/AsanaSetupDialog.tsx
+#, fuzzy
+msgid "Your token is stored locally and encrypted with your operating system's keychain. Kangentic never sends it anywhere except Asana."
+msgstr "Токен хранится локально и шифруется с помощью связки ключей операционной системы. Kangentic не отправляет его никуда, кроме Asana."

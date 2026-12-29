@@ -18,6 +18,7 @@
 import { expect, test } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
+import { demoDistDir } from '../../../demo/dist-dir.mjs';
 import { startDemoServer } from '../../../demo/static-server.mjs';
 import { readBuildScenes } from '../../../scripts/lib/demo-posters.mjs';
 import { SCENES } from '../scenes';
@@ -29,7 +30,7 @@ import {
 } from '../helpers/poster-gate';
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..', '..');
-const DIST_DIR = path.join(REPO_ROOT, 'dist', 'demo');
+const DIST_DIR = demoDistDir(REPO_ROOT);
 const SET_DIR = process.env.POSTER_GATE_SET ? path.resolve(process.env.POSTER_GATE_SET) : null;
 const OUTPUT_DIR = process.env.POSTER_GATE_OUTPUT ? path.resolve(process.env.POSTER_GATE_OUTPUT) : path.join(REPO_ROOT, 'dist', 'poster-gate');
 

@@ -1,0 +1,2472 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 12:13-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: hu\n"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{automationName}\" failed against the task's current state."
+msgstr "„{automationName}” sikertelen volt a feladat jelenlegi állapotán."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{automationName}\" is still running against the task's current state."
+msgstr "„{automationName}” még fut a feladat jelenlegi állapotán."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{automationName}\" succeeded against the task's current state."
+msgstr "„{automationName}” sikeresen lefutott a feladat jelenlegi állapotán."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{automationName}\" was interrupted against the task's current state."
+msgstr "„{automationName}” megszakadt a feladat jelenlegi állapotán."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{automationName}\" was skipped against the task's current state."
+msgstr "„{automationName}” kimaradt a feladat jelenlegi állapotán."
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "\"{projectName}\" is now at {projectPath}."
+msgstr "„{projectName}” új helye: {projectPath}."
+
+#: src/renderer/hooks/useAgentDrivenInvalidation.ts
+#, fuzzy
+msgid "\"{swimlaneName}\""
+msgstr "„{swimlaneName}”"
+
+#: src/renderer/hooks/useAgentDrivenInvalidation.ts
+#, fuzzy
+msgid "\"{taskTitle}\""
+msgstr "„{taskTitle}”"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "\"{taskTitle}\" continues on {accountName}."
+msgstr "„{taskTitle}” ezzel a fiókkal folytatódik: {accountName}."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{taskTitle}\" did not run {command}."
+msgstr "„{taskTitle}” nem futtatta ezt: {command}."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{taskTitle}\" exited with code {exitCode}."
+msgstr "„{taskTitle}” {exitCode} kóddal lépett ki."
+
+#: src/renderer/hooks/useAgentDrivenInvalidation.ts
+#, fuzzy
+msgid "\"{taskTitle}\" in {columnName}."
+msgstr "„{taskTitle}” itt: {columnName}."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{taskTitle}\" is {phase}."
+msgstr "„{taskTitle}” állapota: {phase}."
+
+#: src/renderer/stores/board-store/task-completion-slice.ts
+#, fuzzy
+msgid "\"{taskTitle}\" is archived."
+msgstr "„{taskTitle}” archiválva."
+
+#: src/renderer/utils/idle-toast.ts
+#, fuzzy
+msgid "\"{taskTitle}\" is asking you a question."
+msgstr "„{taskTitle}” kérdést tesz fel önnek."
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#, fuzzy
+msgid "\"{taskTitle}\" is back in {columnName}."
+msgstr "„{taskTitle}” ismét itt: {columnName}."
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#, fuzzy
+msgid "\"{taskTitle}\" is back on the board."
+msgstr "„{taskTitle}” ismét a táblán van."
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#: src/renderer/stores/board-store/task-slice.ts
+#, fuzzy
+msgid "\"{taskTitle}\" is running."
+msgstr "„{taskTitle}” fut."
+
+#: src/renderer/utils/idle-toast.ts
+#, fuzzy
+msgid "\"{taskTitle}\" is waiting for your approval."
+msgstr "„{taskTitle}” az ön jóváhagyására vár."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{taskTitle}\" is waiting on the git queue."
+msgstr "„{taskTitle}” a git-sorban várakozik."
+
+#: src/renderer/utils/idle-toast.ts
+#, fuzzy
+msgid "\"{taskTitle}\" is waiting on you."
+msgstr "„{taskTitle}” beavatkozásra vár."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{taskTitle}\" ran {command} and cleared your unsent text."
+msgstr "„{taskTitle}” lefuttatta ezt: {command}, és törölte az el nem küldött szöveget."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{taskTitle}\" ran {command} and interrupted the agent mid-task."
+msgstr "„{taskTitle}” lefuttatta ezt: {command}, és feladat közben megszakította az ügynököt."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{taskTitle}\" ran {command} and restarted the session to deliver it."
+msgstr "„{taskTitle}” lefuttatta ezt: {command}, és a kézbesítéshez újraindította a munkamenetet."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{taskTitle}\" ran {command}, cleared your unsent text and restarted the session to deliver it."
+msgstr "„{taskTitle}” lefuttatta ezt: {command}, törölte az el nem küldött szöveget, és a kézbesítéshez újraindította a munkamenetet."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{taskTitle}\" ran {command}, interrupted the agent mid-task and restarted the session to deliver it."
+msgstr "„{taskTitle}” lefuttatta ezt: {command}, feladat közben megszakította az ügynököt, és a kézbesítéshez újraindította a munkamenetet."
+
+#: src/renderer/lib/auto-name-scheduler.ts
+#, fuzzy
+msgid "\"{taskTitle}\" replaces the placeholder title."
+msgstr "„{taskTitle}” váltja fel a helyőrző címet."
+
+#: src/renderer/lib/conversation-expired.ts
+#, fuzzy
+msgid "\"{taskTitle}\" started fresh because its conversation from {lastActive} expired."
+msgstr "„{taskTitle}” tiszta lappal indult, mert a beszélgetése ({lastActive}) lejárt."
+
+#: src/renderer/lib/conversation-expired.ts
+#, fuzzy
+msgid "\"{taskTitle}\" started fresh because its last conversation expired."
+msgstr "„{taskTitle}” tiszta lappal indult, mert a legutóbbi beszélgetése lejárt."
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "\"{taskTitle}\" waits until an account can take it."
+msgstr "„{taskTitle}” addig vár, amíg egy fiók át nem tudja venni."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{taskTitle}\" was idle for {timeoutMinutes, plural, one {# minute} other {# minutes}}."
+msgstr "{timeoutMinutes, plural, one {„{taskTitle}” # percig tétlen volt.} other {„{taskTitle}” # percig tétlen volt.}}"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{taskTitle}\": \"{automationName}\" failed on {columnName}."
+msgstr "„{taskTitle}”: „{automationName}” sikertelen volt itt: {columnName}."
+
+#: src/renderer/lib/stop-script-toast.ts
+#, fuzzy
+msgid "\"{taskTitle}\": {detail}"
+msgstr "„{taskTitle}”: {detail}"
+
+#: src/renderer/lib/stop-script-toast.ts
+#, fuzzy
+msgid "\"{taskTitle}\": exited with code {exitCode}."
+msgstr "„{taskTitle}”: kilépett a következő kóddal: {exitCode}."
+
+#: src/renderer/lib/stop-script-toast.ts
+#, fuzzy
+msgid "\"{taskTitle}\": timed out after {minutes, plural, one {# minute} other {# minutes}}."
+msgstr "{minutes, plural, one {„{taskTitle}”: időtúllépés # perc után.} other {„{taskTitle}”: időtúllépés # perc után.}}"
+
+#: src/renderer/lib/stop-script-toast.ts
+#, fuzzy
+msgid "\"{taskTitle}\": timed out after {seconds, plural, one {# second} other {# seconds}}."
+msgstr "{seconds, plural, one {„{taskTitle}”: időtúllépés # másodperc után.} other {„{taskTitle}”: időtúllépés # másodperc után.}}"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "{agentName} sessions continue {resetMoment}, when the first account resets."
+msgstr "A(z) {agentName} munkamenetek {resetMoment} folytatódnak, amikor az első fiók korlátja visszaáll."
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "{agentName} sessions continue in {duration}, when the first account resets."
+msgstr "A(z) {agentName} munkamenetek {duration} múlva folytatódnak, amikor az első fiók korlátja visszaáll."
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "{agentName} sessions continue when the first account resets."
+msgstr "A(z) {agentName} munkamenetek akkor folytatódnak, amikor az első fiók korlátja visszaáll."
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "{agentName} still refuses {accountName}."
+msgstr "{agentName} továbbra is elutasítja ezt a fiókot: {accountName}."
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "{basePill} will be checked out in the project folder"
+msgstr "{basePill} ki lesz véve a projektmappában"
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "{branchPill} exists and will be checked out in a new worktree"
+msgstr "{branchPill} létezik, és egy új worktree-ben lesz kivéve"
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "{branchPill} exists and will be checked out in the project folder"
+msgstr "{branchPill} létezik, és a projektmappában lesz kivéve"
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "{branchPill} will be created from {basePill} in a new worktree"
+msgstr "{branchPill} egy új worktree-ben jön létre, alapja: {basePill}"
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "{branchPill} will be created from {basePill} in the project folder"
+msgstr "{branchPill} a projektmappában jön létre, alapja: {basePill}"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "{count, plural, one {Couldn't pause # agent} other {Couldn't pause # agents}}"
+msgstr "{count, plural, one {Nem sikerült szüneteltetni # ügynököt} other {Nem sikerült szüneteltetni # ügynököt}}"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "{count, plural, one {Counted # task as finished} other {Counted # tasks as finished}}"
+msgstr "{count, plural, one {# feladat befejezettnek számítva} other {# feladat befejezettnek számítva}}"
+
+#: src/renderer/components/TemplateTextField.tsx
+#, fuzzy
+msgid "{count, plural, one {Unknown variable: {variableNames}. It will be sent as written.} other {Unknown variables: {variableNames}. They will be sent as written.}}"
+msgstr "{count, plural, one {Ismeretlen változó: {variableNames}. Változatlanul lesz elküldve.} other {Ismeretlen változók: {variableNames}. Változatlanul lesznek elküldve.}}"
+
+#: src/renderer/utils/rate-limit-window.ts
+#, fuzzy
+msgid "{count}h session"
+msgstr "{count} órás munkamenet"
+
+#: src/renderer/utils/rate-limit-window.ts
+#, fuzzy
+msgid "{count}m session"
+msgstr "{count} perces munkamenet"
+
+#: src/renderer/utils/format-session.ts
+#: src/renderer/utils/rate-limit-window.ts
+#, fuzzy
+msgid "{days}d"
+msgstr "{days} n"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "{failed, plural, one {# running session could not move.} other {# running sessions could not move.}}"
+msgstr "{failed, plural, one {# futó munkamenetet nem sikerült áthelyezni.} other {# futó munkamenetet nem sikerült áthelyezni.}}"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "{failedCount, plural, one {Couldn't stop # process from \"{taskTitle}\", and {keptCount, plural, one {# more is still running.} other {# more are still running.}}} other {Couldn't stop # processes from \"{taskTitle}\", and {keptCount, plural, one {# more is still running.} other {# more are still running.}}}}"
+msgstr "{failedCount, plural, one {„{taskTitle}”: # folyamatot nem sikerült leállítani, és {keptCount, plural, one {további # még fut.} other {további # még fut.}}} other {„{taskTitle}”: # folyamatot nem sikerült leállítani, és {keptCount, plural, one {további # még fut.} other {további # még fut.}}}}"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "{failedCount, plural, one {Couldn't stop # process from \"{taskTitle}\".} other {Couldn't stop # processes from \"{taskTitle}\".}}"
+msgstr "{failedCount, plural, one {„{taskTitle}”: # folyamatot nem sikerült leállítani.} other {„{taskTitle}”: # folyamatot nem sikerült leállítani.}}"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "{failedCount, plural, one {Couldn't stop # process from {taskCount, plural, other {# tasks}}, and {keptCount, plural, one {# more is still running.} other {# more are still running.}}} other {Couldn't stop # processes from {taskCount, plural, other {# tasks}}, and {keptCount, plural, one {# more is still running.} other {# more are still running.}}}}"
+msgstr "{failedCount, plural, one {{taskCount, plural, one {# feladat} other {# feladat}}: # folyamatot nem sikerült leállítani, és {keptCount, plural, one {további # még fut.} other {további # még fut.}}} other {{taskCount, plural, one {# feladat} other {# feladat}}: # folyamatot nem sikerült leállítani, és {keptCount, plural, one {további # még fut.} other {további # még fut.}}}}"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "{failedCount, plural, one {Couldn't stop # process from {taskCount, plural, other {# tasks}}.} other {Couldn't stop # processes from {taskCount, plural, other {# tasks}}.}}"
+msgstr "{failedCount, plural, one {{taskCount, plural, one {# feladat} other {# feladat}}: # folyamatot nem sikerült leállítani.} other {{taskCount, plural, one {# feladat} other {# feladat}}: # folyamatot nem sikerült leállítani.}}"
+
+#: src/renderer/utils/project-folder-toast.ts
+#, fuzzy
+msgid "{folderPath} is still on disk."
+msgstr "{folderPath} még a lemezen van."
+
+#: src/renderer/utils/format-session.ts
+#, fuzzy
+msgid "{hours}h"
+msgstr "{hours} ó"
+
+#: src/renderer/utils/format-session.ts
+#, fuzzy
+msgid "{hours}h {minutes}m"
+msgstr "{hours}ó {minutes}p"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "{interruptedCount, plural, one {# automation didn't finish before Kangentic closed.} other {# automations didn't finish before Kangentic closed.}}"
+msgstr "{interruptedCount, plural, one {# automatizálás nem fejeződött be a Kangentic bezárása előtt.} other {# automatizálás nem fejeződött be a Kangentic bezárása előtt.}}"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "{interruptedCount, plural, one {Automation interrupted} other {Automations interrupted}}"
+msgstr "{interruptedCount, plural, one {Automatizálás megszakadt} other {Automatizálások megszakadtak}}"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "{keptCount, plural, one {# process from \"{taskTitle}\" is still running.} other {# processes from \"{taskTitle}\" are still running.}}"
+msgstr "{keptCount, plural, one {„{taskTitle}”: # folyamat még fut.} other {„{taskTitle}”: # folyamat még fut.}}"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "{keptCount, plural, one {# process from {taskCount, plural, other {# tasks}} is still running.} other {# processes from {taskCount, plural, other {# tasks}} are still running.}}"
+msgstr "{keptCount, plural, one {{taskCount, plural, one {# feladat} other {# feladat}}: # folyamat még fut.} other {{taskCount, plural, one {# feladat} other {# feladat}}: # folyamat még fut.}}"
+
+#: src/renderer/utils/format-session.ts
+#, fuzzy
+msgid "{minutes}m"
+msgstr "{minutes} p"
+
+#: src/renderer/utils/format-session.ts
+#, fuzzy
+msgid "{minutes}m {seconds}s"
+msgstr "{minutes}p {seconds}mp"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "{moved, plural, one {# running session} other {# running sessions}} moved to {accountName}."
+msgstr "{moved, plural, one {# futó munkamenet átkerült ide: {accountName}.} other {# futó munkamenet átkerült ide: {accountName}.}}"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "{moved, plural, one {# session moved} other {# sessions moved}} to {accountName}, {pending} more at the next pause."
+msgstr "{moved, plural, one {# munkamenet átkerült ide: {accountName}, további {pending} a következő szünetnél.} other {# munkamenet átkerült ide: {accountName}, további {pending} a következő szünetnél.}}"
+
+#: src/renderer/components/MarkdownRenderer.tsx
+#, fuzzy
+msgid "{path} has no changes in this view"
+msgstr "{path} nem tartalmaz változást ebben a nézetben"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "{pending, plural, one {# working session moves} other {# working sessions move}} to {accountName} at the next pause."
+msgstr "{pending, plural, one {# dolgozó munkamenet a következő szünetnél átkerül ide: {accountName}.} other {# dolgozó munkamenet a következő szünetnél átkerül ide: {accountName}.}}"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "{processCount, plural, one {\"{taskTitle}\" left # process running.} other {\"{taskTitle}\" left # processes running.}}"
+msgstr "{processCount, plural, one {„{taskTitle}” # futó folyamatot hagyott hátra.} other {„{taskTitle}” # futó folyamatot hagyott hátra.}}"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "{processCount, plural, one {{taskCount, plural, other {# tasks}} left # process running.} other {{taskCount, plural, other {# tasks}} left # processes running.}}"
+msgstr "{processCount, plural, one {{taskCount, plural, one {# feladat} other {# feladat}} # futó folyamatot hagyott hátra.} other {{taskCount, plural, one {# feladat} other {# feladat}} # futó folyamatot hagyott hátra.}}"
+
+#: src/renderer/utils/format-session.ts
+#, fuzzy
+msgid "{seconds}s"
+msgstr "{seconds} mp"
+
+#: src/renderer/components/ProjectsPicker.tsx
+#, fuzzy
+msgid "{selectedCount, plural, one {# project} other {# projects}}"
+msgstr "{selectedCount, plural, one {# projekt} other {# projekt}}"
+
+#: src/renderer/components/ProjectsPicker.tsx
+#, fuzzy
+msgid "{selectedCount} of {selectableCount}"
+msgstr "{selectedCount}/{selectableCount}"
+
+#: src/renderer/components/ProjectsPicker.tsx
+#, fuzzy
+msgid "{selectedCount} of {selectableCount} shown"
+msgstr "{selectedCount}/{selectableCount} látható"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "{sessionIdShort} exited with code {exitCode}."
+msgstr "{sessionIdShort} {exitCode} kóddal lépett ki."
+
+#: src/renderer/utils/idle-toast.ts
+#, fuzzy
+msgid "{sessionIdShort} is asking you a question."
+msgstr "{sessionIdShort} kérdést tesz fel önnek."
+
+#: src/renderer/utils/idle-toast.ts
+#, fuzzy
+msgid "{sessionIdShort} is waiting for your approval."
+msgstr "{sessionIdShort} az ön jóváhagyására vár."
+
+#: src/renderer/utils/idle-toast.ts
+#, fuzzy
+msgid "{sessionIdShort} is waiting on you."
+msgstr "{sessionIdShort} beavatkozásra vár."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "{sessionIdShort} was idle for {timeoutMinutes, plural, one {# minute} other {# minutes}}."
+msgstr "{timeoutMinutes, plural, one {{sessionIdShort} # percig tétlen volt.} other {{sessionIdShort} # percig tétlen volt.}}"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "{stoppedCount, plural, one {Stopped # leftover process from \"{taskTitle}\".} other {Stopped # leftover processes from \"{taskTitle}\".}}"
+msgstr "{stoppedCount, plural, one {„{taskTitle}”: # visszamaradt folyamat leállítva.} other {„{taskTitle}”: # visszamaradt folyamat leállítva.}}"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "{stoppedCount, plural, one {Stopped # leftover process from {taskCount, plural, other {# tasks}}.} other {Stopped # leftover processes from {taskCount, plural, other {# tasks}}.}}"
+msgstr "{stoppedCount, plural, one {{taskCount, plural, one {# feladat} other {# feladat}}: # visszamaradt folyamat leállítva.} other {{taskCount, plural, one {# feladat} other {# feladat}}: # visszamaradt folyamat leállítva.}}"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#, fuzzy
+msgid "{taskCount, plural, one {# task is back in {columnName}.} other {# tasks are back in {columnName}.}}"
+msgstr "{taskCount, plural, one {# feladat ismét itt: {columnName}.} other {# feladat ismét itt: {columnName}.}}"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#, fuzzy
+msgid "{taskCount, plural, one {# task is back on the board.} other {# tasks are back on the board.}}"
+msgstr "{taskCount, plural, one {# feladat ismét a táblán van.} other {# feladat ismét a táblán van.}}"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "{taskCount, plural, one {It resumes automatically when Task {taskLabels} is moved to Done.} other {It resumes automatically when Tasks {taskLabels} are moved to Done.}}"
+msgstr "{taskCount, plural, one {Automatikusan folytatódik, amikor a(z) {taskLabels} feladat a Kész oszlopba kerül.} other {Automatikusan folytatódik, amikor a(z) {taskLabels} feladatok a Kész oszlopba kerülnek.}}"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "{taskCount, plural, one {Task {taskLabels} was moved to Done.} other {Tasks {taskLabels} were moved to Done.}}"
+msgstr "{taskCount, plural, one {A(z) {taskLabels} feladat a Kész oszlopba került.} other {A(z) {taskLabels} feladatok a Kész oszlopba kerültek.}}"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "{taskCount, plural, one {The task of \"{workflowTitle}\" is in Done.} other {All # tasks of \"{workflowTitle}\" are in Done.}}"
+msgstr "{taskCount, plural, one {„{workflowTitle}” feladata a Kész oszlopban van.} other {„{workflowTitle}” összes feladata (#) a Kész oszlopban van.}}"
+
+#: src/renderer/components/ColumnPicker.tsx
+#, fuzzy
+msgid "{value} (not on this board)"
+msgstr "{value} (nincs ezen a táblán)"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#, fuzzy
+msgid "{worktreeCount, plural, one {{failedCount} of # worktree could not be cleaned up.} other {{failedCount} of # worktrees could not be cleaned up.}}"
+msgstr "{worktreeCount, plural, one {# worktree közül {failedCount} nem távolítható el.} other {# worktree közül {failedCount} nem távolítható el.}}"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "#{displayId} stays in To Do. {reason}"
+msgstr "#{displayId} a Teendők oszlopban marad. {reason}"
+
+#: src/renderer/components/ProjectsPicker.tsx
+#, fuzzy
+msgid "1 project"
+msgstr "1 projekt"
+
+#: src/renderer/utils/rate-limit-window.ts
+#, fuzzy
+msgid "7d weekly"
+msgstr "7 napos heti"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "A check or build failed as of the last PR refresh"
+msgstr "A legutóbbi PR-frissítés szerint egy ellenőrzés vagy build sikertelen"
+
+#: src/renderer/hooks/useUpdateToasts.ts
+#, fuzzy
+msgid "A new update to Kangentic is available"
+msgstr "Új Kangentic-frissítés érhető el"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "A new window opens without your unsaved edits to this task."
+msgstr "Az új ablak a feladat nem mentett módosításai nélkül nyílik meg."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "A project"
+msgstr "Egy projekt"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "A session continues on {accountName}."
+msgstr "Egy munkamenet ezzel a fiókkal folytatódik: {accountName}."
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "A session waits until an account can take it."
+msgstr "Egy munkamenet addig vár, amíg egy fiók át nem tudja venni."
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "A tmux server. Stopping it ends all your tmux sessions."
+msgstr "Egy tmux-kiszolgáló. Leállítása az összes tmux-munkamenetet bezárja."
+
+#: src/renderer/components/KebabMenu.tsx
+#, fuzzy
+msgid "Actions"
+msgstr "Műveletek"
+
+#: src/renderer/utils/agent-display-name.ts
+#, fuzzy
+msgid "Agent"
+msgstr "Ügynök"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Agent didn't start"
+msgstr "Az ügynök nem indult el"
+
+#: src/renderer/utils/idle-toast.ts
+#, fuzzy
+msgid "Agent finished"
+msgstr "Az ügynök végzett"
+
+#: src/renderer/utils/idle-toast.ts
+#, fuzzy
+msgid "Agent has a question"
+msgstr "Az ügynöknek kérdése van"
+
+#: src/renderer/utils/idle-toast.ts
+#, fuzzy
+msgid "Agent needs your approval"
+msgstr "Az ügynök jóváhagyásra vár"
+
+#: src/renderer/utils/idle-toast.ts
+#, fuzzy
+msgid "Agent needs your input"
+msgstr "Az ügynök beavatkozásra vár"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Agent paused"
+msgstr "Ügynök szüneteltetve"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#: src/renderer/stores/board-store/task-slice.ts
+#, fuzzy
+msgid "Agent resumed"
+msgstr "Ágens folytatva"
+
+#: src/renderer/stores/board-store/task-slice.ts
+#, fuzzy
+msgid "Agent started"
+msgstr "Az ügynök elindult"
+
+#: src/renderer/utils/dev-restart.ts
+#, fuzzy
+msgid "Agents pause during a restart and resume after."
+msgstr "Az ügynökök az újraindítás alatt szünetelnek, utána folytatják a munkát."
+
+#: src/renderer/components/ProjectsPicker.tsx
+#, fuzzy
+msgid "All"
+msgstr "Összes"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "All accounts at their limit"
+msgstr "Minden fiók elérte a korlátját"
+
+#: src/renderer/components/ProjectsPicker.tsx
+#, fuzzy
+msgid "All projects"
+msgstr "Összes projekt"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Already in Done: {tasks}."
+msgstr "Már a Done oszlopban: {tasks}."
+
+#: src/renderer/components/ErrorBoundary.tsx
+#, fuzzy
+msgid "An unexpected error occurred."
+msgstr "Váratlan hiba történt."
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "Auto-generated branch will be created from {basePill} in a new worktree"
+msgstr "Automatikusan generált ág jön létre egy új worktree-ben, alapja: {basePill}"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Automation failed"
+msgstr "Az automatizálás sikertelen"
+
+#: src/renderer/utils/keybindings.ts
+#, fuzzy
+msgid "Back Click"
+msgstr "Vissza gombos kattintás"
+
+#: src/renderer/components/DescriptionEditor.tsx
+#, fuzzy
+msgid "Back to writing markdown"
+msgstr "Vissza a markdown írásához"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Base branch not refreshed"
+msgstr "Az alapág nem frissült"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "blocked"
+msgstr "blokkolva"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgctxt "PR state on a board card"
+msgid "Blocked"
+msgstr "Blokkolva"
+
+#: src/renderer/hooks/useBoardDragDrop.ts
+#, fuzzy
+msgid "Can't move To Do"
+msgstr "A Teendők nem helyezhető át"
+
+#: src/renderer/components/MarkdownRenderer.tsx
+#, fuzzy
+msgctxt "markdown alert"
+msgid "Caution"
+msgstr "Vigyázat"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Change not saved to disk"
+msgstr "A módosítás nincs lemezre mentve"
+
+#: src/renderer/utils/board-prompt-start.ts
+#, fuzzy
+msgid "Check the terminal to see if the opening message arrived."
+msgstr "Ellenőrizze a terminálban, hogy megérkezett-e a nyitó üzenet."
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgctxt "PR state on a board card"
+msgid "Checks"
+msgstr "Ellenőrzések"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "checks failing"
+msgstr "sikertelen ellenőrzések"
+
+#: src/renderer/hooks/useAddProject.ts
+#, fuzzy
+msgid "Choose a project folder"
+msgstr "Válasszon projektmappát"
+
+#: src/renderer/hooks/useAddProject.ts
+#, fuzzy
+msgid "Choose folder"
+msgstr "Mappa kiválasztása"
+
+#: src/renderer/components/MultiSelectDropdown.tsx
+#, fuzzy
+msgctxt "Action"
+msgid "Clear"
+msgstr "Törlés"
+
+#: src/renderer/components/FilterPopover.tsx
+#, fuzzy
+msgid "Clear all filters"
+msgstr "Összes szűrő törlése"
+
+#: src/renderer/components/ToolbarSearchFilter.tsx
+#, fuzzy
+msgid "Clear search"
+msgstr "Keresés törlése"
+
+#: src/renderer/utils/keybindings.ts
+#, fuzzy
+msgctxt "mouse button, drawn as a key chip after Ctrl or Cmd"
+msgid "Click"
+msgstr "Kattintás"
+
+#: src/renderer/pop-out/PopOutWindowControls.tsx
+#, fuzzy
+msgid "Close"
+msgstr "Bezárás"
+
+#: src/renderer/components/PanelErrorBoundary.tsx
+#, fuzzy
+msgctxt "Action"
+msgid "Close"
+msgstr "Bezárás"
+
+#: src/renderer/window-manager/components/ConversationWindow.tsx
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#: src/renderer/window-manager/components/WindowTitleBar.tsx
+#, fuzzy
+msgid "Close window"
+msgstr "Ablak bezárása"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "closed"
+msgstr "lezárva"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgctxt "PR state on a board card"
+msgid "Closed"
+msgstr "Lezárva"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Closing now will discard your unsaved edits to this task."
+msgstr "Ha most bezárja, a feladat nem mentett módosításai elvesznek."
+
+#: src/renderer/hooks/useAgentDrivenInvalidation.ts
+#, fuzzy
+msgid "Column changed by agent"
+msgstr "Az ügynök módosított egy oszlopot"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Command didn't run"
+msgstr "A parancs nem futott le"
+
+#: src/renderer/utils/shell-display-name.ts
+#, fuzzy
+msgid "Command Prompt"
+msgstr "Parancssor"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Command ran"
+msgstr "A parancs lefutott"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "Command terminal"
+msgstr "Parancsterminál"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "conflicts"
+msgstr "ütközések"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgctxt "PR state on a board card"
+msgid "Conflicts"
+msgstr "Ütközések"
+
+#: src/renderer/components/PrLink.tsx
+#, fuzzy
+msgid "Connect {hostName} in Backlog > Import Tasks"
+msgstr "{hostName} csatlakoztatása: Backlog > Feladatok importálása"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Conversation moved"
+msgstr "A beszélgetés áthelyeződött"
+
+#: src/renderer/window-manager/components/ConversationWindow.tsx
+#, fuzzy
+msgid "Copy conversation"
+msgstr "Beszélgetés másolása"
+
+#: src/renderer/window-manager/components/ConversationWindow.tsx
+#, fuzzy
+msgid "Copy conversation as Markdown"
+msgstr "Beszélgetés másolása Markdownként"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Copy task ID"
+msgstr "Feladatazonosító másolása"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "Copying <0>{copiedEntries}</0> of <1>{totalEntries}</1>..."
+msgstr "Másolás: <0>{copiedEntries}</0> / <1>{totalEntries}</1>..."
+
+#: src/renderer/hooks/useAddProject.ts
+#, fuzzy
+msgid "Couldn't add project"
+msgstr "Nem sikerült hozzáadni a projektet"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't add the task"
+msgstr "Nem sikerült hozzáadni a feladatot"
+
+#: src/renderer/stores/board-store/board-config-slice.ts
+#, fuzzy
+msgid "Couldn't apply kangentic.json"
+msgstr "Nem sikerült alkalmazni a kangentic.json fájlt"
+
+#: src/renderer/stores/board-store/task-slice.ts
+#: src/renderer/stores/session-store/transient-session-slice.ts
+#, fuzzy
+msgid "Couldn't apply model or effort"
+msgstr "Nem sikerült alkalmazni a modellt vagy az erőfeszítést"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't change plan approval"
+msgstr "Nem sikerült módosítani a tervjóváhagyást"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't change the route"
+msgstr "Nem sikerült módosítani az útvonalat"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't change where the task waits"
+msgstr "Nem sikerült módosítani, hol várakozzon a feladat"
+
+#: src/renderer/stores/accounts-store.ts
+#, fuzzy
+msgid "Couldn't check account"
+msgstr "Nem sikerült ellenőrizni a fiókot"
+
+#: src/renderer/utils/board-prompt-start.ts
+msgid "Couldn't check out branch"
+msgstr "Nem sikerült kivenni az ágat"
+
+#: src/renderer/stores/board-store/task-completion-slice.ts
+#, fuzzy
+msgid "Couldn't complete task"
+msgstr "Nem sikerült befejezni a feladatot"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't create the workflow"
+msgstr "Nem sikerült létrehozni a munkafolyamatot"
+
+#: src/renderer/utils/project-folder-toast.ts
+#, fuzzy
+msgid "Couldn't delete project folder"
+msgstr "Nem sikerült törölni a projektmappát"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#: src/renderer/stores/board-store/task-slice.ts
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't delete task"
+msgstr "Nem sikerült törölni a feladatot"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#, fuzzy
+msgid "Couldn't delete tasks"
+msgstr "Nem sikerült törölni a feladatokat"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't delete the workflow"
+msgstr "Nem sikerült törölni a munkafolyamatot"
+
+#: src/renderer/components/NameFromPromptButton.tsx
+#, fuzzy
+msgid "Couldn't generate title"
+msgstr "Nem sikerült címet generálni"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't link the tasks"
+msgstr "Nem sikerült összekapcsolni a feladatokat"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't list the board's tasks"
+msgstr "Nem sikerült listázni a tábla feladatait"
+
+#: src/renderer/pop-out/roots/PopOutCommandTerminalRoot.tsx
+#, fuzzy
+msgid "Couldn't load the terminals for this window."
+msgstr "Nem sikerült betölteni az ablak termináljait."
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "Couldn't move every session"
+msgstr "Nem sikerült minden munkamenetet áthelyezni"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#: src/renderer/stores/project-store.ts
+#, fuzzy
+msgid "Couldn't move project"
+msgstr "Nem sikerült áthelyezni a projektet"
+
+#: src/renderer/stores/board-store/task-slice.ts
+#, fuzzy
+msgid "Couldn't move task"
+msgstr "Nem sikerült áthelyezni a feladatot"
+
+#: src/renderer/stores/project-store.ts
+#, fuzzy
+msgid "Couldn't open project"
+msgstr "Nem sikerült megnyitni a projektet"
+
+#: src/renderer/hooks/useAddProject.ts
+#, fuzzy
+msgid "Couldn't open that folder"
+msgstr "Nem sikerült megnyitni a mappát"
+
+#: src/renderer/utils/task-automations.ts
+#, fuzzy
+msgid "Couldn't pause automations"
+msgstr "Nem sikerült szüneteltetni az automatizálásokat"
+
+#: src/renderer/utils/session-toggle.ts
+#, fuzzy
+msgid "Couldn't pause session"
+msgstr "Nem sikerült szüneteltetni a munkamenetet"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't pause the workflow"
+msgstr "Nem sikerült szüneteltetni a munkafolyamatot"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't pause the workflow agent"
+msgstr "Nem sikerült szüneteltetni a munkafolyamat ügynökét"
+
+#: src/renderer/stores/backlog-store.ts
+#, fuzzy
+msgid "Couldn't promote tasks"
+msgstr "Nem sikerült előléptetni a feladatokat"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Couldn't reach the MCP server"
+msgstr "Nem sikerült elérni az MCP-kiszolgálót"
+
+#: src/renderer/hooks/useAddProject.ts
+#, fuzzy
+msgid "Couldn't read that folder"
+msgstr "Nem sikerült beolvasni a mappát"
+
+#: src/renderer/stores/accounts-store.ts
+#, fuzzy
+msgid "Couldn't remove account"
+msgstr "Nem sikerült eltávolítani a fiókot"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't remove the link"
+msgstr "Nem sikerült eltávolítani a kapcsolatot"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't remove the task"
+msgstr "Nem sikerült eltávolítani a feladatot"
+
+#: src/renderer/stores/project-store.ts
+#, fuzzy
+msgid "Couldn't rename project"
+msgstr "Nem sikerült átnevezni a projektet"
+
+#: src/renderer/lib/auto-name-scheduler.ts
+#, fuzzy
+msgid "Couldn't rename task"
+msgstr "Nem sikerült átnevezni a feladatot"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't rename the workflow"
+msgstr "Nem sikerült átnevezni a munkafolyamatot"
+
+#: src/renderer/stores/board-store/swimlane-slice.ts
+#, fuzzy
+msgid "Couldn't reorder columns"
+msgstr "Nem sikerült átrendezni az oszlopokat"
+
+#: src/renderer/stores/project-store.ts
+#, fuzzy
+msgid "Couldn't reorder groups"
+msgstr "Nem sikerült átrendezni a csoportokat"
+
+#: src/renderer/stores/project-store.ts
+#, fuzzy
+msgid "Couldn't reorder projects"
+msgstr "Nem sikerült átrendezni a projekteket"
+
+#: src/renderer/stores/board-store/task-slice.ts
+#, fuzzy
+msgid "Couldn't reorder task"
+msgstr "Nem sikerült átrendezni a feladatot"
+
+#: src/renderer/utils/dev-restart.ts
+#, fuzzy
+msgid "Couldn't restart Kangentic"
+msgstr "Nem sikerült újraindítani a Kangenticet"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#, fuzzy
+msgid "Couldn't restore task"
+msgstr "Nem sikerült visszaállítani a feladatot"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#, fuzzy
+msgid "Couldn't restore tasks"
+msgstr "Nem sikerült visszaállítani a feladatokat"
+
+#: src/renderer/utils/task-automations.ts
+#, fuzzy
+msgid "Couldn't resume automations"
+msgstr "Nem sikerült folytatni az automatizálásokat"
+
+#: src/renderer/utils/session-toggle.ts
+#, fuzzy
+msgid "Couldn't resume session"
+msgstr "Nem sikerült folytatni a munkamenetet"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't resume the workflow"
+msgstr "Nem sikerült folytatni a munkafolyamatot"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't resume the workflow agent"
+msgstr "Nem sikerült folytatni a munkafolyamat ügynökét"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Couldn't run again"
+msgstr "Nem sikerült újra futtatni"
+
+#: src/renderer/utils/board-prompt-start.ts
+#, fuzzy
+msgid "Couldn't run the prompt"
+msgstr "Nem sikerült futtatni a promptot"
+
+#: src/renderer/stores/board-store/swimlane-slice.ts
+#, fuzzy
+msgid "Couldn't save profiles"
+msgstr "Nem sikerült menteni a profilokat"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't save the layout"
+msgstr "Nem sikerült menteni az elrendezést"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't save the task"
+msgstr "Nem sikerült menteni a feladatot"
+
+#: src/renderer/utils/terminal-file-place.ts
+#, fuzzy
+msgid "Couldn't send the file to the host"
+msgstr "Nem sikerült elküldeni a fájlt a gazdagépre"
+
+#: src/renderer/hooks/usePromptSender.ts
+#, fuzzy
+msgid "Couldn't send the prompt"
+msgstr "Nem sikerült elküldeni a promptot"
+
+#: src/renderer/utils/terminal-links/register-terminal-links.ts
+#, fuzzy
+msgid "Couldn't show file"
+msgstr "Nem sikerült megjeleníteni a fájlt"
+
+#: src/renderer/stores/session-store/shell-pane-slice.ts
+#, fuzzy
+msgid "Couldn't start shell"
+msgstr "Nem sikerült elindítani a parancshéjat"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't start the workflow"
+msgstr "Nem sikerült elindítani a munkafolyamatot"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't start the workflow agent"
+msgstr "Nem sikerült elindítani a munkafolyamat ügynökét"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Couldn't stop it. Try again, or close it yourself."
+msgstr "Nem sikerült leállítani. Próbálja újra, vagy zárja be saját maga."
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Couldn't stop processes"
+msgstr "Nem sikerült leállítani a folyamatokat"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "Couldn't switch account"
+msgstr "Nem sikerült fiókot váltani"
+
+#: src/renderer/stores/project-store.ts
+#, fuzzy
+msgid "Couldn't update group"
+msgstr "Nem sikerült frissíteni a csoportot"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Delete"
+msgstr "Törlés"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Delete task"
+msgstr "Feladat törlése"
+
+#: src/renderer/components/DescriptionEditor.tsx
+#, fuzzy
+msgid "Describe the task for the agent..."
+msgstr "Írja le a feladatot az ügynöknek..."
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "Designer"
+msgstr "Tervező"
+
+#: src/renderer/hooks/useDictation.ts
+#, fuzzy
+msgid "Dictation could not start: {reason}"
+msgstr "A diktálás nem indítható el: {reason}"
+
+#: src/renderer/hooks/useDictation.ts
+#, fuzzy
+msgid "Dictation could not start."
+msgstr "A diktálás nem indítható el."
+
+#: src/renderer/hooks/useDictation.ts
+#, fuzzy
+msgid "Dictation failed to start"
+msgstr "Nem sikerült elindítani a diktálást"
+
+#: src/renderer/hooks/useDictation.ts
+#, fuzzy
+msgid "Dictation failed: {reason}"
+msgstr "A diktálás sikertelen: {reason}"
+
+#: src/renderer/hooks/useDictation.ts
+#, fuzzy
+msgid "Dictation failed."
+msgstr "A diktálás sikertelen."
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Discard"
+msgstr "Elvetés"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Discard unsaved changes?"
+msgstr "Elveti a nem mentett módosításokat?"
+
+#: src/renderer/window-manager/bridge/useBrowserDownloadToast.ts
+#, fuzzy
+msgid "Download didn't finish"
+msgstr "A letöltés nem fejeződött be"
+
+#: src/renderer/window-manager/bridge/useBrowserDownloadToast.ts
+#, fuzzy
+msgid "Downloaded"
+msgstr "Letöltve"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "draft"
+msgstr "piszkozat"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgctxt "PR state on a board card"
+msgid "Draft"
+msgstr "Piszkozat"
+
+#: src/renderer/hooks/useBoardDragDrop.ts
+#, fuzzy
+msgid "Drag failed"
+msgstr "A húzás sikertelen"
+
+#: src/renderer/components/DataTable.tsx
+#, fuzzy
+msgid "Drag to reorder"
+msgstr "Húzza az átrendezéshez"
+
+#: src/renderer/utils/dnd-accessibility.ts
+#, fuzzy
+msgid "Draggable item is no longer over a drop area."
+msgstr "A húzható elem már nincs ejtési terület felett."
+
+#: src/renderer/utils/dnd-accessibility.ts
+#, fuzzy
+msgid "Draggable item was dropped at position {position} of {total}."
+msgstr "A húzható elem elengedve a következő pozícióban: {position}/{total}."
+
+#: src/renderer/utils/dnd-accessibility.ts
+#, fuzzy
+msgid "Draggable item was dropped."
+msgstr "A húzható elem elengedve."
+
+#: src/renderer/utils/dnd-accessibility.ts
+#, fuzzy
+msgid "Draggable item was moved over a drop area."
+msgstr "A húzható elem egy ejtési terület fölé került."
+
+#: src/renderer/utils/dnd-accessibility.ts
+#, fuzzy
+msgid "Draggable item was moved to position {position} of {total}."
+msgstr "A húzható elem áthelyezve a következő pozícióba: {position}/{total}."
+
+#: src/renderer/utils/dnd-accessibility.ts
+#, fuzzy
+msgid "Dragging was cancelled. Draggable item was dropped."
+msgstr "Húzás megszakítva. A húzható elem elengedve."
+
+#: src/renderer/hooks/useTerminalFileDrop.ts
+#, fuzzy
+msgid "Drop it again once the agent's current tool call ends."
+msgstr "Húzza ide újra, amint az ügynök aktuális eszközhívása befejeződik."
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Edit Task"
+msgstr "Feladat szerkesztése"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Enable"
+msgstr "Engedélyezés"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Enable worktree?"
+msgstr "Engedélyezi a munkafát?"
+
+#: src/renderer/components/PanelErrorBoundary.tsx
+#, fuzzy
+msgid "Failed to load the {panelLabel}"
+msgstr "Nem sikerült betölteni: {panelLabel}"
+
+#: src/renderer/pop-out/roots/PopOutChangesRoot.tsx
+#, fuzzy
+msgid "Failed to load the Changes panel"
+msgstr "Nem sikerült betölteni a Módosítások panelt"
+
+#: src/renderer/window-manager/components/WindowContent.tsx
+#, fuzzy
+msgid "Failed to load the Command Terminal"
+msgstr "Nem sikerült betölteni a parancsterminált"
+
+#: src/renderer/window-manager/components/WindowContent.tsx
+#, fuzzy
+msgid "Failed to load the Conversation"
+msgstr "Nem sikerült betölteni a beszélgetést"
+
+#: src/renderer/pop-out/roots/PopOutChangesFileRoot.tsx
+#, fuzzy
+msgid "Failed to load the File diff"
+msgstr "Nem sikerült betölteni a fájl diffjét"
+
+#: src/renderer/components/PanelErrorBoundary.tsx
+#, fuzzy
+msgid "Failed to load the panel"
+msgstr "Nem sikerült betölteni a panelt"
+
+#: src/renderer/window-manager/components/WindowContent.tsx
+#, fuzzy
+msgid "Failed to load this task"
+msgstr "Nem sikerült betölteni ezt a feladatot"
+
+#: src/renderer/components/NumberStepper.tsx
+#, fuzzy
+msgid "Fewer: {ariaLabel}"
+msgstr "Kevesebb: {ariaLabel}"
+
+#: src/renderer/hooks/useTerminalFileDrop.ts
+#, fuzzy
+msgid "File not sent"
+msgstr "A fájl nem lett elküldve"
+
+#: src/renderer/hooks/useDescriptionMentions.ts
+#, fuzzy
+msgid "File search unavailable."
+msgstr "A fájlkeresés nem érhető el."
+
+#: src/renderer/components/ToolbarSearchFilter.tsx
+#, fuzzy
+msgid "Filter"
+msgstr "Szűrés"
+
+#: src/renderer/components/ProjectsPicker.tsx
+#, fuzzy
+msgid "Find a project"
+msgstr "Projekt keresése"
+
+#: src/renderer/window-manager/components/ConversationWindow.tsx
+#, fuzzy
+msgid "Float this window out of the tiled layout"
+msgstr "Ablak leválasztása a csempézett elrendezésből"
+
+#: src/renderer/pop-out/PopOutButton.tsx
+#, fuzzy
+msgid "Focus detached window"
+msgstr "Ugrás a leválasztott ablakra"
+
+#: src/renderer/utils/keybindings.ts
+#, fuzzy
+msgid "Forward Click"
+msgstr "Előre gombos kattintás"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "From:"
+msgstr "Innen:"
+
+#: src/renderer/components/NameFromPromptButton.tsx
+#, fuzzy
+msgid "Generate a title from the description"
+msgstr "Cím generálása a leírásból"
+
+#: src/renderer/components/NameFromPromptButton.tsx
+#, fuzzy
+msgid "Generating a title"
+msgstr "Cím generálása folyamatban"
+
+#: src/renderer/hooks/useAddProject.ts
+#, fuzzy
+msgid "Git setup failed"
+msgstr "A Git beállítása sikertelen"
+
+#: src/renderer/utils/gpu-notice.ts
+#, fuzzy
+msgid "Graphics acceleration off"
+msgstr "Grafikus gyorsítás kikapcsolva"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Has an open window."
+msgstr "Nyitott ablaka van."
+
+#: src/renderer/hooks/usePromptSender.ts
+#, fuzzy
+msgid "Held for the next agent"
+msgstr "Megőrizve a következő ügynöknek"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Hide workflow"
+msgstr "Munkafolyamat elrejtése"
+
+#: src/renderer/components/MarkdownRenderer.tsx
+#, fuzzy
+msgctxt "markdown alert"
+msgid "Important"
+msgstr "Fontos"
+
+#: src/renderer/stores/board-store/task-slice.ts
+#, fuzzy
+msgid "Initializing..."
+msgstr "Inicializálás..."
+
+#: src/renderer/hooks/useBranchSettings.ts
+#, fuzzy
+msgid "Invalid git branch name"
+msgstr "Érvénytelen git-ágnév"
+
+#: src/renderer/components/IsolatedBadge.tsx
+#, fuzzy
+msgid "Isolated"
+msgstr "Elkülönített"
+
+#: src/renderer/components/IsolatedBadge.tsx
+#, fuzzy
+msgid "Isolated session"
+msgstr "Elkülönített munkamenet"
+
+#: src/renderer/hooks/useAddProject.ts
+#, fuzzy
+msgid "It may have been moved or renamed."
+msgstr "Lehet, hogy áthelyezték vagy átnevezték."
+
+#: src/renderer/components/IsolatedBadge.tsx
+#, fuzzy
+msgid "Its own context, separate from the main conversation"
+msgstr "Saját kontextus, a fő beszélgetéstől elkülönítve"
+
+#: src/renderer/stores/project-store.ts
+#, fuzzy
+msgid "Its record could not be found after refreshing the project list."
+msgstr "A projekt adatai nem találhatók a projektlista frissítése után."
+
+#: src/renderer/window-manager/components/ConversationWindow.tsx
+#, fuzzy
+msgid "Jump to start"
+msgstr "Ugrás az elejére"
+
+#: src/renderer/lib/datetime.ts
+#, fuzzy
+msgid "just now"
+msgstr "épp most"
+
+#: src/renderer/components/ProjectsPicker.tsx
+#, fuzzy
+msgid "Just the open project"
+msgstr "Csak a megnyitott projekt"
+
+#: src/renderer/hooks/useAddProject.ts
+#, fuzzy
+msgid "Kangentic can't write to that folder."
+msgstr "A Kangentic nem tud írni ebbe a mappába."
+
+#: src/renderer/utils/crash-notice.ts
+#, fuzzy
+msgid "Kangentic crashed"
+msgstr "A Kangentic összeomlott"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "Kangentic will move the folder on disk. All tasks, history, and worktrees move with it."
+msgstr "A Kangentic áthelyezi a mappát a lemezen. Minden feladat, előzmény és worktree vele együtt költözik."
+
+#: src/renderer/stores/board-store/board-config-slice.ts
+#, fuzzy
+msgid "kangentic.json warning"
+msgstr "kangentic.json figyelmeztetés"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Keep editing"
+msgstr "Szerkesztés folytatása"
+
+#: src/renderer/components/FilterPopover.tsx
+#, fuzzy
+msgid "Labels"
+msgstr "Címkék"
+
+#: src/renderer/utils/format-tokens.ts
+#, fuzzy
+msgid "Latest"
+msgstr "Legújabb"
+
+#: src/renderer/utils/format-tokens.ts
+#, fuzzy
+msgid "Latest {modelFamily}"
+msgstr "Legújabb {modelFamily}"
+
+#: src/renderer/utils/format-tokens.ts
+#, fuzzy
+msgid "Latest {modelFamily}, currently {currentModel}"
+msgstr "Legújabb {modelFamily}, jelenleg {currentModel}"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Leftover processes"
+msgstr "Visszamaradt folyamatok"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Leftover processes stopped"
+msgstr "Visszamaradt folyamatok leállítva"
+
+#: src/renderer/utils/dev-restart.ts
+#, fuzzy
+msgid "Main process changed"
+msgstr "A fő folyamat megváltozott"
+
+#: src/renderer/hooks/useAddProject.ts
+#, fuzzy
+msgid "Make a first commit so each task gets its own worktree."
+msgstr "Hozzon létre egy első commitot, hogy minden feladat saját worktree-t kapjon."
+
+#: src/renderer/pop-out/PopOutWindowControls.tsx
+#, fuzzy
+msgid "Maximize"
+msgstr "Teljes méret"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "Merge blocked by reviews or branch rules as of the last PR refresh"
+msgstr "A legutóbbi PR-frissítés szerint az egyesítést véleményezések vagy ágszabályok blokkolják"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "Merge conflicts with the base branch as of the last PR refresh"
+msgstr "A legutóbbi PR-frissítés szerint az egyesítés ütközik az alapággal"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "merged"
+msgstr "egyesítve"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgctxt "PR state on a board card"
+msgid "Merged"
+msgstr "Egyesítve"
+
+#: src/renderer/hooks/useDictation.ts
+#, fuzzy
+msgid "Microphone access was denied. Enable it in your OS settings."
+msgstr "A mikrofonhoz való hozzáférés megtagadva. Engedélyezze az operációs rendszer beállításaiban."
+
+#: src/renderer/utils/keybindings.ts
+#, fuzzy
+msgid "Middle Click"
+msgstr "Középső gombos kattintás"
+
+#: src/renderer/pop-out/PopOutWindowControls.tsx
+#, fuzzy
+msgid "Minimize"
+msgstr "Kis méret"
+
+#: src/renderer/stores/board-store/task-slice.ts
+#, fuzzy
+msgid "Model change saved"
+msgstr "Modellváltás mentve"
+
+#: src/renderer/components/NumberStepper.tsx
+#, fuzzy
+msgid "More: {ariaLabel}"
+msgstr "Több: {ariaLabel}"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "Move <0>\"{pendingProjectName}\"</0> to a new folder?"
+msgstr "Áthelyezi a(z) <0>„{pendingProjectName}”</0> projektet egy új mappába?"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "Move Folder"
+msgstr "Mappa áthelyezése"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "Move Project Folder"
+msgstr "Projektmappa áthelyezése"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Moved \"{taskTitle}\" to {columnName}."
+msgstr "„{taskTitle}” áthelyezve ide: {columnName}."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Moved \"{taskTitle}\" to the next column."
+msgstr "„{taskTitle}” áthelyezve a következő oszlopba."
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "Moving project folder..."
+msgstr "Projektmappa áthelyezése..."
+
+#: src/renderer/hooks/useBranchSettings.ts
+#, fuzzy
+msgid "Name a branch to start from a commit in the project folder"
+msgstr "Adjon meg egy ágnevet, ha a projektmappában lévő commitból szeretne indulni"
+
+#: src/renderer/hooks/useBranchSettings.ts
+#, fuzzy
+msgid "Name a branch to start from a tag in the project folder"
+msgstr "Adjon meg egy ágnevet, ha a projektmappában lévő címkéből szeretne indulni"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "New {agentName} sessions start on {accountName}."
+msgstr "Az új {agentName} munkamenetek ezzel a fiókkal indulnak: {accountName}."
+
+#: src/renderer/lib/conversation-expired-toast.ts
+#, fuzzy
+msgid "New conversation"
+msgstr "Új beszélgetés"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "No active agent sessions."
+msgstr "Nincsenek aktív ügynökmunkamenetek."
+
+#: src/renderer/pop-out/roots/PopOutBrowserRoot.tsx
+#, fuzzy
+msgid "No active session for this task"
+msgstr "Ehhez a feladathoz nincs aktív munkamenet"
+
+#: src/renderer/pop-out/roots/PopOutChangesFileRoot.tsx
+#, fuzzy
+msgid "No changes for this file"
+msgstr "Ehhez a fájlhoz nincsenek módosítások"
+
+#: src/renderer/pop-out/roots/PopOutChangesRoot.tsx
+#, fuzzy
+msgid "No changes on this branch"
+msgstr "Nincsenek módosítások ezen az ágon"
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "No commits yet"
+msgstr "Még nincsenek commitok"
+
+#: src/renderer/components/DataTable.tsx
+#, fuzzy
+msgid "No data"
+msgstr "Nincs adat"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "No longer running."
+msgstr "Már nem fut."
+
+#: src/renderer/hooks/useDescriptionMentions.ts
+#, fuzzy
+msgid "No matching files or folders."
+msgstr "Nincs egyező fájl vagy mappa."
+
+#: src/renderer/hooks/useDictation.ts
+#, fuzzy
+msgid "No microphone is available."
+msgstr "Nem érhető el mikrofon."
+
+#: src/renderer/stores/session-store/transient-session-slice.ts
+#, fuzzy
+msgid "No project is currently open"
+msgstr "Jelenleg nincs megnyitott projekt"
+
+#: src/renderer/components/ProjectsPicker.tsx
+#, fuzzy
+msgid "No project matches that."
+msgstr "Nincs ilyen projekt."
+
+#: src/renderer/hooks/useCommandBar.ts
+#, fuzzy
+msgid "No project open"
+msgstr "Nincs megnyitott projekt"
+
+#: src/renderer/lib/ipc-error.ts
+#, fuzzy
+msgid "No reason was given."
+msgstr "Nincs megadva ok."
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgctxt "an account with no plan the agent can use"
+msgid "No subscription"
+msgstr "Nincs előfizetés"
+
+#: src/renderer/components/ProjectsPicker.tsx
+#, fuzzy
+msgid "None"
+msgstr "Nincs"
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "Not a git repository"
+msgstr "Nem git-tároló"
+
+#: src/renderer/components/MarkdownRenderer.tsx
+#, fuzzy
+msgctxt "markdown alert"
+msgid "Note"
+msgstr "Megjegyzés"
+
+#: src/renderer/components/DescriptionEditor.tsx
+#, fuzzy
+msgid "Nothing to preview"
+msgstr "Nincs mit megtekinteni"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "Old folder not removed"
+msgstr "A régi mappa nem lett törölve"
+
+#: src/renderer/utils/format-tokens.ts
+#, fuzzy
+msgid "Older versions"
+msgstr "Régebbi verziók"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "open"
+msgstr "nyitott"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgctxt "PR state on a board card"
+msgid "Open"
+msgstr "Nyitott"
+
+#: src/renderer/hooks/useCommandBar.ts
+#, fuzzy
+msgid "Open a project first."
+msgstr "Először nyisson meg egy projektet."
+
+#: src/renderer/utils/link-open.ts
+#, fuzzy
+msgid "Open in default browser"
+msgstr "Megnyitás az alapértelmezett böngészőben"
+
+#: src/renderer/utils/link-open.ts
+#, fuzzy
+msgid "Open in Kangentic browser"
+msgstr "Megnyitás a Kangentic böngészőben"
+
+#: src/renderer/pop-out/PopOutButton.tsx
+#, fuzzy
+msgid "Open in new window"
+msgstr "Megnyitás új ablakban"
+
+#: src/renderer/components/PrLink.tsx
+#, fuzzy
+msgid "Open pull request"
+msgstr "Pull request megnyitása"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Open settings"
+msgstr "Beállítások megnyitása"
+
+#: src/renderer/window-manager/components/ConversationWindow.tsx
+#, fuzzy
+msgid "Open task"
+msgstr "Feladat megnyitása"
+
+#: src/renderer/components/OptionalTag.tsx
+#, fuzzy
+msgid "Optional"
+msgstr "Nem kötelező"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Other work uses it too. Stopping it can break that work."
+msgstr "Más munka is használja. Leállítása megzavarhatja azt."
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Part of it runs outside this task's folders. Stopping it stops that too."
+msgstr "Egy része a feladat mappáin kívül fut. Leállítása azt is leállítja."
+
+#: src/renderer/components/DescriptionEditor.tsx
+#, fuzzy
+msgid "Paste or drop files here"
+msgstr "Illesszen be vagy húzzon ide fájlokat"
+
+#: src/renderer/hooks/useAddProject.ts
+#, fuzzy
+msgid "Pick the folder that holds your code."
+msgstr "Válassza ki a kódját tartalmazó mappát."
+
+#: src/renderer/utils/dnd-accessibility.ts
+#, fuzzy
+msgid "Picked up draggable item."
+msgstr "Húzható elem felemelve."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Plan complete"
+msgstr "A terv elkészült"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Plan complete: {taskTitle}"
+msgstr "A terv elkészült: {taskTitle}"
+
+#: src/renderer/utils/rate-limit-window.ts
+#, fuzzy
+msgid "Plan credits"
+msgstr "Előfizetési kreditek"
+
+#: src/renderer/window-manager/components/ConversationWindow.tsx
+#, fuzzy
+msgid "Pop out"
+msgstr "Leválasztás"
+
+#: src/renderer/components/PrLink.tsx
+#, fuzzy
+msgid "PR"
+msgstr "PR"
+
+#: src/renderer/components/PrLink.tsx
+#, fuzzy
+msgid "PR #{prNumber}"
+msgstr "PR #{prNumber}"
+
+#: src/renderer/components/DescriptionEditor.tsx
+#, fuzzy
+msgid "Preview"
+msgstr "Előnézet"
+
+#: src/renderer/components/DescriptionEditor.tsx
+#, fuzzy
+msgid "Preview rendered markdown"
+msgstr "A renderelt markdown előnézete"
+
+#: src/renderer/components/FilterPopover.tsx
+#, fuzzy
+msgid "Priority"
+msgstr "Prioritás"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Processes from \"{taskTitle}\""
+msgstr "„{taskTitle}” folyamatai"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Processes from {taskCount, plural, other {# tasks}}"
+msgstr "{taskCount, plural, one {# feladat folyamatai} other {# feladat folyamatai}}"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Processes still running"
+msgstr "Még futó folyamatok"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "Project moved"
+msgstr "Projekt áthelyezve"
+
+#: src/renderer/stores/project-store.ts
+#, fuzzy
+msgid "Project not available"
+msgstr "A projekt nem érhető el"
+
+#: src/renderer/components/ProjectsPicker.tsx
+#, fuzzy
+msgid "Projects"
+msgstr "Projektek"
+
+#: src/renderer/utils/board-prompt-start.ts
+#, fuzzy
+msgid "Prompt delivery uncertain"
+msgstr "A prompt kézbesítése bizonytalan"
+
+#: src/renderer/components/PrLink.tsx
+#, fuzzy
+msgid "Pull request"
+msgstr "Pull request"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "queued"
+msgstr "sorban áll"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgctxt "PR state on a board card"
+msgid "Queued"
+msgstr "Várólistán"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Ran again"
+msgstr "Újra lefutott"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Ran in the project folder."
+msgstr "A projektmappában futott."
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Ran in the worktree."
+msgstr "A munkafában futott."
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "ready"
+msgstr "kész"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgctxt "PR state on a board card"
+msgid "Ready"
+msgstr "Kész"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "Ready to merge as of the last PR refresh"
+msgstr "A legutóbbi PR-frissítés szerint egyesíthető"
+
+#: src/renderer/utils/session-toggle.ts
+#, fuzzy
+msgid "Reconnected"
+msgstr "Újracsatlakozva"
+
+#: src/renderer/components/ErrorBoundary.tsx
+#: src/renderer/components/PanelErrorBoundary.tsx
+#, fuzzy
+msgctxt "Action"
+msgid "Reload"
+msgstr "Újratöltés"
+
+#: src/renderer/components/LabelInput.tsx
+#, fuzzy
+msgid "Remove {text}"
+msgstr "{text} eltávolítása"
+
+#: src/renderer/utils/gpu-notice.ts
+#, fuzzy
+msgid "Repeated failures shut down your last run."
+msgstr "Az ismétlődő hibák miatt a legutóbbi futtatás leállt."
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "Required checks or policies are queued as of the last PR refresh"
+msgstr "A legutóbbi PR-frissítés szerint a kötelező ellenőrzések vagy szabályzatok sorban állnak"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "Required checks or policies are running as of the last PR refresh"
+msgstr "A legutóbbi PR-frissítés szerint a kötelező ellenőrzések vagy szabályzatok futnak"
+
+#: src/renderer/components/ErrorBoundary.tsx
+#: src/renderer/utils/dev-restart.ts
+#, fuzzy
+msgctxt "Action"
+msgid "Restart"
+msgstr "Újraindítás"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Resume now follows the agent's new conversation."
+msgstr "A folytatás mostantól az ügynök új beszélgetését követi."
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#: src/renderer/utils/task-progress.ts
+#, fuzzy
+msgid "Resuming agent..."
+msgstr "Ügynök folytatása..."
+
+#: src/renderer/components/PanelErrorBoundary.tsx
+#, fuzzy
+msgctxt "Action"
+msgid "Retry"
+msgstr "Újra"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Review"
+msgstr "Áttekintés"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Run again"
+msgstr "Futtatás újra"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "running"
+msgstr "fut"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgctxt "PR state on a board card"
+msgid "Running"
+msgstr "Fut"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "Running {agentName} sessions move to {accountName}."
+msgstr "A futó {agentName} munkamenetek átkerülnek ide: {accountName}."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Running agents are resuming."
+msgstr "A futó ügynökök folytatódnak."
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "Runs in the project folder"
+msgstr "A projektmappában fut"
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "Runs in the project folder on {branchPill}"
+msgstr "A projektmappában fut ezen az ágon: {branchPill}"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Runs in the project folder."
+msgstr "A projektmappában fut."
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Runs in the worktree."
+msgstr "A munkafában fut."
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "Runs on the remote server"
+msgstr "A távoli szerveren fut"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Save"
+msgstr "Mentés"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Save changes before closing?"
+msgstr "Menti a módosításokat bezárás előtt?"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Save changes first?"
+msgstr "Menti előbb a módosításokat?"
+
+#: src/renderer/hooks/useDescriptionMentions.ts
+#, fuzzy
+msgid "Searching files and folders..."
+msgstr "Fájlok és mappák keresése..."
+
+#: src/renderer/hooks/useUpdateToasts.ts
+#, fuzzy
+msgid "See update"
+msgstr "Frissítés megtekintése"
+
+#: src/renderer/window-manager/components/ConversationWindow.tsx
+#, fuzzy
+msgid "Session"
+msgstr "Munkamenet"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Session ended"
+msgstr "Munkamenet befejeződött"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Settings"
+msgstr "Beállítások"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Setup script failed"
+msgstr "A beállítási szkript sikertelen volt"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+msgid "Shell"
+msgstr "Shell"
+
+#: src/renderer/components/DataTable.tsx
+#, fuzzy
+msgid "Shift+Click adds a secondary sort"
+msgstr "A Shift+kattintás másodlagos rendezést ad hozzá"
+
+#: src/renderer/utils/terminal-links/link-tip.ts
+#, fuzzy
+msgid "Show in folder"
+msgstr "Megjelenítés mappában"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Show workflow"
+msgstr "Munkafolyamat megjelenítése"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#, fuzzy
+msgid "Some worktrees remain"
+msgstr "Néhány worktree megmaradt"
+
+#: src/renderer/components/ErrorBoundary.tsx
+#, fuzzy
+msgid "Something went wrong"
+msgstr "Hiba történt"
+
+#: src/renderer/utils/dnd-accessibility.ts
+#, fuzzy
+msgctxt "screen reader: an item that can be dragged into a new order"
+msgid "sortable"
+msgstr "átrendezhető"
+
+#: src/renderer/utils/format-tokens.ts
+#, fuzzy
+msgid "Specific versions"
+msgstr "Konkrét verziók"
+
+#: src/renderer/hooks/useAddProject.ts
+#, fuzzy
+msgid "Started a git repo"
+msgstr "Git-tárház létrehozva"
+
+#: src/renderer/utils/task-progress.ts
+#, fuzzy
+msgid "Starting agent..."
+msgstr "Ügynök indítása..."
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "Still no subscription"
+msgstr "Továbbra sincs előfizetés"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Still preparing"
+msgstr "Előkészítés folyamatban"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Still preparing: {taskTitle}"
+msgstr "Előkészítés folyamatban: {taskTitle}"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Still running: {tasks}."
+msgstr "Még fut: {tasks}."
+
+#: src/renderer/utils/board-prompt-start.ts
+#, fuzzy
+msgid "Stop a terminal first."
+msgstr "Előbb állítson le egy terminált."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Stop script failed"
+msgstr "A leállítási szkript sikertelen volt"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "Switched account"
+msgstr "Fiók átváltva"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "Switching account"
+msgstr "Fiókváltás folyamatban"
+
+#: src/renderer/pop-out/useTaskPopOutOwnership.ts
+#, fuzzy
+msgid "Task"
+msgstr "Feladat"
+
+#: src/renderer/stores/board-store/task-completion-slice.ts
+#, fuzzy
+msgid "Task completed"
+msgstr "Feladat befejezve"
+
+#: src/renderer/hooks/useAgentDrivenInvalidation.ts
+#, fuzzy
+msgid "Task created by agent"
+msgstr "Az ügynök létrehozott egy feladatot"
+
+#: src/renderer/hooks/useAgentDrivenInvalidation.ts
+#, fuzzy
+msgid "Task deleted by agent"
+msgstr "Az ügynök törölt egy feladatot"
+
+#: src/renderer/lib/auto-name-scheduler.ts
+#, fuzzy
+msgid "Task renamed"
+msgstr "Feladat átnevezve"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#, fuzzy
+msgid "Task restored"
+msgstr "Feladat visszaállítva"
+
+#: src/renderer/hooks/useAgentDrivenInvalidation.ts
+#, fuzzy
+msgid "Task updated by agent"
+msgstr "Az ügynök frissített egy feladatot"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#, fuzzy
+msgid "Tasks restored"
+msgstr "Feladatok visszaállítva"
+
+#: src/renderer/hooks/useAddProject.ts
+#, fuzzy
+msgid "Tasks will share one working tree in this folder."
+msgstr "A feladatok egy közös munkafán osztoznak ebben a mappában."
+
+#: src/renderer/components/TemplateVariablePicker.tsx
+#, fuzzy
+msgid "Template variable"
+msgstr "Sablonváltozó"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Terminals restarted"
+msgstr "A terminálok újraindultak"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "That account can't take a session now."
+msgstr "Ez a fiók most nem tud munkamenetet fogadni."
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "The agent runs on a remote server"
+msgstr "Az ügynök távoli szerveren fut"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "The agent still refuses this account."
+msgstr "Az ügynök továbbra is elutasítja ezt a fiókot."
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "The automation did not start."
+msgstr "Az automatizálás nem indult el."
+
+#: src/renderer/i18n/host-status-copy.ts
+#, fuzzy
+msgid "The connection has not come up."
+msgstr "A kapcsolat nem jött létre."
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "The description is too long to start an agent with."
+msgstr "A leírás túl hosszú egy ügynök indításához."
+
+#: src/renderer/utils/template-vars.ts
+#, fuzzy
+msgid "The folder the shortcut runs in: the task's worktree, else the project."
+msgstr "A mappa, amelyben a parancsikon fut: a feladat munkafája, ennek hiányában a projekt."
+
+#: src/renderer/utils/crash-notice.ts
+#, fuzzy
+msgid "The last run ended in a crash at {crashedAt}."
+msgstr "A legutóbbi futás összeomlással ért véget ekkor: {crashedAt}."
+
+#: src/renderer/utils/crash-notice.ts
+#, fuzzy
+msgid "The last run ended in a crash."
+msgstr "A legutóbbi futás összeomlással ért véget."
+
+#: src/renderer/stores/project-store.ts
+#, fuzzy
+msgid "The list has been refreshed."
+msgstr "A lista frissítve."
+
+#: src/renderer/lib/knowledge-graph-support.ts
+#, fuzzy
+msgid "The local model does not run on {platformName}."
+msgstr "A helyi modell nem fut ezen a platformon: {platformName}."
+
+#: src/renderer/lib/auto-name-scheduler.ts
+#, fuzzy
+msgid "The new title was not saved."
+msgstr "Az új cím nem lett mentve."
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "The original copy remains at {originalPath}."
+msgstr "Az eredeti példány itt maradt: {originalPath}."
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "The project folder is itself a git worktree"
+msgstr "A projektmappa maga is egy git worktree"
+
+#: src/renderer/stores/project-store.ts
+#, fuzzy
+msgid "The project list may be out of sync. Try again."
+msgstr "Lehet, hogy a projektlista nincs szinkronban. Próbálja újra."
+
+#: src/renderer/utils/template-vars.ts
+#, fuzzy
+msgid "The project's folder."
+msgstr "A projekt mappája."
+
+#: src/renderer/stores/board-store/task-slice.ts
+#, fuzzy
+msgid "The running agent picks it up the next time it resumes."
+msgstr "A futó ügynök a következő folytatáskor veszi át."
+
+#: src/renderer/utils/session-toggle.ts
+#, fuzzy
+msgid "The session was already running."
+msgstr "A munkamenet már futott."
+
+#: src/renderer/pop-out/roots/PopOutShellRoot.tsx
+#, fuzzy
+msgid "The shell could not be read"
+msgstr "A shell nem olvasható"
+
+#: src/renderer/pop-out/roots/PopOutShellRoot.tsx
+#, fuzzy
+msgid "The shell has ended"
+msgstr "A shell befejeződött"
+
+#: src/renderer/utils/template-vars.ts
+#, fuzzy
+msgid "The task's branch, or the terminals' branch in a Command Terminal."
+msgstr "A feladat ága, vagy parancsterminálban a terminálok ága."
+
+#: src/renderer/pop-out/roots/PopOutChangesRoot.tsx
+#, fuzzy
+msgid "The task's changes could not be read"
+msgstr "A feladat módosításai nem olvashatók be"
+
+#: src/renderer/utils/template-vars.ts
+#, fuzzy
+msgid "The task's title. Empty in a Command Terminal."
+msgstr "A feladat címe. Parancsterminálban üres."
+
+#: src/renderer/utils/crash-notice.ts
+#, fuzzy
+msgid "The window crashed and reloaded"
+msgstr "Az ablak összeomlott és újratöltődött"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "These active agent sessions will be stopped and resumed automatically at the new location:"
+msgstr "A következő aktív ügynökmunkamenetek leállnak, majd automatikusan folytatódnak az új helyen:"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "This action cannot be undone."
+msgstr "Ez a művelet nem vonható vissza."
+
+#: src/renderer/i18n/host-status-copy.ts
+#, fuzzy
+msgid "This host is in use by another Kangentic installation ({ownerName})."
+msgstr "Ezt a gazdagépet egy másik Kangentic-telepítés használja ({ownerName})."
+
+#: src/renderer/pop-out/roots/PopOutCommandTerminalRoot.tsx
+#, fuzzy
+msgid "This project is no longer in Kangentic."
+msgstr "Ez a projekt már nem szerepel a Kangenticben."
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#: src/renderer/window-manager/components/WindowContent.tsx
+#, fuzzy
+msgid "This task is no longer available."
+msgstr "Ez a feladat már nem érhető el."
+
+#: src/renderer/pop-out/roots/PopOutTaskDetailRoot.tsx
+#, fuzzy
+msgid "This task is no longer on the board"
+msgstr "Ez a feladat már nincs a táblán"
+
+#: src/renderer/hooks/usePromptSender.ts
+#, fuzzy
+msgid "This task's next agent gets the prompt first."
+msgstr "A feladat következő ügynöke először ezt a promptot kapja meg."
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "This will create an isolated worktree for this task. Your session history will be preserved and the agent will continue from where it left off in the new worktree."
+msgstr "Ez egy elkülönített munkafát hoz létre ehhez a feladathoz. A munkamenet előzményei megmaradnak, és az ügynök az új munkafában onnan folytatja, ahol abbahagyta."
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "This will permanently delete the task, its session history, and any associated worktree."
+msgstr "Ez véglegesen törli a feladatot, a munkamenet előzményeit és a hozzá tartozó munkafát."
+
+#: src/renderer/components/MarkdownRenderer.tsx
+#, fuzzy
+msgctxt "markdown alert"
+msgid "Tip"
+msgstr "Tipp"
+
+#: src/renderer/hooks/useBoardDragDrop.ts
+#, fuzzy
+msgid "To Do must stay the first column."
+msgstr "A Teendők oszlopnak az elsőnek kell maradnia."
+
+#: src/renderer/utils/dnd-accessibility.ts
+#, fuzzy
+msgid "To pick up a draggable item, press the space bar. While dragging, use the arrow keys to move the item. Press space again to drop the item in its new position, or press escape to cancel."
+msgstr "Húzható elem felemeléséhez nyomja meg a szóközt. Húzás közben a nyílbillentyűkkel mozgathatja az elemet. Nyomja meg újra a szóközt az elem új helyen való elengedéséhez, vagy az Escape billentyűt a megszakításhoz."
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "To:"
+msgstr "Ide:"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Toggle workflow"
+msgstr "Munkafolyamat be/ki"
+
+#: src/renderer/components/ErrorBoundary.tsx
+#, fuzzy
+msgid "Try again"
+msgstr "Újrapróbálkozás"
+
+#: src/renderer/components/LabelInput.tsx
+#, fuzzy
+msgid "Type to add..."
+msgstr "Gépeljen a hozzáadáshoz..."
+
+#: src/renderer/hooks/useDescriptionMentions.ts
+#, fuzzy
+msgid "Type to search files and folders."
+msgstr "Gépeljen a fájlok és mappák kereséséhez."
+
+#: src/renderer/lib/knowledge-graph-support.ts
+#, fuzzy
+msgid "Unavailable"
+msgstr "Nem érhető el"
+
+#: src/renderer/utils/shell-display-name.ts
+#, fuzzy
+msgid "Unknown"
+msgstr "Ismeretlen"
+
+#: src/renderer/lib/ipc-error.ts
+#, fuzzy
+msgid "Unknown error"
+msgstr "Ismeretlen hiba"
+
+#: src/renderer/utils/rate-limit-window.ts
+#, fuzzy
+msgid "Usage"
+msgstr "Használat"
+
+#: src/renderer/hooks/useUpdateToasts.ts
+#, fuzzy
+msgid "Version {version} is ready to install."
+msgstr "A(z) {version} verzió készen áll a telepítésre."
+
+#: src/renderer/components/MarkdownRenderer.tsx
+#, fuzzy
+msgctxt "markdown alert"
+msgid "Warning"
+msgstr "Figyelmeztetés"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "Workflow agent"
+msgstr "Munkafolyamat-ügynök"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Workflow complete"
+msgstr "A munkafolyamat elkészült"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Workflow complete: {workflowTitle}"
+msgstr "A munkafolyamat elkészült: {workflowTitle}"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Workflow paused"
+msgstr "A munkafolyamat szünetel"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Workflow resumed"
+msgstr "A munkafolyamat folytatódott"
+
+#: src/renderer/utils/workflow-refusal.ts
+#, fuzzy
+msgid "Workflow running"
+msgstr "Munkafolyamat fut"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Workflow stalled"
+msgstr "A munkafolyamat elakadt"
+
+#: src/renderer/components/DescriptionEditor.tsx
+#, fuzzy
+msgid "Write"
+msgstr "Írás"
+
+#: src/renderer/utils/crash-notice.ts
+#, fuzzy
+msgid "Your agents kept running."
+msgstr "Az ügynökei tovább futottak."
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Your edits to this task are not saved."
+msgstr "A feladat módosításai nincsenek mentve."

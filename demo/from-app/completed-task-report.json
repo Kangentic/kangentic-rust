@@ -1,0 +1,478 @@
+{
+  "summary": null,
+  "startedAt": "2026-10-05T13:18:47.000Z",
+  "endedAt": "2026-10-05T13:39:59.000Z",
+  "route": [
+    {
+      "swimlaneId": "lane-contoso-web-executing",
+      "name": "Executing",
+      "color": "#3b82f6",
+      "icon": "square-terminal",
+      "role": null,
+      "totalMs": 385000,
+      "visits": [
+        {
+          "startedAt": "2026-10-05T13:18:47.000Z",
+          "durationMs": 240000,
+          "activeMs": 131000,
+          "waitingMs": 30000
+        },
+        {
+          "startedAt": "2026-10-05T13:26:12.000Z",
+          "durationMs": 145000,
+          "activeMs": 16000,
+          "waitingMs": 6000
+        }
+      ],
+      "activeMs": 147000,
+      "waitingMs": 36000
+    },
+    {
+      "swimlaneId": "lane-contoso-web-review",
+      "name": "Code Review",
+      "color": "#f59e0b",
+      "icon": "code",
+      "role": null,
+      "totalMs": 887000,
+      "visits": [
+        {
+          "startedAt": "2026-10-05T13:22:47.000Z",
+          "durationMs": 205000,
+          "activeMs": 113000,
+          "waitingMs": 80000
+        },
+        {
+          "startedAt": "2026-10-05T13:28:37.000Z",
+          "durationMs": 682000,
+          "activeMs": 50000,
+          "waitingMs": 26000
+        }
+      ],
+      "activeMs": 163000,
+      "waitingMs": 106000
+    }
+  ],
+  "activity": {
+    "activeMs": 310000,
+    "waitingMs": 142000,
+    "approvalMs": 40000,
+    "bands": [
+      {
+        "startedAt": "2026-10-05T13:18:54.000Z",
+        "durationMs": 68000,
+        "kind": "active",
+        "swimlaneId": "lane-contoso-web-executing"
+      },
+      {
+        "startedAt": "2026-10-05T13:20:02.000Z",
+        "durationMs": 15000,
+        "kind": "waiting",
+        "swimlaneId": "lane-contoso-web-executing"
+      },
+      {
+        "startedAt": "2026-10-05T13:20:17.000Z",
+        "durationMs": 63000,
+        "kind": "active",
+        "swimlaneId": "lane-contoso-web-executing"
+      },
+      {
+        "startedAt": "2026-10-05T13:21:20.000Z",
+        "durationMs": 15000,
+        "kind": "waiting",
+        "swimlaneId": "lane-contoso-web-executing"
+      },
+      {
+        "startedAt": "2026-10-05T13:22:53.000Z",
+        "durationMs": 60000,
+        "kind": "active",
+        "swimlaneId": "lane-contoso-web-review"
+      },
+      {
+        "startedAt": "2026-10-05T13:23:53.000Z",
+        "durationMs": 40000,
+        "kind": "approval",
+        "swimlaneId": "lane-contoso-web-review"
+      },
+      {
+        "startedAt": "2026-10-05T13:24:33.000Z",
+        "durationMs": 53000,
+        "kind": "active",
+        "swimlaneId": "lane-contoso-web-review"
+      },
+      {
+        "startedAt": "2026-10-05T13:25:26.000Z",
+        "durationMs": 40000,
+        "kind": "waiting",
+        "swimlaneId": "lane-contoso-web-review"
+      },
+      {
+        "startedAt": "2026-10-05T13:26:19.000Z",
+        "durationMs": 16000,
+        "kind": "active",
+        "swimlaneId": "lane-contoso-web-executing"
+      },
+      {
+        "startedAt": "2026-10-05T13:26:35.000Z",
+        "durationMs": 6000,
+        "kind": "waiting",
+        "swimlaneId": "lane-contoso-web-executing"
+      },
+      {
+        "startedAt": "2026-10-05T13:29:09.000Z",
+        "durationMs": 50000,
+        "kind": "active",
+        "swimlaneId": "lane-contoso-web-review"
+      },
+      {
+        "startedAt": "2026-10-05T13:29:59.000Z",
+        "durationMs": 26000,
+        "kind": "waiting",
+        "swimlaneId": "lane-contoso-web-review"
+      }
+    ]
+  },
+  "conversations": [
+    {
+      "conversationId": "e017b256-65f9-4504-bba9-f7d1aa6f9eca",
+      "isolatedColumn": null,
+      "runs": [
+        {
+          "recordId": "sess-cw-done-deploy-executing-1",
+          "agent": "claude",
+          "startedAt": "2026-10-05T13:18:52.000Z",
+          "exitCode": null,
+          "model": "Opus 5",
+          "effort": null,
+          "permissionMode": "acceptEdits",
+          "costUsd": 0.77,
+          "runtimeMs": 161017,
+          "activeMs": 131000,
+          "waitingMs": 30000,
+          "toolCallCount": 12,
+          "compactionCount": 0,
+          "toolBreakdown": [
+            {
+              "toolName": "Bash",
+              "callCount": 9,
+              "totalDurationMs": 54000,
+              "interruptedCount": 0
+            },
+            {
+              "toolName": "Read",
+              "callCount": 1,
+              "totalDurationMs": 300,
+              "interruptedCount": 0
+            },
+            {
+              "toolName": "Write",
+              "callCount": 2,
+              "totalDurationMs": 700,
+              "interruptedCount": 0
+            }
+          ],
+          "columns": [
+            {
+              "swimlaneId": "lane-contoso-web-executing",
+              "name": "Executing",
+              "color": "#3b82f6",
+              "icon": "square-terminal",
+              "role": null
+            }
+          ]
+        },
+        {
+          "recordId": "sess-cw-done-deploy-executing-2",
+          "agent": "claude",
+          "startedAt": "2026-10-05T13:26:17.000Z",
+          "exitCode": null,
+          "model": "Opus 5",
+          "effort": null,
+          "permissionMode": "acceptEdits",
+          "costUsd": 0.22999999999999998,
+          "runtimeMs": 21620,
+          "activeMs": 16000,
+          "waitingMs": 6000,
+          "toolCallCount": 4,
+          "compactionCount": 0,
+          "toolBreakdown": [
+            {
+              "toolName": "Bash",
+              "callCount": 2,
+              "totalDurationMs": 12000,
+              "interruptedCount": 0
+            },
+            {
+              "toolName": "Edit",
+              "callCount": 2,
+              "totalDurationMs": 800,
+              "interruptedCount": 0
+            }
+          ],
+          "columns": [
+            {
+              "swimlaneId": "lane-contoso-web-executing",
+              "name": "Executing",
+              "color": "#3b82f6",
+              "icon": "square-terminal",
+              "role": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "conversationId": "c3b7e2a9-4f1d-4e8b-9a6c-2d5f0e7b1a43",
+      "isolatedColumn": {
+        "swimlaneId": "lane-contoso-web-review",
+        "name": "Code Review",
+        "color": "#f59e0b",
+        "icon": "code",
+        "role": null
+      },
+      "runs": [
+        {
+          "recordId": "sess-cw-done-deploy-review-1",
+          "agent": "claude",
+          "startedAt": "2026-10-05T13:22:52.000Z",
+          "exitCode": null,
+          "model": "Opus 5",
+          "effort": null,
+          "permissionMode": "acceptEdits",
+          "costUsd": 0.52,
+          "runtimeMs": 193234,
+          "activeMs": 113000,
+          "waitingMs": 80000,
+          "toolCallCount": 10,
+          "compactionCount": 0,
+          "toolBreakdown": [
+            {
+              "toolName": "Bash",
+              "callCount": 7,
+              "totalDurationMs": 42000,
+              "interruptedCount": 0
+            },
+            {
+              "toolName": "Read",
+              "callCount": 1,
+              "totalDurationMs": 300,
+              "interruptedCount": 0
+            },
+            {
+              "toolName": "ToolSearch",
+              "callCount": 1,
+              "totalDurationMs": 500,
+              "interruptedCount": 0
+            },
+            {
+              "toolName": "TaskStop",
+              "callCount": 1,
+              "totalDurationMs": 500,
+              "interruptedCount": 0
+            }
+          ],
+          "columns": [
+            {
+              "swimlaneId": "lane-contoso-web-review",
+              "name": "Code Review",
+              "color": "#f59e0b",
+              "icon": "code",
+              "role": null
+            }
+          ]
+        },
+        {
+          "recordId": "sess-cw-done-deploy",
+          "agent": "claude",
+          "startedAt": "2026-10-05T13:28:42.000Z",
+          "exitCode": 0,
+          "model": "Opus 5",
+          "effort": null,
+          "permissionMode": "acceptEdits",
+          "costUsd": 0.6000000000000001,
+          "runtimeMs": 76112,
+          "activeMs": 50000,
+          "waitingMs": 26000,
+          "toolCallCount": 10,
+          "compactionCount": 0,
+          "toolBreakdown": [
+            {
+              "toolName": "Bash",
+              "callCount": 2,
+              "totalDurationMs": 12000,
+              "interruptedCount": 0
+            },
+            {
+              "toolName": "Edit",
+              "callCount": 3,
+              "totalDurationMs": 1200,
+              "interruptedCount": 0
+            },
+            {
+              "toolName": "ToolSearch",
+              "callCount": 1,
+              "totalDurationMs": 500,
+              "interruptedCount": 0
+            },
+            {
+              "toolName": "WebFetch",
+              "callCount": 3,
+              "totalDurationMs": 1500,
+              "interruptedCount": 0
+            },
+            {
+              "toolName": "WebSearch",
+              "callCount": 1,
+              "totalDurationMs": 500,
+              "interruptedCount": 0
+            }
+          ],
+          "columns": [
+            {
+              "swimlaneId": "lane-contoso-web-review",
+              "name": "Code Review",
+              "color": "#f59e0b",
+              "icon": "code",
+              "role": null
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "agents": [
+    {
+      "kind": "main",
+      "model": "Opus 5",
+      "effort": null,
+      "conversationCount": 1,
+      "inputTokens": 17740,
+      "outputTokens": 6795,
+      "cacheReadTokens": 653445,
+      "toolCallCount": 16,
+      "costUsd": 1
+    },
+    {
+      "kind": "isolated",
+      "model": "Opus 5",
+      "effort": null,
+      "conversationCount": 1,
+      "inputTokens": 26507,
+      "outputTokens": 7800,
+      "cacheReadTokens": 977114,
+      "toolCallCount": 20,
+      "costUsd": 1.12
+    }
+  ],
+  "agentTokenSource": "ledger",
+  "backgroundCalls": [
+    {
+      "callId": "call-check-1",
+      "job": "condition_check",
+      "column": {
+        "swimlaneId": "lane-contoso-web-review",
+        "name": "Code Review",
+        "color": "#f59e0b",
+        "icon": "code",
+        "role": null
+      },
+      "automationName": "Back for revisions",
+      "automationType": "move_to_column",
+      "condition": "The review found work the implementer can do",
+      "outcome": "ran",
+      "reason": "The smoke step in ci.yml is not the script the review ran, so it asks for the tested one.",
+      "startedAt": "2026-10-05T13:26:06.000Z",
+      "model": "Haiku 5.5",
+      "effort": "low",
+      "durationMs": 4800,
+      "costUsd": 0.005,
+      "tokens": 12400
+    },
+    {
+      "callId": "call-check-2",
+      "job": "condition_check",
+      "column": {
+        "swimlaneId": "lane-contoso-web-review",
+        "name": "Code Review",
+        "color": "#f59e0b",
+        "icon": "code",
+        "role": null
+      },
+      "automationName": "Back for revisions",
+      "automationType": "move_to_column",
+      "condition": "The review found work the implementer can do",
+      "outcome": "skipped",
+      "reason": "The review fixed what it found and leaves one question for you: which host to deploy to.",
+      "startedAt": "2026-10-05T13:29:59.000Z",
+      "model": "Haiku 5.5",
+      "effort": "low",
+      "durationMs": 3900,
+      "costUsd": 0.004,
+      "tokens": 10950
+    },
+    {
+      "callId": "call-summary",
+      "job": "task_summary",
+      "column": null,
+      "automationName": null,
+      "automationType": null,
+      "condition": null,
+      "outcome": null,
+      "reason": null,
+      "startedAt": "2026-10-05T13:40:17.000Z",
+      "model": "Haiku 5.5",
+      "effort": "low",
+      "durationMs": 6200,
+      "costUsd": 0.006,
+      "tokens": 9300
+    }
+  ],
+  "totals": {
+    "runs": {
+      "runCount": 4,
+      "runtimeMs": 451983,
+      "activeMs": 310000,
+      "waitingMs": 142000,
+      "costUsd": 2.12,
+      "toolCallCount": 36,
+      "compactionCount": 0
+    },
+    "agents": {
+      "inputTokens": 44247,
+      "outputTokens": 14595,
+      "cacheReadTokens": 1630559,
+      "toolCallCount": 36,
+      "costUsd": 2.12
+    },
+    "backgroundCalls": {
+      "durationMs": 14900,
+      "costUsd": 0.015000000000000001,
+      "tokens": 32650
+    }
+  },
+  "knowledge": {
+    "commits": [
+      {
+        "sha": "9c71e0f4a2b6d83517c9e0a4f2b8d6135e7a90c2",
+        "subject": "Run the tested smoke script in CI and gate deploy on DEPLOY_TARGET",
+        "committedAt": "2026-10-05T13:39:52.000Z"
+      },
+      {
+        "sha": "4e2b9d17c0a85f3361e7b9a2d4c08f51e6a3b7d9",
+        "subject": "Add the CI/CD workflow, pin Node 24, and add the lockfile npm ci needs",
+        "committedAt": "2026-10-05T13:22:43.000Z"
+      }
+    ],
+    "commitCount": 2,
+    "changedFiles": [
+      "package-lock.json",
+      ".github/workflows/ci.yml",
+      "README.md",
+      ".nvmrc"
+    ],
+    "changedFileCount": 4
+  },
+  "summaryState": {
+    "kind": "written",
+    "text": "Added .github/workflows/ci.yml, which runs npm ci, the typecheck, the tests, the build and an API smoke test on pull requests and pushes to main, then uploads the app with its server source. Pinned Node 24 in .nvmrc, added the package-lock.json that npm ci needs, and documented the pipeline in the README. The deploy job is wired but deploys nothing yet: it waits for a DEPLOY_TARGET variable and a chosen host."
+  }
+}

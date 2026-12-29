@@ -1,0 +1,112 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: zh-CN\n"
+
+#: src/renderer/components/search/SearchPalette.tsx
+msgid "{matchCount, plural, one {# match} other {# matches}}"
+msgstr "{matchCount, plural, other {# 个匹配项}}"
+
+#: src/renderer/components/search/SearchPalette.tsx
+msgid "All projects"
+msgstr "所有项目"
+
+#: src/renderer/components/search/SearchPalette.tsx
+msgid "archived"
+msgstr "已归档"
+
+#: src/renderer/components/search/SearchPalette.tsx
+msgid "Ask the Knowledge Graph: <0>\"{question}\"</0>"
+msgstr "询问知识图谱：<0>「{question}」</0>"
+
+#: src/renderer/components/search/SearchPalette.tsx
+msgid "Backlog"
+msgstr "待办列表"
+
+#: src/renderer/components/search/SearchPalette.tsx
+msgid "Close search"
+msgstr "关闭搜索"
+
+#: src/renderer/components/search/SearchPalette.tsx
+msgid "Conversations"
+msgstr "对话"
+
+#: src/renderer/components/search/SearchPalette.tsx
+msgid "History"
+msgstr "历史记录"
+
+#: src/renderer/components/search/SearchPalette.tsx
+msgid "Matched by meaning"
+msgstr "按语义匹配"
+
+#: src/renderer/components/search/SearchPalette.tsx
+msgid "No keyword matches in any project."
+msgstr "所有项目中均无关键字匹配项。"
+
+#: src/renderer/components/search/SearchPalette.tsx
+msgid "No keyword matches in this project."
+msgstr "此项目中无关键字匹配项。"
+
+#: src/renderer/components/search/SearchPalette.tsx
+msgid "Opens the active terminal"
+msgstr "打开活跃终端"
+
+#: src/renderer/components/search/SearchPalette.tsx
+msgid "Opens the conversation history"
+msgstr "打开对话历史"
+
+#: src/renderer/components/search/SearchPalette.tsx
+msgid "Projects"
+msgstr "项目"
+
+#: src/renderer/components/search/SearchPalette.tsx
+msgid "Search across tasks, backlog, conversations, session events, and projects."
+msgstr "在任务、待办列表、对话、会话事件和项目中搜索。"
+
+#: src/renderer/components/search/SearchPalette.tsx
+msgid "Search failed"
+msgstr "搜索失败"
+
+#: src/renderer/components/search/SearchPalette.tsx
+msgid "Search tasks, backlog, conversations, session events, projects..."
+msgstr "搜索任务、待办列表、对话、会话事件、项目…"
+
+#: src/renderer/components/search/SearchPalette.tsx
+msgid "Searching..."
+msgstr "正在搜索…"
+
+#: src/renderer/components/search/SearchPalette.tsx
+msgid "Session events"
+msgstr "会话事件"
+
+#: src/renderer/components/search/SearchPalette.tsx
+msgid "System"
+msgstr "系统"
+
+#: src/renderer/components/search/SearchPalette.tsx
+msgid "Tasks"
+msgstr "任务"
+
+#: src/renderer/components/search/SearchPalette.tsx
+msgid "Terminal"
+msgstr "终端"
+
+#: src/renderer/components/search/SearchPalette.tsx
+msgid "This project"
+msgstr "此项目"
+
+#: src/renderer/components/search/SearchPalette.tsx
+msgid "Tool"
+msgstr "工具"
+
+#: src/renderer/components/search/SearchPalette.tsx
+msgid "Type to find by title, description, or tool call."
+msgstr "输入即可按标题、描述或工具调用查找。"
+
+#: src/renderer/components/search/SearchPalette.tsx
+msgid "You"
+msgstr "你"

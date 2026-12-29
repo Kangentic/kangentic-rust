@@ -30,14 +30,14 @@ use wasm_bindgen_futures::spawn_local;
 
 use crate::pane_messages::{ExpectPane, PaneTells};
 
-#[cfg(feature = "spec-page")]
+#[cfg(feature = "element-panes")]
 use super::element_panes::ElementPanes;
-#[cfg(not(feature = "spec-page"))]
+#[cfg(not(feature = "element-panes"))]
 use super::page_panes::PagePanes;
 
-#[cfg(feature = "spec-page")]
+#[cfg(feature = "element-panes")]
 pub use super::element_panes::{ElementPane as AppPane, ElementPanes as AppPanes};
-#[cfg(not(feature = "spec-page"))]
+#[cfg(not(feature = "element-panes"))]
 pub use super::page_panes::{PagePane as AppPane, PagePanes as AppPanes};
 
 impl PaneTells {
@@ -65,12 +65,12 @@ impl PaneTells {
 
 /// How this page opens the pages of others.
 pub fn app_panes(windows: &WindowsApp) -> AppPanes {
-    #[cfg(not(feature = "spec-page"))]
+    #[cfg(not(feature = "element-panes"))]
     return PagePanes {
         core: windows.core.clone(),
         pushes: Rc::clone(&windows.pushes),
     };
-    #[cfg(feature = "spec-page")]
+    #[cfg(feature = "element-panes")]
     {
         let _ = windows;
         ElementPanes

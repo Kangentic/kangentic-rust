@@ -1,0 +1,318 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: zh-TW\n"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+msgid "{strokeCount, plural, one {Drawing, # stroke} other {Drawing, # strokes}}"
+msgstr "{strokeCount, plural, other {繪製中，# 筆}}"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+msgid "{viewportWidth} x {viewportHeight}"
+msgstr "{viewportWidth} x {viewportHeight}"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+msgid "20 annotations is the most one send carries. Send these, then start again."
+msgstr "一次最多傳送 20 則標註。請先傳送這些，再重新開始。"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+msgid "Add a note or a mark to send"
+msgstr "新增要傳送的備註或標記"
+
+#. reason is the agent's own words, in English, written to follow 'Agent is'
+#: src/renderer/components/browser/BrowserPane.tsx
+msgid "Agent is {driveReason}"
+msgstr "代理正在{driveReason}"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+msgid "Agent is driving"
+msgstr "代理正在操控"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+msgid "Already at the largest zoom"
+msgstr "已達最大縮放"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+msgid "Already at the smallest zoom"
+msgstr "已達最小縮放"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+msgid "An agent set this page to render at {viewportWidth} x {viewportHeight} CSS pixels. Reset to use the pane's own size again."
+msgstr "代理已將此頁面設為以 {viewportWidth} x {viewportHeight} CSS 像素呈現。重設即可改回使用窗格本身的尺寸。"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+msgid "Annotation {number}"
+msgstr "標註 {number}"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+msgid "Annotations"
+msgstr "標註"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+msgid "at {zoomPercent}%"
+msgstr "縮放 {zoomPercent}%"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+msgid "Back"
+msgstr "上一頁"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+msgctxt "Action"
+msgid "Clear"
+msgstr "清除"
+
+#: src/renderer/components/browser/annotations/AnnotationBar.tsx
+#, fuzzy
+msgid "Click an element or drag to draw"
+msgstr "按一下元素或拖曳以繪製"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+msgid "Close browser"
+msgstr "關閉瀏覽器"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+msgid "Close the browser and free its memory. Show reopens the page."
+msgstr "關閉瀏覽器並釋放其記憶體。按「顯示」即可重新開啟頁面。"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+msgid "Couldn't save URL"
+msgstr "無法儲存 URL"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+msgid "Couldn't send to agent"
+msgstr "無法傳送給代理"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+msgid "Default URL saved"
+msgstr "已儲存預設 URL"
+
+#: src/renderer/components/browser/BrowserEmptyState.tsx
+msgid "Enter a valid http:// or https:// URL."
+msgstr "請輸入有效的 http:// 或 https:// URL。"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+msgid "Enter in the note also sends"
+msgstr "在備註中按 Enter 也會傳送"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+msgid "Failed to load: {finalUrl}"
+msgstr "載入失敗：{finalUrl}"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+msgid "Failed to load: {url}"
+msgstr "載入失敗：{url}"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+msgid "Forward"
+msgstr "下一頁"
+
+#: src/renderer/components/browser/BrowserEmptyState.tsx
+msgid "https://example.com or localhost:5173"
+msgstr "https://example.com 或 localhost:5173"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+msgid "Inspect failed"
+msgstr "檢查失敗"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+msgid "Invalid URL: {target}"
+msgstr "無效的 URL：{target}"
+
+#: src/renderer/components/browser/BrowserCrashedState.tsx
+#, fuzzy
+msgid "It crashed."
+msgstr "頁面已當機。"
+
+#: src/renderer/components/browser/BrowserCrashedState.tsx
+#, fuzzy
+msgid "It ran out of memory."
+msgstr "記憶體不足。"
+
+#: src/renderer/components/browser/BrowserEmptyState.tsx
+msgid "Local dev server, staging, production, or any http(s) page. This task remembers where you were; other tasks keep their own."
+msgstr "本機開發伺服器、預備環境、正式環境，或任何 http(s) 頁面。此任務會記住你上次瀏覽的位置，其他任務則各自保留。"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+msgid "Made on {madeOn}. Still sent, with the capture taken there."
+msgstr "標註於 {madeOn}。仍會傳送，並附上當時的擷圖。"
+
+#: src/renderer/components/browser/annotations/AnnotationBar.tsx
+#, fuzzy
+msgctxt "Browser pane tool that picks elements and draws on the page"
+msgid "Mark"
+msgstr "標記"
+
+#: src/renderer/components/browser/annotations/AnnotationBar.tsx
+msgid "Move the annotation bar"
+msgstr "移動標註列"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+msgid "New annotation"
+msgstr "新增標註"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+msgid "No earlier page"
+msgstr "沒有上一頁"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+msgid "No forward page"
+msgstr "沒有下一頁"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+msgid "Not on page"
+msgstr "不在此頁"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+msgid "Note for annotation {number}"
+msgstr "標註 {number} 的備註"
+
+#: src/renderer/components/browser/annotations/AnnotationBar.tsx
+msgid "Nothing marked yet"
+msgstr "尚未標記"
+
+#: src/renderer/components/browser/BrowserEmptyState.tsx
+msgid "On Windows: if your dev server runs in WSL and `localhost` does not connect, run <0>{WSL_HOSTNAME_COMMAND}</0> and use that IP instead."
+msgstr "Windows 上：若你的開發伺服器在 WSL 中執行，且無法連線至 `localhost`，請執行 <0>{WSL_HOSTNAME_COMMAND}</0> 並改用該 IP。"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+msgid "Only http:// and https:// URLs are allowed."
+msgstr "僅允許 http:// 和 https:// URL。"
+
+#: src/renderer/components/browser/BrowserEmptyState.tsx
+msgctxt "Action"
+msgid "Open"
+msgstr "開啟"
+
+#: src/renderer/components/browser/BrowserEmptyState.tsx
+msgid "Open a URL to preview"
+msgstr "開啟 URL 以預覽"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+msgid "Open in new window"
+msgstr "在新視窗中開啟"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+msgid "Or Ctrl+scroll wheel"
+msgstr "或按 Ctrl+滾輪"
+
+#: src/renderer/components/browser/BrowserEmptyState.tsx
+msgid "Quick picks"
+msgstr "快速選擇"
+
+#: src/renderer/components/browser/BrowserCrashedState.tsx
+#: src/renderer/components/browser/BrowserPane.tsx
+msgctxt "Action"
+msgid "Reload"
+msgstr "重新載入"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+msgid "Remove {itemLabel}"
+msgstr "移除 {itemLabel}"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+msgid "Remove annotation {number}"
+msgstr "移除標註 {number}"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+msgid "Remove this annotation"
+msgstr "移除此標註"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+msgctxt "Action"
+msgid "Reset"
+msgstr "重設"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+msgid "Reset this page to the pane's own size"
+msgstr "將此頁面重設為窗格本身的大小"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+msgid "Reset viewport"
+msgstr "重設檢視區"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+msgid "Reset zoom (current {zoomPercent}%)"
+msgstr "重設縮放（目前 {zoomPercent}%）"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+msgid "Reset zoom to 100%"
+msgstr "將縮放重設為 100%"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+msgid "Save as project default"
+msgstr "儲存為專案預設值"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+msgid "Save as project default for all tasks"
+msgstr "儲存為專案預設值，套用於所有任務"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#: src/renderer/components/browser/BrowserPane.tsx
+msgid "Send"
+msgstr "傳送"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+msgid "Send every annotation"
+msgstr "傳送全部標註"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+msgid "Send to agent"
+msgstr "傳送給代理"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+msgid "Start the next annotation. Enter in a note does the same."
+msgstr "開始下一則標註。在備註中按 Enter 效果相同。"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+msgid "The Kangentic browser opens it for this project."
+msgstr "Kangentic 瀏覽器會在此專案中開啟它。"
+
+#: src/renderer/components/browser/captureComposite.ts
+#, fuzzy
+msgid "The page gave no screenshot"
+msgstr "頁面未提供螢幕擷取畫面"
+
+#: src/renderer/components/browser/BrowserCrashedState.tsx
+#, fuzzy
+msgid "This page stopped"
+msgstr "此頁面已停止運作"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+msgid "This URL is the project default"
+msgstr "此 URL 為專案預設值"
+
+#: src/renderer/components/browser/annotations/AnnotationBar.tsx
+msgid "Undo"
+msgstr "復原"
+
+#: src/renderer/components/browser/annotations/AnnotationBar.tsx
+msgid "Undo the last mark"
+msgstr "復原上一筆標記"
+
+#: src/renderer/components/browser/BrowserEmptyState.tsx
+msgid "Webpack, generic"
+msgstr "Webpack（通用）"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+msgid "What annotation {number} holds"
+msgstr "標註 {number} 的內容"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+msgid "What should change here?"
+msgstr "這裡應該改成什麼樣？"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+msgid "What should the agent do with this?"
+msgstr "代理應如何處理這些內容？"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+msgid "Zoom in"
+msgstr "放大"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+msgid "Zoom out"
+msgstr "縮小"

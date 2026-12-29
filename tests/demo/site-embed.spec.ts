@@ -18,10 +18,11 @@
  */
 import { test as base, expect, type Page } from '@playwright/test';
 import path from 'node:path';
+import { demoDistDir } from '../../demo/dist-dir.mjs';
 import { startDemoServer } from '../../demo/static-server.mjs';
 import { SCENES } from '../captures/scenes';
 
-const DIST_DIR = path.resolve(__dirname, '..', '..', 'dist', 'demo');
+const DIST_DIR = demoDistDir(path.resolve(__dirname, '..', '..'));
 
 /**
  * demo/boot.js gives itself 20s to reach the reveal; the cold module load rides on top of that.

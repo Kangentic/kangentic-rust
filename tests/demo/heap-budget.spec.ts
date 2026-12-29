@@ -21,10 +21,11 @@
  */
 import { test, expect } from '@playwright/test';
 import path from 'node:path';
+import { demoDistDir } from '../../demo/dist-dir.mjs';
 import { startDemoServer } from '../../demo/static-server.mjs';
 import { HEAP_LAUNCH_ARGS, HOST_VIEWPORT, measureFramesHeap } from '../../demo/heap.mjs';
 
-const DIST_DIR = path.resolve(__dirname, '..', '..', 'dist', 'demo');
+const DIST_DIR = demoDistDir(path.resolve(__dirname, '..', '..'));
 
 /**
  * MB after a forced GC, V8 heap plus array buffers, about 15 percent over what the build read on

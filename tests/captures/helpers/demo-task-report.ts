@@ -27,12 +27,14 @@
  * Because the commits are authored, git has neither, so the view's Changes tab shows main's answer
  * for that (`DEMO_COMPLETED_TASK_CHANGES`, not in this clone) rather than a diff nobody committed.
  *
- * Main assembles the report (`assembleTaskReport`) from these rows, so the route, each run's
+ * Main assembles the report (`assembleTaskReport`) from these rows, and
+ * demo/from-app/completed-task-report.json keeps what it made (demo/from-app/record.mts), so the route, each run's
  * columns, each run's share of its conversation's cumulative readings, the call outcomes and
  * every total are main's arithmetic. Every time is an offset from a fixed anchor; the mock moves
  * them so the Done move lands on the archived row's own `archived_at`.
  */
-import { assembleTaskReport } from '../../../src/main/ipc/helpers/task-report-assemble';
+import completedTaskReport from '../../../demo/from-app/completed-task-report.json';
+import type { assembleTaskReport } from '../../../src/main/ipc/helpers/task-report-assemble';
 import type { TaskReportSessionRecord } from '../../../src/main/db/repositories/session-repository';
 import type { TaskBackgroundCallRow } from '../../../src/main/db/repositories/background-call-repository';
 import type { TaskConversationUsageRow } from '../../../src/main/retrieval/conversation/conversation-usage-store';
@@ -289,7 +291,7 @@ export function demoCompletedTaskReportInput(): Parameters<typeof assembleTaskRe
 }
 
 /** The report the completed-task scenes seed, with no summary until the mock hands it the row's. */
-export const DEMO_COMPLETED_TASK_REPORT: TaskReport = assembleTaskReport(demoCompletedTaskReportInput());
+export const DEMO_COMPLETED_TASK_REPORT = completedTaskReport as unknown as TaskReport;
 
 /**
  * What main's `git:taskChanges` answers for this task in the sample install. Its two commits are

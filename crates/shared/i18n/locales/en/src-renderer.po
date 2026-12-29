@@ -1,0 +1,1988 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 12:13-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: en\n"
+
+#: src/renderer/App.tsx
+msgid "\"{automationName}\" failed against the task's current state."
+msgstr "\"{automationName}\" failed against the task's current state."
+
+#: src/renderer/App.tsx
+msgid "\"{automationName}\" is still running against the task's current state."
+msgstr "\"{automationName}\" is still running against the task's current state."
+
+#: src/renderer/App.tsx
+msgid "\"{automationName}\" succeeded against the task's current state."
+msgstr "\"{automationName}\" succeeded against the task's current state."
+
+#: src/renderer/App.tsx
+msgid "\"{automationName}\" was interrupted against the task's current state."
+msgstr "\"{automationName}\" was interrupted against the task's current state."
+
+#: src/renderer/App.tsx
+msgid "\"{automationName}\" was skipped against the task's current state."
+msgstr "\"{automationName}\" was skipped against the task's current state."
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+msgid "\"{projectName}\" is now at {projectPath}."
+msgstr "\"{projectName}\" is now at {projectPath}."
+
+#: src/renderer/hooks/useAgentDrivenInvalidation.ts
+msgid "\"{swimlaneName}\""
+msgstr "\"{swimlaneName}\""
+
+#: src/renderer/hooks/useAgentDrivenInvalidation.ts
+msgid "\"{taskTitle}\""
+msgstr "\"{taskTitle}\""
+
+#: src/renderer/lib/account-toasts.ts
+msgid "\"{taskTitle}\" continues on {accountName}."
+msgstr "\"{taskTitle}\" continues on {accountName}."
+
+#: src/renderer/App.tsx
+msgid "\"{taskTitle}\" did not run {command}."
+msgstr "\"{taskTitle}\" did not run {command}."
+
+#: src/renderer/App.tsx
+msgid "\"{taskTitle}\" exited with code {exitCode}."
+msgstr "\"{taskTitle}\" exited with code {exitCode}."
+
+#: src/renderer/hooks/useAgentDrivenInvalidation.ts
+msgid "\"{taskTitle}\" in {columnName}."
+msgstr "\"{taskTitle}\" in {columnName}."
+
+#: src/renderer/App.tsx
+msgid "\"{taskTitle}\" is {phase}."
+msgstr "\"{taskTitle}\" is {phase}."
+
+#: src/renderer/stores/board-store/task-completion-slice.ts
+msgid "\"{taskTitle}\" is archived."
+msgstr "\"{taskTitle}\" is archived."
+
+#: src/renderer/utils/idle-toast.ts
+msgid "\"{taskTitle}\" is asking you a question."
+msgstr "\"{taskTitle}\" is asking you a question."
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+msgid "\"{taskTitle}\" is back in {columnName}."
+msgstr "\"{taskTitle}\" is back in {columnName}."
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+msgid "\"{taskTitle}\" is back on the board."
+msgstr "\"{taskTitle}\" is back on the board."
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#: src/renderer/stores/board-store/task-slice.ts
+msgid "\"{taskTitle}\" is running."
+msgstr "\"{taskTitle}\" is running."
+
+#: src/renderer/utils/idle-toast.ts
+msgid "\"{taskTitle}\" is waiting for your approval."
+msgstr "\"{taskTitle}\" is waiting for your approval."
+
+#: src/renderer/App.tsx
+msgid "\"{taskTitle}\" is waiting on the git queue."
+msgstr "\"{taskTitle}\" is waiting on the git queue."
+
+#: src/renderer/utils/idle-toast.ts
+msgid "\"{taskTitle}\" is waiting on you."
+msgstr "\"{taskTitle}\" is waiting on you."
+
+#: src/renderer/App.tsx
+msgid "\"{taskTitle}\" ran {command} and cleared your unsent text."
+msgstr "\"{taskTitle}\" ran {command} and cleared your unsent text."
+
+#: src/renderer/App.tsx
+msgid "\"{taskTitle}\" ran {command} and interrupted the agent mid-task."
+msgstr "\"{taskTitle}\" ran {command} and interrupted the agent mid-task."
+
+#: src/renderer/App.tsx
+msgid "\"{taskTitle}\" ran {command} and restarted the session to deliver it."
+msgstr "\"{taskTitle}\" ran {command} and restarted the session to deliver it."
+
+#: src/renderer/App.tsx
+msgid "\"{taskTitle}\" ran {command}, cleared your unsent text and restarted the session to deliver it."
+msgstr "\"{taskTitle}\" ran {command}, cleared your unsent text and restarted the session to deliver it."
+
+#: src/renderer/App.tsx
+msgid "\"{taskTitle}\" ran {command}, interrupted the agent mid-task and restarted the session to deliver it."
+msgstr "\"{taskTitle}\" ran {command}, interrupted the agent mid-task and restarted the session to deliver it."
+
+#: src/renderer/lib/auto-name-scheduler.ts
+msgid "\"{taskTitle}\" replaces the placeholder title."
+msgstr "\"{taskTitle}\" replaces the placeholder title."
+
+#: src/renderer/lib/conversation-expired.ts
+msgid "\"{taskTitle}\" started fresh because its conversation from {lastActive} expired."
+msgstr "\"{taskTitle}\" started fresh because its conversation from {lastActive} expired."
+
+#: src/renderer/lib/conversation-expired.ts
+msgid "\"{taskTitle}\" started fresh because its last conversation expired."
+msgstr "\"{taskTitle}\" started fresh because its last conversation expired."
+
+#: src/renderer/lib/account-toasts.ts
+msgid "\"{taskTitle}\" waits until an account can take it."
+msgstr "\"{taskTitle}\" waits until an account can take it."
+
+#: src/renderer/App.tsx
+msgid "\"{taskTitle}\" was idle for {timeoutMinutes, plural, one {# minute} other {# minutes}}."
+msgstr "\"{taskTitle}\" was idle for {timeoutMinutes, plural, one {# minute} other {# minutes}}."
+
+#: src/renderer/App.tsx
+msgid "\"{taskTitle}\": \"{automationName}\" failed on {columnName}."
+msgstr "\"{taskTitle}\": \"{automationName}\" failed on {columnName}."
+
+#: src/renderer/lib/stop-script-toast.ts
+msgid "\"{taskTitle}\": {detail}"
+msgstr "\"{taskTitle}\": {detail}"
+
+#: src/renderer/lib/stop-script-toast.ts
+msgid "\"{taskTitle}\": exited with code {exitCode}."
+msgstr "\"{taskTitle}\": exited with code {exitCode}."
+
+#: src/renderer/lib/stop-script-toast.ts
+msgid "\"{taskTitle}\": timed out after {minutes, plural, one {# minute} other {# minutes}}."
+msgstr "\"{taskTitle}\": timed out after {minutes, plural, one {# minute} other {# minutes}}."
+
+#: src/renderer/lib/stop-script-toast.ts
+msgid "\"{taskTitle}\": timed out after {seconds, plural, one {# second} other {# seconds}}."
+msgstr "\"{taskTitle}\": timed out after {seconds, plural, one {# second} other {# seconds}}."
+
+#: src/renderer/lib/account-toasts.ts
+msgid "{agentName} sessions continue {resetMoment}, when the first account resets."
+msgstr "{agentName} sessions continue {resetMoment}, when the first account resets."
+
+#: src/renderer/lib/account-toasts.ts
+msgid "{agentName} sessions continue in {duration}, when the first account resets."
+msgstr "{agentName} sessions continue in {duration}, when the first account resets."
+
+#: src/renderer/lib/account-toasts.ts
+msgid "{agentName} sessions continue when the first account resets."
+msgstr "{agentName} sessions continue when the first account resets."
+
+#: src/renderer/lib/account-toasts.ts
+msgid "{agentName} still refuses {accountName}."
+msgstr "{agentName} still refuses {accountName}."
+
+#: src/renderer/utils/worktree-placement.tsx
+msgid "{basePill} will be checked out in the project folder"
+msgstr "{basePill} will be checked out in the project folder"
+
+#: src/renderer/utils/worktree-placement.tsx
+msgid "{branchPill} exists and will be checked out in a new worktree"
+msgstr "{branchPill} exists and will be checked out in a new worktree"
+
+#: src/renderer/utils/worktree-placement.tsx
+msgid "{branchPill} exists and will be checked out in the project folder"
+msgstr "{branchPill} exists and will be checked out in the project folder"
+
+#: src/renderer/utils/worktree-placement.tsx
+msgid "{branchPill} will be created from {basePill} in a new worktree"
+msgstr "{branchPill} will be created from {basePill} in a new worktree"
+
+#: src/renderer/utils/worktree-placement.tsx
+msgid "{branchPill} will be created from {basePill} in the project folder"
+msgstr "{branchPill} will be created from {basePill} in the project folder"
+
+#: src/renderer/stores/workflow-store.ts
+msgid "{count, plural, one {Couldn't pause # agent} other {Couldn't pause # agents}}"
+msgstr "{count, plural, one {Couldn't pause # agent} other {Couldn't pause # agents}}"
+
+#: src/renderer/stores/workflow-store.ts
+msgid "{count, plural, one {Counted # task as finished} other {Counted # tasks as finished}}"
+msgstr "{count, plural, one {Counted # task as finished} other {Counted # tasks as finished}}"
+
+#: src/renderer/components/TemplateTextField.tsx
+msgid "{count, plural, one {Unknown variable: {variableNames}. It will be sent as written.} other {Unknown variables: {variableNames}. They will be sent as written.}}"
+msgstr "{count, plural, one {Unknown variable: {variableNames}. It will be sent as written.} other {Unknown variables: {variableNames}. They will be sent as written.}}"
+
+#: src/renderer/utils/rate-limit-window.ts
+msgid "{count}h session"
+msgstr "{count}h session"
+
+#: src/renderer/utils/rate-limit-window.ts
+msgid "{count}m session"
+msgstr "{count}m session"
+
+#: src/renderer/utils/format-session.ts
+#: src/renderer/utils/rate-limit-window.ts
+msgid "{days}d"
+msgstr "{days}d"
+
+#: src/renderer/lib/account-toasts.ts
+msgid "{failed, plural, one {# running session could not move.} other {# running sessions could not move.}}"
+msgstr "{failed, plural, one {# running session could not move.} other {# running sessions could not move.}}"
+
+#: src/renderer/lib/leftover-processes.ts
+msgid "{failedCount, plural, one {Couldn't stop # process from \"{taskTitle}\", and {keptCount, plural, one {# more is still running.} other {# more are still running.}}} other {Couldn't stop # processes from \"{taskTitle}\", and {keptCount, plural, one {# more is still running.} other {# more are still running.}}}}"
+msgstr "{failedCount, plural, one {Couldn't stop # process from \"{taskTitle}\", and {keptCount, plural, one {# more is still running.} other {# more are still running.}}} other {Couldn't stop # processes from \"{taskTitle}\", and {keptCount, plural, one {# more is still running.} other {# more are still running.}}}}"
+
+#: src/renderer/lib/leftover-processes.ts
+msgid "{failedCount, plural, one {Couldn't stop # process from \"{taskTitle}\".} other {Couldn't stop # processes from \"{taskTitle}\".}}"
+msgstr "{failedCount, plural, one {Couldn't stop # process from \"{taskTitle}\".} other {Couldn't stop # processes from \"{taskTitle}\".}}"
+
+#: src/renderer/lib/leftover-processes.ts
+msgid "{failedCount, plural, one {Couldn't stop # process from {taskCount, plural, other {# tasks}}, and {keptCount, plural, one {# more is still running.} other {# more are still running.}}} other {Couldn't stop # processes from {taskCount, plural, other {# tasks}}, and {keptCount, plural, one {# more is still running.} other {# more are still running.}}}}"
+msgstr "{failedCount, plural, one {Couldn't stop # process from {taskCount, plural, other {# tasks}}, and {keptCount, plural, one {# more is still running.} other {# more are still running.}}} other {Couldn't stop # processes from {taskCount, plural, other {# tasks}}, and {keptCount, plural, one {# more is still running.} other {# more are still running.}}}}"
+
+#: src/renderer/lib/leftover-processes.ts
+msgid "{failedCount, plural, one {Couldn't stop # process from {taskCount, plural, other {# tasks}}.} other {Couldn't stop # processes from {taskCount, plural, other {# tasks}}.}}"
+msgstr "{failedCount, plural, one {Couldn't stop # process from {taskCount, plural, other {# tasks}}.} other {Couldn't stop # processes from {taskCount, plural, other {# tasks}}.}}"
+
+#: src/renderer/utils/project-folder-toast.ts
+msgid "{folderPath} is still on disk."
+msgstr "{folderPath} is still on disk."
+
+#: src/renderer/utils/format-session.ts
+msgid "{hours}h"
+msgstr "{hours}h"
+
+#: src/renderer/utils/format-session.ts
+msgid "{hours}h {minutes}m"
+msgstr "{hours}h {minutes}m"
+
+#: src/renderer/App.tsx
+msgid "{interruptedCount, plural, one {# automation didn't finish before Kangentic closed.} other {# automations didn't finish before Kangentic closed.}}"
+msgstr "{interruptedCount, plural, one {# automation didn't finish before Kangentic closed.} other {# automations didn't finish before Kangentic closed.}}"
+
+#: src/renderer/App.tsx
+msgid "{interruptedCount, plural, one {Automation interrupted} other {Automations interrupted}}"
+msgstr "{interruptedCount, plural, one {Automation interrupted} other {Automations interrupted}}"
+
+#: src/renderer/lib/leftover-processes.ts
+msgid "{keptCount, plural, one {# process from \"{taskTitle}\" is still running.} other {# processes from \"{taskTitle}\" are still running.}}"
+msgstr "{keptCount, plural, one {# process from \"{taskTitle}\" is still running.} other {# processes from \"{taskTitle}\" are still running.}}"
+
+#: src/renderer/lib/leftover-processes.ts
+msgid "{keptCount, plural, one {# process from {taskCount, plural, other {# tasks}} is still running.} other {# processes from {taskCount, plural, other {# tasks}} are still running.}}"
+msgstr "{keptCount, plural, one {# process from {taskCount, plural, other {# tasks}} is still running.} other {# processes from {taskCount, plural, other {# tasks}} are still running.}}"
+
+#: src/renderer/utils/format-session.ts
+msgid "{minutes}m"
+msgstr "{minutes}m"
+
+#: src/renderer/utils/format-session.ts
+msgid "{minutes}m {seconds}s"
+msgstr "{minutes}m {seconds}s"
+
+#: src/renderer/lib/account-toasts.ts
+msgid "{moved, plural, one {# running session} other {# running sessions}} moved to {accountName}."
+msgstr "{moved, plural, one {# running session} other {# running sessions}} moved to {accountName}."
+
+#: src/renderer/lib/account-toasts.ts
+msgid "{moved, plural, one {# session moved} other {# sessions moved}} to {accountName}, {pending} more at the next pause."
+msgstr "{moved, plural, one {# session moved} other {# sessions moved}} to {accountName}, {pending} more at the next pause."
+
+#: src/renderer/components/MarkdownRenderer.tsx
+msgid "{path} has no changes in this view"
+msgstr "{path} has no changes in this view"
+
+#: src/renderer/lib/account-toasts.ts
+msgid "{pending, plural, one {# working session moves} other {# working sessions move}} to {accountName} at the next pause."
+msgstr "{pending, plural, one {# working session moves} other {# working sessions move}} to {accountName} at the next pause."
+
+#: src/renderer/lib/leftover-processes.ts
+msgid "{processCount, plural, one {\"{taskTitle}\" left # process running.} other {\"{taskTitle}\" left # processes running.}}"
+msgstr "{processCount, plural, one {\"{taskTitle}\" left # process running.} other {\"{taskTitle}\" left # processes running.}}"
+
+#: src/renderer/lib/leftover-processes.ts
+msgid "{processCount, plural, one {{taskCount, plural, other {# tasks}} left # process running.} other {{taskCount, plural, other {# tasks}} left # processes running.}}"
+msgstr "{processCount, plural, one {{taskCount, plural, other {# tasks}} left # process running.} other {{taskCount, plural, other {# tasks}} left # processes running.}}"
+
+#: src/renderer/utils/format-session.ts
+msgid "{seconds}s"
+msgstr "{seconds}s"
+
+#: src/renderer/components/ProjectsPicker.tsx
+msgid "{selectedCount, plural, one {# project} other {# projects}}"
+msgstr "{selectedCount, plural, one {# project} other {# projects}}"
+
+#: src/renderer/components/ProjectsPicker.tsx
+msgid "{selectedCount} of {selectableCount}"
+msgstr "{selectedCount} of {selectableCount}"
+
+#: src/renderer/components/ProjectsPicker.tsx
+msgid "{selectedCount} of {selectableCount} shown"
+msgstr "{selectedCount} of {selectableCount} shown"
+
+#: src/renderer/App.tsx
+msgid "{sessionIdShort} exited with code {exitCode}."
+msgstr "{sessionIdShort} exited with code {exitCode}."
+
+#: src/renderer/utils/idle-toast.ts
+msgid "{sessionIdShort} is asking you a question."
+msgstr "{sessionIdShort} is asking you a question."
+
+#: src/renderer/utils/idle-toast.ts
+msgid "{sessionIdShort} is waiting for your approval."
+msgstr "{sessionIdShort} is waiting for your approval."
+
+#: src/renderer/utils/idle-toast.ts
+msgid "{sessionIdShort} is waiting on you."
+msgstr "{sessionIdShort} is waiting on you."
+
+#: src/renderer/App.tsx
+msgid "{sessionIdShort} was idle for {timeoutMinutes, plural, one {# minute} other {# minutes}}."
+msgstr "{sessionIdShort} was idle for {timeoutMinutes, plural, one {# minute} other {# minutes}}."
+
+#: src/renderer/lib/leftover-processes.ts
+msgid "{stoppedCount, plural, one {Stopped # leftover process from \"{taskTitle}\".} other {Stopped # leftover processes from \"{taskTitle}\".}}"
+msgstr "{stoppedCount, plural, one {Stopped # leftover process from \"{taskTitle}\".} other {Stopped # leftover processes from \"{taskTitle}\".}}"
+
+#: src/renderer/lib/leftover-processes.ts
+msgid "{stoppedCount, plural, one {Stopped # leftover process from {taskCount, plural, other {# tasks}}.} other {Stopped # leftover processes from {taskCount, plural, other {# tasks}}.}}"
+msgstr "{stoppedCount, plural, one {Stopped # leftover process from {taskCount, plural, other {# tasks}}.} other {Stopped # leftover processes from {taskCount, plural, other {# tasks}}.}}"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+msgid "{taskCount, plural, one {# task is back in {columnName}.} other {# tasks are back in {columnName}.}}"
+msgstr "{taskCount, plural, one {# task is back in {columnName}.} other {# tasks are back in {columnName}.}}"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+msgid "{taskCount, plural, one {# task is back on the board.} other {# tasks are back on the board.}}"
+msgstr "{taskCount, plural, one {# task is back on the board.} other {# tasks are back on the board.}}"
+
+#: src/renderer/App.tsx
+msgid "{taskCount, plural, one {It resumes automatically when Task {taskLabels} is moved to Done.} other {It resumes automatically when Tasks {taskLabels} are moved to Done.}}"
+msgstr "{taskCount, plural, one {It resumes automatically when Task {taskLabels} is moved to Done.} other {It resumes automatically when Tasks {taskLabels} are moved to Done.}}"
+
+#: src/renderer/App.tsx
+msgid "{taskCount, plural, one {Task {taskLabels} was moved to Done.} other {Tasks {taskLabels} were moved to Done.}}"
+msgstr "{taskCount, plural, one {Task {taskLabels} was moved to Done.} other {Tasks {taskLabels} were moved to Done.}}"
+
+#: src/renderer/App.tsx
+msgid "{taskCount, plural, one {The task of \"{workflowTitle}\" is in Done.} other {All # tasks of \"{workflowTitle}\" are in Done.}}"
+msgstr "{taskCount, plural, one {The task of \"{workflowTitle}\" is in Done.} other {All # tasks of \"{workflowTitle}\" are in Done.}}"
+
+#: src/renderer/components/ColumnPicker.tsx
+msgid "{value} (not on this board)"
+msgstr "{value} (not on this board)"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+msgid "{worktreeCount, plural, one {{failedCount} of # worktree could not be cleaned up.} other {{failedCount} of # worktrees could not be cleaned up.}}"
+msgstr "{worktreeCount, plural, one {{failedCount} of # worktree could not be cleaned up.} other {{failedCount} of # worktrees could not be cleaned up.}}"
+
+#: src/renderer/stores/workflow-store.ts
+msgid "#{displayId} stays in To Do. {reason}"
+msgstr "#{displayId} stays in To Do. {reason}"
+
+#: src/renderer/components/ProjectsPicker.tsx
+msgid "1 project"
+msgstr "1 project"
+
+#: src/renderer/utils/rate-limit-window.ts
+msgid "7d weekly"
+msgstr "7d weekly"
+
+#: src/renderer/lib/pr-state.ts
+msgid "A check or build failed as of the last PR refresh"
+msgstr "A check or build failed as of the last PR refresh"
+
+#: src/renderer/hooks/useUpdateToasts.ts
+msgid "A new update to Kangentic is available"
+msgstr "A new update to Kangentic is available"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+msgid "A new window opens without your unsaved edits to this task."
+msgstr "A new window opens without your unsaved edits to this task."
+
+#: src/renderer/App.tsx
+msgid "A project"
+msgstr "A project"
+
+#: src/renderer/lib/account-toasts.ts
+msgid "A session continues on {accountName}."
+msgstr "A session continues on {accountName}."
+
+#: src/renderer/lib/account-toasts.ts
+msgid "A session waits until an account can take it."
+msgstr "A session waits until an account can take it."
+
+#: src/renderer/lib/leftover-processes.ts
+msgid "A tmux server. Stopping it ends all your tmux sessions."
+msgstr "A tmux server. Stopping it ends all your tmux sessions."
+
+#: src/renderer/components/KebabMenu.tsx
+msgid "Actions"
+msgstr "Actions"
+
+#: src/renderer/utils/agent-display-name.ts
+msgid "Agent"
+msgstr "Agent"
+
+#: src/renderer/App.tsx
+msgid "Agent didn't start"
+msgstr "Agent didn't start"
+
+#: src/renderer/utils/idle-toast.ts
+msgid "Agent finished"
+msgstr "Agent finished"
+
+#: src/renderer/utils/idle-toast.ts
+msgid "Agent has a question"
+msgstr "Agent has a question"
+
+#: src/renderer/utils/idle-toast.ts
+msgid "Agent needs your approval"
+msgstr "Agent needs your approval"
+
+#: src/renderer/utils/idle-toast.ts
+msgid "Agent needs your input"
+msgstr "Agent needs your input"
+
+#: src/renderer/App.tsx
+msgid "Agent paused"
+msgstr "Agent paused"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#: src/renderer/stores/board-store/task-slice.ts
+msgid "Agent resumed"
+msgstr "Agent resumed"
+
+#: src/renderer/stores/board-store/task-slice.ts
+msgid "Agent started"
+msgstr "Agent started"
+
+#: src/renderer/utils/dev-restart.ts
+msgid "Agents pause during a restart and resume after."
+msgstr "Agents pause during a restart and resume after."
+
+#: src/renderer/components/ProjectsPicker.tsx
+msgid "All"
+msgstr "All"
+
+#: src/renderer/lib/account-toasts.ts
+msgid "All accounts at their limit"
+msgstr "All accounts at their limit"
+
+#: src/renderer/components/ProjectsPicker.tsx
+msgid "All projects"
+msgstr "All projects"
+
+#: src/renderer/stores/workflow-store.ts
+msgid "Already in Done: {tasks}."
+msgstr "Already in Done: {tasks}."
+
+#: src/renderer/components/ErrorBoundary.tsx
+msgid "An unexpected error occurred."
+msgstr "An unexpected error occurred."
+
+#: src/renderer/utils/worktree-placement.tsx
+msgid "Auto-generated branch will be created from {basePill} in a new worktree"
+msgstr "Auto-generated branch will be created from {basePill} in a new worktree"
+
+#: src/renderer/App.tsx
+msgid "Automation failed"
+msgstr "Automation failed"
+
+#: src/renderer/utils/keybindings.ts
+msgid "Back Click"
+msgstr "Back Click"
+
+#: src/renderer/components/DescriptionEditor.tsx
+msgid "Back to writing markdown"
+msgstr "Back to writing markdown"
+
+#: src/renderer/App.tsx
+msgid "Base branch not refreshed"
+msgstr "Base branch not refreshed"
+
+#: src/renderer/lib/pr-state.ts
+msgid "blocked"
+msgstr "blocked"
+
+#: src/renderer/lib/pr-state.ts
+msgctxt "PR state on a board card"
+msgid "Blocked"
+msgstr "Blocked"
+
+#: src/renderer/hooks/useBoardDragDrop.ts
+msgid "Can't move To Do"
+msgstr "Can't move To Do"
+
+#: src/renderer/components/MarkdownRenderer.tsx
+msgctxt "markdown alert"
+msgid "Caution"
+msgstr "Caution"
+
+#: src/renderer/App.tsx
+msgid "Change not saved to disk"
+msgstr "Change not saved to disk"
+
+#: src/renderer/utils/board-prompt-start.ts
+msgid "Check the terminal to see if the opening message arrived."
+msgstr "Check the terminal to see if the opening message arrived."
+
+#: src/renderer/lib/pr-state.ts
+msgctxt "PR state on a board card"
+msgid "Checks"
+msgstr "Checks"
+
+#: src/renderer/lib/pr-state.ts
+msgid "checks failing"
+msgstr "checks failing"
+
+#: src/renderer/hooks/useAddProject.ts
+msgid "Choose a project folder"
+msgstr "Choose a project folder"
+
+#: src/renderer/hooks/useAddProject.ts
+msgid "Choose folder"
+msgstr "Choose folder"
+
+#: src/renderer/components/MultiSelectDropdown.tsx
+msgctxt "Action"
+msgid "Clear"
+msgstr "Clear"
+
+#: src/renderer/components/FilterPopover.tsx
+msgid "Clear all filters"
+msgstr "Clear all filters"
+
+#: src/renderer/components/ToolbarSearchFilter.tsx
+msgid "Clear search"
+msgstr "Clear search"
+
+#: src/renderer/utils/keybindings.ts
+msgctxt "mouse button, drawn as a key chip after Ctrl or Cmd"
+msgid "Click"
+msgstr "Click"
+
+#: src/renderer/pop-out/PopOutWindowControls.tsx
+msgid "Close"
+msgstr "Close"
+
+#: src/renderer/components/PanelErrorBoundary.tsx
+msgctxt "Action"
+msgid "Close"
+msgstr "Close"
+
+#: src/renderer/window-manager/components/ConversationWindow.tsx
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#: src/renderer/window-manager/components/WindowTitleBar.tsx
+msgid "Close window"
+msgstr "Close window"
+
+#: src/renderer/lib/pr-state.ts
+msgid "closed"
+msgstr "closed"
+
+#: src/renderer/lib/pr-state.ts
+msgctxt "PR state on a board card"
+msgid "Closed"
+msgstr "Closed"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+msgid "Closing now will discard your unsaved edits to this task."
+msgstr "Closing now will discard your unsaved edits to this task."
+
+#: src/renderer/hooks/useAgentDrivenInvalidation.ts
+msgid "Column changed by agent"
+msgstr "Column changed by agent"
+
+#: src/renderer/App.tsx
+msgid "Command didn't run"
+msgstr "Command didn't run"
+
+#: src/renderer/utils/shell-display-name.ts
+msgid "Command Prompt"
+msgstr "Command Prompt"
+
+#: src/renderer/App.tsx
+msgid "Command ran"
+msgstr "Command ran"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+msgid "Command terminal"
+msgstr "Command terminal"
+
+#: src/renderer/lib/pr-state.ts
+msgid "conflicts"
+msgstr "conflicts"
+
+#: src/renderer/lib/pr-state.ts
+msgctxt "PR state on a board card"
+msgid "Conflicts"
+msgstr "Conflicts"
+
+#: src/renderer/components/PrLink.tsx
+msgid "Connect {hostName} in Backlog > Import Tasks"
+msgstr "Connect {hostName} in Backlog > Import Tasks"
+
+#: src/renderer/App.tsx
+msgid "Conversation moved"
+msgstr "Conversation moved"
+
+#: src/renderer/window-manager/components/ConversationWindow.tsx
+msgid "Copy conversation"
+msgstr "Copy conversation"
+
+#: src/renderer/window-manager/components/ConversationWindow.tsx
+msgid "Copy conversation as Markdown"
+msgstr "Copy conversation as Markdown"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+msgid "Copy task ID"
+msgstr "Copy task ID"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+msgid "Copying <0>{copiedEntries}</0> of <1>{totalEntries}</1>..."
+msgstr "Copying <0>{copiedEntries}</0> of <1>{totalEntries}</1>..."
+
+#: src/renderer/hooks/useAddProject.ts
+msgid "Couldn't add project"
+msgstr "Couldn't add project"
+
+#: src/renderer/stores/workflow-store.ts
+msgid "Couldn't add the task"
+msgstr "Couldn't add the task"
+
+#: src/renderer/stores/board-store/board-config-slice.ts
+msgid "Couldn't apply kangentic.json"
+msgstr "Couldn't apply kangentic.json"
+
+#: src/renderer/stores/board-store/task-slice.ts
+#: src/renderer/stores/session-store/transient-session-slice.ts
+msgid "Couldn't apply model or effort"
+msgstr "Couldn't apply model or effort"
+
+#: src/renderer/stores/workflow-store.ts
+msgid "Couldn't change plan approval"
+msgstr "Couldn't change plan approval"
+
+#: src/renderer/stores/workflow-store.ts
+msgid "Couldn't change the route"
+msgstr "Couldn't change the route"
+
+#: src/renderer/stores/workflow-store.ts
+msgid "Couldn't change where the task waits"
+msgstr "Couldn't change where the task waits"
+
+#: src/renderer/stores/accounts-store.ts
+msgid "Couldn't check account"
+msgstr "Couldn't check account"
+
+#: src/renderer/utils/board-prompt-start.ts
+msgid "Couldn't check out branch"
+msgstr "Couldn't check out branch"
+
+#: src/renderer/stores/board-store/task-completion-slice.ts
+msgid "Couldn't complete task"
+msgstr "Couldn't complete task"
+
+#: src/renderer/stores/workflow-store.ts
+msgid "Couldn't create the workflow"
+msgstr "Couldn't create the workflow"
+
+#: src/renderer/utils/project-folder-toast.ts
+msgid "Couldn't delete project folder"
+msgstr "Couldn't delete project folder"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#: src/renderer/stores/board-store/task-slice.ts
+#: src/renderer/stores/workflow-store.ts
+msgid "Couldn't delete task"
+msgstr "Couldn't delete task"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+msgid "Couldn't delete tasks"
+msgstr "Couldn't delete tasks"
+
+#: src/renderer/stores/workflow-store.ts
+msgid "Couldn't delete the workflow"
+msgstr "Couldn't delete the workflow"
+
+#: src/renderer/components/NameFromPromptButton.tsx
+msgid "Couldn't generate title"
+msgstr "Couldn't generate title"
+
+#: src/renderer/stores/workflow-store.ts
+msgid "Couldn't link the tasks"
+msgstr "Couldn't link the tasks"
+
+#: src/renderer/stores/workflow-store.ts
+msgid "Couldn't list the board's tasks"
+msgstr "Couldn't list the board's tasks"
+
+#: src/renderer/pop-out/roots/PopOutCommandTerminalRoot.tsx
+msgid "Couldn't load the terminals for this window."
+msgstr "Couldn't load the terminals for this window."
+
+#: src/renderer/lib/account-toasts.ts
+msgid "Couldn't move every session"
+msgstr "Couldn't move every session"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#: src/renderer/stores/project-store.ts
+msgid "Couldn't move project"
+msgstr "Couldn't move project"
+
+#: src/renderer/stores/board-store/task-slice.ts
+msgid "Couldn't move task"
+msgstr "Couldn't move task"
+
+#: src/renderer/stores/project-store.ts
+msgid "Couldn't open project"
+msgstr "Couldn't open project"
+
+#: src/renderer/hooks/useAddProject.ts
+msgid "Couldn't open that folder"
+msgstr "Couldn't open that folder"
+
+#: src/renderer/utils/task-automations.ts
+msgid "Couldn't pause automations"
+msgstr "Couldn't pause automations"
+
+#: src/renderer/utils/session-toggle.ts
+msgid "Couldn't pause session"
+msgstr "Couldn't pause session"
+
+#: src/renderer/stores/workflow-store.ts
+msgid "Couldn't pause the workflow"
+msgstr "Couldn't pause the workflow"
+
+#: src/renderer/stores/workflow-store.ts
+msgid "Couldn't pause the workflow agent"
+msgstr "Couldn't pause the workflow agent"
+
+#: src/renderer/stores/backlog-store.ts
+msgid "Couldn't promote tasks"
+msgstr "Couldn't promote tasks"
+
+#: src/renderer/App.tsx
+msgid "Couldn't reach the MCP server"
+msgstr "Couldn't reach the MCP server"
+
+#: src/renderer/hooks/useAddProject.ts
+msgid "Couldn't read that folder"
+msgstr "Couldn't read that folder"
+
+#: src/renderer/stores/accounts-store.ts
+msgid "Couldn't remove account"
+msgstr "Couldn't remove account"
+
+#: src/renderer/stores/workflow-store.ts
+msgid "Couldn't remove the link"
+msgstr "Couldn't remove the link"
+
+#: src/renderer/stores/workflow-store.ts
+msgid "Couldn't remove the task"
+msgstr "Couldn't remove the task"
+
+#: src/renderer/stores/project-store.ts
+msgid "Couldn't rename project"
+msgstr "Couldn't rename project"
+
+#: src/renderer/lib/auto-name-scheduler.ts
+msgid "Couldn't rename task"
+msgstr "Couldn't rename task"
+
+#: src/renderer/stores/workflow-store.ts
+msgid "Couldn't rename the workflow"
+msgstr "Couldn't rename the workflow"
+
+#: src/renderer/stores/board-store/swimlane-slice.ts
+msgid "Couldn't reorder columns"
+msgstr "Couldn't reorder columns"
+
+#: src/renderer/stores/project-store.ts
+msgid "Couldn't reorder groups"
+msgstr "Couldn't reorder groups"
+
+#: src/renderer/stores/project-store.ts
+msgid "Couldn't reorder projects"
+msgstr "Couldn't reorder projects"
+
+#: src/renderer/stores/board-store/task-slice.ts
+msgid "Couldn't reorder task"
+msgstr "Couldn't reorder task"
+
+#: src/renderer/utils/dev-restart.ts
+msgid "Couldn't restart Kangentic"
+msgstr "Couldn't restart Kangentic"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+msgid "Couldn't restore task"
+msgstr "Couldn't restore task"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+msgid "Couldn't restore tasks"
+msgstr "Couldn't restore tasks"
+
+#: src/renderer/utils/task-automations.ts
+msgid "Couldn't resume automations"
+msgstr "Couldn't resume automations"
+
+#: src/renderer/utils/session-toggle.ts
+msgid "Couldn't resume session"
+msgstr "Couldn't resume session"
+
+#: src/renderer/stores/workflow-store.ts
+msgid "Couldn't resume the workflow"
+msgstr "Couldn't resume the workflow"
+
+#: src/renderer/stores/workflow-store.ts
+msgid "Couldn't resume the workflow agent"
+msgstr "Couldn't resume the workflow agent"
+
+#: src/renderer/App.tsx
+msgid "Couldn't run again"
+msgstr "Couldn't run again"
+
+#: src/renderer/utils/board-prompt-start.ts
+msgid "Couldn't run the prompt"
+msgstr "Couldn't run the prompt"
+
+#: src/renderer/stores/board-store/swimlane-slice.ts
+msgid "Couldn't save profiles"
+msgstr "Couldn't save profiles"
+
+#: src/renderer/stores/workflow-store.ts
+msgid "Couldn't save the layout"
+msgstr "Couldn't save the layout"
+
+#: src/renderer/stores/workflow-store.ts
+msgid "Couldn't save the task"
+msgstr "Couldn't save the task"
+
+#: src/renderer/utils/terminal-file-place.ts
+msgid "Couldn't send the file to the host"
+msgstr "Couldn't send the file to the host"
+
+#: src/renderer/hooks/usePromptSender.ts
+msgid "Couldn't send the prompt"
+msgstr "Couldn't send the prompt"
+
+#: src/renderer/utils/terminal-links/register-terminal-links.ts
+msgid "Couldn't show file"
+msgstr "Couldn't show file"
+
+#: src/renderer/stores/session-store/shell-pane-slice.ts
+msgid "Couldn't start shell"
+msgstr "Couldn't start shell"
+
+#: src/renderer/stores/workflow-store.ts
+msgid "Couldn't start the workflow"
+msgstr "Couldn't start the workflow"
+
+#: src/renderer/stores/workflow-store.ts
+msgid "Couldn't start the workflow agent"
+msgstr "Couldn't start the workflow agent"
+
+#: src/renderer/lib/leftover-processes.ts
+msgid "Couldn't stop it. Try again, or close it yourself."
+msgstr "Couldn't stop it. Try again, or close it yourself."
+
+#: src/renderer/lib/leftover-processes.ts
+msgid "Couldn't stop processes"
+msgstr "Couldn't stop processes"
+
+#: src/renderer/lib/account-toasts.ts
+msgid "Couldn't switch account"
+msgstr "Couldn't switch account"
+
+#: src/renderer/stores/project-store.ts
+msgid "Couldn't update group"
+msgstr "Couldn't update group"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+msgid "Delete"
+msgstr "Delete"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+msgid "Delete task"
+msgstr "Delete task"
+
+#: src/renderer/components/DescriptionEditor.tsx
+msgid "Describe the task for the agent..."
+msgstr "Describe the task for the agent..."
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+msgid "Designer"
+msgstr "Designer"
+
+#: src/renderer/hooks/useDictation.ts
+msgid "Dictation could not start: {reason}"
+msgstr "Dictation could not start: {reason}"
+
+#: src/renderer/hooks/useDictation.ts
+msgid "Dictation could not start."
+msgstr "Dictation could not start."
+
+#: src/renderer/hooks/useDictation.ts
+msgid "Dictation failed to start"
+msgstr "Dictation failed to start"
+
+#: src/renderer/hooks/useDictation.ts
+msgid "Dictation failed: {reason}"
+msgstr "Dictation failed: {reason}"
+
+#: src/renderer/hooks/useDictation.ts
+msgid "Dictation failed."
+msgstr "Dictation failed."
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+msgid "Discard"
+msgstr "Discard"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+msgid "Discard unsaved changes?"
+msgstr "Discard unsaved changes?"
+
+#: src/renderer/window-manager/bridge/useBrowserDownloadToast.ts
+msgid "Download didn't finish"
+msgstr "Download didn't finish"
+
+#: src/renderer/window-manager/bridge/useBrowserDownloadToast.ts
+msgid "Downloaded"
+msgstr "Downloaded"
+
+#: src/renderer/lib/pr-state.ts
+msgid "draft"
+msgstr "draft"
+
+#: src/renderer/lib/pr-state.ts
+msgctxt "PR state on a board card"
+msgid "Draft"
+msgstr "Draft"
+
+#: src/renderer/hooks/useBoardDragDrop.ts
+msgid "Drag failed"
+msgstr "Drag failed"
+
+#: src/renderer/components/DataTable.tsx
+msgid "Drag to reorder"
+msgstr "Drag to reorder"
+
+#: src/renderer/utils/dnd-accessibility.ts
+msgid "Draggable item is no longer over a drop area."
+msgstr "Draggable item is no longer over a drop area."
+
+#: src/renderer/utils/dnd-accessibility.ts
+msgid "Draggable item was dropped at position {position} of {total}."
+msgstr "Draggable item was dropped at position {position} of {total}."
+
+#: src/renderer/utils/dnd-accessibility.ts
+msgid "Draggable item was dropped."
+msgstr "Draggable item was dropped."
+
+#: src/renderer/utils/dnd-accessibility.ts
+msgid "Draggable item was moved over a drop area."
+msgstr "Draggable item was moved over a drop area."
+
+#: src/renderer/utils/dnd-accessibility.ts
+msgid "Draggable item was moved to position {position} of {total}."
+msgstr "Draggable item was moved to position {position} of {total}."
+
+#: src/renderer/utils/dnd-accessibility.ts
+msgid "Dragging was cancelled. Draggable item was dropped."
+msgstr "Dragging was cancelled. Draggable item was dropped."
+
+#: src/renderer/hooks/useTerminalFileDrop.ts
+msgid "Drop it again once the agent's current tool call ends."
+msgstr "Drop it again once the agent's current tool call ends."
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+msgid "Edit Task"
+msgstr "Edit Task"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+msgid "Enable"
+msgstr "Enable"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+msgid "Enable worktree?"
+msgstr "Enable worktree?"
+
+#: src/renderer/components/PanelErrorBoundary.tsx
+msgid "Failed to load the {panelLabel}"
+msgstr "Failed to load the {panelLabel}"
+
+#: src/renderer/pop-out/roots/PopOutChangesRoot.tsx
+msgid "Failed to load the Changes panel"
+msgstr "Failed to load the Changes panel"
+
+#: src/renderer/window-manager/components/WindowContent.tsx
+msgid "Failed to load the Command Terminal"
+msgstr "Failed to load the Command Terminal"
+
+#: src/renderer/window-manager/components/WindowContent.tsx
+msgid "Failed to load the Conversation"
+msgstr "Failed to load the Conversation"
+
+#: src/renderer/pop-out/roots/PopOutChangesFileRoot.tsx
+msgid "Failed to load the File diff"
+msgstr "Failed to load the File diff"
+
+#: src/renderer/components/PanelErrorBoundary.tsx
+msgid "Failed to load the panel"
+msgstr "Failed to load the panel"
+
+#: src/renderer/window-manager/components/WindowContent.tsx
+msgid "Failed to load this task"
+msgstr "Failed to load this task"
+
+#: src/renderer/components/NumberStepper.tsx
+msgid "Fewer: {ariaLabel}"
+msgstr "Fewer: {ariaLabel}"
+
+#: src/renderer/hooks/useTerminalFileDrop.ts
+msgid "File not sent"
+msgstr "File not sent"
+
+#: src/renderer/hooks/useDescriptionMentions.ts
+msgid "File search unavailable."
+msgstr "File search unavailable."
+
+#: src/renderer/components/ToolbarSearchFilter.tsx
+msgid "Filter"
+msgstr "Filter"
+
+#: src/renderer/components/ProjectsPicker.tsx
+msgid "Find a project"
+msgstr "Find a project"
+
+#: src/renderer/window-manager/components/ConversationWindow.tsx
+msgid "Float this window out of the tiled layout"
+msgstr "Float this window out of the tiled layout"
+
+#: src/renderer/pop-out/PopOutButton.tsx
+msgid "Focus detached window"
+msgstr "Focus detached window"
+
+#: src/renderer/utils/keybindings.ts
+msgid "Forward Click"
+msgstr "Forward Click"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+msgid "From:"
+msgstr "From:"
+
+#: src/renderer/components/NameFromPromptButton.tsx
+msgid "Generate a title from the description"
+msgstr "Generate a title from the description"
+
+#: src/renderer/components/NameFromPromptButton.tsx
+msgid "Generating a title"
+msgstr "Generating a title"
+
+#: src/renderer/hooks/useAddProject.ts
+msgid "Git setup failed"
+msgstr "Git setup failed"
+
+#: src/renderer/utils/gpu-notice.ts
+msgid "Graphics acceleration off"
+msgstr "Graphics acceleration off"
+
+#: src/renderer/lib/leftover-processes.ts
+msgid "Has an open window."
+msgstr "Has an open window."
+
+#: src/renderer/hooks/usePromptSender.ts
+msgid "Held for the next agent"
+msgstr "Held for the next agent"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+msgid "Hide workflow"
+msgstr "Hide workflow"
+
+#: src/renderer/components/MarkdownRenderer.tsx
+msgctxt "markdown alert"
+msgid "Important"
+msgstr "Important"
+
+#: src/renderer/stores/board-store/task-slice.ts
+msgid "Initializing..."
+msgstr "Initializing..."
+
+#: src/renderer/hooks/useBranchSettings.ts
+msgid "Invalid git branch name"
+msgstr "Invalid git branch name"
+
+#: src/renderer/components/IsolatedBadge.tsx
+msgid "Isolated"
+msgstr "Isolated"
+
+#: src/renderer/components/IsolatedBadge.tsx
+msgid "Isolated session"
+msgstr "Isolated session"
+
+#: src/renderer/hooks/useAddProject.ts
+msgid "It may have been moved or renamed."
+msgstr "It may have been moved or renamed."
+
+#: src/renderer/components/IsolatedBadge.tsx
+msgid "Its own context, separate from the main conversation"
+msgstr "Its own context, separate from the main conversation"
+
+#: src/renderer/stores/project-store.ts
+msgid "Its record could not be found after refreshing the project list."
+msgstr "Its record could not be found after refreshing the project list."
+
+#: src/renderer/window-manager/components/ConversationWindow.tsx
+msgid "Jump to start"
+msgstr "Jump to start"
+
+#: src/renderer/lib/datetime.ts
+msgid "just now"
+msgstr "just now"
+
+#: src/renderer/components/ProjectsPicker.tsx
+msgid "Just the open project"
+msgstr "Just the open project"
+
+#: src/renderer/hooks/useAddProject.ts
+msgid "Kangentic can't write to that folder."
+msgstr "Kangentic can't write to that folder."
+
+#: src/renderer/utils/crash-notice.ts
+msgid "Kangentic crashed"
+msgstr "Kangentic crashed"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+msgid "Kangentic will move the folder on disk. All tasks, history, and worktrees move with it."
+msgstr "Kangentic will move the folder on disk. All tasks, history, and worktrees move with it."
+
+#: src/renderer/stores/board-store/board-config-slice.ts
+msgid "kangentic.json warning"
+msgstr "kangentic.json warning"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+msgid "Keep editing"
+msgstr "Keep editing"
+
+#: src/renderer/components/FilterPopover.tsx
+msgid "Labels"
+msgstr "Labels"
+
+#: src/renderer/utils/format-tokens.ts
+msgid "Latest"
+msgstr "Latest"
+
+#: src/renderer/utils/format-tokens.ts
+msgid "Latest {modelFamily}"
+msgstr "Latest {modelFamily}"
+
+#: src/renderer/utils/format-tokens.ts
+msgid "Latest {modelFamily}, currently {currentModel}"
+msgstr "Latest {modelFamily}, currently {currentModel}"
+
+#: src/renderer/lib/leftover-processes.ts
+msgid "Leftover processes"
+msgstr "Leftover processes"
+
+#: src/renderer/lib/leftover-processes.ts
+msgid "Leftover processes stopped"
+msgstr "Leftover processes stopped"
+
+#: src/renderer/utils/dev-restart.ts
+msgid "Main process changed"
+msgstr "Main process changed"
+
+#: src/renderer/hooks/useAddProject.ts
+msgid "Make a first commit so each task gets its own worktree."
+msgstr "Make a first commit so each task gets its own worktree."
+
+#: src/renderer/pop-out/PopOutWindowControls.tsx
+msgid "Maximize"
+msgstr "Maximize"
+
+#: src/renderer/lib/pr-state.ts
+msgid "Merge blocked by reviews or branch rules as of the last PR refresh"
+msgstr "Merge blocked by reviews or branch rules as of the last PR refresh"
+
+#: src/renderer/lib/pr-state.ts
+msgid "Merge conflicts with the base branch as of the last PR refresh"
+msgstr "Merge conflicts with the base branch as of the last PR refresh"
+
+#: src/renderer/lib/pr-state.ts
+msgid "merged"
+msgstr "merged"
+
+#: src/renderer/lib/pr-state.ts
+msgctxt "PR state on a board card"
+msgid "Merged"
+msgstr "Merged"
+
+#: src/renderer/hooks/useDictation.ts
+msgid "Microphone access was denied. Enable it in your OS settings."
+msgstr "Microphone access was denied. Enable it in your OS settings."
+
+#: src/renderer/utils/keybindings.ts
+msgid "Middle Click"
+msgstr "Middle Click"
+
+#: src/renderer/pop-out/PopOutWindowControls.tsx
+msgid "Minimize"
+msgstr "Minimize"
+
+#: src/renderer/stores/board-store/task-slice.ts
+msgid "Model change saved"
+msgstr "Model change saved"
+
+#: src/renderer/components/NumberStepper.tsx
+msgid "More: {ariaLabel}"
+msgstr "More: {ariaLabel}"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+msgid "Move <0>\"{pendingProjectName}\"</0> to a new folder?"
+msgstr "Move <0>\"{pendingProjectName}\"</0> to a new folder?"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+msgid "Move Folder"
+msgstr "Move Folder"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+msgid "Move Project Folder"
+msgstr "Move Project Folder"
+
+#: src/renderer/App.tsx
+msgid "Moved \"{taskTitle}\" to {columnName}."
+msgstr "Moved \"{taskTitle}\" to {columnName}."
+
+#: src/renderer/App.tsx
+msgid "Moved \"{taskTitle}\" to the next column."
+msgstr "Moved \"{taskTitle}\" to the next column."
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+msgid "Moving project folder..."
+msgstr "Moving project folder..."
+
+#: src/renderer/hooks/useBranchSettings.ts
+msgid "Name a branch to start from a commit in the project folder"
+msgstr "Name a branch to start from a commit in the project folder"
+
+#: src/renderer/hooks/useBranchSettings.ts
+msgid "Name a branch to start from a tag in the project folder"
+msgstr "Name a branch to start from a tag in the project folder"
+
+#: src/renderer/lib/account-toasts.ts
+msgid "New {agentName} sessions start on {accountName}."
+msgstr "New {agentName} sessions start on {accountName}."
+
+#: src/renderer/lib/conversation-expired-toast.ts
+msgid "New conversation"
+msgstr "New conversation"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+msgid "No active agent sessions."
+msgstr "No active agent sessions."
+
+#: src/renderer/pop-out/roots/PopOutBrowserRoot.tsx
+msgid "No active session for this task"
+msgstr "No active session for this task"
+
+#: src/renderer/pop-out/roots/PopOutChangesFileRoot.tsx
+msgid "No changes for this file"
+msgstr "No changes for this file"
+
+#: src/renderer/pop-out/roots/PopOutChangesRoot.tsx
+msgid "No changes on this branch"
+msgstr "No changes on this branch"
+
+#: src/renderer/utils/worktree-placement.tsx
+msgid "No commits yet"
+msgstr "No commits yet"
+
+#: src/renderer/components/DataTable.tsx
+msgid "No data"
+msgstr "No data"
+
+#: src/renderer/lib/leftover-processes.ts
+msgid "No longer running."
+msgstr "No longer running."
+
+#: src/renderer/hooks/useDescriptionMentions.ts
+msgid "No matching files or folders."
+msgstr "No matching files or folders."
+
+#: src/renderer/hooks/useDictation.ts
+msgid "No microphone is available."
+msgstr "No microphone is available."
+
+#: src/renderer/stores/session-store/transient-session-slice.ts
+msgid "No project is currently open"
+msgstr "No project is currently open"
+
+#: src/renderer/components/ProjectsPicker.tsx
+msgid "No project matches that."
+msgstr "No project matches that."
+
+#: src/renderer/hooks/useCommandBar.ts
+msgid "No project open"
+msgstr "No project open"
+
+#: src/renderer/lib/ipc-error.ts
+msgid "No reason was given."
+msgstr "No reason was given."
+
+#: src/renderer/lib/account-toasts.ts
+msgctxt "an account with no plan the agent can use"
+msgid "No subscription"
+msgstr "No subscription"
+
+#: src/renderer/components/ProjectsPicker.tsx
+msgid "None"
+msgstr "None"
+
+#: src/renderer/utils/worktree-placement.tsx
+msgid "Not a git repository"
+msgstr "Not a git repository"
+
+#: src/renderer/components/MarkdownRenderer.tsx
+msgctxt "markdown alert"
+msgid "Note"
+msgstr "Note"
+
+#: src/renderer/components/DescriptionEditor.tsx
+msgid "Nothing to preview"
+msgstr "Nothing to preview"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+msgid "Old folder not removed"
+msgstr "Old folder not removed"
+
+#: src/renderer/utils/format-tokens.ts
+msgid "Older versions"
+msgstr "Older versions"
+
+#: src/renderer/lib/pr-state.ts
+msgid "open"
+msgstr "open"
+
+#: src/renderer/lib/pr-state.ts
+msgctxt "PR state on a board card"
+msgid "Open"
+msgstr "Open"
+
+#: src/renderer/hooks/useCommandBar.ts
+msgid "Open a project first."
+msgstr "Open a project first."
+
+#: src/renderer/utils/link-open.ts
+msgid "Open in default browser"
+msgstr "Open in default browser"
+
+#: src/renderer/utils/link-open.ts
+msgid "Open in Kangentic browser"
+msgstr "Open in Kangentic browser"
+
+#: src/renderer/pop-out/PopOutButton.tsx
+msgid "Open in new window"
+msgstr "Open in new window"
+
+#: src/renderer/components/PrLink.tsx
+msgid "Open pull request"
+msgstr "Open pull request"
+
+#: src/renderer/App.tsx
+msgid "Open settings"
+msgstr "Open settings"
+
+#: src/renderer/window-manager/components/ConversationWindow.tsx
+msgid "Open task"
+msgstr "Open task"
+
+#: src/renderer/components/OptionalTag.tsx
+msgid "Optional"
+msgstr "Optional"
+
+#: src/renderer/lib/leftover-processes.ts
+msgid "Other work uses it too. Stopping it can break that work."
+msgstr "Other work uses it too. Stopping it can break that work."
+
+#: src/renderer/lib/leftover-processes.ts
+msgid "Part of it runs outside this task's folders. Stopping it stops that too."
+msgstr "Part of it runs outside this task's folders. Stopping it stops that too."
+
+#: src/renderer/components/DescriptionEditor.tsx
+msgid "Paste or drop files here"
+msgstr "Paste or drop files here"
+
+#: src/renderer/hooks/useAddProject.ts
+msgid "Pick the folder that holds your code."
+msgstr "Pick the folder that holds your code."
+
+#: src/renderer/utils/dnd-accessibility.ts
+msgid "Picked up draggable item."
+msgstr "Picked up draggable item."
+
+#: src/renderer/App.tsx
+msgid "Plan complete"
+msgstr "Plan complete"
+
+#: src/renderer/App.tsx
+msgid "Plan complete: {taskTitle}"
+msgstr "Plan complete: {taskTitle}"
+
+#: src/renderer/utils/rate-limit-window.ts
+msgid "Plan credits"
+msgstr "Plan credits"
+
+#: src/renderer/window-manager/components/ConversationWindow.tsx
+msgid "Pop out"
+msgstr "Pop out"
+
+#: src/renderer/components/PrLink.tsx
+msgid "PR"
+msgstr "PR"
+
+#: src/renderer/components/PrLink.tsx
+msgid "PR #{prNumber}"
+msgstr "PR #{prNumber}"
+
+#: src/renderer/components/DescriptionEditor.tsx
+msgid "Preview"
+msgstr "Preview"
+
+#: src/renderer/components/DescriptionEditor.tsx
+msgid "Preview rendered markdown"
+msgstr "Preview rendered markdown"
+
+#: src/renderer/components/FilterPopover.tsx
+msgid "Priority"
+msgstr "Priority"
+
+#: src/renderer/lib/leftover-processes.ts
+msgid "Processes from \"{taskTitle}\""
+msgstr "Processes from \"{taskTitle}\""
+
+#: src/renderer/lib/leftover-processes.ts
+msgid "Processes from {taskCount, plural, other {# tasks}}"
+msgstr "Processes from {taskCount, plural, other {# tasks}}"
+
+#: src/renderer/lib/leftover-processes.ts
+msgid "Processes still running"
+msgstr "Processes still running"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+msgid "Project moved"
+msgstr "Project moved"
+
+#: src/renderer/stores/project-store.ts
+msgid "Project not available"
+msgstr "Project not available"
+
+#: src/renderer/components/ProjectsPicker.tsx
+msgid "Projects"
+msgstr "Projects"
+
+#: src/renderer/utils/board-prompt-start.ts
+msgid "Prompt delivery uncertain"
+msgstr "Prompt delivery uncertain"
+
+#: src/renderer/components/PrLink.tsx
+msgid "Pull request"
+msgstr "Pull request"
+
+#: src/renderer/lib/pr-state.ts
+msgid "queued"
+msgstr "queued"
+
+#: src/renderer/lib/pr-state.ts
+msgctxt "PR state on a board card"
+msgid "Queued"
+msgstr "Queued"
+
+#: src/renderer/App.tsx
+msgid "Ran again"
+msgstr "Ran again"
+
+#: src/renderer/lib/leftover-processes.ts
+msgid "Ran in the project folder."
+msgstr "Ran in the project folder."
+
+#: src/renderer/lib/leftover-processes.ts
+msgid "Ran in the worktree."
+msgstr "Ran in the worktree."
+
+#: src/renderer/lib/pr-state.ts
+msgid "ready"
+msgstr "ready"
+
+#: src/renderer/lib/pr-state.ts
+msgctxt "PR state on a board card"
+msgid "Ready"
+msgstr "Ready"
+
+#: src/renderer/lib/pr-state.ts
+msgid "Ready to merge as of the last PR refresh"
+msgstr "Ready to merge as of the last PR refresh"
+
+#: src/renderer/utils/session-toggle.ts
+msgid "Reconnected"
+msgstr "Reconnected"
+
+#: src/renderer/components/ErrorBoundary.tsx
+#: src/renderer/components/PanelErrorBoundary.tsx
+msgctxt "Action"
+msgid "Reload"
+msgstr "Reload"
+
+#: src/renderer/components/LabelInput.tsx
+msgid "Remove {text}"
+msgstr "Remove {text}"
+
+#: src/renderer/utils/gpu-notice.ts
+msgid "Repeated failures shut down your last run."
+msgstr "Repeated failures shut down your last run."
+
+#: src/renderer/lib/pr-state.ts
+msgid "Required checks or policies are queued as of the last PR refresh"
+msgstr "Required checks or policies are queued as of the last PR refresh"
+
+#: src/renderer/lib/pr-state.ts
+msgid "Required checks or policies are running as of the last PR refresh"
+msgstr "Required checks or policies are running as of the last PR refresh"
+
+#: src/renderer/components/ErrorBoundary.tsx
+#: src/renderer/utils/dev-restart.ts
+msgctxt "Action"
+msgid "Restart"
+msgstr "Restart"
+
+#: src/renderer/App.tsx
+msgid "Resume now follows the agent's new conversation."
+msgstr "Resume now follows the agent's new conversation."
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#: src/renderer/utils/task-progress.ts
+msgid "Resuming agent..."
+msgstr "Resuming agent..."
+
+#: src/renderer/components/PanelErrorBoundary.tsx
+msgctxt "Action"
+msgid "Retry"
+msgstr "Retry"
+
+#: src/renderer/App.tsx
+msgid "Review"
+msgstr "Review"
+
+#: src/renderer/App.tsx
+msgid "Run again"
+msgstr "Run again"
+
+#: src/renderer/lib/pr-state.ts
+msgid "running"
+msgstr "running"
+
+#: src/renderer/lib/pr-state.ts
+msgctxt "PR state on a board card"
+msgid "Running"
+msgstr "Running"
+
+#: src/renderer/lib/account-toasts.ts
+msgid "Running {agentName} sessions move to {accountName}."
+msgstr "Running {agentName} sessions move to {accountName}."
+
+#: src/renderer/App.tsx
+msgid "Running agents are resuming."
+msgstr "Running agents are resuming."
+
+#: src/renderer/utils/worktree-placement.tsx
+msgid "Runs in the project folder"
+msgstr "Runs in the project folder"
+
+#: src/renderer/utils/worktree-placement.tsx
+msgid "Runs in the project folder on {branchPill}"
+msgstr "Runs in the project folder on {branchPill}"
+
+#: src/renderer/lib/leftover-processes.ts
+msgid "Runs in the project folder."
+msgstr "Runs in the project folder."
+
+#: src/renderer/lib/leftover-processes.ts
+msgid "Runs in the worktree."
+msgstr "Runs in the worktree."
+
+#: src/renderer/utils/worktree-placement.tsx
+msgid "Runs on the remote server"
+msgstr "Runs on the remote server"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+msgid "Save"
+msgstr "Save"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+msgid "Save changes before closing?"
+msgstr "Save changes before closing?"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+msgid "Save changes first?"
+msgstr "Save changes first?"
+
+#: src/renderer/hooks/useDescriptionMentions.ts
+msgid "Searching files and folders..."
+msgstr "Searching files and folders..."
+
+#: src/renderer/hooks/useUpdateToasts.ts
+msgid "See update"
+msgstr "See update"
+
+#: src/renderer/window-manager/components/ConversationWindow.tsx
+msgid "Session"
+msgstr "Session"
+
+#: src/renderer/App.tsx
+msgid "Session ended"
+msgstr "Session ended"
+
+#: src/renderer/App.tsx
+msgid "Settings"
+msgstr "Settings"
+
+#: src/renderer/App.tsx
+msgid "Setup script failed"
+msgstr "Setup script failed"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+msgid "Shell"
+msgstr "Shell"
+
+#: src/renderer/components/DataTable.tsx
+msgid "Shift+Click adds a secondary sort"
+msgstr "Shift+Click adds a secondary sort"
+
+#: src/renderer/utils/terminal-links/link-tip.ts
+msgid "Show in folder"
+msgstr "Show in folder"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+msgid "Show workflow"
+msgstr "Show workflow"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+msgid "Some worktrees remain"
+msgstr "Some worktrees remain"
+
+#: src/renderer/components/ErrorBoundary.tsx
+msgid "Something went wrong"
+msgstr "Something went wrong"
+
+#: src/renderer/utils/dnd-accessibility.ts
+msgctxt "screen reader: an item that can be dragged into a new order"
+msgid "sortable"
+msgstr "sortable"
+
+#: src/renderer/utils/format-tokens.ts
+msgid "Specific versions"
+msgstr "Specific versions"
+
+#: src/renderer/hooks/useAddProject.ts
+msgid "Started a git repo"
+msgstr "Started a git repo"
+
+#: src/renderer/utils/task-progress.ts
+msgid "Starting agent..."
+msgstr "Starting agent..."
+
+#: src/renderer/lib/account-toasts.ts
+msgid "Still no subscription"
+msgstr "Still no subscription"
+
+#: src/renderer/App.tsx
+msgid "Still preparing"
+msgstr "Still preparing"
+
+#: src/renderer/App.tsx
+msgid "Still preparing: {taskTitle}"
+msgstr "Still preparing: {taskTitle}"
+
+#: src/renderer/stores/workflow-store.ts
+msgid "Still running: {tasks}."
+msgstr "Still running: {tasks}."
+
+#: src/renderer/utils/board-prompt-start.ts
+msgid "Stop a terminal first."
+msgstr "Stop a terminal first."
+
+#: src/renderer/App.tsx
+msgid "Stop script failed"
+msgstr "Stop script failed"
+
+#: src/renderer/lib/account-toasts.ts
+msgid "Switched account"
+msgstr "Switched account"
+
+#: src/renderer/lib/account-toasts.ts
+msgid "Switching account"
+msgstr "Switching account"
+
+#: src/renderer/pop-out/useTaskPopOutOwnership.ts
+msgid "Task"
+msgstr "Task"
+
+#: src/renderer/stores/board-store/task-completion-slice.ts
+msgid "Task completed"
+msgstr "Task completed"
+
+#: src/renderer/hooks/useAgentDrivenInvalidation.ts
+msgid "Task created by agent"
+msgstr "Task created by agent"
+
+#: src/renderer/hooks/useAgentDrivenInvalidation.ts
+msgid "Task deleted by agent"
+msgstr "Task deleted by agent"
+
+#: src/renderer/lib/auto-name-scheduler.ts
+msgid "Task renamed"
+msgstr "Task renamed"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+msgid "Task restored"
+msgstr "Task restored"
+
+#: src/renderer/hooks/useAgentDrivenInvalidation.ts
+msgid "Task updated by agent"
+msgstr "Task updated by agent"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+msgid "Tasks restored"
+msgstr "Tasks restored"
+
+#: src/renderer/hooks/useAddProject.ts
+msgid "Tasks will share one working tree in this folder."
+msgstr "Tasks will share one working tree in this folder."
+
+#: src/renderer/components/TemplateVariablePicker.tsx
+msgid "Template variable"
+msgstr "Template variable"
+
+#: src/renderer/App.tsx
+msgid "Terminals restarted"
+msgstr "Terminals restarted"
+
+#: src/renderer/lib/account-toasts.ts
+msgid "That account can't take a session now."
+msgstr "That account can't take a session now."
+
+#: src/renderer/utils/worktree-placement.tsx
+msgid "The agent runs on a remote server"
+msgstr "The agent runs on a remote server"
+
+#: src/renderer/lib/account-toasts.ts
+msgid "The agent still refuses this account."
+msgstr "The agent still refuses this account."
+
+#: src/renderer/App.tsx
+msgid "The automation did not start."
+msgstr "The automation did not start."
+
+#: src/renderer/i18n/host-status-copy.ts
+msgid "The connection has not come up."
+msgstr "The connection has not come up."
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+msgid "The description is too long to start an agent with."
+msgstr "The description is too long to start an agent with."
+
+#: src/renderer/utils/template-vars.ts
+msgid "The folder the shortcut runs in: the task's worktree, else the project."
+msgstr "The folder the shortcut runs in: the task's worktree, else the project."
+
+#: src/renderer/utils/crash-notice.ts
+msgid "The last run ended in a crash at {crashedAt}."
+msgstr "The last run ended in a crash at {crashedAt}."
+
+#: src/renderer/utils/crash-notice.ts
+msgid "The last run ended in a crash."
+msgstr "The last run ended in a crash."
+
+#: src/renderer/stores/project-store.ts
+msgid "The list has been refreshed."
+msgstr "The list has been refreshed."
+
+#: src/renderer/lib/knowledge-graph-support.ts
+msgid "The local model does not run on {platformName}."
+msgstr "The local model does not run on {platformName}."
+
+#: src/renderer/lib/auto-name-scheduler.ts
+msgid "The new title was not saved."
+msgstr "The new title was not saved."
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+msgid "The original copy remains at {originalPath}."
+msgstr "The original copy remains at {originalPath}."
+
+#: src/renderer/utils/worktree-placement.tsx
+msgid "The project folder is itself a git worktree"
+msgstr "The project folder is itself a git worktree"
+
+#: src/renderer/stores/project-store.ts
+msgid "The project list may be out of sync. Try again."
+msgstr "The project list may be out of sync. Try again."
+
+#: src/renderer/utils/template-vars.ts
+msgid "The project's folder."
+msgstr "The project's folder."
+
+#: src/renderer/stores/board-store/task-slice.ts
+msgid "The running agent picks it up the next time it resumes."
+msgstr "The running agent picks it up the next time it resumes."
+
+#: src/renderer/utils/session-toggle.ts
+msgid "The session was already running."
+msgstr "The session was already running."
+
+#: src/renderer/pop-out/roots/PopOutShellRoot.tsx
+msgid "The shell could not be read"
+msgstr "The shell could not be read"
+
+#: src/renderer/pop-out/roots/PopOutShellRoot.tsx
+msgid "The shell has ended"
+msgstr "The shell has ended"
+
+#: src/renderer/utils/template-vars.ts
+msgid "The task's branch, or the terminals' branch in a Command Terminal."
+msgstr "The task's branch, or the terminals' branch in a Command Terminal."
+
+#: src/renderer/pop-out/roots/PopOutChangesRoot.tsx
+msgid "The task's changes could not be read"
+msgstr "The task's changes could not be read"
+
+#: src/renderer/utils/template-vars.ts
+msgid "The task's title. Empty in a Command Terminal."
+msgstr "The task's title. Empty in a Command Terminal."
+
+#: src/renderer/utils/crash-notice.ts
+msgid "The window crashed and reloaded"
+msgstr "The window crashed and reloaded"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+msgid "These active agent sessions will be stopped and resumed automatically at the new location:"
+msgstr "These active agent sessions will be stopped and resumed automatically at the new location:"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+msgid "This action cannot be undone."
+msgstr "This action cannot be undone."
+
+#: src/renderer/i18n/host-status-copy.ts
+msgid "This host is in use by another Kangentic installation ({ownerName})."
+msgstr "This host is in use by another Kangentic installation ({ownerName})."
+
+#: src/renderer/pop-out/roots/PopOutCommandTerminalRoot.tsx
+msgid "This project is no longer in Kangentic."
+msgstr "This project is no longer in Kangentic."
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#: src/renderer/window-manager/components/WindowContent.tsx
+msgid "This task is no longer available."
+msgstr "This task is no longer available."
+
+#: src/renderer/pop-out/roots/PopOutTaskDetailRoot.tsx
+msgid "This task is no longer on the board"
+msgstr "This task is no longer on the board"
+
+#: src/renderer/hooks/usePromptSender.ts
+msgid "This task's next agent gets the prompt first."
+msgstr "This task's next agent gets the prompt first."
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+msgid "This will create an isolated worktree for this task. Your session history will be preserved and the agent will continue from where it left off in the new worktree."
+msgstr "This will create an isolated worktree for this task. Your session history will be preserved and the agent will continue from where it left off in the new worktree."
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+msgid "This will permanently delete the task, its session history, and any associated worktree."
+msgstr "This will permanently delete the task, its session history, and any associated worktree."
+
+#: src/renderer/components/MarkdownRenderer.tsx
+msgctxt "markdown alert"
+msgid "Tip"
+msgstr "Tip"
+
+#: src/renderer/hooks/useBoardDragDrop.ts
+msgid "To Do must stay the first column."
+msgstr "To Do must stay the first column."
+
+#: src/renderer/utils/dnd-accessibility.ts
+msgid "To pick up a draggable item, press the space bar. While dragging, use the arrow keys to move the item. Press space again to drop the item in its new position, or press escape to cancel."
+msgstr "To pick up a draggable item, press the space bar. While dragging, use the arrow keys to move the item. Press space again to drop the item in its new position, or press escape to cancel."
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+msgid "To:"
+msgstr "To:"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+msgid "Toggle workflow"
+msgstr "Toggle workflow"
+
+#: src/renderer/components/ErrorBoundary.tsx
+msgid "Try again"
+msgstr "Try again"
+
+#: src/renderer/components/LabelInput.tsx
+msgid "Type to add..."
+msgstr "Type to add..."
+
+#: src/renderer/hooks/useDescriptionMentions.ts
+msgid "Type to search files and folders."
+msgstr "Type to search files and folders."
+
+#: src/renderer/lib/knowledge-graph-support.ts
+msgid "Unavailable"
+msgstr "Unavailable"
+
+#: src/renderer/utils/shell-display-name.ts
+msgid "Unknown"
+msgstr "Unknown"
+
+#: src/renderer/lib/ipc-error.ts
+msgid "Unknown error"
+msgstr "Unknown error"
+
+#: src/renderer/utils/rate-limit-window.ts
+msgid "Usage"
+msgstr "Usage"
+
+#: src/renderer/hooks/useUpdateToasts.ts
+msgid "Version {version} is ready to install."
+msgstr "Version {version} is ready to install."
+
+#: src/renderer/components/MarkdownRenderer.tsx
+msgctxt "markdown alert"
+msgid "Warning"
+msgstr "Warning"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+msgid "Workflow agent"
+msgstr "Workflow agent"
+
+#: src/renderer/App.tsx
+msgid "Workflow complete"
+msgstr "Workflow complete"
+
+#: src/renderer/App.tsx
+msgid "Workflow complete: {workflowTitle}"
+msgstr "Workflow complete: {workflowTitle}"
+
+#: src/renderer/App.tsx
+msgid "Workflow paused"
+msgstr "Workflow paused"
+
+#: src/renderer/App.tsx
+msgid "Workflow resumed"
+msgstr "Workflow resumed"
+
+#: src/renderer/utils/workflow-refusal.ts
+msgid "Workflow running"
+msgstr "Workflow running"
+
+#: src/renderer/App.tsx
+msgid "Workflow stalled"
+msgstr "Workflow stalled"
+
+#: src/renderer/components/DescriptionEditor.tsx
+msgid "Write"
+msgstr "Write"
+
+#: src/renderer/utils/crash-notice.ts
+msgid "Your agents kept running."
+msgstr "Your agents kept running."
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+msgid "Your edits to this task are not saved."
+msgstr "Your edits to this task are not saved."

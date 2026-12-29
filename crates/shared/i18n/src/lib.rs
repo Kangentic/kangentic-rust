@@ -1,12 +1,12 @@
 //! The app's text in 15 languages, numbers, lists and dates as each language writes them, and the order
 //! of names.
 //!
-//! The texts are the PO files in `src/locales/`, read when this crate is built. English stays in the
+//! The texts are the PO files in `locales/`, read when this crate is built. English stays in the
 //! code, as in the original, and a text that is not in the English files stops the build.
 //!
 //! # Writing a text
 //!
-//! Copy the English exactly as `src/locales/en/*.po` has it after `msgid`, and name the values.
+//! Copy the English exactly as `locales/en/*.po` has it after `msgid`, and name the values.
 //!
 //! ```
 //! use kangentic_i18n::t;
@@ -138,7 +138,7 @@ pub fn language_changes() -> u32 {
 }
 
 /// A [`Message`]: one text of the app with no values and no language yet. It is a constant, so it can
-/// stand in a list. The English has to be in `src/locales/en/`.
+/// stand in a list. The English has to be in `locales/en/`.
 #[macro_export]
 macro_rules! msg {
     ($english:literal $(,)?) => {
@@ -148,8 +148,8 @@ macro_rules! msg {
         const MESSAGE: $crate::Message = $crate::Message::must_find(
             $english,
             $context,
-            concat!("src/locales/en has no such text: ", $english),
-            concat!("src/locales/en has this text with another msgctxt, so give it as `context: \"...\"`: ", $english),
+            concat!("locales/en has no such text: ", $english),
+            concat!("locales/en has this text with another msgctxt, so give it as `context: \"...\"`: ", $english),
         );
         MESSAGE
     }};

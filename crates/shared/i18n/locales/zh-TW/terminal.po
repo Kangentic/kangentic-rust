@@ -1,0 +1,374 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: zh-TW\n"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+msgid "{cachedTokenText} cached (system) · {conversationTokenText} conversation"
+msgstr "{cachedTokenText} 已快取（系統）· {conversationTokenText} 對話"
+
+#: src/renderer/components/terminal/ContextBarPopover.tsx
+msgid "{contextLabel} context window"
+msgstr "{contextLabel} 上下文視窗"
+
+#: src/renderer/components/terminal/ContextBarOverflow.tsx
+#, fuzzy
+msgid "{count, plural, one {Show # more} other {Show # more}}"
+msgstr "{count, plural, other {顯示其他 # 項}}"
+
+#: src/renderer/components/terminal/rate-limit-meter.tsx
+msgid "{days}d"
+msgstr "{days} 天"
+
+#: src/renderer/components/terminal/rate-limit-meter.tsx
+#, fuzzy
+msgid "{days}d {hours}h"
+msgstr "{days} 天 {hours} 小時"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "{limit}+"
+msgstr "{limit}+"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "{limit}+ on screen"
+msgstr "畫面上 {limit}+ 個"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "{lineCount, plural, one {No matches in the last # line} other {No matches in the last # lines}}"
+msgstr "{lineCount, plural, other {最後 # 行中沒有相符項目}}"
+
+#: src/renderer/components/terminal/rate-limit-meter.tsx
+#, fuzzy
+msgid "{minutes}m"
+msgstr "{minutes} 分"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+msgid "{pct}% context"
+msgstr "上下文 {pct}%"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+msgid "{position} of {total}"
+msgstr "第 {position} 個，共 {total} 個"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "{position} of {total} on screen"
+msgstr "畫面上第 {position} 個，共 {total} 個"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+msgid "{remainingPercent}% remaining"
+msgstr "剩餘 {remainingPercent}%"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "{toolName} interrupted"
+msgstr "{toolName} 已中斷"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "{total} on screen"
+msgstr "畫面上 {total} 個"
+
+#: src/renderer/components/terminal/ContextBarOverflow.tsx
+#, fuzzy
+msgid "+{count}"
+msgstr "+{count}"
+
+#: src/renderer/components/terminal/TerminalPanel.tsx
+msgid "Activity"
+msgstr "活動"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+msgid "Agent active time"
+msgstr "代理作用時間"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "All"
+msgstr "全部"
+
+#: src/renderer/components/terminal/ProfilePicker.tsx
+msgid "Board Profile - the per-column agent, model, and effort this task follows"
+msgstr "看板設定方案：此任務在各欄依循的代理、模型與推理強度"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+msgid "Close find"
+msgstr "關閉尋找"
+
+#: src/renderer/components/terminal/TerminalPanel.tsx
+msgid "Collapse terminal panel"
+msgstr "摺疊終端機面板"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Compacting context..."
+msgstr "正在壓縮上下文..."
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Config changed"
+msgstr "設定已變更"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+msgid "Context tokens used / total window size"
+msgstr "已使用的上下文 token / 視窗總大小"
+
+#: src/renderer/components/terminal/ProfilePicker.tsx
+msgid "Custom"
+msgstr "自訂"
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+#: src/renderer/components/terminal/ProfilePicker.tsx
+msgctxt "Default value"
+msgid "Default"
+msgstr "預設"
+
+#: src/renderer/components/terminal/FileDropOverlay.tsx
+msgid "Drop files to insert path"
+msgstr "拖放檔案以插入路徑"
+
+#: src/renderer/components/terminal/ProfilePicker.tsx
+msgid "Each column's own settings"
+msgstr "各欄自身的設定"
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+msgid "Effort"
+msgstr "推理強度"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+msgid "Elapsed session time"
+msgstr "工作階段已用時間"
+
+#: src/renderer/components/terminal/TerminalPanel.tsx
+msgid "Expand terminal panel"
+msgstr "展開終端機面板"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgctxt "terminal find field"
+msgid "Find"
+msgstr "尋找"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+msgid "Find in terminal"
+msgstr "在終端機中尋找"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "Find on screen"
+msgstr "在畫面上尋找"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Idle (no activity detected)"
+msgstr "閒置（未偵測到活動）"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Idle (waiting for input)"
+msgstr "閒置（等待輸入）"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+msgid "Input / output tokens"
+msgstr "輸入 / 輸出 token"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "Loading conversation"
+msgstr "正在載入對話"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+msgid "Model"
+msgstr "模型"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Model done"
+msgstr "模型已完成"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "Newer match"
+msgstr "較新的相符項目"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "No activity yet for {filteredLabel}..."
+msgstr "{filteredLabel} 尚無活動..."
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "No matches on screen"
+msgstr "畫面上沒有相符項目"
+
+#: src/renderer/components/terminal/ToolBreakdownPopover.tsx
+msgid "No tool calls yet"
+msgstr "尚無工具呼叫"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Notice"
+msgstr "通知"
+
+#: src/renderer/components/terminal/rate-limit-meter.tsx
+#, fuzzy
+msgctxt "when a usage window resets"
+msgid "now"
+msgstr "現在"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "Older match"
+msgstr "較舊的相符項目"
+
+#: src/renderer/components/terminal/QueuedContextBar.tsx
+#, fuzzy
+msgid "Pause this task to change it"
+msgstr "暫停此工作以進行變更"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Plan approved automatically"
+msgstr "計畫已自動核准"
+
+#: src/renderer/components/terminal/ProfilePicker.tsx
+msgid "Profile - applies from the next column"
+msgstr "設定方案：從下一欄開始套用"
+
+#: src/renderer/components/terminal/ProfilePicker.tsx
+msgid "Profile unavailable"
+msgstr "設定方案無法使用"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+msgid "Rate limits"
+msgstr "速率限制"
+
+#: src/renderer/components/terminal/rate-limit-meter.tsx
+msgid "Resets {resetMoment}"
+msgstr "重設時間：{resetMoment}"
+
+#: src/renderer/components/terminal/rate-limit-meter.tsx
+msgid "Resets in {duration}"
+msgstr "{duration} 後重設"
+
+#: src/renderer/components/terminal/rate-limit-meter.tsx
+msgid "Resets now"
+msgstr "即將重設"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+msgid "Resuming agent..."
+msgstr "正在恢復代理..."
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Retrying"
+msgstr "正在重試"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Selecting tool..."
+msgstr "正在選取工具..."
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Service error"
+msgstr "服務錯誤"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+msgid "Session API cost"
+msgstr "工作階段 API 費用"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Session ended"
+msgstr "工作階段已結束"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Session started"
+msgstr "工作階段已開始"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+msgid "Starting agent..."
+msgstr "正在啟動代理..."
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Subagent"
+msgstr "子代理"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Subagent done"
+msgstr "子代理已完成"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Task done"
+msgstr "任務已完成"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Teammate idle"
+msgstr "隊友閒置"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Thinking..."
+msgstr "正在思考..."
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+msgid "This agent does not support changing the effort level from Kangentic"
+msgstr "此代理不支援從 Kangentic 變更推理強度"
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+msgid "This agent does not support changing the model from Kangentic"
+msgstr "此代理不支援從 Kangentic 變更模型"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Tool"
+msgstr "工具"
+
+#: src/renderer/components/terminal/ToolBreakdownPopover.tsx
+msgid "Tool calls"
+msgstr "工具呼叫"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+msgid "Tool calls across every run of this session"
+msgstr "此工作階段各次執行累計的工具呼叫"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+msgid "Tool calls: {toolCallCountText}"
+msgstr "工具呼叫：{toolCallCountText}"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+msgid "Updated {timeAgo}"
+msgstr "更新於 {timeAgo}"
+
+#: src/renderer/components/terminal/ContextBarPopover.tsx
+msgid "Use column default <0>({swimlaneDefaultText})</0>"
+msgstr "使用欄預設值<0>（{swimlaneDefaultText}）</0>"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+msgid "v{taskAgentVersionNumber}"
+msgstr "v{taskAgentVersionNumber}"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Waiting for agent activity..."
+msgstr "正在等待代理活動..."
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Waiting for input"
+msgstr "正在等待輸入"
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+msgid "Waiting for the agent to report. Showing the model this session was started with. Click to change."
+msgstr "正在等待代理回報。目前顯示此工作階段啟動時使用的模型。按一下即可變更。"
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+msgid "Waiting for the agent to report. Showing the model this session was started with. This agent does not support changing it from Kangentic."
+msgstr "正在等待代理回報。目前顯示此工作階段啟動時使用的模型。此代理不支援從 Kangentic 變更。"
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+msgid "Waiting for the agent to report. Showing your configured default. Click to change."
+msgstr "正在等待代理回報。目前顯示你設定的預設值。按一下即可變更。"
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+msgid "Waiting for the agent to report. Showing your configured default. This agent does not support changing it from Kangentic."
+msgstr "正在等待代理回報。目前顯示你設定的預設值。此代理不支援從 Kangentic 變更。"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Worktree"
+msgstr "工作樹"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Worktree removed"
+msgstr "工作樹已移除"

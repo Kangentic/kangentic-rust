@@ -1,0 +1,635 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: zh-TW\n"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+msgid "\"{doneTaskTitle}\""
+msgstr "「{doneTaskTitle}」"
+
+#: src/renderer/components/board/TaskCard.tsx
+msgid "\"{movedTaskTitle}\" is now in {targetName}."
+msgstr "「{movedTaskTitle}」現在位於 {targetName}。"
+
+#: src/renderer/components/board/TaskCard.tsx
+msgid "\"{movedTaskTitle}\" is now in column."
+msgstr "「{movedTaskTitle}」現在位於欄中。"
+
+#: src/renderer/components/board/TaskCard.tsx
+msgid "\"{taskTitle}\""
+msgstr "「{taskTitle}」"
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "{ahead, plural, one {# task ahead...} other {# tasks ahead...}}"
+msgstr "{ahead, plural, other {前方還有 # 個任務...}}"
+
+#: src/renderer/components/board/ViewToggle.tsx
+msgid "{backlogItemCount, plural, one {Backlog, {backlogItemCountText} item} other {Backlog, {backlogItemCountText} items}}"
+msgstr "{backlogItemCount, plural, other {待辦清單，{backlogItemCountText} 個項目}}"
+
+#: src/renderer/components/board/activity-reason-text.ts
+msgid "{count, plural, one {# background shell ({shellIds})} other {# background shells ({shellIds})}}"
+msgstr "{count, plural, other {# 個背景 shell（{shellIds}）}}"
+
+#: src/renderer/components/board/activity-reason-text.ts
+msgid "{count, plural, one {# background shell} other {# background shells}}"
+msgstr "{count, plural, other {# 個背景 shell}}"
+
+#: src/renderer/components/board/activity-reason-text.ts
+msgid "{count, plural, one {# subagent active} other {# subagents active}}"
+msgstr "{count, plural, other {# 個子代理作用中}}"
+
+#: src/renderer/components/board/activity-reason-text.ts
+msgid "{count, plural, one {# tool in flight} other {# tools in flight}}"
+msgstr "{count, plural, other {# 個工具執行中}}"
+
+#: src/renderer/components/board/CollapsedLane.tsx
+msgid "{count, plural, one {Expand {columnName} column, # task} other {Expand {columnName} column, # tasks}}"
+msgstr "{count, plural, other {展開 {columnName} 欄，# 個任務}}"
+
+#: src/renderer/components/board/HostDegradedStrip.tsx
+#, fuzzy
+msgid "{hostName} is unreachable. Its agents keep running."
+msgstr "無法連線至 {hostName}。其代理仍在執行。"
+
+#: src/renderer/components/board/column-automations.tsx
+msgid "{total, plural, one {# automation runs here: {enterCount} on enter, {exitCount} on exit} other {# automations run here: {enterCount} on enter, {exitCount} on exit}}"
+msgstr "{total, plural, other {此處執行 # 項自動化：進入時 {enterCount} 項，離開時 {exitCount} 項}}"
+
+#: src/renderer/components/board/column-automations.tsx
+msgid "{total, plural, one {# automation runs here: {enterCount} on enter, {turnEndCount} at a turn end, {exitCount} on exit} other {# automations run here: {enterCount} on enter, {turnEndCount} at a turn end, {exitCount} on exit}}"
+msgstr "{total, plural, other {此處執行 # 項自動化：進入時 {enterCount} 項，輪次結束時 {turnEndCount} 項，離開時 {exitCount} 項}}"
+
+#: src/renderer/components/board/column-automations.tsx
+msgid "{total, plural, one {# automation runs here: {enterCount} on enter, {turnEndCount} at a turn end} other {# automations run here: {enterCount} on enter, {turnEndCount} at a turn end}}"
+msgstr "{total, plural, other {此處執行 # 項自動化：進入時 {enterCount} 項，輪次結束時 {turnEndCount} 項}}"
+
+#: src/renderer/components/board/column-automations.tsx
+msgid "{total, plural, one {# automation runs here: {enterCount} on enter} other {# automations run here: {enterCount} on enter}}"
+msgstr "{total, plural, other {此處執行 # 項自動化：進入時 {enterCount} 項}}"
+
+#: src/renderer/components/board/column-automations.tsx
+msgid "{total, plural, one {# automation runs here: {exitCount} on exit} other {# automations run here: {exitCount} on exit}}"
+msgstr "{total, plural, other {此處執行 # 項自動化：離開時 {exitCount} 項}}"
+
+#: src/renderer/components/board/column-automations.tsx
+msgid "{total, plural, one {# automation runs here: {turnEndCount} at a turn end, {exitCount} on exit} other {# automations run here: {turnEndCount} at a turn end, {exitCount} on exit}}"
+msgstr "{total, plural, other {此處執行 # 項自動化：輪次結束時 {turnEndCount} 項，離開時 {exitCount} 項}}"
+
+#: src/renderer/components/board/column-automations.tsx
+msgid "{total, plural, one {# automation runs here: {turnEndCount} at a turn end} other {# automations run here: {turnEndCount} at a turn end}}"
+msgstr "{total, plural, other {此處執行 # 項自動化：輪次結束時 {turnEndCount} 項}}"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+msgid "{uncommittedFileCount, plural, one {{fileCountText} uncommitted file will be lost} other {{fileCountText} uncommitted files will be lost}}"
+msgstr "{uncommittedFileCount, plural, other {{fileCountText} 個未提交的檔案將會遺失}}"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+msgid "{uncommittedFileCount, plural, one {{fileCountText} uncommitted file} other {{fileCountText} uncommitted files}}"
+msgstr "{uncommittedFileCount, plural, other {{fileCountText} 個未提交的檔案}}"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+msgid "{unpushedCommitCount, plural, one {{commitCountText} unpushed commit} other {{commitCountText} unpushed commits}}"
+msgstr "{unpushedCommitCount, plural, other {{commitCountText} 個未推送的提交}}"
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "A terminal for this task is still running on its host."
+msgstr "此任務的終端機仍在其主機上執行。"
+
+#: src/renderer/components/board/Swimlane.tsx
+msgid "Add task"
+msgstr "新增任務"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+msgid "Always apply automatically"
+msgstr "一律自動套用"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+msgid "Apply"
+msgstr "套用"
+
+#: src/renderer/components/board/TaskContextMenu.tsx
+msgid "Archive"
+msgstr "封存"
+
+#: src/renderer/components/board/activity-line.ts
+#, fuzzy
+msgid "Asking you a question"
+msgstr "正在向你提問"
+
+#: src/renderer/components/board/activity-line.ts
+#: src/renderer/components/board/activity-reason-text.ts
+#, fuzzy
+msgid "Asking you a question for {duration}"
+msgstr "正在向你提問 {duration}"
+
+#: src/renderer/components/board/AutomationsDisabledStrip.tsx
+msgid "Automations paused"
+msgstr "自動化已暫停"
+
+#: src/renderer/components/board/ViewToggle.tsx
+msgid "Backlog"
+msgstr "待辦清單"
+
+#: src/renderer/components/board/TaskContextMenu.tsx
+msgctxt "Action"
+msgid "Backlog"
+msgstr "移至待辦清單"
+
+#: src/renderer/components/board/ViewToggle.tsx
+msgid "Board"
+msgstr "看板"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+msgid "Board configuration changed"
+msgstr "看板設定已變更"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+msgid "Branch <0>{displayBranch}</0> will be kept"
+msgstr "將保留分支 <0>{displayBranch}</0>"
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "Browser page stopped"
+msgstr "瀏覽器頁面已停止"
+
+#: src/renderer/components/board/task-card-view.tsx
+msgid "Browser running"
+msgstr "瀏覽器執行中"
+
+#: src/renderer/components/board/task-card-view.tsx
+msgid "Browser running for the agent. Close it from the task menu to free memory."
+msgstr "代理正在使用瀏覽器。請從任務選單關閉以釋放記憶體。"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+msgid "Cancel"
+msgstr "取消"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+msgid "Changes detected in kangentic.json for \"{projectName}\". Apply the updated board configuration? This will switch to that project."
+msgstr "偵測到「{projectName}」的 kangentic.json 有變更。要套用更新後的看板設定嗎？這會切換至該專案。"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+msgid "Changes detected in kangentic.json for \"Unknown project\". Apply the updated board configuration? This will switch to that project."
+msgstr "偵測到「未知專案」的 kangentic.json 有變更。要套用更新後的看板設定嗎？這會切換至該專案。"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+msgid "Changes detected in kangentic.json. Apply the updated board configuration?"
+msgstr "偵測到 kangentic.json 有變更。要套用更新後的看板設定嗎？"
+
+#: src/renderer/components/board/ColumnHeaderMenu.tsx
+msgid "Collapse column"
+msgstr "摺疊欄"
+
+#: src/renderer/components/board/ColumnHeaderMenu.tsx
+#, fuzzy
+msgid "Column actions"
+msgstr "欄操作"
+
+#: src/renderer/components/board/AutomationsDisabledStrip.tsx
+msgid "Column automations don't run for this task. Resume them from the card's menu."
+msgstr "此任務不會執行欄自動化。可從卡片選單恢復自動化。"
+
+#: src/renderer/components/board/ViewToggle.tsx
+msgid "Column Manager"
+msgstr "欄管理"
+
+#: src/renderer/components/board/CommandTerminalButton.tsx
+msgid "Command Terminal"
+msgstr "命令終端機"
+
+#: src/renderer/components/board/DoneSwimlane.tsx
+msgid "Completed ({archivedTotalCount})"
+msgstr "已完成 ({archivedTotalCount})"
+
+#: src/renderer/components/board/ArchivedTaskContextMenu.tsx
+#: src/renderer/components/board/DeleteTaskDialog.tsx
+#: src/renderer/components/board/DoneSwimlane.tsx
+#: src/renderer/components/board/TaskContextMenu.tsx
+msgid "Delete"
+msgstr "刪除"
+
+#: src/renderer/components/board/DoneSwimlane.tsx
+msgid "Delete completed task"
+msgstr "刪除已完成的任務"
+
+#: src/renderer/components/board/DeleteTaskDialog.tsx
+msgid "Delete task"
+msgstr "刪除任務"
+
+#: src/renderer/components/board/task-card-view.tsx
+msgid "Didn't start"
+msgstr "未能啟動"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+msgid "Dismiss"
+msgstr "關閉"
+
+#: src/renderer/components/board/KanbanBoard.tsx
+msgid "Dismiss warning"
+msgstr "關閉警告"
+
+#: src/renderer/components/board/Swimlane.tsx
+msgid "Drag to reorder"
+msgstr "拖曳以重新排序"
+
+#: src/renderer/components/board/DoneSwimlane.tsx
+msgid "Drop here to complete"
+msgstr "拖放至此以完成"
+
+#: src/renderer/components/board/TaskContextMenu.tsx
+msgid "Edit"
+msgstr "編輯"
+
+#: src/renderer/components/board/ColumnHeaderMenu.tsx
+#, fuzzy
+msgid "Edit column"
+msgstr "編輯欄"
+
+#: src/renderer/components/board/activity-line.ts
+#, fuzzy
+msgctxt "Agent status"
+msgid "Finished"
+msgstr "已完成"
+
+#: src/renderer/components/board/activity-line.ts
+#, fuzzy
+msgid "Finished {when}"
+msgstr "已於 {when}完成"
+
+#: src/renderer/components/board/task-card-view.tsx
+msgid "Folder missing"
+msgstr "資料夾缺失"
+
+#: src/renderer/components/board/activity-line.ts
+#: src/renderer/components/board/useActivityReasonTip.ts
+msgctxt "Agent status"
+msgid "Idle"
+msgstr "閒置"
+
+#: src/renderer/components/board/activity-line.ts
+#: src/renderer/components/board/activity-reason-text.ts
+msgid "Idle for {duration}"
+msgstr "已閒置 {duration}"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+msgid "If this task is resumed, the worktree will be recreated from the branch's last commit."
+msgstr "若恢復此任務，將從分支的最新提交重新建立工作樹。"
+
+#: src/renderer/components/board/task-card-view.tsx
+msgid "Its folder on the host isn't this task's. Resume says what to do."
+msgstr ""
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "Its launcher could not be read, so it could not start safely from this shell."
+msgstr "無法讀取其啟動器，因此無法從此 shell 安全啟動。"
+
+#: src/renderer/components/board/task-card-view.tsx
+msgid "Its prompt is too long for this agent to start with."
+msgstr "提示詞太長，該代理無法以此啟動。"
+
+#: src/renderer/components/board/task-card-view.tsx
+msgid "Its worktree folder is gone. Resume makes it again from the branch."
+msgstr "工作樹資料夾已不在。恢復時會從分支重新建立。"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+msgid "Keep Working"
+msgstr "繼續進行"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+msgid "Local worktree will be deleted"
+msgstr "將刪除本機工作樹"
+
+#: src/renderer/components/board/PromptsMenu.tsx
+#, fuzzy
+msgid "Manage prompts"
+msgstr "管理提示詞"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+msgid "Move"
+msgstr "移動"
+
+#: src/renderer/components/board/TaskContextMenu.tsx
+msgid "Move to"
+msgstr "移至"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+msgid "Move to Done?"
+msgstr "要移至已完成嗎？"
+
+#: src/renderer/components/board/ViewToggle.tsx
+msgid "New Task"
+msgstr "新增任務"
+
+#: src/renderer/components/board/TaskContextMenu.tsx
+msgid "New workflow"
+msgstr "新增工作流程"
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "Next in line..."
+msgstr "即將開始..."
+
+#: src/renderer/components/board/DoneSwimlane.tsx
+msgid "No completed tasks yet"
+msgstr "尚無已完成的任務"
+
+#: src/renderer/components/board/PromptsMenu.tsx
+#, fuzzy
+msgid "No prompts yet"
+msgstr "尚無提示詞"
+
+#: src/renderer/components/board/ArchivedTaskContextMenu.tsx
+msgctxt "Action"
+msgid "Open"
+msgstr "開啟"
+
+#: src/renderer/components/board/workflow-menu-items.tsx
+msgid "Open workflow"
+msgstr "開啟工作流程"
+
+#: src/renderer/components/board/TaskContextMenu.tsx
+msgid "Pause automations"
+msgstr "暫停自動化"
+
+#: src/renderer/components/board/TaskContextMenu.tsx
+msgid "Pause session"
+msgstr "暫停工作階段"
+
+#: src/renderer/components/board/activity-line.ts
+#: src/renderer/components/board/task-card-view.tsx
+msgctxt "Agent status"
+msgid "Paused"
+msgstr "已暫停"
+
+#: src/renderer/components/board/activity-line.ts
+#: src/renderer/components/board/task-card-view.tsx
+msgctxt "Agent status"
+msgid "Paused while idle"
+msgstr "閒置時已暫停"
+
+#: src/renderer/components/board/PromptsButton.tsx
+#: src/renderer/components/board/PromptsMenu.tsx
+#, fuzzy
+msgid "Prompts"
+msgstr "提示詞"
+
+#: src/renderer/components/board/activity-line.ts
+#, fuzzy
+msgctxt "Agent status"
+msgid "Queued"
+msgstr "已排入佇列"
+
+#: src/renderer/components/board/task-card-view.tsx
+msgid "Queued..."
+msgstr "排入佇列中..."
+
+#: src/renderer/components/board/HostDegradedStrip.tsx
+#, fuzzy
+msgid "Reconnect"
+msgstr "重新連線"
+
+#: src/renderer/components/board/HostDegradedStrip.tsx
+#, fuzzy
+msgid "Reconnect to {hostName}"
+msgstr "重新連線至 {hostName}"
+
+#: src/renderer/components/board/HostDegradedStrip.tsx
+#, fuzzy
+msgid "Reconnecting to {hostName}. Its agents keep running."
+msgstr "正在重新連線至 {hostName}。其代理仍在執行。"
+
+#: src/renderer/components/board/Swimlane.tsx
+msgid "Removed from team config"
+msgstr "已從團隊設定中移除"
+
+#: src/renderer/components/board/Swimlane.tsx
+msgid "Removed from team config. Move tasks to continue."
+msgstr "已從團隊設定中移除。請移動任務以繼續。"
+
+#: src/renderer/components/board/Swimlane.tsx
+msgid "Reorder {columnName} column"
+msgstr "重新排序 {columnName} 欄"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+msgctxt "Action"
+msgid "Reset"
+msgstr "重設"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+msgid "Reset task?"
+msgstr "要重設任務嗎？"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+msgid "Resetting <0>\"{taskTitle}\"</0> will delete its worktree and destroy its session history."
+msgstr "重設 <0>「{taskTitle}」</0> 將刪除其工作樹並清除其工作階段記錄。"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+msgid "Resetting <0>\"{taskTitle}\"</0> will destroy its session history."
+msgstr "重設 <0>「{taskTitle}」</0> 將清除其工作階段記錄。"
+
+#: src/renderer/components/board/ArchivedTaskContextMenu.tsx
+msgid "Restore to"
+msgstr "還原至"
+
+#: src/renderer/components/board/TaskContextMenu.tsx
+msgid "Resume automations"
+msgstr "恢復自動化"
+
+#: src/renderer/components/board/TaskContextMenu.tsx
+msgid "Resume session"
+msgstr "恢復工作階段"
+
+#: src/renderer/components/board/task-card-view.tsx
+msgid "Resuming agent..."
+msgstr "正在恢復代理..."
+
+#: src/renderer/components/board/activity-reason-text.ts
+msgid "Running {toolName}"
+msgstr "正在執行 {toolName}"
+
+#: src/renderer/components/board/activity-line.ts
+#, fuzzy
+msgid "Running {toolName} for {duration}"
+msgstr "正在執行 {toolName} {duration}"
+
+#: src/renderer/components/board/ViewToggle.tsx
+msgid "Search backlog..."
+msgstr "搜尋待辦清單..."
+
+#: src/renderer/components/board/ViewToggle.tsx
+msgid "Search board..."
+msgstr "搜尋看板..."
+
+#: src/renderer/components/board/SendToBacklogDialog.tsx
+msgid "Send to Backlog"
+msgstr "移至待辦清單"
+
+#: src/renderer/components/board/TaskCard.tsx
+msgid "Sent to backlog"
+msgstr "已移至待辦清單"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+msgid "Session history will be kept"
+msgstr "將保留工作階段記錄"
+
+#: src/renderer/components/board/ArchivedTaskContextMenu.tsx
+#: src/renderer/components/board/TaskContextMenu.tsx
+msgid "Show changes"
+msgstr "顯示變更"
+
+#: src/renderer/components/board/task-card-view.tsx
+msgid "Starting agent..."
+msgstr "正在啟動代理..."
+
+#: src/renderer/components/board/activity-line.ts
+#: src/renderer/components/board/activity-reason-text.ts
+#, fuzzy
+msgctxt "Agent status"
+msgid "Stopped"
+msgstr "已停止"
+
+#: src/renderer/components/board/DoneSwimlane.tsx
+msgid "Superseded by {workflowTitle}"
+msgstr "已由 {workflowTitle} 取代"
+
+#: src/renderer/components/board/ArchivedTaskContextMenu.tsx
+#: src/renderer/components/board/TaskContextMenu.tsx
+msgid "Task #{displayId}"
+msgstr "任務 #{displayId}"
+
+#: src/renderer/components/board/TaskCard.tsx
+msgid "Task archived"
+msgstr "已封存任務"
+
+#: src/renderer/components/board/ArchivedTaskContextMenu.tsx
+#: src/renderer/components/board/TaskContextMenu.tsx
+msgid "Task ID copied"
+msgstr "已複製任務 ID"
+
+#: src/renderer/components/board/TaskCard.tsx
+msgid "Task moved"
+msgstr "已移動任務"
+
+#: src/renderer/components/board/task-card-view.tsx
+msgid "The agent never reported that it started."
+msgstr "代理從未回報已啟動。"
+
+#: src/renderer/components/board/task-card-view.tsx
+msgid "The folder this agent starts in is gone."
+msgstr "該代理的啟動資料夾已不在。"
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "The page in this task's browser crashed. Open the task to reload it."
+msgstr "此任務瀏覽器中的頁面已當機。請開啟任務以重新載入。"
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "The page in this task's browser ran out of memory. Open the task to reload it."
+msgstr "此任務瀏覽器中的頁面記憶體不足。請開啟任務以重新載入。"
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "The page in this terminal's browser crashed. Open the terminal to reload it."
+msgstr "此終端機瀏覽器中的頁面已當機。請開啟終端機以重新載入。"
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "The page in this terminal's browser ran out of memory. Open the terminal to reload it."
+msgstr "此終端機瀏覽器中的頁面記憶體不足。請開啟終端機以重新載入。"
+
+#: src/renderer/components/board/task-card-view.tsx
+msgid "The terminal could not start. Its window shows why."
+msgstr "終端機無法啟動。視窗中會顯示原因。"
+
+#: src/renderer/components/board/activity-line.ts
+#: src/renderer/components/board/activity-reason-text.ts
+#: src/renderer/components/board/useActivityReasonTip.ts
+msgctxt "Agent status"
+msgid "Thinking"
+msgstr "思考中"
+
+#: src/renderer/components/board/DeleteTaskDialog.tsx
+#: src/renderer/components/board/DoneSwimlane.tsx
+msgid "This action cannot be undone."
+msgstr "此動作無法復原。"
+
+#: src/renderer/components/board/SendToBacklogDialog.tsx
+msgid "This will move \"{taskTitle}\" to the backlog and clean up its session and worktree."
+msgstr "這會將「{taskTitle}」移至待辦清單，並清除其工作階段與工作樹。"
+
+#: src/renderer/components/board/DeleteTaskDialog.tsx
+msgid "This will permanently delete \"{taskTitle}\" and its session data."
+msgstr "這將永久刪除「{taskTitle}」及其工作階段資料。"
+
+#: src/renderer/components/board/DoneSwimlane.tsx
+msgid "This will permanently delete the task, its session history, and any associated worktree."
+msgstr "這會永久刪除此任務、其工作階段記錄，以及任何相關聯的工作樹。"
+
+#: src/renderer/components/board/BoardDialogs.tsx
+msgid "Unable to verify pending changes. There may be unsaved work."
+msgstr "無法確認待處理的變更。可能有尚未儲存的工作內容。"
+
+#: src/renderer/components/board/ViewToggle.tsx
+msgid "View"
+msgstr "檢視"
+
+#: src/renderer/components/board/DoneSwimlane.tsx
+msgid "View all"
+msgstr "檢視全部"
+
+#: src/renderer/components/board/ArchivedTaskContextMenu.tsx
+msgid "View conversation"
+msgstr "檢視對話"
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "Waiting for a free agent slot."
+msgstr "正在等待可用的代理位置。"
+
+#: src/renderer/components/board/task-card-view.tsx
+#, fuzzy
+msgid "Waiting for a slot in {columnName}."
+msgstr "正在等待 {columnName} 中的可用位置。"
+
+#: src/renderer/components/board/activity-line.ts
+#, fuzzy
+msgid "Waiting for your approval"
+msgstr "等待你核准"
+
+#: src/renderer/components/board/activity-line.ts
+#: src/renderer/components/board/activity-reason-text.ts
+#, fuzzy
+msgid "Waiting for your approval for {duration}"
+msgstr "等待你核准 {duration}"
+
+#: src/renderer/components/board/activity-line.ts
+#, fuzzy
+msgid "Waiting on you"
+msgstr "等待你回應"
+
+#: src/renderer/components/board/activity-line.ts
+#: src/renderer/components/board/activity-reason-text.ts
+#, fuzzy
+msgid "Waiting on you for {duration}"
+msgstr "等待你回應 {duration}"
+
+#: src/renderer/components/board/task-card-view.tsx
+msgid "Worktree missing"
+msgstr "工作樹缺失"
+
+#: src/renderer/components/board/task-card-view.tsx
+msgid "Worktree taken"
+msgstr ""
+
+#: src/renderer/components/board/SendToBacklogDialog.tsx
+msgid "You can move it back to the board later."
+msgstr "你之後可以將它移回看板。"

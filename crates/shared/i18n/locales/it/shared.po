@@ -1,0 +1,73 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: it\n"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "{waitedCalls, plural, one {How long each tool ran. Leaves out the # call that waited for your answer or approval.} other {How long each tool ran. Leaves out the # calls that waited for your answer or approval.}}"
+msgstr "{waitedCalls, plural, one {Durata di esecuzione di ogni strumento. Esclude la # chiamata che ha atteso la tua risposta o approvazione.} many {Durata di esecuzione di ogni strumento. Esclude le # di chiamate che hanno atteso la tua risposta o approvazione.} other {Durata di esecuzione di ogni strumento. Esclude le # chiamate che hanno atteso la tua risposta o approvazione.}}"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Average run time of the calls Time counts."
+msgstr "Tempo medio di esecuzione delle chiamate conteggiate in Tempo."
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Avg"
+msgstr "Media"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Calls"
+msgstr "Chiamate"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Cost"
+msgstr "Costo"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Estimated tokens this tool's output added to the main conversation. Not billed tokens; subagent calls are not counted."
+msgstr "Token stimati che l'output di questo strumento ha aggiunto alla conversazione principale. Non sono token fatturati; le chiamate dei subagenti non sono conteggiate."
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Failed"
+msgstr "Non riuscite"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "How long each tool ran."
+msgstr "Durata di esecuzione di ogni strumento."
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "In"
+msgstr "Input"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Out"
+msgstr "Output"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Time"
+msgstr "Tempo"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Tokens"
+msgstr "Token"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Tool"
+msgstr "Strumento"

@@ -1,0 +1,894 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: ja\n"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphChat.tsx
+#, fuzzy
+msgid "{agentName} didn't answer. {reason}"
+msgstr "{agentName} から応答がありませんでした。{reason}"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "{agentName}, {modelName}"
+msgstr "{agentName}、{modelName}"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "{chunkCount, plural, other {# chunks}}"
+msgstr "{chunkCount, plural, other {# 個のチャンク}}"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphProjectsPicker.tsx
+#, fuzzy
+msgid "{conversationCount} conversations, {taskRecordCount} task records"
+msgstr "会話 {conversationCount} 件、タスク記録 {taskRecordCount} 件"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "{cost} ({tokenText} tokens)"
+msgstr "{cost} ({tokenText} トークン)"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "{days}d"
+msgstr "{days}日"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "{days}d {remainingHours}h"
+msgstr "{days}日 {remainingHours}時間"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "{doneCount} of {totalCount}"
+msgstr "{doneCount}/{totalCount}"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "{earliestDate} to {latestDate}"
+msgstr "{earliestDate}～{latestDate}"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphChat.tsx
+#, fuzzy
+msgid "{handedCount, plural, one {Read # related task} other {Read # related tasks}}"
+msgstr "{handedCount, plural, other {関連タスクを # 件読み込みました}}"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphChat.tsx
+#, fuzzy
+msgid "{handedCount, plural, one {Reading # related task} other {Reading # related tasks}}"
+msgstr "{handedCount, plural, other {関連タスクを # 件読み込み中}}"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "{hours}h"
+msgstr "{hours}時間"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "{hours}h {minutes}m"
+msgstr "{hours}時間{minutes}分"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "{minutes}m"
+msgstr "{minutes}分"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphBody.tsx
+#, fuzzy
+msgid "{scopedProjectCount, plural, one {Ask across # project} other {Ask across # projects}}"
+msgstr "{scopedProjectCount, plural, other {# 件のプロジェクト全体に質問}}"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "{shownRegionCount} of {regionCount} shown"
+msgstr "{regionCount} 件中 {shownRegionCount} 件を表示"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphSourceRows.tsx
+#, fuzzy
+msgid "{taskCount, plural, one {Show # task} other {Show # tasks}}"
+msgstr "{taskCount, plural, other {# 件のタスクを表示}}"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "{tokenText} tokens"
+msgstr "{tokenText} トークン"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "30 days"
+msgstr "30 日"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "90 days"
+msgstr "90 日"
+
+#: src/renderer/components/knowledge-graph/PanelRow.tsx
+#, fuzzy
+msgid "About {about}"
+msgstr "{about} について"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgctxt "Date range"
+msgid "Active"
+msgstr "アクティブ期間"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "Agent"
+msgstr "エージェント"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "All"
+msgstr "すべて"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Any"
+msgstr "指定なし"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Any status"
+msgstr "すべてのステータス"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Any time"
+msgstr "全期間"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphBody.tsx
+#, fuzzy
+msgid "Around \"{exploredTitle}\""
+msgstr "「{exploredTitle}」の周辺"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphBody.tsx
+#, fuzzy
+msgid "Around \"Untitled conversation\""
+msgstr "「無題の会話」の周辺"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphBody.tsx
+#, fuzzy
+msgid "Ask {askAgentName}"
+msgstr "{askAgentName} に質問"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphChat.tsx
+#, fuzzy
+msgid "Ask a follow-up"
+msgstr "追加で質問する"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphBody.tsx
+#, fuzzy
+msgid "Ask about your tasks and conversations"
+msgstr "タスクや会話について質問"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphBody.tsx
+#, fuzzy
+msgid "Ask about your tasks, conversations and code"
+msgstr "タスク、会話、コードについて質問"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphBody.tsx
+#, fuzzy
+msgid "Ask the agent"
+msgstr "エージェントに質問"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "Back to {title}"
+msgstr "{title} に戻る"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "Back to the chat"
+msgstr "チャットに戻る"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "Back to the previous conversation"
+msgstr "前の会話に戻る"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "Back to where you were"
+msgstr "元の場所に戻る"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Balanced"
+msgstr "標準"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphProjectsPicker.tsx
+#, fuzzy
+msgid "Building"
+msgstr "構築中"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNoMap.tsx
+#, fuzzy
+msgid "Building the map"
+msgstr "マップを作成中"
+
+#: src/renderer/components/knowledge-graph/panel-card.tsx
+#, fuzzy
+msgid "Change the sources, the model and the agent, or rebuild the index, in Settings > Knowledge Graph"
+msgstr "ソース、モデル、エージェントの変更やインデックスの再構築は、[設定] > [ナレッジグラフ] で行えます"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphChat.tsx
+#, fuzzy
+msgid "Chat"
+msgstr "チャット"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphBody.tsx
+#, fuzzy
+msgid "Choose an agent and model in Settings > Knowledge Graph, in the main window."
+msgstr "メイン ウィンドウの [設定] > [ナレッジグラフ] でエージェントとモデルを選択してください。"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphBody.tsx
+#, fuzzy
+msgid "Choose an agent and model in Settings > Knowledge Graph."
+msgstr "[設定] > [ナレッジグラフ] でエージェントとモデルを選択してください。"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Clear region filter"
+msgstr "領域フィルターをクリア"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "Closest conversations"
+msgstr "類似度の高い会話"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Coarse"
+msgstr "粗い"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Color by"
+msgstr "色分け"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Color by the region of the map each conversation sits in"
+msgstr "各会話が属するマップ上の領域で色分けします"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Color conversations by"
+msgstr "会話の色分け"
+
+#: src/renderer/components/knowledge-graph/index-panel-lines.ts
+#, fuzzy
+msgid "Commits"
+msgstr "コミット"
+
+#: src/renderer/components/knowledge-graph/index-panel-lines.ts
+#, fuzzy
+msgid "Commits indexed"
+msgstr "インデックス済みのコミット"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "Controls"
+msgstr "操作方法"
+
+#: src/renderer/components/knowledge-graph/open-knowledge-graph-conversation.ts
+#, fuzzy
+msgid "Conversation"
+msgstr "会話"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Conversation titles"
+msgstr "会話のタイトル"
+
+#: src/renderer/components/knowledge-graph/index-panel-lines.ts
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "Conversations"
+msgstr "会話"
+
+#: src/renderer/components/knowledge-graph/index-panel-lines.ts
+#, fuzzy
+msgid "Conversations embedded"
+msgstr "埋め込み済みの会話"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "Cosine similarity {similarity}"
+msgstr "コサイン類似度 {similarity}"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Cost"
+msgstr "コスト"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Detail"
+msgstr "詳細度"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Display"
+msgstr "表示"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "Drag"
+msgstr "ドラッグ"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Duration"
+msgstr "所要時間"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "Effort"
+msgstr "エフォート"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphChat.tsx
+#, fuzzy
+msgid "End the chat"
+msgstr "チャットを終了"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Every task on this map is done"
+msgstr "このマップのタスクはすべて完了しています"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Every task on this map is open"
+msgstr "このマップのタスクはすべて未完了です"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "Explore from here"
+msgstr "ここから探索"
+
+#: src/renderer/components/knowledge-graph/index-panel-lines.ts
+#, fuzzy
+msgid "Failed to index"
+msgstr "インデックス作成に失敗"
+
+#: src/renderer/components/knowledge-graph/LazyKnowledgeGraph.tsx
+#, fuzzy
+msgid "Failed to load the Knowledge Graph"
+msgstr "ナレッジグラフを読み込めませんでした"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Fewer, broader regions"
+msgstr "少なく広い領域"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNoMap.tsx
+#, fuzzy
+msgid "Filter"
+msgstr "フィルター"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Filter by the task's status"
+msgstr "タスクのステータスで絞り込みます"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Filter by when the conversation was last active"
+msgstr "会話が最後にアクティブだった時期で絞り込みます"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Find a region"
+msgstr "領域を検索"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphChat.tsx
+#, fuzzy
+msgid "Finding related work"
+msgstr "関連作業を検索中"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Fine"
+msgstr "細かい"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "Fly Forward and Sideways"
+msgstr "前後左右に移動"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "Fly Up and Down"
+msgstr "上下に移動"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Green is done, amber is still open on the board, grey has no task"
+msgstr "緑は完了、黄色はボード上で未完了、灰色はタスクなし"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Hidden"
+msgstr "非表示"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Hide {label}"
+msgstr "{label} を非表示"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphSourceRows.tsx
+#, fuzzy
+msgid "Hide tasks"
+msgstr "タスクを非表示"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "How finely the map is cut into regions. Each one is computed with the map, so switching is instant. No measurement can pick this for you: every way of scoring a clustering prefers the fewest regions on a cloud this continuous, so it is a question of how much detail you want to read."
+msgstr "マップを領域に分割する細かさです。各設定はマップと同時に計算されるため、すぐに切り替えられます。これを自動で選べる指標はありません。このように連続的に分布するデータでは、どのクラスタリング評価方法も領域が最も少ない分割を好むため、どの程度の詳細を読み取りたいかで選んでください。"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "How long the conversation ran for in wall time: warm and bright is slow, deep indigo is quick. A brief conversation can still be a slow one"
+msgstr "会話の実行にかかった実時間です。暖色で明るいほど長く、濃い藍色ほど短くなります。短い会話でも時間がかかっている場合があります"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "How much transcript the conversation holds: warm and bright is long, deep indigo is short. This is text, not time or money - a long conversation is often a cheap one"
+msgstr "会話に含まれるトランスクリプトの量: 暖色で明るいほど長く、濃い藍色ほど短くなります。時間や費用ではなくテキスト量です。長い会話が低コストであることもよくあります"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphIndexCard.tsx
+#, fuzzy
+msgid "Index"
+msgstr "インデックス"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "Indexed"
+msgstr "インデックス済み"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphPage.tsx
+#, fuzzy
+msgid "Knowledge Graph"
+msgstr "ナレッジグラフ"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Last 30 days"
+msgstr "過去 30 日間"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Last 90 days"
+msgstr "過去 90 日間"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "Last active"
+msgstr "最終アクティブ"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Length"
+msgstr "長さ"
+
+#: src/renderer/components/knowledge-graph/index-panel-lines.ts
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Links"
+msgstr "リンク"
+
+#: src/renderer/components/knowledge-graph/index-panel-lines.ts
+#, fuzzy
+msgid "Links are computed in full embedding dimensionality and are exact. Position is an approximate reduction, so nearby is a hint, not a guarantee."
+msgstr "リンクは埋め込みの全次元で計算されるため正確です。位置は近似的な次元削減によるもので、近くにあることは目安であり、保証ではありません。"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphReadingNotice.tsx
+#, fuzzy
+msgid "Loading what this project has indexed."
+msgstr "このプロジェクトのインデックス内容を読み込んでいます。"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNoMap.tsx
+#, fuzzy
+msgid "Map built"
+msgstr "マップを作成しました"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "Model"
+msgstr "モデル"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "More, narrower regions"
+msgstr "より多く、より狭い領域"
+
+#: src/renderer/components/knowledge-graph/index-panel-lines.ts
+#, fuzzy
+msgid "Naming regions"
+msgstr "領域に名前を付けています"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "Narrow the map to this conversation and everything it links to"
+msgstr "マップをこの会話とそのリンク先すべてに絞り込む"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "No done tasks on this map"
+msgstr "このマップに完了したタスクはありません"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNoMap.tsx
+#, fuzzy
+msgid "No map yet"
+msgstr "マップはまだありません"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "No open tasks on this map"
+msgstr "このマップに未完了のタスクはありません"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphBody.tsx
+#, fuzzy
+msgid "No project open"
+msgstr "開いているプロジェクトがありません"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphSourceRows.tsx
+#, fuzzy
+msgid "No recorded conversation to open here"
+msgstr "開ける記録済みの会話はありません"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "No region matches that."
+msgstr "一致する領域はありません。"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "No session record for this conversation"
+msgstr "この会話のセッション記録はありません"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "No session to open"
+msgstr "開くセッションがありません"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "None"
+msgstr "なし"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphProjectsPicker.tsx
+#, fuzzy
+msgid "Not indexed"
+msgstr "未インデックス"
+
+#: src/renderer/components/knowledge-graph/index-panel-lines.ts
+#, fuzzy
+msgid "Not yet indexed"
+msgstr "まだインデックスされていません"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNoMap.tsx
+#, fuzzy
+msgid "Nothing has been indexed for this project yet."
+msgstr "このプロジェクトはまだインデックスされていません。"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphProjectsPicker.tsx
+#, fuzzy
+msgid "Nothing indexed yet, so there is no map to draw"
+msgstr "インデックス済みの項目がまだないため、マップを描画できません"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Nothing on this map is older than {days} days"
+msgstr "このマップに {days} 日より古いものはありません"
+
+#: src/renderer/components/knowledge-graph/index-panel-lines.ts
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNoMap.tsx
+#, fuzzy
+msgid "Off"
+msgstr "オフ"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNoMap.tsx
+#, fuzzy
+msgid "Once per project, in the background. Later updates take moments."
+msgstr "プロジェクトごとに 1 回、バックグラウンドで実行されます。以降の更新はすぐに完了します。"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphBody.tsx
+#, fuzzy
+msgid "Open a project to see what its conversation index has learned."
+msgstr "プロジェクトを開くと、会話インデックスが学習した内容を確認できます。"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "Open conversation"
+msgstr "会話を開く"
+
+#: src/renderer/components/knowledge-graph/panel-card.tsx
+#, fuzzy
+msgid "Open Settings"
+msgstr "設定を開く"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "Open the full transcript"
+msgstr "トランスクリプト全体を開く"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "Orbit the Map"
+msgstr "マップを周回"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "Pan the View"
+msgstr "ビューをパン"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "Passages this conversation was split into for search. Longer conversations produce more."
+msgstr "検索用にこの会話を分割したパッセージです。会話が長いほど多くなります。"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNoMap.tsx
+#, fuzzy
+msgid "Places conversations by meaning, with a local model."
+msgstr "ローカル モデルを使用して、会話を意味に基づいて配置します。"
+
+#: src/renderer/components/knowledge-graph/index-panel-lines.ts
+#, fuzzy
+msgid "Placing conversations"
+msgstr "会話を配置しています"
+
+#: src/renderer/components/knowledge-graph/use-graph-view.ts
+#, fuzzy
+msgid "Project"
+msgstr "プロジェクト"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNoMap.tsx
+#, fuzzy
+msgid "Projects"
+msgstr "プロジェクト"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "Ran for"
+msgstr "実行時間"
+
+#: src/renderer/components/knowledge-graph/index-panel-lines.ts
+#, fuzzy
+msgid "Reading conversations"
+msgstr "会話を読み込んでいます"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphReadingNotice.tsx
+#, fuzzy
+msgid "Reading the index"
+msgstr "インデックスを読み込み中"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Recency"
+msgstr "新しさ"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "Region"
+msgstr "領域"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Region detail"
+msgstr "領域の詳細度"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Region labels"
+msgstr "領域ラベル"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "Region of the map"
+msgstr "マップの領域"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Regions"
+msgstr "領域"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "Reset view"
+msgstr "ビューをリセット"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "Right Drag"
+msgstr "右ドラッグ"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "Scroll"
+msgstr "スクロール"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphChat.tsx
+#, fuzzy
+msgid "Searching \"{query}\""
+msgstr "「{query}」を検索中"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphChat.tsx
+#, fuzzy
+msgid "Send"
+msgstr "送信"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Show"
+msgstr "表示"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Show {label}"
+msgstr "{label} を表示"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphSourceRows.tsx
+#, fuzzy
+msgid "Show all {rowCount}"
+msgstr "{rowCount} 件すべて表示"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphSourceRows.tsx
+#, fuzzy
+msgid "Show fewer"
+msgstr "表示を減らす"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "Show the camera keys"
+msgstr "カメラのキーを表示"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Similarity links"
+msgstr "類似リンク"
+
+#: src/renderer/components/knowledge-graph/index-panel-lines.ts
+#, fuzzy
+msgid "Size on disk"
+msgstr "ディスク上のサイズ"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Status"
+msgstr "ステータス"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphBody.tsx
+#, fuzzy
+msgid "Stop exploring this neighbourhood"
+msgstr "この周辺の探索を終了"
+
+#: src/renderer/components/knowledge-graph/index-panel-lines.ts
+#, fuzzy
+msgid "Tasks"
+msgstr "タスク"
+
+#: src/renderer/components/knowledge-graph/index-panel-lines.ts
+#, fuzzy
+msgid "Tasks embedded"
+msgstr "埋め込み済みのタスク"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphChat.tsx
+#, fuzzy
+msgid "The agent didn't answer. {reason}"
+msgstr "エージェントから応答がありませんでした。{reason}"
+
+#: src/renderer/components/knowledge-graph/index-panel-lines.ts
+#, fuzzy
+msgid "The agent's transcript file is gone, but the indexed text and its embeddings are still here and still searchable."
+msgstr "エージェントのトランスクリプト ファイルは削除されましたが、インデックス済みのテキストとその埋め込みは残っており、引き続き検索できます。"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "The area of the map this conversation sits in, named by the terms that set its conversations apart from the rest of the index."
+msgstr "この会話が属するマップ上の領域です。インデックス内の他の会話と区別される用語で名前が付けられています。"
+
+#: src/renderer/components/knowledge-graph/index-panel-lines.ts
+#, fuzzy
+msgid "The background sweep has not reached these conversations yet."
+msgstr "バックグラウンド処理はまだこれらの会話に到達していません。"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "The default: regions of roughly 10 to 26 conversations"
+msgstr "既定: 約 10～26 件の会話からなる領域"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "The map needs a GPU"
+msgstr "マップには GPU が必要です"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "This conversation has no session record."
+msgstr "この会話にはセッション記録がありません。"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "This conversation links to nothing else in the index"
+msgstr "この会話はインデックス内の他の会話にリンクしていません"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "This machine could not provide a 3D drawing context, so the map cannot be drawn. Coverage and search still work."
+msgstr "このマシンでは 3D 描画コンテキストを利用できないため、マップを描画できません。カバレッジと検索は引き続き使用できます。"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "Time spent"
+msgstr "所要時間"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Titles"
+msgstr "タイトル"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Topic"
+msgstr "トピック"
+
+#: src/renderer/components/knowledge-graph/index-panel-lines.ts
+#, fuzzy
+msgid "Transcript gone"
+msgstr "トランスクリプトなし"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphChat.tsx
+#, fuzzy
+msgid "Try again"
+msgstr "再試行"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNoMap.tsx
+#, fuzzy
+msgid "Turn it on in Settings > Knowledge Graph, in the main window."
+msgstr "メイン ウィンドウの [設定] > [ナレッジグラフ] で有効にしてください。"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "under a minute"
+msgstr "1 分未満"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "Untitled conversation"
+msgstr "無題の会話"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Warm is recent, cool is old - shows where your attention has moved"
+msgstr "暖色は新しく、寒色は古い会話です。関心の移り変わりがわかります"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "What the conversation cost to run: warm and bright is expensive, deep indigo is cheap. Conversations with no recorded cost draw at the cheap end"
+msgstr "会話の実行にかかったコスト: 暖色で明るいほど高く、濃い藍色ほど安くなります。コストが記録されていない会話は安い側に表示されます"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNoMap.tsx
+#, fuzzy
+msgid "Which projects the map shows and a question is asked across. Starts on the open project."
+msgstr "マップに表示し、質問の対象とするプロジェクトです。最初は開いているプロジェクトが選択されます。"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "Zoom In and Out"
+msgstr "ズームイン/アウト"

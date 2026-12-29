@@ -1,0 +1,265 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: ko\n"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "\"{name}\""
+msgstr "\"{name}\""
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "\"{search}\""
+msgstr "\"{search}\""
+
+#: src/renderer/components/sidebar/project-sidebar/command-terminal-summary-label.tsx
+#, fuzzy
+msgid "{count, plural, one {# Command Terminal running (needs you)} other {# Command Terminals running (needs you)}}"
+msgstr "{count, plural, other {명령 터미널 #개 실행 중(확인 필요)}}"
+
+#: src/renderer/components/sidebar/project-sidebar/command-terminal-summary-label.tsx
+#, fuzzy
+msgid "{count, plural, one {# Command Terminal running (resting)} other {# Command Terminals running (resting)}}"
+msgstr "{count, plural, other {명령 터미널 #개 실행 중(대기 중)}}"
+
+#: src/renderer/components/sidebar/project-sidebar/command-terminal-summary-label.tsx
+#, fuzzy
+msgid "{count, plural, one {# Command Terminal running (working)} other {# Command Terminals running (working)}}"
+msgstr "{count, plural, other {명령 터미널 #개 실행 중(작업 중)}}"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarPausedCount.tsx
+#, fuzzy
+msgid "{count, plural, one {# paused task} other {# paused tasks}}"
+msgstr "{count, plural, other {일시 중지된 작업 #개}}"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "{groupProjectCount, plural, one {Its # project will become ungrouped.} other {Its # projects will become ungrouped.}}"
+msgstr "{groupProjectCount, plural, other {이 그룹의 프로젝트 #개는 그룹에서 해제됩니다.}}"
+
+#: src/renderer/components/sidebar/project-sidebar/HostChip.tsx
+#, fuzzy
+msgid "{hostName}: {stateLabel}"
+msgstr "{hostName}: {stateLabel}"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarActivityCounts.tsx
+#, fuzzy
+msgid "{idleCount} idle"
+msgstr "유휴 {idleCount}개"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarActivityCounts.tsx
+#, fuzzy
+msgid "{idleCount} idle, {thinkingCount} thinking"
+msgstr "유휴 {idleCount}개, 생각 중 {thinkingCount}개"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarPausedCount.tsx
+#, fuzzy
+msgid "{moreCount, plural, one {and # more} other {and # more}}"
+msgstr "{moreCount, plural, other {외 #개}}"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarCommandTerminalIndicator.tsx
+#, fuzzy
+msgid "{projectName}: {label}"
+msgstr "{projectName}: {label}"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarActivityCounts.tsx
+#, fuzzy
+msgid "{thinkingCount} thinking"
+msgstr "생각 중 {thinkingCount}개"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarBackgroundMenu.tsx
+#: src/renderer/components/sidebar/project-sidebar/SidebarFooterActions.tsx
+#, fuzzy
+msgid "Add project"
+msgstr "프로젝트 추가"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Are you sure you want to delete <0>\"{projectName}\"</0>?"
+msgstr "<0>\"{projectName}\"</0>을(를) 삭제하시겠습니까?"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Clear search"
+msgstr "검색 지우기"
+
+#: src/renderer/components/sidebar/project-sidebar/HostChip.tsx
+#, fuzzy
+msgid "Connected"
+msgstr "연결됨"
+
+#: src/renderer/components/sidebar/project-sidebar/HostChip.tsx
+#, fuzzy
+msgid "Connecting…"
+msgstr "연결 중…"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Couldn't delete project"
+msgstr "프로젝트를 삭제할 수 없음"
+
+#: src/renderer/components/sidebar/project-sidebar/GroupContextMenu.tsx
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Delete"
+msgstr "삭제"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Delete Group"
+msgstr "그룹 삭제"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Delete group <0>\"{groupName}\"</0>?"
+msgstr "<0>\"{groupName}\"</0> 그룹을 삭제하시겠습니까?"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Delete Project"
+msgstr "프로젝트 삭제"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Group name"
+msgstr "그룹 이름"
+
+#: src/renderer/components/sidebar/project-sidebar/GroupHeader.tsx
+#, fuzzy
+msgid "Group options (or right-click)"
+msgstr "그룹 옵션(또는 마우스 오른쪽 클릭)"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Hide projects"
+msgstr "프로젝트 숨기기"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectListItem.tsx
+#, fuzzy
+msgid "More options"
+msgstr "추가 옵션"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarFooterActions.tsx
+#, fuzzy
+msgid "More project actions"
+msgstr "추가 프로젝트 작업"
+
+#: src/renderer/components/sidebar/project-sidebar/GroupContextMenu.tsx
+#, fuzzy
+msgid "Move down"
+msgstr "아래로 이동"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
+msgid "Move to"
+msgstr "이동"
+
+#: src/renderer/components/sidebar/project-sidebar/GroupContextMenu.tsx
+#, fuzzy
+msgid "Move up"
+msgstr "위로 이동"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarBackgroundMenu.tsx
+#: src/renderer/components/sidebar/project-sidebar/SidebarFooterActions.tsx
+#, fuzzy
+msgid "New group"
+msgstr "새 그룹"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "No projects match"
+msgstr "일치하는 프로젝트 없음"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "No projects yet"
+msgstr "아직 프로젝트 없음"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
+msgid "Open in Explorer"
+msgstr "탐색기에서 열기"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectListItem.tsx
+#, fuzzy
+msgid "Open menu for {projectName}"
+msgstr "{projectName} 메뉴 열기"
+
+#: src/renderer/components/sidebar/project-sidebar/GroupHeader.tsx
+#, fuzzy
+msgid "Open menu for group {groupName}"
+msgstr "{groupName} 그룹 메뉴 열기"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarPausedCount.tsx
+#, fuzzy
+msgctxt "Agent status"
+msgid "Paused"
+msgstr "일시 중지됨"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarPausedCount.tsx
+#, fuzzy
+msgctxt "Agent status"
+msgid "Paused while idle"
+msgstr "유휴 상태로 일시 중지됨"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Project deleted"
+msgstr "프로젝트가 삭제됨"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
+msgid "Project Settings"
+msgstr "프로젝트 설정"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Projects"
+msgstr "프로젝트"
+
+#: src/renderer/components/sidebar/project-sidebar/HostChip.tsx
+#, fuzzy
+msgid "Reconnecting…"
+msgstr "다시 연결 중…"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
+msgid "Remove from group"
+msgstr "그룹에서 제거"
+
+#: src/renderer/components/sidebar/project-sidebar/GroupContextMenu.tsx
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
+msgid "Rename"
+msgstr "이름 바꾸기"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Search projects..."
+msgstr "프로젝트 검색..."
+
+#: src/renderer/components/sidebar/project-sidebar/HostChip.tsx
+#, fuzzy
+msgid "Stopped"
+msgstr "중지됨"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "This will remove the project from Kangentic but won't delete any files on disk."
+msgstr "Kangentic에서 프로젝트가 제거되지만 디스크의 파일은 삭제되지 않습니다."
+
+#: src/renderer/components/sidebar/project-sidebar/HostChip.tsx
+#, fuzzy
+msgid "Unreachable"
+msgstr "연결 불가"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Use Add project below to open a folder"
+msgstr "아래의 프로젝트 추가를 사용하여 폴더를 여세요"
