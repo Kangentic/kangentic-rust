@@ -41,10 +41,11 @@ mod on_windows {
         NOTIFY_FOR_THIS_SESSION, WTSRegisterSessionNotification, WTSUnRegisterSessionNotification,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DEVICE_NOTIFY_WINDOW_HANDLE, DefWindowProcW, DispatchMessageW,
-        GetMessageW, MSG, PBT_APMRESUMEAUTOMATIC, PBT_APMSUSPEND, PostMessageW, PostQuitMessage,
-        RegisterClassW, WINDOW_EX_STYLE, WM_CLOSE, WM_DESTROY, WM_ENDSESSION, WM_POWERBROADCAST,
-        WM_WTSSESSION_CHANGE, WNDCLASSW, WS_OVERLAPPED, WTS_SESSION_UNLOCK,
+        CreateWindowExW, DEVICE_NOTIFY_WINDOW_HANDLE, DefWindowProcW, DestroyWindow,
+        DispatchMessageW, GetMessageW, MSG, PBT_APMRESUMEAUTOMATIC, PBT_APMSUSPEND, PostMessageW,
+        PostQuitMessage, RegisterClassW, WINDOW_EX_STYLE, WM_APP, WM_CLOSE, WM_DESTROY,
+        WM_ENDSESSION, WM_POWERBROADCAST, WM_WTSSESSION_CHANGE, WNDCLASSW, WS_OVERLAPPED,
+        WTS_SESSION_UNLOCK,
     };
     use windows::core::{PCWSTR, w};
 
@@ -52,6 +53,9 @@ mod on_windows {
 
     /// `crates/app/compare-session-end.mjs` looks for it.
     const CLASS: PCWSTR = w!("KangenticPortSystemEvents");
+
+    /// Ends the window. `WM_CLOSE` can come from any program that closes the app, and the core stays then.
+    const ENDS: u32 = WM_APP;
 
     type Told = Box<dyn Fn(SystemEvent) + Send>;
 
@@ -100,8 +104,7 @@ mod on_windows {
         pub fn close(&self) {
             // It fails when the window is gone.
             // SAFETY: Windows checks the address, and nothing is passed along.
-            let _ =
-                unsafe { PostMessageW(Some(HWND(self.0 as _)), WM_CLOSE, WPARAM(0), LPARAM(0)) };
+            let _ = unsafe { PostMessageW(Some(HWND(self.0 as _)), ENDS, WPARAM(0), LPARAM(0)) };
         }
     }
 
@@ -213,6 +216,12 @@ mod on_windows {
                 }
                 LRESULT(0)
             }
+            WM_CLOSE => LRESULT(0),
+            ENDS => {
+                // SAFETY: the window is there, and belongs to this thread. A failure leaves it until the program ends.
+                let _ = unsafe { DestroyWindow(window) };
+                LRESULT(0)
+            }
             WM_DESTROY => {
                 ask_no_longer(window, ASKED.take());
                 // SAFETY: it only ends the loop of this thread.
@@ -229,8 +238,7 @@ mod on_windows {
         use std::time::{Duration, Instant};
 
         use windows::Win32::UI::WindowsAndMessaging::{
-            DestroyWindow, IsWindow, PBT_APMRESUMESUSPEND, SendMessageW, WM_QUERYENDSESSION,
-            WTS_SESSION_LOCK,
+            IsWindow, PBT_APMRESUMESUSPEND, SendMessageW, WM_QUERYENDSESSION, WTS_SESSION_LOCK,
         };
 
         use super::*;
@@ -297,6 +305,7 @@ mod on_windows {
         fn its_window_goes_with_it_and_another_can_be_made() {
             let first = Listening::start(Box::new(|_| {})).unwrap();
             let second = Listening::start(Box::new(|_| {})).unwrap();
+            send(&second, WM_CLOSE, 0);
             first.close();
             // SAFETY: Windows checks the address.
             let is_there =
@@ -306,7 +315,7 @@ mod on_windows {
                 thread::sleep(Duration::from_millis(5));
             }
             assert!(!is_there(&first));
-            assert!(is_there(&second));
+            assert!(is_there(&second), "a program that closes the app leaves it");
             second.close();
         }
     }

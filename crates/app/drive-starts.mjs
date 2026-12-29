@@ -6,7 +6,7 @@
  *   node crates/app/drive-starts.mjs [the program] [a folder for pictures]
  *
  * On Windows the core has the next window ready once the first is closed. The next start shows that very window, with
- * what changed meanwhile.
+ * what changed meanwhile. Another program can close it, also when its message goes to the window that nobody sees.
  *
  * On Linux, in the container (`node scripts/port-box.mjs window starts`), because this ends a process and asks for the
  * keyboard: a second start brings no second window, and a core that is killed under an open window comes back under it, with
@@ -25,7 +25,9 @@ import { AppWindow, environmentOf, openWindow, stopAtTheEnd, until, withDebuggin
 import { attachToPage, sleep } from '../../scripts/port-bench/cdp.mjs';
 import { removeFolder } from '../../scripts/port-bench/folders.mjs';
 import { findWaitingWindow } from '../../scripts/port-bench/programs.mjs';
-import { commandLineOf, foregroundPid, hasShownWindow, identify, readProcesses } from '../../scripts/port-bench/system.mjs';
+import {
+  askToClose, commandLineOf, foregroundPid, hasShownWindow, identify, readProcesses, sendToWindow, windowsOf,
+} from '../../scripts/port-bench/system.mjs';
 import { processesOf } from '../../scripts/port-bench/webdriver.mjs';
 
 const isLinux = process.platform === 'linux';
@@ -38,6 +40,7 @@ fs.mkdirSync(pictures, { recursive: true });
 const env = environmentOf(data);
 // Without it a window that a script opens is not the only one, and none waits after it.
 const LIKE_A_PERSON = '--like-a-person';
+const WM_CLOSE = 0x0010;
 const say = (text) => console.log(text);
 let app = null;
 /** Ends the window that waited. Once it shows, it stays when the core ends. */
@@ -96,8 +99,24 @@ async function theNextWindowWaits() {
   await app.beginTask('Made in the window that waited');
   await app.createTask('Made in the window that waited');
   say('the board can be used in it');
-  await app.close();
+
+  // A program that takes the first window without a title for the main one, as .NET does, meets only the library's.
+  const [hidden] = windowsOf((owner) => owner === waiting.root.pid, 'Tao Thread Event Target');
+  assert.ok(hidden, 'the library has its own window');
+  sendToWindow(hidden, WM_CLOSE, 0);
+  await until('the window to go after a close message to the hidden one', isGone);
   app = null;
+  say('a close message to the hidden window closed the app');
+}
+
+async function aProgramThatClosesAllClosesIt() {
+  app = await openWindow({ program, env, args: [LIKE_A_PERSON] });
+  const { pid } = app;
+  const started = identify(pid)?.startedAt;
+  say(`${askToClose(pid)} windows were asked to close`);
+  await until('the window to go after a close message to each', () => identify(pid)?.startedAt !== started);
+  app = null;
+  say('a close message to every window closed the app');
 }
 
 async function aSecondStartOpensNoWindow() {
@@ -132,6 +151,18 @@ async function aCoreThatDiesComesBack() {
   assert.equal(await app.columnOf(made), 'To Do');
   assert.ok((await app.ask('task:list')).some(({ id }) => id === made), 'the new core has it');
   say('the core was killed, came back under the open window, and saved what had been typed before');
+}
+
+/** The browser of a window that was ended goes later than the window. Each start of a script has a port of its own, so that browser has other options. */
+async function aStartWaitsForTheLastBrowser() {
+  for (let round = 0; round < 5; round += 1) {
+    app = await openWindow({ program, env });
+    app.kill();
+    app = await openWindow({ program, env });
+    await app.close();
+    app = null;
+  }
+  say('a start right after a window was ended opened its own, five times');
 }
 
 /** Starts the program with no driver, for what shows before there is a page. */
@@ -212,6 +243,10 @@ try {
     await aFolderThatCannotBeUsedIsNamed();
   } else {
     await theNextWindowWaits();
+    execFileSync(program, ['stop'], { env, stdio: 'ignore' });
+    await aProgramThatClosesAllClosesIt();
+    execFileSync(program, ['stop'], { env, stdio: 'ignore' });
+    await aStartWaitsForTheLastBrowser();
   }
   passed = true;
 } catch (error) {
@@ -219,7 +254,7 @@ try {
   throw error;
 } finally {
   app?.kill();
-  endWaiting();
+  if (app?.kill !== endWaiting) endWaiting();
   say(stopAtTheEnd(program, env));
   // The core runs from a copy of the program, of some 200 MB. The rest is of use only after a failure.
   try { removeFolder(passed ? home : path.join(data, 'core')); } catch (error) { say(`a part of ${home} stays: ${error.message}`); }

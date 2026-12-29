@@ -127,6 +127,8 @@ mod webkit;
 mod window;
 #[cfg(not(target_family = "wasm"))]
 mod window_calls;
+#[cfg(windows)]
+mod window_closes;
 #[cfg(not(target_family = "wasm"))]
 mod window_crashes;
 #[cfg(not(target_family = "wasm"))]

@@ -12,6 +12,7 @@ sources:
   - resource: crates/app/src/window_crashes.rs
   - resource: crates/app/src/webkit/on_linux.rs
   - resource: crates/main/browser/chromium/src/lib.rs
+  - resource: crates/main/browser/pane/src/windows/app_browser.rs
   - resource: crates/renderer/utils/text/src/terminal_webgl.rs
 ---
 # GPU process failures
@@ -48,7 +49,9 @@ window, so a change restarts the app, after a question.
 
 - **Windows.** The browser starts with `--disable-gpu --in-process-gpu` (`browser_arguments` in `crates/app/src/pages.rs`). The
   second leaves out the graphics process, so nothing can crash there. The first keeps the display driver out of the process
-  that has the work now. The panes are in the same browser and follow.
+  that has the work now. The panes are in the same browser and follow. WebView2 refuses a browser with other switches while the
+  last one is still ending, so the start waits up to 10 seconds for that one (`wait_for_the_last_one` in
+  `crates/main/browser/pane/src/windows/app_browser.rs`).
 - **Linux.** WebKit starts with `WEBKIT_DISABLE_COMPOSITING_MODE`, and the Chromium of the panes gets the two switches above. The app does the
   same by itself on a computer where nobody can open a graphics card (`has_graphics_card` in `crates/app/src/webkit/on_linux.rs`, which
   looks at `/dev/dri/renderD*`, `/dev/nvidiactl` and `/dev/dxg`). WebKit uses OpenGL without asking whether there is a card, and then

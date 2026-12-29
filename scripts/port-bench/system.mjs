@@ -32,6 +32,7 @@ const MOVE_ONLY_IN_DEPTH = 0x0001 | 0x0002 | 0x0010;
 /** SWP_NOZORDER and SWP_NOACTIVATE. */
 const KEEP_ITS_DEPTH = 0x0004 | 0x0010;
 
+const WM_CLOSE = 0x0010;
 const SHOW_WITHOUT_FOCUS = 4;
 const WITH_ITS_WEB_PAGE = 2;
 const isLinux = process.platform === 'linux';
@@ -374,6 +375,13 @@ export function sendToWindow(handle, message, given, { timeoutMs = 10_000 } = {}
   if ([0, -1, 0xffff].includes(Number(handle))) throw new Error(`${handle} is not one window`);
   const answer = [0];
   return Number(api().sendMessage(handle, message, given, 0, 0, timeoutMs, answer)) === 0 ? null : Number(answer[0]);
+}
+
+/** What `taskkill` without `/F` does: every top window of a process, hidden ones too, is asked to close. */
+export function askToClose(pid) {
+  const all = windowStatesOf(pid);
+  for (const { handle } of all) sendToWindow(handle, WM_CLOSE, 0);
+  return all.length;
 }
 
 /** Brings a minimized window back to its size, without giving it the keyboard. */

@@ -80,7 +80,7 @@ const OF_THE_APP: [(&str, RunBy); 60] = [
     ("window_files.rs", Window),
     ("window_menu.rs", Window),
     ("window_messages.rs", Window),
-    // `window_panes.rs` and `window_rest.rs`.
+    // `window_closes.rs`, `window_panes.rs` and `window_rest.rs`.
     ("window_", Window),
 ];
 
