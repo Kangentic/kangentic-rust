@@ -139,7 +139,7 @@ The numbers and the other workflows named here are those of the Electron app's C
   and the task `test-rest` gives them one. A new row cannot wait, and neither can one that lost its test. It also fails on a row that is
   gone, and on one whose tests all carry `#[ignore]` at a level that runs here.
 - **Gap (the Rust app):** a test of another crate that ran a line and is gone is not noticed until that line's crate is counted again.
-- **Script (the Rust app):** `node scripts/port-safety.mjs` fails on a file below `tests/` that no program has, because its tests would never run.
+- **Script (the Rust app):** `cargo tools safety` fails on a file below `tests/` that no program has, because its tests would never run.
 - **Gap (the Rust app):** the page has no counters. So new lines of a crate that draws a screen are not held, and the tests of the
   screens have to show them. Lines of `crates/libraries/` are held by
   `node scripts/port-own-parts.mjs`, which counts the tests in a part's page too.

@@ -1,6 +1,7 @@
 //! The commands that check and land a change of this repo. `cargo tools` lists them.
 
 pub mod api;
+mod at_once;
 pub mod bash_guard;
 mod checkout;
 pub mod docs;
@@ -11,3 +12,5 @@ pub mod notices;
 mod patterns;
 pub mod public_scan;
 pub mod review_pack;
+mod rust_code;
+pub mod safety;

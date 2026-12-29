@@ -14,7 +14,7 @@
 // A part in crates/libraries stands in for a library, and nobody else tests it. So when the branch changed one, port-own-parts.mjs fails
 // on a line that no test of it runs, in its page too.
 //
-// Tests marked #[ignore] never run here (AGENTS.md), and no test runs at all while port-safety.mjs finds
+// Tests marked #[ignore] never run here (AGENTS.md), and no test runs at all while `cargo tools safety` finds
 // one that should be marked and is not. A branch that changed rules, skills, docs or the port's own
 // scripts gets the few unit tests that read those. `cargo tools docs` reads the pages of docs/ on every branch, because a file, a
 // command, a setting or a message that a branch renames can be named in one.
@@ -239,7 +239,7 @@ const PAGE = 'wasm32-unknown-unknown';
 const APP = 'kangentic-app';
 const WITH_TOOLS = ['-p', APP, '--features', 'devtools'];
 const failedBefore = failures.length;
-step('no test that runs here starts or ends a process', process.execPath, ['scripts/port-safety.mjs']);
+step('no test that runs here starts or ends a process', 'cargo', ['tools', 'safety']);
 step('no result is thrown away without a reason', process.execPath, ['scripts/port-dropped.mjs']);
 checkFeatures();
 for (const { label, args } of formatCommands([...members.keys()], { check: true })) step(label, 'cargo', args);
