@@ -706,6 +706,20 @@ mod tests {
         assert_eq!(error.to_string(), "Could not set master fd to nonblocking.");
     }
 
+    #[tokio::test]
+    async fn nothing_is_read_that_nobody_takes() {
+        use std::io::Write;
+        let (shared, mut theirs) = line();
+        theirs.write_all(b"kept").unwrap();
+        let (output, chunks) = mpsc::channel(1);
+        let (is_over, over) = oneshot::channel();
+        drop(chunks);
+        read_output(Arc::clone(&shared), output, is_over).await;
+        assert!(over.await.is_err());
+        let mut kept = [0; 8];
+        assert_eq!(shared.get_ref().read(&mut kept).unwrap(), 4);
+    }
+
     /// Counts the lines that are logged.
     struct Lines(Arc<AtomicUsize>);
 

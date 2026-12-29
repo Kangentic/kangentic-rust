@@ -10,6 +10,9 @@ const DEFAULT_PATH: &str = if cfg!(target_os = "macos") {
     "/bin:/usr/bin"
 };
 
+/// What stands before a program in the current folder. A script sees it as its own name.
+const HERE: &str = if cfg!(target_os = "macos") { "./" } else { "" };
+
 /// The files to try, in order. An empty folder in `PATH` is the current one.
 pub fn exec_candidates(file: &str, env: &Environment) -> Vec<String> {
     if file.contains('/') {
@@ -18,7 +21,7 @@ pub fn exec_candidates(file: &str, env: &Environment) -> Vec<String> {
     let path = env.get("PATH").map_or(DEFAULT_PATH, String::as_str);
     path.split(':')
         .map(|folder| match folder {
-            "" => format!("./{file}"),
+            "" => format!("{HERE}{file}"),
             folder => format!("{folder}/{file}"),
         })
         .collect()
@@ -43,7 +46,7 @@ mod tests {
     fn a_name_is_tried_in_each_folder_of_the_path_it_starts_with() {
         assert_eq!(
             exec_candidates("zsh", &with_path("/opt/bin::/bin")),
-            ["/opt/bin/zsh", "./zsh", "/bin/zsh"]
+            ["/opt/bin/zsh", &format!("{HERE}zsh"), "/bin/zsh"]
         );
         assert_eq!(exec_candidates("zsh", &Environment::default()).len(), 2);
     }

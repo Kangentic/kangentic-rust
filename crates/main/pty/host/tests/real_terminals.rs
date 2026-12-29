@@ -217,6 +217,60 @@ async fn a_folder_that_is_not_there_is_an_exit_or_a_failed_start() {
         .await;
 }
 
+/// Set in the program that has the test below play alone, because the limit is for the whole process.
+#[cfg(target_os = "linux")]
+const HAS_NO_FILES_LEFT: &str = "KANGENTIC_TEST_NO_FILES_LEFT";
+
+#[cfg(target_os = "linux")]
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_system_without_a_terminal_left_says_so() {
+    use std::io::Read;
+    use std::process::{Command, Stdio};
+
+    const NAME: &str = "real_terminals::a_system_without_a_terminal_left_says_so";
+    if std::env::var_os(HAS_NO_FILES_LEFT).is_none() {
+        let played = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", NAME, "--ignored"])
+            .env(HAS_NO_FILES_LEFT, "1")
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&played.stdout);
+        assert!(
+            played.status.success() && said.contains("1 passed"),
+            "{said}"
+        );
+        return;
+    }
+    // The shell takes the limit back at the end, because this program could start nothing by then.
+    let own = std::process::id();
+    let line = format!(
+        "prlimit --pid {own} --nofile=3:4096; echo set; read line; prlimit --pid {own} --nofile=1024:4096"
+    );
+    let mut limits = Command::new("sh")
+        .args(["-c", &line])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut said = [0; 4];
+    limits
+        .stdout
+        .as_mut()
+        .unwrap()
+        .read_exact(&mut said)
+        .unwrap();
+    let failure = start_in("/", Some("true")).err();
+    drop(limits.stdin.take());
+    assert!(limits.wait().unwrap().success());
+    match failure {
+        Some(StartFailure::Refused(error)) => {
+            assert_eq!(error.to_string(), "forkpty(3) failed.");
+        }
+        other => assert_eq!(other, None, "it started"),
+    }
+}
+
 /// `fork` copies the page tables of the whole process, so a host that grew could start terminals slowly. The numbers go
 /// past the test's captured output. A start took 0.5 ms with no other terminal open, and 1.6 ms with 80.
 #[cfg(target_os = "linux")]
