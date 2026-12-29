@@ -174,6 +174,10 @@ fn a_file_that_ends_in_the_middle_of_something_is_read_too() {
         "impl",
         "r#\"a",
         "'",
+        "pub use a::\u{e9}",
+        "pub mod a { \u{e9}",
+        "impl A { \u{e9}",
+        "made! { pub \u{e9}",
     ] {
         File::read(source)
             .items
@@ -230,4 +234,10 @@ fn shows_a_crate_of_this_repo() {
     assert_eq!(says, (1, "api: no crates/port-tools/nowhere/src\n"));
     let usage = run(&checkout(), &["api"], "");
     assert!(usage.code == 1 && usage.stderr.contains("usage: cargo tools api"));
+}
+
+#[test]
+fn the_mark_at_the_start_of_a_file_hides_no_item() {
+    let source = "\u{feff}pub struct First { a: u8 }\npub struct Second;";
+    assert_eq!(names(source), ["Struct First", "Struct Second"]);
 }

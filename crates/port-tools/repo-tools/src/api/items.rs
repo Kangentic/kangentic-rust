@@ -177,12 +177,16 @@ impl File {
         everything_is_public: bool,
     ) {
         let code = self.code.as_bytes();
+        // In a file that ends too early it can point into a character.
+        let limit = self.code.floor_char_boundary(limit);
         let mut index = from;
         while index < limit {
             let byte = code[index];
             if byte.is_ascii_whitespace()
                 || matches!(byte, b';' | b',')
-                || !self.code.is_char_boundary(index)
+                || self.code[..limit]
+                    .get(index..)
+                    .is_none_or(|rest| rest.starts_with('\u{feff}'))
             {
                 index += 1;
                 continue;
@@ -199,7 +203,7 @@ impl File {
                 index = self.item(items, index, limit, owner, everything_is_public, &found);
             } else if let Some(found) = MACRO.captures(rest) {
                 let open = index + found[0].len() - 1;
-                let end = closing(code, open);
+                let end = self.code.floor_char_boundary(closing(code, open)).max(open);
                 if code[open] == b'{' && HAS_PUBLIC.is_match(&self.code[open..end]) {
                     self.walk(items, open + 1, end, owner, false);
                 }
@@ -272,7 +276,8 @@ impl File {
                 }
             }
             Kind::Use => {
-                let used = on_one_line(&self.code[name_at..(end - 1).max(name_at)]);
+                let last = self.code.floor_char_boundary(end - 1).max(name_at);
+                let used = on_one_line(&self.code[name_at..last]);
                 let is_inside = ["crate::", "self::", "super::"]
                     .iter()
                     .any(|one| used.starts_with(one));

@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use regex::Regex;
 use thiserror::Error;
 
-use crate::patterns::{looking, pattern};
+use crate::patterns::{given_looking, looking, pattern};
 
 /// Names that stand for anybody in a home folder.
 const STAND_INS: [&str; 26] = [
@@ -118,24 +118,30 @@ enum Told {
 
 impl Told {
     fn new(words: &str) -> Result<Self, NoPattern> {
-        match Regex::new(&format!("(?i){}", as_ascii(words, r"(?-u:\b)"))) {
+        let plain = as_ascii(words, r"(?-u:\b)", r"(?-u:\B)");
+        match Regex::new(&format!("(?i){plain}")) {
             Ok(plain) => Ok(Self::Plain(plain)),
-            Err(_) => fancy_regex::Regex::new(&format!("(?i){}", as_ascii(words, LOOKING_EDGE)))
-                .map(Self::Looking)
-                .map_err(|_| NoPattern),
+            Err(_) => {
+                let looking = as_ascii(words, LOOKING_EDGE, LOOKING_INSIDE);
+                given_looking(&format!("(?i){looking}"))
+                    .map(Self::Looking)
+                    .ok_or(NoPattern)
+            }
         }
     }
 
     fn is_in(&self, line: &str) -> bool {
         match self {
             Self::Plain(words) => words.is_match(line),
-            Self::Looking(words) => words.is_match(line).unwrap_or(false),
+            Self::Looking(words) => is_found(words, line),
         }
     }
 }
 
 const LOOKING_EDGE: &str =
     r"(?:(?<=[A-Za-z0-9_])(?![A-Za-z0-9_])|(?<![A-Za-z0-9_])(?=[A-Za-z0-9_]))";
+const LOOKING_INSIDE: &str =
+    r"(?:(?<=[A-Za-z0-9_])(?=[A-Za-z0-9_])|(?<![A-Za-z0-9_])(?![A-Za-z0-9_]))";
 
 /// Finds the kinds in one line.
 pub struct LineReader {
@@ -180,15 +186,19 @@ fn randomness(text: &str) -> f64 {
         .sum()
 }
 
-/// In the list `\b`, `\w` and `\d` know the letters of ASCII alone.
-fn as_ascii(words: &str, edge: &str) -> String {
+/// In the list `\b`, `\w`, `\d` and their opposites know the letters of ASCII alone, and `\<` is only that character.
+fn as_ascii(words: &str, edge: &str, inside: &str) -> String {
     let mut text = String::new();
     let mut rest = words.chars();
     while let Some(one) = rest.next() {
         match (one, if one == '\\' { rest.next() } else { None }) {
             (_, Some('b')) => text += edge,
+            (_, Some('B')) => text += inside,
             (_, Some('w')) => text += "[A-Za-z0-9_]",
+            (_, Some('W')) => text += "[^A-Za-z0-9_]",
             (_, Some('d')) => text += "[0-9]",
+            (_, Some('D')) => text += "[^0-9]",
+            (_, Some(other @ ('<' | '>'))) => text.push(other),
             (_, Some(other)) => text.extend(['\\', other]),
             (_, None) => text.push(one),
         }
@@ -196,11 +206,17 @@ fn as_ascii(words: &str, edge: &str) -> String {
     text
 }
 
-/// What the first group found, each time. A pattern that gives up on a line found nothing.
-fn groups<'t>(pattern: &fancy_regex::Regex, line: &'t str) -> impl Iterator<Item = &'t str> {
-    pattern
-        .captures_iter(line)
-        .filter_map(|found| Some(found.ok()?.get(1)?.as_str()))
+/// A pattern that gave up on a line did not look at all of it, so that counts as found.
+fn is_found(pattern: &fancy_regex::Regex, line: &str) -> bool {
+    pattern.is_match(line).unwrap_or(true)
+}
+
+/// Whether the first group found such a thing, at any place of the line.
+fn has_group(pattern: &fancy_regex::Regex, line: &str, is_one: impl Fn(&str) -> bool) -> bool {
+    pattern.captures_iter(line).any(|found| match found {
+        Ok(found) => found.get(1).is_some_and(|group| is_one(group.as_str())),
+        Err(_) => true,
+    })
 }
 
 impl LineReader {
@@ -261,7 +277,7 @@ impl LineReader {
             named: (!names.is_empty())
                 .then(|| {
                     Regex::new(&format!(
-                        "(?i)(?:^|[^A-Za-z0-9])(?:{any})(?:$|[^A-Za-z0-9])"
+                        "(?i)(?:^|(?-i:[^A-Za-z0-9]))(?:{any})(?:$|(?-i:[^A-Za-z0-9]))"
                     ))
                 })
                 .transpose()
@@ -287,8 +303,8 @@ impl LineReader {
             return false;
         }
         let is_key = |key: &Regex| {
-            key.find(line)
-                .is_some_and(|key| !self.in_order.is_match(key.as_str()))
+            key.find_iter(line)
+                .any(|key| !self.in_order.is_match(key.as_str()))
         };
         KEY_STARTS
             .iter()
@@ -309,13 +325,16 @@ impl LineReader {
         let mut kinds = Vec::new();
         // A pattern that looks around is slow, so a plain word is looked for first.
         let has_home = self.maybe_home.is_match(line)
-            && (groups(&self.dashed_home, line).any(|name| self.is_person(name, file))
-                || groups(&self.home_folder, line).any(|name| self.is_person(name, file)));
+            && [&self.dashed_home, &self.home_folder]
+                .iter()
+                .any(|home| has_group(home, line, |name| self.is_person(name, file)));
         if has_home {
             kinds.push(Kind::Home);
         }
         if self.maybe_address.is_match(line)
-            && groups(&self.address, line).any(|domain| !self.no_person.is_match(domain))
+            && has_group(&self.address, line, |domain| {
+                !self.no_person.is_match(domain)
+            })
             && !file.is_some_and(|file| self.names_authors.is_match(file))
         {
             kinds.push(Kind::Address);
@@ -330,7 +349,7 @@ impl LineReader {
         {
             kinds.push(Kind::Name);
         }
-        if self.maybe_notes.is_match(line) && self.notes.is_match(line).unwrap_or(false) {
+        if self.maybe_notes.is_match(line) && is_found(&self.notes, line) {
             kinds.push(Kind::Notes);
         }
         if file.is_none() && self.owner.is_match(line) {

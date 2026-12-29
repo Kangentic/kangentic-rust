@@ -36,15 +36,17 @@ const BODY_CAP: usize = 200 * 1024;
 const FILE_CAP: u64 = 1024 * 1024;
 
 /// The pack depends on the change alone and not on the settings of whoever makes it. Each of these can change it
-/// without an error: a prefix that is not `a/` and `b/` hides every file from the reader, and without renames a file
-/// that moved and changed counts as two. Past 1,000 files git gives up on them, unless the limit is higher.
-const SETTINGS: [&str; 8] = [
+/// without an error: a prefix that is not `a/` and `b/` hides every file from the reader, lines between two hunks count
+/// as added, and without renames a file that moved and changed counts as two. Past 1,000 files git gives up on them,
+/// unless the limit is higher.
+const SETTINGS: [&str; 9] = [
     "core.quotepath=false",
     "diff.mnemonicPrefix=false",
     "diff.noprefix=false",
     "diff.srcPrefix=a/",
     "diff.dstPrefix=b/",
     "diff.context=3",
+    "diff.interHunkContext=0",
     "diff.renames=true",
     "diff.renameLimit=30000",
 ];
@@ -167,7 +169,7 @@ fn ask(base: &str) -> Result<Asked, ToolError> {
         let told = |answer: thread::ScopedJoinHandle<'_, Result<String, ToolError>>| {
             answer
                 .join()
-                .unwrap_or_else(|_| Err(ToolError::Program("git".into())))
+                .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
         };
         let (root, committed) = (told(root)?, told(committed)?);
         let (uncommitted, untracked) = (told(uncommitted)?, told(untracked)?);
@@ -186,25 +188,25 @@ fn ask(base: &str) -> Result<Asked, ToolError> {
 }
 
 /// The lines of a file as it is now. None for one that is gone, too large, no text or no file: git lists a link to a
-/// folder as one path.
-fn lines_of(path: &Path) -> Option<Vec<String>> {
-    let about = fs::metadata(path).ok()?;
-    if !about.is_file() || about.len() > FILE_CAP {
-        return None;
+/// folder as one path. One that is there and cannot be read ends it, because a review would miss that file.
+fn lines_of(path: &Path) -> Result<Option<Vec<String>>, ToolError> {
+    if !fs::metadata(path).is_ok_and(|about| about.is_file() && about.len() <= FILE_CAP) {
+        return Ok(None);
     }
-    let content = fs::read(path)
-        .ok()
-        .filter(|content| !content.contains(&0))?;
+    let content = fs::read(path).map_err(of_file(path))?;
+    if content.contains(&0) {
+        return Ok(None);
+    }
     let text = String::from_utf8_lossy(&content).replace("\r\n", "\n");
-    Some(text.split('\n').map(str::to_owned).collect())
+    Ok(Some(text.split('\n').map(str::to_owned).collect()))
 }
 
 /// Every changed file, the one with the most changed lines first.
-fn entries(asked: &Asked, names: &IndexSet<String>) -> Vec<Entry> {
+fn entries(asked: &Asked, names: &IndexSet<String>) -> Result<Vec<Entry>, ToolError> {
     let mut entries: Vec<Entry> = names
         .iter()
         .map(|name| {
-            let lines = lines_of(&asked.root.join(name));
+            let lines = lines_of(&asked.root.join(name))?;
             let is_untracked = asked.untracked.contains(name);
             let layers = [asked.committed.get(name), asked.uncommitted.get(name)];
             let change = asked.record.files.get(name);
@@ -217,18 +219,18 @@ fn entries(asked: &Asked, names: &IndexSet<String>) -> Vec<Entry> {
                 change.map_or(0, |change| change.hunks.iter().map(changed).sum())
             };
             let change = if is_untracked { None } else { change.cloned() };
-            Entry::new(
+            Ok(Entry::new(
                 name.clone(),
                 churn,
                 lines,
                 change,
                 is_untracked,
                 !asked.record.unread.is_empty(),
-            )
+            ))
         })
-        .collect();
+        .collect::<Result<_, ToolError>>()?;
     entries.sort_by_key(|entry| std::cmp::Reverse(entry.churn));
-    entries
+    Ok(entries)
 }
 
 fn joined(names: impl Iterator<Item = impl AsRef<str>>, by: &str) -> String {
@@ -278,7 +280,7 @@ fn build(options: &Options) -> Result<String, ToolError> {
     let only_in_record = names.len() - of_layers;
 
     let pack = Pack::build(
-        entries(&asked, &names),
+        entries(&asked, &names)?,
         options.body_cap,
         &asked.record.unread,
     );

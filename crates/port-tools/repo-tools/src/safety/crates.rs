@@ -15,6 +15,9 @@ static OURS: LazyLock<Regex> = LazyLock::new(|| pattern(r"^\s*(kangentic-[0-9A-Z
 static FOR_TESTS: LazyLock<Regex> =
     LazyLock::new(|| pattern(r"^\[(?:target\..*\.)?dev-dependencies"));
 
+/// The folder with all crates.
+const ALL: &str = "crates";
+
 #[derive(Debug)]
 pub struct RustFile {
     /// From the root of the checkout, with `/`.
@@ -71,10 +74,11 @@ fn entries(folder: &Path) -> Result<Vec<(String, bool)>, ToolError> {
     Ok(found)
 }
 
-/// The folder of every crate below this one, as `crates/main/pty/host`. No crate lies inside another.
+/// The folder of every crate below this one, as `crates/main/pty/host`. No crate lies inside another, and `crates`
+/// itself is none, whatever lies in it.
 fn crate_folders(root: &Path, below: &str, found: &mut Vec<String>) -> Result<(), ToolError> {
     let inside = entries(&root.join(below))?;
-    if inside.iter().any(|(name, _)| name == "Cargo.toml") {
+    if below != ALL && inside.iter().any(|(name, _)| name == "Cargo.toml") {
         found.push(below.to_owned());
         return Ok(());
     }
@@ -134,7 +138,7 @@ fn read_crate(root: &Path, folder: &str) -> Result<RustCrate, ToolError> {
 /// Every crate below `crates/` of this checkout.
 pub fn read_crates(root: &Path) -> Result<Vec<RustCrate>, ToolError> {
     let mut folders = Vec::new();
-    crate_folders(root, "crates", &mut folders)?;
+    crate_folders(root, ALL, &mut folders)?;
     let parts = at_once(&folders, |part| {
         let read = part.iter().map(|folder| read_crate(root, folder));
         read.collect::<Result<Vec<_>, ToolError>>()

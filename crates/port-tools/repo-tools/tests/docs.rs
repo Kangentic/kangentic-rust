@@ -2,11 +2,14 @@
 
 use indexmap::IndexMap;
 
+use kangentic_repo_tools::docs::are_sections_there;
 use kangentic_repo_tools::docs::facts::{
-    Facts, Keys, Names, Source, camel, keys_below, structs_of, tables_of,
+    Facts, Keys, Names, Source, board_keys, camel, keys_below, own_tests_of, structs_of, tables_of,
 };
 use kangentic_repo_tools::docs::page::Page;
 use kangentic_repo_tools::docs::rules::{NameReader, RULES, code};
+
+use crate::{checkout, run};
 
 fn set(names: &[&str]) -> Names {
     names.iter().map(|name| (*name).to_owned()).collect()
@@ -162,6 +165,12 @@ fn reads_the_sources_of_a_page_and_holds_the_one_that_a_test_of_the_original_pin
     finds(
         &found("paths", &titled),
         &["sources: crates/gone.rs is not there"],
+    );
+    let in_one_line =
+        "---\ntype: Guide\nsources: [\"crates/gone.rs\", src/main/git/diff.ts]\n---\n";
+    finds(
+        &found("paths", in_one_line),
+        &["crates/gone.rs is not there", "is of the Electron app"],
     );
     let held = found_on(
         "docs/settings/app-config.md",
@@ -488,4 +497,56 @@ fn says_which_list_came_out_empty() {
         ..facts()
     };
     assert_eq!(without.empty_lists(), ["settings", "messages"]);
+}
+
+// runs-here: it starts only this program, which looks for one folder.
+#[test]
+fn refuses_a_page_that_is_not_there_and_does_not_call_it_fine() {
+    let ended = run(&checkout(), &["docs", "docs/no-such-page.md"], "");
+    assert_eq!((ended.code, ended.stdout.as_str()), (1, ""));
+    assert!(ended.stderr.contains("docs/no-such-page.md is not there"));
+}
+
+#[test]
+fn misses_a_struct_of_the_board_file_that_has_another_name() {
+    let all = [
+        "BoardConfig",
+        "BoardColumnConfig",
+        "BoardColumnAutomations",
+        "BoardAutomationConfig",
+    ];
+    let code = |names: &[&str]| -> String {
+        let one = |name: &&str| format!("pub struct {name} {{\n    pub of_{name}: u8,\n}}\n");
+        names.iter().map(one).collect()
+    };
+    let keys = board_keys(&structs_of(&code(&all))).unwrap();
+    assert_eq!(keys.len(), 4);
+    let error = board_keys(&structs_of(&code(&all[..3]))).unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("no struct BoardAutomationConfig")
+    );
+}
+
+#[test]
+fn takes_the_tests_of_this_repo_and_no_word_of_a_comment_between_them() {
+    let script = "const OTHER = ['no.test.ts'];\nexport const REPO_TESTS = [\n  'a.test.ts', // like 'b' [1]\n  // It's one of ours.\n  'c.test.ts',\n];\nconst LAST = ['d'];";
+    let mut found: Vec<String> = own_tests_of(script).into_iter().collect();
+    found.sort();
+    assert_eq!(found, ["a.test.ts", "c.test.ts"]);
+}
+
+#[test]
+fn says_which_section_that_is_left_out_has_another_name() {
+    let file = "docs/contributing/developer-guide.md";
+    let page = |heading: &str| Page::read(file, &format!("# Guide\n\n## {heading}\n"), &[]);
+    assert!(are_sections_there(&[page("The tests of the original")]).is_ok());
+    for pages in [vec![], vec![page("Tests of the original")]] {
+        let error = are_sections_there(&pages).unwrap_err().to_string();
+        assert!(
+            error.starts_with(&format!("{file} has no heading")),
+            "{error}"
+        );
+    }
 }

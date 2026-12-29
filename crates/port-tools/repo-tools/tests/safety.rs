@@ -1,7 +1,11 @@
 //! What the check of the tests finds, and what it leaves alone. The made-up crates here are only text.
 
+use std::fs;
+
 use kangentic_repo_tools::safety::crates::{Dependency, RustCrate, RustFile, dependencies_of};
 use kangentic_repo_tools::safety::reach::{Unsafe, unsafe_tests};
+
+use crate::run;
 
 fn made_up(name: &str, text: &str, depends_on: &[(&str, bool)]) -> RustCrate {
     let dependency = |(name, is_only_in_tests): &(&str, bool)| Dependency {
@@ -157,11 +161,75 @@ kangentic-pty.workspace = true
 }
 
 #[test]
+fn follows_a_name_through_every_crate_between_and_says_the_line() {
+    let top = "\n\nfn a() {}\n#[test]\nfn drawn() { draws(); }";
+    let found = unsafe_tests(&[
+        made_up("top", top, &[("middle", false)]),
+        made_up("middle", "pub fn draws() { opens(); }", &[("low", false)]),
+        made_up("low", "pub fn opens() { open(); }", &[("pty", false)]),
+        made_up("pty", "pub fn open() { CommandBuilder::new(shell); }", &[]),
+    ]);
+    let found: Vec<_> = found
+        .iter()
+        .map(|one| (one.test.as_str(), one.line, one.via.as_str()))
+        .collect();
+    assert_eq!(found, [("drawn", 5, "draws")]);
+}
+
+#[test]
+fn knows_every_way_to_start_or_end_a_process() {
+    for code in [
+        "CreateProcessW(a);",
+        "CreateProcessAsUserW(a);",
+        "ShellExecuteW(a);",
+        "ShellExecuteExW(a);",
+        "pair.slave.spawn_command(a);",
+        "posix_spawn(a);",
+        "posix_spawnp(a);",
+        "execvp(a);",
+        "execve(a);",
+        "TerminateJobObject(a, 1);",
+        "GenerateConsoleCtrlEvent(0, a);",
+        "nix::sys::signal::kill(a, b);",
+        "signal::killpg(a, b);",
+        "Fence::here().end_held(a);",
+        "Fence::here().signal(a, b);",
+        "portable_pty::x(); child.kill();",
+        "OpenProcess(a); child.start_kill();",
+        "sysinfo::x(); child.kill_with(a);",
+        // Git may start, and what comes after it may not.
+        r#"Command::new("git"); Command::new("claude");"#,
+        r#"Command::new("git-shell");"#,
+    ] {
+        let test = format!("#[test] fn does() {{ {code} }}");
+        assert_eq!(caught(&test), ["does"], "{code}");
+    }
+    for code in [r#"Command::new("git.exe");"#, "child.kill();", "a.stop();"] {
+        let test = format!("fn stop() {{ execve(a); }} #[test] fn does() {{ {code} }}");
+        assert_eq!(caught(&test), NONE, "{code}");
+    }
+}
+
+#[test]
+fn knows_a_test_by_its_attributes_and_reads_past_its_signature() {
+    let body = "{ Command::new(x); }";
+    for attribute in ["#[rstest]", "#[test_case(1)]", "#[tokio::test]"] {
+        assert_eq!(caught(&format!("{attribute} fn a() {body}")), ["a"]);
+    }
+    let on_windows = "#[test] #[cfg_attr(windows, ignore = \"needs the VM\")]";
+    assert_eq!(caught(&format!("{on_windows} fn a() {body}")), NONE);
+    assert_eq!(caught(&format!("#[test] fn a() -> [u8; 4] {body}")), ["a"]);
+}
+
+#[test]
 fn accepts_a_written_reason_and_not_an_empty_one() {
     let own = "#[test]\nfn own() { Command::new(exe).spawn(); }";
     let with_reason = format!("// runs-here: starts only this test program\n{own}");
     assert_eq!(caught(&with_reason), NONE);
     assert_eq!(caught(&format!("// runs-here:\n{own}")), ["own"]);
+    // The words of the code below are no reason.
+    let more = "// runs-here:\n#[test]\n#[cfg(unix)]\nasync fn own() { Command::new(exe); }";
+    assert_eq!(caught(more), ["own"]);
 }
 
 // runs-here: the addresses are only text of a made-up test
@@ -173,6 +241,10 @@ fn finds_a_test_that_listens_on_every_network_address_itself_or_through_a_helper
 fn both() { open(); }
 #[test] fn helped() { both(); }";
     assert_eq!(caught(helped), ["helped"]);
+    for address in [r#""[::]""#, r#""0.0.0.0:80""#, "INADDR_ANY"] {
+        let test = format!("#[test] fn all() {{ bind({address}); }}");
+        assert_eq!(caught(&test), ["all"], "{address}");
+    }
     let ignored = r#"#[test] #[ignore = "needs the VM"] fn all() { bind("0.0.0.0:80"); }"#;
     assert_eq!(caught(ignored), NONE);
 }
@@ -203,6 +275,52 @@ fn does_not_read_comments_strings_or_characters_as_code() {
         r#"fn odd() { let a: &'static str = "\"{"; let b = '\''; let c = b'"'; } // }"#
     );
     assert_eq!(caught(&after), ["starts"]);
+}
+
+// runs-here: it starts only this program, which reads the files of a made-up checkout.
+#[test]
+fn reads_every_crate_of_a_checkout_and_every_file_of_a_crate() {
+    let root = tempfile::tempdir().unwrap();
+    let write = |file: &str, text: &str| {
+        let path = root.path().join(file);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    };
+    let check = || {
+        let ended = run(root.path(), &["safety", root.path().to_str().unwrap()], "");
+        (ended.code, ended.stdout, ended.stderr)
+    };
+    // One in the folder of all crates is no crate, and hides none.
+    write("crates/Cargo.toml", "[workspace]\n");
+    write(
+        "crates/main/pty/host/Cargo.toml",
+        "name = \"kangentic-pty\"\n",
+    );
+    write(
+        "crates/main/pty/host/src/deep/open.rs",
+        "pub fn open() { CommandBuilder::new(shell); }",
+    );
+    let user = "autotests = false\nname = \"user\"\n[dependencies]\nkangentic-pty.workspace = true\n[[test]]\npath = \"tests/main.rs\"\n";
+    write("crates/user/Cargo.toml", user);
+    write("crates/user/tests/main.rs", "mod deep;");
+    write("crates/user/tests/deep/mod.rs", "mod opens;");
+    write("crates/user/tests/deep/opens.rs", "#[test] fn is_fine() {}");
+    let (code, says, errors) = check();
+    assert_eq!((code, errors.as_str()), (0, ""));
+    assert!(says.starts_with("safety: no test that runs here"));
+    write(
+        "crates/user/tests/deep/opens.rs",
+        "#[test] fn opens() { open(); }",
+    );
+    let (code, says, errors) = check();
+    assert_eq!((code, says.as_str()), (1, ""));
+    let wanted = "safety: crates/user/tests/deep/opens.rs:1: opens can start or end a process, through open\n";
+    assert!(errors.starts_with(wanted), "{errors}");
+    write("crates/user/tests/deep/opens.rs", "");
+    write("crates/user/tests/lost.rs", "");
+    let (code, _, errors) = check();
+    assert_eq!(code, 1);
+    assert!(errors.starts_with("safety: crates/user/tests/lost.rs: no test program has it"));
 }
 
 mod test_programs {

@@ -4,6 +4,8 @@
 //! The other half of the library rule, that a package is widely used and maintained, is judged when one is added
 //! (`.claude/rules/rust-port.md`).
 
+use std::path::Path;
+
 use serde_json::Value;
 
 use crate::error::ToolError;
@@ -132,13 +134,19 @@ pub fn judge(packages: &[Value], is_ours: bool) -> Result<usize, String> {
 /// Looks at the workspace in `folder`, or at this one and its notices.
 pub fn run(folder: Option<&str>) -> Result<(), ToolError> {
     let root = folder.map_or_else(checkout::root, |folder| Ok(folder.into()))?;
+    // Somebody can name this checkout too.
+    let is_ours = folder.is_none()
+        || checkout::root().is_ok_and(|ours| {
+            let whole = |path: &Path| path.canonicalize().ok();
+            whole(&ours).is_some_and(|ours| Some(ours) == whole(&root))
+        });
     let metadata = checkout::metadata(&root, &[])?;
     let packages = metadata["packages"]
         .as_array()
-        .map_or(&[][..], Vec::as_slice);
-    let outside = judge(packages, folder.is_none()).map_err(ToolError::Refused)?;
+        .ok_or_else(|| ToolError::Refused("Cargo named no packages".into()))?;
+    let outside = judge(packages, is_ours).map_err(ToolError::Refused)?;
     println!("licenses: {outside} packages, every license cleared");
-    if folder.is_none() {
+    if is_ours {
         notices::check(&root)?;
         println!("licenses: {} is up to date", notices::REPO_FILE);
     }
