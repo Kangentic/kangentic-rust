@@ -83,8 +83,9 @@ The git phase, steps 1 to 9 (1 to 7 when the job ends sooner, as above), is one 
    `origin/<baseBranch>` for a base that was only ever fetched and never checked out locally.
    A fetch exiting 0 is not proof the ref landed (a narrowed `remote.origin.fetch` refspec, or a
    fetch that only populated `FETCH_HEAD`), so both call sites re-verify before trusting it.
-   A fetch that meets a worktree git is still making is refused (`bad object worktrees/<name>/HEAD`), and runs again
-   for a moment (`half_made_worktree.rs`), within its one time limit.
+   A fetch that meets a worktree git is still making is refused (`bad object worktrees/<name>/HEAD`, or on Windows
+   `unknown error occurred while reading the configuration files` while git notes the new branch's upstream), and runs
+   again for a moment (`half_made_worktree.rs`), within its one time limit.
    A base that is a tag or a commit skips the fetch: it does not move, and the start point is
    `refs/tags/<tag>` or the full SHA (see [Base Branch Resolution](worktree-lifecycle.md#base-branch-resolution)).
    For a new branch this fetch runs beside steps 4 and 6, which start from the base as it is known.
