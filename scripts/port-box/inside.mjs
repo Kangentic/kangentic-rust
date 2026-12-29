@@ -311,7 +311,7 @@ async function packages(extra) {
  * The program people install is compiled as one piece, and the 8 GB of the container are not enough for that. In here it
  * comes in parts. It does the same, and starts a little later.
  */
-const IN_PARTS = { CARGO_PROFILE_SHIP_LTO: 'thin', CARGO_PROFILE_SHIP_CODEGEN_UNITS: '16' };
+export const IN_PARTS = { CARGO_PROFILE_SHIP_LTO: 'thin', CARGO_PROFILE_SHIP_CODEGEN_UNITS: '16' };
 
 async function packageFiles() {
   // Those of an earlier commit would be delivered when this run makes none.

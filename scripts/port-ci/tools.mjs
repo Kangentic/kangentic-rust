@@ -46,6 +46,31 @@ export const LLVM_COV = {
   sha256: '143edde62449357235268790a7a30577636d977100e37e5177b91ded2c84389f',
 };
 
+/** Tauri's bundler, as crates/app/src/package.rs and the container want it. The container builds its own. */
+export const BUNDLER_VERSION = '2.13.1';
+const bundler = (target, sha256) => ({ url: `https://github.com/tauri-apps/tauri/releases/download/tauri-cli-v${BUNDLER_VERSION}/cargo-tauri-${target}.zip`, sha256 });
+export const BUNDLER = {
+  win32: bundler('x86_64-pc-windows-msvc', 'b4ecddd30c3150e0c9ca829a2b65d8c56e03adfb94bb9bb2437cafb2c0b32f3c'),
+  darwin: bundler('aarch64-apple-darwin', '226c0e0983c7f94df459997f673a8a118c63771b0175f6acf5a21b9307f2f468'),
+};
+
+export async function fetchBundler(folder, platform = process.platform) {
+  const wanted = BUNDLER[platform];
+  if (!wanted) throw new Error(`There is no bundler for ${platform} here`);
+  const program = path.join(folder, platform === 'win32' ? 'cargo-tauri.exe' : 'cargo-tauri');
+  if (fs.existsSync(program)) return program;
+  fs.mkdirSync(folder, { recursive: true });
+  const packed = path.join(folder, 'cargo-tauri.zip');
+  fs.writeFileSync(packed, await fetched(wanted));
+  // The one of Windows itself opens a zip, and the one that Git brings does not.
+  const tar = platform === 'win32' ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
+  const { status } = spawnSync(tar, ['-xf', 'cargo-tauri.zip'], { cwd: folder, stdio: 'inherit' });
+  fs.rmSync(packed);
+  if (status !== 0 || !fs.existsSync(program)) throw new Error('cargo-tauri could not be unpacked');
+  fs.chmodSync(program, 0o755);
+  return program;
+}
+
 /** Puts it where scripts/port-lines.mjs looks. One that is there stays. */
 export async function fetchLineCounter(folder) {
   const program = path.join(folder, 'cargo-llvm-cov.exe');

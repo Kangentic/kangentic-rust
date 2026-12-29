@@ -49,6 +49,9 @@ On Windows it adds Microsoft's C++ runtime and refuses to go on when the compute
 builds all the same, for that computer only. What is in each package, and what its installer does, is in
 [Packaging and security](../platforms/packaging-and-security.md).
 
+On GitHub `rust-installers.yml` builds those of all three systems by hand, and one for users only from a commit on which every test passed. See
+[The installers](../contributing/github-checks.md#the-installers).
+
 ## Updates
 
 ### Auto-Update Behavior

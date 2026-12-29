@@ -1,0 +1,158 @@
+name: Rust app, installers
+run-name: ${{ format('Rust app, installers for {0}', inputs.whom) }}
+
+# Builds the installers of the three systems, by hand. Each one is opened, and every file in it compared with the list in
+# crates/app/src/shipped.rs. It catches what no test sees: a library that is missing, a page that was not packed.
+#
+# Nobody signs them, nothing is released, and they have the name and the ID of the port. They lie at the run as files for a week.
+#
+# One for `users` is built only when a whole run of rust-ci.yml and one of rust-nightly.yml passed on this very commit of main. The
+# first job asks, and all others wait for its yes.
+#
+# It costs four computers, and one of them is a Mac.
+on:
+  workflow_dispatch:
+    inputs:
+      whom:
+        description: 'A trial builds from any commit. For users every level has to have passed on it.'
+        type: choice
+        options: [trial, users]
+        default: trial
+
+# Nothing here writes, and there is no secret.
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-installers-${{ github.ref }}-${{ inputs.whom }}
+  cancel-in-progress: true
+
+# A fetch that brings under 100 KB a second for half a minute ends, and the checkout begins it again.
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: 100000
+  GIT_HTTP_LOW_SPEED_TIME: 30
+
+jobs:
+  allowed:
+    name: May it be built
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Ask whether every level passed
+        run: node scripts/port-ci/may-ship.mjs
+        env:
+          WHOM: ${{ inputs.whom }}
+          GITHUB_TOKEN: ${{ github.token }}
+
+  # The page is the same on every system, and what builds it is fetched for Linux only. The names of its functions go along, for
+  # reading a report.
+  pages:
+    name: Build UI (for Windows, macOS)
+    needs: [allowed]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up
+        uses: ./.github/actions/rust-setup
+        with:
+          npm: 'false'
+          rust: 'true'
+          packages: 'true'
+          libraries: ubuntu-24.04
+          page-tools: 'true'
+      - name: Build
+        run: cargo run -p kangentic-app -- screens --small
+      - name: Hand them over
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pages
+          path: |
+            crates/app/screens
+            target/debug/artifact-viewer
+            target/page-names
+          retention-days: 7
+          if-no-files-found: error
+          overwrite: true
+
+  linux:
+    name: Installers (Linux)
+    needs: [allowed]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env:
+      PORT_BOX_PROCESSORS: 4
+      PORT_BOX_MEMORY: 12g
+      PORT_BOX_FREE: 0
+      PORT_BOX_JOBS: 4
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The container gets the commit as a bundle, and Git makes none that is whole from a cut history.
+          fetch-depth: 0
+          # The container sees this folder.
+          persist-credentials: false
+      - name: Set up
+        uses: ./.github/actions/rust-setup
+        with:
+          npm: container
+          rust: 'true'
+          packages: 'true'
+          libraries: ubuntu-24.04
+          image: 'true'
+          page-tools: 'true'
+      - name: Build
+        run: node scripts/port-box.mjs package
+      - name: Keep them
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installers-linux-${{ inputs.whom }}
+          path: dist/port-box/packages
+          retention-days: 7
+          if-no-files-found: error
+          overwrite: true
+
+  others:
+    name: Installer (${{ matrix.system }})
+    needs: [allowed, pages]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: Windows
+            os: windows-2025
+          - system: macOS
+            os: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up
+        uses: ./.github/actions/rust-setup
+        with:
+          rust: 'true'
+      - name: Get the pages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pages
+          path: .
+      - name: Build
+        run: node scripts/port-ci.mjs installer
+      - name: Keep it
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer-${{ matrix.system }}-${{ inputs.whom }}
+          path: |
+            target/ship/bundle/nsis/*.exe
+            target/ship/bundle/dmg/*.dmg
+          retention-days: 7
+          if-no-files-found: error
+          overwrite: true

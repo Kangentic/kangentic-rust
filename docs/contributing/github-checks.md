@@ -8,6 +8,7 @@ sources:
   - resource: .github/workflows/rust-cache.yml
   - resource: .github/workflows/rust-part.yml
   - resource: .github/workflows/rust-nightly.yml
+  - resource: .github/workflows/rust-installers.yml
   - resource: .github/actions/rust-setup/action.yml
   - resource: scripts/port-ci.mjs
   - resource: scripts/port-ci/steps.mjs
@@ -25,6 +26,7 @@ sources:
   - resource: scripts/port-ci/desktop.mjs
   - resource: scripts/port-ci/meter.mjs
   - resource: scripts/port-ci/mutants.mjs
+  - resource: scripts/port-ci/may-ship.mjs
   - resource: scripts/port-lines.mjs
   - resource: scripts/port-ci/watch.mjs
   - resource: scripts/port-box.mjs
@@ -116,6 +118,20 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
   does it for any crate.
 - **`Electron`** plays the frozen app's own unit tests, and the shared specs of `tests/app/` on that app. Its code never changes, and the specs, the
   helpers and the packages do. A spec that no longer tells what 0.74.0 does fails only here.
+
+## The installers
+
+`rust-installers.yml` runs by hand only. It builds the installers of Windows, macOS and Linux, opens each and compares its files with
+the list. Nobody signs them, and they stay at the run for a week. The page is built once, on Linux, and handed to Windows and macOS.
+The program comes in parts there, because as one piece it needs 12 to 16 GB to build and the Macs of GitHub have 7. It starts a little later so.
+
+It asks for whom they are:
+
+- **`trial`** builds from any commit.
+- **`users`** builds only from a commit of `main` on which a whole run of `rust-ci.yml` and one of `rust-nightly.yml` passed. So every level
+  passed on that commit, and the share of lines held. The green check of a pull request does not count, because it leaves out what the pull request
+  cannot break. `scripts/port-ci/may-ship.mjs` asks GitHub, and says no when a run is missing, is not over or cannot be read. When `main` moved between the two runs
+  of a night, start both by hand on the commit first.
 
 ## Which crate is in which group
 

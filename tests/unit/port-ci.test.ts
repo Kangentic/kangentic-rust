@@ -17,7 +17,8 @@ import { BUILD, keepPrograms, programFiles } from '../../scripts/port-ci/program
 import { CANVAS_FILE, isLeftOutCaseByCase, programShards, programSpecs, screenShards, screenSpecs, secondsFrom, secondsFromLog } from '../../scripts/port-ci/screens.mjs';
 import { buildEnvironment, checkSteps, clippySteps, cratesIn, cratesInPart, cratesOf, GROUPS, groupOf, groupsOf, namedCrates, partOf, PROGRAMS, recordingSteps, testSteps, TOOLS_GROUP } from '../../scripts/port-ci/steps.mjs';
 import { addedLines, chooseFiles, judge as judgeBreaks } from '../../scripts/port-ci/mutants.mjs';
-import { DX_VERSION, LLVM_COV, LLVM_COV_VERSION, SCCACHE, TAILWIND_VERSION } from '../../scripts/port-ci/tools.mjs';
+import { decide, WHOLE_RUNS } from '../../scripts/port-ci/may-ship.mjs';
+import { BUNDLER, BUNDLER_VERSION, DX_VERSION, LLVM_COV, LLVM_COV_VERSION, SCCACHE, TAILWIND_VERSION } from '../../scripts/port-ci/tools.mjs';
 import { hasIgnored, LEFT_OUT, testsOfPart } from '../../scripts/port-box/inside.mjs';
 import { EMPTY_PAGE } from '../../scripts/port-spec/build-page.mjs';
 import { allSpecs, readGroups, readLeftOut, specsNamed } from '../../scripts/port-spec/files.mjs';
@@ -32,7 +33,8 @@ const workflow = readWorkflow('rust-ci.yml');
 const cacheWorkflow = readWorkflow('rust-cache.yml');
 const partWorkflow = readWorkflow('rust-part.yml');
 const nightlyWorkflow = readWorkflow('rust-nightly.yml');
-const workflows = [workflow, cacheWorkflow, partWorkflow, nightlyWorkflow];
+const installerWorkflow = readWorkflow('rust-installers.yml');
+const workflows = [workflow, cacheWorkflow, partWorkflow, nightlyWorkflow, installerWorkflow];
 const setupAction = read('.github/actions/rust-setup/action.yml');
 const treeAction = read('.github/actions/tested-tree/action.yml');
 
@@ -195,6 +197,7 @@ describe('the workflow file', () => {
     expect(cacheJobs.map(({ id }) => id)).toEqual(['compiled', 'compiled-pages', 'image']);
     expect(jobsIn(partWorkflow).map(({ id }) => id)).toEqual(['linux', 'windows', 'new-lines']);
     expect(jobsIn(nightlyWorkflow).map(({ id }) => id)).toEqual(['unit-tests-macos', 'lines-linux', 'lines-windows', 'lines', 'breaks', 'electron-unit-tests', 'electron-ui-tests', 'electron-e2e-tests']);
+    expect(jobsIn(installerWorkflow).map(({ id }) => id)).toEqual(['allowed', 'pages', 'linux', 'others']);
   });
 
   it('names each action of others by its full hash', () => {
@@ -666,6 +669,63 @@ describe('the new lines of a branch', () => {
   });
 });
 
+describe('an installer for users', () => {
+  const commit = 'a'.repeat(40);
+  const green = { id: 1, head_sha: commit, event: 'schedule', status: 'completed', conclusion: 'success', created_at: '2026-12-29T03:00:00Z' };
+  type Run = typeof green;
+  const asked = async (runs: Partial<Record<string, Partial<Run>[]>>, more: { whom?: string; ref?: string; commit?: string } = {}) => {
+    const said: string[] = [];
+    const ask = async (place: string) => {
+      const name = /workflows\/([\w.-]+)\/runs\?head_sha=/.exec(place)![1];
+      const found = runs[name];
+      if (!found) throw new Error('answered 502');
+      return { workflow_runs: found.map((run) => ({ ...green, ...run })) };
+    };
+    const status = await decide({ whom: 'users', ref: 'refs/heads/main', commit, ...more, ask, say: (text: string) => { said.push(text); } });
+    return { status, said: said.join('\n') };
+  };
+  const both = Object.fromEntries(WHOLE_RUNS.map((name) => [name, [{}]]));
+
+  it('is built when both whole runs passed on its commit', async () => {
+    expect((await asked(both)).status).toBe(0);
+    expect((await asked({ ...both, 'rust-ci.yml': [{ conclusion: 'failure', created_at: '2026-12-28T03:00:00Z' }, { event: 'workflow_dispatch' }] })).status).toBe(0);
+  });
+
+  it.each([
+    ['none ran', [], 'never ran whole'],
+    ['only the check of a pull request or a push ran', [{ event: 'pull_request' }, { event: 'push' }], 'never ran whole'],
+    ['it was another commit', [{ head_sha: 'b'.repeat(40) }], 'never ran whole'],
+    ['it still runs', [{ status: 'in_progress' }], 'still runs'],
+    ['it failed after one that passed', [{}, { conclusion: 'failure', created_at: '2026-12-29T09:00:00Z' }], 'ended with failure'],
+    ['it was ended', [{ conclusion: 'cancelled' }], 'ended with cancelled'],
+    ['GitHub does not say', undefined, 'could not be read'],
+  ])('is not when %s', async (_, runs, reason) => {
+    for (const name of WHOLE_RUNS) {
+      const { status, said } = await asked({ ...both, [name]: runs });
+      expect(status).toBe(1);
+      expect(said).toContain(`${name} ${reason}`);
+    }
+  });
+
+  it('is not from another branch, an unknown commit, or for nobody, and a trial says that it is one', async () => {
+    expect((await asked(both, { ref: 'refs/heads/trial/one' })).status).toBe(1);
+    expect((await asked(both, { commit: '' })).status).toBe(1);
+    expect((await asked(both, { whom: '' })).status).toBe(1);
+    expect(await asked({}, { whom: 'trial' })).toMatchObject({ status: 0, said: expect.stringContaining('not for users') });
+  });
+
+  it('waits for that answer in every job', () => {
+    const [first, ...others] = jobsIn(installerWorkflow);
+    expect(first.body).toContain('run: node scripts/port-ci/may-ship.mjs');
+    // A condition with a status function would let a job run after a no.
+    for (const { needs, condition } of [first, ...others]) expect([needs.includes('allowed'), condition]).toEqual([needs.length > 0, '']);
+    expect(others.every(({ needs }) => needs.includes('allowed'))).toBe(true);
+    expect(installerWorkflow).not.toContain('continue-on-error');
+    // Those of the night that hold the lines and the Mac have to be in the run it asks for.
+    expect(jobsIn(nightlyWorkflow).every(({ condition }) => condition === '')).toBe(true);
+  });
+});
+
 describe('the breaks of the night', () => {
   const all = [{ name: 'git', folder: 'crates/main/git', drawsScreens: false }, { name: 'pty', folder: 'crates/main/pty', drawsScreens: false }, { name: 'board', folder: 'crates/renderer/board', drawsScreens: true }];
   const chosenFrom = (rows: string[]) => chooseFiles({ added: addedLines(rows.join('\n')), crates: all, exists: (file: string) => !file.includes('gone') });
@@ -917,7 +977,9 @@ describe('what the computers of GitHub get', () => {
     // The page of the app is built here without the app, so what that adds to it is in both.
     expect(live).toContain(`const EMPTY_PAGE: &str = ${JSON.stringify(EMPTY_PAGE)};`);
     expect(read('scripts/port-box/setup.sh')).toContain(`\nLLVM_COV=${LLVM_COV_VERSION}\n`);
-    for (const { sha256 } of [...Object.values(SCCACHE), LLVM_COV]) expect(sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(read('scripts/port-box/inside.mjs')).toContain(`'tauri-cli', '--version', '${BUNDLER_VERSION}'`);
+    expect(read('crates/app/src/package.rs')).toContain(`TAURI_VERSION: &str = "${BUNDLER_VERSION}"`);
+    for (const { sha256 } of [...Object.values(SCCACHE), ...Object.values(BUNDLER), LLVM_COV]) expect(sha256).toMatch(/^[0-9a-f]{64}$/);
   });
 });
 
