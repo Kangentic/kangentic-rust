@@ -463,6 +463,7 @@ mod replay {
             runtime: tokio::runtime::Handle::current(),
             start: Box::new(|| Ok(std::process::id())),
             is_alive: Arc::new(|_| true),
+            exit_code: Arc::new(|_| None),
         });
         let (sender, mut news) = mpsc::unbounded_channel();
         let stderr = StderrTail::new("", Platform::current());

@@ -26,6 +26,7 @@ use super::app_program::facts;
 use super::desk::Desk;
 use super::desktop::Desktop;
 use super::outside::LogUntilQuit;
+use super::reports;
 use super::shared::Shared;
 use crate::dev::IS_DEV;
 use crate::displays::{as_displays, place, rect};
@@ -437,9 +438,8 @@ impl PopOutApp for AppOfPopOuts {
     /// As in `app_program.rs`.
     fn show_text_context_menu(&self, _window: &dyn PopOutWindow, _params: &Value) {}
 
-    /// The port reports to nobody.
     fn is_error_reporting_active(&self) -> bool {
-        false
+        reports::here().is_some_and(|reports| reports.reporting.is_active())
     }
 
     /// It counts nothing either.

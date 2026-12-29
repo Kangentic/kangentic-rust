@@ -70,15 +70,40 @@ pub struct Detached {
     pub free_of_job: bool,
 }
 
+/// How a process ends that was started with [`start_watched`]. Dropping it leaves the process alone.
+pub struct Ending(platform::Ending);
+
+impl Ending {
+    /// The code it ended with, once it has. `None` when it still runs after this time, or was ended by a signal.
+    #[must_use]
+    pub fn code_within(&mut self, patience: Duration) -> Option<i64> {
+        self.0.code_within(patience).map(Into::into)
+    }
+
+    /// Waits for its end, however long that takes.
+    #[must_use]
+    pub fn code(self) -> Option<i64> {
+        self.0.code().map(Into::into)
+    }
+}
+
 /// Start a process that goes on when this one ends, closed or crashed: no console, none of this process's
 /// input and output, and out of its job or group.
 ///
 /// # Errors
 /// When the system cannot start it.
 pub fn start_detached(command: &mut Command) -> io::Result<Detached> {
+    start_watched(command).map(|(started, _)| started)
+}
+
+/// [`start_detached`] for whoever has to know how it ended.
+///
+/// # Errors
+/// When the system cannot start it.
+pub fn start_watched(command: &mut Command) -> io::Result<(Detached, Ending)> {
     command
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
-    platform::spawn_free(command)
+    platform::spawn_free(command).map(|(started, ending)| (started, Ending(ending)))
 }

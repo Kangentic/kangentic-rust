@@ -44,6 +44,7 @@ type Heard = Rc<dyn Fn()>;
 /// Hears what happens to each window. None is the main one.
 type HearsWindows = Rc<dyn Fn(Option<u32>, Happened)>;
 type HearsCrashes = Rc<dyn Fn(&ProcessGone)>;
+type HearsFocus = Rc<dyn Fn(bool)>;
 type HearsTheSystem = Rc<dyn Fn(SystemEvent)>;
 type WaitsForFocus = (Option<u32>, Box<dyn FnOnce()>);
 
@@ -64,6 +65,8 @@ struct Listeners {
     is_open: bool,
     /// Who has the focus.
     focused: Option<Option<u32>>,
+    /// These hear that a window got or lost it.
+    focus: Vec<HearsFocus>,
 }
 
 impl Listeners {
@@ -148,6 +151,18 @@ impl Desktop {
         self.listeners.borrow_mut().system.push(listener);
     }
 
+    /// `browser-window-focus` and `browser-window-blur`, for as long as the core runs.
+    pub fn on_focus(&self, listener: HearsFocus) {
+        self.listeners.borrow_mut().focus.push(listener);
+    }
+
+    fn focus_changed(&self, has_focus: bool) {
+        let listeners = self.listeners.borrow().focus.clone();
+        for heard in listeners {
+            heard(has_focus);
+        }
+    }
+
     /// `listener` runs each time somebody opens the main window.
     pub fn on_opened(&self, listener: Heard) {
         self.listeners.borrow_mut().opened.push(listener);
@@ -226,7 +241,11 @@ impl Desktop {
         let (once, returns) = {
             let mut listeners = self.listeners.borrow_mut();
             if !now.focused {
-                listeners.focused.take_if(|focused| *focused == page);
+                let lost = listeners.focused.take_if(|focused| *focused == page);
+                drop(listeners);
+                if lost.is_some() {
+                    self.focus_changed(false);
+                }
                 return;
             }
             if listeners.focused.replace(page) == Some(page) {
@@ -243,6 +262,7 @@ impl Desktop {
             };
             (once, returns)
         };
+        self.focus_changed(true);
         for (_, then) in once {
             then();
         }

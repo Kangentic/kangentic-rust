@@ -13,7 +13,7 @@ use std::pin::{Pin, pin};
 use std::rc::Rc;
 #[cfg(windows)]
 use std::sync::OnceLock;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::task::Poll;
 use std::thread;
@@ -24,6 +24,7 @@ use kangentic_activity_tracking::{Clock, SystemClock, Timers};
 use kangentic_artifact_viewer::bridge::messages::own::CrashReport;
 use kangentic_artifact_viewer::bridge::messages::projects::OnPathMissing;
 use kangentic_core_link::{Failure, LinkError, Request, Services, WindowId};
+use kangentic_diagnostics::host_memory_census::ReportedCensus;
 use kangentic_diagnostics::ipc_recorder::SAFE_CHANNELS;
 use kangentic_ipc_handlers::ipc_context::Registration;
 use kangentic_ipc_handlers::register_all::listeners;
@@ -32,7 +33,6 @@ use kangentic_ipc_helpers::app::OpenProject as _;
 use kangentic_ipc_helpers::task_write_announce::SenderPage;
 use kangentic_run_guard::RunGuard;
 use kangentic_shared_types::{IpcLogEntryError, ipc};
-use kangentic_startup::quit::QuitCause;
 use kangentic_startup::start::BootSettle;
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
@@ -54,6 +54,7 @@ use super::first_board;
 use super::folder_check::{LooksAhead, OfMessage};
 use super::live::LiveAgents;
 use super::log::Records;
+use super::memory_census::census;
 use super::news::{News, NewsFrom};
 use super::no_agents::NoAgents;
 use super::own_homes::OwnHomes;
@@ -63,6 +64,7 @@ use super::program_answers;
 use super::projects::{NothingRuns, tools_file};
 use super::pushes::{Pushes, values_of};
 use super::quit::{EndingRuns, LastNumbers, Quit};
+use super::reports;
 use super::services::{AGENT_AHEAD, OPEN_PROJECT, PROGRAM, TOOL_SERVER};
 use super::shared::{AppProjects, OnTheDesk, Shared};
 use super::starting::Starting;
@@ -71,7 +73,7 @@ use super::tools::ServerLater;
 #[cfg(windows)]
 use super::waiting_window::WaitingWindow;
 use super::window_link::WindowLink;
-use crate::messages::{FirstBoard, PageHears};
+use crate::messages::{FirstBoard, PageFailed, PageHears};
 use crate::page_logged::PageLogged;
 use crate::window_messages::{ClaimPage, Happened, SecondStart};
 
@@ -87,6 +89,8 @@ enum Job {
     Begin(&'static str, OfMessage, Begin),
     /// Closes the databases, says so and ends the thread.
     End(oneshot::Sender<()>),
+    #[cfg(test)]
+    Break,
 }
 
 type HandlerOf<R> = Rc<dyn Fn(SenderPage, R) -> Answering<<R as Request>::Answer>>;
@@ -185,10 +189,27 @@ impl Pages {
     }
 }
 
+/// Ends the core when a panic ends the thread, because nothing answers without it. The window then starts another core, as
+/// after a crash. A panic in a request, a task or a timer is caught before and ends nothing.
+struct EndsTheCore {
+    stop: Arc<Notify>,
+    is_broken: Arc<AtomicBool>,
+}
+
+impl Drop for EndsTheCore {
+    fn drop(&mut self) {
+        if thread::panicking() {
+            self.is_broken.store(true, Ordering::Release);
+            self.stop.notify_one();
+        }
+    }
+}
+
 /// The way to the thread. The thread ends with its last owner.
 #[derive(Clone)]
 pub struct DeskThread {
     jobs: mpsc::UnboundedSender<Job>,
+    is_broken: Arc<AtomicBool>,
     pub pushes: Pushes,
     /// The way to the window's program.
     window: WindowLink,
@@ -263,15 +284,24 @@ impl DeskThread {
             records: records.clone(),
             disks,
         };
+        let is_broken = Arc::<AtomicBool>::default();
+        let ends_the_core = EndsTheCore {
+            stop: Arc::clone(&stop),
+            is_broken: Arc::clone(&is_broken),
+        };
         thread::Builder::new()
             .name("desk".to_owned())
-            .spawn(move || run(&guard, runtime, of_core, waiting, &ready))?;
+            .spawn(move || {
+                let _ends_the_core = ends_the_core;
+                run(&guard, runtime, of_core, waiting, &ready);
+            })?;
         let ready = is_ready
             .recv()
             .map_err(|_| io::Error::other("the core's thread ended while it started"))?;
         let begun = ready.map_err(io::Error::other)?;
         Ok(Self {
             jobs,
+            is_broken,
             pushes: begun.pushes,
             window: begun.window,
             has_sessions: begun.has_sessions,
@@ -335,6 +365,11 @@ impl DeskThread {
         services.answer(move |_, report: CrashReport| {
             // Only the app's own pages have a way to the core.
             crashes.page_reported(&report.record, true);
+            reports::page_reported(&report.record);
+            async { Ok(()) }
+        })?;
+        services.answer(move |_, failed: PageFailed| {
+            reports::page_failed(failed);
             async { Ok(()) }
         })?;
         let thread = self.clone();
@@ -399,6 +434,17 @@ impl DeskThread {
                 answering.await.map_err(|error| link_failure(&*error))
             }))
         })
+    }
+
+    /// Whether a panic has ended the thread.
+    pub fn is_broken(&self) -> bool {
+        self.is_broken.load(Ordering::Acquire)
+    }
+
+    /// Ends the thread with a panic that nothing catches.
+    #[cfg(test)]
+    pub fn break_it(&self) {
+        self.jobs.send(Job::Break).unwrap();
     }
 
     /// The names of the messages that a part of the core answers.
@@ -771,7 +817,7 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
                 }
             })
         })));
-    let quit_cause = Arc::<QuitCause>::default();
+    let quit_cause = Arc::clone(&records.reports.quit_cause);
     let news = Rc::new(News::new(
         &desk,
         NewsFrom {
@@ -794,6 +840,13 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
             sessions: Rc::clone(&live.side.manager),
             stop_scripts,
             launches: Rc::clone(&live.side.launches),
+            host_reports: Arc::clone(&live.side.host_reports),
+            census: Arc::new(census(
+                Some(Arc::clone(&live.side.host)),
+                &known.registry,
+                &desk.databases,
+                Arc::new(ReportedCensus::new(records.reports.reporting.clone())),
+            )),
         },
     );
     let usage = LastNumbers {
@@ -825,6 +878,7 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
         quit_cause,
         stop,
         records,
+        off_main: Arc::clone(&starting.off_main),
     });
     program_answers::answer(&mut registry, &program, &news);
     let shows = Rc::clone(&program);
@@ -900,6 +954,8 @@ async fn serve(
         let (name, of_message, begin) = match job {
             Job::Begin(name, of_message, begin) => (name, of_message, begin),
             Job::End(closed) => return Some(closed),
+            #[cfg(test)]
+            Job::Break => panic!("a panic that nothing catches"),
         };
         // The messages after it wait too, because they are begun in their order. All else on this thread goes on.
         desk.board_files.before_next_message().await;

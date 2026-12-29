@@ -64,7 +64,7 @@ use super::desk::Desk;
 use super::desktop::{Desktop, PageNumbers};
 use super::desktop_side::{BadgeLater, NoticesLater, NotifierLater};
 use super::folder_check;
-use super::outside::{Log, LogUntilQuit, NoReports};
+use super::outside::{FoldersOfReports, Log, LogUntilQuit};
 use super::phones::PhonesLater;
 use super::pop_outs;
 use super::pushes::Pushes;
@@ -174,8 +174,13 @@ impl AppProjects {
         work: impl FnOnce(&ProjectRepository<'_>) -> std::result::Result<T, RepositoryError>,
     ) -> Found<T> {
         let global = self.databases.global().map_err(RepositoryError::from)?;
-        let projects =
-            ProjectRepository::new(&*global, &SystemStamps, &self.dev_ports, &NoReports, &Log);
+        let projects = ProjectRepository::new(
+            &*global,
+            &SystemStamps,
+            &self.dev_ports,
+            &FoldersOfReports,
+            &Log,
+        );
         Ok(work(&projects)?)
     }
 

@@ -16,6 +16,8 @@ use kangentic_agent_common::process::{
     Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions,
 };
 use kangentic_agent_core::server::DevtoolsRegister;
+use kangentic_analytics::analytics::caught::Caught;
+use kangentic_analytics::analytics::run_state::Tags;
 use kangentic_database::SystemStamps;
 use kangentic_devtools::app_data::AppData;
 use kangentic_devtools::artifact_picture::SavedArtifactBoards;
@@ -34,6 +36,7 @@ use kangentic_devtools::terminal::composed_width_sampler::ComposedSampleSource;
 use kangentic_devtools_screens::install::{Launch, SystemMachinery, TerminalRecorders};
 use kangentic_diagnostics::clock::SystemMeasuringClock;
 use kangentic_diagnostics::event_loop_lag::LagMonitor;
+use kangentic_diagnostics::host_memory_census::CensusReports;
 use kangentic_ipc_helpers::task_cleanup::outside::WorktreePreviews;
 use kangentic_ipc_session_handlers::app_thread::app_thread;
 use kangentic_pty_screen_grid::ScreenGrid;
@@ -48,7 +51,6 @@ use kangentic_task_detail::DetailOwnerRegistry;
 use tokio::runtime::Handle;
 use tokio::sync::Notify;
 
-use super::census::census;
 use super::context::{
     CommandsOfAgents, JarsOfPanes, StartOfWorkflowAgents, TimerLater, TimesOfTheApp,
 };
@@ -63,7 +65,8 @@ use crate::core::agents::home_folder;
 use crate::core::app_program::{carries_on, facts, previewed_worktree, started_for};
 use crate::core::desk::Desk;
 use crate::core::log::Records;
-use crate::core::outside::{Log, NoReports};
+use crate::core::memory_census::census;
+use crate::core::outside::{FoldersOfReports, Log};
 use crate::core::shared::OpenNow;
 use crate::core::thread::Registry;
 use crate::preview::PreviewAgents;
@@ -90,6 +93,19 @@ impl Processes for StartsOfTheDesk {
     fn end_tree(&self, pid: u32) -> Child {
         self.timed.inner.end_tree(pid)
     }
+}
+
+/// A census that a developer asks for is reported nowhere.
+struct SendsNothing;
+
+impl CensusReports for SendsNothing {
+    fn report(&self, _: &Tags) -> bool {
+        false
+    }
+
+    fn keep_on_scope(&self, _: &Tags) {}
+
+    fn report_failure(&self, _: &Caught) {}
 }
 
 /// What the desk has by the time the core is made.
@@ -220,7 +236,7 @@ impl Developer {
             databases: Arc::clone(&desk.databases),
             stamps: Arc::new(SystemStamps),
             dev_ports: Arc::clone(&desk.dev_ports),
-            roots: Arc::new(NoReports),
+            roots: Arc::new(FoldersOfReports),
             log: Arc::new(Log),
         };
         let page = Arc::<PageOfTheWindow>::default();
@@ -385,11 +401,13 @@ impl Developer {
             from.desk.runtime.clone(),
         );
         let census = census(
-            self.0.sessions.get().cloned(),
-            &from.tools.itself,
+            self.0
+                .sessions
+                .get()
+                .map(|sessions| Arc::clone(&sessions.host)),
             &from.sides.agents.registry,
             &from.desk.databases,
-            from.desk.databases.paths().config_dir(),
+            Arc::new(SendsNothing),
         );
         let server = InspectionServer::new(
             Arc::new(app),

@@ -1,8 +1,8 @@
 //! What this window reports of its errors, and to whom.
 //!
-//! The original hands each report to Sentry's SDK. The port sends nothing, so the app gives an [`ErrorService`]
-//! that drops what it gets, and `errorReportingEnabled` is off in every build. What a report holds is kept,
-//! because it is the promise that no path and no text of a user leaves the computer.
+//! The original hands each report to Sentry's SDK. Here the app gives an [`ErrorService`] that passes it on to the core,
+//! and `errorReportingEnabled` is off unless the build was given an address. What a report holds is the promise that no
+//! path and no text of a user leaves the computer.
 
 use std::rc::Rc;
 

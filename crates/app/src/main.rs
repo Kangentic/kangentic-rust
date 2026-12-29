@@ -77,6 +77,8 @@ mod core;
 mod displays;
 #[cfg(not(target_family = "wasm"))]
 mod error;
+#[cfg(not(target_family = "wasm"))]
+mod failures;
 #[cfg(windows)]
 mod first_look;
 #[cfg(not(target_family = "wasm"))]
@@ -99,6 +101,8 @@ mod only_window;
 mod package;
 #[cfg(not(target_family = "wasm"))]
 mod page_linker;
+#[cfg(not(target_family = "wasm"))]
+mod page_recovery;
 #[cfg(not(target_family = "wasm"))]
 mod page_step;
 #[cfg(not(target_family = "wasm"))]
@@ -148,6 +152,9 @@ fn main() -> std::process::ExitCode {
     if page_step::is_called() {
         return page_step::run();
     }
+    if let Some(code) = failures::helped() {
+        return code;
+    }
     match run() {
         Ok(code) => code,
         Err(error) => {
@@ -179,6 +186,22 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
     if !matches!(command, Command::PreviewWindow(_)) {
         kangentic_run_guard::Fence::enter(&guard);
     }
+    if let Some(program) = failures::program_of(&command) {
+        failures::hear(program, &guard);
+    }
+    let ended = carry_out(command, &place, &guard);
+    failures::end();
+    ended
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn carry_out(
+    command: command::Command,
+    place: &place::Place,
+    guard: &kangentic_run_guard::RunGuard,
+) -> Result<std::process::ExitCode, error::AppError> {
+    use command::Command;
+
     match command {
         Command::Open {
             unfocused,
@@ -187,16 +210,16 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
         } => {
             marks::mark("window-runs");
             window::open(
-                &guard,
+                guard,
                 &window::Shows::Inside,
                 (unfocused, minimized),
                 like_a_person,
             )
         }
-        Command::WaitingWindow { unfocused } => window::wait_to_open(&guard, unfocused),
+        Command::WaitingWindow { unfocused } => window::wait_to_open(guard, unfocused),
         Command::Empty => {
             marks::mark("window-runs");
-            window::open(&guard, &window::Shows::Nothing, (true, false), false)
+            window::open(guard, &window::Shows::Nothing, (true, false), false)
         }
         Command::Preview(asked) => preview::run(asked),
         Command::PreviewServer {
@@ -205,21 +228,21 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
             agents,
         } => preview::supervise(port, fresh, agents),
         Command::PreviewSweep => preview::sweep(),
-        Command::PreviewWindow(preview) => window::open_preview(&guard, &preview),
+        Command::PreviewWindow(preview) => window::open_preview(guard, &preview),
         Command::Core { build } => {
             marks::mark("core-runs");
-            let ended = core::run(&guard, build);
+            let ended = core::run(guard, build);
             if let Err(error) = &ended {
-                core::write_failure(&guard, error);
+                core::write_failure(guard, error);
             }
             ended
         }
-        Command::Terminals => terminal_host::run(core::MayStart::here(&guard)?, &guard, &place),
-        Command::SearchWorker => core::become_search_worker(&guard),
+        Command::Terminals => terminal_host::run(core::MayStart::here(guard)?, guard, place),
+        Command::SearchWorker => core::become_search_worker(guard),
         Command::EmbedWorker => core::become_embed_worker(),
         Command::DictationWorker => core::become_dictation_worker(),
         Command::Stop => {
-            let was_there = tauri::async_runtime::block_on(core::stop_core(&guard))?;
+            let was_there = tauri::async_runtime::block_on(core::stop_core(guard))?;
             println!(
                 "{}",
                 if was_there {
@@ -230,14 +253,12 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
             );
             Ok(std::process::ExitCode::SUCCESS)
         }
-        Command::Live { pages, unfocused } => {
-            live::run(&place, &guard, pages.as_deref(), unfocused)
-        }
-        Command::Screens(how) => live::build_pages(&place, how),
+        Command::Live { pages, unfocused } => live::run(place, guard, pages.as_deref(), unfocused),
+        Command::Screens(how) => live::build_pages(place, how),
         Command::Package {
             without_runtime,
             built_screens,
-        } => package::run(&place, without_runtime, built_screens),
+        } => package::run(place, without_runtime, built_screens),
         Command::Clean { dry_run, only_here } => clean::run(dry_run, only_here),
     }
 }

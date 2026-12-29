@@ -187,6 +187,7 @@ pub(super) fn start_with(connect_to: ConnectTo, flooded: Arc<AtomicU64>) -> Rig 
         runtime: Handle::current(),
         start: Box::new(|| Ok(std::process::id())),
         is_alive: Arc::new(|_| true),
+        exit_code: Arc::new(|_| Some(7)),
     });
     let stderr = StderrTail::new("", Platform::Linux);
     let (sender, news) = mpsc::unbounded_channel();
@@ -538,6 +539,7 @@ async fn a_host_that_never_answers_counts_as_gone_once_its_process_is() {
         runtime: Handle::current(),
         start: Box::new(|| Ok(1)),
         is_alive: Arc::new(|_| false),
+        exit_code: Arc::new(|_| None),
     });
     let (sender, mut news) = mpsc::unbounded_channel();
     let hear = Box::new(move |news| drop(sender.send(news)));

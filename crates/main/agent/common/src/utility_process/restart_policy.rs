@@ -252,6 +252,10 @@ impl UtilityRestartPolicy {
             exit_code,
             stderr,
         });
+        if record.detail.cause == UtilityCrashCause::Exit {
+            self.telemetry
+                .worker_ended(&self.options.service, exit_code);
+        }
         let mut state = self.current();
         state.crash_count += 1;
         state.last_crash_at = Some(self.options.clock.now_ms());

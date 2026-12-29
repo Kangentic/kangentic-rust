@@ -14,6 +14,7 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 use kangentic_agent_common::Platform;
+use kangentic_analytics::analytics::renderer_classification::BROWSER_GUEST_RENDERER_NAME;
 use kangentic_artifacts::board_pick::ViewerPages;
 use kangentic_artifacts::browser::PageFrames;
 use kangentic_artifacts::live_link_guests::LiveLinkGuests;
@@ -1032,10 +1033,16 @@ impl PaneApp for ShownApp {
             return;
         }
         if let PaneEvent::ProcessFailed(failure) = event {
+            let class = self.there.get().zip(self.panes.upgrade());
+            let class = class.and_then(|(there, panes)| {
+                let classes = &panes.parts.classes;
+                classes.renderer_name(Some(there.guest), None)
+            });
+            let whose = class.unwrap_or(BROWSER_GUEST_RENDERER_NAME);
             self.seat
                 .host()
                 .pushes
-                .page_failed(failure, &self.state().url);
+                .page_failed(whose, failure, &self.state().url);
         }
         if *event == PaneEvent::CloseRequested && self.seat.is_kept() {
             self.close_by_itself();

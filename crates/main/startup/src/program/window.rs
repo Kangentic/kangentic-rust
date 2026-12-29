@@ -19,7 +19,7 @@ use kangentic_diagnostics::renderer_recovery::{
 use kangentic_i18n::t;
 use kangentic_pop_out::SavedBounds;
 use kangentic_shared_domain::browser::GuestKeyInput;
-use kangentic_shared_types::{Number, Project, ipc};
+use kangentic_shared_types::{HostMemorySample, Number, Project, ipc};
 use serde_json::{Value, json};
 
 use super::app::{MainWindow, NewMainWindow, PopOutHooks, Step, WindowStep, Work};
@@ -36,6 +36,37 @@ const BOUNDS_SAVE_DELAY: Duration = Duration::from_millis(500);
 /// The other projects open once the first one has its agents back, and this long after the page of the first window
 /// has loaded at the latest. The original always waits as long.
 const ACTIVATE_ALL_PROJECTS_DELAY: Duration = Duration::from_millis(5000);
+
+/// Says that a page failed again after it was loaded `attempts` times in `minutes`.
+#[must_use]
+pub fn renderer_gone_message(
+    reason: &str,
+    attempts: usize,
+    minutes: i64,
+    memory: Option<&HostMemorySample>,
+) -> MessageBox {
+    let lines = [
+        Some(t!(
+            "The window crashed ({crashReason}) and could not recover after {attempts, plural, one {# attempt} other {# attempts}} in {minutes, plural, one {# minute} other {# minutes}}.",
+            crashReason = reason,
+            attempts = attempts,
+            minutes = minutes
+        )),
+        format_host_memory_detail_line(memory),
+        Some(t!(
+            "Your agents are still running in the background. Restart Kangentic to reconnect to them."
+        )),
+    ];
+    MessageBox {
+        kind: MessageKind::Error,
+        title: "Kangentic".to_owned(),
+        message: t!("Kangentic's window stopped responding"),
+        detail: lines.into_iter().flatten().collect::<Vec<_>>().join("\n\n"),
+        buttons: vec![t!("OK")],
+        default_button: None,
+        cancel_button: None,
+    }
+}
 
 /// What happens to the main window.
 #[derive(Debug, Clone, PartialEq)]
@@ -566,27 +597,12 @@ impl Program {
     }
 
     fn renderer_gone_message(&self, reason: &str) -> MessageBox {
-        let lines = [
-            Some(t!(
-                "The window crashed ({crashReason}) and could not recover after {attempts, plural, one {# attempt} other {# attempts}} in {minutes, plural, one {# minute} other {# minutes}}.",
-                crashReason = reason,
-                attempts = RENDERER_RELOAD_MAX,
-                minutes = RENDERER_RELOAD_WINDOW_MS / 60_000
-            )),
-            format_host_memory_detail_line(self.app.last_memory_sample().as_ref()),
-            Some(t!(
-                "Your agents are still running in the background. Restart Kangentic to reconnect to them."
-            )),
-        ];
-        MessageBox {
-            kind: MessageKind::Error,
-            title: "Kangentic".to_owned(),
-            message: t!("Kangentic's window stopped responding"),
-            detail: lines.into_iter().flatten().collect::<Vec<_>>().join("\n\n"),
-            buttons: vec![t!("OK")],
-            default_button: None,
-            cancel_button: None,
-        }
+        renderer_gone_message(
+            reason,
+            RENDERER_RELOAD_MAX,
+            RENDERER_RELOAD_WINDOW_MS / 60_000,
+            self.app.last_memory_sample().as_ref(),
+        )
     }
 
     fn finished_loading(&self, open: &OpenWindow, window: &Rc<dyn MainWindow>) {

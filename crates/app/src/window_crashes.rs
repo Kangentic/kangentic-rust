@@ -26,6 +26,7 @@ pub fn watch(window: &WebviewWindow, page: Option<u32>, pages: &Arc<Pages>) -> t
                         "kangentic-app: the browser of the window has ended: {}",
                         failed.reason
                     );
+                    crate::failures::browser_ended(failed.exit_code);
                     return app.exit(1);
                 }
                 on_windows::Process::Graphics | on_windows::Process::Browser => return,

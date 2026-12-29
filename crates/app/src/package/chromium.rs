@@ -56,8 +56,8 @@ impl Chromium {
         self.folder.join(name)
     }
 
-    /// Builds the program that holds Chromium.
-    pub fn build(checkout: &Path) -> Result<(), AppError> {
+    /// What builds the program that holds Chromium.
+    pub fn build(checkout: &Path) -> Command {
         let mut command = cargo(checkout);
         command.args([
             "build",
@@ -67,7 +67,7 @@ impl Chromium {
             "kangentic-chromium-pane",
         ]);
         command.args(["--features", "engine", "--bin", CHROMIUM_PROGRAM]);
-        finish(command, "cargo")
+        command
     }
 
     /// The library comes with 1.2 GB of debug symbols.

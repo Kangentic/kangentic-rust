@@ -1,0 +1,362 @@
+//! The tool on this test itself, which is a program with a file of names, and on a small page.
+
+use std::env;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use kangentic_symbols::error::SymbolsError;
+use kangentic_symbols::list::{PAGE, Symbols, check};
+use kangentic_symbols::number::number_of;
+use kangentic_symbols::page::{Functions, divide};
+use kangentic_symbols::report::name_all;
+use kangentic_symbols::take::{begin, divide_page, take};
+use serde_json::json;
+use tempfile::TempDir;
+use wasm_encoder::{
+    CodeSection, CustomSection, EntityType, Function, FunctionSection, ImportSection, Module,
+    NameMap, NameSection, TypeSection,
+};
+
+/// Two functions of its own behind one of the browser.
+fn small_page() -> Vec<u8> {
+    let mut types = TypeSection::new();
+    types.ty().function([], []);
+    let mut imports = ImportSection::new();
+    imports.import("page", "log", EntityType::Function(0));
+    let mut functions = FunctionSection::new();
+    functions.function(0).function(0);
+    let mut code = CodeSection::new();
+    for empty_steps in [3, 9] {
+        let mut function = Function::new([]);
+        for _ in 0..empty_steps {
+            function.instructions().nop();
+        }
+        function.instructions().end();
+        code.function(&function);
+    }
+    let mut map = NameMap::new();
+    map.append(1, "_ZN8the_page4draw17h0123456789abcdefE");
+    map.append(2, "the_page::click");
+    let mut names = NameSection::new();
+    names.functions(&map);
+    let mut page = Module::new();
+    let notes = CustomSection {
+        name: "notes".into(),
+        data: b"C:/Users/dev/secret"[..].into(),
+    };
+    page.section(&types).section(&imports).section(&notes);
+    page.section(&functions).section(&code).section(&names);
+    page.finish()
+}
+
+fn bodies(page: &[u8]) -> Vec<&[u8]> {
+    let parts = wasmparser::Parser::new(0).parse_all(page);
+    let bodies = parts.filter_map(|part| match part.unwrap() {
+        wasmparser::Payload::CodeSectionEntry(body) => page.get(body.range()),
+        _ => None,
+    });
+    bodies.collect()
+}
+
+#[test]
+fn a_page_is_divided_into_two_with_one_number_and_one_code() {
+    let whole = small_page();
+    let page = divide(&whole).unwrap();
+    assert!(page.with_names.starts_with(&whole));
+    assert_eq!(bodies(&page.shipped), bodies(&whole));
+    assert_eq!(bodies(&whole).len(), 2);
+    assert!(page.shipped.len() < page.with_names.len());
+    let has =
+        |page: &[u8], text: &str| page.windows(text.len()).any(|part| part == text.as_bytes());
+    for text in ["the_page", "secret"] {
+        assert!(
+            has(&page.with_names, text) && !has(&page.shipped, text),
+            "{text}"
+        );
+    }
+    for copy in [&page.shipped, &page.with_names] {
+        assert_eq!(
+            kangentic_symbols::page::number(copy).as_ref(),
+            Some(&page.number)
+        );
+        wasmparser::Validator::new().validate_all(copy).unwrap();
+    }
+    // The same code always has the same number, and another code another one.
+    assert_eq!(divide(&whole).unwrap().number, page.number);
+    assert!(divide(&page.shipped).is_none(), "it has no names to keep");
+    assert!(divide(b"no page").is_none());
+}
+
+#[test]
+fn a_function_of_the_page_is_found_by_its_number_and_by_its_place() {
+    let page = divide(&small_page()).unwrap();
+    let functions = Functions::read(&page.with_names).unwrap();
+    assert_eq!(functions.at_number(1), Some("the_page::draw"));
+    assert_eq!(functions.at_number(0), None);
+    let start = |empty_steps: usize| {
+        let body = [vec![0], vec![1; empty_steps], vec![0x0b]].concat();
+        let found = page
+            .with_names
+            .windows(body.len())
+            .position(|part| part == body);
+        found.unwrap() as u64
+    };
+    assert_eq!(functions.at_place(start(3)), Some(("the_page::draw", 0)));
+    assert_eq!(
+        functions.at_place(start(3) + 4),
+        Some(("the_page::draw", 4))
+    );
+    assert_eq!(
+        functions.at_place(start(3) + 5),
+        None,
+        "the length of the next one"
+    );
+    assert_eq!(
+        functions.at_place(start(9) + 2),
+        Some(("the_page::click", 2))
+    );
+}
+
+struct Build {
+    folder: TempDir,
+}
+
+impl Build {
+    /// This test as the program, and the small page.
+    fn new() -> Self {
+        let folder = tempfile::tempdir().unwrap();
+        let build = Self { folder };
+        begin(&build.kept(), "0.74.0", Some("0123abcd")).unwrap();
+        take(&env::current_exe().unwrap(), &build.kept(), None).unwrap();
+        let screens = build.folder.path().join("screens/assets");
+        fs::create_dir_all(&screens).unwrap();
+        fs::write(screens.join("app.wasm"), small_page()).unwrap();
+        let names = build.folder.path().join("names");
+        let number = divide_page(screens.parent().unwrap(), &names).unwrap();
+        take(&names.join(format!("{number}.wasm")), &build.kept(), None).unwrap();
+        build
+    }
+
+    fn kept(&self) -> PathBuf {
+        self.folder.path().join("kept")
+    }
+
+    fn program() -> String {
+        let program = env::current_exe().unwrap();
+        program.file_stem().unwrap().to_string_lossy().into_owned()
+    }
+
+    fn check(&self) -> Result<Symbols, SymbolsError> {
+        check(&self.kept(), &[Self::program(), PAGE.to_owned()])
+    }
+
+    fn faults(&self) -> Vec<String> {
+        match self.check() {
+            Err(SymbolsError::NotWhole(faults)) => faults,
+            other => panic!("{other:?}"),
+        }
+    }
+}
+
+/// `objcopy` takes them apart on Linux, and a Mac needs the folder that only a release has made.
+#[cfg(not(target_os = "macos"))]
+#[test]
+fn a_build_is_whole_only_with_each_file_and_its_own() {
+    let build = Build::new();
+    let list = build.check().unwrap();
+    assert_eq!(list.commit.as_deref(), Some("0123abcd"));
+    assert_eq!(list.files.len(), 2);
+    let told = fs::read_to_string(build.folder.path().join("screens/page-number.txt")).unwrap();
+    let entry = |name: &str| list.files.iter().find(|entry| entry.name == name).unwrap();
+    assert_eq!(told, entry(PAGE).number);
+
+    let missing = check(&build.kept(), &["kangentic-app".to_owned()]).unwrap_err();
+    assert_eq!(missing.to_string(), "kangentic-app has no file with names");
+    let nobody = check(&build.kept(), &[]).unwrap_err();
+    assert_eq!(
+        nobody.to_string(),
+        "nobody said which programs have to be here"
+    );
+
+    let names = build.kept().join(&entry(&Build::program()).names);
+    let whole = fs::read(&names).unwrap();
+    fs::remove_file(&names).unwrap();
+    assert_eq!(build.faults().len(), 1, "{:?}", build.faults());
+    fs::write(&names, "nothing").unwrap();
+    assert_eq!(build.faults().len(), 1, "{:?}", build.faults());
+    fs::write(&names, whole).unwrap();
+    build.check().unwrap();
+
+    let page = build.kept().join(&entry(PAGE).names);
+    let mut other = small_page();
+    other.pop();
+    fs::write(&page, other).unwrap();
+    assert_eq!(build.faults().len(), 1, "{:?}", build.faults());
+    // The right number, and no names behind it.
+    fs::write(&page, divide(&small_page()).unwrap().shipped).unwrap();
+    assert_eq!(build.faults(), ["page.wasm has no names in it"]);
+}
+
+#[cfg(not(target_os = "macos"))]
+#[test]
+fn a_build_that_does_not_know_its_commit_is_not_whole() {
+    let build = Build::new();
+    let mut list = Symbols::read(&build.kept()).unwrap();
+    list.commit = None;
+    list.write(&build.kept()).unwrap();
+    assert_eq!(build.faults(), ["the build does not say its commit"]);
+}
+
+/// Where this function and its caller are, as a program of the app writes a panic down.
+#[inline(never)]
+fn stack_from_here() -> Vec<serde_json::Value> {
+    let (frames, modules) = kangentic_crash_reports::stack_here();
+    let frames = frames.iter().rev().map(|frame| {
+        let module = frame.module.map(|at| &modules[at]);
+        json!({
+            "instruction_addr": format!("{:#x}", frame.address),
+            "image_addr": module.map(|module| format!("{:#x}", module.base)),
+            "package": module.map(|module| module.name.clone()),
+        })
+    });
+    let images = modules.iter().map(|module| {
+        json!({ "type": "symbolic", "id": module.debug_id, "image_addr": format!("{:#x}", module.base) })
+    });
+    vec![frames.collect(), images.collect()]
+}
+
+#[cfg(not(target_os = "macos"))]
+#[test]
+fn a_report_reads_as_functions_and_lines() {
+    let build = Build::new();
+    let [frames, images] = &stack_from_here()[..] else {
+        panic!("two lists");
+    };
+    let mut page_frames = vec![json!({ "function": "wasm-function[2]", "in_app": true })];
+    page_frames.push(json!({ "function": "go", "filename": "app.js", "lineno": 4 }));
+    let event = json!({
+        "release": "Kangentic@0.74.0",
+        "contexts": { "app": { "app_build": "0123abcd" } },
+        "debug_meta": { "images": images },
+        "exception": { "values": [
+            { "type": "Panic", "value": "Panicked at a.rs:1", "stacktrace": { "frames": frames } },
+            { "type": "Error", "value": "of the page", "stacktrace": { "frames": page_frames } },
+        ] },
+    });
+    let alone = event.to_string();
+    let text = name_all(&build.kept(), alone.as_bytes()).unwrap();
+    assert!(text.starts_with("Kangentic@0.74.0, commit 0123abcd\nPanic: Panicked at a.rs:1\n"));
+    let line = text
+        .lines()
+        .find(|line| line.contains("stack_from_here"))
+        .unwrap_or_else(|| panic!("{text}"));
+    assert!(line.contains("tests/names.rs:"), "{line}");
+    let caller = "a_report_reads_as_functions_and_lines";
+    assert!(text.contains(caller), "{text}");
+    assert!(
+        text.ends_with("Error: of the page\n  go (app.js:4)\n  the_page::click (page)\n"),
+        "{text}"
+    );
+
+    // As it goes over the line.
+    let head = json!({ "type": "event", "length": alone.len() });
+    let sent = format!("{{}}\n{head}\n{alone}\n");
+    assert_eq!(name_all(&build.kept(), sent.as_bytes()).unwrap(), text);
+    let cut = &sent.as_bytes()[..sent.len() - 9];
+    assert!(name_all(&build.kept(), cut).is_err());
+}
+
+/// A dump as `crash-reports` writes one, of a thread that crashed in `at` with these words on its stack.
+fn dump_of(module: &kangentic_crash_reports::Module, at: u64, words: &[u64]) -> Vec<u8> {
+    const LISTS: usize = 32 + 3 * 12;
+    let number = module.debug_id.as_deref().unwrap().get(..36).unwrap();
+    let mut bytes = vec![0; LISTS];
+    let mut add = |part: &[u8]| {
+        let place = u32::try_from(bytes.len()).unwrap().to_le_bytes();
+        bytes.extend(part);
+        let size = u32::try_from(part.len()).unwrap().to_le_bytes();
+        ([size, place].concat(), place)
+    };
+    let letters: Vec<u8> = module
+        .name
+        .encode_utf16()
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    let length = u32::try_from(letters.len()).unwrap().to_le_bytes();
+    let (_, name) = add(&[&length[..], &letters].concat());
+    let id = uuid::Uuid::parse_str(number).unwrap().to_bytes_le();
+    let (id, _) = add(&[&b"RSDS"[..], &id, &[1, 0, 0, 0]].concat());
+    let words: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
+    let (stack, _) = add(&words);
+
+    let one = 1_u32.to_le_bytes();
+    let thread = 77_u32.to_le_bytes();
+    let mut modules = [&one[..], &[0; 108]].concat();
+    modules[4..12].copy_from_slice(&module.base.to_le_bytes());
+    modules[12..16].copy_from_slice(&u32::try_from(module.size).unwrap().to_le_bytes());
+    modules[24..28].copy_from_slice(&name);
+    modules[80..88].copy_from_slice(&id);
+    let mut threads = [&one[..], &[0; 48]].concat();
+    threads[4..8].copy_from_slice(&thread);
+    threads[36..44].copy_from_slice(&stack);
+    let mut exception = vec![0; 168];
+    exception[..4].copy_from_slice(&thread);
+    exception[24..32].copy_from_slice(&at.to_le_bytes());
+    let entries = [(4_u32, modules), (3, threads), (6, exception)]
+        .map(|(kind, list)| [&kind.to_le_bytes()[..], &add(&list).0].concat());
+
+    bytes[..4].copy_from_slice(b"MDMP");
+    bytes[8..12].copy_from_slice(&3_u32.to_le_bytes());
+    bytes[12..16].copy_from_slice(&32_u32.to_le_bytes());
+    bytes[32..LISTS].copy_from_slice(&entries.concat());
+    bytes
+}
+
+#[cfg(not(target_os = "macos"))]
+#[test]
+fn a_dump_reads_as_the_functions_on_its_stack() {
+    let build = Build::new();
+    let (frames, modules) = kangentic_crash_reports::stack_here();
+    let program = format!("{}{}", Build::program(), env::consts::EXE_SUFFIX);
+    let own = modules.iter().position(|module| module.name == program);
+    let calls = frames.iter().filter(|frame| frame.module == own);
+    let calls: Vec<u64> = calls.map(|frame| frame.address).collect();
+    let module = &modules[own.unwrap()];
+    // Between them stands what the cleaning leaves of anything else.
+    let words = calls
+        .iter()
+        .flat_map(|call| [0x0def_aced_0def_aced, *call, 3]);
+    let words: Vec<u64> = words.collect();
+    let dump = dump_of(module, calls[0], &words);
+    let text = name_all(&build.kept(), &dump).unwrap();
+    let here = "a_dump_reads_as_the_functions_on_its_stack";
+    assert!(text.contains(here), "{text}");
+    assert!(text.contains("tests/names.rs:"), "{text}");
+    // The place of the crash is in the last part.
+    let cut = &dump[..dump.len() - 150];
+    assert!(name_all(&build.kept(), cut).is_err());
+}
+
+#[test]
+fn the_number_of_this_program_is_the_one_a_report_has() {
+    let (_, modules) = kangentic_crash_reports::stack_here();
+    let program = env::current_exe().unwrap();
+    let name = program.file_name().unwrap().to_string_lossy();
+    let own = modules.iter().find(|module| module.name == name).unwrap();
+    assert_eq!(Some(number_of(&program).unwrap()), own.debug_id);
+}
+
+// runs-here: it starts this very tool, which ends by itself.
+#[test]
+fn says_no_to_words_it_does_not_know() {
+    let program = Path::new(env!("CARGO_BIN_EXE_kangentic-symbols"));
+    let ended = Command::new(program).arg("upload").output().unwrap();
+    assert!(!ended.status.success());
+    let ended = Command::new(program)
+        .args(["check", "no-such-folder", "kangentic-app"])
+        .output()
+        .unwrap();
+    assert!(!ended.status.success());
+    assert!(String::from_utf8_lossy(&ended.stderr).contains("symbols.json"));
+}

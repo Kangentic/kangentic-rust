@@ -1,5 +1,5 @@
-//! Small stand-ins for what `config` and `db-repositories` ask of a part of the app that the port leaves out: the
-//! reports. The watch of the board's own files is here too.
+//! Where the parts of the core say that something failed. Each writes a line, and passes it on to the reports of the process
+//! (`reports.rs`), which a test of a part has not. The watch of the board's own files is here too.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -22,21 +22,31 @@ use kangentic_ipc_handlers::main_thread::MainThread as DeskThread;
 use kangentic_ipc_helpers::spawn_failure::{LaunchReports, PreflightFailure};
 use kangentic_pty_lifecycle::main_thread::MainThread;
 use kangentic_pty_lifecycle::readers::file_watcher::{FileWatcher, FileWatcherOptions};
-use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_shared_content::error_reporting::handled_error_copy::{
+    CaughtError, HandledErrorContexts,
+};
 use kangentic_startup::quit::ShutdownFlag;
 use serde_json::{Map, Value};
 
+use super::reports;
 use super::shared::OnTheDesk;
 
-/// Failures go to the log. The port sends no reports.
+/// Failures go to the log and to the reports.
 pub struct Log;
 
 impl FailureLog for Log {
     fn report(&self, error: &(dyn Error + 'static), stage: &'static str) {
         tracing::error!("[db] {stage}: {error}");
+        if let Some(reports) = reports::here() {
+            reports.from_databases.report(error, stage);
+        }
     }
 
     fn degraded(&self, error: &(dyn Error + 'static), access: SoftAccess) {
+        // It writes the line too, once for each operation.
+        if let Some(reports) = reports::here() {
+            return reports.from_databases.degraded(error, access);
+        }
         tracing::error!(
             "{} {}: {error}. {}",
             access.tag,
@@ -51,21 +61,27 @@ impl ErrorReports for Log {
         &self,
         source: &'static str,
         error: &CaughtError,
-        _tags: ReportTags,
-        _level: ReportLevel,
+        tags: ReportTags,
+        level: ReportLevel,
     ) {
         tracing::error!("[{source}] {}", error.message);
+        if let Some(reports) = reports::here() {
+            reports.from_settings.report(source, error, tags, level);
+        }
     }
 
     fn send(&self, report: HandledReport) {
         tracing::error!("[report] {} {:?}", report.message, report.tags);
+        if let Some(reports) = reports::here() {
+            reports.from_settings.send(report);
+        }
     }
 }
 
 impl handled_report::ErrorReports for Log {
     fn report_handled_error(&self, error: &Caught, details: ReportDetails) -> bool {
         tracing::error!("[report] {error} {:?}", details.tags);
-        true
+        reports::here().is_some_and(|reports| reports.handled(error, details))
     }
 
     /// Whoever has work under way while the core ends takes [`LogUntilQuit`].
@@ -93,18 +109,30 @@ impl LaunchReports for Log {
     }
 }
 
-/// The port sends no reports, so the site of a new link is told to nobody.
 impl MessageReports for Log {
     fn is_active(&self) -> bool {
-        false
+        reports::here().is_some_and(|reports| reports.reporting.is_active())
     }
 
-    fn report_message(&self, _message: &str, _tags: Tags, _fingerprint: Vec<String>) -> bool {
-        false
+    fn report_message(&self, message: &str, tags: Tags, fingerprint: Vec<String>) -> bool {
+        reports::here().is_some_and(|reports| {
+            MessageReports::report_message(&reports.reporting, message, tags, fingerprint)
+        })
     }
 }
 
-/// The port counts nothing and sends nothing.
+/// What is no group of facts has no name for its parts, and is left out.
+fn contexts_of(contexts: Map<String, Value>) -> HandledErrorContexts {
+    let groups = contexts
+        .into_iter()
+        .filter_map(|(name, group)| match group {
+            Value::Object(facts) => Some((name, facts.into_iter().collect())),
+            _ => None,
+        });
+    groups.collect()
+}
+
+/// The port counts nothing. A failure is reported.
 pub struct SilentTelemetry;
 
 impl Telemetry for SilentTelemetry {
@@ -112,18 +140,37 @@ impl Telemetry for SilentTelemetry {
 
     fn report_handled_error(&self, report: HandledError) {
         tracing::error!("[report] {} {:?}", report.message, report.tags);
+        if let Some(reports) = reports::here() {
+            let details = ReportDetails {
+                tags: report.tags,
+                contexts: contexts_of(report.contexts),
+                fingerprint: Some(report.fingerprint).filter(|by| !by.is_empty()),
+                ..ReportDetails::default()
+            };
+            reports.handled(&Caught::named("Error", &report.message), details);
+        }
     }
 
     fn redact_event_text(&self, text: &str) -> String {
-        text.to_owned()
+        reports::redacted(text)
+    }
+
+    fn worker_ended(&self, service: &str, exit_code: Option<i64>) {
+        if let Some(code) = exit_code {
+            reports::worker_ended(service, code);
+        }
     }
 }
 
-/// There are no error reports to leave a project's folder out of.
-pub struct NoReports;
+/// The folders of the projects, which no report may name.
+pub struct FoldersOfReports;
 
-impl ProjectRoots for NoReports {
-    fn remember(&self, _paths: &[&str]) {}
+impl ProjectRoots for FoldersOfReports {
+    fn remember(&self, paths: &[&str]) {
+        if let Some(reports) = reports::here() {
+            reports.remember_roots(paths);
+        }
+    }
 }
 
 /// The watched files. The watchers live on the desk's thread, and who asks for one can be on any.

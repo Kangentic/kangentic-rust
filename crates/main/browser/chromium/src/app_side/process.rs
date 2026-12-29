@@ -90,5 +90,11 @@ impl Launcher for Program {
 
 /// Wait until the process has ended, which it is doing: its output or its input is closed.
 fn exit_code(child: &mut Child) -> Option<i32> {
-    child.wait().ok()?.code()
+    let status = child.wait().ok()?;
+    #[cfg(unix)]
+    if let Some(signal) = std::os::unix::process::ExitStatusExt::signal(&status) {
+        // As a shell says it, so that a crash is told from an end.
+        return Some(128 + signal);
+    }
+    status.code()
 }

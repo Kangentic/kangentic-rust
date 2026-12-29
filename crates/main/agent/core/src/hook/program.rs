@@ -5,13 +5,16 @@
 
 use std::ffi::OsString;
 use std::io::{self, Read, Write};
+use std::path::Path;
 
 use jiff::Timestamp;
 
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::hook_utils::HookScript;
+use kangentic_crash_reports::{Hook, ProgramName};
 use kangentic_pty_lifecycle::readers::wsl_hook_inbox::HookEvent;
 use kangentic_remote_link::node_error::file_error;
+use kangentic_run_guard::{RunGuard, TestBox};
 use kangentic_shared_domain::js;
 
 use super::background::background_shell_hint_reply;
@@ -263,13 +266,25 @@ pub fn run_script(
 /// Ends the program when a hook breaks. A Design agent's edit is refused then, since it was not checked. Any
 /// other call goes on as it would without the hook.
 fn on_panic(script: HookScript) {
-    std::panic::set_hook(Box::new(move |_| {
+    std::panic::set_hook(Box::new(move |panic| {
+        // Only now, so that a hook that works does nothing for it.
+        if let Some(hook) = failures() {
+            hook.panicked(panic);
+        }
         if script == HookScript::DesignEdit {
             let _ = writeln!(io::stderr(), "{UNCHECKED_TEXT}");
             std::process::exit(i32::from(BLOCKED));
         }
         std::process::exit(0);
     }));
+}
+
+/// Where a panic is written down for the core, when it reports any. The terminals hand the folder down.
+fn failures() -> Option<Hook> {
+    let folder = std::env::var_os("KANGENTIC_DATA_DIR")?;
+    let guard = RunGuard::new(Path::new(&folder)).ok()?;
+    let is_test_box = || TestBox::here().is_ok();
+    Hook::of_small_program(ProgramName::AgentHook, guard.data_dir(), is_test_box)
 }
 
 /// The program: its arguments without its own name, and its exit code.
@@ -307,5 +322,66 @@ pub fn main(arguments: impl IntoIterator<Item = OsString>) -> u8 {
             BLOCKED
         }
         Err(_) => 1,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::process::Command;
+
+    use kangentic_crash_reports::{Kind, Spool};
+
+    use super::*;
+
+    const PANICS: &str = "KANGENTIC_TEST_HOOK_PANICS";
+
+    /// The other process of the test below. Alone it does nothing.
+    #[test]
+    #[ignore = "needs the VM"]
+    fn panics_when_it_is_asked_to() {
+        if std::env::var_os(PANICS).is_some() {
+            TestBox::here().unwrap();
+            on_panic(HookScript::Event);
+            panic!("a title of the user");
+        }
+    }
+
+    #[test]
+    #[ignore = "needs the VM"]
+    fn a_hook_that_breaks_lets_the_call_go_on_and_writes_down_where() {
+        TestBox::here().unwrap();
+        let folder = tempfile::tempdir().unwrap();
+        for (reporting, expected) in [("0", 0), ("1", 1)] {
+            let ended = Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "hook::program::tests::panics_when_it_is_asked_to",
+                ])
+                .args(["--include-ignored", "--nocapture"])
+                .env(PANICS, "1")
+                .env("KANGENTIC_DATA_DIR", folder.path())
+                .env("KANGENTIC_ERROR_REPORTING", reporting)
+                .env(
+                    "KANGENTIC_ERROR_REPORT_STAND_IN",
+                    "http://key@127.0.0.1:9/1",
+                )
+                .output()
+                .unwrap();
+            assert_eq!(ended.status.code(), Some(0));
+            let spool = Spool::in_data_folder(folder.path());
+            assert_eq!(spool.folder().exists(), expected == 1);
+            let kept = spool.waiting();
+            assert_eq!(kept.len(), expected, "reporting is {reporting}");
+            for kept in kept {
+                assert_eq!(kept.record.program, ProgramName::AgentHook);
+                let Kind::Panic {
+                    place: Some(place), ..
+                } = &kept.record.kind
+                else {
+                    panic!("{kept:?}");
+                };
+                assert_eq!(place.file, "crates/main/agent/core/src/hook/program.rs");
+            }
+        }
     }
 }

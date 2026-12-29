@@ -1,11 +1,15 @@
 //! What the page and the core say to each other beside the messages of the original, which are in
 //! `kangentic-artifact-viewer`. Both programs of this crate use it.
 
+use indexmap::IndexMap;
 #[cfg(any(not(target_family = "wasm"), test))]
 use kangentic_artifact_viewer::bridge::messages::Push;
 #[cfg(not(target_family = "wasm"))]
 use kangentic_core_link::Failure;
 use kangentic_core_link::{Request, Topic};
+use kangentic_shared_content::error_reporting::handled_error_copy::{
+    CaughtError, HandledErrorContexts,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use serde_json::value::RawValue;
@@ -114,6 +118,21 @@ pub struct PageHears {}
 
 impl Request for PageHears {
     const NAME: &'static str = "window.pageHears";
+    type Answer = ();
+}
+
+/// An error that a page got over, for the error reports. A page says it only when it was told that there are any.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PageFailed {
+    /// Its message is one that the app wrote.
+    pub error: CaughtError,
+    pub tags: IndexMap<String, String>,
+    pub contexts: HandledErrorContexts,
+    pub fingerprint: Option<Vec<String>>,
+}
+
+impl Request for PageFailed {
+    const NAME: &'static str = "window.failed";
     type Answer = ();
 }
 

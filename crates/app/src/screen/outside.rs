@@ -14,7 +14,6 @@ use kangentic_shared_types::{
     ProjectSearchEntry, RendererErrorContext,
 };
 use kangentic_ui_app::browser_page::deep_stack;
-use kangentic_ui_app::error_reporting::{ErrorReporting, NoErrorService};
 use kangentic_ui_app::hooks::use_popover_position;
 use kangentic_ui_app::hooks::use_terminal::theme::{
     resolve_terminal_background, resolve_terminal_foreground,
@@ -181,8 +180,8 @@ impl Outside for Links {
     }
 
     fn report_boundary_error(&self, error: &CapturedError, tags: &RendererErrorContext) {
-        let reporting = ErrorReporting::new(Rc::new(NoErrorService));
-        index::report_boundary_error(&reporting, error, &tags.into(), &deep_stack());
+        let reporting = &self.app().reporting;
+        index::report_boundary_error(reporting, error, &tags.into(), &deep_stack());
     }
 
     fn no_terminal_is_focused(&self) {

@@ -21,6 +21,7 @@ use tokio::runtime::Handle;
 
 use super::desk::Desk;
 use super::outside::Log;
+use super::reports;
 
 /// See the module.
 pub struct Awake {
@@ -46,13 +47,19 @@ impl Awake {
         let sessions = SessionMirror::default();
         let app_nap_reporter = app_nap_reporter(Arc::new(Log));
         let mirrored = agents.as_ref().map(|(manager, _)| sessions.attach(manager));
+        let app_nap = Arc::new(AppNapActivity::new(
+            system_app_nap(),
+            Arc::clone(&app_nap_reporter),
+            None,
+        ));
+        if let Some(reports) = reports::here() {
+            let held = Arc::clone(&app_nap);
+            let state = Arc::new(move || Ok(held.state()));
+            reports.run_state.set_app_nap_source(Some(state));
+        }
         Self {
             stay_awake: Arc::clone(&desk.stay_awake),
-            app_nap: Arc::new(AppNapActivity::new(
-                system_app_nap(),
-                Arc::clone(&app_nap_reporter),
-                None,
-            )),
+            app_nap,
             app_nap_reporter,
             retrieval,
             terminals: agents.map(|(_, terminals)| terminals),
@@ -92,7 +99,7 @@ impl Awake {
         self.app_nap_follows.replace(Some(follows));
     }
 
-    /// `runAppNapSelfChecks`. The mark on later reports has no use here, because the port sends none.
+    /// `runAppNapSelfChecks`
     pub fn check_app_nap(&self) -> LocalBoxFuture<'static, ()> {
         let (activity, reporter) = (
             Arc::clone(&self.app_nap),
@@ -117,7 +124,7 @@ impl Awake {
                 pty_host: ask_terminals.as_ref().map(|ask| ask as _),
                 retrieval_worker: Some(&move |timeout| retrieval.check_app_nap(timeout)),
                 reporter: &reporter,
-                note_process_failure: &|| {},
+                note_process_failure: &reports::note_app_nap_failure,
                 log: &|line| tracing::info!("{line}"),
             }
             .run()

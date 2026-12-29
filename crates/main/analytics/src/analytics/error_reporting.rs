@@ -234,7 +234,9 @@ pub enum AttachmentData {
 }
 
 impl Attachment {
-    fn is_minidump(&self) -> bool {
+    /// Whether it is the dump of a crash.
+    #[must_use]
+    pub fn is_minidump(&self) -> bool {
         self.attachment_type.as_deref() == Some(MINIDUMP_ATTACHMENT_TYPE)
     }
 }

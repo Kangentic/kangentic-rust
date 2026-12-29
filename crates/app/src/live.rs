@@ -101,6 +101,15 @@ pub const FOLDER: &str = "live";
 /// Is among the screens that were built with the tools for developers. `build.rs` looks for it.
 const DEVTOOLS_MARK: &str = "devtools.txt";
 
+/// The file among the screens with the number of their page. `build.rs` reads it for the reports of this program.
+pub const PAGE_NUMBER: &str = "page-number.txt";
+
+/// Where a small page is kept with its names, below Cargo's folder.
+pub const PAGE_NAMES: &str = "page-names";
+
+/// Takes the names out of what people install (`crates/port-tools/symbols`).
+pub const SYMBOLS_TOOL: &str = "kangentic-symbols";
+
 const PAGE_TARGET: &str = "wasm32-unknown-unknown";
 /// The profile `dx` builds in while it serves.
 const PAGE_PROFILE: &str = "wasm-dev";
@@ -413,6 +422,7 @@ pub fn build_screens(
     with_devtools: bool,
 ) -> Result<ExitCode, AppError> {
     let small = how == Screens::Small;
+    let has_names = how != Screens::Quick;
     let checkout = place.checkout()?;
     let tools = Tools::find(place)?;
     finish(tools.tailwind(checkout, Styles::Once), "tailwindcss")?;
@@ -440,18 +450,21 @@ pub fn build_screens(
         },
         "--debug-symbols",
         // Without this `wasm-opt` takes the names out again.
-        if how == Screens::WithNames {
-            "true"
-        } else {
-            "false"
-        },
+        if has_names { "true" } else { "false" },
     ]);
     build.args(features(with_devtools));
-    if how == Screens::WithNames {
+    if has_names {
         build.arg("--keep-names");
     }
     finish(build, "dx")?;
     drop(level);
+    if small {
+        // From this very build, because a second one can come out different.
+        let mut divide = cargo(checkout);
+        divide.args(["run", "-p", SYMBOLS_TOOL, "--", "page"]);
+        divide.arg(&built).arg(target.join(PAGE_NAMES));
+        finish(divide, SYMBOLS_TOOL)?;
+    }
 
     // Before the old screens go, so a build that is somewhere else loses nothing.
     fs::metadata(&built).map_err(AppError::io("cannot find the screens dx built"))?;

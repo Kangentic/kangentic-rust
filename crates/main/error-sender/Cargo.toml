@@ -1,0 +1,37 @@
+[package]
+name = "kangentic-error-sender"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+description = "Sends the reports of errors and crashes, when the build has an address for them"
+autotests = false
+
+# The original leaves this to the SDK. What it sets up there is in src/main/analytics/error-reporting.ts, which analytics covers.
+[package.metadata.port]
+sources = []
+
+[lints]
+workspace = true
+
+[dependencies]
+jiff.workspace = true
+kangentic-analytics.workspace = true
+kangentic-crash-reports.workspace = true
+kangentic-shared-content.workspace = true
+kangentic-shared-domain.workspace = true
+reqwest.workspace = true
+# Without its own transport, and without the parts that read the name of the computer.
+sentry = { version = "0.49", default-features = false }
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[[test]]
+name = "all"
+path = "tests/main.rs"

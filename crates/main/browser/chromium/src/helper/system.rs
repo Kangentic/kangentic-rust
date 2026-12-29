@@ -30,6 +30,7 @@ mod windows_system {
     use std::fs::File;
     use std::io;
     use std::os::windows::io::{AsHandle, OwnedHandle};
+    use std::path::Path;
     use std::sync::OnceLock;
     use std::sync::mpsc::{Receiver, TryRecvError};
     use std::time::{Duration, Instant};
@@ -53,6 +54,9 @@ mod windows_system {
     pub(crate) const fn has_own_sandbox() -> bool {
         false
     }
+
+    /// The app is not shipped with this program here.
+    pub(crate) const fn hear_panics(_: &Path) {}
 
     /// The streams to the app, without the lock and the buffer Rust puts around them. Nothing else in this program
     /// reads or writes them.
@@ -186,13 +190,15 @@ mod linux_system {
     use std::fs::File;
     use std::io;
     use std::os::fd::{AsFd, OwnedFd};
+    use std::path::Path;
     use std::sync::OnceLock;
     use std::sync::mpsc::Receiver;
     use std::thread;
     use std::time::Duration;
 
     use cef::sys;
-    use kangentic_run_guard::TestBox;
+    use kangentic_crash_reports::{Hook, ProgramName};
+    use kangentic_run_guard::{RunGuard, TestBox};
     use x11rb::connection::Connection;
     use x11rb::protocol::Event;
     use x11rb::protocol::xproto::{
@@ -210,6 +216,19 @@ mod linux_system {
     /// beside this one. The test container gives neither.
     pub(crate) fn has_own_sandbox() -> bool {
         TestBox::here().is_err()
+    }
+
+    /// Writes each panic of this program down for the app's core, when it reports any. `data_dir` is the folder of the
+    /// panes, in the one of the app. A page of the user is in another process, and nothing is written of that.
+    pub(crate) fn hear_panics(data_dir: &Path) {
+        let guard = data_dir.parent().map(RunGuard::new);
+        let Some(Ok(guard)) = guard else { return };
+        let is_test_box = || TestBox::here().is_ok();
+        if let Some(hook) =
+            Hook::of_small_program(ProgramName::Chromium, guard.data_dir(), is_test_box)
+        {
+            hook.listen();
+        }
     }
 
     /// The streams to the app, without the lock and the buffer Rust puts around them. Nothing else in this program

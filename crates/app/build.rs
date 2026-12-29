@@ -14,6 +14,9 @@ This program was built without screens. Run <code>cargo run -p kangentic-app -- 
 /// `src/live.rs` puts it among screens that have the tools for developers.
 const DEVTOOLS_MARK: &str = "devtools.txt";
 
+/// `src/live.rs` leaves the number of a small page there, which ties it to its file with names.
+const PAGE_NUMBER: &str = "page-number.txt";
+
 /// Tauri's own, and that the program knows Windows 10. Without it Windows makes no see-through window inside another one,
 /// which the color over a page is that an agent drives (`browser-pane/src/windows/tint.rs`). Electron's says it too.
 const MANIFEST: &str = r#"<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
@@ -76,6 +79,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(DAY))?;
         }
     }
+    if let Ok(number) = fs::read_to_string(page.with_file_name(PAGE_NUMBER)) {
+        println!("cargo::rustc-env=KANGENTIC_PAGE_NUMBER={}", number.trim());
+    }
     let of_page = Path::new(&folder)
         .join("screens")
         .join(DEVTOOLS_MARK)
@@ -110,6 +116,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "pane_place",
         "system_menu",
         "window_left",
+        "page_panicked",
     ]);
     // Without a pattern Tauri has Cargo watch this folder. There is none, and Cargo takes what is missing for changed: every
     // command compiled the whole app again.

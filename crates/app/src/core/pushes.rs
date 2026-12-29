@@ -12,6 +12,7 @@ use kangentic_diagnostics::install::Diagnostics;
 use kangentic_shared_types::{Number, ipc};
 use serde_json::Value;
 
+use super::reports;
 use crate::messages::{AppPushes, AppStarted, SentPush};
 
 /// By their channels.
@@ -93,9 +94,18 @@ impl Pushes {
         let _ = self.records.set(records);
     }
 
-    /// `render-process-gone` of a page that is not the app's: a file for the crash, as for the app's own pages.
-    pub fn page_failed(&self, failure: &ProcessFailure, url: &str) {
-        if let (Some(records), Some(reason)) = (self.records.get(), gone_word(failure)) {
+    /// `render-process-gone` of a page that is not the app's: a file for the crash, as for the app's own pages, and a report
+    /// that names no page. `whose` is `browser-guest` or `artifact-viewer`.
+    pub fn page_failed(&self, whose: &'static str, failure: &ProcessFailure, url: &str) {
+        let Some(reason) = gone_word(failure) else {
+            return;
+        };
+        if failure.kind == ProcessKind::Browser {
+            reports::browser_of_panes_gone(failure.exit_code);
+        } else {
+            reports::page_gone(whose, reason, failure.exit_code.map(i64::from));
+        }
+        if let Some(records) = self.records.get() {
             let exit_code = failure.exit_code.map_or(Number::ZERO, Number::from);
             records
                 .crashes

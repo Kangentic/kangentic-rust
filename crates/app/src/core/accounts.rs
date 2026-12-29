@@ -21,11 +21,6 @@ use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::off_main_pty::OffMainPtySpawner;
-use kangentic_analytics::analytics::run_state::{MachineReadings, RunState};
-use kangentic_analytics::analytics::run_uptime::{QuitBy, RunUptime};
-use kangentic_analytics::outside as analytics;
-use kangentic_config::config::atomic_write_json;
-use kangentic_config::disk::LocalDisk;
 use kangentic_database::SystemStamps;
 use kangentic_ipc_handlers::accounts::{
     AccountMessages, AccountOutside, AccountParts, AccountSessions, AgentMove, AgentRestarts,
@@ -52,6 +47,7 @@ use super::live::LiveAgents;
 use super::no_agents::NO_SESSION;
 use super::outside::Log;
 use super::parts::Sides;
+use super::reports;
 use super::shared::{OnTheDesk, Shared};
 use super::starting::{SeenByAgents, Starting};
 use crate::window_messages::{PickPath, WindowCall};
@@ -102,7 +98,7 @@ impl AccountSide {
             homes: Arc::new(AccountFolders::new(folders, here.clone())),
             machine: Arc::new(ThisComputer {
                 cli_targets: Arc::clone(&sides.agents.targets),
-                run_state: Arc::new(run_state()),
+                run_state: reports::run_state(),
             }),
             writer: desk.writer.clone(),
             inherited: Arc::clone(&sides.agents.homes.inherited),
@@ -185,31 +181,6 @@ fn in_the_host(off_main: &Arc<OffMain>) -> OffMainPtySpawner {
             opening.await
         })
     })
-}
-
-/// The state of the app for its reports, which the port does not send. No run is written down.
-fn run_state() -> RunState {
-    let uptime = RunUptime::new(
-        Arc::new(analytics::SystemFiles),
-        Box::new(|path, value| {
-            atomic_write_json(&LocalDisk, path, value).map_err(|error| error.source)
-        }),
-        Box::new(|| QuitBy::User),
-    );
-    RunState::new(Arc::default(), Arc::new(uptime), Box::new(NoReadings))
-}
-
-/// The browser panes keep these two, and the core has none.
-struct NoReadings;
-
-impl MachineReadings for NoReadings {
-    fn since_wake_bucket(&self, _now: i64) -> String {
-        "none".to_owned()
-    }
-
-    fn cpu_speed_limit_bucket(&self) -> String {
-        "unknown".to_owned()
-    }
 }
 
 /// `safeWriteJson(path, value, source, { mode: 0o600 })`

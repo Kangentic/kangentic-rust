@@ -190,7 +190,7 @@ mod tests {
     use super::*;
     use crate::core::desk::app_paths;
     use crate::core::elsewhere::Elsewhere;
-    use crate::core::outside::{Log, NoReports};
+    use crate::core::outside::{FoldersOfReports, Log};
     use crate::core::programs::OnlyGit;
     use crate::core::tests::git_messages::{fill_repository, git};
 
@@ -232,7 +232,7 @@ mod tests {
             )),
             stamps,
             dev_ports: Arc::default(),
-            roots: Arc::new(NoReports),
+            roots: Arc::new(FoldersOfReports),
             log: Arc::new(Log),
         };
         let only_git = OnlyGit::new(

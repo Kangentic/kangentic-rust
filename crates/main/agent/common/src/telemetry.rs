@@ -26,4 +26,7 @@ pub trait Telemetry: Send + Sync {
 
     /// `redactEventText(text)`: the text without home folders, project folders and task titles.
     fn redact_event_text(&self, text: &str) -> String;
+
+    /// A worker ended by itself. The original needs no such call, because the crash handler of Electron sees each of them.
+    fn worker_ended(&self, _service: &str, _exit_code: Option<i64>) {}
 }

@@ -24,8 +24,8 @@ use kangentic_devtools_screens::renderer::state_mirror::PreviewStores;
 use kangentic_devtools_screens::renderer::web::WebPage;
 use kangentic_i18n::set_language;
 use kangentic_ui_app::app_window::{AppStores, AppWindowParts, BrowserStorePage};
-use kangentic_ui_app::browser_page::{BrowserPage, PageWork, ScreenWork};
-use kangentic_ui_app::error_reporting::{ErrorReporting, NoErrorService};
+use kangentic_ui_app::browser_page::{BrowserPage, PageWork, ScreenWork, deep_stack};
+use kangentic_ui_app::error_reporting::ErrorReporting;
 use kangentic_ui_app::frame::use_frame_provider;
 use kangentic_ui_app::hooks::use_project_switch_effect::ShownProject;
 use kangentic_ui_app::index::{
@@ -150,8 +150,10 @@ use super::outside::{Catalog, show_shared_stores};
 use super::page_clipboard::use_window_clipboard;
 use super::page_motion::keep_moving;
 use super::pieces::AppPieces;
+use super::place_again::keep_place;
 use super::pop_out::{follow_knowledge_graph, show_stores};
 use super::reload::reload_lists;
+use super::reports::page_reporting;
 use super::side_buttons::give_side_buttons;
 use super::system_menu::open_system_menu;
 use super::title_bar_drag::drag_by_title_bar;
@@ -186,6 +188,7 @@ pub struct AppParts {
     pub workflows: WorkflowsApp,
     pub page_backs: Rc<PageBacks>,
     pub page: Rc<dyn PopOutPage>,
+    pub reporting: ErrorReporting,
     links: Links,
     find_bars: TerminalFindRegistry,
     failures: Rc<RendererFailures>,
@@ -226,6 +229,7 @@ struct Ground {
     timers: Rc<dyn Timers>,
     trace: Rc<TerminalTrace>,
     failures: Rc<RendererFailures>,
+    reporting: ErrorReporting,
     pushes: Rc<CorePushes>,
     page: Rc<dyn PopOutPage>,
     links: Links,
@@ -250,12 +254,14 @@ impl Ground {
             start,
             is_escape_owned_elsewhere,
         ));
+        let core = Core::new(InView {
+            core,
+            shown: Rc::clone(&in_view),
+            screens: screens.clone(),
+        });
         Self {
-            core: Core::new(InView {
-                core,
-                shown: Rc::clone(&in_view),
-                screens: screens.clone(),
-            }),
+            reporting: page_reporting(core.clone()),
+            core,
             in_view,
             platform: platform(),
             spawn: Rc::new(ScreenWork(screens.clone())),
@@ -263,8 +269,7 @@ impl Ground {
             minutes: MinuteClock::new(Rc::new(BrowserPage), Rc::clone(&timers)),
             timers,
             trace: Rc::new(TerminalTrace::new(IS_DEV, Rc::new(BrowserPage))),
-            // It has no sink: the port reports to nobody.
-            failures: Rc::new(RendererFailures::new(String::new)),
+            failures: Rc::new(RendererFailures::new(deep_stack)),
             pushes: Rc::new(CorePushes::new(page_number(&arguments), Rc::clone(&page))),
             page,
             links: Links::default(),
@@ -869,6 +874,7 @@ impl App {
                 stores.configs.clone(),
                 &around,
                 Rc::clone(&ground.failures),
+                ground.reporting.clone(),
             ),
             detail: task_detail(ground, &stores, &main, &terminals, &around),
             pop_out: system_windows(ground, &stores, &terminals),
@@ -879,6 +885,7 @@ impl App {
             workflows: workflows_of(ground, &stores, &windows, &board),
             page_backs: Rc::clone(&ground.page_backs),
             page: Rc::clone(&ground.page),
+            reporting: ground.reporting.clone(),
             links: ground.links.clone(),
             find_bars: ground.find_bars.clone(),
             failures: Rc::clone(&ground.failures),
@@ -912,7 +919,7 @@ pub fn the_app(connect: impl FnOnce() -> Rc<dyn CoreLink>) -> App {
             page: Rc::clone(&ground.page),
             core: ground.core.clone(),
             spawn: Rc::new(PageWork),
-            reporting: &ErrorReporting::new(Rc::new(NoErrorService)),
+            reporting: &ground.reporting,
             failures: &ground.failures,
             activate_locale: &|locale| {
                 // Nothing is drawn yet. To draw all of it again from here would stop the page.
@@ -928,6 +935,7 @@ pub fn the_app(connect: impl FnOnce() -> Rc<dyn CoreLink>) -> App {
     let start = app.page.window_start();
     // None of them ends before the page does.
     std::mem::forget((
+        keep_place(&app.stores.board),
         show_store(app.stores.sessions.store(), &SESSIONS),
         show_store(app.stores.board.store(), &BOARD),
         show_stores(&app),

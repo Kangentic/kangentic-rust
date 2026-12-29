@@ -18,27 +18,27 @@ use jiff::Timestamp;
 use kangentic_activity_tracking::Timers;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
+use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_analytics::analytics::crash_notice::CrashNoticeHolder;
+use kangentic_analytics::analytics::client_id::{MACHINE_ID_TIMEOUT, resolve_client_id};
 use kangentic_analytics::analytics::handled_report::ChokepointReporter;
+use kangentic_analytics::analytics::machine_id::read_hashed_machine_id;
 use kangentic_analytics::analytics::run_uptime::{PreviousRun, RecordedExit, RunUptime};
 use kangentic_analytics::analytics::umami::UmamiProps;
 use kangentic_analytics::outside as analytics;
 use kangentic_automations::stop_script::StopScripts;
-use kangentic_config::config::{ConfigManager, Values, app_config, atomic_write_json};
-use kangentic_config::disk::LocalDisk;
+use kangentic_config::config::{ConfigManager, Values, app_config};
 #[cfg(target_os = "linux")]
 use kangentic_config::platform::{LoginManager, LoginNews};
 use kangentic_devtools::server::app::NativeMenuKind;
 use kangentic_diagnostics::crash_capture::CrashCapture;
-use kangentic_diagnostics::descriptor_table::{
-    DescriptorTable, DescriptorTableProbe, SystemDescriptors,
-};
+use kangentic_diagnostics::descriptor_table::DescriptorTableProbe;
 use kangentic_diagnostics::event_loop_lag::LagMonitor;
 use kangentic_diagnostics::gpu_health::{
     FeatureStatus, GpuEscalationRecord, clear_gpu_escalation, read_pending_gpu_escalation,
 };
 use kangentic_diagnostics::host_memory::{HostMemory, HostMemoryOptions, HostMemorySampler};
+use kangentic_diagnostics::host_memory_census::HostMemoryCensusTaker;
 use kangentic_diagnostics::process_metrics::node_arch;
 use kangentic_diagnostics::webgl_availability::WebglAvailabilityGate;
 use kangentic_ipc_handlers::i18n::locale_argument;
@@ -47,6 +47,7 @@ use kangentic_ipc_helpers::task_cleanup::removed_worktrees::RemovedWorktrees;
 use kangentic_ipc_session_handlers::system::windows::AppWindow as _;
 use kangentic_ipc_task_handlers::projects::ProjectMessages;
 use kangentic_pop_out::{MessageTarget, Rect, SavedBounds};
+use kangentic_pty_host::report::{PTY_HOST_STALL_AT_QUIT_FILE_NAME, PtyHostReports};
 use kangentic_pty_lifecycle::main_thread::Tasks;
 use kangentic_pty_sessions::events::{EventKind, Subscription};
 use kangentic_pty_sessions::manager::{PtyKillReport, SessionManager};
@@ -63,6 +64,7 @@ use kangentic_startup::quit::clean_up::{CleanUpOptions, StepError};
 use kangentic_startup::quit::failsafe::{OwnProcess, ThisProcess, start_hard_failsafe};
 use kangentic_startup::quit::routes::QuitAnswer;
 use kangentic_startup::relaunch::{RelaunchApp, RelaunchContext, Restart};
+use kangentic_startup::running::outside::ThisMachine;
 use kangentic_startup::shell_env::ShellEnv;
 use kangentic_startup::start::{StartupGate, StartupTimer};
 use kangentic_startup::updater::{AutoUpdateSetting, CheckReason};
@@ -74,6 +76,7 @@ use serde_json::Value;
 use tokio::runtime::Handle;
 use tokio::sync::{Notify, mpsc, watch};
 use tokio::task::JoinHandle;
+use uuid::Uuid;
 
 use super::awake::Awake;
 use super::browsers::BrowserUpkeep;
@@ -89,6 +92,7 @@ use super::own_homes::OwnHomes;
 use super::phones::PhonesLater;
 use super::process_list::ProcessesOfTheApp;
 use super::quit::Quit;
+use super::reports::{self, Reports, home_of_the_user};
 use super::shared::{AppProjects, OnTheDesk, Shared};
 #[cfg(windows)]
 use super::system_events::SystemEvents;
@@ -101,8 +105,9 @@ use crate::window_messages::{
 /// `WEBGL_AVAILABILITY_WAIT_MS`
 const WEBGL_WAIT: Duration = Duration::from_millis(3_000);
 
-const RUN_UPTIME_FILE: &str = "analytics-run.json";
+pub const RUN_UPTIME_FILE: &str = "analytics-run.json";
 pub const GPU_HEALTH_FILE: &str = "gpu-health.json";
+const CLIENT_ID_FILE: &str = "analytics-client-id.json";
 
 /// How long Windows is kept waiting for the core to end. Its own patience with a program that shows no window is as long.
 #[cfg(windows)]
@@ -201,9 +206,14 @@ pub struct ProgramFrom<'a> {
     /// Asks the core to end.
     pub stop: Arc<Notify>,
     pub records: Records,
+    pub off_main: Arc<OffMain>,
 }
 
 pub struct AgentsOfProgram {
+    /// Says who holds the memory of the computer when it runs low.
+    pub census: Arc<HostMemoryCensusTaker>,
+    /// What is said of the program with the terminals.
+    pub host_reports: Arc<PtyHostReports>,
     /// Forgets the worktrees that are gone.
     pub removed_worktrees: Rc<RemovedWorktrees>,
     pub sessions: Rc<SessionManager>,
@@ -242,9 +252,10 @@ struct CoreApp {
     /// The two timers that look for news have begun, with the first window.
     follows_updates: Cell<bool>,
     follows_announcements: Cell<bool>,
+    reports: Arc<Reports>,
     uptime: Arc<RunUptime>,
     started_at: Timestamp,
-    crash_notices: Arc<CrashNoticeHolder>,
+    off_main: Arc<OffMain>,
     crashes: Arc<CrashCapture>,
     host_memory: Arc<HostMemory>,
     memory_sampler: RefCell<Option<HostMemorySampler>>,
@@ -254,7 +265,6 @@ struct CoreApp {
     runtime: Handle,
     /// Has a database that cannot be read shown to the person.
     tells_of_database_failures: Box<dyn Fn()>,
-    descriptors: Arc<DescriptorTable>,
     descriptor_probe: RefCell<Option<DescriptorTableProbe>>,
     webgl: Webgl,
     /// Asked of a page once somebody wants to know.
@@ -469,6 +479,11 @@ impl CoreApp {
     /// `render-process-gone` and `child-process-gone`: a file for the crash, and the main window's page loads again.
     fn process_gone(&self, gone: &ProcessGone) {
         let exit_code = gone.exit_code.map(Number::from);
+        let process = match gone.what {
+            BrowserProcess::Page => "renderer",
+            BrowserProcess::Graphics => "GPU",
+        };
+        reports::page_gone(process, &gone.reason, gone.exit_code.map(i64::from));
         if gone.what == BrowserProcess::Graphics {
             // The browser gives no list of its features here.
             return self.crashes.gpu_process_gone(&gone.reason, exit_code, None);
@@ -483,6 +498,20 @@ impl CoreApp {
                 exit_code,
             });
         }
+    }
+
+    /// Only the terminals can say who holds the memory.
+    fn take_census(&self) -> LocalBoxFuture<'static, Result<(), Caught>> {
+        let census = self
+            .agents
+            .as_ref()
+            .map(|agents| Arc::clone(&agents.census));
+        Box::pin(async move {
+            if let Some(census) = census {
+                census.on_spell_start().await;
+            }
+            Ok(())
+        })
     }
 
     fn file(&self, name: &str) -> PathBuf {
@@ -603,8 +632,10 @@ impl ProgramApp for CoreApp {
             }
             Step::StartHostMemorySampler => self.sample_memory(program),
             Step::StartDescriptorTableProbe => {
-                let probe = self.descriptors.start(|tags| {
+                let reporting = self.reports.reporting.clone();
+                let probe = self.reports.descriptors.start(move |tags| {
                     tracing::error!("[descriptors] the table is nearly full: {tags:?}");
+                    reporting.report_descriptor_table_high(tags.clone());
                 });
                 self.descriptor_probe.replace(Some(probe));
             }
@@ -621,6 +652,14 @@ impl ProgramApp for CoreApp {
                 self.checkpoint.replace(Some(writes));
             }
             Step::NoteWake => self.browsers.note_wake(self.now()),
+            Step::NoteAppBlur => self.reports.run_state.focus.note_blur(self.now()),
+            Step::NoteAppFocus => self.reports.run_state.focus.note_focus(self.now()),
+            Step::ReportPtyHostStall => {
+                if let Some(agents) = &self.agents {
+                    let file = self.file_text(PTY_HOST_STALL_AT_QUIT_FILE_NAME);
+                    agents.host_reports.stall_from_last_run(&file)?;
+                }
+            }
             Step::CheckForUpdatesAfterWake => {
                 OnTheDesk.spawn(self.news.updater.request_check(CheckReason::Wake));
             }
@@ -641,7 +680,7 @@ impl ProgramApp for CoreApp {
             }
             Step::DestroyLanes => self.browsers.destroy_lanes(),
             Step::SetGlobalDatabaseFailureNotifier => (self.tells_of_database_failures)(),
-            Step::ArmWindowReload => self.crash_notices.arm_window_reload(),
+            Step::ArmWindowReload => self.reports.crash_notices.arm_window_reload(),
             Step::StopHostMemorySampler => drop(self.memory_sampler.take()),
             Step::InstallDevtools => self.developer.install(program)?,
             Step::QuitDevtools => self.developer.quit(),
@@ -676,9 +715,6 @@ impl ProgramApp for CoreApp {
             | Step::InitAnalytics
             | Step::InitUsageAnalytics
             | Step::TrackSettingsSnapshot
-            | Step::NoteAppBlur
-            | Step::NoteAppFocus
-            | Step::ReportPtyHostStall
             // `SERVICES` has it.
             | Step::StartSignInKeepAlive
             // The window's program closes them with the main window.
@@ -769,10 +805,10 @@ impl ProgramApp for CoreApp {
                     Ok(())
                 })
             }
-            // `SERVICES` has the two of the credentials. The census is only sent, and the port sends nothing.
+            Work::TakeMemoryCensus => self.take_census(),
+            // `SERVICES` has the two of the credentials.
             Work::WarmGitLabCredentials
             | Work::WarmBitbucketCredentials
-            | Work::TakeMemoryCensus
             // Only an Electron that a build for developers left behind.
             | Work::ReapZombies => done(Ok(())),
         }
@@ -790,8 +826,10 @@ impl ProgramApp for CoreApp {
         self.uptime.peek_previous_run(&self.file(RUN_UPTIME_FILE))
     }
 
-    /// The port sends nothing.
-    fn init_error_reporting(&self, _previous_run: Option<&PreviousRun>) {}
+    /// On a thread of its own, because it makes ready for a connection.
+    fn init_error_reporting(&self, previous_run: Option<&PreviousRun>) {
+        self.reports.begin(previous_run.cloned());
+    }
 
     /// The window's program starts the browser, before there is a core (`pages.rs`).
     fn append_switch(&self, _name: &str) {}
@@ -834,12 +872,29 @@ impl ProgramApp for CoreApp {
 
     fn track_update_outcome(&self, _version: &str, _global_database_existed: bool) {}
 
-    /// Only for what is sent, and the port sends nothing. So it reads no number of this computer.
+    /// Only for what is sent. A build that sends nothing reads no number of this computer.
     fn resolve_client_id(&self) -> kangentic_startup::program::Later<String> {
-        done(Ok(String::new()))
+        if !self.reports.may_send() {
+            return done(Ok(String::new()));
+        }
+        let (cache, facts) = (
+            self.file(CLIENT_ID_FILE),
+            ThisMachine(Arc::clone(&self.off_main)),
+        );
+        Box::pin(async move {
+            let home = home_of_the_user();
+            let files = analytics::SystemFiles;
+            let platform = analytics::Platform::current();
+            let machine_id = read_hashed_machine_id(platform, &facts, &files, MACHINE_ID_TIMEOUT);
+            Ok(resolve_client_id(&home, &cache, &files, machine_id, Uuid::new_v4).await)
+        })
     }
 
-    fn keep_client_id(&self, _client_id: &str) {}
+    fn keep_client_id(&self, client_id: &str) {
+        if !client_id.is_empty() {
+            self.reports.reporting.set_user(client_id);
+        }
+    }
 
     fn operating_system_props(&self) -> LocalBoxFuture<'static, UmamiProps> {
         done(UmamiProps::default())
@@ -886,8 +941,9 @@ impl ProgramApp for CoreApp {
         locale_argument()
     }
 
+    /// They start beside the program, so this says whether they will be.
     fn is_error_reporting_active(&self) -> bool {
-        false
+        self.reports.may_send()
     }
 
     /// The window's program put its window there, and gave it its color.
@@ -1036,7 +1092,9 @@ impl ProgramApp for CoreApp {
         self.host_memory.last_sample()
     }
 
-    fn keep_memory_context(&self, _sample: &HostMemorySample) {}
+    fn keep_memory_context(&self, sample: &HostMemorySample) {
+        self.reports.reporting.set_host_memory(sample);
+    }
 
     fn tell_workflow_memory_gate(&self, sample: &HostMemorySample) -> Result<(), StepError> {
         self.workflows
@@ -1045,7 +1103,7 @@ impl ProgramApp for CoreApp {
     }
 
     fn take_crash_notice(&self) -> Option<CrashNotice> {
-        self.crash_notices.take()
+        self.reports.crash_notices.take()
     }
 
     fn system_languages(&self) -> Vec<String> {
@@ -1136,14 +1194,7 @@ impl AppProgram {
     pub fn new(from: ProgramFrom<'_>) -> Rc<Self> {
         let desk = from.desk;
         let folder = desk.databases.paths().config_dir().to_owned();
-        let quit_by = Arc::clone(&from.quit_cause);
-        let uptime = Arc::new(RunUptime::new(
-            Arc::new(analytics::SystemFiles),
-            Box::new(|path, value| {
-                atomic_write_json(&LocalDisk, path, value).map_err(|error| error.source)
-            }),
-            Box::new(move || quit_by.noted()),
-        ));
+        let reports = from.records.reports;
         let webgl = Webgl::new();
         let facts = facts();
         let app = Rc::new(CoreApp {
@@ -1165,16 +1216,16 @@ impl AppProgram {
             developer: desk.developer.clone(),
             follows_updates: Cell::default(),
             follows_announcements: Cell::default(),
-            uptime,
+            uptime: Arc::clone(&reports.uptime),
+            reports,
             started_at: facts.started_at,
-            crash_notices: Arc::new(CrashNoticeHolder::new(Arc::new(analytics::SystemClock))),
+            off_main: from.off_main,
             host_memory: from.records.host_memory,
             crashes: Arc::clone(&from.records.diagnostics.crashes),
             memory_sampler: RefCell::default(),
             counts_sessions: RefCell::default(),
             runtime: desk.runtime.clone(),
             tells_of_database_failures: Box::new(tell_of_failures(desk, &from.stop)),
-            descriptors: Arc::new(DescriptorTable::new(Arc::new(SystemDescriptors::default()))),
             descriptor_probe: RefCell::default(),
             webgl: webgl.clone(),
             languages: RefCell::default(),
@@ -1235,6 +1286,12 @@ impl AppProgram {
         self.app.desktop.on_crashed(Rc::new(move |gone| {
             if let Some(this) = this.upgrade() {
                 this.app.process_gone(gone);
+            }
+        }));
+        let this = Rc::downgrade(self);
+        self.app.desktop.on_focus(Rc::new(move |has_focus| {
+            if let Some(this) = this.upgrade() {
+                this.program.focus_changed(has_focus);
             }
         }));
         let this = Rc::downgrade(self);

@@ -9,7 +9,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_analytics::analytics::renderer_classification::RendererClassification;
+use kangentic_analytics::analytics::renderer_classification::{
+    BROWSER_GUEST_RENDERER_NAME, RendererClassification,
+};
 use kangentic_artifact_viewer::bridge::guest::guest_page_script;
 use kangentic_browser_pane::{
     DownloadRequest, KeyPress, NavigationRequest, Pane, PaneClient, PaneEvent, PaneSetup,
@@ -298,7 +300,9 @@ impl Popups {
             PaneEvent::TabbedOut { backward } => drop(popup.window.pane.tab_into(*backward)),
             PaneEvent::ProcessFailed(failure) => {
                 let url = popup.window.pane.state().url;
-                self.desktop.pushes.page_failed(failure, &url);
+                self.desktop
+                    .pushes
+                    .page_failed(BROWSER_GUEST_RENDERER_NAME, failure, &url);
             }
             _ => {}
         }

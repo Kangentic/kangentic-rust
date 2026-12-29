@@ -1,0 +1,571 @@
+//! What arrives at the server, for each way a report is made.
+
+use std::fs;
+use std::io;
+use std::path::Path;
+use std::sync::Arc;
+use std::time::Duration;
+
+use kangentic_analytics::analytics::caught::{Caught, Facts};
+use kangentic_analytics::analytics::crash_notice::CrashNoticeHolder;
+use kangentic_analytics::analytics::error_reporting::{
+    ErrorReporting, ReportSurroundings, ReportedApp,
+};
+use kangentic_analytics::analytics::focus_clock::FocusClock;
+use kangentic_analytics::analytics::handled_report::{
+    ChokepointDetails, ChokepointReporter, ErrorReports, ReportDetails,
+};
+use kangentic_analytics::analytics::run_state::{MachineReadings, RunState, Tags};
+use kangentic_analytics::analytics::run_uptime::{QuitBy, RunUptime};
+use kangentic_analytics::outside::{Platform, SystemClock, SystemFiles};
+use kangentic_crash_reports::{Build, Frame, Kind, Module, Place, ProgramName, Record, Spool};
+use kangentic_error_sender::{GonePage, PageError, PageFailure, Seen, Sender, Setup, System};
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use sentry::Envelope;
+use sentry::protocol::{Attachment, EnvelopeItem, Event, Level};
+use sentry::protocol::{Context, DebugImage};
+use tokio::runtime::Runtime;
+
+use crate::stand_in::StandIn;
+
+/// Stands for whatever belongs to the user.
+const MARKER: &str = "zebra-marker";
+const IN_TIME: Duration = Duration::from_secs(20);
+/// The number of the page that the build came with.
+const PAGE: &str = "97fc4a09-146d-afeb-b877-5741db7e17e1";
+
+struct Quiet;
+
+impl ReportSurroundings for Quiet {
+    fn is_shutting_down(&self) -> bool {
+        false
+    }
+
+    fn descriptor_table(&self) -> Tags {
+        Tags::new()
+    }
+
+    fn descriptor_kinds(&self) -> Option<Tags> {
+        None
+    }
+
+    fn project_roots(&self) -> Vec<String> {
+        Vec::new()
+    }
+}
+
+impl MachineReadings for Quiet {
+    fn since_wake_bucket(&self, _now: i64) -> String {
+        "none".to_owned()
+    }
+
+    fn cpu_speed_limit_bucket(&self) -> String {
+        "unknown".to_owned()
+    }
+}
+
+/// One run of the core.
+struct Run {
+    sender: Sender,
+    reporting: ErrorReporting,
+    spool: Spool,
+    _runtime: Runtime,
+}
+
+fn build(version: &str) -> Build {
+    Build {
+        version: version.to_owned(),
+        commit: Some("a1b2c3".to_owned()),
+    }
+}
+
+impl Run {
+    fn new(server: &StandIn, folder: &Path) -> Self {
+        let runtime = Runtime::new().unwrap();
+        let spool = Spool::in_data_folder(folder);
+        let sender = Sender::new(Setup {
+            address: server.address(),
+            app_name: "Kangentic".to_owned(),
+            build: build("0.75.0"),
+            is_packaged: true,
+            system: System {
+                name: "Windows".to_owned(),
+                version: "10.0.26100".to_owned(),
+                processor: "x86_64".to_owned(),
+            },
+            started_at: Record::new(ProgramName::Core, build("0.75.0"), Kind::TooMany).at,
+            spool: spool.clone(),
+            page: Some(PAGE.to_owned()),
+        })
+        .unwrap();
+        let app = ReportedApp {
+            platform: Platform::Windows,
+            executable_path: "app/program/kangentic.exe".to_owned(),
+            version: "0.75.0".to_owned(),
+            is_packaged: true,
+            home_directory: "C:\\Users\\dev".to_owned(),
+            hard_shutdown_deadline_ms: 6000,
+            sqlite_busy_report_delay: Duration::from_secs(10),
+            folder_patterns: Box::new(|_, _| None),
+        };
+        let uptime = Arc::new(RunUptime::new(
+            Arc::new(SystemFiles),
+            Box::new(|_, _| Err(io::ErrorKind::Unsupported.into())),
+            Box::new(|| QuitBy::User),
+        ));
+        let state = RunState::new(Arc::new(FocusClock::default()), uptime, Box::new(Quiet));
+        let clock = Arc::new(SystemClock);
+        let reporting = ErrorReporting::new(
+            app,
+            Arc::new(sender.clone()),
+            Arc::new(Quiet),
+            Arc::new(state),
+            Arc::new(CrashNoticeHolder::new(clock.clone())),
+            clock,
+            runtime.handle().clone(),
+        );
+        sender.report_through(reporting.clone());
+        Self {
+            sender,
+            reporting,
+            spool,
+            _runtime: runtime,
+        }
+    }
+
+    fn started(server: &StandIn, folder: &Path) -> Self {
+        let run = Self::new(server, folder);
+        run.reporting.init(None, None, None);
+        run.reporting.set_user("client-1");
+        run.settle();
+        run
+    }
+
+    fn settle(&self) {
+        assert!(self.sender.flush(IN_TIME));
+    }
+}
+
+/// What the server got, each with its dump or other file.
+fn arrived(server: &StandIn) -> Vec<(Event<'static>, Vec<Attachment>)> {
+    let read = |body: Vec<u8>| {
+        let (mut event, mut files) = (None, Vec::new());
+        for item in Envelope::from_slice(&body).unwrap().into_items() {
+            match item {
+                EnvelopeItem::Event(found) => event = Some(*found),
+                EnvelopeItem::Attachment(file) => files.push(file),
+                other => assert_eq!(format!("{other:?}"), "an event or a file"),
+            }
+        }
+        (event.unwrap(), files)
+    };
+    let requests = server.requests().into_iter();
+    requests.map(|request| read(request.body)).collect()
+}
+
+fn files_in(folder: &Path) -> usize {
+    let spool = Spool::in_data_folder(folder);
+    fs::read_dir(spool.folder()).map_or(0, Iterator::count)
+}
+
+fn tag<'event>(event: &'event Event<'static>, name: &str) -> Option<&'event str> {
+    event.tags.get(name).map(String::as_str)
+}
+
+/// A panic of the search worker, in a run before this one.
+fn panic_of_a_worker() -> Record {
+    let place = Place {
+        file: "crates/main/retrieval/index/src/lib.rs".to_owned(),
+        line: 12,
+        column: 5,
+    };
+    let kind = Kind::Panic {
+        place: Some(place),
+        ended_program: false,
+    };
+    let mut record = Record::new(ProgramName::SearchWorker, build("0.74.0"), kind);
+    record.at -= 60_000;
+    record.thread = Some("indexer".to_owned());
+    record.frames = [0x1_4000_1234, 0x1_4000_5678]
+        .map(|address| Frame {
+            address,
+            module: Some(0),
+        })
+        .to_vec();
+    record.modules = vec![Module {
+        name: "kangentic.exe".to_owned(),
+        base: 0x1_4000_0000,
+        size: 0x10_0000,
+        debug_id: Some("dfb8e43a-f242-3d73-a453-aeb6a777ef75-1".to_owned()),
+        code_id: None,
+    }];
+    record
+}
+
+#[test]
+fn a_failure_that_was_caught_arrives_with_its_place_and_part() {
+    let (server, folder) = (StandIn::start(), tempfile::tempdir().unwrap());
+    let run = Run::started(&server, folder.path());
+    let cause = Caught::named("GitError", &format!("fatal: {MARKER} is no branch"));
+    let facts = Facts::default();
+    let facts = Facts {
+        error: CaughtError {
+            name: Some("TypeError".to_owned()),
+            message: format!("could not open {MARKER}"),
+            ..facts.error
+        },
+        ..facts
+    };
+    let error = Caught::new(facts, Some(cause));
+    let reporter = ChokepointReporter::new("git", Arc::new(run.reporting.clone()));
+    assert!(reporter.report(&error, ChokepointDetails::default()));
+    run.settle();
+
+    let request = server.requests().remove(0);
+    assert!(request.head.starts_with("POST /api/42/envelope/ HTTP/1.1"));
+    let head = request.head.to_ascii_lowercase();
+    assert!(head.contains("sentry_key=0123456789abcdef"), "{head}");
+    assert!(!String::from_utf8_lossy(&request.body).contains(MARKER));
+
+    let (event, files) = arrived(&server).remove(0);
+    let thrown = event.exception.values.last().unwrap();
+    assert_eq!(
+        thrown.value.as_deref(),
+        Some("Handled git failure: TypeError")
+    );
+    let frame = thrown.stacktrace.as_ref().unwrap().frames.last().unwrap();
+    assert!(
+        frame
+            .filename
+            .as_deref()
+            .unwrap()
+            .contains("error-sender/tests/sending.rs")
+    );
+    assert_eq!(event.level, Level::Error);
+    assert_eq!(event.release.as_deref(), Some("Kangentic@0.75.0"));
+    assert_eq!(event.environment.as_deref(), Some("production"));
+    assert_eq!(event.user.unwrap().id.as_deref(), Some("client-1"));
+    assert_eq!(event.server_name, None, "the name of the computer");
+    let tags = &event.tags;
+    let expected = [
+        ("source", "git"),
+        ("program", ProgramName::Core.name()),
+        ("part", "main/error-sender"),
+        ("commit", "a1b2c3"),
+    ];
+    for (name, value) in expected {
+        assert_eq!(
+            tags.get(name).map(String::as_str),
+            Some(value),
+            "{name}: {tags:?}"
+        );
+    }
+    assert!(matches!(event.contexts.get("os"), Some(Context::Os(_))));
+    assert!(files.is_empty());
+}
+
+/// Some places of the original hand over the message of the system or of a host as it is.
+#[test]
+fn a_message_that_is_not_the_apps_own_stays_here() {
+    let (server, folder) = (StandIn::start(), tempfile::tempdir().unwrap());
+    let run = Run::started(&server, folder.path());
+    let details = ReportDetails {
+        tags: [("source", "spawn"), ("errno", MARKER)]
+            .map(|(name, value)| (name.to_owned(), value.to_owned()))
+            .into(),
+        ..ReportDetails::default()
+    };
+    let error = Caught::named("SpawnError", &format!("ssh: {MARKER} said no"));
+    assert!(run.reporting.report_handled_error(&error, details));
+    run.settle();
+    let (event, _) = arrived(&server).remove(0);
+    let thrown = event.exception.values.last().unwrap();
+    assert_eq!(
+        thrown.value.as_deref(),
+        Some("Handled spawn failure: SpawnError")
+    );
+    assert_eq!(tag(&event, "errno"), Some("other"));
+    for request in server.requests() {
+        assert!(!String::from_utf8_lossy(&request.body).contains(MARKER));
+    }
+}
+
+#[test]
+fn a_panic_of_another_program_arrives_once_with_its_stack() {
+    let (server, folder) = (StandIn::start(), tempfile::tempdir().unwrap());
+    let record = panic_of_a_worker();
+    Spool::in_data_folder(folder.path()).keep(&record).unwrap();
+    for _ in 0..2 {
+        Run::started(&server, folder.path());
+    }
+    let mut all = arrived(&server);
+    assert_eq!((all.len(), files_in(folder.path())), (1, 0));
+    let (event, _) = all.remove(0);
+    assert_eq!(event.event_id, record.id);
+    assert_eq!(event.level, Level::Error, "the program went on");
+    assert_eq!(
+        event.release.as_deref(),
+        Some("Kangentic@0.74.0"),
+        "of that run"
+    );
+    assert_eq!(
+        tag(&event, "program"),
+        Some(ProgramName::SearchWorker.name())
+    );
+    assert_eq!(tag(&event, "part"), Some("main/retrieval/index"));
+    assert_eq!(tag(&event, "thread"), Some("indexer"));
+    assert_eq!(tag(&event, "since_wake"), None, "that is about this run");
+    let panic = event.exception.values.last().unwrap();
+    assert_eq!(
+        panic.value.as_deref(),
+        Some("Panicked at crates/main/retrieval/index/src/lib.rs:12")
+    );
+    let frames = &panic.stacktrace.as_ref().unwrap().frames;
+    let addresses: Vec<_> = frames
+        .iter()
+        .map(|frame| frame.instruction_addr.unwrap().0)
+        .collect();
+    assert_eq!(
+        addresses,
+        [0x1_4000_5678, 0x1_4000_1234],
+        "the innermost last"
+    );
+    assert_eq!(event.debug_meta.images.len(), 1);
+}
+
+#[test]
+fn a_crash_below_rust_arrives_with_its_dump() {
+    let (server, folder) = (StandIn::start(), tempfile::tempdir().unwrap());
+    let run = Run::started(&server, folder.path());
+    let kind = Kind::Native {
+        code: 0xc000_0005,
+        has_dump: true,
+    };
+    let record = Record::new(ProgramName::Terminals, build("0.75.0"), kind);
+    run.spool.keep_with_dump(&record, b"MDMP").unwrap();
+    run.sender.look_at_records();
+    run.settle();
+    let mut all = arrived(&server);
+    assert_eq!(all.len(), 1);
+    let (event, files) = all.remove(0);
+    assert_eq!(event.level, Level::Fatal);
+    assert_eq!(tag(&event, "program"), Some(ProgramName::Terminals.name()));
+    assert_eq!(files.len(), 1);
+    assert_eq!(files[0].buffer, b"MDMP");
+    assert_eq!(files[0].ty.as_ref().unwrap().as_str(), "event.minidump");
+    assert_eq!(tag(&event, "exit.code"), Some("0xc0000005"));
+    assert_eq!(files_in(folder.path()), 0);
+}
+
+#[test]
+fn two_dumps_of_one_run_are_two_reports() {
+    let (server, folder) = (StandIn::start(), tempfile::tempdir().unwrap());
+    let run = Run::started(&server, folder.path());
+    for code in [0xc000_0005, 0xc000_00fd] {
+        let kind = Kind::Native {
+            code,
+            has_dump: true,
+        };
+        let record = Record::new(ProgramName::Terminals, build("0.75.0"), kind);
+        run.spool.keep_with_dump(&record, b"MDMP").unwrap();
+        run.sender.look_at_records();
+        run.settle();
+    }
+    let all = arrived(&server);
+    assert_eq!(all.len(), 2);
+    assert!(all.iter().all(|(_, files)| files.len() == 1));
+}
+
+#[test]
+fn a_program_that_ended_without_a_word_is_named_with_its_code() {
+    let (server, folder) = (StandIn::start(), tempfile::tempdir().unwrap());
+    let run = Run::started(&server, folder.path());
+    let kind = Kind::Exit { code: 0xc000_0409 };
+    let record = Record::new(ProgramName::Terminals, build("0.75.0"), kind);
+    run.spool.keep(&record).unwrap();
+    run.sender.look_at_records();
+    run.settle();
+    let (event, _) = arrived(&server).remove(0);
+    let expected = format!(
+        "The program {} ended with code 0xc0000409",
+        ProgramName::Terminals.name()
+    );
+    assert_eq!(event.message, Some(expected));
+}
+
+#[test]
+fn what_nobody_caught_in_the_page_arrives_without_its_words() {
+    let (server, folder) = (StandIn::start(), tempfile::tempdir().unwrap());
+    let run = Run::started(&server, folder.path());
+    let error = |message: String| CaughtError {
+        name: Some("Error".to_owned()),
+        message,
+        stack: Some(
+            "Error\n    at http://127.0.0.1:81/app_bg.wasm:wasm-function[7]:0x1f2".to_owned(),
+        ),
+        ..Facts::default().error
+    };
+    let place = Place {
+        file: "crates/app/src/screen/app.rs".to_owned(),
+        line: 7,
+        column: 1,
+    };
+    for (message, how) in [
+        (format!("no {MARKER}"), PageFailure::Uncaught),
+        (
+            "Handled render failure: TypeError".to_owned(),
+            PageFailure::Caught,
+        ),
+        (format!("panicked: {MARKER}"), PageFailure::Panicked(place)),
+    ] {
+        run.sender.report(Seen::PageError(Box::new(PageError {
+            error: error(message),
+            how,
+            tags: Tags::new(),
+            contexts: ReportDetails::default().contexts,
+            fingerprint: None,
+        })));
+    }
+    for (process, reason) in [
+        ("renderer", "launch-failed"),
+        ("browser-guest", "oom"),
+        ("browser-guest", "abnormal-exit"),
+        ("artifact-viewer", "crashed"),
+    ] {
+        run.sender.report(Seen::GonePage(GonePage {
+            process,
+            reason,
+            code: Some(5),
+        }));
+    }
+    run.settle();
+    let all = arrived(&server);
+    let value = |at: usize| all[at].0.exception.values[0].value.as_deref();
+    assert_eq!(value(0), Some("An error in the page that nothing caught"));
+    assert_eq!(value(1), Some("Handled render failure: TypeError"));
+    let panic = &all[2].0;
+    assert_eq!(value(2), Some("Panicked at crates/app/src/screen/app.rs:7"));
+    assert_eq!(panic.exception.values[0].ty, "Panic");
+    assert_eq!(tag(panic, "part"), Some("app"));
+    for (event, _) in &all[..3] {
+        let frames = &event.exception.values[0]
+            .stacktrace
+            .as_ref()
+            .unwrap()
+            .frames;
+        assert_eq!(frames[0].addr_mode.as_deref(), Some("rel:0"));
+        let [DebugImage::Wasm(page)] = &event.debug_meta.images[..] else {
+            panic!("{:?}", event.debug_meta);
+        };
+        assert_eq!(page.debug_id.to_string(), PAGE);
+    }
+    assert!(all[3].0.debug_meta.images.is_empty());
+    let levels: Vec<_> = all[..3].iter().map(|(event, _)| event.level).collect();
+    assert_eq!(levels, [Level::Error, Level::Error, Level::Fatal]);
+    let gone: Vec<_> = all[3..]
+        .iter()
+        .map(|(event, _)| (event.message.as_deref().unwrap(), event.level))
+        .collect();
+    assert_eq!(
+        gone,
+        [
+            (
+                "'renderer' process exited with 'launch-failed'",
+                Level::Fatal
+            ),
+            ("A Browser pane page crashed", Level::Warning),
+            ("An artifact viewer page crashed", Level::Warning),
+        ]
+    );
+    assert_eq!(*all[4].0.fingerprint, ["browser-guest-crash", "oom"]);
+}
+
+#[test]
+fn a_thousand_times_is_one_report_and_its_count_comes_with_the_next_start() {
+    let (server, folder) = (StandIn::start(), tempfile::tempdir().unwrap());
+    let run = Run::started(&server, folder.path());
+    let error = Caught::named("Error", "spawn failed");
+    for _ in 0..1000 {
+        run.reporting
+            .report_handled_error(&error, ReportDetails::default());
+        // The queue holds a thousand, and one is on its way.
+        run.settle();
+    }
+    run.sender.end();
+    assert_eq!(arrived(&server).len(), 1);
+    Run::started(&server, folder.path());
+    let all = arrived(&server);
+    assert_eq!((all.len(), files_in(folder.path())), (2, 0));
+    let (first, count) = (&all[0].0, &all[1].0);
+    assert_eq!(tag(count, "repeated"), Some("999"));
+    assert_ne!(first.event_id, count.event_id);
+    assert_eq!(
+        first.exception, count.exception,
+        "the server puts them together"
+    );
+    assert_eq!(first.fingerprint, count.fingerprint);
+}
+
+#[test]
+fn a_report_waits_on_the_disk_until_the_server_takes_it() {
+    for answer in [
+        "503 Service Unavailable",
+        "429 Too Many Requests\r\nRetry-After: 60",
+    ] {
+        let (server, folder) = (StandIn::start(), tempfile::tempdir().unwrap());
+        server.answer(answer);
+        let run = Run::started(&server, folder.path());
+        run.spool.keep(&panic_of_a_worker()).unwrap();
+        run.sender.look_at_records();
+        let error = Caught::named("Error", "spawn failed");
+        run.reporting
+            .report_handled_error(&error, ReportDetails::default());
+        run.settle();
+        assert_eq!(server.requests().len(), 1, "the second one waits: {answer}");
+        assert_eq!(files_in(folder.path()), 2, "{answer}");
+        server.answer("200 OK");
+        Run::started(&server, folder.path());
+        assert_eq!(
+            (server.requests().len(), files_in(folder.path())),
+            (3, 0),
+            "{answer}"
+        );
+    }
+}
+
+#[test]
+fn a_report_the_server_refuses_is_not_sent_again() {
+    let (server, folder) = (StandIn::start(), tempfile::tempdir().unwrap());
+    Spool::in_data_folder(folder.path())
+        .keep(&panic_of_a_worker())
+        .unwrap();
+    server.answer("400 Bad Request");
+    for _ in 0..2 {
+        Run::started(&server, folder.path());
+    }
+    assert_eq!((server.requests().len(), files_in(folder.path())), (1, 0));
+}
+
+#[test]
+fn nothing_goes_out_when_a_switch_is_off() {
+    for (telemetry, reporting) in [(Some("0"), None), (None, Some("0"))] {
+        let (server, folder) = (StandIn::start(), tempfile::tempdir().unwrap());
+        let run = Run::new(&server, folder.path());
+        run.spool.keep(&panic_of_a_worker()).unwrap();
+        run.reporting.init(None, telemetry, reporting);
+        let error = Caught::named("Error", "spawn failed");
+        assert!(
+            !run.reporting
+                .report_handled_error(&error, ReportDetails::default())
+        );
+        run.sender.look_at_records();
+        run.sender.report(Seen::GonePage(GonePage {
+            process: "renderer",
+            reason: "crashed",
+            code: None,
+        }));
+        run.sender.end();
+        run.settle();
+        assert_eq!(server.requests().len(), 0);
+    }
+}

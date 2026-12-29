@@ -2,6 +2,9 @@
 
 ## 2026-12-28
 
+**New concept:** `telemetry/rust-error-reports.md`, how a failure of the Rust app becomes a report: a hook in every program, records in the data
+folder, the core that sends them, what is never in one, the limits, the switches and the files with the names of a release.
+
 **Changed:** every concept describes the Rust app. `sources:` name the files under `crates/`, and a page names a file of the Electron app only
 where it speaks of 0.74.0. What differs from 0.74.0 on purpose stands in the page of that feature. `audits/` and `research/` stay as they
 were, and so does `telemetry/`.

@@ -5,6 +5,7 @@
 
 mod chromium;
 mod libraries;
+mod names;
 
 use std::collections::BTreeMap;
 use std::env::consts::{ARCH, EXE_SUFFIX, OS};
@@ -24,6 +25,7 @@ use crate::place::Place;
 use crate::shipped::{self, HOOK_PROGRAM, NOTICES, SPAWN_HELPER, Shipped, Source, VIEWER_FOLDER};
 
 use self::chromium::Chromium;
+use self::names::Release;
 
 const TAURI_VERSION: &str = "2.13.1";
 
@@ -79,12 +81,17 @@ pub fn run(
                 .map_err(AppError::io("cannot make the package"))?;
         }
     }
-    finish(hook_program(checkout), "cargo")?;
-    if chromium.is_some() {
-        Chromium::build(checkout)?;
-    }
+    let release = Release::begin(checkout, &target)?;
+    let mut hook = hook_program(checkout);
+    release.tell(&mut hook);
+    finish(hook, "cargo")?;
     let made = made_folder(&target);
     empty_folder(&made)?;
+    if chromium.is_some() {
+        let mut build = Chromium::build(checkout);
+        release.tell(&mut build);
+        finish(build, "cargo")?;
+    }
     if built_screens {
         take_viewer(&made.join(VIEWER_FOLDER))
             .map_err(AppError::io("cannot take the viewer's page"))?;
@@ -111,6 +118,9 @@ pub fn run(
         copied
             .and_then(|()| fs::copy(sources.of(file)?, &to).map(drop))
             .map_err(AppError::io(format!("cannot copy {}", file.to)))?;
+        if let Source::Built(name) = file.from {
+            release.take(&release.built(name), Some(&to))?;
+        }
     }
     if cfg!(windows) {
         check_libraries(&files, without_runtime)?;
@@ -124,11 +134,16 @@ pub fn run(
     let settings = target.join("package").join("tauri.json");
     let mut told = resources(&files, &expected);
     if let Some(chromium) = chromium.as_ref().filter(|_| cfg!(target_os = "macos")) {
-        let built = target.join(PROFILE).join(shipped::CHROMIUM_PROGRAM);
-        let mut parts = chromium.parts_of_mac(&made, &built, kangentic_startup::running::APP_ID)?;
+        let shipped = made.join(shipped::CHROMIUM_PROGRAM);
+        release.take(&release.built(shipped::CHROMIUM_PROGRAM), Some(&shipped))?;
+        let mut parts =
+            chromium.parts_of_mac(&made, &shipped, kangentic_startup::running::APP_ID)?;
         // For this Mac alone. An app with parts of Chromium does not start unsigned.
         parts["signingIdentity"] = json!("-");
         told["bundle"]["macOS"] = parts;
+    }
+    if let Some(command) = release.before_bundling() {
+        told["build"] = json!({ "beforeBundleCommand": command });
     }
     fs::write(&settings, told.to_string())
         .map_err(AppError::io("cannot write the settings of the package"))?;
@@ -140,7 +155,9 @@ pub fn run(
     }
     let bundles = target.join(PROFILE).join("bundle");
     empty_folder(&bundles)?;
-    finish(tools.bundler(checkout, &settings), "tauri")?;
+    let mut bundler = tools.bundler(checkout, &settings);
+    release.tell(&mut bundler);
+    finish(bundler, "tauri")?;
     let mut installers = Vec::new();
     find_installers(&bundles, &mut installers)
         .map_err(AppError::io("cannot read the bundler's folder"))?;
@@ -154,6 +171,11 @@ pub fn run(
         let opened = target.join("package").join("opened");
         check_installer(&tools, installer, &opened, &expected, without_runtime)?;
     }
+    release.finish()?;
+    println!(
+        "The names for its reports are in {}",
+        release.folder.display()
+    );
     Ok(ExitCode::SUCCESS)
 }
 

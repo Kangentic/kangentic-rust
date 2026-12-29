@@ -249,6 +249,11 @@ pub const OWN_WORK: &[(&str, usize, &str)] = &[
         1,
         "telling the agents' own settings of a worktree that was removed",
     ),
+    (
+        "core/reports.rs",
+        2,
+        "the error reports: the service of the program starts them, and the core does so at once only when an earlier run wrote a failure down",
+    ),
     ("core/services.rs", 1, "the wait for the board itself"),
     (
         "core/session_messages.rs",
@@ -312,6 +317,16 @@ pub const OWN_WORK: &[(&str, usize, &str)] = &[
         "in the test container alone, a wait for the first run in a WSL distro",
     ),
     (
+        "failures.rs",
+        1,
+        "on Windows, in a build that reports: the wait for the end of the core, which has no other way to tell of some crashes",
+    ),
+    (
+        "failures/on_purpose.rs",
+        2,
+        "in a build for developers that reports to a stand-in: the look for a file that says how to fail, and a thread that panics",
+    ),
+    (
         "last_word.rs",
         3,
         "the wait for the last messages of a window that closes, and for the browser pages in it",
@@ -340,6 +355,11 @@ pub const OWN_WORK: &[(&str, usize, &str)] = &[
         "page_log.rs",
         1,
         "a warning or an error of the page on its way to the log, whenever it comes",
+    ),
+    (
+        "page_recovery.rs",
+        1,
+        "the end of a page that panicked, which waits for the core to read its last words",
     ),
     (
         "preview/children.rs",

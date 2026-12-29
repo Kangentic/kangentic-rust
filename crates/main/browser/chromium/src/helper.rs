@@ -286,6 +286,7 @@ pub unsafe fn run(sandbox: *mut c_void) -> i32 {
         Ok(Some((ToHelper::Start { data_dir }, _))) => data_dir,
         _ => return 2,
     };
+    system::hear_panics(&data_dir);
     *ready.lock().unwrap_or_else(PoisonError::into_inner) = Some(Box::new(move || {
         thread::spawn(move || read_all(from_app));
     }));

@@ -27,6 +27,7 @@ use web_sys::console;
 
 use crate::dev::IS_DEV;
 use crate::page_logged::PageLogged;
+use crate::screen::place_again::page_has_panicked;
 
 #[wasm_bindgen]
 extern "C" {
@@ -38,20 +39,25 @@ extern "C" {
     fn text_of(value: &JsValue) -> Result<String, JsValue>;
 }
 
-/// The panic has sent its record. The browser reports it once more, as an instruction that cannot be run.
+/// The panic has sent its record. The browser reports it once more, as an instruction that cannot be run, and what still runs
+/// in the page fails after it. The window loads the page again.
 static HAS_PANICKED: AtomicBool = AtomicBool::new(false);
 
 /// Sends it and waits for nothing. In a plain browser there is nobody to send it to.
 fn send<R: Request>(message: &R) {
-    let Ok(params) = serde_json::to_string(message) else {
-        return;
-    };
+    if let Ok(params) = serde_json::to_string(message) {
+        say("core_request", &[("name", R::NAME), ("params", &params)]);
+    }
+}
+
+/// Calls a command of the window's program.
+fn say(command: &str, members: &[(&str, &str)]) {
     let arguments = Object::new();
-    for (name, value) in [("name", R::NAME), ("params", &params)] {
+    for &(name, value) in members {
         // Fails only on a frozen object, and this one is new.
         let _ = Reflect::set(&arguments, &name.into(), &value.into());
     }
-    if let Ok(sent) = invoke("core_request", &arguments) {
+    if let Ok(sent) = invoke(command, &arguments) {
         // A refused promise that nobody takes would be reported as an error of the page, and sent again.
         spawn_local(async move { drop(JsFuture::from(sent).await) });
     }
@@ -116,26 +122,9 @@ pub fn install() {
     kangentic_devtools_screens::preload::install_devtools_preload_hooks(
         PageLog.with_filter(filter_fn(PageLog::writes)),
     );
-    std::panic::set_hook(Box::new(|panic| {
-        let text = panic.to_string();
-        console::error_1(&text.as_str().into());
-        HAS_PANICKED.store(true, Ordering::Relaxed);
-        let error = Thrown::Error {
-            name: "Error".to_owned(),
-            message: text,
-            stack: member(&Error::new(""), "stack").as_string(),
-        };
-        let place = panic.location();
-        let event = WindowError {
-            message: None,
-            filename: place.map(|place| place.file().to_owned()),
-            line: place.map_or(Number::ZERO, |place| place.line().into()),
-            column: place.map_or(Number::ZERO, |place| place.column().into()),
-        };
-        report(window_error(&event, &error, now()));
-    }));
+    hear_panics();
     listen("error", |event| {
-        if HAS_PANICKED.swap(false, Ordering::Relaxed) {
+        if HAS_PANICKED.load(Ordering::Relaxed) {
             return;
         }
         let number = |name| Number::new(member(&event, name).as_f64().unwrap_or_default());
@@ -152,11 +141,44 @@ pub fn install() {
         ));
     });
     listen("unhandledrejection", |event| {
+        if HAS_PANICKED.load(Ordering::Relaxed) {
+            return;
+        }
         report(unhandled_rejection(
             &thrown(&member(&event, "reason")),
             now(),
         ));
     });
+}
+
+/// Tells the window and the core of the page's panic. A page with live updates calls it again when it draws, because Dioxus
+/// sets a hook of its own there as it starts.
+pub fn hear_panics() {
+    std::panic::set_hook(Box::new(|panic| {
+        let text = panic.to_string();
+        console::error_1(&text.as_str().into());
+        // Each part of the page that runs into the first one panics too.
+        if HAS_PANICKED.swap(true, Ordering::Relaxed) {
+            return;
+        }
+        page_has_panicked();
+        let error = Thrown::Error {
+            name: "Error".to_owned(),
+            message: text,
+            stack: member(&Error::new(""), "stack").as_string(),
+        };
+        let place = panic.location();
+        let event = WindowError {
+            message: None,
+            filename: place.map(|place| place.file().to_owned()),
+            line: place.map_or(Number::ZERO, |place| place.line().into()),
+            column: place.map_or(Number::ZERO, |place| place.column().into()),
+        };
+        let record = window_error(&event, &error, now());
+        if let Ok(report) = serde_json::to_string(&CrashReport { record }) {
+            say("page_panicked", &[("report", &report)]);
+        }
+    }));
 }
 
 /// Writes each event to the console, and sends the core what its log has a place for.

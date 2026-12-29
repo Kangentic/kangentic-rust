@@ -46,7 +46,7 @@ pub use self::{
     error::LinkError,
     output::{OutputLimits, TerminalOutput},
     server::{Claim, OpenTerminal, Services, Terminals, WindowId, claim},
-    start::{Detached, find_or_start, start_detached},
+    start::{Detached, Ending, find_or_start, start_detached, start_watched},
     state::SharedState,
     window::{
         Follower, FollowerByName, TerminalEvent, TerminalInput, TerminalView, UpdateByName, Window,

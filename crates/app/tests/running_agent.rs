@@ -24,6 +24,13 @@ mod each_agent;
 #[cfg(target_os = "linux")]
 #[path = "running_agent/ending.rs"]
 mod ending;
+#[cfg(target_os = "linux")]
+#[path = "running_agent/failures.rs"]
+mod failures;
+#[cfg(target_os = "linux")]
+#[path = "../../main/error-sender/tests/stand_in.rs"]
+#[expect(dead_code, reason = "the tests of the sender use all of it")]
+mod stand_in;
 #[path = "running_agent/task_window.rs"]
 mod task_window;
 #[path = "running_agent/tools.rs"]
@@ -126,7 +133,19 @@ impl AgentRun {
         name: &str,
         write: impl FnOnce(&Path, &Path) -> PathBuf,
     ) -> Self {
-        let folder = tempfile::tempdir().unwrap();
+        Self::begin_with(test_box, name, write, &[]).await
+    }
+
+    /// The same, and the core has these variables too.
+    async fn begin_with(
+        test_box: TestBox,
+        name: &str,
+        write: impl FnOnce(&Path, &Path) -> PathBuf,
+        variables: &[(&str, &std::ffi::OsStr)],
+    ) -> Self {
+        // `failures.rs` looks for this name in all that is reported.
+        let folder = tempfile::Builder::new().prefix("zebra-marker-").tempdir();
+        let folder = folder.unwrap();
         let (home, data) = (folder.path().join("home"), folder.path().join("data"));
         fs::create_dir_all(&home).unwrap();
         fs::create_dir_all(&data).unwrap();
@@ -134,7 +153,7 @@ impl AgentRun {
         let agent = write(folder.path(), &read);
         let settings = json!({ "agent": { "cliPaths": { name: agent } }, "git": { "worktreesEnabled": false } });
         fs::write(data.join("config.json"), settings.to_string()).unwrap();
-        let (process, window) = Self::start(test_box, folder.path()).await;
+        let (process, window) = Self::start_with(test_box, folder.path(), variables).await;
         Self {
             process,
             window,

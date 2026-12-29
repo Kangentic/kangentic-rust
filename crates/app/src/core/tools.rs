@@ -38,7 +38,6 @@ use kangentic_config::config::BoardConfigManager;
 use kangentic_config::disk::LocalDisk;
 use kangentic_database::SystemStamps;
 use kangentic_diagnostics::clock::SystemMeasuringClock;
-use kangentic_diagnostics::descriptor_table::{DescriptorTable, SystemDescriptors};
 use kangentic_ipc_handlers::backlog::outside::IssueServers as _;
 use kangentic_ipc_helpers::app::{OpenProject as _, ToolServer};
 use kangentic_ipc_helpers::project_create::ProjectMcpConfig;
@@ -72,7 +71,7 @@ use super::live::LiveAgents;
 use super::no_task_agents::{
     AgentlessServices, ChangedSettings, GuideForTools, MovesOfAgents, PortsOfTasks, WaitingMessages,
 };
-use super::outside::{Log, NoReports};
+use super::outside::{FoldersOfReports, Log};
 use super::own_files::{OwnAttachments, OwnFiles};
 use super::owner_words::design_guide;
 use super::parts::Sides;
@@ -223,7 +222,7 @@ impl ToolSide {
             contexts: contexts.clone(),
             settings: desk.configs.clone(),
             boards: desk.board_files.clone(),
-            roots: Arc::new(NoReports),
+            roots: Arc::new(FoldersOfReports),
             failure_log: Arc::new(Log),
             embedder: Arc::new(move || engine.embedder()),
         };
@@ -255,7 +254,7 @@ impl ToolSide {
         let itself = Arc::new(CoreItself {
             projects: shared.projects.clone(),
             worktrees: sides.git.worktrees.clone(),
-            descriptors: DescriptorTable::new(Arc::new(SystemDescriptors::default())),
+            descriptors: super::reports::descriptors(),
             clock: SystemMeasuringClock::default(),
             started: Instant::now(),
             processes: ProcessesOfTheApp::default(),

@@ -356,6 +356,7 @@ indexes it and Cursor gets no copy.
 - `rust-agents.md` - no agent by name outside its crate, one classifier of busy and waiting, one way to start an agent, one change of a task at a time, no agent takes the keyboard, the order of the end.
 - `rust-board-fields.md` - each field of a column reaches the team's file and the tools or says why not, and a tool's path belongs to a named computer.
 - `rust-dev-tools.md` - the tools for developers are behind one feature: a preview has them in every part, and a build for users never does.
+- `rust-error-reports.md` - every program writes its failures down, only the core sends them, no word of the user is in one, and a release keeps its names.
 - `task-lifecycle-lock.md` - wrap per-task async mutation in `withTaskLock`.
 - `hmr-patterns.md` - dev-mode HMR parity patterns A through D.
 - `ui-conventions.md` - shared primitives, font floor, no hover-only controls, hover never the selected look, one icon per story, the 964x600 floor, brief copy that does not wrap.

@@ -16,7 +16,7 @@ workspace = true
 
 [features]
 # The helper program that holds Chromium. Off, so nobody who builds the workspace downloads 180 MB or needs CMake.
-engine = ["dep:cef", "dep:kangentic-run-guard"]
+engine = ["dep:cef", "dep:kangentic-crash-reports", "dep:kangentic-run-guard"]
 # The same code with nothing to link, to check its types for a system this computer cannot build for.
 types-only = ["engine", "cef/dox"]
 
@@ -74,6 +74,7 @@ features = [
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # The sandbox is off in the test container, and nowhere else.
+kangentic-crash-reports = { workspace = true, optional = true }
 kangentic-run-guard = { workspace = true, optional = true }
 # X11 without a C library, so without unsafe code here.
 x11rb = { version = "0.14", features = ["shape"] }

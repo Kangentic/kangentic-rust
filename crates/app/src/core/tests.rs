@@ -229,6 +229,26 @@ impl Desktop {
 
 // runs-here: the core is a task of this test, and the only process is git, in a temp folder
 #[tokio::test]
+async fn a_core_whose_thread_is_gone_ends_so_that_the_window_starts_another() {
+    let folder = tempfile::tempdir().unwrap();
+    let guard = RunGuard::new(folder.path()).unwrap();
+    let claimed = claim(&guard, Role::Core).unwrap();
+    let desk = DeskThread::start(&guard, Handle::current()).unwrap();
+    let own = desk.clone();
+    let core = tokio::spawn(async move { serve(claimed, &own, "this build".to_owned()).await });
+    let window = Window::connect(&guard, Role::Core).await.unwrap();
+    assert_eq!(window.request(&AskBuild {}).await.unwrap(), "this build");
+    assert!(!desk.is_broken());
+    desk.break_it();
+    let ended = tokio::time::timeout(std::time::Duration::from_secs(10), core).await;
+    ended.expect("it ends by itself").unwrap().unwrap();
+    assert!(desk.is_broken());
+    window.lost().await;
+    drop(claim(&guard, Role::Core).unwrap());
+}
+
+// runs-here: the core is a task of this test, and the only process is git, in a temp folder
+#[tokio::test]
 async fn a_window_sees_what_it_asked_for_and_the_core_ends_when_asked() {
     let folder = tempfile::tempdir().unwrap();
     let guard = RunGuard::new(folder.path()).unwrap();

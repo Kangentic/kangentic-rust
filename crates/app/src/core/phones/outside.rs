@@ -48,6 +48,7 @@ use tokio::runtime::Handle;
 use super::super::desk::Desk;
 use super::super::hosts::HostsLater;
 use super::super::outside::LogUntilQuit;
+use super::super::reports;
 use super::super::shared::{Facts, OnTheDesk};
 
 /// Where a test takes the push messages, on this computer. Without it they go nowhere.
@@ -115,8 +116,11 @@ impl PhonesOutside {
                 Arc::clone(&clock),
                 self.runtime.clone(),
             )),
-            // A breadcrumb of an error report, and the port sends none.
-            on_dial_outcome: Arc::new(|_| {}),
+            on_dial_outcome: Arc::new(|dial| {
+                if let Some(reports) = reports::here() {
+                    reports.reporting.add_relay_dial_breadcrumb(&dial);
+                }
+            }),
             reports: Arc::clone(&reports),
             random: Arc::clone(&random),
             clock: Arc::clone(&clock),

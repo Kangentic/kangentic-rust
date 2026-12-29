@@ -32,8 +32,17 @@ mod page_motion;
 #[cfg(not(feature = "spec-page"))]
 mod page_panes;
 mod pieces;
+#[cfg_attr(
+    feature = "spec-page",
+    allow(
+        dead_code,
+        reason = "that page writes no log, and so it hears of no panic"
+    )
+)]
+pub mod place_again;
 mod pop_out;
 mod reload;
+mod reports;
 mod settings;
 mod side_buttons;
 mod system_menu;

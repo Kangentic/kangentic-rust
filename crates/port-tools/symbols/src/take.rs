@@ -1,0 +1,204 @@
+//! Takes the names out of what people install, and keeps them.
+
+use std::env::consts::OS;
+use std::ffi::OsStr;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use crate::error::{SymbolsError, of_file, unreadable};
+use crate::list::{Entry, PAGE, Symbols};
+use crate::number::{PAGE_START, number_of, pdb_of};
+use crate::page;
+
+/// The file beside the screens that says the number of their page. The build of the program reads it.
+const NUMBER_FILE: &str = "page-number.txt";
+
+/// Empties the folder of a build and begins its list.
+pub fn begin(folder: &Path, version: &str, commit: Option<&str>) -> Result<(), SymbolsError> {
+    if folder.exists() {
+        fs::remove_dir_all(folder).map_err(of_file(folder))?;
+    }
+    fs::create_dir_all(folder).map_err(of_file(folder))?;
+    let list = Symbols {
+        version: version.to_owned(),
+        commit: commit.map(str::to_owned),
+        system: OS.to_owned(),
+        files: Vec::new(),
+    };
+    list.write(folder)
+}
+
+/// Keeps the names of a program or a page in the folder. `shipped` gets the program without them.
+///
+/// The program itself stays whole, because Cargo hands out the same one when it is asked again.
+pub fn take(program: &Path, folder: &Path, shipped: Option<&Path>) -> Result<(), SymbolsError> {
+    let mut list = Symbols::read(folder)?;
+    let entry = if program.extension().is_some_and(|end| end == "wasm") {
+        keep_page(program, folder)?
+    } else {
+        keep_program(program, folder, shipped)?
+    };
+    println!("The names of {} are kept: {}", entry.name, entry.number);
+    list.put(entry);
+    list.write(folder)
+}
+
+fn name_of(path: &Path) -> String {
+    path.file_name()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned()
+}
+
+fn keep_page(page: &Path, folder: &Path) -> Result<Entry, SymbolsError> {
+    let kept = format!("{PAGE}.wasm");
+    let to = folder.join(&kept);
+    fs::copy(page, &to).map_err(of_file(page))?;
+    Ok(Entry {
+        name: PAGE.to_owned(),
+        program: kept.clone(),
+        names: kept,
+        number: number_of(&to)?,
+    })
+}
+
+fn keep_program(
+    program: &Path,
+    folder: &Path,
+    shipped: Option<&Path>,
+) -> Result<Entry, SymbolsError> {
+    let file = name_of(program);
+    let name = program
+        .file_stem()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned();
+    let kept = folder.join(&file);
+    let names = match OS {
+        "windows" => {
+            fs::copy(program, &kept).map_err(of_file(program))?;
+            let names = pdb_of(program)?;
+            let built = program.with_file_name(&names);
+            fs::copy(&built, folder.join(&names)).map_err(of_file(&built))?;
+            names
+        }
+        "macos" => {
+            // Cargo has it made while the parts of the program are still there.
+            let whole = format!("{file}.dSYM");
+            let inside = format!("{whole}/Contents/Resources/DWARF");
+            let built = program
+                .with_file_name(&whole)
+                .join("Contents/Resources/DWARF");
+            let names = first_file(&built).map_err(of_file(&built))?;
+            fs::create_dir_all(folder.join(&inside)).map_err(of_file(folder))?;
+            let to = format!("{inside}/{file}");
+            fs::copy(&names, folder.join(&to)).map_err(of_file(&names))?;
+            run(
+                "strip",
+                &[
+                    "-S".as_ref(),
+                    "-o".as_ref(),
+                    kept.as_os_str(),
+                    program.as_os_str(),
+                ],
+            )?;
+            to
+        }
+        _ => {
+            let names = format!("{file}.debug");
+            let to = folder.join(&names);
+            run(
+                "objcopy",
+                &[
+                    "--only-keep-debug".as_ref(),
+                    program.as_os_str(),
+                    to.as_os_str(),
+                ],
+            )?;
+            run(
+                "objcopy",
+                &[
+                    "--strip-debug".as_ref(),
+                    program.as_os_str(),
+                    kept.as_os_str(),
+                ],
+            )?;
+            names
+        }
+    };
+    if let Some(shipped) = shipped {
+        // Never into the file that is there: Cargo's own copy can be the same one.
+        let beside = shipped.with_extension("without-names");
+        fs::copy(&kept, &beside).map_err(of_file(&kept))?;
+        fs::rename(&beside, shipped).map_err(of_file(shipped))?;
+    }
+    Ok(Entry {
+        name,
+        program: file,
+        names,
+        number: number_of(&kept)?,
+    })
+}
+
+fn first_file(folder: &Path) -> io::Result<PathBuf> {
+    let entry = fs::read_dir(folder)?.next().transpose()?;
+    entry
+        .map(|entry| entry.path())
+        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "it is empty"))
+}
+
+fn run(program: &str, arguments: &[&OsStr]) -> Result<(), SymbolsError> {
+    let ended = Command::new(program)
+        .args(arguments)
+        .status()
+        .map_err(of_file(Path::new(program)))?;
+    if ended.success() {
+        return Ok(());
+    }
+    Err(SymbolsError::ToolFailed {
+        program: program.to_owned(),
+        code: ended.code(),
+    })
+}
+
+/// Takes the names out of the page in a folder of screens, and keeps the page with them in `names`, under its number.
+/// The two have one number, and their code is the same to the byte.
+pub fn divide_page(screens: &Path, names: &Path) -> Result<String, SymbolsError> {
+    let mut pages = Vec::new();
+    find_pages(screens, &mut pages).map_err(of_file(screens))?;
+    let [path] = &pages[..] else {
+        let why = format!("it has {} pages of wasm in place of one", pages.len());
+        return Err(unreadable(screens, why));
+    };
+    let whole = fs::read(path).map_err(of_file(path))?;
+    let page = page::divide(&whole).ok_or_else(|| unreadable(path, "it is no page with names"))?;
+    fs::create_dir_all(names).map_err(of_file(names))?;
+    let kept = names.join(format!("{}.wasm", page.number));
+    fs::write(&kept, &page.with_names).map_err(of_file(&kept))?;
+    fs::write(path, &page.shipped).map_err(of_file(path))?;
+    let told = screens.join(NUMBER_FILE);
+    fs::write(&told, &page.number).map_err(of_file(&told))?;
+    println!(
+        "The page has {} bytes, and {} with its names. Its number is {}.",
+        page.shipped.len(),
+        page.with_names.len(),
+        page.number
+    );
+    Ok(page.number)
+}
+
+fn find_pages(folder: &Path, found: &mut Vec<PathBuf>) -> io::Result<()> {
+    for entry in fs::read_dir(folder)? {
+        let path = entry?.path();
+        if path.is_dir() {
+            find_pages(&path, found)?;
+        } else if path.extension().is_some_and(|end| end == "wasm")
+            && fs::read(&path)?.starts_with(PAGE_START)
+        {
+            found.push(path);
+        }
+    }
+    Ok(())
+}

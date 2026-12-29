@@ -7,7 +7,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_activity_engine::{Engine, EngineOptions};
@@ -28,12 +29,10 @@ use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::restart_policy::UtilityCrashRun;
 use kangentic_agent_core::hook::Bridges;
 use kangentic_agent_launch::hooks::HookNode;
-use kangentic_analytics::analytics::handled_report::ChokepointReporter;
-use kangentic_analytics::analytics::run_state::Tags;
+use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter};
 use kangentic_config::config::atomic_write_json;
 use kangentic_config::disk::LocalDisk;
-use kangentic_core_link::start_detached;
-use kangentic_diagnostics::descriptor_table::{DescriptorTable, SystemDescriptors};
+use kangentic_core_link::{Detached, Ending, start_watched};
 use kangentic_diagnostics::event_loop_lag::LagMonitor;
 use kangentic_diagnostics::process_metrics::node_arch;
 use kangentic_git_core::push_command::{HOOK_DETAIL_CAP, parse_pushed_branch};
@@ -55,7 +54,9 @@ use kangentic_pty_sessions::manager::{
     WslPrograms,
 };
 use kangentic_pty_sessions::reports::history_view::HistoryViewReports;
-use kangentic_pty_sessions::reports::launch::{LaunchParts, LaunchReporter, describe_timeout};
+use kangentic_pty_sessions::reports::launch::{
+    LaunchParts, LaunchReporter, caught_remote, describe_timeout,
+};
 use kangentic_pty_sessions::reports::network::{LookupError, Network, NetworkCheck};
 use kangentic_pty_sessions::reports::session_manager_reporter;
 use kangentic_pty_sessions::reports::task_reap::TaskReapReporter;
@@ -71,6 +72,7 @@ use super::git::NoUsage;
 use super::live_typing::Later;
 use super::may_start::MayStart;
 use super::outside::{Log, LogUntilQuit, SilentTelemetry};
+use super::reports;
 use super::tools::ServerLater;
 use super::wsl::RunRelays;
 use crate::dev::IS_DEV;
@@ -113,6 +115,8 @@ pub struct SessionSide {
     /// The one of the app, which what types has too.
     pub keys: Rc<AutomatedKeys>,
     pub reporter: Arc<ChokepointReporter>,
+    /// What is said of the host itself.
+    pub host_reports: Arc<PtyHostReports>,
     /// Says why an agent did not start, also where no terminal was asked for.
     pub launches: Rc<LaunchReporter>,
     /// What the files of a start wait for.
@@ -168,7 +172,7 @@ fn shell_output_files(environment: &Environment) -> Option<Rc<dyn OutputFiles>> 
 
 /// Starts the host: this program again, with another word. It ends once the core lets go of it. It gets the variables
 /// that the core has by now, for the programs that it starts itself.
-fn start_host(program: &Path, data_dir: &Path) -> io::Result<u32> {
+fn start_host(program: &Path, data_dir: &Path) -> io::Result<(Detached, Ending)> {
     let mut command = Command::new(program);
     command
         .arg("terminals")
@@ -176,8 +180,11 @@ fn start_host(program: &Path, data_dir: &Path) -> io::Result<u32> {
         .env_clear()
         .envs(process_environment())
         .env(DATA_DIR, data_dir);
-    Ok(start_detached(&mut command)?.pid)
+    start_watched(&mut command)
 }
+
+/// How long a host may take to end after its link is lost, before nobody asks for its code any more.
+const HOST_ENDS_WITHIN: Duration = Duration::from_millis(500);
 
 impl SessionSide {
     /// Has to be called on the desk's thread, inside its `LocalSet`.
@@ -200,6 +207,8 @@ impl SessionSide {
         } = outside;
         let timers = Rc::clone(&main.timers);
         let log = Arc::new(LogUntilQuit(Arc::clone(&quitting)));
+        let reporter = Arc::new(session_manager_reporter(log.clone()));
+        let of_pings = Arc::clone(&reporter);
         let platform = Platform::current();
         let files = Arc::new(SystemFiles);
         let processes: Arc<dyn Processes> = Arc::new(SystemProcesses);
@@ -207,9 +216,9 @@ impl SessionSide {
 
         let host_reports = Arc::new(PtyHostReports::new(ReportParts {
             reports: Arc::new(Log),
-            run_state_tags: Box::new(Tags::new),
-            note_app_nap_process_failure: Box::new(|| {}),
-            redact_event_text: Box::new(str::to_owned),
+            run_state_tags: Box::new(reports::run_state_tags),
+            note_app_nap_process_failure: Box::new(reports::note_app_nap_failure),
+            redact_event_text: Box::new(reports::redacted),
             atomic_write_json: Box::new(|path, value| {
                 atomic_write_json(&LocalDisk, path, value).map_err(io::Error::other)
             }),
@@ -219,11 +228,24 @@ impl SessionSide {
         let gate = may_start.gate(&guard);
         let data_dir = guard.data_dir().to_owned();
         let main_executable = Some(program.display().to_string());
+        let newest_host = Arc::new(Mutex::new(None));
+        let started = Arc::clone(&newest_host);
         let launcher = LinkLauncher::new(LauncherParts {
             guard,
             runtime: link.clone(),
-            start: Box::new(move || start_host(&program, &data_dir)),
+            start: Box::new(move || {
+                let (host, ending) = start_host(&program, &data_dir)?;
+                let mut newest = started.lock().unwrap_or_else(PoisonError::into_inner);
+                *newest = Some((host.pid, ending));
+                Ok(host.pid)
+            }),
             is_alive: Arc::new(move |pid| is_process_alive(&*is_alive, pid)),
+            exit_code: Arc::new(move |pid| {
+                let mut newest = newest_host.lock().unwrap_or_else(PoisonError::into_inner);
+                let ending = newest.take_if(|(its, _)| *its == pid);
+                drop(newest);
+                ending.and_then(|(_, mut ending)| ending.code_within(HOST_ENDS_WITHIN))
+            }),
         });
         let transport = UtilityHostTransport::new(
             TransportParts {
@@ -235,7 +257,7 @@ impl SessionSide {
                 clock: Arc::new(SystemClock),
                 reports: Arc::clone(&host_reports),
                 monitor: Arc::clone(LagMonitor::global()),
-                descriptors: Arc::new(DescriptorTable::new(Arc::new(SystemDescriptors::default()))),
+                descriptors: reports::descriptors(),
                 trees: ChildTrees::new(Arc::clone(&processes), platform),
                 telemetry: Arc::new(SilentTelemetry),
                 crash_run: crashes,
@@ -248,12 +270,19 @@ impl SessionSide {
                 // The original runs the terminals in the app itself when no host stays up. Here nothing would keep
                 // a crash of theirs away from the databases, and a start that failed says so.
                 start_fallback: None,
-                report_ping_failure: Box::new(|error| {
-                    tracing::error!("[pty-host] ping failed: {error}")
+                report_ping_failure: Box::new(move |error| {
+                    let details = ChokepointDetails {
+                        tags: [("stage".to_owned(), "heartbeat_ping".to_owned())].into(),
+                        ..ChokepointDetails::default()
+                    };
+                    of_pings.report(&caught_remote(error), details);
                 }),
             },
             link.clone(),
         );
+        if let Some(reports) = reports::here() {
+            reports.follow_host(&transport);
+        }
         let client = PtyHostClient::new(
             transport.clone(),
             Arc::new(SystemClock),
@@ -270,7 +299,6 @@ impl SessionSide {
         ));
         let environment = hook_node.read_environment();
         let find_program = look_up_on_path(files.clone(), Arc::clone(&environment), platform);
-        let reporter = Arc::new(session_manager_reporter(log.clone()));
         let keys = Rc::<AutomatedKeys>::default();
         let programs = client.programs();
         off_main.set_pty_spawner(Some(programs.pty_spawner()));
@@ -326,9 +354,10 @@ impl SessionSide {
         let parts = ManagerParts {
             host: client,
             host_gap: transport.clone(),
-            report_host_error: Box::new(move |code, error| {
-                host_reports.handled_error(code, error);
-            }),
+            report_host_error: {
+                let host_reports = Arc::clone(&host_reports);
+                Box::new(move |code, error| host_reports.handled_error(code, error))
+            },
             errors: log.clone(),
             usage: Arc::new(NoUsage),
             launches: Rc::clone(&launches),
@@ -383,6 +412,7 @@ impl SessionSide {
             main,
             keys,
             reporter,
+            host_reports,
             launches,
             holds,
             reaps,
