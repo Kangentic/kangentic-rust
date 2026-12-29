@@ -189,6 +189,12 @@ pub fn facts() -> ProgramFacts {
     }
 }
 
+/// Whether a program holds the window and starts it again, as for a preview and for the app that somebody works in while it is
+/// updated. That program goes by the end of the window. A core that went first would only get another one.
+fn ends_with_its_window(facts: &ProgramFacts) -> bool {
+    facts.is_preview() || (facts.is_dev && facts.launch.dev_restart_file.is_some())
+}
+
 /// What the program is made of. The parts of the core are made before it.
 pub struct ProgramFrom<'a> {
     pub desk: &'a Desk,
@@ -244,7 +250,8 @@ struct CoreApp {
     homes: OwnHomes,
     awake: Awake,
     browsers: BrowserUpkeep,
-    is_preview: bool,
+    /// It closes its window to end, and the window asks it to stop then.
+    ends_with_its_window: bool,
     phones: PhonesLater,
     news: Rc<News>,
     auto_update: Rc<AutoUpdateSetting>,
@@ -1136,7 +1143,7 @@ impl ProgramApp for CoreApp {
                 told.await;
                 stop.notify_one();
             }));
-        } else if self.is_preview {
+        } else if self.ends_with_its_window {
             // Its window asks this core to stop once it is closed. A core that went first would be started again.
             let (page, act) = (None, WindowAct::Close);
             self.desktop.link.tell(WindowCall::OnWindow { page, act });
@@ -1219,7 +1226,7 @@ impl AppProgram {
             homes: from.homes,
             awake: from.awake,
             browsers: from.browsers,
-            is_preview: facts.is_preview(),
+            ends_with_its_window: ends_with_its_window(&facts),
             phones: from.shared.phones.clone(),
             news: from.news,
             auto_update: Rc::clone(&desk.auto_update),
@@ -1520,6 +1527,23 @@ fn end_on_a_signal(program: &Rc<Program>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Else a click on Restart gives the open window another core, and the program that holds the window never hears of it.
+    #[test]
+    fn a_core_whose_window_is_held_ends_with_that_window() {
+        let ends_so = |arguments: &[&str], is_dev| {
+            let arguments: Vec<String> = arguments.iter().map(|one| (*one).to_owned()).collect();
+            ends_with_its_window(&ProgramFacts {
+                is_dev,
+                launch: launch(&arguments),
+                ..facts()
+            })
+        };
+        assert!(ends_so(&["--ephemeral", "--dev-restart-file=/a"], true));
+        assert!(ends_so(&["--dev-restart-file=/a"], true));
+        assert!(!ends_so(&[], true));
+        assert!(!ends_so(&["--dev-restart-file=/a"], false));
+    }
 
     #[test]
     fn a_core_that_carries_on_makes_no_projects_again() {
