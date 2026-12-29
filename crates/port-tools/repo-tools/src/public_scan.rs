@@ -57,13 +57,21 @@ pub fn may_go_there(tip: &str, there: Option<&str>, contains: impl Fn(&str, &str
     !contains(tip, FIRST_UNCLEANED) || there.is_some_and(|there| contains(there, FIRST_UNCLEANED))
 }
 
-const DIFF: [&str; 6] = [
+/// What the reader needs, whatever the person has set. With lines between two hunks it would count wrong and take the
+/// head of the next file for a line of this one.
+const DIFF: [&str; 12] = [
     "-c",
     "core.quotepath=false",
     "-c",
     "diff.noprefix=false",
     "-c",
     "diff.mnemonicPrefix=false",
+    "-c",
+    "diff.srcPrefix=a/",
+    "-c",
+    "diff.dstPrefix=b/",
+    "-c",
+    "diff.interHunkContext=0",
 ];
 // A file that moved is read whole: what it was called before may be a place nobody looked at.
 const SHOWN: [&str; 6] = [
@@ -137,9 +145,11 @@ impl Scan<'_> {
     }
 
     fn scan_range(&mut self, range: &str) -> Result<(), ScanError> {
+        // Behind two dots or three. No name begins with one.
         let tip = range
             .split("..")
             .last()
+            .map(|tip| tip.trim_start_matches('.'))
             .filter(|tip| !tip.is_empty())
             .unwrap_or("HEAD");
         let before = self.findings.len();
@@ -239,13 +249,17 @@ impl Scan<'_> {
         match words.as_slice() {
             ["--staged", rest @ ..] => {
                 let mut start = vec!["\u{1}".to_owned()];
-                if let ["--message", file, ..] = rest {
-                    let text = std::fs::read(file)?;
-                    start.extend(
-                        String::from_utf8_lossy(&text)
-                            .split('\n')
-                            .map(|line| line.strip_suffix('\r').unwrap_or(line).to_owned()),
-                    );
+                match rest {
+                    [] => {}
+                    ["--message", file] => {
+                        let text = std::fs::read(file)?;
+                        start.extend(
+                            String::from_utf8_lossy(&text)
+                                .split('\n')
+                                .map(|line| line.strip_suffix('\r').unwrap_or(line).to_owned()),
+                        );
+                    }
+                    _ => return Err(ScanError::NoOption),
                 }
                 start.push("\u{2}".to_owned());
                 self.scan(
@@ -266,13 +280,17 @@ impl Scan<'_> {
                 })
             }
             ["--pre-push", remote, rest @ ..] => {
-                let mut input = String::new();
-                std::io::stdin().read_to_string(&mut input)?;
-                for line in input.split('\n').filter(|line| !line.is_empty()) {
+                let mut input = Vec::new();
+                std::io::stdin().read_to_end(&mut input)?;
+                for line in String::from_utf8_lossy(&input)
+                    .split('\n')
+                    .filter(|line| !line.is_empty())
+                {
                     let mut parts = line.split(' ');
                     let mut next = || parts.next().unwrap_or_default();
                     let (branch, tip, to) = (next(), next(), next());
-                    if tip.bytes().any(|one| one != b'0') {
+                    // Only zeros stand for a branch that is deleted.
+                    if tip.is_empty() || tip.bytes().any(|one| one != b'0') {
                         self.scan_push(&Push {
                             tip,
                             remote,
@@ -358,18 +376,15 @@ fn read_list(place: &Path) -> Result<Option<List>, ScanError> {
         read => read.map_err(|error| ScanError::List(error.kind().to_string()))?,
     };
     let list: serde_json::Value = serde_json::from_slice(&text).map_err(|_| no_json())?;
-    let texts = |name: &str| {
-        let list = list[name].as_array()?;
-        Some(
-            list.iter()
-                .filter_map(|one| one.as_str().map(str::to_owned))
-                .collect(),
-        )
+    // One entry that is no text makes the whole list unread. Left out, nobody would know that it is not looked for.
+    let texts = |name: &str| -> Option<Vec<String>> {
+        let list = list[name].as_array()?.iter();
+        list.map(|one| one.as_str().map(str::to_owned)).collect()
     };
     match (texts("names"), texts("weakSpots")) {
         (Some(names), Some(weak_spots)) => Ok(Some(List { names, weak_spots })),
         _ => Err(ScanError::List(
-            "it needs \"names\" and \"weakSpots\"".into(),
+            "it needs \"names\" and \"weakSpots\", each a list of texts".into(),
         )),
     }
 }
@@ -417,7 +432,12 @@ fn reader() -> Result<LineReader, ScanError> {
 
 /// Gives what the program ends with.
 pub fn run(options: &[String]) -> u8 {
-    let ended = reader().and_then(|read| {
+    let is_asked = if options.is_empty() {
+        Err(ScanError::NoOption)
+    } else {
+        Ok(())
+    };
+    let ended = is_asked.and_then(|()| reader()).and_then(|read| {
         let mut scan = Scan {
             read: &read,
             findings: Vec::new(),

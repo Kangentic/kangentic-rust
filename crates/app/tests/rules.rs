@@ -109,7 +109,7 @@ const AGENTS_OWN: [&str; 5] = [
 ];
 
 /// Where an agent's name is data that a user reads or that a file holds, and nothing branches on it.
-const NAMES_AN_AGENT: [(&str, &str); 12] = [
+const NAMES_AN_AGENT: [(&str, &str); 13] = [
     (
         "app/src/preview/data.rs",
         "the settings that a preview starts with",
@@ -123,6 +123,10 @@ const NAMES_AN_AGENT: [(&str, &str); 12] = [
     (
         "shared/content/src/artifacts/platforms.rs",
         "a website that artifacts come from, no agent",
+    ),
+    (
+        "port-tools/repo-tools/src/docs/rules.rs",
+        "a folder in the source of another program, which a page names",
     ),
     ("shared/types/src/artifacts.rs", "the same website"),
     (

@@ -10,7 +10,7 @@ use std::process::{Command, Stdio};
 
 use regex::Regex;
 
-use crate::{Ended, run};
+use crate::{Ended, PROGRAM, ended, without_own_settings};
 
 const MEGABYTE: usize = 1024 * 1024;
 const PACK: &str = "REVIEW_PACK.tmp.md";
@@ -51,7 +51,7 @@ impl Repo {
         self.root.path()
     }
     fn git(&self, words: &[&str]) -> String {
-        let output = Command::new("git")
+        let output = without_own_settings(&mut Command::new("git"))
             .arg("-C")
             .arg(self.path())
             .args(words)
@@ -87,7 +87,9 @@ impl Repo {
         self.git(&["rev-parse", "HEAD"])
     }
     fn run(&self, words: &[&str]) -> Ended {
-        run(self.path(), &[&["review-pack"], words].concat(), "")
+        let mut command = Command::new(PROGRAM);
+        command.arg("review-pack").args(words);
+        ended(without_own_settings(command.current_dir(self.path())), "")
     }
     /// What a run that has to end well prints.
     #[track_caller]
@@ -626,16 +628,30 @@ fn the_pack_is_the_same_whatever_a_person_has_set_in_git() {
     let repo = Repo::new();
     let mut sparse = lines("sparse line", 400);
     repo.write("sparse.txt", joined(&sparse));
+    repo.write("z\u{e9} z.txt", "one\n");
+    repo.write("before.txt", joined(&lines("moved line", 50)));
     repo.commit();
     sparse[200] = "sparse line 200 (edited)".into();
+    sparse[204] = "sparse line 204 (edited)".into();
     repo.write("sparse.txt", joined(&sparse));
+    repo.write("z\u{e9} z.txt", "two\n");
+    repo.git(&["mv", "before.txt", "after.txt"]);
+    repo.append("after.txt", "one more\n");
     let (_, plain) = repo.build(&[]);
     has(&plain, "## Partial file: sparse.txt");
+    has(&plain, &kept(203, "sparse line 202"));
+    // Git ends a name with a space in it on a tab.
+    assert_eq!(count(&plain, "^- line \\d+: z\u{e9} z\\.txt$"), 1);
+    lacks(&plain, "before.txt\n");
     has(&plain, &added(201, "sparse line 200 (edited)"));
     for (key, value) in [
         ("diff.mnemonicPrefix", "true"),
         ("diff.noprefix", "true"),
+        ("diff.srcPrefix", "x/"),
+        ("diff.dstPrefix", "y/"),
+        ("core.quotepath", "true"),
         ("diff.context", "25"),
+        ("diff.interHunkContext", "9"),
         ("diff.renames", "false"),
         // Git finds this program on every system, so it does answer in place of the diff.
         ("diff.external", "echo"),
@@ -1295,4 +1311,35 @@ fn shards_begin_at_a_heading_split_no_section_and_take_as_many_as_fit() {
     assert_eq!(shard_of("mid.txt"), Some(1));
     assert_eq!(shard_of("small.txt"), Some(1));
     assert_eq!(shard_of("tiny.txt"), Some(2));
+}
+
+// runs-here: it starts only git and this program, in a repository of its own.
+#[test]
+fn whole_files_share_the_bytes_that_the_cap_allows() {
+    let repo = Repo::new();
+    repo.commit();
+    for file in ["one.txt", "two.txt", "three.txt"] {
+        repo.write(file, joined(&lines("a line of some length", 100)));
+    }
+    let size = repo.size("one.txt");
+    // A whole file costs a little more than its own bytes, because each line has its number.
+    for (files, wanted) in [(1, 1), (2, 2), (3, 3)] {
+        let cap = (files * size * 3 / 2).to_string();
+        let printed = repo.printed(&["--body-cap", &cap]);
+        has(&printed, &format!("bodies packed {wanted} "));
+    }
+}
+
+// runs-here: it starts only git and this program, in a repository of its own.
+#[test]
+fn a_file_with_the_line_ends_of_windows_shows_none_of_them() {
+    let repo = Repo::new();
+    repo.write("windows.txt", "one\r\ntwo\r\n");
+    repo.commit();
+    repo.write("windows.txt", "one\r\n2\r\n");
+    repo.write("new.txt", "new\r\n");
+    let (_, pack) = repo.build(&[]);
+    has(&pack, &replaced("two", 2, "2"));
+    has(&pack, &added(1, "new"));
+    lacks(&pack, "\r");
 }

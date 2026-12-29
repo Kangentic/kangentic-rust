@@ -12,7 +12,7 @@ were, and so does `telemetry/`.
 **Changed:** `releases/` says that releases come from the desktop repo and that this repository publishes none, and has the original text back where it
 still holds. `contributing/board-test-gate.md` describes the board's columns for somebody who does not work on it.
 
-**New check:** `cargo tools docs` fails when a page names a path, command, setting, message, tool or column that is not there.
+**New check:** `node scripts/port-docs.mjs` fails when a page names a path, command, setting, message, tool or column that is not there.
 
 ## 2026-11-29
 

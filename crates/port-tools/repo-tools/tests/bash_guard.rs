@@ -180,3 +180,17 @@ fn the_program_gives_the_answer_in_the_shape_the_hook_wants() {
     assert_eq!(output["permissionDecision"], "deny");
     assert!(output["permissionDecisionReason"].is_string());
 }
+
+/// A program that writes JSON by hand can cut a character in half. The rest is read all the same.
+#[test]
+fn blocks_a_command_with_half_a_character_in_it() {
+    let of = |command: &str| {
+        raw(&format!(
+            r#"{{"tool_name":"Bash","tool_input":{{"command":"{command}"}}}}"#
+        ))
+    };
+    assert!(of(r"echo \ud800 && git push").is_some());
+    assert!(of(r"echo \uDC00 && git push").is_some());
+    assert!(of(r"echo \ud83d\ude00 && git push").is_some());
+    assert_eq!(of(r"echo \ud800"), None);
+}

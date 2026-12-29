@@ -38,6 +38,13 @@ fn run(folder: &Path, words: &[&str], input: &str) -> Ended {
     ended(Command::new(PROGRAM).args(words).current_dir(folder), input)
 }
 
+/// Leaves out the git settings of whoever runs the tests, such as one that signs each commit.
+fn without_own_settings(command: &mut Command) -> &mut Command {
+    command
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_CONFIG_GLOBAL", checkout().join("no-such.gitconfig"))
+}
+
 fn ended(command: &mut Command, input: &str) -> Ended {
     let pipes = command
         .stdin(Stdio::piped())

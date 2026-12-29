@@ -71,7 +71,11 @@ fn file(block: &str) -> (Option<String>, FileChange) {
                 ("--- a/", &mut old_path),
                 ("+++ b/", &mut new_path),
             ] {
-                if let Some(text) = after(start) {
+                if let Some(mut text) = after(start) {
+                    // Git ends a name with a space in it on a tab here.
+                    if start.ends_with('/') && text.ends_with('\t') {
+                        text.pop();
+                    }
                     *place = Some(text);
                 }
             }

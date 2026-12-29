@@ -113,7 +113,7 @@ pub fn texts_of(folder: &Path, depth: u8) -> Result<Vec<PathBuf>, ToolError> {
 }
 
 /// Every package a program links, itself included. What only builds or tests it is not in the program.
-pub fn linked<'m>(metadata: &'m Value, program: &str) -> Vec<&'m Value> {
+pub fn linked<'m>(metadata: &'m Value, program: &str) -> Result<Vec<&'m Value>, ToolError> {
     let list = |value: &'m Value| value.as_array().map_or(&[][..], Vec::as_slice);
     let packages = list(&metadata["packages"]);
     let nodes: HashMap<&str, &Value> = list(&metadata["resolve"]["nodes"])
@@ -126,9 +126,14 @@ pub fn linked<'m>(metadata: &'m Value, program: &str) -> Vec<&'m Value> {
         .filter(is_program)
         .filter_map(|package| package["id"].as_str())
         .collect();
+    let unknown = |what: &str| ToolError::Refused(format!("Cargo knows no package {what}"));
+    if waiting.is_empty() {
+        return Err(unknown(program));
+    }
     let mut found: HashSet<&str> = waiting.iter().copied().collect();
     while let Some(id) = waiting.pop() {
-        for dependency in nodes.get(id).map_or(&[][..], |node| list(&node["deps"])) {
+        let node = nodes.get(id).ok_or_else(|| unknown(id))?;
+        for dependency in list(&node["deps"]) {
             let is_linked = list(&dependency["dep_kinds"])
                 .iter()
                 .any(|kind| kind["kind"].is_null());
@@ -139,10 +144,10 @@ pub fn linked<'m>(metadata: &'m Value, program: &str) -> Vec<&'m Value> {
             }
         }
     }
-    packages
+    Ok(packages
         .iter()
         .filter(|package| package["id"].as_str().is_some_and(|id| found.contains(id)))
-        .collect()
+        .collect())
 }
 
 /// A worktree has no `node_modules` of its own, and stands inside the checkout that has.
@@ -324,7 +329,9 @@ pub fn check(checkout: &Path) -> Result<(), ToolError> {
             ));
         }
     }
-    if read(&checkout.join(REPO_FILE))? != of_the_repo(checkout)?.trim() {
+    let path = checkout.join(REPO_FILE);
+    let kept = fs::read(&path).map_err(of_file(&path))?;
+    if String::from_utf8_lossy(&kept).replace("\r\n", "\n") != of_the_repo(checkout)? {
         return refused(format!(
             "{REPO_FILE} is out of date. Run: cargo tools notices --repo"
         ));
@@ -343,11 +350,13 @@ fn of_a_package(checkout: &Path) -> Result<(String, String), ToolError> {
     let (here, page) = (ask(host)?, ask(PAGE)?);
     let mut crates = Vec::new();
     let mut seen = HashSet::new();
-    let programs = PROGRAMS.map(|program| linked(&here, program));
-    let pages = PAGES.map(|program| linked(&page, program));
-    for package in programs.iter().chain(&pages).flatten() {
-        if package["source"].is_string() && seen.insert(package["id"].as_str()) {
-            crates.push(*package);
+    let programs = PROGRAMS.iter().map(|program| linked(&here, program));
+    let pages = PAGES.iter().map(|program| linked(&page, program));
+    for packages in programs.chain(pages) {
+        for package in packages? {
+            if package["source"].is_string() && seen.insert(package["id"].as_str()) {
+                crates.push(package);
+            }
         }
     }
     crates.sort_by_key(|package| package["name"].as_str());

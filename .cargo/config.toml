@@ -10,6 +10,6 @@ jobs = 8
 LIBSQLITE3_FLAGS = "SQLITE_ENABLE_MATH_FUNCTIONS SQLITE_ENABLE_PERCENTILE SQLITE_ENABLE_GEOPOLY SQLITE_ENABLE_FTS4 SQLITE_LIKE_DOESNT_MATCH_BLOBS"
 
 # The commands of this repo's own: `cargo tools` lists them. They have a folder of their own, because Cargo lets one build at a
-# time into a folder, and a commit would wait for a long build.
+# time into a folder, and a commit would wait for a long build. Start them from the root: that folder is looked for from the current one.
 [alias]
 tools = "run --quiet --release --target-dir target/tools -p kangentic-repo-tools --"

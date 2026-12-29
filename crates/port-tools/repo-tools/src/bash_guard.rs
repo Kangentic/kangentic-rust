@@ -103,7 +103,11 @@ pub fn deny_reason(command: &str) -> Option<String> {
 
 /// What the hook answers to `input`. None allows the command, and so does everything it cannot read.
 pub fn answer(input: &str) -> Option<String> {
-    let data: Value = serde_json::from_str(input).ok()?;
+    // JSON can name half a character, which no text here can hold. The command around it is read all the same.
+    let whole = || pattern(r"\\u[dD][89a-fA-F][0-9a-fA-F]{2}").replace_all(input, r"\ufffd");
+    let data: Value = serde_json::from_str(input)
+        .or_else(|_| serde_json::from_str(&whole()))
+        .ok()?;
     if data["tool_name"] != "Bash" {
         return None;
     }

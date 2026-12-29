@@ -1,8 +1,15 @@
 use std::fs;
 use std::path::Path;
 
-use kangentic_repo_tools::notices::{Entry, check, crate_entries, document, linked, texts_of};
+use kangentic_repo_tools::notices::lists::{
+    IN_SOURCE, PORTED, PORTED_WITHOUT_PACKAGE, REPO_ONLY, Texts,
+};
+use kangentic_repo_tools::notices::{
+    Entry, REPO_FILE, check, crate_entries, document, linked, of_the_repo, texts_of,
+};
 use serde_json::{Value, json};
+
+use crate::run;
 
 fn write(folder: &Path, place: &str) {
     let path = folder.join(place);
@@ -87,10 +94,14 @@ fn takes_what_a_program_links_and_leaves_out_what_only_builds_or_tests_it() {
         ] },
     });
     let names: Vec<&Value> = linked(&metadata, "app")
+        .unwrap()
         .iter()
         .map(|package| &package["name"])
         .collect();
     assert_eq!(names, ["app", "direct", "below"]);
+    // A program with another name now would leave its libraries out without a word.
+    let error = linked(&metadata, "renamed").unwrap_err().to_string();
+    assert_eq!(error, "Cargo knows no package renamed");
 }
 
 #[test]
@@ -155,4 +166,81 @@ fn names_a_place_of_the_lists_that_is_gone() {
         error.contains("names what is not there: crates/libraries/drag, "),
         "{error}"
     );
+}
+
+/// A checkout with all places of the lists, and packages of its own.
+fn made_up_checkout() -> tempfile::TempDir {
+    let root = tempfile::tempdir().unwrap();
+    let put = |place: &str| {
+        let path = root.path().join(place);
+        if !path.exists() {
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, format!("Copyright Dev, in {place}\n")).unwrap();
+        }
+    };
+    let parts = || {
+        PORTED_WITHOUT_PACKAGE
+            .iter()
+            .chain(IN_SOURCE)
+            .chain(REPO_ONLY)
+    };
+    let mut places: Vec<&str> = vec!["demo/fonts/LICENSE-made-up.txt"];
+    let mut packages: Vec<&str> = PORTED.iter().map(|(name, _)| *name).collect();
+    places.extend(PORTED.iter().flat_map(|(_, at)| *at));
+    for part in parts() {
+        places.extend(part.at);
+        match part.texts {
+            Texts::Files(files) => places.extend(files),
+            Texts::Npm(name) => packages.push(name),
+            Texts::Said(_) => {}
+        }
+    }
+    // The longest first, so that a folder is there before its name could become a file.
+    places.sort_by_key(|place| std::cmp::Reverse(place.len()));
+    places.into_iter().for_each(put);
+    for name in packages {
+        put(&format!("node_modules/{name}/LICENSE"));
+        let about = root
+            .path()
+            .join(format!("node_modules/{name}/package.json"));
+        fs::write(about, r#"{ "version": "1.0.0", "license": "MIT" }"#).unwrap();
+    }
+    root
+}
+
+#[test]
+fn holds_the_file_of_the_repo_to_what_the_lists_say() {
+    let root = made_up_checkout();
+    let file = root.path().join(REPO_FILE);
+    let says = || check(root.path()).map_err(|error| error.to_string());
+    let written = of_the_repo(root.path()).unwrap();
+    for right in [written.clone(), written.replace('\n', "\r\n")] {
+        fs::write(&file, right).unwrap();
+        assert_eq!(says(), Ok(()));
+    }
+    for wrong in [format!("{written}\n"), written.replacen("MIT", "ISC", 1)] {
+        fs::write(&file, wrong).unwrap();
+        assert!(says().unwrap_err().contains("is out of date"));
+    }
+}
+
+#[test]
+fn a_font_keeps_its_copyright_line() {
+    let root = made_up_checkout();
+    let font = root.path().join("demo/fonts/LICENSE-made-up.txt");
+    fs::write(font, "SIL OPEN FONT LICENSE\n").unwrap();
+    let error = check(root.path()).unwrap_err().to_string();
+    assert!(
+        error.ends_with("LICENSE-made-up.txt does not begin with its copyright line"),
+        "{error}"
+    );
+}
+
+// runs-here: it starts only this program, which refuses the word and writes nothing.
+#[test]
+fn takes_no_mistyped_word_for_the_name_of_a_file() {
+    let folder = tempfile::tempdir().unwrap();
+    let ended = run(folder.path(), &["notices", "--repoo"], "");
+    assert_eq!(ended.code, 2);
+    assert!(ended.stderr.contains("notices --repo "));
 }

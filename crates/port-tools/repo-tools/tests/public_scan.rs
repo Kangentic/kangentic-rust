@@ -5,10 +5,10 @@ use std::process::{Command, Stdio};
 
 use kangentic_repo_tools::public_scan::line::{Kind, LineReader, List};
 use kangentic_repo_tools::public_scan::log::{Finding, LogReader};
-use kangentic_repo_tools::public_scan::{FIRST_UNCLEANED, may_go_there};
+use kangentic_repo_tools::public_scan::{COPY, FIRST_UNCLEANED, may_go_there};
 use serde_json::json;
 
-use crate::{Ended, PROGRAM, checkout, ended, run};
+use crate::{Ended, PROGRAM, checkout, ended, without_own_settings};
 
 fn list() -> List {
     List {
@@ -124,6 +124,91 @@ mod what_a_line_may_not_show {
         is(&format!("token\u{feff}:\u{a0}'{}'", random()), &[Kind::Key]);
         is("api_key = \"0123456789abcdef0123456789\"", &[]);
         is("token = \"a-name-made-of-plain-words\"", &[]);
+    }
+
+    /// Each with its last character and without it, which is one too few.
+    #[test]
+    fn a_key_of_every_service() {
+        let mixed = "a1B2c3D4e5F6".repeat(6);
+        let upper = "Q8ZR2LW9XC4VB7NM";
+        for (start, rest) in [
+            ("gho_", &mixed[..36]),
+            ("github_pat_", &mixed[..60]),
+            ("glpat-", &mixed[..20]),
+            ("sk-ant-", &mixed[..24]),
+            ("AKIA", upper),
+            ("xoxb-", &mixed[..20]),
+            ("AIza", &mixed[..35]),
+            ("lin_api_", &mixed[..32]),
+            ("npm_", &mixed[..36]),
+            ("ATATT3x", &mixed[..40]),
+            ("cio", &mixed[..32]),
+        ] {
+            is(&format!("x {start}{rest} y"), &[Kind::Key]);
+            is(&format!("x {start}{} y", &rest[..rest.len() - 1]), &[]);
+        }
+        let signed = |last: usize| {
+            let part = format!("eyJ{}", &mixed[..16]);
+            format!("x {part}.{part}.{} y", &mixed[..last])
+        };
+        is(&signed(24), &[Kind::Key]);
+        is(&signed(23), &[]);
+        let [head, ..] = key_file();
+        is(&format!("\"{head}\\n{}\"", &mixed[..60]), &[Kind::Key]);
+        is(&format!("\"{head}\\n{}\"", &mixed[..59]), &[]);
+        for name in ["password", "passwd", "passphrase"] {
+            is(&format!("{name}: '{}'", random()), &[Kind::Key]);
+        }
+    }
+
+    #[test]
+    fn a_key_behind_a_stand_in_on_the_same_line() {
+        let stand_in = format!("ghp_{}", "x".repeat(36));
+        is(&stand_in, &[]);
+        is(&format!("{stand_in} {}", token()), &[Kind::Key]);
+    }
+
+    /// A pattern that looks around counts its steps, and a line of a JSON file can have millions.
+    #[test]
+    fn what_stands_at_the_end_of_a_very_long_line() {
+        let list = List {
+            names: Vec::new(),
+            weak_spots: vec!["(?<!no )open gate".into()],
+        };
+        let reader = LineReader::new(&list, "casey").unwrap();
+        let long = "a ".repeat(600_000);
+        for (end, kind) in [
+            ("/home/pat/x".to_owned(), Kind::Home),
+            ("C--Users-pat-x".to_owned(), Kind::Home),
+            (address(), Kind::Address),
+            (format!("{}/a.md", notes()), Kind::Notes),
+            ("open gate".to_owned(), Kind::WeakSpot),
+        ] {
+            let kinds = reader.read(&format!("{long}{end}"), Some("a.json"));
+            assert_eq!(kinds, [kind], "{end}");
+        }
+    }
+
+    #[test]
+    fn a_pattern_of_the_list_means_what_it_means_in_javascript() {
+        let finds = |words: &str, line: &str| {
+            let list = List {
+                names: Vec::new(),
+                weak_spots: vec![words.into()],
+            };
+            let reader = LineReader::new(&list, "casey").unwrap();
+            !reader.read(line, Some("a.md")).is_empty()
+        };
+        // Letters and digits are those of ASCII alone, with a look around and without one.
+        for around in ["", "(?<!no )"] {
+            let finds = |words: &str, line: &str| finds(&format!("{around}{words}"), line);
+            assert!(finds(r"gate\W", "gate\u{65e5}"));
+            assert!(!finds(r"gate\W", "gates"));
+            assert!(finds(r"gate\D", "gate\u{663}"));
+            assert!(finds(r"gate\B", "gates"));
+            assert!(!finds(r"gate\B", "gate\u{e9}"));
+            assert!(finds(r"a \<gate\>", "a <gate>"));
+        }
     }
 
     #[test]
@@ -366,7 +451,7 @@ impl Repo {
             "-c",
             "core.autocrlf=false",
         ];
-        let output = Command::new("git")
+        let output = without_own_settings(&mut Command::new("git"))
             .arg("-C")
             .arg(self.path())
             .args(fixed)
@@ -398,7 +483,12 @@ impl Repo {
         self.scan_with(words, "")
     }
     fn scan_with(&self, words: &[&str], input: &str) -> Ended {
-        run(self.path(), &[&["public-scan"], words].concat(), input)
+        let mut command = Command::new(PROGRAM);
+        command.arg("public-scan").args(words);
+        ended(
+            without_own_settings(command.current_dir(self.path())),
+            input,
+        )
     }
     /// Runs .husky/pre-push as git does. A stand-in for Cargo starts the program that is built already.
     fn hook(&self, address: &str, input: &str) -> Ended {
@@ -418,7 +508,7 @@ impl Repo {
             .unwrap()
             .replace('\\', "/");
         ended(
-            Command::new(shell())
+            without_own_settings(&mut Command::new(shell()))
                 .args([&hook, "origin", address])
                 .current_dir(self.path())
                 .env("PATH", env::join_paths(paths).unwrap())
@@ -521,6 +611,8 @@ fn does_not_repeat_what_a_list_that_cannot_be_read_has_in_it() {
     for broken in [
         r#"{ "names": ["Blue-Heron-App",] }"#,
         r#"{ "names": [], "weakSpots": ["heron("] }"#,
+        r#"{ "names": [["Blue-Heron-App"]], "weakSpots": [] }"#,
+        r#"{ "names": [], "weakSpots": [{ "words": "heron" }] }"#,
     ] {
         repo.write(".git/broken.json", broken);
         let ended = repo.scan(&["HEAD..HEAD"]);
@@ -552,8 +644,20 @@ fn does_not_pass_when_it_could_not_look() {
     repo.commit("notes.md", "one\n");
     assert_eq!(repo.scan(&[]).code, 2);
     assert_eq!(repo.scan(&["nothing..HEAD"]).code, 2);
+    // Words that are not understood end it, and do not leave out the text of the commit.
+    repo.write(".git/message.tmp", "feat: a thing\n");
+    let message = repo.text_of(".git/message.tmp");
+    assert_eq!(repo.scan(&["--staged", "--message", &message]).code, 0);
+    for words in [
+        &["--staged", "--message"][..],
+        &["--staged", "--mesage", &message],
+    ] {
+        assert_eq!(repo.scan(words).code, 2, "{words:?}");
+    }
     repo.write(".git/broken.json", "{}");
     repo.use_list(".git/broken.json");
+    // Without a word it says what the list has to hold, also when the list is broken.
+    assert!(repo.scan(&[]).stderr.contains("\"weakSpots\": ["));
     let ended = repo.scan(&["HEAD~1..HEAD"]);
     assert_eq!(ended.code, 2);
     assert!(ended.stderr.contains("cannot be read"));
@@ -568,6 +672,59 @@ fn looks_for_everything_else_where_there_are_no_names_to_give_away() {
     let ended = repo.scan(&["HEAD~1..HEAD"]);
     assert_eq!(ended.code, 0);
     assert!(ended.stdout.contains("there is no list of names here"));
+}
+
+// runs-here: it starts only git and this scan, in a repository of its own.
+#[test]
+fn reads_the_text_and_the_people_of_a_commit_as_git_prints_them() {
+    let repo = Repo::new();
+    let commit = |words: &[&str]| {
+        repo.git(&[&["commit", "-q", "--allow-empty"], words].concat());
+        repo.scan(&["HEAD~1..HEAD"]).stdout.trim().to_owned()
+    };
+    is_one_stop(
+        &commit(&["-m", "feat: a thing", "-m", "Like in Blue Heron App."]),
+        "text, line 3  the name of another project",
+    );
+    is_one_stop(
+        &commit(&["-m", "one", "--author", "Blue Heron App <dev@example.com>"]),
+        "author or committer  the name of another project",
+    );
+    let of_them = format!("Dev <dev@{}>", "blue-heron-app.com");
+    is_one_stop(
+        &commit(&["-m", "two", "--author", &of_them]),
+        "author or committer  the name of another project",
+    );
+    assert_eq!(commit(&["-m", "three"]), "Public scan: passed");
+}
+
+// runs-here: it starts only git and this scan, in a repository of its own.
+#[test]
+fn finds_the_same_whatever_a_person_has_set_in_git() {
+    let repo = Repo::new();
+    repo.commit("tests/a.md", "one\ntwo\nthree\n");
+    repo.commit("z\u{e9} z.md", "one\n");
+    repo.write("tests/a.md", "1\ntwo\n3\n");
+    repo.write("z\u{e9} z.md", "one\n/home/pat/x\n");
+    repo.git(&["add", "-A"]);
+    repo.git(&["commit", "-q", "-m", "feat: a thing"]);
+    let scan = || repo.scan(&["HEAD~1..HEAD"]).stdout.trim().to_owned();
+    is_one_stop(&scan(), "z\u{e9} z.md:2  a home folder");
+    for (key, value) in [
+        ("core.quotepath", "true"),
+        ("diff.noprefix", "true"),
+        ("diff.mnemonicPrefix", "true"),
+        ("diff.srcPrefix", "x/"),
+        ("diff.dstPrefix", "y/"),
+        ("diff.interHunkContext", "9"),
+        ("diff.context", "9"),
+        ("color.ui", "always"),
+        ("diff.external", "echo"),
+    ] {
+        repo.git(&["config", key, value]);
+        is_one_stop(&scan(), "z\u{e9} z.md:2  a home folder");
+        repo.git(&["config", "--unset", key]);
+    }
 }
 
 const NONE: &str = "0000000000000000000000000000000000000000";
@@ -603,6 +760,31 @@ fn reads_only_what_the_remote_does_not_have_for_a_branch_that_left_main_a_while_
     assert_eq!(push(), "Public scan: passed");
     repo.commit("mine.md", format!("clean\n{}\n", token()));
     is_one_stop(&push(), "mine.md:2 ");
+}
+
+// runs-here: it starts only git and this scan, in a repository of its own.
+#[test]
+fn asks_the_address_a_push_goes_to_and_does_not_pass_when_that_is_silent() {
+    let repo = Repo::new();
+    let remote = remote_of(&repo);
+    repo.commit("there.md", format!("{}\n", token()));
+    repo.git(&["push", "-q", &remote, "main"]);
+    repo.commit("mine.md", format!("{}\n", token()));
+    let nowhere = repo.text_of(".git/nowhere.git");
+    repo.git(&["remote", "add", "origin", &nowhere]);
+    repo.git(&["remote", "set-url", "--push", "origin", &remote]);
+    is_one_stop(repo.scan(&["--push"]).stdout.trim(), "mine.md:1 ");
+    repo.git(&["remote", "set-url", "--push", "origin", &nowhere]);
+    let tip = repo.git(&["rev-parse", "HEAD"]);
+    let line = format!("refs/heads/main {tip} refs/heads/main {NONE}\n");
+    for ended in [
+        repo.scan(&["--push"]),
+        repo.scan_with(&["--pre-push", "origin", &nowhere], &line),
+    ] {
+        assert_eq!(ended.code, 2, "{ended:?}");
+        assert!(ended.stderr.contains("origin does not answer"));
+        assert!(!ended.stdout.contains("passed"));
+    }
 }
 
 // runs-here: it starts only git and this scan, in a repository of its own.
@@ -648,10 +830,12 @@ fn lets_a_path_in_the_notes_be_in_an_old_version_of_a_file_and_not_in_the_last()
     let repo = Repo::new();
     let range = format!("{}..HEAD", repo.git(&["rev-parse", "HEAD"]));
     repo.commit("about.md", format!("see {}/start.md\n", notes()));
-    is_one_stop(
-        repo.scan(&[&range]).stdout.trim(),
-        "about.md:1  a path in the private notes",
-    );
+    for range in [&range, "HEAD~1...HEAD", "HEAD~1..", "HEAD~1..."] {
+        is_one_stop(
+            repo.scan(&[range]).stdout.trim(),
+            "about.md:1  a path in the private notes",
+        );
+    }
     repo.commit("about.md", "see above\n");
     assert_eq!(repo.scan(&[&range]).stdout.trim(), "Public scan: passed");
 }
@@ -736,6 +920,11 @@ fn refuses_a_push_of_the_history_that_was_never_cleaned_at_the_address_the_push_
     assert_eq!(refused.code, 1);
     let taken = push(archive, "refs/archive/heads/old");
     assert_eq!((taken.code, taken.stderr.as_str()), (0, ""));
+    // This repo has names to give away now, so a missing list stops it.
+    repo.use_list("nowhere.json");
+    let ended = repo.scan(&["HEAD..HEAD"]);
+    assert_eq!(ended.code, 2);
+    assert!(ended.stderr.contains("it is not there"));
 }
 
 #[test]
@@ -770,5 +959,17 @@ fn runs_before_a_push_from_a_worktree_where_nothing_was_installed() {
     // A checkout where nothing was installed has nothing to compare with.
     if let Ok(written) = fs::read_to_string(checkout.join("node_modules/husky/husky")) {
         assert_eq!(read(".husky/_/h"), written);
+    }
+}
+
+#[test]
+fn the_script_of_the_clean_start_names_the_same_commits_and_the_same_list() {
+    let script = fs::read_to_string(checkout().join("scripts/public-start.mjs")).unwrap();
+    for line in [
+        format!("const COPY = '{COPY}';"),
+        format!("const FIRST_UNCLEANED = '{FIRST_UNCLEANED}';"),
+        "'.config', 'kangentic-rust', 'public-scan.json'".to_owned(),
+    ] {
+        assert!(script.contains(&line), "{line}");
     }
 }

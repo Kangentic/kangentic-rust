@@ -199,7 +199,8 @@ if (frozen.length > 0) {
   failures.push({ label: 'src/ is frozen', text: `This branch changed ${frozen.join(', ')}. Undo it.`, runsAgain: true });
 }
 const SCRIPT_TESTS = 'unit tests of the rules, docs and port scripts';
-if (isOwed(SCRIPT_TESTS) || changed.some((file) => !isRust(file) && !isPortNote(file) && !isElectron(file))) {
+const hasOurText = changed.some((file) => !isRust(file) && !isPortNote(file) && !isElectron(file));
+if (isOwed(SCRIPT_TESTS) || hasOurText) {
   const files = fs.readdirSync(path.join(root, 'tests/unit')).filter(runsHere).map((file) => `tests/unit/${file}`);
   // Vitest allows a test 5 seconds, which is not enough while other builds run.
   step(SCRIPT_TESTS, process.execPath, ['node_modules/vitest/vitest.mjs', 'run', ...files, '--maxWorkers=4', '--testTimeout=60000', '--reporter=dot'], { runsAgain: true });
@@ -220,8 +221,11 @@ const LINES = 'scripts/port-lines.mjs';
 const LINES_LIST = 'tests/app/lines-not-run.json is in order';
 // With Rust code in the branch the step for its new lines reads the list.
 if (!hasRust && (isOwed(LINES_LIST) || changed.includes('tests/app/lines-not-run.json'))) step(LINES_LIST, process.execPath, [LINES, '--list'], { runsAgain: true });
+const licenses = () => step('licenses', 'cargo', ['tools', 'licenses'], { runsAgain: true });
 if (!hasRust) {
   checkFeatures();
+  // It holds THIRD_PARTY_NOTICES and the places named in it, which a branch can change without any Rust.
+  if (isOwed('licenses') || hasOurText) licenses();
   explain();
   if (failures.length > 0) verdict('failed');
   verdict(hasMoreThanNotes ? 'passed' : 'nothing to check');
@@ -265,7 +269,7 @@ if (failures.length > failedBefore) {
   verdict('failed');
 }
 const others = () => {
-  step('licenses', 'cargo', ['tools', 'licenses'], { runsAgain: true });
+  licenses();
   step('coverage claims', process.execPath, ['scripts/port-coverage.mjs', '--check'], { runsAgain: true });
 };
 if (cratesOnGitHub) {

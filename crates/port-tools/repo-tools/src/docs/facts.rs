@@ -115,6 +115,32 @@ pub fn camel(name: &str) -> String {
 
 type Structs = HashMap<String, Vec<(String, String)>>;
 
+/// The names in `REPO_TESTS`. A comment between them can have a quote or a bracket in it, and names none.
+pub fn own_tests_of(script: &str) -> Names {
+    let after = script.split_once("REPO_TESTS = [");
+    let list = pattern("//.*").replace_all(after.map_or("", |(_, after)| after), "");
+    all_of("'([^']+)'", list.split(']').next().unwrap_or_default())
+}
+
+/// The keys of the board file. Each of its structs has to be there, or no page would be asked for its keys.
+pub fn board_keys(structs: &Structs) -> Result<Names, ToolError> {
+    let mut keys = Names::new();
+    for name in [
+        "BoardConfig",
+        "BoardColumnConfig",
+        "BoardColumnAutomations",
+        "BoardAutomationConfig",
+    ] {
+        let fields = structs.get(name).ok_or_else(|| {
+            ToolError::Refused(format!(
+                "there is no struct {name}. Mend docs/facts.rs in crates/port-tools/repo-tools/src"
+            ))
+        })?;
+        keys.extend(fields.iter().map(|(key, _)| key.clone()));
+    }
+    Ok(keys)
+}
+
 /// Every key below a struct.
 pub fn keys_below(root: &str, structs: &Structs) -> Keys {
     let mut keys = Keys::default();
@@ -354,24 +380,19 @@ impl Facts {
         };
         facts.electron_names = at_once(&electron, declared).into_iter().flatten().collect();
         let label = pattern(r#""([a-zA-Z]+(?::[a-zA-Z]+)+)""#);
-        let labels = |part: &[Source]| -> Vec<String> {
+        let labels = |part: &[&Source]| -> Vec<String> {
             let found = part.iter().flat_map(|file| label.captures_iter(&file.text));
             found.map(|parts| parts[1].to_owned()).collect()
         };
-        facts.labels = at_once(&rust, labels).into_iter().flatten().collect();
+        let code: Vec<&Source> = rust
+            .iter()
+            .filter(|file| !is_of_this_check(&file.path))
+            .collect();
+        facts.labels = at_once(&code, labels).into_iter().flatten().collect();
 
         let structs = structs_of(&joined("crates/shared/types/src/"));
         facts.settings = keys_below("AppConfig", &structs);
-        let board = [
-            "BoardConfig",
-            "BoardColumnConfig",
-            "BoardColumnAutomations",
-            "BoardAutomationConfig",
-        ];
-        let board = board
-            .iter()
-            .flat_map(|name| structs.get(*name).into_iter().flatten());
-        facts.board_keys = board.map(|(key, _)| key.clone()).collect();
+        facts.board_keys = board_keys(&structs)?;
         let package: Value = serde_json::from_str(&read("package.json")?)
             .map_err(of_json(Path::new("package.json")))?;
         let scripts = package["scripts"].as_object();
@@ -417,11 +438,7 @@ impl Facts {
             facts.tables.extend(tables_of(&schema));
         }
         // `port-check.mjs` plays these tests, and the list is there.
-        let scope = read("scripts/port-check-scope.mjs")?;
-        let scope = scope
-            .split_once("REPO_TESTS = [")
-            .map_or("", |(_, after)| after);
-        facts.own_tests = all_of("'([^']+)'", scope.split(']').next().unwrap_or_default());
+        facts.own_tests = own_tests_of(&read("scripts/port-check-scope.mjs")?);
         Ok((facts, rust))
     }
 

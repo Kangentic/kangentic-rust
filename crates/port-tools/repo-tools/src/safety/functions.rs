@@ -48,7 +48,9 @@ static IS_TEST: LazyLock<Regex> =
 static IS_IGNORED: LazyLock<Regex> = LazyLock::new(|| {
     pattern(r"#\[\s*(?:ignore(?-u:\b)|cfg_attr(?-u:\b)[^\]]*(?-u:\b)ignore(?-u:\b))")
 });
-static SAYS_WHY: LazyLock<Regex> = LazyLock::new(|| pattern(r"//\s*runs-here:\s*\S+\s+\S+\s+\S+"));
+/// Three words in the line of the comment itself. Those of the next line can be code.
+static SAYS_WHY: LazyLock<Regex> =
+    LazyLock::new(|| pattern(r"//[ \t]*runs-here:[ \t]*\S+[ \t]+\S+[ \t]+\S+"));
 
 /// The names that a piece of code has in it.
 #[derive(Debug, Default)]

@@ -5,6 +5,8 @@
 //! What is nowhere is refused there too. Links between pages, headings and `sources:` are checked by
 //! `tests/unit/okf-docs-conformance.test.ts`.
 
+use std::path::Path;
+
 use indexmap::IndexMap;
 
 use crate::checkout;
@@ -20,7 +22,7 @@ pub mod page;
 pub mod rules;
 
 /// The pages somebody keeps true, without the sections that are not about the Rust app.
-fn pages(root: &std::path::Path, facts: &Facts) -> Result<Vec<Page>, ToolError> {
+fn pages(root: &Path, facts: &Facts) -> Result<Vec<Page>, ToolError> {
     let is_kept = |file: &&str| {
         let is_page = file.starts_with("docs/") && file.ends_with(".md");
         is_page && !LEFT_ALONE.iter().any(|(left, _)| file.starts_with(left))
@@ -41,6 +43,12 @@ fn pages(root: &std::path::Path, facts: &Facts) -> Result<Vec<Page>, ToolError> 
         .iter()
         .map(|file| Page::read(&file.path, &file.text, &left_in(&file.path)))
         .collect();
+    are_sections_there(&pages)?;
+    Ok(pages)
+}
+
+/// A section that is left out has to be there. Under another name it would be checked, and the list would say nothing.
+pub fn are_sections_there(pages: &[Page]) -> Result<(), ToolError> {
     for (file, heading, _) in LEFT_SECTIONS {
         let page = pages.iter().find(|page| page.path == *file);
         if !page.is_some_and(|page| page.headings.iter().any(|one| one.text == *heading)) {
@@ -49,7 +57,7 @@ fn pages(root: &std::path::Path, facts: &Facts) -> Result<Vec<Page>, ToolError> 
             )));
         }
     }
-    Ok(pages)
+    Ok(())
 }
 
 /// Says what is wrong on all pages, or only on those that are named, and gives what the program ends with. With
@@ -59,9 +67,20 @@ pub fn run(words: &[String]) -> Result<u8, ToolError> {
     let only: Vec<String> = words
         .iter()
         .filter(|word| !word.starts_with("--"))
-        .map(|word| word.replace('\\', "/").trim_end_matches('/').to_owned())
+        .map(|word| word.replace('\\', "/"))
+        .map(|word| {
+            let word = word.strip_prefix("./").unwrap_or(&word);
+            word.trim_end_matches('/').to_owned()
+        })
         .collect();
     let root = checkout::root()?;
+    // Nothing is found on a page that is not there, and that would look as if all was well.
+    let is_there = |place: &str| Path::new(place).is_relative() && root.join(place).exists();
+    if let Some(gone) = only.iter().find(|place| !is_there(place)) {
+        return Err(ToolError::Refused(format!(
+            "{gone} is not there. Name a page or a folder from the root of the repo"
+        )));
+    }
     let (facts, rust) = Facts::read(&root)?;
     let empty = facts.empty_lists();
     if !empty.is_empty() {

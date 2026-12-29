@@ -46,13 +46,21 @@ fn unquoted(value: &str) -> &str {
     within('"').or_else(|| within('\'')).unwrap_or(value)
 }
 
-/// The entries of `sources:`, each `- resource: <path>`, or the bare path.
+/// The entries of `sources:`, each `- resource: <path>`, or the bare path. They can stand in one line, as `[a, b]`.
 fn sources(frontmatter: &[&str]) -> Vec<String> {
-    let start = frontmatter
-        .iter()
-        .position(|line| line.trim_end() == "sources:");
-    let entries = start.map_or(&[][..], |start| &frontmatter[start + 1..]);
-    let entries = entries.iter().take_while(|line| line.starts_with(' '));
+    let mut all = frontmatter.iter().enumerate();
+    let Some((start, value)) =
+        all.find_map(|(at, line)| Some((at, line.strip_prefix("sources:")?.trim())))
+    else {
+        return Vec::new();
+    };
+    if let Some(list) = value.strip_prefix('[') {
+        let list = list.strip_suffix(']').unwrap_or(list).split(',');
+        let list = list.map(|one| unquoted(one).to_owned());
+        return list.filter(|one| !one.is_empty()).collect();
+    }
+    let entries = frontmatter[start + 1..].iter();
+    let entries = entries.take_while(|line| line.starts_with(' '));
     entries
         .filter_map(|line| {
             let line = line.trim();
