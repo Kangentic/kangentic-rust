@@ -1,0 +1,443 @@
+{
+ "a click gives the keyboard, and a program hears of it": {
+  "before": [
+   false,
+   [
+    "terminal",
+    "xterm"
+   ]
+  ],
+  "after a click": [
+   true,
+   [
+    "focus",
+    "terminal",
+    "xterm"
+   ]
+  ],
+  "gone": [
+   [
+    "send \u001b[O"
+   ],
+   [
+    "terminal",
+    "xterm"
+   ]
+  ],
+  "back": [
+   [
+    "send \u001b[I"
+   ],
+   [
+    "focus",
+    "terminal",
+    "xterm"
+   ]
+  ]
+ },
+ "a key that the page keeps": {
+  "all others": [
+   "send a",
+   "send b"
+  ],
+  "with a second key": []
+ },
+ "an input method > ends with a key": {
+  "a key of its own": [
+   [
+    "active",
+    "composition-view"
+   ],
+   []
+  ],
+  "Enter": [
+   [
+    "composition-view"
+   ],
+   [
+    "send ka",
+    "send"
+   ]
+  ]
+ },
+ "an input method > out of view": {
+  "the text is there": [
+   [
+    "active",
+    "composition-view"
+   ],
+   "‎ni‎"
+  ],
+  "and gone": [
+   [
+    "active",
+    "composition-view"
+   ],
+   "‎‎"
+  ]
+ },
+ "an input method > shows what is not finished, and sends what is": {
+  "two letters": [
+   [
+    "active",
+    "composition-view"
+   ],
+   "‎ni‎",
+   [
+    36,
+    30,
+    40,
+    16
+   ],
+   [
+    36,
+    30,
+    40,
+    16
+   ],
+   [
+    "16px",
+    "Stage",
+    "rtl",
+    "hidden",
+    "224px"
+   ]
+  ],
+  "after the cursor moved": [
+   [
+    "active",
+    "composition-view"
+   ],
+   "‎ni‎",
+   [
+    76,
+    30,
+    40,
+    16
+   ],
+   [
+    76,
+    30,
+    40,
+    16
+   ],
+   [
+    "16px",
+    "Stage",
+    "rtl",
+    "hidden",
+    "184px"
+   ]
+  ],
+  "finished": [
+   [
+    "composition-view"
+   ],
+   [
+    "send 你"
+   ]
+  ]
+ },
+ "copy and paste": {
+  "nothing to copy": [
+   "old",
+   false
+  ],
+  "selected text": [
+   "two",
+   true
+  ],
+  "into the text box": [
+   [
+    "a\r\nb\nc",
+    false
+   ],
+   [
+    "send a\rb\rc"
+   ]
+  ],
+  "into the terminal": [
+   [
+    "d",
+    false
+   ],
+   [
+    "send d"
+   ]
+  ],
+  "for a program that wants to know": [
+   "send \u001b[200~e\rf\u001b[201~"
+  ],
+  "with no data at all": [],
+  "the selection stays": "one"
+ },
+ "keys on Linux x86_64": {
+  "a": [
+   "send a"
+  ],
+  "Shift+A": [
+   "send A"
+  ],
+  "Enter": [
+   "send"
+  ],
+  "Backspace": [
+   "send "
+  ],
+  "Tab": [
+   "send"
+  ],
+  "Shift+Tab": [
+   "send \u001b[Z"
+  ],
+  "Escape": [
+   "send \u001b"
+  ],
+  "ArrowUp": [
+   "send \u001b[A"
+  ],
+  "Control+ArrowLeft": [
+   "send \u001b[1;5D"
+  ],
+  "Alt+ArrowLeft": [
+   "send \u001b[1;3D"
+  ],
+  "Home": [
+   "send \u001b[H"
+  ],
+  "Delete": [
+   "send \u001b[3~"
+  ],
+  "F5": [
+   "send \u001b[15~"
+  ],
+  "Shift+F5": [
+   "send \u001b[15;2~"
+  ],
+  "Control+c": [
+   "send \u0003"
+  ],
+  "Alt+b": [
+   "send \u001bb"
+  ],
+  "Control+Alt+x": [
+   "send \u001b\u0018"
+  ],
+  "Control+Shift+K": [],
+  "Meta+k": [],
+  "PageUp": [
+   "send \u001b[5~"
+  ],
+  "Shift+Insert": [
+   "send"
+  ],
+  "an arrow for a program that asked": [
+   "send \u001bOA"
+  ]
+ },
+ "keys on MacIntel": {
+  "a": [
+   "send a"
+  ],
+  "Shift+A": [
+   "send A"
+  ],
+  "Enter": [
+   "send"
+  ],
+  "Backspace": [
+   "send "
+  ],
+  "Tab": [
+   "send"
+  ],
+  "Shift+Tab": [
+   "send \u001b[Z"
+  ],
+  "Escape": [
+   "send \u001b"
+  ],
+  "ArrowUp": [
+   "send \u001b[A"
+  ],
+  "Control+ArrowLeft": [
+   "send \u001b[1;5D"
+  ],
+  "Alt+ArrowLeft": [
+   "send \u001b[1;3D"
+  ],
+  "Home": [
+   "send \u001b[H"
+  ],
+  "Delete": [
+   "send \u001b[3~"
+  ],
+  "F5": [
+   "send \u001b[15~"
+  ],
+  "Shift+F5": [
+   "send \u001b[15;2~"
+  ],
+  "Control+c": [
+   "send \u0003"
+  ],
+  "Alt+b": [],
+  "Control+Alt+x": [],
+  "Control+Shift+K": [],
+  "Meta+k": [],
+  "PageUp": [
+   "send \u001b[5~"
+  ],
+  "Shift+Insert": [
+   "send"
+  ],
+  "an arrow for a program that asked": [
+   "send \u001bOA"
+  ]
+ },
+ "keys on Win32": {
+  "a": [
+   "send a"
+  ],
+  "Shift+A": [
+   "send A"
+  ],
+  "Enter": [
+   "send"
+  ],
+  "Backspace": [
+   "send "
+  ],
+  "Tab": [
+   "send"
+  ],
+  "Shift+Tab": [
+   "send \u001b[Z"
+  ],
+  "Escape": [
+   "send \u001b"
+  ],
+  "ArrowUp": [
+   "send \u001b[A"
+  ],
+  "Control+ArrowLeft": [
+   "send \u001b[1;5D"
+  ],
+  "Alt+ArrowLeft": [
+   "send \u001b[1;3D"
+  ],
+  "Home": [
+   "send \u001b[H"
+  ],
+  "Delete": [
+   "send \u001b[3~"
+  ],
+  "F5": [
+   "send \u001b[15~"
+  ],
+  "Shift+F5": [
+   "send \u001b[15;2~"
+  ],
+  "Control+c": [
+   "send \u0003"
+  ],
+  "Alt+b": [
+   "send \u001bb"
+  ],
+  "Control+Alt+x": [],
+  "Control+Shift+K": [],
+  "Meta+k": [],
+  "PageUp": [
+   "send \u001b[5~"
+  ],
+  "Shift+Insert": [
+   "send"
+  ],
+  "an arrow for a program that asked": [
+   "send \u001bOA"
+  ]
+ },
+ "text that comes without keys": {
+  "put in at once": [
+   "send 你好"
+  ],
+  "put in by a script": [
+   "send x"
+  ],
+  "a letter without the key before it": [
+   "send z"
+  ],
+  "the screen": ""
+ },
+ "the menu of the right button": {
+  "the box is under the mouse": [
+   [
+    54,
+    28,
+    20,
+    20
+   ],
+   [
+    "1000"
+   ],
+   ""
+  ],
+  "and goes back with the next output": [
+   [
+    "-5"
+   ]
+  ],
+  "with a selection": [
+   "one",
+   "one"
+  ],
+  "it stays while the cursor is out of view": [
+   "1000"
+  ]
+ },
+ "the middle button on Linux": {
+  "the box is under the mouse": [
+   [
+    54,
+    76,
+    20,
+    20
+   ],
+   [
+    "1000"
+   ]
+  ],
+  "another button leaves it": [
+   "-5"
+  ]
+ },
+ "the text box is where the cursor is": {
+  "after some text": [
+   44,
+   30,
+   8,
+   16
+  ],
+  "on a wide letter": [
+   44,
+   46,
+   0,
+   16
+  ],
+  "after a new size": [
+   44,
+   46,
+   0,
+   16
+  ],
+  "out of view it stays": [
+   94
+  ],
+  "after a new start": [
+   28,
+   30,
+   8,
+   16
+  ]
+ }
+}

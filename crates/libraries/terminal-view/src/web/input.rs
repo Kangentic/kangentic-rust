@@ -13,9 +13,8 @@ use web_sys::{
     PointerEvent, TouchEvent, TouchList, WheelEvent,
 };
 
-use super::Error;
 use super::listen::{Listener, Order};
-use super::terminal::{Clock, Inner, window_of};
+use super::terminal::{Clock, Inner};
 use crate::input::keys::Key;
 use crate::input::mouse::{Wheel, WheelUnit};
 use crate::input::touch::Touch;
@@ -73,7 +72,7 @@ impl Inner {
         name: &'static str,
         order: Order,
         run: impl Fn(&Rc<Self>, &E) + 'static,
-    ) -> Result<Listener, Error> {
+    ) -> Listener {
         let inner = self.itself.clone();
         Listener::new(target, name, order, move |event: &E| {
             if let Some(inner) = inner.upgrade() {
@@ -104,18 +103,17 @@ impl Inner {
         }
     }
 
-    pub(super) fn listen(&self, platform: Platform) -> Result<(), Error> {
-        let mut listeners = self.keyboard_listeners()?;
-        listeners.extend(self.composition_listeners()?);
-        listeners.extend(self.clipboard_listeners(platform)?);
-        listeners.extend(self.mouse_listeners()?);
-        listeners.extend(self.bar_listeners()?);
-        listeners.extend(self.touch_listeners()?);
+    pub(super) fn listen(&self, platform: Platform) {
+        let mut listeners = self.keyboard_listeners();
+        listeners.extend(self.composition_listeners());
+        listeners.extend(self.clipboard_listeners(platform));
+        listeners.extend(self.mouse_listeners());
+        listeners.extend(self.bar_listeners());
+        listeners.extend(self.touch_listeners());
         *self.listeners.borrow_mut() = listeners;
-        Ok(())
     }
 
-    fn keyboard_listeners(&self) -> Result<Vec<Listener>, Error> {
+    fn keyboard_listeners(&self) -> Vec<Listener> {
         let text_box = &self.elements.text_box;
         let key_down = self.on(
             text_box,
@@ -139,7 +137,7 @@ impl Inner {
                 }
                 apply(event, outcome);
             },
-        )?;
+        );
         let key_up = self.on(
             text_box,
             "keyup",
@@ -155,7 +153,7 @@ impl Inner {
                 };
                 inner.act(|view| view.key_up(&key, is_allowed));
             },
-        )?;
+        );
         let key_press = self.on(
             text_box,
             "keypress",
@@ -166,7 +164,7 @@ impl Inner {
                     view.key_press(event.char_code(), held_with_key(event), is_allowed)
                 });
             },
-        )?;
+        );
         let input = self.on(
             text_box,
             "input",
@@ -178,7 +176,7 @@ impl Inner {
                     inner.act(|view| view.insert(&text, event.composed()));
                 }
             },
-        )?;
+        );
         let focus = self.on(
             text_box,
             "focus",
@@ -186,7 +184,7 @@ impl Inner {
             |inner, _: &web_sys::Event| {
                 inner.set_focus(true);
             },
-        )?;
+        );
         let blur = self.on(
             text_box,
             "blur",
@@ -194,8 +192,8 @@ impl Inner {
             |inner, _: &web_sys::Event| {
                 inner.set_focus(false);
             },
-        )?;
-        Ok(vec![key_down, key_up, key_press, input, focus, blur])
+        );
+        vec![key_down, key_up, key_press, input, focus, blur]
     }
 
     fn set_focus(&self, is_focused: bool) {
@@ -210,7 +208,7 @@ impl Inner {
         self.draw_cursor();
     }
 
-    fn composition_listeners(&self) -> Result<Vec<Listener>, Error> {
+    fn composition_listeners(&self) -> Vec<Listener> {
         let text_box = &self.elements.text_box;
         let start = self.on(
             text_box,
@@ -223,7 +221,7 @@ impl Inner {
                 inner.act(|view| view.start_composing(&text));
                 inner.show_composition();
             },
-        )?;
+        );
         let update = self.on(
             text_box,
             "compositionupdate",
@@ -233,7 +231,7 @@ impl Inner {
                 inner.act(|view| view.compose(&text));
                 inner.show_composition();
             },
-        )?;
+        );
         let end = self.on(
             text_box,
             "compositionend",
@@ -242,8 +240,8 @@ impl Inner {
                 inner.act(crate::view::View::finish_composing);
                 inner.show_composition();
             },
-        )?;
-        Ok(vec![start, update, end])
+        );
+        vec![start, update, end]
     }
 
     fn show_composition(&self) {
@@ -261,7 +259,7 @@ impl Inner {
         }
     }
 
-    fn clipboard_listeners(&self, platform: Platform) -> Result<Vec<Listener>, Error> {
+    fn clipboard_listeners(&self, platform: Platform) -> Vec<Listener> {
         let root = &self.elements.root;
         let copy = self.on(
             root,
@@ -281,7 +279,7 @@ impl Inner {
                 }
                 event.prevent_default();
             },
-        )?;
+        );
         let mut listeners = vec![copy];
         for target in [root, &self.elements.text_box] {
             listeners.push(self.on(
@@ -297,7 +295,7 @@ impl Inner {
                         inner.act(|view| view.paste(&text));
                     }
                 },
-            )?);
+            ));
         }
         listeners.push(self.on(
             root,
@@ -307,7 +305,7 @@ impl Inner {
                 let event = inner.mouse(event);
                 inner.act(|view| view.open_menu(&event));
             },
-        )?);
+        ));
         if platform == Platform::Linux {
             listeners.push(self.on(
                 root,
@@ -319,12 +317,12 @@ impl Inner {
                         inner.act(|view| view.place_text_box(x, y));
                     }
                 },
-            )?);
+            ));
         }
-        Ok(listeners)
+        listeners
     }
 
-    fn mouse_listeners(&self) -> Result<Vec<Listener>, Error> {
+    fn mouse_listeners(&self) -> Vec<Listener> {
         let elements = &self.elements;
         let down = self.on(
             &elements.root,
@@ -334,10 +332,9 @@ impl Inner {
                 let mouse = inner.mouse(event);
                 let outcome = inner.act(|view| view.mouse_down(&mouse));
                 apply(event, outcome);
-                // It fails only without memory, and then the button's end is not seen outside the terminal.
-                inner.follow_drag().ok();
+                inner.follow_drag();
             },
-        )?;
+        );
         let moved = self.on(
             &elements.root,
             "mousemove",
@@ -347,7 +344,7 @@ impl Inner {
                     inner.move_mouse(event);
                 }
             },
-        )?;
+        );
         let up = self.on(
             &elements.root,
             "mouseup",
@@ -357,13 +354,13 @@ impl Inner {
                     inner.lift_mouse(event);
                 }
             },
-        )?;
+        );
         let over = self.on(
             &elements.scrollable,
             "mouseover",
             Order::Usual,
             |inner, _: &web_sys::Event| inner.act(crate::view::View::mouse_enter),
-        )?;
+        );
         let left = self.on(
             &elements.scrollable,
             "mouseleave",
@@ -372,7 +369,7 @@ impl Inner {
                 inner.mouse(event);
                 inner.act(crate::view::View::mouse_leave);
             },
-        )?;
+        );
         let left_text = self.on(
             &elements.screen,
             "mouseleave",
@@ -381,30 +378,30 @@ impl Inner {
                 inner.mouse(event);
                 inner.act(crate::view::View::leave_text);
             },
-        )?;
+        );
         let click = self.on(
             &self.document,
             "mousedown",
             Order::Usual,
             |inner, _: &web_sys::Event| inner.restart_blink(),
-        )?;
+        );
         let wheel = self.on(
             &elements.root,
             "wheel",
             Order::Holding,
             |inner, event: &WheelEvent| inner.turn_wheel(event),
-        )?;
-        Ok(vec![down, moved, up, over, left, left_text, click, wheel])
+        );
+        vec![down, moved, up, over, left, left_text, click, wheel]
     }
 
     /// Follows the mouse over the whole page until no button is held.
-    fn follow_drag(&self) -> Result<(), Error> {
+    fn follow_drag(&self) {
         let moved = self.on(
             &self.document,
             "mousemove",
             Order::Usual,
             |inner, event: &web_sys::MouseEvent| inner.move_mouse(event),
-        )?;
+        );
         let up = self.on(
             &self.document,
             "mouseup",
@@ -416,9 +413,8 @@ impl Inner {
                     let _ended = inner.drag_listeners.take();
                 }
             },
-        )?;
+        );
         *self.drag_listeners.borrow_mut() = vec![moved, up];
-        Ok(())
     }
 
     fn move_mouse(&self, event: &web_sys::MouseEvent) {
@@ -471,7 +467,7 @@ impl Inner {
         apply(event, outcome);
     }
 
-    fn bar_listeners(&self) -> Result<Vec<Listener>, Error> {
+    fn bar_listeners(&self) -> Vec<Listener> {
         let bar = &self.elements.bar;
         let down = self.on(
             bar,
@@ -491,7 +487,7 @@ impl Inner {
                 }
                 apply(event, outcome);
             },
-        )?;
+        );
         let moved = self.on(
             bar,
             "pointermove",
@@ -508,22 +504,21 @@ impl Inner {
                 let outcome = inner.act(|view| view.drag_bar(x, y));
                 apply(event, outcome);
             },
-        )?;
+        );
         let up = self.on(
             bar,
             "pointerup",
             Order::Usual,
             |inner, _: &web_sys::Event| inner.act(crate::view::View::release_bar),
-        )?;
-        Ok(vec![down, moved, up])
+        );
+        vec![down, moved, up]
     }
 
     /// The whole page's, because a finger anywhere stops a glide.
-    fn touch_listeners(&self) -> Result<Vec<Listener>, Error> {
-        let window = window_of(&self.document)?;
-        let has_touch = Reflect::has(&window, &"ontouchstart".into()).unwrap_or(false);
-        if !has_touch && window.navigator().max_touch_points() <= 0 {
-            return Ok(Vec::new());
+    fn touch_listeners(&self) -> Vec<Listener> {
+        let has_touch = Reflect::has(&self.window, &"ontouchstart".into()).unwrap_or(false);
+        if !has_touch && self.window.navigator().max_touch_points() <= 0 {
+            return Vec::new();
         }
         let start = self.on(
             &self.document,
@@ -535,7 +530,7 @@ impl Inner {
                 let outcome = inner.act(|view| view.touch_start(&touches, Date::now(), is_on_text));
                 apply(event, outcome);
             },
-        )?;
+        );
         let moved = self.on(
             &self.document,
             "touchmove",
@@ -545,7 +540,7 @@ impl Inner {
                 let outcome = inner.act(|view| view.touch_move(&touches, Date::now()));
                 apply(event, outcome);
             },
-        )?;
+        );
         let end = self.on(
             &self.document,
             "touchend",
@@ -559,8 +554,8 @@ impl Inner {
                 let outcome = inner.act(|view| view.touch_end(&ids, Date::now()));
                 apply(event, outcome);
             },
-        )?;
-        Ok(vec![start, moved, end])
+        );
+        vec![start, moved, end]
     }
 
     fn touches(&self, list: &TouchList) -> Vec<Touch> {

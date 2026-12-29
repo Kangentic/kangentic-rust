@@ -5,21 +5,20 @@
 //! Copyright (c) 2016, 2018 The xterm.js authors. MIT License.
 
 use js_sys::Array;
-use wasm_bindgen::JsCast;
-use wasm_bindgen::prelude::Closure;
+use wasm_bindgen::prelude::*;
 use web_sys::{
-    IntersectionObserver, IntersectionObserverEntry, ResizeObserver, ResizeObserverBoxOptions,
-    ResizeObserverEntry, ResizeObserverOptions, ResizeObserverSize,
+    HtmlCanvasElement, IntersectionObserver, IntersectionObserverEntry, ResizeObserver,
+    ResizeObserverBoxOptions, ResizeObserverEntry, ResizeObserverOptions, ResizeObserverSize,
 };
 
 use super::Error;
-use super::elements::{pixels, set_style};
+use super::elements::{NO_BAR, pixels, set_style};
 use super::flat::{FlatCanvas, new_canvas};
 use super::gl::GlCanvas;
 use super::listen::{Listener, Order};
 use super::terminal::{
     Clock, Event, Fault, Inner, Painter, RESTORE_WAIT, Shown, Surface, Watch, atlas_for, measure,
-    size_of_cell, style, window_of,
+    size_of_cell, style,
 };
 use super::timers::timers_of;
 use crate::draw::atlas::Glyphs;
@@ -30,27 +29,34 @@ use crate::model::color_code::ColorRequest;
 /// How long the cursor stands still before the text box comes after it, in milliseconds.
 const REST: i32 = 100;
 
+#[wasm_bindgen]
+extern "C" {
+    /// A `ResizeObserver`. The call of `web-sys` cannot tell that the browser refuses.
+    type Sizes;
+
+    #[wasm_bindgen(method, catch)]
+    fn observe(
+        this: &Sizes,
+        canvas: &HtmlCanvasElement,
+        options: &ResizeObserverOptions,
+    ) -> Result<(), JsValue>;
+}
+
 impl Inner {
     pub(super) fn ask_frame(&self) {
         if self.is_closed.get() || self.asked_frame.get().is_some() {
             return;
         }
-        let asked = window_of(&self.document)
-            .ok()
-            .zip(self.on_frame.get())
-            .and_then(|(window, run)| {
-                timers_of(&window)
-                    .request_animation_frame(run.as_ref().unchecked_ref())
-                    .ok()
-            });
+        let asked = self.on_frame.get().and_then(|run| {
+            timers_of(&self.window)
+                .request_animation_frame(run.as_ref().unchecked_ref())
+                .ok()
+        });
         self.asked_frame.set(asked);
     }
 
     pub(super) fn frame(&self) {
         self.asked_frame.set(None);
-        if self.is_closed.get() {
-            return;
-        }
         if self.glides.take() {
             self.act(|view| view.glide(js_sys::Date::now()));
         }
@@ -168,7 +174,7 @@ impl Inner {
 
     /// Takes a new font, size, color or pixel ratio in.
     pub(super) fn restyle(&self) -> Result<(), Error> {
-        let ratio = window_of(&self.document)?.device_pixel_ratio();
+        let ratio = self.window.device_pixel_ratio();
         {
             let options = self.options.borrow();
             let mut painter = self.painter.borrow_mut();
@@ -188,7 +194,7 @@ impl Inner {
     /// Takes a change in that nobody asked for by a call. Without a window there is nothing to draw, and that
     /// is no fault.
     fn restyle_by_itself(&self) {
-        if self.restyle().is_err() && window_of(&self.document).is_ok() {
+        if self.restyle().is_err() && self.document.default_view().is_some() {
             self.tell(Event::Fault(Fault::NotRestyled));
         }
     }
@@ -239,7 +245,7 @@ impl Inner {
                         inner.start(Clock::Restore, RESTORE_WAIT, false);
                     }
                 },
-            )?);
+            ));
             let inner = self.itself.clone();
             listeners.push(Listener::new(
                 surface.canvas(),
@@ -251,7 +257,7 @@ impl Inner {
                         inner.rebuild_webgl();
                     }
                 },
-            )?);
+            ));
         }
         self.stop(&Clock::Restore);
         *self.gl_listeners.borrow_mut() = listeners;
@@ -289,50 +295,40 @@ impl Inner {
     // What the browser tells about the elements
 
     /// Notices when the window moves to a screen with other pixels, or the page is zoomed.
-    pub(super) fn follow_ratio(&self) -> Result<(), Error> {
-        let window = window_of(&self.document)?;
-        let ratio = window.device_pixel_ratio();
-        let mut listeners = Vec::new();
+    pub(super) fn follow_ratio(&self) {
+        let ratio = self.window.device_pixel_ratio();
         let query = format!("screen and (resolution: {ratio}dppx)");
-        if let Some(list) = window.match_media(&query)? {
+        let list = self.window.match_media(&query).ok().flatten();
+        let mut listeners = Vec::from_iter(list.map(|list| {
             let inner = self.itself.clone();
-            listeners.push(Listener::new(
-                &list,
-                "change",
-                Order::Usual,
-                move |_: &web_sys::Event| {
-                    if let Some(inner) = inner.upgrade() {
-                        inner.take_ratio();
-                    }
-                },
-            )?);
-        }
+            Listener::new(&list, "change", Order::Usual, move |_: &web_sys::Event| {
+                if let Some(inner) = inner.upgrade() {
+                    inner.take_ratio();
+                }
+            })
+        }));
         // Not every change of the ratio reaches the query, but each one resizes the window.
         let inner = self.itself.clone();
         listeners.push(Listener::new(
-            &window,
+            &self.window,
             "resize",
             Order::Usual,
             move |_: &web_sys::Event| {
                 if let Some(inner) = inner.upgrade()
-                    && window_of(&inner.document).is_ok_and(|window| {
-                        window.device_pixel_ratio().to_bits() != ratio.to_bits()
-                    })
+                    && inner.window.device_pixel_ratio().to_bits() != ratio.to_bits()
                 {
                     inner.take_ratio();
                 }
             },
-        )?);
+        ));
         // The old ones go last, because one of them can be running now.
         let _old = self.ratio_listeners.replace(listeners);
-        Ok(())
     }
 
     fn take_ratio(&self) {
         self.measure();
         self.restyle_by_itself();
-        // It fails only without a window.
-        self.follow_ratio().ok();
+        self.follow_ratio();
     }
 
     pub(super) fn watch(&self) -> Result<(), Error> {
@@ -370,31 +366,25 @@ impl Inner {
     }
 
     fn follow_canvas(&self) {
-        if let Some(watch) = &*self.watch.borrow() {
-            watch.sized.disconnect();
-            let options = ResizeObserverOptions::new();
-            options.set_box(ResizeObserverBoxOptions::DevicePixelContentBox);
-            let painter = self.painter.borrow();
-            // A browser that cannot count a canvas's real pixels refuses, and the computed size stays.
-            // `observe_with_options` cannot tell about that, so the call goes by name.
-            let observe = js_sys::Reflect::get(&watch.sized, &"observe".into());
-            if let Some(observe) = observe.ok().and_then(|observe| observe.dyn_into().ok()) {
-                let observe: js_sys::Function = observe;
-                // One that cannot be watched keeps the computed size.
-                observe
-                    .call2(&watch.sized, painter.surface.canvas(), &options)
-                    .ok();
-            }
-        }
+        let watch = self.watch.borrow();
+        let Some(watch) = &*watch else { return };
+        watch.sized.disconnect();
+        let options = ResizeObserverOptions::new();
+        options.set_box(ResizeObserverBoxOptions::DevicePixelContentBox);
+        // A browser that cannot count a canvas's real pixels refuses, and the computed size stays.
+        watch
+            .sized
+            .unchecked_ref::<Sizes>()
+            .observe(self.painter.borrow().surface.canvas(), &options)
+            .ok();
     }
 
     /// The canvas can be a pixel larger or smaller on the screen than computed, when the page starts it
     /// between two pixels. With its real size the text stays sharp.
     fn take_canvas_size(&self, entry: &ResizeObserverEntry) {
+        // It is there, because this box is the one that was asked for.
         let sizes = entry.device_pixel_content_box_size();
-        let Some(size) = sizes.get(0).dyn_ref::<ResizeObserverSize>().cloned() else {
-            return;
-        };
+        let size: ResizeObserverSize = sizes.get(0).unchecked_into();
         let (width, height) = (size.inline_size() as u32, size.block_size() as u32);
         if width == 0 || height == 0 {
             return;
@@ -453,7 +443,7 @@ impl Inner {
                 .set_class_name(match (bar.is_shown, bar.fades) {
                     (true, _) => "xterm-visible xterm-scrollbar xterm-vertical",
                     (false, true) => "xterm-invisible xterm-scrollbar xterm-vertical xterm-fade",
-                    (false, false) => "xterm-invisible xterm-scrollbar xterm-vertical",
+                    (false, false) => NO_BAR,
                 });
         }
         // Only a bad class name makes these fail.
@@ -599,8 +589,8 @@ impl Inner {
             watch.sized.disconnect();
         }
         self.stop_all();
-        if let (Some(asked), Ok(window)) = (self.asked_frame.take(), window_of(&self.document)) {
-            timers_of(&window).cancel_animation_frame(asked);
+        if let Some(asked) = self.asked_frame.take() {
+            timers_of(&self.window).cancel_animation_frame(asked);
         }
         self.drop_waiting();
         self.elements.root.remove();

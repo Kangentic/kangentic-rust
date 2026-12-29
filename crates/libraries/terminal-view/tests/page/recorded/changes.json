@@ -1,0 +1,291 @@
+{
+ "a font that cannot be measured yet": {
+  "keeps the last size": [
+   8,
+   16
+  ],
+  "and has its own once it is there": [
+   9,
+   16
+  ],
+  "drawn again": {
+   "width": 270,
+   "height": 128,
+   "drawn": 419,
+   "sum": 3293492289
+  }
+ },
+ "a graphics card that comes back": {
+  "is used again": [
+   true,
+   []
+  ]
+ },
+ "a graphics card that is gone": {
+  "is given up": [
+   false,
+   [
+    "webgl lost"
+   ]
+  ]
+ },
+ "a history that gets shorter": {
+  "twenty lines": [
+   20,
+   "17"
+  ],
+  "five": [
+   5,
+   "32"
+  ]
+ },
+ "a program that holds its frame back": {
+  "not yet": {
+   "width": 96,
+   "height": 32,
+   "drawn": 2615,
+   "sum": 2036740267
+  },
+  "now": {
+   "width": 96,
+   "height": 32,
+   "drawn": 2708,
+   "sum": 3680758846
+  }
+ },
+ "a ratio that only the size of the window tells of": {
+  "the same ratio": [
+   96,
+   48
+  ],
+  "another one": [
+   8,
+   16
+  ]
+ },
+ "a window that moves to a screen with other pixels": {
+  "2": [
+   [
+    8,
+    16
+   ],
+   [
+    96,
+    48
+   ]
+  ],
+  "1.5": [
+   [
+    8,
+    16
+   ],
+   [
+    96,
+    48
+   ]
+  ],
+  "another window size changes nothing": [
+   20,
+   30,
+   96,
+   48
+  ]
+ },
+ "closed for good": {
+  "nothing is left": [
+   0,
+   []
+  ]
+ },
+ "finding": {
+  "the first": [
+   [
+    "found 0 of 3"
+   ],
+   "cat"
+  ],
+  "all are marked": {
+   "width": 240,
+   "height": 64,
+   "drawn": 15180,
+   "sum": 2953800970
+  },
+  "the one before": [
+   "found 2 of 3"
+  ],
+  "one more came": [
+   "found 2 of 4"
+  ],
+  "no marks": {
+   "width": 240,
+   "height": 64,
+   "drawn": 1219,
+   "sum": 3683826153
+  }
+ },
+ "its elements": {
+  "the four that the app reads": [
+   [
+    "DIV",
+    [
+     "terminal",
+     "xterm"
+    ]
+   ],
+   [
+    "DIV",
+    [
+     "xterm-screen"
+    ]
+   ],
+   [
+    "DIV",
+    [
+     "xterm-viewport"
+    ]
+   ],
+   [
+    "TEXTAREA",
+    [
+     "xterm-helper-textarea"
+    ]
+   ]
+  ],
+  ".xterm": [
+   "relative",
+   "text",
+   "none",
+   "visible",
+   "1",
+   "auto",
+   "rgb(0, 0, 0)"
+  ],
+  ".xterm-screen": [
+   "relative",
+   "text",
+   "none",
+   "visible",
+   "1",
+   "auto",
+   "rgba(0, 0, 0, 0)"
+  ],
+  ".xterm-viewport": [
+   "absolute",
+   "default",
+   "none",
+   "scroll",
+   "1",
+   "auto",
+   "rgba(0, 0, 0, 0)"
+  ],
+  ".xterm-helpers": [
+   "absolute",
+   "text",
+   "none",
+   "visible",
+   "1",
+   "5",
+   "rgba(0, 0, 0, 0)"
+  ],
+  ".xterm-helper-textarea": [
+   "absolute",
+   "text",
+   "none",
+   "hidden",
+   "0",
+   "-5",
+   "rgb(255, 255, 255)"
+  ],
+  ".xterm-scrollable-element": [
+   "relative",
+   "text",
+   "none",
+   "visible",
+   "1",
+   "auto",
+   "rgb(0, 0, 0)"
+  ],
+  "the text box": [
+   "aria-label=Terminal input",
+   "aria-multiline=false",
+   "autocapitalize=off",
+   "autocomplete=off",
+   "autocorrect=off",
+   "class=xterm-helper-textarea",
+   "spellcheck=false",
+   "tabindex=0"
+  ]
+ },
+ "out of view it waits, and comes back complete": {
+  "all of it": {
+   "width": 240,
+   "height": 128,
+   "drawn": 30244,
+   "sum": 3974238838
+  }
+ },
+ "output that comes faster than it is read": {
+  "in the order it came": [
+   [
+    "first",
+    "second",
+    "third"
+   ],
+   "second",
+   "from inside"
+  ]
+ },
+ "styles of the state": {
+  "a mouse that a program reads": [
+   "enable-mouse-events",
+   "terminal",
+   "xterm"
+  ],
+  "a new start": [
+   "terminal",
+   "xterm"
+  ],
+  "a block can be selected": [
+   "column-select",
+   "terminal",
+   "xterm"
+  ]
+ },
+ "what it tells": {
+  "a bell, a name and the clipboard": [
+   "bell",
+   "title a name",
+   "clipboard c;aGk="
+  ],
+  "answers to a program": [
+   "send \u001b[?1;2c",
+   "send \u001b[1;1R",
+   "send \u001b]10;rgb:ffff/ffff/ffff\u001b\\",
+   "send \u001b]4;1;rgb:cccc/0000/0000\u001b\\"
+  ],
+  "another screen and back": [
+   "screen",
+   "screen"
+  ],
+  "a new size": [
+   [
+    "resized 20 4"
+   ],
+   [
+    20,
+    4
+   ],
+   [
+    20,
+    30,
+    160,
+    64
+   ]
+  ],
+  "the line at the top": 1,
+  "empty again": [
+   0,
+   ""
+  ]
+ }
+}

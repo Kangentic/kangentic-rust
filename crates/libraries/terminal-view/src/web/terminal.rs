@@ -256,6 +256,7 @@ pub(super) struct Inner {
     /// For what the browser calls later.
     pub itself: Weak<Self>,
     pub document: Document,
+    pub window: Window,
     pub elements: Elements,
     pub view: RefCell<View>,
     pub options: RefCell<Options>,
@@ -339,6 +340,7 @@ impl Terminal {
         handler: Handler,
     ) -> Result<Self, Error> {
         let document = parent.owner_document().ok_or(Error::Missing("document"))?;
+        let window = document.default_view().ok_or(Error::Missing("window"))?;
         let elements = Elements::new(&document)?;
         let colors = Colors::from(&options.theme);
         elements.set_colors(&colors);
@@ -355,7 +357,7 @@ impl Terminal {
         );
         let surface = Surface::Flat(FlatCanvas::new(&document)?);
         elements.screen.append_child(surface.canvas())?;
-        let ratio = window_of(&document)?.device_pixel_ratio();
+        let ratio = window.device_pixel_ratio();
         let character = measure(&document, &options).unwrap_or_default();
         let size = size_of_cell(&options, character, ratio);
         let atlas = atlas_for(&document, style(&options, size, &colors))?;
@@ -363,6 +365,7 @@ impl Terminal {
         let terminal = Self(Rc::new_cyclic(|itself| Inner {
             itself: itself.clone(),
             document,
+            window,
             elements,
             view: RefCell::new(view),
             options: RefCell::new(options),
@@ -413,8 +416,8 @@ impl Terminal {
         });
         inner.on_frame.set(on_frame).ok();
         inner.show_size();
-        inner.listen(platform)?;
-        inner.follow_ratio()?;
+        inner.listen(platform);
+        inner.follow_ratio();
         inner.watch()?;
         inner.follow_effects();
         inner.renew_blink();
@@ -652,10 +655,6 @@ impl Terminal {
     }
 }
 
-pub(super) fn window_of(document: &Document) -> Result<Window, Error> {
-    document.default_view().ok_or(Error::Missing("window"))
-}
-
 pub(super) fn size_of_cell(options: &Options, character: (f64, f64), ratio: f64) -> CellSize {
     CellSize::new(
         character.0,
@@ -737,7 +736,11 @@ impl Inner {
         (view.content().columns(), view.content().rows())
     }
 
+    /// A closed terminal tells nothing more.
     pub(super) fn tell(&self, event: Event) {
+        if self.is_closed.get() {
+            return;
+        }
         if let Some(inner) = self.itself.upgrade() {
             (self.handler)(&Terminal(inner), event);
         }
@@ -875,22 +878,20 @@ impl Inner {
         if !matches!(clock, Clock::View(Timer::TextBox(_))) {
             self.stop(&clock);
         }
-        let Ok(window) = window_of(&self.document) else {
-            return;
-        };
         let weak = self.itself.clone();
         let id = Rc::new(Cell::new(0.0));
-        let own_id = Rc::clone(&id);
+        let (own_id, own_clock) = (Rc::clone(&id), clock.clone());
         let run = Closure::<dyn FnMut()>::new(move || {
             if let Some(inner) = weak.upgrade() {
-                inner.run(own_id.get());
+                inner.run(&own_clock, own_id.get());
             }
         });
         let function = run.as_ref().unchecked_ref();
+        let timers = timers_of(&self.window);
         let started = if repeats {
-            timers_of(&window).set_interval(function, milliseconds)
+            timers.set_interval(function, milliseconds)
         } else {
-            timers_of(&window).set_timeout(function, milliseconds)
+            timers.set_timeout(function, milliseconds)
         };
         if let Ok(started) = started {
             id.set(started);
@@ -907,34 +908,27 @@ impl Inner {
         let mut clocks = self.clocks.borrow_mut();
         if let Some(index) = clocks.iter().position(|running| running.clock == *clock) {
             let running = clocks.swap_remove(index);
-            if let Ok(window) = window_of(&self.document) {
-                timers_of(&window).clear_timeout(running.id);
-            }
+            timers_of(&self.window).clear_timeout(running.id);
         }
     }
 
     pub(super) fn stop_all(&self) {
-        let clocks = self.clocks.take();
-        if let Ok(window) = window_of(&self.document) {
-            for running in &clocks {
-                timers_of(&window).clear_timeout(running.id);
-            }
+        for running in &self.clocks.take() {
+            timers_of(&self.window).clear_timeout(running.id);
         }
     }
 
-    fn run(&self, id: f64) {
-        let mut clocks = self.clocks.borrow_mut();
-        let Some(index) = clocks.iter().position(|running| running.id == id) else {
-            return;
-        };
-        let clock = clocks[index].clock.clone();
+    fn run(&self, clock: &Clock, id: f64) {
         // It is kept until the end, because it is running now.
-        let _ended = (!clocks[index].repeats).then(|| clocks.swap_remove(index));
-        drop(clocks);
+        let _ended: Vec<Running> = self
+            .clocks
+            .borrow_mut()
+            .extract_if(.., |running| running.id == id && !running.repeats)
+            .collect();
         match clock {
             Clock::View(timer) => {
                 let text = self.elements.text();
-                self.act(|view| view.run(&timer, &text));
+                self.act(|view| view.run(timer, &text));
             }
             Clock::Blink => {
                 let step = self.blink.borrow_mut().step(turn::now());

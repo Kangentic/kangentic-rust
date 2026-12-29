@@ -1,0 +1,436 @@
+{
+ "a button that was pressed elsewhere": {
+  "counts for nothing": [
+   [
+    "selection"
+   ],
+   ""
+  ]
+ },
+ "a drag that leaves the terminal": {
+  "to the right": "ne 57 of all",
+  "no button is held any more": []
+ },
+ "a program that asks for clicks": {
+  "the pointer": [
+   [
+    "enable-mouse-events",
+    "terminal",
+    "xterm"
+   ],
+   [
+    "default"
+   ]
+  ],
+  "a drag": [
+   "selection",
+   "send \u001b[<0;3;2M",
+   "send \u001b[<0;6;4m"
+  ],
+  "the right button": [
+   "send \u001b[<2;29;8M",
+   "send \u001b[<2;29;8m"
+  ],
+  "the wheel": [
+   "send \u001b[<65;29;8M"
+  ],
+  "Shift selects all the same": [
+   "tex",
+   []
+  ],
+  "no more": [
+   "focus",
+   "terminal",
+   "xterm"
+  ]
+ },
+ "a program that asks for drags": {
+  "the pointer": [
+   [
+    "enable-mouse-events",
+    "terminal",
+    "xterm"
+   ],
+   [
+    "default"
+   ]
+  ],
+  "a drag": [
+   "selection",
+   "send \u001b[<0;3;2M",
+   "send \u001b[<32;4;3M",
+   "send \u001b[<32;5;3M",
+   "send \u001b[<32;5;4M",
+   "send \u001b[<32;6;4M",
+   "send \u001b[<0;6;4m"
+  ],
+  "the right button": [
+   "send \u001b[<2;29;8M",
+   "send \u001b[<2;29;8m"
+  ],
+  "the wheel": [
+   "send \u001b[<65;29;8M"
+  ],
+  "Shift selects all the same": [
+   "tex",
+   []
+  ],
+  "no more": [
+   "focus",
+   "terminal",
+   "xterm"
+  ]
+ },
+ "a program that asks for every move": {
+  "the pointer": [
+   [
+    "enable-mouse-events",
+    "terminal",
+    "xterm"
+   ],
+   [
+    "default"
+   ]
+  ],
+  "a drag": [
+   "selection",
+   "send \u001b[<35;3;2M",
+   "send \u001b[<0;3;2M",
+   "send \u001b[<32;4;3M",
+   "send \u001b[<32;5;3M",
+   "send \u001b[<32;5;4M",
+   "send \u001b[<32;6;4M",
+   "send \u001b[<0;6;4m"
+  ],
+  "the right button": [
+   "send \u001b[<35;29;8M",
+   "send \u001b[<2;29;8M",
+   "send \u001b[<2;29;8m"
+  ],
+  "the wheel": [
+   "send \u001b[<65;29;8M"
+  ],
+  "Shift selects all the same": [
+   "tex",
+   [
+    "send \u001b[<39;1;1M"
+   ]
+  ],
+  "no more": [
+   "focus",
+   "terminal",
+   "xterm"
+  ]
+ },
+ "a program that asks for pixels": {
+  "the pointer": [
+   [
+    "enable-mouse-events",
+    "terminal",
+    "xterm"
+   ],
+   [
+    "default"
+   ]
+  ],
+  "a drag": [
+   "selection",
+   "send \u001b[<0;20;24M",
+   "send \u001b[<32;26;32M",
+   "send \u001b[<32;32;40M",
+   "send \u001b[<32;38;48M",
+   "send \u001b[<32;44;56M",
+   "send \u001b[<0;44;56m"
+  ],
+  "the right button": [
+   "send \u001b[<2;228;120M",
+   "send \u001b[<2;228;120m"
+  ],
+  "the wheel": [
+   "send \u001b[<65;228;120M"
+  ],
+  "Shift selects all the same": [
+   "tex",
+   []
+  ],
+  "no more": [
+   "focus",
+   "terminal",
+   "xterm"
+  ]
+ },
+ "a program that asks for the first kind": {
+  "the pointer": [
+   [
+    "enable-mouse-events",
+    "terminal",
+    "xterm"
+   ],
+   [
+    "default"
+   ]
+  ],
+  "a drag": [
+   "selection",
+   "bytes 27 91 77 32 35 34"
+  ],
+  "the right button": [
+   "bytes 27 91 77 34 61 40"
+  ],
+  "the wheel": [],
+  "Shift selects all the same": [
+   "tex",
+   []
+  ],
+  "no more": [
+   "focus",
+   "terminal",
+   "xterm"
+  ]
+ },
+ "a program that asks for the old way": {
+  "the pointer": [
+   [
+    "enable-mouse-events",
+    "terminal",
+    "xterm"
+   ],
+   [
+    "default"
+   ]
+  ],
+  "a drag": [
+   "selection",
+   "bytes 27 91 77 32 35 34",
+   "bytes 27 91 77 35 38 36"
+  ],
+  "the right button": [
+   "bytes 27 91 77 34 61 40",
+   "bytes 27 91 77 35 61 40"
+  ],
+  "the wheel": [
+   "bytes 27 91 77 97 61 40"
+  ],
+  "Shift selects all the same": [
+   "tex",
+   []
+  ],
+  "no more": [
+   "focus",
+   "terminal",
+   "xterm"
+  ]
+ },
+ "a scrollbar whose button was let go outside of the window": {
+  "held": [
+   38,
+   [
+    "xterm-active",
+    "xterm-slider"
+   ]
+  ],
+  "not any more": [
+   38,
+   [
+    "xterm-slider"
+   ]
+  ]
+ },
+ "a second button during a drag": {
+  "the text": "one t"
+ },
+ "fingers > beside the terminal do nothing": {
+  "the history": 52
+ },
+ "fingers > scroll the history, and let it glide": {
+  "as far as the finger": [
+   48,
+   48
+  ]
+ },
+ "links": {
+  "the first": [
+   [
+    "enter link-one at 72"
+   ],
+   [
+    "xterm-cursor-pointer",
+    "xterm-screen"
+   ],
+   [
+    "pointer"
+   ]
+  ],
+  "it has a line": {
+   "width": 240,
+   "height": 128,
+   "drawn": 28142,
+   "sum": 2669429170
+  },
+  "the second": [
+   "leave link-one",
+   "enter link-two at 168"
+  ],
+  "a click": [
+   "open link-two at 176"
+  ],
+  "one of the program": [
+   "leave link-two",
+   "enter https://example.com at 40"
+  ],
+  "an address that is not of the web": [
+   "leave https://example.com"
+  ],
+  "away": [
+   [
+    "leave link-one"
+   ],
+   [
+    "xterm-screen"
+   ]
+  ],
+  "no line any more": {
+   "width": 240,
+   "height": 128,
+   "drawn": 28045,
+   "sum": 3123631409
+  }
+ },
+ "links that are found later": {
+  "not yet": [],
+  "now": [
+   "enter link-one at 72"
+  ]
+ },
+ "selecting": {
+  "a drag": [
+   "two-three four\r\nfive six",
+   [
+    "selection"
+   ]
+  ],
+  "a click": [
+   "",
+   false
+  ],
+  "two clicks": "six",
+  "three clicks": "five six seven",
+  "with Shift": "five six seven\r\n\r\nei",
+  "all": "one two-three four\r\nfive six seven\r\n\r\neight\r\n\r\n\r\n\r\n",
+  "the pointer with Alt": [
+   "column-select",
+   "focus",
+   "terminal",
+   "xterm"
+  ],
+  "a block with Alt": "ne \r\nive",
+  "the pointer without": [
+   "focus",
+   "terminal",
+   "xterm"
+  ]
+ },
+ "the scrollbar": {
+  "far from the mouse": [
+   [
+    606,
+    138,
+    14,
+    20
+   ],
+   [
+    606,
+    30,
+    14,
+    128
+   ]
+  ],
+  "near the mouse": [
+   "xterm-visible"
+  ],
+  "held": [
+   [
+    "xterm-visible"
+   ],
+   [
+    "xterm-active",
+    "xterm-slider"
+   ]
+  ],
+  "dragged up": [
+   14,
+   [
+    606,
+    60,
+    14,
+    20
+   ]
+  ],
+  "beside it": 29,
+  "let go": [
+   "xterm-slider"
+  ],
+  "a click above": [
+   29,
+   [
+    606,
+    90,
+    14,
+    20
+   ]
+  ],
+  "the right button": [
+   29,
+   [
+    "xterm-slider"
+   ]
+  ],
+  "left alone": [
+   "xterm-fade",
+   "xterm-invisible"
+  ]
+ },
+ "the wheel beside the text": {
+  "nothing": 49,
+  "nor at its edge": 49
+ },
+ "the wheel for a program without history": {
+  "up": [
+   "send \u001b[A"
+  ],
+  "down": [
+   "send \u001bOB"
+  ],
+  "sideways": [
+   false,
+   []
+  ]
+ },
+ "the wheel over the history": {
+  "a notch": [
+   49,
+   [
+    "scrolled"
+   ]
+  ],
+  "a quarter": 46,
+  "with Alt": 30,
+  "to the end": 33,
+  "lines": [
+   true,
+   33
+  ],
+  "pages": [
+   true,
+   33
+  ],
+  "pixels": [
+   true,
+   35
+  ],
+  "nothing further down": [
+   true,
+   35
+  ]
+ }
+}

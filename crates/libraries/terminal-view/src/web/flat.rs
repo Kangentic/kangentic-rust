@@ -83,10 +83,9 @@ impl FlatCanvas {
                     seen: 0,
                 });
             }
-            let Some(copy) = self.copies.get_mut(index) else {
-                break;
-            };
-            if let Some(rows) = page.filled_since(copy.seen) {
+            if let Some(copy) = self.copies.get_mut(index)
+                && let Some(rows) = page.filled_since(copy.seen)
+            {
                 let image = ImageData::new_with_u8_clamped_array_and_sh(
                     Clamped(page.pixels(rows)),
                     page.size(),
@@ -126,11 +125,11 @@ impl FlatCanvas {
         self.fill_rects(&self.bytes);
         self.bytes.clear();
         scene.push_glyphs(&mut self.bytes);
-        for bytes in self.bytes.as_chunks().0 {
+        let glyphs = self.bytes.as_chunks().0.iter().filter_map(|bytes| {
             let (glyph, x, y) = read_quad(bytes);
-            let Some(copy) = self.copies.get(usize::from(glyph.page)) else {
-                continue;
-            };
+            Some((self.copies.get(usize::from(glyph.page))?, glyph, x, y))
+        });
+        for (copy, glyph, x, y) in glyphs {
             let [from_x, from_y, width, height] =
                 [glyph.x, glyph.y, glyph.width, glyph.height].map(f64::from);
             self.context

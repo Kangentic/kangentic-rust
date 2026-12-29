@@ -4,8 +4,6 @@ use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::Closure;
 use web_sys::{AddEventListenerOptions, EventTarget};
 
-use super::Error;
-
 /// When a listener runs.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) enum Order {
@@ -30,7 +28,7 @@ impl Listener {
         name: &'static str,
         order: Order,
         mut run: impl FnMut(&E) + 'static,
-    ) -> Result<Self, Error> {
+    ) -> Self {
         let run = Closure::<dyn FnMut(web_sys::Event)>::new(move |event: web_sys::Event| {
             // The name says which kind of event it is.
             run(event.unchecked_ref());
@@ -40,17 +38,20 @@ impl Listener {
         if order == Order::Holding {
             options.set_passive(false);
         }
-        target.add_event_listener_with_callback_and_add_event_listener_options(
-            name,
-            run.as_ref().unchecked_ref(),
-            &options,
-        )?;
-        Ok(Self {
+        // The browser refuses only what is no function.
+        target
+            .add_event_listener_with_callback_and_add_event_listener_options(
+                name,
+                run.as_ref().unchecked_ref(),
+                &options,
+            )
+            .ok();
+        Self {
             target: target.clone(),
             name,
             is_first: order == Order::First,
             run,
-        })
+        }
     }
 }
 
