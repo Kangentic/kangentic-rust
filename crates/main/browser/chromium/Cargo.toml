@@ -50,6 +50,7 @@ required-features = ["engine"]
 
 [dependencies]
 kangentic-browser-pane.workspace = true
+kangentic-shared-domain.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 
@@ -101,7 +102,6 @@ kangentic-browser-cdp.workspace = true
 kangentic-browser-sessions.workspace = true
 kangentic-library-features = { workspace = true, features = ["tests"] }
 kangentic-run-guard.workspace = true
-kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
 tempfile.workspace = true
 tokio.workspace = true
