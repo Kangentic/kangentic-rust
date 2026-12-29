@@ -24,6 +24,8 @@
 //                                              a part of the screen tests on the page of the frozen Electron app
 //   node scripts/port-ci.mjs electron-end-to-end <1/4>
 //                                              the same for the end to end tests, in the test container
+//   node scripts/port-ci.mjs installer         builds the installer of Windows or macOS with screens that `screens --small` left. The container builds
+//                                              those of Linux: node scripts/port-box.mjs package
 //   node scripts/port-ci.mjs desktop           says whether the desktop repo's main still merges. It never fails
 //
 //   node scripts/port-ci.mjs crates <names>    clippy and the tests of a few crates
@@ -71,7 +73,8 @@ import { CANVAS_FILE, programShards, readSeconds, screenShards, writeSeconds } f
 import {
   APP, buildEnvironment, checkSteps, CLIPPY_PARTS, clippyOf, clippySteps, cratesIn, cratesInPart, cratesOf, namedCrates, partOf, recordingSteps, testSteps, TOOLS_GROUP, toolsSteps,
 } from './port-ci/steps.mjs';
-import { fetchLineCounter, fetchSccache, fetchTools } from './port-ci/tools.mjs';
+import { fetchBundler, fetchLineCounter, fetchSccache, fetchTools } from './port-ci/tools.mjs';
+import { IN_PARTS } from './port-box/inside.mjs';
 import { changedHere, cratesToCount, look } from './port-lines.mjs';
 import { parseShardArgument } from './ui-shard-plan.mjs';
 
@@ -302,6 +305,17 @@ async function lines() {
   ]);
 }
 
+/** In parts, as in the container: the program as one piece needs 12 to 16 GB, and the Macs of GitHub have 7. It starts a little later. */
+async function installer() {
+  if (process.platform === 'linux') throw new Error('Those of Linux are built in the test container: node scripts/port-box.mjs package');
+  await fetchBundler(path.join(toolsFolder(), 'bin'));
+  const chromium = process.env.CEF_PATH || path.join(toolsFolder(), 'cef');
+  return play([
+    ...(process.platform === 'darwin' ? [{ label: 'the files of Chromium', command: 'node', args: ['scripts/port-chromium.mjs', 'get', '--to', chromium], stopsTheRest: true }] : []),
+    { label: 'the installer', command: 'cargo', args: ['run', '-p', APP, '--', 'package', '--built-screens'], environment: { ...IN_PARTS, CEF_PATH: chromium } },
+  ]);
+}
+
 function breaks() {
   const added = addedLines(execFileSync('git', ['-C', ROOT, 'log', '--since=24.hours', '--numstat', '--format=', '--', 'crates'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }));
   const chosenFiles = chooseFiles({ added, crates: crates(), exists: (file) => fs.existsSync(path.join(ROOT, file)) });
@@ -430,6 +444,7 @@ const JOBS = {
   recordings,
   'electron-screens': electronScreens,
   lines,
+  installer,
   libraries,
   ours,
 };
