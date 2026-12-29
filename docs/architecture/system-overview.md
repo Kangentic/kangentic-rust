@@ -113,6 +113,9 @@ the terminals are in another process. This happens at most 3 times in 10 minutes
 happened, with the memory that was free, because a computer that short of memory would end the next page too. When the
 whole browser engine behind the window ends, the window's program ends with it. The core and the agents go on, and the next start opens a window on them.
 
+A panic of the page's own code leaves its process running and the page dead. The window loads that page again too, once a minute at most
+([Error reports of the Rust app](../telemetry/rust-error-reports.md)).
+
 ## Data Flow
 
 ```
