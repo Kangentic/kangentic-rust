@@ -5,12 +5,14 @@
 const NOISE = /LF will be replaced by CRLF the next time Git touches it$|^[·x-]+$|^\s*(Compiling|Checking|Blocking|Downloading|Downloaded|Locking|Updating|Adding|Running|Finished|Doc-tests)\b|^test .* \.\.\. (ok|ignored\b.*)$|^running \d+ tests?$|^test result: ok|^warning: build failed, waiting|^For more information about this error|^[a-z0-9-]+: \d+ cases, \d+ of them throw$|^\s*$/;
 // Two crates with an example of the same name. Cargo says it for each pair, in a block of its own.
 const SAME_NAME = /^warning: output filename collision.*\r?\n([ \t]+[|=].*\r?\n?)*/gm;
+// Vitest colours its output on GitHub, also when nobody watches.
+const COLOURS = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g');
 // Where a step failed: the place of a compiler error, or the name of a test.
 const PLACE = /^\s*--> (.+)$|^---- (.+) stdout ----$/;
 
 /** The lines that say why a step failed, each cut to a readable width. */
 export function reasonLines(text) {
-  return text.replace(SAME_NAME, '').split(/\r?\n/).filter((line) => !NOISE.test(line)).map((line) => (line.length > 400 ? `${line.slice(0, 400)} [${line.length - 400} more characters]` : line));
+  return text.replace(COLOURS, '').replace(SAME_NAME, '').split(/\r?\n/).filter((line) => !NOISE.test(line)).map((line) => (line.length > 400 ? `${line.slice(0, 400)} [${line.length - 400} more characters]` : line));
 }
 
 /** The places the lines name. Clippy, the tests and the type check all stop at the same compiler error. */

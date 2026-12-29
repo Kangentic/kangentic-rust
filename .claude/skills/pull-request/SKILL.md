@@ -94,7 +94,7 @@ Check once, after pre-flight. When `kangentic_get_current_task` returns a `pr_nu
   Never `git push origin ...`, and never force.
 - **Step 5 creates nothing.** Drive the existing PR. Leave its title and body alone unless the task
   says to replace them, since they are the contributor's text. Step 5b links the existing number.
-- **Step 6 watches by number:** `gh pr checks <pr> --repo Kangentic/kangentic-rust --watch ...`. A fork's head name can match a
+- **Step 6 watches by number,** as always. A fork's head name can match a
   branch on `origin` that belongs to a different PR.
 
 **Expect a commit you did not author.** Upstream of this column, the **Code Review** column runs
@@ -384,34 +384,21 @@ number prominently so the user can link it in-app.
 
 ## Step 6 - Monitor checks until green
 
-Wait for the PR's CI checks to finish, then branch on the outcome. Use `gh pr checks` in watch mode
-rather than a manual poll loop (no `sleep` - the single-command rule forbids it):
+Wait for the PR's CI checks to finish, then act on the last line.
 
-1. The PR head is `<branch>` (the clean public name from Step 1.5), and `<branch>` in a `gh pr` command
-   resolves it. The local HEAD differs by design; PR resolution does not need them to match.
-2. Run `gh pr checks <branch> --repo Kangentic/kangentic-rust --watch --fail-fast --interval 30` with the Bash tool `timeout` set to
-   its MAXIMUM of `600000` ms (10 minutes). Do NOT pass a larger value: the Bash tool clamps/rejects
-   anything over 600000, so the old "40 minutes" figure is not actually achievable in one call.
-   `--watch` returns when the checks settle. `--fail-fast` returns as soon as one fails, so you know its name. `gh run view <run-id> --repo Kangentic/kangentic-rust` then says why under ANNOTATIONS. The whole log comes with the end of the run.
-   Nothing is pushed yet (Step 7 item 2). The check that a merge needs is `Rust app`: it is green only when all jobs of
-   `rust-ci.yml` are. Wait for every row and not for that one alone.
+1. Run `node scripts/port-ci/watch.mjs pr <pr>` with the Bash tool `timeout` at `600000`. It asks GitHub every 20 seconds, says each
+   result once, and ends by itself after nine minutes at the latest. The watch of `gh` itself prints
+   the whole table each time, so leave it.
+2. Act on its last line:
+   - **`Checks: green`:** go to Step 8. A job is skipped when the change cannot break what it plays (`docs/contributing/github-checks.md`), and
+     `Rust app` is red when one was skipped that had to run. A green check cannot hide a flaky test (Step 6b says why).
+   - **`Checks: red: <names>`:** go to Step 7. It ends at the first red one, while others still run. `gh run view <run-id> --repo Kangentic/kangentic-rust`
+     says why under ANNOTATIONS, and the whole log comes with the end of the run.
+   - **`Checks: still running: <names>`:** run it again. When three in a row end with the very same names, the checks are stuck and
+     not slow: go to Step 8b.
 
-   Expect a non-zero exit while checks are unfinished. `gh pr checks` returns exit code `8` when not
-   all checks have passed yet (still pending OR a genuine failure), which the Bash tool surfaces as a
-   "Bash error exit code 8". That is STATUS, not a tooling failure - read the printed rows to decide.
-   Do NOT run it without `--watch` as a pre-flight probe: it always
-   exits 8 while anything is pending and only adds a scary-looking error to the transcript. Go
-   straight to the `--watch` form, which exits 0 once every row reads `pass` or `skipping`.
-3. Interpret the result:
-   - **All checks passed** (`Rust app` reads `pass`, every other row `pass` or `skipping`; the watch exited 0): go to Step 8.
-     A job is skipped when the change cannot break what it plays (`docs/contributing/github-checks.md`), and `Rust app` is red when one was skipped that had to run. A green check cannot
-     hide a flaky test (Step 6b says why).
-   - **A check failed** (a `fail`/`failure` row, or `--fail-fast` returned on a failure): go to
-     Step 7 (auto-fix).
-   - **The 10-minute Bash timeout fired with checks still only pending** (no failure yet, just
-     slow): RE-RUN the same `--watch` command - it resumes from the current state. Repeat as needed.
-     Only when the checks have made NO forward progress across two consecutive full 10-minute watches
-     (genuinely stuck, not merely slow) go to Step 8b (escalate, stuck checks).
+The check that a merge needs is `Rust app`: it is green only when all jobs of `rust-ci.yml` are. The script waits for every row and not
+for that one alone. The numbers it ends with, 1 for red and 8 for still running, are no fault of a tool.
 
 ## Step 6b - Flakes fail the check (ZERO flaky tolerance)
 
@@ -431,7 +418,7 @@ For each round:
    which answers only when the whole run has ended, also for one job. Each job says near its end why it
    failed, with the names of the tests, and then the memory, disk and minutes it used. Then play the job again here, or
    only the test that failed. "How to play a failed job again" below has the commands.
-2. **Wait for the rest of the run:** Step 6's watch without `--fail-fast`, again while a check is pending. Then read every
+2. **Wait for the rest of the run:** Step 6's script with `--to-the-end`, again while a check is pending. Then read every
    failure, not only the first.
 3. Classify each problem and act automatically:
    - **Real regression** (the code is wrong): fix the code with `Edit`.

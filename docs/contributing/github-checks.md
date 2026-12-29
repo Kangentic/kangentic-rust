@@ -15,6 +15,8 @@ sources:
   - resource: scripts/port-ci/only-libraries.rs
   - resource: scripts/port-ci/desktop.mjs
   - resource: scripts/port-ci/meter.mjs
+  - resource: scripts/port-ci/watch.mjs
+  - resource: .claude/skills/run-on-github/SKILL.md
 ---
 # Checks on GitHub
 
@@ -54,6 +56,8 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
   original answers some questions differently on Linux. The tests of the crates compare with the recordings on both.
 - **The merge with the desktop repo never fails.** It warns with the names of the files in conflict.
 - **No test gets a second try.**
+- **`node scripts/port-ci/watch.mjs pr <number>` waits for the checks,** and `run <run-id>` for one run. It says each result once and ends on
+  `Checks: green`, `Checks: red` or `Checks: still running`.
 
 ## What a pull request plays
 
@@ -101,6 +105,8 @@ Do that when one part takes a quarter longer than the others. A file that the li
   the newest one of `main` and compiles what differs.
 
 ## Starting a part by hand
+
+`/run-on-github` does this from a branch without a pull request, waits for the run and says what failed.
 
 The workflow takes `run` (`everything`, `crates`, `screens`, `container` or `end-to-end`), `names` for the crates or files, and
 `system` for crates. A word in `id` names the run, and runs of one branch with different words go side by side. `crates` and `screens` need at least one name, and for the others no name means all. A run by hand ends on the

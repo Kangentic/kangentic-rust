@@ -151,8 +151,8 @@ All else, such as an unclear comment, is a line in the report and holds nothing 
    registers the new head's check suites, so first re-read
    `gh pr view <pr> --repo Kangentic/kangentic-rust --json headRefOid,statusCheckRollup` until the rollup lists checks for the
    pushed head. Stop after 10 reads: a check that has not registered by then is missing. Then watch
-   the checks with `gh pr checks <pr> --repo Kangentic/kangentic-rust --watch --fail-fast --interval 30` (Bash `timeout`
-   `600000` ms, its maximum; run it again while checks are pending and go on), and read the rollup again as item 3 says.
+   the checks with `node scripts/port-ci/watch.mjs pr <pr>` (Bash `timeout` `600000`; run it again while its last line is
+   `Checks: still running`), and read the rollup again as item 3 says.
    The wait is over when two full watches in a row brought no check further.
 5. **Red CI goes back to Testing.** When any check in the rollup is red, or is still pending or
    missing after the wait in item 4, do not fix tests here and do not wait for a person. A flaky
