@@ -5,7 +5,7 @@ description: >-
 
 inputs:
   npm:
-    description: "'false' for a job whose commands load nothing but Node itself."
+    description: "'false' for a job whose commands load nothing but Node itself, 'container' for one that compiles in the test container, and 'played' for one that plays end to end files there."
     default: 'true'
   rust:
     description: "'true' for a job that runs Cargo."
@@ -55,11 +55,11 @@ runs:
         node-version: 24.15.0
     # Both only fetch, and take a minute one after the other. So they come while the caches do, and a step below waits for each.
     - name: npm packages and compiler, begun
-      if: inputs.npm == 'true' || inputs.rust == 'true'
+      if: inputs.npm != 'false' || inputs.rust == 'true'
       shell: bash
       run: node scripts/port-ci/beside.mjs begin $PARTS
       env:
-        PARTS: ${{ inputs.npm == 'true' && 'npm' || '' }} ${{ inputs.rust == 'true' && 'rust' || '' }}
+        PARTS: ${{ inputs.npm == 'true' && 'npm' || inputs.npm != 'false' && inputs.npm || '' }} ${{ inputs.rust == 'true' && 'rust' || '' }}
     # GitHub changes what is on its computers every week or two, and the files fit only the ones they were fetched on.
     - name: The kind of this computer
       id: computer
@@ -134,9 +134,11 @@ runs:
       shell: bash
       run: node scripts/port-ci.mjs tools
     - name: npm packages
-      if: inputs.npm == 'true'
+      if: inputs.npm != 'false'
       shell: bash
-      run: node scripts/port-ci/beside.mjs end npm
+      run: node scripts/port-ci/beside.mjs end "$PART"
+      env:
+        PART: ${{ inputs.npm == 'true' && 'npm' || inputs.npm }}
     - name: Browser
       if: inputs.browser == 'true'
       shell: bash

@@ -451,13 +451,13 @@ the one test first.
 
 | Job | The whole job here | One test |
 | --- | --- | --- |
-| Checks | `node scripts/port-ci.mjs checks` | `npx vitest run tests/unit/<file>.test.ts` |
-| Clippy | `node scripts/port-ci.mjs clippy` | `cargo clippy -p <crate> --all-targets -- -D warnings` |
-| Tests (group, system) | `node scripts/port-ci.mjs tests <group>` | `cargo test -p <crate> <name>` |
-| Page of the screen tests | `node scripts/port-spec.mjs <file>` builds it | |
-| Pages of the app | `cargo run -p kangentic-app -- screens` | |
-| Screens (n/m) | `node scripts/port-spec.mjs <files> --devtools --again` | `node scripts/port-spec.mjs <file> --devtools --again` |
-| Container (part) | `node scripts/port-box.mjs ignored`, or `specs` | the same with a crate or a file |
+| Format, Licenses, Docs | `node scripts/port-ci.mjs checks` | `npx vitest run tests/unit/<file>.test.ts` |
+| Lint (Clippy, part) | `node scripts/port-ci.mjs clippy` | `cargo clippy -p <crate> --all-targets -- -D warnings` |
+| Unit Test (group, system part) | `node scripts/port-ci.mjs tests <group>` | `cargo test -p <crate> <name>` |
+| Build (UI test page) | `node scripts/port-spec.mjs <file>` builds it | |
+| Build (app), Build (canvas page) | `cargo run -p kangentic-app -- screens` | |
+| UI Test (n/m) | `node scripts/port-spec.mjs <files> --devtools --again` | `node scripts/port-spec.mjs <file> --devtools --again` |
+| Agent Test (n/m), E2E Test (n/m) | `node scripts/port-box.mjs ignored`, or `specs` | the same with a crate or a file |
 
 - **Without `--again` a screen file that was played before is not played,** and its old result is shown.
 - **It fails on Linux only:** `node scripts/port-box.mjs test <crate>` compiles it on Linux in the container.

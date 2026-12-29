@@ -70,6 +70,18 @@ describe('what comes beside the caches', () => {
     expect(count).toBe(0);
   });
 
+  it('puts what the container needs where the container looks for it', () => {
+    const setup = fs.readFileSync(path.join(ROOT, 'scripts/port-box/setup.sh'), 'utf8');
+    for (const part of [PARTS.container, PARTS.played]) {
+      const folders = [...part.matchAll(/(\w+)=(\S+)/g)];
+      expect(folders).toHaveLength(2);
+      for (const [whole] of folders) expect(setup).toContain(`export ${whole}\n`);
+    }
+    // The same Node there and here, or a compiled package would not load.
+    const version = /node-version: (\S+)/.exec(action)![1];
+    expect(setup).toContain(version);
+  });
+
   it('is waited for before the first step that needs it', () => {
     const at = (text: string): number => {
       expect(action.split(text), text).toHaveLength(2);
@@ -81,6 +93,6 @@ describe('what comes beside the caches', () => {
     expect(at('beside.mjs end rust')).toBeLessThan(at('port-ci.mjs sccache'));
     expect(begun).toBeLessThan(at('beside.mjs end rust'));
     // Playwright is one of the packages.
-    expect(at('beside.mjs end npm')).toBeLessThan(at('npx playwright install'));
+    expect(at('beside.mjs end "$PART"')).toBeLessThan(at('npx playwright install'));
   });
 });

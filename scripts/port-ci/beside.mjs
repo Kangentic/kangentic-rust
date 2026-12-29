@@ -14,11 +14,17 @@ import { isEntrypoint } from '../lib/is-entrypoint.mjs';
 const SELF = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(SELF), '../..');
 
+/** As setup.sh sets them in the container. */
+const boxFolders = 'npm_config_cache=/box/work/npm PLAYWRIGHT_BROWSERS_PATH=/box/work/browsers';
 /** Each is one line for a shell, because npm is a script on Windows. */
 export const PARTS = {
   // No install script runs: they fetch Electron and compile what only Electron loads, and no job here starts it.
   npm: 'npm ci --ignore-scripts --no-audit --no-fund',
   rust: 'node scripts/port-ci.mjs rust',
+  // Those of the test container, by its own command and into its own folders. It has the same system as this computer and stands in
+  // the same folder. So it finds them there, and fetches none.
+  container: `${boxFolders} node scripts/port-box/inside.mjs packages npm`,
+  played: `${boxFolders} node scripts/port-box/inside.mjs packages played`,
 };
 const TRIES = 3;
 /** Far above the minute that one takes, and below the time of a job. */
