@@ -3,7 +3,6 @@
 //! The key is in `Local State` in the app's data folder, and only this Windows user can open it. A secret is
 //! `v10`, 12 random bytes, and the text encrypted with AES-256-GCM. An empty text is an empty secret.
 
-use std::io::ErrorKind;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
@@ -12,6 +11,7 @@ use aes_gcm::{Aes256Gcm, Nonce};
 use async_trait::async_trait;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+use kangentic_shared_domain::missing_file::is_not_found;
 use serde_json::{Value, json};
 use tokio::sync::OnceCell;
 
@@ -114,7 +114,7 @@ fn unusable(why: &str) -> BoardError {
 fn load_key(files: &dyn SecretFiles, key_file: &std::path::Path) -> Result<Vec<u8>, BoardError> {
     let text = match files.read(key_file) {
         Ok(text) => text,
-        Err(error) if error.kind() == ErrorKind::NotFound => String::new(),
+        Err(error) if is_not_found(&error) => String::new(),
         Err(_) => return Err(unusable("cannot be read now")),
     };
     // Electron reads past a byte order mark, which an editor can leave.
@@ -308,10 +308,12 @@ mod tests {
         let marked = format!("\u{FEFF}{}", files.text(KEY_FILE).unwrap());
         files.put(KEY_FILE, &marked);
         assert_eq!(store(&files).decrypt(&secret).await.unwrap().text, "token");
-        files.refuse_reads();
-        assert!(store(&files).encrypt("token").await.is_err());
-        assert_eq!(files.text(KEY_FILE).unwrap(), marked);
-        assert_eq!(files.writes().len(), 1);
+        for stop_reads in [FakeSecretFiles::lose_share, FakeSecretFiles::refuse_reads] {
+            stop_reads(&files);
+            assert!(store(&files).encrypt("token").await.is_err());
+            assert_eq!(files.text(KEY_FILE).unwrap(), marked);
+            assert_eq!(files.writes().len(), 1);
+        }
     }
 
     #[tokio::test(flavor = "multi_thread")]

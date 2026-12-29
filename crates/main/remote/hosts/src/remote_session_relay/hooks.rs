@@ -8,6 +8,7 @@ use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_pty_lifecycle::readers::wsl_mcp_relay::oversize_answer;
 use kangentic_remote_link::protocol::frame_codec::MAX_FRAME_RAW_BYTES;
 use kangentic_remote_link::protocol::messages::{HostFileWrite, PtyEvent};
+use kangentic_shared_domain::missing_file::is_not_found;
 
 use super::{CLAIMS, Entry, RESPONSES, Relay, RemoteSessionRelay};
 use crate::error::{HostError, Result};
@@ -342,9 +343,7 @@ impl Relay {
     async fn remove_answer(&self, file: &str) -> Result<()> {
         let (disk, asked) = (self.deps.disk.clone(), file.to_owned());
         match blocking(move || disk.remove_file(&asked)).await {
-            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-                Err(HostError::file(&error, "unlink", file))
-            }
+            Err(error) if !is_not_found(&error) => Err(HostError::file(&error, "unlink", file)),
             _ => Ok(()),
         }
     }

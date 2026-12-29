@@ -212,6 +212,7 @@ pub(crate) struct FakeSecretFiles {
     writes: Mutex<Vec<String>>,
     refuses_writes: Mutex<bool>,
     refuses_reads: Mutex<bool>,
+    lost_share: Mutex<bool>,
 }
 
 fn key(path: &Path) -> String {
@@ -244,6 +245,11 @@ impl FakeSecretFiles {
         *self.refuses_reads.lock().unwrap() = true;
     }
 
+    /// The network share that holds the files does not answer any more.
+    pub(crate) fn lose_share(&self) {
+        *self.lost_share.lock().unwrap() = true;
+    }
+
     pub(crate) fn refuse_writes(&self) {
         *self.refuses_writes.lock().unwrap() = true;
     }
@@ -257,6 +263,10 @@ impl SecretFiles for FakeSecretFiles {
     fn read(&self, path: &Path) -> std::io::Result<String> {
         if *self.refuses_reads.lock().unwrap() {
             return Err(Error::from(ErrorKind::PermissionDenied));
+        }
+        if *self.lost_share.lock().unwrap() {
+            // ERROR_BAD_NETPATH of Windows
+            return Err(Error::from_raw_os_error(53));
         }
         self.text(&key(path))
             .ok_or_else(|| Error::from(ErrorKind::NotFound))

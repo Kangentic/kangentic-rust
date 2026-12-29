@@ -15,6 +15,7 @@ use kangentic_ipc_helpers::project_folder_removal::ProjectFolderRemoval;
 use kangentic_ipc_helpers::project_list_changed::notify_project_list_changed;
 use kangentic_ipc_helpers::project_setup::remove_local_ignores;
 use kangentic_shared_domain::js;
+use kangentic_shared_domain::missing_file::is_not_found;
 use kangentic_shared_types::{Project, ProjectDeleteResult, ProjectFolderLeft, Task};
 use tokio_util::sync::CancellationToken;
 
@@ -108,7 +109,7 @@ impl ProjectParts {
             format!("{database}-shm"),
         ] {
             if let Err(error) = self.files.remove_file(&file)
-                && error.kind() != std::io::ErrorKind::NotFound
+                && !is_not_found(&error)
             {
                 tracing::warn!("[PROJECT_DELETE] Could not remove {file}: {error}");
             }

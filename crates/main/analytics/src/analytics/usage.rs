@@ -5,6 +5,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use kangentic_shared_domain::missing_file::is_not_found;
 use serde_json::{Map, Value};
 
 use super::client::Analytics;
@@ -233,8 +234,7 @@ impl UsageAnalytics {
     pub fn init(&self, flags_file: &Path) {
         let read = self.files.read(flags_file);
         let mut state = self.state();
-        state.file_was_missing =
-            matches!(&read, Err(error) if error.kind() == io::ErrorKind::NotFound);
+        state.file_was_missing = matches!(&read, Err(error) if is_not_found(error));
         let flags = read.ok().and_then(|bytes| json_from(&bytes));
         let flags = flags.as_ref().map(UsageFlags::read).unwrap_or_default();
         state.flags = Some((flags, flags_file.to_owned()));

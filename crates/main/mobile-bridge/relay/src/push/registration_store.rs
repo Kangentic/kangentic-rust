@@ -8,6 +8,7 @@ use indexmap::IndexMap;
 use kangentic_protocol::crypto::push::PushCategory;
 use kangentic_protocol::wire::json_value::parse_json;
 use kangentic_protocol::wire::payloads::PushPlatform;
+use kangentic_shared_domain::missing_file::{is_not_a_directory, is_not_found};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
@@ -178,12 +179,7 @@ impl PushRegistrationStore {
                 state.registrations =
                     Some(self.read_registrations(&String::from_utf8_lossy(&bytes)));
             }
-            Err(error)
-                if matches!(
-                    error.kind(),
-                    io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
-                ) =>
-            {
+            Err(error) if is_not_found(&error) || is_not_a_directory(&error) => {
                 state.registrations = Some(IndexMap::new());
             }
             Err(error) => {

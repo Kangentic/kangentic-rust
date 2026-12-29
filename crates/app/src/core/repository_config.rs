@@ -3,8 +3,9 @@
 //! This is no whole reader of the format. What it cannot read for sure it says so, and the guard then takes the strict way.
 
 use std::fs;
-use std::io;
 use std::path::Path;
+
+use kangentic_shared_domain::missing_file::is_not_found;
 
 /// The settings that lead out of a repository.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -24,7 +25,7 @@ impl RepositoryConfig {
     pub fn read(file: &Path) -> Self {
         match fs::read(file) {
             Ok(bytes) => Self::of(&String::from_utf8_lossy(&bytes)),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Self::default(),
+            Err(error) if is_not_found(&error) => Self::default(),
             Err(_) => Self {
                 hides_remotes: true,
                 hides_work_tree: true,

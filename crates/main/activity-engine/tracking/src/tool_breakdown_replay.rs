@@ -4,6 +4,7 @@ use std::io;
 use std::path::Path;
 
 use indexmap::IndexMap;
+use kangentic_shared_domain::missing_file::{is_not_a_directory, is_not_found};
 use kangentic_shared_types::{Number, OrUnknown, PerToolStat, SessionEvent};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -50,12 +51,7 @@ pub fn replay_tool_breakdowns(
         let file = sessions_folder.join(session_id).join("events.jsonl");
         match logs.check(&file) {
             Ok(()) => {}
-            Err(error)
-                if matches!(
-                    error.kind(),
-                    io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
-                ) =>
-            {
+            Err(error) if is_not_found(&error) || is_not_a_directory(&error) => {
                 continue;
             }
             Err(_) => {

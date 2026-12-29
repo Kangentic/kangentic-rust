@@ -78,6 +78,7 @@ use kangentic_pr::report::PrReporter;
 use kangentic_pty_lifecycle::spawn::shell_launch::{ShellLaunchTarget, resolve_shell_launch};
 use kangentic_retrieval_index::calls::RetrievalCalls;
 use kangentic_run_guard::TestBox;
+use kangentic_shared_domain::missing_file::is_not_found;
 use kangentic_shared_types::ipc;
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
@@ -669,7 +670,7 @@ impl boards::SecretFiles for SecretsOnDisk {
 
     fn remove(&self, path: &Path) -> io::Result<()> {
         match std::fs::remove_file(path) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+            Err(error) if !is_not_found(&error) => Err(error),
             _ => Ok(()),
         }
     }

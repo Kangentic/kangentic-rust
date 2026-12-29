@@ -102,6 +102,7 @@ serde_json.workspace = true
 url.workspace = true
 
 [dev-dependencies]
+tempfile.workspace = true
 kangentic-port-fixtures.workspace = true
 kangentic-speed-kit.workspace = true
 proptest.workspace = true

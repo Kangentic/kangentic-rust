@@ -5,6 +5,7 @@ use std::io::{self, Write};
 use std::path::Path;
 
 use crate::node_error::NodeError;
+use kangentic_shared_domain::missing_file::is_not_found;
 
 /// What the downloads need from a disk. Every call may block.
 pub trait ModelDisk: Send + Sync {
@@ -45,7 +46,7 @@ impl ModelDisk for SystemDisk {
 
     fn remove_tree(&self, path: &Path) -> io::Result<()> {
         match fs::remove_dir_all(path) {
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+            Err(error) if is_not_found(&error) => Ok(()),
             outcome => outcome,
         }
     }

@@ -4,10 +4,9 @@
 //! whether it is open in one place for all sessions, `.claude.json`, and has no flag for it. So the app writes it before
 //! every start. `/diff` still opens it.
 
-use std::io::ErrorKind;
-
 use kangentic_agent_launch::folders::{RewriteOptions, atomic_write_file_with_backup};
 use kangentic_shared_domain::js;
+use kangentic_shared_domain::missing_file::is_not_found;
 use serde_json::Value;
 
 use super::claude_json_lock::{ClaudeJsonLock, ClaudeJsonLockError, claude_json_path};
@@ -49,7 +48,7 @@ fn close_panel(machine: &Machine) {
             };
             state
         }
-        Err(error) if error.kind() == ErrorKind::NotFound => Record::new(),
+        Err(error) if is_not_found(&error) => Record::new(),
         Err(error) => {
             tracing::warn!("{LOG_TAG} Could not read {path}; leaving it untouched: {error}");
             return;

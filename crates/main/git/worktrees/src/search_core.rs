@@ -14,6 +14,7 @@ use kangentic_config::databases::{Databases, OpenError};
 use kangentic_git_core::error::Cause;
 use kangentic_shared_content::board::ticket_query::{matches_ticket_prefix, parse_ticket_query};
 use kangentic_shared_domain::js;
+use kangentic_shared_domain::missing_file::{is_not_a_directory, is_not_found};
 use kangentic_shared_types::{
     Number, Project, ProjectRemote, SearchHit, SearchHitBacklogSnippetField,
     SearchHitConversationMatchKind, SearchHitTaskSnippetField,
@@ -327,7 +328,7 @@ fn search_events_file(
         Ok(file) => file,
         Err(error) => {
             let is_passed_over = match error.kind() {
-                io::ErrorKind::NotFound | io::ErrorKind::NotADirectory => true,
+                _ if is_not_found(&error) || is_not_a_directory(&error) => true,
                 // `access` answers with these there too, and on Windows it only looks whether the file is there.
                 io::ErrorKind::PermissionDenied => !platform.is_windows(),
                 _ => !platform.is_windows() && is_a_path_that_leads_nowhere(&error),

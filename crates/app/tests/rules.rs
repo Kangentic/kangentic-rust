@@ -1124,3 +1124,67 @@ fn what_one_part_needs_of_another_is_handed_in_once() {
         "the second call replaces the first: {twice:#?}"
     );
 }
+
+/// Where a missing file is told from others by the kind of the error, and why it may be there.
+const TOLD_BY_KIND: [(&str, &str); 11] = [
+    ("app/src/clean/builds.rs", "a tool for developers"),
+    ("app/src/preview/kept_page.rs", "a tool for developers"),
+    (
+        "devtools/main/src/seed/git_changes.rs",
+        "a tool for developers",
+    ),
+    (
+        "main/browser/pane/src/deleted.rs",
+        "in the app's own data folder",
+    ),
+    (
+        "main/browser/pane/src/windows.rs",
+        "in the app's own data folder",
+    ),
+    (
+        "main/config/src/config/board/manager/files.rs",
+        "`config/src/disk.rs` has settled the kind",
+    ),
+    (
+        "main/remote/link/src/helper/host_files.rs",
+        "runs on a host, which is no Windows",
+    ),
+    (
+        "main/run-guard/src/lib.rs",
+        "goes on to the parent, and refuses when the root is not there either",
+    ),
+    ("shared/core-link/src/endpoint/unix.rs", "never on Windows"),
+    (
+        "shared/core-link/src/endpoint/windows.rs",
+        "a pipe and no file",
+    ),
+    (
+        "shared/domain/src/missing_file.rs",
+        "the place that decides",
+    ),
+];
+
+/// Rust says `NotFound` for a network share that does not answer too, and Node does not. Whoever takes that for a missing file
+/// writes an empty one over it, or deletes its copy elsewhere.
+#[test]
+fn a_lost_network_share_is_not_taken_for_a_missing_file() {
+    let mut found = BTreeSet::new();
+    for (file, code) in all_sources() {
+        let code: String = code.split_whitespace().collect();
+        if ["==", "!="].iter().any(|sign| {
+            ["", "io::", "std::io::"]
+                .iter()
+                .any(|path| code.contains(&format!("kind(){sign}{path}ErrorKind::NotFound")))
+        }) {
+            found.insert(file);
+        }
+    }
+    let allowed: BTreeSet<String> = TOLD_BY_KIND
+        .iter()
+        .map(|(file, _)| (*file).to_owned())
+        .collect();
+    assert_eq!(
+        found, allowed,
+        "`is_not_found` of `shared-domain` tells them apart"
+    );
+}

@@ -10,7 +10,7 @@ use serde_json::json;
 use std::collections::BTreeMap;
 use std::fs;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicUsize, Ordering};
 
 const GLOBAL: &str = "/data/config.json";
 const PROJECT: &str = "/data/test-projects/one/.kangentic/config.json";
@@ -87,7 +87,8 @@ impl SafeWrite for Writer {
 struct Reads {
     holds: AtomicBool,
     started: AtomicUsize,
-    fails: AtomicBool,
+    /// The system's number of what a read fails with, 0 for none.
+    fails: AtomicI32,
     open: watch::Sender<Option<PathBuf>>,
 }
 
@@ -102,10 +103,9 @@ impl Reads {
 
 impl OpenReads for Reads {
     fn read_tracked(&self, path: &Path) -> Later<io::Result<Vec<u8>>> {
-        let content = if self.fails.load(Ordering::Relaxed) {
-            Err(io::ErrorKind::PermissionDenied.into())
-        } else {
-            fs::read(path)
+        let content = match self.fails.load(Ordering::Relaxed) {
+            0 => fs::read(path),
+            number => Err(io::Error::from_raw_os_error(number)),
         };
         if !self.holds.load(Ordering::Relaxed) {
             self.started.fetch_add(1, Ordering::Relaxed);
@@ -163,7 +163,7 @@ fn app(platform: &'static str) -> App {
     let reads = Arc::new(Reads {
         holds: AtomicBool::default(),
         started: AtomicUsize::default(),
-        fails: AtomicBool::default(),
+        fails: AtomicI32::default(),
         open: watch::channel(None).0,
     });
     let later = Arc::new(Mutex::new(Duration::ZERO));
@@ -463,13 +463,16 @@ async fn a_change_by_another_program_is_seen_after_a_second() {
 
 #[tokio::test]
 async fn a_file_that_cannot_be_read_again_keeps_its_settings() {
-    let app = app("linux");
-    app.write(&app.project, r#"{ "theme": "forest" }"#);
-    assert_eq!(app.theme(), "forest");
-    app.reads.fails.store(true, Ordering::Relaxed);
-    app.write(&app.project, r#"{ "theme": "ember", "more": 1 }"#);
-    app.checked().await;
-    assert_eq!((app.theme().as_str(), app.read_count()), ("forest", 1));
+    // Another program has it, and a network share that does not answer (ERROR_BAD_NETPATH of Windows).
+    for number in [5, 53] {
+        let app = app("linux");
+        app.write(&app.project, r#"{ "theme": "forest" }"#);
+        assert_eq!(app.theme(), "forest");
+        app.reads.fails.store(number, Ordering::Relaxed);
+        app.write(&app.project, r#"{ "theme": "ember", "more": 1 }"#);
+        app.checked().await;
+        assert_eq!((app.theme().as_str(), app.read_count()), ("forest", 1));
+    }
 }
 
 #[tokio::test]

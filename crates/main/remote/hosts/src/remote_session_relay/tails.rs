@@ -8,6 +8,7 @@ use indexmap::IndexMap;
 use kangentic_agent_common::SharedAnswer;
 use kangentic_agent_common::agent::cli_target::{mirror_path_to_host, root_path_to_host};
 use kangentic_remote_link::protocol::messages::{HostFileSearch, PtyEvent, WatchedFile};
+use kangentic_shared_domain::missing_file::{is_not_a_directory, is_not_found};
 use kangentic_shared_types::{RemoteTranscriptFile, RemoteTranscriptSearch};
 
 use super::{Entry, Relay, RemoteSessionRegistration, RemoteSessionRelay};
@@ -232,14 +233,7 @@ impl Relay {
         if !is_snapshot && restarts && !progress.write_failed && !starts_over {
             let size = match disk.stat(&tail.local_path) {
                 Ok(stat) => stat.size,
-                Err(error)
-                    if matches!(
-                        error.kind(),
-                        io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
-                    ) =>
-                {
-                    0
-                }
+                Err(error) if is_not_found(&error) || is_not_a_directory(&error) => 0,
                 Err(error) => return Err(HostError::file(&error, "stat", &tail.local_path)),
             };
             if offset > size {

@@ -18,12 +18,22 @@ struct Entries {
     modes: BTreeMap<String, u32>,
     /// The calls that fail, each with the path it fails on.
     refused: BTreeSet<(&'static str, String)>,
+    /// The start of every path on a network share that does not answer.
+    away: Option<String>,
     /// The folders another program holds, each with how many more removals that stops.
     held: BTreeMap<String, u32>,
 }
 
 impl Entries {
     fn check(&self, call: &'static str, path: &str) -> io::Result<()> {
+        if self
+            .away
+            .as_ref()
+            .is_some_and(|away| path.starts_with(away))
+        {
+            // ERROR_BAD_NETPATH of Windows
+            return Err(io::Error::from_raw_os_error(53));
+        }
         match self.refused.contains(&(call, path.to_owned())) {
             true => Err(io::ErrorKind::PermissionDenied.into()),
             false => Ok(()),
@@ -109,6 +119,11 @@ impl MemoryDisk {
         lock(&self.entries).unwritable.remove(&key(path));
     }
 
+    /// The share that holds this folder does not answer any more.
+    pub fn lose_share(&self, folder: &str) {
+        lock(&self.entries).away = Some(key(folder));
+    }
+
     /// Every later `access` or `rm` of the path fails.
     pub fn refuse(&self, call: &'static str, path: &str) {
         lock(&self.entries).refused.insert((call, key(path)));
@@ -151,6 +166,7 @@ impl Files for MemoryDisk {
 
     fn read(&self, path: &str) -> io::Result<Vec<u8>> {
         let (entries, path) = (lock(&self.entries), key(path));
+        entries.check("read", &path)?;
         let contents = entries.files.get(&path).cloned();
         contents.ok_or_else(|| match entries.kind(&path) {
             Ok(_) => io::ErrorKind::IsADirectory.into(),

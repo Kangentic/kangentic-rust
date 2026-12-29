@@ -6,6 +6,7 @@ use std::path::Path;
 use std::time::UNIX_EPOCH;
 
 use super::{EntryKind, FileIdentity, FileStat, Files};
+use kangentic_shared_domain::missing_file::is_not_found;
 
 /// The disk of this computer.
 #[derive(Debug, Clone, Copy, Default)]
@@ -184,7 +185,7 @@ impl Files for SystemFiles {
 
     fn remove_tree(&self, path: &str) -> io::Result<()> {
         match fs::remove_dir_all(path) {
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+            Err(error) if is_not_found(&error) => Ok(()),
             result => result,
         }
     }

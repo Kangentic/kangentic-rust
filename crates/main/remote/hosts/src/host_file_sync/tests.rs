@@ -608,6 +608,37 @@ fn a_file_with_a_secret_is_its_owners_only() {
     });
 }
 
+/// Such a file was not deleted here, so the one on the host stays.
+#[test]
+fn a_file_on_a_network_share_that_does_not_answer_is_not_removed_from_the_host() {
+    run_in_order(async {
+        let folders = Folders {
+            project: "/data/shell".to_owned(),
+            mirror: "/data/mirror".to_owned(),
+        };
+        let run = Run::new(folders, Vec::new(), Platform::Linux);
+        let on_host = "host-1 /home/dev/app/open.json";
+        lock(&run.hosts)
+            .held
+            .insert(on_host.to_owned(), Some("{}".to_owned()));
+        run.pull(Pull {
+            name: "a".to_owned(),
+            from: None,
+            host: None,
+            no_files: false,
+            declared: Declared {
+                home: Vec::new(),
+                project: vec!["open.json".to_owned()],
+                private: Vec::new(),
+            },
+        });
+        settle_in_order().await;
+        run.disk.lose_share("/data/shell");
+        assert!(run.sync("a").push(OnConflict::Throw).await.is_err());
+        assert_eq!(lock(&run.hosts).held[on_host], Some("{}".to_owned()));
+    });
+}
+
 #[test]
 fn only_an_agent_with_files_on_a_host_is_pulled_for() {
     run_in_order(async {

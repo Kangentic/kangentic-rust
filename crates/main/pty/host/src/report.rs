@@ -18,6 +18,7 @@ use kangentic_analytics::analytics::run_state::Tags;
 use kangentic_analytics::analytics::run_uptime::AtomicWriteJson;
 use kangentic_shared_content::error_reporting::handled_error_copy::ErrorCode;
 use kangentic_shared_domain::js;
+use kangentic_shared_domain::missing_file::is_not_found;
 use kangentic_shared_types::Number;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -244,7 +245,7 @@ impl PtyHostReports {
             return Ok(());
         };
         if let Err(error) = self.parts.files.remove_file(file)
-            && error.kind() != io::ErrorKind::NotFound
+            && !is_not_found(&error)
         {
             return Err(error);
         }

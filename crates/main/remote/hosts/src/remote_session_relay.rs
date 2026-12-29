@@ -5,7 +5,6 @@
 //! back ([`hooks`]), and so does its transcript, piece by piece ([`tails`]) or as an export ([`exports`]).
 
 use std::collections::HashMap;
-use std::io;
 use std::sync::atomic::AtomicU64;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -26,6 +25,7 @@ use kangentic_remote_link::protocol::messages::{
     RemoveFilesResult, WatchedFile,
 };
 use kangentic_shared_domain::js::{length, trim};
+use kangentic_shared_domain::missing_file::is_not_found;
 use kangentic_shared_types::{RemoteResumeSeed, RemoteTranscriptFile};
 use tokio::sync::watch;
 
@@ -869,7 +869,7 @@ impl Relay {
                 expect: None,
                 keep_existing_mode: None,
             })),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(error) if is_not_found(&error) => Ok(None),
             Err(error) => Err(HostError::file(&error, "open", local_path)),
         }
     }

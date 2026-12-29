@@ -1,7 +1,9 @@
 //! The list of paired phones, against the recording and the files it left.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use kangentic_protocol::capabilities::levels::MobileAccessLevel;
 use kangentic_protocol::capabilities::verbs::CapabilityVerb;
@@ -116,4 +118,33 @@ fn roster() {
         }));
         case.assert_files(&disk.files());
     }
+}
+
+/// Such a list is not a missing one. A new one in its place would unpair every phone.
+#[test]
+fn a_list_on_a_network_share_that_does_not_answer_is_not_written_over() {
+    let disk = MemoryDisk::with(&BTreeMap::new());
+    let store = store(&disk, &Arc::new(KeptReports::default()));
+    let add = |id: &str| {
+        store.add_or_replace(
+            &identity(),
+            AddDevice {
+                device_id: id.to_owned(),
+                static_public_key: [3; 32],
+                display_name: id.to_owned(),
+                capabilities: Vec::new(),
+                expires_at: None,
+                access_level: None,
+                added_by_dev_rig: false,
+            },
+        )
+    };
+    add("phone-1").unwrap();
+    let before = disk.files();
+    assert_eq!(before.len(), 1);
+    disk.lost_share.store(true, Ordering::Relaxed);
+    let _ = add("phone-2");
+    assert_eq!(disk.files(), before);
+    disk.lost_share.store(false, Ordering::Relaxed);
+    assert_eq!(store.load(&identity()).devices.len(), 1);
 }

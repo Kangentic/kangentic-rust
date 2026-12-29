@@ -5,6 +5,7 @@
 
 use std::io;
 
+use kangentic_shared_domain::missing_file::is_not_found;
 use kangentic_shared_types::Number;
 
 use crate::error::RemoteError;
@@ -168,7 +169,7 @@ fn with_number(mut error: RemoteError, source: &io::Error) -> RemoteError {
 /// `error.code`
 #[must_use]
 pub fn code_of(error: &io::Error) -> String {
-    if let Some(code) = exact_code(error).or_else(|| code_of_kind(error.kind())) {
+    if let Some(code) = exact_code(error).or_else(|| code_of_kind(error)) {
         return code.to_owned();
     }
     match error.raw_os_error() {
@@ -255,10 +256,10 @@ const fn exact_code(_error: &io::Error) -> Option<&'static str> {
     None
 }
 
-const fn code_of_kind(kind: io::ErrorKind) -> Option<&'static str> {
+fn code_of_kind(error: &io::Error) -> Option<&'static str> {
     use io::ErrorKind;
-    Some(match kind {
-        ErrorKind::NotFound => "ENOENT",
+    Some(match error.kind() {
+        ErrorKind::NotFound if is_not_found(error) => "ENOENT",
         ErrorKind::PermissionDenied => "EACCES",
         ErrorKind::ConnectionRefused => "ECONNREFUSED",
         ErrorKind::ConnectionReset => "ECONNRESET",

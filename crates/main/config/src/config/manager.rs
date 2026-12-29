@@ -17,6 +17,7 @@ use indexmap::IndexMap;
 use kangentic_shared_content::board::older_prompts::normalize_legacy_board_prompt_library;
 use kangentic_shared_domain::config::{DeepMergeOptions, deep_merge, deep_merge_config};
 use kangentic_shared_domain::js::stringify_pretty;
+use kangentic_shared_domain::missing_file::is_not_found;
 use parking_lot::{ReentrantMutex, ReentrantMutexGuard};
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
@@ -818,7 +819,7 @@ impl Inner {
                     );
                 }
             }
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            Err(error) if is_not_found(&error) => {
                 self.remember(&turn, project, None, None, None, false);
             }
             // A file the disk does not give now leaves the settings read before.
