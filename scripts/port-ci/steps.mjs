@@ -12,10 +12,12 @@ const DENY = ['--', '-D', 'warnings'];
 const WITH_TOOLS = ['-p', APP, '--features', 'devtools'];
 
 /** What every build of a job is made with. The caches for quick rebuilds and the debug information only fill the disk. */
-export function buildEnvironment(environment = process.env) {
+export function buildEnvironment(environment = process.env, platform = process.platform) {
   return {
     CARGO_INCREMENTAL: '0',
     CARGO_PROFILE_DEV_DEBUG: '0',
+    // Windows writes a .pdb beside each program even so, 1.9 GB for one group of crates.
+    ...(platform === 'win32' ? { CARGO_PROFILE_DEV_STRIP: 'debuginfo' } : {}),
     // .cargo/config.toml asks for eight, which is for a computer with more processors.
     CARGO_BUILD_JOBS: String(os.availableParallelism()),
     CARGO_TERM_COLOR: 'never',

@@ -190,11 +190,16 @@ const build = await esbuild.build({
 }).catch((error) => fail(`cannot bundle ${recordArgument}: ${error.message}`));
 const sources = Object.keys(build.metafile.inputs).map((file) => file.replaceAll('\\', '/')).filter((file) => /^(src|packages)\//.test(file) && !replaced.has(file)).sort();
 
+// Windows works out a path like `/Users/dev` or `C:` from the current folder. So that is one folder for every checkout, also for one
+// on another drive. It is the folder of Windows, because the recordings need one on C: that is not its root.
+const SAME_FOLDER = process.platform === 'win32' ? process.env.SystemRoot : undefined;
+
 function run(platform) {
   const result = spawnSync(process.execPath, ['--permission', `--allow-fs-read=${workFolder}${path.sep}*`, bundle], {
     encoding: 'utf8',
     maxBuffer: 256 * 1024 * 1024,
     timeout: 120_000,
+    cwd: SAME_FOLDER,
     env: { SystemRoot: process.env.SystemRoot, TZ: 'UTC', LANG: 'en_US.UTF-8', PORT_RECORD_PLATFORM: platform },
   });
   if (result.status !== 0) fail(`nothing was recorded (exit ${result.status}):\n${result.stderr || result.error}`);

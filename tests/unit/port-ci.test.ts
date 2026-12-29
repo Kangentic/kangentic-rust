@@ -228,6 +228,8 @@ describe('the commands of a job', () => {
   it('build without what only a quick rebuild needs, and let a caller change that', () => {
     expect(buildEnvironment({})).toMatchObject({ CARGO_INCREMENTAL: '0', CARGO_PROFILE_DEV_DEBUG: '0' });
     expect(buildEnvironment({ CARGO_BUILD_JOBS: '2' }).CARGO_BUILD_JOBS).toBe('2');
+    expect(buildEnvironment({}, 'win32')).toHaveProperty('CARGO_PROFILE_DEV_STRIP', 'debuginfo');
+    expect(buildEnvironment({}, 'linux')).not.toHaveProperty('CARGO_PROFILE_DEV_STRIP');
   });
 
   it('leave out the crates that nobody named, and give a group without any of them nothing to do', () => {
