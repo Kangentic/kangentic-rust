@@ -9,8 +9,8 @@
 //   node scripts/port-check-features.mjs --write   writes the lists of crates/port-tools/library-features again
 //
 // A feature that a crate of ours asks for stands in [workspace.dependencies], for all of them. What only libraries ask of
-// each other stands in library-features, which the lowest of our crates depend on. The cards build on Windows, so its
-// features count, and those of the page. A crate of crates/libraries knows nothing of ours, so when it is built alone it
+// each other stands in library-features, which the lowest of our crates depend on. The features on Windows and Linux count,
+// where the crates are built for each pull request, and those of the page. A crate of crates/libraries knows nothing of ours, so when it is built alone it
 // may come to other features. With a crate that uses it, it does not.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -18,15 +18,18 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const NATIVE = 'x86_64-pc-windows-msvc';
+export const LINUX = 'x86_64-unknown-linux-gnu';
 export const PAGE = 'wasm32-unknown-unknown';
+/** The computer that builds for a system. A page is looked at as Windows builds it. */
+const builderOf = (triple) => (triple === LINUX ? LINUX : NATIVE);
 const APP = 'kangentic-app';
 
 /** What Cargo says of a build for one system: the crates, and the conditions that hold there and on the computer that builds. */
 export function readMetadata(root, triple) {
   const ask = (program, args) => execFileSync(program, args, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] });
-  const metadata = JSON.parse(ask('cargo', ['metadata', '--format-version', '1', '--features', `${APP}/devtools`, ...[...new Set([triple, NATIVE])].flatMap((one) => ['--filter-platform', one])]));
+  const metadata = JSON.parse(ask('cargo', ['metadata', '--format-version', '1', '--features', `${APP}/devtools`, ...[...new Set([triple, builderOf(triple)])].flatMap((one) => ['--filter-platform', one])]));
   const systemOf = (one) => ({ triple: one, conditions: new Set(ask('rustc', ['--print', 'cfg', '--target', one]).split(/\r?\n/).filter(Boolean)) });
-  return { ...metadata, systems: { target: systemOf(triple), host: systemOf(NATIVE) } };
+  return { ...metadata, systems: { target: systemOf(triple), host: systemOf(builderOf(triple)) } };
 }
 
 /** Whether `cfg(all(unix, not(target_os = "macos")))`, or the name of a system, holds. No condition always does. */
@@ -176,8 +179,10 @@ export const ONLY_TESTS = { tokio: ['test-util'], rusqlite: ['hooks', 'wal'], ta
 
 const CARRIER = 'kangentic-library-features';
 const CARRIER_FILE = 'crates/port-tools/library-features/Cargo.toml';
-/** The systems, and the sections of that file which --write fills for each. Build scripts run on the first one alone. */
-const SECTIONS = { [NATIVE]: 'cfg(windows)', [PAGE]: 'cfg(target_family = "wasm")' };
+/** The systems, and the sections of that file which --write fills for each. The first one builds for the page too. */
+const SECTIONS = { [NATIVE]: 'cfg(windows)', [LINUX]: 'cfg(target_os = "linux")', [PAGE]: 'cfg(target_family = "wasm")' };
+/** What a message calls each. */
+const NAMES = { [NATIVE]: 'core', [LINUX]: 'core on Linux', [PAGE]: 'page' };
 const LIBRARIES = /[\\/]crates[\\/]libraries[\\/]/;
 
 const splitKey = (key) => ({ id: key.slice(0, key.lastIndexOf(' ')), side: key.slice(key.lastIndexOf(' ') + 1) });
@@ -401,9 +406,10 @@ const MARK = '# Everything below is written by `node scripts/port-check-features
 export function carrierText(old, wanted, inRoot) {
   const [head, ...rest] = old.split(MARK);
   if (rest.length !== 1) throw new Error(`${CARRIER_FILE} has to have this line once: ${MARK}`);
-  // Build scripts run on the computer that builds, for a page too, so what they need for a page is in the list of that system.
+  // Build scripts run on the computer that builds, so what they need for a page is in the list of that system.
   const [native, ...others] = wanted.map((one) => ({ ...one, libraries: new Map(one.libraries) }));
-  for (const { libraries } of others) {
+  for (const { target, libraries } of others) {
+    if (target !== SECTIONS[PAGE]) continue;
     for (const [key, { library, features }] of libraries) {
       if (splitKey(key).side !== 'host') continue;
       libraries.delete(key);
@@ -427,7 +433,7 @@ function main(root, isToWrite) {
     fs.writeFileSync(file, text);
     console.log(`port-check-features: wrote ${CARRIER_FILE}`);
     const added = wanted.flatMap(({ triple, libraries }) => [...libraries].filter(([key, { onlyInTests }]) => splitKey(key).side === 'target' && onlyInTests.length > 0)
-      .map(([, { library, onlyInTests }]) => `  ${triple === PAGE ? 'page' : 'core'}: ${library.name} ${library.version}: ${onlyInTests.join(', ')}`));
+      .map(([, { library, onlyInTests }]) => `  ${NAMES[triple]}: ${library.name} ${library.version}: ${onlyInTests.join(', ')}`));
     if (added.length > 0) console.log(`Only tests asked for these, and now what we ship has them too. One that changes what a library does belongs in ONLY_TESTS:\n${added.join('\n')}`);
     return 0;
   }
@@ -440,7 +446,7 @@ function main(root, isToWrite) {
   for (const { triple, metadata } of systems) {
     const graph = readGraph(metadata);
     const found = differing(graph, buildsOf(graph, cratesOf(graph, triple), triple));
-    for (const line of describe(graph, found)) console.error(`port-check-features: ${triple === PAGE ? 'page' : 'core'}: ${line}`);
+    for (const line of describe(graph, found)) console.error(`port-check-features: ${NAMES[triple]}: ${line}`);
     failed += found.size;
   }
   if (failed > 0) {
@@ -451,7 +457,7 @@ function main(root, isToWrite) {
     console.error(`port-check-features: ${CARRIER_FILE} is not what the libraries need now. Run: node scripts/port-check-features.mjs --write`);
     return 1;
   }
-  console.log('port-check-features: on Windows and in the page every library has one set of features, whichever of our crates are built');
+  console.log('port-check-features: on Windows, on Linux and in the page every library has one set of features, whichever of our crates are built');
   return 0;
 }
 

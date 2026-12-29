@@ -36,8 +36,8 @@ export const gitOf = (words, before = process.env.PATH) => words.filter((word) =
 const featuresOf = (words) => (words.includes(TOOLS) ? ['--features', 'kangentic-app/devtools'] : []);
 
 /** The Cargo arguments of each step, from what `cargo metadata` says of the crates. */
-export function testSteps(packages, crate) {
-  const members = packages.map((member) => ({
+export function testSteps(packages, crate, isWanted) {
+  const members = packages.filter((member) => !isWanted || isWanted(member)).map((member) => ({
     name: member.name,
     folder: path.posix.dirname(member.manifest_path.replaceAll('\\', '/').split('/crates/').pop()),
     drawsScreens: member.dependencies.some(({ name }) => name === 'dioxus' || name === 'kangentic-ui-kit'),
@@ -45,8 +45,8 @@ export function testSteps(packages, crate) {
     examples: member.targets.filter((target) => target.kind.includes('example') && !target['required-features']).map(({ name }) => name),
   }));
   const chosen = crate ? members.filter(({ name, folder }) => name === crate || name === `kangentic-${crate}` || folder === crate) : members;
-  if (chosen.length === 0) throw new Error(`There is no crate ${crate}`);
-  const selected = crate ? chosen.flatMap(({ name }) => ['-p', name]) : ['--workspace'];
+  if (chosen.length === 0) throw new Error(crate ? `There is no crate ${crate}` : 'No crate has such a test');
+  const selected = crate || isWanted ? chosen.flatMap(({ name }) => ['-p', name]) : ['--workspace'];
   // The examples of a screen crate are pages. All of them would be written to the same file.
   const examples = chosen.filter(({ drawsScreens }) => !drawsScreens).flatMap((member) => member.examples);
   return [
@@ -64,9 +64,18 @@ export function testSteps(packages, crate) {
  */
 export const LEFT_OUT = ['the_worker_itself', 'gives_back_its_input', 'ends_a_tool_that_takes_too_long'];
 
-/** The same for the tests with #[ignore]. */
-export function ignoredSteps(packages, crate) {
-  const steps = testSteps(packages, crate);
+/** Whether a file of this crate marks a test with #[ignore]. A crate can lie in the folder of another one, and is not looked at for that. */
+export function hasIgnored(folder) {
+  return fs.readdirSync(folder, { withFileTypes: true }).some((entry) => {
+    const inside = path.join(folder, entry.name);
+    if (entry.isDirectory()) return !fs.existsSync(path.join(inside, 'Cargo.toml')) && hasIgnored(inside);
+    return entry.name.endsWith('.rs') && /^\s*#\[ignore\b/m.test(fs.readFileSync(inside, 'utf8'));
+  });
+}
+
+/** The same for the tests with #[ignore]. Without a name it takes the crates that have one, because most have none. */
+export function ignoredSteps(packages, crate, hasOne = ({ manifest_path: manifest }) => hasIgnored(path.dirname(manifest))) {
+  const steps = testSteps(packages, crate, crate ? undefined : hasOne);
   const at = steps.findIndex(({ label }) => label === 'tests');
   const args = [...steps[at].args, '--', '--ignored', ...LEFT_OUT.flatMap((name) => ['--skip', name])];
   return [...steps.slice(0, at), { label: 'tests with #[ignore]', args }];

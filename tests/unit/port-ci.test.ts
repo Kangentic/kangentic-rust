@@ -9,8 +9,8 @@ import { brokenLibraries, librarySteps, ownSteps } from '../../scripts/port-ci/l
 import { brokenCrates } from '../../scripts/port-ci/ours.mjs';
 import { groupMemory, openMeter } from '../../scripts/port-ci/meter.mjs';
 import { JOBS as PLANNED } from '../../scripts/port-ci/plan.mjs';
-import { BUILDS_ITS_PAGE, programShards, programSpecs, screenShards, screenSpecs, secondsFrom } from '../../scripts/port-ci/screens.mjs';
-import { buildEnvironment, checkSteps, clippySteps, cratesIn, cratesOf, GROUPS, groupOf, groupsOf, namedCrates, PROGRAMS, recordingSteps, testSteps } from '../../scripts/port-ci/steps.mjs';
+import { BUILDS_ITS_PAGE, programShards, programSpecs, screenShards, screenSpecs, secondsFrom, secondsFromLog } from '../../scripts/port-ci/screens.mjs';
+import { buildEnvironment, checkSteps, clippySteps, cratesIn, cratesInPart, cratesOf, GROUPS, groupOf, groupsOf, namedCrates, partOf, PROGRAMS, recordingSteps, testSteps, TOOLS_GROUP } from '../../scripts/port-ci/steps.mjs';
 import { DX_VERSION, SCCACHE, TAILWIND_VERSION } from '../../scripts/port-ci/tools.mjs';
 import { EMPTY_PAGE } from '../../scripts/port-spec/build-page.mjs';
 import { readWorkflow } from './helpers/read-workflow';
@@ -40,13 +40,15 @@ const jobOf = (id: string): Job => jobs.find((job) => job.id === id)!;
 /** How many jobs a matrix makes of one. */
 function copiesOf({ body }: Job): number {
   const matrix = /^ {6}matrix:\n((?: {8}.*\n?)+)/m.exec(body)?.[1] ?? '';
+  const listed = matrix.match(/^ {10}- /gm);
+  if (listed) return listed.length;
   return [...matrix.matchAll(/^ {8}\w+: \[(.*)\]$/gm)].reduce((total, [, values]) => total * values.split(',').length, 1);
 }
 
 const setup = read('scripts/port-box/setup.sh');
 
 const crate = (folder: string, more: Partial<ReturnType<typeof cratesOf>[number]> = {}) => ({
-  name: `kangentic-${folder.split('/').slice(1).join('-')}`, folder, drawsScreens: false, runsInPage: false, hasLibrary: true, examples: [] as string[], dependsOn: [] as string[], pageIsBuiltFrom: [] as string[], ...more,
+  name: `kangentic-${folder.split('/').slice(1).join('-')}`, folder, drawsScreens: false, runsInPage: false, hasLibrary: true, testPrograms: 1, examples: [] as string[], dependsOn: [] as string[], pageIsBuiltFrom: [] as string[], ...more,
 });
 const CRATES = [
   crate('crates/app', { drawsScreens: true, examples: ['page'] }),
@@ -62,7 +64,8 @@ describe('the workflow file', () => {
       'plan', 'libraries', 'kept-pages', 'kept-image', 'checks', 'clippy', 'tests', 'recordings', 'page', 'app-page', 'canvases', 'screens', 'container', 'end-to-end',
       'chosen-linux', 'chosen-windows', 'gate',
     ]);
-    expect(copiesOf(jobOf('tests'))).toBe(4);
+    expect(copiesOf(jobOf('tests'))).toBe(10);
+    expect(copiesOf(jobOf('clippy'))).toBe(2);
   });
 
   it('names each action of others by its full hash', () => {
@@ -254,8 +257,28 @@ describe('the groups of crates', () => {
   });
 
   it('are those of the workflow', () => {
-    expect(/^ {8}group: \[(.*)\]$/m.exec(jobOf('tests').body)![1].split(', ')).toEqual(Object.keys(GROUPS));
+    const played = [...jobOf('tests').body.matchAll(/^ {10}- os: (\S+)\n {12}group: (\w+)\n {12}part: (\d+)\/(\d+)$/gm)].map((match) => match.slice(1));
+    expect(played).toHaveLength(copiesOf(jobOf('tests')));
+    for (const system of ['ubuntu-24.04', 'windows-2025']) {
+      for (const group of [...Object.keys(GROUPS), TOOLS_GROUP]) {
+        // Each part once, and all of them. A part that no job plays is a crate that nobody tests.
+        const parts = played.filter(([os, name]) => os === system && name === group);
+        expect(parts.map(([, , index]) => Number(index)), `${system} ${group}`).toEqual(Array.from({ length: Number(parts[0]?.[3] ?? 1) }, (_, index) => index + 1));
+        expect(new Set(parts.map((one) => one[3])).size).toBe(1);
+      }
+    }
     expect(() => cratesIn('app', CRATES)).toThrow(/There are screens, core/);
+  });
+
+  it('are cut into parts that hold each crate once, the slow ones apart', () => {
+    const names = (part: string, known = {}): string[] => cratesInPart(CRATES, part, known).map(({ name }) => name);
+    const three = ['1/3', '2/3', '3/3'].flatMap((part) => names(part));
+    expect([...three].sort()).toEqual(CRATES.map(({ name }) => name).sort());
+    expect(names('1/1')).toHaveLength(CRATES.length);
+    expect(names('1/2', { ...Object.fromEntries(CRATES.map(({ name }) => [name, 1])), 'kangentic-app': 100 })).toEqual(['kangentic-app']);
+    expect(() => names('4/3')).toThrow('outside 1 to 3');
+    // One that is not known weighs as much as the average, and not nothing.
+    expect(partOf(['a', 'b', 'c'], '1/2', { a: 10, b: 10 })).toEqual(['a', 'c']);
   });
 
   it('name folders that are there', () => {
@@ -290,7 +313,7 @@ describe('the commands of a job', () => {
   });
 
   it('play each recording in one part, and only those of the named crates', () => {
-    const part = (which: string, names: string[] = []): string[] => recordingPart(which, names, CRATES, () => true, 'win32').map(words);
+    const part = (which: string, names: string[] = []): string[] => recordingPart(which, names, CRATES, { hasRecorderFor: () => true, platform: 'win32' }).map(words);
     const both = [...part('1/2'), ...part('2/2')];
     expect([...both].sort()).toEqual(recordingSteps(CRATES, () => true, 'win32').map(words).sort());
     expect(new Set(both).size).toBe(CRATES.length);
@@ -318,6 +341,10 @@ describe('the commands of a job', () => {
     expect(board.every((text) => text.includes('-p kangentic-renderer-board') && !text.includes('--workspace'))).toBe(true);
     expect(clippySteps(CRATES, [CRATES[2]])).toHaveLength(1);
     expect(clippySteps(CRATES, [CRATES[0]])).toHaveLength(5);
+    const parts = /part: \[(.*)\]/.exec(jobOf('clippy').body)![1].split(', ');
+    expect(parts.flatMap((part) => clippySteps(CRATES, CRATES, part)).map(words)).toEqual(clippySteps(CRATES).map(words));
+    expect(clippySteps(CRATES, [CRATES[2]], 'page')).toEqual([]);
+    expect(() => clippySteps(CRATES, CRATES, 'pages')).toThrow('programs and page');
   });
 
   it('leave out the crates that nobody named, and give a group without any of them nothing to do', () => {
@@ -327,6 +354,19 @@ describe('the commands of a job', () => {
     expect(named('screens', ['main-git-core'])).toEqual([]);
     expect(named('screens', []).length).toBeGreaterThan(0);
     expect(() => named('core', ['nothing'])).toThrow('There is no crate nothing');
+  });
+
+  it('play the app with its tools for developers in a group of its own', () => {
+    const named = (group: string, names: string[]): string[] => groupSteps(group, names, CRATES).map(words);
+    expect(named('screens', []).join('\n')).not.toContain('devtools');
+    expect(named(TOOLS_GROUP, [])).toEqual([expect.stringMatching(/^test .*devtools --tests/)]);
+    expect(named(TOOLS_GROUP, ['app'])).toHaveLength(1);
+    expect(named(TOOLS_GROUP, ['main-git-core'])).toEqual([]);
+  });
+
+  it('give a chosen crate to one part of its group', () => {
+    const parts = ['1/2', '2/2'].map((part) => groupSteps('core', ['main-git-core'], CRATES, { part }));
+    expect(parts.filter((steps) => steps.length > 0)).toHaveLength(1);
   });
 
   it('give Git a name for the commits of the tests', () => {
@@ -387,6 +427,7 @@ describe('the outside libraries', () => {
     expect(new Set(steps).size).toBe(steps.length);
     expect(steps.every((text) => /^(build|check) .*--keep-going$/.test(text))).toBe(true);
     expect(steps.some((text) => text.startsWith('check --workspace --all-targets'))).toBe(true);
+    expect(steps).toContain(`build ${PROGRAMS.map((name) => `-p ${name}`).join(' ')} --keep-going`);
     expect(librarySteps(CRATES, 'win32').every(({ args }) => args[0] === 'build')).toBe(true);
   });
 
@@ -406,7 +447,7 @@ describe('the outside libraries', () => {
 describe('our own crates', () => {
   it('are compiled in the words of the jobs and of the container', () => {
     const built = (platform: string): string[] => ownSteps(CRATES, platform).map(({ args }) => args.join(' '));
-    expect(built('linux')).toContain('build --workspace --tests --keep-going');
+    expect(built('linux').some((text) => CRATES.every(({ name }) => text.includes(`-p ${name}`)) && text.includes('--tests'))).toBe(true);
     expect(built('linux')).toContain(`build ${PROGRAMS.map((name) => `-p ${name}`).join(' ')} --keep-going`);
     expect([...built('linux'), ...built('win32')].every((text) => text.startsWith('build '))).toBe(true);
     const inside = read('scripts/port-box/inside.mjs');
@@ -457,6 +498,28 @@ describe('the parts of the screen tests', () => {
     const line = (spec: string, ...times: number[]): string => JSON.stringify({ spec, cases: times.map((ms) => ({ ms })) });
     expect(secondsFrom([`${line('ui/b.spec.ts', 9000)}\n${line('e2e/c.spec.ts', 1)}\n`, `${line('ui/a.spec.ts', 1000, 250)}\n${line('ui/b.spec.ts', 2000)}`]))
       .toEqual({ files: { 'e2e/c.spec.ts': { seconds: 0, tests: 1 }, 'ui/a.spec.ts': { seconds: 1.3, tests: 2 }, 'ui/b.spec.ts': { seconds: 2, tests: 1 } } });
+  });
+
+  it('and the crates and recordings, from the log of a run', () => {
+    const at = '2026-12-29T01:02:03.0000000Z';
+    const line = (job: string, text: string): string => `${job}\tUNKNOWN STEP\t${at} ${text}`;
+    const linux = 'Tests (core 1/2, ubuntu-24.04)';
+    const windows = 'Tests (core 1/3, windows-2025)';
+    const container = 'Container, tests that start agents';
+    const log = [
+      line(linux, '     Running unittests src/lib.rs (target/debug/deps/kangentic_git_core-0123456789abcdef)'),
+      line(linux, 'test result: ok. 3 passed; 0 failed; finished in 1.50s'),
+      line(linux, '     Running tests/main.rs (target/debug/deps/main-0123456789abcdef)'),
+      line(linux, 'test result: ok. 3 passed; 0 failed; finished in 2.00s'),
+      line(windows, '     Running unittests src\\lib.rs (target\\debug\\deps\\kangentic_git_core-0123456789abcdef.exe)'),
+      line(windows, 'test result: ok. 3 passed; 0 failed; finished in 9.25s'),
+      line(windows, '== tests of the app with its tools for developers: 3 tests passed in 5 s'),
+      line(windows, 'test result: ok. 3 passed; 0 failed; finished in 70.00s'),
+      line(container, '     Running unittests src/lib.rs (target/debug/deps/kangentic_git_core-0123456789abcdef)'),
+      line(container, 'test result: ok. 3 passed; 0 failed; finished in 99.00s'),
+      line('Recordings (1/2)', '== recordings of kangentic-git-core: passed in 12 s'),
+    ].join('\n');
+    expect(secondsFromLog(log)).toEqual({ crates: { 'kangentic-git-core': 9.3 }, recordings: { 'kangentic-git-core': 12 } });
   });
 });
 

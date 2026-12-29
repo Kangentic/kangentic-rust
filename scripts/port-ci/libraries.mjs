@@ -5,17 +5,19 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { clippySteps, groupsOf, PROGRAMS, testSteps } from './steps.mjs';
+import { clippySteps, PROGRAMS, testSteps } from './steps.mjs';
 
-/** What the container compiles, in the same words as scripts/port-box/inside.mjs. */
-const IN_CONTAINER = [
-  { label: 'all crates', command: 'cargo', args: ['build', '--workspace', '--tests'] },
-  { label: 'the programs of the end to end tests', command: 'cargo', args: ['build', ...PROGRAMS.flatMap((name) => ['-p', name])] },
-];
+/** What the container compiles without the tests, in the same words as scripts/port-box/inside.mjs. */
+const IN_CONTAINER = { label: 'the programs of the end to end tests', command: 'cargo', args: ['build', ...PROGRAMS.flatMap((name) => ['-p', name])] };
 
-/** The builds of the jobs, each once. Only Linux has clippy and the container. */
+/**
+ * The builds of the jobs, each once. Only Linux has clippy and the container.
+ *
+ * All crates together, and not part by part: scripts/port-check-features.mjs holds that a library comes to the same whichever of our
+ * crates are named.
+ */
 export function librarySteps(crates, platform = process.platform) {
-  const jobs = [...groupsOf(crates).flatMap((group) => testSteps(group)), ...(platform === 'linux' ? [...IN_CONTAINER, ...clippySteps(crates)] : [])];
+  const jobs = [...testSteps(crates), ...(platform === 'linux' ? [IN_CONTAINER, ...clippySteps(crates)] : [])];
   const builds = jobs.filter(({ command, args }) => command === 'cargo' && !args.includes('--doc') && !args.includes('--example'))
     .map(({ label, args }) => {
       const words = args.includes('--') ? args.slice(0, args.indexOf('--')) : args;

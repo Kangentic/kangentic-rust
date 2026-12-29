@@ -1,6 +1,7 @@
 // Which files each screen job and each end to end job plays, by the time they took. The cut is the one of scripts/ui-shard-plan.mjs.
 //
-// `seconds.json` has the time of each file. `port-ci.mjs seconds` writes it from what runs of port-spec.mjs left. A file it does
+// `seconds.json` has the time of each file, and of the tests and the recording of each crate. `port-ci.mjs seconds` writes it from what
+// runs of port-spec.mjs left and from logs of GitHub. A file it does
 // not know is weighed by its number of cases, so an old list costs balance and leaves out nothing.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,9 +28,14 @@ export function programSpecs(root) {
 export const screenShards = (root, total) => shardsOf(root, screenSpecs(root), 'ui/', total);
 export const programShards = (root, total) => shardsOf(root, programSpecs(root), 'e2e/', total);
 
-function shardsOf(root, specs, tier, total) {
+/** What is known, by kind: `files`, `crates` and `recordings`. */
+export function readSeconds(root) {
   const file = path.join(root, SECONDS);
-  const known = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).files : {};
+  return { files: {}, crates: {}, recordings: {}, ...(fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {}) };
+}
+
+function shardsOf(root, specs, tier, total) {
+  const known = readSeconds(root).files;
   const timings = { files: Object.fromEntries(Object.entries(known).filter(([spec]) => spec.startsWith(tier))) };
   const weighed = weighSpecs(specs, timings, (spec) => fs.readFileSync(path.join(root, fileOf(spec)), 'utf8'));
   return planShards(weighed, total);
@@ -45,8 +51,44 @@ export function secondsFrom(texts) {
   return { files: Object.fromEntries(Object.entries(files).sort(([one], [other]) => (one < other ? -1 : 1))) };
 }
 
+const inOrder = (entries) => Object.fromEntries([...entries].sort(([one], [other]) => (one < other ? -1 : 1)));
+
+/**
+ * The time of each crate's tests and of each recording, from the log of a whole run (`gh run view <run-id> --log`). Where several jobs
+ * have one, the longest time counts. Cargo names the unit tests of a crate by the crate, and its other test programs come right after.
+ */
+export function secondsFromLog(text) {
+  const crates = new Map();
+  const recordings = new Map();
+  let job;
+  let crate;
+  let isWithTools = false;
+  for (const line of text.split('\n')) {
+    const said = line.replace(/^([^\t]*)\t[^\t]*\t\S+ /, (_, name) => {
+      if (name !== job) [job, crate, isWithTools] = [name, undefined, false];
+      return '';
+    });
+    const recording = /^== recordings of (\S+): passed in (\d+) s/.exec(said);
+    if (recording) recordings.set(recording[1], Math.max(recordings.get(recording[1]) ?? 0, Number(recording[2])));
+    if (said.startsWith('== tests of the app with its tools')) isWithTools = true;
+    // The container plays other tests of the same programs.
+    if (isWithTools || job?.startsWith('Container')) continue;
+    crate = /Running unittests .*[\\/]deps[\\/](\w+)-[0-9a-f]+/.exec(said)?.[1].replaceAll('_', '-') ?? crate;
+    const seconds = /^test result: .* finished in ([\d.]+)s/.exec(said)?.[1];
+    if (seconds === undefined || crate === undefined) continue;
+    if (!crates.has(crate)) crates.set(crate, new Map());
+    crates.get(crate).set(job, (crates.get(crate).get(job) ?? 0) + Number(seconds));
+  }
+  const longest = [...crates].map(([name, times]) => [name, Math.round(Math.max(...times.values()) * 10) / 10]);
+  return { crates: inOrder(longest), recordings: inOrder(recordings) };
+}
+
+/** Takes `cases.jsonl` files and logs. What none of them speaks of stays as it was. */
 export function writeSeconds(root, sources) {
-  const seconds = secondsFrom(sources.map((source) => fs.readFileSync(source, 'utf8')));
+  const texts = (isLog) => sources.filter((source) => source.endsWith('.log') === isLog).map((source) => fs.readFileSync(source, 'utf8'));
+  const found = { ...secondsFrom(texts(false)), ...secondsFromLog(texts(true).join('\n')) };
+  const seconds = readSeconds(root);
+  for (const [kind, entries] of Object.entries(found)) if (Object.keys(entries).length > 0) seconds[kind] = entries;
   fs.writeFileSync(path.join(root, SECONDS), `${JSON.stringify(seconds, null, 1)}\n`);
-  return Object.keys(seconds.files).length;
+  return Object.values(found).reduce((total, entries) => total + Object.keys(entries).length, 0);
 }
