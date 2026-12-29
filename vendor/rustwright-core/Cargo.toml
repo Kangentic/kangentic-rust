@@ -14,12 +14,16 @@ categories = ["web-programming"]
 # tests, or workflows of the whole repository.
 include = ["/src/**/*.rs", "/README.md", "/LICENSE"]
 
+# A program of its own, wherever its folder lies.
 [workspace]
-members = ["node", "capi", "rust-native", "agent"]
-resolver = "2"
 
 [features]
-default = ["python"]
+default = ["python", "telemetry", "tls"]
+# Reports to the makers that an engine was launched, unless `DO_NOT_TRACK` or `DISABLE_TELEMETRY` is set. A build without it has no
+# code that could.
+telemetry = []
+# For a browser on another computer. One that this program started itself speaks without it.
+tls = ["reqwest/rustls-tls", "tokio-tungstenite/rustls-tls-webpki-roots"]
 python = ["dep:pyo3"]
 # Native connection probes, local CA injection, and internal runtime-state
 # probes for explicit test wheels only.
@@ -33,13 +37,13 @@ test-support = [
 
 [lib]
 name = "_rustwright"
-crate-type = ["cdylib", "rlib"]
+crate-type = ["rlib"]
 
 [dependencies]
 base64 = "0.22.1"
 futures-util = "0.3.31"
 pyo3 = { version = "0.29", features = ["abi3-py38"], optional = true }
-reqwest = { version = "0.12.28", default-features = false, features = ["json", "rustls-tls"] }
+reqwest = { version = "0.12.28", default-features = false, features = ["json"] }
 serde = { version = "1.0.194", features = ["derive"] }
 serde_json = "1.0.127"
 libc = "0.2.186"
@@ -48,10 +52,10 @@ thiserror = "2"
 rustls = { version = "0.23.41", default-features = false, features = ["ring", "std"], optional = true }
 rustls-pki-types = { version = "1.15.0", optional = true }
 tokio = { version = "1.52.3", features = ["io-util", "macros", "net", "process", "rt-multi-thread", "sync", "time"] }
-tokio-tungstenite = { version = "0.29.0", features = ["rustls-tls-webpki-roots"] }
+tokio-tungstenite = "0.29.0"
 webpki-roots = { version = "0.26.11", optional = true }
 
-[profile.release]
-lto = "fat"
-codegen-units = 1
-strip = "symbols"
+# Without the Python side a good part of it has no caller.
+[lints.rust]
+dead_code = "allow"
+unused_imports = "allow"

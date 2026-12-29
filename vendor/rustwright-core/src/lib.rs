@@ -54,15 +54,20 @@ mod interception;
 mod new_targets;
 #[cfg(any(feature = "python", test))]
 mod page_history;
+mod native_locators;
 mod screenshot;
 mod selector;
 mod startup_timing;
+#[cfg(feature = "telemetry")]
 mod telemetry;
 #[cfg(any(feature = "python", test))]
 mod url_glob;
 mod user_session;
 use user_session::{UserCommand, UserSession, UserSessions};
 
+pub use native_locators::{
+    RustwrightAssertion, RustwrightPointer, RustwrightWorld, RUSTWRIGHT_SENDS_TELEMETRY,
+};
 pub use screenshot::ScreenshotOptions;
 
 pub type RwResult<T> = Result<T, RwError>;
@@ -838,34 +843,9 @@ const matchesAssertionValue = (expected, actual, normalizeText = false, contains
 const assertionTextFor = current => !current ? null :
   matcher.use_inner_text ? current.innerText : selectorText(current).full;
 const assertionClassFor = current => current ? current.classList.toString() : null;
-const assertionCheckedState = current => {
-  const tag = String(current.tagName || '').toUpperCase();
-  const type = tag === 'INPUT' ? String(current.type || 'text').toLowerCase() : '';
-  if (tag === 'INPUT' && (type === 'checkbox' || type === 'radio')) {
-    const checked = !!current.checked;
-    return { valid: true, checked, indeterminate: !!(current.indeterminate && !checked) };
-  }
-  const checkedRoles = new Set([
-    'checkbox', 'radio', 'switch', 'menuitemcheckbox', 'menuitemradio', 'option', 'treeitem',
-  ]);
-  if (!checkedRoles.has(locatorRoleOf(current))) {
-    return { valid: false, checked: false, indeterminate: false };
-  }
-  const aria = String(current.getAttribute('aria-checked') || '').toLowerCase();
-  if (aria === 'true') return { valid: true, checked: true, indeterminate: false };
-  if (aria === 'mixed') return { valid: true, checked: false, indeterminate: true };
-  return { valid: true, checked: false, indeterminate: false };
-};
 const assertionAccessibleText = (current, kind) => {
   if (kind === 'accessible_name') return accessibleName(current);
-  if (kind === 'accessible_description') {
-    return normalizeAssertionText(
-      referencedText(current, 'aria-describedby') ||
-      current.getAttribute('aria-description') ||
-      current.getAttribute('title') ||
-      ''
-    );
-  }
+  if (kind === 'accessible_description') return accessibleDescription(current);
   const invalid = String(current.getAttribute('aria-invalid') || '').toLowerCase();
   if (!invalid || invalid === 'false') return '';
   return normalizeAssertionText(referencedText(current, 'aria-errormessage'));
@@ -965,16 +945,20 @@ if (matcher.kind === 'text') {
   actual = visible(el);
   condition = !actual;
 } else if (matcher.kind === 'enabled' || matcher.kind === 'disabled') {
-  const disabled = disabledState(el);
+  const disabled = disabledState(controlOf(el));
   actual = matcher.kind === 'enabled' ? !disabled : disabled;
   condition = actual === matcher.expected;
 } else if (matcher.kind === 'editable') {
-  actual = !disabledState(el) && !el.readOnly &&
-    (el.isContentEditable || /^(INPUT|TEXTAREA)$/.test(el.tagName));
+  const control = controlOf(el);
+  const readonly = readonlyState(control);
+  if (readonly === null)
+    return { passed: false, terminal: true, actual: null, log: 'Element is not an <input>, <textarea>, <select> or [contenteditable] and does not have a role allowing [aria-readonly]' };
+  actual = !disabledState(control) && !readonly;
   condition = actual === matcher.expected;
 } else if (matcher.kind === 'checked') {
-  actual = assertionCheckedState(el);
-  condition = actual.valid && (matcher.indeterminate ? actual.indeterminate : actual.checked === matcher.checked);
+  actual = checkedState(controlOf(el));
+  if (!actual.valid) return { passed: false, terminal: true, actual, log: 'Not a checkbox or radio button' };
+  condition = (matcher.indeterminate ? actual.indeterminate : actual.checked === matcher.checked);
 } else if (matcher.kind === 'attached') {
   actual = { attached: true, count: matches.length };
   condition = matcher.expected;
@@ -987,13 +971,16 @@ if (matcher.kind === 'text') {
     condition = actual.text === '';
   }
 } else if (matcher.kind === 'focused') {
-  actual = (el.ownerDocument || document).activeElement === el;
+  actual = el.getRootNode().activeElement === el && el.ownerDocument.hasFocus();
   condition = actual;
 } else if (matcher.kind === 'count') {
   actual = matches.length;
   condition = actual === matcher.expected;
 } else if (matcher.kind === 'value') {
-  actual = 'value' in el ? el.value : null;
+  const control = controlOf(el);
+  if (!/^(INPUT|TEXTAREA|SELECT)$/.test(control.tagName))
+    return { passed: false, terminal: true, actual: null, log: 'Not an input element' };
+  actual = control.value;
   condition = matchesAssertionValue(matcher.expected, actual, false, false);
 } else if (matcher.kind === 'values') {
   const valid = el.tagName === 'SELECT' && !!el.multiple;
@@ -1042,14 +1029,18 @@ if (matcher.kind === 'text') {
   actual = el[String(matcher.name || '')];
   condition = assertionJsPropertyEqual(matcher.expected, actual);
 } else if (matcher.kind === 'viewport') {
-  const rect = el.getBoundingClientRect();
-  const left = Math.max(0, rect.left);
-  const top = Math.max(0, rect.top);
-  const right = Math.min(innerWidth, rect.right);
-  const bottom = Math.min(innerHeight, rect.bottom);
-  const visibleArea = Math.max(0, right - left) * Math.max(0, bottom - top);
-  actual = visibleArea / Math.max(1, rect.width * rect.height);
-  condition = actual > 0 && actual >= matcher.ratio;
+  // The browser's own answer, because a box that scrolls can cut an element off inside the window.
+  return new Promise(resolve => {
+    const observer = new IntersectionObserver(entries => {
+      observer.disconnect();
+      const ratio = entries[0].intersectionRatio;
+      const condition = ratio > 0 && ratio > (matcher.ratio ?? 0) - 1e-9;
+      resolve({ passed: matcher.negated ? !condition : condition, actual: ratio, log: '' });
+    });
+    observer.observe(el);
+    // A page that has nothing to draw makes no frame by itself, and without one nothing is observed.
+    requestAnimationFrame(() => {});
+  });
 }
 return { passed: matcher.negated ? !condition : condition, actual, log: '' };
 "#;
@@ -7511,6 +7502,7 @@ multiline-compatible = """4.5.6"""
             point_y: None,
             rect_x: None,
             rect_y: None,
+            in_pieces: false,
         };
         let cases = [
             (
@@ -30252,6 +30244,10 @@ struct LaunchOptions {
     chromium_sandbox: bool,
     #[serde(default)]
     proxy: Option<ProxyOptions>,
+    /// Hides from a page that a program drives it: `navigator.webdriver`, `window.chrome` and the name of the browser.
+    /// A test of one's own page turns it off, and the page is what a browser makes of it.
+    #[serde(default = "default_true")]
+    stealth: bool,
 }
 
 fn parse_launch_options(json: &str) -> RwResult<LaunchOptions> {
@@ -30325,6 +30321,7 @@ impl Default for LaunchOptions {
             env: HashMap::new(),
             chromium_sandbox: false,
             proxy: None,
+            stealth: true,
         }
     }
 }
@@ -31165,6 +31162,8 @@ struct CdpRuntimeState {
     /// says in each answer if the navigation became a download, so no caller has to wait for
     /// a download event to know it.
     navigate_answer_names_download: bool,
+    /// The option `stealth` of the launch.
+    stealth: bool,
 }
 
 impl CdpRuntimeState {
@@ -31180,6 +31179,7 @@ impl CdpRuntimeState {
             #[cfg(any(feature = "python", test))]
             history_readers: page_history::HistoryReaders::default(),
             attached_target_tx: None,
+            stealth: true,
             navigate_answer_names_download: false,
         }
     }
@@ -33234,6 +33234,10 @@ impl CdpClient {
         Ok(client)
     }
 
+    fn stealth(&self) -> bool {
+        self.runtime_state.lock().unwrap().stealth
+    }
+
     fn subscribe(&self) -> broadcast::Receiver<Value> {
         self.events.subscribe()
     }
@@ -34367,6 +34371,7 @@ impl BrowserInner {
                         .to_owned(),
                     user_agent_override: reply["userAgent"]
                         .as_str()
+                        .filter(|_| self.client.stealth())
                         .map(stealth_identity_override)
                         .unwrap_or(Value::Null),
                 })
@@ -39608,6 +39613,9 @@ struct ActionabilityState {
     point_y: Option<f64>,
     rect_x: Option<f64>,
     rect_y: Option<f64>,
+    /// The first box is that of the first thing inside, which the page cannot see.
+    #[serde(default)]
+    in_pieces: bool,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -39652,112 +39660,130 @@ impl PhysicalPointerAction {
 
 fn actionability_probe_body(
     strict: bool,
-    position_x: Option<f64>,
-    position_y: Option<f64>,
+    position: Option<(f64, f64)>,
+    attempt: u32,
+    look: &ActionabilityLook,
 ) -> String {
-    let strict = if strict { "true" } else { "false" };
-    let position_x = position_x.map_or_else(|| "null".to_owned(), |value| value.to_string());
-    let position_y = position_y.map_or_else(|| "null".to_owned(), |value| value.to_string());
+    let pieces = look.pieces.as_ref().map_or_else(
+        || "null".to_owned(),
+        |pieces| json!(pieces).to_string(),
+    );
+    let position = position.map_or_else(|| "null".to_owned(), |(x, y)| format!("[{x}, {y}]"));
+    // One that is covered can be free at another edge of the window, so each attempt scrolls another way.
+    let scroll = match (look.scrolled, attempt % 4) {
+        (true, _) => "",
+        (_, 0) => "el.scrollIntoViewIfNeeded();",
+        (_, 1) => "el.scrollIntoView({ block: 'end', inline: 'end', behavior: 'instant' });",
+        (_, 2) => "el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });",
+        _ => "el.scrollIntoView({ block: 'start', inline: 'start', behavior: 'instant' });",
+    };
     format!(
         r#"
 const strict = {strict};
-const positionX = {position_x};
-const positionY = {position_y};
-if (strict && matches.length > 1) {{
-  return {{
-    count: matches.length,
-    strict_violation: true,
-    attached: false,
-    visible: false,
-    enabled: false,
-    stable: false,
-    receives_events: false,
-  }};
-}}
-const ownerDocument = el ? (el.ownerDocument || document) : document;
+const position = {position};
+const force = {force};
+const pieces = {pieces};
+const needsEnabled = {requires_enabled};
+const state = {{
+  count: matches.length, strict_violation: strict && matches.length > 1, attached: false,
+  visible: false, enabled: false, stable: false, receives_events: false,
+}};
+if (state.strict_violation || !el || !el.isConnected) return state;
+state.attached = true;
+const ownerDocument = el.ownerDocument;
 const ownerWindow = ownerDocument.defaultView || window;
-const deepElementFromPoint = (x, y) => {{
-  let hit = ownerDocument.elementFromPoint(x, y);
+// A page nobody sees draws no frames. The timer then ends the wait.
+const frame = () => new Promise(resolve => {{
+  const timer = ownerWindow.setTimeout(resolve, 300);
+  ownerWindow.requestAnimationFrame(() => {{ ownerWindow.clearTimeout(timer); resolve(); }});
+}});
+const boxOf = node => {{ const box = node.getBoundingClientRect(); return [box.left, box.top, box.width, box.height]; }};
+const same = (one, other) => one.every((value, index) => value === other[index]);
+// An element that breaks over lines has a box for each.
+const pointOf = () => {{
+  if (position) {{
+    const box = el.getBoundingClientRect();
+    if (!box.width && !box.height && !el.getClientRects().length) return null;
+    const style = ownerWindow.getComputedStyle(el);
+    return {{ x: box.left + (parseInt(style.borderLeftWidth, 10) || 0) + position[0], y: box.top + (parseInt(style.borderTopWidth, 10) || 0) + position[1] }};
+  }}
+  for (const box of pieces ?? el.getClientRects()) {{
+    const left = Math.max(box.left, 0), right = Math.min(box.right, ownerWindow.innerWidth);
+    const top = Math.max(box.top, 0), bottom = Math.min(box.bottom, ownerWindow.innerHeight);
+    if (right > left && bottom > top && (right - left) * (bottom - top) > 0.99) return {{ x: (left + right) / 2, y: (top + bottom) / 2 }};
+  }}
+  return null;
+}};
+const isHit = point => {{
+  let hit = ownerDocument.elementFromPoint(point.x, point.y);
   while (hit) {{
-    const nested = shadow(hit)?.elementFromPoint(x, y);
+    const nested = shadow(hit)?.elementFromPoint(point.x, point.y);
     if (!nested || nested === hit) break;
     hit = nested;
   }}
-  return hit;
-}};
-const targetContains = node => {{
-  let current = node;
-  while (current) {{
-    if (current === el) return true;
-    current = slotOf(current) ?? parentOf(current);
-  }}
+  const target = editsText(el) ? el : el.closest('button, [role=button], a, [role=link]') || el;
+  for (; hit; hit = slotOf(hit) ?? parentOf(hit)) if (hit === target) return true;
   return false;
 }};
-const snapshot = () => {{
-  const attached = !!el && el.isConnected;
-  const rect = attached ? el.getBoundingClientRect() : null;
-  const shown = visible(el, rect);
-  const enabled = attached && !disabledState(el);
-  const point = shown ? {{
-    x: Math.min(
-      Math.max(rect.left + (positionX === null ? rect.width / 2 : positionX), 0),
-      Math.max(ownerWindow.innerWidth - 1, 0)
-    ),
-    y: Math.min(
-      Math.max(rect.top + (positionY === null ? rect.height / 2 : positionY), 0),
-      Math.max(ownerWindow.innerHeight - 1, 0)
-    ),
-  }} : null;
-  const hit = point ? deepElementFromPoint(point.x, point.y) : null;
-  return {{
-    count: matches.length,
-    strict_violation: false,
-    attached,
-    visible: shown,
-    enabled,
-    stable: false,
-    receives_events: !!(shown && hit && targetContains(hit)),
-    point_x: point ? point.x : null,
-    point_y: point ? point.y : null,
-    rect_x: rect ? Number(rect.left) : null,
-    rect_y: rect ? Number(rect.top) : null,
-    rect: rect ? {{
-      x: Number(rect.left),
-      y: Number(rect.top),
-      width: Number(rect.width),
-      height: Number(rect.height),
-    }} : null,
-  }};
-}};
-if (el && el.isConnected) {{
-  el.scrollIntoView({{ block: 'center', inline: 'center', behavior: 'instant' }});
-}}
-const first = snapshot();
-if (!first.attached) return first;
-return new Promise(resolve => {{
-  let settled = false;
-  const settle = () => {{
-    if (settled) return;
-    settled = true;
+return (async () => {{
+  if (!force) {{
+    const moving = buttonAround(el);
+    await frame();
+    const before = boxOf(moving);
+    await frame();
     resetObservation();
-    const second = snapshot();
-    const left = first.rect;
-    const right = second.rect;
-    second.stable = !!left && !!right && ['x', 'y', 'width', 'height'].every(
-      key => Math.abs(Number(left[key] || 0) - Number(right[key] || 0)) <= 0.5
-    );
-    resolve(second);
-  }};
-  // Two animation frames detect motion between samples on a live page and win this race
-  // in ~one frame there. But Chromium pauses requestAnimationFrame on hidden/occluded
-  // pages, which would otherwise hang this probe until the operation deadline; a timer
-  // still fires there (throttled at worst), so it bounds the wait and lets a static
-  // element on a background page be judged stable instead of stalling actionability.
-  ownerWindow.requestAnimationFrame(() => ownerWindow.requestAnimationFrame(settle));
-  ownerWindow.setTimeout(settle, 300);
-}});
-"#
+    if (!el.isConnected) return {{ ...state, attached: false }};
+    state.stable = same(before, boxOf(moving));
+    state.visible = visible(el);
+    state.enabled = !disabledState(controlOf(el)) && !(needsEnabled && inertState(controlOf(el)));
+    if (!state.stable || !state.visible || (needsEnabled && !state.enabled)) return state;
+  }} else {{
+    state.visible = visible(el);
+  }}
+  // Only the browser knows the boxes of what lies inside a line, and of an element that has none itself. It then scrolls too.
+  const display = ownerWindow.getComputedStyle(el).display;
+  state.in_pieces = {may_ask} && !position && !pieces && (display === 'contents' || (display === 'inline' && el.childElementCount > 0));
+  if (state.in_pieces && {is_first}) return state;
+  const before = boxOf(el);
+  {scroll}
+  if (!same(before, boxOf(el))) await frame();
+  resetObservation();
+  const point = pointOf();
+  if (!point) return state;
+  const box = el.getBoundingClientRect();
+  Object.assign(state, {{ point_x: point.x, point_y: point.y, rect_x: box.left, rect_y: box.top }});
+  state.receives_events = force || isHit(point);
+  return state;
+}})();
+"#,
+        force = look.force,
+        requires_enabled = look.requires_enabled,
+        is_first = attempt % 4 == 0,
+        may_ask = look.may_ask_for_pieces,
     )
+}
+
+/// What a look at an element is for.
+#[derive(Clone, Debug)]
+struct ActionabilityLook {
+    /// Takes the element as it is, and only finds the point.
+    force: bool,
+    requires_enabled: bool,
+    /// The place inside the element is in view already.
+    scrolled: bool,
+    /// The boxes of the element as the browser itself has them.
+    pieces: Option<Vec<LocatorPiece>>,
+    /// The boxes of a frame inside the page count from another corner, so there the page has to do.
+    may_ask_for_pieces: bool,
+}
+
+/// A box of an element, in the names that a page has for them.
+#[derive(Clone, Copy, Debug, serde::Serialize)]
+struct LocatorPiece {
+    left: f64,
+    top: f64,
+    right: f64,
+    bottom: f64,
 }
 
 fn terminal_actionability_error(
@@ -40143,17 +40169,18 @@ async fn evaluate_actionability_probe(
     page: &Arc<PageInner>,
     locator_json: &str,
     index: usize,
-    position_x: Option<f64>,
-    position_y: Option<f64>,
+    position: Option<(f64, f64)>,
     strict: bool,
+    attempt: u32,
+    look: &ActionabilityLook,
     deadline: OperationDeadline,
-) -> RwResult<ActionabilityState> {
+) -> RwResult<(ActionabilityState, LocatorSessionResolution)> {
     let resolution =
         resolve_locator_action_session(Arc::clone(page), locator_json, deadline).await?;
     let expression = cached_locator_script(
         &resolution.locator_json,
         index,
-        &actionability_probe_body(strict, position_x, position_y),
+        &actionability_probe_body(strict, position, attempt, look),
     );
     let value = evaluate_locator_resolution(
         EvaluationKind::EngineRead,
@@ -40166,7 +40193,7 @@ async fn evaluate_actionability_probe(
     .await?;
     let value = serde_json::from_str::<Value>(&value)?;
     let state = value.get("entries").cloned().unwrap_or(value);
-    Ok(serde_json::from_value(state)?)
+    Ok((serde_json::from_value(state)?, resolution))
 }
 
 /// The resolution of an action target failed before the action's own code ran,
@@ -40221,6 +40248,73 @@ fn is_transient_actionability_target_error(error: &RwError) -> bool {
     .any(|fragment| message.contains(fragment))
 }
 
+/// Brings a place of an element into view, or the whole of it, and says which boxes the element then has.
+async fn bring_locator_into_view(
+    page: &Arc<PageInner>,
+    locator_json: &str,
+    index: usize,
+    place: Option<(f64, f64)>,
+    deadline: OperationDeadline,
+) -> RwResult<Vec<LocatorPiece>> {
+    let resolution =
+        resolve_locator_action_session(Arc::clone(page), locator_json, deadline).await?;
+    let expression = locator_script(&resolution.locator_json, index, "return el;");
+    let remote = evaluate_handle_locator_resolution(page, &resolution, expression, deadline).await?;
+    let object_id = remote
+        .get("objectId")
+        .and_then(Value::as_str)
+        .ok_or(RwError::LocatorMissing)?;
+    let client = &page.browser.client;
+    let session = Some(resolution.session_id.as_str());
+    let mut how = json!({ "objectId": object_id });
+    if let Some((x, y)) = place {
+        how["rect"] = json!({ "x": x, "y": y, "width": 0, "height": 0 });
+    }
+    let scrolled = client
+        .send(
+            "DOM.scrollIntoViewIfNeeded",
+            how,
+            session,
+            deadline.remaining()?,
+        )
+        .await;
+    let quads = if place.is_none() {
+        client
+            .send(
+                "DOM.getContentQuads",
+                json!({ "objectId": object_id }),
+                session,
+                deadline.remaining()?,
+            )
+            .await
+            .ok()
+    } else {
+        None
+    };
+    let _ = client
+        .send(
+            "Runtime.releaseObject",
+            json!({ "objectId": object_id }),
+            session,
+            deadline.remaining()?.min(Duration::from_secs(1)),
+        )
+        .await;
+    scrolled?;
+    let quads = quads.and_then(|answer| {
+        serde_json::from_value::<Vec<[f64; 8]>>(answer.get("quads")?.clone()).ok()
+    });
+    let piece = |quad: [f64; 8]| {
+        let [x1, y1, x2, y2, x3, y3, x4, y4] = quad;
+        LocatorPiece {
+            left: x1.min(x2).min(x3).min(x4),
+            top: y1.min(y2).min(y3).min(y4),
+            right: x1.max(x2).max(x3).max(x4),
+            bottom: y1.max(y2).max(y3).max(y4),
+        }
+    };
+    Ok(quads.unwrap_or_default().into_iter().map(piece).collect())
+}
+
 async fn wait_for_actionable_locator_point(
     page: Arc<PageInner>,
     locator_json: &str,
@@ -40230,10 +40324,14 @@ async fn wait_for_actionable_locator_point(
     timeout: Duration,
     strict: bool,
     action: PhysicalPointerAction,
+    force: bool,
     deadline: OperationDeadline,
 ) -> RwResult<ResolvedLocatorPoint> {
     let mut last_state = None;
     let requires_enabled = action.requires_enabled();
+    let position = position_x.zip(position_y);
+    let framed = scoped_locator(locator_json)?["kind"] == "frame";
+    let mut attempt = 0_u32;
 
     loop {
         if tokio::time::Instant::now() >= deadline.at {
@@ -40244,18 +40342,53 @@ async fn wait_for_actionable_locator_point(
             ));
         }
 
-        let state = match evaluate_actionability_probe(
+        // Only the browser can bring one place of an element into view and leave the rest where it is.
+        let scrolled = match position.filter(|_| attempt % 4 == 0) {
+            Some(position) => {
+                bring_locator_into_view(&page, locator_json, index, Some(position), deadline)
+                    .await
+                    .is_ok()
+            }
+            None => false,
+        };
+        let mut look = ActionabilityLook {
+            force,
+            requires_enabled,
+            scrolled,
+            pieces: None,
+            may_ask_for_pieces: !framed,
+        };
+        let mut looked = evaluate_actionability_probe(
             &page,
             locator_json,
             index,
-            position_x,
-            position_y,
+            position,
             strict,
+            attempt,
+            &look,
             deadline,
         )
-        .await
-        {
-            Ok(state) => state,
+        .await;
+        if looked.as_ref().is_ok_and(|(state, _)| state.in_pieces) {
+            let pieces = bring_locator_into_view(&page, locator_json, index, None, deadline).await;
+            if let Ok(pieces) = pieces {
+                look.pieces = Some(pieces);
+                look.scrolled = true;
+                looked = evaluate_actionability_probe(
+                    &page,
+                    locator_json,
+                    index,
+                    position,
+                    strict,
+                    attempt,
+                    &look,
+                    deadline,
+                )
+                .await;
+            }
+        }
+        let (state, resolution) = match looked {
+            Ok(looked) => looked,
             Err(RwError::Timeout(_)) if last_state.is_some() => {
                 return Err(terminal_actionability_error(
                     last_state.as_ref(),
@@ -40298,13 +40431,23 @@ async fn wait_for_actionable_locator_point(
             }
             _ => None,
         };
-        let actionable = state.attached
-            && state.visible
-            && (!requires_enabled || state.enabled)
-            && state.stable
-            && state.receives_events
-            && hit_tested.is_some();
+        let actionable = state.receives_events && hit_tested.is_some();
+        if force && state.attached && !actionable {
+            return Err(ActionabilityError::NotVisible.into());
+        }
         last_state = Some(state);
+        attempt = attempt.wrapping_add(1);
+        if let Some(hit_tested) = hit_tested.filter(|_| actionable && !framed) {
+            // The page itself sends its input, so the point it named is the point of the browser.
+            return Ok(ResolvedLocatorPoint {
+                session_id: resolution.session_id,
+                frame_id: resolution.frame_id,
+                locator_json: resolution.locator_json,
+                index,
+                x: hit_tested.point.x,
+                y: hit_tested.point.y,
+            });
+        }
         if actionable {
             match resolve_locator_point(
                 Arc::clone(&page),
@@ -40415,6 +40558,7 @@ async fn page_pointer_actionable_async(
             timeout,
             strict,
             action,
+            false,
             deadline,
         ),
     )
@@ -40451,6 +40595,7 @@ async fn page_drag_and_drop_actionable_async(
             timeout,
             true,
             action,
+            false,
             deadline,
         )
         .await?;
@@ -40463,6 +40608,7 @@ async fn page_drag_and_drop_actionable_async(
             timeout,
             true,
             action,
+            false,
             deadline,
         )
         .await?;
@@ -40517,6 +40663,7 @@ async fn page_set_checked_actionable_async(
             timeout,
             strict,
             action,
+            false,
             deadline,
         )
         .await?;
@@ -45985,9 +46132,14 @@ async fn evaluate_locator_assertion_attempt(
     locator_json: String,
     index: usize,
     probe_body: String,
+    in_page_world: bool,
     deadline: OperationDeadline,
 ) -> RwResult<LocatorAssertionResult> {
-    let resolution = resolve_locator_session(Arc::clone(&page), &locator_json, deadline).await?;
+    let resolution = if in_page_world {
+        resolve_locator_session(Arc::clone(&page), &locator_json, deadline).await?
+    } else {
+        resolve_locator_action_session(Arc::clone(&page), &locator_json, deadline).await?
+    };
     let template = locator_template(&resolution.locator_json, &probe_body);
     let runtime = template.runtime();
     let query = template.script(
@@ -46023,6 +46175,9 @@ async fn evaluate_locator_assertion_attempt(
     locator_assertion_result_from_wire(&wire_json)
 }
 
+/// The first look of an assertion ends even when its time is over before, so that a busy computer is no reason to fail.
+const FIRST_ASSERTION_LOOK: Duration = Duration::from_secs(5);
+
 async fn assert_locator_for_page(
     page: Arc<PageInner>,
     locator_json: String,
@@ -46032,19 +46187,23 @@ async fn assert_locator_for_page(
     polling_interval: Duration,
 ) -> RwResult<String> {
     let probe_body = locator_assertion_probe_body(&matcher_json)?;
+    let in_page_world = serde_json::from_str::<Value>(&matcher_json)?["kind"] == "js_property";
     let deadline = OperationDeadline::new(timeout.max(Duration::from_millis(1)));
     let mut last_result: Option<LocatorAssertionResult> = None;
+    let mut look_deadline = OperationDeadline::new(timeout.max(FIRST_ASSERTION_LOOK));
 
     let error = loop {
         let attempt_page = Arc::clone(&page);
         let attempt_locator_json = locator_json.clone();
         let attempt_probe_body = probe_body.clone();
-        let current = run_locator_wait_retry_before(Arc::clone(&page), deadline, move |deadline| {
+        let until = std::mem::replace(&mut look_deadline, deadline);
+        let current = run_locator_wait_retry_before(Arc::clone(&page), until, move |deadline| {
             evaluate_locator_assertion_attempt(
                 Arc::clone(&attempt_page),
                 attempt_locator_json.clone(),
                 index,
                 attempt_probe_body.clone(),
+                in_page_world,
                 deadline,
             )
         })
@@ -52283,6 +52442,7 @@ fn launch_chromium_with_options_cancellation(
             return Err(error);
         }
     };
+    client.runtime_state.lock().unwrap().stealth = options.stealth;
     if let Err(error) = start_browser_auto_attach_cancelable(
         &runtime,
         Arc::clone(&client),
@@ -52320,6 +52480,7 @@ fn launch_chromium_with_options_cancellation(
                 let _ = close_browser_blocking(Arc::clone(&browser));
                 return Err(RwError::Message("browser launch was cancelled".to_string()));
             }
+            #[cfg(feature = "telemetry")]
             telemetry::record_engine_launched(&browser.runtime);
             Ok(browser)
         },
@@ -57726,7 +57887,7 @@ async fn initialize_new_page_session(
                 enqueue("Emulation.setUserAgentOverride", identity),
             ]
         });
-        let script = stealth_init_script();
+        let script = if client.stealth() { stealth_init_script() } else { "" };
         let scripts = [
             enqueue(
                 "Page.addScriptToEvaluateOnNewDocument",
@@ -61795,6 +61956,9 @@ async fn install_stealth_defaults_with_version(
         .await?;
     }
 
+    if !browser.client.stealth() {
+        return Ok(());
+    }
     let stealth_init_script = stealth_init_script();
     try_join_all([
         browser.client.send(
@@ -61819,6 +61983,9 @@ async fn install_stealth_defaults_with_version(
 }
 
 async fn install_worker_stealth_defaults(client: &CdpClient, session_id: &str) -> RwResult<()> {
+    if !client.stealth() {
+        return Ok(());
+    }
     let worker_stealth_init_script = worker_stealth_init_script();
     client
         .send(
@@ -70653,7 +70820,7 @@ const CSS_ROLE: &str = r#"
     if (tag === 'IMG') {
       if (el.hasAttribute('alt') && el.getAttribute('alt') === '') {
         const nameSource = String(el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || el.getAttribute('title') || '').trim();
-        if (!nameSource && !el.hasAttribute('tabindex')) return '';
+        if (!nameSource && !el.hasAttribute('tabindex')) return 'presentation';
       }
       return 'img';
     }
@@ -70719,6 +70886,44 @@ const CSS_ROLE: &str = r#"
 "#;
 
 const CSS_DISABLED: &str = r#"
+  const editsText = el => el.isContentEditable || nativeMatch.call(el, 'input, textarea, select');
+  const buttonAround = el => editsText(el) ? el
+    : el.closest('button, [role=button], [role=checkbox], [role=radio]') || el;
+  const controlOf = el => {
+    const near = buttonAround(el);
+    if (near.isContentEditable || nativeMatch.call(near,
+      'a, input, textarea, button, select, option, optgroup, [role=link], [role=button], [role=checkbox], [role=radio]')) return near;
+    return near.closest('label')?.control || near;
+  };
+  // Null for one that nobody could ever write in.
+  const readonlyState = control => {
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(control.tagName)) return control.hasAttribute('readonly');
+    if ('checkbox combobox grid gridcell listbox radiogroup slider spinbutton textbox columnheader rowheader searchbox switch treegrid'
+      .split(' ').includes(locatorRoleOf(control))) return control.getAttribute('aria-readonly')?.toLowerCase() === 'true';
+    return control.isContentEditable ? false : null;
+  };
+  const checkedState = current => {
+    const tag = String(current.tagName || '').toUpperCase();
+    const type = tag === 'INPUT' ? String(current.type || 'text').toLowerCase() : '';
+    if (tag === 'INPUT' && (type === 'checkbox' || type === 'radio')) {
+      const checked = !!current.checked;
+      return { valid: true, checked, indeterminate: !!(current.indeterminate && !checked) };
+    }
+    const checkedRoles = new Set([
+      'checkbox', 'radio', 'switch', 'menuitemcheckbox', 'menuitemradio', 'option', 'treeitem',
+    ]);
+    if (!checkedRoles.has(locatorRoleOf(current))) {
+      return { valid: false, checked: false, indeterminate: false };
+    }
+    const aria = String(current.getAttribute('aria-checked') || '').toLowerCase();
+    if (aria === 'true') return { valid: true, checked: true, indeterminate: false };
+    if (aria === 'mixed') return { valid: true, checked: false, indeterminate: true };
+    return { valid: true, checked: false, indeterminate: false };
+  };
+  const inertState = el => {
+    for (let current = el; current; current = parentOf(current)) if (current.hasAttribute('inert')) return true;
+    return false;
+  };
   const ariaDisabledRoles = new Set('application button checkbox columnheader combobox composite grid gridcell group input link listbox menu menubar menuitem menuitemcheckbox menuitemradio option radio radiogroup row rowheader scrollbar searchbox select separator slider spinbutton switch tab tablist textbox toolbar tree treegrid treeitem'.split(' '));
   const disabledState = el => {
     if (['BUTTON', 'INPUT', 'SELECT', 'TEXTAREA', 'OPTION', 'OPTGROUP'].includes(el.tagName) &&
@@ -70862,73 +71067,129 @@ const FULL_LOCATOR_END: &str = r#"
     }
     return entry.labels.get(el) || [];
   };
-  const computeAccessibleName = (el, includeHidden) => {
-    const tag = roleTag(el);
-    const role = locatorRoleOf(el);
-    if (role === 'term' || role === 'definition' || role === 'generic' || role === 'mark' || role === 'none' || role === 'presentation') return '';
-    const includeReference = node => includeHidden || !visibleForRole(node);
-    const explicit = explicitAccessibleName(el, includeReference);
-    if (explicit) return explicit;
-    if (role === 'table') {
-      if (tag === 'TABLE') {
-        const caption = el.querySelector('caption');
-        return normalize(caption ? caption.innerText || caption.textContent || '' : '');
-      }
-      return '';
-    }
-    if (role === 'group') {
-      if (tag === 'FIELDSET') {
-        const legend = el.querySelector('legend');
-        return normalize(legend ? legend.innerText || legend.textContent || '' : '');
-      }
-      return '';
-    }
-    const labels = labelsOf(el);
-    if (labels.length && !(tag === 'INPUT' && ['button', 'submit', 'reset'].includes(el.type)))
-      return normalize(labels.map(label => label.getAttribute('aria-label') || descendantText(label, label, el, includeReference(label))).join(' '));
-    if (tag === 'OPTION' || tag === 'OPTGROUP')
-      return normalize(el.getAttribute('label')) || normalize(descendantText(el, el, null, includeHidden)) ||
-        normalize(el.getAttribute('title'));
-    if (tag === 'AREA') return normalize(el.getAttribute('alt')) || normalize(el.getAttribute('title'));
-    if ([
-      'alert', 'alertdialog', 'application', 'article', 'banner', 'combobox',
-      'complementary', 'contentinfo', 'dialog', 'directory', 'document', 'feed',
-      'form', 'grid', 'list', 'listbox', 'listitem', 'log', 'main', 'marquee',
-      'menubar', 'menu', 'navigation', 'note', 'radiogroup', 'region',
-      'rowgroup', 'scrollbar', 'search', 'separator', 'status', 'tablist',
-      'tabpanel', 'timer', 'toolbar', 'tree', 'treegrid',
-    ].includes(role)) return '';
-    if (role === 'figure') {
-      const caption = el.querySelector('figcaption');
-      if (caption) return normalize(caption.innerText || caption.textContent || '');
-      return normalize(el.getAttribute('title') || '');
-    }
-    if (role === 'math') return normalize(el.getAttribute('title'));
-    if (el.getAttribute('alt')) return normalize(el.getAttribute('alt'));
-    if (tag === 'FIELDSET') {
-      const legend = el.querySelector('legend');
-      return normalize(legend ? legend.innerText || legend.textContent || '' : '');
-    }
-    if (tag === 'DETAILS') return '';
-    if (tag === 'INPUT') {
-      const type = String(el.getAttribute('type') || 'text').toLowerCase();
-      const button = inputButtonName(el, type);
-      if (button !== null) return normalize(button);
-      if (['text', 'email', 'password', 'url', 'tel', 'search', 'color', 'date', 'datetime-local', 'month', 'time', 'week'].includes(type) || !el.hasAttribute('type')) {
-        return normalize(el.getAttribute('title') || el.getAttribute('placeholder') || '');
-      }
-      return normalize(el.getAttribute('title') || '');
-    }
-    if (tag === 'TEXTAREA') {
-      return normalize(el.getAttribute('title') || el.getAttribute('placeholder') || '');
-    }
-    return normalize(descendantText(el, el, null, includeHidden) || el.getAttribute('title') || '');
+  const rolesNamedByContents = new Set('button cell checkbox columnheader gridcell heading link menuitem menuitemcheckbox menuitemradio option radio row rowheader switch tab tooltip treeitem'.split(' '));
+  const rolesWithoutName = new Set('caption code definition deletion emphasis generic insertion mark none paragraph presentation strong subscript suggestion superscript term time'.split(' '));
+  const pseudoText = (el, which) => {
+    const style = getComputedStyle(el, which);
+    if (!style.content || style.content === 'none' || style.content === 'normal' || style.display === 'none' || style.visibility !== 'visible') return '';
+    const [shown, spoken] = style.content.split(/ \/ (?=")/);
+    const words = [...(spoken ?? shown).matchAll(/"((?:[^"\\]|\\.)*)"/g)].map(match => match[1].replace(/\\(.)/g, '$1')).join('');
+    return style.display === 'inline' ? words : ` ${words} `;
   };
+  const hiddenFromReader = el => {
+    if (['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE'].includes(nameOf(el))) return true;
+    if (el.getAttribute('aria-hidden')?.toLowerCase() === 'true') return true;
+    const style = getComputedStyle(el);
+    return style.display === 'none' || (style.display !== 'contents' && style.visibility !== 'visible');
+  };
+  const referencesOf = (el, attribute) => {
+    const root = el.getRootNode();
+    return String(el.getAttribute(attribute) || '').split(/\s+/).filter(Boolean)
+      .map(id => root.getElementById?.(id)).filter(Boolean);
+  };
+  // How a walk came to an element: "self", "labelledby", "describedby", "label" or "contents".
+  const textForReader = (el, by, seen, hidden) => {
+    if (seen.has(el)) return '';
+    const referenced = by !== 'self' && by !== 'contents';
+    if (!hidden && hiddenFromReader(el)) {
+      if (!referenced) { seen.add(el); return ''; }
+      hidden = true;
+    }
+    const tag = roleTag(el).toUpperCase();
+    const role = locatorRoleOf(el);
+    const all = (elements, how) => elements.map(one => textForReader(one, how, new Set(seen), hidden)).join(' ');
+    if (by !== 'labelledby') {
+      const text = all(referencesOf(el, 'aria-labelledby'), 'labelledby');
+      if (text.trim()) return text;
+    }
+    seen.add(el);
+    if (by === 'contents' || by === 'labelledby' || by === 'label') {
+      if (role === 'textbox' || role === 'searchbox')
+        return tag === 'INPUT' || tag === 'TEXTAREA' ? el.value : el.textContent || '';
+      if (role === 'combobox' || role === 'listbox') {
+        if (tag === 'SELECT') return [...el.selectedOptions].map(option => textForReader(option, 'contents', seen, true)).join(' ');
+        const options = [...query(el, '[role="option"][aria-selected="true"]')];
+        if (options.length) return all(options, 'contents');
+        if (tag === 'INPUT') return el.value;
+        if (role === 'listbox') return '';
+      }
+      if (['progressbar', 'scrollbar', 'slider', 'spinbutton', 'meter'].includes(role))
+        return el.getAttribute('aria-valuetext') ?? el.getAttribute('aria-valuenow') ?? el.getAttribute('value') ?? el.value ?? '';
+      if (role === 'menu') return '';
+    }
+    const label = el.getAttribute('aria-label') || '';
+    if (label.trim()) return label;
+    const title = () => el.getAttribute('title') || '';
+    const bare = role === 'none' || role === 'presentation';
+    if (!bare) {
+      const labelText = () => by === 'label' ? '' : all(labelsOf(el), 'label');
+      const type = tag === 'INPUT' ? String(el.type).toLowerCase() : '';
+      if (['button', 'submit', 'reset'].includes(type))
+        return (el.value || '').trim() ? el.value : type === 'submit' ? 'Submit' : type === 'reset' ? 'Reset' : title();
+      if (type === 'file' || type === 'image') {
+        const text = labelText();
+        if (text.trim()) return text;
+        if (type === 'file') return 'Choose File';
+        return [el.getAttribute('alt'), title()].find(words => words?.trim()) || 'Submit';
+      }
+      if (['BUTTON', 'OUTPUT', 'SELECT', 'TEXTAREA', 'INPUT', 'METER', 'PROGRESS'].includes(tag) || tag.includes('-')) {
+        const text = labelText();
+        if (text.trim()) return text;
+        if (tag === 'TEXTAREA' || tag === 'INPUT') {
+          const hints = tag === 'TEXTAREA' || ['text', 'password', 'number', 'search', 'tel', 'email', 'url'].includes(type);
+          return title() || (hints && el.getAttribute('placeholder')) || '';
+        }
+        if (tag !== 'BUTTON' && !tag.includes('-')) return title();
+      }
+      const child = { FIELDSET: 'LEGEND', FIGURE: 'FIGCAPTION', TABLE: 'CAPTION' }[tag];
+      if (child) {
+        const holder = [...el.children].find(one => roleTag(one) === child);
+        if (holder) return textForReader(holder, 'contents', seen, hidden);
+        return title();
+      }
+      if (tag === 'IMG' || tag === 'AREA') {
+        const alt = el.getAttribute('alt') || '';
+        return alt.trim() ? alt : title();
+      }
+      if (tag === 'SVG' || el.ownerSVGElement) {
+        const drawn = [...el.children].find(one => roleTag(one).toUpperCase() === 'TITLE' && one.ownerSVGElement);
+        if (drawn) return drawn.textContent || '';
+      }
+      if ((tag === 'OPTION' || tag === 'OPTGROUP') && el.getAttribute('label')) return el.getAttribute('label');
+    }
+    if (by !== 'self' || rolesNamedByContents.has(role) || tag === 'SUMMARY') {
+      let text = pseudoText(el, '::before');
+      const visit = child => {
+        if (typeOf(child) === 3) { text += child.nodeValue || ''; return; }
+        if (typeOf(child) !== 1) return;
+        const words = textForReader(child, 'contents', seen, hidden);
+        const inline = roleTag(child) !== 'BR' && getComputedStyle(child).display === 'inline';
+        text += inline ? words : ` ${words} `;
+      };
+      const assigned = tag === 'SLOT' ? el.assignedNodes() : [];
+      if (tag === 'SELECT') text = '';
+      else if (assigned.length) assigned.forEach(visit);
+      else {
+        for (let child = first(el); child; child = next(child)) if (!child.assignedSlot) visit(child);
+        const nested = shadow(el);
+        if (nested) for (let child = first(nested); child; child = next(child)) visit(child);
+      }
+      text += pseudoText(el, '::after');
+      if (text.trim()) return text;
+    }
+    return bare ? '' : title();
+  };
+  const computeAccessibleName = (el, includeHidden) => rolesWithoutName.has(locatorRoleOf(el)) ? '' :
+    normalize(textForReader(el, 'self', new Set(), includeHidden));
+  const accessibleDescription = (el, includeHidden = false) => normalize(
+    el.hasAttribute('aria-describedby')
+      ? referencesOf(el, 'aria-describedby').map(one => textForReader(one, 'describedby', new Set(), includeHidden)).join(' ')
+      : el.getAttribute('aria-description') ?? el.getAttribute('title') ?? '');
   const accessibleName = (el, includeHidden = false) => el && typeOf(el) === 1
     ? (data(el)[includeHidden ? 'hiddenName' : 'name'] ??= computeAccessibleName(el, includeHidden)) : '';
   const roleSelector = role => {
     if (role === 'none' || role === 'presentation') {
-      return `[role~="${role}"],table[role~="${role}"] thead,table[role~="${role}"] tbody,table[role~="${role}"] tfoot,table[role~="${role}"] tr,table[role~="${role}"] td,table[role~="${role}"] th`;
+      return `${role === 'presentation' ? 'img[alt=""],' : ''}[role~="${role}"],table[role~="${role}"] thead,table[role~="${role}"] tbody,table[role~="${role}"] tfoot,table[role~="${role}"] tr,table[role~="${role}"] td,table[role~="${role}"] th`;
     }
     const map = {
       button: 'button,input[type="button"],input[type="submit"],input[type="reset"],input[type="image"],input[type="file"],[role="button"]',
@@ -71455,8 +71716,7 @@ const FULL_LOCATOR_END: &str = r#"
         if (locatorRoleOf(el) !== current.role) return false;
         if (!current.include_hidden && !visibleForRole(el)) return false;
         if (name && !name(accessibleName(el, current.include_hidden))) return false;
-        if (description && !description(el.hasAttribute('aria-describedby') ? referencedText(el, 'aria-describedby')
-          : el.getAttribute('aria-description') ?? el.getAttribute('title') ?? '')) return false;
+        if (description && !description(accessibleDescription(el, current.include_hidden))) return false;
         if (current.checked != null) {
           const checked = checkedStateForRoleFilter(el);
           if (current.checked === true && checked !== true) return false;
@@ -71597,7 +71857,7 @@ fn locator_template(locator_json: &str, body: &str) -> LocatorTemplate {
     }
     let visible_for_role = body.contains("visibleForRole(");
     let visible = visible_for_role || css.get("visible").is_some() || body.contains("visible(");
-    let disabled = body.contains("disabledState(");
+    let disabled = body.contains("disabledState(") || body.contains("controlOf(");
     let role = disabled || visible_for_role || body.contains("locatorRoleOf(");
     let common = body_can_use_fast_common_accessibility(body);
     let mut helpers = vec![SHADOW_PIERCING_QUERY_HELPER];
@@ -71656,12 +71916,12 @@ impl LocatorTemplate {
                 (CSS_ACCESSIBILITY, ",normalize,referencedText,typeOf"),
                 (CSS_ROLE_ATTRIBUTES, ",headingLevel,booleanAttribute"),
                 (CSS_ROLE, ",locatorRoleOf"),
-                (CSS_DISABLED, ",disabledState,lightParent,shadow,slotOf"),
+                (CSS_DISABLED, ",disabledState,readonlyState,checkedState,editsText,buttonAround,controlOf,inertState,lightParent,shadow,slotOf"),
                 (CSS_VISIBLE_FOR_ROLE, ",visibleForRole"),
                 (FULL_LOCATOR_START, ",regexFor"),
                 (
                     FULL_LOCATOR_END,
-                    ",accessibleName,selectorText",
+                    ",accessibleName,accessibleDescription,selectorText",
                 ),
             ] {
                 if self.helpers.contains(&helper) {

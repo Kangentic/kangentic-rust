@@ -1,0 +1,25 @@
+# Code of others that we changed
+
+A library that fits is taken as it was published. What lies here did not fit yet, so we keep a copy and change it, until its project has
+what we need. The workspace leaves this folder out. Our format, our lints and our counts do not look at it.
+
+## rustwright-core
+
+The core of [Rustwright](https://github.com/Skyvern-AI/rustwright), a browser engine for tests in Rust. MIT, see its `LICENSE`.
+`crates/libraries/browser-page` is the only crate that calls it.
+
+- **Where it is from:** folder `src`, `README.md`, `LICENSE` and `Cargo.toml` of commit `ab065eca92660dd328564ed074b40d9540b5503d`,
+  2026-12-22, version 0.3.3. That is the core alone, without the packages for Python and Node.
+- **Why no release:** the last one, 0.3.2, passes an assertion that saw nothing, and finds some elements that Playwright does not.
+  Both were mended after it.
+- **What we changed** is the difference to the commit that brought it in, `build(vendor): take the core of Rustwright as it is`:
+  `git log --oneline -- vendor/rustwright-core` names it. In short:
+  - `src/native_locators.rs` is ours. It opens to a Rust program what only the Python side could reach.
+  - Names, descriptions, states and the place of a click are those of Playwright 1.66.1.
+  - An assertion always ends its first look.
+  - The report of its use to its makers is a feature, `telemetry`. We build without it.
+  - So is `tls`, for a browser on another computer. With it, our programs would come to a second library for encryption.
+- **What holds it:** the tests of `crates/libraries/browser-page` ask it 4,956 questions that Playwright has answered.
+
+To take a new version, put its files over these in a commit of their own, then apply the difference again, and run
+`cargo test -p kangentic-browser-page`. A change of ours goes to the project too, one subject at a time, so that it can leave from here.
