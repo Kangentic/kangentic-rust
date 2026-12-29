@@ -344,14 +344,13 @@ npm run test:demo
   scene shows the error card, a `state=` blob naming only part of a nested config block is
   refused, the console stays clean, and boot makes no request off the serving
   origin
-- **Build required** before running; CI's two web demo shards and the Pages deploy both run it on
-  the exact bytes they ship
+- **Build required** before running. No workflow of this repo builds this page or plays these tests, so they run by hand.
 - **Type check:** the root `tsconfig.json` covers only `src/` and `packages/protocol/src/`, so
   `npm run typecheck` chains `npm run typecheck:src` (the root program) and
   `npm run typecheck:demo`, a second program (`tsconfig.demo.json`)
   over `tests/demo/`, `tests/captures/`, and `demo/*.ts`, then a third (`tsconfig.demo-build.json`)
   over the web build (`demo/build.mts` and what it loads, and the Vite config of `--original`), ES modules
-  that the second program's CommonJS settings cannot resolve. CI runs `typecheck:src` and `typecheck:demo` as separate steps. The
+  that the second program's CommonJS settings cannot resolve. No workflow of this repo runs `typecheck:demo`. The
   rest of `tests/` is typechecked only where those files import it (`tests/ui/helpers.ts`), so
   `tests/unit/` and the UI specs are not.
 
