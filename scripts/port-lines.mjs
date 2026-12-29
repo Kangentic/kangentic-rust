@@ -7,6 +7,7 @@
 //   node scripts/port-lines.mjs --changed [base]      fails on a line changed since `base` (main) that nothing runs. port-check.mjs asks
 //                                                     this. What only a page runs cannot be counted, so screens are left out: `isHeld`
 //   node scripts/port-lines.mjs --check [place]       fails on every line nothing runs that is not in the list
+//   node scripts/port-lines.mjs --limit               fails when the tests run less of the code than `LEAST_SHARE`. GitHub asks this by night
 //   node scripts/port-lines.mjs --list                says what is wrong with the list itself
 //   node scripts/port-lines.mjs --clean               deletes the build of all crates with counters, tens of GB
 //
@@ -40,6 +41,10 @@ const KEPT = path.join(ROOT, 'dist', 'port-lines');
 const LIST = path.join(ROOT, 'tests', 'app', 'lines-not-run.json');
 const BUILD = path.join(ROOT, 'target', 'lines');
 const MOST_OUTPUT = 512 * 1024 * 1024;
+/** How many of 100 lines a test runs or the list explains, at the least. It only ever goes up. On 2026-12-29 it was 86.6. */
+export const LEAST_SHARE = 86;
+/** The systems whose runs make the number. Each compiles lines that the other does not. */
+const COUNTED_SYSTEMS = ['linux', 'win32'];
 /**
  * Whether a test has to run each new line of a file. What a screen does on the page is shown by Playwright, and the page has no
  * counters. Of the app itself only the core runs here. What stands in for a library is held by
@@ -269,6 +274,22 @@ function table({ crates, joined, runs }) {
   }
 }
 
+/**
+ * Whether enough of the code is run. Without a whole run of both systems at this very commit there is no number, and that fails too.
+ */
+export function answerForLimit({ joined, left, runs, commit, least = LEAST_SHARE }) {
+  const missing = COUNTED_SYSTEMS.filter((system) => !runs.some((run) => run.name === system && run.commit === commit));
+  if (missing.length > 0) return { isGood: false, says: `there is no count of ${missing.join(' and ')} at commit ${commit.slice(0, 10)}` };
+  const count = (sizes) => sizes.reduce((sum, size) => sum + size, 0);
+  const all = count([...joined.values()].map(({ run, open }) => run.size + open.length));
+  if (all === 0) return { isGood: false, says: 'the counts hold no line of the app' };
+  const open = count([...left.values()].map((lines) => lines.length));
+  // Rounded down, so 85.99 is not 86.
+  const share = Math.floor((1000 * (all - open)) / all) / 10;
+  const says = `${share.toFixed(1)}% of ${all} lines are run by a test or in the list, and ${least}% is the least`;
+  return { isGood: share >= least, says: share >= least + 1 ? `${says}. Raise LEAST_SHARE in scripts/port-lines.mjs to ${Math.floor(share)}` : says };
+}
+
 /** Lines changed since `base` that no run ran, as rows. `isMine` chooses the files. */
 export function openAmongChanged({ joined, list, changed, isMine = () => true }) {
   const { left } = withoutListed(joined, list);
@@ -331,6 +352,12 @@ function main([what, ...rest]) {
     for (const problem of problems) console.error(`port-lines: tests/app/lines-not-run.json: ${problem}`);
     return problems.length === 0 ? 0 : 1;
   }
+  if (what === '--limit') {
+    const commit = execFileSync('git', ['-C', ROOT, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+    const { isGood, says } = answerForLimit({ joined: seen.joined, left, runs: seen.runs, commit });
+    console.log(`port-lines: ${isGood ? '' : 'FAILED: '}${says}`);
+    return isGood ? 0 : 1;
+  }
   if (what === '--missing' || what === '--check') {
     const here = filesAt(seen.joined.keys(), place);
     const rows = [...left].filter(([file]) => here.has(file)).flatMap(([file, lines]) => rowsOf(file, lines));
@@ -350,7 +377,7 @@ function main([what, ...rest]) {
     for (const line of says) console.error(`port-lines: ${line}`);
     return isGood ? 0 : 1;
   }
-  console.error('port-lines: use run [crates], --missing [place], --not-seen [place], --changed [base], --check [place], --list, --clean or nothing');
+  console.error('port-lines: use run [crates], --missing [place], --not-seen [place], --changed [base], --check [place], --limit, --list, --clean or nothing');
   return 2;
 }
 

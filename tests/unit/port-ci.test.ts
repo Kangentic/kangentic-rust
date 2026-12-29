@@ -16,7 +16,7 @@ import { JOBS as PLANNED } from '../../scripts/port-ci/plan.mjs';
 import { BUILD, keepPrograms, programFiles } from '../../scripts/port-ci/programs.mjs';
 import { CANVAS_FILE, isLeftOutCaseByCase, programShards, programSpecs, screenShards, screenSpecs, secondsFrom, secondsFromLog } from '../../scripts/port-ci/screens.mjs';
 import { buildEnvironment, checkSteps, clippySteps, cratesIn, cratesInPart, cratesOf, GROUPS, groupOf, groupsOf, namedCrates, partOf, PROGRAMS, recordingSteps, testSteps, TOOLS_GROUP } from '../../scripts/port-ci/steps.mjs';
-import { DX_VERSION, LLVM_COV_VERSION, SCCACHE, TAILWIND_VERSION } from '../../scripts/port-ci/tools.mjs';
+import { DX_VERSION, LLVM_COV, LLVM_COV_VERSION, SCCACHE, TAILWIND_VERSION } from '../../scripts/port-ci/tools.mjs';
 import { hasIgnored, LEFT_OUT, testsOfPart } from '../../scripts/port-box/inside.mjs';
 import { EMPTY_PAGE } from '../../scripts/port-spec/build-page.mjs';
 import { allSpecs, readGroups, readLeftOut, specsNamed } from '../../scripts/port-spec/files.mjs';
@@ -193,7 +193,7 @@ describe('the workflow file', () => {
     expect(copiesOf(jobOf('lint'))).toBe(2);
     expect(cacheJobs.map(({ id }) => id)).toEqual(['compiled', 'compiled-pages', 'image']);
     expect(jobsIn(partWorkflow).map(({ id }) => id)).toEqual(['linux', 'windows', 'new-lines']);
-    expect(jobsIn(nightlyWorkflow).map(({ id }) => id)).toEqual(['unit-tests-macos']);
+    expect(jobsIn(nightlyWorkflow).map(({ id }) => id)).toEqual(['unit-tests-macos', 'lines-linux', 'lines-windows', 'lines']);
   });
 
   it('names each action of others by its full hash', () => {
@@ -891,7 +891,8 @@ describe('what the computers of GitHub get', () => {
     expect(live).toContain(`const TAILWIND_VERSION: &str = "${TAILWIND_VERSION}";`);
     // The page of the app is built here without the app, so what that adds to it is in both.
     expect(live).toContain(`const EMPTY_PAGE: &str = ${JSON.stringify(EMPTY_PAGE)};`);
-    for (const { sha256 } of Object.values(SCCACHE)) expect(sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(read('scripts/port-box/setup.sh')).toContain(`\nLLVM_COV=${LLVM_COV_VERSION}\n`);
+    for (const { sha256 } of [...Object.values(SCCACHE), LLVM_COV]) expect(sha256).toMatch(/^[0-9a-f]{64}$/);
   });
 });
 

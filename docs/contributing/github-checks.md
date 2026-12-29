@@ -24,6 +24,7 @@ sources:
   - resource: scripts/port-ci/before-sccache.rs
   - resource: scripts/port-ci/desktop.mjs
   - resource: scripts/port-ci/meter.mjs
+  - resource: scripts/port-lines.mjs
   - resource: scripts/port-ci/watch.mjs
   - resource: scripts/port-box.mjs
   - resource: scripts/port-box/inside.mjs
@@ -33,7 +34,7 @@ sources:
 
 `.github/workflows/rust-ci.yml` checks each pull request for all that its change can break, and the whole Rust app each night. On a push to
 `main` it tests again only when no pull request tested the same files. Three smaller files stand beside it: `rust-cache.yml` fills the caches on each push to
-`main`, `rust-nightly.yml` plays the tests on a Mac each night, and `rust-part.yml` plays a part by hand. The [board test gate](board-test-gate.md) says who opens the
+`main`, `rust-nightly.yml` does each night what is too long for a pull request, and `rust-part.yml` plays a part by hand. The [board test gate](board-test-gate.md) says who opens the
 pull request and who merges it.
 
 The file says where a job runs and what it waits for. What the job does is one command of `scripts/port-ci.mjs` or
@@ -98,6 +99,16 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
   request that only caught up plays what `main` brought. `Rust app` keeps the name of the commit it was green on as the name of an
   artifact, `tested-<commit>`, and the next run reads it.
 - **The whole check runs on `main` each night.** When it finds what a pull request let through, mend the choice in the same change.
+
+## What the night does
+
+`rust-nightly.yml` runs on `main` once a night and by hand. No merge waits for it.
+
+- **`macOS Unit`** plays the tests of `core` and `screens` on a Mac.
+- **`Lines`** counts which lines the tests run. The container counts Linux, with the tests that start agents, and a second job counts Windows,
+  because each system compiles lines that the other does not. The last job joins both line by line and fails when the share is below `LEAST_SHARE` in
+  `scripts/port-lines.mjs`, or when one of the two counts is missing or from another commit. A line in `tests/app/lines-not-run.json` counts as run. The
+  number only goes up: the job says when it can be raised. New lines are held before that, by `port-check.mjs` in Code Review.
 
 ## Which crate is in which group
 
