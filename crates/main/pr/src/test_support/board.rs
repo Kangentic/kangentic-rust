@@ -1333,6 +1333,7 @@ async fn play(board: Value, steps: Value) -> Vec<Value> {
     let world = BoardWorld::open(&board);
     let root = world.root.clone();
     let steps: Vec<Vec<Value>> = read(in_place(&steps, &root));
+    kangentic_port_fixtures::keep_every_line();
     let _logging = tracing::subscriber::set_default(Log(Arc::clone(&world)));
     let player = Player::new(Arc::clone(&world));
     let mut told = Vec::new();

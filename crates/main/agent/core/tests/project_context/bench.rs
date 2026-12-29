@@ -175,6 +175,7 @@ async fn play(log: Log, scene: Value, steps: Vec<Vec<Value>>) -> Vec<Value> {
 pub fn replay(fixture: &str) {
     for case in load(env!("CARGO_MANIFEST_DIR"), fixture) {
         let log = Log::default();
+        kangentic_port_fixtures::keep_every_line();
         let _logging = tracing::subscriber::set_default(log.clone());
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_time()

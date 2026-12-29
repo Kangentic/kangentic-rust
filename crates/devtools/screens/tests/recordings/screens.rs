@@ -73,6 +73,7 @@ impl<S: tracing::Subscriber> Layer<S> for Console {
 /// Does something with a console that writes into what the app was made to do.
 fn with_console(talk: &Rc<Talk>, work: impl FnOnce()) {
     TALK.set(Rc::clone(talk));
+    kangentic_port_fixtures::keep_every_line();
     tracing::subscriber::with_default(tracing_subscriber::registry().with(Console), work);
 }
 

@@ -136,6 +136,7 @@ impl Subscriber for Log {
 /// The answer of `work`, with what it wrote to the log on this thread.
 pub fn logged<Answer>(work: impl FnOnce() -> Answer) -> (Answer, Vec<String>) {
     let log = Log::default();
+    kangentic_port_fixtures::keep_every_line();
     let answer = tracing::subscriber::with_default(log.clone(), work);
     let lines = std::mem::take(&mut *log.0.lock().unwrap());
     (answer, lines)

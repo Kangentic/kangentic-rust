@@ -644,6 +644,7 @@ impl Subscriber for Log {
 #[tokio::test]
 async fn logs_nothing_of_who_is_signed_in() {
     let log = Log::default();
+    kangentic_port_fixtures::keep_every_line();
     let _listens = tracing::subscriber::set_default(log.clone());
     let bench = Bench::new(Platform::Linux, Environment::new());
     let adapter = AntigravityAdapter::new(bench.services);

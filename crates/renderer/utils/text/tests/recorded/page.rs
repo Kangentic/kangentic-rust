@@ -185,6 +185,7 @@ pub fn with_logged_lines<Answer>(log: &Log, body: impl FnOnce() -> Answer) -> An
         fn exit(&self, _span: &span::Id) {}
     }
     LINES.set(log.clone());
+    kangentic_port_fixtures::keep_every_line();
     tracing::subscriber::with_default(Lines, body)
 }
 

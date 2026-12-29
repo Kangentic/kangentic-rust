@@ -564,6 +564,7 @@ fn play_scripts(fixture: &str) {
             log: Arc::clone(&stage.log),
             starts: &LOGGED,
         };
+        kangentic_port_fixtures::keep_every_line();
         tracing::subscriber::with_default(lines, || {
             // Outside of it a timer would read the real clock.
             let handle = stage.runtime.handle().clone();

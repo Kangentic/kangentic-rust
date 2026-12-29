@@ -280,6 +280,7 @@ mod tests {
     #[tokio::test]
     async fn a_secret_that_is_not_really_encrypted_says_so_in_the_log() {
         let log = LogLines::default();
+        kangentic_port_fixtures::keep_every_line();
         let _watching = tracing::subscriber::set_default(log.clone());
         let written = || std::mem::take(&mut *log.0.lock().unwrap());
 
