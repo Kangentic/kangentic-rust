@@ -1,0 +1,39 @@
+// Breaks what landed in the last day, one place after the other, and names each break that no test noticed. The night does it, for one
+// crate: a break costs a build and a run of its tests, so all of them would take weeks.
+//
+// A break nobody noticed is a hint and not a failure, because no test was promised for it. The job is red when nothing could be broken.
+
+/** Files that hold only tests. A break in one says nothing. */
+const IS_TEST = /(?:^|\/|_)tests?\.rs$|\/tests\//;
+/** The day's largest files. Some 1000 lines take an hour or two. */
+const MOST_FILES = 3;
+
+/** The rows of `git log --numstat`, added up: file -> lines that came in. A file that was renamed is under no name of today. */
+export function addedLines(numstat) {
+  const added = new Map();
+  for (const row of numstat.split('\n')) {
+    const [count, , file] = row.trim().split('\t');
+    if (file && /^\d+$/.test(count)) added.set(file, (added.get(file) ?? 0) + Number(count));
+  }
+  return added;
+}
+
+/**
+ * The crate that grew most, and its files that did. A screen is left out, because its lines are shown by Playwright and not by its own tests, and so
+ * is the app, which takes minutes to compile for each break. Nothing when no other code landed.
+ */
+export function chooseFiles({ added, crates, exists }) {
+  const mine = crates.filter(({ drawsScreens }) => !drawsScreens).map(({ name, folder }) => {
+    const files = [...added].filter(([file, count]) => count > 0 && file.startsWith(`${folder}/src/`) && file.endsWith('.rs') && !IS_TEST.test(file) && exists(file))
+      .sort((one, other) => other[1] - one[1]);
+    return { name, files: files.slice(0, MOST_FILES).map(([file]) => file), left: files.slice(MOST_FILES).map(([file]) => file), lines: files.reduce((sum, [, count]) => sum + count, 0) };
+  }).filter(({ files }) => files.length > 0).sort((one, other) => other.lines - one.lines);
+  return mine[0];
+}
+
+/** What the container found. port-box.mjs gives 2 for a break nobody noticed and for a run that never began, so its results decide. */
+export function judge(status, results) {
+  const wasPlayed = /^Breaks: \d+ noticed/m.test(results);
+  const missed = results.split('\n').filter((row) => row.startsWith('not noticed  '));
+  return { passed: wasPlayed && (status === 0 || (status === 2 && missed.length > 0)), missed };
+}

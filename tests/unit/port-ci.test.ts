@@ -16,6 +16,7 @@ import { JOBS as PLANNED } from '../../scripts/port-ci/plan.mjs';
 import { BUILD, keepPrograms, programFiles } from '../../scripts/port-ci/programs.mjs';
 import { CANVAS_FILE, isLeftOutCaseByCase, programShards, programSpecs, screenShards, screenSpecs, secondsFrom, secondsFromLog } from '../../scripts/port-ci/screens.mjs';
 import { buildEnvironment, checkSteps, clippySteps, cratesIn, cratesInPart, cratesOf, GROUPS, groupOf, groupsOf, namedCrates, partOf, PROGRAMS, recordingSteps, testSteps, TOOLS_GROUP } from '../../scripts/port-ci/steps.mjs';
+import { addedLines, chooseFiles, judge as judgeBreaks } from '../../scripts/port-ci/mutants.mjs';
 import { DX_VERSION, LLVM_COV, LLVM_COV_VERSION, SCCACHE, TAILWIND_VERSION } from '../../scripts/port-ci/tools.mjs';
 import { hasIgnored, LEFT_OUT, testsOfPart } from '../../scripts/port-box/inside.mjs';
 import { EMPTY_PAGE } from '../../scripts/port-spec/build-page.mjs';
@@ -193,7 +194,7 @@ describe('the workflow file', () => {
     expect(copiesOf(jobOf('lint'))).toBe(2);
     expect(cacheJobs.map(({ id }) => id)).toEqual(['compiled', 'compiled-pages', 'image']);
     expect(jobsIn(partWorkflow).map(({ id }) => id)).toEqual(['linux', 'windows', 'new-lines']);
-    expect(jobsIn(nightlyWorkflow).map(({ id }) => id)).toEqual(['unit-tests-macos', 'lines-linux', 'lines-windows', 'lines']);
+    expect(jobsIn(nightlyWorkflow).map(({ id }) => id)).toEqual(['unit-tests-macos', 'lines-linux', 'lines-windows', 'lines', 'breaks', 'electron-unit-tests', 'electron-ui-tests', 'electron-e2e-tests']);
   });
 
   it('names each action of others by its full hash', () => {
@@ -662,6 +663,30 @@ describe('the new lines of a branch', () => {
 
   it('have the whole history, because Git says which are new', () => {
     expect(jobsIn(partWorkflow).find(({ id }) => id === 'new-lines')!.body).toContain('fetch-depth: 0');
+  });
+});
+
+describe('the breaks of the night', () => {
+  const all = [{ name: 'git', folder: 'crates/main/git', drawsScreens: false }, { name: 'pty', folder: 'crates/main/pty', drawsScreens: false }, { name: 'board', folder: 'crates/renderer/board', drawsScreens: true }];
+  const chosenFrom = (rows: string[]) => chooseFiles({ added: addedLines(rows.join('\n')), crates: all, exists: (file: string) => !file.includes('gone') });
+
+  it('are in the crate that grew most, and in its largest files', () => {
+    expect(chosenFrom([
+      '5\t1\tcrates/main/git/src/a.rs', '9\t0\tcrates/main/pty/src/one.rs', '6\t0\tcrates/main/git/src/a.rs', '3\t0\tcrates/main/git/src/b.rs', '2\t0\tcrates/main/git/src/c.rs', '1\t9\tcrates/main/git/src/d.rs',
+      '900\t0\tcrates/renderer/board/src/lib.rs', '',
+    ])).toMatchObject({ name: 'git', files: ['a', 'b', 'c'].map((name) => `crates/main/git/src/${name}.rs`), left: ['crates/main/git/src/d.rs'] });
+  });
+
+  it('are in no test, no text, no file that is gone, and nowhere when only those landed', () => {
+    expect(chosenFrom(['9\t0\tcrates/main/git/src/a_tests.rs', '9\t0\tcrates/main/git/src/a/tests.rs', '9\t0\tcrates/main/git/tests/main.rs', '9\t0\tcrates/main/git/src/a/tests/one.rs', '-\t-\tcrates/main/git/src/x.png', '9\t0\tcrates/main/git/src/gone.rs', '0\t4\tcrates/main/git/src/a.rs'])).toBeUndefined();
+  });
+
+  it('are red only when nothing could be broken', () => {
+    const missed = 'Breaks: 3 noticed, 1 not noticed, 0 never ended, 0 do not compile\nnot noticed  a.rs: x\n';
+    expect(judgeBreaks(2, missed)).toEqual({ passed: true, missed: ['not noticed  a.rs: x'] });
+    expect(judgeBreaks(0, 'Breaks: 3 noticed, 0 not noticed')).toEqual({ passed: true, missed: [] });
+    // The tests failed without a break, the container never began, and it was ended.
+    for (const [status, results] of [[4, 'Breaks: 0 noticed'], [2, ''], [2, 'Breaks: 0 noticed'], [null, missed]] as const) expect(judgeBreaks(status, results).passed).toBe(false);
   });
 });
 

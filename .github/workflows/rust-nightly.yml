@@ -5,7 +5,10 @@ run-name: ${{ inputs.id && format('Rust app, by night ({0})', inputs.id) || '' }
 # No merge waits for this file. It catches what only a Mac shows when the tests run: paths, file watching, the case of names. And it
 # counts which part of the code the tests run at all, and fails when that is less than before.
 #
-# It costs two of the five macOS computers of the account and two others, at an hour when nobody waits for one.
+# It breaks code that landed in the last day, to see whether a test notices. And it plays the Electron app's tests on that app: its code is
+# frozen, but the specs, the test helpers and the packages are not.
+#
+# It costs two of the five macOS computers of the account and 14 others, at an hour when nobody waits for one.
 on:
   schedule:
     - cron: '53 3 * * *'
@@ -125,3 +128,92 @@ jobs:
       - name: Table of all crates
         if: ${{ !cancelled() }}
         run: node scripts/port-lines.mjs
+
+  breaks:
+    name: Breaks (Mutations)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    env:
+      PORT_BOX_PROCESSORS: 4
+      PORT_BOX_MEMORY: 12g
+      PORT_BOX_FREE: 0
+      PORT_BOX_JOBS: 4
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The container gets the commit as a bundle, and Git makes none that is whole from a cut history.
+          fetch-depth: 0
+          # The container sees this folder.
+          persist-credentials: false
+      - name: Set up
+        uses: ./.github/actions/rust-setup
+        with:
+          rust: 'true'
+          image: 'true'
+          npm: container
+      - name: Break what landed
+        run: node scripts/port-ci.mjs breaks
+
+  electron-unit-tests:
+    name: Electron Unit (${{ matrix.part }}/3)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up
+        uses: ./.github/actions/rust-setup
+      - name: Test
+        run: npx vitest run tests/unit --shard=${{ matrix.part }}/3
+
+  electron-ui-tests:
+    name: Electron UI Test (${{ matrix.part }}/4)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up
+        uses: ./.github/actions/rust-setup
+        with:
+          browser: 'true'
+      - name: Test
+        run: node scripts/port-ci.mjs electron-screens ${{ matrix.part }}/4
+
+  # They start agents, so they run in the container, as everywhere.
+  electron-e2e-tests:
+    name: Electron E2E Test (${{ matrix.part }}/4)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    env:
+      PORT_BOX_PROCESSORS: 4
+      PORT_BOX_MEMORY: 12g
+      PORT_BOX_FREE: 0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The container gets the commit as a bundle, and Git makes none that is whole from a cut history.
+          fetch-depth: 0
+          # The container sees this folder.
+          persist-credentials: false
+      - name: Set up
+        uses: ./.github/actions/rust-setup
+        with:
+          image: 'true'
+          npm: container
+      - name: Test
+        run: node scripts/port-ci.mjs electron-end-to-end ${{ matrix.part }}/4
