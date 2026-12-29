@@ -522,36 +522,60 @@ async fn a_task_takes_the_spare_where_it_is() {
     assert!(!is_held());
 }
 
+/// How often Windows may refuse to move a folder. It does while a virus scanner reads a file that was just written, and then the
+/// spare stays where it is. No other system refuses that.
+const MOVES: usize = if cfg!(windows) { 10 } else { 1 };
+
+/// A spare that `make` built in a project of its own, and that moved when the task took it.
+async fn moved(linked: &SpareInputs, make: impl AsyncFn(&Fixture)) -> (Fixture, ClaimedSpare) {
+    for _ in 0..MOVES {
+        let fixture = Fixture::new();
+        make(&fixture).await;
+        let claim = SpareClaim {
+            inputs: linked.clone(),
+            ..fixture.claim_of()
+        };
+        let claimed = fixture.pool.claim(claim).await.unwrap().unwrap();
+        if claimed.result.worktree_folder == "7" {
+            return (fixture, claimed);
+        }
+    }
+    panic!("the spare never moved");
+}
+
 /// 0.74.0 makes no spare without a script.
 #[tokio::test]
 async fn without_a_script_the_spare_moves_to_the_folder_of_the_task() {
-    let fixture = Fixture::new();
     let mut plain = inputs();
     plain.init_script.clear();
     let hooks = Hooks::with(Some(plain.clone()));
+    let (fixture, claimed) = moved(&plain, async |fixture: &Fixture| {
+        fixture.request(&hooks).await;
+        assert_eq!(fixture.spares().len(), 1);
+        fixture.repository.commit_file("second");
+    })
+    .await;
     let claim = |id: &str| SpareClaim {
         task_id: id.to_owned(),
         inputs: plain.clone(),
         ..fixture.claim_of()
     };
-    fixture.request(&hooks).await;
-    assert_eq!(fixture.spares().len(), 1);
-    let newest = fixture.repository.commit_file("second");
-    let claimed = fixture.pool.claim(claim(TASK)).await.unwrap().unwrap();
+    let newest = git_in(&fixture.project(), &["rev-parse", "HEAD"]);
+    let newest = newest.trim();
     let path = fixture.path_of("7");
     let expected = WorktreeCreateResult {
         worktree_path: path.clone(),
         branch_name: BRANCH.to_owned(),
         worktree_folder: "7".to_owned(),
         base_branch: Some("main".to_owned()),
-        fork_point_sha: Some(newest.clone()),
+        fork_point_sha: Some(newest.to_owned()),
     };
     assert_eq!(claimed.result, expected);
     assert_eq!(claimed.build_install_ms, None);
     assert_eq!(fixture.spares(), ["7"]);
     assert!(fixture.records().is_empty());
     assert_eq!(git_in(&path, &["branch", "--show-current"]).trim(), BRANCH);
-    assert_eq!(git_in(&path, &["rev-parse", "HEAD"]).trim(), newest.trim());
+    assert_eq!(git_in(&path, &["rev-parse", "HEAD"]).trim(), newest);
     assert_eq!(git_in(&path, &["status", "--porcelain"]), "");
     assert_eq!(
         std::fs::read_to_string(format!("{path}/.env")).unwrap(),
@@ -632,46 +656,36 @@ async fn a_spare_with_packages_further_down_stays_where_it_is() {
     let mut plain = inputs();
     plain.init_script.clear();
     let spare = fixture.build(&plain).await;
-    let claim = |id: &str| SpareClaim {
-        task_id: id.to_owned(),
+    let claim = SpareClaim {
         inputs: plain.clone(),
         ..fixture.claim_of()
     };
-    let claimed = fixture.pool.claim(claim(TASK)).await.unwrap().unwrap();
+    let claimed = fixture.pool.claim(claim).await.unwrap().unwrap();
     assert_eq!(claimed.result.worktree_folder, spare);
 
     // A hook that installs nothing is no reason to stay.
-    fixture.repository.write(hook, "#!/bin/sh\nexit 0\n");
-    fixture.build(&plain).await;
-    let claimed = fixture
-        .pool
-        .claim(claim("bbbb2222"))
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(claimed.result.worktree_folder, "7");
+    moved(&plain, async |fixture: &Fixture| {
+        fixture.repository.write(hook, "#!/bin/sh\nexit 0\n");
+        fixture.build(&plain).await;
+    })
+    .await;
 }
 
 /// The link to the project's packages names no folder of the spare.
 #[tokio::test]
 async fn a_spare_with_a_link_to_the_projects_packages_moves() {
-    let fixture = Fixture::new();
-    fixture
-        .repository
-        .write("node_modules/left-pad/index.js", "");
     let linked = SpareInputs {
         init_script: String::new(),
         link_node_modules: true,
         ..inputs()
     };
-    fixture.build(&linked).await;
-    let claim = SpareClaim {
-        inputs: linked,
-        ..fixture.claim_of()
-    };
-    let claimed = fixture.pool.claim(claim).await.unwrap().unwrap().result;
-    assert_eq!(claimed.worktree_folder, "7");
-    let package = format!("{}/node_modules/left-pad/index.js", claimed.worktree_path);
+    let package = "node_modules/left-pad/index.js";
+    let (_fixture, claimed) = moved(&linked, async |fixture: &Fixture| {
+        fixture.repository.write(package, "");
+        fixture.build(&linked).await;
+    })
+    .await;
+    let package = format!("{}/{package}", claimed.result.worktree_path);
     assert!(std::fs::exists(package).unwrap());
 }
 
