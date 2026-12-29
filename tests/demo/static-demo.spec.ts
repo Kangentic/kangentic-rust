@@ -1,5 +1,5 @@
 /**
- * Smoke tier for the static web build of the desktop renderer.
+ * Smoke tier for the static web build of the app's screens.
  *
  * `npm run build:demo` writes dist/demo/; demo/boot.js documents the URL contract this spec
  * drives (view, state, theme, embed, still) and the two outcomes it stamps on <html>:
@@ -665,16 +665,15 @@ for (const scene of BOOTABLE_SCENES) {
     // see, since it polls for existence and a mounted-but-hidden element would pass it.
     await expect(page.locator(scene.ready).first()).toBeVisible();
     // A field-focusing step swaps the boot veil from `visibility: hidden` to `opacity: 0` plus
-    // `pointer-events: none` on #root (clickTarget), and unveil() then clears all three inline
+    // `pointer-events: none` on the body (clickTarget), and unveil() then clears all three inline
     // styles on both its success and error paths. toBeVisible() above ignores opacity and
-    // pointer-events entirely, so a regression that left #root at opacity: 0 (the veil never
+    // pointer-events entirely, so a regression that left the body at opacity: 0 (the veil never
     // lifted) would still pass it; this reads the inline styles boot.js itself sets and clears.
-    const rootVeilStyles = await page.evaluate(() => {
-      const root = document.getElementById('root');
-      return root ? { visibility: root.style.visibility, opacity: root.style.opacity, pointerEvents: root.style.pointerEvents } : null;
+    const veilStyles = await page.evaluate(() => {
+      const { visibility, opacity, pointerEvents } = document.body.style;
+      return { visibility, opacity, pointerEvents };
     });
-    expect(rootVeilStyles, `${scene.name} has no #root`).not.toBeNull();
-    expect(rootVeilStyles, `${scene.name} left the boot veil applied to #root`).toEqual({ visibility: '', opacity: '', pointerEvents: '' });
+    expect(veilStyles, `${scene.name} left the boot veil on the body`).toEqual({ visibility: '', opacity: '', pointerEvents: '' });
     // The rig's own wait (helpers/scene-page.ts), so a scene the posters shoot after its motion
     // settles boots to that settled frame here first, on the same headless shell CI runs.
     if (scene.settle) await waitForSettled(page, scene.settle);
@@ -1324,8 +1323,8 @@ test('a scene the site embeds under its earlier name lands on the renamed one', 
 
 // ---- the display language switch ---------------------------------------------------------------
 // A page cannot restart, so Restart now on a display language switches the frame in place
-// (demo/README.md, Display language). Lingui re-renders its subscribers and everything they render;
-// a component outside that re-render would keep its English, which the scan below catches.
+// (demo/README.md, Display language). Its texts are a file that only the switch fetches. Then every
+// component is drawn again, and one that is not would keep its English, which the scan below catches.
 
 const GERMAN_CATALOG_DIR = path.resolve(__dirname, '..', '..', 'crates', 'shared', 'i18n', 'locales', 'de');
 
@@ -1390,6 +1389,11 @@ test('settings-language: a still holds the Switch to Deutsch? prompt and switche
 
 test('settings-language: Restart now switches the whole frame to German in place, and back to English', async ({ page }) => {
   const getUnexpectedErrors = collectUnexpectedErrors(page);
+  const languageFiles: string[] = [];
+  page.on('request', (request) => {
+    const name = /\/assets\/texts-([\w-]+)-[0-9a-f]{8}\.txt$/.exec(new URL(request.url()).pathname)?.[1];
+    if (name) languageFiles.push(name);
+  });
   const germanCatalog = readGermanCatalog();
   const germanLanguageLabel = germanCatalog.get('Language');
   expect(germanLanguageLabel, 'the German settings catalog translates the Language tab').toBeTruthy();
@@ -1400,6 +1404,7 @@ test('settings-language: Restart now switches the whole frame to German in place
   const restartNow = page.locator('[data-testid="language-restart-confirm-confirm"]');
   // The live frame boots to the pose: Deutsch picked, its prompt up, nothing switched yet.
   await expect(prompt).toBeVisible();
+  expect(languageFiles, 'a frame loads no language before somebody picks one').toEqual([]);
   await expect(languageTab).toContainText('Language');
   // In English the scan finds the frame's own labels, so an empty answer after the switch means
   // they changed rather than that the scan read nothing.
@@ -1419,6 +1424,7 @@ test('settings-language: Restart now switches the whole frame to German in place
   await expect(languageTab).toContainText('Language');
   // The mock's own call ran under the switch both times: it saved each language as main would.
   expect(await readLanguageRequests(page)).toEqual(['de', 'en']);
+  expect(languageFiles, 'English is in the program, and German came once').toEqual(['de']);
   expect(getUnexpectedErrors()).toEqual([]);
 });
 
@@ -1426,9 +1432,9 @@ interface DemoLanguageLoaderWindow { __demoLoadLanguage?: unknown }
 
 test('settings-language: a switch that cannot load surfaces the restart failure toast and leaves the frame in English', async ({ page }) => {
   // boot.js wraps the mock's setLanguageAndRestart. The mock runs first, then the switch loads. A
-  // build without the loader (demo/language-entry.ts) must throw, so the renderer's own failure
+  // build without the switch (demo/core.mts) must throw, so the renderer's own failure
   // path runs. A wrapper that swallowed the error, or resolved before the switch landed, would
-  // close the prompt in silence on a frame that is still English.
+  // close the prompt in silence on a frame that is still English, and no toast would come.
   const getUnexpectedErrors = collectUnexpectedErrors(page);
   await gotoScene(page, { view: 'settings-language', embed: '1' });
   const html = page.locator('html');
@@ -1445,15 +1451,7 @@ test('settings-language: a switch that cannot load surfaces the restart failure 
   await expect(html).toHaveAttribute('lang', 'en');
   // The mock ran first: it recorded the request before the missing loader failed the switch.
   expect(await readLanguageRequests(page)).toEqual(['de']);
-
-  // The toast alone does not pin the wrapper's own throw: a bare return in its place would reject
-  // later, on the missing module, and raise the same toast. The renderer logs the rejection it
-  // received, so that line names the wrapper's message. It is the one console error allowed here.
-  const isRestartFailureLog = (entry: string): boolean => entry.startsWith('console.error: Display language restart failed:');
-  await expect.poll(() => getUnexpectedErrors().filter(isRestartFailureLog)).toHaveLength(1);
-  const errors = getUnexpectedErrors();
-  expect(errors.find(isRestartFailureLog)).toContain('this build carries no language switch');
-  expect(errors.filter((entry) => !isRestartFailureLog(entry))).toEqual([]);
+  expect(getUnexpectedErrors()).toEqual([]);
 });
 
 test('a frame draws no focus outline for its own clicks, and a visitor\'s first key brings it back', async ({ page }) => {
@@ -1560,21 +1558,21 @@ test('state= alone opens the task window with no registry scene involved', async
 
 test('the build carries production semantics: no dev badge, no dev-only store exposure', async ({ page }) => {
   await gotoScene(page, { view: 'board', embed: '1', still: '1' });
-  // The "(dev)" wordmark suffix is built out by __KANGENTIC_DEV__; the store exposure is behind
-  // import.meta.env.DEV. An ambient NODE_ENV=development at build time would bring both back.
+  // The "(dev)" wordmark suffix belongs to a build with the tools for developers. The stores on the window belong to the
+  // page of the screen tests (crates/port-tools/spec-page), which draws the same root.
   await expect(page.locator('[data-testid="titlebar-dev-badge"]')).toHaveCount(0);
-  const hasDevStores = await page.evaluate(() => '__zustandStores' in window);
-  expect(hasDevStores).toBe(false);
+  const testHooks = await page.evaluate(() => ['__zustandStores', '__kangenticTestModules', '__portSpecFill'].filter((name) => name in window));
+  expect(testHooks).toEqual([]);
 });
 
 test('the classic scripts every frame loads before first paint ship minified', async ({ page, request }) => {
-  // Vite never sees the five scripts demo/vite.config.mts injects ahead of the bundle, so nothing
-  // minified them, and boot.js and the mock went out mostly as comments (minifyClassicScript).
+  // The scripts ahead of the app's program are put there as they are, so nothing but
+  // minifyClassicScript (demo/assets.mts) keeps boot.js and the mock from going out mostly as comments.
   // Minifying a shipped script again must gain next to nothing. A line-based look for comments
   // cannot tell: the seed carries diffs and terminal frames as strings, with their own indentation.
   await gotoScene(page, { view: 'board', embed: '1', still: '1' });
   const classicScripts = await page.evaluate(() => Array.from(document.querySelectorAll('head script[src]:not([type="module"])')).map((script) => (script as HTMLScriptElement).src));
-  expect(classicScripts.length, 'the five classic scripts').toBe(5);
+  expect(classicScripts.length, 'the scenes, boot.js, the webview, the mock, the seed and the stand-in for the core').toBe(6);
   for (const url of classicScripts) {
     const source = await (await request.get(url)).text();
     const again = transformSync(source, { loader: 'js', minify: true, legalComments: 'none' }).code;
@@ -1583,11 +1581,11 @@ test('the classic scripts every frame loads before first paint ship minified', a
 });
 
 test('the emitted config-shape guard omits a block with no populated default', async ({ page }) => {
-  // nestedConfigShape() (demo/vite.config.mts) is what lets boot.js refuse a state= blob naming
+  // nestedConfigShape() (demo/assets.mts) is what lets boot.js refuse a state= blob naming
   // only part of a nested config block ("a state= blob naming only part of a nested config block
   // is refused", above); nothing asserted its SKIP branches actually leave a block out rather than
   // emitting it empty. Read off the real built asset rather than re-implemented here: the function
-  // is private to the Vite config, and reaching it would need either exporting it (a production
+  // is private to the build, and reaching it would need either exporting it (a production
   // change with no other motivation) or importing dist/demo from the unit tier, which breaks tier
   // isolation (web-demo-parity.md) - so this lives in the tier that already boots the real build.
   await gotoScene(page, { view: 'board', embed: '1', still: '1' });
@@ -2313,31 +2311,6 @@ test('a scene-only row\'s recorded sessions are loaded once, by a frame that nam
   await SCENE_MARKERS['task-mcp'](page);
   expect(rowRequests).toHaveLength(1);
   expect(rowRequests[0]).toMatch(new RegExp(`/scene-rows/${TASK_VALIDATE}-[0-9a-f]{8}\\.js$`));
-  expect(getUnexpectedErrors()).toEqual([]);
-});
-
-test('lucide\'s whole icon map is a lazy chunk that no board or MCP frame fetches, and the icon picker does', async ({ page }) => {
-  // The map loads only when the icon picker opens or a column names an icon outside the core set
-  // (src/renderer/utils/icon-registry.ts). Eager, it was 2.3 MB of a page's first frame and 0.8 MB of
-  // each frame after it. The sample install names only core icons, so no scene but a picker needs it.
-  const catalogChunks = readdirSync(path.join(DIST_DIR, 'assets')).filter((name) => /^icon-catalog-[\w-]+\.js$/.test(name));
-  expect(catalogChunks, 'the build emits the icon map as one chunk of its own').toHaveLength(1);
-  const getUnexpectedErrors = collectUnexpectedErrors(page);
-  const catalogRequests: string[] = [];
-  page.on('request', (request) => { if (/\/icon-catalog-[^/]*\.js$/.test(new URL(request.url()).pathname)) catalogRequests.push(request.url()); });
-  await gotoScene(page, { view: 'board', embed: '1', still: '1' });
-  await SCENE_MARKERS.board(page);
-  await gotoScene(page, { view: 'board', embed: '1', loop: '1' });
-  await SCENE_MARKERS.board(page);
-  await gotoScene(page, { view: 'task-mcp', embed: '1', still: '1' });
-  await SCENE_MARKERS['task-mcp'](page);
-  expect(catalogRequests).toEqual([]);
-
-  // The positive half, so the match above cannot pass by never matching: the picker fetches it once.
-  await gotoScene(page, { view: 'edit-columns', embed: '1', still: '1' });
-  await page.locator('[data-testid="board-manager-icon"]').click();
-  await expect(page.getByRole('button', { name: 'Ferris Wheel' })).toBeVisible();
-  expect(catalogRequests).toHaveLength(1);
   expect(getUnexpectedErrors()).toEqual([]);
 });
 
@@ -3204,6 +3177,7 @@ for (const { scene, cycles } of CHOREOGRAPHED_SCENES) {
       // A cycle that ends anywhere but rest logs an error and stops, which the console check catches.
       await expect(root).toHaveAttribute('data-demo-choreography', 'playing', { timeout: 15_000 });
       await expect(root).toHaveAttribute('data-demo-cycles', '1', { timeout: firstCycleTimeoutMs(scene) });
+      expect(getUnexpectedErrors(), 'the player says here why it stopped').toEqual([]);
       await expect(root).not.toHaveAttribute('data-demo-choreography', 'stopped');
     } else {
       await expect(root).toHaveAttribute('data-demo-choreography', 'rest', { timeout: 15_000 });
@@ -3253,7 +3227,7 @@ for (const { scene } of TOOL_STORING_SCENES) {
   });
 }
 
-// The build emits each version's still and keys it `id:version` (demo/vite.config.mts,
+// The build emits each version's still and keys it `id:version` (demo/assets.mts,
 // planArtifactStills). A miss is quiet: the mock answers null and the card keeps its icon, so the
 // scene still plays with a clean console.
 test('view=artifacts-timeline draws each version\'s own still on its Timeline card', async ({ page }) => {
@@ -5129,7 +5103,7 @@ test('a state= blob patching a session the sample install does not seed throws r
   // front for its shape and its fields, not its ids, so a bad id sails through that gate with
   // nothing pushed to `errors`. The "is this id one the sample install seeds" check
   // happens later, inside applyScene()'s __mockPreConfigure callback, called from the generated
-  // seed script's bare top-level `window.__demoBoot.afterSeed();` (demo/vite.config.mts) with no
+  // seed script's bare top-level `window.__demoBoot.afterSeed();` (demo/assets.mts) with no
   // try/catch anywhere above it. So the throw is an UNCAUGHT exception, not a caught error: it
   // never reaches the [data-testid="demo-error"] card path at all, and surfaces only as a
   // Playwright pageerror.
@@ -5515,6 +5489,21 @@ test('opened directly, the page hosts the frame at the site size and scales it t
   await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-stage-scale'))).toBe('0.5');
   await expect.poll(pointerScale, { message: 'a resize tells the frame its new scale' }).toBeCloseTo(0.5, 3);
   expect(getUnexpectedErrors()).toEqual([]);
+});
+
+test('opened directly, the page says that it is loading until the frame is ready', async ({ page }) => {
+  let letThrough = (): void => undefined;
+  const held = new Promise<void>((resolve) => { letThrough = resolve; });
+  await page.route('**/*.wasm', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(`${server.url}?view=board`);
+  const loading = page.getByRole('status').filter({ hasText: 'Loading the demo' });
+  await expect(loading).toBeVisible();
+  letThrough();
+  await expect(page.frameLocator('iframe#stage').locator('html')).toHaveAttribute('data-demo-ready', '1', { timeout: 20_000 });
+  await expect(loading).toHaveCount(0);
 });
 
 test('opened directly on a light theme, the page is toned light for the stage', async ({ page }) => {

@@ -1,11 +1,20 @@
 # The web build
 
-The desktop renderer built for a plain browser, so kangentic.com and the docs can embed the actual
-app, live and clickable, instead of a screenshot or a hand-built silhouette. It is the same
-`src/renderer` bundle the Electron app ships, running against the in-browser mock of the bridge
+The app's own screens built for a plain browser, so kangentic.com and the docs can embed the actual
+app, live and clickable, instead of a screenshot or a hand-built silhouette. They are the Rust
+screens of `crates/app`, compiled to WebAssembly, running against the in-browser mock of the bridge
 (`tests/ui/mock-electron-api.js`) and seeded with a sample install of three projects.
 
 Kangentic stays a desktop app. Nothing here changes how it runs locally.
+
+**Nothing is deployed from this repo.** The public demo stays the one of the Electron app until the
+maintainers release the Rust app. What a host relies on is the same in both: the address options, the
+messages, the sandbox, `scenes.json` and the posters.
+
+In this file "the renderer" is the Rust screens (`crates/renderer/` and `crates/libraries/`), "main"
+is the app's core, and "the original" is the Electron app of 0.74.0 in `src/`. The measurements in
+this file were taken on the original's page, unless they say otherwise. Those in "What the page ships,
+and what it costs" are of this page.
 
 ## Commands
 
@@ -16,9 +25,13 @@ On Windows, pass `--base` from PowerShell, not Git Bash: the MSYS shell rewrites
 
 ```
 npm run build:demo                    # dist/demo/, base path /demo/
-npm run build:demo -- --base=/kangentic/   # what the GitHub Pages deploy runs
+npm run build:demo -- --quick         # compiles in less time and is larger: for a look, never for a host
+npm run build:demo -- --base=/kangentic/   # the base path of the public demo on GitHub Pages
+npm run build:demo -- --original --outDir=dist/demo-original   # the Electron app's page, only to compare with
 npm run test:demo                     # the demo smoke tier against dist/demo/
-npm run demo:measure                  # bundle weight, boot timings, frames-per-page cost
+npm run demo:measure                  # the files' weight, boot timings, frames-per-page cost
+node demo/weight.mjs                  # download, time to ready, memory and the host page's stutter
+                                      # (--dist=electron=dist/demo-original,rust=dist/demo compares builds, --runs=N)
 node demo/measure.mjs --heap          # the JS heap after a forced GC for the cases the site budgets
                                       # (--dist=pathA,labelB=pathB compares builds back to back, --runs=N,
                                       # --scenes=a,b, --dwell=ms)
@@ -29,12 +42,17 @@ node demo/measure.mjs --geometry      # the grid each terminal surface fits, at 
 node demo/measure.mjs --motion        # every scene under loop=1, sampled for 16 s: moves, marks, or still
                                       # (--scenes=a,b measures only those)
 npm run demo:serve                    # serve dist/demo/ and stay up for a manual look
+                                      # (-- --dist=dist/demo-original serves another build)
 npm run capture                       # build, then one still per scene and theme (and the marketing
                                       # video and walkthrough), into a gitignored captures/<timestamp>/
 npm run demo:posters                  # build first; every scene in clay and rust at 2x, verified and
                                       # zipped with a manifest into dist/demo-posters-<version>.zip,
                                       # the release asset the site's docs figures read
+npm run demo:poster-gate              # compares every scene of dist/demo/ with a set of posters (The poster gate, below)
 ```
+
+`test:demo`, `demo:posters` and `demo:poster-gate` take a build in another folder through
+`KANGENTIC_DEMO_DIST`, such as `dist/demo-original`. The measuring commands take it through `--dist`.
 
 `demo:serve` prints a board URL. The one to open for a look is `stage.html`, the fixed-size host a
 direct visit lands on; `?view=` picks the scene and the rest of the URL contract is below.
@@ -45,33 +63,73 @@ http://127.0.0.1:<port>/demo/?view=monitor&embed=1&stage=0    the Agent Monitor,
 http://127.0.0.1:<port>/demo/?view=board&still=1&stage=0      no clock, what a capture shoots
 ```
 
-This is NOT `/preview`. That launches the Electron desktop app against its own scratch board and
+This is NOT `/preview`. That opens the desktop app in a window of its own against a scratch board and
 serves none of this; the web build is a separate artifact and needs a static server.
 
-**A dataset change is not finished until the captures are re-run.** The web demo rebuilds itself on
-every release (`deploy-demo.yml`), and the marketing PNGs do not: no workflow runs `npm run capture`.
+**A dataset change is not finished until the captures are re-run.** The release workflow builds the
+web demo again (`deploy-demo.yml`), and not the marketing PNGs: no workflow runs `npm run capture`.
 The one set a workflow does shoot is the poster set (`npm run demo:posters`, driving only
-`scenes.capture.ts`; see "The poster set" below), which `release.yml` attaches to every release, so
+`scenes.capture.ts` and `hero.capture.ts`; see "The poster set" below), which `release.yml` attaches to a release, so
 a docs figure's poster is as fresh as the release it names and never fresher. The scene stills are
 shot FROM the built demo (`tests/captures/features/scenes.capture.ts` opens each registry scene by
 URL and screenshots it), so they cannot describe a state the live embed does not, but a marketing
 PNG someone copied into the site stays as old as the day it was shot. The hover video
-(`agent-orchestration.capture.ts`) is now the only capture that seeds the dev server with
+(`agent-orchestration.capture.ts`) is the only capture that seeds the dev server with
 `marketing-fixture.ts` (the walkthrough builds its own state), and
 `tests/unit/demo-dataset-consumer-parity.test.ts` keeps that seed and the build's in step; retire
-the video and that fixture has no consumer left. Nothing can know when a PNG was last shot.
+the video and that fixture has no consumer left. The video and the walkthrough open the original's
+page on Vite's dev server (port 5173, or `PLAYWRIGHT_VITE_PORT`), which `demo/playwright.config.ts`
+does not start. Nothing can know when a PNG was last shot.
 
-`scripts/build-demo.js` pins `NODE_ENV=production` before Vite starts; a bare
-`vite build --config demo/vite.config.mts` from a shell that exports `development` is refused,
-because Vite would otherwise ship React's development build and every `import.meta.env.DEV` branch
-while exiting 0 (measured: the react-vendor chunk doubled to 383 KB).
+## How the page is built
+
+`scripts/build-demo.js` reads the options and runs `demo/build.mts`, which puts the page together:
+
+- **The app.** `crates/port-tools/demo-page` is the root of `crates/app` with no window around it.
+  `dx` compiles it (`scripts/port-spec/build-page.mjs`) with the profile `wasm-demo`, or `wasm-check`
+  for `--quick`, both in the root `Cargo.toml`. `wasm-opt` then makes the program smaller, and
+  `--quick` leaves that out. The base path goes to `dx` too, because the program names its own styles
+  and pictures.
+- **Two features no build of the app has.** `element-panes` of `crates/app` makes a Browser pane an
+  element of the page, since there is no window's program to draw it. `texts-apart` of
+  `crates/shared/i18n` leaves every language but English out of the program (Display language, below).
+  No code of the app knows that it is in a demo.
+- **The core.** `demo/core.mts`, with `scripts/port-spec/page-core.mjs`, stands in for the app's core.
+  It answers the page's messages from the mock and passes the mock's pushes on.
+- **The late parts.** `demo/parts-entry.ts` bundles what a frame fetches only when it needs it: the
+  choreography player, the replay emulator, and the copy, send and pick of a recorded canvas.
+- **The other files.** `demo/assets.mts` plans the recordings, the transcripts, the maps, the guest
+  pages, the fonts, the recorded canvas with its viewer page (`crates/artifact-viewer`), and the
+  scripts that run before the app.
+
+The build needs Rust, and `dx` and Tailwind in the port's tools folder. Without them it stops, and
+names the command that says how to get them. It also takes `wasm-opt` from the copy that `dx`
+downloads, unless it is a `--quick` build.
+
+**It reads nothing from `src/`.** A small function or a list the demo needs of the app is a copy in
+`demo/from-app/`, beside answers worked out ahead with the original's code
+(`demo/from-app/record.mts`). `tests/unit/port-demo-parts.test.ts` fails when one differs from the
+original. `tests/unit/port-demo-core.test.ts` does the same for the shapes of the answers that the core
+stand-in uses, and tests the stand-in itself. The files this build bundles still take types from `src/`,
+which leave nothing in the output. The recording scripts run the original's code, and none of them is
+part of a build.
+
+`--original` builds the Electron app's page from `src/renderer` with Vite (`demo/vite.config.mts`),
+over the same mock, seed and scenes. It is there to compare with and has no other use.
 
 ## Where it runs
 
-`.github/workflows/deploy-demo.yml` builds and deploys `dist/demo/` to GitHub Pages. The release
+The public demo is the Electron app's, and it is deployed from the desktop app's own repo. There
+`.github/workflows/deploy-demo.yml` builds `dist/demo/` and deploys it to GitHub Pages. The release
 workflow calls it after `publish-release` and the poster shoot, so the web build always shows the
 shipped app; a `workflow_dispatch` redeploys any ref by hand. Every deploy also writes the README
-hero (The poster set, below). The page lives at
+hero (The poster set, below).
+
+In this repo neither runs. `release.yml` starts on no tag, and the first jobs of both workflows run
+only in the desktop app's repo. They also install Node and no `dx`, so they would have to change
+before they could build this page.
+
+The page lives at
 `https://kangentic.github.io/kangentic/` and the site and docs embed it as an iframe:
 
 ```html
@@ -97,7 +155,7 @@ against. A host that sizes the iframe itself, like the site, passes `embed=1` an
 edge to edge; its terminals still replay exactly, held at their recording's grid and scaled to
 fit (see Live replay below).
 
-Two one-time repository settings, both manual because the default token cannot make them:
+Two one-time settings of the repository that deploys, both manual because the default token cannot make them:
 
 1. Settings, Pages, Source: GitHub Actions. Until then `configure-pages` fails the deploy job,
    loudly, on every release.
@@ -110,8 +168,8 @@ Adding the `demo` CI job to the required checks is a third, optional setting.
 
 A visitor's extensions run inside the frame. No web API turns them off, and a content script
 ignores the page's CSP, so Grammarly once drew its button into the New Task description while
-`new-task` typed. Electron runs no extensions, so all of this lives in `demo/boot.js` and none of
-it in `src/renderer`.
+`new-task` typed. The desktop app runs no extensions, so all of this lives in `demo/boot.js` and none of
+it in the app's code.
 
 Our own shots are clean by construction. Every capture, poster, measurement and demo-tier run is
 Playwright's bundled Chromium, whose default switches include `--disable-extensions`.
@@ -137,14 +195,16 @@ In a visitor's browser the frame does two things:
   registry, so the host element an extension adds (`grammarly-extension`, LanguageTool's `lt-*`)
   is a hyphenated tag the page never defined. And the world has its own DOM prototypes, so an
   element it appends under `<html>` or `<body>` never went through the page's `createElement`,
-  which `boot.js` wraps as its first statement to record what the page makes. A marked element
+  `createElementNS` or `cloneNode`. `boot.js` wraps those before anything else builds an element, to
+  record what the page makes. The app copies most of its elements from a template, which is why
+  `cloneNode` is one of them. A marked element
   gets `data-demo-foreign` and a `display: none` rule. It is never removed, because an extension
   that sees its node go tends to add it again. The second signal starts at DOMContentLoaded, when
   the parser's own children are adopted as the page's.
 
 The Browser pane's guest page is a document of its own and extensions inject there too, so
 `demo/webview-shim.js` installs the same opt-outs and sweep each time it loads. The guest is
-another realm, so `boot.js` wraps its `createElement` too: what the guest's main world makes is
+another realm, so `boot.js` wraps its `createElement` and `createElementNS` too: what the guest's main world makes is
 the page's, which is where the renderer's own guest scripts run (the annotation layer's host,
 the Inspect outline, Browser guest below), and a content script's isolated world still has
 prototypes of its own.
@@ -205,24 +265,33 @@ annotation bar's corner, the resolved theme), and every frame of the demo shares
 was read by the next. `artifacts-canvas` failed every other boot that way: its pose leaves Select
 stored, and the next cycle's click on Select turned it off. `demo/boot.js` removes every `kng-` key
 before the renderer mounts. The frame is cross-origin to the site, so nothing of the site's goes
-with it. `tests/unit/demo-renderer-storage.test.ts` fails on a renderer key without the prefix,
-and `static-demo.spec.ts` boots each Artifacts scene that stores a canvas tool twice in one browser.
+with it. `tests/unit/demo-renderer-storage.test.ts` fails on a key of the original's renderer without
+the prefix; it does not read the Rust screens, which keep the same names. `static-demo.spec.ts` boots
+each Artifacts scene that stores a canvas tool twice in one browser.
 
 On success the frame stamps `data-demo-ready="1"` and `data-demo-scene` on `<html>` and posts
 `{ type: 'kangentic-demo-ready', scene, version, focus }` to its parent; a page fades the frame in
 on that message. Ready fires only once the scene's `ready` element exists (a restored task window
 mounts a beat after the swimlanes, and a page lifting its poster on the message must not see the
-board without the window the caption describes). The boot has 20 seconds to get there before it
-shows the error card, because a Changes scene on a slow machine can need more than 10 seconds.
+board without the window the caption describes). It then waits until the app has an answer to all it
+asked for and every terminal's grid has held still for 250 ms, each for at most 2 seconds.
+
+The app's program arrives after the page itself, and on a slow line that takes a while. So the boot
+first waits for the fonts and then for the program to run (`waitForProgram` in `demo/boot.js`), for up to
+three minutes (`PROGRAM_TIMEOUT_MS`). A program that fails to load shows the error card at once. The
+scene's own time begins only when the program runs: it has 20 seconds (`BOOT_TIMEOUT_MS`) before the
+error card, because a Changes scene on a slow machine can need more than 10. A host that gives up on a
+frame after a time of its own has to allow for the download too.
+
 A page must not hide the frame with `opacity: 0` while it waits, and must not put a fully opaque
 element over it either. kangentic.com keeps a booting frame at `opacity: 0.01` and shows it on the
 ready message. An Artifacts scene is ready once the viewer page has heard every board report its
-height (`laid-out`, `src/artifact-viewer/viewer.ts`). Each board is a sandboxed frame with an opaque
+height (`laid-out`, `crates/artifact-viewer`). Each board is a sandboxed frame with an opaque
 origin, and Chromium does not render such a frame under an `opacity: 0` ancestor or an opaque cover.
 Its height reporter never fires, so `artifacts-canvas` and `artifacts-timeline` never report ready.
 Measured in the full Chromium build on 2026-12-17, with a host on another site: the same host at
-opacity 1 readies both, and `task` readies at opacity 0 in 8 seconds. kangentic.com #192 measured
-opacity 0.01 readying `artifacts-canvas` in 6 seconds in Chromium 156, and an opaque cover stalling
+opacity 1 readies both, and `task` readies at opacity 0 in 8 seconds. At
+opacity 0.01 `artifacts-canvas` was ready in 6 seconds in Chromium 156, and an opaque cover stalled
 it as opacity 0 does. The viewer also sizes each board to its height only at `laid-out`, so every
 board below the first moves then. A choreography step that points at a board waits for it first
 (`ARTIFACT_VIEWER_LAID_OUT` in `tests/captures/scenes.ts`, held by `scene-registry.test.ts`).
@@ -269,14 +338,15 @@ focus and nothing here declines it, because the renderer never branches on being
 visitor's own Escape posts: a key a script dispatched (a choreography's, or a boot step's press) is
 untrusted, and the frame keeps it for the app.
 
-What counts as "the app owns this Escape" is not invented here. `boot.js` mirrors the ladder in
-`src/renderer/pop-out/PopOutWindowFrame.tsx`, which already answers the same question for a pop-out
-window: a focused text field, an open `[data-dismissable-layer]`, an open window frame, or Monaco's
+What counts as "the app owns this Escape" is not invented here. `boot.js` mirrors the ladder of a pop-out
+window (`crates/renderer/pop-out/src/pop_out_window_frame.rs`, over `escape_ownership.rs` in
+`crates/renderer/utils/board`), which answers the same question: a focused text field, an open
+`[data-dismissable-layer]`, an open window frame, or the diff editor's
 find widget each keep the key. Two differences, both deliberate. The listener is CAPTURE phase
-where the pop-out's is bubble, because xterm can consume Escape inside its own key pipeline and a
+where the pop-out's is bubble, because a terminal can consume Escape in its own key handling and a
 bubble listener would never see the one case that matters; capture also reads the guards while an
-overlay about to be dismissed is still in the DOM, which is the property the pop-out's own comment
-relies on. And the xterm helper textarea is exempted from the focused-text-field guard, since it is
+overlay about to be dismissed is still in the DOM. And the terminal's own text field (it has xterm's
+class, `xterm-helper-textarea`) is exempted from the focused-text-field guard, since it is
 a textarea and it is precisely the case that must post.
 
 A window owns the first Escape, as it does on the desktop: on the `task` and `windows-tiled`
@@ -305,17 +375,17 @@ Three kinds of open frame are no sign the app will act on the key, so none of th
   toggle, or a backdrop click. On the `command-terminal` scenes the first Escape is posted and the
   window stays open.
 - Any frame at all, when the key sits in a terminal outside a task window: the bottom panel's, or
-  a Command Terminal's. xterm stops propagation of the Escape it handles, so the document listener
+  a Command Terminal's. The terminal stops propagation of the Escape it handles, so the document listener
   a window closes on never sees it. A visitor reaches this by clicking into the panel's terminal,
   which light dismiss leaves the window open for.
 - A parked or retained window. A task window closed with a live Browser guest stays mounted at
-  zero opacity so the guest survives, and `WindowFrame` marks it `inert`. It has nothing left to
+  zero opacity so the guest survives, and its window frame is marked `inert`. It has nothing left to
   close, so on the `browser` scene the second Escape is posted.
 
-`tests/unit/scene-registry.test.ts` pins each marker `boot.js` looks for against the renderer file
-that stamps it, including the hover test it mirrors from `terminal-clipboard.ts` and the `inert`
-mark on a parked or retained window, so a rename fails there rather than quietly changing what the
-site's figures do.
+`tests/unit/scene-registry.test.ts` pins each marker `boot.js` looks for against the file of the
+original that stamps it, including the hover test and the `inert`
+mark on a parked or retained window. The Rust screens carry the same markers, and the Escape cases of
+`static-demo.spec.ts` are what fails when one of them no longer does.
 
 A `DemoState` (also the shape of every registry entry) is:
 
@@ -432,8 +502,8 @@ lists it, with no other file touched. What the catalog holds, and where each com
 | `session-states` | boot | `sessions` patches: one session to `suspended` (a paused card in Planning), one to `queued` (Code Review). Both columns are in frame at 1600px, which Merge is not. Its `motion` is the panel's stream and the api-client flip; no cycle pauses a card to start the queued one, since the card has no pause control, the sample install's cap leaves a slot free, and a resume mints a new session |
 | `session-resume` | boot | `sessions` patches: the Planning WebSocket session `resuming` and `idle` (a resumed agent starts idle and keeps its trail), the card below it `suspended`. `focus` names both cards, so the rect is the box around the pair. Show it as a still or its poster: live, the resume resolves about 1.5 seconds after page open, as the desktop's does, and only once. No choreography cycles it: the card has no pause control (the task window does), and a demo resume starts a session under a new id |
 | `activity-overlay` | state | `config.developer.activityDebugOverlay`; the snapshot each panel draws is derived from that session's own seeded events by `activityStatsFor` (Activity stats below). Live, the snapshot follows the session clock: main takes it when the overlay asks, so the time since a session's last signal counts up between polls, and a session the clock flips turns idle with the engine's `event:idle` step logged (`event:prompt` when `loop=1` starts it again). A still keeps the snapshot the seed built |
-| `notification-toast` | state | `__mockInitialExit`, fired once when `sessions.onExit` registers, so App.tsx raises the toast itself; `notifications.toasts.durationSeconds` holds it up. Its `motion` is that toast's countdown line filling and the board's own idle toasts as its sessions finish on their clocks; raising the exit toast again would take a push main never sends twice. A still pauses the line where it starts: in still mode `boot.js` freezes the one Web Animation under `toast-countdown`, since its clock would otherwise put a different fill in each shot, and leaves every other Web Animation running (dnd-kit's drop animation has to finish for a held card to let go) |
-| `board-config-change` | state | `__mockBoardConfigChanged`, fired once when `boardConfig.onChanged` registers, which App.tsx turns into its own reconciliation dialog. Under `loop=1` the always-apply box is ticked, and the frame cuts and unticks it behind the veil; neither Apply nor Dismiss is pressed, and raising the dialog again would take a file change that never happened |
+| `notification-toast` | state | `__mockInitialExit`, fired once when `sessions.onExit` registers, so the app raises the toast itself (`demo/core.mts` holds that first push back until the board can be used, as it does the next row's); `notifications.toasts.durationSeconds` holds it up. Its `motion` is that toast's countdown line filling and the board's own idle toasts as its sessions finish on their clocks; raising the exit toast again would take a push main never sends twice. A still pauses the line where it starts: in still mode `boot.js` freezes the one Web Animation under `toast-countdown`, since its clock would otherwise put a different fill in each shot, and leaves every other Web Animation running (the board's drop animation has to finish for a held card to let go) |
+| `board-config-change` | state | `__mockBoardConfigChanged`, fired once when `boardConfig.onChanged` registers, which the app turns into its own reconciliation dialog. Under `loop=1` the always-apply box is ticked, and the frame cuts and unticks it behind the veil; neither Apply nor Dismiss is pressed, and raising the dialog again would take a file change that never happened |
 | `edit-columns`, `column-automation`, `column-automation-turn-end`, `column-handoff` | boot | the column's edit button (and, for `column-handoff`, the All columns tab), plus one shared `__mockSwimlanePatches` ladder (`COLUMN_LADDER` in `scenes.ts`) so the four describe one board: Claude Code plans on Opus 5 at xhigh and builds on Sonnet 5, Codex CLI reviews in an isolated session, Claude tests, and GitHub Copilot CLI merges, with handoff on at each change of agent. `column-automation`, `column-automation-turn-end` and `column-handoff` add the Code Review automation through `__mockAutomations`; `edit-columns` keeps the enter and exit slots empty. Never the dataset: an automation draws a glyph in the BOARD column header, so seeding one there would change every figure already placed. The forms show Model and Effort because the sample install reports each agent's capabilities (`DEMO_AGENT_OVERRIDES`), and Codex has no Effort field because it takes none from Kangentic. Codex also reports no turn end, which the dataset's agent list carries from its adapter, so Code Review's On agent turn end reads blocked as it does on the desktop. That is why `column-automation-turn-end` puts the review loop on Testing, where the ladder hands the review on to Claude. It holds two Move to column rows the runner reads in order, one of each Condition kind so both row marks show: back to Executing on an Agent evaluation (the robot mark) with a Frequency of three and a Message carrying `{{agentReply}}`, then on to Merge, once, on a Text match (the text search mark) of the line `PR: ready to merge`, the gate this repo's own `kangentic.json` puts on Testing. A move ends the group, so when the first row fires the second never runs. Under `loop=1` every edit is a draft and Save is never pressed: `edit-columns` selects Testing, drags it above Code Review (Save lights up) and rests the pointer on Save, then the frame cuts, and behind it Testing goes back below Code Review (Save goes dark) and Code Review is selected again; `column-automation` adds an automation on task exit, picks Notify, and cancels the draft row away; `column-handoff` opens Testing from the table, which is read-only, switches its handoff off, and shows the draft in All columns, then the frame cuts and the switch goes back on behind it; `column-automation-turn-end` opens each turn-end row in its Edit automation dialog and cancels it |
 | `column-automation-edit` | boot | the same board and rows as `column-automation-turn-end`, Testing's edit button, then the first turn-end row's edit button, then the Condition card's header, so the Edit automation dialog shows Send findings back with its Condition open on one Evaluation line. The dialog opens one card at a time, so Trigger, Action and Frequency are closed and name their values in their headers. The first row, because its Condition is an Evaluation in plain words where the second quotes one specific final line. It also seeds `config.automation` (Claude on Sonnet 5), since with no Automation agent the Evaluation line shows its setup notice in place of its field, and the sample install chooses none. No menu is left open, so it boots in a frame. The dialog keeps the app's own size and type. Under `loop=1` its choreography opens Add condition, adds a Reply line, types the reviewer's last line for it, and rests the pointer on Done; then the frame cuts, and behind it the pattern is cleared and the Reply line removed, so the cycle ends on the poster's one Evaluation line, and Done is never pressed |
 | `workflows` | boot | `__mockWorkflows` and `__mockWorkflowLinks` plus `tasks` patches that join six existing contoso cards to one running workflow (Workflows below); Workflows on the app rail, the workflow's row, the agent pane's collapse, back to the list, the row again, then a click on empty canvas. It also seeds `config.automation`, since a workflow step needs an Automation agent to judge it. Under `loop=1` a card is dragged up into empty canvas and Auto layout slides it home (the button turns itself off once no card is hand-placed), and when the middleware session's recorded turn ends (about 90 s in) its timeline does what main does: the step is done at the route's last column, Executing, so the card moves to Done, and with its one blocker done the engine starts Add user auth flow in Planning, which plays its recorded plan-mode boot. The restart six seconds later undoes both |
@@ -444,7 +514,7 @@ lists it, with no other file touched. What the catalog holds, and where each com
 | `announcements`, `announcement-dialog` | state, boot | `__mockAnnouncementHistory` seeded unread from the app's own `announcements.json` (dates dropped, `links` normalized); the Announcements page is one click on News on the app rail. Under `loop=1` the pointer goes over News, and over the page's links and QR code, each showing its hover; nothing is pressed, since opening the page marks the announcement read and a link opens a browser |
 | `task`, `browser` | state | `workspaceByProject` (a floating window sized to its session's recording, a maximized one) and `detail_view_state.browserOpen`; the guest is the project's dev URL (Browser guest below). `browser` patches the middleware session idle, so its terminal rests on the frame its recorded Send starts from. Under `loop=1` it types that recording's note into the pane's own field and presses Send: the recording plays on (the payload pasted and echoed whole, the screenshot read, the agent working), and a few seconds in the frame cuts and the seed takes the Send back behind the veil (Live replay below) |
 | `browser-annotations` | state | the `browser` scene's window and pane, plus a `__mockBrowserAnnotationDrafts` seed that `browser.loadAnnotations` serves once for the middleware task: three element annotations on the contoso page (`tests/captures/helpers/demo-browser-annotations.ts`), each the fingerprint Inspect takes of that element, with a note. The badges are the renderer's own annotation layer, which `executeJavaScript` runs in the guest (Browser guest below). The session stays working, since an idle one would load `browser`'s send frame. Under `loop=1` the pointer goes over two rows, which shows each annotation's badge alone, makes the first active, switches Draw on and off, makes the third active again and clicks the page, which leaves no field focused. Send is never pressed: the one recorded Send carries a note and no annotations |
-| `task-mcp` | state | `rows` adds the scene-only Validate request bodies task (Scene-only rows below), and `workspaceByProject` restores its window maximized. Its session is the MCP recording (An agent calling Kangentic's MCP tools below), working, with a `liveTailMs` cut to that recording: a still paints the moment `kangentic_get_current_task`, `kangentic_list_columns` and `kangentic_list_automations` have printed their results, and live, the agent then reads Testing with `kangentic_get_column_detail` and moves the card with `kangentic_move_task`, about eleven seconds that `loop=1` replays. The whole `terminal` block is spelled out with a larger font, the one exception to the type rule above (One viewport, one scale). It also seeds `__mockAgentListOverrides` with the dataset's agent list and Claude Code at 2.1.302, the version the recording ran on, so the context bar and the terminal's header agree. Its `timeline` moves the card to Testing when the recording ends, which is where the move's result lands (the manifest's `stopWhen` cut it there), through the push main sends for an agent's move; `loop=1` puts the card back in Code Review as the stretch starts over. The session stays: on this board Testing names the same agent, changes no model or effort, and sends no column message, which is `handleTaskMove`'s keep-alive case for a live session (Priority 3 in `task-move.ts`). The capture's preview did spawn there, because the recorded agent ran in the rig's own terminal, so the preview's task had no live session to keep |
+| `task-mcp` | state | `rows` adds the scene-only Validate request bodies task (Scene-only rows below), and `workspaceByProject` restores its window maximized. Its session is the MCP recording (An agent calling Kangentic's MCP tools below), working, with a `liveTailMs` cut to that recording: a still paints the moment `kangentic_get_current_task`, `kangentic_list_columns` and `kangentic_list_automations` have printed their results, and live, the agent then reads Testing with `kangentic_get_column_detail` and moves the card with `kangentic_move_task`, about eleven seconds that `loop=1` replays. The whole `terminal` block is spelled out with a larger font, the one exception to the type rule above (One viewport, one scale). It also seeds `__mockAgentListOverrides` with the dataset's agent list and Claude Code at 2.1.302, the version the recording ran on, so the context bar and the terminal's header agree. Its `timeline` moves the card to Testing when the recording ends, which is where the move's result lands (the manifest's `stopWhen` cut it there), through the push main sends for an agent's move; `loop=1` puts the card back in Code Review as the stretch starts over. The session stays: on this board Testing names the same agent, changes no model or effort, and sends no column message, which is the case in which main keeps a live session on a move. The capture's preview did spawn there, because the recorded agent ran in the rig's own terminal, so the preview's task had no live session to keep |
 | `artifacts-canvas` | boot | `rows` adds the scene-only Subscriptions page layout task, `tasks` opens its window on the Artifacts view, and `__mockLocalArtifacts` seeds the recorded canvas as its first turn saved it (`artifactAsOfVersion(..., 1)`), with the card's index patched to that record. `sessions` finishes the subscriptions session, so it rests on the frame before its recorded Send. Under `loop=1` the pointer picks Select, boxes the table's search field and status chips (a box in the board's own pixels), types a note and adds it as note 1, which is the pose; the cut removes the note and puts the tool back on Draw. A visitor's Send with that note plays the recorded turn and lands v2 |
 | `artifacts-timeline` | boot | the same task and window, with the whole recorded canvas: v1 from the first turn, and v2 and v3 from two recorded sends (Artifact sends below), each version's Prompt the note that asked for it. Every card's picture is main's still of that version, served as a file beside the artifact (`fixtures/demo/artifact-stills/`). Under `loop=1` the pointer opens the Timeline on v3, the arrow keys step back to v1 and forward to v2, and the Prompt toggle opens v2's note, which is the pose; the cycle then closes the Prompt, steps to v3 and closes the Timeline. Nothing is written, so there is no cut |
 | `ssh-remote-project` | state | `rows` names the redis board's five cards (`DEMO_REDIS_ROWS`), scene-only rows on a scene-only project (Scene-only rows below), so the seed brings redis in, opens the frame on it and seeds the Build server host as connected. `workspaceByProject` floats the Executing card's window, fitted to its 110-column recording with `fitAnchor: 'right'`: it keeps the frame's right edge, so the Planning column and its waiting plan stay clear. The terminals are Claude Code on Linux (A project on a Linux host below), and the context bar reads bash, the host's login shell. Under `loop=1` the pointer rests on the host chip, whose tip names the host and its state, and on the Planning card's mark, whose tip says the plan waits for approval |
@@ -465,11 +535,11 @@ lists it, with no other file touched. What the catalog holds, and where each com
 | `knowledge-graph` | boot | Graph on the app rail, then the Projects picker, All, and the picker again to close its menu (the open flag and the scope are store state); the map is the one main's pipeline built over the recorded conversations, and the rig waits for it to `settle` (Knowledge Graph below). Under `loop=1` it drags one orbit around the map and one over it, then Reset view flies the camera back to the framing it opened on |
 | `knowledge-graph-<project>` | boot | one per sample project, generated from the dataset: Graph on the app rail alone for the open project (contoso-web), and for the others the picker, that project's row, the open project's row to untick it, and the picker again. A single map frames close enough for each conversation's title to show. Under `loop=1` each plays the same orbit and Reset view as `knowledge-graph` |
 | `quick-find-results` | boot | the palette, then `type` a query; the seed answers with a keyword match over its own rows (Quick Find below). Under `loop=1` it arrows down the results and narrows the query to `auth middleware`, then the frame cuts and `auth` comes back behind the veil with its first result selected; the pointer stays out of it, since a result under the pointer takes the selection |
-| `settings-<tab>`, one per tab in `settings-tabs.ts` | boot | the gear, then the tab button; generated from one tab-to-alt map the unit test pins to `SETTINGS_TABS`. An entry may carry config: `settings-dictation` switches dictation on, since off it greys out every row below the switch. Every entry carries a choreography that works its tab's own controls under `loop=1` and puts them back: a project tab (General, Agent) takes the panel's project switcher to spring-petclinic and back; Theme picks the first tile that is not the frame's theme, re-theming the frame, and then the frame's own tile again (named by the player's `data-demo-rest` mark, since the host passes the theme); Board steps column width through Narrow and Wide; Terminal steps the cursor style, which the panel's terminals take live; Developer turns the debug overlay on and closes it with the overlay's own control; Hotkeys opens a Rebind capture box and clicks away from it; Language picks Deutsch and holds its restart prompt as the pose, and its `focus` names the prompt beside the panel, then Restart now switches the frame to German in place and the cut switches it back (Display language below); Privacy scrolls to its contact line and back. Dictation and Knowledge Graph step a segmented choice through its options back to their own; Git, Task, MCP Server, Browser, Changes, Behavior, Performance, Notifications and Agent Browser make their edit forward (a branch picked, a switch flipped, groups folded to reach Diagnostics) and end on a cut, which puts the values back behind the veil; Prompts opens its Presets menu and Workflows its Template variable menu, and each closes it. Mobile Devices only hovers its two guides: the bridge switch would start a pairing no visitor can finish |
+| `settings-<tab>`, one per settings tab | boot | the gear, then the tab button; generated from one tab-to-alt map the unit test pins to the original's `SETTINGS_TABS`. An entry may carry config: `settings-dictation` switches dictation on, since off it greys out every row below the switch. Every entry carries a choreography that works its tab's own controls under `loop=1` and puts them back: a project tab (General, Agent) takes the panel's project switcher to spring-petclinic and back; Theme picks the first tile that is not the frame's theme, re-theming the frame, and then the frame's own tile again (named by the player's `data-demo-rest` mark, since the host passes the theme); Board steps column width through Narrow and Wide; Terminal steps the cursor style, which the panel's terminals take live; Developer turns the debug overlay on and closes it with the overlay's own control; Hotkeys opens a Rebind capture box and clicks away from it; Language picks Deutsch and holds its restart prompt as the pose, and its `focus` names the prompt beside the panel, then Restart now switches the frame to German in place and the cut switches it back (Display language below); Privacy scrolls to its contact line and back. Dictation and Knowledge Graph step a segmented choice through its options back to their own; Git, Task, MCP Server, Browser, Changes, Behavior, Performance, Notifications and Agent Browser make their edit forward (a branch picked, a switch flipped, groups folded to reach Diagnostics) and end on a cut, which puts the values back behind the veil; Prompts opens its Presets menu and Workflows its Template variable menu, and each closes it. Mobile Devices only hovers its two guides: the bridge switch would start a pairing no visitor can finish |
 | `card-drag`, `card-menu`, `window-dock` | boot | a choreography whose pose is the gesture in flight: Add user auth flow lifted from To Do and held over Executing (To Do, because a card dropped back there ends its session as main does, which a loop needs), a right-click on a card, a window dragged to the right edge. Under `loop=1` each completes the gesture and comes back to it: the card is dropped and its agent starts from the recorded boot, then the frame cuts and the card goes back to the top of To Do behind the veil; the pointer runs down the menu's items and a click on empty board closes it; the window is dropped and docks to the right half, then the frame cuts and it is dragged back out to float again behind the veil |
 | `board-workflow-links` | boot | the `board-workflow` seed and a choreography that rests the pointer on Refactor API error handling through the board's dwell: the board draws a workflow card's links only while the pointer rests on it, so no click reaches them. Under `loop=1` the pointer moves to Add user auth flow, which draws its one link, and back |
 
-Three things the catalog corrected against the source while it was seeded, recorded so the next
+Three things the catalog corrected against the original's source while it was seeded, recorded so the next
 reader does not re-derive them: `lastSettingsTab` is renderer store state and never reaches
 config, so a settings tab is a click, not a config key; the Monitor's layout does persist
 (`config.monitor.layout`) though its open flag does not; and `board` clicks, so it is `boot`.
@@ -481,7 +551,7 @@ recording is 154 columns. Every terminal draws in Inconsolata at 12px with line 
 The floating terminal scenes (`task`, `dictation`, `window-dock`, `command-terminal`) mark their
 window `fitToRecording` with the session it shows, and the seed sizes it before the renderer mounts
 (`fitLayoutBlob` in `demo-dataset.ts`): the nominal cell times the recording's columns, plus the
-scrollbar gutter measured the way `fit-addon.ts` measures it (the app's 8px on classic scrollbars,
+scrollbar gutter measured the way the terminal's fit measures it (`fit_addon.rs` in `crates/renderer/utils/text`: the app's 8px on classic scrollbars,
 0 on overlay or hidden ones) and the frame's border. The terminal then takes exactly the
 recording's columns at native type, and nothing is left empty on the right. A window's width is a
 fraction of its layer, and both window layers start at the app rail's right edge, so the seed
@@ -493,23 +563,19 @@ rows above the recording's screen, as a taller terminal on the desktop does (Liv
 The width is fixed at load, and against the 1600px frame the recordings are measured at (or the
 frame itself when that is wider), so a smaller embed keeps the stage's proportions.
 
-**One grid at every pixel ratio.** xterm's WebGL renderer floors the cell to whole device pixels,
+**One grid at every pixel ratio.** The terminal floors its cell to whole device pixels, as xterm's WebGL renderer does,
 so the same 12px Inconsolata cell is 6 by 14 at 100, 150, 200 and 300 percent but 5.6 by 13.6 at
 125 and 5.71 by 13.71 at 175. Left alone, the bottom panel fits 232 columns at 125 percent where a
 poster shows 216, and every terminal wraps and lays out differently from its poster. The seed
 holds every terminal at the NOMINAL cell instead (`applyTerminalCellScale` in `demo-dataset.ts`):
-one rule sizes the element xterm opens in as a `calc()` of its host, so fit-addon picks the
+one rule sizes the element the terminal opens in as a `calc()` of its host, so the fit picks the
 nominal grid at the cell this display floors to, and scales it per axis so each cell lands where
-the poster has it. Measured at 125 percent: the bottom panel is 216 by 14, drawn 1296.4 by 195.6
-where the poster draws 1296 by 196. Those figures are from before the app rail, which took 64px
-from the panel: its grid is 206 by 14 now. For a while its host was 1236px, which fits 206
-columns exactly, and an exact fit is where the rule lost a column: `fit-addon.ts` reads the
-size with `parseInt`, so the scaled-down width (1153.6) was read as 1153, a sliver under 206
-cells of 5.6. Modelled over every host width, the plain division picked another grid than a
-whole ratio for about 8 percent of them. The rule now holds each size between the nominal grid's
+the poster has it. The fit cuts a size to whole pixels, so a plain division would lose a column
+where a width fits its columns exactly (1153.6 px is read as 1153, a sliver under 206 cells of
+5.6). The rule therefore holds each size between the nominal grid's
 own size, rounded up to a pixel, and just under one more cell, which picks the nominal grid at
 every width and moves an edge by under a pixel. At a whole ratio the rule is empty. The cost, accepted for the
-inert embedded frames: the text there is a few percent soft, and xterm's pointer mapping is off by
+inert embedded frames: the text there is a few percent soft, and the terminal's pointer mapping is off by
 the same few percent, so a selection dragged in a scaled terminal lands a little short.
 
 Before this, the floating scenes opened at 0.64 of the frame, sized for the rig's 2x Consolas
@@ -583,8 +649,8 @@ scene that says none:
   field edited to a text a keystroke at a time, back to what the two share and then on, after a
   click into the field unless it has the focus; `''` clears it), `key` (an arrow key on whatever has
   the focus; never Escape or Enter, which `send` and `addNote` own), `send` (a recorded request typed into an agent's terminal a
-  keystroke at a time and sent with Enter, each key carrying the legacy key code xterm reads, with a
-  keypress where xterm leaves the character to one), `addNote` (Enter in the Artifacts view's
+  keystroke at a time and sent with Enter, each key carrying the legacy key code the terminal reads, with a
+  keypress where the terminal leaves the character to one), `addNote` (Enter in the Artifacts view's
   focused mark note field, `ADD_NOTE_FIELD` in `demo/add-note.ts`, right after a `type` into it:
   the note goes on the unsent list and nothing is sent, and the cut's click on its remove button
   takes it back), `choose` (an option of a native select: the pointer clicks the
@@ -602,11 +668,11 @@ scene that says none:
   is `at: 'end'`, where the recording ends, which for a recording cut by `stopWhen` is the moment
   the cut names, so no offset is typed by hand. The one action is `move`: the card changes column
   through the same `tasks.move` a visitor's drag takes (into Done it is archived, as main does),
-  the Monitor row's column follows, and the push `MOVE_PUSH_BY_ORIGIN` in `task-move.ts` sends for
+  the Monitor row's column follows, and the push `MOVE_PUSH_BY_ORIGIN` in `crates/main/ipc/task-handlers/src/task_move.rs` sends for
   its origin goes out. Origin `agent` is a `kangentic_move_task` landing (`TASK_UPDATED_BY_AGENT`);
   origin `workflow` is a workflow step or an engine start (`TASK_MOVED_BY_AUTOMATION` and the
   workflow's change). A workflow move is the engine's to choose, never the scene's, so the
-  registry test replays each one through `src/shared/workflows/workflow-route.ts`: a step needs a session
+  registry test replays each one through the original's `src/shared/workflows/workflow-route.ts`: a step needs a session
   whose turn ended on its own, an Automation agent, and the next column on the task's route; a
   start needs every blocker in Done and the route's first column. The seed schedules the actions
   inside `scheduleSessionClock`, so they fire whether or not a terminal is open, and
@@ -614,12 +680,13 @@ scene that says none:
   archived card is unarchived back where it was). `task-mcp` and `workflows` carry one.
 - **`motion`**, a sentence saying why a scene moves with neither, such as a terminal replaying.
 
-`demo/choreography.ts` plays a choreography, a chunk `boot.js` loads only when the frame plays one.
+`demo/choreography.ts` plays a choreography, a file `boot.js` loads only when the frame plays one.
 A browser gives a script no real pointer, so it synthesizes the events one makes, in a browser's
 order: each move hit-tests the point and sends the over, out, enter and leave transitions, a
 pointermove and its compatibility mousemove; a press sends pointerdown and mousedown, and a release
-pointerup, mouseup and click. That one sequence drives dnd-kit, the window manager's title-bar
-drag, React Flow, the board's link preview and React's hover handlers alike, and a pointerdown the
+pointerup, mouseup and click. That one sequence drives the board's drag (`crates/libraries/drag`), the
+window manager's title-bar drag, the workflow canvas (`crates/libraries/flow-canvas`), the board's link
+preview and every hover handler alike, and a pointerdown the
 page prevents takes the mouse events with it, as in a browser. What a script cannot get, it stands
 in for: `:hover` is mirrored (each same-origin `:hover` rule copied under `[data-demo-hover]` in the
 same parent rule, the attribute set on the element under the pointer and its ancestors); pointer
@@ -665,8 +732,9 @@ rest between cycles. Without a pose the frame rests where the boot steps left it
 the player records the rest (each lane's cards in order, the open dialogs but one already closing,
 and inside the scene's `focus` every form value and selection state, a terminal's and the diff
 editor's own fields aside, and which text field holds focus, since a field a cycle leaves focused
-draws a ring the poster does not have) and compares after every cycle: a choreography that
-drifts logs an error and stops, and the demo tier, which plays every choreography once at a divided
+draws a ring the poster does not have) and compares after every cycle, with some frames for the page
+to settle, since a list that draws only what is in view keeps an extra row for a moment. A
+choreography that drifts logs an error and stops, and the demo tier, which plays every choreography once at a divided
 pacing (`window.__demoChoreographyRate`, set by a test's init script, never the URL), fails on it.
 
 A cycle shows what a person does next on that screen, and how it gets back to rest decides its
@@ -705,8 +773,9 @@ visitor would be left with a card stuck mid-drag. And a key a script dispatched 
 Two more things hold a loop still, both for the visitor's sake. A visitor whose system asks for
 reduced motion (`prefers-reduced-motion: reduce`) gets the rest, held, with no pointer drawn: WCAG
 2.2.2 asks for a way to pause motion that starts by itself, and that setting is the one a frame can
-read before anything moves. The desktop app does the opposite on purpose: it forces Chromium's
-no-preference switch and stops motion only through its Animations setting, because a stale cached
+read before anything moves. The desktop app does the opposite on purpose: it tells the browser engine that
+nobody asks for less motion (a switch on Windows, a setting on Linux, the page's own answer on macOS),
+and stops motion only through its Animations setting, because a stale cached
 `reduce` once froze every activity mark (`docs/architecture/renderer/activity-marks.md`). The renderer's reduced-motion
 styles therefore apply only here, in a visitor's own browser. The host owes its loop frames a
 visible stop control, since an `inert` frame takes no click (Where it runs, above). And a cycle
@@ -755,7 +824,7 @@ open it again at its full width; the collapse is store state and survives the ro
 also selects the first task in run order when it opens, which restyles the links around that task
 and fades the rest. The last step clicks empty canvas, as a visitor would, so every link shows its
 own state and the inspector shows the run order. The cards then sit at their own size with room
-around them, because the canvas never fits past 1:1 (`FIT_VIEW_OPTIONS` in `WorkflowCanvas.tsx`);
+around them, because the canvas never fits past 1:1 (`FIT_MAX_ZOOM` in `crates/libraries/flow-canvas/src/state.rs`);
 at 1600 by 1000 six cards need less than the canvas has. Filling it would take a zoom the desktop
 never opens at, so the frame keeps the app's fit.
 
@@ -769,12 +838,12 @@ desktop.
 
 `workflow-draft` is the other way round: its plan is a recording's. The capture matrix records the
 workflow agent planning Invoice PDF export (the manifest's `workflowAgents`,
-`scripts/lib/demo-mcp-capture.mjs`) against a running `/preview` seeded with the contoso board, the
+`scripts/lib/demo-mcp-capture.mjs`) against a running `/preview --electron` seeded with the contoso board, the
 way a user makes one: the backlog item as a card in To Do, and the workflow made from that card. Its
 launch is the desktop's, read from the preview (`POST /workflow-agent-launch`,
 `src/devtools/main/workflow-agent-launch-route.ts`): the first message built over the preview's own
 board, and the MCP URL whose `workflow-` segment limits the agent to the read-only and planning
-tools. Claude starts read-only in the project's checkout, as `workflow-agent.ts` starts it, with
+tools. Claude starts read-only in the project's checkout, as main starts it, with
 Verbose output on so each call prints. After the run the rig reads back the plan the agent saved
 and writes it to `workflow-plans/wf-cw-invoice-pdf.json`; the scene's draft is that file, so the
 canvas draws the plan the pane shows being saved, and `scene-registry.test.ts` holds the two equal.
@@ -792,7 +861,7 @@ sample install's.
 
 `workflow-create`'s agent is recorded the other way a user makes a workflow: New workflow, with no
 card and so no brief. A manifest entry with no `backlog` creates its workflow that way, and the
-agent's first turn asks what to build (`workflow-agent-prompt.ts`). The rig types the entry's
+agent's first turn asks what to build (`crates/main/workflows/src/agent_prompt.rs`). The rig types the entry's
 `followUp` once that turn goes quiet, 30 ms a key, and records when it typed (`atMs`), the key gap
 (`keyMs`) and when it pressed Enter (`enterAtMs`), so chunk times map to typed characters. The
 agent then plans on that request and saves `workflow-plans/wf-cw-dark-mode.json`. The request names
@@ -831,8 +900,8 @@ them. The build emits each row's sessions as their own script, `scene-rows/<task
 `document.write` for each row a frame names. That makes it parser-inserted: it runs right after
 `boot.js` and before the mock and the seed, so the seed folds the row in with its sessions already
 on the page, exactly as when they were inline. The Knowledge Graph's lazy fetch would not do here.
-The seed folds rows in synchronously and the renderer's modules are deferred, so a fetch, or a
-script added with `createElement`, lands after the renderer has read the bridge. Fetching only the
+The seed folds rows in synchronously, before the app's program starts, so a fetch, or a
+script added with `createElement`, can land after the app has asked for its rows. Fetching only the
 frames when a terminal asks for one would not do either: `task-mcp`'s `ready` is the window title,
 so a poster could be shot before the frame painted. A row script that does not load (a 404) shows
 the error card naming the row, and the seed refuses a named row whose sessions are not on the page.
@@ -870,7 +939,7 @@ The map a frame opens from the app rail, and the `knowledge-graph` scene, are th
 main's own pipeline built over the sample install's recorded conversations: index, embed with the
 default model (bge-base for the committed fixture, see below), nearest neighbours, the 3D layout,
 regions at three granularities, and region names from the task titles. `scripts/capture-demo-knowledge-graph.mjs` registers the three projects in a
-running `/preview` (`seed-knowledge-graph-demo.ts`, dev only), points each recorded session's row at
+running `/preview --electron` (`dev.seedKnowledgeGraphDemo`, dev only), points each recorded session's row at
 its agent's own history, opens each project, waits for the sweep, the embedding drain, the map and
 its names, and reads the snapshots back into `tests/captures/fixtures/demo/graph/knowledge-graph.json`.
 Nothing on the map is placed or named here. Like the message trails, it cannot be rebuilt from the
@@ -897,7 +966,7 @@ the guard holds every run to at least one changed line. Archive dates spread fro
 day after each project joined the install to four days ago, oldest commits oldest, and the history
 takes ticket numbers after each board's, so no card on a board changed number.
 
-Main indexes at most 25 conversations per project open (`MAX_SESSIONS_PER_SWEEP`). The capture
+Main indexes at most 25 conversations each time a project opens (`MAX_SESSIONS_PER_SWEEP`). The capture
 opens a project again whenever its sweep stops with conversations left, as a user's later visits
 would. Cursor and Copilot sessions get no node, because their adapters have no transcript parser.
 The desktop draws none for them either. The Command Terminal is transient and has no row. The
@@ -909,13 +978,14 @@ The fixture keeps what the pipeline computed: each node's place, size, regions a
 adapter's display name, which main resolves), the links, the neighbour lists, the regions at every
 granularity, and the coverage and Index counts. A node's title, ticket, model, effort, cost,
 duration, tokens, outcome and last activity are joined from the dataset's rows when the graph
-first opens, as main's `documentMetadata` joins the same rows on the desktop, so a node agrees with
+first opens, as main joins the same rows on the desktop, so a node agrees with
 its card. The web build ships the maps as their own file, fetched at that moment, and no board
-frame loads them (What the page ships, below).
+frame loads them.
 The counts are the install's own because the capture registers each project at a repository with
 the History pane's history: task records are its tasks plus its backlog, and commits are the
 scaffold's commit plan for contoso-web and the one commit of each shallow upstream clone. Settings, Knowledge Graph
-reads the same counts through `getStatus`, summed with main's shared helpers
+reads the same counts through `getStatus`. They were summed ahead with the original's own helpers and
+are kept in `demo/from-app/sample-answers.json`
 (`DEMO_KNOWLEDGE_GRAPH_STATUS`), with semantic search on and the default model (Granite R2)
 present. The committed maps were embedded with bge-base, before Granite R2 became the default.
 Nothing a visitor sees reads the model tag, so the frame stays consistent, and a fresh run of the
@@ -923,7 +993,7 @@ capture re-embeds them with the default. No Ask agent is chosen, so Enter in the
 Settings, as on a desktop where nobody picked one. An Ask answer is not seeded: an honest one needs
 a recorded answer run and a mock that refuses every other question.
 
-The map draws with three.js on WebGL 2. A browser that cannot give it a context shows the app's own
+The map draws with WebGL 2 (`crates/libraries/graph-view`). A browser that cannot give it a context shows the app's own
 "The map needs a GPU" card, and the region pills and island labels stay at zero opacity, since only
 a drawn frame places them. So the scene's `settle` names those labels: the rig shoots only once one
 is shown and none moves (the camera flies to the three islands after the scope click), and it
@@ -934,13 +1004,16 @@ on SwiftShader.
 
 ```
 node scripts/capture-demo-archived-runs.mjs       # the archived tasks' runs, into archived/runs.json
-node scripts/capture-demo-knowledge-graph.mjs     # needs a /preview of this worktree with Allow Unsafe
+node scripts/capture-demo-knowledge-graph.mjs     # needs a /preview --electron of this worktree with Allow Unsafe
                                                   # Operations on, and the default embedding model cached
 ```
 
+Every capture that drives a preview takes `/preview --electron`. Its script asks the app through
+`window.electronAPI`, which the page of the Rust app does not have.
+
 ### Git history, blame, and the three scopes
 
-`scripts/demo-repos/contoso-web` now carries `commits.json`, a commit plan (an author, and an
+`scripts/demo-repos/contoso-web` carries `commits.json`, a commit plan (an author, and an
 ordered list of commits naming the paths each adds; whatever is left lands in the last one).
 `scripts/lib/demo-scaffold-repo.mjs` builds the scaffold as a real repository from it, with the
 dates pinned and autocrlf off, so the hashes are the same on every machine; the capture matrix
@@ -965,17 +1038,20 @@ Changes group, as it would.
 
 ### Browser guest
 
-No browser has Electron's `<webview>`, so `demo/webview-shim.js` is the mock of that one Electron
-surface, the way `tests/ui/mock-electron-api.js` is the mock of the bridge: it watches for
+On the desktop the window's own program draws the page in a Browser pane, and a browser has no such
+thing. With the feature `element-panes` the app makes a `<webview>` element for a pane, as the original
+does, and calls its methods and hears its events (`crates/app/src/screen/element_panes.rs`). So
+`demo/webview-shim.js` is the mock of that element, the way `tests/ui/mock-electron-api.js` is the
+mock of the bridge: it watches for
 `<webview>` elements, gives each an iframe and the method set the pane calls, and fires the
-events the pane waits on as the iframe loads. The renderer is untouched (a custom element cannot
-do this, since `webview` has no hyphen). What the iframe loads is `window.__demoGuestPages`,
+events the pane waits on as the iframe loads. (A custom element cannot
+do this, since `webview` has no hyphen.) What the iframe loads is `window.__demoGuestPages`,
 built at build time from the sample install: a project's Browser default URL (`dev_url` on the
 project, which the seed writes into its project config) maps to a bundled page under
 `demo/guest/` that stands in for what the project serves there (`guest_page`), so the address bar
 shows the desktop's URL and the pane shows that app's page. Any other URL loads nothing.
-`executeJavaScript` runs its script in the guest's own window, the way Electron runs it in a
-webview's main world, and answers with the script's completion value. So the renderer's guest
+`executeJavaScript` runs its script in the guest's own window, the way the desktop app runs it in the
+page's main world, and answers with the script's completion value. So the renderer's guest
 scripts run for real: the annotation layer draws its numbered badges on the page, Inspect
 outlines and picks an element, and Send reads the page's selection. Inert: history (always
 empty) and the agent driving the pane. Send's capture
@@ -1020,7 +1096,7 @@ types into any text field in the app, and a figure of the terminal alone reads a
 feature.
 
 What the engine "hears" is one recorded utterance, not authored text.
-`node scripts/record-dictation-demo.mjs` bundles the dictation worker's own engine code
+`node scripts/record-dictation-demo.mjs` bundles the engine code of the original's dictation worker
 (`engine-build.ts` and the engines it builds) with esbuild, resolves the selection the demo's
 Dictation tab shows, and feeds it a clip of "push to talk" the way the renderer's worklet does:
 20 ms frames of 16 kHz mono PCM. The clip is synthesized with sherpa-onnx's Kokoro TTS, so it is
@@ -1042,18 +1118,17 @@ filter the tab to nothing. `tests/unit/demo-dictation-recording-seeded.test.ts` 
 recording is missing or empty, comes from other models than the tab names, commits a final that
 names no Dictation setting, or stops reaching the seed.
 
-The final's closing period found a desktop bug on the way. Settings search matched each word as a
-raw substring, so "talk." matched nothing and the panel switched to No results on release. It now
-strips sentence punctuation and quotes from each end of a word (`settings-search.tsx`).
+The final ends in a period, and the row it names does not. Settings search strips sentence
+punctuation and quotes from each end of a word (`settings_search.rs`), so "talk." still finds the row.
 
 In a terminal the words are the CLI's own echo of what main typed into the PTY, which no mock can
 draw, so `dictation` still shows the chip and nothing typed.
 
 The Dictation tab reads `dictation.getInfo`, and the mock's own answer lists no models, so both
-model rows read None whatever the config says. The dataset answers it instead with main's
-`buildDictationInfo` (`src/main/transcription/dictation-info.ts`, the same function
-`TranscriptionService.getInfo` calls) over a seeded machine on the accurate tier
-(`DEMO_DICTATION_INFO`). The default config therefore selects what the desktop does: the Best
+model rows read None whatever the config says. The dataset answers it instead with what main's
+`buildDictationInfo` gives for a seeded machine on the accurate tier
+(`DEMO_DICTATION_INFO`). The answer was worked out ahead with the original's function and is kept in
+`demo/from-app/sample-answers.json`. The default config therefore selects what the desktop does: the Best
 preset, Nemotron streaming live and Parakeet v3 to refine, both cached and Ready.
 `tests/unit/demo-dictation-info.test.ts` fails if that answer ever loses a model. The answer is
 fixed at the default config: after a visitor changes Mode, the dropdowns follow the new choice
@@ -1061,10 +1136,12 @@ but the model list under them still names the default pair.
 
 `dictation-field` resolves its target from `document.activeElement`, where `dictation` resolves
 it from the restored window's focus. So the scene needs DOM focus, which a boot `click` on a text
-field gives it. Under the boot veil that needs one more step: the veil hides the app with
+field gives it. Under the boot veil that needs one more step: the veil hides the page with
 `visibility: hidden`, and Chromium focuses nothing under a hidden ancestor, so a click on a text
-field swaps the veil for opacity before it focuses. Every other scene keeps the visibility veil,
-so none of their terminals or dialogs take focus they did not have before. The scene also waits
+field swaps the veil for opacity before it focuses. Two more kinds of scene boot under the opacity
+veil: one that restores a task window, whose terminal asks for the keyboard once, as it arrives, and
+one that plays to a pose, which is hit-tested like a mouse. Every other scene keeps the visibility
+veil, so no dialog's first field takes focus there and no poster shows a caret. The scene also waits
 for the settings panel's slide-in to end before it presses: the chip anchors to the field wherever
 the field is at that moment, and the ready message measures the chip once.
 
@@ -1085,20 +1162,23 @@ in WebKit on macOS or Linux.
 On the desktop, Restart now in Settings > Language saves the language and restarts the app, which
 comes back in it (`docs/architecture/i18n.md`). A page cannot restart, so the frame switches in
 place. `demo/boot.js` wraps `language.setLanguageAndRestart`. The mock's own call still checks that
-the language ships, saves it to config, and records the request. The wrapper then loads
-`demo/language.ts`, through the loader `demo/language-entry.ts` defines, which runs the renderer's
-own `activateLocale` and sets `<html lang>`, as `src/renderer/index.tsx` does at boot. The call
+the language ships, saves it to config, and records the request. The wrapper then switches the page
+(`installStart` in `demo/core.mts`). It fetches the language's text file and hands the texts to the
+program through `__demoShowLanguage`, which `crates/port-tools/demo-page` puts on the window. The
+program shows them with the app's own `activate_locale`, draws every text again and sets
+`<html lang>`. The call
 resolves once the switch has landed, so the prompt closes on the switched frame. The renderer is
 not told it is in a demo: it asked main to restart, and the frame answered by switching.
 
-Every frame loads the one-line loader (`demo/language-entry.ts`), but none fetches the switch
-chunk (`demo/language.ts`) or a catalog until a switch is confirmed, so a still, a board and the
-heap budget are unchanged. Every label follows the switch because Lingui re-renders its subscribers
-(`useLingui()`, `<Trans>`) and everything they render. A component that shows translated text and
-sits outside that re-render would keep the old language. `tests/demo/static-demo.spec.ts` switches
+The desktop app holds the texts of every language in its program. The demo's program holds English
+alone, because it is downloaded. The build writes each other language as a file of its own,
+`assets/texts-<code>-<hash>.txt` (`crates/shared/i18n/examples/write-texts.rs`), and no frame fetches
+one until a visitor confirms the switch. A file that does not load leaves the frame in its language,
+and the call fails. `tests/demo/static-demo.spec.ts` switches
 `settings-language` to German and fails on any visible text that is still an English message the
 German catalog translates. It skips terminals, cards and column names, which stay English by design,
-and checks first that the same scan finds the frame's labels while it is still in English.
+and checks first that the same scan finds the frame's labels while it is still in English and that no
+language was fetched yet.
 
 `settings-language` plays it. Deutsch's restart prompt is the pose, so the poster is the prompt.
 Live, Restart now switches the frame to German, and the cut switches it back to English behind the
@@ -1120,15 +1200,15 @@ figure's scene name (an unknown name fails the site build rather than rendering 
 inside a captioned figure), and takes `alt` and `version` from it. Every scene's `reach` is
 `state` or `boot`, and every one boots. A URL
 cannot lag the way a vendored package does, which is the failure `@kangentic/branding` plus
-`scripts/sync-brand.mjs` is known for. Placing frames on pages is the site's job (kangentic.com
-#78 and #79); this file, the registry, and the poster set below are the whole app-side contract.
+`scripts/sync-brand.mjs` is known for. Placing frames on pages is the site's
+job; this file, the registry, and the poster set below are the whole app-side contract.
 
 ### The poster set, the second hand-off
 
 A docs figure is an iframe of one scene, and before that frame boots, and instead of it in print,
 under no JS, on a phone, and in a browser without CSS trig functions, the figure shows a poster:
 a still of the same scene in the same theme. The site does not shoot its own (it would duplicate
-the rig); the rig shoots them here and every release attaches the set:
+the rig); the rig shoots them, and each release of the desktop app attaches the set:
 
 ```
 demo-posters-<version>.zip
@@ -1184,14 +1264,16 @@ manifest would not name, and the two hero stills at their sizes) and zips them, 
 rather than deflated and the focus sidecars folded into the manifest, as
 `dist/demo-posters-<version>.zip`. Nothing decodes a poster along the way; the two ends are what
 a header-only check misses when a shot is cut short. The pure half is
-`scripts/lib/demo-posters.mjs`, covered by `tests/unit/demo-posters.test.ts`.
+`scripts/lib/demo-posters.mjs`, covered by `tests/unit/demo-posters.test.ts`. A build in another
+folder (`KANGENTIC_DEMO_DIST`) has its shots and its zip beside it under its own name, so
+`dist/demo-original` gives `dist/demo-original-posters/`.
 
 Each still is the frame a desktop browser paints, which takes three things the default Playwright
 launch does not do (`launchCaptureBrowser`, `shootWhenStill`). It runs the full Chromium build
 (`channel: 'chromium'`), not the headless shell, which rasterizes text differently. It keeps the
 scrollbars, which Playwright hides in headless with `--hide-scrollbars`: without them a poster had
 no bar under the columns, a taller board and a wider terminal than the app lays out around its 8px
-gutters. And it shoots every 500ms until two shots are identical, so xterm's scrollbar thumb has
+gutters. And it shoots every 500ms until two shots are identical, so the terminal's scrollbar thumb has
 faded and the cursor gone, as they are a moment after ready. kangentic.com's own capture script
 found the same three: with them its 1x capture was bit-identical to the frame in a Windows desktop
 browser, without them 1.04 percent of pixels were off by more than 8 levels. Beside each still the
@@ -1199,6 +1281,7 @@ rig writes `<scene>.<theme>.frame.layout.json` (`tests/captures/helpers/frame-me
 text node's wraps and line boxes and every terminal's grid and rect, which the poster gate
 compares the live frame against. The zip leaves it out.
 
+The next two paragraphs are about the desktop app's release, which does not run here.
 `release.yml`'s `demo-posters` job runs it after `publish-release` and attaches the zip with
 `gh release upload --clobber`, so a re-run of a finished release replaces the asset in place. It
 is deliberately not in `scripts/release-assets.js`: that manifest is verified before the job
@@ -1220,9 +1303,7 @@ site the README cannot load from. `tests/unit/release-workflow-gates.test.ts` ru
 through jq and holds every README to those paths.
 
 The posters are shot in the faces the demo ships (Fonts, below), so the runner needs none of its
-own and a set shot on Windows lays out like the release set. The release job used to install
-`fonts-roboto` so the runner would not fall through Tailwind's stack to Liberation Sans, and a
-Windows visitor still saw Segoe UI in the live frame; shipping the faces closed both.
+own and a set shot on Windows lays out like the release set.
 
 A scoped run for a look at one scene, from PowerShell at the repository root (a relative
 `CAPTURE_OUTPUT_ROOT` resolves against the shell's working directory, so run it from the root;
@@ -1231,20 +1312,20 @@ A scoped run for a look at one scene, from PowerShell at the repository root (a 
 ```
 $env:CAPTURE_SCENES='board,card-drag'; $env:CAPTURE_THEMES='clay,rust'; $env:CAPTURE_RESOLUTIONS='frame'
 $env:CAPTURE_OUTPUT_ROOT='dist/demo-posters'
-npx playwright test --project=captures tests/captures/features/scenes.capture.ts
+npx playwright test --config=demo/playwright.config.ts --project=captures tests/captures/features/scenes.capture.ts
 ```
 
 ### Fonts
 
 Whatever a poster shows, the live frame has to show the same: the same face, metrics, wrapping
-and layout, for the hero and for every poster (kangentic.com #137). A frame that draws in the
+and layout, for the hero and for every poster. A frame that draws in the
 visitor's own UI face (Segoe UI, SF, Roboto, Liberation Sans) and in Consolas, which only Windows
 has, wraps and measures differently on every OS, so no poster could match it. The demo therefore
 ships its faces, demo only (`scripts/lib/demo-fonts.mjs`, signed off 2026-11-12):
 
 - **Kangentic Demo Sans** is Roboto at 400, 500, 600 and 700, the weights the board uses, first in
   `--font-sans`.
-- **Kangentic Demo Mono** is Inconsolata at the same weights, for xterm and every `--font-mono`
+- **Kangentic Demo Mono** is Inconsolata at the same weights, for the terminals and every `--font-mono`
   text, the card previews among them. Its advance is exactly half an em, so with line height 1.17
   (`config.terminal.lineHeight`, a setting with no row that only the demo sets) the 12px cell is
   6 by 14, the Consolas grid the sessions were recorded at, and the hero's bottom panel stays
@@ -1254,8 +1335,9 @@ ships its faces, demo only (`scripts/lib/demo-fonts.mjs`, signed off 2026-11-12)
   bullets, its arrows, `⎿`, the language picker's native names. `node scripts/cut-demo-fonts.mjs`
   cuts exactly those codepoints from OFL Noto faces into `demo/fonts/` (about 19 KB in 11 files,
   committed with their licences), one face per source file with exactly its codepoints as its
-  `unicode-range`. `tests/unit/demo-fonts.test.ts` reads every recording, catalog and renderer
-  source and fails on a codepoint no shipped face covers, naming that command. Two are named gaps
+  `unicode-range`. `tests/unit/demo-fonts.test.ts` reads every recording, and the English and German
+  catalogs and the renderer source of the original, and fails on a codepoint no shipped face covers,
+  naming that command. It does not read the Rust screens. Two are named gaps
   (`DEMO_GLYPH_GAPS`): Gemini's `ℹ`, which no OFL face on Fontsource carries, and a box-drawing
   glyph that appears only in a source comment.
 
@@ -1264,7 +1346,7 @@ so an installed Roboto with other metrics cannot stand in, and `font-synthesis: 
 weight the build lacks show up rather than be faked. `demo/boot.js` registers each face with the
 FontFace API and waits for the latin subsets and the symbols before it reports ready; a face that
 does not load is the error card, never a frame in a fallback face. The seed's first config read
-waits too, and no terminal is constructed before it, so xterm measures its cell in Inconsolata.
+waits too, and no terminal is constructed before it, so a terminal measures its cell in Inconsolata.
 
 The trade-off is on record in `.claude/rules/web-demo-parity.md`: a Windows visitor sees Roboto in
 the demo and Segoe UI in the installed app.
@@ -1278,7 +1360,8 @@ scale as a still and as the site boots it, `loop=1`, which has to be on the stil
 ready (Choreography and timelines). The layout is measured at ready, the moment a host lifts its
 poster, so a scene that paints after ready differs then and fails; the pixels are compared once
 the frame stops changing, as the poster was shot. The site's docs figures boot `loop=1` too, and
-only the hero is checked that way: a scene with a pose shows the pose in its still but reports
+only the hero is checked that way, and at ready its terminal is held to the still's grid and layout
+but not its pixels, since a shot right after ready races the spinner. A scene with a pose shows the pose in its still but reports
 ready at rest when it loops, so booting every figure looping would fail those by design. Each case
 is held to three things (`tests/captures/helpers/poster-gate.ts`):
 
@@ -1291,21 +1374,18 @@ is held to three things (`tests/captures/helpers/poster-gate.ts`):
   across. That drift is the browser's, and no face or cell the demo ships removes it.
 - **Terminals.** Every terminal is on the poster's grid and its rect is the poster's size within
   1 px. At a poster's scale its place is held within 1 px too; at another it drifts with the text
-  above it (1.33 px at 150 percent on `workflow-draft`), so only its size is. xterm paints a
-  canvas, so no text node shows a terminal's layout. A terminal that an opaque element covers at
+  above it (1.33 px at 150 percent on `workflow-draft`), so only its size is. A terminal paints a
+  canvas, so no text node shows its layout. A terminal that an opaque element covers at
   every point of a 5 by 5 grid over it is not measured, since no visitor reads its grid. The
-  board's bottom panel under a maximized task window or the tiled Command Terminal is one. Under
-  `task-mcp`'s window that panel is held, and in v0.66.0 it came up 161 by 10 on Windows and
-  macOS against Linux's 161 by 9 at 200 percent (run 46438568666). A translucent backdrop, such
+  board's bottom panel under a maximized task window or the tiled Command Terminal is one. A
+  translucent backdrop, such
   as the one the Command Terminal dims the board with, is no cover.
 - **Pixels**, where a poster exists at that scale: nothing may differ beyond what pixelmatch reads
   as antialiasing (`PIXEL_COMPARISON`). On Linux, where the posters are shot, every pixel counts,
   so this leg fails on a change in how text itself is drawn. On Windows and macOS every pixel
   counts but the text's: each measured line box, each field's value or placeholder, each terminal,
-  each of Monaco's icon-font glyphs and the Browser pane's guest text are left out, 1 CSS px
-  around. Each OS rasterizes glyphs its own way, and no budget tells that from a real change. In
-  v0.62.0 every 2x frame differed on both, `welcome clay` by 7212 pixels on Windows and 4459 on
-  macOS with the same text in the same places, and leaving the text out took them to 0 and 2. The
+  each of the diff editor's icon-font glyphs and the Browser pane's guest text are left out, 1 CSS px
+  around. Each OS rasterizes glyphs its own way, and no budget tells that from a real change. The
   layout above still holds that text on every OS. On Windows and macOS a differing pixel with no
   differing neighbour is not counted, and on Linux it is (`countsLonePixels`). Icons still shade
   their edges a step apart in clusters of 1 to 3 pixels,
@@ -1319,9 +1399,8 @@ time the poster shows is the time the live frame shows in any zone or locale. A 
 differs from its poster only in its digits is a counter that moved on between the shot and the
 measure: its line count and position are held, its width is not, and its own pixels are left out
 of the comparison while the rest of the frame is compared. Which counters moved is read from a
-measure taken right after the shot, so a tick between ready and the shot cannot fail a case. Until
-v0.62.0 a moved counter skipped the whole frame's pixels, and a case that failed them passed on
-its retry when a clock ticked. The gate now runs with `--fail-on-flaky-tests`, so a case that
+measure taken right after the shot, so a tick between ready and the shot cannot fail a case. The gate
+runs with `--fail-on-flaky-tests`, so a case that
 passes only on its retry fails.
 
 `GATE_KNOWN_DIFFERENCES` names what differs from the poster for a reason the gate knows, and each
@@ -1332,14 +1411,13 @@ run prints it. A scene can name more than one, and each is skipped only where it
   `[knowledge-graph-canvas]`) and their pixels are not held; every other text on the page is.
 - A HELD terminal (the Changes scenes, `task-mcp`, `command-terminal-tiled`) takes another grid at
   another display scale: the Changes terminal is 130 columns at 100 percent and 118 at 200, since
-  xterm conforms it to the largest type its pane takes at each display's own cell. Its terminals
+  the terminal conforms to the largest type its pane takes at each display's own cell. Its terminals
   are held at the poster's scale only. Holding one grid instead left the pane an empty band at 125
   and 200 percent, the posters' own scale included, so the fill was kept.
-- The Browser scenes (`browser`, `browser-annotations`) hold their terminal too since v0.66.0. The
-  pane's guest stays 878 px for the recorded Send, so the app rail's 64 px came out of the
-  terminal, which went from 117 columns at the configured type to about 105, under the 113 the
-  tiled recording needs. It is 115 columns at 200 percent, 119 at 150, 123 at 125 and 127 at 100
-  (run 46438568666).
+- The Browser scenes (`browser`, `browser-annotations`) hold their terminal too. The
+  pane's guest stays 878 px for the recorded Send, which leaves the
+  terminal about 105 columns at the configured type, under the 113 the
+  tiled recording needs. It is 115 columns at 200 percent, 119 at 150, 123 at 125 and 127 at 100.
 - The Activity overlay draws each session's timeline up to the frame's running clock, so its bars
   end a few pixels further along on a slower runner. Its pixels are not held; its text is.
 - `browser-annotations` draws its badges' numbers in `system-ui` inside a closed shadow root, which
@@ -1353,98 +1431,67 @@ run prints it. A scene can name more than one, and each is skipped only where it
   widens the box inside it. On `settings-privacy` the glyph widths match the poster to 0.01 px,
   and the settings borders make the column 0.2 and 0.33 px wider, enough for one more word on a
   Privacy line that fills it to within 0.2 px. Their text is held at whole scales only.
-  `settings-workflows` left this list at v0.64.0's posters, when its text matched at 125 and 150
-  percent with nothing skipped, and came back at v0.71.0. The Workflow agent prompt's template text
-  wrapped differently from the poster at both scales on all three OSes on v0.70.0, and on Linux
-  again on v0.71.0 (one line fewer), and matched at 1 and 2.
 
-What the gate found is fixed at the cause. The Changes scenes reported ready before the diff had
-laid out: Monaco lands the diff and folds the unchanged regions a task later, which moved every
-line 15 px, so `DiffViewer` stamps `data-diff-state="laid-out"` and the scenes' `ready` waits for it
-(and for the blame gutter on `changes-blame`). Two more Monaco timings changed the diff from one
-open to the next, and `laid-out` now waits for both. The inline diff draws its deleted lines from
-the original text's tokens when it builds them, and Monaco rebuilds them only when its check for a
-finished tokenizer flips on a token change, which the tokenizer's last pass comes too early for. So
-a deleted block could stay uncoloured for good. And for an added file, Monaco draws the original's
-one empty line as a deleted line above line 1: the first-change reveal ran before or after that
-line appeared, and the editor rested 23 px apart. `DiffViewer` now tokenizes both sides up front
-(up to 1,000 lines each, against 441 for the largest side any demo diff carries; a longer file
-keeps Monaco's own background pass), has Monaco rebuild the deleted lines from those tokens,
-applies the file's first position again once they are in (unless the user has scrolled, clicked
-or typed in the editor, or moved to a change), and stamps `laid-out` a frame after. The
-Conversation window rested its transcript on a fractional scroll offset (1955.5), which Chromium
-painted a device pixel higher on some opens than on others; its settle loop now rests on a whole
-pixel. The Activity tab painted its oldest events for a frame before jumping to the newest: its
-virtualizer had measured the list while the tab was hidden, at no height, and read the real height
-only from a ResizeObserver a frame later. `ActivityLog` now hands the virtualizer its scroll
-element only while the tab shows, so it reads the height when the tab opens, and scrolls to the
-end once the rows exist, before the first paint. And a still painted Claude's `/rc` underlined
-where the live frame did not. xterm reports a hyperlink's cells as underlined with no underline
-style, headless and browser xterm disagreed on it, and the frame serializer now draws only an
-underline the agent wrote (the frames rebuilt with
-`node scripts/backfill-demo-timelines.mjs --force`). The looping hero's terminal is held to the
-still's grid and layout at ready, not its pixels: a shot right after ready races the spinner.
+A frame that reports ready too early differs from its poster, so a scene whose subject lays out after
+it mounts waits for that:
 
-The first release runs on Windows and macOS (v0.61.0 and v0.62.0), and the dispatched runs that
-followed, found these, each a frame that showed a visitor something other than its poster:
+- **The Changes scenes** wait for `data-diff-state="laid-out"`. The diff viewer
+  (`crates/renderer/components/dialogs/task-detail/changes/src/diff_viewer.rs`) sets it once the diff
+  is there, its unchanged regions are folded and its lines have their colors, and the editor rests at
+  the file's first position. `changes-blame` also waits for the blame gutter.
+- **The Artifacts scenes** wait for the viewer's own `laid-out` (The URL contract, above).
+- **A scene with task windows** waits for each window's terminal (`windows-tiled`,
+  `ssh-remote-project`).
+- **Every scene** waits until the app has no open question and every mounted terminal's grid has held
+  still for 250 ms, each for at most 2 s (`demo/boot.js`).
 
-- The context bar named the shell from `navigator.platform`, the visitor's OS, so a Windows
-  visitor read "Git Bash" over a poster that said "bash". The sample install is a Windows machine,
-  and `shellDisplayName` now reads the bridge's platform, which the mock answers as `win32`.
-- Roboto's OS/2 win metrics are taller than its hhea metrics, and DirectWrite reads them where
-  FreeType and CoreText read hhea, so every line on Windows was 0.4 px taller at 14 px and a
-  table's rows sat up to 2.25 px low. Every face now carries the metrics Linux reads as FontFace
-  overrides (`metricOverrides` in `scripts/lib/demo-fonts.mjs`).
-- Inline code in a conversation asked for `ui-monospace, monospace` rather than `--font-mono`, so
-  each OS drew it in its own face and Windows wrapped it differently. It now uses the variable, and
-  `tests/unit/release-workflow-gates.test.ts` fails any renderer `font-family` that does not.
-- The Browser pane's guest page asked for `system-ui`, and drew the OS's native scrollbars. It now
-  names the demo's sans face, which `demo/boot.js` registers in its document (`dressGuestFonts`)
-  before the shim reports it loaded, and paints its scrollbars as the app does.
-- Monaco drew the Changes diff in its own per-OS default face (Consolas on Windows). `DiffViewer`
-  now hands it the app's `--font-mono` stack, which the blame gutter in the same editor already
-  used.
-- A Monitor card's output peek drew a recording's box drawing ("│") as HTML, where xterm does not
-  draw it, so it fell back to each OS's monospace face. `scripts/lib/demo-glyphs.mjs` now counts
-  the recordings' peeks and message trails as UI text, and the symbol cut carries what they need.
-- `windows-tiled` and `ssh-remote-project` reported ready before a window's terminal had drawn, on
-  a slow macOS runner, since terminals are built one at a time. Their `ready` now waits for each
-  task window's terminal.
-- The board's panel terminal was still fitting its grid at ready on a Windows runner at 125
-  percent: 201 columns, then 216 a moment later, so a host would have lifted the hero's poster onto
-  a terminal that then resized. `demo/boot.js` now reports ready only once every mounted terminal's
-  grid has held still for 250 ms (at most 2 s), on every scene.
+Five more things keep a frame equal on every OS, and a change to one of them shows up in the gate:
 
-Two more were the measure's own. Monaco reuses its absolutely placed line elements, so their DOM
-order changed from one boot to the next with the same lines on screen; the measure takes its lines
-top to bottom. And a virtualized list renders overscan rows its scroller hides, one more at 150
-percent than at 200 on the Activity tab; the measure leaves out text that paints nowhere inside its
+- The context bar names the shell by the bridge's platform, which the mock answers as `win32`, and
+  not by the visitor's.
+- Every face carries the vertical metrics Linux reads as FontFace overrides (`metricOverrides` in
+  `scripts/lib/demo-fonts.mjs`). Roboto's OS/2 win metrics are taller than its hhea metrics, and
+  Windows reads them where Linux and macOS read hhea.
+- The Browser pane's guest page draws in the demo's sans face, which `demo/boot.js` registers in its
+  document (`dressGuestFonts`) before the shim reports it loaded, and paints its scrollbars as the app
+  does.
+- Code in a conversation and the diff editor draw in the app's `--font-mono`, never in a face of the
+  OS.
+- `scripts/lib/demo-glyphs.mjs` counts the recordings' peeks and message trails as UI text, because
+  the Monitor and the cards draw them as HTML. The symbol cut carries what they need.
+
+The measure has two rules of its own. The diff editor reuses its absolutely placed line elements, so
+their DOM order is not the order on screen; the measure takes its lines
+top to bottom. And a list renders rows its scroller hides, and how many changes with the display
+scale; the measure leaves out text that paints nowhere inside its
 clipping ancestors. A text the clip cuts is marked, because the same drift that moves a list's
 rows can bring its last label a pixel into view at 125 percent where the poster shows none of it.
 Off a poster's scale such a node may be missing on either side; at a poster's scale it is held.
 
-`.github/workflows/demo-poster-gate.yml` runs it on Windows, macOS and Linux, two shards each.
-`release.yml`'s `poster-gate` job calls it after `demo-posters` has attached the zip, on the build
-and set that job uploads, so a mismatch turns the release run red without pulling an asset. Run
-it by hand (Actions, Demo poster gate, Run workflow) on a branch before a tag: it shoots the set
-on Linux first, and its numbers are the ones a budget is raised from. A failing case uploads its
-frame, its diff and its layout. If a per-OS difference survives, kangentic.com #137 names the
-fallback: one hero poster per platform, picked at the edge by `Sec-CH-UA-Platform`.
+**To compare the Rust page with the original,** shoot the original's posters and hold this build to
+them, on one computer:
 
-A run on Windows against a set shot there (2026-11-13) passed all 413 cases with every pixel
-comparison identical, which says only that Windows reproduces itself. Against the Linux-shot
-release set (v0.62.0, run 45102383693) Windows failed 394 cases and macOS 116, for the causes
-above and the glyph rasterization the Windows and macOS comparison now leaves out.
+```
+npm run build:demo -- --original --outDir=dist/demo-original
+$env:KANGENTIC_DEMO_DIST='dist/demo-original'; npm run demo:posters
+Remove-Item env:KANGENTIC_DEMO_DIST
+npm run build:demo
+$env:POSTER_GATE_SET='dist/demo-original-posters'; npm run demo:poster-gate
+```
 
-With those fixed, a dispatched run (45126609579, 2026-11-23) passed all six legs: 1,269 cases,
-none failed and none passed only on its retry. The largest counted difference was 0 on Linux, 25 on
-Windows and 66 on macOS. The gate still fails a changed poster. Against that run's own build and
-set, `board rust 2x` on Windows passed the set as shot, failed it with a 24 by 24 CSS px block
-painted into an empty lane (2,304 pixels, the block exactly, against a budget of 60), and failed
-it with one card title changed in the layout sidecar (text node 62 read "Extract auth middleware"
-where the edited poster read "Extract session middleware"). Repeat that check after a change
-to the comparison. A gate made green by comparing less passes the two edited cases too, and they
-must fail.
+`.github/workflows/demo-poster-gate.yml` runs the gate on Windows, macOS and Linux, two shards each.
+In a release of the desktop app, `release.yml`'s `poster-gate` job calls it after `demo-posters` has
+attached the zip, on the build
+and set that job uploads, so a mismatch turns the release run red without pulling an asset. It can
+also be started by hand on a branch: it shoots the set
+on Linux first, and its numbers are the ones a budget is raised from. Its build step installs Node and
+no `dx`, so it cannot build the Rust page as it stands. A failing case uploads its
+frame, its diff and its layout. If a per-OS difference survives, the fallback is one hero poster per
+platform, picked at the edge by `Sec-CH-UA-Platform`.
+
+After a change to the comparison, check that the gate still fails a changed poster. Paint a 24 by
+24 CSS px block into an empty lane of one poster, and change one card's title in the layout sidecar of
+another. A gate made green by comparing less passes these two cases too, and they must fail.
 
 ### One viewport, one scale
 
@@ -1458,7 +1505,7 @@ consistent with each other:
 
 - **Never display a frame larger than 1600 CSS pixels wide.** The renderer's text scales as
   vectors, so a frame shown smaller than its viewport is as crisp as the app itself at any device
-  pixel ratio. A terminal, though, is a canvas: xterm paints it as a bitmap at the frame's own
+  pixel ratio. A terminal, though, is a canvas: it is painted as a bitmap at the frame's own
   size, and any upscale blurs it.
 - **One display scale for the whole docs site, never per figure.** A dialog scene cropped to its
   dialog and shown at 1x beside a board scene shown whole at 0.45x is two different apps to the
@@ -1580,10 +1627,12 @@ one task carries a whole record: Set up CI/CD pipeline, the biggest of contoso's
 top row of the Completed Tasks dialog. It is a scene seed (`__mockTaskReports`), not the dataset.
 The dataset holds what the recordings hold, and this report is partly authored.
 
-`tests/captures/helpers/demo-task-report.ts` builds it from rows with main's own
-`assembleTaskReport`, so the route, each run's columns, each run's share of its conversation's
-cumulative readings, the call outcomes and every total are main's arithmetic. What it takes from
-the recorded run:
+`tests/captures/helpers/demo-task-report.ts` holds its rows. The report is what main's own
+`assembleTaskReport` of 0.74.0 makes of them, so the route, each run's columns, each run's share of
+its conversation's cumulative readings, the call outcomes and every total are main's arithmetic.
+`demo/from-app/record.mts` works it out and writes `demo/from-app/completed-task-report.json`, which
+the scenes seed, and `tests/unit/port-demo-parts.test.ts` fails when the two differ. What it takes
+from the recorded run:
 
 - The header strip is the Completed Tasks row's own summary. The mock hands the report that
   object when it serves it, so the strip's cost and agent runtime are the row's by construction.
@@ -1753,7 +1802,7 @@ The rest of the matrix leaves Kangentic's server out, and it cannot be faked: th
 inside the app, and every result it prints comes from that app's board. So the manifest entry is
 marked `mcp`, and `scripts/lib/demo-mcp-capture.mjs` does four things before the PTY starts:
 
-- It drives a running `/preview` of this worktree (Allow Unsafe Operations on), never the
+- It drives a running `/preview --electron` of this worktree (Allow Unsafe Operations on), never the
   dogfooding app, whose server answers from the recording machine's real projects. It seeds the
   preview with contoso-web as the scene paints it, through the Knowledge Graph capture's seeder in
   its lane placement mode: every task in its own column, each column's agent, the archived history,
@@ -1835,7 +1884,7 @@ the mock's empty answer, which is what the desktop shows once a history file is 
 
 A Monitor card shows the last lines its session's terminal is displaying, and on the desktop
 those change as the agent works. That is most of what makes the Monitor read as live, and it has
-to hold on a page where no terminal is open at all, so it cannot come from a mounted xterm. Each
+to hold on a page where no terminal is open at all, so it cannot come from a mounted one. Each
 recording therefore carries a `peekTimeline`: the displayed last lines and when they changed, on
 the stream's own clock, so the frame schedules them against the clock it replays the bytes on.
 The row changes whether or not a terminal is mounted, and a Monitor-only frame still fetches no
@@ -1916,7 +1965,7 @@ same frame every time.
 Most of the rest has a documented correct value rather than a derived one, which is not a shortcut.
 In `compensationCounters`, "in a clean session every watchdog and forced-transition field reads 0",
 and no seeded session has had a watchdog fire. `recentPtyChunks` is "empty in production builds
-where the recorder is dead-code-eliminated", which is the build this renderer IS. The
+where the recorder is dead-code-eliminated", which is the build the frame shows. The
 background-shell, subagent and internal-agent counters are zero because no seeded session runs any
 of them.
 
@@ -1931,16 +1980,16 @@ Card Preview defaults to `agent-latest-message`, so a default install prints the
 message on each board card where the description used to be, and the Monitor does the same. That
 text is not in the terminal bytes in any recoverable form: the stream carries TUI chrome, and
 parsing prose back out of it is the fragile path this whole file exists to avoid. It comes from
-the agent's own transcript, which is what main reads (`src/main/agent/message-trail-tracker.ts`).
+the agent's own transcript, which is what main reads (`crates/main/agent/core/src/transcripts/trail.rs`).
 
 Each recording therefore carries a `messageTrail`: every prose-bearing assistant message, collapsed
 to one plain line, on the stream's own clock. The derivation
-(`tests/captures/helpers/message-trail-extract.ts`) imports main's per-agent transcript parsers and
-its `assistantMessagePreviews`, so a change to what counts as decoration reaches the demo and the
-desktop together. `capturedAt` is the END of a capture, so a line's offset is
+(`tests/captures/helpers/message-trail-extract.ts`) imports the per-agent transcript parsers and
+`assistantMessagePreviews` of 0.74.0's main from `src/`, so a line reads as the desktop's
+does. `capturedAt` is the END of a capture, so a line's offset is
 `entryTs - (capturedAt - durationMs)`, the same clock `peekTimeline` uses. The seed puts the lines
-already played into `messageTrailCache` before the renderer mounts, because `syncSessions`
-reconciles the store against the `getMessageTrails()` snapshot and a push-only seed would be
+already played into `messageTrailCache` before the renderer mounts, because the session store
+reconciles itself against the `getMessageTrails()` snapshot and a push-only seed would be
 dropped; the rest ride `scheduleSessionClock` beside the peeks.
 
 Eleven of the sample install's sixteen sessions carry one, and so does the scene-only session
@@ -1948,8 +1997,8 @@ Eleven of the sample install's sixteen sessions carry one, and so does the scene
 on the desktop: Cursor and Copilot have no transcript parser at all, a Command Terminal's session is
 transient and `MessageTrailTracker` skips those, and the Gemini capture put all its prose in
 thinking blocks, which `assistantMessagePreviews` excludes. A card with a trail draws it INSTEAD of
-the output peek on the Monitor, because `MonitorBody` drops such a session from the wanted peek set,
-so the peek machinery above now shows only for the sessions with no trail.
+the output peek on the Monitor, because the Monitor drops such a session from the wanted peek set,
+so the peek machinery above shows only for the sessions with no trail.
 
 Backfilling this is NOT reproducible the way the timelines are. The transcripts live on the machine
 that made the recordings, so the derived lines are committed into the recording files,
@@ -2007,7 +2056,7 @@ too, by `scripts/capture-demo-sessions.mjs` from the dataset rather than from a 
   main's `buildPromptPayload` writes around the note, naming a screenshot of the guest page the
   driver renders at the pane's size (the entry's `guestSize`, which the demo tier holds to the
   browser scene's pane) into the project's `.kangentic/sessions/` folder (kept out of
-  the agent's diff), delivered as `src/main/pty/paste-engine.ts` delivers it: one bracketed paste,
+  the agent's diff), delivered as main's paste engine delivers it: one bracketed paste,
   then Enter as its own write no sooner than a second later, and once more if nothing answers it.
   Claude shows the paste as `[Pasted text #1 +6 lines]` until Enter, then echoes the payload whole
   and reads the screenshot, so the recording is what a desktop Send looks like. A session a scene
@@ -2025,7 +2074,7 @@ too, by `scripts/capture-demo-sessions.mjs` from the dataset rather than from a 
 - A note sent from the Artifacts view (an artifact send) asks the task's agent for the next
   version of a canvas, and is recorded the same way (`artifact-send-<n>-<sessionId>.json`, the manifest's
   `artifactSends`, the `artifactSend` kind in `scripts/capture-demo-sessions.mjs`). Each send
-  resumes the subscriptions conversation against a seeded `/preview`, places the recording so far
+  resumes the subscriptions conversation against a seeded `/preview --electron`, places the recording so far
   in the preview's store with the notes pending as main's `keepingPrompt` writes them, and pastes
   main's own `buildNotesMessage`. The first send's input is what the built demo's Send hands the
   mock for the `artifacts-canvas` note; the second is the notes model's input for typed text with
@@ -2053,8 +2102,9 @@ too, by `scripts/capture-demo-sessions.mjs` from the dataset rather than from a 
   session stays working. Any other notes, and any Send on a task with no recorded one, are
   refused with "The demo has no agent to answer this note.", and the view keeps them. The pick a
   Select click or box makes is main's own script too (`pickScript` and `isPicked` from
-  `src/main/artifacts/local/board-pick-script.ts`), run by `demo/board-pick.ts` over a hidden,
-  same-origin copy of the board laid out at the board's width.
+  `demo/from-app/board-pick-script.ts`), run by `demo/board-pick.ts` over a hidden,
+  same-origin copy of the board laid out at the board's width. The demo takes these from copies in
+  `demo/from-app/`, which `tests/unit/port-demo-parts.test.ts` holds equal to the original.
   A send resumes the first turn's conversation, which only the Claude account that recorded it
   can open, so a new account records the first turn again. That makes a new artifact and a new
   conversation, in this order: record `contoso-web-claude-subscriptions-layout-mcp`, then set both
@@ -2146,19 +2196,19 @@ grid through the page's own emulator (below):
 
 - A pane at least the recording's width, or a column or two short of it (`NEAR_MISS_COLUMNS`),
   keeps the configured type at its own grid, and the recording is widened or cut to it. Smaller
-  type is not worth a column or two: at 100 percent it would cost a sixth of the cell, since xterm
-  floors the cell to device pixels. That is the default task window on a desktop browser at 100
+  type is not worth a column or two: at 100 percent it would cost a sixth of the cell, since the
+  terminal floors the cell to device pixels. That is the default task window on a desktop browser at 100
   percent, whose 8px scrollbar gutter leaves it 153 columns for a 154-column recording. The seed
   once held that pane and the conform declined, so the terminal kept 153 columns while the bytes
   it was sent addressed 154: every padded row wrapped into a blank one, and Copilot's scrollbar
   landed in column zero.
 - A pane further short is HELD at a smaller type. The seed answers the terminal's resize the way
   main answers one it refuses, with the grid it holds (`SessionResizeResult.held`), and the
-  terminal conforms (`conformToHeldGrid` in `useTerminal`), scaling its font down. The held grid is
+  terminal conforms (`conform_to_held_grid` in `crates/renderer/app/src/hooks/use_terminal/held_grid.rs`), scaling its font down. The held grid is
   the one the WHOLE pane takes at the largest type that carries the recording's columns (or all but
   a column or two of them, a near miss at that size as at the configured one), predicted from the
   conform's own rule (it lands on the largest quarter-pixel size at which the grid fits) and from
-  the cell xterm rounds that size to (`terminalDeviceCell`). What is left over is under a cell or
+  the cell the terminal rounds that size to (`terminalDeviceCell`). What is left over is under a cell or
   two each way. A card window at 125 percent is held at 163 by 38 for a 154-column recording, at
   seven-eighths of the type.
 - Below `HOLD_MIN_SCALE` (0.6) the type would be unreadable, so the pane keeps the configured type
@@ -2166,18 +2216,17 @@ grid through the page's own emulator (below):
 - Rows never set the type. A shorter pane shows the bottom of the screen, as a terminal scrolled to
   the bottom does, and a taller one shows the rows above it.
 
-The conform used to land short of that largest size. It proposes a font from a linear model of the
-cell and stepped only down from there, but a cell is not linear: several quarter-pixel sizes draw
+The conform proposes a font from a linear model of the
+cell, but a cell is not linear: several quarter-pixel sizes draw
 the same device-pixel width, and Courier New's height at 11 px is a whole pixel under 12 scaled
-down. So it could stop a size below the largest that fits and letterbox rows the pane had room
-for: three empty rows under a tiled window in the posters' face. It now steps back up while the
-grid still fits, never past the configured size, and the desktop's own hold (a phone streaming a
-session) gets the same. A hold the terminal never reports back within two seconds was declined,
+down. So it steps down until the grid fits and then back up while it still
+fits, never past the configured size, and the desktop's own hold (a phone streaming a
+session) does the same. A hold the terminal never reports back within two seconds was declined,
 and the seed shows that pane at the configured type instead. The demo tier asserts the invariant
 rather than the path, since the path rides on the platform's font: every terminal fills its pane,
 and a terminal handed bytes is on its recording's grid.
 
-The conform only ever scales DOWN (`CONFORM_MAX_SCALE` in `useTerminal` is 1), so a held terminal
+The conform only ever scales DOWN (`CONFORM_MAX_SCALE` in `held_grid.rs` is 1), so a held terminal
 is never in bigger type than the panel beside it. Two font sizes on one screen was the first
 thing a live look caught; a pane wider than a recording keeps the configured type and the
 recording is widened to it instead. A held terminal keeps probing with the grid
@@ -2189,8 +2238,9 @@ report as a resize repaints on every conform, which put a whole frame into a ter
 session was already at its recording's end and should have received nothing.
 
 A terminal on any grid but its recording's is fed by the page's OWN emulator
-(`demo/replay-emulator.ts`, a 4 KB chunk fetched the first time one mounts, over the renderer's
-own xterm and its Unicode 11 widths). The recording's bytes are written into it at the RECORDED
+(`demo/replay-emulator.ts`, a file of its own, fetched the first time one mounts). It is xterm, which
+this file brings along because the app's own terminal is `crates/libraries/terminal-view`, with the
+same Unicode 11 widths. The recording's bytes are written into it at the RECORDED
 grid on the session's clock, and after each write the visitor's terminal is repainted from what
 it shows, as a frame fitted to the visitor's grid. It is what main does on the desktop for a PTY
 whose grid the renderer does not share, at the stream's own pace: a spinner turns and a reply
@@ -2203,7 +2253,7 @@ scroll back through. After that a repaint builds on the last, the way a stream d
 scrolled up since are scrolled into the terminal's own scrollback, and the screen is redrawn in
 place, so a visitor who scrolls up while an agent streams stays where they are. A new grid, the
 alternate screen, or the CLI clearing its own history takes a full paint again. A session no
-terminal shows keeps writing and skips the repaint (`sessions.setMounted`). If the chunk does not
+terminal shows keeps writing and skips the repaint (`sessions.setMounted`). If the file does not
 load, the terminal shows the recorded frame for the moment it opens at, and the page says why.
 
 A frame is PHYSICAL rows (`scripts/lib/demo-frame-serializer.js`): one row per recorded row, each
@@ -2212,7 +2262,7 @@ the CLI was on it, and ending in one absolute cursor position. It is not the ser
 output, which joins a row onto the row before it wherever the terminal had wrapped and relies on
 the same width to wrap it again: on a grid 20 columns wider every continuation spilled its first
 20 characters onto the row above and started its own row 20 characters in, which read as a cut
-left edge and a phantom sidebar (task #673). The final frame and the open frame are serialized
+left edge and a phantom sidebar. The final frame and the open frame are serialized
 the same way, with every row above the screen, so a still or an idle session scrolls through its
 whole history and fills a taller pane without the emulator.
 
@@ -2260,7 +2310,7 @@ they stay as recorded. A box drawn inside the padding widens like one drawn to t
 welcome box, two cells short). Each applies only to a row that reached the
 recorded edge. A row that stopped short of it is prose or a short rule and stays as drawn, one-cell
 gaps are never grown (a box border and a sentence would part), and a vertical bar is never
-extended sideways, which is what the striped block in #673 was (Copilot's right border, grown 20
+extended sideways, which once drew a striped block (Copilot's right border, grown 20
 wide by a rule that stretched any box-drawing glyph). The bottom panel is the widest case, 219
 columns against 154. A TALLER grid on the alternate screen gets rows inserted where the TUI would
 grow (`altRowsInsertion`): below the last of the rows that run down a right-hand scrollbar
@@ -2271,7 +2321,7 @@ recording 1, 9 and 64 columns wider and holds each to drawing, at the new last c
 it drew at its own. OpenCode's sidebar is the one layout the fitter only approximates: it stays
 where it was drawn with its background run on to the edge, where OpenCode itself would dock it
 right. Widths are
-counted in cells from the app's own Unicode 11 table, inlined into the seed at build time
+counted in cells from the app's Unicode 11 table (`demo/from-app/wide-characters.ts`), inlined into the seed at build time
 (`buildCellWidthTable`), and autowrap is off while the rows are written, so a cell the two still
 disagree on overwrites the last column instead of wrapping. The cursor is recomputed for the
 mounted row count: a 37-row frame in the 15-row panel scrolls 22 rows up, and the cursor's row
@@ -2285,345 +2335,115 @@ hold floor each row is cut at the edge rather than wrapped, which is what a `sta
 narrows a Changes pane to a quarter of the window gets.
 
 One thing the frame path does not do is make text bigger on a display scaled to 200 percent.
-That report (kangentic.com #76) came from a capture at an emulated device pixel ratio of 2, and
+A report of that came from a capture at an emulated device pixel ratio of 2, and
 it is the capture, not the frame: under Playwright's `deviceScaleFactor` the `device-pixel-content-box`
-a `ResizeObserver` reports is the CSS size, and xterm's WebGL addon, which trusts that observer
-for its canvas backing store, draws 2x glyphs into a 1x buffer. A real 2x display reports real
+a `ResizeObserver` reports is the CSS size, and the terminal, which takes its canvas's size from that
+observer (`crates/libraries/terminal-view/src/web/frame.rs`, as xterm's WebGL addon does), draws 2x
+glyphs into a 1x buffer. A real 2x display reports real
 device pixels, and so does Chromium when the scale is forced on the browser rather than only
 emulated on the context: the rig launches with `--force-device-scale-factor=2` on top of the
 context's `deviceScaleFactor` (`launchCaptureBrowser` in `tests/captures/helpers/capture-page.ts`),
 the forced scale reaches the compositor, the observer reports 3200 by 2000 device pixels for the
-1600 by 1000 frame, and the WebGL renderer draws each glyph into a buffer of the right size. That
-is the recipe every 2x poster is shot with, and it is the only one that is: `--disable-webgl` puts
-the terminals on the DOM renderer, which sizes right but is not what a reader's frame draws, and
-an emulated scale alone is the bug above. WebGL stays on.
+1600 by 1000 frame, and the terminal draws each glyph into a buffer of the right size. That
+is the recipe every 2x poster is shot with, and it is the only one that is.
 
 ## What the page ships, and what it costs
 
-Measured with `npm run demo:measure`, headless Chromium, a plain static server on localhost, warm
-disk. The weight, cold boot and frames-per-page tables are from the build of 2026-10-20, after
-lucide's icon map left the startup path. The heap table is from that build and three before it,
-measured back to back on one machine.
-
-### Before first paint (gzipped)
-
-| File | Raw | Gzip |
-|---|---|---|
-| index (the renderer) | 1062 KB | 300 KB |
-| WorkflowDialogs chunk | 235 KB | 67 KB |
-| demo-seed.js (the sample install: opening and final frames, tiled frames, diffs, peek timelines, message trails, the cell-width table) | 1006 KB | 152 KB |
-| xterm + xterm-unicode11 | 460 KB | 119 KB |
-| Pill, shared, datetime, useValuePulse, PrLink and icon-registry chunks | 233 KB | 75 KB |
-| nine one-icon chunks (zap, search, plus, chevron-down and the rest, below) | 16 KB | 7 KB |
-| react-vendor | 215 KB | 66 KB |
-| KebabMenu chunk | 153 KB | 45 KB |
-| mock-electron-api.js (the bridge) | 131 KB | 32 KB |
-| demo-boot.js + demo-scenes.js + demo-webview.js | 165 KB | 37 KB |
-| index.css + xterm.css + WorkflowDialogs.css | 144 KB | 23 KB |
-| rolldown-runtime + preload-helper | 2 KB | 1 KB |
-| **Eager total** | | **925 KB** |
-
-The five classic scripts `demo/vite.config.mts` injects ahead of the bundle, and each scene-only
-row's script, are minified at build time (`minifyClassicScript`). Vite never sees them, so they
-used to ship as written: `demo-boot.js` and the mock were mostly comments, and the seed kept its
-applier's indentation and comments. On the same tree, minifying took the five from 320 to 219 KB
-gzipped, about 9% of everything a frame loads before first paint: `demo-boot.js` from 18 to 6 KB,
-the mock from 82 to 32 KB, the seed from 188 to 151 KB, and the scenes and the shim a KB each.
-The demo tier minifies each shipped script again and fails if that gains more than 2%, so a
-script added to the head unminified fails there. This is download size only. The JS heap after a
-forced GC, which is what the site's figure budget is about, did not move: one board frame is 16.3
-MB and four are 38.0 MB, minified or not (same-origin frames on one page, measured back to back).
-Those two numbers match CDP's V8-only `JSHeapUsedSize` with Playwright's own 0.3 MB scripts in it,
-so that is most likely how they were read; the table in JS heap after a forced GC, below, is the
-read to compare against. A script the page loads over the network keeps its source outside the heap
-that number reads.
-
-lucide-react's whole icon map was the largest single cost on that list, and it no longer loads at
-startup. A column's icon (and a command shortcut's) is persisted as a kebab-case name, so any glyph
-can come back by name, which is why the map was imported whole. `src/renderer/utils/icon-registry.ts`
-now resolves the 13 icons the default board, the shortcut presets and the sample install name
-from named imports, and loads the map (`icon-catalog-<hash>.js`, 563 KB raw, 150 KB gzipped)
-only when the icon picker opens or a column names an icon outside that set. `loadBoard` waits for
-it before it paints such a column, so a project switch still paints every icon on its first frame.
-No scene opens the picker or names another icon, and the demo tier holds a board frame and
-`task-mcp` to no request for the chunk. The WorkflowDialogs chunk it lived in went from 819 to 235
-KB raw and the eager total from 1,063 to 925 KB gzipped, both builds back to back. The split left
-the icon-registry chunk and nine one-icon chunks that the startup path shares with the map, each
-under 14 KB, which add ten requests to a frame's boot (Cold boot per scene, below) and no heap
-anyone can measure. The desktop
-renderer gets the same split; `assertVendorChunksLazy` in `scripts/build.js` fails a build that
-puts the map back on the startup path.
-
-The whole `dist/demo/assets` is 18.1 MB raw, almost all of it monaco's lazy language and worker
-chunks, which only load when a Changes panel opens (the `changes` scene adds 6 requests).
-`demo-seed.js` carries each session's terminal frame and the working-tree diff it left behind;
-it is the one eager file that grows with the dataset. It was 112 KB gzipped when it held 16
-sessions and 10 diffs, and 172 KB on the build of 2026-10-16, both unminified; the figures below
-are unminified too. It grew 14 KB gzipped when working sessions gained their opening frame as well as their
-last one, which is what lets a still and the captures show the moment the live replay starts
-from. It grew 3 KB more when they gained their peek timelines, which is what makes the Monitor
-move without a terminal open. It grew 7 KB more for the agent message trails, which are what the
-board cards themselves say under the default Card Preview. It grew 4 KB more when the frames
-became physical rows and the seed took on the cell-width table the applier clips with. It grew
-17 KB more for the tiled frames of the three sessions with a tiled recording (a final frame and
-a working session's opening frame each), which is what lets a still of a tiled window paint the
-right recording without a fetch. It grew about 50 KB more (156 to 207 KB by the same gzip, built
-from the commit before and after) for the Knowledge Graph's three maps and the 177 older archived
-tasks whose conversations make them up, with each task's run summary. The maps alone were about
-30 KB of that, and no board frame draws them, so they left the seed. The build emits them as
-`graph/knowledge-graph-<hash>.json` (147 KB raw, 31 KB gzipped), and the seed fetches that file
-the first time a frame opens the graph (`seededKnowledgeGraph`), as the conversation viewer
-fetches a transcript. The seed went from 207 to 175 KB by the same gzip, and eight board frames on
-one page from 74 to 66 MB of heap (`demo:measure`, both builds on one machine, run back to back).
-Ready times moved by less than their run-to-run noise. `tests/demo/static-demo.spec.ts` holds a
-board frame to no graph request and the graph scene to exactly one. The scene-only session
-(Scene-only rows above) used to add about 18 KB gzipped (90 KB raw) to the seed: its final and
-opening frames, its diff, its peek timeline and its trail. Only `task-mcp` shows it, so it left the
-seed for its own script, `scene-rows/task-cw-validate-<hash>.js` (91 KB raw, 17 KB gzipped), which
-only a frame naming the row loads. The seed went from 1,169 to 1,080 KB raw and from 190 to 172 KB
-gzipped (level 9, both builds on one machine, run back to back), and `demo-boot.js` grew half a KB
-gzipped to write the script. The same test holds a board frame to no row-script request and
-`task-mcp` to exactly one.
-The 44 recordings under `recordings/` (six of them tiled siblings, five of them resume boots) are
-17.3 MB raw and 543 KB gzipped in total, fetched one at a time as terminals mount, so none of it
-is on the boot path. The resume boots are 204 KB raw and 29 KB gzipped of that, and one is fetched
-only when a visitor resumes a session paused at its recording's end. The MCP recording, added
-later for the `task-mcp` scene, makes 45 and adds 292 KB raw and 32 KB gzipped, fetched only by a
-frame that mounts its terminal. The workflow agent's recording, for `workflow-draft`, makes 46 and
-adds 236 KB raw and 32 KB gzipped, fetched only when its pane opens. The browser send makes 47 and
-adds 297 KB raw and 30 KB gzipped, fetched when the `browser` scene's terminal mounts on the frame
-it rests on. That frame is a 42 KB script of its own, which only a frame showing the session
-finished loads; inline it took the seed from 1,030 to 1,072 KB raw and cost every frame on a page
-about 0.07 MB of heap. Each recording carries its timed
-stream, final frame and grid. They were 38.3 MB and 832 KB while each also shipped its frame
-timeline, which the page's emulator made redundant (Live replay); the fixtures keep it. The
-largest single file is the Codex OpenTelemetry session at 70 KB gzipped. The emulator is a 4 KB
-chunk that shares the renderer's xterm, fetched the first time a terminal mounts on a grid other
-than its recording's. The choreography player is a 9 KB chunk (4 KB gzipped), fetched only by a
-frame that plays a choreography: a live frame under `loop=1`, or a still with a pose. The one transcript under `transcripts/` is 32 KB raw and 8 KB gzipped,
-fetched only when a conversation viewer opens.
-
-### JS heap after a forced GC
-
-kangentic.com budgets its figures by the JS heap a page holds after a forced GC, not by bytes, and
-caps them per page by it. `node demo/measure.mjs --heap` reads that number the way the site does:
-
-- Frames are same-origin iframes on one host page, laid out at the site's 1600 by 1000 and scaled
-  into an 800 by 500 cell (the scale changes nothing measured). Frames on one page share a renderer
-  process and one V8 isolate, so the page's number is the read, never a sum of frames.
-- A still frame is read 1 s after ready, a looping one 15 s after, the site's own wait.
-- The page's own `gc()` runs twice (Chromium launched with `--js-flags=--expose-gc`), and 800 ms
-  later `Runtime.getHeapUsage` gives the V8 heap and the array buffers held outside it. Their sum
-  is what `performance.memory.usedJSHeapSize` reads with `--enable-precise-memory-info`, the site's
-  number.
-- Each cell is the median of three fresh browser contexts, with the builds interleaved run by run,
-  so a drift in the machine lands on every build alike.
-
-`demo/heap.mjs` holds the read, and the guard below uses the same one. Four builds, back to back on
-2026-10-20, in MB (V8 heap + array buffers). Before is the build of 2026-10-19 (minified head
-scripts); after is the same tree with lucide's icon map off the startup path.
-
-| Case | v0.46.0 | v0.47.0 | Before | After |
-|---|---|---|---|---|
-| board, still, 1 frame | 21.1 (15.7 + 5.5) | 21.4 (15.8 + 5.6) | 21.1 (15.8 + 5.3) | 18.3 (13.6 + 4.7) |
-| board, still, 4 frames | 44.5 | 44.8 | 44.5 | 39.4 |
-| board, still, 1 frame at 800x500 | 21.1 | 21.3 | 21.0 | 18.3 |
-| board, still, 4 frames at 800x500 | 44.1 | 44.3 | 44.1 | 38.9 |
-| board, looping, 1 frame | 27.3 (21.4 + 5.9) | 27.7 (21.6 + 6.1) | 27.3 (21.6 + 5.7) | 24.5 (19.3 + 5.2) |
-| board, looping, 4 frames | 68.6 | 69.8 | 69.5 | 64.3 |
-| task-mcp, looping | not in the build | 38.6 (25.5 + 13.0) | 38.4 (25.7 + 12.7) | 35.5 (23.4 + 12.1) |
-| changes, looping | 46.9 (35.7 + 11.2) | 49.1 (37.7 + 11.4) | 49.0 (38.0 + 11.0) | 46.2 (35.7 + 10.5) |
-
-v0.47.0 did not double the heap. Held to one scene, one mode and one harness, it added 0.3 MB to a
-still board frame, 0.4 MB to a looping one, 1.2 MB to four looping boards and 2.2 MB to a looping
-`changes` frame. The `changes` growth is its new choreography running: a heap snapshot of one frame
-against v0.46.0 puts it in compiled code (machine code up 0.8 MB, with its feedback) and style data,
-and taking the player's `:hover` mirror out of a scratch build moved nothing (45.8 against 46.0 MB).
-`task-mcp` is new in v0.47.0 and holds 11 MB more than a looping board. 4.1 MB of that is V8 heap,
-mostly compiled code for the maximized task window, its header and its context bar. 6.9 MB is array
-buffers held by its larger terminal (the snapshot counts 1,184 buffers against the board's 94).
-Cutting the replay emulator's 5,000-row scrollback to 200 saved 1.4 MB of that and nothing on a
-board, so it stays.
-
-The site's 17.4 to 36 MB for the landing hero compares two different reads, not two apps. On
-production on 2026-10-20 the landing page alone, with the demo frame's origin blocked, held 12.1 MB,
-and with the hero booted 36.2 MB, so the hero frame is the other 24.1 MB, about what a looping board
-frame holds on any of the three builds. This harness reads a v0.46.0 board frame alone at 21.1 MB
-still and 27.3 MB looping, so 17.4 MB is below any full read of a page that holds one. It does match
-the V8 heap alone of a looping v0.46.0 board frame after CDP's collection (17.4 MB, with its 5.8 MB
-of array buffers left out), which suggests the 2026-10-16 number was a narrower read. It cannot be
-reproduced from here. The "about 8 MB a frame" from the same day is the cost of a frame after the
-first. Frames on one page share compiled code, so a page's first board frame holds 18.3 MB and each
-one after it 7.0 MB (Frames per page, below).
-
-Three things in a harness move this number with the app standing still:
-
-- `performance.memory.usedJSHeapSize` counts ArrayBuffer backing stores (xterm's buffer lines, a
-  WebGL glyph atlas) and CDP's `Performance.getMetrics` `JSHeapUsedSize` does not. On one build a
-  still board frame reads 21.0 MB by the first and 15.8 MB by the second, `task-mcp` 38.1 against
-  25.5.
-- CDP's `HeapProfiler.collectGarbage` runs a memory-reducing collection a tab never sees. On a
-  looping board frame it read 4.2 MB less V8 heap than the page's own `gc()` (14.7 against 18.9
-  MB). A still frame reads the same either way.
-- Playwright's `waitForFunction`, `expect(locator)` and `evaluateAll` inject its InjectedScript into
-  each world of the page they touch, a 0.31 MB source string the heap then holds once per world.
-  That is the string #848 found held twice, starting `(() => { const module = {}; var __commonJS`;
-  it was never the demo's. The harness polls a host-side message listener with `page.evaluate`,
-  which loads only Playwright's small utility script.
-
-The cut is lucide's whole icon map (Before first paint, above). Every case lost 2.7 to 5.2 MB:
-2.8 MB on a page's first board frame and 0.8 MB on each frame after it, since frames on a page share
-compiled code.
-
-`tests/demo/heap-budget.spec.ts` holds one board frame to 26.1 MB still and 32.4 MB looping, through
-`demo/heap.mjs`. That was 21 and 29 MB at first, about 15 percent over what it read on 2026-10-20: 18.3 and 24.5 MB here,
-and 18.2 and 23.9 to 24.4 MB on Ubuntu 24.04 with the same Chromium build (Playwright 1.63's
-headless shell, run under WSL, three runs each). Repeated reads agree to 0.1 MB still and 0.6 MB
-looping, so the headroom is for creep rather than noise, and CI's web demo shard logs its own reading on
-every run. The still budget went from 21 to 21.5 MB with the shipped faces (Fonts, above), read back
-to back against the tree before them on 2026-11-12: a still board frame 20.5 MB before and 20.9
-after, a looping one 25.2 and 25.4, four still frames 42.6 and 43.9. A heap snapshot puts the 0.4 MB
-in V8 objects (about 3,800 more `Object`s) and Blink's font resources for the 19 faces it loads. The
-still budget went from 21.5 to 22 MB with the tooltip on every board card's title (#1146), read back
-to back against origin/main on 2026-11-21, five runs each: a still board frame 21.2 MB before and 21.5
-after, four still frames 44.6 and 45.5, a looping frame 25.6 and 25.9. The same build with the two
-title tooltips taken out of a scratch copy read 21.2 and 44.7 again, so they are the whole
-difference: one tooltip per card, which the Monitor card already carried. The still budget went
-from 22 to 22.5 MB with the card link row's fit (#1330), read back to back against origin/main on
-2026-12-04, three runs each: a still board frame 21.9 MB before (16.1 V8 heap and 5.9 array
-buffers) and 22.1 after (16.2 and 5.9). The measuring copies, the shared resize observer and the
-ten state words are all in that difference, and it was not split further. The still budget went
-from 22.5 to 22.7 MB with the project sidebar's drag into another group, read back to back against
-origin/main on 2026-12-07, five runs each: a still board frame 22.4 MB before (16.4 V8 heap and 6
-array buffers) and 22.5 after (16.5 and 6). Only the sidebar sources differed between the two
-builds: one sortable list per project group and the drop code, not split further. Both budgets
-went up by 3.4 MB, to 26.1 and 32.4 MB, when Playwright 1.66.0 moved its headless shell from
-Chromium 159.0.8154.6 (revision 1255) to 160.0.8195.19 (revision 1259). The app stood still: one
-`dist/demo` read on both, three interleaved runs each on 2026-12-13, gave a still board frame 22.1 MB
-(16.1 V8 heap and 6 array buffers) on 159 and 25.5 MB (16.3 and 9.2) on 160, and a looping one 26.6
-and 30 MB, and CI's Ubuntu runner read the same pairs. A blank page, a bare WebGL2 context and plain
-ArrayBuffers read the same on both, and a heap snapshot shows the same JS objects, so Chromium 160
-holds more off-heap memory behind something the frame does. Which buffers was not narrowed further.
-A visitor on Chrome 160 holds the same 3.4 MB more. The test
-also fails when the frame's terminal draws without WebGL: headless Chromium has WebGL on both
-platforms, as a visitor's browser does, and a runner without it would measure the DOM renderer,
-which no visitor's tab runs. The icon map coming back reads 21.1 MB, right at the still budget, so
-the tier also holds a board frame to no request for its chunk, which catches it exactly.
-
-To find what grew, `node demo/measure.mjs --heap-snapshot=<scene>[,loop]` writes one frame's heap
-snapshot and prints self size by node type and by constructor, with the largest strings. Given two
-builds through `--dist`, it prints the groups that moved most between them. A snapshot also counts
-script source and other external strings that the heap read does not, so confirm a candidate it
-names by taking it out of a scratch build and reading again, as the emulator and `:hover` checks
-above were.
-
-### Cold boot per scene
-
-| Scene | Requests | Off-origin | First contentful paint | Ready |
-|---|---|---|---|---|
-| board | 32 | 0 | 224 ms | 303 ms |
-| task | 32 | 0 | 224 ms | 355 ms |
-| changes | 40 | 0 | 80 ms | 510 ms |
-| monitor | 38 | 0 | (paint inside the veil) | 380 ms |
-
-Each scene makes ten more requests than the build of 2026-10-19 (22 on board), the icon-registry
-chunk and the nine one-icon chunks the icon map's split left (Before first paint, above). Ready
-moved by less than its run-to-run noise (board 330 against 303 ms, the two builds back to back).
-
-Zero off-origin requests on every scene: the renderer's Sentry SDK has no network path of its
-own and never initializes under the mock, analytics go through the bridge the mock stubs, and the
-build references nothing outside its own origin. The `demo` smoke tier asserts this on every run,
-so the site's privacy page needs no line for the frame.
-
-### Frames per page
-
-Board frames, still, at 1600 by 1000, with the heap read as in JS heap after a forced GC above.
-
-| Frames | All ready | Script time | JS heap after GC |
-|---|---|---|---|
-| 1 | 313 ms | 168 ms | 18.3 MB |
-| 4 | 774 ms | 385 ms | 39.4 MB |
-| 8 | 1546 ms | 731 ms | 67.5 MB |
-
-The bundle downloads once and caches; each frame parses and executes it again for roughly 70 ms of
-script. Frames on one page share compiled code, so the first frame holds 18.3 MB and each one after
-it 7.0 MB. Eight live frames on one docs page cost about 1.5 seconds on a desktop machine, which is
-the number the docs-visuals decision (#632, site #78 and #79) was waiting for. This does not decide
-live frames against stills; it says the ceiling is well above what a docs page would use. The same
-table on the build of 2026-10-19 read 21.1, 44.5 and 75.7 MB.
+COST-SECTION-PLACEHOLDER
 
 ## Electron-only surfaces in a browser
 
-Everything below was clicked in the served build; nothing throws, because the mock implements
-every bridge method (`tests/unit/mock-electron-api-parity.test.ts` keeps that true).
+The page asks its core by message, and `demo/core.mts` answers each one from the mock, which
+implements every bridge method (`tests/unit/mock-electron-api-parity.test.ts` keeps that true). A
+message with no answer is an error on the console and is noted in `window.__demoUnanswered`. Every
+case of the demo tier that asks for a clean console fails on it. The rows below were clicked through
+on the Electron page.
 
 | Surface | What happens in the frame |
 |---|---|
-| Usage dashboard | Renders fully from the seeded series (Recharts, lazy chunk). |
+| Usage dashboard | Renders fully from the seeded series. |
 | Quick Find, settings, announcements, backlog view | Open and work; settings persist in the mock for the session. |
 | Command Terminal | The window opens on the project's default agent booting, from its recording; typing into it reaches no process. |
 | Drag into an auto-spawn column, Resume | The agent starts from the boot recorded for that task and mode, or resumes on its transcript (Live replay above). |
 | Add project | The mock's folder dialog returns a fixed path; a fourth project appears in the sidebar. |
-| Task-detail Browser pane | The pane is the real renderer; its `<webview>` is stood in for by `demo/webview-shim.js`, an iframe onto a bundled page with the project's own data at its dev URL (Browser guest below). Inspect and annotations run on that page; history is empty. Send plays the matrix's recording of a note going into the session when the note is the one it recorded and the session is at rest on it (Live replay above); any other note reaches no agent. |
+| Task-detail Browser pane | The pane is the app's own; its `<webview>` is stood in for by `demo/webview-shim.js`, an iframe onto a bundled page with the project's own data at its dev URL (Browser guest above). Inspect and annotations run on that page; history is empty. Send plays the matrix's recording of a note going into the session when the note is the one it recorded and the session is at rest on it (Live replay above); any other note reaches no agent. |
 | Folder pill, PR links, external links | Inert: `shell.openPath` and `openExternal` are logged by the mock. |
 | Pop-out (Monitor, Changes, Stats) | Inert: the in-app surface stays where it is. |
-| Dictation | The whole renderer pipeline runs on a press, over a silent microphone `demo/boot.js` supplies (the mic is never requested), and the chip shows its live state over a terminal or a text field. What it hears is one recorded utterance, typed into a focused text field as it streams; a terminal shows nothing typed (Dictation below). |
-| Display language | Restart now switches the frame in place, since a page cannot restart: the picked catalog loads and every label follows (Display language above). |
+| Dictation | The page's whole pipeline runs on a press, over a silent microphone `demo/boot.js` supplies (the mic is never requested), and the chip shows its live state over a terminal or a text field. What it hears is one recorded utterance, typed into a focused text field as it streams; a terminal shows nothing typed (Dictation above). |
+| Display language | Restart now switches the frame in place, since a page cannot restart: the picked language's texts load and every label follows (Display language above). |
 | Updater | Silent: no update is ever "downloaded". |
 
 Two things stay out of reach of a live frame: the Browser pane's REAL guest (a page the agent is driving) and a dictated transcript landing in the terminal.
 
-## Observations for the docs-visuals decision (#632)
+## Observations for the docs-visuals decision
 
 - **Declarative reach, verified against the static build.** Everything reachable from config or
   a row in the desktop app is reachable here with no gesture: `workspaceByProject` restores a
   task window (and stamps `skipEnterAnimation`, so it paints flat), `detail_view_state` opens the
   Changes panel on a tab and a file, `monitorWorkspace` and `commandTerminalWorkspace` restore
-  their layouts once their surfaces open. Three corrections to the list #632 derived from source: the
+  their layouts once their surfaces open. Three things are not where the source suggests: the
   Monitor's OPEN state is not persisted (only its view settings and its inner windows), the
   Command Terminal layer's open state is component state, so both need one click, and
   `lastSettingsTab` is renderer store state that never reaches config, so a settings tab is a
   second click after the gear. Extension: the usage dashboard, the backlog view, Quick Find, and
   settings are all reachable by one click too.
 - **The boot-time scene builder is viable and stays small.** `steps` is a list of
-  `{ click, waitFor }`; the runner is under forty lines of `demo/boot.js`, veils `#root` while it
-  runs, and reveals on the last `waitFor`. It is deterministic because every step waits for a
-  selector rather than a delay, and it ran 30 boots of the `monitor` scene in the smoke tier and
-  measurement runs without a miss. The boot steps still carry no timing. Motion came later and
-  separately (Choreography and timelines below): pacing there is data on a step, every effect a
+  `{ click, waitFor }`. The runner in `demo/boot.js` veils `<body>` while it
+  runs, and reveals once the scene is ready. It is deterministic because every step waits for a
+  selector rather than a delay. The boot steps carry no timing. Motion is
+  separate (Choreography and timelines above): pacing there is data on a step, every effect a
   step depends on is still a selector waited for, and it plays only under `loop=1`.
-- **Per-frame boot cost** is in the table above: about 70 ms of script and 7 MB of heap per frame
-  after the first, a second and a half for eight.
 
 ## Layout of `dist/demo/`
 
 ```
-index.html                       the entry, five classic scripts then the module bundle
+index.html                       the entry: the styles, six classic scripts, then two module scripts
 stage.html                       the fixed-size host a direct visit lands on
 scenes.json                      the scene list the site reads at build time: name, reach, alt, version
-demo-scenes-<hash>.js            the registry, the app version, the config shape a state= blob is checked against, the recordings and transcripts index, the guest pages
-demo-boot-<hash>.js              demo/boot.js verbatim
-demo-webview-<hash>.js           demo/webview-shim.js verbatim: the iframe standing in for <webview>
-mock-electron-api-<hash>.js      tests/ui/mock-electron-api.js verbatim
+demo-scenes-<hash>.js            the registry, the app version, the config shape a state= blob is checked against, the recordings and transcripts index, the guest pages, the fonts
+demo-boot-<hash>.js              demo/boot.js
+demo-webview-<hash>.js           demo/webview-shim.js: the iframe standing in for <webview>
+mock-electron-api-<hash>.js      tests/ui/mock-electron-api.js
 demo-seed-<hash>.js              the sample install, final frames, diffs, and history embedded
+demo-core-<hash>.js              the stand-in for the app's core (demo/core.mts), which answers the page's messages from the mock
 recordings/<name>-<hash>.json    one timed stream per recording, fetched when a terminal mounts
 transcripts/<session>-<hash>.json  the agent transcript behind a session, fetched when a conversation viewer opens
 graph/knowledge-graph-<hash>.json  the Knowledge Graph's three maps, fetched when a frame first opens the graph
 scene-rows/<task>-<hash>.js      a scene-only row's recorded sessions, written in by demo-boot only on a frame that names the row
 send-frames/<session>-<hash>.js  the frame a recorded Send's session rests on, written in by demo-boot only on a frame that shows it finished
 guest/<name>-<hash>.html         the page a project's dev URL shows in the Browser pane
-assets/                          the renderer's hashed chunks and stylesheets, monaco's lazy chunks and workers
+fonts/<face>-<hash>.woff2        the faces the frame draws in
+viewer-<hash>/                   the canvas viewer's page (crates/artifact-viewer): index.html, viewer.css, viewer.js
+a/<token>/<version>/             the files of a recorded canvas, as the viewer asks for them
+artifact-stills/<canvas>-v<N>-<hash>.jpg  a version's still, for the Artifacts Timeline
+artifact-pictures/<canvas>-<board>-<hash>.png  a board's picture, fetched when a visitor first copies one
+assets/app-<hash>.wasm           the app's program, compiled from crates/port-tools/demo-page
+assets/app-<hash>.js             the script that loads it
+assets/built-dxh<hash>.css, assets/animations-dxh<hash>.css  the app's styles
+assets/*-dxh<hash>.svg           the pictures the program names
+assets/texts-<code>-<hash>.txt   one language's texts, for each language but English, fetched when a visitor switches to it
+assets/demo-parts-<HASH>.js      the loaders of the late parts (demo/parts-entry.ts)
+assets/<part>-<HASH>.js          the late parts: the choreography player, the replay emulator, the canvas copy, send and pick, and what they share
 ```
 
-Every file but the two entry pages and `scenes.json` carries the first eight hex digits of its
-content's SHA-256, the way Vite names its own chunks. GitHub Pages serves everything with a ten-minute cache, and a
+`demo/build.mts` writes this tree, and `demo/assets.mts` plans every file outside `assets/` but the
+entry pages, the scene list and the core. The classic scripts are minified. The two module scripts
+run once the page is read, `demo-parts` before `app`, because the late parts put some answers in
+the mock's place first. `index.html` preloads the program, which is the largest file by far and the
+last one the page would ask for by itself.
+
+Every file but `index.html`, `stage.html` and `scenes.json` has a hash of its content in its path.
+There are three kinds. The build's own is the first eight hex digits of the content's SHA-256. `dx`
+names the styles and pictures itself, with `dxh` in front of its hash. esbuild names the late parts,
+with eight capital letters and digits. The viewer's files have their hash in the folder's name, and a
+recorded canvas has a token made from its content. GitHub Pages serves everything with a ten-minute cache, and a
 visitor who opens the page across a release must never pair a new seed with an old recording:
 a recording replays only into the grid its seed describes, and a stale one lands two frames'
 text on one row. With the hash in the name a changed file is a new URL, an unchanged one is
 still cached, and `index.html` is the only file whose cached copy can lag, for ten minutes, as a
 whole and self-consistent page.
 
-`npm run demo:posters` writes beside this tree, never into it: the shots go to
-`dist/demo-posters/scenes/` and the zip to `dist/demo-posters-<version>.zip`, so a poster run
-leaves the deployable build untouched and `build:demo` (which empties only `dist/demo/`) leaves
-the last poster set where it was.
+The build empties only a folder that is empty or holds an earlier web demo (it looks for
+`scenes.json`), and stops at any other. `npm run demo:posters` writes beside this tree, never into
+it: the shots go to `dist/demo-posters/scenes/` and the zip to `dist/demo-posters-<version>.zip`, so a
+poster run leaves the build untouched and a new build leaves the last poster set where it was.

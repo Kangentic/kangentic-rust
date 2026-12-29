@@ -217,6 +217,21 @@ describe('scripts/build-demo.js', { timeout: 30_000 }, () => {
     });
   });
 
+  describe('the build from the Rust screens', () => {
+    const build = (...given: string[]) => spawnSync(process.execPath, [BUILD_DEMO_SOURCE_PATH, ...given], { encoding: 'utf8', timeout: 20_000 });
+
+    // Each of these would be a build of many minutes that then does something else than was asked for.
+    it.each([
+      [['--mode', 'demo'], 'unknown argument --mode'],
+      [['--outDir'], '--outDir needs a value'],
+      [['--base=/kangentic'], '--base has to start and end with a slash'],
+    ])('refuses %j before it builds', (given, problem) => {
+      const run = build(...given);
+      expect(run.status).toBe(1);
+      expect(run.stderr).toContain(problem);
+    });
+  });
+
   describe('checkViteSpawn red cases (the real script cut down, then hand-built captures)', () => {
     it('catches --configLoader bundle dropped from the script', () => {
       const scriptPath = writeMutatedScript('no-config-loader', "'--configLoader', 'bundle', ", '');

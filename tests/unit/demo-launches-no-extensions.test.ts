@@ -29,7 +29,7 @@ const KNOWN_LAUNCH_SITES = [
   'tests/captures/helpers/capture-page.ts',
   'tests/captures/features/walkthrough.capture.ts',
   'demo/measure.mjs',
-  'demo/weight.mjs',
+  'demo/weight-read.mjs',
   'tests/demo/static-demo.spec.ts',
   'scripts/capture-demo-sessions.mjs',
   'scripts/lib/demo-artifact-send.mjs',

@@ -9,13 +9,13 @@ mod page {
     use dioxus::prelude::*;
     use js_sys::{Array, Reflect};
     use kangentic_app::{COMPUTER_ARGUMENT_PREFIX, Root, WINDOW_ARGUMENTS, launch};
-    use kangentic_i18n::Locale;
+    use kangentic_i18n::{Locale, give_texts};
     use kangentic_shared_domain::i18n::LOCALE_ARGUMENT_PREFIX;
     use kangentic_ui_sidebar::i18n::activate_locale;
     use wasm_bindgen::JsValue;
     use wasm_bindgen::closure::Closure;
 
-    /// `demo/start.js` writes them there: the language of the scene, and the computer that the sample install is on.
+    /// `demo/core.mts` writes them there: the language of the scene, and the computer that the sample install is on.
     const START: &str = "__demoStart";
 
     /// What `demo/boot.js` calls for a language that a visitor picked. A page cannot start again, so it changes in place.
@@ -33,18 +33,28 @@ mod page {
     fn LanguageSwitch() -> Element {
         use_hook(|| {
             let runtime = Runtime::current();
-            let show = Closure::<dyn Fn(String) -> bool>::new(move |code: String| {
-                let Some(locale) = Locale::from_code(&code) else {
-                    return false;
-                };
-                runtime.in_scope(ScopeId::ROOT, || activate_locale(locale));
-                let page = web_sys::window().and_then(|window| window.document());
-                let page = page.and_then(|page| page.document_element());
-                page.is_some_and(|page| page.set_attribute("lang", locale.code()).is_ok())
-            });
+            let show = Closure::<dyn Fn(String, Option<String>) -> bool>::new(
+                move |code: String, texts| {
+                    let Some(locale) = show_language(&code, texts) else {
+                        return false;
+                    };
+                    runtime.in_scope(ScopeId::ROOT, || activate_locale(locale));
+                    let page = web_sys::window().and_then(|window| window.document());
+                    let page = page.and_then(|page| page.document_element());
+                    page.is_some_and(|page| page.set_attribute("lang", locale.code()).is_ok())
+                },
+            );
             put_on_window(SHOW_LANGUAGE, &show.into_js_value());
         });
         rsx! {}
+    }
+
+    /// The language with this code, once its texts are there. English comes with none.
+    fn show_language(code: &str, texts: Option<String>) -> Option<Locale> {
+        let locale = Locale::from_code(code)?;
+        texts
+            .is_none_or(|texts| give_texts(locale, texts))
+            .then_some(locale)
     }
 
     /// A plain window takes any new name.

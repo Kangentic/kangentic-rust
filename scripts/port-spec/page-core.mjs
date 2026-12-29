@@ -5,7 +5,7 @@
  *
  * JavaScript, because the mock it answers from is, and because it stands where Tauri's own script stands.
  * The page loads it as text, so `installCore` uses nothing from outside itself. The web demo has the same core
- * (`demo/assets.mts`), over the same mock. What only the tests need is `installRig`.
+ * (`demo/core.mts`), over the same mock. What only the tests need is `installRig`.
  */
 
 import { makeFill } from './page-fill.mjs';
@@ -126,6 +126,8 @@ function installCore(table, shapes, filled, note) {
     'firstApp.boardCanBeUsed': () => null,
     // The window makes a browser ready for a pane that may open soon. The page's own element needs none.
     'pane.expect': () => null,
+    // The core makes ready for a Command Terminal that is asked for next. The mock starts one at once.
+    'session:readyTransient': () => null,
     // What a session printed, and where its terminal goes on. The mock has no offsets, so every place is 0.
     'pty-host:snapshot': async ({ sessionId }) => {
       const reply = await window.electronAPI.sessions.getScrollback(sessionId);

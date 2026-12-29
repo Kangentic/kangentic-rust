@@ -80,14 +80,24 @@ its styles, and `crates/app/build.rs` puts the result into the program. A progra
 | `release` | A fast program for a look or a measurement |
 | `wasm-check` | The page for a look or a test. It leaves out the linker's optimizer, which took 355 of 634 seconds |
 | `wasm-names` | That page with the names of its functions, for a profile |
+| `wasm-demo` | The page of the web demo, which is downloaded, so its size comes before its speed |
 | `ship`, `wasm-release` | What a package holds. `ship` takes some 10 minutes, and its first start is some 300 ms shorter |
 
-A change of the texts needs no command: the build reads `src/locales/` and stops at an English text that is not there.
+A change of the texts needs no command: the build reads `crates/shared/i18n/locales/` and stops at an English text that is not there.
 
 ### Web demo (`npm run build:demo`)
 
-The web build of the site and the docs is still the Electron app's renderer, built for a plain browser. `demo/README.md` has its address options, its scenes, how
-the posters are shot and its numbers.
+The app's own screens in a plain browser, with a sample install of three projects and no core. `crates/port-tools/demo-page` is its page, and the scripts
+around it answer in place of the core. `demo/README.md` has its address options, its scenes, how the posters are shot and its numbers.
+
+```bash
+npm run build:demo                 # dist/demo/, as small as it gets
+npm run build:demo -- --quick      # compiles in less time and is larger, for a look
+npm run demo:serve                 # serves dist/demo/ and prints the address
+npm run build:demo -- --original   # the demo of 0.74.0 into dist/demo-original/, to compare with
+```
+
+Nothing puts it on the web from this repo. The public demo is the one of 0.74.0.
 
 ### Other build and check scripts
 

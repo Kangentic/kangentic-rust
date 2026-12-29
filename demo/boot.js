@@ -1,5 +1,5 @@
 /**
- * Boot script for the web build of the desktop renderer.
+ * Boot script for the web demo, which is the app's own screens in a plain browser.
  *
  * Runs as a classic script BEFORE tests/ui/mock-electron-api.js, so it owns everything the mock
  * reads at load time (window.__mockConfigOverrides) and everything the demo adds around the
@@ -7,15 +7,16 @@
  * before ready (scripts/lib/demo-fonts.mjs), the still and embed styles, the focus outline it
  * holds back until a visitor's first input (demo/README.md, Focus rings), the scene applier
  * the seed script calls back into, the in-place language switch that stands in for a restart
- * (demo/language.ts), and the boot-step runner that reveals the frame. On a frame
+ * (demo/core.mts), and the boot-step runner that reveals the frame. On a frame
  * whose scene names a scene-only row it also writes that row's script in right after itself,
  * so the row's recorded sessions are on the page before the seed runs. It also keeps a visitor's
  * browser extensions out of the frame: each vendor's opt-out on every text field, and a sweep that
  * hides what an extension injects anyway (Browser extensions, below). That is why its very first
  * statements record every element the page creates.
  *
- * The renderer knows nothing about any of this. Every demo behaviour lives here or in the scene
- * registry (tests/captures/scenes.ts); src/renderer never checks location or a demo flag.
+ * "The renderer" below is those screens. They know nothing about any of this. Every demo behaviour lives here, in
+ * demo/core.mts or in the scene registry (tests/captures/scenes.ts). The original's screens (`--original`) boot with this
+ * script too, so what only one of the two needs asks for what it finds.
  *
  * URL contract (all optional):
  *   view=<scene>     a named scene from the registry; default "board" unless state= is given
@@ -405,9 +406,8 @@
    *
    * The boot veil hides the app with `visibility: hidden`, and Chromium will not focus anything
    * under a hidden ancestor, so a field click swaps the veil for opacity in the same task (nothing
-   * paints in between) before it focuses. The swap happens only here, because under the opacity
-   * veil an arriving terminal could take focus too, and every other scene keeps the veil it was
-   * shot under. Once a field holds focus, a terminal that arrives later is refused it (arrival
+   * paints in between) before it focuses. Besides here only a scene that restores a window lies under the
+   * opacity veil (runBootSteps), because there an arriving terminal could take focus too. Once a field holds focus, a terminal that arrives later is refused it (arrival
    * focus reads it as occupied).
    *
    * The focus never scrolls: a focus scrolls its element into view through every box above it, and
@@ -685,7 +685,7 @@
   // ---------------------------------------------------------------- browser extensions
   // A visitor's extensions run inside this frame whatever the page says: no web API turns them
   // off, and a content script ignores the CSP. So the frame does two things, here and never in
-  // src/renderer, since Electron runs no extensions (demo/README.md, Browser extensions).
+  // the app, which runs no extensions (demo/README.md, Browser extensions).
   //
   // First, every text field carries each vendor's own opt-out from the moment it mounts, before
   // anything focuses it. Each attribute is the one its vendor documents for a site owner:
@@ -977,7 +977,7 @@
     window.electronAPI.language.setLanguageAndRestart = function (locale) {
       return restartInLanguage.apply(this, arguments).then(function () {
         if (typeof window.__demoLoadLanguage !== 'function') {
-          throw new Error('this build carries no language switch (demo/language-entry.ts)');
+          throw new Error('this build carries no language switch (demo/core.mts)');
         }
         return window.__demoLoadLanguage();
       }).then(function (module) { return module.switchLanguage(locale); });
@@ -1044,6 +1044,36 @@
   }
 
   // ---------------------------------------------------------------- boot-step runner
+  /** How long the app's program may take to arrive. It is some megabytes, and this is over a minute at 1 Mbit/s. */
+  var PROGRAM_TIMEOUT_MS = 180000;
+  /** Why the program did not come. Heard from the start on, because a file that is not there fails before the fonts are in. */
+  var programFailure = null;
+  function noteProgramFailure(event) {
+    programFailure = event.reason && event.reason.message ? event.reason.message : String(event.reason);
+  }
+  window.addEventListener('unhandledrejection', noteProgramFailure);
+  /**
+   * Resolves once the app's program runs. It is fetched and compiled after the page itself, so the time that a scene
+   * has for its steps begins here, or a slow line would end on the error card. A program that does not come is told at
+   * once. The original's demo runs its program before the page is ready, and goes on at once.
+   */
+  function waitForProgram() {
+    if (typeof window.__demoProgramRuns !== 'function') {
+      window.removeEventListener('unhandledrejection', noteProgramFailure);
+      return Promise.resolve();
+    }
+    return new Promise(function (resolve, reject) {
+      var programDeadline = performance.now() + PROGRAM_TIMEOUT_MS;
+      (function poll() {
+        var runs = window.__demoProgramRuns();
+        var late = performance.now() > programDeadline;
+        if (!runs && programFailure === null && !late) return void window.requestAnimationFrame(poll);
+        window.removeEventListener('unhandledrejection', noteProgramFailure);
+        if (runs) resolve(); else reject(new Error('The app did not load: ' + (programFailure === null ? 'it took too long' : programFailure)));
+      })();
+    });
+  }
+
   function waitForSelector(selector, deadline) {
     return new Promise(function (resolve, reject) {
       (function poll() {
@@ -1390,7 +1420,7 @@
   }
 
   function runBootSteps() {
-    var deadline = performance.now() + BOOT_TIMEOUT_MS;
+    var deadline = 0;
     var veiled = effective.steps.length > 0 || choreographyHasPose;
     // Nothing takes the keyboard under a hidden page. That is wanted for a dialog's first field, which no poster shows
     // with a caret, and not for the terminal of a restored window, which asks for the keyboard once, as it arrives.
@@ -1404,7 +1434,8 @@
     // the first step is there to produce and time out having clicked nothing. Nothing is lost by
     // the weaker gate, because `scene.ready` is awaited after the steps below either way.
     // Nothing is measured or revealed before the faces are in (fonts, above).
-    var chain = fontsReady.then(function () {
+    var chain = fontsReady.then(waitForProgram).then(function () {
+      deadline = performance.now() + BOOT_TIMEOUT_MS;
       return waitForSelector(emptyInstall ? '#root > *' : '[data-swimlane-name]', deadline);
     });
     effective.steps.forEach(function (step) {

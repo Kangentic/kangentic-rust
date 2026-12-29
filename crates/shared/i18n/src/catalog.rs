@@ -53,7 +53,10 @@ static UNPACKED: [OnceLock<Unpacked>; Locale::COUNT] = [const { OnceLock::new() 
 )]
 fn unpack(packed: &[u8], length: usize) -> Unpacked {
     let bytes = decompress_to_vec_with_limit(packed, length).expect("the texts unpack");
-    let text = String::from_utf8(bytes).expect("the texts are text");
+    split(String::from_utf8(bytes).expect("the texts are text"))
+}
+
+fn split(text: String) -> Unpacked {
     // Each row ends with a zero, which `row` leaves out.
     let ends = text
         .match_indices('\0')
@@ -62,12 +65,30 @@ fn unpack(packed: &[u8], length: usize) -> Unpacked {
     Unpacked { text, ends }
 }
 
+/// Takes the texts of a language this program was built without (the feature `texts-apart`), as
+/// `examples/write-texts.rs` wrote them. Until then that language shows English. False when they are not one text for
+/// each message.
+#[must_use]
+pub fn give_texts(locale: Locale, texts: String) -> bool {
+    let texts = split(texts);
+    if texts.ends.len() != MESSAGES.ends.len() {
+        return false;
+    }
+    // Who gives them twice gives the same ones.
+    UNPACKED[locale as usize].get_or_init(|| texts);
+    true
+}
+
 /// The text of message `index` in one language.
 fn translated(locale: Locale, index: usize) -> &'static str {
-    let Some((packed, length)) = PACKED[locale as usize] else {
+    let unpacked = &UNPACKED[locale as usize];
+    let known = match PACKED[locale as usize] {
+        Some((packed, length)) => Some(unpacked.get_or_init(|| unpack(packed, length))),
+        None => unpacked.get(),
+    };
+    let Some(Unpacked { text, ends }) = known else {
         return MESSAGES.row(index);
     };
-    let Unpacked { text, ends } = UNPACKED[locale as usize].get_or_init(|| unpack(packed, length));
     let start = index
         .checked_sub(1)
         .map_or(0, |before| ends[before] as usize + 1);

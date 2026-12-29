@@ -122,24 +122,30 @@ async function readyMessageFor(page: Page, sceneName: string): Promise<DemoReady
 
 // the boot's time budget
 
-test('a Changes scene whose grammar arrives after ten seconds still reports ready, not the error card', async ({ page }) => {
-  // A Changes scene is ready only once its diff is coloured, so it waits on a chunk monaco loads
-  // late. On a slow machine or link that passed the old 10s boot budget, and a frame that was still
-  // loading became the error card for good. The hold below stands in for that machine. It ends 12s
-  // after navigation started, not 12s after the request, so a slow runner that asks for the chunk
-  // late does not stack its own boot time on top and run past the budget under test.
-  test.setTimeout(60_000);
-  let grammarHeld = false;
-  let releaseAt = 0;
-  await page.route('**/assets/typescript-*.js', async (route) => {
-    grammarHeld = true;
-    await new Promise((resolve) => setTimeout(resolve, Math.max(0, releaseAt - Date.now())));
+test('a program that arrives after the time for a scene\'s steps still reports ready, not the error card', async ({ page }) => {
+  // The app's program is some megabytes, so on a slow line it comes long after the page. The 20 s that a scene has for
+  // its steps begin when the program runs. Counted from the page, a frame that is still loading would be the error card
+  // for good.
+  test.setTimeout(90_000);
+  let programHeld = false;
+  await page.route('**/assets/app-*.wasm', async (route) => {
+    programHeld = true;
+    await new Promise((resolve) => setTimeout(resolve, 22_000));
     await route.continue();
   });
-  releaseAt = Date.now() + 12_000;
-  await gotoScene(page, { view: 'changes-checks', embed: '1', still: '1' });
-  expect(grammarHeld, 'the TypeScript grammar chunk was requested, so the hold applied').toBe(true);
+  await page.goto(demoUrl({ view: 'changes-checks', embed: '1', still: '1' }));
+  await expect(page.locator('html')).toHaveAttribute('data-demo-ready', '1', { timeout: 60_000 });
+  expect(programHeld, 'the program was asked for, so the hold applied').toBe(true);
   await expect(page.locator('[data-testid="demo-error"]')).toHaveCount(0);
+});
+
+test('a program that does not load shows the error card at once', async ({ page }) => {
+  await page.route('**/assets/app-*.wasm', (route) => route.fulfill({ status: 404, contentType: 'text/plain', body: 'missing' }));
+  await page.goto(demoUrl({ view: 'board', embed: '1', still: '1' }));
+  const errorCard = page.locator('[data-testid="demo-error"]');
+  await expect(errorCard).toBeVisible();
+  await expect(errorCard).toContainText('The app did not load');
+  await expect(page.locator('html')).not.toHaveAttribute('data-demo-ready');
 });
 
 // validateSessionPatch refusals

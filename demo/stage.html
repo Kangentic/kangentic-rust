@@ -7,11 +7,14 @@
   <style>
     html, body { height: 100%; margin: 0; overflow: hidden; background: #0c0c0e; }
     html[data-tone="light"], html[data-tone="light"] body { background: #d6d3d1; }
+    #loading { position: absolute; inset: 0; pointer-events: none; display: grid; place-items: center; font: 14px system-ui, sans-serif; color: #a1a1aa; }
+    html[data-tone="light"] #loading { color: #57534e; }
     #stage { position: absolute; left: 0; top: 0; width: 1600px; height: 1000px; border: 0; transform-origin: 0 0; }
   </style>
 </head>
 <body>
   <iframe id="stage" title="Kangentic"></iframe>
+  <div id="loading" role="status">Loading the demo</div>
   <script>
     (function () {
       'use strict';
@@ -45,6 +48,12 @@
         shownScale = scale;
         if (frame.contentWindow) frame.contentWindow.postMessage({ type: 'kangentic-demo-scale', scale: scale }, location.origin);
       }
+      // The app's program is some megabytes, so on a slow line the frame has nothing to show for seconds.
+      var loading = document.getElementById('loading');
+      window.addEventListener('message', function (event) {
+        var type = event.source === frame.contentWindow && event.data ? event.data.type : '';
+        if (type === 'kangentic-demo-ready' || type === 'kangentic-demo-error') loading.remove();
+      });
       frame.addEventListener('load', function () { tellScale(shownScale); });
       window.addEventListener('resize', fit);
       fit();

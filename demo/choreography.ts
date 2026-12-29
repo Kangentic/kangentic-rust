@@ -1271,7 +1271,13 @@ export function createChoreography(steps: ChoreographyStep[], options: Choreogra
       if (!holding) showCursor(false);
       leave();
       cycles += 1;
-      const now = restSignature();
+      // A list that draws only what is in view keeps a row or two more for a moment after it moved.
+      let now = restSignature();
+      for (let frame = 0; frame < SETTLE_FRAMES && now !== rest && !stopped; frame++) {
+        await nextFrame();
+        now = restSignature();
+      }
+      if (stopped) return;
       if (now !== rest) {
         console.error(`[kangentic-demo] the choreography did not return to rest after cycle ${cycles}: ${firstDifference(rest, now)}`);
         stop();

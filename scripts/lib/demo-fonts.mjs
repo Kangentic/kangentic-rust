@@ -17,7 +17,7 @@
  *                           faces by scripts/cut-demo-fonts.mjs into demo/fonts/, one regular face
  *                           per source file, each with exactly its codepoints as its unicode-range.
  *
- * demo/vite.config.mts emits each file under a content hash and hands demo/boot.js the list as
+ * demo/assets.mts emits each file under a content hash and hands demo/boot.js the list as
  * `window.__demoFonts`; boot.js registers every face with the FontFace API, waits for the ones
  * marked `awaited` before it reports ready, and puts the stacks first in --font-sans and
  * --font-mono.

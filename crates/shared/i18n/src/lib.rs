@@ -104,7 +104,7 @@ mod text;
 
 use std::sync::atomic::{AtomicU8, AtomicU32, Ordering};
 
-pub use catalog::Message;
+pub use catalog::{Message, give_texts};
 pub use dates::{DateForm, format_date};
 pub use locale::Locale;
 pub use numbers::{ListForm, format_decimals, format_number, format_percent, join_list};

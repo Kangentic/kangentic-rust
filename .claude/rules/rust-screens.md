@@ -89,8 +89,9 @@ a signal or a memo. After `set_language`, call `ui_kit::redraw_everything()`. A 
 
 **Compared with the original.** Both pages in the Kangentic browser, at the same size, in `night` and `light`:
 
-1. The original: `npm run build:demo`, then `npm run demo:serve # --kangentic-no-activity-hold` in the
-   background, then its view from `demo/README.md`.
+1. The original: `npm run build:demo -- --original`, then
+   `npm run demo:serve -- --dist=dist/demo-original # --kangentic-no-activity-hold` in the background, then its view
+   from `demo/README.md`.
    The live command prints the address of the port's page.
 2. Fill both with the same data. `scripts/port-trials/board-record.js` reads what the demo shows.
 3. Run `scripts/port-trials/board-layout.js` in each page with `kangentic_browser_eval` and `saveToFile`, and take a

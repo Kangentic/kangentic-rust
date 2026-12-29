@@ -409,6 +409,16 @@ fn a_text_with_no_translation_shows_its_english() {
     );
 }
 
+/// The file `examples/write-texts.rs` writes for Polish, which no other test reads before it is given here.
+#[test]
+fn a_page_can_hand_over_the_texts_of_a_language() {
+    let polish = include_str!(concat!(env!("OUT_DIR"), "/texts-pl.txt"));
+    assert!(!crate::give_texts(Locale::Pl, "one text\0".to_owned()));
+    assert!(crate::give_texts(Locale::Pl, polish.to_owned()));
+    assert!(crate::give_texts(Locale::Pl, polish.to_owned()));
+    assert_eq!(crate::msg!("Cancel").in_language(Locale::Pl), "Anuluj");
+}
+
 #[test]
 fn finds_a_language_by_its_exact_code() {
     for locale in Locale::ALL {

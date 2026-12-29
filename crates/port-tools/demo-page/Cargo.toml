@@ -16,7 +16,7 @@ workspace = true
 dioxus = { workspace = true, features = ["launch", "web"] }
 js-sys.workspace = true
 kangentic-app = { workspace = true, features = ["element-panes"] }
-kangentic-i18n.workspace = true
+kangentic-i18n = { workspace = true, features = ["texts-apart"] }
 kangentic-shared-domain.workspace = true
 kangentic-ui-kit.workspace = true
 kangentic-ui-sidebar.workspace = true

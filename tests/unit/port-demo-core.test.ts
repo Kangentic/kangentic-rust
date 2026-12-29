@@ -21,9 +21,12 @@ interface DemoWindow {
   __demoOpenQuestions: () => number;
   __demoUnanswered?: string[];
   __demoStart: { locale: string; computer: string };
+  __demoShowLanguage?: (locale: string, texts?: string) => boolean;
+  queryLocalFonts: () => Promise<Array<{ family: string }>>;
+  __demoLoadLanguage: () => Promise<{ switchLanguage: (locale: string) => Promise<void> }>;
 }
 
-function openPage() {
+function openPage(loadFile: (address: string) => Promise<Response> = async () => { throw new Error('nothing loads here'); }) {
   let exit: (sessionId: string) => void = () => { throw new Error('nobody hears an exit'); };
   const frames: Array<() => void> = [];
   let printOutput: (sessionId: string, data: string) => void = () => { throw new Error('nobody hears the output'); };
@@ -33,6 +36,7 @@ function openPage() {
       platform: 'win32',
       arch: 'x64',
       language: { getBootLocale: () => 'de' },
+      font: { getAvailable: async () => ['Consolas'] },
       projects: { list: async () => [] },
       boardConfig: { onChanged: () => undefined },
       sessions: {
@@ -45,10 +49,10 @@ function openPage() {
   };
   const problems = vi.fn();
   const context = vm.createContext({
-    window: page, console: { error: problems, debug: () => undefined }, setTimeout, TextEncoder, EventTarget, MessageEvent, btoa, atob,
+    window: page, console: { error: problems, debug: () => undefined }, setTimeout, fetch: loadFile, TextEncoder, EventTarget, MessageEvent, btoa, atob,
     document: { documentElement: { lang: 'en' } }, requestAnimationFrame: (draw: () => void) => { frames.push(draw); },
   });
-  vm.runInContext(buildCoreScript(REPO_ROOT), context);
+  vm.runInContext(buildCoreScript(REPO_ROOT, { de: '/assets/texts-de.txt' }), context);
   const demo = page as unknown as DemoWindow;
   const ask = (name: string, params: unknown = {}) => demo.__TAURI__.core.invoke('core_request', { name, params: JSON.stringify(params) });
   const drawFrames = (count: number): void => {
@@ -79,6 +83,30 @@ describe('the core under the web demo', () => {
 
   it('tells the page its computer and its language', () => {
     expect(openPage().demo.__demoStart).toEqual({ locale: 'de', computer: expect.any(String) });
+  });
+
+  it('names the fonts of the sample install, so that no visitor is asked for the ones of their computer', async () => {
+    expect(await openPage().demo.queryLocalFonts()).toEqual([{ family: 'Consolas' }]);
+  });
+
+  it('loads a language when somebody picks it, and English never', async () => {
+    const loadFile = vi.fn(async () => new Response('Abbrechen\0'));
+    const { demo } = openPage(loadFile);
+    const showLanguage = vi.fn(() => true);
+    demo.__demoShowLanguage = showLanguage;
+    const { switchLanguage } = await demo.__demoLoadLanguage();
+    expect(loadFile).not.toHaveBeenCalled();
+    await switchLanguage('de');
+    await switchLanguage('en');
+    expect(loadFile.mock.calls).toEqual([['/assets/texts-de.txt']]);
+    expect(showLanguage.mock.calls).toEqual([['de', 'Abbrechen\0'], ['en', undefined]]);
+  });
+
+  it('refuses a language whose texts did not load, so that the app says so', async () => {
+    const { demo } = openPage(async () => new Response('', { status: 404 }));
+    demo.__demoShowLanguage = () => true;
+    const { switchLanguage } = await demo.__demoLoadLanguage();
+    await expect(switchLanguage('de')).rejects.toThrow('did not load (404)');
   });
 
   it('keeps what a session prints between its snapshot and its terminal', async () => {

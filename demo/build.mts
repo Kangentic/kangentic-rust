@@ -76,13 +76,27 @@ function buildAppPage({ base, quick }: DemoBuildOptions): string {
   });
 }
 
+/** The texts of each language but English, which the program is built without (`kangentic-i18n`, `texts-apart`). */
+function buildLanguageFiles(): Array<PlannedAsset & { locale: string }> {
+  const folder = path.join(targetFolder(), 'demo-texts');
+  rmSync(folder, { recursive: true, force: true });
+  runCargo('the texts of the languages', ['-p', 'kangentic-i18n', '--example', 'write-texts', '--', folder]);
+  return readdirSync(folder).map((name) => {
+    const source = readFileSync(path.join(folder, name));
+    return { locale: path.basename(name, '.txt'), fileName: hashedName(`assets/texts-${name}`, source), source };
+  });
+}
+
+function runCargo(what: string, args: string[]): void {
+  const { status, error } = spawnSync('cargo', ['run', '--quiet', ...args], { cwd: repoRoot, stdio: 'inherit', windowsHide: true });
+  if (error) throw new Error(`[demo] cargo did not start: ${error.message}`);
+  if (status !== 0) throw new Error(`[demo] ${what} did not build (${status})`);
+}
+
 /** The page that shows a canvas, which the Artifacts view opens in a frame of its own (`crates/artifact-viewer`). */
 function buildViewerFiles(): ViewerFile[] {
   const folder = path.join(targetFolder(), 'demo-viewer');
-  const args = ['run', '--quiet', '-p', 'kangentic-artifact-viewer', '--example', 'build-page', '--', folder];
-  const { status, error } = spawnSync('cargo', args, { cwd: repoRoot, stdio: 'inherit', windowsHide: true });
-  if (error) throw new Error(`[demo] cargo did not start: ${error.message}`);
-  if (status !== 0) throw new Error(`[demo] the canvas viewer did not build (${status})`);
+  runCargo('the canvas viewer', ['-p', 'kangentic-artifact-viewer', '--example', 'build-page', '--', folder]);
   return VIEWER_FILES.map((name) => ({ name, source: readFileSync(path.join(folder, name)) }));
 }
 
@@ -137,7 +151,7 @@ function takeAppPage(folder: string, quick: boolean): { html: string; program: s
 }
 
 /** `index.html`: the built page's styles, and the scripts in the order in which they have to run. */
-function pageHtml(built: string, base: string, classic: string[], modules: string[]): string {
+function pageHtml(built: string, base: string, wasm: string, classic: string[], modules: string[]): string {
   const styles = [...built.matchAll(/<link rel="stylesheet"[^>]*>/g)].map(([link]) => link.replace(/href="[^"]*\/assets\//, `href="${base}assets/`));
   if (styles.length === 0) throw new Error('[demo] the built page names no styles');
   const body = /<body[^>]*>/.exec(built)?.[0];
@@ -149,6 +163,8 @@ function pageHtml(built: string, base: string, classic: string[], modules: strin
     '    <meta charset="UTF-8" />',
     '    <meta name="viewport" content="width=device-width, initial-scale=1.0" />',
     '    <title>Kangentic demo</title>',
+    // The largest file by far, and the last one that the page would ask for by itself.
+    `    <link rel="preload" as="fetch" type="application/wasm" crossorigin href="${base}${wasm}">`,
     ...styles.map((link) => `    ${link}`),
     ...classic.map((name) => `    <script src="${base}${name}"></script>`),
     // Both run once the page is read, in this order. The late parts put some answers in the mock's place first.
@@ -177,11 +193,13 @@ export async function buildDemo(options: DemoBuildOptions): Promise<void> {
   const page = takeAppPage(buildAppPage(options), quick);
   const parts = await bundleParts();
   const planned = planDemoAssets(version, base, buildViewerFiles());
-  const coreSource = minifyClassicScript('demo-core.js', buildCoreScript(repoRoot));
+  const languages = buildLanguageFiles();
+  const languageFiles = Object.fromEntries(languages.map(({ locale, fileName }) => [locale, `${base}${fileName}`]));
+  const coreSource = minifyClassicScript('demo-core.js', buildCoreScript(repoRoot, languageFiles));
   const core = { fileName: hashedName('demo-core.js', coreSource), source: coreSource };
-  const html = pageHtml(page.html, base, [...planned.scripts, core.fileName], [parts.entry, page.program]);
+  const html = pageHtml(page.html, base, page.files[0].fileName, [...planned.scripts, core.fileName], [parts.entry, page.program]);
   const files: PlannedAsset[] = [
-    ...page.files, ...parts.files, ...planned.files, core,
+    ...page.files, ...parts.files, ...planned.files, ...languages, core,
     { fileName: 'index.html', source: html },
     // What a visit of its own shows: the frame at 1600 by 1000, scaled to the window.
     { fileName: 'stage.html', source: readFileSync(path.join(demoDir, 'stage.html')) },

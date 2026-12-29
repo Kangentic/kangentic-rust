@@ -106,6 +106,12 @@ fn main() -> Result<(), Box<dyn Error>> {
             packed.push_str("None, ");
             continue;
         }
+        // `examples/write-texts.rs` writes these for a page that gets them one by one.
+        fs::write(out.join(format!("texts-{}.txt", locale.code())), &column)?;
+        if env::var_os("CARGO_FEATURE_TEXTS_APART").is_some() {
+            packed.push_str("None, ");
+            continue;
+        }
         let file = format!("texts-{}.deflate", locale.code());
         fs::write(
             out.join(&file),
@@ -120,7 +126,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     writeln!(
         code,
         "/// By language, in the order of `Locale::ALL`: its texts packed, and their bytes once unpacked. `None` for a\n\
-         /// language whose texts are the messages.\n\
+         /// language whose texts are the messages, or are not in this program.\n\
          static PACKED: [Option<(&[u8], usize)>; {}] = [{packed}];",
         Locale::COUNT
     )?;
