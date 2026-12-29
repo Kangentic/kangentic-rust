@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { markOf } from '../../scripts/port-lines.mjs';
-import { resultOf, splitAt } from '../../scripts/port-own-parts.mjs';
+import { ELSEWHERE, partsOf, resultOf, splitAt } from '../../scripts/port-own-parts.mjs';
 import { alone, partsWithPages, readArguments, serve, withoutAnswers } from '../../scripts/port-page-tests.mjs';
 
 const folders: string[] = [];
@@ -38,6 +38,13 @@ describe('a part is held to its own tests', () => {
     expect(splitAt(['drag', '--changed', 'HEAD~1'], '--changed')).toEqual([['drag'], 'HEAD~1']);
     expect(splitAt(['drag', '--changed'], '--changed')).toEqual([['drag'], 'main']);
     expect(splitAt(['drag'], '--changed')).toEqual([['drag'], undefined]);
+  });
+
+  it('finds the part of a changed file, also outside of crates/libraries', () => {
+    expect(partsOf(['docs/index.md', 'crates/libraries/drag/src/lib.rs', 'crates/libraries/drag/README.md', 'crates/main/git/core/tests/main.rs'])).toEqual(['drag', 'git-core']);
+    expect(partsOf(['crates/main/pty/host/src/system_terminals/posix.rs'])).toEqual(['pty-host']);
+    expect(partsOf(['crates/main/pty/host/src/lib.rs', 'crates/main/git/worktrees/src/lib.rs'])).toEqual([]);
+    for (const start of Object.values(ELSEWHERE)) expect(fs.existsSync(start) || fs.existsSync(`${start}.rs`), start).toBe(true);
   });
 
   it('leaves out what the list names, and no row of another part is a problem', () => {
