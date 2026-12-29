@@ -2349,7 +2349,150 @@ is the recipe every 2x poster is shot with, and it is the only one that is.
 
 ## What the page ships, and what it costs
 
-COST-SECTION-PLACEHOLDER
+A frame downloads 10.9 MB before it is ready, where the original's downloaded 1.6 MB. Nearly all of it is the
+app's program. Over a line of 20 Mbit/s that is 8.3 seconds against 1.6. The browser keeps the program, so a second
+frame downloads nothing and is ready about as soon as the original's. The first frame holds 40 MB more memory than the
+original's, and each further one 7 MB less.
+
+`node demo/weight.mjs` measures this as a visitor gets it. The page around the frames lies on another site than they
+do, so the browser gives them a process of their own. The files are packed with gzip and may be kept for ten
+minutes, as GitHub Pages sends them, and the browser keeps them in its own profile. A private window would not do: it
+keeps no file as large as the program, and each frame would then download it again. Chromium draws no
+frame of another site that is out of view, so the eight frames of that case are all in view.
+
+| Board scene, median of 3 on 2026-12-29 | Original | Before | Rust page |
+|---|---|---|---|
+| Download before the first picture, gzip | 1,648 KB | 13,316 KB | 10,936 KB |
+| First frame ready | 555 ms | 659 ms | 709 ms |
+| First frame ready over 20 Mbit/s | 1,588 ms | 9,901 ms | 8,263 ms |
+| First frame of another page ready | 460 ms | 496 ms | 500 ms |
+| Eight frames ready | 1,517 ms | 2,313 ms | 2,212 ms |
+| Memory of the first frame | 95 MB | 143 MB | 135 MB |
+| Memory of each further frame | 55 MB | 55 MB | 48 MB |
+| Of the first frame: JS heap + program | 25.4 + 0 MB | 9.1 + 12.2 MB | 9.3 + 11.4 MB |
+| Longest gap of the page around one frame | 41 ms | 50 ms | 55 ms |
+| Longest gap of the page around eight frames | 49 ms | 31 ms | 31 ms |
+| Longest gap of the page around a moving frame | 57 ms | 38 ms | 37 ms |
+
+"Memory" is what the frames' process holds after a collection. "Before" is the Rust page with the app's own profile
+and every language in its program.
+
+### Before first paint
+
+Printed by `npm run demo:measure`, packed with gzip at its highest level.
+
+| File | Raw | Gzip |
+|---|---|---|
+| app.wasm (the app's program) | 29,003 KB | 10,394 KB |
+| demo-seed.js (the sample install) | 1,054 KB | 160 KB |
+| mock-electron-api.js (the bridge) | 228 KB | 58 KB |
+| demo-scenes.js, demo-boot.js and demo-webview.js | 239 KB | 52 KB |
+| demo-core.js (the stand-in for the core) | 211 KB | 40 KB |
+| the two styles | 211 KB | 29 KB |
+| app.js and demo-parts.js (the loaders) | 99 KB | 26 KB |
+| **Eager total** | | **10,758 KB** |
+
+The faces a frame awaits come on top of that total, and `demo/weight.mjs` counts them.
+
+What was done about the program's size, packed with gzip:
+
+| Step | Program |
+|---|---|
+| The app's profile `wasm-release`, then `wasm-opt` | 12,773 KB |
+| `opt-level = "z"` in a profile of its own (`wasm-demo` in the root `Cargo.toml`), and every language but English in a file of its own | 10,394 KB |
+
+The languages are 776 KB of that and the profile the rest. A visitor who switches the language downloads
+one file of 69 KB at most. `z` makes the code smaller
+and slower. The app keeps its own profile, because its program is read from the disk.
+GitHub Pages packs a `.wasm` file with gzip and never with Brotli, which would make 6,931 KB of it.
+
+The classic scripts `demo/build.mts` puts ahead of the program, and each scene-only row's script, are minified
+(`minifyClassicScript`). The demo tier minifies each shipped script again and fails if that gains more than 2 percent, so
+a script added to the head as written fails there.
+
+`demo-seed.js` carries each session's terminal frame and the working-tree diff it left behind. It is the
+one eager file that grows with the dataset. What only some frames need has left it, and the tier counts the requests:
+
+- The Knowledge Graph's maps are fetched when a frame first opens the graph. A board frame makes no such request, and
+  the graph's scene exactly one.
+- A scene-only row's sessions are a script of their own. A board frame loads none, and `task-mcp` exactly one.
+- The frame a recorded Send's session rests on is a script that only its scene loads.
+- Recordings and transcripts are fetched one at a time, as a terminal or a conversation opens.
+
+### JS heap after a forced GC
+
+kangentic.com budgets its figures by the JS heap a page holds after a forced GC, not by bytes, and
+caps them per page by it. `node demo/measure.mjs --heap` reads that number the way the site does:
+
+- Frames are same-origin iframes on one host page, laid out at the site's 1600 by 1000 and scaled
+  into an 800 by 500 cell. Frames on one page share a renderer process and one V8 isolate, so the page's
+  number is the read, never a sum of frames.
+- A still frame is read 1 s after ready, a looping one 15 s after, the site's own wait.
+- The page's own `gc()` runs twice (Chromium launched with `--js-flags=--expose-gc`), and 800 ms
+  later `Runtime.getHeapUsage` gives the V8 heap and the array buffers held outside it. Their sum
+  is what `performance.memory.usedJSHeapSize` reads with `--enable-precise-memory-info`, the site's
+  number.
+- Each cell is the median of three fresh browser contexts, with the builds interleaved run by run.
+
+**The program's own memory is not in that number.** It lies beside the heap, 11.4 MB for a still board, and `demo/weight.mjs`
+reads it. A host that caps its pages by the heap alone would count too little.
+
+Both builds on 2026-12-29, in MB (V8 heap + array buffers):
+
+| Case | Original | Rust page |
+|---|---|---|
+| board, still, 1 frame | 25.7 (16.5 + 9.2) | 9.6 (7.7 + 1.9) |
+| board, still, 4 frames | 50.2 | 22.2 |
+| board, still, 1 frame at 800x500 | 25.4 | 9.6 |
+| board, still, 4 frames at 800x500 | 49.1 | 22.3 |
+| board, looping, 1 frame | 30.8 (21.1 + 9.6) | 15.1 (12.4 + 2.8) |
+| board, looping, 4 frames | 70.2 | 29.9 |
+| task-mcp, looping | 48.7 (27.9 + 20.8) | 14.0 (10.1 + 3.9) |
+| changes, looping | 57.9 (38.8 + 19.0) | 16.0 (13.3 + 2.7) |
+
+Four looping frames of the Rust page read 42.3 MB in one run of the three.
+
+Three things in a harness move this number with the app standing still:
+
+- `performance.memory.usedJSHeapSize` counts ArrayBuffer backing stores (a terminal's buffer lines, a
+  WebGL glyph atlas) and CDP's `Performance.getMetrics` `JSHeapUsedSize` does not.
+- CDP's `HeapProfiler.collectGarbage` runs a memory-reducing collection a tab never sees. On a
+  looping board frame of the original it read 4.2 MB less V8 heap than the page's own `gc()`.
+- Playwright's `waitForFunction`, `expect(locator)` and `evaluateAll` inject its own script into
+  each world of the page they touch, a 0.31 MB source string the heap then holds once per world.
+  The harness polls a host-side message listener with `page.evaluate`, which loads only Playwright's small utility
+  script.
+
+A new Chromium moves it too: one unchanged build of the original read 3.4 MB more on Chromium 160 than on 159.
+
+To find what grew, `node demo/measure.mjs --heap-snapshot=<scene>[,loop]` writes one frame's heap
+snapshot and prints self size by node type and by constructor, with the largest strings. Given two
+builds through `--dist`, it prints the groups that moved most between them. A snapshot also counts
+script source and other external strings that the heap read does not, so confirm a candidate it
+names by taking it out of a scratch build and reading again.
+
+### The budgets
+
+`tests/demo/heap-budget.spec.ts` holds one board frame to these, and logs what it read on every run:
+
+| What | Read | Budget |
+|---|---|---|
+| Download before the frame is ready, gzip | 10,936 KB | 11,300 KB |
+| The program's own memory | 11.4 MB | 13.1 MB |
+| JS heap, still | 9.5 MB | 11 MB |
+| JS heap, looping | 15.1 MB | 17.4 MB |
+
+It also opens eight frames on one page and fails when they download the program more than once, and when the frame's
+terminal draws without WebGL: headless Chromium has WebGL, as a visitor's browser does, and a runner without it
+would measure what no visitor's tab runs.
+
+The pictures of the icon catalogue are in the program, so no request shows them. The download's budget holds them.
+
+### Zero off-origin requests
+
+The scenes `npm run demo:measure` boots make 33 requests each, and no scene asks another address. The app's analytics and error reports go through the
+bridge the mock stubs, and the build references nothing outside its own origin. The `demo` smoke tier asserts this on
+every run, so the site's privacy page needs no line for the frame.
 
 ## Electron-only surfaces in a browser
 
