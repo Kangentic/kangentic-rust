@@ -69,7 +69,8 @@ agents are paused first. A second Ctrl+C does not wait for that. `--stop` and `-
 What a merge into the checkout does:
 
 - **It is one change.** The builds begin once no file was written for two seconds. When the next merge comes meanwhile, only the newest is built after it.
-- **A screen shows by itself,** as in "Live updates" below. An open dialog and what is typed in it stay.
+- **A screen shows by itself,** as in "Live updates" below. An open dialog and what is typed in it stay. In the first minutes after a start `dx`
+  still builds the page that it patches later, and a screen that is merged meanwhile waits for the restart.
 - **The rest waits for you.** The new program is built in the background. When it is ready, the window says "Main process changed" and offers
   a restart. A change of comments, of tests or of a screen alone brings no such notice.
 - **The page never loads again by itself.** A page that has to be built whole, as with a new crate, waits for the restart too. The notice comes
