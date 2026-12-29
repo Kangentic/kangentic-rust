@@ -192,7 +192,7 @@ impl GitFetchScheduler {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{FakeWorktrees, Said, ScriptedRemote, fake_worktrees_at_host};
+    use crate::test_support::{FakeWorktrees, Log, Said, ScriptedRemote, fake_worktrees_at_host};
     use kangentic_diagnostics::project_log::current_project_log;
     use kangentic_git_core::error::PlainError;
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -468,5 +468,48 @@ mod tests {
         assert!(lock(&fixture.scheduler.0.state).timer.is_none());
         fixture.wait(15 * MINUTE).await;
         assert_eq!(fixture.sweeps(), 1, "the restart's own");
+    }
+
+    /// A sweep and a timer from before a stop, which come late.
+    #[tokio::test(start_paused = true)]
+    async fn what_comes_after_a_stop_neither_fetches_nor_starts_a_timer() {
+        let fixture = Fixture::new(false, true);
+        fixture.start("p1").await;
+        fixture.sweeps();
+        let generation = lock(&fixture.scheduler.0.state).generation;
+        let project = fixture.project("p1");
+        fixture.fake.clock.advance(50 * MINUTE);
+        fixture.scheduler.sweep(&project, Some(generation - 1));
+        fixture.wait(0).await;
+        assert_eq!(fixture.sweeps(), 0);
+        let project = Arc::new(project);
+        let arm = |generation| fixture.scheduler.arm(Arc::clone(&project), generation, 1);
+        arm(generation - 1);
+        assert!(lock(&fixture.scheduler.0.state).timer.is_none());
+        arm(generation);
+        assert!(lock(&fixture.scheduler.0.state).timer.is_some());
+        fixture.scheduler.sweep(&project, Some(generation));
+        fixture.wait(0).await;
+        assert_eq!(fixture.sweeps(), 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_fetch_that_waits_when_its_project_closes_is_only_noted() {
+        let fixture = Fixture::new(false, true);
+        let log = Log::listen();
+        let worktrees = &fixture.fake.worktrees;
+        let path = fixture.project("p1").path;
+        let (go, waits) = tokio::sync::oneshot::channel::<()>();
+        let running = worktrees.with_git_lock(&path, GitLockOptions::default(), || async {
+            let _ = waits.await;
+            Ok::<_, GitQueueClearedError>(())
+        });
+        fixture.start("p1").await;
+        worktrees.clear_git_queue(&path);
+        fixture.wait(0).await;
+        log.assert_has("ERROR [auto-fetch] sweep failed: Git queue cleared (project closed)");
+        assert_eq!(fixture.sweeps(), 0);
+        go.send(()).unwrap();
+        running.await.unwrap();
     }
 }

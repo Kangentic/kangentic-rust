@@ -4,9 +4,11 @@
 
 use super::*;
 use crate::test_support::{
-    FakeWorktrees, FaultyDisk, LONG_ENOUGH, Repository, fake_worktrees, git_in, origin_waits_until,
+    FakeWorktrees, FaultyDisk, LONG_ENOUGH, Log, Programs, Repository, fake_worktrees,
+    fake_worktrees_starting, git_in, origin_waits_until,
 };
 use futures_util::FutureExt;
+use kangentic_agent_common::Platform;
 use kangentic_git_core::error::PlainError;
 use serde_json::json;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -1301,4 +1303,292 @@ async fn a_sweep_asks_again_who_has_a_spare_before_it_looks_at_the_records() {
         (fixture.spares(), fixture.records().len()),
         (vec![spare], 0)
     );
+}
+
+#[tokio::test]
+async fn a_spare_never_gets_a_name_that_is_taken() {
+    let fixture = Fixture::new();
+    fixture
+        .repository
+        .make_folder(".kangentic/worktrees/spare_00000001");
+    fixture.plant("spare_00000002.json", "{}");
+    let mut next = 0;
+    let names = || {
+        next += 1;
+        format!("spare_{next:08}")
+    };
+    let (project, worktrees) = (fixture.project(), &fixture.fake.worktrees);
+    let name = worktrees.free_spare_folder_name(&project, names);
+    assert_eq!(name.await, "spare_00000003");
+}
+
+/// Somebody else takes it after the claim has seen that nobody has it.
+#[tokio::test]
+async fn a_claim_goes_on_to_the_next_spare_when_one_was_just_taken() {
+    let fixture = Fixture::new();
+    let mut spares = [
+        fixture.build(&inputs()).await,
+        fixture.build(&inputs()).await,
+    ];
+    spares.sort();
+    let [first, last] = spares;
+    let worktrees = fixture.fake.worktrees.clone();
+    // The first by name is the newest, so the claim wants it.
+    let newest = SpareRecord {
+        built_at: "2999-01-01T00:00:00.000Z".to_owned(),
+        ..record(&first)
+    };
+    let project = fixture.project();
+    worktrees
+        .write_spare_record(&project, &newest)
+        .await
+        .unwrap();
+    let held = Arc::new(Mutex::new(None));
+    let (keeps, path) = (Arc::clone(&held), fixture.path_of(&first));
+    fixture.disk.on("read", &format!("{last}.json"), move || {
+        *keeps.lock().unwrap() = worktrees.try_hold_worktree_creation(&path);
+    });
+    let claimed = fixture.claim().await.unwrap();
+    assert!(held.lock().unwrap().is_some());
+    assert_eq!(claimed.result.worktree_folder, last);
+    assert!(fixture.has(&format!("worktrees/{first}")));
+    assert_eq!(fixture.records(), [format!("{first}.json")]);
+}
+
+/// Origin was asked for the spare just now, so the claim need not go ahead of the answer.
+#[tokio::test]
+async fn a_claim_right_after_a_fetch_takes_the_spare_at_what_origin_has() {
+    let origin = Repository::new();
+    origin.write(".gitignore", ".kangentic/\n.env\nruns.txt\n");
+    let tip = origin.commit_file("first");
+    let mut fixture = Fixture::new();
+    fixture.repository = origin.clone_here();
+    fixture.repository.write(".env", "secret");
+    let spare = fixture.build(&inputs()).await;
+    let outcomes = Arc::new(Mutex::new(Vec::new()));
+    let told = Arc::clone(&outcomes);
+    let log = Log::listen();
+    let claim = SpareClaim {
+        on_fetch_outcome: Some(Arc::new(move |outcome: &FetchIfStaleOutcome| {
+            told.lock().unwrap().push(outcome.clone());
+        })),
+        ..fixture.claim_of()
+    };
+    let claimed = fixture.pool.claim(claim).await.unwrap().unwrap().result;
+    assert_eq!(*outcomes.lock().unwrap(), [FetchIfStaleOutcome::Throttled]);
+    assert_eq!(claimed.fork_point_sha.as_deref(), Some(&*tip));
+    assert_eq!(claimed.worktree_folder, spare);
+    let branch = git_in(&claimed.worktree_path, &["branch", "--show-current"]);
+    assert_eq!(branch.trim(), BRANCH);
+    log.assert_has(&format!(
+        "INFO [SPARE] task aaaa1111 took {spare} on {BRANCH} at origin/main"
+    ));
+}
+
+/// Its record cannot be written again, and without one no task would ever take it.
+#[tokio::test]
+async fn a_spare_that_cannot_be_given_back_goes() {
+    let origin = Repository::new();
+    origin.write(".gitignore", ".kangentic/\n.env\nruns.txt\n");
+    origin.commit_file("first");
+    let mut fixture = Fixture::new();
+    fixture.repository = origin.clone_here();
+    fixture.repository.write(".env", "secret");
+    let spare = fixture.build(&inputs()).await;
+    origin_waits_until(&fixture.repository, "[ -e let-go ]");
+    fixture.fake.clock.advance(60_000);
+    fixture.disk.fail_always("rename", ".tmp", "ENOSPC");
+    let log = Log::listen();
+    let signal = CancellationToken::new();
+    let claim = SpareClaim {
+        signal: Some(signal.clone()),
+        ..fixture.claim_of()
+    };
+    let call_off = async {
+        while git_in(&fixture.path_of(&spare), &["branch", "--show-current"]).trim() != BRANCH {
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        signal.cancel();
+    };
+    let both = async { tokio::join!(fixture.pool.claim(claim), call_off) };
+    let (claimed, ()) = tokio::time::timeout(LONG_ENOUGH, both).await.unwrap();
+    fixture.repository.write("let-go", "");
+    assert!(claimed.err().unwrap().is_abort());
+    let lines = log.take();
+    let start = format!("WARN [SPARE] {spare} cannot be a spare again: ENOSPC");
+    assert!(
+        lines.iter().any(|line| line.starts_with(&start)),
+        "{lines:#?}"
+    );
+    assert!(lines.contains(&format!("INFO [SPARE] discarded {spare} (removed=true)")));
+    assert!(fixture.spares().is_empty());
+    assert_eq!(fixture.repository.git(&["branch", "--list", BRANCH]), "");
+}
+
+/// The next one with packages of its own keeps its place. So does one of which git will not say.
+#[tokio::test]
+async fn a_spare_git_does_not_tell_of_stays_where_it_is() {
+    for refused in ["rev-parse --git-path", "ls-files --others"] {
+        let mut fixture = Fixture::new();
+        fixture
+            .repository
+            .write(".git/hooks/post-checkout", "#!/bin/sh\nexit 0\n");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let hook = fixture.repository.at(".git/hooks/post-checkout");
+            std::fs::set_permissions(hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let programs = Programs::without(move |command| command.contains(refused));
+        let disk = fixture.disk.clone();
+        fixture.fake = fake_worktrees_starting(programs, Platform::current(), disk);
+        fixture.pool = SpareWorktreePool::new(fixture.fake.worktrees.clone());
+        let mut plain = inputs();
+        plain.init_script.clear();
+        let spare = fixture.build(&plain).await;
+        let log = Log::listen();
+        let claim = SpareClaim {
+            inputs: plain,
+            ..fixture.claim_of()
+        };
+        let claimed = fixture.pool.claim(claim).await.unwrap().unwrap().result;
+        assert_eq!(claimed.worktree_folder, spare, "{refused}");
+        let path = &claimed.worktree_path;
+        log.assert_has(&format!(
+            "INFO [SPARE] {path} stays where it is: it has packages of its own"
+        ));
+    }
+}
+
+/// Another git holds the spare, so it cannot leave its branch. It goes all the same.
+#[tokio::test]
+async fn a_discard_goes_on_though_the_spare_keeps_its_branch() {
+    let fixture = Fixture::new();
+    let spare = fixture.build(&inputs()).await;
+    let path = fixture.path_of(&spare);
+    let lock_file = format!(".git/worktrees/{spare}/HEAD.lock");
+    fixture.repository.write(&lock_file, "");
+    let log = Log::listen();
+    let project = fixture.project();
+    fixture.pool.discard(&project, &path).await.unwrap();
+    let lines = log.take();
+    let start = format!("WARN [SPARE] Could not detach {spare} before discarding it: ");
+    assert!(
+        lines.iter().any(|line| line.starts_with(&start)),
+        "{lines:#?}"
+    );
+    assert!(lines.contains(&format!("INFO [SPARE] discarded {spare} (removed=true)")));
+    assert!(fixture.spares().is_empty());
+}
+
+/// The name is new, and somebody still holds its path when the build gets there.
+#[tokio::test]
+async fn a_build_leaves_a_path_that_is_held_alone() {
+    let fixture = Fixture::new();
+    let held = Arc::new(Mutex::new(None));
+    let (keeps, disk) = (Arc::clone(&held), fixture.disk.clone());
+    let worktrees = fixture.fake.worktrees.clone();
+    // The look at its record is the last before the path is held.
+    fixture.disk.on("stat", ".json", move || {
+        let looked = disk.calls("stat");
+        let record = looked.iter().rev().find(|path| path.ends_with(".json"));
+        let path = record.unwrap().replace("spare-worktrees", "worktrees");
+        let path = path.strip_suffix(".json").unwrap();
+        *keeps.lock().unwrap() = worktrees.try_hold_worktree_creation(path);
+    });
+    let signal = CancellationToken::new();
+    let project = fixture.project();
+    let built = fixture.pool.build(&project, &inputs(), &signal).await;
+    assert!(!built.unwrap());
+    assert!(held.lock().unwrap().is_some());
+    assert!(fixture.spares().is_empty());
+}
+
+#[tokio::test]
+async fn a_loop_that_is_stopped_while_the_settings_are_read_builds_nothing() {
+    let fixture = Fixture::new();
+    let hooks = Hooks::with(Some(inputs()));
+    let pool = fixture.pool.clone();
+    *hooks.on_asked.lock().unwrap() = Some(Box::new(move || pool.abort_all_builds()));
+    fixture.request(&hooks).await;
+    assert_eq!(hooks.asked.load(Ordering::SeqCst), 1);
+    assert!(fixture.spares().is_empty());
+    // One nobody ever asked for has no loop to wait for.
+    fixture.pool.idle("C:/no/such/project").await;
+}
+
+#[tokio::test]
+async fn a_loop_ends_when_the_folder_of_its_project_goes() {
+    let fixture = Fixture::new();
+    let project = fixture.project();
+    let away = format!("{project}-away");
+    let (from, to) = (project.clone(), away.clone());
+    let hooks = Hooks::with(Some(inputs()));
+    *hooks.on_asked.lock().unwrap() = Some(Box::new(move || std::fs::rename(from, to).unwrap()));
+    let log = Log::listen();
+    fixture.request(&hooks).await;
+    let lines = log.take();
+    std::fs::rename(&away, &project).unwrap();
+    let start = format!("WARN [SPARE] build loop for {project} ended: ");
+    assert!(
+        lines.iter().any(|line| line.starts_with(&start)),
+        "{lines:#?}"
+    );
+    assert!(fixture.spares().is_empty());
+}
+
+/// A task takes the spare while the pass waits for its turn.
+#[tokio::test]
+async fn a_sweep_leaves_a_spare_alone_that_was_taken_while_it_waited() {
+    let fixture = Fixture::new();
+    let mut other = inputs();
+    other.init_script = "echo other".to_owned();
+    let spare = fixture.build(&other).await;
+    let worktrees = &fixture.fake.worktrees;
+    let project = fixture.project();
+    let release = CancellationToken::new();
+    let waits = release.clone();
+    let running =
+        worktrees.with_git_lock(&project, GitLockOptions::default(), move || async move {
+            waits.cancelled().await;
+            Ok::<_, WorktreeError>(())
+        });
+    let mut hold = None;
+    let (now, nobody) = (inputs(), folders(&[]));
+    let (swept, ()) = tokio::join!(fixture.pool.sweep(&project, Some(&now), &nobody), async {
+        while worktrees.waiting_git_jobs(&project) == 0 {
+            tokio::task::yield_now().await;
+        }
+        hold = worktrees.try_hold_worktree_creation(&fixture.path_of(&spare));
+        release.cancel();
+    });
+    swept.unwrap();
+    running.await.unwrap();
+    assert!(hold.is_some());
+    assert_eq!(fixture.spares(), std::slice::from_ref(&spare));
+    drop(hold);
+    let log = Log::listen();
+    fixture.sweep(Some(&now), &[]).await;
+    log.assert_has(&format!(
+        "INFO [SPARE] startup pass: discarding {spare} (stale settings)"
+    ));
+    assert!(fixture.spares().is_empty());
+}
+
+#[tokio::test]
+async fn makes_no_spare_of_a_project_without_a_commit() {
+    let mut fixture = Fixture::new();
+    fixture.repository = Repository::new();
+    let log = Log::listen();
+    let signal = CancellationToken::new();
+    let project = fixture.project();
+    let built = fixture.pool.build(&project, &inputs(), &signal).await;
+    assert!(!built.unwrap());
+    let lines = log.take();
+    let reason = "failed after 0ms: no base branch to cut it from (no-commits)";
+    assert!(
+        lines.iter().any(|line| line.ends_with(reason)),
+        "{lines:#?}"
+    );
+    assert!(fixture.spares().is_empty());
 }

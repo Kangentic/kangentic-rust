@@ -891,30 +891,54 @@ impl ChildHandle for WithoutProcess {
     }
 }
 
-type Refuses = dyn Fn(&str) -> bool + Send + Sync;
+/// What a program does that a test plays.
+pub(crate) enum Played {
+    /// It is not there.
+    Gone,
+    /// It prints this and ends well.
+    Prints(String),
+}
 
-/// The real programs, but for the commands that a test says are not there. A command is one line.
-pub(crate) struct Programs(Box<Refuses>);
+type PlaysCommand = dyn Fn(&str) -> Option<Played> + Send + Sync;
+
+/// The real programs, but for the commands that a test plays. A command is one line.
+pub(crate) struct Programs(Box<PlaysCommand>);
 
 impl Programs {
+    pub fn playing(plays: impl Fn(&str) -> Option<Played> + Send + Sync + 'static) -> Arc<Self> {
+        Arc::new(Self(Box::new(plays)))
+    }
+
     pub fn without(refuses: impl Fn(&str) -> bool + Send + Sync + 'static) -> Arc<Self> {
-        Arc::new(Self(Box::new(refuses)))
+        Self::playing(move |command| refuses(command).then_some(Played::Gone))
     }
 }
 
 impl Processes for Programs {
     fn spawn(&self, command: &str, args: &[String], options: &SpawnOptions) -> Child {
-        if !(self.0)(&format!("{command} {}", args.join(" "))) {
+        let Some(played) = (self.0)(&format!("{command} {}", args.join(" "))) else {
             return SystemProcesses.spawn(command, args, options);
-        }
+        };
+        let ended = ExitStatus {
+            code: Some(0),
+            signal: None,
+        };
         let (tells, events) = tokio::sync::mpsc::unbounded_channel();
-        for event in [
-            ChildEvent::Failed(NodeError {
-                message: "spawn git ENOENT".to_owned(),
-                code: Some("ENOENT".to_owned()),
-            }),
-            ChildEvent::Close(ExitStatus::default()),
-        ] {
+        for event in match played {
+            Played::Gone => vec![
+                ChildEvent::Failed(NodeError {
+                    message: "spawn git ENOENT".to_owned(),
+                    code: Some("ENOENT".to_owned()),
+                }),
+                ChildEvent::Close(ExitStatus::default()),
+            ],
+            Played::Prints(text) => vec![
+                ChildEvent::Spawned,
+                ChildEvent::Stdout(text.into_bytes()),
+                ChildEvent::Exit(ended.clone()),
+                ChildEvent::Close(ended),
+            ],
+        } {
             tells.send(event).unwrap();
         }
         Child {

@@ -187,6 +187,17 @@ fn queue_key(platform: Platform, project_path: &str) -> String {
     }
 }
 
+fn tell_unless_started(
+    started: Option<&Mutex<bool>>,
+    on_progress: &OnWaitProgress,
+    progress: GitWaitProgress,
+) {
+    let has_started = started.map(lock);
+    if has_started.as_deref() != Some(&true) {
+        on_progress(progress);
+    }
+}
+
 type Outcome<Answer, Failure> = Result<Result<Answer, Failure>, Box<dyn Any + Send>>;
 
 impl Worktrees {
@@ -306,23 +317,27 @@ impl Worktrees {
             );
             loop {
                 ticks.tick().await;
-                let now = worktrees.now_ms();
-                let progress = {
-                    let queues = lock(&worktrees.git_queues().0);
-                    let queue = queues.projects.get(&key);
-                    let queue =
-                        queue.filter(|queue| queue.waiting.iter().any(|job| job.id == job_id));
-                    queue.map(|queue| queue.progress_of(job_id, priority, now))
-                };
-                let Some(progress) = progress else { return };
-                let has_started = started.as_deref().map(lock);
-                if has_started.as_deref() == Some(&true) {
-                    return;
+                if let Some(progress) = worktrees.progress_of_waiting(&key, job_id, priority) {
+                    tell_unless_started(started.as_deref(), &on_progress, progress);
                 }
-                on_progress(progress);
             }
         }));
+        // It ends with the job's time in line, see the drop of a job.
         job.wait_timer = Some(timer.abort_handle());
+    }
+
+    /// `None` when it runs already, or was called off.
+    fn progress_of_waiting(
+        &self,
+        key: &str,
+        job_id: u64,
+        priority: GitQueuePriority,
+    ) -> Option<GitWaitProgress> {
+        let now = self.now_ms();
+        let queues = lock(&self.git_queues().0);
+        let queue = queues.projects.get(key)?;
+        let is_waiting = queue.waiting.iter().any(|job| job.id == job_id);
+        is_waiting.then(|| queue.progress_of(job_id, priority, now))
     }
 
     /// `runJob(key, queue, job)`
@@ -482,7 +497,10 @@ impl Worktrees {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{Repository, fake_worktrees, real_worktrees};
+    use crate::test_support::{
+        FaultyDisk, Log as AppLog, Programs, Repository, fake_worktrees, fake_worktrees_starting,
+        real_worktrees,
+    };
     use std::sync::atomic::{AtomicUsize, Ordering};
     use tokio::sync::Notify;
 
@@ -944,5 +962,109 @@ mod tests {
         go.notify_one();
         new.await.unwrap();
         assert_eq!(running(), None);
+    }
+
+    /// Its timer rang while the job began, so what it would tell is over.
+    #[test]
+    fn a_job_that_began_tells_no_more_of_waiting() {
+        let told = Log::default();
+        let noted = told.clone();
+        let on_progress: OnWaitProgress = Arc::new(move |_| noted.note("told"));
+        let progress = GitWaitProgress {
+            jobs_ahead: 1,
+            running_label: None,
+            running_elapsed_ms: 0,
+        };
+        let started = Mutex::new(false);
+        let tell = || tell_unless_started(Some(&started), &on_progress, progress.clone());
+        tell();
+        *started.lock().unwrap() = true;
+        tell();
+        assert_eq!(told.take(), ["told"]);
+    }
+
+    #[tokio::test]
+    async fn only_a_job_that_waits_has_something_ahead_of_it() {
+        let worktrees = real_worktrees();
+        let (log, go) = (Log::default(), Arc::new(Notify::new()));
+        let options = GitLockOptions::default;
+        let running = worktrees.with_git_lock("/dev/one", options(), job(&log, "one", &go));
+        let waiting = worktrees.with_git_lock("/dev/one", options(), job(&log, "two", &go));
+        let ahead = |key: &str, id| {
+            let progress = worktrees.progress_of_waiting(key, id, GitQueuePriority::User);
+            progress.map(|progress| progress.jobs_ahead)
+        };
+        let ids: Vec<u64> = {
+            let queues = lock(&worktrees.git_queues().0);
+            let jobs = &queues.projects["/dev/one"].waiting;
+            jobs.iter().map(|job| job.id).collect()
+        };
+        assert_eq!(ids.len(), 1);
+        assert_eq!(ahead("/dev/one", ids[0]), Some(1));
+        assert_eq!(ahead("/dev/one", ids[0] + 100), None);
+        assert_eq!(ahead("/dev/two", ids[0]), None);
+        for done in [running, waiting] {
+            settle().await;
+            go.notify_one();
+            done.await.unwrap();
+        }
+        assert_eq!(ahead("/dev/one", ids[0]), None);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn writes_what_runs_and_how_long_it_takes() {
+        let fake = fake_worktrees(FaultyDisk::default());
+        let worktrees = &fake.worktrees;
+        let app_log = AppLog::listen();
+        let (log, go) = (Log::default(), Arc::new(Notify::new()));
+        let labeled = GitLockOptions::labeled;
+        let slow = worktrees.with_git_lock("/dev/one", labeled("slow"), job(&log, "slow", &go));
+        let next = worktrees.with_git_lock("/dev/one", labeled("next"), job(&log, "next", &go));
+        settle().await;
+        app_log.assert_has("INFO [GIT_QUEUE] start slow (waited 0ms, 0 waiting)");
+        for (seconds, line) in [
+            (15, "INFO [GIT_QUEUE] slow still running (15s, 1 waiting)"),
+            (45, "WARN [GIT_QUEUE] slow still running (60s, 1 waiting)"),
+        ] {
+            app_log.take();
+            fake.clock.advance(seconds * 1000);
+            tokio::time::sleep(Duration::from_millis(15_001)).await;
+            assert_eq!(app_log.take(), [line]);
+        }
+        // Its project closes, and what ran goes on.
+        worktrees.clear_git_queue("/dev/one");
+        assert!(next.await.is_err());
+        tokio::time::sleep(Duration::from_millis(15_001)).await;
+        app_log.assert_has("WARN [GIT_QUEUE] slow still running (60s, 0 waiting)");
+        go.notify_one();
+        slow.await.unwrap();
+        app_log.assert_has("INFO [GIT_QUEUE] done slow in 0ms");
+    }
+
+    #[tokio::test]
+    async fn a_prune_in_the_background_only_writes_how_it_went() {
+        let repository = Repository::new();
+        let project = repository.path();
+        let wait = async |worktrees: &Worktrees| {
+            let options = GitLockOptions::background("wait");
+            let done =
+                worktrees.with_git_lock(&project, options, || async { Ok::<_, WorktreeError>(()) });
+            done.await.unwrap();
+            settle().await;
+        };
+        let app_log = AppLog::listen();
+        let worktrees = real_worktrees();
+        worktrees.schedule_background_prune(&project);
+        wait(&worktrees).await;
+        app_log.assert_has(&format!(
+            "INFO [WORKTREE] Background prune completed for {project}"
+        ));
+
+        let programs = Programs::without(|command| command.contains("worktree prune"));
+        let disk = FaultyDisk::default();
+        let nowhere = fake_worktrees_starting(programs, Platform::current(), disk).worktrees;
+        nowhere.schedule_background_prune(&project);
+        wait(&nowhere).await;
+        app_log.assert_has("WARN [WORKTREE] Background prune failed (non-fatal): spawn git ENOENT");
     }
 }

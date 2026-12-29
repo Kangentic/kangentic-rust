@@ -305,7 +305,9 @@ impl Worktrees {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{Repository, git_in, real_worktrees};
+    use crate::test_support::{
+        FaultyDisk, Played, Programs, Repository, fake_worktrees_starting, git_in, real_worktrees,
+    };
 
     struct Fixture {
         repository: Repository,
@@ -560,6 +562,70 @@ mod tests {
             let added = fixture.add(branch("task"), false).await;
             assert_eq!(added, Err(Some(WorktreeLeft::Partial)), "{hook}");
             assert!(fixture.repository.exists("tree/first.txt"));
+        }
+    }
+
+    /// A repository whose hook fails, over these programs.
+    fn fixture_over(programs: std::sync::Arc<Programs>) -> Fixture {
+        let mut fixture = Fixture::new("exit 1");
+        let disk = FaultyDisk::default();
+        fixture.worktrees = fake_worktrees_starting(programs, Platform::current(), disk).worktrees;
+        fixture
+    }
+
+    #[tokio::test]
+    async fn a_status_that_names_no_branch_leaves_what_is_there_unknown() {
+        let cut_short = Programs::playing(|command| {
+            let is_status = command.contains("status --porcelain --branch");
+            is_status.then(|| Played::Prints(String::new()))
+        });
+        let fixture = fixture_over(cut_short);
+        let added = fixture.add(branch("task"), false).await;
+        assert_eq!(added, Err(Some(WorktreeLeft::Unknown)));
+        assert!(fixture.repository.exists("tree/first.txt"));
+    }
+
+    #[tokio::test]
+    async fn an_add_without_a_git_says_nothing_of_the_folder() {
+        let fixture = fixture_over(Programs::without(|command| command.contains(" add ")));
+        let path = fixture.repository.at("tree");
+        let args = ["worktree", "add", "-b", "task", &path, "main"].map(str::to_owned);
+        let add = WorktreeAdd {
+            worktree_path: &path,
+            args: &args,
+            expected: branch("task"),
+            reuses_empty_folder: false,
+            signal: None,
+        };
+        let git = fixture.git().await;
+        let added = fixture.worktrees.add_worktree(&git, add).await;
+        let error = added.unwrap_err();
+        assert!(!matches!(error, GitError::Command(_)), "{error:?}");
+        assert!(error.to_string().contains("ENOENT"), "{error}");
+        assert!(!fixture.repository.exists("tree"));
+    }
+
+    /// The hook of a tag's checkout went on to another commit.
+    #[tokio::test]
+    async fn a_checkout_fails_when_head_is_at_another_commit() {
+        let fixture = Fixture::new("");
+        let repository = &fixture.repository;
+        repository.git(&["tag", "v1"]);
+        repository.commit_file("second");
+        fixture.hook("git update-ref --no-deref HEAD main; exit 1");
+        let git = fixture.git().await;
+        let folder = repository.path();
+        assert!(check_out_ref(&git, &folder, "v1", false).await.is_err());
+        let head = repository.git(&["rev-parse", "HEAD"]);
+        assert_eq!(head, repository.git(&["rev-parse", "main"]));
+    }
+
+    #[test]
+    fn only_windows_is_told_to_take_long_paths() {
+        let told = long_paths_command_config(Platform::Windows);
+        assert_eq!(told, ["-c", "core.longpaths=true"]);
+        for platform in [Platform::MacOs, Platform::Linux] {
+            assert_eq!(long_paths_command_config(platform), [""; 0]);
         }
     }
 }

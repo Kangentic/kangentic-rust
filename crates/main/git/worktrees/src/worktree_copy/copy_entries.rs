@@ -1139,4 +1139,56 @@ mod tests {
             assert_eq!(setup.contents_of("project/tool/cli"), "contents");
         }
     }
+
+    /// Only what left or may not be read is left out. A disk that fails otherwise ends the copy.
+    #[test]
+    fn a_disk_that_fails_ends_the_copy() {
+        let setup = setup(&["config/a.json", "config/b.json"]);
+        let fails = |call: &'static str, name: &str, code: &'static str| {
+            setup.disk.fail_always(call, name, code);
+            let failed = setup.try_copy(&["config"]).unwrap_err().to_string();
+            setup.disk.heal();
+            assert!(failed.starts_with(code), "{call} {name}: {failed}");
+        };
+        fails("scandir", "config", "EBUSY");
+        setup.copy(&["config"]);
+        // The place it goes to, which cannot be looked at.
+        let there = Platform::current().join(&["worktree", "config", "a.json"]);
+        fails("lstat", &there, "EPERM");
+        assert_eq!(setup.copy(&["config"]).unchanged, 2);
+    }
+
+    #[test]
+    fn a_file_never_takes_the_place_of_a_folder() {
+        let setup = setup(&["config/a.json"]);
+        setup
+            .folder
+            .write("worktree/config/a.json/kept.txt", "kept");
+        assert_eq!(setup.copy(&["config"]).copied, 0);
+        assert_eq!(setup.contents_of("worktree/config/a.json/kept.txt"), "kept");
+    }
+
+    #[test]
+    fn a_link_never_goes_through_a_link_of_the_worktree() {
+        let setup = setup(&["shared/inner/file.txt"]);
+        if !setup.link("file.txt", "project/shared/inner/link", LinkKind::File) {
+            return;
+        }
+        setup.folder.make_folder("main");
+        make_link(&setup.folder, "main", "worktree/shared", LinkKind::Junction);
+        let result = setup.copy(&["shared"]);
+        assert_eq!((result.copied, result.skipped_links), (0, 1));
+        assert!(setup.folder.names_in("main").is_empty());
+    }
+
+    /// It is neither a file nor a folder, and reading it would wait for ever.
+    #[cfg(unix)]
+    #[test]
+    fn what_is_no_file_is_left_out() {
+        let setup = setup(&["config/a.json"]);
+        let socket = setup.folder.at("project/config/agent.sock");
+        let _listener = std::os::unix::net::UnixListener::bind(socket).unwrap();
+        assert_eq!(setup.copy(&["config"]).copied, 1);
+        assert_eq!(setup.copied(), ["config", "config/a.json"]);
+    }
 }

@@ -1097,4 +1097,44 @@ mod tests {
         assert_eq!(commits(&unborn), (0.0, 0.0));
         assert_eq!(unborn.state.push_target.as_deref(), Some("contrib"));
     }
+
+    #[tokio::test]
+    async fn a_branch_cut_from_its_own_name_has_no_place_to_push_to() {
+        let fixture = Checkout::new();
+        fixture.checkout.commit_file("one");
+        fixture.git(&["push", "-q", "origin", "HEAD:task-branch"]);
+        let read =
+            fixture.read_with(|input| input.cut_from_branch = Some(Some("task-branch".to_owned())));
+        let detail = read.await;
+        assert_eq!(detail.push_remote.as_deref(), Some("origin"));
+        assert_eq!(detail.state.push_target, None);
+    }
+
+    /// The commit of the pull request is not missing there. Nobody knows.
+    #[tokio::test]
+    async fn a_computer_that_goes_away_before_the_head_is_found_is_an_error() {
+        let host = ScriptedRemote::playing(|line| {
+            if line.starts_with("--no-optional-locks") {
+                Said::Prints("# branch.oid abc\0# branch.head topic\0".to_owned())
+            } else if line.starts_with("rev-parse") {
+                Said::Down("host is down")
+            } else {
+                Said::Prints(String::new())
+            }
+        });
+        let fake = fake_worktrees_at_host(&host);
+        let input = GitWorkStateInput {
+            project_path: fake.host_folder("repo"),
+            pr_head: Some(Some(GitWorkPrHead {
+                sha: Some("a".repeat(40)),
+                local_sha: None,
+                branch: None,
+                repository: None,
+                maintainer_can_push: None,
+            })),
+            ..Checkout::new().input()
+        };
+        let read = fake.worktrees.read_git_work_detail(&input).await;
+        assert_eq!(read.err().unwrap().to_string(), "host is down");
+    }
 }

@@ -168,6 +168,17 @@ mod tests {
         assert_eq!(mark_of(&folder, Platform::Linux), foreign);
     }
 
+    /// Not that there is no mark, because then the folder could go to another task.
+    #[test]
+    fn a_git_file_that_is_shut_is_an_error() {
+        let folder = TempFolder::new();
+        folder.write("tree/.git", "gitdir: ../admin\n");
+        let disk = FaultyDisk::default();
+        disk.fail_always("read", ".git", "EPERM");
+        let read = read_task_mark(&disk, Platform::current(), &folder.at("tree"));
+        assert!(read.unwrap_err().to_string().starts_with("EPERM"));
+    }
+
     #[test]
     fn tells_the_paths_of_two_systems_apart() {
         for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "other-systems-path")

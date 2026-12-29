@@ -213,6 +213,8 @@ mod tests {
 
     use kangentic_shared_content::error_reporting::handled_error_copy::ErrorCode;
 
+    use kangentic_git_core::worktree_errors::ScriptEnd;
+
     use super::*;
     use crate::rm_with_retry::remove_until_deadline;
     use crate::test_support::system_error;
@@ -245,6 +247,36 @@ mod tests {
             (ScriptAbortedError.into(), "AbortError"),
             (WorktreeError::Outside(Arc::new(AbortError)), "AbortError"),
             (WorktreeError::plain("no"), "Error"),
+            (
+                StaleWorktreeDirectoryError::new("a", None).into(),
+                "StaleWorktreeDirectoryError",
+            ),
+            (
+                Box::new(WorktreeSetupScriptError::new(
+                    "a",
+                    ScriptEnd::default(),
+                    None,
+                ))
+                .into(),
+                "WorktreeSetupScriptError",
+            ),
+            (
+                GitUserStateError::new("a", None).into(),
+                "GitUserStateError",
+            ),
+            (
+                ProjectFolderMissingError::new(None).into(),
+                "ProjectFolderMissingError",
+            ),
+            (
+                WorktreeCopyLimitError::new("a", None).into(),
+                "WorktreeCopyLimitError",
+            ),
+            (GitQueueClearedError.into(), "Error"),
+            (
+                WorktreeNotOursError::new("a").into(),
+                "WorktreeNotOursError",
+            ),
             (
                 WorktreeError::caused_by("no", WorktreeError::plain("why")),
                 "Error",
