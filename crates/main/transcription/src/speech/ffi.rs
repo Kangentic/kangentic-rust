@@ -10,6 +10,7 @@ use std::path::Path;
 use libloading::Library;
 
 use super::SpeechLibraryError;
+use crate::library_file::open_with_neighbors;
 
 /// The version whose layouts these are. Another one is refused.
 pub const LIBRARY_VERSION: &str = "2.0.4";
@@ -279,7 +280,9 @@ pub struct Functions {
 /// It stays open until the process ends: a decode can still be running when the last user lets go,
 /// and unloading code under a running thread crashes.
 pub fn open(file: &Path) -> Result<&'static Functions, SpeechLibraryError> {
-    let library: &'static Library = Box::leak(Box::new(open_library(file)?));
+    let library: &'static Library = Box::leak(Box::new(
+        open_with_neighbors(file).map_err(SpeechLibraryError::Open)?,
+    ));
     let version = library_version(library)?;
     if version != LIBRARY_VERSION {
         return Err(SpeechLibraryError::WrongVersion { found: version });
@@ -317,23 +320,6 @@ pub fn open(file: &Path) -> Result<&'static Functions, SpeechLibraryError> {
         offline_result: function!(b"SherpaOnnxGetOfflineStreamResultAsJson\0"),
         destroy_offline_result: function!(b"SherpaOnnxDestroyOfflineStreamResultJson\0"),
     })))
-}
-
-/// Windows has an older onnxruntime of its own in System32 and looks there before `PATH`. This flag
-/// makes it look beside `file` first, where the one sherpa was built with is.
-#[cfg(windows)]
-fn open_library(file: &Path) -> Result<Library, SpeechLibraryError> {
-    use libloading::os::windows::{LOAD_WITH_ALTERED_SEARCH_PATH, Library as WindowsLibrary};
-    // SAFETY: sherpa-onnx and onnxruntime only set up their own state when they are loaded.
-    unsafe { WindowsLibrary::load_with_flags(file, LOAD_WITH_ALTERED_SEARCH_PATH) }
-        .map(Library::from)
-        .map_err(SpeechLibraryError::Open)
-}
-
-#[cfg(not(windows))]
-fn open_library(file: &Path) -> Result<Library, SpeechLibraryError> {
-    // SAFETY: sherpa-onnx and onnxruntime only set up their own state when they are loaded.
-    unsafe { Library::new(file) }.map_err(SpeechLibraryError::Open)
 }
 
 fn library_version(library: &Library) -> Result<String, SpeechLibraryError> {
