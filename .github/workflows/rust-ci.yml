@@ -10,7 +10,7 @@ run-name: ${{ inputs.id && format('Rust app, {0} ({1})', inputs.run, inputs.id) 
 # scripts/tested-tree.mjs looks for it to spare `main` a second run of the same files.
 #
 # One short job says which of the others a pull request needs (scripts/port-ci/plan.mjs). These are the numbers when it needs all.
-# Jobs at once: 26 start together, and 15 more wait for the three that build pages. The account has 60 for all its repositories, so the
+# Jobs at once: 26 start together, and 21 more wait for the three that build pages. The account has 60 for all its repositories, so the
 # first jobs of two pull requests run side by side. This is the one place with these numbers, and tests/unit/port-ci.test.ts counts them.
 #
 # Standard computers only, by their plain names: those cost nothing in a public repo, and a larger one is billed there too.
@@ -407,10 +407,12 @@ jobs:
           # A job that is played again finds the files of its first try under this name.
           overwrite: true
 
-  app-page:
-    name: Page of the app
+  # The page of the app and then the programs, which have it inside. One job, because a second one would set up a computer once more on
+  # the longest way through this run.
+  programs:
+    name: Page and programs of the app
     needs: [plan]
-    if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"app-page"') }}
+    if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"programs"') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -418,23 +420,32 @@ jobs:
       - uses: ./.github/actions/rust-setup
         with:
           rust: 'true'
-          ours: pages
+          packages: 'true'
+          libraries: ubuntu-24.04
+          ours: ubuntu-24.04
+          ours-too: pages
           page-tools: 'true'
-      - run: node scripts/port-ci.mjs app-page
+      - run: node scripts/port-ci.mjs programs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: app-page
-          path: dist/port-ci/app-page/screens
+          name: programs
+          # Their names in it begin after dist/port-ci.
+          path: |
+            dist/port-ci/programs
+            dist/port-ci/app-page/screens
+          # The programs are large, and packing them well takes longer than sending them.
+          compression-level: 1
           retention-days: 1
           if-no-files-found: error
           # A job that is played again finds the files of its first try under this name.
           overwrite: true
 
-  # A page of its own, with one file of tests. The app shows it too, so end to end takes it from here.
-  canvases:
-    name: Page for canvases
+  # What end to end needs beside the programs: the page for canvases, and a build of the frozen Electron code. The helpers of the tests
+  # start only with that one there, for the port too.
+  canvas-page:
+    name: Page for canvases and frozen code
     needs: [plan]
-    if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"canvases"') }}
+    if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"canvas-page"') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -443,7 +454,6 @@ jobs:
         with:
           rust: 'true'
           ours: pages
-          browser: 'true'
       - run: node scripts/port-ci.mjs canvas-page
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -453,6 +463,33 @@ jobs:
           if-no-files-found: error
           # A job that is played again finds the files of its first try under this name.
           overwrite: true
+      - run: node scripts/port-ci.mjs original
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: original
+          path: .vite/build
+          # The folder begins with a dot, and so does one in it.
+          include-hidden-files: true
+          retention-days: 1
+          if-no-files-found: error
+          overwrite: true
+
+  # A page of its own, with one file of tests. End to end does not wait for them.
+  canvases:
+    name: Tests of the page for canvases
+    needs: [plan, canvas-page]
+    if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"canvases"') && needs.canvas-page.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/rust-setup
+        with:
+          browser: 'true'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: canvas-page
+          path: dist/port-ci/app-page/viewer
       - run: node scripts/port-ci.mjs canvases
 
   screens:
@@ -516,41 +553,46 @@ jobs:
           npm: 'false'
       - run: node scripts/port-box.mjs ignored ${{ matrix.part }}/2
 
+  # Each part gets the programs ready, so it compiles nothing and takes no cache but the image. The container's checkout is this one.
   end-to-end:
-    name: End to end (${{ matrix.part }}/5)
-    needs: [plan, app-page, canvases]
-    if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"end-to-end"') && needs.app-page.result == 'success' && needs.canvases.result == 'success' }}
+    name: End to end (${{ matrix.part }}/10)
+    needs: [plan, programs, canvas-page]
+    if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"end-to-end"') && needs.programs.result == 'success' && needs.canvas-page.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     env:
       PORT_BOX_PROCESSORS: 4
       PORT_BOX_MEMORY: 12g
       PORT_BOX_FREE: 0
-      PORT_BOX_JOBS: 4
       PORT_BOX_PAGES: dist/port-ci/app-page
+      PORT_BOX_PROGRAMS: dist/port-ci/programs
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          # The container sees this folder.
           persist-credentials: false
       - uses: ./.github/actions/rust-setup
         with:
-          libraries: ubuntu-24.04
-          ours: ubuntu-24.04
           image: 'true'
+          # The container has its own.
+          npm: 'false'
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: app-page
-          path: dist/port-ci/app-page/screens
+          name: programs
+          path: dist/port-ci
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: canvas-page
           path: dist/port-ci/app-page/viewer
-      - run: node scripts/port-ci.mjs end-to-end ${{ matrix.part }}/5
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: original
+          path: .vite/build
+      - run: node scripts/port-ci.mjs end-to-end ${{ matrix.part }}/10
       # The seconds of each file, for `port-ci.mjs seconds`, and what each failed case said.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
@@ -607,7 +649,7 @@ jobs:
   # skipped check for a passed one.
   gate:
     name: ${{ github.event_name != 'workflow_dispatch' && 'Rust app' || inputs.run == 'everything' && 'Everything, by hand' || 'Chosen part only' }}
-    needs: [plan, libraries, kept-pages, kept-image, checks, clippy, tests, recordings, page, app-page, canvases, screens, container, end-to-end, chosen-linux, chosen-windows]
+    needs: [plan, libraries, kept-pages, kept-image, checks, clippy, tests, recordings, page, programs, canvas-page, canvases, screens, container, end-to-end, chosen-linux, chosen-windows]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5

@@ -19,10 +19,23 @@ export function screenSpecs(root) {
   return allSpecs(root).filter((spec) => spec.startsWith('ui/') && spec !== BUILDS_ITS_PAGE && !leftOutEntry(leftOut, spec, '*'));
 }
 
-/** Every end to end file with a case to play. */
+/**
+ * Whether the list of what is left out names every case of a file, one by one. Whatever such a file does, port-spec.mjs says `left out`
+ * of each case. In doubt it is false: for a title that is put together, or a case that the list does not know.
+ */
+export function isLeftOutCaseByCase(leftOut, spec, source) {
+  const titles = [...source.matchAll(/(?<![\w.])test(?:\.(?:only|fixme|skip|fail|slow))?\(\s*(['"`])((?:\\.|(?!\1)[^\\\n])*)\1/g)].map((match) => match[2].replace(/\\(.)/g, '$1'));
+  const withoutTitle = [...source.matchAll(/(?<![\w.])test\((?!\s*['"`])/g)];
+  if (titles.length === 0 || withoutTitle.length > 0) return false;
+  const listed = new Set(leftOut.filter((entry) => entry.file === spec).map((entry) => entry.case.split(' > ').at(-1)));
+  return titles.every((title) => !title.includes('${') && listed.has(title));
+}
+
+/** Every end to end file with a case to play. One whose cases are all left out would only fail for a minute, and nobody would see it. */
 export function programSpecs(root) {
   const leftOut = readLeftOut(root);
-  return specsNamed('end-to-end', { specs: allSpecs(root), groups: readGroups(root) }).filter((spec) => spec.startsWith('e2e/') && !leftOutEntry(leftOut, spec, '*'));
+  const hasCase = (spec) => !leftOutEntry(leftOut, spec, '*') && !isLeftOutCaseByCase(leftOut, spec, fs.readFileSync(path.join(root, fileOf(spec)), 'utf8'));
+  return specsNamed('end-to-end', { specs: allSpecs(root), groups: readGroups(root) }).filter((spec) => spec.startsWith('e2e/') && hasCase(spec));
 }
 
 export const screenShards = (root, total) => shardsOf(root, screenSpecs(root), 'ui/', total);

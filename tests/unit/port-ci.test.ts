@@ -13,11 +13,13 @@ import { brokenCrates } from '../../scripts/port-ci/ours.mjs';
 import { groupMemory, openMeter } from '../../scripts/port-ci/meter.mjs';
 import { installPackages, keepPackages } from '../../scripts/port-ci/packages.mjs';
 import { JOBS as PLANNED } from '../../scripts/port-ci/plan.mjs';
-import { BUILDS_ITS_PAGE, programShards, programSpecs, screenShards, screenSpecs, secondsFrom, secondsFromLog } from '../../scripts/port-ci/screens.mjs';
+import { BUILD, keepPrograms, programFiles, putPageInside } from '../../scripts/port-ci/programs.mjs';
+import { BUILDS_ITS_PAGE, isLeftOutCaseByCase, programShards, programSpecs, screenShards, screenSpecs, secondsFrom, secondsFromLog } from '../../scripts/port-ci/screens.mjs';
 import { buildEnvironment, checkSteps, clippySteps, cratesIn, cratesInPart, cratesOf, GROUPS, groupOf, groupsOf, namedCrates, partOf, PROGRAMS, recordingSteps, testSteps, TOOLS_GROUP } from '../../scripts/port-ci/steps.mjs';
 import { DX_VERSION, SCCACHE, TAILWIND_VERSION } from '../../scripts/port-ci/tools.mjs';
 import { hasIgnored, LEFT_OUT, testsOfPart } from '../../scripts/port-box/inside.mjs';
 import { EMPTY_PAGE } from '../../scripts/port-spec/build-page.mjs';
+import { allSpecs, readGroups, readLeftOut, specsNamed } from '../../scripts/port-spec/files.mjs';
 import { readWorkflow } from './helpers/read-workflow';
 
 // The jobs of rust-ci.yml, and the scripts that hold what each one does. The YAML is read as text, because no YAML parser is a
@@ -173,7 +175,7 @@ describe('the Linux packages', () => {
 describe('the workflow file', () => {
   it('is read whole', () => {
     expect(jobs.map(({ id }) => id)).toEqual([
-      'plan', 'libraries', 'kept-pages', 'kept-image', 'checks', 'clippy', 'tests', 'recordings', 'page', 'app-page', 'canvases', 'screens', 'container', 'end-to-end',
+      'plan', 'libraries', 'kept-pages', 'kept-image', 'checks', 'clippy', 'tests', 'recordings', 'page', 'programs', 'canvas-page', 'canvases', 'screens', 'container', 'end-to-end',
       'chosen-linux', 'chosen-windows', 'gate',
     ]);
     expect(copiesOf(jobOf('tests'))).toBe(15);
@@ -217,7 +219,7 @@ describe('the workflow file', () => {
     expect([count(first), count(onPullRequest) - count(first)]).toEqual([together, later]);
     // Those that wait for a page begin when the short ones of the others are over.
     expect(together * 2, 'the first jobs of two pull requests no longer fit').toBeLessThanOrEqual(account);
-    expect(together + later, 'one pull request leaves no room for another').toBeLessThanOrEqual(45);
+    expect(together + later, 'one pull request leaves no room for another').toBeLessThanOrEqual(50);
   });
 
   it('runs every job after a skipped one all the same', () => {
@@ -242,10 +244,10 @@ describe('the workflow file', () => {
   });
 
   it('reads the cache under the name that main saved it with', () => {
-    for (const [kind, times] of [['rust-libraries', 1], ['rust-ours', 2], ['port-box-image', 1]] as const) {
+    for (const [kind, times, taken] of [['rust-libraries', 1, 1], ['rust-ours', 2, 2], ['port-box-image', 1, 1]] as const) {
       const files = (text: string): string[] => [...text.matchAll(new RegExp(`^ *key: ${kind}-.*?(hashFiles\\(.*\\))`, 'gm'))].map((match) => match[1]);
       expect(files(workflow), kind).toHaveLength(times);
-      expect(files(setupAction), kind).toHaveLength(1);
+      expect(files(setupAction), kind).toHaveLength(taken);
       expect(new Set([...files(workflow), ...files(setupAction)]).size, kind).toBe(1);
       for (const [, name] of files(setupAction)[0].matchAll(/'([^']+)'/g)) expect(fs.existsSync(path.join(ROOT, name.replace(/\*.*$/, ''))), name).toBe(true);
     }
@@ -253,11 +255,14 @@ describe('the workflow file', () => {
     const folders = [...`${workflow}\n${setupAction}`.matchAll(/^ *path: \|\n((?: +[~/\w].*\n)+?)(?= +(?:key|restore-keys):)/gm)].map((match) => match[1].replace(/^ +/gm, ''));
     expect(folders).toHaveLength(3);
     expect(new Set(folders).size).toBe(1);
+    const ofOurs = [...`${workflow}\n${setupAction}`.matchAll(/^ *path: (\S+)\n *key: (?:rust-ours|\$\{\{ steps\.ours)/gm)].map((match) => match[1]);
+    expect(ofOurs).toHaveLength(6);
+    expect(new Set(ofOurs).size).toBe(1);
   });
 
   it('takes under each name only what a job of main keeps under it', () => {
     const kept = ['ubuntu-24.04', 'windows-2025', 'pages', '$' + '{{ matrix.os }}'];
-    const taken = [...workflow.matchAll(/^ {10}(?:ours|libraries): (.*)$/gm)].map((match) => match[1]).filter((name) => !name.includes('steps.cache') && !name.includes('inputs.'));
+    const taken = [...workflow.matchAll(/^ {10}(?:ours|ours-too|libraries): (.*)$/gm)].map((match) => match[1]).filter((name) => !name.includes('steps.cache') && !name.includes('inputs.'));
     expect(taken.length).toBeGreaterThan(8);
     expect(taken.filter((name) => !kept.includes(name))).toEqual([]);
   });
@@ -598,6 +603,65 @@ describe('our own crates', () => {
   });
 });
 
+describe('the programs of the end to end tests', () => {
+  const inFolder = (look: (folder: string) => void): void => {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'port-ci-programs-'));
+    look(folder);
+    fs.rmSync(folder, { recursive: true, force: true });
+  };
+  const written = (file: string, text: string): string => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+    return file;
+  };
+
+  it('are built in the words whose answers main keeps', () => {
+    expect(ownSteps(CRATES, 'linux').map(({ args }) => args.join(' '))).toContain(`${BUILD.filter((word) => word !== '--locked').join(' ')} --keep-going`);
+  });
+
+  it('are all that Cargo makes of their crates, and no crate is without one', () => {
+    const target = (kind: string, name: string, more = {}) => ({ kind: [kind], name, ...more });
+    const packages = PROGRAMS.map((name) => ({ name, targets: [target('lib', name), target('bin', `${name}-program`), target('example', 'page')] }));
+    packages[0].targets.push(target('bin', 'second'), target('bin', 'only-with-a-feature', { 'required-features': ['x'] }));
+    expect(programFiles([...packages, { name: 'other', targets: [target('bin', 'other')] }])).toEqual([`${PROGRAMS[0]}-program`, 'second', ...PROGRAMS.slice(1).map((name) => `${name}-program`)]);
+    expect(() => programFiles(packages.slice(1))).toThrow(`${PROGRAMS[0]} has no program`);
+  });
+
+  it('get the new page alone, beside the empty stylesheet that main compiled with', () => inFolder((root) => {
+    written(path.join(root, 'crates/app/screens/old.js'), 'old');
+    const stylesheet = written(path.join(root, 'crates/renderer/kit/styles/built.css'), '.of-the-page {}');
+    written(path.join(root, 'page/assets/new.js'), 'new');
+    putPageInside(root, path.join(root, 'page'));
+    expect(fs.readdirSync(path.join(root, 'crates/app/screens'), { recursive: true }).map(String).sort()).toEqual(['assets', path.join('assets', 'new.js')]);
+    expect(fs.readFileSync(stylesheet, 'utf8')).toBe('');
+    // What stands there when no page was built, so both are the same for the compiler.
+    expect(read('crates/renderer/kit/build.rs')).toContain('fs::write(built, "")?;');
+  }));
+
+  it('are handed over whole or not at all, without what an earlier build left', () => inFolder((folder) => {
+    written(path.join(folder, 'debug/app'), 'x'.repeat(2 * 1024 ** 2));
+    written(path.join(folder, 'debug/app.d'), 'not a program');
+    written(path.join(folder, 'kept/old'), 'old');
+    expect(keepPrograms(['app'], path.join(folder, 'debug'), path.join(folder, 'kept'))).toBe(2);
+    expect(fs.readdirSync(path.join(folder, 'kept'))).toEqual(['app']);
+    expect(() => keepPrograms(['app', 'gone'], path.join(folder, 'debug'), path.join(folder, 'kept'))).toThrow('ENOENT');
+  }));
+
+  it('go where port-box.mjs looks for them', () => {
+    const { body } = jobOf('end-to-end');
+    const variable = (name: string): string => new RegExp(`^ {6}${name}: (.*)$`, 'm').exec(body)![1];
+    const downloads = Object.fromEntries([...body.matchAll(/download-artifact@.*\n {8}with:\n {10}name: (\S+)\n {10}path: (\S+)/g)].map((match) => [match[1], match[2]]));
+    // GitHub takes the folder that all paths of an artifact share off their names.
+    const uploaded = /name: programs\n {10}path: \|\n((?: {12}.*\n)+)/.exec(jobOf('programs').body)![1].trim().split(/\s+/);
+    expect(uploaded).toEqual([variable('PORT_BOX_PROGRAMS'), `${variable('PORT_BOX_PAGES')}/screens`]);
+    expect(uploaded.every((name) => path.posix.dirname(name).startsWith(downloads.programs))).toBe(true);
+    expect(path.posix.dirname(uploaded[0])).toBe(downloads.programs);
+    expect(downloads['canvas-page']).toBe(`${variable('PORT_BOX_PAGES')}/viewer`);
+    expect(jobOf('canvas-page').body).toMatch(/path: \.vite\/build\n {10}include-hidden-files: true/);
+    expect(downloads.original).toBe('.vite/build');
+  });
+});
+
 describe('the parts of the end to end tests', () => {
   const total = Number(/part: \[(.*)\]/.exec(jobOf('end-to-end').body)![1].split(', ').length);
 
@@ -607,6 +671,29 @@ describe('the parts of the end to end tests', () => {
     expect([...files].sort()).toEqual([...programSpecs(ROOT)].sort());
     expect(files.every((file) => file.startsWith('e2e/'))).toBe(true);
     expect(jobOf('end-to-end').body).toContain(`matrix.part }}/${total}\n`);
+  });
+
+  it('leave out a file only when the list has each of its cases, and when nobody can doubt it', () => {
+    const list = ['one', "it's two"].map((name) => ({ file: 'e2e/a.spec.ts', case: `a part > ${name}` }));
+    const isLeftOut = (source: string, spec = 'e2e/a.spec.ts'): boolean => isLeftOutCaseByCase(list, spec, source);
+    const both = "test.describe('a part', () => {\n  test('one', async () => {});\n  test.fixme(\n    'it\\'s two', async () => {});\n";
+    expect(isLeftOut(both)).toBe(true);
+    expect(isLeftOut("test('one', async () => { test.skip(process.platform === 'win32', 'no'); });")).toBe(true);
+    expect(isLeftOut(both, 'e2e/b.spec.ts')).toBe(false);
+    expect(isLeftOut(`${both}  test("three", async () => {});\n`)).toBe(false);
+    expect(isLeftOut(`${both}  for (const name of names) test(name, async () => {});\n`)).toBe(false);
+    expect(isLeftOutCaseByCase([...list, { file: 'e2e/a.spec.ts', case: '${name}' }], 'e2e/a.spec.ts', 'test(`${name}`, async () => {});')).toBe(false);
+    expect(isLeftOut('no case at all')).toBe(false);
+  });
+
+  it('leave out the files whose cases need what the window of the specs has not, and no other', () => {
+    const known = { specs: allSpecs(ROOT), groups: readGroups(ROOT) };
+    const wholeFiles = new Set(readLeftOut(ROOT).filter((entry) => entry.case === '*').map((entry) => entry.file));
+    const played = new Set(programSpecs(ROOT));
+    // A new name here is a file that no run plays any more.
+    expect(specsNamed('end-to-end', known).filter((spec) => spec.startsWith('e2e/') && !played.has(spec) && !wholeFiles.has(spec)).sort()).toEqual([
+      'e2e/browser-agent-key-focus.spec.ts', 'e2e/browser-parked-capture.spec.ts', 'e2e/browser-popup-window.spec.ts', 'e2e/os-reduced-motion.spec.ts',
+    ]);
   });
 });
 

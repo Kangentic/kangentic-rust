@@ -10,6 +10,9 @@ inputs:
   rust:
     description: "'true' for a job that runs Cargo."
     default: 'false'
+  npm:
+    description: "'false' for a job whose scripts need no npm package."
+    default: 'true'
   packages:
     description: "'true' for a job that compiles. Installs on Linux what the test container has, and nothing on Windows."
     default: 'false'
@@ -18,6 +21,9 @@ inputs:
     default: ''
   ours:
     description: 'What to take of our own crates from the last run on main, such as ubuntu-24.04, windows-2025 or pages. The compiler is asked only for the rest.'
+    default: ''
+  ours-too:
+    description: 'A second one of these, for a job that builds a page and programs.'
     default: ''
   image:
     description: "'true' for a job that plays the test container. Its image comes from main."
@@ -35,7 +41,7 @@ runs:
     # A compiled library can name the folder it was built in. So the jobs that compile stand where the test container does, and all of
     # Linux shares one cache. GitHub's own folder shows the same files. The user has the number of the one in the container.
     - name: The place of the test container
-      if: runner.os == 'Linux' && (inputs.rust == 'true' || inputs.libraries != '' || inputs.ours != '')
+      if: runner.os == 'Linux' && (inputs.rust == 'true' || inputs.libraries != '' || inputs.ours != '' || inputs.image == 'true')
       shell: bash
       run: |
         sudo mkdir -p /box/work
@@ -105,6 +111,14 @@ runs:
         path: dist/port-ci/sccache
         key: rust-ours-${{ inputs.ours }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/**', '.cargo/config.toml', 'scripts/port-box/setup.sh', 'scripts/port-ci/steps.mjs', 'scripts/port-ci/libraries.mjs', 'scripts/port-ci/*.rs') }}
         restore-keys: rust-ours-${{ inputs.ours }}-
+    # Into the same folder, where the answers of both lie side by side.
+    - name: The same for a second build
+      if: inputs.ours-too != ''
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: dist/port-ci/sccache
+        key: rust-ours-${{ inputs.ours-too }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/**', '.cargo/config.toml', 'scripts/port-box/setup.sh', 'scripts/port-ci/steps.mjs', 'scripts/port-ci/libraries.mjs', 'scripts/port-ci/*.rs') }}
+        restore-keys: rust-ours-${{ inputs.ours-too }}-
     - name: What keeps them
       if: inputs.ours != ''
       shell: bash

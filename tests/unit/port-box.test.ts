@@ -1,11 +1,13 @@
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BASE, INSTALL_BASES, NAME, PLACES, createArguments, isAlive, limits, openDocker, ownName, volumeOf } from '../../scripts/port-box/docker.mjs';
 import { memoryOf, openMachine } from '../../scripts/port-box/machine.mjs';
-import { builtPages, containers, freeNeeded, insideCommand, installContainers, isMeasurement, keptImage, readArguments, shell, takeSources } from '../../scripts/port-box.mjs';
+import { builtPages, builtPrograms, containers, freeNeeded, insideCommand, installContainers, isMeasurement, keptImage, readArguments, shell, takeSources } from '../../scripts/port-box.mjs';
 import {
-  EVERY_TEST, failedTests, gitOf, groupNumbers, hasIgnored, ignoredSteps, lastOfEach, LEFT_OUT, listedTests, mutantArguments, mutantsStatus, passedTests, playedTests, specsStatus, testSteps, testsOfPart, whatBroke, whatFailed,
+  EVERY_TEST, failedTests, gitOf, groupNumbers, hasIgnored, ignoredSteps, lastOfEach, LEFT_OUT, listedTests, mutantArguments, mutantsStatus, passedTests, playedTests, specsStatus, takePrograms, testSteps, testsOfPart, whatBroke, whatFailed,
 } from '../../scripts/port-box/inside.mjs';
 import { openSshServer, serverSettings } from '../../scripts/port-box/sshd.mjs';
 import { boxEnvironment, isInstallBox, isTestBox } from '../../scripts/port-spec/box.mjs';
@@ -126,6 +128,17 @@ describe('the container of port-box', () => {
     const pages = { screens: path.resolve('made', 'screens'), viewer: path.resolve('made', 'viewer') };
     expect(builtPages({ PORT_BOX_PAGES: 'made' }, () => true)).toEqual(pages);
     expect(() => builtPages({ PORT_BOX_PAGES: 'made' }, (page: unknown) => page === pages.screens)).toThrow(/has no viewer/);
+  });
+
+  it('takes programs that were built elsewhere for the usual end to end files only, and with the pages that belong to them', () => {
+    const there = { PORT_BOX_PROGRAMS: 'made', PORT_BOX_PAGES: 'pages' };
+    const taken = (words: string[], environment: Record<string, string> = there, exists = () => true) => builtPrograms(readArguments(words), environment, exists);
+    expect(taken(['specs', 'check-board', '--quick'])).toBe(path.resolve('made'));
+    expect(taken(['specs'], {})).toBeUndefined();
+    for (const other of ['--original', '--devtools', '--screens', '--webkit', '--small']) expect(taken(['specs', other]), other).toBeUndefined();
+    for (const other of ['ignored', 'window', 'tools', 'package']) expect(taken([other]), other).toBeUndefined();
+    expect(() => taken(['specs'], { PORT_BOX_PROGRAMS: 'made' })).toThrow(/needs PORT_BOX_PAGES/);
+    expect(() => taken(['specs'], there, () => false)).toThrow(/has no kangentic-app/);
   });
 
   it('runs the port without root, and with one volume of its own', () => {
@@ -463,9 +476,39 @@ describe('port-box.mjs', () => {
 
   it('leaves out for the ignored tests what none of them starts, and for no other command', () => {
     const fetches = (...words: string[]) => containers({ image: IMAGE, commit: 'a'.repeat(40), wishes: readArguments(words), files }).packages.command.at(-1);
-    for (const words of [['ignored'], ['ignored', '1/2']]) expect(fetches(...words)).toMatch(/inside\.mjs 'packages' '--tests-only'$/);
+    for (const words of [['ignored'], ['ignored', '1/2']]) expect(fetches(...words)).toMatch(/inside\.mjs 'packages' 'tests-only'$/);
     for (const words of [['test'], ['lines'], ['specs'], ['tools'], ['shell']]) expect(fetches(...words)).toMatch(/inside\.mjs 'packages'$/);
     expect(fetches('package')).toMatch(/inside\.mjs 'packages' 'bundler'$/);
+  });
+
+  it('fetches only what plays the files when the programs come from outside, and takes the checkout that is there', () => {
+    const asking = (more: object) => containers({ image: IMAGE, commit: 'a'.repeat(40), wishes: readArguments(['specs']), files: { ...files, screens: 'page', viewer: 'viewer page', ...more } });
+    const ready = asking({ programs: 'programs', bundle: undefined });
+    expect(ready.packages.command.at(-1)).toMatch(/inside\.mjs 'packages' 'played'$/);
+    expect(ready.packages.takes).toEqual([]);
+    expect(ready.play.takes).toEqual([['head', '/box/in/results.txt'], ['programs', '/box/in/programs'], ['page', '/box/in/screens'], ['viewer page', '/box/in/viewer']]);
+    for (const { command } of [ready.packages, ready.play]) {
+      expect(command.at(-1)).not.toContain('git fetch');
+      expect(command.at(-1)).toContain(`--detach ${'a'.repeat(40)}`);
+    }
+    // A volume of its own has no commit yet, so there it still comes with the bundle.
+    expect(asking({ programs: 'programs' }).play.takes).toContainEqual(['bundle', '/box/in/source.bundle']);
+    const usual = asking({});
+    expect(usual.packages.command.at(-1)).toMatch(/inside\.mjs 'packages'$/);
+    expect(usual.packages.command.at(-1)).toContain('git fetch');
+  });
+
+  it('puts programs from outside where a build leaves them, with the right to run', () => {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'port-box-programs-'));
+    const [from, target] = [path.join(folder, 'in'), path.join(folder, 'target', 'debug')];
+    expect(takePrograms(from, target)).toBe(false);
+    fs.mkdirSync(from);
+    fs.writeFileSync(path.join(from, 'kangentic-app'), 'program', { mode: 0o644 });
+    expect(takePrograms(from, target)).toBe(true);
+    expect(fs.readFileSync(path.join(target, 'kangentic-app'), 'utf8')).toBe('program');
+    // Windows has no such right.
+    if (process.platform !== 'win32') expect(fs.statSync(path.join(target, 'kangentic-app')).mode & 0o777).toBe(0o755);
+    fs.rmSync(folder, { recursive: true, force: true });
   });
 
   it('makes the image with the oldest WebKit by the same script, and brings the pictures of a window out', () => {
