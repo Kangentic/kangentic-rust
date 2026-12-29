@@ -230,6 +230,7 @@ starts. `tests/app/end-to-end/` has the real core with its terminals, worktrees 
 | A terminal, a restart, a worktree, a program that ends | `tests/app/end-to-end/<name>.spec.ts` |
 | Something that 0.74.0 does not have | the same folders, as `<name>.rust.spec.ts` |
 | The window itself: its frame, its place, its panes, a second start | a `drive*.mjs` in `crates/app/` |
+| The program as it ships: each screen beside 1, 4 and 20 played agents, with no error in its page | a step of `scripts/port-bench/walk.mjs`, which is run by hand before a release. Its head says how |
 
 How to write one:
 
