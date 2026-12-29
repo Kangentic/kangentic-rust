@@ -177,7 +177,8 @@ jobs:
     needs: [plan]
     if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"unit-tests-windows"') }}
     runs-on: windows-2025
-    timeout-minutes: 60
+    # GitHub shows the log of a test that hangs only when its job is over. With nothing cached a part took 26 minutes.
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
