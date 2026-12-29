@@ -816,8 +816,21 @@ fn stand_for(name: &str, sources: &[(String, String)]) -> Vec<(String, String)> 
     types
 }
 
+/// Every text file below a folder, by its place in the repository.
+fn texts_below(folder: &Path, found: &mut Vec<(String, String)>) {
+    for entry in fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            texts_below(&path, found);
+        } else if let Ok(text) = fs::read_to_string(&path) {
+            found.push((path.to_string_lossy().replace('\\', "/"), text));
+        }
+    }
+}
+
 /// `AGENTS.md`: analytics and error reports stay off in every build, a packaged one too. Every count and every report goes
-/// out through one of these, and each has only the one that drops it.
+/// out through one of these. A count has only the one that drops it. A report has a sender, which the core makes only
+/// with an address, and no file of the repository gives one.
 #[test]
 fn no_build_can_send_what_a_user_does_or_what_broke() {
     let wrapped = "impl<Client: Sends>\n    crate::umami::UsageTransport\n    for Sender<Client>\nwhere\n    Client: Send,\n{\n}";
@@ -825,26 +838,49 @@ fn no_build_can_send_what_a_user_does_or_what_broke() {
     let found = [("a.rs".to_owned(), "Sender<Client>".to_owned())];
     assert_eq!(stand_for("UsageTransport", &wrapped), found);
     let sources = all_sources();
-    for (name, file, only) in [
-        (
-            "UsageTransport",
-            "main/analytics/src/analytics/umami.rs",
-            "UsageTransportOff",
-        ),
-        (
-            "ErrorSink",
-            "main/analytics/src/analytics/error_reporting.rs",
-            "ErrorSinkOff",
-        ),
-        (
-            "ErrorService",
-            "renderer/app/src/error_reporting.rs",
-            "NoErrorService",
-        ),
+    let usage = ("main/analytics/src/analytics/umami.rs", "UsageTransportOff");
+    let dropped = (
+        "main/analytics/src/analytics/error_reporting.rs",
+        "ErrorSinkOff",
+    );
+    let sent = ("main/error-sender/src/sender.rs", "Sender");
+    let no_service = ("renderer/app/src/error_reporting.rs", "NoErrorService");
+    // It hands what the page caught to the core.
+    let to_the_core = ("app/src/screen/reports.rs", "CoreReports");
+    for (name, expected) in [
+        ("UsageTransport", vec![usage]),
+        ("ErrorSink", vec![dropped, sent]),
+        ("ErrorService", vec![to_the_core, no_service]),
     ] {
-        let only = (file.to_owned(), only.to_owned());
-        assert_eq!(stand_for(name, &sources), [only], "a sender of {name}");
+        let found: BTreeSet<_> = stand_for(name, &sources).into_iter().collect();
+        let expected = expected.into_iter();
+        let expected = expected.map(|(file, of)| (file.to_owned(), of.to_owned()));
+        assert_eq!(found, expected.collect(), "a sender of {name}");
     }
+    let naming = |word: &str| {
+        let with = sources.iter().filter(|(_, code)| code.contains(word));
+        with.map(|(file, _)| file.as_str()).collect::<Vec<_>>()
+    };
+    assert_eq!(naming("Sender::new("), ["app/src/core/reports.rs"]);
+    // `release.rs` reads it when a program is built. What builds one has to be told it, and nothing here tells.
+    const ADDRESS: &str = "KANGENTIC_ERROR_REPORT_ADDRESS";
+    assert_eq!(naming(ADDRESS), ["main/crash-reports/src/release.rs"]);
+    let repository = crates().join("..");
+    let mut builders = Vec::new();
+    for folder in [".github", ".cargo", "scripts", "build", "config"] {
+        texts_below(&repository.join(folder), &mut builders);
+    }
+    for file in ["Cargo.toml", "package.json", "crates/app/build.rs"] {
+        let text = fs::read_to_string(repository.join(file)).unwrap();
+        builders.push((file.to_owned(), text));
+    }
+    assert!(builders.len() > 50, "only {} files", builders.len());
+    let given = builders.iter().find(|(_, text)| text.contains(ADDRESS));
+    assert!(
+        given.is_none(),
+        "{:?} gives an address",
+        given.map(|(file, _)| file)
+    );
 }
 
 /// The original leaves the check of a package's signature to `electron-updater`. The port has nothing that fetches or installs a
