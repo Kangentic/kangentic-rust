@@ -5,6 +5,7 @@ use std::collections::VecDeque;
 use std::io::ErrorKind;
 
 use kangentic_agent_common::files::Files;
+use kangentic_diagnostics::event_loop_lag::LagMonitor;
 use kangentic_port_fixtures::load;
 use kangentic_shared_types::SessionUsage;
 use serde_json::{Value, json};
@@ -221,6 +222,20 @@ fn a_file_is_read_at_once_and_then_only_what_is_added() {
         ]
     );
     assert!(story.after_change().is_empty());
+}
+
+/// The lag report names these when they hold the loop.
+#[test]
+fn the_first_read_and_the_later_ones_are_timed_by_name() {
+    let monitor = LagMonitor::global();
+    monitor.relay_slow_sync_spans(Some(Arc::new(|_, _| {})));
+    let story = Story::new("a\n");
+    story.attach([found(FILE)]);
+    story.settled();
+    assert!(monitor.sync_work_by_label().contains_key("history:initial"));
+    story.main.disk.append(FILE, "b\n");
+    story.after_change();
+    assert!(monitor.sync_work_by_label().contains_key("history:change"));
 }
 
 #[test]

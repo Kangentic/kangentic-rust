@@ -7,6 +7,7 @@ use std::path::Path;
 
 use kangentic_activity_tracking::TraceFiles;
 use kangentic_agent_common::files::Files;
+use kangentic_diagnostics::event_loop_lag::LagMonitor;
 use serde_json::{Value, json};
 
 use super::*;
@@ -206,6 +207,20 @@ fn a_reset_skips_a_file_it_cannot_write() {
     main.disk.append(EVENTS, "new");
     reset(&main, Some(""), None);
     assert_eq!(main.disk.texts()[EVENTS], "new");
+}
+
+/// The lag report names these when they hold the loop.
+#[test]
+fn both_reads_are_timed_by_name() {
+    let monitor = LagMonitor::global();
+    monitor.relay_slow_sync_spans(Some(Arc::new(|_, _| {})));
+    let story = Story::attached();
+    story.after_status("usage");
+    story.after_events("one\n");
+    let timed = monitor.sync_work_by_label();
+    for label in ["status-file:status", "status-file:events"] {
+        assert!(timed.contains_key(label), "{label}");
+    }
 }
 
 #[test]
