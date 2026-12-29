@@ -2,6 +2,7 @@
 name = "kangentic-activity-tracking"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "What each agent is doing, and its background shells"

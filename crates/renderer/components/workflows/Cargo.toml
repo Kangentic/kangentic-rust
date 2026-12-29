@@ -2,6 +2,7 @@
 name = "kangentic-ui-workflows"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "The Workflows page with its canvas, the update notes and the search palette"

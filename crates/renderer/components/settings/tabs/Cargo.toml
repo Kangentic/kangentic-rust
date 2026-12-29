@@ -2,6 +2,7 @@
 name = "kangentic-ui-settings-tabs"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "The tabs of the settings panel"

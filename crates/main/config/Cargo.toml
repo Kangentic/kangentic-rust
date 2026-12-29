@@ -2,6 +2,7 @@
 name = "kangentic-config"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "Settings files, kangentic.json, the open databases, and the power holds"

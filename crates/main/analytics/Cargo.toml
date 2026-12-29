@@ -2,6 +2,7 @@
 name = "kangentic-analytics"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "What the app would report about its use and its errors"

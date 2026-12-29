@@ -2,6 +2,7 @@
 name = "kangentic-git-core"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "Running git, and what the app reads with it: status, diffs, blame, history, branches and line counts"

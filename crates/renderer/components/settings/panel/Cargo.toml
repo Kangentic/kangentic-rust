@@ -2,6 +2,7 @@
 name = "kangentic-ui-settings-panel"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "The frame of the settings panel, and the accounts"

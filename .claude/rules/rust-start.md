@@ -1,0 +1,46 @@
+---
+paths:
+  - "crates/app/**"
+---
+
+# Rule: nothing makes the start longer
+
+The target is less than one second from opening the program until the board can be used, for the
+whole app. Each change that joins something adds a little, and no single one looks slow.
+
+## The rule
+
+`crates/app/src/start_list.rs` says what may run before the board can be used. All else begins after it.
+
+- **A service** (git, agent search, search, watchers, updates, usage) is a line in `SERVICES` of
+  `core/services.rs`. Its `start` returns at once and works in a task or on a thread of its own. It starts when
+  the page says that its board can be used, or after 5 s without a window that says so.
+- **Making a service does no work.** `new` reads no file, starts no program and waits for nothing. An answer that
+  needs a service which has not started yet waits for it, and does not start it early.
+- **A message of the page** needs nothing. `first_link.rs` holds it until the board is on the screen, until a
+  person clicks or types, or for 3 s, and then sends all of them in their order. A store asks as it always does.
+- **A message the first drawing cannot do without** goes in `FIRST_BOARD`, and its answer in `core/first_board.rs`. Its
+  parameters are the same on every start. It only reads the databases. Measure before and after.
+- **Before the databases are open** the core does only what they need. A repair or a clean-up is a service.
+- **Every web view on Windows** takes the one environment of `AppBrowser` (`crates/main/browser/pane`), panes included.
+  WebView2 refuses a second one with this folder and other options. An option of the browser is one of the start too.
+- **The window shows before its browser is there** (Windows). So its place, size and color are right when it is made
+  (`first_look.rs`, `at_once` in `window.rs`), because a change afterwards would be seen.
+- **One window waits for the next start** (Windows, `core/waiting_window.rs`), hidden, with its page loaded and not begun. Until
+  it opens, its page reads no setting and asks the core nothing. What a page or a browser is made with, and a setting can change,
+  belongs in `Look` there or is read again in `show` of `window/waiting.rs`. Else the next start shows the old one.
+- **A large board draws the cards that fit first** (`first_cards.rs` of `ui-board`). A count, an order or a drag list
+  comes from the tasks, never from the cards in the page.
+- **Prove a change of the start** by the parts of one start, in turns with the program from before it, because the load of
+  the computer moves whole starts by hundreds of ms:
+  `node scripts/port-bench.mjs --start --runs 10 --program port:<before.exe> --program port:<after.exe>`
+
+## Enforcement (self-maintaining)
+
+- **Test:** `cargo test -p kangentic-app` fails when the app starts work that is not in `start_list.rs`, when a message
+  that is not listed goes to the core before the board, and when the first board's message lacks a listed answer.
+- **Gap:** no test sees a slow `new` (the bench does), another crate's thread or program, or a topic followed early.
+
+## Scope
+
+`crates/app`, and what its core makes when it starts.

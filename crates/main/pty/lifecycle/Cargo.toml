@@ -2,6 +2,7 @@
 name = "kangentic-pty-lifecycle"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "How a terminal starts, is read and ends"

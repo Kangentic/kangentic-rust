@@ -2,6 +2,7 @@
 name = "kangentic-box-window"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "Stands where the app's window stands, for a page in a browser in the test container"

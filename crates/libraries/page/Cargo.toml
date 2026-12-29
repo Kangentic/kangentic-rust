@@ -2,6 +2,7 @@
 name = "kangentic-page"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "What a component asks of the page: its element, timers, listeners and effects"

@@ -2,6 +2,7 @@
 name = "kangentic-transcription"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "Speech to text: models, engines, the worker they run in, and the service the windows talk to"

@@ -1,0 +1,587 @@
+[
+  {
+    "file": "e2e/ipc-rejection-text.spec.ts",
+    "case": "*",
+    "reason": "It pins the words Electron itself puts in front of a refusal. The port has no Electron, and the rig writes those words for the specs (scripts/port-spec/page-bridge.mjs), so a pass would prove the rig alone.",
+    "proof": "The recordings `ipc-rejection` and `ipc-rejection-pattern` in crates/shared/content/src/error_reporting/ipc_rejection.rs say which refusals are not reported twice."
+  },
+  {
+    "file": "e2e/local-font-list.spec.ts",
+    "case": "*",
+    "reason": "It asks Electron's preload for the fonts on a `file:` page. The port has no preload, and its page has another address.",
+    "proof": "crates/artifact-viewer/src/bridge/local_fonts.rs has the list and its order, from a recording. The real window may read them: `node crates/app/compare-columns.mjs look settings night \"scene=fonts\"` opens the font picker of Settings in both programs, and the list is the same."
+  },
+  {
+    "file": "e2e/project-folder-ownership.spec.ts",
+    "case": "a project folder across launches > a second instance on a copy of the index sweeps nothing, and the owner still does",
+    "reason": "It opens one project from two data folders. The port opens only projects inside the test folder of its own data folder, so the second program refuses this one before it looks who owns it.",
+    "proof": "`the_owner_keeps_the_folder_and_a_copy_of_its_database_does_not_get_it` in crates/main/git/worktrees/src/project_ownership.rs says whose a folder is. `opens_a_project` in crates/main/ipc/task-handlers/src/tests/projects.rs replays a recording where a folder of another database is opened and not swept. `each_kind_of_orphan_goes_its_own_way` in crates/main/transition-engine/engine/tests/recordings/pruning.rs has what the owner sweeps."
+  },
+  {
+    "file": "e2e/session-page-tools.spec.ts",
+    "case": "*",
+    "reason": "It opens a real page in the Browser pane. The container's page stands where the window is, and has no such pane.",
+    "proof": "`node scripts/port-box.mjs window agent` plays the same steps (tests/app/end-to-end/session-page-steps.mjs) in the real window."
+  },
+  {
+    "file": "e2e/push-callback-guard.spec.ts",
+    "case": "*",
+    "reason": "It throws inside a listener that Electron's context bridge carries to another JavaScript world. The port has one world and no such listener.",
+    "proof": "The recording `preload-crash-records` in crates/artifact-viewer/src/bridge/crash.rs has the crash record of such a listener."
+  },
+  {
+    "file": "ui/app.spec.ts",
+    "case": "App Launch > window opens with correct title",
+    "reason": "It expects the title \"Kangentic\". The port has a name of its own, \"Kangentic Port\", so that it never passes for the real app.",
+    "proof": "The case prints the title it got: \"Kangentic Port\", once."
+  },
+  {
+    "file": "ui/app.spec.ts",
+    "case": "App Launch > title bar displays Kangentic branding",
+    "page": "ship",
+    "reason": "Its last line expects `(dev)`, which the original shows in a development build. The page of the specs is built as the app that ships, which has none in the original either.",
+    "proof": "`only_a_development_build_says_so_in_the_title_bar` in crates/renderer/components/conversation/tests/layout/markup.rs."
+  },
+  {
+    "file": "ui/board-drag-skips-card-content.spec.ts",
+    "case": "the probe counts a card whose content does change",
+    "reason": "It counts how often a card's activity mark reads its animations, which the original's mark does each time the card's content is drawn. The port's mark does it only when the mark itself is drawn, so a card that is highlighted counts nothing. The second case, that a drag counts nothing, passes and proves little without this one.",
+    "proof": "`a_card_drawn_again_keeps_its_content` in crates/renderer/components/board/tests/markup.rs draws a card again as a drag does, and only the card's own frame is drawn."
+  },
+  {
+    "file": "ui/board-prompts-settings.spec.ts",
+    "case": "Settings keeps the tab the user clicked when a delayed echo of the last tab arrives",
+    "reason": "It puts a function of its own in the place of an action of a React store, to hold the echo back. The port's stores have no action a page can replace.",
+    "proof": "`it_follows_the_last_tab_only_while_it_shows_the_one_before` in crates/renderer/components/settings/panel/src/settings/settings_panel.rs."
+  },
+  {
+    "file": "ui/column-icon-catalog.spec.ts",
+    "case": "column icons outside the core set > a board load that a project switch overtook does not publish under the project that took over",
+    "reason": "It holds back the request for the file with all icons, which the original loads late. The port has these icons in its program, so there is no request to hold.",
+    "proof": "The recording `another project opens while the icons of the columns load` in crates/renderer/stores/board/fixtures/record/board.ts."
+  },
+  {
+    "file": "ui/column-icon-catalog.spec.ts",
+    "case": "column icons outside the core set > a column whose icon changes outside any load starts the map itself and repaints when it lands",
+    "reason": "It holds back the request for the file with all icons, which the original loads late. The port has these icons in its program, so there is no request to hold.",
+    "proof": "`a_column_shows_its_icon_when_the_catalog_has_come` in crates/renderer/components/common/tests/markup.rs: a column nobody loaded the icons for shows its dot, asks by itself, and then shows its icon."
+  },
+  {
+    "file": "ui/column-icon-catalog.spec.ts",
+    "case": "column icons outside the core set > the icon picker says it is loading while the map is on its way, and says so when it fails",
+    "reason": "It holds back the request for the file with all icons, which the original loads late. The port has these icons in its program, so there is no request to hold.",
+    "proof": "`a_picker_whose_icons_do_not_load_says_so` in crates/renderer/components/dialogs/forms/tests/icons_failed.rs has the loading line, a search typed while they load, the failure and its words."
+  },
+  {
+    "file": "ui/column-icon-catalog.spec.ts",
+    "case": "column icons outside the core set > a stock board never loads the full map, and the icon picker does",
+    "reason": "It waits for the request of the file with all icons, which the original loads late. The port has these icons in its program and requests nothing.",
+    "proof": "`pointing_at_the_icon_button_or_focusing_it_loads_the_icons_once` in crates/renderer/components/sidebar/tests/recorded/markup.rs: the dialog alone asks for no icons, and the button asks once, with no picker open."
+  },
+  {
+    "file": "ui/column-icon-catalog.spec.ts",
+    "case": "column icons outside the core set > hovering the Icon button starts the map without opening the picker",
+    "reason": "It waits for the request of the file with all icons, which the original loads late. The port has these icons in its program and requests nothing.",
+    "proof": "`pointing_at_the_icon_button_or_focusing_it_loads_the_icons_once` in crates/renderer/components/sidebar/tests/recorded/markup.rs: the dialog alone asks for no icons, and the button asks once, with no picker open."
+  },
+  {
+    "file": "ui/column-icon-catalog.spec.ts",
+    "case": "column icons outside the core set > focusing the Icon button starts the map without opening the picker",
+    "reason": "It waits for the request of the file with all icons, which the original loads late. The port has these icons in its program and requests nothing.",
+    "proof": "`pointing_at_the_icon_button_or_focusing_it_loads_the_icons_once` in crates/renderer/components/sidebar/tests/recorded/markup.rs: the dialog alone asks for no icons, and the button asks once, with no picker open."
+  },
+  {
+    "file": "ui/column-icon-catalog.spec.ts",
+    "case": "icons outside the core set, on surfaces with their own seed > a shortcut pill with a non-core icon paints it on its first frame after a project switch",
+    "reason": "It seeds a shortcut with no `source`, which the original's type requires and its main process always sends. The port refuses that list. It also ends on the request of the file with all icons, which the port has in its program. With a `source`, and without that last line, the case passed.",
+    "proof": "The recordings `a board with an icon that has to load first` and `another project opens while the icons of the shortcuts load` in crates/renderer/stores/board/fixtures/record/board.ts: the shortcuts reach the store only with their icons."
+  },
+  {
+    "file": "ui/combobox-escape-layering.spec.ts",
+    "case": "Settings > Agent: Escape closes the model menu, not the panel, from the input and from an option, without re-firing the rescan",
+    "reason": "It puts a function of its own in the place of an action of a React store, to count its calls. The port's stores have no action a page can replace.",
+    "proof": "The walk `model keys` in crates/renderer/components/dialogs/forms/examples/original/walks.ts closes the menu with Escape from an option, and has each call of `onOpen` in both pages. That Escape leaves the panel open is in the cases of the agent and the font menu in this file, which pass."
+  },
+  {
+    "file": "ui/dev-restart.spec.ts",
+    "case": "dev restart > a stale main build raises the notice, its Restart restarts, and a fresh build takes it down",
+    "reason": "It imports a source file of the original from its dev server, and hands it what that server says when the main process is out of date. The port's page has no such file.",
+    "proof": "The recording `dev-restart` in crates/renderer/utils/board/tests/recorded/window.rs has the notice, its close, a new set and a failed restart."
+  },
+  {
+    "file": "ui/dev-restart.spec.ts",
+    "case": "dev restart > a closed notice stays closed for the same stale set in any order, and returns for a new set or after a fresh build",
+    "reason": "It imports a source file of the original from its dev server, and hands it what that server says when the main process is out of date. The port's page has no such file.",
+    "proof": "The recording `dev-restart` in crates/renderer/utils/board/tests/recorded/window.rs has the notice, its close, a new set and a failed restart."
+  },
+  {
+    "file": "ui/dev-restart.spec.ts",
+    "case": "dev restart > a restart that fails raises an error notice",
+    "reason": "It imports a source file of the original from its dev server, and hands it what that server says when the main process is out of date. The port's page has no such file.",
+    "proof": "The recording `dev-restart` in crates/renderer/utils/board/tests/recorded/window.rs has the notice, its close, a new set and a failed restart."
+  },
+  {
+    "file": "ui/dev-restart.spec.ts",
+    "case": "dev restart > the root error screen offers Restart, and it restarts",
+    "reason": "It writes null for the board's columns, so that React's drawing throws. The port's types have no such value, and refuse it.",
+    "proof": "crates/renderer/components/common/tests/boundaries.rs has Restart on the error screen."
+  },
+  {
+    "file": "ui/dev-restart.spec.ts",
+    "case": "dev restart > the root error screen hides Restart when the running preload has no restart call",
+    "reason": "It writes null for the board's columns, so that React's drawing throws. The port's types have no such value, and refuse it.",
+    "proof": "`there_is_no_restart_where_nothing_can_restart_the_app` in crates/renderer/components/common/tests/boundaries.rs."
+  },
+  {
+    "file": "ui/dev-restart.spec.ts",
+    "case": "dev restart > the root error screen shows why a restart failed",
+    "reason": "It writes null for the board's columns, so that React's drawing throws. The port's types have no such value, and refuse it.",
+    "proof": "`a_restart_that_failed_says_why` in crates/renderer/components/common/tests/boundaries.rs."
+  },
+  {
+    "file": "ui/changes-line-comment.spec.ts",
+    "case": "Changes panel: dictating a comment > push-to-talk fills the focused field and auto-submit sends it",
+    "reason": "It waits for the editor through `window.__monaco`, the library's own object. The port has an editor of its own and no such object. With a stand-in for that object that answers from what the page draws, which was not kept, all seven cases passed, once a real press beside a removed line reached it.",
+    "proof": "With a plain wait of 3 seconds in place of the one for `window.__monaco`, in a copy of the file that was not kept, the case passed. `spoken_words_are_typed_replaced_and_sent` in crates/app/tests/running_agent/dictated.rs has the way into a running agent."
+  },
+  {
+    "file": "ui/git-actions-dialogs.spec.ts",
+    "case": "the work-state read > a parked window with Changes open reads nothing on a diff push",
+    "reason": "It puts a `Set` where the store has a `Map` from a task to a number, by the original's own type. The port reads it by that type and refuses it. With a `Map` the case passed.",
+    "proof": "The scene `Not on screen, and nothing to ask` in crates/renderer/hooks/fixtures/record/data.ts, for the recording `git-work-state`."
+  },
+  {
+    "file": "ui/task-detail-changes-image-diff.spec.ts",
+    "case": "Changes panel image view > a Diff view that mounts twice for one image pair runs one comparison, not two",
+    "reason": "It counts what the original posts to a Web Worker, or makes that worker fail. The port compares two pictures on the page and has no worker.",
+    "proof": "`who_asks_for_a_pair_while_it_is_compared_waits_for_the_same_comparison` and `a_pair_that_was_compared_is_not_compared_again` in crates/renderer/components/dialogs/task-detail/changes/src/pixel_diff_client_tests.rs."
+  },
+  {
+    "file": "ui/task-detail-changes-image-diff.spec.ts",
+    "case": "Changes panel image view: Diff mode outcomes and copy > stepping back to an already compared pair in Diff mode reads its remembered result instead of comparing it again",
+    "reason": "It counts what the original posts to a Web Worker, or makes that worker fail. The port compares two pictures on the page and has no worker.",
+    "proof": "`who_asks_for_a_pair_while_it_is_compared_waits_for_the_same_comparison` and `a_pair_that_was_compared_is_not_compared_again` in crates/renderer/components/dialogs/task-detail/changes/src/pixel_diff_client_tests.rs."
+  },
+  {
+    "file": "ui/task-detail-changes-image-diff.spec.ts",
+    "case": "Changes panel image view: Diff mode outcomes and copy > a raster pair reaches the worker undecoded and an SVG pair decoded, so no raster decode runs on the main thread",
+    "reason": "It counts what the original posts to a Web Worker, or makes that worker fail. The port compares two pictures on the page and has no worker.",
+    "proof": "None is needed for the worker. The walks `image/` in crates/renderer/components/dialogs/task-detail/changes/examples/original/walks.ts compare what is drawn of both kinds of pictures."
+  },
+  {
+    "file": "ui/task-detail-changes-image-diff.spec.ts",
+    "case": "Changes panel image view: Diff mode outcomes and copy > a raster side the worker cannot decode reads as a failed comparison, and the next comparison still runs",
+    "reason": "It counts what the original posts to a Web Worker, or makes that worker fail. The port compares two pictures on the page and has no worker.",
+    "proof": "The walk `image/no picture after all` in crates/renderer/components/dialogs/task-detail/changes/examples/original/walks.ts has a comparison that fails, and its words."
+  },
+  {
+    "file": "ui/task-detail-changes-markdown-links.spec.ts",
+    "case": "Changes panel markdown preview: links and images > a middle click on a listed link is cancelled and opens nothing",
+    "reason": "It sends a middle click as a `MouseEvent`. A browser sends a `PointerEvent`, and Dioxus hears no other. With that one the case passed.",
+    "proof": "`a_middle_click_on_a_listed_link_opens_nothing` in crates/renderer/components/common/tests/markdown.rs."
+  },
+  {
+    "file": "ui/task-detail-maximize.spec.ts",
+    "case": "Task Detail: the terminal through a maximize > maximize shows at once with the terminal holding its frame, then the new one: one PTY resize",
+    "page": "ship",
+    "reason": "It reads the terminal's lines through `window.__kangenticTerminalGridRows`, which only a development page has. The page of the specs is built as the app that ships.",
+    "proof": "The recording `terminal-frame-hold` in crates/renderer/app/tests/recorded/terminal_pane.rs has a layout that lands, the one size that is sent for it, and what stays on screen until the program has painted."
+  },
+  {
+    "file": "ui/task-detail-maximize.spec.ts",
+    "case": "Task Detail: the terminal through a maximize > an agent whose finished frame lands 130 ms after the resize ends the hold on that frame, drawn whole",
+    "page": "ship",
+    "reason": "It reads the terminal's lines through `window.__kangenticTerminalGridRows`, which only a development page has. The page of the specs is built as the app that ships.",
+    "proof": "The recording `terminal-frame-hold` in crates/renderer/app/tests/recorded/terminal_pane.rs has a frame that comes 100 ms after the size, whole between its marks, and ends the hold."
+  },
+  {
+    "file": "ui/task-detail-maximize.spec.ts",
+    "case": "Task Detail: the terminal through a maximize > a terminal whose box grows draws no old text in it until the agent's frame is in",
+    "page": "ship",
+    "reason": "It reads the terminal's lines through `window.__kangenticTerminalGridRows`, which only a development page has. The page of the specs is built as the app that ships.",
+    "proof": "The recording `terminal-frame-hold` in crates/renderer/app/tests/recorded/terminal_pane.rs has a pane that grows and what is shown in it until the frame is in."
+  },
+  {
+    "file": "ui/task-detail-maximize.spec.ts",
+    "case": "Task Detail: the terminal through a maximize > a terminal whose box shrinks keeps its bottom rows, the input box, where the agent's frame puts them",
+    "page": "ship",
+    "reason": "It reads the terminal's lines through `window.__kangenticTerminalGridRows`, which only a development page has. The page of the specs is built as the app that ships.",
+    "proof": "The recording `terminal-frame-hold` in crates/renderer/app/tests/recorded/terminal_pane.rs has a pane that shrinks, and where its rows stand meanwhile."
+  },
+  {
+    "file": "ui/task-detail-maximize.spec.ts",
+    "case": "Task Detail: the terminal through a maximize > a frame in a box that grew fades in, and one in a box that shrank does not, with Animations on",
+    "page": "ship",
+    "reason": "It reads the terminal's lines through `window.__kangenticTerminalGridRows`, which only a development page has. The page of the specs is built as the app that ships.",
+    "proof": "The recording `terminal-frame-hold` in crates/renderer/app/tests/recorded/terminal_pane.rs has both, with the 80 ms of the fade for the pane that grew."
+  },
+  {
+    "file": "ui/task-detail-maximize.spec.ts",
+    "case": "Task Detail: the terminal through a maximize > a frame hold whose resize throws ends at once and the terminal refits: its output is never held for good",
+    "reason": "It makes the call that sends a size throw. In the port that call is a message to the core, and a message cannot throw where it is sent.",
+    "proof": "The recording `terminal-frame-hold` in crates/renderer/app/tests/recorded/terminal_pane.rs has a size that fails while the output is held back."
+  },
+  {
+    "file": "ui/task-detail-maximize.spec.ts",
+    "case": "Task Detail: the terminal through a maximize > output that never stops still ends the hold by the cap, and every byte of it is drawn",
+    "page": "ship",
+    "reason": "It reads the terminal's lines through `window.__kangenticTerminalGridRows`, which only a development page has. The page of the specs is built as the app that ships.",
+    "proof": "The recording `terminal-frame-hold` in crates/renderer/app/tests/recorded/terminal_pane.rs has 200,000 characters that come during a hold, and the end of its time."
+  },
+  {
+    "file": "ui/task-detail-maximize.spec.ts",
+    "case": "Task Detail: the terminal through a maximize > when main refuses the terminal, the repaint wait is released at the answer and the hold ends",
+    "page": "ship",
+    "reason": "It reads the terminal's lines through `window.__kangenticTerminalGridRows`, which only a development page has. The page of the specs is built as the app that ships.",
+    "proof": "The recording `terminal-frame-hold` in crates/renderer/app/tests/recorded/terminal_pane.rs has a size that is refused."
+  },
+  {
+    "file": "ui/task-detail-maximize.spec.ts",
+    "case": "Task Detail: the terminal through a maximize > when main keeps another grid for the terminal, the repaint wait is released at the answer and the hold ends",
+    "page": "ship",
+    "reason": "It reads the terminal's lines through `window.__kangenticTerminalGridRows`, which only a development page has. The page of the specs is built as the app that ships.",
+    "proof": "The recording `terminal-frame-hold` in crates/renderer/app/tests/recorded/terminal_pane.rs has an answer that keeps another size."
+  },
+  {
+    "file": "ui/task-detail-maximize.spec.ts",
+    "case": "Task Detail: the terminal through a maximize > a pty-resized echo during a frame hold is skipped: the hold sends its grid once and nothing re-asserts",
+    "page": "ship",
+    "reason": "It reads the terminal's lines through `window.__kangenticTerminalGridRows`, which only a development page has. The page of the specs is built as the app that ships.",
+    "proof": "The recording `terminal-frame-hold` in crates/renderer/app/tests/recorded/terminal_pane.rs has a word of another size that comes during a hold."
+  },
+  {
+    "file": "ui/task-detail-maximize.spec.ts",
+    "case": "Task Detail: the terminal through a maximize > dropping a window on the screen edge snaps it as a layout change: its terminal holds its frame until it repaints",
+    "page": "ship",
+    "reason": "It reads the terminal's lines through `window.__kangenticTerminalGridRows`, which only a development page has. The page of the specs is built as the app that ships.",
+    "proof": "The recording `window-drag` in crates/renderer/window-manager/tests/recorded/gestures.rs has the drop on each edge as a layout change, and `terminal-frame-hold` in crates/renderer/app has what a terminal does during one."
+  },
+  {
+    "file": "ui/task-detail-maximize.spec.ts",
+    "case": "Task Detail: the terminal through a maximize > a terminal still under its launch overlay does not hold a frame through a maximize",
+    "page": "ship",
+    "reason": "It reads the log of the terminal through `window.__kangenticTerminalTrace`, which only a development page has. The page of the specs is built as the app that ships.",
+    "proof": "The recording `terminal-frame-hold` in crates/renderer/app/tests/recorded/terminal_pane.rs has a layout that lands while the output is still kept from the pane."
+  },
+  {
+    "file": "ui/task-detail-maximize.spec.ts",
+    "case": "Task Detail: the terminal through a maximize > a terminal still replaying its scrollback does not hold a frame through a maximize",
+    "page": "ship",
+    "reason": "It reads the log of the terminal through `window.__kangenticTerminalTrace`, which only a development page has. The page of the specs is built as the app that ships.",
+    "proof": "The recording `terminal-frame-hold` in crates/renderer/app/tests/recorded/terminal_pane.rs has a layout that lands before the first screen has come."
+  },
+  {
+    "file": "ui/task-detail-maximize.spec.ts",
+    "case": "Task Detail: a resize whose release went unseen > a tiled group's outer edge drag ends where it stood once the pointer shows its button up, and the edge takes the next drag",
+    "page": "ship",
+    "reason": "It reads the log of the terminal through `window.__kangenticTerminalTrace`, which only a development page has. The page of the specs is built as the app that ships.",
+    "proof": "The recording `footprint-drag` in crates/renderer/window-manager/tests/recorded/gestures.rs has an outer edge whose button is found up, the size it had reached written down as a layout change, and the next drag of the same edge."
+  },
+  {
+    "file": "ui/window-reveal-grid-width.spec.ts",
+    "case": "Reveal replay writes at the grid width > a Board -> Backlog -> Board round trip fits on the renderer it keeps",
+    "page": "ship",
+    "reason": "It reads the log of the terminal through `window.__kangenticTerminalTrace`, which only a development page has. The page of the specs is built as the app that ships.",
+    "proof": "The recording `focused-sessions` in crates/renderer/hooks/tests/recorded/sync.rs has the way to the backlog and back, where the terminal draws with WebGL again before it is told that it is in view. `replay-width` and `terminal-reload` in crates/renderer/app have the width that the screen is written at."
+  },
+  {
+    "file": "ui/write-batcher-integration.spec.ts",
+    "case": "WriteBatcher - useTerminal IPC wiring > Ctrl+V with a clipboard image pastes the bare path as one bracketed packet through the batcher",
+    "page": "ship",
+    "reason": "It turns WebGL off and waits for a word to stand as text in `.xterm`. The port draws a terminal on a canvas with and without WebGL, and only a development page can say what stands in it. The page of the specs is built as the app that ships.",
+    "proof": "The recording `terminal-clipboard` in crates/renderer/utils/text/tests/recorded/terminal_text.rs has the key and what a picture of each kind pastes, and `keeps_every_habit_of_the_original` in crates/libraries/terminal-view/tests/view.rs has the marks around it. Its sibling with a text passes."
+  },
+  {
+    "file": "ui/announcements.spec.ts",
+    "case": "Announcements page and the News item > the Developer tab seed button fills every announcement surface at once",
+    "page": "ship",
+    "reason": "It needs a development build. The page of the specs is built as the app that ships, which does not show this in the original either.",
+    "proof": "On a page built with `CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS=true` the case passed."
+  },
+  {
+    "file": "ui/dev-restart.spec.ts",
+    "case": "dev restart > a restart asks first while an agent is mid-turn, and Cancel restarts nothing",
+    "page": "ship",
+    "reason": "It needs a development build. The page of the specs is built as the app that ships, which does not show this in the original either.",
+    "proof": "On a page built with `CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS=true` the case passed. `restarts_a_development_build_from_outside` in crates/renderer/components/conversation/tests/layout/effects.rs has it with a working and an idle agent."
+  },
+  {
+    "file": "ui/dev-restart.spec.ts",
+    "case": "dev restart > the restart hotkey works with a terminal focused, and sends the agent nothing",
+    "page": "ship",
+    "reason": "It needs a development build. The page of the specs is built as the app that ships, which does not show this in the original either.",
+    "proof": "On a page built with `CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS=true` the case passed. `restarts_a_development_build_from_outside` in crates/renderer/components/conversation/tests/layout/effects.rs has it with a working and an idle agent."
+  },
+  {
+    "file": "ui/dev-restart.spec.ts",
+    "case": "dev restart > a second restart press waits on the open confirm instead of restarting past it",
+    "page": "ship",
+    "reason": "It needs a development build. The page of the specs is built as the app that ships, which does not show this in the original either.",
+    "proof": "On a page built with `CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS=true` the case passed. `restarts_a_development_build_from_outside` in crates/renderer/components/conversation/tests/layout/effects.rs has it with a working and an idle agent."
+  },
+  {
+    "file": "ui/knowledge-graph.spec.ts",
+    "case": "knowledge graph > \"Open task\" closes the graph and opens the task on the board",
+    "reason": "It seeds a conversation whose `source` is `transcript`. The original's type has `live`, and its main process sends no other of that name. The port reads the answer by that type and refuses it.",
+    "proof": "With `live` in its place the case passed."
+  },
+  {
+    "file": "ui/knowledge-graph.spec.ts",
+    "case": "knowledge graph > \"Open task\" reaches a finished task the board has not loaded yet",
+    "reason": "It seeds a conversation whose `source` is `transcript`. The original's type has `live`, and its main process sends no other of that name. The port reads the answer by that type and refuses it.",
+    "proof": "With `live` in its place the case passed."
+  },
+  {
+    "file": "ui/knowledge-graph.spec.ts",
+    "case": "knowledge graph > adding a project to the map flies there, rather than cutting",
+    "reason": "It finds the original's camera in React's own tree. The port has no such tree.",
+    "proof": "`where_its_camera_goes` in crates/renderer/components/knowledge-graph/page/tests/recorded/scene.rs follows the same moves of the original's camera: a pivot that a fly or a reset replaces, a reset with some regions hidden, and another map in the middle of a fly."
+  },
+  {
+    "file": "ui/knowledge-graph.spec.ts",
+    "case": "knowledge graph > a fly that replaces a deferred orbit pivot ends on its own target, not the map's centre",
+    "reason": "It finds the original's camera in React's own tree. The port has no such tree.",
+    "proof": "`where_its_camera_goes` in crates/renderer/components/knowledge-graph/page/tests/recorded/scene.rs follows the same moves of the original's camera: a pivot that a fly or a reset replaces, a reset with some regions hidden, and another map in the middle of a fly."
+  },
+  {
+    "file": "ui/knowledge-graph.spec.ts",
+    "case": "knowledge graph > reset view frames the regions still on the map, not the ones filtered out",
+    "reason": "It finds the original's camera in React's own tree. The port has no such tree.",
+    "proof": "`where_its_camera_goes` in crates/renderer/components/knowledge-graph/page/tests/recorded/scene.rs follows the same moves of the original's camera: a pivot that a fly or a reset replaces, a reset with some regions hidden, and another map in the middle of a fly."
+  },
+  {
+    "file": "ui/knowledge-graph.spec.ts",
+    "case": "knowledge graph > a row opens that task's conversation over the map, at the passage the answer used",
+    "reason": "It puts a function of its own in the place of an action of a React store, to see what a row opens. The port's stores have no action a page can replace.",
+    "proof": "`opens_conversations_and_closes_those_of_another_project` in crates/renderer/components/knowledge-graph/page/tests/recorded/logic.rs. The cases \"a task with no recorded conversation opens on the board\" and \"an answer across projects names each task's project and opens its conversation there\" of the same file pass."
+  },
+  {
+    "file": "ui/mobile-devices-settings.spec.ts",
+    "case": "Mobile Devices settings tab > the relay mode choice offers Local, Kangentic, and Custom in a dev build",
+    "page": "ship",
+    "reason": "It needs a development build. The page of the specs is built as the app that ships, which does not show this in the original either.",
+    "proof": "On a page built with `CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS=true` the case passed. `only_a_development_build_offers_the_local_relay` in crates/renderer/components/settings/tabs/tests/behavior."
+  },
+  {
+    "file": "ui/mobile-devices-settings.spec.ts",
+    "case": "Mobile Devices settings tab > selecting Local resolves to the local dev relay address",
+    "page": "ship",
+    "reason": "It needs a development build. The page of the specs is built as the app that ships, which does not show this in the original either.",
+    "proof": "On a page built with `CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS=true` the case passed. `only_a_development_build_offers_the_local_relay` in crates/renderer/components/settings/tabs/tests/behavior."
+  },
+  {
+    "file": "ui/mobile-devices-settings.spec.ts",
+    "case": "Mobile Devices settings tab > the address field is the whole provenance claim: the shield marks only the hosted relay, and no badge returns",
+    "page": "ship",
+    "reason": "It needs a development build. The page of the specs is built as the app that ships, which does not show this in the original either.",
+    "proof": "On a page built with `CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS=true` the case passed. `only_a_development_build_offers_the_local_relay` in crates/renderer/components/settings/tabs/tests/behavior."
+  },
+  {
+    "file": "ui/mobile-devices-settings.spec.ts",
+    "case": "Mobile Devices settings tab > a startPairing() rejection shows the bare reason, and a non-Error rejection shows the fallback",
+    "reason": "Its second half rejects with something that is no error and has no text. The port's core answers every failure as an error with a text.",
+    "proof": "The recording of `describeIpcError` in crates/renderer/hooks/fixtures/record/texts.ts has the bare reason, and the fallback of a failure with no text."
+  },
+  {
+    "file": "ui/onboarding-walkthrough.spec.ts",
+    "case": "Onboarding checklist > the Developer settings tab reopens it after it was skipped",
+    "page": "ship",
+    "reason": "It needs a development build. The page of the specs is built as the app that ships, which does not show this in the original either.",
+    "proof": "On a page built with `CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS=true` the case passed."
+  },
+  {
+    "file": "ui/onboarding-walkthrough.spec.ts",
+    "case": "Onboarding checklist > the Developer trigger is disabled, with a reason, when no project is open",
+    "page": "ship",
+    "reason": "It needs a development build. The page of the specs is built as the app that ships, which does not show this in the original either.",
+    "proof": "On a page built with `CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS=true` the case passed."
+  },
+  {
+    "file": "ui/onboarding-walkthrough.spec.ts",
+    "case": "Onboarding checklist > the Developer trigger restarts the flow from step one, not just reopens it",
+    "page": "ship",
+    "reason": "It needs a development build. The page of the specs is built as the app that ships, which does not show this in the original either.",
+    "proof": "On a page built with `CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS=true` the case passed."
+  },
+  {
+    "file": "ui/onboarding-walkthrough.spec.ts",
+    "case": "Onboarding checklist > the Developer trigger opens the checklist only after the reset lands, not before",
+    "page": "ship",
+    "reason": "It needs a development build. The page of the specs is built as the app that ships, which does not show this in the original either.",
+    "proof": "On a page built with `CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS=true` the case passed."
+  },
+  {
+    "file": "ui/renderer-failure-reports.spec.ts",
+    "case": "failure reports from the renderer, on a board with a project > New Task: a paste whose converter did not load lands as plain text and is reported",
+    "reason": "It stops the file of the converter, which the original loads late. The port is one program with no part that loads later.",
+    "proof": "The case `New Task: a paste whose HTML the converter refuses lands as plain text and is reported` in the same file."
+  },
+  {
+    "file": "ui/renderer-failure-reports.spec.ts",
+    "case": "failure reports from the renderer, on a board with a project > Board Manager: profiles, save and reorder each report their own failure",
+    "reason": "It puts functions that throw in the place of actions of a React store. The port's stores have no action a page can replace.",
+    "proof": "`a_refused_column_holds_back_the_automations_and_the_profiles` and `a_save_that_stops_leaves_the_rest_to_the_next` in crates/renderer/components/dialogs/board-manager/tests/recorded/manager.rs have a save that the core refuses. The port reports nothing of its own there, because only the core can refuse."
+  },
+  {
+    "file": "ui/renderer-failure-reports.spec.ts",
+    "case": "failure reports from the renderer, on a board with a project > Board Manager: an icon map that did not load reports icon_picker/catalog_load, and the picker says so",
+    "reason": "It stops the file with all icons, which the original loads late. The port has the icons in the program.",
+    "proof": "`a_picker_whose_icons_do_not_load_says_so` in crates/renderer/components/dialogs/forms/tests/icons_failed.rs has the words and the report."
+  },
+  {
+    "file": "ui/settings-accounts-flows.spec.ts",
+    "case": "Sign-in terminal backlog handoff > output that arrives before the backlog is not written twice, and live output follows in order",
+    "reason": "It reads the terminal's text from the page. xterm.js draws rows of text where it has no graphics, and the port's terminal always paints.",
+    "proof": "`what_came_before_the_backlog_is_in_it` and `without_a_backlog_what_was_held_is_written_once_and_in_order` in crates/renderer/components/settings/panel/src/settings/accounts/login_terminal.rs."
+  },
+  {
+    "file": "ui/settings-accounts-flows.spec.ts",
+    "case": "Sign-in terminal backlog handoff > when the backlog cannot be read, the held output is written, once and in order",
+    "reason": "It reads the terminal's text from the page. xterm.js draws rows of text where it has no graphics, and the port's terminal always paints.",
+    "proof": "`what_came_before_the_backlog_is_in_it` and `without_a_backlog_what_was_held_is_written_once_and_in_order` in crates/renderer/components/settings/panel/src/settings/accounts/login_terminal.rs."
+  },
+  {
+    "file": "ui/settings-accounts.spec.ts",
+    "case": "Settings > Accounts > Add account opens the sign-in terminal, and a finished sign-in adds the row and closes it",
+    "reason": "It reads the terminal's text from the page. xterm.js draws rows of text where it has no graphics, and the port's terminal always paints.",
+    "proof": "With a look for the painted terminal in place of its text the case passed."
+  },
+  {
+    "file": "ui/settings-accounts.spec.ts",
+    "case": "Settings > Accounts > keys typed and text pasted into the sign-in terminal reach the sign-in",
+    "reason": "It reads the terminal's text from the page. xterm.js draws rows of text where it has no graphics, and the port's terminal always paints.",
+    "proof": "With a look for the painted terminal in place of its text the case passed."
+  },
+  {
+    "file": "ui/usage-dashboard.spec.ts",
+    "case": "usage dashboard > the Avg Active sub-line falls back to the session count, goes away with no coverage, and reads the wait when present",
+    "reason": "Its first step seeds usage without `waitingMs`, which the original's type requires and its main process always sends. The port reads the answer by that type and refuses it.",
+    "proof": "Without that first step the case passed."
+  },
+  {
+    "file": "ui/workflow-agent-pane.spec.ts",
+    "case": "a width that fails to save snaps back to the stored width, with no unhandled rejection",
+    "reason": "It also waits for a warning in the browser's console, in the original's words. The port writes its log another way.",
+    "proof": "Without those two lines the case passed: the width goes back, and no rejection is left unhandled."
+  },
+  {
+    "file": "e2e/command-terminal-restart.spec.ts",
+    "case": "Command Terminal restart > a real pty host crash brings the terminal back in its slot, under its tag",
+    "reason": "It finds the process with the terminals through Electron's own list of processes (`app.getAppMetrics`). The port's terminals run in a process that Electron does not know.",
+    "proof": "`a_terminal_comes_back_in_its_slot_when_the_process_with_the_terminals_is_gone` in crates/app/tests/running_agent/agents.rs ends the real process in the container, and looks for the same slot, tag and conversation."
+  },
+  {
+    "file": "e2e/os-reduced-motion.spec.ts",
+    "case": "OS reduced-motion preference > Chromium reports no reduced-motion preference while the OS asks for one",
+    "reason": "It turns motion off in the system and asks the page's browser what it hears of it. The rig draws the page in Playwright's browser, which lacks the arguments that the port gives its own windows, so the answer would be the rig's.",
+    "proof": "`motion_never_follows_the_system` in crates/app/src/pages.rs for the windows, which looks at the switch that WebView2 is started with. A Browser pane has the same switch, in `BROWSER_ARGUMENTS` of crates/main/browser/pane/src/windows/browser.rs, and no test looks at it. `node scripts/port-box.mjs window system` asks the real window on Linux, where the desktop asks for less motion."
+  },
+  {
+    "file": "ui/command-terminal.spec.ts",
+    "case": "Command Terminal > Restart restore > pressing again after a hide starts a fresh wait, and the answer opens the panel exactly once",
+    "reason": "It puts a function of its own in the place of the store's `setCommandBarVisible`, and counts its calls. The port's screens call the store of the program, not the one that the spec sees.",
+    "proof": "The recording `command-bar` in crates/renderer/hooks/fixtures/components/record.ts has a story with a press, a hide, another press and both answers. `the_command_terminal_panel` in crates/renderer/hooks/tests/recorded/panels.rs plays it."
+  },
+  {
+    "file": "ui/terminal-find-bar.spec.ts",
+    "case": "a bar closed and opened again searches, highlights and steps as the first did",
+    "reason": "It reads the colors of what was found from the elements that xterm draws its rows with. The port draws a terminal on a canvas, which has no such elements.",
+    "proof": "`draws_the_same_screens_as_the_original` in crates/libraries/terminal-view/tests/draw.rs has the colors of what was found, the recording `find-decorations` of crates/renderer/utils/text has how they are mixed, and `terminal-history` of crates/renderer/app has a search, a close and what follows it."
+  },
+  {
+    "file": "ui/terminal-find-bar.spec.ts",
+    "case": "a bar opened before its terminal exists still shows the count once the terminal arrives",
+    "reason": "It holds back a callback by the name of the function in the original's source (`pumpInitQueue`). The port has no function by a name that JavaScript can read.",
+    "proof": "The recording `terminal-history` in crates/renderer/app/fixtures/record/terminal-pane.ts listens for the count before the terminal is there, and hears it afterwards. `a_terminal_is_searched` in crates/renderer/app/tests/recorded/terminal_pane.rs plays it."
+  },
+  {
+    "file": "e2e/browser-agent-key-focus.spec.ts",
+    "case": "Agent keys and Browser pane focus > a key the pane would not receive is refused, and a selector delivers it to the page",
+    "reason": "It needs a real page in the Browser pane, which the window of the specs (`crates/port-tools/box-window`) does not have, and it asks Electron's own main process about that page.",
+    "proof": "The group `page-rules` of `scripts/port-trials/board-both.mjs` plays it in the real windows of both programs with the same answers, step \"a key with nothing named stays out of the app\". One answer differs: with no selector the port gives the key to the page, where the original refuses it. It never reaches the app in either."
+  },
+  {
+    "file": "e2e/browser-agent-key-focus.spec.ts",
+    "case": "Agent keys and Browser pane focus > typing behaves like a keyboard: a newline submits, and a cancelled keydown inserts nothing",
+    "reason": "It needs a real page in the Browser pane, which the window of the specs (`crates/port-tools/box-window`) does not have, and it asks Electron's own main process about that page.",
+    "proof": "The group `page-rules` of `scripts/port-trials/board-both.mjs` plays it in the real windows of both programs with the same answers, step \"typing is a keyboard\"."
+  },
+  {
+    "file": "e2e/browser-agent-key-focus.spec.ts",
+    "case": "Agent keys and Browser pane focus > a right press fires the page context menu, and a middle press on a link opens no window",
+    "reason": "It needs a real page in the Browser pane, which the window of the specs (`crates/port-tools/box-window`) does not have, and it asks Electron's own main process about that page.",
+    "proof": "The group `page-rules` of `scripts/port-trials/board-both.mjs` plays it in the real windows of both programs with the same answers, step \"the other buttons\"."
+  },
+  {
+    "file": "e2e/browser-beforeunload-navigate.spec.ts",
+    "case": "*",
+    "reason": "It needs a real page in the Browser pane, which the window of the specs (`crates/port-tools/box-window`) does not have, and it asks Electron's own main process about that page.",
+    "proof": "The group `browser-tools` of `scripts/port-trials/board-both.mjs` plays it in the real windows of both programs with the same answers, step \"go\"."
+  },
+  {
+    "file": "e2e/browser-cdp-navigation.spec.ts",
+    "case": "*",
+    "reason": "It needs a real page in the Browser pane, which the window of the specs (`crates/port-tools/box-window`) does not have, and it asks Electron's own main process about that page.",
+    "proof": "The group `page-rules` of `scripts/port-trials/board-both.mjs` plays it in the real windows of both programs with the same answers, step \"a box and a request after two pages\"."
+  },
+  {
+    "file": "e2e/browser-evidence-retry.spec.ts",
+    "case": "*",
+    "reason": "It needs a real page in the Browser pane beside an agent that runs, and the window of the specs (`crates/port-tools/box-window`) has no such page.",
+    "proof": "`crates/app/drive-agent-page.mjs` plays its three cases in the port's real window, in the container: the three about Enter and Send."
+  },
+  {
+    "file": "e2e/browser-page-self-close.spec.ts",
+    "case": "*",
+    "reason": "It needs a real page in the Browser pane beside an agent that runs, and the window of the specs (`crates/port-tools/box-window`) has no such page.",
+    "proof": "`crates/app/drive-agent-page.mjs` plays it in the port's real window, in the container: \"the tools of an agent that runs, about a real page\"."
+  },
+  {
+    "file": "e2e/browser-parked-capture.spec.ts",
+    "case": "Screenshot of a born-parked Browser pane > Chromium writes its chosen ozone backend back to the switch Sentry reads",
+    "reason": "It reads a switch that Electron's Chromium writes back for a crash report of Electron. The port sends no reports, and its browser has no such switch to read.",
+    "proof": "`src/main/browser/display-server.ts` is the only reader of the switch."
+  },
+  {
+    "file": "e2e/browser-parked-capture.spec.ts",
+    "case": "Screenshot of a born-parked Browser pane > captures a pane whose window was born parked, and the same pane once the user shows it",
+    "reason": "It needs a real page in the Browser pane beside an agent that runs, and the window of the specs (`crates/port-tools/box-window`) has no such page.",
+    "proof": "`crates/app/drive-agent-page.mjs` plays it in the port's real window, in the container: \"an agent takes a picture of a page nobody looks at, and of the same page once it shows\"."
+  },
+  {
+    "file": "e2e/browser-popup-window.spec.ts",
+    "case": "Browser pane popups > a guest window.open produces a chromed window titled with the target origin",
+    "reason": "It needs a real page in the Browser pane, which the window of the specs (`crates/port-tools/box-window`) does not have, and it asks Electron's own main process about that page.",
+    "proof": "The group `page-rules` of `scripts/port-trials/board-both.mjs` plays it in the real windows of both programs with the same answers, step \"a window of the page\"."
+  },
+  {
+    "file": "e2e/browser-popup-window.spec.ts",
+    "case": "Browser pane popups > the popup keeps its opener and shares the guest Session object, so it shares the cookie jar and the user agent",
+    "reason": "It needs a real page in the Browser pane, which the window of the specs (`crates/port-tools/box-window`) does not have, and it asks Electron's own main process about that page.",
+    "proof": "The group `page-rules` of `scripts/port-trials/board-both.mjs` plays it in the real windows of both programs with the same answers, step \"a window of the page\"."
+  },
+  {
+    "file": "e2e/browser-popup-window.spec.ts",
+    "case": "Browser pane popups > a javascript: window.open opens nothing",
+    "reason": "It needs a real page in the Browser pane, which the window of the specs (`crates/port-tools/box-window`) does not have, and it asks Electron's own main process about that page.",
+    "proof": "The group `page-rules` of `scripts/port-trials/board-both.mjs` plays it in the real windows of both programs with the same answers, step \"a window of the page\"."
+  },
+  {
+    "file": "e2e/browser-send-roundtrip.spec.ts",
+    "case": "*",
+    "reason": "It needs a real page in the Browser pane beside an agent that runs, and the window of the specs (`crates/port-tools/box-window`) has no such page.",
+    "proof": "`crates/app/drive-agent-page.mjs` plays it in the port's real window, in the container: \"Send gives the page and a drawing with its note to the agent\"."
+  },
+  {
+    "file": "e2e/browser-strict-selector.spec.ts",
+    "case": "*",
+    "reason": "It needs a real page in the Browser pane, which the window of the specs (`crates/port-tools/box-window`) does not have, and it asks Electron's own main process about that page.",
+    "proof": "The group `page-rules` of `scripts/port-trials/board-both.mjs` plays it in the real windows of both programs with the same answers, step \"two that match\"."
+  },
+  {
+    "file": "e2e/local-artifacts-view.spec.ts",
+    "case": "*",
+    "reason": "It needs a real page in the Browser pane beside an agent that runs, and the window of the specs (`crates/port-tools/box-window`) has no such page.",
+    "proof": "`crates/app/drive-agent-page.mjs` plays it in the port's real window, in the container: \"a canvas that an agent saves shows in the open Artifacts view, and a note brings the next\"."
+  }
+]

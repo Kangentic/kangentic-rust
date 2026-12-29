@@ -1,0 +1,16 @@
+[
+  "Open a task, until its window shows all of it: from its card and from Quick Find",
+  "Change the project, until the other board can be used, with 100 and 500 tasks",
+  "Each page of the rail, the first time and again",
+  "Open the settings, each tab, and the New Task dialog, the first time",
+  "Quick Find, from the last key until the result",
+  "A diff of 12,000 lines, from the click until it shows",
+  "Open a conversation of 1,200 messages",
+  "Scroll a column of 500 cards, a long conversation, that diff: frames dropped",
+  "Change the size of the window with six terminals open: frames dropped, and the time until all is sharp",
+  "Move a card into a column with an agent, until its terminal shows, alone and with 20 at work",
+  "Pause 20 sessions, and resume them",
+  "Search while the index is built: the middle and the slowest",
+  "A tool of an agent, from its call to the answer, with one caller and with 20 at once: search, projects, list of tasks",
+  "Writes to the disk in a minute, and wake-ups in a second, idle and with 20 agents"
+]

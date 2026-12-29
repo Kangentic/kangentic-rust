@@ -2,6 +2,7 @@
 name = "kangentic-transition-engine"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "What moving a card does to its agent: which session it gets, how it starts, and what is sent to it"

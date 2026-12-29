@@ -5,6 +5,7 @@
 name = "kangentic-library-features"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "One set of features for the libraries that nearly all crates are built from"

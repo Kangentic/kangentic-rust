@@ -2,6 +2,7 @@
 name = "kangentic-remote-hosts"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "Projects, terminals and agents on a remote host over SSH"

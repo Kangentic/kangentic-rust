@@ -2,6 +2,7 @@
 name = "kangentic-ui-artifacts"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "The artifact views, the language prompts and the first steps of a new user"

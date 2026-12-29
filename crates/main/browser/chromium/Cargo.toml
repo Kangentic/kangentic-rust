@@ -2,6 +2,7 @@
 name = "kangentic-chromium-pane"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "The browser pane drawn by a Chromium of the app's own, for macOS and Linux"

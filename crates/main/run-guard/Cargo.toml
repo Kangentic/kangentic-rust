@@ -2,6 +2,7 @@
 name = "kangentic-run-guard"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "Keeps the port away from the daily app's data and from real projects"

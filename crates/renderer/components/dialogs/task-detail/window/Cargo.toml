@@ -2,6 +2,7 @@
 name = "kangentic-ui-task-detail"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "The window of a task: its header, its tabs, its edit form, its finished view and its git menu"

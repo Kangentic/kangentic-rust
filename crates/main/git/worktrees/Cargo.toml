@@ -2,6 +2,7 @@
 name = "kangentic-git-worktrees"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "The worktrees of a project's tasks: made, copied into, linked, listed, moved aside and removed"

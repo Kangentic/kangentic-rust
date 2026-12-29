@@ -2,6 +2,7 @@
 name = "kangentic-automations"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "What a column does when a card enters, leaves or its agent ends a turn, and the messages that wait for an agent"

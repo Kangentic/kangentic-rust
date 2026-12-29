@@ -2,6 +2,7 @@
 name = "kangentic-ipc-helpers"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "What the app's messages share: starting an agent, a project's folder, a task's branch and its cleanup"

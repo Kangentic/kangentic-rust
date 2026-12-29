@@ -1,0 +1,16 @@
+[
+  {
+    "file": "crates/app/src/core/phones/outside.rs",
+    "function": "PhonesOutside::pushes",
+    "kind": "container",
+    "most": 3,
+    "reason": "The core makes the phones' side only when it runs agents. scripts/port-tools/checks/phone.mjs sets the address in the container and reads the message that arrives. What the address decides is pushes_to, which has a test here."
+  },
+  {
+    "file": "crates/main/browser/pane/src/windows/events.rs",
+    "function": "certificate_requested",
+    "kind": "library",
+    "most": 15,
+    "reason": "Only WebView2 calls it, for a live page whose server asks for a client certificate, and the certificate has to be in the Windows store, so a person plays it by hand. What it decides is certificate_answer, which has a test."
+  }
+]

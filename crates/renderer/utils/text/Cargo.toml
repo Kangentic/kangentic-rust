@@ -2,6 +2,7 @@
 name = "kangentic-ui-utils-text"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "What the screens share for markdown, terminal links, terminal fonts, tooltips and layout"

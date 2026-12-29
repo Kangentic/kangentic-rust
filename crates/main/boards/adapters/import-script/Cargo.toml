@@ -2,6 +2,7 @@
 name = "kangentic-boards-import-script"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "Importing what a script of the user prints"

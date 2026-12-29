@@ -2,6 +2,7 @@
 name = "kangentic-remote-host-program"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "The program Kangentic puts on an SSH host: the terminals there, and the way to them"

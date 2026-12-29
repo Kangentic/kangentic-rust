@@ -2,6 +2,7 @@
 name = "kangentic-speed-pages"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "The page on which the port's screens are measured beside the original's. No part of the app"

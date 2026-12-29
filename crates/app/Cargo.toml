@@ -3,6 +3,7 @@ name = "kangentic-app"
 version.workspace = true
 build = "build.rs"
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "The app's window, the root of its screens, and the live command"

@@ -2,6 +2,7 @@
 name = "kangentic-shared-content"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "The shared rules for artifacts, automations, board prompts, error reports and shortcuts"

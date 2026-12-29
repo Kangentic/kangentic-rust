@@ -2,6 +2,7 @@
 name = "kangentic-devtools-screens"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "The developer tools' own screens, and the tools an agent inspects a preview with"

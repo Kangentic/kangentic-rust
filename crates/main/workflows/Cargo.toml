@@ -2,6 +2,7 @@
 name = "kangentic-workflows"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "Linked tasks that run on their own: links, locks, turn checks, recovery and the workflow agent"

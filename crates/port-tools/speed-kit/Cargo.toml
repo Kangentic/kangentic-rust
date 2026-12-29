@@ -2,6 +2,7 @@
 name = "kangentic-speed-kit"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "Measures a part of the port the way scripts/port-speed.mjs measures its original. For examples only"

@@ -2,6 +2,7 @@
 name = "kangentic-ipc-handlers"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "The last third of the app's messages, its notices, and how every message is registered"

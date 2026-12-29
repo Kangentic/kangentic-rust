@@ -2,6 +2,7 @@
 name = "kangentic-ui-command-bar"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "The Command Terminal: its panel, its rail and its windows"

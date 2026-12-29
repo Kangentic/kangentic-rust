@@ -1,0 +1,16 @@
+# Gitleaks finds keys by their shape, and tests are full of made-up ones. These two rules are off where only such keys lie. All
+# other rules look everywhere, and scripts/public-scan.mjs looks for the keys of known services in every file.
+title = "Kangentic"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Made-up keys, hashes and published test values in recordings, tests and examples"
+targetRules = ["generic-api-key", "private-key"]
+paths = ['''(^|/)(fixtures|tests|examples)/''']
+
+[[allowlists]]
+description = "The sample value of RFC 6455, and the text a key file begins with"
+targetRules = ["generic-api-key", "private-key"]
+paths = ['''^crates/app/src/preview/front\.rs$''', '''^crates/(main/remote/hosts|remote-hosts)/src/ssh_setup/keys\.rs$''']

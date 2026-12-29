@@ -2,6 +2,7 @@
 name = "kangentic-graph-view"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "The camera, the orbit controls and the drawing of a 3D point cloud, without three.js"

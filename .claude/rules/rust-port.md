@@ -1,0 +1,130 @@
+---
+paths:
+  - "crates/**"
+  - "**/*.rs"
+  - "Cargo.toml"
+---
+# Rule: Rust in this port
+
+Many agents port at once, each in its own crate, and land on one `main` with no person reading every
+diff. The rule keeps their crates from colliding, and keeps "the same as the original" something a
+test proves. Porting one piece, step by step, is `.claude/skills/port-module/SKILL.md`.
+
+## The rule
+
+**A task stays inside its own crate.**
+
+- One folder under `crates/`, where `src/` has the original: `crates/main/git/core` ports files of `src/main/git`. Its name says what the original's folder is called.
+- **A new crate has one or two lines in the root `Cargo.toml`:** its path under `[workspace.dependencies]`, in the order of the
+  alphabet, and one under `members` when no `*` there takes its folder in. But for them and a feature (below) never edit that file, another crate, or a
+  shared list to add yours. A dependency your crate alone needs goes in its own `Cargo.toml` with a version. All that is listed
+  in the root, crates too, is taken with `.workspace = true`.
+- **A feature of a library in `[workspace.dependencies]` stands there too,** never in your crate. Else Cargo compiles that library,
+  and all above it, once more for each choice of crates. When `port-check` names a library with more sets than one, run
+  `node scripts/port-check-features.mjs --write`. Two kinds stay in your crate: one for Linux or macOS alone, and one that only
+  tests need, such as `tokio/test-util`. That one is also in `tests` of `crates/port-tools/library-features`, so that all tests have it.
+  A new crate outside of `crates/libraries/` that uses none of ours takes `kangentic-library-features.workspace = true`.
+- **What stands in for a JavaScript library lies in `crates/libraries/`** and needs nothing of the app: no store, no message to the
+  core, no setting, no text for the user. Whoever uses it hands these in. It may use others in `libraries/` and plain helpers of
+  `shared/`. Its `README.md` says what it stands in for. Look there before you write such a part.
+- **Related code lies together.** A subject has the same name in `main`, `renderer` and the app. What one place uses
+  lies in that place, with its tests. What several use moves to the nearest folder they share. No new file goes into a folder
+  named for nothing, such as `helpers` or `utils`, when it has a subject.
+- A module is `name.rs`, never `name/mod.rs`, and a line has 100 characters.
+- Every crate has `[lints] workspace = true`, and names its originals under `[package.metadata.port]`.
+  Nowhere else: a comment in new code says what the code does, for somebody who never saw the Electron app.
+- **Use what has landed.** A crate already on `main` is taken with `.workspace = true`. `crates/shared/types` holds the
+  app's shared types, defaults and message names. Never copy a type or a helper that is on `main`.
+- **Take what has not landed.** For a function another unfinished task owns, take a trait or a closure and
+  list it under `open` in your `Cargo.toml`: `open = [{ name = "removeWorktree", from =
+  "src/main/git/worktree-manager.ts" }]`. Never wait for it and never port it yourself. A joining task
+  connects it, and `node scripts/port-coverage.mjs --open` lists them all.
+- Only a task whose card says so changes another crate or a shared file, the root `Cargo.toml` included,
+  and only the ones it names. The lines of a new crate, a feature and what `--write` writes are the exceptions above.
+- A crate a screen uses compiles for `wasm32-unknown-unknown`: no threads, files, processes or C library
+  in it.
+- No JavaScript. A script that has to stay JavaScript, because another program loads it as JavaScript,
+  is named in the commit body with that program.
+
+**Every library is one we can rely on.** Look it up on crates.io and its repository before you add it.
+
+- At least 1,000,000 downloads in the last 90 days or 1,000 stars, a release or a merged change in the
+  last 12 months, and not archived. For a binding, the library it wraps counts for the stars. Say so in your report when
+  the last release is over 12 months old.
+  Such a library stays when it is finished (a set of types, a binding), and else we write that part ourselves.
+- A license `scripts/port-licenses.mjs` clears. Take a package as published, never a fork or a patch.
+- `[workspace.dependencies]` first, and one library per job. A new one goes in the commit body with its numbers.
+- When nothing passes, write the small part you need. Never write a cipher, a hash or a key exchange:
+  end on `Needs owner:`.
+
+**The original decides behavior.**
+
+- Port what 0.74.0 does, bugs and exact text included. Mark a kept bug with a comment that begins with
+  "Kept from 0.74.0:" and says what happens, and name it in the commit body. Never fix one. One that
+  somebody could misuse goes in no comment, test name or commit. Name it only in your report, where the card says. Without a card,
+  report it as `SECURITY.md` says.
+- Expected values come from the original, through a recording (`scripts/port-record.mjs`) or from the
+  original's own test. Never work one out by reading your port, and never edit a recording by hand.
+- A new behavior gets its row in `tests/app/tests-plan.json` with its test. `test-value.md` has the levels and the bar.
+- Code without an original, such as a cache, a pool or a part that stands in for a library, has no recording to hold
+  it. Each of its lines gets a test that fails when the line is wrong. For a library the library is the judge: record its answers.
+- JSON keeps its key order and its missing keys. Files, databases and messages the Electron app wrote
+  have to load here, and the other way round.
+
+**Anything that reaches outside the process goes behind a trait.** Disk, clock, environment, processes,
+network, databases and windows. The logic takes the trait, the tests pass a fake, and the real one is a
+thin type with no decisions in it. A test that needs the real one, and starts an agent or ends a
+process, carries `#[ignore = "needs the VM"]`. The VM is the test container, `scripts/port-box.mjs`, and a Windows machine for
+what only Windows shows. `scripts/port-safety.mjs` finds a test without the mark, and then no
+test runs. The same goes for a test that listens on every network address (`0.0.0.0`, `::`): Windows covers
+your screen with a firewall prompt for each new program that does. Listen on `127.0.0.1`, or mark
+it for the VM. A test that is harmless for another reason says so above it: `// runs-here: <why>`.
+
+**Errors, panics and unsafe.**
+
+- A crate returns its own `thiserror` enum. No `unwrap`, `expect` or `panic!` outside tests, which clippy
+  denies. For a true invariant, override it on that one item with
+  `#[expect(clippy::expect_used, reason = "...")]`. Use `expect`, not `allow`, so a stale override shows.
+- `unsafe` only to call the operating system or a C library. It sits in one small module behind a safe
+  function, and each block has a `// SAFETY:` comment saying why it holds.
+- Never hold a lock across an `.await`. Work that blocks goes to `spawn_blocking`.
+
+**Write Rust, not TypeScript in Rust.** An enum for a union of string literals, a newtype for an id, a
+struct and functions for a class with one instance, `Option` for a missing value. The shape is yours. The
+answers are not.
+
+**Fast where it runs often.**
+
+- Measure with `node scripts/port-speed.mjs <part>`, before and after. The parts are the files of `scripts/port-speed/parts/`. A change that shows no gain goes out again.
+- Never copy a list, a cache or a text to read one part of it. Take the ids once, ask for one entry, share by `Arc` or `Rc`.
+- Read a large JSON through `json_view` of `shared-domain`, and copy only what you keep.
+- On each chunk or line look for the byte first, and use a pattern only for the rare form. Prove it with a property test.
+- Make a formatter, a statement's columns and a parsed file once, and keep them until their source changes.
+- In a screen, an effect that measures and then sets a signal sets it inside `spawn`. Else each row lays the page out again.
+
+The error, unsafe and trait rules follow Microsoft's
+[Pragmatic Rust Guidelines](https://microsoft.github.io/rust-guidelines/) (MIT).
+
+## Enforcement (self-maintaining)
+
+- **Script:** `node scripts/port-check.mjs` runs format, clippy, the tests of every crate the branch
+  touches, the recordings and the coverage claims. After a pass it looks only at what changed since, a rebase
+  included. Write reports and commit while it runs. A crate you edit meanwhile is looked at next time. Executing and
+  Code Review add `--own`, for the changed crates alone, and GitHub checks all others for the pull request. Keep your turn open while it, or any long command, runs in the background: when
+  memory is short, Claude Code stops the background commands of a session whose turn has ended. Wait with
+  `node scripts/port-wait.mjs <output file> <pattern>`, again after ten minutes. The check goes on after an error and
+  names it only at the end. So start this beside every check, in the background too, and mend a failure as soon as it
+  names one, while the rest still runs: `node scripts/port-wait.mjs target/port-check.log '\.\.\. FAILED$|^error(\[|:)|^Rust checks:' 60 --new`. `node scripts/port-licenses.mjs` and `node scripts/port-safety.mjs` are two of its steps.
+- **Script:** `node scripts/port-coverage.mjs --check`, a step of it too, fails on a crate that covers an original from outside the
+  folder its place stands for, and on one in `crates/libraries/` that asks for something of the app. The exceptions are two lists
+  at its top, each row with its reason.
+- **Script:** `node scripts/port-check-features.mjs`, a step of it when a `Cargo.toml`, `Cargo.lock` or that script changed, fails when a library comes to other
+  features in one of our crates than in another, and when the lists of `library-features` are out of date. It works out what Cargo would do,
+  for Windows and the page, and builds nothing. Linux and macOS are not looked at.
+- **Lints:** `[workspace.lints]` in the root `Cargo.toml` denies `unwrap`, `expect`, `panic!`, `todo!`,
+  `dbg!` and an unsafe block with no comment.
+- **Review:** the correctness finder in `/code-review` reads the originals a crate names and compares.
+
+## Scope
+
+Rust in this repo. It does not govern the TypeScript under `src/`, which is a frozen reference.

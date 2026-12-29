@@ -2,6 +2,7 @@
 name = "kangentic-ui-hooks"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "The behavior screens share: drag and drop, shortcuts, dictation, dates and the words of toasts"

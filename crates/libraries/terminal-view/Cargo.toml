@@ -2,6 +2,7 @@
 name = "kangentic-terminal-view"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "A terminal's content and its drawing in the app's page, without xterm.js"

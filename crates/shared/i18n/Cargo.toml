@@ -3,6 +3,7 @@ name = "kangentic-i18n"
 version.workspace = true
 build = "build/main.rs"
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "The app's text in 15 languages, and numbers, lists and dates as each language writes them"
