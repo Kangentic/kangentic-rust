@@ -72,7 +72,15 @@ impl Release {
             // Its names are in the parts the program is made of, and those are gone after the build.
             command.env("CARGO_PROFILE_SHIP_SPLIT_DEBUGINFO", "packed");
         }
-        command.env("CARGO_ENCODED_RUSTFLAGS", without_folders(&self.checkout));
+        // This one keeps a flag whole that has a space in it.
+        command.env(
+            "CARGO_ENCODED_RUSTFLAGS",
+            without_folders(&self.checkout).join("\u{1f}"),
+        );
+        // This library writes the names of its files into the program, and takes the folders out by itself but for Microsoft's compiler.
+        if let Some(flag) = env::home_dir().and_then(|home| trimmed_by_microsoft(&home)) {
+            command.env("AWS_LC_SYS_CFLAGS", flag);
+        }
     }
 
     /// Where the linker lists the functions of a program with their addresses, beside the program. A release has no debug info,
@@ -163,16 +171,28 @@ fn commit_of(checkout: &Path) -> Option<String> {
     })
 }
 
-/// Takes the folders of the computer that builds out of the program and its names. The flags stand one after another with
-/// this letter in between.
-fn without_folders(checkout: &Path) -> String {
-    const BETWEEN: &str = "\u{1f}";
+/// Leaves the folders of this computer out of a page, through the variable that its build takes flags from. A folder with a space in its
+/// name stays in, because a space ends a flag there. Then the last step of `package` says no.
+pub fn tell_page(build: &mut Command, variable: &str, checkout: &Path) {
+    let mut flags = without_folders(checkout);
+    flags.retain(|flag| !flag.contains(' '));
+    build.env(variable, flags.join(" "));
+}
+
+/// The flags that take the folders of the computer that builds out of a program and its names.
+fn without_folders(checkout: &Path) -> Vec<String> {
     let libraries = env::var_os("CARGO_HOME")
         .map(PathBuf::from)
         .or_else(|| Some(env::home_dir()?.join(".cargo")));
     let mut flags = vec![format!("--remap-path-prefix={}=.", checkout.display())];
     flags.extend(libraries.map(|folder| format!("--remap-path-prefix={}=cargo", folder.display())));
-    flags.join(BETWEEN)
+    flags
+}
+
+/// What tells Microsoft's C compiler to leave this folder out of the names of files. A space would make two flags of it.
+fn trimmed_by_microsoft(home: &Path) -> Option<String> {
+    let flag = format!("/d1trimfile:{}\\", home.display());
+    (cfg!(target_env = "msvc") && !flag.contains(' ')).then_some(flag)
 }
 
 #[cfg(test)]
@@ -188,8 +208,25 @@ mod tests {
         assert!(number.len() >= 12 && number.chars().all(|letter| letter.is_ascii_hexdigit()));
         assert_eq!(commit_of(&env::temp_dir()), None);
         let flags = without_folders(Path::new("/work/checkout"));
-        let flags: Vec<&str> = flags.split('\u{1f}').collect();
         assert_eq!(flags[0], "--remap-path-prefix=/work/checkout=.");
         assert!(flags[1].ends_with("=cargo"), "{flags:?}");
+        for (folder, expected) in [
+            ("/work/checkout", "--remap-path-prefix=/work/checkout=."),
+            ("/my work/checkout", ""),
+        ] {
+            let mut build = Command::new("dx");
+            tell_page(&mut build, "RUSTFLAGS", Path::new(folder));
+            let given = build.get_envs().find(|(name, _)| *name == "RUSTFLAGS");
+            let given = given.unwrap().1.unwrap().to_str().unwrap();
+            assert_eq!(given.contains(folder), !expected.is_empty(), "{given}");
+            assert!(given.contains(expected), "{given}");
+        }
+        let trimmed = trimmed_by_microsoft(Path::new(r"C:\Users\dev"));
+        let expected = cfg!(target_env = "msvc").then_some(r"/d1trimfile:C:\Users\dev\");
+        assert_eq!(trimmed.as_deref(), expected);
+        assert_eq!(
+            trimmed_by_microsoft(Path::new(r"C:\Users\dev\my work")),
+            None
+        );
     }
 }

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { neededFor, newestFolder, upload, uploadSettings } from '../../scripts/port-symbols.mjs';
+import { checkBuilder, neededFor, newestFolder, upload, uploadSettings } from '../../scripts/port-symbols.mjs';
 
 const ALLOWED = {
   KANGENTIC_SENTRY_UPLOAD: '1',
@@ -60,6 +60,25 @@ describe('port-symbols upload', () => {
 
   it('fails for a system that nobody listed', () => {
     expect(() => neededFor({ system: 'plan9' })).toThrow('plan9');
+  });
+});
+
+describe('port-symbols builder', () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'port-symbols-'));
+  afterEach(() => fs.rmSync(folder, { recursive: true, force: true }));
+
+  it('fails when a program names the home folder of its builder, in each way a compiler writes it', () => {
+    const home = 'C:\\Users\\dev';
+    const list = { files: [{ name: 'kangentic-app', program: 'app.exe' }, { name: 'agent-hook', program: 'hook.exe' }] };
+    const write = (name: string, text: string, encoding: BufferEncoding = 'utf8') => fs.writeFileSync(path.join(folder, name), text, encoding);
+    fs.mkdirSync(folder, { recursive: true });
+    write('hook.exe', 'cargo\\registry\\a.c');
+    for (const [text, encoding] of [[`\0${home}\\a.c`, 'utf8'], ['C:/Users/dev/a.c', 'utf8'], [`${home}\\a.c`, 'utf16le']] as const) {
+      write('app.exe', text, encoding);
+      expect(() => checkBuilder(folder, list, home)).toThrow(/written into kangentic-app$/);
+    }
+    write('app.exe', 'C:\\Users\\Public\\a.c');
+    expect(() => checkBuilder(folder, list, home)).not.toThrow();
   });
 });
 

@@ -53,7 +53,8 @@ build with `devtools` or in the test container.
 through them.
 
 **A release keeps its names.** `package` writes the files that turn addresses into names to `target/ship/symbols/` and none into
-the installer. A new program that people install gets a line in `NEEDED` of `scripts/port-symbols.mjs`, and the script fails without its file.
+the installer. A new program that people install gets a line in `NEEDED` of `scripts/port-symbols.mjs`, and the script fails without its file. It
+also fails when a program names the home folder of its builder, so a new compiler gets its flag in `package/names.rs`.
 
 ## Enforcement (self-maintaining)
 

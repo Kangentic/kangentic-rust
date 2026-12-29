@@ -106,15 +106,24 @@ Whoever builds a release gives the address in `KANGENTIC_ERROR_REPORT_ADDRESS`. 
 
 ## The names of a release
 
-**Not there yet:** `[profile.ship]` makes no debug info, because the build then took over 34 GB of memory. So `check` and `upload` refuse the programs of a
-release, and `package` ends with that error. What is written here is how it works once they have lines.
+A report holds addresses and no names. `package` puts the files with the names into `target/ship/symbols/<version>-<commit>/`:
 
-An installed program holds addresses and no names. `package` puts the files with the names into `target/ship/symbols/<version>-<commit>/`: a PDB on Windows, a dSYM on
-macOS, the ELF with its names on Linux, and the page with the names of its functions. The numbers that tie each to its program stand in
-`symbols.json` there. Keep that folder for as long as people use the release.
+| Program | What is kept |
+|---|---|
+| Windows | a Breakpad symbol file (`.sym`), made of the list that the linker writes with `/MAP` |
+| Linux | the table of functions, taken out of the program with `objcopy --only-keep-debug` |
+| macOS | the program itself, which has its table of functions |
+| The page | the page with the names of its functions |
 
-- `node scripts/port-symbols.mjs check [folder]` fails when a program of this system has no names.
-- `node scripts/port-symbols.mjs names <report> [folder]` turns a report into functions and lines on this computer. It takes a saved
+The numbers that tie each to its program stand in `symbols.json` there. Keep that folder for as long as people use the release.
+
+**A report names functions and no lines.** `[profile.ship]` makes no debug info, because the build of the app's program then took over 34 GB of memory. So a
+function that the compiler put into another one shows as that other one. A panic still says its file and line, because Rust writes those into the program.
+
+- `node scripts/port-symbols.mjs check [folder]` fails when a program of this system has no functions there, or those of another build. It also fails
+  when a program or the page holds the home folder of whoever built it, because that has the name of a person in it. `package` tells every compiler to
+  leave that folder and the checkout out.
+- `node scripts/port-symbols.mjs names <report> [folder]` turns a report into functions on this computer, and into lines when a build has them. It takes a saved
   event or a dump.
 - `node scripts/port-symbols.mjs upload [folder]` sends the files to the server of the reports. It refuses to run without
   `KANGENTIC_SENTRY_UPLOAD=1`, `KANGENTIC_SENTRY_TOKEN`, `KANGENTIC_SENTRY_ORG` and `KANGENTIC_SENTRY_PROJECT`, or when a file is missing.

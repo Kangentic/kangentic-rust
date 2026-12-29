@@ -23,6 +23,7 @@ use crate::compiler;
 use crate::dev::IS_DEV;
 use crate::error::AppError;
 use crate::left_out;
+use crate::package::names;
 use crate::page_linker;
 use crate::page_step;
 use crate::place::Place;
@@ -396,7 +397,14 @@ pub fn build_pages(place: &Place, how: Screens) -> Result<ExitCode, AppError> {
 
 /// Builds the page of the artifact viewer into a folder.
 pub fn build_viewer(checkout: &Path, folder: &Path) -> Result<(), AppError> {
-    finish(viewer_build(checkout, folder), "build-page")
+    let mut viewer = viewer_build(checkout, folder);
+    // Not for what builds the page.
+    names::tell_page(
+        &mut viewer,
+        "CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS",
+        checkout,
+    );
+    finish(viewer, "build-page")
 }
 
 /// What builds it.
@@ -455,6 +463,10 @@ pub fn build_screens(
     build.args(features(with_devtools));
     if has_names {
         build.arg("--keep-names");
+    }
+    if small {
+        // The only variable for flags that `dx` passes on.
+        names::tell_page(&mut build, "RUSTFLAGS", checkout);
     }
     finish(build, "dx")?;
     drop(level);

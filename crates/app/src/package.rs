@@ -5,7 +5,7 @@
 
 mod chromium;
 mod libraries;
-mod names;
+pub mod names;
 
 use std::collections::BTreeMap;
 use std::env::consts::{ARCH, EXE_SUFFIX, OS};
