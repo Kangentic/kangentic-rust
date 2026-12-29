@@ -22,7 +22,6 @@ use kangentic_shared_types::{
     SessionUsage, StoredCliTarget,
 };
 use serde_json::{Value, json};
-use tracing_subscriber::layer::SubscriberExt as _;
 
 use super::artifact_app::{FakeSessions, PROJECT};
 use super::design_agent_app::{ROOT, Rig, SESSIONS, gate, refusal, settle, until};
@@ -713,8 +712,7 @@ async fn a_message_joins_the_start_of_a_view() {
 #[tokio::test]
 async fn ends_an_agent_nobody_used_at_the_second_check_that_agrees() {
     let lines = Lines::default();
-    let _logged =
-        tracing::subscriber::set_default(tracing_subscriber::registry().with(lines.clone()));
+    let _logged = lines.listen();
     type Arrange = fn(&Rig, &str);
     let open = |rig: &Rig| rig.sessions.is_open.store(true, Ordering::Relaxed);
     let is_open: Arrange = |rig, _| rig.sessions.is_open.store(true, Ordering::Relaxed);
@@ -1212,8 +1210,7 @@ async fn resting(holds: Holds) -> (Rig, String, String) {
 #[tokio::test]
 async fn ends_an_agent_that_rests_while_its_task_is_closed() {
     let lines = Lines::default();
-    let _logged =
-        tracing::subscriber::set_default(tracing_subscriber::registry().with(lines.clone()));
+    let _logged = lines.listen();
     for holds in [
         Holds::Nothing,
         Holds::OpenTask,

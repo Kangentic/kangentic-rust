@@ -46,7 +46,6 @@ use kangentic_shared_types::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
-use tracing_subscriber::layer::SubscriberExt as _;
 
 use crate::facts::FakeTable;
 use crate::lag::{HandClock, START_MS};
@@ -670,8 +669,7 @@ async fn a_listener_that_panics_costs_one_reading() {
 #[test]
 fn a_played_spell_is_logged_and_its_listeners_get_the_real_reading() {
     let lines = Lines::default();
-    let _logged =
-        tracing::subscriber::set_default(tracing_subscriber::registry().with(lines.clone()));
+    let _logged = lines.listen();
     let memory = HostMemory::new(fake_windows(20.0), HandClock::new(), true);
     let left = Arc::new(Mutex::new(Vec::new()));
     let tell = || {
