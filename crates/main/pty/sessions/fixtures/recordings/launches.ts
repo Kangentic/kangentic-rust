@@ -454,6 +454,10 @@ const madeStories: Story[] = [
   })),
   // The disk.
   [{ a: { ...claude, agentCliPath: '/opt/agent/claude', launcherPath: '/tmp/launch.sh' } }, [['tags', 'a'], ['detected', '/opt/agent/claude'], ['tags', 'a'], ['write', '/opt/agent/claude', 'another'], ['tags', 'a'], ['delete', '/opt/agent/claude'], ['delete', '/tmp/launch.sh'], ['tags', 'a'], ['detected', '/opt/agent/claude'], ['tags', 'a']], disks.resolves],
+  // Nobody is signed in, and the agent ran and drew the screen where its user does that. Its id comes after that, or never.
+  ...[captured(100_000), never(120_000)].map((outcome): Story => [{ a: { ...claude, openingPrompt: 'typed', agentParser: { screen: 'sign_in' } } }, [
+    ['opened', 'a'], ['set', 'a', { agentOutputAt: at(1_000), agentRanAt: at(2_000) }], ['wait', 30_000], ['window', 'a', { ...everyRead, login: [['signed_out']], read: { text: 'Sign in' } }], ['wait', 90_000], ['settled', 'a', outcome, 'running', { text: 'Sign in' }],
+  ], {}]),
 ];
 const script = 'C:\\npm\\agent.ps1';
 const windowsStories: Story[] = [

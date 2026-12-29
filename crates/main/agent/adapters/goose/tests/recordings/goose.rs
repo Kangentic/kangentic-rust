@@ -165,6 +165,24 @@ fn never_writes_to_gooses_database() {
     assert_eq!(answer, "fallback");
 }
 
+/// Goose may be at work in its database for longer than a read waits. The line of the session then stays as it was,
+/// and the next read has the numbers.
+#[test]
+fn a_locked_database_is_read_again_later() {
+    let database = TestDatabase::holding(&["CREATE TABLE notes (body TEXT)".to_owned()]);
+    let store = store();
+    let read = || {
+        store.with_database(&database.path(), "fallback", |connection| {
+            connection.query_row("SELECT count(*) FROM notes", [], |_| Ok("read"))
+        })
+    };
+    let goose = database.connect();
+    goose.execute_batch("BEGIN EXCLUSIVE").unwrap();
+    assert_eq!(read(), "fallback");
+    goose.execute_batch("COMMIT").unwrap();
+    assert_eq!(read(), "read");
+}
+
 /// Goose writes to the log beside the database first.
 #[test]
 fn the_stamp_moves_with_a_write_to_the_log_alone() {

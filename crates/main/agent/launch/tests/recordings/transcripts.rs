@@ -480,6 +480,40 @@ fn notices_that_another_file_took_the_place() {
     assert_eq!(first_tool().as_deref(), Some("Bash"));
 }
 
+/// One page of a long conversation costs no more than one of a short one.
+#[test]
+fn a_page_parses_only_its_own_lines() {
+    let disk = FakeDisk::default();
+    let line = "0123456789\n";
+    disk.put(FILE, line.repeat(10_000));
+    let history = JsonlHistory {
+        disk: &disk,
+        path: FILE,
+        now_ms: &|| 0,
+        count_lines: true,
+    };
+    let end = JsonlCursor {
+        byte: 10_000 * line.len() as u64,
+        line: Some(10_000),
+    };
+    let request = TranscriptPageReadRequest {
+        direction: TranscriptPageDirection::Before,
+        cursor: Some(end.encode()),
+        position: None,
+        until_position: None,
+        max_bytes: 100 * line.len() as u64,
+        source_token: None,
+        probe: false,
+    };
+    let mut parsed = 0;
+    let read = read_jsonl_history_page(&history, &request, &mut |lines| {
+        parsed += lines.len();
+        numbered(lines)
+    });
+    assert!(matches!(read, TranscriptPageRead::Page(_)));
+    assert!((1..=100).contains(&parsed), "{parsed} lines");
+}
+
 #[test]
 fn numbers_no_line_past_the_largest_number() {
     let lines = split_jsonl_lines("a\nb", 0, Some(i64::MAX));

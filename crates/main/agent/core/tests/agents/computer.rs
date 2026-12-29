@@ -1,7 +1,9 @@
 //! Every agent's real adapter, on a computer with an empty home folder, no variables and no programs. Nothing of
-//! the person who runs the tests can be reached from here, and starting a program fails the test.
+//! the person who runs the tests can be reached from here, and starting a program fails the test. One that is made with
+//! `with_programs` has programs that a function plays.
 
-use std::sync::Arc;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use jiff::tz::TimeZone;
 use kangentic_agent_aider::AiderServices;
@@ -27,10 +29,14 @@ use kangentic_agent_common::agent::wsl_distro::WslDistros;
 use kangentic_agent_common::clock::{Clock, SystemClock};
 use kangentic_agent_common::files::{Files as _, SystemFiles};
 use kangentic_agent_common::process::{
-    Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions as ProcessOptions,
+    Child, ChildEvent, ChildHandle, ExitStatus, Processes, Signal, SignalError, SignalTarget,
+    SpawnOptions as ProcessOptions,
 };
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
+use kangentic_agent_common::utility_process::off_main_exec::{
+    ExecCommand, ExecError, ExecOutput, HostExecRequest,
+};
 use kangentic_agent_copilot as copilot_kimi_cursor;
 use kangentic_agent_core::adapter::aider::AiderAgent;
 use kangentic_agent_core::adapter::antigravity::AntigravityAgent;
@@ -59,11 +65,95 @@ use kangentic_boards_shared::outside::SystemHttp;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
-struct NoProcesses;
+/// A program an adapter started, or would have.
+pub struct Run {
+    /// The program and its arguments.
+    pub line: String,
+    pub cwd: Option<String>,
+    /// What it was given to read: its files, and what was typed into it.
+    read: Mutex<String>,
+    status: ExitStatus,
+}
 
-impl Processes for NoProcesses {
-    fn spawn(&self, command: &str, _args: &[String], _options: &ProcessOptions) -> Child {
-        unreachable!("a test started {command}")
+impl Run {
+    pub fn read(&self) -> String {
+        let read = self.read.lock().unwrap_or_else(PoisonError::into_inner);
+        read.clone()
+    }
+}
+
+impl ChildHandle for Run {
+    fn pid(&self) -> Option<u32> {
+        Some(4321)
+    }
+
+    fn exit_status(&self) -> ExitStatus {
+        self.status.clone()
+    }
+
+    fn write_stdin(&self, chunk: &[u8]) {
+        let mut read = self.read.lock().unwrap_or_else(PoisonError::into_inner);
+        read.push_str(&String::from_utf8_lossy(chunk));
+    }
+
+    fn end_stdin(&self) {}
+
+    fn kill(&self, _signal: Signal) -> bool {
+        true
+    }
+}
+
+type Runs = Arc<Mutex<Vec<Arc<Run>>>>;
+
+fn note(runs: &Runs, run: Arc<Run>) {
+    let mut runs = runs.lock().unwrap_or_else(PoisonError::into_inner);
+    runs.push(run);
+}
+
+/// Starts nothing. The function answers for each program, and without one a start fails the test.
+struct Played {
+    programs: Option<Arc<Programs>>,
+    runs: Runs,
+}
+
+impl Processes for Played {
+    fn spawn(&self, command: &str, args: &[String], options: &ProcessOptions) -> Child {
+        let Some(programs) = &self.programs else {
+            unreachable!("a test started {command}")
+        };
+        let line = format!("{command} {}", args.join(" "));
+        let (code, printed) = match programs(&line) {
+            Ok(output) => (0, output.stdout),
+            Err(_) => (1, String::new()),
+        };
+        let files = args.iter().filter(|path| Path::new(path).is_absolute());
+        let run = Arc::new(Run {
+            line,
+            cwd: options.cwd.clone(),
+            read: Mutex::new(
+                files
+                    .filter_map(|path| std::fs::read_to_string(path).ok())
+                    .collect(),
+            ),
+            status: ExitStatus {
+                code: Some(code),
+                signal: None,
+            },
+        });
+        note(&self.runs, Arc::clone(&run));
+        let (tell, events) = tokio::sync::mpsc::unbounded_channel();
+        for event in [
+            ChildEvent::Spawned,
+            ChildEvent::Stdout(printed.into_bytes()),
+            ChildEvent::Exit(run.status.clone()),
+            ChildEvent::Close(run.status.clone()),
+        ] {
+            tell.send(event).expect("a listener");
+        }
+        Child {
+            handle: run,
+            events,
+        }
     }
 
     fn signal(&self, _target: SignalTarget, _signal: Option<Signal>) -> Result<(), SignalError> {
@@ -92,8 +182,31 @@ impl WslTags for NoTags {
     }
 }
 
+/// What a program prints, from its command line. None is started.
+pub type Programs = dyn Fn(&str) -> Result<ExecOutput, ExecError> + Send + Sync;
+
+/// Adapters that others join to something else, and the computers they were made with.
+#[allow(dead_code, reason = "the tests of the bridge have this file too")]
+pub struct Made {
+    pub claude: Arc<ClaudeAgent>,
+    pub claude_machine: kangentic_agent_claude::Machine,
+    pub codex: Arc<CodexAgent>,
+    pub codex_machine: codex_aider::Machine,
+    pub gemini: Arc<GeminiAgent>,
+    pub opencode: Arc<OpenCodeAgent>,
+    pub qwen: Arc<QwenAgent>,
+    pub kimi: Arc<KimiAgent>,
+    pub droid: Arc<DroidAgent>,
+    pub grok: Arc<GrokAgent>,
+    pub antigravity: Arc<AntigravityAgent>,
+    pub kilo: Arc<KiloAgent>,
+}
+
 pub struct Computer {
     pub agents: AgentRegistry,
+    #[allow(dead_code, reason = "the tests of the bridge have this file too")]
+    pub made: Made,
+    runs: Runs,
     /// Holds the home folder and the temporary one, which are deleted with it.
     folder: TempDir,
 }
@@ -105,14 +218,68 @@ impl Computer {
 
     /// Its adapters write commands for this system.
     pub fn on(platform: Platform) -> Self {
+        Self::made_with(platform, None)
+    }
+
+    pub fn with_programs(
+        programs: impl Fn(&str) -> Result<ExecOutput, ExecError> + Send + Sync + 'static,
+    ) -> Self {
+        Self::made_with(Platform::current(), Some(Arc::new(programs)))
+    }
+
+    fn made_with(platform: Platform, programs: Option<Arc<Programs>>) -> Self {
         let folder = tempfile::tempdir().expect("a folder");
         let home = folder.path().join("home");
         let temp = folder.path().join("temp");
         for made in [&home, &temp] {
             std::fs::create_dir(made).expect("a folder");
         }
-        let agents = agents(&home.to_string_lossy(), &temp.to_string_lossy(), platform);
-        Self { agents, folder }
+        let runs = Runs::default();
+        let processes = Played {
+            programs: programs.clone(),
+            runs: Arc::clone(&runs),
+        };
+        let off_main = Arc::new(OffMain::new(Arc::new(processes), platform, None));
+        if let Some(programs) = programs {
+            let noted = Arc::clone(&runs);
+            off_main.set_executor(Some(Arc::new(move |request, _| {
+                let line = line_of(&request);
+                let printed = programs(&line);
+                let run = Run {
+                    line,
+                    cwd: request.options.cwd,
+                    read: Mutex::default(),
+                    status: ExitStatus::default(),
+                };
+                note(&noted, Arc::new(run));
+                Box::pin(std::future::ready(printed))
+            })));
+        }
+        let (home, temp) = (home.to_string_lossy(), temp.to_string_lossy());
+        let (agents, made) = agents(&home, &temp, platform, off_main);
+        Self {
+            agents,
+            made,
+            runs,
+            folder,
+        }
+    }
+
+    /// The home folder of everything on it.
+    pub fn home(&self) -> PathBuf {
+        self.folder.path().join("home")
+    }
+
+    /// A folder beside the home, made when it is not there.
+    pub fn beside_home(&self, name: &str) -> PathBuf {
+        let folder = self.folder.path().join(name);
+        std::fs::create_dir_all(&folder).expect("a folder");
+        folder
+    }
+
+    /// The programs that were asked for since the last call.
+    pub fn runs(&self) -> Vec<Arc<Run>> {
+        std::mem::take(&mut *self.runs.lock().unwrap_or_else(PoisonError::into_inner))
     }
 
     /// The value with `/home/dev` in place of the home folder.
@@ -125,11 +292,23 @@ impl Computer {
     }
 }
 
-fn agents(home: &str, temp: &str, platform: Platform) -> AgentRegistry {
+/// A program and its arguments as one line.
+fn line_of(request: &HostExecRequest) -> String {
+    match &request.command {
+        ExecCommand::File { file, args } => format!("{file} {}", args.join(" ")),
+        ExecCommand::Line(line) => line.clone(),
+    }
+}
+
+fn agents(
+    home: &str,
+    temp: &str,
+    platform: Platform,
+    off_main: Arc<OffMain>,
+) -> (AgentRegistry, Made) {
     let (home, temp) = (home.to_owned(), temp.to_owned());
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
     let environment: ReadEnvironment = Arc::new(Environment::default);
-    let off_main = Arc::new(OffMain::new(Arc::new(NoProcesses), platform, None));
     let distros = Arc::new(WslDistros::new(
         Arc::new(|_, _| unreachable!("a test asked a distro")),
         clock.clone(),
@@ -280,16 +459,31 @@ fn agents(home: &str, temp: &str, platform: Platform) -> AgentRegistry {
         machine: claude_machine.clone(),
     };
 
-    BuiltInAgents {
+    let codex = CodexServices {
+        machine: codex_machine.clone(),
+        detection: detection.clone(),
+        runs: runs.clone(),
+        hook: hook.clone(),
+        tails: tails.clone(),
+    };
+    let made = Made {
         claude: Arc::new(ClaudeAgent::new(claude)),
-        codex: Arc::new(CodexAgent::new(CodexServices {
-            machine: codex_machine.clone(),
-            detection: detection.clone(),
-            runs: runs.clone(),
-            hook: hook.clone(),
-            tails: tails.clone(),
-        })),
+        claude_machine: claude_machine.clone(),
+        codex: Arc::new(CodexAgent::new(codex)),
+        codex_machine: codex_machine.clone(),
         gemini: Arc::new(GeminiAgent::new(services.clone())),
+        opencode: Arc::new(OpenCodeAgent::new(stored.clone())),
+        qwen: Arc::new(QwenAgent::new(google.clone())),
+        kimi: Arc::new(KimiAgent::new(services.clone())),
+        droid: Arc::new(DroidAgent::new(droid)),
+        grok: Arc::new(GrokAgent::new(services.clone())),
+        antigravity: Arc::new(AntigravityAgent::new(google)),
+        kilo: Arc::new(KiloAgent::new(stored.clone())),
+    };
+    let registry = BuiltInAgents {
+        claude: made.claude.clone(),
+        codex: made.codex.clone(),
+        gemini: made.gemini.clone(),
         aider: Arc::new(AiderAgent::new(AiderServices {
             machine: codex_machine,
             detection: detection.clone(),
@@ -302,16 +496,16 @@ fn agents(home: &str, temp: &str, platform: Platform) -> AgentRegistry {
             claude_machine,
             detection.clone(),
         ))),
-        copilot: Arc::new(CopilotAgent::new(services.clone())),
-        opencode: Arc::new(OpenCodeAgent::new(stored.clone())),
-        qwen: Arc::new(QwenAgent::new(google.clone())),
-        kimi: Arc::new(KimiAgent::new(services.clone())),
-        droid: Arc::new(DroidAgent::new(droid)),
+        copilot: Arc::new(CopilotAgent::new(services)),
+        opencode: made.opencode.clone(),
+        qwen: made.qwen.clone(),
+        kimi: made.kimi.clone(),
+        droid: made.droid.clone(),
         ollama: Arc::new(OllamaAgent::new(OllamaAdapter::new(detection, runs, &home))),
-        grok: Arc::new(GrokAgent::new(services)),
-        antigravity: Arc::new(AntigravityAgent::new(google)),
-        goose: Arc::new(GooseAgent::new(stored.clone())),
-        kilo: Arc::new(KiloAgent::new(stored)),
-    }
-    .into()
+        grok: made.grok.clone(),
+        antigravity: made.antigravity.clone(),
+        goose: Arc::new(GooseAgent::new(stored)),
+        kilo: made.kilo.clone(),
+    };
+    (registry.into(), made)
 }

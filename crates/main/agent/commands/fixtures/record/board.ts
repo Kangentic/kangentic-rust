@@ -29,7 +29,7 @@ const looseSteps: Step[] = [
   update({ profile: 'p1', columns: 5 }), update({ profile: 'p1', columns: 'x' }), update({ profile: 'p1', columns: 0 }), update({ profile: 'p1', columns: '', replaceColumns: true }), update({ profile: 'p1', description: 7 }), update({ profile: 'p1', name: 'Heavier' }), listed, update({ profile: 'p1', description: false }), update({ profile: 'p1', columns: [], replaceColumns: true }), listed,
 ];
 
-const own = (promptId: string, name: string, body = 'Do it.', icon = 'bug') => ({ id: promptId, name, body, icon });
+const own = (promptId: string, name: string, message = 'Do it.', icon = 'bug') => ({ id: promptId, name, message, icon });
 const PROMPTS: World = { prompts: { team: [own('team-1', 'Review É'), own('team-2', 'Ship')], local: [own('mine', 'Mine', 'A\nB')] } };
 const prompt = (params: Values, changes?: World): Step => ['create_prompt', params, changes];
 const change = (params: Values, changes?: World): Step => ['update_prompt', params, changes];
@@ -48,7 +48,7 @@ const promptSteps: Step[] = [
   prompt({ name: 'refused', message: 'x' }, { fileRefusal: 'The file is broken.' }), change({ prompt: 'team-1', name: 'x' }), drop({ prompt: 'team-1' }),
 ];
 const starters: Step[] = [
-  shown, change({ prompt: 'review the board', message: 'Mine now.' }), shown, drop({ prompt: 'starter-review-backlog' }), drop({ prompt: 'nothing here' }), shown,
+  shown, change({ prompt: 'review the board', message: 'Mine now.' }), change({ prompt: 'review my board', message: 'Mine now.' }), shown, drop({ prompt: 'starter-review-backlog' }), drop({ prompt: 'starter:review-backlog' }), drop({ prompt: 'nothing here' }), shown,
 ];
 
 export const board = {

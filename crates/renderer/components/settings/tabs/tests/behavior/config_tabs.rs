@@ -424,6 +424,40 @@ fn the_number_of_agents_shows_while_there_is_a_limit() {
     assert!(page.find(COUNT).is_none());
 }
 
+/// With each digit saved, the first one of 12 would hold back every agent but one.
+#[test]
+fn a_typed_number_of_agents_counts_when_it_is_whole() {
+    const COUNT: &str = "max-concurrent-sessions-value";
+    let twelve = saved(json!({ "agent": { "maxConcurrentSessions": 12 } }));
+    let mut page = TabPage::open("performance", json!({}), json!({}));
+    page.asked();
+    for typed in ["1", "12"] {
+        page.type_in(COUNT, typed);
+        assert_eq!(value(&page, COUNT), typed);
+        assert!(page.asked().is_empty(), "{typed}");
+    }
+    page.press(COUNT, "Enter");
+    assert_eq!(page.asked()[0], twelve);
+}
+
+#[test]
+fn an_empty_number_of_agents_saves_nothing() {
+    const COUNT: &str = "max-concurrent-sessions-value";
+    let mut page = TabPage::open("performance", json!({}), json!({}));
+    page.asked();
+    for leaves in [false, true] {
+        page.type_in(COUNT, "");
+        assert_eq!(value(&page, COUNT), "");
+        if leaves {
+            page.leave(COUNT);
+        } else {
+            page.press(COUNT, "Enter");
+        }
+        assert!(page.asked().is_empty(), "leaves {leaves}");
+        assert_eq!(value(&page, COUNT), "8");
+    }
+}
+
 const GRAPHICS: &str = "setting-row-graphicsAccelerationEnabled";
 const RESTART: &str = "graphics-restart-confirm-confirm";
 

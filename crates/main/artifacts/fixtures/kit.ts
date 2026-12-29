@@ -135,6 +135,7 @@ const SAVES: Held[][] = [
   [['board.html', null], ['kit/styles.css', '']],
   [['board.html', 'x'], ['picture.png', '']],
   [['board.html', '<img src="kit/a.png">'], ['kit/a.png', '']],
+  [['board.html', '<link href="kit/styles.css">'], ['boards/a.html', '<img src="../kit/assets/x.png">'], ['kit/styles.css', 'a{}'], ['kit/assets/x.png', ''], ['kit/assets/y.png', '']],
 ];
 
 const SHEET = 'kangentic-canvas.css';

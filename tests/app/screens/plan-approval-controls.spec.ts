@@ -160,6 +160,34 @@ test.describe('Column Manager Plan approval', () => {
     }
   });
 
+  test('a column with no agent of its own goes by the default agent of the project', async () => {
+    const { browser, page } = await launchBoard({ agentListOverrides: { codex: { found: true } } });
+    try {
+      const defaultAgent = await page.evaluate(async () => {
+        const [project] = await window.electronAPI.projects.list();
+        await window.electronAPI.projects.setDefaultAgent(project.id, 'codex');
+        const projectStore = (window as unknown as {
+          __zustandStores: {
+            project: { getState: () => { loadCurrent: () => Promise<void>; currentProject: { default_agent?: string } | null } };
+          };
+        }).__zustandStores.project;
+        await projectStore.getState().loadCurrent();
+        return projectStore.getState().currentProject?.default_agent;
+      });
+      expect(defaultAgent).toBe('codex');
+      expect((await readColumn(page, 'Planning')).agent_override ?? null).toBeNull();
+
+      await openColumnManager(page, 'Planning');
+      const dialog = page.locator('[data-testid="board-manager-dialog"]');
+      const automatic = dialog.locator('[data-testid="column-plan-approval-automatic"]');
+      await expect(automatic).toBeDisabled();
+      await expect(automatic).toHaveAccessibleDescription(CODEX_COLUMN_REASON);
+      await expect(dialog.locator('[data-testid="column-plan-approval-manual"]')).toHaveAttribute('aria-checked', 'true');
+    } finally {
+      await browser.close();
+    }
+  });
+
   test('saving a column that is not in plan mode sends no plan_approval and keeps a stored Automatic', async () => {
     const { browser, page } = await launchBoard();
     try {

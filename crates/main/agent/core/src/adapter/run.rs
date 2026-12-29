@@ -57,3 +57,23 @@ pub(super) fn runs_on<T: Send + 'static, Error: Failure>(
         answer
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::mpsc::channel;
+    use std::time::Duration;
+
+    use super::*;
+
+    /// A transcript of an agent can be huge. The worker that reads it has one thread, which also answers all else.
+    #[tokio::test]
+    async fn a_long_read_leaves_the_thread_that_asked_free() {
+        let (answered, is_answered) = channel();
+        // The read ends once the other question has its answer. The limit only ends a test that failed.
+        let long_read = blocking(move || is_answered.recv_timeout(Duration::from_secs(20)).is_ok());
+        let other_question = async move { answered.send(()).is_ok() };
+        let (read, other) = tokio::join!(long_read, other_question);
+        assert!(other, "the read was over before the other question");
+        assert!(read.is_ok_and(|is_free| is_free));
+    }
+}

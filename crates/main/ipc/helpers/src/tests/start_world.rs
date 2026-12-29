@@ -243,6 +243,9 @@ impl LaunchAgent for FakeAgent {
         ];
         if let Some(url) = &options.mcp_server_url {
             question.extend([json!(url), json!(options.mcp_server_token)]);
+            if options.mcp_server_enabled != Some(true) {
+                question.push(json!(options.mcp_server_enabled));
+            }
         }
         let question = Value::Array(question);
         let built = self.fake.ask("build", question);

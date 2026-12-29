@@ -105,6 +105,8 @@ const pairs: [string, string][] = [
   ['import { Baz, Bar } from "foo";', 'import { Baz, Bar, Foo } from "foo";'],
   ['one\r\ntwo\r\nthree\r', 'one\r\n2\r\nthree\r'],
   ['a\n  b\nc', 'a\nb\nc'], ['a\nb\nc', 'a  \nb\t\nc'], ['x\n\n\ny', 'x\n\ny'], ['x\ny', 'x\n\n\n\ny'],
+  // One line that changes both in its blanks and in its text.
+  ['  value = 1;', 'value = 2;  '], ['a\n\tvalue = 1;\nb', 'a\n    value = 2; \n  b'],
   ['const a = 1;\n'.repeat(12), 'const b = 2;\n'.repeat(15)],
   ['line one\nline two\n'.repeat(14), 'first line\nsecond line\n'.repeat(14)],
   ...Array.from({ length: 90 }, (_, index) => edited(index + 1, 3 + (index % 25), 1 + (index % 6))),

@@ -521,9 +521,9 @@ impl Agent {
         *lock(&self.tools) = Some(Box::new(tools));
     }
 
-    async fn ask(&self, method: &str, params: Value) -> Value {
-        let body =
-            json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params }).to_string();
+    /// Sends a message, or a list of them. Its answer is still to be read.
+    async fn send(&self, message: &Value) -> TcpStream {
+        let body = message.to_string();
         let host = self.server.base_url().strip_prefix("http://").unwrap();
         let host = host.split_once('/').map_or(host, |(host, _)| host);
         let head = format!(
@@ -536,6 +536,12 @@ impl Agent {
             .write_all((head + &body).as_bytes())
             .await
             .unwrap();
+        connection
+    }
+
+    async fn ask(&self, method: &str, params: Value) -> Value {
+        let message = json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params });
+        let mut connection = self.send(&message).await;
         let mut answer = String::new();
         connection.read_to_string(&mut answer).await.unwrap();
         let (_, body) = answer.split_once("\r\n\r\n").unwrap();
@@ -552,6 +558,18 @@ impl Agent {
             json!({ "name": name, "arguments": arguments }),
         )
         .await
+    }
+
+    /// Calls a tool and takes the call back with the same request. No answer comes on the connection.
+    pub async fn call_and_take_back(&self, name: &str, arguments: &Value) -> TcpStream {
+        let call = json!({
+            "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": { "name": name, "arguments": arguments },
+        });
+        let cancel = json!({
+            "jsonrpc": "2.0", "method": "notifications/cancelled", "params": { "requestId": 1 },
+        });
+        self.send(&json!([call, cancel])).await
     }
 
     /// The tools as the agent reads them.

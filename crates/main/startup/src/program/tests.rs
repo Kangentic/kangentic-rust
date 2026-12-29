@@ -1594,6 +1594,23 @@ fn a_language_is_saved_and_the_app_restarts() {
     assert!(runs.done().is_empty());
 }
 
+/// The page then says that the restart failed, and the next start uses what was saved.
+#[test]
+fn a_restart_that_fails_after_the_save_is_told() {
+    let world = World {
+        throws: vec!["relaunchApp".to_owned()],
+        ..World::default()
+    };
+    let app = FakeApp::new(world, Platform::Windows);
+    let runs = Runs::new(app.clone(), facts(&app.world, app.platform));
+    let answer = runs.program.set_acceleration_and_restart(&json!(false));
+    assert!(
+        matches!(answer, Err(ProgramError::Restart(_))),
+        "{answer:?}"
+    );
+    assert_eq!(runs.names(), ["config.save", "relaunchApp"]);
+}
+
 #[test]
 fn a_write_to_a_closed_console_is_no_error() {
     let notes = Notes::default();

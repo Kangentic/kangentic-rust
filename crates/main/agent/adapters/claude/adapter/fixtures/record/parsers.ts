@@ -99,6 +99,7 @@ const commands = [
   '& "C:/claude.cmd" --settings "x.json" --model claude-opus-4-8 --effort xhigh', 'claude --model "claude-opus-4-8[1m]"', "claude --model 'claude-fable-5'", 'claude --resume abc-123 --effort xhigh',
   '& "C:/claude.cmd" --resume abc --print -- "<task>Fix the --model flag parsing</task>"', '& "C:/claude.cmd" --model claude-opus-4-8 --print -- "<task>rework the --model regex</task>"',
   'claude --model " " x', 'claude --model "" x', 'claude --model', 'claude --model  \t opus\u2028--', "claude --model '20251001'", 'claude --model=opus', 'claude --\n--model opus', 'claude --model "a\'b"',
+  "wsl.exe -d Ubuntu -e env 'PATH=/usr/bin' /home/dev/.local/bin/claude --model 'claude-opus-4-8[1m]' -- '<task>use --model opus</task>'",
 ];
 const ids = [
   'claude-opus-4-8', 'claude-fable-5', 'opus', 'claude-haiku-4-5-20251001', 'claude-opus-4-12345', '20251001', 'claude-opus-4-8[1m]', '', '   ', 'us.anthropic.claude-sonnet-4-6[1m]', 'us.anthropic.claude-opus-4-1-20250805-v1:0',

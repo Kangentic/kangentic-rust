@@ -38,6 +38,7 @@ export interface LayoutState {
   projects?: Project[];
   projectsHydrated?: boolean;
   tasks?: Task[];
+  archivedTasks?: Task[];
   swimlanes?: Swimlane[];
   activeView?: 'board' | 'backlog';
   boardManagerOpen?: boolean;
@@ -95,7 +96,7 @@ export function fill(state: LayoutState, did: (what: string) => void = () => {})
     if (Object.keys(known).length > 0) (store as AnyStore).setState(known);
   };
   put(useProjectStore, { currentProject: state.project, projects: state.projects, hydrated: state.projectsHydrated });
-  put(useBoardStore, { tasks: state.tasks, swimlanes: state.swimlanes, activeView: state.activeView, boardManagerOpen: state.boardManagerOpen });
+  put(useBoardStore, { tasks: state.tasks, archivedTasks: state.archivedTasks, swimlanes: state.swimlanes, activeView: state.activeView, boardManagerOpen: state.boardManagerOpen });
   put(useSessionStore, {
     sessions: state.sessions, sessionActivity: state.sessionActivity, sessionsHydrated: state.sessionsHydrated,
     commandBarOpening: state.commandBarOpening, pendingDetailWindowsProjectId: state.pendingDetailWindowsProjectId,

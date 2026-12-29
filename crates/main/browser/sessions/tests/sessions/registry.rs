@@ -469,6 +469,29 @@ async fn a_listener_may_call_back_panic_and_leave() {
     assert_eq!(*heard.lock().unwrap(), 3);
 }
 
+/// A pane that pops out registers its new page first, and the old pane unmounts after it.
+#[tokio::test(start_paused = true)]
+async fn an_older_pane_that_goes_late_leaves_the_newer_page() {
+    let world = World::new();
+    let registry = &world.registry;
+    let unmounts = || registry.unregister_guest(1, PaneUnregisterReason::RendererUnmount);
+    let pages = || {
+        let entries = registry.by_task("task-1", Some("proj-1"));
+        let pages: Vec<_> = entries
+            .into_iter()
+            .map(|entry| (entry.session_id, entry.guest))
+            .collect();
+        pages
+    };
+    registry.register(surface("pane_old", "task-1", 1));
+    registry.register(surface("pane_new", "task-1", 2));
+    unmounts();
+    assert_eq!(pages(), [("pane_new".to_owned(), 2)]);
+    // Nor does it take anything when it says so once more.
+    unmounts();
+    assert_eq!(pages(), [("pane_new".to_owned(), 2)]);
+}
+
 /// A page that is being torn down does not say its address.
 #[tokio::test]
 async fn keeps_the_last_address_of_a_page_that_does_not_say_it() {

@@ -175,6 +175,26 @@ fn finds_the_rollout_of_a_session() {
     });
 }
 
+/// The same conversation lies in both folders, and the folder the user set is the one Codex writes to.
+#[test]
+fn finds_the_rollout_in_the_folder_codex_home_names() {
+    let mut computer = linux();
+    let set = ("CODEX_HOME".to_owned(), "/home/dev/other".to_owned());
+    computer.machine.environment = Arc::new(move || [set.clone()].into_iter().collect());
+    let rollout = ROLLOUT.replace("/home/dev/.codex", "/home/dev/other");
+    computer.disk.put(ROLLOUT, "x");
+    computer.disk.put(&rollout, "x");
+    let machine = &computer.machine;
+    assert_eq!(
+        FoundCodexRollouts::default().find(machine, ID, None),
+        Some(rollout.clone())
+    );
+    assert_eq!(
+        locate_codex_transcript_file(machine, ID, None),
+        Some(rollout)
+    );
+}
+
 /// `codex-find-transcript.test.ts`
 #[test]
 fn a_rollout_that_was_found_is_not_searched_again() {

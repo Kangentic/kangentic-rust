@@ -447,6 +447,8 @@ const reloads: Array<[Props, Step[]]> = [
   [{ may: true }, [...shown, ['reload', { skipFocus: true }], sized(), screen(alternate), box(600, 400), wait(1), sized(), screen(alternate), wait(20), reload, sized(), screen(alternate), box(500, 400), wait(1), sized(), screen(alternate), wait(20)]],
   [{ may: true }, [...shown, ['parked', 's1', 's2'], data('dropped'), wait(1), ['parked', 's2'], screen('back'), wait(20), ['parked', 's1'], ['parked', 's1'], ['parked'], ['watched', 's1'], screen('back'), wait(20)]],
   [{ may: true }, [...shown, ['watched', 's1'], screen('back'), wait(20), ['watched', 's1', 's2'], ['watched'], wait(20), reload, ['watched', 's1'], sized(), screen('whole'), wait(20)]],
+  // Its place took another size while nobody saw it, so the program is told as soon as it shows.
+  [{ may: true }, [...shown, ['parked', 's1'], box(600, 400), wait(300), ['parked'], screen('back'), wait(20), wait(230), sized(), state]],
   // Where the user had scrolled to.
   [{}, [...shown, ['scroll', 100, 30], unmount, go, init, ['scroll', 100, 100], sized(), screen('hello'), wait(20), ['scroll', 100, 100], unmount, go, init, sized(), screen('hello'), wait(20)]],
   [{}, [...shown, ['scroll', 100, 30], reload, sized(), screen('again'), wait(20), fit, state]],

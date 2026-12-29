@@ -123,6 +123,13 @@ const config: Scenario[] = [
       { answer: 'config.set', value: saved },
       { settings: { onboardedProjectIds: ['project-0', 'project-1'], onboardingBaseline: { 'project-1': { defaultAgent: 'claude', defaultModel: null, defaultEffort: null, permissionMode: 'acceptEdits', swimlaneSignature: 'a|b' } } } },
       { do: 'config.captureOnboardingBaseline', with: ['project-1', { defaultAgent: 'codex', defaultModel: null, defaultEffort: null, permissionMode: 'plan', swimlaneSignature: 'c' }] },
+      // Another project keeps its own beside it, and starting the first one over leaves it alone.
+      { do: 'config.captureOnboardingBaseline', with: ['project-2', { defaultAgent: 'codex', defaultModel: null, defaultEffort: null, permissionMode: 'plan', swimlaneSignature: 'd' }] },
+      { answer: 'config.set', value: saved },
+      { settings: { onboardedProjectIds: ['project-0', 'project-1'], onboardingBaseline: {
+        'project-1': { defaultAgent: 'claude', defaultModel: null, defaultEffort: null, permissionMode: 'acceptEdits', swimlaneSignature: 'a|b' },
+        'project-2': { defaultAgent: 'codex', defaultModel: null, defaultEffort: null, permissionMode: 'plan', swimlaneSignature: 'd' },
+      } } },
       { do: 'config.setOnboardingChecklistOpen', with: [true] },
       { do: 'config.setWalkthroughStep', with: ['boardShaped'] },
       { do: 'config.markOnboardingStepCompleted', with: ['project-1', 'boardShaped'] },

@@ -8,9 +8,36 @@ mod fake_page;
 mod scenario;
 mod screenshot;
 
-use kangentic_browser_cdp::fetch_pattern_for_substring;
+use std::sync::Arc;
+
+use fake_page::{FakePage, ReplyRule};
+use kangentic_browser_cdp::{EvaluateOptions, PageDriver, fetch_pattern_for_substring};
 use kangentic_port_fixtures::load;
 use scenario::plays_as_recorded;
+use serde_json::json;
+use tokio::runtime::Handle;
+
+/// A page can throw something that is no error, and then Chromium names less of it.
+#[tokio::test(start_paused = true)]
+async fn an_expression_that_threw_says_what_the_page_threw_or_that_it_did() {
+    let error = json!({ "text": "Uncaught", "exception": { "description": "Error: no such row" } });
+    let cases = [
+        (error, "Error: no such row"),
+        (json!({ "text": "Uncaught", "exception": {} }), "Uncaught"),
+        (json!({}), "evaluation error"),
+    ];
+    for (details, told) in cases {
+        let page = FakePage::new(vec![ReplyRule {
+            on: "Runtime.evaluate".to_owned(),
+            value: Some(json!({ "exceptionDetails": details, "result": { "value": 1 } })),
+            ..ReplyRule::default()
+        }]);
+        let driver = PageDriver::new(Arc::new(page.clone()), Arc::new(page), Handle::current());
+        assert!(driver.attach());
+        let answer = driver.evaluate("rows()", EvaluateOptions::default()).await;
+        assert_eq!(answer.unwrap_err().to_string(), told);
+    }
+}
 
 #[test]
 fn escapes_the_wildcards_of_a_request_pattern() {

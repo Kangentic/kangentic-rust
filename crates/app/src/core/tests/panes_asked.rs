@@ -29,6 +29,8 @@ use crate::window_messages::{
     WindowAsks, WindowCall, WindowHappened, WindowStands,
 };
 
+mod kept;
+
 const SITE: &str = "https://example.com/";
 
 struct FakePane {
@@ -50,6 +52,8 @@ struct FakePane {
     /// An agent's key stays unanswered, so that its drive goes on.
     holds_keys: AtomicBool,
     held_keys: Mutex<Vec<ReplyTo<String>>>,
+    /// How many times it was told to load again.
+    reloads: AtomicUsize,
 }
 
 impl FakePane {
@@ -108,6 +112,8 @@ struct Browser {
     made: Mutex<Vec<Arc<FakePane>>>,
     ends: Arc<AtomicUsize>,
     late: Mutex<Vec<Late>>,
+    /// What else the window's program was asked.
+    asked: Mutex<Vec<WindowCall>>,
 }
 
 impl Browser {
@@ -142,6 +148,7 @@ impl Browser {
             addresses: Mutex::default(),
             holds_keys: AtomicBool::new(false),
             held_keys: Mutex::default(),
+            reloads: AtomicUsize::new(0),
         });
         let held: Arc<dyn Pane> = Arc::new(Held(Arc::clone(&pane)));
         let answer = if how == Makes::Later {
@@ -187,7 +194,11 @@ macro_rules! does_nothing {
 impl Pane for Held {
     does_nothing! {
         place(Rect); cut(Vec<Rect>); show(); hide(); raise(); focus(); window_moved(); navigate(&str);
-        reload(); stop(); go_back(); go_forward(); set_zoom(f64); set_muted(bool); set_user_agent(&str);
+        stop(); go_back(); go_forward(); set_zoom(f64); set_muted(bool); set_user_agent(&str);
+    }
+    fn reload(&self) -> Reply<()> {
+        self.0.reloads.fetch_add(1, Ordering::SeqCst);
+        Reply::ready(Ok(()))
     }
     fn move_to(&self, place: kangentic_browser_pane::Place) -> Reply<()> {
         assert!(!place.is_shown, "its new page says when it shows");
@@ -355,7 +366,13 @@ async fn play(
                     }
                 }
             }
-            _ => {}
+            other => {
+                if matches!(other, WindowCall::ShowMessage(_)) {
+                    // The first of its buttons.
+                    answer = json!(0);
+                }
+                browser.asked.lock().unwrap().push(other);
+            }
         }
         let (id, answer) = (change.id, Ok(answer));
         if window.request(&WindowAnswer { id, answer }).await.is_err() {
@@ -1244,5 +1261,85 @@ async fn a_page_that_nobody_takes_over_ends() {
     })
     .await;
     assert_ne!(opens(&beside, 1).await.guest, next.guest);
+    app.end().await;
+}
+
+/// Its title is all that tells the person whose page asks for a password.
+// runs-here: the core is a task of this test, and the only process is git, in a temp folder
+#[tokio::test(flavor = "multi_thread")]
+async fn a_popup_says_whose_page_it_shows_and_reloads_by_its_key() {
+    let app = App::start().await;
+    assert!(app.open(1).await);
+    let popup = app.popup_shows().await;
+    let page = app.windows.lock().unwrap()[0].page;
+    let is_titled = |expected: &str| {
+        let asked = app.browser.asked.lock().unwrap();
+        let mut titles = asked.iter().rev().filter_map(|call| match call {
+            WindowCall::SetTitle { page: of, title } if *of == page => Some(title.clone()),
+            _ => None,
+        });
+        titles.next().as_deref() == Some(expected)
+    };
+    popup.client.event(PaneEvent::NavigationCommitted {
+        url: SITE.to_owned(),
+        is_error_page: false,
+    });
+    until("the title is the site", || is_titled("example.com")).await;
+    popup.client.event(PaneEvent::AddressChanged {
+        url: "http://localhost:3000/".to_owned(),
+    });
+    until("the title is the next site", || is_titled("localhost:3000")).await;
+
+    let press = |control| KeyPress {
+        virtual_key: u32::from(b'R'),
+        control,
+        shift: false,
+        alt: false,
+        meta: false,
+        is_repeat: false,
+    };
+    let reloads = || popup.reloads.load(Ordering::SeqCst);
+    assert!(!popup.client.key(&press(false)));
+    assert!(popup.client.key(&press(true)));
+    until("the page loads again", || reloads() == 1).await;
+
+    let goes = |url: &str| {
+        popup.client.navigation(&NavigationRequest {
+            url: url.to_owned(),
+            is_user_initiated: true,
+            is_redirect: false,
+        })
+    };
+    assert!(goes(SITE) && !goes("file:///etc/hosts"));
+    app.end().await;
+}
+
+// runs-here: the core is a task of this test, which only writes down what would open
+#[tokio::test(flavor = "multi_thread")]
+async fn a_sign_in_that_a_popup_cannot_do_goes_on_in_the_persons_own_browser() {
+    let app = App::start().await;
+    assert!(app.open(1).await);
+    let popup = app.popup_shows().await;
+    let page = app.windows.lock().unwrap()[0].page;
+    popup.client.event(PaneEvent::NavigationCommitted {
+        url: "https://accounts.google.com/signin/oauth/error?code=1".to_owned(),
+        is_error_page: false,
+    });
+    until("the sign-in opens outside", || {
+        let asked = app.browser.asked.lock().unwrap();
+        asked.contains(&WindowCall::OpenLink(SITE.to_owned()))
+    })
+    .await;
+    let shown = {
+        let asked = app.browser.asked.lock().unwrap();
+        let shown = asked.iter().find_map(|call| match call {
+            WindowCall::ShowMessage(shown) => Some(shown.clone()),
+            _ => None,
+        });
+        shown.unwrap()
+    };
+    assert_eq!((shown.page, shown.is_error), (Some(page), false));
+    assert_eq!(shown.title, "Google returned a sign-in error");
+    assert_eq!(shown.buttons, ["Open in default browser", "Close"]);
     app.end().await;
 }

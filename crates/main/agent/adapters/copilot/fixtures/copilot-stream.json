@@ -54,6 +54,8 @@
     {"input":[["GPT-5\u001b[?25l mini"]],"output":[{"model":{"id":"gpt-5-mini","displayName":"GPT-5 mini"}}]},
     {"input":[["GPT-5\nmini"]],"output":[null]},
     {"input":[["GPT-5\u001b[>1u mini"]],"output":[null]},
-    {"input":[["Claude Sonnet 4.6"]],"output":[null]}
+    {"input":[["Claude Sonnet 4.6"]],"output":[null]},
+    {"input":[["~/shop [main] GPT-5 ","mini (medium)","~/shop [main] GPT-5 mini (medium)"]],"output":[null,null,{"model":{"id":"gpt-5-mini","displayName":"GPT-5 mini"}}]},
+    {"input":[["Ask Claude Sonnet 4.6 about it","~/shop [main] GPT-5 mini (medium)"]],"output":[{"model":{"id":"claude-sonnet-4.6","displayName":"Claude Sonnet 4.6"}},null]}
   ]
 }

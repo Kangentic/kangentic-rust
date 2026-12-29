@@ -681,6 +681,51 @@ test.describe('Onboarding checklist', () => {
       .toHaveAttribute('data-done', 'false');
   });
 
+  test('a switch of the project while the checklist is open marks the project it is skipped on', async () => {
+    ({ browser, page } = await launch());
+    await createProjectKeepingChecklist(page, 'walkthrough-switch-open-first');
+    const checklist = page.locator('[data-testid="onboarding-checklist"]');
+    await expect(checklist).toBeVisible({ timeout: 5000 });
+
+    // The list covers the sidebar, so the switch comes from the store, as one from a notice does.
+    const secondId = await page.evaluate(async () => {
+      const { project } = (window as unknown as {
+        __zustandStores: {
+          project: {
+            getState: () => {
+              createProject: (input: { name: string; path: string }) => Promise<{ id: string }>;
+              openProject: (id: string) => Promise<void>;
+            };
+          };
+        };
+      }).__zustandStores;
+      const created = await project.getState()
+        .createProject({ name: 'switch-open-second', path: '/mock/projects/switch-open-second' });
+      await project.getState().openProject(created.id);
+      return created.id;
+    });
+    const readProjects = () => page.evaluate(() => {
+      const stores = (window as unknown as {
+        __zustandStores: {
+          project: { getState: () => { currentProject: { id: string } | null } };
+          config: { getState: () => { config: { onboardedProjectIds?: string[] } } };
+        };
+      }).__zustandStores;
+      return {
+        current: stores.project.getState().currentProject?.id,
+        onboarded: stores.config.getState().config.onboardedProjectIds,
+      };
+    });
+    await expect.poll(readProjects).toEqual({ current: secondId, onboarded: [] });
+    await drawnAndSettled(page);
+    await expect(checklist).toBeVisible();
+
+    await page.locator('[data-testid="onboarding-skip"]').click();
+    await expect(checklist).toBeHidden();
+    // The first project was never skipped or finished, so it is not in the list.
+    await expect.poll(readProjects).toEqual({ current: secondId, onboarded: [secondId] });
+  });
+
   test('changing a default ticks step 1, but merely visiting Settings does not', async () => {
     // End-to-end proof of the baseline chain: capture on open -> real change -> re-derive.
     // The derivation itself is unit-tested against a hand-built baseline; this is the only

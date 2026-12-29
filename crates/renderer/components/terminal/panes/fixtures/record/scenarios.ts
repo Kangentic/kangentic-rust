@@ -109,6 +109,9 @@ export const bars: Scenario[] = [
   bar({ board: { tasks: [] }, session: terminal() }, { agentFallback: 'claude' }),
   bar({ board: { tasks: [] }, session: terminal() }),
   bar({ board: { ...agentTask('claude'), boardProfiles: PROFILES } }),
+  // The agent was started again, and the task still names the session before.
+  bar({ board: agentTask('claude', { session_id: 'session-0' }), session: { sessionUsage: { 'session-0': usage({ toolCallCount: 99 }), 'session-1': usage() } } }),
+  bar({ board: agentTask('claude', { session_id: 'session-0' }), session: { sessionUsage: { 'session-0': usage({ toolCallCount: 99 }) } } }),
   // How full the window is.
   ...[0, 49, 50, 79.6, 80, 95, 100, 130].map((usedPercentage) => withUsage({ window: { usedPercentage, usedTokens: usedPercentage * 2000 } })),
   withUsage({ window: { contextWindowSize: 0 } }),
@@ -211,6 +214,8 @@ export const pickers: Scenario[] = [
   picker({}, { projects: { currentProject: project({ default_model: 'claude-haiku-4-5', default_effort: 'medium' }) } }),
   picker({ agent: 'opencode' }, { board: agentTask('opencode', { model_override: 'openai/gpt-5', effort_override: 'minimal' }) }),
   picker({ ...live, liveEffort: null }, { board: { swimlanes: lanes({ effort_override: 'low' }) } }),
+  // An agent that takes a model but names none has no list to open.
+  picker({ agent: 'empty', ...live }, { config: { agentList: [agent('empty', 'Empty', { capabilities: { effortLevels: [], supportsModelOverride: true, models: [] } })] } }),
 ];
 
 const HOST = { projectId: PROJECT, defaultAgent: 'aider', swimlanes: LANES };

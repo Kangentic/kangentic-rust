@@ -38,6 +38,8 @@
     {"input":[["> · 1%"]],"output":[{"percent":1,"model":null}]},
     {"input":[["Auto · 5.%"]],"output":[null]},
     {"input":[["Auto · .5%"]],"output":[null]},
-    {"input":[["Auto · ٣%"]],"output":[null]}
+    {"input":[["Auto · ٣%"]],"output":[null]},
+    {"input":[["The tests are 50% done."]],"output":[null]},
+    {"input":[["Composer 2 - 50% of the tests pass"]],"output":[null]}
   ]
 }

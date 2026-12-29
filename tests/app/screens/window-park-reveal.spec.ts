@@ -325,6 +325,70 @@ const respawnPreConfig = `
   });
 `;
 
+test.describe('Parked window: what happened to its session while it was hidden', () => {
+  /** Opens the window of the task, waits for its terminal, and goes to Backlog. */
+  async function hideOpenWindow(page: Page): Promise<void> {
+    await page.locator('[data-swimlane-name="Code Review"]').locator(`text=${RESPAWN_TASK_TITLE}`).first().click();
+    await expect(page.locator('[data-testid="task-detail-dialog"] .xterm-helper-textarea').first()).toBeAttached({ timeout: 10000 });
+    await page.locator('[data-testid="view-toggle-backlog"]').click();
+    await expect(page.locator('[data-testid="backlog-view"]')).toBeVisible();
+    await expect(page.locator('[data-testid="task-detail-dialog"]')).toBeAttached();
+  }
+
+  test('a session started again behind Backlog is the one the window shows', async () => {
+    const { browser, page } = await launchWithState(respawnPreConfig);
+    try {
+      await page.evaluate((sessionId) => {
+        (window as unknown as TestWindow).__zustandStores?.session?.getState().markFirstOutput(sessionId);
+      }, RESPAWN_SESSION_ID_INITIAL);
+      await hideOpenWindow(page);
+
+      const newSessionId = await page.evaluate(async ({ taskId, oldSessionId }) => {
+        const testWindow = window as unknown as TestWindow;
+        const sessionStore = testWindow.__zustandStores?.session;
+        if (!sessionStore || !testWindow.electronAPI) throw new Error('session store not exposed for testing');
+        // Each session has its own saved output.
+        testWindow.electronAPI.sessions.getScrollback = async (asked: string) =>
+          (asked === oldSessionId ? 'SCREEN-OF-THE-OLD-SESSION\r\n' : 'SCREEN-OF-THE-NEW-SESSION\r\n');
+        const started = await sessionStore.getState().resumeSession(taskId);
+        sessionStore.getState().markFirstOutput(started.id);
+        return started.id;
+      }, { taskId: RESPAWN_TASK_ID, oldSessionId: RESPAWN_SESSION_ID_INITIAL });
+      expect(newSessionId).not.toBe(RESPAWN_SESSION_ID_INITIAL);
+
+      await page.locator('[data-testid="view-toggle-board"]').click();
+      let screen = '';
+      await expect.poll(async () => {
+        screen = await readScreen(page);
+        return screen;
+      }, { timeout: 10000 }).toContain('SCREEN-OF-THE-NEW-SESSION');
+      expect(screen).not.toContain('SCREEN-OF-THE-OLD-SESSION');
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('a session paused behind Backlog leaves a window that offers to resume it', async () => {
+    const { browser, page } = await launchWithState(respawnPreConfig);
+    try {
+      await hideOpenWindow(page);
+      await page.evaluate(async (taskId) => {
+        const sessionStore = (window as unknown as {
+          __zustandStores: { session: { getState: () => { suspendSession: (id: string) => Promise<void> } } };
+        }).__zustandStores.session;
+        await sessionStore.getState().suspendSession(taskId);
+      }, RESPAWN_TASK_ID);
+
+      await page.locator('[data-testid="view-toggle-board"]').click();
+      const dialog = page.locator('[data-testid="task-detail-dialog"]');
+      await expect(dialog.getByRole('button', { name: 'Resume session' }).first()).toBeVisible();
+      await expect(dialog.locator('.xterm-screen')).toHaveCount(0);
+    } finally {
+      await browser.close();
+    }
+  });
+});
+
 test.describe('Parked window: board session resolved by anchor, not the stale window field', () => {
   test('a respawned session parks/focuses by its live id, ignoring the window store\'s stale captured sessionId', async () => {
     const { browser, page } = await launchWithState(respawnPreConfig);

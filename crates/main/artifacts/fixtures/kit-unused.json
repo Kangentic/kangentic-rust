@@ -9,6 +9,7 @@
     {"input":[[["board.html","<link href=\"kit/styles.css\"><img src=\"kit/assets/clip.png\">"],["kit/styles.css",""],["kit/assets/clip.png",null],["kit/assets/other.png",null]]],"output":["board.html","kit/styles.css","kit/assets/clip.png"]},
     {"input":[[["board.html",null],["kit/styles.css",""]]],"output":["board.html"]},
     {"input":[[["board.html","x"],["picture.png",""]]],"output":["board.html","picture.png"]},
-    {"input":[[["board.html","<img src=\"kit/a.png\">"],["kit/a.png",""]]],"output":["board.html","kit/a.png"]}
+    {"input":[[["board.html","<img src=\"kit/a.png\">"],["kit/a.png",""]]],"output":["board.html","kit/a.png"]},
+    {"input":[[["board.html","<link href=\"kit/styles.css\">"],["boards/a.html","<img src=\"../kit/assets/x.png\">"],["kit/styles.css","a{}"],["kit/assets/x.png",""],["kit/assets/y.png",""]]],"output":["board.html","boards/a.html","kit/styles.css","kit/assets/x.png"]}
   ]
 }

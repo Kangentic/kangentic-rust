@@ -172,6 +172,12 @@ fn a_page_of_the_app_becomes_a_kit() {
     world::replay("artifacts-kit");
 }
 
+/// Two tasks share a project's kit. One that copies it while the other writes would draw with half of it.
+#[test]
+fn a_kit_is_taken_and_copied_by_one_task_at_a_time() {
+    assert_eq!(world::kits_taken_in_turn(), [true, false]);
+}
+
 #[test]
 fn artifacts_are_read_and_changed() {
     world::replay("artifacts-read");

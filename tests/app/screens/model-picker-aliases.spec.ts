@@ -1057,6 +1057,30 @@ test.describe('Column Manager overview reads saved overrides by the column\'s ow
 // ---------------------------------------------------------------------------
 
 test.describe('Model combobox with no models known', () => {
+  test('Settings > Agent keeps a model name that is typed in', async () => {
+    const { browser, page } = await launchPage();
+    try {
+      await createProject(page, `TypedModel ${Date.now()}`);
+      await waitForBoard(page);
+      await setAgentListOverrides(page, {
+        claude: { capabilities: { effortLevels: ['low', 'high'], supportsModelOverride: true } },
+      });
+      await page.locator('[data-testid="settings-button"]').click();
+      await page.getByRole('button', { name: 'Agent', exact: true }).click();
+      const field = page.locator('input[data-testid="project-default-model"]');
+      await expect(field).toBeVisible();
+      await field.fill('my-own-model-1');
+      await field.press('Enter');
+      await expect(field).toHaveValue('my-own-model-1');
+      await expect.poll(() => page.evaluate(async () => {
+        const project = await window.electronAPI.projects.getCurrent();
+        return project?.default_model;
+      })).toBe('my-own-model-1');
+    } finally {
+      await browser.close();
+    }
+  });
+
   test('asks for a rescan on focus with no menu to open, and the list that lands offers the dropdown', async () => {
     const { browser, page } = await launchPage();
     try {

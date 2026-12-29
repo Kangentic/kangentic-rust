@@ -293,12 +293,32 @@ test.describe('DiffViewer toolbar: rendering toggles, and the surface header exp
     await collapse.click();
     await expect(collapse).toHaveAttribute('aria-checked', 'false');
 
+    // A chosen row carries a check, each of them, and a row that is not chosen has none.
+    const checkOf = (option: typeof whitespace) => option.locator('svg.lucide-check');
+    for (const option of [whitespace, collapse]) await expect(checkOf(option)).toHaveCount(0);
+    for (const option of [whitespace, collapse]) await option.click();
+    for (const option of [whitespace, collapse]) await expect(checkOf(option)).toHaveCount(1);
+    for (const option of [whitespace, collapse]) await option.click();
+    for (const option of [whitespace, collapse]) await expect(checkOf(option)).toHaveCount(0);
+
     // Wrap-long-lines starts off and flips on.
     const wrapLines = optionsMenu.locator('[data-testid="diff-wrap-lines"]');
     await expect(wrapLines).toHaveAttribute('aria-checked', 'false');
     await wrapLines.click();
     await expect(wrapLines).toHaveAttribute('aria-checked', 'true');
     await wrapLines.click();
+    await expect(wrapLines).toHaveAttribute('aria-checked', 'false');
+
+    // Settings writes the same keys, so the open menu follows a change made outside it.
+    const wrapFromSettings = (diffWrapLines: boolean) => page.evaluate((value) => {
+      interface ConfigStore { getState: () => { updateConfig: (partial: { diffWrapLines: boolean }) => Promise<void> } }
+      const { config } = (window as unknown as { __zustandStores: { config: ConfigStore } }).__zustandStores;
+      return config.getState().updateConfig({ diffWrapLines: value });
+    }, diffWrapLines);
+    await wrapFromSettings(true);
+    await expect(optionsMenu).toBeVisible();
+    await expect(wrapLines).toHaveAttribute('aria-checked', 'true');
+    await wrapFromSettings(false);
     await expect(wrapLines).toHaveAttribute('aria-checked', 'false');
 
     // Inline-when-narrow is the fourth option, defaulting ON.
@@ -560,6 +580,20 @@ test.describe('DiffViewer toolbar: rendering toggles, and the surface header exp
     await editorSettles((state) => !state.originalWraps && !state.modifiedWraps && state.modifiedRows < 10);
     const unwrapped = await readDiffEditor();
     expect(unwrapped.originalRows).toBeLessThan(10);
+    // The long lines scroll inside their panes: both stay side by side within the editor.
+    const boxOf = async (selector: string) => {
+      const box = await page.locator(selector).boundingBox();
+      if (!box) throw new Error(`${selector} has no box`);
+      return { left: box.x, right: box.x + box.width, width: box.width };
+    };
+    const editorBox = await boxOf('.monaco-diff-editor.side-by-side');
+    const originalBox = await boxOf('.monaco-diff-editor.side-by-side .editor.original');
+    const modifiedBox = await boxOf('.monaco-diff-editor.side-by-side .editor.modified');
+    expect(originalBox.left).toBeGreaterThanOrEqual(editorBox.left - 2);
+    expect(originalBox.right).toBeLessThanOrEqual(modifiedBox.left + 2);
+    expect(modifiedBox.right).toBeLessThanOrEqual(editorBox.right + 2);
+    expect(originalBox.width).toBeGreaterThan(editorBox.width * 0.3);
+    expect(modifiedBox.width).toBeGreaterThan(editorBox.width * 0.3);
 
     await toggleWrap('true');
 

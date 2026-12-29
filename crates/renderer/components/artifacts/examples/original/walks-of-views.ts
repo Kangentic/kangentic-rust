@@ -84,6 +84,8 @@ const overviews: Walk[] = [
   view('hidden', { listed: [fromLink('a', other)] }, [{ paste: figma }], { props: { showing: false } }),
   view('that comes', { listed: three }, [], { props: { motion: 'enter' } }),
   view('that goes', { listed: three }, [], { props: { motion: 'exit' } }),
+  // With no answer yet about the introduction, nobody can say whether it was seen, so it is not shown.
+  { ...view('while the settings are read', { listed: three }), state: { sessionsHydrated: true, listed: three } },
   view('with its introduction', { listed: three, introSeen: false }, [{ hover: 'artifacts-intro-dismiss' }, { key: 'Escape' }, wait]),
   view('with its introduction, dismissed', { listed: three, introSeen: false }, [{ click: 'artifacts-intro-dismiss' }, wait], { answers: { 'config.set': { ok: { persisted: true } } } }),
   view('back and forward by the mouse', { listed: [page([1, 2])], artifactsSelected: { t1: 'art-1' } }, [

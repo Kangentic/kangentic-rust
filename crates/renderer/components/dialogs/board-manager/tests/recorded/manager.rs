@@ -109,6 +109,21 @@ fn a_new_column_is_there_once_whoever_brings_it_first() {
     }
 }
 
+/// An agent changes a column while the user moves one. A column that comes late stands before Done.
+#[test]
+fn a_moved_column_stays_where_it_was_put_when_the_store_changes() {
+    let mut state = ManagerState::new(Some("plan"), &board(), &[], &[]);
+    state.reorder(["plan", "todo", "done"].map(str::to_owned).to_vec());
+    state.follow_columns(&board());
+    assert_eq!(state.lane_order, ["plan", "todo", "done"]);
+    assert!(state.is_order_dirty());
+
+    let mut grown = board();
+    grown.push(Shared::new(column("made", "Review", None)));
+    state.follow_columns(&grown);
+    assert_eq!(state.lane_order, ["plan", "todo", "made", "done"]);
+}
+
 #[test]
 fn a_staged_removal_does_not_come_back() {
     let mut state = ManagerState::new(Some("plan"), &board(), &[], &[]);

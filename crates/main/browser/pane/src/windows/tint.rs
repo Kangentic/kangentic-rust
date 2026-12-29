@@ -218,4 +218,18 @@ mod tests {
             assert!((now - wanted).abs() < 0.001, "{part}: {now}");
         }
     }
+
+    #[test]
+    fn a_color_that_came_stays() {
+        let fade = |lasts| Fade {
+            color: [0; 3],
+            from: 0.2,
+            to: 0.8,
+            began: Instant::now(),
+            lasts,
+        };
+        assert_eq!(fade(Duration::ZERO).now(), (0.8, true));
+        let (strength, stays) = fade(Duration::from_secs(3600)).now();
+        assert!((strength - 0.2).abs() < 0.01 && !stays, "{strength}");
+    }
 }

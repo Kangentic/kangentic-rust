@@ -215,6 +215,28 @@ test.describe('ImportDialog - filter and reconcile behaviour', () => {
   // non-matching term and sees import-empty-state-message, then clicks import-clear-filters-btn. Neither test
   // asserts the literal sentence, only the testid.
 
+  test('a source of a kind this build does not know says so and does not load for ever', async () => {
+    const { browser, page } = await launchPage();
+    try {
+      await page.evaluate(() => {
+        const seeded = window as unknown as { __mockImportSourcesPreset: unknown; __mockImportCheckCli: unknown };
+        seeded.__mockImportSourcesPreset = [{
+          id: 'later-src', source: 'tracker_of_a_later_version', label: 'From a later version', repository: 'org/repo',
+          url: 'https://example.com/org/repo', createdAt: new Date().toISOString(),
+        }];
+        // What the core answers for a kind it has no adapter for.
+        seeded.__mockImportCheckCli = (source: string) => ({ available: false, authenticated: false, error: `Unsupported source: ${source}` });
+      });
+      await createProject(page, 'import-unknown-kind');
+      await openImportDialog(page, 'From a later version');
+      await expect(page.getByTestId('import-dialog')).toContainText('Unsupported source: tracker_of_a_later_version');
+      await waitForSyncSettled(page);
+      expect(await getReconcileCallCount(page)).toBe(0);
+    } finally {
+      await browser.close();
+    }
+  });
+
   // The cache read is an optimization, not a dependency: it runs alongside the CLI
   // check now, so a failure there must not strand the dialog on its spinner. The
   // reconcile is what actually has to populate it.

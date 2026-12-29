@@ -112,6 +112,22 @@ fn spells_the_program_for_each_shell() {
         windows("C:/a/agent-hook.exe", HookShell::BareTokens),
         ok("C:/a/agent-hook.exe")
     );
+    // A folder in another alphabet, quoted as hook-path.json has such a path.
+    let accented = r"C:\Zoé\agent-hook.exe";
+    assert_eq!(
+        windows(accented, HookShell::ShOrPowerShell),
+        ok(r#"C:"/Zoé/agent-hook.exe""#)
+    );
+    assert_eq!(
+        windows(accented, HookShell::Cmd),
+        ok(r#""C:/Zoé/agent-hook.exe""#)
+    );
+    assert_eq!(
+        windows(accented, HookShell::BareTokens),
+        Err(
+            "A bare-tokens bridge command cannot carry this path: C:/Zoé/agent-hook.exe".to_owned()
+        )
+    );
     let copy = ".kangentic/agent-hook.exe";
     assert_eq!(
         windows(copy, HookShell::BareTokens),

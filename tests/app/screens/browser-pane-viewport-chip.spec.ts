@@ -211,6 +211,24 @@ test.describe('browser pane viewport chip', () => {
     await expect(chip).toContainText('761');
   });
 
+  test('shows in a pane that mounts after the size was set, with no push', async () => {
+    await sharedPage.evaluate((webContentsId: number) => {
+      window.__mockBrowser?.seedViewportOverride(webContentsId, {
+        mechanism: 'device-emulation',
+        requested: { width: 1280, height: 800 },
+        measured: { width: 1264, height: 761 },
+        deviceScaleFactor: 0,
+        appliedAt: new Date().toISOString(),
+      });
+    }, MOCK_WEB_CONTENTS_ID);
+    await openRegisteredPane(sharedPage);
+
+    const chip = sharedPage.locator('[data-testid="browser-viewport-chip"]');
+    await expect(chip).toBeVisible();
+    await expect(chip).toContainText('1264');
+    await expect(chip).toContainText('761');
+  });
+
   test('replaces the zoom pill rather than sitting beside it', async () => {
     // The two control the same thing: an override is applied pre-scaled by the
     // zoom, so a user zooming while one is active changes the viewport out

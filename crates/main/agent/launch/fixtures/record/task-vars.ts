@@ -29,6 +29,9 @@ const contexts: [TaskTemplateContext, string | null][] = [
   [{ ...base, task: task({ issue_links: issues.slice(0, 1), external_id: '', external_url: '', base_branch: '', branch_name: '', worktree_path: '', pr_url: '', pr_number: 0 }), defaultBaseBranch: '', devPort: 0, agentReply: null, designGuide: '', projectName: '' }, null],
   [{ ...base, defaultBaseBranch: 'trunk', move: { column: '', fromColumn: null, toColumn: 'Done', trigger: 'exit' } }, null],
   [{ ...base, task: task({ title: 'Say {{description}}', description: manyLines }) }, null],
+  [{ ...base, attachmentPaths: Array.from({ length: 300 }, (_, index) => `C:\\shell\\.kangentic\\tasks\\${index + 1}.png`) }, null],
+  [{ ...base, projectPath: 'C:\\my shell', attachmentPaths: ['C:\\my shell\\.kangentic\\tasks\\Zoë 日本.png'] }, null],
+  [{ ...base, projectPath: 'C:\\my shell', attachmentPaths: ['C:\\my shell\\.kangentic\\tasks\\Zoë 日本.png'] }, '/home/dev/my shop'],
 ];
 
 export default {

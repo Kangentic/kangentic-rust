@@ -31,6 +31,7 @@ const workflows = [
   { ...workflow, column: 'Code Review', ownConversation: ['Testing', 'Code Review'] },
   { ...workflow, column: null, ownConversation: ['Testing'] },
   { ...workflow, waitsFor: [blocker], blocks: [dependent], ownConversation: ['Testing'], planExitTo: 'Testing' },
+  { ...workflow, route: ['Plan & go', 'Done <soon>'], waitsFor: [{ ...blocker, column: 'Q&A <now>' }], blocks: [{ ...dependent, column: 'To <Do> & more' }] },
 ];
 
 const vars = { title: 'Fix login', description: '', branchName: 'fix  login', twoLines: 'a \n b', dollars: '$& $1 $$', '7': 'seven', spaces: '  x  ', keyword: 'use {{title}} and {{task_xml}}' };

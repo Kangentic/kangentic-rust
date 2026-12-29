@@ -631,9 +631,9 @@ impl SpareProjectHooks for NoHooks {
 struct GitSettings(Rc<FakeApp>);
 
 impl Settings for GitSettings {
-    fn effective(&self, _: &str) -> Rc<AppConfig> {
+    fn effective(&self, project_path: &str) -> Rc<AppConfig> {
         let mut config = AppConfig::default();
-        if let Some(changes) = self.0.quiet::<Map<String, Value>>("git", "") {
+        if let Some(changes) = self.0.quiet::<Map<String, Value>>("git", project_path) {
             config.git = with_changes(&config.git, changes);
         }
         if let Some(execution) = self.0.quiet("execution", "") {
@@ -1049,6 +1049,61 @@ fn a_project_without_a_script_takes_a_spare_too() {
         assert_eq!(count(names, "yield-builds"), 0, "{names:?}");
         assert_eq!(count(names, "catch-up"), 0, "{names:?}");
     }
+}
+
+/// A task of a project that is not the open one is set up with the files and folders of its own project.
+#[test]
+fn a_worktree_is_set_up_as_its_own_project_says() {
+    let row = "INSERT INTO tasks (id, title, swimlane_id, position, created_at, updated_at, display_id) VALUES \
+               ('task-1234567890', 'Fix it', '00000000-0000-4000-8000-000000000003', 0, 't', 't', 12)";
+    let set_up_in = |path: &str| {
+        let world = json!({
+            "open": { "id": "p", "path": "/app" },
+            "projects": [
+                { "id": "p", "path": "/app", "default_agent": "claude" },
+                { "id": "q", "path": "/other", "default_agent": "claude" },
+            ],
+            "sql": { "p": [row], "q": [] },
+            "files": { "/app/.git/HEAD": "", "/other/.git/HEAD": "" },
+            "answers": {
+                "ensure": {
+                    "worktreePath": format!("{path}/.kangentic/worktrees/12"),
+                    "branchName": "fix-it-task-123", "worktreeFolder": "12", "baseBranch": "trunk",
+                    "forkPointSha": null,
+                },
+                "git": { "$by": {
+                    "/app": { "copyFiles": ["app.env"], "linkFolders": ["app-cache"] },
+                    "/other": { "copyFiles": ["other.env"], "linkFolders": ["other-cache"] },
+                } },
+                "spares": true, "ours": true, "claim": null,
+            },
+        });
+        let bench = Bench::new();
+        let app = app(
+            &bench,
+            serde_json::from_value(world).unwrap(),
+            Platform::Linux,
+        );
+        let Answer::Later(work) = app.ensure(&Values::of(&[json!(path), json!({})])) else {
+            unreachable!()
+        };
+        bench.spawn(Box::pin(async move { drop(work.await.unwrap()) }));
+        bench.settle();
+        let events = bench.log.take();
+        let event = |name: &str| {
+            let found = events.iter().find(|event| event[0] == name);
+            found.unwrap_or_else(|| panic!("no {name} in {events:?}"))
+        };
+        let (claimed, set_up) = (&event("claim")[4], &event("set-up")[2]);
+        json!([
+            [claimed["copyFiles"], claimed["linkFolders"]],
+            [set_up[0], set_up[2]]
+        ])
+    };
+    let of_the_app = json!([["app.env"], ["app-cache"]]);
+    let of_the_other = json!([["other.env"], ["other-cache"]]);
+    assert_eq!(set_up_in("/app"), json!([of_the_app, of_the_app]));
+    assert_eq!(set_up_in("/other"), json!([of_the_other, of_the_other]));
 }
 
 #[test]

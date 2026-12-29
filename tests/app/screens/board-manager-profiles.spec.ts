@@ -370,6 +370,10 @@ test.describe('BoardManagerDialog Board Profiles', () => {
       await dialog.locator('[role="switch"][aria-label="Start an agent here"]').click();
       await dialog.locator('[data-testid="board-manager-tab-all"]').click();
 
+      // The switch reads the profile's value, not the column's own.
+      const startSwitch = cell('Executing', 1).getByRole('switch');
+      await expect(startSwitch).toHaveAttribute('aria-checked', 'false');
+      await expect(cell('Code Review', 1).getByRole('switch')).toHaveAttribute('aria-checked', 'true');
       await expect(cell('Executing', 2).locator('[data-state="not-applicable"]')).toHaveCount(1);
       await expect(cell('Executing', 3).locator('[data-state="not-applicable"]')).toHaveCount(1);
       // A column the profile leaves running still shows values.
@@ -377,6 +381,7 @@ test.describe('BoardManagerDialog Board Profiles', () => {
 
       await profileSelect.selectOption('');
       await expect(cell('Executing', 2).locator('[data-state="not-applicable"]')).toHaveCount(0);
+      await expect(startSwitch).toHaveAttribute('aria-checked', 'true');
       await closeManager();
     });
   });

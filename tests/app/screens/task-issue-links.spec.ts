@@ -358,6 +358,30 @@ test.describe('Issues on a board card', () => {
     });
   });
 
+  test('a menu of many issues stays inside a low window and scrolls to its last row', async () => {
+    const issues = Array.from({ length: 30 }, (_, index) => issueLink(index + 1, `Issue number ${index + 1}`));
+    const page = await openBoard({
+      tasks: [{ id: 'task-many', title: 'Many issues', lane: 'To Do', issues }],
+      viewport: { width: 1280, height: 600 },
+    });
+    await issuePill(page, 'task-many').click();
+    const menu = page.getByTestId('task-card-issues-menu');
+    const rows = page.getByTestId('task-card-issues-menu-row');
+    await expect(rows).toHaveCount(30);
+    await expect(rows.first()).toBeFocused();
+
+    const box = await menu.boundingBox();
+    if (!box) throw new Error('The menu has no box');
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(600);
+    await expect(page.getByTestId('task-card-issues-menu-edit')).toBeInViewport({ ratio: 0.9 });
+
+    await expect(rows.last()).not.toBeInViewport();
+    await rows.first().hover();
+    await page.mouse.wheel(0, 3000);
+    await expect(rows.last()).toBeInViewport({ ratio: 0.9 });
+  });
+
   test('a task with no issues draws no issue pill, and a card with no links draws no row', async () => {
     const page = await openBoard({
       tasks: [

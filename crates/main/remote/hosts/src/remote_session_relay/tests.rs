@@ -681,6 +681,40 @@ fn reads_what_an_export_said() {
     }
 }
 
+/// What a host's shell does with the export of a conversation: the file is swapped only for a whole new text.
+#[cfg(unix)]
+#[test]
+#[ignore = "needs the VM"]
+fn a_hosts_shell_swaps_an_export_in_only_when_it_is_whole_and_new() {
+    let folder = tempfile::tempdir().unwrap();
+    let target = folder.path().join("a chat").join("export.json");
+    let export = |program: &str| {
+        let ran = std::process::Command::new("sh")
+            .args(["-c", super::exports::SNAPSHOT_SCRIPT, "sh"])
+            .arg(&target)
+            .args(["sh", "-c", program])
+            .output()
+            .unwrap();
+        let said = String::from_utf8(ran.stdout).unwrap();
+        let failed = String::from_utf8(ran.stderr).unwrap();
+        (ran.status.code().unwrap(), said, failed)
+    };
+    let kept = || std::fs::read_to_string(&target).unwrap();
+    let is = |code: i32, said: &str, failed: &str| (code, said.to_owned(), failed.to_owned());
+
+    assert_eq!(export("printf one"), is(0, "replaced 3\n", ""));
+    assert_eq!(kept(), "one");
+    assert_eq!(export("printf one"), is(0, "unchanged 3\n", ""));
+    assert_eq!(export("printf longer"), is(0, "replaced 6\n", ""));
+    // A program that fails half way, and one that prints nothing.
+    let half = "printf half; printf 'no such session' >&2; exit 3";
+    assert_eq!(export(half), is(3, "", "no such session"));
+    assert_eq!(export("true"), is(71, "", ""));
+    assert_eq!(kept(), "longer");
+    let left = std::fs::read_dir(target.parent().unwrap()).unwrap().count();
+    assert_eq!(left, 1, "no half file is left");
+}
+
 /// `remoteTranscriptSource` with a parser that knows nothing, and with none.
 #[test]
 fn a_parser_that_names_nothing_gives_an_empty_source() {

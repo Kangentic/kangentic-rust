@@ -29,6 +29,7 @@ use kangentic_browser_sessions::registry::{
     BrowserSurfaceKind, PaneUnregisterReason, RegisterSurface,
 };
 use kangentic_browser_sessions::targets::TargetSelector;
+use kangentic_browser_sessions::viewport::ViewportRequest;
 use kangentic_shared_types::BrowserPaneVisibility;
 use serde_json::{Map, Value, json};
 use tokio::sync::Notify;
@@ -669,6 +670,43 @@ async fn hands_the_work_the_pane_as_it_is_when_its_turn_comes() {
         assert!(world.registry.set_widget_size(guest.id, 740.0, 749.0));
     });
     assert_eq!(seen, Ok(Some((740.0, 749.0))));
+}
+
+/// The user's button gives a page its own size back, whatever the agent does there at that time.
+#[tokio::test(start_paused = true)]
+async fn the_users_reset_of_a_size_does_not_wait_for_the_agents_action() {
+    let (world, guest, page) = world_with_pane();
+    let measured = json!({ "result": { "value": { "width": 600.0, "height": 400.0 } } });
+    page.answer("Runtime.evaluate", Answer::Value(measured));
+    assert!(guest.driver.attach());
+    let entry = world.registry.get("pane_a").unwrap();
+    let sized = ViewportRequest {
+        width: Some(600.0),
+        height: Some(400.0),
+        ..ViewportRequest::default()
+    };
+    let applied = world.sizes.apply(&guest, &entry, sized, Some("agent-1"));
+    assert!(applied.await.is_ok());
+    assert!(guest.driver.device_metrics().is_some());
+
+    let is_done = Arc::new(AtomicBool::new(false));
+    let done = Arc::clone(&is_done);
+    let action = world
+        .driver
+        .with_guest(request(DriveTier::Observe), move |_, _| async move {
+            sleep(Duration::from_secs(1)).await;
+            done.store(true, Ordering::SeqCst);
+            Ok(())
+        });
+    let reset = async {
+        sleep(Duration::from_millis(50)).await;
+        world.sizes.release(&guest).await;
+        assert!(!is_done.load(Ordering::SeqCst));
+        assert!(guest.driver.device_metrics().is_none());
+        assert_eq!(world.viewports.get(guest.id), None);
+    };
+    let (acted, ()) = tokio::join!(action, reset);
+    assert_eq!(acted, Ok(()));
 }
 
 #[tokio::test(start_paused = true)]

@@ -341,6 +341,32 @@ mod tests {
     }
 
     #[test]
+    fn the_bar_above_a_page_shows_what_the_browser_said_last() {
+        let state = after(&[
+            committed(false),
+            PaneEvent::AddressChanged {
+                url: "http://localhost/#two".into(),
+            },
+            PaneEvent::TitleChanged {
+                title: "Two".into(),
+            },
+            PaneEvent::HistoryChanged {
+                can_go_back: true,
+                can_go_forward: false,
+            },
+            PaneEvent::ZoomChanged { factor: 1.25 },
+        ]);
+        let shown = PaneState {
+            url: "http://localhost/#two".into(),
+            title: "Two".into(),
+            can_go_back: true,
+            zoom: 1.25,
+            ..PaneState::default()
+        };
+        assert_eq!(state, shown);
+    }
+
+    #[test]
     fn a_navigation_that_lost_leaves_the_newer_one_loading() {
         let canceled = |still_loading| finished(Some(NavigationError::Canceled), still_loading);
         assert!(after(&[started(), started(), canceled(true)]).is_loading);

@@ -68,6 +68,6 @@ export default {
   'warp-command-ssh': { platform: 'win32', files: {}, call: onDisk((options: SpawnCommandOptions, target: CliTarget) => command(options, target)), inputs: hostCommands },
   'warp-model-of-command': {
     call: (text: string) => new WarpAdapter().configuredModelFromCommand(text),
-    inputs: each(['oz agent run --model gpt-5 -- --prompt x', "oz --model 'a b' '--' --prompt --model c", 'oz --model "a b" "--" --prompt', 'oz -- --prompt "--model x"', 'oz -C "/a -- b" --model m -- --prompt x', 'oz --model', 'oz --model " " x', '--model x', 'oz --model "a', 'oz --model a --model b', '']),
+    inputs: each(['oz agent run --model gpt-5 -- --prompt x', "oz --model 'a b' '--' --prompt --model c", 'oz --model "a b" "--" --prompt', 'oz -- --prompt "--model x"', 'oz -- --prompt "use --model x"', 'oz -C "/a -- b" --model m -- --prompt x', 'oz --model', 'oz --model " " x', '--model x', 'oz --model "a', 'oz --model a --model b', '']),
   },
 };

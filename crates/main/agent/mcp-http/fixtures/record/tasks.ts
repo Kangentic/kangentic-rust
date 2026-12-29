@@ -146,6 +146,7 @@ export default {
       spawn({ modelOverride: 'x-1', agentOverride: 'droid' }), spawn({ modelOverride: 'x-1', agentOverride: 'warp', effortOverride: 'y' }), spawn({ modelOverride: 'x-1', projectDefaultAgent: 'gone' }),
       spawn({ effortOverride: 'HIGH' }), spawn({ effortOverride: ' max ' }), spawn({ effortOverride: 'high', projectDefaultAgent: 'codex' }), spawn({ effortOverride: 'x', agentOverride: 'droid' }), spawn({ effortOverride: 'x', modelOverride: 'glm-5', agentOverride: 'droid' }), spawn({ effortOverride: 'x', modelOverride: 'glm-6', agentOverride: 'droid' }), spawn({ effortOverride: 'x', modelOverride: 'c-1' }),
       spawn({ modelOverride: 'c-1' }, {}, 'fails'), spawn({ modelOverride: 'c-1' }, {}, 'hangs'), spawn({ agentOverride: 'x' }, {}, 'hangs'),
+      spawn({ modelOverride: 'b-1[1m]' }), spawn({ modelOverride: 'claude-opus-4-8[1M]' }),
     ],
   },
 };

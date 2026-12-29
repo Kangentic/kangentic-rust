@@ -1417,6 +1417,27 @@ async fn a_check_during_the_start_for_a_view_counts_for_nothing() {
 }
 
 #[tokio::test]
+async fn a_start_that_a_message_joined_during_the_checks_is_no_unused_one() {
+    let rig = Rig::new();
+    let task = rig.databases.add_task();
+    let (ready, waits) = gate();
+    rig.sessions.input_ready.once(waits);
+    rig.agents.warm(PROJECT, &task).unwrap();
+    until(|| !rig.sessions.called("input_ready").is_empty()).await;
+    let checks = async {
+        rig.agents.end_closed();
+        rig.agents.end_closed();
+        ready.send(true).unwrap();
+    };
+    // The message is there first, and waits for the start.
+    let (joined, ()) = tokio::join!(rig.start(&task), checks);
+    rig.agents.end_closed();
+    rig.agents.end_closed();
+    assert!(rig.killed().is_empty());
+    assert_eq!(rig.spawned_ids(), [joined.unwrap()]);
+}
+
+#[tokio::test]
 async fn says_how_the_chosen_agent_publishes() {
     let rig = Rig::new();
     let tool = |project: &str| {

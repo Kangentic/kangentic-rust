@@ -1,7 +1,7 @@
 //! What sessions leave behind: transcripts, messages, moves, Command Terminal conversations and costs.
 
 use kangentic_database::DatabaseKind::Project;
-use kangentic_database::global_in_memory;
+use kangentic_database::{SystemStamps, global_in_memory, project_in_memory};
 use kangentic_db_repositories::{
     CommandTerminalHistoryRepository, DevPortListeners, DevPortRepository, HeldMessageCaller,
     MessageTarget, SentSessionMessageRepository, TaskMoveRepository, TaskRepository,
@@ -27,6 +27,23 @@ fn transcripts() {
             other => panic!("{other}"),
         }
     });
+}
+
+/// A transcript can have many megabytes, so its end comes from the newest pieces alone.
+#[test]
+fn the_end_of_a_transcript_needs_no_older_piece() {
+    let connection = project_in_memory(&SystemStamps).unwrap();
+    // The older piece is no text, so whoever reads it fails.
+    connection
+        .execute_batch(
+            "INSERT INTO session_transcript_chunks (session_id, seq, chars, bytes, created_at, text)
+             VALUES ('s', 1, 3, 3, 't1', x'ff'), ('s', 2, 3, 3, 't2', 'end')",
+        )
+        .unwrap();
+    let transcripts = TranscriptRepository::new(&connection, &SystemStamps);
+    let end = transcripts.get_transcript_tail("s", 2).unwrap().unwrap();
+    assert_eq!(end.tail, "nd");
+    assert!(transcripts.get_transcript_tail("s", 4).is_err());
 }
 
 #[test]

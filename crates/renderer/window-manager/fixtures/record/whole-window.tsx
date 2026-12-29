@@ -182,6 +182,8 @@ const faces: Step[][] = [
   // No Browser in this project, no columns yet, and no project.
   // The body gives a Browser pane no project where the original gives it an empty one, so that scene has none open.
   ...[{ browserEnabled: false }, { swimlanes: [] }].map((host): Step[] => [running, ['opens', 'browser'], show({ host }), ['hits', 'B', 'Ctrl Shift'], artifacts, ['open']]),
+  // The Browser is switched off while the window has its pane open, and on again.
+  [running, ['opens', 'browser'], show(), ['open'], show({ host: { browserEnabled: false } }), ['open'], ['hits', 'B', 'Ctrl Shift'], ['open'], show(), ['open']],
   [running, show({ host: { projectId: '' } }), artifacts, ['open']],
   // A window of its own.
   [running, show({ ownsOsWindow: true }), ['hits', 'M', 'Ctrl Shift'], escape, ['hits', 'W', 'Ctrl Shift'], ['edit'], ['where']],

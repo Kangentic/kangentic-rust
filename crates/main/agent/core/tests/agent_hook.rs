@@ -66,6 +66,24 @@ fn an_event_lands_in_its_file_and_its_reply_on_stdout() {
 
 // runs-here: it starts only this crate's own hook program, which ends with its stdin.
 #[test]
+fn a_variable_names_an_events_file_with_any_letters() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let events = folder.path().join("my \u{e9}v\u{e9}nts \u{6f22}.jsonl");
+    let mut child = hook("event-bridge")
+        .args(["env:TEST_EVENTS_FILE", "tool_end"])
+        .env("TEST_EVENTS_FILE", &events)
+        .spawn()
+        .expect("the hook starts");
+    let _ = child.stdin.take().expect("a stdin").write_all(b"{}");
+    let output = child.wait_with_output().expect("the hook ends");
+    assert_eq!(output.status.code(), Some(0));
+    let line: Value =
+        serde_json::from_slice(&std::fs::read(&events).expect("the events")).expect("one line");
+    assert_eq!(line["type"], "tool_end");
+}
+
+// runs-here: it starts only this crate's own hook program, which ends with its stdin.
+#[test]
 fn events_of_the_same_moment_are_each_a_whole_line() {
     let folder = tempfile::tempdir().expect("a folder");
     let events = folder.path().join("events.jsonl");

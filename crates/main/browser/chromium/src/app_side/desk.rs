@@ -1387,5 +1387,11 @@ fn as_length(size: u32) -> i32 {
     i32::try_from(size).unwrap_or(i32::MAX)
 }
 
+/// A line whose desk is gone.
+#[cfg(test)]
+pub(super) fn ended_line() -> Arc<Line> {
+    Arc::new(Line(Mutex::new(channel().0)))
+}
+
 #[cfg(test)]
 mod tests;

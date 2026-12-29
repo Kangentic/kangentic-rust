@@ -8,6 +8,7 @@
     {"input":[{"XDG_DATA_HOME":"/data","XDG_CONFIG_HOME":"/cfg"},"darwin","/Users/dev"],"output":["/data/goose","/cfg/goose/config.yaml"]},
     {"input":[{"XDG_DATA_HOME":"data","XDG_CONFIG_HOME":""},"linux","/home/dev"],"output":["/home/dev/.local/share/goose","/home/dev/.config/goose/config.yaml"]},
     {"input":[{},"linux","/home/dev"],"output":["/home/dev/.local/share/goose","/home/dev/.config/goose/config.yaml"]},
+    {"input":[{},"darwin","/Users/dev"],"output":["/Users/dev/.local/share/goose","/Users/dev/.config/goose/config.yaml"]},
     {"input":[{"APPDATA":"C:\\Users\\dev\\AppData\\Roaming"},"win32","C:\\Users\\dev"],"output":["C:\\Users\\dev\\AppData\\Roaming\\Block\\goose\\data","C:\\Users\\dev\\AppData\\Roaming\\Block\\goose\\config\\config.yaml"]},
     {"input":[{},"win32","C:\\Users\\dev"],"output":["C:\\Users\\dev\\AppData\\Roaming\\Block\\goose\\data","C:\\Users\\dev\\AppData\\Roaming\\Block\\goose\\config\\config.yaml"]},
     {"input":[{"APPDATA":"  "},"win32","C:\\Users\\dev"],"output":["C:\\Users\\dev\\AppData\\Roaming\\Block\\goose\\data","C:\\Users\\dev\\AppData\\Roaming\\Block\\goose\\config\\config.yaml"]},

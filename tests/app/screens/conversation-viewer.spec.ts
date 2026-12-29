@@ -963,6 +963,57 @@ test.describe('Conversation Viewer', () => {
     }
   });
 
+  test('a turn that comes between two others in a live conversation moves the later one down, and no row covers another', async () => {
+    const { browser, page } = await launch(undefined, liveSessionPreConfig());
+    try {
+      await openConversation(page, 'sess-conv-liveswitch-old');
+      await expect(page.getByText('LIVESWITCH_INITIAL_TEXT')).toBeVisible();
+      await page.evaluate(() => {
+        const time = Date.now();
+        const meta = {
+          sessionId: 'sess-conv-liveswitch-old',
+          taskId: 'task-conv-liveswitch',
+          taskTitle: 'Live session switch',
+          agentName: 'Claude Code',
+          startedAt: new Date().toISOString(),
+          sessionStatus: 'running',
+          source: 'live',
+          sourcePath: '/mock/liveswitch-old.jsonl',
+          degraded: false,
+          sessions: [
+            { sessionId: 'sess-conv-liveswitch-old', agentName: 'Claude Code', startedAt: new Date().toISOString(), exitedAt: null, isolatedSwimlaneId: null, status: 'running' },
+          ],
+        };
+        const first = { kind: 'user', uuid: 'middle-first', ts: time, text: 'MIDDLE_FIRST' };
+        const last = { kind: 'user', uuid: 'middle-last', ts: time + 2, text: 'MIDDLE_LAST' };
+        const tall = Array.from({ length: 12 }, (_, line) => `MIDDLE_TALL paragraph ${line}`).join('\n\n');
+        const between = { kind: 'assistant', uuid: 'middle-tall', ts: time + 1, blocks: [{ type: 'text', text: tall }] };
+        let calls = 0;
+        window.__mockTranscriptsGetOverride = (input) => {
+          if (input.sessionId !== 'sess-conv-liveswitch-old') return undefined;
+          calls += 1;
+          if (calls === 1) return { ...meta, entries: [first, last], revision: 7 };
+          if (calls === 2) return { ...meta, delta: true, baseRevision: 7, revision: 8, length: 3, upserts: [[1, between], [2, last]] };
+          return { unchanged: true, revision: 8 };
+        };
+      });
+      // Both turns are on the screen, and have been measured, before the third comes between them.
+      await expect(page.locator('[data-turn-uuid="middle-last"]')).toBeVisible({ timeout: 8000 });
+      await expect(page.getByText('MIDDLE_TALL paragraph 11')).toBeVisible({ timeout: 8000 });
+
+      const boxes = () => page.evaluate(() => ['middle-first', 'middle-tall', 'middle-last'].map((uuid) => {
+        const box = document.querySelector(`[data-turn-uuid="${uuid}"]`)?.getBoundingClientRect();
+        return box ? { top: box.top, bottom: box.bottom } : null;
+      }));
+      await expect.poll(async () => {
+        const [first, between, last] = await boxes();
+        return Boolean(first && between && last && between.top >= first.bottom - 1 && last.top >= between.bottom - 1);
+      }).toBe(true);
+    } finally {
+      await browser.close();
+    }
+  });
+
   test('a duplicate uuid in the transcript is rendered once, not piled up as a stale overlapping row', async () => {
     const { browser, page } = await launch();
     try {

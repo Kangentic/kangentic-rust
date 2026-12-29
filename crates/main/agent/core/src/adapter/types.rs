@@ -392,3 +392,18 @@ impl PromptDelivery {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A conversation that is taken for gone is started anew, so only a plain yes may say so.
+    #[test]
+    fn a_conversation_is_gone_only_after_a_yes() {
+        assert_eq!(ConversationProof::from(true), ConversationProof::Gone);
+        let unproven = ConversationProof::from(false);
+        assert_eq!(unproven, ConversationProof::NotProven(None));
+        let gone = ConversationGoneAnswer::Gone { gone: Is };
+        assert_eq!(ConversationProof::from(gone), ConversationProof::Gone);
+    }
+}

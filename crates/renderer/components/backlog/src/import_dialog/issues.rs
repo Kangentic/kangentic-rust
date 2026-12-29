@@ -256,3 +256,43 @@ fn statuses(issues: &[LoadedIssue]) -> Vec<String> {
         .map(|(state, _)| state.to_owned())
         .collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use kangentic_shared_types::ExternalIssue;
+    use serde_json::json;
+
+    use super::{IssueFilters, LoadedIssue};
+
+    /// With thousands of items, a text made anew for each key would hold up the typing.
+    #[test]
+    fn what_the_search_looks_in_is_made_once_for_each_item() {
+        let issue: ExternalIssue = serde_json::from_value(json!({
+            "externalId": "42",
+            "externalSource": "github_issues",
+            "externalUrl": "https://example.com/issues/42",
+            "title": "Merge the lists",
+            "body": "",
+            "labels": ["bug"],
+            "assignee": null,
+            "state": "open",
+            "stateCategory": "open",
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "updatedAt": "2026-01-01T00:00:00.000Z",
+            "alreadyImported": false,
+            "attachmentCount": 0,
+        }))
+        .expect("an issue");
+        let loaded = [LoadedIssue::from(issue)];
+        let made = loaded[0].haystack().as_ptr();
+        for typed in ["m", "me", "merge"] {
+            let filters = IssueFilters {
+                text: typed.to_owned(),
+                ..IssueFilters::default()
+            };
+            let left = filters.leave(&loaded);
+            assert_eq!(left.len(), 1, "{typed}");
+            assert_eq!(left[0].haystack().as_ptr(), made, "{typed}");
+        }
+    }
+}

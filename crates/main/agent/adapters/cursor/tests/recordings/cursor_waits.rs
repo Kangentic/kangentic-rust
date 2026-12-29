@@ -7,7 +7,9 @@ use std::time::Duration;
 use kangentic_agent_common::agent::agent_detector::DetectOptions;
 use kangentic_agent_cursor::*;
 use kangentic_agent_launch::conversation::{TranscriptPageRead, TranscriptPageReadRequest};
-use kangentic_shared_types::{SessionUsagePatch, TranscriptEntry, TranscriptPageDirection};
+use kangentic_shared_types::{
+    PermissionMode, SessionUsagePatch, TranscriptEntry, TranscriptPageDirection,
+};
 use serde_json::{Value, json};
 
 use crate::computer::{Computer, LINUX};
@@ -82,6 +84,37 @@ fn a_launch_waits_for_the_models_of_the_cli_it_found() {
         .configured_model_from_command("agent --model gpt-5.3-codex-high")
         .unwrap();
     assert_eq!(model.display_name, "Codex 5.3 High");
+}
+
+/// `a read still running at the bound leaves this spawn to build from what the adapter has`
+#[tokio::test(start_paused = true)]
+async fn a_launch_goes_on_without_a_list_of_models_that_never_comes() {
+    let computer = computer();
+    computer
+        .off_main
+        .set_executor(Some(Arc::new(|request, _budget| {
+            let run = format!("{:?}", request.command);
+            Box::pin(async move {
+                if run.contains("--list-models") {
+                    std::future::pending::<()>().await;
+                }
+                printed(if run.contains("--version") {
+                    "2026.09.23"
+                } else {
+                    "--model <model>"
+                })
+            })
+        })));
+    let adapter = CursorAdapter::new(computer.services());
+    adapter.detect(None, DetectOptions::default()).await;
+    let started = tokio::time::Instant::now();
+    adapter.ensure_trust().await;
+    assert_eq!(started.elapsed(), Duration::from_secs(8));
+    let command = adapter.build_command(&SpawnCommandOptions {
+        model: Some("model-1".to_owned()),
+        ..SpawnCommandOptions::new(CLI, "/p", PermissionMode::Default)
+    });
+    assert_eq!(command, format!("{CLI} --model model-1"));
 }
 
 /// ``invokes `agent about --format json` on the detected CLI path`` and `two attachments on the same instance are

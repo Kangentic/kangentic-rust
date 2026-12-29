@@ -153,7 +153,11 @@ impl GuestNews for Page {
     }
 }
 
-struct Popups(Log);
+struct Popups {
+    log: Log,
+    /// The box ends without an answer, as it does when its window is closed.
+    box_fails: bool,
+}
 
 impl PopupApp for Popups {
     fn parent_window(&self) -> Option<PopupParent> {
@@ -169,12 +173,16 @@ impl PopupApp for Popups {
         _popup: &Rc<dyn PopupWindow>,
         message: MessageBox,
     ) -> LocalBoxFuture<'static, Result<usize, StepError>> {
-        note(&self.0, json!(["showMessageBox", message]));
-        Box::pin(std::future::ready(Ok(0)))
+        note(&self.log, json!(["showMessageBox", message]));
+        Box::pin(std::future::ready(if self.box_fails {
+            Err("the window is gone".into())
+        } else {
+            Ok(0)
+        }))
     }
 
     fn open_external(&self, url: &str) -> LocalBoxFuture<'static, Result<(), StepError>> {
-        note(&self.0, json!(["openExternal", url]));
+        note(&self.log, json!(["openExternal", url]));
         Box::pin(std::future::ready(Ok(())))
     }
 
@@ -281,7 +289,10 @@ fn run(platform: Platform, recording: &str) {
         });
         let taken = || std::mem::take(&mut *lock(&log));
         let rules = GuestRules::new(page.clone(), platform, settings.viewer);
-        let popups = PanePopups::new(Rc::new(Popups(log.clone())));
+        let popups = PanePopups::new(Rc::new(Popups {
+            log: log.clone(),
+            box_fails: false,
+        }));
         let popup: Rc<dyn PopupWindow> = Rc::new(Popup);
         let mut seen = vec![with_plain_numbers(taken())];
         for action in case.argument::<Vec<Vec<Value>>>(1) {
@@ -363,6 +374,26 @@ fn run(platform: Platform, recording: &str) {
 fn treats_a_page_as_the_original() {
     run(Platform::Linux, "pane-page-linux");
     run(Platform::MacOs, "pane-page-darwin");
+}
+
+#[test]
+fn a_box_whose_popup_is_closed_opens_no_browser() {
+    let log = Log::default();
+    let popups = PanePopups::new(Rc::new(Popups {
+        log: log.clone(),
+        box_fails: true,
+    }));
+    let popup: Rc<dyn PopupWindow> = Rc::new(Popup);
+    popups.show_sign_in_refusal(
+        &popup,
+        EmbeddedSignInRefusal {
+            provider: "Google",
+            sign_in_url: "https://accounts.example.com/signin".to_owned(),
+        },
+    );
+    let done = lock(&log);
+    assert_eq!(done.len(), 1, "{done:?}");
+    assert_eq!(done[0][0], "showMessageBox");
 }
 
 #[test]

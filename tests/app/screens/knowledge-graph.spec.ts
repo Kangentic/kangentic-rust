@@ -2304,6 +2304,12 @@ test.describe('knowledge graph', () => {
       // is what the count line above All and None keeps saying.
       await expect(page.locator('[data-testid="knowledge-graph-controls"]')).toContainText('14 of 14 shown');
 
+      // None and All are for every region, also for those the text hides.
+      await page.locator('[data-testid="knowledge-graph-regions-none"]').click();
+      await expect(page.locator('[data-testid="knowledge-graph-controls"]')).toContainText('0 of 14 shown');
+      await page.locator('[data-testid="knowledge-graph-regions-all"]').click();
+      await expect(page.locator('[data-testid="knowledge-graph-controls"]')).toContainText('14 of 14 shown');
+
       // An empty result says so rather than leaving a blank box.
       await field.fill('nothing matches this');
       await expect(rows).toHaveCount(0);
@@ -4421,7 +4427,13 @@ test.describe('knowledge graph', () => {
       await expect(rows).toHaveCount(1);
       await expect(rows).toContainText('Mobile App');
       await expect(menu.locator('[data-testid="knowledge-graph-projects-row-unselectable"]')).toHaveCount(0);
-      await search.fill('');
+
+      // Closed and opened again, it lists every project.
+      await picker.click();
+      await expect(menu).toHaveCount(0);
+      await picker.click();
+      await expect(search).toHaveValue('');
+      await expect(rows).toHaveCount(2);
 
       await page.locator('[data-testid="knowledge-graph-projects-all"]').click();
       await expect(picker).toContainText('All projects');

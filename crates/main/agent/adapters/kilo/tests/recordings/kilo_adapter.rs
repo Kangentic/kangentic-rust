@@ -155,6 +155,18 @@ async fn finds_kilo_by_its_other_name() {
     assert_eq!(found.version.as_deref(), Some("7.8.40"));
 }
 
+/// Kilo does not run from a distro. A path in one is said to be unsupported, and nothing is started for it.
+#[tokio::test]
+async fn takes_no_kilo_in_a_distro() {
+    let bench = Bench::new(Platform::Windows, variables([]));
+    let adapter = KiloAdapter::new(bench.services.clone());
+    let path = r"\\wsl.localhost\Ubuntu\usr\bin\kilo";
+    let info = adapter.detect(Some(path), DetectOptions::default()).await;
+    assert!(!info.found && info.unsupported_target);
+    assert_eq!((info.path.as_deref(), &info.version), (Some(path), &None));
+    assert!(bench.programs.asked.lock().unwrap().is_empty());
+}
+
 #[tokio::test]
 async fn a_server_that_made_no_session_refuses_the_start() {
     let (bench, adapter) = kilo();

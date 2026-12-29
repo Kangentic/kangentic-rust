@@ -257,8 +257,8 @@ const TASK_ID = 'task-account-tip';
 const SESSION_ID = 'sess-account-tip';
 const SWIMLANE_ID = 'lane-account-tip';
 
-/** One running Claude session on `account-a`, with usage and rate limits, as rate-limits-sync seeds it. */
-function seedSessionOnAccount(page: Page): Promise<void> {
+/** One running Claude session on `accountId`, with usage and rate limits, as rate-limits-sync seeds it. */
+function seedSessionOnAccount(page: Page, accountId: string | null = 'account-a'): Promise<void> {
   return page.addInitScript(`
     window.__mockPreConfigure(function (state) {
       var ts = new Date().toISOString();
@@ -270,7 +270,7 @@ function seedSessionOnAccount(page: Page): Promise<void> {
           auto_spawn: s.auto_spawn ?? false, position: i, created_at: ts });
       });
       state.sessions.push({ id: '${SESSION_ID}', taskId: '${TASK_ID}', projectId: '${PROJECT_ID}', pid: 9999, status: 'running',
-        shell: 'bash', cwd: '/mock/account-tip', startedAt: ts, exitCode: null, accountId: 'account-a' });
+        shell: 'bash', cwd: '/mock/account-tip', startedAt: ts, exitCode: null, accountId: ${JSON.stringify(accountId)} });
       state.activityCache['${SESSION_ID}'] = 'idle';
       state.tasks.push({ id: '${TASK_ID}', title: 'Account tip task', description: '', swimlane_id: '${SWIMLANE_ID}', position: 0,
         agent: 'claude', session_id: '${SESSION_ID}', worktree_path: null, branch_name: null, pr_number: null, pr_url: null,
@@ -319,6 +319,52 @@ test.describe('Context bar rate-limits tip names the account', () => {
     try {
       const tip = await openRateLimitsTip(page);
       await expect(tip.getByTestId('rate-limits-tip-account')).toHaveText('session@example.com');
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('a session that moves to another account: the tip names the new one', async () => {
+    const { browser, page } = await launchPage({
+      beforeLoad: async (target) => {
+        await seedAccounts([{ agent: 'claude', accounts: [
+          { id: 'account-b', email: 'other@example.com' },
+          { id: 'account-a', email: 'session@example.com' },
+        ] }])(target);
+        await seedSessionOnAccount(target);
+      },
+    });
+    try {
+      const tip = await openRateLimitsTip(page);
+      await expect(tip.getByTestId('rate-limits-tip-account')).toHaveText('session@example.com');
+
+      // What main sends when a login was replaced and the session's account is another one now.
+      await page.evaluate(async (sessionId) => {
+        const session = (await window.electronAPI.sessions.list()).find((entry) => entry.id === sessionId);
+        (window as unknown as { __mockFireStatus: (id: string, next: unknown) => void })
+          .__mockFireStatus(sessionId, { ...session, accountId: 'account-b' });
+      }, SESSION_ID);
+
+      await expect(tip.getByTestId('rate-limits-tip-account')).toHaveText('other@example.com');
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('a session with no account: the tip has no line for one', async () => {
+    const { browser, page } = await launchPage({
+      beforeLoad: async (target) => {
+        await seedAccounts([{ agent: 'claude', accounts: [
+          { id: 'account-b', email: 'other@example.com' },
+          { id: 'account-a', email: 'session@example.com' },
+        ] }])(target);
+        await seedSessionOnAccount(target, null);
+      },
+    });
+    try {
+      const tip = await openRateLimitsTip(page);
+      await expect(tip.getByTestId('rate-limits-tip-window')).toHaveCount(1);
+      await expect(tip.getByTestId('rate-limits-tip-account')).toHaveCount(0);
     } finally {
       await browser.close();
     }

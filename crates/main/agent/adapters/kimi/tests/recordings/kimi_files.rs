@@ -547,6 +547,12 @@ fn counts_the_tokens_and_the_tools_of_a_session() {
     );
     // A read that did not reach the end of the file gives no smaller total.
     let text = steps.concat() + &calls(1_000);
+    let long = text.clone() + &text.repeat(100_000 / text.len());
+    computer.disk.put(FILE, long);
+    assert!(kimi_transcript_usage(machine, FILE).is_some());
+    computer.disk.fail("read on", FILE, ErrorKind::Other);
+    assert_eq!(kimi_transcript_usage(machine, FILE), None);
+    assert!(kimi_transcript_tool_counts(machine, FILE, None, None).is_none());
     computer.disk.put(FILE, text);
     computer.disk.fail("read", FILE, ErrorKind::Other);
     assert_eq!(kimi_transcript_usage(machine, FILE), None);
@@ -737,6 +743,13 @@ fn reads_a_session_by_its_id() {
         serde_json::to_value(missing).unwrap(),
         json!({ "entries": [], "sourcePath": null, "nextByteOffset": 7, "totalBytes": 0, "firstByteOffset": 7, "endByte": 7 })
     );
+    // A session with no folder is no failed look: nothing was used, and that is all of it.
+    let usage = adapter.parse_subagent_usage("b", None);
+    assert!(!usage.directory_present && usage.complete);
+    assert_eq!(usage.source_path, "");
+    assert!(usage.turns.is_empty() && usage.spawn_links.is_empty());
+    let usage = adapter.parse_subagent_usage("a", None);
+    assert_eq!(usage.source_path, "/s/a/agents");
 }
 
 /// The cases of the original's `kimi-cached-file.test.ts`: a file is read again when its size or its time changed.

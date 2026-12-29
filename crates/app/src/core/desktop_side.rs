@@ -226,7 +226,7 @@ fn notices(
 }
 
 /// `createAppBadgeDisplay`
-fn badge_display(desktop: &Desktop) -> Rc<dyn Fn(usize)> {
+pub fn badge_display(desktop: &Desktop) -> Rc<dyn Fn(usize)> {
     if Platform::current().is_windows() {
         let desktop = desktop.clone();
         let badge = TaskbarBadge::new(

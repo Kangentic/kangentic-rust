@@ -27,6 +27,9 @@ use crate::load;
 struct List {
     projects: Vec<(String, Option<String>, f64)>,
     groups: Vec<(String, f64)>,
+    /// The ids of the collapsed groups.
+    #[serde(default)]
+    folded: Vec<String>,
 }
 
 fn grouped(list: &List) -> (SidebarGrouping, SidebarContainers) {
@@ -39,7 +42,9 @@ fn grouped(list: &List) -> (SidebarGrouping, SidebarContainers) {
         Shared::new(serde_json::from_value::<Project>(project).unwrap())
     };
     let group = |(id, position): &(String, f64)| {
-        let group = json!({ "id": id, "name": id, "position": position, "is_collapsed": false });
+        let is_collapsed = list.folded.contains(id);
+        let group =
+            json!({ "id": id, "name": id, "position": position, "is_collapsed": is_collapsed });
         Shared::new(serde_json::from_value::<ProjectGroup>(group).unwrap())
     };
     let projects: Vec<_> = list.projects.iter().map(project).collect();

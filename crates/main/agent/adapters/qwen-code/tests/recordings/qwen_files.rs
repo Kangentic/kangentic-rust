@@ -230,6 +230,35 @@ fn names_its_program_in_bare_words_on_windows() {
     );
 }
 
+/// A hint that stays in the settings of a folder runs a program of an app that may be gone.
+#[test]
+fn takes_the_hint_out_of_the_settings_on_windows() {
+    const SETTINGS: &str = "C:/my work/.qwen/settings.json";
+    const HINT: &str = "background-shell-hint-bridge";
+    let mut bench = Bench::with_hook(
+        WINDOWS,
+        Environment::new(),
+        WINDOWS_PROGRAM,
+        r"C:\Users\dev",
+        r"C:\Users\dev\Temp",
+    );
+    bench.services.names_task_session = Arc::new(|_: &str| true);
+    let options = SpawnOptions {
+        events_output_path: Some(r"C:\sessions\events.jsonl"),
+        mcp_server_url: Some("http://127.0.0.1:4100/mcp/project/a"),
+        mcp_server_token: Some("token"),
+        ..SpawnOptions::new("qwen", r"C:\my work")
+    };
+    QwenAdapter::new(bench.services)
+        .build_command(&options)
+        .unwrap();
+    assert!(bench.disk.files()[SETTINGS].contains(HINT));
+    let hook = AgentHook::new("/app/kangentic-hook", WINDOWS);
+    remove_hooks(&*bench.disk, WINDOWS, &hook, "C:/my work");
+    let left = bench.disk.files().remove(SETTINGS).unwrap_or_default();
+    assert!(!left.contains(HINT), "{left}");
+}
+
 fn trusts_as_the_original_on(platform: Platform, recording: &str) {
     for case in load(recording) {
         let disk = Arc::new(FakeDisk::of(&case));
@@ -832,6 +861,22 @@ fn adds_up_the_subagents() {
 }
 
 /// `readdirSync` and `statSync`: a change is seen in any `.jsonl`, and only a subagent's own file has a cost.
+/// Qwen writes an answer into a file of its own first, and then into the subagent's.
+#[test]
+fn counts_no_answer_that_is_still_written() {
+    let disk = FakeDisk::default();
+    for (file, id) in [("agent-a.jsonl", "a1"), ("agent-a.jsonl.stream", "a2")] {
+        disk.put(
+            &format!("{SUBAGENTS}/{file}"),
+            format!("{}\n", answered(id)),
+        );
+    }
+    let usage = json!(subagent_usage(&disk, LINUX, SUBAGENTS));
+    let turns = usage["turns"].as_array().unwrap().iter();
+    let turns: Vec<_> = turns.map(|turn| &turn["turnUuid"]).collect();
+    assert_eq!(turns, ["sub:a:a1"]);
+}
+
 #[test]
 fn reads_the_files_of_the_subagents() {
     let disk = FakeDisk::default();

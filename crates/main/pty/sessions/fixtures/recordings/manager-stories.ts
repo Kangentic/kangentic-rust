@@ -414,6 +414,14 @@ const remote: Story[] = [
   { agent: hooks, answers: { spawn: [STARTED] }, steps: [['relay', {}], spawn(ONE, { ...there, ...terminal }), upAndRunning(ONE), host(stream(ONE, [{ type: 'prompt' }, { type: 'idle' }])), wait(400_000), look()] },
   // It is stopped while the link is away. The stop goes to the host, and nothing on this computer is looked for or ended.
   ...['kill', 'suspend'].map((end): Story => ({ agent: hooks, answers: { spawn: [STARTED] }, steps: [['relay', {}], spawn(ONE, there), upAndRunning(ONE), wait(100_000), host(link(HOST, 'reconnecting')), call(end, ONE, {}), wait(20_000), look(), host(link(HOST, 'connected')), exit(ONE, 1), wait(5_000), look()] })),
+  // The link is away in the middle of a turn, for longer than a silent agent counts as stuck. The turn goes on, and it ends when the agent says so.
+  ...[{}, terminal].map((kind): Story => ({ agent: hooks, answers: { spawn: [STARTED] }, steps: [
+    ['relay', {}], spawn(ONE, { ...there, ...kind }), upAndRunning(ONE), host(stream(ONE, [{ type: 'prompt' }])), wait(1_000), host(link(HOST, 'reconnecting')), wait(400_000), look(), host(link(HOST, 'connected')), wait(1_000), look(), host(stream(ONE, [{ type: 'idle' }])), wait(5_000), look(),
+  ] })),
+  // The agent of a Command Terminal may be gone when the link drops. The terminal stays until the link is back and its output says so.
+  { agent: hooks, answers: { spawn: [STARTED], getRawScrollback: [{ value: 'dev@host:~$ clear; claude --resume abc\r\n\u001b[H\u001b[2J\u001b[3JGoodbye.\r\ndev@host:~$ ' }] }, steps: [
+    ['relay', {}], spawn(ONE, { ...there, ...terminal }), host(seen(ONE), line(ONE), link(HOST, 'reconnecting')), wait(31_000), host(seen(ONE)), wait(10_000), look(), host(link(HOST, 'connected'), seen(ONE)), wait(60_000), look(),
+  ] },
 ];
 
 const typedLine = 'dev@host:~$ clear; claude --resume abc\r\n\u001b[H\u001b[2J\u001b[3J';
@@ -531,6 +539,16 @@ const typed: Story[] = [
   { agent: hooks, steps: [
     spawn(ONE), upAndRunning(ONE), host(stream(ONE, [{ type: 'prompt' }])), call('setTaskStopped', TASKS[0], 'turn'), look(), host(stream(ONE, [{ type: 'idle' }])), wait(5_000), look(), call('setTaskStopped', TASKS[0], 'turn'), look(), call('setTaskStopped', TASKS[0], 'turn'), host(stream(ONE, [{ type: 'prompt' }])), look(),
     host(stream(ONE, [{ type: 'idle' }])), wait(5_000), call('setTaskStopped', TASKS[0], 'visit'), look(), host(stream(ONE, [{ type: 'prompt' }])), look(), host(stream(ONE, [{ type: 'idle' }])), wait(5_000), look(),
+  ] },
+  // A Design agent whose output is all there is to go by was sent a message and is done. What somebody types next is echoed, and counts once it is sent.
+  { agent: { activity: 'pty' }, steps: [
+    spawn(ONE, { ...DESIGN, mintedAgentSessionId: false }), host(seen(ONE), drawn(ONE)), call('markUserInput', ONE, { messageSent: true }), host({ type: 'ptyData', sessionId: ONE }), look(), wait(1_000), host({ type: 'ptyIdle', sessionId: ONE }), wait(30_000), look(),
+    host({ type: 'promptDraft', sessionId: ONE, draft: 'next' }), host({ type: 'ptyData', sessionId: ONE }), look(), host({ type: 'promptDraft', sessionId: ONE, draft: null, sent: true }), host({ type: 'ptyData', sessionId: ONE }), look(),
+  ] },
+  // A Design agent asks its user in the middle of a turn, and the turn counts on from where it began.
+  { agent: hooks, steps: [
+    spawn(ONE, DESIGN), upAndRunning(ONE), call('markUserInput', ONE, { messageSent: true }), host(stream(ONE, [{ type: 'prompt' }])), wait(2_000), look(), host(stream(ONE, [{ type: 'tool_start', tool: 'Bash', toolId: 't-1' }, { type: 'idle', detail: 'permission' }])), wait(20_000), look(),
+    host(stream(ONE, [{ type: 'tool_end', tool: 'Bash', toolId: 't-1' }])), wait(2_000), look(), host(stream(ONE, [{ type: 'idle' }])), wait(5_000), look(),
   ] },
 ];
 

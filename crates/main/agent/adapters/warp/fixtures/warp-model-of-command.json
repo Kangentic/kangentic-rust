@@ -5,6 +5,7 @@
     {"input":["oz --model 'a b' '--' --prompt --model c"],"output":{"id":"a b","displayName":"a b"}},
     {"input":["oz --model \"a b\" \"--\" --prompt"],"output":{"id":"a b","displayName":"a b"}},
     {"input":["oz -- --prompt \"--model x\""],"output":null},
+    {"input":["oz -- --prompt \"use --model x\""],"output":null},
     {"input":["oz -C \"/a -- b\" --model m -- --prompt x"],"output":{"id":"m","displayName":"m"}},
     {"input":["oz --model"],"output":null},
     {"input":["oz --model \" \" x"],"output":null},

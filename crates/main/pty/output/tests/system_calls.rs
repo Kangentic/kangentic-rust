@@ -276,7 +276,8 @@ mod windows {
         assert_eq!(SystemWindows.long_path("C:\\NOSUCH~9\\x"), None);
         // Not every disk keeps short names.
         let short = "C:\\PROGRA~1";
-        if let Some(long) = SystemWindows.long_path(short) {
+        if std::path::Path::new(short).exists() {
+            let long = SystemWindows.long_path(short).unwrap();
             assert!(!long.contains('~'));
             let real = |path: &str| std::fs::canonicalize(path).unwrap();
             assert_eq!(real(&long), real(short));

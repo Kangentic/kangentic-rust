@@ -126,3 +126,18 @@ fn refused(pid: u32, why: NotEnded) -> NotEnded {
     }
     why
 }
+
+#[cfg(all(test, not(windows)))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn no_other_system_has_the_job_of_a_preview() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let refused = PreviewJob::here(&guard).unwrap_err();
+        assert_eq!(refused.missing, "only Windows has such jobs");
+        Fence::enter(&guard);
+        assert!(!Fence::here().is_of_a_preview());
+    }
+}

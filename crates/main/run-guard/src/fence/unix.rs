@@ -216,6 +216,38 @@ mod tests {
         assert_eq!(start_of(0x7FFF_FFF0), None);
     }
 
+    /// The numbers of POSIX, which every system has.
+    #[test]
+    fn each_signal_has_its_number() {
+        use ProcessSignal::{HangUp, Interrupt, Kill, Terminate};
+        let numbers = [HangUp, Interrupt, Terminate, Kill].map(ProcessSignal::number);
+        assert_eq!(numbers, [1, 2, 15, 9]);
+    }
+
+    /// The number of one that is gone may be another's by now.
+    #[test]
+    fn a_new_note_forgets_who_is_gone_and_keeps_who_runs() {
+        const NOBODY: u32 = 0x7FFF_FFF0;
+        let own = std::process::id();
+        OwnChildren::note(own);
+        STARTED
+            .lock()
+            .unwrap()
+            .insert(NOBODY, "a while ago".to_owned());
+        OwnChildren::note(std::os::unix::process::parent_id().max(1));
+        let noted = STARTED.lock().unwrap();
+        assert!(noted.contains_key(&own) && !noted.contains_key(&NOBODY));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_signal_that_the_system_forbids_is_refused() {
+        // SAFETY: the number belongs to this thread and is always there.
+        unsafe { *libc::__errno_location() = libc::EPERM };
+        assert_eq!(error_of(-1), Err(NotEnded::Refused));
+        assert_eq!(error_of(0), Ok(()));
+    }
+
     // runs-here: every signal is refused, because nobody started these.
     #[test]
     fn a_stranger_is_let_be() {

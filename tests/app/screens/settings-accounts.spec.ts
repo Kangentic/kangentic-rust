@@ -9,7 +9,7 @@
  */
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { launchPage, createProject } from './helpers';
+import { launchPage, createProject, letAnyCloseFinish } from './helpers';
 
 interface MockCall { name: string; args: unknown[] }
 
@@ -226,6 +226,9 @@ test.describe('Settings > Accounts', () => {
         await expect(page.getByTestId('settings-card-accounts-claude').getByTestId('accounts-usage-reading')).toBeVisible();
         await expect(page.getByTestId('settings-card-accounts-droid')).toBeVisible();
         await expect(page.getByTestId('accounts-usage-reading')).toHaveCount(1);
+        // What was read last time stays on screen, because a read can take half a minute.
+        await expect(page.getByTestId('account-row-account-2')).toContainText('81%');
+        await expect(page.getByTestId('account-row-account-2')).toContainText('64%');
         await page.evaluate(() => (window as unknown as { __mockReleaseAccountUsage: () => void }).__mockReleaseAccountUsage());
         await expect(page.getByTestId('accounts-usage-reading')).toHaveCount(0);
       });
@@ -250,6 +253,21 @@ test.describe('Settings > Accounts', () => {
         const startedBoxHeight = await layoutHeight('account-login-terminal');
         expect(Math.abs(startedBoxHeight - startingBoxHeight)).toBeLessThanOrEqual(1);
         expect(Math.abs(startedDialogHeight - startingDialogHeight)).toBeLessThanOrEqual(1);
+      });
+
+      await test.step('a click beside the dialog leaves it open and the sign-in running, and Close ends both', async () => {
+        const dialog = page.getByTestId('account-login-dialog');
+        await letAnyCloseFinish(page);
+        const box = await dialog.boundingBox();
+        if (!box) throw new Error('The sign-in dialog has no box');
+        await page.mouse.click(box.x - 20, box.y + box.height / 2);
+        await letAnyCloseFinish(page);
+        await expect(dialog).toBeVisible();
+        expect(await accountCalls(page, 'cancelLogin')).toHaveLength(0);
+
+        await page.getByTestId('account-login-close').click();
+        await expect(dialog).toHaveCount(0);
+        await expect.poll(async () => (await accountCalls(page, 'cancelLogin')).length).toBe(1);
       });
     } finally {
       await browser.close();

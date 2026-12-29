@@ -616,3 +616,24 @@ async fn closes_a_page_for_one_look_with_all_the_others() {
     );
     assert!(world.windows.at(1).is_closed());
 }
+
+#[tokio::test(start_paused = true)]
+async fn closes_the_page_of_a_look_nobody_waits_for_any_more() {
+    // Its caller goes away after a second: while the page loads, and while it is read.
+    for loads_ms in [5_000, 0] {
+        let world = World::new();
+        world.windows.loads(loads_ms, Ok(()));
+        let look = world.lanes.with_snapshot_page(snapshot(), async |_| {
+            pass(60_000).await;
+            Ok::<_, OneShotError>(())
+        });
+        assert!(
+            tokio::time::timeout(Duration::from_secs(1), look)
+                .await
+                .is_err()
+        );
+        assert_eq!(world.windows.count(), 1);
+        assert!(world.windows.at(0).is_closed(), "loads in {loads_ms} ms");
+        assert!(world.guests.all_live().is_empty());
+    }
+}

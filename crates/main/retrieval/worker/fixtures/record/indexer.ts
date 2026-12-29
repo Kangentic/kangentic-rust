@@ -129,6 +129,8 @@ const cases: [Step[], number][] = [
     session('none', null), session('empty', ''), session('other', 'c2', { session_type: 'unknown' }), session('whole', 'c3', { session_type: 'whole_agent' }), session('stopped', 'c4', stopped), session('running', 'c5', wide), session('told', 'c6', { transcript_path: '/told/c6.jsonl' }),
     ['file', '/told/c6.jsonl.subagents', read(true, [subagent('x')]), 1], ...['nobody', 'none', 'empty', 'other', 'whole', 'stopped', 'running', 'told'].map((id): Step => ['subagents', id]), ['subagents', 'told', 'elsewhere'], STATE, TURNS,
   ], 300],
+  // The agent deleted the file of a session, twice looked for, and writes it again.
+  [[session('s1', 'c1'), ['file', C, turns(3), 1], ['sweep', 99], ['session', 's1'], COUNTS, ['file', C, null, 0], ['session', 's1'], STATE, CHUNKS, TURNS, ['session', 's1'], ['sweep', 99], COUNTS, ['file', C, turns(5), 2], ['session', 's1'], STATE, CHUNKS], 300],
   // The ledger does not take what was read, which the index does not mind.
   [[session('s1', 'c1'), ['file', C, turns(2), 1], ['sql', 'DROP TABLE conversation_turn_usage'], ['session', 's1'], STATE, CHUNKS], 300],
   // Runs of no task.

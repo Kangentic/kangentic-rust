@@ -19,6 +19,9 @@ struct FakeSystem {
     made: Mutex<Vec<Arc<FakePane>>>,
 }
 
+/// The number the main window has in the program that shows it.
+const MAIN_THERE: WindowHandle = WindowHandle(100);
+
 struct FakePane {
     client: Arc<dyn PaneClient>,
     window: WindowHandle,
@@ -164,7 +167,13 @@ impl Pane for Held {
         if method == "TooLarge" {
             return Answer::from_text(Reply::ready(Ok(r#""TooLarge.answer""#.to_owned())));
         }
-        if method == "Never.answers" {
+        if method == "Page.captureScreenshot" && self.0.window == MAIN_THERE {
+            let picture = r#"{"data":"cGljdHVyZQ=="}"#;
+            return Answer::from_text(Reply::ready(Ok(picture.to_owned())));
+        }
+        let pictures = |told: &String| told.starts_with("Page.captureScreenshot");
+        let is_hung = self.0.told().iter().filter(|told| pictures(told)).count() > 1;
+        if method == "Never.answers" || is_hung {
             let (to, text) = reply();
             std::mem::forget(to);
             return Answer::from_text(text);
@@ -498,6 +507,30 @@ async fn an_answer_that_does_not_come_through_is_an_error() {
     assert!(both.core.1.load(Ordering::SeqCst));
     // The line goes on.
     within(pane.show()).await.unwrap();
+}
+
+/// The picture that stands for a page while a dialog of the app is above it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_still_picture_is_there_or_the_app_goes_on_without() {
+    const LIMIT: Duration = Duration::from_secs(10);
+    let both = Both::new();
+    let (app, _heard) = app();
+    let pane = both.open(&app, MAIN_WINDOW).await.unwrap();
+    let picture = still_picture(&*pane, LIMIT).await;
+    assert_eq!(picture.as_deref(), Ok("cGljdHVyZQ=="));
+    let asked = r#"Page.captureScreenshot {"format":"png"} page"#;
+    assert_eq!(both.made(0).told(), [asked]);
+
+    // This one answers without a picture, and hangs when it is asked again.
+    let pane = both.open(&app, window_of_page(Some(3))).await.unwrap();
+    let nothing = still_picture(&*pane, LIMIT).await;
+    assert!(
+        matches!(nothing, Err(PaneError::Unreadable { .. })),
+        "{nothing:?}"
+    );
+    let limit = Duration::from_millis(50);
+    let late = still_picture(&*pane, limit).await;
+    assert_eq!(late, Err(PaneError::NoAnswer { limit }));
 }
 
 #[tokio::test(flavor = "multi_thread")]

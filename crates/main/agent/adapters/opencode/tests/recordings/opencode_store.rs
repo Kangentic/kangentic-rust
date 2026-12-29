@@ -8,12 +8,14 @@ use std::time::Duration;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_opencode::opencode::*;
+use kangentic_agent_opencode::store::StoreAccess;
 use kangentic_port_fixtures::Case;
 use rusqlite::Connection;
 use rusqlite::types::ValueRef;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use crate::fake_disk::FakeDisk;
 use crate::load;
 use crate::support::{PageRequest, TestDatabase, page_answer, store_access, window};
 
@@ -256,6 +258,46 @@ fn finds_a_folder_as_the_disk_names_it() {
         evidence(Platform::Windows, &folder.to_uppercase()),
         "present"
     );
+}
+
+/// A database with one session, which was made in this folder.
+fn made_in(directory: &str) -> TestDatabase {
+    TestDatabase::holding(&[
+        "CREATE TABLE session (id TEXT, directory TEXT, time_created INTEGER)".to_owned(),
+        format!("INSERT INTO session VALUES ('own', '{directory}', {SPAWNED_AT})"),
+    ])
+}
+
+#[test]
+fn finds_a_folder_that_was_stored_with_other_slashes() {
+    let database = made_in("C:/Work/app");
+    let store = OpenCodeStore::new(store_access(), Platform::Windows);
+    let evidence = |cwd: &str| {
+        let spawned_at = Some(SPAWNED_AT);
+        json!(store.store_evidence(&database.path(), cwd, spawned_at, &HashSet::new()))
+    };
+    assert_eq!(evidence(r"C:\Work\app"), "present");
+    assert_eq!(evidence(r"C:\Work\other"), "absent");
+}
+
+#[test]
+fn finds_a_folder_that_a_link_leads_to() {
+    let database = made_in("/real/app");
+    let files = FakeDisk::default();
+    files.put(&database.path(), "");
+    files.put("/real/app/file", "");
+    files.put_link("/work/app", "/real/app");
+    let access = StoreAccess {
+        files: Arc::new(files),
+        ..store_access()
+    };
+    let store = OpenCodeStore::new(access, Platform::Linux);
+    let evidence = |cwd: &str| {
+        let spawned_at = Some(SPAWNED_AT);
+        json!(store.store_evidence(&database.path(), cwd, spawned_at, &HashSet::new()))
+    };
+    assert_eq!(evidence("/work/app"), "present");
+    assert_eq!(evidence("/work/other"), "absent");
 }
 
 #[test]

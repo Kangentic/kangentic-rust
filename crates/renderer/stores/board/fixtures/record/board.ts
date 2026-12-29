@@ -559,6 +559,17 @@ const written: Scenario[] = [
     ],
   },
   {
+    about: 'a restore that is asked for twice',
+    board, sessions,
+    steps: [
+      { do: 'unarchiveTask', with: [{ id: 'a1', targetSwimlaneId: 'build', position: 1 }] },
+      { do: 'unarchiveTask', with: [{ id: 'a1', targetSwimlaneId: 'build', position: 1 }] },
+      { answer: 'tasks.unarchive', value: taskRow({ id: 'a1' }) },
+      { answer: 'tasks.list', value: [...tasks, taskRow({ id: 'a1', title: 'Old one', swimlane_id: 'build', session_id: 's7', position: 1 })] },
+      { answer: 'tasks.listArchivedPreview', value: { ...preview, tasks: archived.slice(1), totalCount: 8 } },
+    ],
+  },
+  {
     about: 'a restore that fails after the whole archive arrived',
     board, sessions,
     steps: [
@@ -711,6 +722,16 @@ const written: Scenario[] = [
       { project: null },
       { do: 'finalizeCompletion' },
       ...settleMove(tasks),
+    ],
+  },
+  {
+    about: 'a card that flies to Done is not saved, and another project is open by then',
+    board,
+    steps: [
+      { do: 'setCompletingTask', with: [completing('t5')] },
+      { project: other },
+      { do: 'finalizeCompletion' },
+      { fail: 'tasks.move', message: 'git failed' },
     ],
   },
   {

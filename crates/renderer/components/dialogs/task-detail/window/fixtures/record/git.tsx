@@ -142,6 +142,11 @@ const scenes: Step[][] = [
   // Without an agent the message can be written while the stand-in for a draft is on its way.
   [...known(files), click('commit'), ['type', MESSAGE, 'mine'], ['answer', DRAFT, { text: 'Untitled task', drafted: false }], ['type', MESSAGE, '   '], click(COMMIT), click('Close dialog'), ['ended', 'git-commit-dialog'], click('commit'), ['answer', DRAFT, { text: 'Untitled task', drafted: false }]],
   [...known(files), click('commit'), ['type', MESSAGE, 'mine'], click(COMMIT), ['gone'], ['fail', 'git.commit', 'nothing to commit'], ['toasts'], ['answer', DRAFT, { text: 'late', drafted: true }]],
+  // The draft of a closed dialog comes while another one waits for its own.
+  [
+    ['config', agents], ...known(files), click('commit'), click('Close dialog'), ['ended', 'git-commit-dialog'], click('commit'),
+    ['answer', DRAFT, { text: 'feat: for the closed one', drafted: true }], ['answer', DRAFT, { text: 'fix: for this one', drafted: true }],
+  ],
   // The dialog keeps the checkout it was opened for.
   [...known(files), click('commit'), ['fail', DRAFT, 'no agent'], ['type', MESSAGE, 'mine'], ['show', { checkout: checkout(), enabled: false }], ['show', { checkout: checkout({ worktreePath: '/mock/other' }) }], ['wait', 0], ['answer', WORK, state({ branch: 'other' })], click(COMMIT), ['answer', 'git.commit', { outcome: 'sent-to-agent' }], ['ended', 'git-commit-dialog']],
   // A pull request. A tag cannot take one, so it goes into the project's own branch.

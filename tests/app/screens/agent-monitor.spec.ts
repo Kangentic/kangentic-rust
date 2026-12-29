@@ -795,6 +795,38 @@ test.describe('agent monitor', () => {
     }
   });
 
+  test('a new message keeps the height of its card, and the cards after it stay where they are', async () => {
+    const { browser, page } = await launchWithState(monitorPreConfig());
+    try {
+      await openMonitor(page);
+      const card = page.locator('[data-session-id="sess-working"]');
+      const say = (text: string) => page.evaluate((message) => window.__mockFireMessageTrail?.('sess-working', [
+        { uuid: `m-${message.length}`, ts: message.length, text: message },
+      ]), text);
+      const places = () => page.locator('[data-testid="monitor-card"]').evaluateAll((cards) => cards.map((each) => {
+        const box = each.getBoundingClientRect();
+        return [box.top, box.height];
+      }));
+
+      await say('Done.');
+      const trail = card.getByTestId('monitor-card-trail');
+      await expect(trail).toContainText('Done.');
+      const before = await places();
+      await say(`Here is all I found: ${'the drain path races with the resize of the terminal. '.repeat(12)}`);
+      await expect(trail).toContainText('Here is all I found');
+      const after = await places();
+
+      expect(before.length).toBeGreaterThan(1);
+      expect(after).toHaveLength(before.length);
+      for (const [index, [top, height]] of after.entries()) {
+        expect(Math.abs(top - before[index][0])).toBeLessThanOrEqual(1);
+        expect(Math.abs(height - before[index][1])).toBeLessThanOrEqual(1);
+      }
+    } finally {
+      await browser.close();
+    }
+  });
+
   test('a peek longer than the card shows keeps the NEWEST lines', async () => {
     // The well is top-aligned, so it cannot rely on clipping to drop the excess:
     // clipping a top-aligned box removes the bottom, which is the newest output.
@@ -1323,6 +1355,33 @@ test.describe('agent monitor', () => {
       // And the surviving scope is still fully undoable from the control.
       await page.locator('[data-testid="monitor-project-filter"] button').click();
       await page.locator('[data-testid="filter-menu-projects"]').getByText('Clear').click();
+      await expect(cards).toHaveCount(4);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('with filters that match nothing, both filters can still be taken back', async () => {
+    const preConfig = monitorPreConfig() + `
+      window.__mockPreConfigure(function (state) {
+        state.config.monitor.projectFilter = ['${PROJECT_A}'];
+        return {};
+      });
+    `;
+    const { browser, page } = await launchWithState(preConfig);
+    try {
+      await openMonitor(page);
+      const cards = page.getByTestId('monitor-card');
+      await expect(cards).toHaveCount(2);
+      // A title of the other project.
+      await page.getByTestId('monitor-text-filter').fill('Landing');
+      await expect(page.getByTestId('monitor-empty-filtered')).toBeVisible();
+      await expect(cards).toHaveCount(0);
+
+      await page.locator('[data-testid="monitor-project-filter"] button').click();
+      await page.getByTestId('filter-menu-projects').getByText('Clear').click();
+      await expect(cards).toHaveCount(1);
+      await page.getByTestId('monitor-text-filter').fill('');
       await expect(cards).toHaveCount(4);
     } finally {
       await browser.close();

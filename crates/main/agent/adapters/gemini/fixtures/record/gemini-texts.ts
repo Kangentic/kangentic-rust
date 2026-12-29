@@ -48,6 +48,7 @@ const histories = [
   lines(reply(), reply({ id: 'g2', model: 'two' }), { $rewindTo: 'g2' }), lines(reply(), reply({ id: 'g2', model: 'two' }), { $rewindTo: 'none' }), lines(reply(), reply({ id: 'g2', model: 'two' }), { $rewindTo: 'none' }, reply({ id: 'g2', model: 'three' })), lines(reply(), { $rewindTo: 5 }), lines(reply({ id: undefined }), reply({ id: 'x' }), { $rewindTo: 'x' }),
   lines(reply(), reply({ id: 'g2', model: 'two' }), { $patch: { removeIds: ['g2', 5, 'none'] } }), lines(reply(), reply({ id: 'g2', model: 'two' }), { $patch: { orderIds: ['g1', 5, 'none'] } }), lines(reply(), reply({ id: 'g2', model: 'two' }), { $patch: { removeIds: ['g1'], orderIds: ['g1'] } }), lines(reply(), reply({ id: 'g2', model: 'two' }), { $patch: { orderIds: ['g1'] } }, { $rewindTo: 'g1' }), lines(reply(), { $patch: {} }), lines(reply(), { $patch: 5, type: 'gemini', id: 'g3', model: 'odd' }),
   lines({ $set: { messages: [reply(), reply({ id: 'g2', model: 'two' }), 5] } }), lines({ $set: { messages: 5 }, type: 'gemini', model: 'odd' }), lines({ $set: { lastUpdated: 'x' } }), lines({ $set: { messages: [] } }), lines({ type: 5 }), `  ${line(reply())}\n\n  `, '{"type":"gemini","id":"g","tokens":{"input":1e300,"output":1.0}}',
+  `${line(reply())}{"type":"gemini","id":"torn","mod\n${line({ type: 'some_new_record', model: 'x' })}${line(reply({ id: 'g2', model: 'after' }))}`,
 ];
 
 const rounded = '\u2570\u2500\u2500\u256f';
@@ -69,6 +70,7 @@ const failures = (settings: string, other: string) => [
   '', 'hello', auth, `${auth}.`, `\x1b[31m${auth}\x1b[0m\r\n`, `x\n${auth}\ny`, 'When using Gemini API, you must specify the GEMINI_API_KEY environment variable.', 'Authentication consent could not be obtained.',
   'Manual authorization is required but the current session is non-interactive. Please run the Gemini CLI in an interactive terminal to log in, provide a GEMINI_API_KEY, or ensure Application Default Credentials are configured.',
   `Error in ${settings}: Unexpected token\n${fix}\n`, `Error in ${settings}:\r\n${fix}\r\n`, `Error in ${other}: bad\n${fix}`, `Error in ${settings} bad\n${fix}`, `Error in ${settings}: bad\n`, fix, `Error in ${settings.toUpperCase()}: bad\n${fix}`, `Error in ${settings.replaceAll('\\', '/')}: bad\n${fix}`, `Error in ${settings}: bad\nmore\n${fix}`, `Error in ${other}: bad\nError in ${settings}: bad\n${fix}`, `Error in ${settings}: bad\nError in ${other}: bad\n${fix}`,
+  `Invalid configuration in ${settings}:`, `Invalid configuration in ${settings}:\n${fix}`,
 ];
 const setupFailure = on((output: string, settingsPath: string) => [adapter().identifyUserSetupFailure(output), identifyRejectedHomeSettings(output, settingsPath)]);
 

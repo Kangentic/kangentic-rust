@@ -339,6 +339,11 @@ test.describe('Renaming a Command Terminal', () => {
       const pencil = terminal.getByTestId('command-bar-rename');
       await expect(pencil).toBeDisabled({ timeout: 5000 });
       await expect(pencil).toHaveAccessibleDescription('Available once the terminal starts');
+      // Its mark in the folded rail rests meanwhile: nothing works yet, and nothing waits for the user.
+      await page.getByTestId('command-terminal-rail-toggle').click();
+      const chip = page.locator('[data-testid="command-terminal-running-chip"][data-command-slot="slot-1"]');
+      await expect(chip).toHaveAttribute('data-activity', 'starting');
+      await expect(chip.locator('[data-mark]')).toHaveAttribute('data-mark', 'agent-idle');
 
       await page.evaluate(() => (window as unknown as { __releaseTerminalStart: () => void }).__releaseTerminalStart());
       await expect(pencil).toBeEnabled({ timeout: 5000 });

@@ -29,6 +29,7 @@ use kangentic_git_core::git_detector::GitInfo;
 use kangentic_git_worktrees::WorktreeError;
 use kangentic_ipc_helpers::clipboard_image::{Clipboard, ClipboardEntry, PastedImages, Picture};
 use kangentic_ipc_helpers::open_path::{PathOpener, SystemShell};
+use kangentic_notifications::custom_sound::CustomSounds;
 use kangentic_pop_out::MessageTarget;
 use kangentic_shared_domain::config::deep_merge_config;
 use kangentic_shared_types::{
@@ -57,7 +58,7 @@ use crate::system::dialogs::{Choice, DialogMessages, OpenDialog, OpenDialogs};
 use crate::system::git::{GitMessages, ProjectGit};
 use crate::system::handoffs::HandoffMessages;
 use crate::system::notifications::{
-    DesktopNotice, DesktopNotices, EventSounds, NoticeEvent, NotificationMessages,
+    AppEventSounds, DesktopNotice, DesktopNotices, EventSounds, NoticeEvent, NotificationMessages,
 };
 use crate::system::settings::{
     AppBadge, BoardSettings, GlobalShortcuts, MobileBridge, SettingsFollowers, SettingsMessages,
@@ -1210,6 +1211,46 @@ fn call(system: &System, method: &str, values: &Values<'_>) -> Answer {
 #[test]
 fn keeps_the_settings_and_has_the_app_follow_them() {
     replay("system-settings", on_linux, call);
+}
+
+/// Answers each time with the same file. `None` is a dialog that does not open.
+struct FileDialog(Option<&'static str>);
+
+impl OpenDialogs for FileDialog {
+    fn show(&self, dialog: OpenDialog) -> LocalBoxFuture<'static, Result<Vec<String>, Failure>> {
+        assert!(matches!(dialog.choice, Choice::File));
+        assert!(!dialog.filter.unwrap().extensions.is_empty());
+        let chosen = self.0.map(|path| vec![path.to_owned()]);
+        let chosen = chosen.ok_or_else(|| Failure::from("The dialog did not open"));
+        Box::pin(ready(chosen))
+    }
+}
+
+/// A dialog that failed is told, and is not taken for one that the user closed.
+#[tokio::test]
+async fn a_sound_is_taken_from_the_chosen_file() {
+    let disk = Arc::new(FakeDisk::default());
+    disk.put("/music/gong.wav", "sound");
+    let pick = |chosen: Option<&'static str>| {
+        let sounds = AppEventSounds {
+            sounds: CustomSounds {
+                files: disk.clone(),
+                platform: Platform::Linux,
+                config_directory: "/data".to_owned(),
+            },
+            dialogs: Rc::new(FileDialog(chosen)),
+        };
+        sounds.pick(typed(json!("onAgentIdle")))
+    };
+    let failed = pick(None).await.unwrap_err();
+    assert_eq!(failed.to_string(), "The dialog did not open");
+    let picked = json!(pick(Some("/music/gong.wav")).await.unwrap());
+    assert_eq!(
+        picked,
+        json!({ "status": "picked", "fileName": "gong.wav" })
+    );
+    let kept = disk.files();
+    assert_eq!(kept["/data/notification-sounds/onAgentIdle.wav"], "sound");
 }
 
 /// The original reads and saves the settings of all projects before it looks at the next message.

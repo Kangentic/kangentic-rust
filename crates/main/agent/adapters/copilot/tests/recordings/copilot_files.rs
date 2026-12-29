@@ -125,6 +125,27 @@ fn builds_the_command_of_a_launch() {
     }
 }
 
+/// Every other case has the files in `~/.copilot`. Here they are in both folders, and Copilot reads the one the user set.
+#[test]
+fn copies_the_files_of_the_folder_the_user_set() {
+    let computer =
+        Computer::new(LINUX, FakeDisk::default()).with_variable("COPILOT_HOME", "/data/copilot");
+    for (home, theme) in [("/data/copilot", "set"), ("/home/dev/.copilot", "usual")] {
+        for name in ["settings.json", "config.json", "mcp-config.json"] {
+            let text = json!({ "theme": theme }).to_string();
+            computer.disk.put(&format!("{home}/{name}"), text);
+        }
+    }
+    let adapter = CopilotAdapter::new(computer.services());
+    adapter.build_command(&session("one", "/p")).unwrap();
+    let files = computer.disk.files();
+    for name in ["settings.json", "config.json", "mcp-config.json"] {
+        let copy = &files[&format!("/p/.kangentic/sessions/one/copilot-config/{name}")];
+        let copy: Value = serde_json::from_str(copy).unwrap();
+        assert_eq!(copy["theme"], "set", "{name}");
+    }
+}
+
 /// The recordings name the app's program and not how it is quoted. Copilot runs a hook in PowerShell, and the status
 /// line in cmd.
 #[test]

@@ -79,7 +79,7 @@ const outputs = [
   '', `Session: ${id}`, `Session:   ${id}\r\nDirectory: x`, `To resume this session: kimi -r ${id}`, `kimi  -r\t${ulid}`, `Session: ${ulid}`, `Session: ${ulid}Z`, `Session: ${ulid} kimi -r ${id}`, `kimi -r ${ulid} Session: ${id}`, 'Session: session_x', `session: ${id}`, `Session:${id}`, `Session: ${id.toUpperCase()}`, 'Session: 01J8ZQ4M5N6P7R8S9T0V1W2XIL', `Session: ${id}ff`, `\x1b[1mSession:\x1b[0m ${id}`,
 ];
 const screens = ['', '>', '\n> ', 'x>', 'x\n\u276f \n', 'x\n  \u276f\r\n', '\x1b[2K\x1b[1;32m> \x1b[0m\x1b[?25h', '> typed', 'a\n>\nb', '\u276f\u00a0', '\x1b]0;t\x07>', '\x1b[?25l', 'a\x1b[?25lb', '\x1b[?25'];
-const versions = ['2.4.1\n', 'kimi 2.4.1', 'kimi-code v2.4.1', 'Kimi-Code 2.4.1-beta.1+x more', 'v2.4.1', 'kimi, version 0.5', 'kimi-cli, version 1.2.3', 'KIMI-CLI,VERSION 1.2.3', 'kimi, versions 1.2.3', '2.4', '', 'x 2.4.1', ' \u00a02.4.1 ', 'kimi 2.4.1\nmore', 'kimi-cli 1.2.3', '1.2.3, version'];
+const versions = ['2.4.1\n', 'kimi 2.4.1', 'kimi-code v2.4.1', 'Kimi-Code 2.4.1-beta.1+x more', 'v2.4.1', 'kimi, version 0.5', 'kimi-cli, version 1.2.3', 'KIMI-CLI,VERSION 1.2.3', 'kimi, versions 1.2.3', '2.4', '', 'x 2.4.1', ' \u00a02.4.1 ', 'kimi 2.4.1\nmore', 'kimi-cli 1.2.3', '1.2.3, version', '0.5.0', 'kimi 0.9.1'];
 const said = (content: unknown, role = 'assistant') => JSON.stringify({ role, content });
 const printed = [
   '', said('one'), `${said('one')}\n${said('two')}\n${said('user', 'user')}`, `${said([{ type: 'text', text: 'a' }, { type: 'think', text: 'no' }, { type: 'text', text: 'b' }])}\r\n`, `${said('one')}\n${said('  ')}\n${said([])}\n${said(null)}\n${said([{ type: 'text', text: ' ' }])}`,

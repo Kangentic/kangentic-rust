@@ -707,6 +707,34 @@ fn process_failed(pane: &LivePane, args: ICoreWebView2ProcessFailedEventArgs) ->
 mod tests {
     use super::*;
 
+    /// The numbers are those of WebView2's own pages.
+    #[test]
+    fn why_a_page_did_not_load_is_told_by_its_number() {
+        use NavigationError::{
+            BadCertificate, Canceled, CannotConnect, ConnectionLost, HostNotFound, Other,
+            SignInRequired, TimedOut,
+        };
+        let errors: Vec<_> = (0..20)
+            .map(|status| navigation_error(COREWEBVIEW2_WEB_ERROR_STATUS(status)))
+            .collect();
+        assert_eq!(errors[0], Other);
+        assert_eq!(errors[1..=5], [BadCertificate; 5]);
+        assert_eq!(errors[6..=8], [CannotConnect, TimedOut, Other]);
+        assert_eq!(errors[9..=11], [ConnectionLost; 3]);
+        assert_eq!(errors[12..=14], [CannotConnect, HostNotFound, Canceled]);
+        assert_eq!(
+            errors[15..=18],
+            [Other, Other, SignInRequired, SignInRequired]
+        );
+        assert_eq!(errors[19], Other, "one of a later version");
+    }
+
+    /// WebView2 says -1 when the server did not say, and a bar of nothing is no bar.
+    #[test]
+    fn a_size_that_the_server_did_not_say_is_none() {
+        assert_eq!([-1, 0, 7].map(known_size), [None, None, Some(7)]);
+    }
+
     /// The policy lets a page start sound and save more than one file. No other right may get one of these two names.
     #[test]
     fn a_right_that_webview2_asks_for_keeps_its_meaning() {

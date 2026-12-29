@@ -42,6 +42,7 @@ use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_port_fixtures::load;
 use kangentic_pty_lifecycle::turn_settled::SessionTurns;
 use kangentic_shared_domain::sessions::is_shell_pane_session;
+use kangentic_shared_domain::terminal::strip_ansi_control_codes;
 use kangentic_shared_types::{
     ActivityState, AppConfig, ArtifactsConfig, Number, PRCheck, PRChecks, PRCreateBlock, Project,
     Session, SessionStatus, Task,
@@ -518,6 +519,8 @@ impl PrConnector for Platform {
     }
 
     fn extract(&self, scrollback: &str) -> Option<DetectedPr> {
+        // Without the control codes, as the real platforms do.
+        let scrollback = strip_ansi_control_codes(scrollback);
         let starts = scrollback.match_indices("https://git.test/");
         let found = starts.filter_map(|(start, _)| {
             let text = &scrollback[start..];

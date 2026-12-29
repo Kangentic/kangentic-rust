@@ -74,6 +74,10 @@ const NOW = 1_766_534_400_123;
 const EVENTS = '/s/events.jsonl';
 const BRIDGE = '/app/.kangentic/event-bridge.js';
 
+/** Ordinary commands whose output has the words of a launch in the background. */
+const geminiQuotesALaunch = { ...geminiForeground, tool_response: { llmContent: '<untrusted_context>\nOutput: Command moved to background (PID: 84272).\n</untrusted_context>' } };
+const qwenQuotesALaunch = { ...qwenForeground, tool_response: { llmContent: 'Command: cat notes\nOutput: Background shell started.\nid: bg_bc67cecc\npid: 53132\nExit Code: 0' } };
+
 const encode = (payload: unknown): string => Buffer.from(JSON.stringify(payload), 'utf8').toString('base64');
 const directive = (kind: string, payload: unknown): string => `${kind}:${encode(payload)}`;
 
@@ -218,6 +222,7 @@ const captured: EventInput[] = [
     ['AfterTool', geminiLaunch],
     ['AfterTool', geminiFlagged],
     ['AfterTool', geminiForeground],
+    ['AfterTool', geminiQuotesALaunch],
     ['AfterTool', { tool_name: 'exit_plan_mode', tool_response: { llmContent: 'Plan approved. Go on.' } }],
     ['AfterTool', { tool_name: 'exit_plan_mode', tool_response: { llmContent: 'Plan rejected.' } }],
   ]),
@@ -234,6 +239,7 @@ const captured: EventInput[] = [
     ['PostToolUse', qwenLaunch],
     ['PostToolUse', qwenFlagged],
     ['PostToolUse', qwenForeground],
+    ['PostToolUse', qwenQuotesALaunch],
     ['PostToolUse', qwenTaskStop],
     ['PostToolUse', qwenApproved],
     ['PermissionRequest', qwenPermission],

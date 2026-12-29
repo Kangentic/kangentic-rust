@@ -143,6 +143,7 @@ export const cards: Scenario[] = [
   card({ issue_links: [issue], ...pullRequest, pr_state: 'open', local_artifacts: [artifact('one', 'Report')] } as Partial<Task>, { showTaskArtifacts: false, showTaskIssues: false, showTaskPullRequests: false }),
   card({ issue_links: [issue], ...pullRequest, pr_state: 'merged' } as Partial<Task>, { cardDensity: 'compact' }),
   ...[1, 2, 3, 4].map((priority) => card({ priority, labels: ['bug'] }, { backlog: { labelColors: { bug: '#ef4444' } } })),
+  card({ labels: ['Größe', '緊急 🔥', 'größe'] }, { backlog: { labelColors: { 'Größe': '#ef4444', '緊急 🔥': '#22c55e' } } }),
   card({ priority: 3, labels: ['bug', 'ui', 'a very long label that has to be cut short'] }, { showTaskPriority: false, showTaskNumbers: true }),
   card({ priority: 3, labels: ['bug'] }, { showTaskLabels: false, showTaskNumbers: false }),
   card({ attachment_count: 2 }),
@@ -180,6 +181,16 @@ export const cards: Scenario[] = [
     workflows: { projectId: PROJECT, summaries: [], homeSummaries: { 'project-2': summaries('running', facts), 'project-3': summaries('paused') } },
   })),
   ...flags.map((interactive) => base({ component: 'WorkflowTaskCardBody', props: { task: task(inWorkflow), interactive }, ...flow('running', { waitingFor: ['#12'], hasLinks: true }) })),
+  // One kind of link off at a time. The other two stay.
+  ...['showTaskArtifacts', 'showTaskIssues', 'showTaskPullRequests'].map((off) => (
+    card({ issue_links: [issue], ...pullRequest, pr_state: 'open', local_artifacts: [artifact('one', 'Report')] } as Partial<Task>, { [off]: false })
+  )),
+  // A size and a preview that only another version knows.
+  card({}, { cardDensity: 'from-elsewhere', cardPreview: 'from-elsewhere' }, withTrail('thinking', reasons.tool)),
+  // A finished card, while its session still ends and once it is paused.
+  ...[running('thinking', reasons.tool), { sessions: [session({ status: 'suspended', suspendedBy: 'user' })] }].map((fields) => (
+    card({ archived_at: at(26 * HOUR), swimlane_id: 'lane-done', labels: ['bug'] }, {}, fields, { props: { compact: true } })
+  )),
 ];
 
 const automation = (id: string, trigger: string, enabled = true) => ({
@@ -307,6 +318,10 @@ export const boards: Scenario[] = [
   } }),
   // The lines from a card, before the page is measured.
   ...['task-1', 'task-2', 'task-4'].map((taskId) => base({ component: 'KanbanBoard', board: { tasks: some }, workflows: { projectId: PROJECT, summaries: summaries('running'), linkFocus: { taskId, homeProjectId: PROJECT, detail: linked, kept: false } } })),
+  // The banner has one line, however many there are.
+  base({ component: 'KanbanBoard', board: { tasks: some, configWarnings: Array.from({ length: 12 }, (_, index) => `Column "Step ${index}" names an agent that is not installed.`) } }),
+  // A card that came back stands last in the list. Its lane shows it at its own place.
+  base({ component: 'KanbanBoard', board: { tasks: [some[1], some[2], some[3], some[0]] } }),
 ];
 
 const prompts = [

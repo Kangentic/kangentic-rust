@@ -162,10 +162,8 @@ async fn the_chosen_agent_names_a_task_checks_a_condition_and_sums_a_finished_ta
 impl AgentRun {
     /// Opens a Command Terminal, and waits until the first turn of its agent is over.
     async fn terminal_after_a_turn(&self, slot: &str) -> String {
-        let project = self.project().await.id;
-        let input = json!({ "input": { "projectId": project, "slot": slot } });
-        let session = self.send::<sessions::SpawnTransient>(input).await.session;
-        let folder = Path::new(&session.cwd).join(".kangentic/sessions");
+        let project = self.project().await;
+        let folder = Path::new(&project.path).join(".kangentic/sessions");
         let has_ended = || {
             let folders = fs::read_dir(&folder).into_iter().flatten();
             let ended = folders.filter(|one| {
@@ -174,7 +172,10 @@ impl AgentRun {
             });
             ended.count()
         };
+        // Counted before the start, because the turn can be over before the start has answered.
         let before = has_ended();
+        let input = json!({ "input": { "projectId": project.id, "slot": slot } });
+        let session = self.send::<sessions::SpawnTransient>(input).await.session;
         until("a turn is over", LIMIT, || has_ended() > before).await;
         session.id
     }

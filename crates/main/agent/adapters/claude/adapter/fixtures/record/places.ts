@@ -70,6 +70,8 @@ const windowsWalks: Walk[] = [
   [put(`${DISTRO_ROOT}/-home-dev-app/c-1.jsonl`), { find: inDistro }, { resume: inDistro }, { find: { ...inDistro, remote: false } }, { find: windowsHere }],
   [put(`${DISTRO_ROOT}/-x/c-1.jsonl`), { find: { ...inDistro, reported: '/home/dev/.claude/projects/-x/c-1.jsonl' } }, { find: inDistro }, { find: { id: 'c-1', cwd: 'C:\\work\\a', remote: true } }],
   [put('C:/s/projects/-x/c-1.jsonl'), { find: { ...windowsHere, reported: 'C:\\s\\projects\\-x\\c-1.jsonl' } }, { find: { ...windowsHere, reported: 'C:/s/projects/-x/c-1.jsonl' } }, { find: { ...windowsHere, reported: 's\\projects\\-x\\c-1.jsonl' } }],
+  // The path that was told is one of the distro, and the folder has a file of its own by that name.
+  [put(`${DISTRO_ROOT}/-home-dev-app-src/c-1.jsonl`), put(`${DISTRO_ROOT}/-x/c-1.jsonl`), { find: { ...inDistro, reported: '/home/dev/.claude/projects/-x/c-1.jsonl' } }, { find: inDistro }],
 ];
 const walkAll = async (steps: Walk, place: CliPlace | null) => {
   clearClaudeTranscriptLocatorCacheForTests();

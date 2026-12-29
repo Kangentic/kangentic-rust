@@ -93,6 +93,36 @@ test('Prompts lists the starters, and Add prompt, Duplicate and Remove work on y
       await page.getByTestId('board-prompt-delete-confirm-confirm').click();
       await expect(rows).toHaveCount(4);
     });
+
+    await test.step('a very long prompt keeps its row on one line, with every button inside it', async () => {
+      await library.getByTestId('board-prompt-new').click();
+      // A name has 80 letters at most, here the widest ones and no place to break.
+      await name.fill(`Longname${'W'.repeat(72)}`);
+      await body.fill('Look at the whole week, day by day. '.repeat(200));
+      await name.click();
+      const longRow = rows.filter({ hasText: 'Longname' });
+      await expect(longRow).toHaveCount(1);
+      const longId = ((await longRow.getAttribute('data-testid')) ?? '').slice('board-prompt-row-'.length);
+      // The summary closes the editor, so the row is as high as any other.
+      await library.getByTestId(`board-prompt-summary-${longId}`).click();
+      await expect(body).toHaveCount(0);
+      const isCut = await library.getByTestId(`board-prompt-name-${longId}`).evaluate((element) => element.scrollWidth > element.clientWidth);
+      expect(isCut).toBe(true);
+      const boxOf = async (testId: string) => {
+        const box = await library.getByTestId(testId).boundingBox();
+        if (!box) throw new Error(`${testId} is not laid out`);
+        return box;
+      };
+      const longBox = await boxOf(`board-prompt-row-${longId}`);
+      const usualBox = await boxOf(`board-prompt-row-${STARTER_IDS[0]}`);
+      expect(Math.abs(longBox.height - usualBox.height)).toBeLessThan(2);
+      expect(Math.abs(longBox.width - usualBox.width)).toBeLessThan(2);
+      for (const part of ['tag', 'duplicate', 'delete']) {
+        const partBox = await boxOf(`board-prompt-${part}-${longId}`);
+        expect(partBox.width, part).toBeGreaterThan(0);
+        expect(partBox.x + partBox.width, part).toBeLessThanOrEqual(longBox.x + longBox.width + 1);
+      }
+    });
   } finally {
     await browser.close();
   }

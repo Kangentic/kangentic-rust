@@ -209,7 +209,56 @@ pub fn resolver(hosts: HostsLater) -> RemoteWorktreeResolver {
 
 #[cfg(test)]
 mod tests {
+    use kangentic_shared_types::WorktreeSkipReason;
+
     use super::*;
+
+    /// `Failed` is tried again, and `NotOurs` never is. A folder that is `Gone` may be forgotten.
+    #[test]
+    fn what_a_host_says_of_a_worktree_stays_what_it_is() {
+        use host::{RemoteWorktreeOwnership as Whose, RemoteWorktreeRemoval as Removal};
+        let removals = [Removal::Removed, Removal::NotOurs, Removal::Failed];
+        let expected = [
+            RemoteWorktreeRemoval::Removed,
+            RemoteWorktreeRemoval::NotOurs,
+            RemoteWorktreeRemoval::Failed,
+        ];
+        assert_eq!(removals.map(removal), expected);
+        let owners = [Whose::Ours, Whose::NotOurs, Whose::Gone];
+        let expected = [
+            RemoteWorktreeOwnership::Ours,
+            RemoteWorktreeOwnership::NotOurs,
+            RemoteWorktreeOwnership::Gone,
+        ];
+        assert_eq!(owners.map(ownership), expected);
+
+        let made = ensured(host::EnsureWorktreeResult::Created(host::CreatedWorktree {
+            worktree_path: "/here/fix-1".to_owned(),
+            branch_name: "fix".to_owned(),
+            worktree_folder: "fix-1".to_owned(),
+            base_branch: Some("main".to_owned()),
+            fork_point_sha: Some("abc".to_owned()),
+        }));
+        let expected = EnsureWorktreeResult::Created(WorktreeCreateResult {
+            worktree_path: "/here/fix-1".to_owned(),
+            branch_name: "fix".to_owned(),
+            worktree_folder: "fix-1".to_owned(),
+            base_branch: Some("main".to_owned()),
+            fork_point_sha: Some("abc".to_owned()),
+        });
+        assert_eq!(made, expected);
+        let skipped = [
+            ensured(host::EnsureWorktreeResult::Reused),
+            ensured(host::EnsureWorktreeResult::Skipped(
+                WorktreeSkipReason::NoCommits,
+            )),
+        ];
+        let expected = [
+            WorktreeSkip::Reused,
+            WorktreeSkip::Because(WorktreeSkipReason::NoCommits),
+        ];
+        assert_eq!(skipped, expected.map(EnsureWorktreeResult::Skipped));
+    }
 
     #[test]
     fn only_the_signals_own_error_is_an_abort() {

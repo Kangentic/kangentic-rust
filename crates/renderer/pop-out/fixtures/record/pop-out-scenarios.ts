@@ -58,6 +58,16 @@ const stats: PopOutScenario[] = [
     ],
   },
   {
+    about: 'usage comes while the usage window still waits for its project and the settings',
+    steps: [
+      surface({ kind: 'stats', params: {} }),
+      { push: 'sessions.onUsage', with: ['s1', usage] },
+      { answer: 'project.loadCurrent' },
+      { push: 'sessions.onUsage', with: ['s2', usage] },
+      { set: { configLoaded: true } },
+    ],
+  },
+  {
     about: 'the settings do not come, so the usage window waits two seconds',
     steps: [
       surface({ kind: 'stats', params: {} }),

@@ -279,8 +279,27 @@ mod tests {
         }
     }
 
+    /// A folder nobody may write to. The settings in memory take the change all the same.
+    #[derive(Default)]
+    struct ReadOnly(Overrides);
+
+    impl ProjectOverrides for ReadOnly {
+        fn load(&self, project_path: &str) -> Option<Map<String, Value>> {
+            self.0.load(project_path)
+        }
+
+        fn save(&self, project_path: &str, overrides: Map<String, Value>) -> bool {
+            self.0.save(project_path, overrides);
+            false
+        }
+    }
+
     fn rig(config: Value) -> (Arc<Overrides>, ImportSourceStore) {
         let overrides = Arc::new(Overrides(Mutex::new(config.as_object().unwrap().clone())));
+        (overrides.clone(), store_of(overrides))
+    }
+
+    fn store_of(overrides: Arc<dyn ProjectOverrides>) -> ImportSourceStore {
         let mut parsers = SourceUrlParsers::default();
         parsers.register(
             ExternalSource::Trello,
@@ -290,13 +309,7 @@ mod tests {
             },
         );
         let clock = Arc::new(FixedClock(1_767_225_600_000));
-        let store = ImportSourceStore::new(
-            "/repo".to_owned(),
-            overrides.clone(),
-            Arc::new(parsers),
-            clock,
-        );
-        (overrides, store)
+        ImportSourceStore::new("/repo".to_owned(), overrides, Arc::new(parsers), clock)
     }
 
     fn add(store: &ImportSourceStore, prepared: Option<&PreparedSource>) -> ImportSource {
@@ -369,6 +382,16 @@ mod tests {
         );
         assert_eq!(store.update("gone", "x", None), None);
         store.remove(&id);
+        assert_eq!(store.list(), []);
+    }
+
+    /// Whoever saves the settings tells of a write that fails.
+    #[test]
+    fn a_save_that_fails_does_not_fail_the_change() {
+        let store = store_of(Arc::new(ReadOnly::default()));
+        let added = add(&store, None);
+        assert_eq!(store.list(), std::slice::from_ref(&added));
+        store.remove(&added.id);
         assert_eq!(store.list(), []);
     }
 

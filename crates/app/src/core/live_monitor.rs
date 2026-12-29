@@ -142,3 +142,17 @@ impl ReportedProcesses for LiveSessions {
         self.check_reported_processes(processes)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use kangentic_ipc_session_handlers::app_thread::app_thread;
+
+    use super::*;
+
+    /// The monitor ends when it hears that no more can come.
+    #[tokio::test]
+    async fn sessions_that_are_gone_end_what_listens_to_them() {
+        let gone = SessionsAfar(app_thread().0);
+        assert_eq!(gone.signals().recv().await, None);
+    }
+}

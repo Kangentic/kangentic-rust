@@ -920,6 +920,43 @@ pub(super) fn answers(commands: &[(&str, Value)]) -> Vec<Value> {
     })
 }
 
+/// Asks for the design kit while another task is at it, once with a page to take and once without. The call must not
+/// end before that task is done. Whether each answer took a page.
+pub(super) fn kits_taken_in_turn() -> [bool; 2] {
+    let mut cases = kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "artifacts-kit");
+    // The one with a build that is served. Its first step takes a page, and the fifth has none.
+    let case = cases.remove(1);
+    let steps: Vec<Vec<Value>> = case.argument(1);
+    let app = TestApp::new(case.argument(0));
+    on_one_thread(async {
+        app.serve_index();
+        let mut answers = [false; 2];
+        for (step, answer) in [&steps[0], &steps[4]].into_iter().zip(&mut answers) {
+            let changes = step[2].as_object().cloned().unwrap();
+            app.world.state.lock().unwrap().extend(changes);
+            let params = step[1].as_object().cloned().unwrap();
+            let context = app.context();
+            let tools = &app.app.artifacts;
+            let artifacts = &tools.actions.artifacts;
+            let place = artifacts.place_with(context.project_path(), app.app.paths.clone());
+            let kit = artifacts.design_kit(&place).unwrap();
+            let mut asked =
+                tokio::task::spawn_local(
+                    async move { run("artifact_kit", &params, &context).await },
+                );
+            let other_task = async {
+                let wait = std::time::Duration::from_millis(100);
+                let early = tokio::time::timeout(wait, &mut asked).await;
+                assert!(early.is_err(), "the call did not wait for the other task");
+            };
+            tools.kit_locks.with(&*kit, other_task).await;
+            let told = json!(asked.await.unwrap().unwrap().unwrap());
+            *answer = told["data"]["captured"].as_bool().unwrap();
+        }
+        answers
+    })
+}
+
 /// Repeats every list of commands of a recording.
 pub(super) fn replay(fixture: &str) {
     for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), fixture) {

@@ -342,6 +342,19 @@ impl OwnProcess for OnlyItself {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// The app of the desk that has this thread.
+    static HERE: RefCell<std::rc::Weak<CoreApp>> = const { RefCell::new(std::rc::Weak::new()) };
+}
+
+/// The app of the desk whose thread asks, for a test that does what only the program does.
+#[cfg(test)]
+pub fn app_here() -> Option<Rc<dyn ProgramApp>> {
+    let app = HERE.with_borrow(std::rc::Weak::upgrade)?;
+    Some(app)
+}
+
 /// Work of the desk's thread, as the crates of the program ask for it.
 pub struct DeskTasks;
 
@@ -1235,6 +1248,8 @@ impl AppProgram {
             ends_now: Arc::default(),
             checkpoint: RefCell::default(),
         });
+        #[cfg(test)]
+        HERE.set(Rc::downgrade(&app));
         let is_dev = facts.is_dev;
         let began = Instant::now();
         let since = move || began.elapsed().as_secs_f64() * 1000.0;

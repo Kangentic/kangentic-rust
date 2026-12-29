@@ -216,6 +216,18 @@ test.describe('BoardManagerDialog extended', () => {
     await expect(dialog.locator('[role="switch"][aria-label="Receive context from prior agent"]')).toHaveCount(0);
   });
 
+  test('To Do and Done say that no agent runs there and have no "Start an agent here" switch', async () => {
+    const dialog = page.locator('[data-testid="board-manager-dialog"]');
+    const startAgent = dialog.locator('[role="switch"][aria-label="Start an agent here"]');
+    await openManagerByHeader('Executing');
+    await expect(startAgent).toBeVisible();
+    for (const columnName of ['To Do', 'Done']) {
+      await dialog.locator(`[data-testid="board-manager-tab"][data-tab-name="${columnName}"]`).click();
+      await expect(dialog.getByText(`Sessions don't run in ${columnName} columns, so Agent doesn't apply.`)).toBeVisible();
+      await expect(startAgent).toHaveCount(0);
+    }
+  });
+
   test('auto_spawn-off column collapses the dependent sections with a "Start an agent here" hint', async () => {
     // Create a custom column with auto_spawn=false to test the other branch.
     await page.evaluate(async () => {

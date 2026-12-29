@@ -481,6 +481,46 @@ test.describe('PR pill on a host with no sign-in', () => {
     await expect(pill).toHaveAccessibleDescription(/Connect Bitbucket in Backlog > Import Tasks/);
   });
 
+  test('the tip opens while the answer about the sign-in is still out, and its note comes with the answer', async () => {
+    const pill = page.locator(`[data-task-id="${SIGN_IN_TASK_ID}"] [data-testid="task-card-pr-link"]`);
+    const tip = page.getByRole('tooltip');
+    const note = page.locator('[data-tooltip-part="note"]');
+    type HeldWindow = Window & { __heldSignInAsks: number; __answerSignInAsk: () => void };
+
+    // Signed in to begin with, whatever the case before left.
+    await page.evaluate(() => { window.__mockPrSignInsMissing = {}; });
+    await page.mouse.move(0, 0);
+    await pill.hover();
+    await expect(tip).toBeVisible();
+    await expect(note).toHaveCount(0);
+    await page.mouse.move(0, 0);
+    await expect(tip).toHaveCount(0);
+
+    // The next ask waits, as one over a slow network does. The ones after it are answered as before.
+    await page.evaluate((prUrl) => {
+      const heldWindow = window as unknown as HeldWindow;
+      const answered = new Promise<void>((resolve) => { heldWindow.__answerSignInAsk = resolve; });
+      const answerAtOnce = window.electronAPI.git.prSignInsMissing;
+      heldWindow.__heldSignInAsks = 0;
+      window.electronAPI.git.prSignInsMissing = async () => {
+        window.electronAPI.git.prSignInsMissing = answerAtOnce;
+        heldWindow.__heldSignInAsks += 1;
+        await answered;
+        return { [prUrl]: 'Bitbucket' };
+      };
+    }, SIGN_IN_PR_URL);
+    try {
+      await pill.hover();
+      await expect.poll(() => page.evaluate(() => (window as unknown as HeldWindow).__heldSignInAsks)).toBe(1);
+      await expect(tip).toBeVisible();
+      await expect(tip).toContainText('Open in default browser');
+      await expect(note).toHaveCount(0);
+    } finally {
+      await page.evaluate(() => (window as unknown as HeldWindow).__answerSignInAsk());
+    }
+    await expect(note).toHaveText('Connect Bitbucket in Backlog > Import Tasks');
+  });
+
   test('the tip draws the host mark before its head, and a muted note line only while the host has no sign-in', async () => {
     const pill = page.locator(`[data-task-id="${SIGN_IN_TASK_ID}"] [data-testid="task-card-pr-link"]`);
     const headIcon = page.locator('[data-tooltip-part="head-icon"]');

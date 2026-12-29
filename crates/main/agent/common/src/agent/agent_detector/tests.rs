@@ -635,6 +635,21 @@ mod update {
         assert_eq!(*detector.detect(None, LIVE).await, found(SHIM, "1.2.3"));
     }
 
+    /// The time of the original. A start sits through it, so a longer one holds a card back.
+    #[tokio::test(start_paused = true)]
+    async fn an_update_has_fifteen_seconds() {
+        let bench = Bench::new(Platform::Windows);
+        install(&bench);
+        bench.prints(SHIM, "1.2.3");
+        let detector = bench.testcli();
+        assert!(detector.detect(None, LIVE).await.found);
+        bench.files.remove_file(PROGRAM).unwrap();
+        let started_at = Instant::now();
+        assert!(!detector.detect(None, LIVE).await.found);
+        assert_eq!(started_at.elapsed().as_secs(), 15);
+        bench.line("testcli.cmd was still not a whole program after 15000 ms");
+    }
+
     #[tokio::test(start_paused = true)]
     async fn uses_another_install_at_once_or_when_the_wait_runs_out() {
         const OTHER: &str = r"C:\other\testcli.exe";
@@ -1600,7 +1615,7 @@ mod wsl {
     }
 
     #[tokio::test]
-    async fn asks_again_after_a_failure_that_says_nothing_about_the_install() {
+    async fn asks_a_distro_again_after_a_failure_that_says_nothing_about_the_install() {
         let [host_timeout, host_exit] = host_errors();
         for reply in [printed("  \n", ""), Err(host_timeout), Err(host_exit)] {
             let is_empty = reply.is_ok();

@@ -370,6 +370,39 @@ test.describe('the window menu', () => {
   });
 });
 
+test('a worktree path that is empty text reads as none, and a worktree the task gets later takes the chip away', async () => {
+  const page = await boot({
+    task: { worktree_path: '', use_worktree: 0, branch_name: null },
+    branchSummary: { currentBranch: 'fix/login-redirect', ahead: 0, behind: 0, addsNothing: true, lastCommit: null },
+  });
+  await page.evaluate(() => {
+    window.__mockGitDiff = {
+      files: [{ path: 'src/of-the-project.ts', status: 'M', insertions: 1, deletions: 0, original: '', modified: 'a', language: 'typescript' }],
+      totalInsertions: 1, totalDeletions: 0,
+    } as unknown as typeof window.__mockGitDiff;
+  });
+  const dialog = await openTask(page);
+  await dialog.getByTestId('changes-toggle').click();
+  const chip = dialog.getByTestId('changes-project-folder');
+  await expect(chip).toHaveText('Project folder');
+  const files = dialog.getByTestId('changes-file-tree');
+  await expect(files).toContainText('of-the-project.ts');
+
+  await page.evaluate(async () => {
+    window.__mockGitDiff = {
+      files: [{ path: 'src/of-the-worktree.ts', status: 'M', insertions: 1, deletions: 0, original: '', modified: 'b', language: 'typescript' }],
+      totalInsertions: 1, totalDeletions: 0,
+    } as unknown as typeof window.__mockGitDiff;
+    await window.electronAPI.tasks.switchBranch({ taskId: 'task-git', newBaseBranch: 'main', enableWorktree: true });
+    const stores = (window as unknown as { __zustandStores: { board: { getState: () => { loadBoard: () => Promise<void> } } } }).__zustandStores;
+    await stores.board.getState().loadBoard();
+  });
+  await expect(chip).toHaveCount(0);
+  await expect(files).toContainText('of-the-worktree.ts');
+  await expect(files).not.toContainText('of-the-project.ts');
+  await page.context().close();
+});
+
 test('a task with no worktree, on a branch that adds nothing, offers nothing to push and says it shows the project folder', async () => {
   // The reported case: the project folder sits on a squash-merged branch with
   // the base merged back in. Its commits are on no remote and never will be.

@@ -260,13 +260,21 @@ test.describe('DiffViewer: blame gutter', () => {
       await page.locator('[data-testid="changes-toggle"]').click();
     }
 
-    await fileTree.locator('text=deleted.ts').click();
-    await expect(await openBlameOption(page)).toBeDisabled();
-    await closeViewOptions(page);
+    // Each time blame is on for a file that has it, so there is something to turn off.
+    for (const fileName of ['deleted.ts', 'font.woff2']) {
+      await fileTree.locator('text=blamed.ts').click();
+      const blameOfFile = await openBlameOption(page);
+      await expect(blameOfFile).toBeEnabled();
+      await blameOfFile.click();
+      await expect(blameOfFile).toHaveAttribute('aria-checked', 'true');
+      await closeViewOptions(page);
 
-    await fileTree.locator('text=font.woff2').click();
-    await expect(await openBlameOption(page)).toBeDisabled();
-    await closeViewOptions(page);
+      await fileTree.locator(`text=${fileName}`).click();
+      const blameOfOther = await openBlameOption(page);
+      await expect(blameOfOther).toBeDisabled();
+      await expect(blameOfOther).toHaveAttribute('aria-checked', 'false');
+      await closeViewOptions(page);
+    }
 
     await page.locator('[data-testid="changes-toggle"]').click();
     await page.keyboard.press('Control+Shift+W');
@@ -291,7 +299,10 @@ test.describe('DiffViewer: blame gutter', () => {
 
     // Sanity: on the working diff, blamed.ts's option starts enabled.
     await blamedFileRow.click();
-    await expect(await openBlameOption(page)).toBeEnabled();
+    const blameOfWorkingFile = await openBlameOption(page);
+    await expect(blameOfWorkingFile).toBeEnabled();
+    await blameOfWorkingFile.click();
+    await expect(blameOfWorkingFile).toHaveAttribute('aria-checked', 'true');
     await closeViewOptions(page);
 
     // History arrives open, so its commit rows are already listed.
@@ -304,7 +315,9 @@ test.describe('DiffViewer: blame gutter', () => {
     await page.locator('[data-testid="commit-graph-row"]').filter({ hasText: 'touch blamed.ts' }).click();
     await expect(page.locator('[data-testid="commit-selection-bar"]')).toBeVisible({ timeout: 10000 });
     await blamedFileRow.click();
-    await expect(await openBlameOption(page)).toBeDisabled();
+    const blameOfCommittedFile = await openBlameOption(page);
+    await expect(blameOfCommittedFile).toBeDisabled();
+    await expect(blameOfCommittedFile).toHaveAttribute('aria-checked', 'false');
     await closeViewOptions(page);
 
     // Deselecting the commit re-enables blame for the same file.

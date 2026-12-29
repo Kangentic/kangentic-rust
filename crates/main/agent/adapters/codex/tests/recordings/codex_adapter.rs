@@ -16,6 +16,7 @@ use kangentic_agent_common::agent::agent_detector::DetectOptions;
 use kangentic_agent_common::agent::cli_print::CliRuns;
 use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, SshCliPlace};
 use kangentic_agent_common::agent::hook_utils::AgentHook;
+use kangentic_agent_common::agent::host_files::{HostCommandRequest, HostCommandResult};
 use kangentic_agent_common::process::{ChildEvent, ExitStatus};
 use kangentic_agent_common::utility_process::off_main_exec::{ExecFailureKind, ExecRunFailure};
 use kangentic_agent_launch::accounts::{HardlinkHolds, IdentifyError, SharedHow};
@@ -31,8 +32,8 @@ use serde_json::{Value, json};
 use crate::codex_hook_trust::{listing_for, others_go_on, place_on};
 use crate::fake_disk::FakeDisk;
 use crate::outside::{
-    AppServerRun, AppServers, Host, Runs, detection_of, failed, host_gone, host_printed, logged,
-    pretend_programs, printed,
+    AppServerRun, AppServers, Host, Runs, detection_of, failed, host_gone, host_hangs,
+    host_printed, logged, pretend_programs, printed,
 };
 use crate::{Computer, each_case, target_named, target_with};
 
@@ -1025,6 +1026,17 @@ async fn does_not_keep_an_answer_from_before_the_list_came() {
     assert_eq!(codex.capabilities().await.effort_levels.unwrap().len(), 3);
 }
 
+/// Reading the list may take 20 seconds. The agent list does not wait that long.
+#[tokio::test(start_paused = true)]
+async fn offers_a_silent_codex_after_eight_seconds() {
+    let silent = codex();
+    silent.says(|says| says.answers = false);
+    let offered = async {
+        silent.capabilities().await;
+    };
+    assert_eq!(waited(offered).await, 8000);
+}
+
 /// An older Codex has no "Approve for me", so the adapter's own list of permissions counts.
 #[tokio::test]
 async fn offers_no_mode_the_help_does_not_list() {
@@ -1069,40 +1081,74 @@ async fn forgets_what_it_read_of_a_codex_that_was_replaced() {
     );
 }
 
+/// What a host with a Codex prints.
+fn codex_of_a_host(request: &HostCommandRequest) -> HostCommandResult {
+    match (request.file.as_str(), request.args[0].as_str()) {
+        ("sh", _) => host_printed("/tmp/kangentic-codex-hooks-a1B2c3"),
+        ("rm", _) => host_printed(""),
+        (_, "--version") => host_printed("codex-cli 0.174.0"),
+        (_, "app-server") => {
+            let answers = [
+                json!({ "id": 1, "result": {} }),
+                json!({ "id": 2, "result": listing_for(&request.args) }),
+            ];
+            host_printed(&answers.map(|answer| format!("{answer}\n")).concat())
+        }
+        _ => host_printed(HELP),
+    }
+}
+
+/// The place of a host, with the copy of its home on this computer.
+fn place_here_of(host: &Host) -> CliPlace {
+    let CliPlace::Ssh(windows) =
+        target_with("ssh", "codex", Platform::Windows, &Default::default())
+            .unwrap()
+            .place()
+            .clone()
+    else {
+        unreachable!()
+    };
+    CliPlace::Ssh(SshCliPlace {
+        local_home: windows.local_home,
+        ..place_on(host)
+    })
+}
+
+/// Its own time limit is 15 seconds, and a start does not wait for it that long.
+#[tokio::test(start_paused = true)]
+async fn waits_eight_seconds_at_most_for_the_help_of_a_host() {
+    let host = Host::that_answers(|request| {
+        if request.args.iter().any(|argument| argument == "--help") {
+            return Err(host_hangs());
+        }
+        Ok(codex_of_a_host(request))
+    });
+    let codex = codex();
+    let place = place_here_of(&host);
+    let start = codex.adapter.ensure_trust(WORKTREE, Some(&place));
+    let bounded = async {
+        // So that a start without a limit fails here and does not hang.
+        tokio::time::timeout(Duration::from_secs(60), start)
+            .await
+            .ok();
+    };
+    assert_eq!(waited(bounded).await, 8000);
+    let command = codex.adapter.build_command(&SpawnCommandOptions {
+        cli_target: Some(CliTarget::new(place, "codex")),
+        ..launch(with_events("session-1"))
+    });
+    assert!(
+        command.contains("codex-wsl-hook.sh") && !command.contains("approvals_reviewer"),
+        "{command}"
+    );
+}
+
 /// `codex-ssh-remote.test.ts`: a host's Codex is asked over the host's own connection.
 #[tokio::test(start_paused = true)]
 async fn asks_the_codex_of_a_host_at_the_start_of_a_session() {
-    let host = Host::that_answers(|request| {
-        Ok(match (request.file.as_str(), request.args[0].as_str()) {
-            ("sh", _) => host_printed("/tmp/kangentic-codex-hooks-a1B2c3"),
-            ("rm", _) => host_printed(""),
-            (_, "--version") => host_printed("codex-cli 0.174.0"),
-            (_, "app-server") => {
-                let answers = [
-                    json!({ "id": 1, "result": {} }),
-                    json!({ "id": 2, "result": listing_for(&request.args) }),
-                ];
-                host_printed(&answers.map(|answer| format!("{answer}\n")).concat())
-            }
-            _ => host_printed(HELP),
-        })
-    });
-    let on = |host: &Host| {
-        let CliPlace::Ssh(windows) =
-            target_with("ssh", "codex", Platform::Windows, &Default::default())
-                .unwrap()
-                .place()
-                .clone()
-        else {
-            unreachable!()
-        };
-        CliPlace::Ssh(SshCliPlace {
-            local_home: windows.local_home,
-            ..place_on(host)
-        })
-    };
+    let host = Host::that_answers(|request| Ok(codex_of_a_host(request)));
     let codex = codex();
-    let place = on(&host);
+    let place = place_here_of(&host);
     codex.adapter.ensure_trust(WORKTREE, Some(&place)).await;
     assert_eq!((codex.asked(), codex.helps()), ((0, 0), 0));
     let options = SpawnCommandOptions {
@@ -1132,7 +1178,10 @@ async fn asks_the_codex_of_a_host_at_the_start_of_a_session() {
     // A host that is gone leaves the start as it is.
     let gone = Host::that_answers(|_| Err(host_gone()));
     let codex = self::codex();
-    codex.adapter.ensure_trust(WORKTREE, Some(&on(&gone))).await;
+    codex
+        .adapter
+        .ensure_trust(WORKTREE, Some(&place_here_of(&gone)))
+        .await;
     assert_eq!(gone.asked().len(), 1);
     codex.adapter.build_command(&options);
     assert_eq!(

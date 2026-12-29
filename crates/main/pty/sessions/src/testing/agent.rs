@@ -68,7 +68,8 @@ pub struct FakeAgent {
     long_paste: Option<(usize, String)>,
     shell_file: Option<String>,
     ended: Vec<String>,
-    rejected: Vec<String>,
+    /// An agent without them has no such question in the recordings.
+    rejected: Option<Vec<String>>,
     reads: bool,
     /// The clone of each start takes the next answer.
     #[serde(deserialize_with = "shared")]
@@ -406,6 +407,9 @@ impl SessionAgent for FakeAgent {
         tool_ids: &[&str],
         since_ms: Number,
     ) -> Vec<String> {
+        let Some(rejected) = &self.rejected else {
+            return Vec::new();
+        };
         self.note(json!(["agent", "rejected", {
             "cwd": conversation.cwd,
             "agentSessionId": conversation.agent_session_id,
@@ -414,7 +418,7 @@ impl SessionAgent for FakeAgent {
             "toolIds": tool_ids,
             "sinceMs": since_ms,
         }]));
-        self.rejected.clone()
+        rejected.clone()
     }
 
     fn paste_queues_mid_turn(&self) -> bool {

@@ -643,6 +643,35 @@ async fn a_link_is_announced_once_and_again_when_it_gets_a_name() {
     assert!(links().is_empty());
 }
 
+/// What the user typed and what a tool answered are not the agent's own words.
+#[tokio::test(start_paused = true)]
+async fn a_link_the_agent_did_not_write_is_not_announced() {
+    let board = Board::new(Some("whole"));
+    let links = || {
+        let mut news = board.news();
+        news.retain(|said| said.starts_with("links"));
+        news
+    };
+    let answer = json!([{ "type": "tool_result", "tool_use_id": "call-1", "content": FIGMA }]);
+    let answered = json!({ "role": "user", "content": answer });
+    let input = json!({ "url": FIGMA });
+    let call = json!([{ "type": "tool_use", "id": "call-1", "name": "Open", "input": input }]);
+    let called = json!({ "id": "m-a1", "model": "claude-test", "content": call });
+    let files = &board.world.files;
+    files.put("s1", &user("u1", &format!("Look at {FIGMA}")));
+    files.add(
+        "s1",
+        &line(json!({ "type": "assistant", "uuid": "a1", "message": called })),
+    );
+    files.add(
+        "s1",
+        &line(json!({ "type": "user", "uuid": "u2", "message": answered })),
+    );
+    files.add("s1", &says("a2", &format!("I drew {MIRO}")));
+    board.event_and_reads(EventType::Idle).await;
+    assert_eq!(links(), [format!(r#"links p1 s1: [{{"url":"{MIRO}"}}]"#)]);
+}
+
 #[tokio::test(start_paused = true)]
 async fn the_row_is_asked_until_it_has_the_path_the_agent_reported() {
     let board = Board::new(None);

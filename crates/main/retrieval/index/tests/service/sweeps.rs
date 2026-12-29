@@ -374,6 +374,24 @@ async fn sends_in_the_order_of_the_original_on_many_threads() {
     }
 }
 
+/// The conversations wait until the project is opened or its own settings are saved, as in 0.74.0.
+#[tokio::test(start_paused = true)]
+async fn reads_the_records_of_the_open_project_when_indexing_is_turned_on() {
+    let app = App::new(&["project", "other"]);
+    app.set("indexingEnabled", false);
+    app.service.reconcile_embed_worker();
+    settle().await;
+    assert!(app.worker.asked("index.sweep").is_empty());
+    app.set("indexingEnabled", true);
+    app.service.reconcile_embed_worker();
+    settle().await;
+    let sweeps = app.worker.asked("index.sweep");
+    assert_eq!(ids(&sweeps, "projectId"), ["project"]);
+    assert_eq!(sweeps[0]["tasks"], true);
+    assert_eq!(sweeps[0]["purge"], "state");
+    assert_ne!(sweeps[0]["conversations"], true);
+}
+
 #[tokio::test(start_paused = true)]
 async fn skips_a_project_that_was_left_before_its_turn() {
     let app = App::new(&["one", "two"]);

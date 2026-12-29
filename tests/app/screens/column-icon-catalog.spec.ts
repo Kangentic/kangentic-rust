@@ -434,6 +434,26 @@ const legacyIconPreConfig = buildPreConfig([
 ]);
 
 test.describe('icon picker selection', () => {
+  test('a search that hits no icon says so in place of an empty box', async () => {
+    const { browser, page, getPageErrors } = await launchSeededPage(legacyIconPreConfig);
+    try {
+      await openBoardManager(page, 'Testing');
+      await page.locator('[data-testid="board-manager-icon"]').click();
+      const tiles = page.locator('button[aria-pressed]');
+      await expect(tiles.first()).toBeVisible({ timeout: 10000 });
+      const noMatch = page.getByText('No icons match');
+      await expect(noMatch).toHaveCount(0);
+
+      await page.getByPlaceholder('Search icons...').fill('no such icon');
+
+      await expect(noMatch).toBeVisible();
+      await expect(tiles).toHaveCount(0);
+      expect(getPageErrors()).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  });
+
   test('a column saved under a renamed icon opens the picker with its canonical tile selected, and no other', async () => {
     const { browser, page, getPageErrors } = await launchSeededPage(legacyIconPreConfig);
     try {

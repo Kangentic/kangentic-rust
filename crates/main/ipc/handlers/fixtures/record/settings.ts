@@ -213,6 +213,8 @@ const PICKS: Array<[World, Call[]]> = [
   // It does not come back, and two at once.
   [given([card(), recordOf()], { resume: { $throws: 'No such agent' }, 'board-changed': { $throws: 'A listener failed' } }), [pick({ model: 'haiku' }, 'p', { id: 1, gone: true }), LINE, RECORDS]],
   [given([card(), recordOf()], { suspend: after(10, null), resume: after(10, { session: 's' }) }), [pick({ model: 'haiku' }), pick({ effort: 'high' }), LINE, ['tick', 10], LINE, ['tick', 10], LINE]],
+  // The task is just being started.
+  [given([card({ session_id: null }), recordOf()], { sessions: [] }), [['lock', 't', 10], pick({ model: 'haiku' }), LINE, again, now('sessions', [running()]), ['tick', 10], LINE]],
   // A recap that is not answered yet goes along.
   [given([card(), recordOf()]), [['recap', 's'], pick({ model: 'haiku' }), ['recap-of', 's'], ['recap-of', 's2']]],
   [given([card(), recordOf()], { resume: { $throws: 'No' } }), [['recap', 's'], pick({ model: 'haiku' }), ['recap-of', 's']]],

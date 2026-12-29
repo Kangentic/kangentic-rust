@@ -190,6 +190,37 @@ mod tests {
     }
 
     #[test]
+    fn the_saved_profiles_are_the_folders_with_the_name_of_one() {
+        let data = tempfile::tempdir().unwrap();
+        let panes_in = |data_dir: PathBuf| ChromiumPanes {
+            line: desk::ended_line(),
+            data_dir,
+        };
+        let panes = panes_in(data.path().to_owned());
+        assert!(panes.is_available());
+        assert_eq!(panes.saved_profiles(), Ok(Vec::new()));
+        let profile = ProfileName::from_jar("kng-one").unwrap();
+        for folder in [folder_of(&profile), "Cache".to_owned()] {
+            std::fs::create_dir(data.path().join(folder)).unwrap();
+        }
+        let saved = panes.saved_profiles().unwrap();
+        assert_eq!(saved.len(), 1, "{saved:?}");
+        assert!(saved[0].name == profile && saved[0].modified.is_some());
+
+        // No browser ran yet, and so there is no folder.
+        assert_eq!(
+            panes_in(data.path().join("gone")).saved_profiles(),
+            Ok(Vec::new())
+        );
+        let file = data.path().join("file");
+        std::fs::write(&file, "").unwrap();
+        assert!(matches!(
+            panes_in(file).saved_profiles(),
+            Err(PaneError::ProfilesUnreadable { .. })
+        ));
+    }
+
+    #[test]
     fn removing_a_profile_folder_leaves_the_others() {
         let profiles = tempfile::tempdir().unwrap();
         let (gone, kept) = (profiles.path().join("gone"), profiles.path().join("kept"));

@@ -22,6 +22,7 @@
     {"input":[{"CLAUDE_CODE_ALT_SCREEN_FULL_REPAINT":"0","CLAUDE_CODE_SCROLL_SPEED":"5"},{"$js":"undefined"},[]],"output":[["CLAUDE_CODE_ALT_SCREEN_FULL_REPAINT","0"],["CLAUDE_CODE_SCROLL_SPEED","5"],["TERM","xterm-256color"]]},
     {"input":[{},{"CLAUDE_CODE_SCROLL_SPEED":"5","ANTHROPIC_API_KEY":"sk-test","CLAUDE_CODEX":"kept","CLAUDE_CODE_":"gone"},[]],"output":[["CLAUDE_CODE_SCROLL_SPEED","5"],["ANTHROPIC_API_KEY","sk-test"],["CLAUDE_CODEX","kept"],["TERM","xterm-256color"]]},
     {"input":[{"CHROME_CRASHPAD_PIPE_NAME":"pipe"},{"OTHER":"kept"},[]],"output":[["OTHER","kept"],["TERM","xterm-256color"]]},
-    {"input":[{},{"chrome_crashpad_pipe_name":"pipe"},[]],"output":[["TERM","xterm-256color"]]}
+    {"input":[{},{"chrome_crashpad_pipe_name":"pipe"},[]],"output":[["TERM","xterm-256color"]]},
+    {"input":[{"ANTHROPIC_API_KEY":"sk-test","OPENAI_API_KEY":"sk-test"},{"OTHER":"kept"},[]],"output":[["ANTHROPIC_API_KEY","sk-test"],["OPENAI_API_KEY","sk-test"],["OTHER","kept"],["TERM","xterm-256color"]]}
   ]
 }

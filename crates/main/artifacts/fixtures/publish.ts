@@ -87,6 +87,7 @@ interface Try {
   files: Files;
   kind: 'page' | 'canvas';
   boards?: Shown[] | null;
+  original?: LocalArtifact['original'];
   published?: Partial<LocalArtifactPublished>;
   unfinished?: { url: string; form: LocalArtifactPublishedForm; files: string[] };
   hasCanvas?: boolean;
@@ -101,7 +102,7 @@ async function published(input: Try): Promise<unknown> {
   drawings.files.set(`${ROOT}/${TASK}/draft.html`, Buffer.from('draft'));
   const asked: unknown[] = [];
   const artifact: LocalArtifact = {
-    id: ARTIFACT, taskId: TASK, name: 'Checkout & "co"', kind: input.kind, original: null, nextVersion: 3, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
+    id: ARTIFACT, taskId: TASK, name: 'Checkout & "co"', kind: input.kind, original: input.original ?? null, nextVersion: 3, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
     versions: [{ number: 1, savedAt: '', bytes: 1 }, { number: 2, savedAt: '2026-01-01T00:00:00.000Z', bytes: 1 }],
     ...(input.published ? { published: { url: PAGE, version: 1, publishedAt: '2026-01-01T00:00:00.000Z', ...input.published } } : {}),
   };
@@ -157,6 +158,8 @@ const TRIES: Try[] = [
   { kind: 'canvas', files: TWO, boards: [board(), board()], published: {}, unfinished: { url: `${PAGE}x`, form: 'page', files: ['index.html'] } },
   { kind: 'canvas', files: TWO, boards: [board(), KEPT], published: { form: 'canvas' }, unfinished: { url: `${PAGE}x`, form: 'page', files: ['gone.html'] } },
   { kind: 'page', files: { 'index.html': 'x' }, published: { form: 'page' } },
+  // The page the Original came from is somebody's own, and is not written over.
+  { kind: 'page', files: { 'index.html': 'x' }, original: { kind: 'claude', url: `${PAGE}Original`, file: 'page.html', bytes: 1, savedAt: '2026-01-01T00:00:00.000Z' } },
 ];
 
 const LINKS = [

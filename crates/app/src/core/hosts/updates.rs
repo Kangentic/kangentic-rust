@@ -357,3 +357,280 @@ impl SessionRestarts for Restarts {
         Box::pin(async move { projects.resume_after_program_update(&sessions).await })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use kangentic_ipc_helpers::app::{SessionPathContext, Sessions};
+    use kangentic_ipc_helpers::program_update_sessions::{EndedRestart, PendingWork};
+    use kangentic_ipc_session_handlers::app_thread::app_thread;
+    use kangentic_remote_hosts::error::HostError;
+    use kangentic_remote_hosts::program_update::HeldSessionKind;
+    use kangentic_shared_types::{Session, StoredCliTarget};
+    use serde_json::json;
+    use tokio::task::LocalSet;
+
+    use super::*;
+
+    type Asked<T> = std::result::Result<T, Failure>;
+
+    /// The sessions of the app, which write down what is done to them. A Command Terminal with the id `idle` waits for
+    /// its user.
+    #[derive(Clone, Default)]
+    struct World(Rc<RefCell<Vec<String>>>);
+
+    impl World {
+        fn note(&self, what: String) {
+            self.0.borrow_mut().push(what);
+        }
+
+        fn soon(&self, what: String) -> LocalBoxFuture<'static, Asked<()>> {
+            self.note(what);
+            Box::pin(std::future::ready(Ok(())))
+        }
+    }
+
+    impl Sessions for World {
+        fn list(&self) -> Vec<Session> {
+            Vec::new()
+        }
+        fn get(&self, session_id: &str) -> Option<Session> {
+            let session = json!({
+                "id": session_id, "taskId": "task", "projectId": "project", "pid": null,
+                "status": "running", "shell": "", "cwd": "", "startedAt": "", "exitCode": null,
+                "resuming": false, "transient": true, "agentSessionId": null,
+            });
+            Some(serde_json::from_value(session).unwrap())
+        }
+        fn agent_name(&self, _: &str) -> Option<String> {
+            None
+        }
+        fn cli_target(&self, _: &str) -> Option<StoredCliTarget> {
+            None
+        }
+        fn home_account_id(&self, _: &str) -> Option<String> {
+            None
+        }
+        fn path_context(&self, _: &str) -> Option<SessionPathContext> {
+            None
+        }
+        fn reported_plan_mode(&self, _: &str) -> Option<bool> {
+            None
+        }
+        fn end_command_terminal(&self, session_id: &str) {
+            self.note(format!("ends the unused {session_id}"));
+        }
+        fn end_shell_pane(&self, session_id: &str) -> LocalBoxFuture<'static, Asked<()>> {
+            self.soon(format!("ends the shell {session_id}"))
+        }
+    }
+
+    impl HostedSessions for World {
+        fn live_on_host(&self, host_id: &str) -> Vec<String> {
+            vec![format!("one on {host_id}")]
+        }
+        fn is_idle_at_safe_point(&self, session_id: &str) -> bool {
+            session_id == "idle"
+        }
+        fn read_pending_draft(
+            &self,
+            session_id: &str,
+        ) -> LocalBoxFuture<'static, Asked<Option<String>>> {
+            let draft = (session_id == "idle").then(|| "half a line".to_owned());
+            Box::pin(std::future::ready(Ok(draft)))
+        }
+    }
+
+    impl PendingWork for World {
+        fn has_held_message(&self, _: &str, _: Option<&str>) -> bool {
+            false
+        }
+        fn has_message(&self, _: &str) -> bool {
+            false
+        }
+        fn has_keystrokes(&self, _: &str) -> bool {
+            false
+        }
+        fn has_move_follow_up(&self, _: &str) -> bool {
+            false
+        }
+        fn has_turn_end_group(&self, _: &str) -> bool {
+            false
+        }
+        fn starting(&self) -> Vec<String> {
+            Vec::new()
+        }
+        fn is_under_recovery(&self, _: &str) -> bool {
+            false
+        }
+    }
+
+    impl EndedRestart for World {
+        fn account_id(&self) -> Option<String> {
+            None
+        }
+        fn start_again(&self, _: Option<&str>) -> LocalBoxFuture<'static, Asked<()>> {
+            self.soon("starts again".to_owned())
+        }
+        fn give_up(&self) {
+            self.note("gives up".to_owned());
+        }
+    }
+
+    impl SessionRestarts for World {
+        fn pause_task(&self, pause: SystemPause) -> LocalBoxFuture<'static, Asked<SuspendOutcome>> {
+            let live = self.get("idle").unwrap();
+            let may = (pause.still_eligible)(&live);
+            Box::pin(std::future::ready(may.map(|may| {
+                if may {
+                    SuspendOutcome::Paused
+                } else {
+                    SuspendOutcome::Declined
+                }
+            })))
+        }
+        fn restartability(&self, _: &str) -> Restartability {
+            Restartability::Unused
+        }
+        fn end_for_restart(
+            &self,
+            session_id: &str,
+            still_eligible: desk::StillEligible,
+        ) -> Asked<RestartEnd> {
+            Ok(match session_id {
+                "stuck" => RestartEnd::Failed,
+                _ if still_eligible()? => RestartEnd::Ended(Rc::new(self.clone())),
+                _ => RestartEnd::Deferred,
+            })
+        }
+        fn end_design_agent(&self, session_id: &str) -> LocalBoxFuture<'static, Asked<()>> {
+            self.soon(format!("ends the Design agent {session_id}"))
+        }
+        fn resume_sessions(
+            &self,
+            sessions: SessionsByProject,
+        ) -> LocalBoxFuture<'static, Asked<()>> {
+            self.soon(format!("resumes {sessions:?}"))
+        }
+    }
+
+    /// Without the desk there is nobody who does what the update asks.
+    fn updates(world: Option<&World>) -> (UpdatesAfar, Option<Rc<UpdatesOnDesk>>) {
+        let (desk, jobs) = app_thread();
+        let on_desk = world.map(|world| {
+            let on_desk = Rc::new(UpdatesOnDesk::new(ProgramUpdateSessions {
+                sessions: Rc::new(world.clone()),
+                work: Rc::new(world.clone()),
+                restarts: Rc::new(world.clone()),
+            }));
+            tokio::task::spawn_local(jobs.serve(&on_desk));
+            on_desk
+        });
+        let sessions = SessionsAfar(app_thread().0);
+        (UpdatesAfar { desk, sessions }, on_desk)
+    }
+
+    fn held(session_id: &str, kind: HeldSessionKind) -> HeldRemoteSession {
+        HeldRemoteSession {
+            session_id: session_id.to_owned(),
+            task_id: Some("task".to_owned()),
+            project_id: "project".to_owned(),
+            kind,
+        }
+    }
+
+    fn may(is_eligible: bool) -> StillEligible {
+        Arc::new(move || Ok(is_eligible))
+    }
+
+    fn ended(end: Result<TerminalEnd>) -> Arc<dyn EndedTerminal> {
+        match end.unwrap() {
+            TerminalEnd::Ended(ended) => ended,
+            _ => panic!("the terminal ended"),
+        }
+    }
+
+    #[tokio::test]
+    async fn a_terminal_that_ended_for_an_update_comes_back_once_or_never() {
+        let test = async {
+            let world = World::default();
+            let (updates, _on_desk) = updates(Some(&world));
+            let idle = held("idle", HeldSessionKind::CommandTerminal);
+            let first = ended(updates.end_terminal(&idle, may(true)));
+            let second = ended(updates.end_terminal(&idle, may(true)));
+            first.start_again().await.unwrap();
+            first.start_again().await.unwrap();
+            assert_eq!(*world.0.borrow(), ["starts again"]);
+            second.give_up();
+            second.start_again().await.unwrap();
+            assert_eq!(*world.0.borrow(), ["starts again", "gives up"]);
+
+            let busy = updates.end_terminal(&idle, may(false)).unwrap();
+            assert!(matches!(busy, TerminalEnd::Deferred));
+            let stuck = held("stuck", HeldSessionKind::CommandTerminal);
+            let stuck = updates.end_terminal(&stuck, may(true)).unwrap();
+            assert!(matches!(stuck, TerminalEnd::Failed));
+        };
+        LocalSet::new().run_until(test).await;
+    }
+
+    #[tokio::test]
+    async fn an_update_asks_the_app_about_its_sessions_before_it_stops_one() {
+        let test = async {
+            let world = World::default();
+            let (updates, _on_desk) = updates(Some(&world));
+            let kind = HeldSessionKind::CommandTerminal;
+            let on_host = held("one on host", kind);
+            assert_eq!(updates.held_sessions("host"), [on_host]);
+            assert!(!updates.has_start_in_flight());
+            for (session_id, waits) in [("idle", true), ("busy", false)] {
+                let session = held(session_id, kind);
+                assert_eq!(updates.is_at_safe_point(&session), Ok(waits));
+                assert_eq!(updates.has_fresh_draft(session_id).await, Ok(waits));
+            }
+            let idle = held("idle", kind);
+            let restarts = updates.terminal_restartability(&idle);
+            assert_eq!(restarts, Restartability::Unused);
+
+            let task = held("idle", HeldSessionKind::Task);
+            for (is_eligible, outcome) in [
+                (true, SuspendOutcome::Paused),
+                (false, SuspendOutcome::Declined),
+            ] {
+                let paused = updates.suspend_task(&task, may(is_eligible)).await;
+                assert_eq!(paused, Ok(outcome));
+            }
+            // The host's own error comes back as it was.
+            let lost = HostError::named("LinkLostError", "no answer");
+            let error = lost.clone();
+            let fails: StillEligible = Arc::new(move || Err(error.clone()));
+            assert_eq!(updates.suspend_task(&task, fails).await, Err(lost));
+
+            updates.end_unused_terminal(&idle);
+            updates.end_shell(&idle).await.unwrap();
+            updates
+                .resume_tasks(SessionsByProject::new())
+                .await
+                .unwrap();
+            let expected = ["ends the unused idle", "ends the shell idle", "resumes {}"];
+            assert_eq!(*world.0.borrow(), expected);
+        };
+        LocalSet::new().run_until(test).await;
+    }
+
+    /// An agent that is stopped while the app ends would not come back.
+    #[tokio::test]
+    async fn an_update_stops_nothing_once_the_desk_is_gone() {
+        let (updates, _) = updates(None);
+        let session = held("idle", HeldSessionKind::Task);
+        assert!(updates.has_start_in_flight());
+        assert_eq!(updates.is_at_safe_point(&session), Err(app_is_gone()));
+        assert_eq!(updates.held_sessions("host"), []);
+        assert!(updates.live_remote_ptys("host").is_empty());
+        let restarts = updates.terminal_restartability(&session);
+        assert_eq!(restarts, Restartability::Unresumable);
+        let end = updates.end_terminal(&session, may(true));
+        assert_eq!(end.err(), Some(app_is_gone()));
+        let paused = updates.suspend_task(&session, may(true)).await;
+        assert_eq!(paused, Err(app_is_gone()));
+    }
+}

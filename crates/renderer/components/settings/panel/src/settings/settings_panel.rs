@@ -357,4 +357,19 @@ mod tests {
         );
         assert_eq!(picked.active(tabs), SettingsTab::Browser);
     }
+
+    /// The store hears of each tab only after it was drawn, so an older one can come in after a quick click.
+    #[test]
+    fn a_tab_just_picked_stays_when_the_store_tells_of_another_one() {
+        let tabs = SettingsTab::ALL;
+        let text = |text: &str| Some(text.to_owned());
+        let mut picked = Picked::new(&state(None, Some("theme")), true, tabs);
+        picked.tab = Some(SettingsTab::Agent);
+        picked.follow(None, None, text("general").as_ref(), tabs);
+        assert_eq!(picked.active(tabs), SettingsTab::Agent);
+        // Once the store tells of the tab that shows, the panel goes along with it again.
+        picked.follow(None, None, text("agent").as_ref(), tabs);
+        picked.follow(None, None, text("git").as_ref(), tabs);
+        assert_eq!(picked.active(tabs), SettingsTab::Git);
+    }
 }

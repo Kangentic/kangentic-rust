@@ -209,6 +209,17 @@ fn a_slot_with_no_model_reads_none_and_has_no_license() {
 }
 
 #[test]
+fn with_no_model_at_all_there_is_no_line_for_licenses() {
+    const LICENSES: &str = "dictation-license";
+    let nothing = json!({ "selectedLiveModelId": null, "selectedFinalModelId": null });
+    let page = dictating(json!({}), with(best(&[]), nothing));
+    assert_eq!(text(&page, LIVE_VALUE), "None");
+    assert_eq!(text(&page, REFINEMENT_VALUE), "None");
+    assert!(page.find(LICENSES).is_none());
+    assert!(dictating(json!({}), best(&[])).find(LICENSES).is_some());
+}
+
+#[test]
 fn each_license_shows_once_and_opens_outside() {
     let mut page = dictating(json!({}), best(&[]));
     assert_eq!(licenses(&page), ["NVIDIA Open Model License", "CC-BY-4.0"]);
@@ -419,6 +430,22 @@ fn the_switch_shows_the_rest_and_the_rest_is_saved() {
     );
     page.click("dictation-rebind-cta");
     assert_eq!(page.asked(), [json!(["navigate", ["hotkeys"]])]);
+}
+
+/// The words are of the language and of the cloud, which show only while dictation is on.
+#[test]
+fn a_search_for_a_hidden_row_shows_the_switch_that_brings_it() {
+    const SWITCH: &str = "aria-label=Voice dictation";
+    let off = json!({ "global": { "dictation": { "enabled": false } } });
+    let mut page = TabPage::open("dictation", off, json!({}));
+    for (words, is_shown) in [("multilingual", true), ("endpoint", true), ("zzz", false)] {
+        page.search(words);
+        assert_eq!(page.find(SWITCH).is_some(), is_shown, "{words}");
+    }
+    let mut page = dictating(json!({}), best(&[]));
+    page.search("multilingual");
+    assert!(page.find(SWITCH).is_none());
+    assert!(page.find(LANGUAGE_SELECT).is_some());
 }
 
 #[test]

@@ -4,7 +4,7 @@
  * these specs seed the snapshot main would send (`__mockQueueSnapshot`).
  */
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { launchPage, APP_WINDOW_FLOOR } from './helpers';
+import { launchPage, settleFrames, APP_WINDOW_FLOOR } from './helpers';
 
 const PROJECT_ID = 'proj-limit';
 
@@ -358,6 +358,20 @@ test.describe('column agent limit', () => {
       await expect(page.getByTestId('queued-placeholder')).toBeVisible();
     });
 
+    test('a task that starts while its window is open leaves the line for its terminal', async () => {
+      await open(COLUMN_SNAPSHOT);
+      await openQueuedTask('Fix login redirect');
+
+      await page.evaluate((projectId) => {
+        const session = { id: 'sess-third', taskId: 'task-third', projectId, pid: 4242, status: 'running', shell: 'bash',
+          cwd: '/mock/sample-app', startedAt: new Date().toISOString(), exitCode: null };
+        (window as unknown as { __mockFireStatus: (id: string, next: unknown) => void }).__mockFireStatus('sess-third', session);
+      }, PROJECT_ID);
+
+      await expect(page.getByTestId('queued-placeholder')).toHaveCount(0);
+      await expect(page.getByTestId('task-detail-dialog')).toBeVisible();
+    });
+
     test('the Changes pill opens Changes beside the line', async () => {
       await open(COLUMN_SNAPSHOT);
       await openQueuedTask('Fix login redirect');
@@ -376,6 +390,29 @@ test.describe('column agent limit', () => {
       await page.getByTestId('queue-row').nth(1).click();
 
       await expect(page.getByTestId('queued-title').filter({ hasText: 'Next in line' })).toBeVisible();
+    });
+
+    test('a row whose task was deleted opens no window', async () => {
+      await open(COLUMN_SNAPSHOT);
+      await openQueuedTask('Fix login redirect');
+      // Deleted on the board only: the line keeps its row until main sends the next one.
+      await page.evaluate(() => {
+        const stores = (window as unknown as {
+          __zustandStores: { board: { setState: (update: (state: { tasks: Array<{ id: string }> }) => object) => void } };
+        }).__zustandStores;
+        stores.board.setState((state) => ({ tasks: state.tasks.filter((task) => task.id !== 'task-second') }));
+      });
+      await expect(cardOf('Add CSV export')).toHaveCount(0);
+
+      const windows = page.getByTestId('task-detail-dialog');
+      await page.getByTestId('queue-row').nth(1).click();
+      await settleFrames(page);
+      await expect(windows).toHaveCount(1);
+      // The next row opens its task, so the click before it was heard as well.
+      await page.getByTestId('queue-row').first().click();
+      await expect(windows).toHaveCount(2);
+      await settleFrames(page);
+      await expect(windows).toHaveCount(2);
     });
 
     test('a restart keeping its slot reads as working, not as needing you', async () => {

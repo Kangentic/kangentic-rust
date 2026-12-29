@@ -161,6 +161,28 @@ test.describe('archive lazy-load', () => {
     }
   });
 
+  test('a full load that fails stops the spinner and leaves the preview rows', async () => {
+    const { browser, page } = await launchWithArchivedTasks();
+    try {
+      await page.evaluate(() => {
+        window.electronAPI.tasks.listArchived = () => new Promise((_resolve, reject) => {
+          (window as unknown as { __failArchive: () => void }).__failArchive = () => reject(new Error('database is locked'));
+        });
+      });
+      await page.locator('[data-testid="expand-completed-btn"]').click();
+      const dialog = page.locator('[data-testid="completed-tasks-dialog"]');
+      const spinner = dialog.getByTestId('archive-loading');
+      await expect(spinner).toBeVisible();
+
+      await page.evaluate(() => (window as unknown as { __failArchive: () => void }).__failArchive());
+
+      await expect(spinner).toHaveCount(0);
+      await expect(dialog.getByText('Archived Task 0', { exact: true })).toBeVisible();
+    } finally {
+      await browser.close();
+    }
+  });
+
   test('agent-driven reload with the dialog open does not shrink the full list', async () => {
     const { browser, page } = await launchWithArchivedTasks();
     try {

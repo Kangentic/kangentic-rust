@@ -27,6 +27,7 @@ const createSteps: Step[] = [
   create({ prUrl: PR }), create({ prUrl: PR, prNumber: 7 }), create({ prNumber: 9 }), create({ prUrl: 'https://a.dev/x' }), create({ prUrl: '' }), create({ prUrl: PR }, { pullRequest: { status: 'linked', sql: ["UPDATE tasks SET pr_state = 'open' WHERE title = 'New' AND pr_number = 12"] } }), create({ prUrl: PR }, { pullRequest: { error: 'No answer.' } }),
   create({ branchName: 'free' }), create({ branchName: 'held' }, { holders: { held: '/a/.kangentic/worktrees/3' } }), create({ branchName: 'held' }, { noGit: true }), create({ branchName: 'held' }, { noGit: false, branchError: { host: false, message: 'git broke' } }), create({ branchName: 'held' }, { branchError: { host: true, message: 'The link is down.' } }), create({ branchName: 'held', column: 'Nowhere' }),
   create({ title: long(199) + '\u{1F600}' }),
+  ['sql', "UPDATE swimlanes SET name = 'Shipped' WHERE role = 'done'"], create({ column: 'shipped' }), create({ column: 'Done' }),
 ];
 const fileSteps = (command: string, params: Values): Step[] => [
   [command, { ...params, attachments: [{ filePath: 'C:/files/a.txt' }] }], [command, { ...params, attachments: [{ filePath: 'C:\\files\\b.PNG', filename: 'shot.png' }, { filePath: 'C:/files/none.txt' }, { filePath: 'C:/files' }] }],

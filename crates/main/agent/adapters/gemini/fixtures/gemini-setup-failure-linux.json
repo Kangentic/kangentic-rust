@@ -20,6 +20,8 @@
     {"input":["Error in /home/dev/.gemini/settings.json: bad\nPlease fix the configuration file(s) and try again.","/home/dev/.gemini/settings.json"],"files":{"/x":""},"output":[{"failure":"bad_configuration","line":"Error in /home/dev/.gemini/settings.json: bad"},{"failure":"bad_configuration","line":"Error in /home/dev/.gemini/settings.json: bad"}],"filesAfter":{"/x":""}},
     {"input":["Error in /home/dev/.gemini/settings.json: bad\nmore\nPlease fix the configuration file(s) and try again.","/home/dev/.gemini/settings.json"],"files":{"/x":""},"output":[null,null],"filesAfter":{"/x":""}},
     {"input":["Error in /p/.gemini/settings.json: bad\nError in /home/dev/.gemini/settings.json: bad\nPlease fix the configuration file(s) and try again.","/home/dev/.gemini/settings.json"],"files":{"/x":""},"output":[{"failure":"bad_configuration","line":"Error in /home/dev/.gemini/settings.json: bad"},{"failure":"bad_configuration","line":"Error in /home/dev/.gemini/settings.json: bad"}],"filesAfter":{"/x":""}},
-    {"input":["Error in /home/dev/.gemini/settings.json: bad\nError in /p/.gemini/settings.json: bad\nPlease fix the configuration file(s) and try again.","/home/dev/.gemini/settings.json"],"files":{"/x":""},"output":[null,null],"filesAfter":{"/x":""}}
+    {"input":["Error in /home/dev/.gemini/settings.json: bad\nError in /p/.gemini/settings.json: bad\nPlease fix the configuration file(s) and try again.","/home/dev/.gemini/settings.json"],"files":{"/x":""},"output":[null,null],"filesAfter":{"/x":""}},
+    {"input":["Invalid configuration in /home/dev/.gemini/settings.json:","/home/dev/.gemini/settings.json"],"files":{"/x":""},"output":[null,null],"filesAfter":{"/x":""}},
+    {"input":["Invalid configuration in /home/dev/.gemini/settings.json:\nPlease fix the configuration file(s) and try again.","/home/dev/.gemini/settings.json"],"files":{"/x":""},"output":[null,null],"filesAfter":{"/x":""}}
   ]
 }

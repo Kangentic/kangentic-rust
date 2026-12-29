@@ -23,14 +23,19 @@ interface Loaded {
   tasks?: Data[];
   config?: Data;
   sessions?: Data[];
+  backlog?: Data[];
 }
 
+const backlogItem = (id: string, position = 0): Data => ({
+  id, title: `Item ${id}`, description: '', priority: 0, labels: [], position, assignee: null, due_date: null, item_type: null, external_id: null, external_source: null,
+  external_url: null, sync_status: null, external_metadata: null, attachment_count: 0, created_at: '2026-10-04T10:00:00.000Z', updated_at: '2026-10-04T10:00:00.000Z',
+});
 const lanes = [swimlane('todo', { role: 'todo' }), swimlane('doing', { position: 1 })];
 const settings = (config: Data = {}): Step[] => [answer('config.get', config), answer('config.getGlobal', {})];
 /** The windows are read from the settings of all projects. */
 const saved = (config: Data): Step[] => [answer('config.get', config), answer('config.getGlobal', config)];
-const board = ({ tasks = [] }: Loaded = {}): Step[] => [
-  answer('tasks.list', tasks), answer('swimlanes.list', lanes), answer('tasks.listArchivedPreview', { tasks: [], totalCount: 0, olderLabelCounts: [] }), answer('backlog.list', []),
+const board = ({ tasks = [], backlog = [] }: Loaded = {}): Step[] => [
+  answer('tasks.list', tasks), answer('swimlanes.list', lanes), answer('tasks.listArchivedPreview', { tasks: [], totalCount: 0, olderLabelCounts: [] }), answer('backlog.list', backlog),
 ];
 const sync = (sessions: Data[] = []): Step[] => [
   ...['sessions.getUsage', 'sessions.getActivity', 'sessions.getActivityReasons', 'sessions.getEventsCache', 'sessions.getFirstOutput', 'tasks.getSpawnProgress', 'sessions.getMessageTrails'].map((name) => answer(name, {})),
@@ -63,6 +68,10 @@ const cases: Record<string, Step[]> = {
   ],
   'the same project again': [...start(), open('alpha'), ...loaded(alpha), lay({ dialogSessionIds: ['s1'] }), open('alpha', { name: 'Renamed' })],
   'a cold switch and a warm one back': [...start(), open('alpha'), ...loaded({ ...alpha, sessions: [row] }), lay({ detailTaskId: 'a1' }), open('beta'), ...loaded(beta), open('alpha')],
+  'each project has its own backlog': [
+    ...start(), open('alpha'), ...loaded({ ...alpha, backlog: [backlogItem('i1'), backlogItem('i2', 1)] }), open('beta'), ...loaded({ ...beta, backlog: [backlogItem('i3')] }), open('alpha'),
+    open('gamma'), ...loaded(),
+  ],
   'a switch before the board was there': [...start(), open('alpha'), open('beta'), ...loaded(alpha), ...loaded(beta), open('alpha')],
   'a switch back before the board was there': [...start(), open('alpha'), open('beta'), open('alpha'), ...loaded(alpha), ...loaded(beta), ...loaded(alpha)],
   'no project after one': [...start(), open('alpha'), ...loaded(alpha), lay({ detailTaskId: 'a1', activeSessionId: 's1' }), open(null), ...settings(), open('alpha')],

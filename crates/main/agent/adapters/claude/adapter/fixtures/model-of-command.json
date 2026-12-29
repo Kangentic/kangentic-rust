@@ -14,6 +14,7 @@
     {"input":["claude --model '20251001'"],"output":["20251001",null]},
     {"input":["claude --model=opus"],"output":[null,null]},
     {"input":["claude --\n--model opus"],"output":[null,null]},
-    {"input":["claude --model \"a'b\""],"output":["a'b",{"id":"a'b","displayName":"A'b"}]}
+    {"input":["claude --model \"a'b\""],"output":["a'b",{"id":"a'b","displayName":"A'b"}]},
+    {"input":["wsl.exe -d Ubuntu -e env 'PATH=/usr/bin' /home/dev/.local/bin/claude --model 'claude-opus-4-8[1m]' -- '<task>use --model opus</task>'"],"output":["claude-opus-4-8[1m]",{"id":"claude-opus-4-8[1m]","displayName":"Opus 4.8 (1M)"}]}
   ]
 }

@@ -294,6 +294,18 @@ fn a_status_replaces_the_one_before_and_a_hook_with_no_file_writes_nothing() {
     assert_eq!(machine.steps(), ["write /s/status.json"]);
 }
 
+/// The CLI shows what its status command prints.
+#[test]
+fn a_status_that_cannot_be_written_prints_nothing() {
+    let machine = FakeMachine {
+        unwritable: vec!["/s/status.json"],
+        ..FakeMachine::default()
+    };
+    machine.run(HookScript::Status, &["/s/status.json"], "{}");
+    assert_eq!(machine.steps(), Vec::<String>::new());
+    assert_eq!(machine.file("/s/status.json"), None);
+}
+
 /// A plan approval the decision allows: its spec, input and decision.
 fn approved_plan() -> (String, String, String) {
     let case = recorded("hook-plan-approval")

@@ -40,12 +40,13 @@ use kangentic_agent_launch::conversation::TranscriptTailCache;
 use kangentic_agent_warp::WarpAdapter;
 use kangentic_ipc_handlers::command_terminals::TerminalAgent as _;
 use kangentic_ipc_helpers::app::{Agents, ServiceAgent as _};
+use kangentic_pty_lifecycle::agent_parser::AgentParser;
 use kangentic_pty_lifecycle::readers::session_history_reader::{HistoryLookup, HistoryRead};
-use kangentic_pty_sessions::agent::SessionAgent;
-use kangentic_shared_types::PermissionMode;
+use kangentic_pty_sessions::agent::{BackgroundMove, Conversation, SessionAgent};
+use kangentic_shared_types::{Number, PermissionMode};
 use kangentic_transition_engine::agent::{Agent as _, ResumePromptDelivery};
 use kangentic_transition_engine::transition_engine::{LaunchAgent as _, SpawnCommandOptions};
-use serde_json::json;
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 struct NoProcesses;
@@ -281,6 +282,15 @@ fn a_start_hands_its_options_to_the_adapter() {
         .unwrap();
     let (task, terminal) = (computer.settings_of("one"), computer.settings_of("three"));
     assert_ne!(task.replace("one", "three"), terminal);
+    let options = computer.options("four");
+    let mut settings = Vec::new();
+    for _ in 0..2 {
+        claude.build_command(&options).unwrap();
+        settings.push(computer.settings_of("four"));
+    }
+    claude.build_terminal_command(&options).unwrap();
+    assert_eq!(settings[0], settings[1]);
+    assert_ne!(settings[1], computer.settings_of("four"));
 }
 
 #[test]
@@ -344,4 +354,154 @@ async fn a_conversation_that_shows_no_status_line_still_tells_its_usage() {
     let window = usage.context_window.unwrap();
     assert_eq!(window.used_tokens.unwrap().get(), 7.0);
     assert!(window.context_window_size.is_none() && usage.cost.is_none());
+}
+
+/// A parser that no agent of the registry has.
+struct Stranger;
+
+impl AgentParser for Stranger {
+    fn name(&self) -> Option<String> {
+        Some("stranger".to_owned())
+    }
+}
+
+#[test]
+fn a_parser_of_no_agent_keeps_its_name_and_reads_nothing_more() {
+    let session = Computer::new().agents.as_session_agent()(Rc::new(Stranger));
+    assert_eq!(session.name().as_deref(), Some("stranger"));
+    assert!(!session.paste_queues_mid_turn() && !session.reports_agent_start());
+}
+
+/// Claude names its conversations by the id of the start, so nothing in a hook may change it. Only it moves one to the
+/// background and says so.
+#[test]
+fn the_telemetry_is_told_how_claude_names_a_conversation() {
+    let claude = Computer::new().agents.find("claude").unwrap();
+    let told = claude.parser().session_parser().unwrap();
+    assert_eq!(told.session_id_from_hook(r#"{"session_id":"other"}"#), None);
+    assert!(told.confirms_background_moves() && told.reads_session_start_hooks());
+}
+
+/// A conversation in the home of another account, where only the path that Claude named leads.
+fn named_elsewhere(computer: &Computer, lines: &[Value]) -> String {
+    let folder = computer
+        .made("account")
+        .join("projects")
+        .join("another-folder");
+    std::fs::create_dir_all(&folder).unwrap();
+    let text: String = lines.iter().map(|line| format!("{line}\n")).collect();
+    let file = folder.join("old.jsonl");
+    std::fs::write(&file, text).unwrap();
+    file.display().to_string()
+}
+
+fn conversation(path: &str) -> Conversation<'_> {
+    Conversation {
+        cwd: "/work/app",
+        agent_session_id: "old",
+        cli_target: None,
+        transcript_path: Some(path),
+    }
+}
+
+/// A copy of a conversation has the same start and no word of a move. A session that follows a copy loses its own.
+#[tokio::test]
+async fn a_conversation_moved_only_when_its_own_file_says_so() {
+    let computer = Computer::new();
+    let line = json!({ "type": "continued-in", "continuedInSessionId": "new" });
+    let path = named_elsewhere(&computer, &[line]);
+    let claude = computer.agents.find("claude").unwrap();
+    let is_moved = |from: &str, to: &str, path: Option<&str>| {
+        let moved = claude
+            .session_side()
+            .confirm_background_move(BackgroundMove {
+                cwd: "/work/app".to_owned(),
+                from_agent_session_id: from.to_owned(),
+                to_agent_session_id: to.to_owned(),
+                cli_target: None,
+                transcript_path: path.map(str::to_owned),
+            });
+        moved.unwrap()
+    };
+    assert!(is_moved("old", "new", Some(&path)).await);
+    assert!(!is_moved("old", "copy", Some(&path)).await);
+    assert!(!is_moved("new", "old", Some(&path)).await);
+    assert!(!is_moved("old", "new", None).await);
+}
+
+#[test]
+fn a_shell_in_the_background_is_found_by_its_folder_and_its_id() {
+    let computer = Computer::new();
+    let tasks = computer
+        .made("temp")
+        .join("claude")
+        .join("-work-app")
+        .join("a-conversation")
+        .join("tasks");
+    std::fs::create_dir_all(&tasks).unwrap();
+    let file = tasks.join("shell-1.output");
+    std::fs::write(&file, "ready").unwrap();
+    let claude = computer.agents.find("claude").unwrap();
+    let look = |cwd: &str, shell: &str| {
+        let session = claude.session_side();
+        session.background_shell_output_file(cwd, shell, None)
+    };
+    assert_eq!(look("/work/app", "shell-1"), Some(file));
+    assert_eq!(look("/work/app", "shell-2"), None);
+    assert_eq!(look("/work/other", "shell-1"), None);
+}
+
+#[test]
+fn a_shell_has_ended_when_the_conversation_says_so() {
+    let computer = Computer::new();
+    let told = |shell: &str, status: &str| {
+        let words = format!(
+            "<task-notification><task-id>{shell}</task-id><status>{status}</status>\
+             </task-notification>"
+        );
+        json!({ "type": "user", "message": { "content": words } })
+    };
+    let lines = [
+        told("shell-1", "completed"),
+        told("shell-2", "running"),
+        told("shell-3", "killed"),
+    ];
+    let path = named_elsewhere(&computer, &lines);
+    let claude = computer.agents.find("claude").unwrap();
+    let asked = ["shell-1", "shell-2"].map(str::to_owned);
+    let ended = claude
+        .session_side()
+        .terminated_shells(conversation(&path), &asked);
+    // The third was not asked about.
+    assert_eq!(ended, ["shell-1"]);
+}
+
+/// Claude runs no hook when the user refuses a tool, so its card would wait for an answer for ever.
+#[test]
+fn a_refused_tool_is_found_in_the_conversation() {
+    let computer = Computer::new();
+    let result = |tool: &str, is_error: bool| {
+        json!({
+            "type": "user",
+            "timestamp": "1970-01-01T00:00:05.000Z",
+            "message": { "content": [
+                { "type": "tool_result", "tool_use_id": tool, "is_error": is_error },
+            ] },
+        })
+    };
+    let lines = [
+        result("tool-1", true),
+        result("tool-2", false),
+        result("tool-3", true),
+    ];
+    let path = named_elsewhere(&computer, &lines);
+    let claude = computer.agents.find("claude").unwrap();
+    let refused = |since_ms: f64| {
+        let asked = ["tool-1", "tool-2"];
+        let session = claude.session_side();
+        session.rejected_prompt_tools(conversation(&path), &asked, Number::new(since_ms))
+    };
+    assert_eq!(refused(5_000.0), ["tool-1"]);
+    // An answer from before the question belongs to another one.
+    assert_eq!(refused(5_001.0), [""; 0]);
 }

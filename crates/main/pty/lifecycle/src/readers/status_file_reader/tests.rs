@@ -414,6 +414,32 @@ fn only_what_was_appended_is_read() {
     assert!(story.after_flush().is_empty());
 }
 
+/// More lines come while others are read, and each one arrives once and in its order.
+#[test]
+fn lines_that_come_while_others_are_read_all_arrive_once() {
+    // The read under way has done nothing, has the file's size, or has its text.
+    for jobs_done in 0..=2 {
+        let story = Story::attached();
+        let told = story.during(|| {
+            story.main.disk.append(EVENTS, "one\n");
+            story.reader.on_events_change(SESSION);
+            story.main.tasks.run_tasks();
+            for _ in 0..jobs_done {
+                story.main.tasks.run_tasks();
+                assert!(story.main.tasks.run_job_only());
+            }
+            story.main.disk.append(EVENTS, "two\n");
+            story.reader.on_events_change(SESSION);
+            story.main.settle();
+        });
+        let lines: Vec<&Value> = told
+            .iter()
+            .flat_map(|entry| entry[1].as_array().unwrap())
+            .collect();
+        assert_eq!(lines, [&json!("one"), &json!("two")], "{jobs_done}");
+    }
+}
+
 #[test]
 fn an_agent_taken_back_is_read_from_the_end() {
     let story = Story::new(&[(EVENTS, "handled before\n")]);
@@ -531,6 +557,22 @@ fn a_poll_finds_lines_the_watch_did_not_tell() {
     assert_eq!(
         story.during(|| story.main.advance(1050)),
         [json!(["events", ["one"], ["one"]])]
+    );
+}
+
+#[test]
+fn a_poll_finds_a_status_the_watch_did_not_tell() {
+    let story = Story::attached();
+    story.write(STATUS, "usage");
+    let written_at = story.main.now_ms() + 500.0;
+    story.main.disk.set_modified_ms(STATUS, written_at);
+    assert_eq!(
+        story.during(|| story.main.advance(1200)),
+        [
+            json!(["usage", "usage"]),
+            json!(["first status", SESSION]),
+            json!(["asked", "usage", null]),
+        ]
     );
 }
 

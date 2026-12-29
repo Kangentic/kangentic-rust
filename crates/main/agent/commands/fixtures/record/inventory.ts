@@ -20,5 +20,6 @@ export const inventory = {
       ['sql', `UPDATE swimlanes SET is_archived = 1 WHERE id IN ('${DONE}', '${PLANNING}')`], ['list_columns'], ['list_tasks', { column: 'Planning' }],
       ['sql', "UPDATE swimlanes SET role = NULL WHERE role = 'done'", "UPDATE swimlanes SET plan_approval = 'automatic', permission_mode = 'plan'"], ['list_columns'],
     ]],
+    [{ rows: { a: Array.from({ length: 300 }, (_, index) => task(`t${index + 1}`, index + 1)) } }, [['list_tasks'], ['search_tasks', { query: 'Task' }]]],
   ]),
 };

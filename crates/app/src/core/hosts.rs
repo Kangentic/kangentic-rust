@@ -7,7 +7,7 @@
 mod absent;
 mod answers;
 mod relay;
-mod rows;
+pub mod rows;
 mod takes_back;
 mod transcripts;
 mod updates;
@@ -865,4 +865,95 @@ pub fn answer(to: &mut impl Answers, side: &Rc<HostSide>) {
             admin.list_directories(&asked.host_id, directory).await
         })
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use async_trait::async_trait;
+    use kangentic_boards_shared::error::NetworkFailure;
+    use kangentic_boards_shared::outside::{HttpBody, HttpResponse};
+
+    use super::*;
+
+    #[test]
+    fn an_error_of_the_app_keeps_its_kind_on_the_way_to_a_host() {
+        let own = HostError::named("HelperGoneError", "it is gone");
+        assert_eq!(host_error(own.clone().into()), own);
+        let refusal = host_error(RefusalError::new("not now").into());
+        assert_eq!(refusal, HostError::refusal("not now"));
+        let setup = host_error(UserConfigurationError::new("no key").into());
+        assert_eq!(setup, HostError::user_configuration("no key"));
+        let other = host_error("it broke".into());
+        assert_eq!(other, HostError::new("it broke"));
+    }
+
+    #[test]
+    fn a_report_says_which_error_of_a_host_it_was() {
+        let told = caught(&HostError::named("HelperGoneError", "it is gone"));
+        assert_eq!(told.name.as_deref(), Some("HelperGoneError"));
+        assert_eq!(told.message, "it is gone");
+    }
+
+    #[test]
+    fn a_link_of_the_sessions_stands_as_the_hosts_name_it() {
+        let states = [
+            (SessionLink::Connecting, "connecting"),
+            (SessionLink::Connected, "connected"),
+            (SessionLink::Reconnecting, "reconnecting"),
+            (SessionLink::Stopped, "stopped"),
+        ];
+        for (state, name) in states {
+            assert_eq!(link_state(state).as_str(), name);
+        }
+    }
+
+    /// Answers with these pieces. Without any it never answers.
+    struct Server(Vec<&'static str>);
+
+    #[async_trait]
+    impl Http for Server {
+        async fn send(&self, _: HttpRequest) -> std::result::Result<HttpResponse, NetworkFailure> {
+            if self.0.is_empty() {
+                std::future::pending::<()>().await;
+            }
+            Ok(HttpResponse {
+                status: 206,
+                headers: Vec::new(),
+                body: Box::new(Pieces(self.0.clone())),
+            })
+        }
+    }
+
+    /// The body breaks off at a piece without text.
+    struct Pieces(Vec<&'static str>);
+
+    #[async_trait]
+    impl HttpBody for Pieces {
+        async fn chunk(&mut self) -> std::result::Result<Option<Vec<u8>>, NetworkFailure> {
+            if self.0.is_empty() {
+                return Ok(None);
+            }
+            match self.0.remove(0) {
+                "" => Err(NetworkFailure::Failed { code: None }),
+                piece => Ok(Some(piece.as_bytes().to_vec())),
+            }
+        }
+    }
+
+    /// The program of a host comes whole or not at all, and a server that says nothing holds nobody.
+    // runs-here: the server is made up in this test
+    #[tokio::test(start_paused = true)]
+    async fn the_program_of_a_host_is_downloaded_whole_or_fails() {
+        let get = |pieces: Vec<&'static str>| {
+            let download = download(Arc::new(Server(pieces)));
+            download("https://example.com/host.tar.gz", Duration::from_secs(60))
+        };
+        let answer = get(vec!["one ", "two"]).await.unwrap();
+        assert_eq!(answer.status, 206);
+        assert_eq!(answer.body.await.unwrap(), b"one two");
+        let broken = get(vec!["one ", ""]).await.unwrap();
+        assert_eq!(broken.body.await, Err(HostError::new("fetch failed")));
+        let late = get(Vec::new()).await.err().unwrap();
+        assert_eq!(late.name(), "TimeoutError");
+    }
 }

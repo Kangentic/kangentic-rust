@@ -4,6 +4,7 @@
 //! says. A model that is not on this computer is skipped, and the test says so. For the graphics card, record with
 //! `--device dml` and set `KANGENTIC_EMBEDDING_DEVICE=dml`.
 
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
 use base64::Engine as _;
@@ -95,7 +96,9 @@ fn model_dir(model: &str) -> Option<PathBuf> {
     let folder = cache().join(folder);
     let here = folder.join("onnx/model_quantized.onnx").exists();
     if !here {
-        eprintln!("skipped: {model} is not in {}", cache().display());
+        // Cargo hides what a passing test prints with `eprintln!`, so this writes past it.
+        let line = format!("SKIPPED: {model} is not in {}", cache().display());
+        let _ = writeln!(std::io::stderr(), "{line}");
     }
     here.then_some(folder)
 }

@@ -12,6 +12,7 @@ import { laneFlexStyle, laneShape, laneShapesKey, laneWidthRange } from '../../.
 import type { LaneShape, LaneShapeInput } from '../../../../../src/renderer/components/board/lane-widths';
 import { RESTING_TRANSFORM } from '../../../../../src/renderer/components/board/resting-transform';
 import { BACKLOG_TOOLBAR_COLLAPSE, TOOLBAR_COLLAPSE, TOOLBAR_ROW_CLASS, TOOLBAR_SEARCH_ROOM_PX, chooseCollapseStep, collapseStepAttributes } from '../../../../../src/renderer/components/board/toolbar-collapse';
+import { prHostMarkId } from '../../../../../src/renderer/components/PrLink';
 import { arrowheadLength, linkPaths, linkPorts } from '../../../../../src/renderer/components/board/workflow-links-geometry';
 import {
   computeGridLayout, formatHHMMSS, formatPtyAge, formatSignalAge, reasonsEqual, snapshotsContentEqual, triggerExplanation,
@@ -148,6 +149,17 @@ export default {
   'signal-age': { call: (age: number | null) => [formatSignalAge(age), formatPtyAge(age)], inputs: ages },
   'clock': { call: (time: number) => formatHHMMSS(new Date(time)), inputs: clocks, timeZone: 'America/New_York' },
   'watchdog': { call: pickWatchdog, inputs: snapshots.map((snapshot) => [snapshot]) },
+  // The host decides the mark. A company's own server and a host with no mark have none.
+  'pr-host-mark': {
+    call: prHostMarkId,
+    inputs: [
+      'https://github.com/sample/app/pull/12', 'https://www.github.com/sample/app/pull/12', 'https://github.example.com/sample/app/pull/12',
+      'https://github.com.example.com/sample/app/pull/12', 'https://gitlab.com/sample/app/-/merge_requests/12', 'https://gitlab.example.com/sample/app/-/merge_requests/12',
+      'https://bitbucket.org/sample/app/pull-requests/12', 'https://bitbucket.example.com/projects/SAMPLE/repos/app/pull-requests/12',
+      'https://dev.azure.com/sample/app/_git/app/pullrequest/12', 'https://sample.visualstudio.com/app/_git/app/pullrequest/12',
+      'https://example.com/github.com/sample/app/pull/12', 'not a link', '',
+    ].map((url): [string] => [url]),
+  },
   'draw-cards': drawing(cards),
   'draw-card-parts': drawing(cardParts(lines.filter((_, index) => index % 17 === 0).map((line) => activityLine(line, NOW)))),
   'draw-lanes': drawing(lanes),

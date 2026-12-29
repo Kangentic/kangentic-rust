@@ -85,3 +85,59 @@ impl RecordAdopterHost for TakesBack {
         Box::pin(async move { answered.await.unwrap_or_else(|_| Err(app_is_gone())) })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use kangentic_remote_hosts::rejoin_sessions::RunSoFar;
+    use kangentic_run_guard::RunGuard;
+    use kangentic_shared_types::Number;
+    use serde_json::json;
+
+    use super::*;
+    use crate::core::agents::{AgentSide, NothingStarts};
+    use crate::core::starting::Starting;
+
+    /// One whose sessions are gone, as at the end of the app.
+    fn without_sessions() -> TakesBack {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let starting = Starting::new(&guard, folder.path()).unwrap();
+        let known = AgentSide::new(&starting, folder.path(), Arc::new(NothingStarts)).unwrap();
+        TakesBack {
+            registry: known.registry,
+            sessions: app_thread().0,
+        }
+    }
+
+    /// The row of a session has only the type. Without the agent's program its process on the host is not found.
+    #[tokio::test]
+    async fn a_record_leads_to_its_agent_and_to_the_program_it_is_on_a_host() {
+        let takes_back = without_sessions();
+        let claude = takes_back.agent_by_session_type("claude_agent").unwrap();
+        assert_eq!(claude.name, "claude");
+        assert_eq!(claude.display_name, "Claude Code");
+        assert_eq!(claude.remote_cli_name.as_deref(), Some("claude"));
+        assert!(claude.exit_sequence.is_some_and(|steps| !steps.is_empty()));
+        assert_eq!(takes_back.agent_by_session_type("no such agent"), None);
+    }
+
+    /// An answer without a session would say that the agent is not there, and its record would be closed.
+    #[tokio::test]
+    async fn an_agent_that_comes_back_while_the_app_closes_is_not_taken_for_a_lost_one() {
+        let input = json!({
+            "taskId": "t", "projectId": "p", "command": "claude", "cwd": "/srv/work",
+            "startPath": "startup_recovery",
+        });
+        let adoption = RemoteSessionAdoption {
+            input: serde_json::from_value(input).unwrap(),
+            run_so_far: RunSoFar {
+                tool_breakdown: Vec::new(),
+                compaction_count: Number::from(0),
+            },
+            model_so_far: None,
+            occupancy_so_far: None,
+        };
+        let taken = without_sessions().adopt_remote_session(adoption).await;
+        assert_eq!(taken.unwrap_err().message(), "The app is closing.");
+    }
+}

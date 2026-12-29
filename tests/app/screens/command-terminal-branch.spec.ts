@@ -176,6 +176,27 @@ test.describe('Command Terminal: branch pill follows live HEAD', () => {
     }
   });
 
+  test('a diff-changed push names the new branch in the open Changes panel too', async () => {
+    const { browser, page } = await launchWithState(preConfig());
+    try {
+      await page.locator('[data-swimlane-name="To Do"]').waitFor({ state: 'visible', timeout: 15000 });
+      await openCommandTerminal(page);
+      await page.getByTestId('command-bar-changes-toggle').click();
+      const branchName = page.getByTestId('changes-branch-name');
+      await expect(branchName).toHaveText('feature/pill', { timeout: 8000 });
+
+      // An agent inside the terminal ran `git checkout`; the watcher fires.
+      await page.evaluate(() => {
+        const mockWindow = window as unknown as { __mockBranchSummary: { currentBranch: string }; __mockFireDiffChanged: () => void };
+        mockWindow.__mockBranchSummary = { ...mockWindow.__mockBranchSummary, currentBranch: 'release/2.0' };
+        mockWindow.__mockFireDiffChanged();
+      });
+      await expect(branchName).toHaveText('release/2.0', { timeout: 8000 });
+    } finally {
+      await browser.close();
+    }
+  });
+
   test('a diff-changed push while the layer is open updates the pill without a reopen', async () => {
     const { browser, page } = await launchWithState(preConfig());
     try {

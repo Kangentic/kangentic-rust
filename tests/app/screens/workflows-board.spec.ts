@@ -1435,6 +1435,131 @@ test.describe('Workflow tasks on the board', () => {
     }
   });
 
+  test('the flag goes once the workflow no longer stalls on the task, and stays with the toast switched off', async () => {
+    const { browser, page } = await launch({ stalls: { t414: 'the step check could not run.' } });
+    try {
+      const flag = boardCard(page, 't414').locator('[data-card-title-row] svg[data-mark="agent-stopped"]');
+      await expect(flag).toHaveCount(1);
+
+      await test.step('the switch of the toast leaves the flag', async () => {
+        await page.evaluate(async (projectId) => {
+          const { notifications } = await window.electronAPI.config.get();
+          await window.electronAPI.config.set({
+            notifications: { ...notifications, toasts: { ...notifications.toasts, onWorkflowStalled: false } },
+          });
+          const { config } = (window as unknown as {
+            __zustandStores: { config: { getState: () => { loadConfig: () => Promise<void> } } };
+          }).__zustandStores;
+          await config.getState().loadConfig();
+          (window as unknown as WorkflowReadWindow).__mockFireWorkflowChanged({ projectId, workflowId: 'wf-usage' });
+        }, PROJECT_ID);
+        expect(await page.evaluate(() => (window as unknown as {
+          __zustandStores: { config: { getState: () => { config: { notifications: { toasts: { onWorkflowStalled: boolean } } } } } };
+        }).__zustandStores.config.getState().config.notifications.toasts.onWorkflowStalled)).toBe(false);
+        await page.evaluate(() => new Promise<void>((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        }));
+        await expect(flag).toHaveCount(1);
+      });
+
+      await test.step('the task went on, so nothing is stalled', async () => {
+        await page.evaluate((projectId) => {
+          (window as unknown as { __mockWorkflowStalls: Record<string, string> }).__mockWorkflowStalls = {};
+          (window as unknown as WorkflowReadWindow).__mockFireWorkflowChanged({ projectId, workflowId: 'wf-usage' });
+        }, PROJECT_ID);
+        await expect(flag).toHaveCount(0);
+        await expect(boardCard(page, 't414').locator('[data-testid="workflow-card-strip"]')).toBeVisible();
+      });
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('a workflow name too long for its card is cut beside a whole track, and its tip has all of it', async () => {
+    const longName = 'Usage budgets for every project of the whole team, with a warning before each hard cap';
+    const { browser, page } = await launch();
+    try {
+      await page.evaluate(({ projectId, title }) => window.electronAPI.workflows.rename(projectId, 'wf-usage', title),
+        { projectId: PROJECT_ID, title: longName });
+      const strip = boardCard(page, 't414').locator('[data-testid="workflow-card-strip"]');
+      const name = strip.getByText(longName, { exact: true });
+      await expect(name).toBeVisible();
+      expect(await name.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeGreaterThan(20);
+      const cardBox = await boardCard(page, 't414').boundingBox();
+      const trackBox = await strip.locator('[data-testid="workflow-step-track"]').boundingBox();
+      if (!cardBox || !trackBox) throw new Error('the card did not lay out');
+      expect(trackBox.width).toBeGreaterThan(0);
+      expect(trackBox.x + trackBox.width).toBeLessThanOrEqual(cardBox.x + cardBox.width + 1);
+      await name.hover();
+      await expect(page.locator('[data-tooltip]').filter({ hasText: longName })).toBeVisible();
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('a card in a workflow is not offered a new one, and one whose workflow is gone gets neither entry', async () => {
+    const { browser, page } = await launch({ orphanTask: true });
+    try {
+      // The control: an ordinary To Do card has the entry.
+      await openMenu(page, 't500');
+      await expect(byTestId(page, 'context-new-workflow')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(byTestId(page, 'task-context-menu')).toHaveCount(0);
+
+      await openMenu(page, 't415');
+      await expect(byTestId(page, 'context-open-workflow')).toBeVisible();
+      await expect(byTestId(page, 'context-new-workflow')).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect(byTestId(page, 'task-context-menu')).toHaveCount(0);
+
+      await openMenu(page, 't421');
+      await expect(byTestId(page, 'context-delete-task')).toBeVisible();
+      await expect(byTestId(page, 'context-open-workflow')).toHaveCount(0);
+      await expect(byTestId(page, 'context-new-workflow')).toHaveCount(0);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('an open Workflow panel keeps its route while the workflow cannot be read, and drops it once it is deleted', async () => {
+    const { browser, page } = await launch();
+    try {
+      await boardCard(page, 't415').click();
+      await byTestId(page, 'task-detail-edit-scroll').waitFor({ state: 'visible' });
+      await page.locator('[data-testid="task-detail-dialog"] [data-testid="workflow-toggle"]').click();
+      const panel = byTestId(page, 'task-workflow-panel');
+      const blocker = panel.locator('[data-testid="workflow-link-row"][data-task-key="t413"]');
+      await expect(blocker).toBeVisible();
+
+      /** Every read fails with this from here on. Gives back once one has, and the page has drawn. */
+      const failNextRead = (message: string) => page.evaluate(async ({ projectId, text }) => {
+        const windowHandle = window as unknown as WorkflowReadWindow;
+        await new Promise<void>((resolve) => {
+          windowHandle.electronAPI.workflows.get = () => {
+            setTimeout(resolve, 0);
+            return Promise.reject(new Error(text));
+          };
+          windowHandle.__mockFireWorkflowChanged({ projectId, workflowId: 'wf-usage' });
+        });
+        await new Promise<void>((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        });
+      }, { projectId: PROJECT_ID, text: message });
+
+      await failNextRead('database is locked');
+      await expect(blocker).toBeVisible();
+      await expect(panel.locator('[data-testid="workflow-route-row"]').first()).toBeVisible();
+      await expect(panel.locator('[data-testid="workflow-panel-unreadable"]')).toHaveCount(0);
+
+      await failNextRead('No workflow "wf-usage" in this project.');
+      await expect(panel.locator('[data-testid="workflow-panel-gone"]')).toBeVisible();
+      await expect(panel.locator('[data-testid="workflow-route-row"]')).toHaveCount(0);
+      await expect(blocker).toHaveCount(0);
+    } finally {
+      await browser.close();
+    }
+  });
+
   test('Open workflow opens the Workflows page on that task', async () => {
     const { browser, page } = await launch();
     try {

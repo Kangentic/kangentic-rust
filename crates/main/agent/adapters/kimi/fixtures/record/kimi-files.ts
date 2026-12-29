@@ -73,7 +73,10 @@ const chunks: string[][] = [
   ...['task.started', 'task.terminated'].map((type) => [undefined, 'x', { kind: 'process' }, { kind: 'agent', taskId: 't' }, { kind: 'process', taskId: '' }, { kind: 'process', taskId: 't', command: 'npm run dev' }, { kind: 'process', taskId: 't', command: 'npm run dev # --kangentic-no-activity-hold' }, { kind: 'process', taskId: 't', command: 5 }].map((info) => record(type, { info })).join('')).map((text) => [text]),
   [typed('t', { time: 5 }) + line({ type: 'turn.prompt', input: 'no time' }) + record('turn.prompt', { input: 'seconds' }, 1_792_000_000.5) + record('turn.prompt', { input: 'text time' }, '5') + record('turn.prompt', { input: 'negative' }, -5)],
   [`no json\n[1]\nnull\n"x"\n{"type":5}\n{"type":"other"}\n{"type":"toString"}\n${typed('after')}half {`], [typed('half an emoji \ud83d')],
+  [record('llm.request', { modelAlias: 'sizeless' }) + record('token_counting.measured', { tokens: 9 })],
 ];
+/** Only the case about it has the model with no size, so the config of every other case stays as it was recorded. */
+const configOf = (parts: string[]) => documented + (parts.some((part) => part.includes('"sizeless"')) ? '\n[models.sizeless]\nprovider = "openai"\nmodel = "gpt-4.1"\ndisplay_name = "Sizeless"\n' : '');
 const history = on(async (parts: string[], session: 'alone' | 'session' | 'background') => {
   const parse = session === 'alone' ? KimiSessionHistoryParser.parse : KimiSessionHistoryParser.createParse(session === 'background' ? { reportsBackgroundCommands: true } : {});
   const answers: SessionHistoryParseResult[] = [];
@@ -187,7 +190,7 @@ export default {
   'kimi-home-win32': { platform: windows, call: homeFor, inputs: [...setHomes.map((set): [string | null, CliPlace | null] => [set, null]), ...setHomes.map((set): [string | null, CliPlace | null] => ['D:\\kimi', wsl(set === null ? {} : { KIMI_CODE_HOME: set })]), [null, ssh]] },
   'kimi-sessions-linux': { platform: linux, files: placed, call: sessions, inputs: [[null, folders]] as [CliPlace | null, string[][]][] },
   'kimi-sessions-win32': { platform: windows, files: placed, call: sessions, inputs: [[null, folders], [wsl(), folders], [ssh, folders]] as [CliPlace | null, string[][]][] },
-  'kimi-history': { platform: linux, now: NOW, files: { [`${HOME}/config.toml`]: documented }, call: history, inputs: chunks.flatMap((parts): [string[], Session][] => (['alone', 'session', 'background'] as const).map((session) => [parts, session])) },
+  'kimi-history': { platform: linux, now: NOW, files: (parts: string[]) => ({ [`${HOME}/config.toml`]: configOf(parts) }), call: history, inputs: chunks.flatMap((parts): [string[], Session][] => (['alone', 'session', 'background'] as const).map((session) => [parts, session])) },
   'kimi-transcript': { platform: linux, now: NOW, files: oneFile, call: whole, inputs: texts.flatMap((text): [string | null, number | null][] => [[text, null], [text, 700], [text, 50]]) },
   'kimi-transcript-windows': { platform: linux, now: NOW, files: oneFile, call: inWindows, inputs: texts.flatMap((text): [string | null, number][] => [[text, 1_500], [text, 1_000_000]]) },
   'kimi-transcript-pages': { platform: linux, now: NOW, files: oneFile, call: inPages, inputs: [[null, requests], [conversation, requests], ['', requests]] as [string | null, TranscriptPageReadRequest[]][] },

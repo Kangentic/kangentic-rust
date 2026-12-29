@@ -1,18 +1,41 @@
 //! What the core has the window's program do for a page: open a file, open the browser for a sign-in, ask for a folder,
-//! show a notice.
+//! show a notice, say what it can draw, start the app again.
 //! The window here is a connection that writes each question down and answers it, so nothing of this computer is opened.
 
+use std::io::Cursor;
+use std::sync::Arc;
+
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use image::{DynamicImage, ImageFormat};
+use jiff::Timestamp;
 use kangentic_artifact_viewer::bridge::messages::{
     backlog, backlog_attachments, backlog_bitbucket, backlog_gitlab, backlog_jira, backlog_linear,
-    backlog_trello, dialog, notifications, shell,
+    backlog_trello, clipboard, crash_notice, dialog, gpu_health, keybindings, notifications, shell,
+    window as page_window,
 };
+use kangentic_ipc_helpers::clipboard_image::{read_clipboard_image, write_clipboard_image};
+use kangentic_shared_types::ipc;
+use kangentic_startup::relaunch::RelaunchContext;
+use kangentic_startup::windows::{MessageBox, MessageKind};
 
 use super::*;
+use crate::core::app_program::{GPU_HEALTH_FILE, app_here};
+use crate::core::desktop::{Desktop as DesktopOfCore, PageNumbers};
+use crate::core::desktop_side::badge_display;
 use crate::core::log::Records;
-use crate::window_messages::{Standing, WindowAnswer, WindowAsks, WindowCall, WindowStands};
+use crate::messages::MAIN_PAGE;
+use crate::window_messages::{
+    Happened, Overlay, Place, ShownMessage, Standing, WindowAct, WindowAnswer, WindowAsks,
+    WindowCall, WindowHappened, WindowStands,
+};
 
 struct Shown {
     window: Window,
+    /// The connection of the window's program, which says how its windows stand.
+    program: Arc<Window>,
+    desk: DeskThread,
+    core: tokio::task::JoinHandle<()>,
     asks: tokio::sync::mpsc::UnboundedReceiver<WindowCall>,
     /// A folder of the test projects. The core refuses any other.
     chosen: String,
@@ -21,17 +44,33 @@ struct Shown {
 
 /// A core that is served, with the program of a window that answers.
 async fn shown() -> Shown {
-    let folder = tempfile::tempdir().unwrap();
-    let guard = RunGuard::new(folder.path()).unwrap();
+    shown_with(|_| None).await
+}
+
+/// The window answers first what `answers` has for a question.
+async fn shown_with(answers: impl Fn(&WindowCall) -> Option<Value> + Send + 'static) -> Shown {
+    let (folder, guard) = data_of_a_test();
+    shown_in(folder, guard, answers).await
+}
+
+async fn shown_in(
+    folder: TempDir,
+    guard: RunGuard,
+    answers: impl Fn(&WindowCall) -> Option<Value> + Send + 'static,
+) -> Shown {
     let claim = claim(&guard, Role::Core).unwrap();
     let desk = DeskThread::start(&guard, Handle::current()).unwrap();
-    tokio::spawn(async move { serve(claim, &desk, "this build".to_owned()).await });
+    let served = desk.clone();
+    let core = tokio::spawn(async move {
+        let build = "this build".to_owned();
+        serve(claim, &served, build).await.unwrap();
+    });
 
     let chosen = folder.path().join("test-projects").join("chosen");
     std::fs::create_dir_all(&chosen).unwrap();
     let chosen = chosen.to_string_lossy().into_owned();
     let picked = chosen.clone();
-    let program = Window::connect(&guard, Role::Core).await.unwrap();
+    let program = Arc::new(Window::connect(&guard, Role::Core).await.unwrap());
     let mut follower = program.follow::<WindowAsks>().await.unwrap();
     let stands = WindowStands {
         page: None,
@@ -43,6 +82,7 @@ async fn shown() -> Shown {
     };
     program.request(&stands).await.unwrap();
     let (tell, asks) = tokio::sync::mpsc::unbounded_channel();
+    let answering = Arc::clone(&program);
     tokio::spawn(async move {
         while let Ok(update) = follower.next().await {
             let waiting = match update {
@@ -50,24 +90,28 @@ async fn shown() -> Shown {
                 Update::Change { change, .. } => vec![change],
             };
             for asked in waiting {
-                let answer = match &asked.call {
+                let answer = answers(&asked.call);
+                let answer = answer.unwrap_or_else(|| match &asked.call {
                     WindowCall::PickPath(_) => json!([picked]),
                     WindowCall::OpenPath(_) => json!(""),
                     WindowCall::ShowNotice(_) => json!({ "end": "clicked" }),
                     _ => Value::Null,
-                };
+                });
                 // The test can be over before the core has asked for all it wants.
                 let _ = tell.send(asked.call);
                 let answer = WindowAnswer {
                     id: asked.id,
                     answer: Ok(answer),
                 };
-                let _ = program.request(&answer).await;
+                let _ = answering.request(&answer).await;
             }
         }
     });
     Shown {
         window: Window::connect(&guard, Role::Core).await.unwrap(),
+        program,
+        desk,
+        core,
         asks,
         chosen,
         _folder: folder,
@@ -91,6 +135,21 @@ impl Shown {
         tokio::time::timeout(Duration::from_secs(10), looking)
             .await
             .unwrap()
+    }
+
+    /// Returns once the program has started, which it does after the board.
+    async fn starts(&self) {
+        self.window.request(&BoardCanBeUsed {}).await.unwrap();
+        self.send::<crash_notice::Take>(json!({})).await;
+    }
+
+    /// What the main window is to do next.
+    async fn told_to(&mut self) -> WindowAct {
+        self.asked(|call| match call {
+            WindowCall::OnWindow { page: None, act } => Some(act),
+            _ => None,
+        })
+        .await
     }
 
     async fn opened_path(&mut self) -> String {
@@ -222,6 +281,43 @@ async fn a_notice_is_shown_by_the_window_and_a_click_on_it_is_told_to_the_pages(
     );
 }
 
+/// A held key that is let go over another program is never seen, so the page ends its dictation at this word.
+// runs-here: the test only says what happened to a window
+#[tokio::test(flavor = "multi_thread")]
+async fn only_the_main_window_that_loses_the_keyboard_is_told_so() {
+    let shown = shown().await;
+    let mut follower = shown.window.follow::<AppPushes>().await.unwrap();
+    for (page, what) in [
+        (Some(2), Happened::Blurred),
+        (None, Happened::Moved),
+        (None, Happened::Blurred),
+    ] {
+        let happened = WindowHappened { page, what };
+        shown.program.request(&happened).await.unwrap();
+    }
+    let last = |desk: &Desk| {
+        desk.pushes.write_failed("the last push");
+        Ok(())
+    };
+    shown.desk.ask(last).await.unwrap();
+    let heard = async {
+        let mut blurs = Vec::new();
+        loop {
+            if let Update::Change { change, .. } = follower.next().await.unwrap() {
+                if change.channel == ipc::TRANSCRIBE_WINDOW_BLUR {
+                    blurs.push(change.to);
+                } else if SentPush::read::<config::OnWriteFailed>(&change).is_some() {
+                    break blurs;
+                }
+            }
+        }
+    };
+    let heard = tokio::time::timeout(Duration::from_secs(10), heard)
+        .await
+        .unwrap();
+    assert_eq!(heard, [Some(MAIN_PAGE)]);
+}
+
 // runs-here: each sign-in listens on 127.0.0.1 alone, and no browser opens
 #[tokio::test(flavor = "multi_thread")]
 async fn each_sign_in_opens_the_page_of_its_service_in_the_browser() {
@@ -299,4 +395,308 @@ async fn a_report_knows_since_when_the_app_is_in_the_background() {
     tokio::time::timeout(Duration::from_secs(10), blurred)
         .await
         .unwrap();
+}
+
+// runs-here: no window is there, and the test only writes down what one would do
+#[tokio::test(flavor = "multi_thread")]
+async fn the_buttons_of_a_page_reach_its_window() {
+    let mut shown = shown_with(|call| match call {
+        // A place at the left edge has no picture.
+        WindowCall::Capture { place, .. } if place.x > 0.0 => Some(json!("YWJj")),
+        _ => None,
+    })
+    .await;
+    shown.send::<page_window::Minimize>(json!({})).await;
+    assert_eq!(shown.told_to().await, WindowAct::Minimize);
+    shown.send::<page_window::Maximize>(json!({})).await;
+    assert_eq!(shown.told_to().await, WindowAct::Maximize);
+    let now = Standing {
+        maximized: true,
+        ..Standing::default()
+    };
+    let stands = WindowStands { page: None, now };
+    shown.program.request(&stands).await.unwrap();
+    shown.send::<page_window::Maximize>(json!({})).await;
+    assert_eq!(shown.told_to().await, WindowAct::Unmaximize);
+    for (flash, expected) in [(true, WindowAct::Flash), (false, WindowAct::StopFlashing)] {
+        let asked = json!({ "flash": flash });
+        shown.send::<page_window::FlashFrame>(asked).await;
+        assert_eq!(shown.told_to().await, expected);
+    }
+    shown.send::<page_window::Close>(json!({})).await;
+    assert_eq!(shown.told_to().await, WindowAct::Close);
+
+    let region = |x: u8| json!({ "rect": { "x": x, "y": 2, "width": 30, "height": 40 } });
+    let picture = shown.send::<page_window::CaptureRegion>(region(1)).await;
+    assert_eq!(picture.as_deref(), Some("data:image/jpeg;base64,YWJj"));
+    let taken = shown
+        .asked(|call| match call {
+            WindowCall::Capture { page: None, place } => Some(place),
+            _ => None,
+        })
+        .await;
+    let expected = Place {
+        x: 1.0,
+        y: 2.0,
+        width: 30.0,
+        height: 40.0,
+    };
+    assert_eq!(taken, expected);
+    let nothing = shown.send::<page_window::CaptureRegion>(region(0)).await;
+    assert_eq!(nothing, None);
+}
+
+/// A picture as the clipboard has it.
+fn png(width: u32, height: u32) -> String {
+    let mut png = Cursor::new(Vec::new());
+    DynamicImage::new_rgba8(width, height)
+        .write_to(&mut png, ImageFormat::Png)
+        .unwrap();
+    STANDARD.encode(png.into_inner())
+}
+
+// runs-here: the clipboard is the one of the test, and no folder opens
+#[tokio::test(flavor = "multi_thread")]
+async fn what_is_copied_goes_through_the_windows_program() {
+    let copied = png(3, 2);
+    let mut shown = shown_with(move |call| match call {
+        WindowCall::ReadPicture => Some(json!(copied)),
+        _ => None,
+    })
+    .await;
+    shown
+        .send::<clipboard::WriteText>(json!({ "text": "a line" }))
+        .await;
+    let text = shown
+        .asked(|call| match call {
+            WindowCall::WriteText(text) => Some(text),
+            _ => None,
+        })
+        .await;
+    assert_eq!(text, "a line");
+    let file = shown.chosen.clone();
+    shown
+        .send::<shell::ShowItemInFolder>(json!({ "fullPath": file }))
+        .await;
+    let revealed = shown
+        .asked(|call| match call {
+            WindowCall::RevealPath(path) => Some(path),
+            _ => None,
+        })
+        .await;
+    assert_eq!(revealed, shown.chosen);
+
+    let (tell, told) = tokio::sync::oneshot::channel();
+    let copies_again = move |desk: &Desk| {
+        let desktop = desktop_of(desk);
+        tokio::task::spawn_local(async move {
+            let picture = read_clipboard_image(&desktop).await.unwrap();
+            write_clipboard_image(&desktop, &*picture).await;
+            tell.send(picture.size()).unwrap();
+        });
+        Ok(())
+    };
+    shown.desk.ask(copies_again).await.unwrap();
+    assert_eq!(told.await.unwrap(), (3.0, 2.0));
+    let written = shown
+        .asked(|call| match call {
+            WindowCall::WritePicture(png) => Some(png),
+            _ => None,
+        })
+        .await;
+    let written = STANDARD.decode(written).unwrap();
+    let written = image::load_from_memory(&written).unwrap();
+    assert_eq!((written.width(), written.height()), (3, 2));
+}
+
+/// The way of the core's parts to the window of this test.
+fn desktop_of(desk: &Desk) -> DesktopOfCore {
+    let (link, pushes) = (desk.window.clone(), desk.pushes.clone());
+    DesktopOfCore::new(link, pushes, PageNumbers::default())
+}
+
+/// Windows shows a picture with the number on the button of the taskbar, and the other systems have a number of their own.
+// runs-here: the test only writes down what the window would show
+#[tokio::test(flavor = "multi_thread")]
+async fn the_apps_icon_says_how_many_agents_wait() {
+    let mut shown = shown_with(|call| match call {
+        WindowCall::RunScript { .. } => Some(json!(["data:small", "data:large"])),
+        _ => None,
+    })
+    .await;
+    for count in [2_u8, 0] {
+        let shows = move |desk: &Desk| {
+            badge_display(&desktop_of(desk))(usize::from(count));
+            Ok(())
+        };
+        shown.desk.ask(shows).await.unwrap();
+        if cfg!(windows) {
+            let overlay = shown
+                .asked(|call| match call {
+                    WindowCall::SetOverlay(overlay) => Some(overlay),
+                    _ => None,
+                })
+                .await;
+            let (picture, description) = if count == 0 {
+                (None, String::new())
+            } else {
+                let description = "2 agents need you".to_owned();
+                (Some("data:large".to_owned()), description)
+            };
+            let expected = Overlay {
+                picture,
+                description,
+            };
+            assert_eq!(overlay, expected);
+        } else {
+            let number = shown
+                .asked(|call| match call {
+                    WindowCall::SetBadge(number) => Some(number),
+                    _ => None,
+                })
+                .await;
+            assert_eq!(number, u32::from(count));
+        }
+    }
+}
+
+// runs-here: no key is taken, because the test answers for the system
+#[tokio::test(flavor = "multi_thread")]
+async fn a_key_that_another_app_has_is_told() {
+    let shown = shown_with(|call| match call {
+        WindowCall::TryKeys(_) => Some(json!([true, false, null])),
+        _ => None,
+    })
+    .await;
+    let asked = json!({ "combos": ["Ctrl+Shift+K", "Ctrl+Shift+L", "Ctrl+Shift+M"] });
+    let keys = shown.send::<keybindings::ProbeGlobal>(asked).await;
+    let expected = json!({
+        "Ctrl+Shift+K": "available", "Ctrl+Shift+L": "taken", "Ctrl+Shift+M": "unsupported",
+    });
+    assert_eq!(json!(keys), expected);
+}
+
+fn asks_for_webgl(call: &WindowCall) -> bool {
+    matches!(call, WindowCall::RunScript { page: None, script } if script.contains("webgl2"))
+}
+
+// runs-here: the core is a task of this test, and the script is only written down
+#[tokio::test(flavor = "multi_thread")]
+async fn a_page_that_cannot_draw_with_webgl_is_asked_once_and_says_so() {
+    let answers = |call: &WindowCall| asks_for_webgl(call).then(|| json!("disabled_off"));
+    let mut shown = shown_with(answers).await;
+    shown.starts().await;
+    for _ in 0..2 {
+        let status = shown.send::<gpu_health::ReadStatus>(json!({})).await;
+        assert!(!status.webgl_available);
+        assert_eq!(status.webgl_feature_status, "disabled_off");
+        assert!(!status.software_rendering && !status.notice_pending);
+    }
+    let mut asked = 0;
+    while let Ok(call) = shown.asks.try_recv() {
+        asked += usize::from(asks_for_webgl(&call));
+    }
+    assert_eq!(asked, 1);
+}
+
+/// The file is what `noteGpuCrash` leaves behind, and the run before it ended with no word.
+// runs-here: the core is a task of this test, and no graphics card is asked
+#[tokio::test(flavor = "multi_thread")]
+async fn a_start_after_a_crash_of_the_graphics_card_says_so_once() {
+    let (folder, guard) = data_of_a_test();
+    std::fs::create_dir_all(guard.data_dir()).unwrap();
+    let run = json!({ "uptimeSeconds": 60, "exit": null, "at": "2026-01-02T03:05:00.000Z" });
+    let of_run = guard.data_dir().join("analytics-run.json");
+    std::fs::write(of_run, run.to_string()).unwrap();
+    let record = json!({
+        "reason": "crashed", "exitCode": 5, "count": 3,
+        "firstAt": "2026-01-02T03:04:50.000Z", "lastAt": "2026-01-02T03:05:01.000Z",
+        "appVersion": "0.74.0", "featureStatus": {}, "deaths": [], "modeChanges": [],
+    });
+    let file = guard.data_dir().join(GPU_HEALTH_FILE);
+    std::fs::write(&file, record.to_string()).unwrap();
+
+    let answers = |call: &WindowCall| asks_for_webgl(call).then(|| json!("enabled"));
+    let shown = shown_in(folder, guard, answers).await;
+    shown.starts().await;
+    let mut told = Vec::new();
+    for _ in 0..2 {
+        let status = shown.send::<gpu_health::ReadStatus>(json!({})).await;
+        assert!(status.webgl_available);
+        told.push(status.notice_pending);
+    }
+    assert_eq!(told, [true, false]);
+    assert!(!file.exists(), "the next start says it again");
+}
+
+// runs-here: the box is only written down
+#[tokio::test(flavor = "multi_thread")]
+async fn a_box_of_the_program_stands_over_the_main_window_and_its_button_is_told() {
+    let mut shown = shown_with(|call| match call {
+        WindowCall::ShowMessage(_) => Some(json!(1)),
+        _ => None,
+    })
+    .await;
+    let (tell, told) = tokio::sync::oneshot::channel();
+    let shows = move |_: &Desk| {
+        let message = MessageBox {
+            kind: MessageKind::Error,
+            title: "Kangentic".to_owned(),
+            message: "It stopped".to_owned(),
+            detail: "Three times".to_owned(),
+            buttons: vec!["OK".to_owned(), "Later".to_owned()],
+            default_button: Some(0),
+            cancel_button: Some(1),
+        };
+        let pressed = app_here().unwrap().show_message(None, message);
+        tokio::task::spawn_local(async move {
+            tell.send(pressed.await.unwrap()).unwrap();
+        });
+        Ok(())
+    };
+    shown.desk.ask(shows).await.unwrap();
+    assert_eq!(told.await.unwrap(), 1);
+    let asked = shown
+        .asked(|call| match call {
+            WindowCall::ShowMessage(message) => Some(message),
+            _ => None,
+        })
+        .await;
+    let expected = ShownMessage {
+        page: None,
+        is_error: true,
+        title: "Kangentic".to_owned(),
+        message: "It stopped".to_owned(),
+        detail: "Three times".to_owned(),
+        buttons: vec!["OK".to_owned(), "Later".to_owned()],
+        plain_buttons: false,
+        default_button: Some(0),
+        cancel_button: Some(1),
+    };
+    assert_eq!(asked, expected);
+}
+
+/// A message of a page asks for it too, and there a test skips it, as in the original.
+// runs-here: nothing starts again, because the window of this test only writes it down
+#[tokio::test(flavor = "multi_thread")]
+async fn a_restart_is_asked_of_the_window_and_then_the_core_ends() {
+    let mut shown = shown().await;
+    shown.starts().await;
+    let restarts = |_: &Desk| {
+        let context = RelaunchContext {
+            is_test: false,
+            dev_restart_file: None,
+            dev_restart_in_background: false,
+            now: Timestamp::now(),
+        };
+        app_here().unwrap().relaunch(context).unwrap();
+        Ok(())
+    };
+    shown.desk.ask(restarts).await.unwrap();
+    shown
+        .asked(|call| (call == WindowCall::StartAgain).then_some(()))
+        .await;
+    // Before the failsafe, which ends the whole program of the tests after 6 s.
+    let ended = tokio::time::timeout(Duration::from_secs(5), shown.core).await;
+    ended.expect("the core ends by itself").unwrap();
 }

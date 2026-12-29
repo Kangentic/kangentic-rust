@@ -885,6 +885,96 @@ fn no_build_can_send_what_a_user_does_or_what_broke() {
     );
 }
 
+/// What a program here can reach another computer with, over the network or from the page.
+const REACHES_THE_NETWORK: [&str; 12] = [
+    "reqwest",
+    "hyper",
+    "tungstenite",
+    "std::net",
+    "tokio::net",
+    "TcpStream",
+    "UdpSocket",
+    "RelayHttp",
+    "fetch_with",
+    "send_beacon",
+    "WebSocket",
+    "XmlHttpRequest",
+];
+
+fn reaches_the_network(code: &str) -> Vec<&'static str> {
+    let names = REACHES_THE_NETWORK.into_iter();
+    names.filter(|name| code.contains(name)).collect()
+}
+
+/// A launch that failed and every other report end in the log of this computer. So neither what takes a report nor what
+/// writes the log has a way to another computer.
+#[test]
+fn what_takes_a_report_or_writes_the_log_reaches_no_other_computer() {
+    let sends = "let _ = reqwest::Client::new().post(address);";
+    assert_eq!(reaches_the_network(sends), ["reqwest"]);
+    // A client that the workspace has under another name would not be seen.
+    let workspace = read("../Cargo.toml");
+    for client in ["reqwest", "hyper", "tokio-tungstenite"] {
+        assert!(workspace.contains(&format!("\n{client} = ")), "{client}");
+        assert!(!reaches_the_network(client).is_empty(), "{client}");
+    }
+
+    let sources = all_sources();
+    let mut takes = BTreeSet::new();
+    for name in [
+        "LaunchReports",
+        "Telemetry",
+        "ErrorReports",
+        "FailureLog",
+        "MessageReports",
+    ] {
+        let found = stand_for(name, &sources);
+        assert!(!found.is_empty(), "nothing takes {name}");
+        takes.extend(found.into_iter().map(|(file, _)| file));
+    }
+    let of_the_log = ["tracing_subscriber", "set_global_default"];
+    let logs = sources
+        .iter()
+        .filter(|(_, code)| of_the_log.iter().any(|name| code.contains(name)));
+    takes.extend(logs.map(|(file, _)| file.clone()));
+    for file in [
+        "app/src/core/outside.rs",
+        "app/src/core/log.rs",
+        "main/diagnostics/src/log_mirror.rs",
+        "main/pty/sessions/src/reports/launch.rs",
+    ] {
+        assert!(takes.contains(file), "{file} is not looked at");
+    }
+    for (file, code) in sources.iter().filter(|(file, _)| takes.contains(file)) {
+        let found = reaches_the_network(code);
+        assert!(found.is_empty(), "{file} has {found:?}");
+    }
+}
+
+/// Every window hears that a publish ended, and only the main one says so in a notice. A window of its own that said it too
+/// would show the same notice a second time.
+#[test]
+fn only_the_main_window_says_that_a_publish_ended() {
+    let sources = all_sources();
+    let has = |text: &str| {
+        let with = sources.iter().filter(|(_, code)| code.contains(text));
+        with.map(|(file, code)| (file.as_str(), code.matches(text).count()))
+            .collect::<Vec<_>>()
+    };
+    let notices = "renderer/components/artifacts/src/artifacts/publish_toasts.rs";
+    // Where it is made, and the one answer that shows it.
+    let shows = [("app/src/screen/views.rs", 1), (notices, 1)];
+    assert_eq!(sorted(has("toast_publish_ended(")), shows);
+    assert_eq!(has("publish_ended_toast("), [(notices, 2)]);
+    let main_window = "renderer/app/src/app/notices.rs";
+    assert_eq!(has(".publish_ended("), [(main_window, 1)]);
+}
+
+fn sorted<T: Ord>(mut list: Vec<T>) -> Vec<T> {
+    list.sort_unstable();
+    list
+}
+
 /// The original leaves the check of a package's signature to `electron-updater`. The port has nothing that fetches or installs a
 /// version, so nothing unchecked is installed. What comes in its place has to show here how it checks the signer.
 #[test]

@@ -452,3 +452,246 @@ impl PanePlaces for Places {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use kangentic_core_link::{Role, Services, Update, Window, claim};
+    use kangentic_run_guard::RunGuard;
+    use tempfile::TempDir;
+    use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
+
+    use super::*;
+    use crate::core::window_link::News;
+    use crate::window_messages::{
+        DisplayPlace, OpenedWindow, WindowAnswer, WindowAsks, WindowStands,
+    };
+
+    /// The second display, which begins where the first ends.
+    const fn place_of_second(height: f64) -> Place {
+        place(1920.0, 0.0, 1600.0, height)
+    }
+
+    const fn place(x: f64, y: f64, width: f64, height: f64) -> Place {
+        Place {
+            x,
+            y,
+            width,
+            height,
+        }
+    }
+
+    /// A window beside the main one, on the second of two displays.
+    struct Beside {
+        window: Arc<WindowOf>,
+        program: Arc<Window>,
+        told: UnboundedReceiver<WindowCall>,
+        _news: UnboundedReceiver<News>,
+        _folder: TempDir,
+    }
+
+    impl Beside {
+        async fn stands(&self, now: Standing) {
+            let page = self.window.page;
+            let stands = WindowStands { page, now };
+            self.program.request(&stands).await.unwrap();
+        }
+
+        /// What the window is told next, but for what is said of its panes.
+        async fn hears(&mut self) -> WindowCall {
+            loop {
+                let call = self.told.recv().await.unwrap();
+                if !matches!(call, WindowCall::Pane(_) | WindowCall::OpenWindow(_)) {
+                    return call;
+                }
+            }
+        }
+    }
+
+    async fn beside() -> Beside {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let (link, news) = WindowLink::new(Arc::new(kangentic_browser_pane::UnavailablePanes));
+        let mut services = Services::new();
+        link.register(&mut services).unwrap();
+        let claim = claim(&guard, Role::Core).unwrap();
+        tokio::spawn(claim.serve(services, std::future::pending()));
+        let program = Arc::new(Window::connect(&guard, Role::Core).await.unwrap());
+        let mut asks = program.follow::<WindowAsks>().await.unwrap();
+        assert!(matches!(asks.next().await.unwrap(), Update::Whole { .. }));
+        let (page, now) = (None, Standing::default());
+        program.request(&WindowStands { page, now }).await.unwrap();
+        let (tell, told) = unbounded_channel();
+        let answering = Arc::clone(&program);
+        tokio::spawn(async move {
+            while let Ok(Update::Change { change, .. }) = asks.next().await {
+                let display = |bounds: Place, scale| DisplayPlace {
+                    bounds,
+                    work_area: Place {
+                        height: bounds.height - 40.0,
+                        ..bounds
+                    },
+                    scale,
+                };
+                let answer = json!(Desks {
+                    displays: vec![
+                        display(place(0.0, 0.0, 1920.0, 1080.0), 1.0),
+                        display(place_of_second(900.0), 1.5),
+                    ],
+                    platform: String::new(),
+                });
+                let _ = tell.send(change.call);
+                let (id, answer) = (change.id, Ok(answer));
+                if answering
+                    .request(&WindowAnswer { id, answer })
+                    .await
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        });
+        let page = 3;
+        let opened = OpenedWindow {
+            page,
+            title: String::new(),
+            position: None,
+            size: (1000.0, 700.0),
+            min_size: (0.0, 0.0),
+            background: String::new(),
+            arguments: Vec::new(),
+            popup: None,
+        };
+        let bounds = place(2100.0, 100.0, 1000.0, 700.0);
+        link.open_window(opened, bounds);
+        let window = Arc::new(WindowOf {
+            link,
+            pushes: Pushes::default(),
+            loading: Arc::default(),
+            page: Some(page),
+        });
+        let beside = Beside {
+            window,
+            program,
+            told,
+            _news: news,
+            _folder: folder,
+        };
+        let now = Standing {
+            bounds,
+            content: (1000.0, 670.0),
+            ..Standing::default()
+        };
+        beside.stands(now).await;
+        beside
+    }
+
+    /// The size is the one of the page. The frame of the window is around it.
+    // runs-here: the test is the window, and starts no process
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_window_takes_the_size_of_the_page_that_an_agent_asked_for() {
+        let mut beside = beside().await;
+        let window = Arc::clone(&beside.window);
+        let size = ViewportSize {
+            width: 800.0,
+            height: 600.0,
+        };
+        window.set_content_size(size);
+        assert_eq!(window.content_size(), size);
+        let bounds = place(2100.0, 100.0, 800.0, 630.0);
+        let expected = ScreenRect {
+            x: 2100.0,
+            y: 100.0,
+            width: 800.0,
+            height: 630.0,
+        };
+        assert_eq!(window.bounds(), expected);
+        let (page, place) = (3, bounds);
+        let expected = WindowCall::SetPlace { page, place };
+        assert_eq!(beside.hears().await, expected);
+        window.set_position(1950.0, 40.0);
+        let moved = Place {
+            x: 1950.0,
+            y: 40.0,
+            ..bounds
+        };
+        assert_eq!(window.bounds(), screen_rect(moved));
+
+        let work_area = place_of_second(860.0);
+        // A question about the displays waits for its answer, which another thread hears.
+        let asks = Arc::clone(&window);
+        let display = tokio::spawn(async move { asks.display() }).await.unwrap();
+        let expected = Display {
+            work_area: screen_rect(work_area),
+            scale_factor: 1.5,
+        };
+        assert_eq!(display, Some(expected));
+        window.link.destroyed(3);
+        assert!(window.is_destroyed() && window.display().is_none());
+    }
+
+    // runs-here: the test is the window, and starts no process
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_window_that_was_maximized_goes_back_to_where_it_was() {
+        let mut beside = beside().await;
+        let window = Arc::clone(&beside.window);
+        let normal = window.bounds();
+        window.maximize();
+        assert!(window.is_maximized());
+        let (page, act) = (Some(3), WindowAct::Maximize);
+        let expected = WindowCall::OnWindow { page, act };
+        assert_eq!(beside.hears().await, expected);
+        let now = Standing {
+            maximized: true,
+            bounds: place_of_second(860.0),
+            content: (1600.0, 830.0),
+            ..Standing::default()
+        };
+        beside.stands(now).await;
+        assert_eq!(window.normal_bounds(), normal);
+
+        window.unmaximize();
+        assert!(!window.is_maximized());
+        assert_eq!(window.bounds(), normal);
+        let expected = ViewportSize {
+            width: 1000.0,
+            height: 670.0,
+        };
+        assert_eq!(window.content_size(), expected);
+        let act = WindowAct::Unmaximize;
+        let expected = WindowCall::OnWindow { page, act };
+        assert_eq!(beside.hears().await, expected);
+
+        let now = Standing {
+            full_screen: true,
+            minimized: true,
+            ..window.standing()
+        };
+        beside.stands(now).await;
+        assert!(window.is_full_screen() && window.is_minimized());
+        window.leave_full_screen();
+        assert!(!window.is_full_screen());
+        let act = WindowAct::LeaveFullScreen;
+        let expected = WindowCall::OnWindow { page, act };
+        assert_eq!(beside.hears().await, expected);
+    }
+
+    #[test]
+    fn a_link_waits_until_the_page_of_its_window_hears() {
+        let loading = Loading::default();
+        let opened = Arc::new(Mutex::new(Vec::new()));
+        let opens = |page, link: &'static str| {
+            let opened = Arc::clone(&opened);
+            loading.when_loaded(page, Box::new(move || held(&opened).push(link)));
+        };
+        loading.happened(3, Happened::StartedLoading);
+        loading.happened(4, Happened::StartedLoading);
+        opens(3, "first");
+        opens(4, "never");
+        assert!(loading.is_loading(3) && held(&opened).is_empty());
+        loading.happened(4, Happened::Closed);
+        loading.happened(3, Happened::Hears);
+        assert!(!loading.is_loading(3));
+        opens(3, "second");
+        assert_eq!(*held(&opened), ["first", "second"]);
+    }
+}

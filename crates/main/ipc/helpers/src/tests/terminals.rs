@@ -2,6 +2,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
+use std::sync::Arc;
 
 use futures_util::future::{LocalBoxFuture, try_join};
 use kangentic_agent_common::agent::agent_detector::AgentInfo;
@@ -30,8 +31,8 @@ use super::bench::{Answer, Bench, Values, replay};
 use super::cases;
 use super::world::{FakeApp, World};
 use crate::app::{
-    AgentSessionReport, Agents, EventListener, Failure, Listening, ServiceAgent, SessionEvents,
-    SessionListener, UsageListener,
+    AgentSessionReport, Agents, BackgroundStop, BackgroundStopper, EventListener, Failure,
+    Listening, ServiceAgent, SessionEvents, SessionListener, UsageListener,
 };
 use crate::command_terminal_background_session::{
     BackgroundStops, CommandTerminalConversation, EndedCommandTerminal, EndedCommandTerminals,
@@ -327,6 +328,16 @@ impl ServiceAgent for FakeAgent {
         self.facts
             .background
             .then(|| asked(self.fake.later("background-of", question)))
+    }
+
+    /// Stops one conversation, with the app's own login.
+    fn background_stopper(&self) -> Option<BackgroundStopper> {
+        let stopper: BackgroundStopper = Arc::new(|stop: BackgroundStop| {
+            let is_held = stop.agent_session_id == "held" && stop.cli_path == "/bin/agent";
+            let is_stopped = is_held && stop.env.is_none();
+            Box::pin(async move { Ok(is_stopped) })
+        });
+        self.facts.stops.then_some(stopper)
     }
 
     fn on_worktree_removed<'a>(

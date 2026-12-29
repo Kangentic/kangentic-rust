@@ -194,6 +194,37 @@ impl From<InstallHostError> for HostError {
 mod tests {
     use super::*;
 
+    /// By these the app tells a damaged upload from a host it cannot use, and it shows the host's own words.
+    #[test]
+    fn a_refused_install_keeps_where_and_why_it_failed() {
+        let refused = HostInstallError {
+            code: HostInstallErrorCode::Checksum,
+            message: "The upload is damaged".to_owned(),
+            step: HostInstallStep::Install,
+            exit_code: Some(65),
+        };
+        let error = HostError::from(InstallHostError::Refused(refused));
+        // The name and the code of `host-installer.ts`.
+        assert_eq!(
+            (error.name(), error.message(), error.code()),
+            (
+                "HostInstallError",
+                "The upload is damaged",
+                Some("checksum")
+            )
+        );
+        let failure = InstallFailure {
+            code: HostInstallErrorCode::Checksum,
+            step: HostInstallStep::Install,
+            exit_code: Some(65),
+        };
+        assert_eq!(error.install, Some(failure));
+
+        let not_started = RemoteError::new("spawn ssh ENOENT").with_code("ENOENT");
+        let error = HostError::from(InstallHostError::Other(not_started.clone()));
+        assert_eq!((*error.error, error.install), (not_started, None));
+    }
+
     /// What Node 24 says for the same refusals.
     #[test]
     fn a_refusal_of_the_system_has_nodes_code() {

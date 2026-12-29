@@ -361,6 +361,23 @@ fn renames_the_folders_of_a_project_that_moved() {
     }
 }
 
+/// A name has only the first eight letters of an id. The file a hook named is the session's own, and without one the
+/// first name counts, as in the original.
+#[test]
+fn a_chat_with_the_same_first_letters_does_not_take_its_place() {
+    let computer = computer();
+    let (other, own) = (
+        format!("{}/{CHAT}", chats()),
+        format!("{}/session-2026-09-02T09-00-7d21b8e4.jsonl", chats()),
+    );
+    computer.disk.put(&other, "{}\n");
+    computer.disk.put(&own, "{}\n");
+    let resolved =
+        |reported| resolve_gemini_transcript_file(&computer.machine, ID, CWD, None, reported);
+    assert_eq!(resolved(Some(&own)), Some(own.clone()));
+    assert_eq!(resolved(None), Some(other));
+}
+
 /// `gemini-session-history-parser.test.ts`: `locate() still polls when cache has no entry`. A new session is looked
 /// for every half second, 60 times, as `runtime.sessionHistory.locate` asks.
 #[test]

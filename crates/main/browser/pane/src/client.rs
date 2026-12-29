@@ -313,6 +313,46 @@ impl fmt::Debug for PopupRequest {
 mod tests {
     use super::*;
 
+    struct DecidesNothing;
+
+    impl PaneClient for DecidesNothing {
+        fn event(&self, _event: PaneEvent) {}
+    }
+
+    /// A client that forgets to answer must not give a page the camera, a file on the disk or a key of the app.
+    #[test]
+    fn a_page_may_do_the_least_where_nobody_decides() {
+        let url = String::new;
+        let permission = PermissionRequest {
+            url: url(),
+            kind: PermissionKind::Camera,
+        };
+        assert!(!DecidesNothing.permission(&permission));
+        let dialog = DialogRequest {
+            url: url(),
+            kind: DialogKind::Confirm,
+            message: String::new(),
+            default_text: String::new(),
+        };
+        assert_eq!(DecidesNothing.dialog(&dialog), DialogAnswer::Dismiss);
+        let download = DownloadRequest {
+            url: url(),
+            file_name: "a.exe".to_owned(),
+            mime_type: String::new(),
+            total: None,
+        };
+        assert_eq!(DecidesNothing.download(&download), None);
+        let key = KeyPress {
+            virtual_key: 0x1B,
+            control: false,
+            shift: false,
+            alt: false,
+            meta: false,
+            is_repeat: false,
+        };
+        assert!(!DecidesNothing.key(&key), "the page gets it");
+    }
+
     #[test]
     fn a_pane_opens_web_pages_and_nothing_else_by_default() {
         let is_web_page = |url: &str| {

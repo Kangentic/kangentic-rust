@@ -261,9 +261,10 @@ impl Announcements {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{ManualClock, NowTasks};
+    use crate::testing::{ManualClock, NowTasks, QueuedTasks};
     use kangentic_config::disk::LocalDisk;
     use kangentic_port_fixtures::load;
+    use tokio::sync::oneshot;
 
     struct Feeds {
         answer: RefCell<Result<JsonAnswer, String>>,
@@ -378,6 +379,73 @@ mod tests {
             }
             case.assert_returns(&seen);
         }
+    }
+
+    /// Answers when the test says so.
+    struct SlowFeed {
+        answers: RefCell<Vec<oneshot::Receiver<JsonAnswer>>>,
+        clock: Rc<ManualClock>,
+    }
+
+    impl AnnouncementsOutside for SlowFeed {
+        fn fetch(&self, _: &str) -> LocalBoxFuture<'static, Result<JsonAnswer, String>> {
+            let answer = self.answers.borrow_mut().remove(0);
+            Box::pin(async move { answer.await.map_err(|error| error.to_string()) })
+        }
+
+        fn now(&self) -> Timestamp {
+            Timestamp::from_millisecond(self.clock.now()).unwrap()
+        }
+
+        fn time_zone(&self) -> TimeZone {
+            TimeZone::UTC
+        }
+    }
+
+    #[test]
+    fn an_entry_read_while_the_feed_is_asked_for_stays_read() {
+        let folder = tempfile::tempdir().unwrap();
+        let clock = ManualClock::at(1_785_000_000_000);
+        let ((first, first_answer), (second, second_answer)) =
+            (oneshot::channel(), oneshot::channel());
+        let tasks = Rc::new(QueuedTasks::default());
+        let announcements = Announcements::new(
+            AnnouncementsSettings {
+                archive_file: folder.path().join("announcements.json"),
+                url: None,
+                app_version: "0.74.0".to_owned(),
+                platform: "win32".to_owned(),
+                is_test: false,
+            },
+            Arc::new(LocalDisk),
+            Rc::new(SlowFeed {
+                answers: RefCell::new(vec![first_answer, second_answer]),
+                clock: clock.clone(),
+            }),
+            Rc::new(Timers::new(clock)),
+            tasks.clone(),
+        );
+        let feed = |ids: &[&str]| {
+            let entry = |id: &&str| json!({ "id": id, "title": id, "body": id });
+            let entries: Vec<Value> = ids.iter().map(entry).collect();
+            JsonAnswer::Json(json!({ "announcements": entries }))
+        };
+        announcements.start_check();
+        tasks.run();
+        assert!(first.send(feed(&["one"])).is_ok());
+        tasks.run();
+        announcements.start_check();
+        tasks.run();
+        announcements.mark_read("one");
+        assert!(second.send(feed(&["one", "two"])).is_ok());
+        tasks.run();
+        let history = announcements.history();
+        let is_read = |id: &str| {
+            let entry = history.iter().find(|entry| entry.announcement.id == id);
+            entry.unwrap().read_at.is_some()
+        };
+        assert!(is_read("one"));
+        assert!(!is_read("two"));
     }
 
     #[test]

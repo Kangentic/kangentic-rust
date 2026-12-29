@@ -84,4 +84,71 @@ test.describe('Overlay exit fallback (animationend never fires)', () => {
     await expect(detailDialog).toHaveCount(0, { timeout: 5000 });
     await waitForBoard(page);
   });
+
+  test('an overlay stays at least as long as the longest closing animation', async () => {
+    await page.locator('[data-swimlane-name="To Do"]').locator('text=Add task').click();
+    await expect(page.getByTestId('new-task-dialog')).toBeVisible();
+
+    await page.evaluate(() => {
+      const target = window as unknown as { __closingTook: number | null };
+      target.__closingTook = null;
+      let closingSince: number | null = null;
+      const observer = new MutationObserver(() => {
+        const dialog = document.querySelector('[data-testid="new-task-dialog"]');
+        if (closingSince === null && document.querySelector('.overlay-content-out')) closingSince = performance.now();
+        if (closingSince !== null && !dialog) {
+          target.__closingTook = performance.now() - closingSince;
+          observer.disconnect();
+        }
+      });
+      observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+    });
+    await page.keyboard.press('Escape');
+
+    const closingTook = () => page.evaluate(() => (window as unknown as { __closingTook: number | null }).__closingTook);
+    await expect.poll(closingTook, { timeout: 5000 }).not.toBeNull();
+    const longest = await page.evaluate(() => {
+      const style = getComputedStyle(document.documentElement);
+      const times = ['overlay', 'popover', 'panel', 'command-bar'].map((kind) => {
+        const written = style.getPropertyValue(`--${kind}-exit-duration`).trim();
+        return parseFloat(written) * (written.endsWith('ms') ? 1 : 1000);
+      });
+      return Math.max(...times);
+    });
+    expect(longest).toBeGreaterThan(0);
+    expect(await closingTook()).toBeGreaterThanOrEqual(longest);
+  });
+
+  test('a popover opened again while it closes stays, also after the time of the first close', async () => {
+    const outcome = await page.evaluate(async () => {
+      const frame = () => new Promise<void>((resolve) => { requestAnimationFrame(() => resolve()); });
+      const until = async (isTrue: () => boolean): Promise<boolean> => {
+        const deadline = performance.now() + 5000;
+        while (!isTrue()) {
+          if (performance.now() > deadline) return false;
+          await frame();
+        }
+        return true;
+      };
+      const button = document.querySelector<HTMLElement>('[data-testid="board-filter-btn"]');
+      const isClosing = () => document.querySelector('.overlay-popover-out') !== null;
+      const isOpen = () => document.querySelector('[data-testid="filter-priority"]') !== null && !isClosing();
+      button?.click();
+      if (!await until(isOpen)) return 'did not open';
+      button?.click();
+      if (!await until(isClosing)) return 'did not start to close';
+      button?.click();
+      if (!await until(isOpen)) return 'did not open again';
+      // Three times the time after which an overlay leaves without its animation.
+      const watchedUntil = performance.now() + 900;
+      while (performance.now() < watchedUntil) {
+        if (!isOpen()) return 'went away again';
+        await frame();
+      }
+      return 'stayed';
+    });
+    expect(outcome).toBe('stayed');
+    await page.locator('[data-testid="board-filter-btn"]').click();
+    await expect(page.locator('[data-testid="filter-priority"]')).toHaveCount(0);
+  });
 });

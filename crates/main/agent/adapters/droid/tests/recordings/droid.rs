@@ -418,6 +418,28 @@ fn in_work(computer: &Computer) -> Option<Value> {
     Some(serde_json::from_str(&text).unwrap())
 }
 
+/// The help of the interactive Droid lists no `--model`, and Droid ends on a flag it does not know. The options have no
+/// effort at all.
+#[test]
+fn a_model_is_not_passed_to_a_droid_in_a_terminal() {
+    let computer = linux();
+    let adapter = droid(&computer);
+    for (session_id, resume) in [(None, false), (Some(ID), true)] {
+        let plain = SpawnCommandOptions {
+            session_id: session_id.map(str::to_owned),
+            resume,
+            ..session("a")
+        };
+        let with_model = SpawnCommandOptions {
+            model: Some("claude-opus-5".to_owned()),
+            ..plain.clone()
+        };
+        let command = adapter.build_command(&with_model);
+        assert!(!command.contains("claude-opus-5"), "{command}");
+        assert_eq!(command, adapter.build_command(&plain));
+    }
+}
+
 /// Not recorded, because the original's commands have the folder of its scripts in them. What each hook says is
 /// recorded in `droid-hook-settings`. This is what a session on this computer puts in.
 #[test]

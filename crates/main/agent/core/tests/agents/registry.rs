@@ -182,7 +182,7 @@ fn an_agent_has_a_method_for_every_feature_it_declares() {
 }
 
 /// Whether each method that may be missing is there. None of the work it hands back is begun.
-fn methods(adapter: &dyn AgentAdapter) -> Vec<(Feature, bool)> {
+pub fn methods(adapter: &dyn AgentAdapter) -> Vec<(Feature, bool)> {
     let conversation = || Conversation::new("5f0c8a52-1d8e-4f0b-9f0a-2b1c3d4e5f60", "C:/work/app");
     let gone = || GoneConversation {
         agent_session_id: conversation().agent_session_id,

@@ -686,10 +686,13 @@ impl HostRecovery for Recovery {
 
 #[cfg(test)]
 mod tests {
+    use std::error::Error;
+
     use kangentic_activity_tracking::{SystemClock, Timers};
     use kangentic_agent_launch::board_prompts::PromptFilesHost as _;
     use kangentic_agent_launch::conversation::TranscriptAnchor;
     use kangentic_automations::AbortSignal;
+    use kangentic_automations::turn_app::{TurnCompletion, TurnWait, TurnWaits};
     use kangentic_run_guard::RunGuard;
     use kangentic_shared_types::{BoardPromptEntry, BoardPromptScope, OwnPromptEntry};
     use serde_json::json;
@@ -707,6 +710,25 @@ mod tests {
         session: Session,
         is_writable: bool,
         is_starting: bool,
+    }
+
+    impl OneTerminal {
+        fn takes_input(&self) -> bool {
+            self.is_writable && !self.is_starting
+        }
+    }
+
+    /// The agent waits for its user, and its terminal is quiet.
+    struct TurnIsOver;
+
+    impl TurnWaits for TurnIsOver {
+        fn completion(&self, _: &str, _: TurnWait) -> LocalBoxFuture<'static, TurnCompletion> {
+            Box::pin(async { TurnCompletion::Completed })
+        }
+
+        fn paint_give_up_ms(&self) -> f64 {
+            NoAgents.paint_give_up_ms()
+        }
     }
 
     impl AgentSessions for OneTerminal {
@@ -738,8 +760,8 @@ mod tests {
             NoAgents.queues_paste_mid_turn(session_id)
         }
 
-        fn is_in_bracketed_paste_mode(&self, session_id: &str) -> bool {
-            NoAgents.is_in_bracketed_paste_mode(session_id)
+        fn is_in_bracketed_paste_mode(&self, _session_id: &str) -> bool {
+            self.takes_input()
         }
 
         fn agent_launched(
@@ -751,17 +773,17 @@ mod tests {
             NoAgents.agent_launched(session_id, timeout_ms, signal)
         }
 
-        fn agent_ready(&self, session_id: &str) -> LocalBoxFuture<'static, bool> {
-            NoAgents.agent_ready(session_id)
+        fn agent_ready(&self, _session_id: &str) -> LocalBoxFuture<'static, bool> {
+            Box::pin(std::future::ready(self.takes_input()))
         }
 
         fn input_ready(
             &self,
-            session_id: &str,
-            timeout_ms: f64,
-            signal: &AbortSignal,
+            _session_id: &str,
+            _timeout_ms: f64,
+            _signal: &AbortSignal,
         ) -> LocalBoxFuture<'static, bool> {
-            NoAgents.input_ready(session_id, timeout_ms, signal)
+            Box::pin(std::future::ready(self.takes_input()))
         }
 
         fn read_pending_draft(
@@ -797,11 +819,43 @@ mod tests {
         }
     }
 
+    /// A paste that nobody saw arrive, and the words for who sent it.
+    struct GivesUp;
+
+    impl TerminalPaste for GivesUp {
+        fn submit(
+            &self,
+            _session_id: &str,
+            _content: &str,
+            _options: PasteOptions,
+        ) -> LocalBoxFuture<'static, Result<(), Failure>> {
+            Box::pin(async { Err(Failure::from("a word for the log")) })
+        }
+    }
+
+    impl PasteErrors for GivesUp {
+        fn user_facing_detail(&self, _error: &(dyn Error + 'static)) -> Option<String> {
+            None
+        }
+
+        fn wrote_nothing(&self, _error: &(dyn Error + 'static)) -> bool {
+            false
+        }
+
+        fn reached_permission_prompt(&self, _error: &(dyn Error + 'static)) -> bool {
+            false
+        }
+
+        fn sender_message(&self, error: &(dyn Error + 'static)) -> Option<String> {
+            (error.to_string() == "a word for the log").then(|| "Nobody saw it arrive.".to_owned())
+        }
+    }
+
     /// The terminal `t` of the test project, which has one saved prompt, `p`.
     struct Sending {
         prompts: Prompts,
         pasted: Rc<Pasted>,
-        _desk: Desk,
+        desk: Desk,
         _folder: TempDir,
     }
 
@@ -850,7 +904,7 @@ mod tests {
             Self {
                 prompts,
                 pasted,
-                _desk: desk,
+                desk,
                 _folder: folder,
             }
         }
@@ -871,6 +925,19 @@ mod tests {
         assert_eq!(sending.pasted.0.take(), [(pasted, true, true)]);
     }
 
+    /// A terminal that opens with a saved prompt gets its text here, and fills in the variables later.
+    #[tokio::test]
+    async fn the_text_of_a_saved_prompt_is_given_as_it_was_saved() {
+        let sending = Sending::new(true, false).await;
+        let prompts = &sending.prompts;
+        let project_path = prompts.sessions.get("t").unwrap().cwd;
+        let text = prompts.message(&project_path, "p").unwrap();
+        assert_eq!(text, "Look at {{title}}this.\nThen say it.");
+        let removed = prompts.message(&project_path, "gone").unwrap_err();
+        let words = "That prompt is no longer saved in this project.";
+        assert_eq!(removed.to_string(), words);
+    }
+
     #[tokio::test]
     async fn a_saved_prompt_that_cannot_be_pasted_says_why() {
         let starting = "That Command Terminal is still starting. Try again in a moment.";
@@ -883,5 +950,57 @@ mod tests {
         assert_eq!(sending.refused("t", "gone").await, removed);
         let ended = "That Command Terminal is no longer running.";
         assert_eq!(sending.refused("other", "p").await, ended);
+        // A task, a workflow and a shell of a task have terminals too, and this menu is of none of them.
+        for another in [
+            json!({ "transient": false }),
+            json!({ "workflowId": "w" }),
+            json!({ "shellFor": { "kind": "task", "taskId": "t" } }),
+            json!({ "projectId": "" }),
+        ] {
+            let mut sending = Sending::new(true, false).await;
+            let mut session = json!(sending.prompts.sessions.get("t").unwrap());
+            for (key, value) in another.as_object().unwrap() {
+                session[key] = value.clone();
+            }
+            sending.prompts.sessions = Rc::new(OneTerminal {
+                session: serde_json::from_value(session).unwrap(),
+                is_writable: true,
+                is_starting: false,
+            });
+            assert_eq!(sending.refused("t", "p").await, ended, "{another}");
+        }
+    }
+
+    #[tokio::test]
+    async fn who_sent_a_prompt_that_nobody_saw_arrive_is_told_so() {
+        let mut sending = Sending::new(true, false).await;
+        sending.prompts.terminal = Rc::new(GivesUp);
+        sending.prompts.paste_errors = Rc::new(GivesUp);
+        let told = sending.refused("t", "p").await;
+        assert_eq!(told, "Nobody saw it arrive.");
+    }
+
+    /// Whoever opens a terminal hears from this answer that its prompt is not in it.
+    #[tokio::test]
+    async fn a_first_prompt_counts_as_sent_only_when_it_was_pasted() {
+        for (is_starting, expected) in [(false, true), (true, false)] {
+            let sending = Sending::new(true, is_starting).await;
+            let agents = AgentParts {
+                typing: Rc::clone(&sending.prompts.sessions),
+                waits: Rc::new(TurnIsOver),
+                paste: sending.pasted.clone(),
+                ..AgentParts::none(NoAgents)
+            };
+            let delivers = async {
+                let shared = Shared::new(&sending.desk, PageNumbers::default(), agents);
+                let openings = Openings(Rc::clone(&shared.messaging.messages));
+                openings.deliver("t", "t", "A long first prompt").await
+            };
+            let is_sent = LocalSet::new().run_until(delivers).await;
+            assert_eq!(is_sent, expected);
+            let paste = ("A long first prompt".to_owned(), false, false);
+            let pasted: Vec<_> = expected.then_some(paste).into_iter().collect();
+            assert_eq!(sending.pasted.0.take(), pasted);
+        }
     }
 }

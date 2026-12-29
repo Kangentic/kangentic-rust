@@ -284,6 +284,9 @@ const linkCases: Array<[World, Setup, Config, Step[]]> = [
   [world(), one(BOARD), ON, [['config', ON], ['dispose'], ['status']]],
   // Asked before the app is there.
   [world(), one(BOARD), ON, [['grant', 'phone-1', [BOARD]], ['releases', '/work'], ['workflow-task', { projectId: 'p1', taskId: 'a', detail: 'x' }], ['automation', { title: 't', body: 'b', projectId: 'p1', taskId: 'a' }], ['workflow-complete', { projectId: 'p1', workflowId: 'w', title: 't', taskCount: 1 }], ['pair']]],
+  // Its rights change while it is dialed, or after the dial and before the phone has answered.
+  [world(), one(BOARD, STREAM), ON, [['dials', 'waits'], ...START, ['grant', 'phone-1', [STREAM]], ['dial-ends', 'phone-1', 'opens'], answers(), watches(), opens(), ['devices']]],
+  [world(), one(BOARD, STREAM), ON, [...START, ['grant', 'phone-1', [STREAM]], answers(), watches(), opens(), ['devices']]],
 ];
 
 const REMOVE_KEYS: Step = ['deletes', IDENTITY];

@@ -9,6 +9,8 @@ use super::super::ChromiumPanes;
 use super::*;
 use std::path::Path;
 
+mod asked;
+
 const LIMIT: Duration = Duration::from_secs(10);
 
 fn next<T>(from: &Receiver<T>) -> T {
@@ -74,6 +76,9 @@ impl HostWindows for FakeWindows {
         Ok(())
     }
     fn raise(&self, _: Host) -> Result<(), PaneError> {
+        if self.refuses.load(Ordering::Relaxed) {
+            return Err(PaneError::BadWindow);
+        }
         Ok(())
     }
     fn show(&self, host: Host, is_shown: bool) {

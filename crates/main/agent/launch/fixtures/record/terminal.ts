@@ -82,6 +82,7 @@ const barInputs: string[][] = [
   [], [''], ['no bar'], [bar('GPT 5.2', '12')], [bar('GPT 5.2', '12'), bar('GPT 5.2', '12'), bar('GPT 5.2', '13')], [bar('Composer 2', '7.5')], [bar('Auto', '100.4')], [bar('Auto', '9'.repeat(400))], ['· 5 %'], ['Auto·5%'], ['Auto \u00B7\u00A05\u00A0%'],
   ['Auto · 5', '%'], ['Auto · 5', '0%'], ['Au', 'to · 5%'], ['Auto · 5%', ' x', ' y'], [`${'z'.repeat(70)}Auto`, ' · 5%'], [`${'z '.repeat(40)}`, 'Auto · 5%'], [`${'z '.repeat(40)}\nAuto`, ' · 5%'], [`${'🚀'.repeat(32)}x`, 'Auto · 5%'], [`${'🚀'.repeat(31)}x`, 'Auto · 5%'],
   ['a · 5% b · 6%'], ['a · 5%\nLine\rGrok 4.1 Fast · 6% more'], [`${esc}Grok\x1b[0m 4 \x1b[2m·\x1b[0m 3%`], ['one two three four five six · 1%'], ['1 2 · 1%'], ['4.5 Opus · 1%'], ['end. Opus · 1%'], ['Opus. · 1%'], ['/path Opus (high) · 1%'], ['Opus! · 1%'], [`${'a'.repeat(48)} · 1%`], [`${'a'.repeat(49)} · 1%`], ['é Opus-4.1+x · 1%'], ['Opus é · 1%'], ['> · 1%'], ['Auto · 5.%'], ['Auto · .5%'], ['Auto · ٣%'],
+  ['The tests are 50% done.'], ['Composer 2 - 50% of the tests pass'],
 ];
 
 export default {

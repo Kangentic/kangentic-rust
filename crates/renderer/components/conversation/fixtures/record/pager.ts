@@ -137,6 +137,8 @@ const scenes: Step[][] = [
   [...opened(), ['near', 'top'], busy, ['wait', 1000], busy, ['wait', 1000], ['answer', PAGE, ok(30, 40)], ['near', 'top'], busy, ['wait', 1000], busy, ['wait', 1000], ['answer', PAGE, ok(20, 30)]],
   // The answer of an edge comes after another tab took its place.
   [...opened(), ['near', 'top'], ['show', { response: 'tail', resetKey: 'other' }], ['answer', PAGE, ok(30, 40)], ['near', 'top'], ['answer', PAGE, ok(30, 40)]],
+  // Back at the end while an edge is still read: its page would leave a gap, so it is dropped, and the edge can be read anew.
+  [...opened(), ['start'], ['answer', PAGE, ok(0, 10)], ['near', 'bottom'], ['latest'], ['near', 'top'], ['answer', PAGE, ok(10, 20)], ['answer', PAGE, ok(30, 40)]],
 ];
 
 /** What the pager still asks for once its conversation closed. */
