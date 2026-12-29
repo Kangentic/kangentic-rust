@@ -31,6 +31,7 @@ mod front;
 mod kept_page;
 mod kept_program;
 mod launcher;
+mod markup;
 mod options;
 mod page_builder;
 mod parts;
