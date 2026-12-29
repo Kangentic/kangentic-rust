@@ -48,10 +48,20 @@ describe('what the screens keep in the browser', () => {
   /** Who gives it one: the store of the canvas tool. */
   const GIVES_THE_KEY = 'crates/renderer/components/artifacts/src/artifacts/view/artifact_tool_choice.rs';
 
+  /** Keeps the view for the load after a panic, in the tab's storage. boot.js names its keys one by one. */
+  const KEEPS_A_PLACE = 'crates/app/src/screen/place_again.rs';
+
+  it('has a key of the tab that boot.js clears', () => {
+    const boot = fs.readFileSync(path.join(repoRoot, 'demo', 'boot.js'), 'utf8');
+    const keys = [...(screens.get(KEEPS_A_PLACE) ?? '').matchAll(/"(kangentic-[^"]+)"/g)].map((match) => match[1]);
+    expect(keys.length).toBeGreaterThan(0);
+    for (const key of keys) expect(boot, `demo/boot.js does not clear ${key}`).toContain(`sessionStorage.removeItem('${key}')`);
+  });
+
   it('has a key that boot.js clears', () => {
     const writers = [...screens.keys()].filter((file) => /\bset_item\(|"setItem"/.test(screens.get(file) ?? ''));
     expect(writers).toContain(TAKES_THE_KEY);
-    for (const file of writers.map((writer) => (writer === TAKES_THE_KEY ? GIVES_THE_KEY : writer))) {
+    for (const file of writers.filter((writer) => writer !== KEEPS_A_PLACE).map((writer) => (writer === TAKES_THE_KEY ? GIVES_THE_KEY : writer))) {
       expect(screens.get(file), `${file} keeps something under a key that demo/boot.js does not clear. Start it with ${KEY_PREFIX}`)
         .toMatch(new RegExp(`(STORAGE_KEY: &str = |format!\\(|"setItem", &\\[)"${KEY_PREFIX}`));
     }

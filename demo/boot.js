@@ -169,6 +169,10 @@
         if (key !== null && key.indexOf('kng-') === 0) keys.push(key);
       }
       keys.forEach(function (key) { storage.removeItem(key); });
+      // A page that panicked writes down which view it showed, in the tab's storage, which frames of
+      // one origin share as well.
+      window.sessionStorage.removeItem('kangentic-view');
+      window.sessionStorage.removeItem('kangentic-has-panicked');
     } catch (error) {
       // Storage the browser blocks holds nothing a frame could open on.
     }
