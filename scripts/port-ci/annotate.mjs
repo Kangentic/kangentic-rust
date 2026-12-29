@@ -5,14 +5,14 @@
 const MOST = 3500;
 
 /** GitHub reads one line as one command. So line ends are written its way. */
-export function annotation(title, text) {
+export function annotation(title, text, kind = 'error') {
   const cut = text.length > MOST ? `${text.slice(0, MOST / 2)}\n[the middle is in the log]\n${text.slice(-MOST / 2)}` : text;
   const escaped = cut.trim().replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
   const name = title.replaceAll('%', '%25').replaceAll(/[\r\n]+/g, ' ').replaceAll(':', '%3A').replaceAll(',', '%2C');
-  return `::error title=${name}::${escaped}`;
+  return `::${kind} title=${name}::${escaped}`;
 }
 
 /** Nothing outside of GitHub, where such a line is only noise. */
-export function annotate(title, text, { environment = process.env, say = console.log } = {}) {
-  if (environment.GITHUB_ACTIONS === 'true' && text.trim() !== '') say(annotation(title, text));
+export function annotate(title, text, { environment = process.env, say = console.log, kind = 'error' } = {}) {
+  if (environment.GITHUB_ACTIONS === 'true' && text.trim() !== '') say(annotation(title, text, kind));
 }

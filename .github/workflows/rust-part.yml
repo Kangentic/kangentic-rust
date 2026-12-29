@@ -59,6 +59,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          # The container sees this folder.
+          persist-credentials: false
       - uses: ./.github/actions/rust-setup
         with:
           rust: ${{ inputs.run != 'container' }}
@@ -66,6 +68,8 @@ jobs:
           libraries: ${{ (inputs.run == 'crates' || inputs.run == 'end-to-end') && 'ubuntu-24.04' || '' }}
           page-tools: ${{ inputs.run == 'screens' || inputs.run == 'end-to-end' }}
           browser: ${{ inputs.run == 'screens' }}
+          ours: ${{ inputs.run == 'crates' && 'ubuntu-24.04' || '' }}
+          image: ${{ inputs.run == 'container' || inputs.run == 'end-to-end' }}
       - run: node scripts/port-ci.mjs chosen
 
   windows:
@@ -83,6 +87,7 @@ jobs:
           rust: 'true'
           packages: 'true'
           libraries: windows-2025
+          ours: windows-2025
       - run: node scripts/port-ci.mjs chosen
 
   # Which lines are new comes from Git, so it takes no names. Our crates are compiled with counters here, and the jobs above without.

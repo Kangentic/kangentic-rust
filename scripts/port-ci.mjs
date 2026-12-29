@@ -19,6 +19,11 @@
 //                                              the first of two parts of the recordings. On Windows only
 //   node scripts/port-ci.mjs macos [names]     compiles all crates, or some, on a Mac and builds no program
 //   node scripts/port-ci.mjs lines             counts the lines that the tests run on Windows, for scripts/port-lines.mjs. The container counts Linux
+//   node scripts/port-ci.mjs breaks            breaks what landed in the last day, in the container, and names what no test noticed
+//   node scripts/port-ci.mjs electron-screens <1/4>
+//                                              a part of the screen tests on the page of the frozen Electron app
+//   node scripts/port-ci.mjs electron-end-to-end <1/4>
+//                                              the same for the end to end tests, in the test container
 //   node scripts/port-ci.mjs desktop           says whether the desktop repo's main still merges. It never fails
 //
 //   node scripts/port-ci.mjs crates <names>    clippy and the tests of a few crates
@@ -57,6 +62,7 @@ import { dropUnused, makeFront } from './port-ci/before-sccache.mjs';
 import { desktopMerge } from './port-ci/desktop.mjs';
 import { brokenLibraries, librarySteps, makeRefuser, ownSteps } from './port-ci/libraries.mjs';
 import { macosSteps } from './port-ci/macos.mjs';
+import { addedLines, chooseFiles, judge } from './port-ci/mutants.mjs';
 import { computerLine, meterLine, openMeter } from './port-ci/meter.mjs';
 import { brokenCrates } from './port-ci/ours.mjs';
 import { installPackages, keepPackages } from './port-ci/packages.mjs';
@@ -168,6 +174,14 @@ async function specs(words) {
   return failures.length > 0 ? failures : playScreens('screen tests', words);
 }
 
+/** The specs are shared by both apps. One that was changed until it no longer tells what 0.74.0 does fails here and nowhere else. */
+function electronScreens(words) {
+  const { shardIndex, shardTotal } = parseShardArgument(words[0]);
+  const { files } = screenShards(ROOT, shardTotal)[shardIndex - 1];
+  if (files.length === 0) throw new Error(`Part ${words[0]} has no file, and a run with nothing in it would pass.`);
+  return play([{ label: `screen tests of the Electron app, part ${words[0]}`, command: 'node', args: ['scripts/port-spec.mjs', ...files, '--original', '--whole', '--devtools'] }]);
+}
+
 /** The page with the tools for developers, which the terminal files and `npm run test:screens` play. */
 const page = () => play([{ label: 'the page of the screen tests', command: 'node', args: ['scripts/port-ci/page.mjs', 'tests', PAGE], stopsTheRest: true }]);
 
@@ -200,13 +214,13 @@ export const appPagesSteps = () => [
 ];
 const appPages = () => play(appPagesSteps());
 
-/** Container and all. It says itself why a file failed. */
-function endToEnd(words) {
+/** Container and all. It says itself why a file failed. `more` are switches of port-box.mjs. */
+function endToEnd(words, more = []) {
   const { shardIndex, shardTotal } = parseShardArgument(words[0]);
   const { files, seconds } = programShards(ROOT, shardTotal)[shardIndex - 1];
   if (files.length === 0) throw new Error(`Part ${words[0]} has no file, and a run with nothing in it would pass.`);
   console.log(`== ${files.length} files, about ${Math.round(seconds)} seconds of cases`);
-  return statusOf(['scripts/port-box.mjs', 'specs', ...files]) ?? 1;
+  return statusOf(['scripts/port-box.mjs', 'specs', ...files, ...more]) ?? 1;
 }
 
 const crateSteps = (those) => [...clippyOf(those), ...testSteps(those), ...recordingSteps(those, hasRecorder)];
@@ -286,6 +300,23 @@ async function lines() {
     { label: 'the tools that read the counters', command: 'rustup', args: ['component', 'add', 'llvm-tools'], stopsTheRest: true },
     { label: 'the tests with counters', command: 'node', args: ['scripts/port-lines.mjs', 'run'] },
   ]);
+}
+
+function breaks() {
+  const added = addedLines(execFileSync('git', ['-C', ROOT, 'log', '--since=24.hours', '--numstat', '--format=', '--', 'crates'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }));
+  const chosenFiles = chooseFiles({ added, crates: crates(), exists: (file) => fs.existsSync(path.join(ROOT, file)) });
+  if (!chosenFiles) {
+    console.log('== no code landed in the last day whose own tests could notice a break');
+    return 0;
+  }
+  const { name, files, left } = chosenFiles;
+  console.log(`== ${name}: ${files.join(', ')}${left.length > 0 ? `. Left out: ${left.join(', ')}` : ''}`);
+  const status = statusOf(['scripts/port-box.mjs', 'mutants', name, ...files]);
+  const said = path.join(ROOT, 'dist', 'port-box', 'results.txt');
+  const { passed, missed } = judge(status, fs.existsSync(said) ? fs.readFileSync(said, 'utf8') : '');
+  annotate(`${name}: ${missed.length} breaks that no test noticed`, missed.join('\n'), { kind: 'notice' });
+  if (!passed) annotate(`${name}: nothing could be broken`, 'The container says why, in the log', {});
+  return passed ? 0 : 1;
 }
 
 const isPart = (word) => /^\d+\/\d+$/.test(word ?? '');
@@ -397,6 +428,7 @@ const JOBS = {
   screens,
   specs,
   recordings,
+  'electron-screens': electronScreens,
   lines,
   libraries,
   ours,
@@ -424,6 +456,8 @@ async function main() {
   }
   if (job === 'chosen') return chosen();
   if (job === 'end-to-end') return endToEnd(words);
+  if (job === 'electron-end-to-end') return endToEnd(words, ['--original']);
+  if (job === 'breaks') return breaks();
   if (job === 'sccache') return startSccache();
   if (job === 'drop-unused') return dropOldAnswers();
   if (job === 'tools') {
@@ -438,7 +472,7 @@ async function main() {
     console.log(desktopMerge(ROOT));
     return 0;
   }
-  if (!Object.hasOwn(JOBS, job)) throw new Error(`port-ci: use ${[...Object.keys(JOBS), 'end-to-end', 'desktop', 'chosen', 'sccache', 'drop-unused', 'rust', 'tools', 'packages', 'install-packages', 'keep-packages', 'seconds'].join(', ')}`);
+  if (!Object.hasOwn(JOBS, job)) throw new Error(`port-ci: use ${[...Object.keys(JOBS), 'end-to-end', 'electron-end-to-end', 'breaks', 'desktop', 'chosen', 'sccache', 'drop-unused', 'rust', 'tools', 'packages', 'install-packages', 'keep-packages', 'seconds'].join(', ')}`);
   console.log(`== ${computerLine(ROOT)}`);
   const meter = openMeter(ROOT);
   // What the first job of the workflow chose. Nothing there is all of them.
