@@ -13,6 +13,7 @@ use kangentic_protocol::wire::messages::CapabilityErrorCode;
 use kangentic_protocol::wire::payloads::{
     BoardToolResponse, CapabilityRequestPayload, parse_capability_request_payload,
 };
+use kangentic_shared_domain::missing_file::is_not_found;
 use serde_json::{Map, Value};
 use tokio::task::spawn_blocking;
 
@@ -168,7 +169,7 @@ pub async fn board_tool(
     if !storing.uploads.is_empty() {
         attachments = match staged_attachments(parts, &storing.uploads).await {
             Ok(attachments) => attachments,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            Err(error) if is_not_found(&error) => {
                 return Ok(Answer::refused_with(
                     CapabilityErrorCode::UnknownUpload,
                     "No such upload",

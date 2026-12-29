@@ -20,6 +20,7 @@ use kangentic_agent_launch::hooks::{
     kangentic_mcp_relay_env,
 };
 use kangentic_shared_domain::js;
+use kangentic_shared_domain::missing_file::is_not_found;
 use kangentic_shared_types::PermissionMode;
 use serde_json::{Map, Value, json};
 
@@ -357,7 +358,7 @@ impl DroidCommandLines {
         }
         let cleaned = if config.is_empty() {
             match disk.remove_file(&path) {
-                Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+                Err(error) if is_not_found(&error) => Ok(()),
                 removed => removed,
             }
         } else {

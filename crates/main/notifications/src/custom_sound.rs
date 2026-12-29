@@ -11,6 +11,7 @@ use kangentic_agent_common::files::{EntryKind, Files};
 use kangentic_config::disk::node_message;
 use kangentic_i18n::t;
 use kangentic_shared_domain::js;
+use kangentic_shared_domain::missing_file::is_not_found;
 use kangentic_shared_domain::notifications::{CUSTOM_SOUND_EXTENSIONS, CUSTOM_SOUND_MAX_BYTES};
 use kangentic_shared_types::{CustomSoundPick, NotificationEventKey, OrUnknown};
 
@@ -60,7 +61,7 @@ impl CustomSounds {
     /// `rm(path, { force: true })`
     fn remove(&self, path: &str) -> Result<(), String> {
         match self.files.remove_file(path) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => {
+            Err(error) if !is_not_found(&error) => {
                 Err(node_message(error, &format!("unlink '{path}'")))
             }
             _ => Ok(()),
@@ -183,7 +184,7 @@ impl CustomSounds {
         for extension in CUSTOM_SOUND_EXTENSIONS {
             match self.files.read(&self.path(event, extension)) {
                 Ok(bytes) => return Ok(Some(bytes)),
-                Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                Err(error) if is_not_found(&error) => {}
                 Err(error) => return Err(error.into()),
             }
         }

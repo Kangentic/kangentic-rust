@@ -6,7 +6,7 @@ use std::error::Error;
 use std::io;
 use std::path::Path;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicI64, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Waker};
 use std::time::Duration;
@@ -68,6 +68,8 @@ pub(crate) struct MemoryDisk {
     pub(crate) rename_fails: Mutex<Option<io::ErrorKind>>,
     pub(crate) remove_fails: Mutex<Option<io::ErrorKind>>,
     pub(crate) read_fails: Mutex<Option<io::ErrorKind>>,
+    /// The network share that holds the files does not answer.
+    pub(crate) lost_share: AtomicBool,
     /// Runs before the next guarded write, on the thread that writes.
     pub(crate) before_write: Mutex<Option<Box<dyn FnOnce() + Send>>>,
 }
@@ -105,6 +107,10 @@ impl MemoryDisk {
 
     fn text(&self, path: &Path) -> io::Result<String> {
         failing(&self.read_fails)?;
+        if self.lost_share.load(Ordering::Relaxed) {
+            // ERROR_BAD_NETPATH of Windows
+            return Err(io::Error::from_raw_os_error(53));
+        }
         let files = self.files.lock().unwrap();
         let path = key(path);
         if let Some(text) = files.get(&path) {

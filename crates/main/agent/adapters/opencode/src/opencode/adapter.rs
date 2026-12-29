@@ -23,6 +23,7 @@ use kangentic_agent_launch::hooks::FileChangeTool;
 use kangentic_agent_launch::launch::RemoteFileDeclaration;
 use kangentic_agent_launch::prompt::{TemplateVars, interpolate_template};
 use kangentic_i18n::t;
+use kangentic_shared_domain::missing_file::is_not_found;
 use kangentic_shared_types::{
     AgentCapabilities, AgentExecutionServer, AgentLiveTelemetryUnsupported, AgentPermissionEntry,
     AgentRemoteExecutionInfo, AgentRemoteExecutionInfoAuthKind,
@@ -464,7 +465,7 @@ impl OpenCodeAdapter {
                     let logins = js::parse_json(&logins)?;
                     Some(logins.as_object().is_some_and(|logins| !logins.is_empty()))
                 }
-                Err(error) => (error.kind() == io::ErrorKind::NotFound).then_some(false),
+                Err(error) => is_not_found(&error).then_some(false),
             }
         });
         read.await.ok().flatten()

@@ -17,6 +17,7 @@ use kangentic_browser_pane::{
     Pane, PaneError, PaneProcess, PaneSetup, PaneSystem, ProfileName, Reply, SavedProfile,
     WindowThread, reply,
 };
+use kangentic_shared_domain::missing_file::is_not_found;
 
 use desk::Line;
 #[cfg(all(target_os = "macos", feature = "engine"))]
@@ -89,7 +90,7 @@ fn remove_folder(folder: &Path) -> Result<(), PaneError> {
     loop {
         match std::fs::remove_dir_all(folder) {
             Ok(()) => return Ok(()),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+            Err(error) if is_not_found(&error) => return Ok(()),
             Err(error) if Instant::now() > end => {
                 return Err(PaneError::System {
                     code: error.raw_os_error().unwrap_or_default(),
@@ -124,7 +125,7 @@ impl PaneSystem for ChromiumPanes {
         };
         let folders = match self.data_dir.read_dir() {
             Ok(folders) => folders,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(error) if is_not_found(&error) => return Ok(Vec::new()),
             Err(error) => return Err(unreadable(error)),
         };
         let mut profiles = Vec::new();

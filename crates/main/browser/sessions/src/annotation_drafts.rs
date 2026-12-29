@@ -12,6 +12,7 @@ use std::thread;
 use std::time::{Duration, SystemTime};
 
 use kangentic_shared_domain::js;
+use kangentic_shared_domain::missing_file::is_not_found;
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
 use tokio::sync::oneshot;
@@ -477,7 +478,7 @@ impl AnnotationDrafts {
                 match again_while_held(BUSY_TRIES, BUSY_DELAY, is_held, || disk.read(&file)) {
                     Ok(bytes) => parse_annotation_draft(&String::from_utf8_lossy(&bytes)),
                     Err(error) => {
-                        if error.kind() != ErrorKind::NotFound {
+                        if !is_not_found(&error) {
                             tracing::warn!(kind = ?error.kind(), "[browser] Could not read annotation draft");
                         }
                         None
@@ -595,7 +596,7 @@ impl AnnotationDrafts {
                     disk.remove_folder(&folder)
                 });
                 match removed {
-                    Err(error) if error.kind() != ErrorKind::NotFound => Err(error.into()),
+                    Err(error) if !is_not_found(&error) => Err(error.into()),
                     _ => Ok(()),
                 }
             }),

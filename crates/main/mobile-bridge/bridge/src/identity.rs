@@ -23,6 +23,7 @@ use kangentic_protocol::crypto::primitives::{
 use kangentic_protocol::crypto::random::RandomSource;
 use kangentic_protocol::wire::json_value::parse_json;
 use kangentic_shared_domain::js::to_iso_string;
+use kangentic_shared_domain::missing_file::is_not_found;
 use serde_json::{Value, json};
 
 const IDENTITY_FILENAME: &str = "mobile-bridge-identity.json";
@@ -163,7 +164,7 @@ impl IdentityStore {
                 );
                 Ok(())
             }
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+            Err(error) if is_not_found(&error) => Ok(()),
             Err(error) => {
                 tracing::warn!(%error, "[mobile-bridge/identity] could not move the unreadable identity aside");
                 Err(IdentityError::CannotSetAside(error))

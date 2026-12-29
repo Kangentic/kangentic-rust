@@ -4,6 +4,7 @@ use std::io;
 use std::path::Path;
 
 use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
+use kangentic_shared_domain::missing_file::is_not_found;
 
 /// An error with the name, code and text Node gives it.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -100,7 +101,7 @@ fn file_code(error: &io::Error) -> (&'static str, &'static str) {
         _ => {}
     }
     match error.kind() {
-        io::ErrorKind::NotFound => ("ENOENT", "no such file or directory"),
+        io::ErrorKind::NotFound if is_not_found(error) => ("ENOENT", "no such file or directory"),
         // Node reads Windows' "access denied" as EPERM.
         io::ErrorKind::PermissionDenied if cfg!(windows) || error.raw_os_error() == Some(1) => {
             NOT_PERMITTED

@@ -76,6 +76,16 @@ async fn writes_nothing_when_there_is_nothing_to_close_or_to_read() {
     assert_eq!(closed(&computer).await, only("{}"));
 }
 
+/// Such a file is not a missing one. A new one in its place would sign the user out and forget their projects.
+#[tokio::test(start_paused = true)]
+async fn keeps_the_file_of_a_network_share_that_does_not_answer() {
+    let text = r#"{"oauthAccount":{"accountUuid":"a"}}"#;
+    let computer = holding(Some(text));
+    computer.disk.lose_share_of(STATE);
+    assert_eq!(closed(&computer).await, only(text));
+    assert_eq!(computer.disk.count("write"), 0);
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_lock_that_stays_held_costs_only_the_write() {
     let computer = holding(Some("{}"));

@@ -879,10 +879,11 @@ fn keeps_the_registrations_in_a_file() {
     }
 }
 
-/// Files another program holds until `free` is set.
+/// Files that cannot be read until `free` is set.
 struct HeldFiles {
     files: Arc<MemoryFiles>,
     free: Mutex<bool>,
+    failure: fn() -> io::Error,
 }
 
 impl Files for HeldFiles {
@@ -890,7 +891,7 @@ impl Files for HeldFiles {
         if *self.free.lock().unwrap() {
             return self.files.read(path);
         }
-        Err(io::ErrorKind::ResourceBusy.into())
+        Err((self.failure)())
     }
 
     fn write(&self, path: &Path, text: &str) -> io::Result<()> {
@@ -909,6 +910,16 @@ impl Files for HeldFiles {
 /// From the original's own test, because the recorder cannot make a read fail.
 #[test]
 fn writes_nothing_over_a_file_it_could_not_read() {
+    keeps_the_file_behind(|| io::ErrorKind::ResourceBusy.into());
+}
+
+/// Rust calls ERROR_BAD_NETPATH a missing file.
+#[test]
+fn writes_nothing_over_the_file_of_a_network_share_that_does_not_answer() {
+    keeps_the_file_behind(|| io::Error::from_raw_os_error(53));
+}
+
+fn keeps_the_file_behind(failure: fn() -> io::Error) {
     let stored = json!({
         "expoPushToken": "ExponentPushToken[abc]",
         "pushKeyHex": "ab".repeat(32),
@@ -922,6 +933,7 @@ fn writes_nothing_over_a_file_it_could_not_read() {
     let held = Arc::new(HeldFiles {
         files: Arc::clone(&files),
         free: Mutex::new(false),
+        failure,
     });
     let writes = TestWrites::new(&files);
     let reports = Arc::new(KeptReports::default());

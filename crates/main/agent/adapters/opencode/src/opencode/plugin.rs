@@ -3,13 +3,12 @@
 //! OpenCode 1 is told where the app keeps its plugin. OpenCode 2, and an OpenCode 1 on another host, load a copy from
 //! the project's `.opencode/plugins`.
 
-use std::io;
-
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::bridge_utils::resolve_plugin_script;
 use kangentic_agent_common::files::{EntryKind, Files};
 use kangentic_agent_launch::disk::Disk;
 use kangentic_agent_launch::git_exclude::ensure_local_git_excludes;
+use kangentic_shared_domain::missing_file::is_not_found;
 use kangentic_shared_types::SessionIdHookLoadEvidence;
 
 use crate::js;
@@ -123,7 +122,7 @@ pub fn read_plugin_load_evidence(
     let session_folder = platform.dirname(events_output_path);
     let text = match files.read_text(&platform.join(&[&session_folder, LOAD_MARKER_FILENAME])) {
         Ok(text) => text,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+        Err(error) if is_not_found(&error) => {
             let folder = files.stat(&session_folder);
             return if folder.is_ok_and(|folder| folder.kind == EntryKind::Directory) {
                 SessionIdHookLoadEvidence::None

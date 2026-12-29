@@ -17,6 +17,7 @@ use kangentic_remote_link::Later;
 use kangentic_remote_link::link::ssh_run::{CollectRunLimits, SshRunResult, collect_run};
 use kangentic_remote_link::process::{ProgramEnv, ProgramInput, ProgramStart, ProgramStarter};
 use kangentic_shared_domain::js::{is_space, trim};
+use kangentic_shared_domain::missing_file::is_not_found;
 use kangentic_shared_types::SshClientStatus;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -308,7 +309,7 @@ impl SshSetup {
     /// `fs.rm(path, { force: true })`
     async fn remove_file(&self, path: &str) -> Result<()> {
         let remove = |disk: &dyn Disk, path: &str| match disk.remove_file(path) {
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+            Err(error) if is_not_found(&error) => Ok(()),
             removed => removed,
         };
         self.on_disk("unlink", path, remove).await

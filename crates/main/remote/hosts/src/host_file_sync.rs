@@ -5,7 +5,6 @@
 //! changed on the host meanwhile is left as it is.
 
 use std::collections::{HashMap, HashSet};
-use std::io;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -19,6 +18,7 @@ use kangentic_agent_common::{Platform, SharedAnswer};
 use kangentic_agent_launch::launch::{RemoteFileDeclaration, is_plain_relative_path};
 use kangentic_remote_link::protocol::messages::{HostFileWrite, PathPresence};
 use kangentic_shared_domain::js::trim;
+use kangentic_shared_domain::missing_file::is_not_found;
 use serde::de::IgnoredAny;
 
 use crate::disk::{Disk, read_error};
@@ -513,7 +513,7 @@ impl HostFileSync {
         blocking(move || {
             let Some(content) = content else {
                 return match disk.remove_file(&path) {
-                    Err(error) if error.kind() != io::ErrorKind::NotFound => {
+                    Err(error) if !is_not_found(&error) => {
                         Err(HostError::file(&error, "rm", &path))
                     }
                     _ => Ok(()),
@@ -797,7 +797,7 @@ impl HostFileSync {
 fn read_text(disk: &dyn Disk, path: &str) -> Result<Option<String>> {
     match disk.read(path) {
         Ok(contents) => Ok(Some(String::from_utf8_lossy(&contents).into_owned())),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) if is_not_found(&error) => Ok(None),
         Err(error) => Err(read_error(disk, &error, path)),
     }
 }

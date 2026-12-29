@@ -3,6 +3,8 @@
 use std::error::Error;
 use std::io;
 
+use kangentic_shared_domain::missing_file::is_not_found;
+
 /// What a report reads from an error: `name`, `message`, `code` and `cause` of the original's `Error`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Failure {
@@ -65,7 +67,8 @@ pub fn system_code(error: &io::Error) -> Option<&'static str> {
         return known;
     }
     Some(match error.kind() {
-        io::ErrorKind::NotFound => "ENOENT",
+        // A network share that does not answer has this kind too, and Node has no name for that.
+        io::ErrorKind::NotFound if is_not_found(error) => "ENOENT",
         io::ErrorKind::NotADirectory => "ENOTDIR",
         io::ErrorKind::IsADirectory => "EISDIR",
         io::ErrorKind::PermissionDenied => "EACCES",

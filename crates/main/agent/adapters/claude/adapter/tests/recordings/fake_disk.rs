@@ -29,6 +29,8 @@ struct State {
     links: BTreeMap<String, String>,
     /// What a call about a path fails with, and how often it still does.
     failing: BTreeMap<(&'static str, String), (ErrorKind, usize)>,
+    /// The files of a network share that does not answer.
+    away: BTreeSet<String>,
     calls: Vec<String>,
 }
 
@@ -149,6 +151,11 @@ impl FakeDisk {
         state.failing.insert((call, key(path)), (kind, times));
     }
 
+    /// The network share that holds this file does not answer any more.
+    pub fn lose_share_of(&self, path: &str) {
+        self.state.lock().unwrap().away.insert(key(path));
+    }
+
     /// Every file, as `Case::assert_files` takes them.
     pub fn files(&self) -> BTreeMap<String, String> {
         let state = self.state.lock().unwrap();
@@ -181,6 +188,10 @@ impl FakeDisk {
     fn call(&self, call: &'static str, path: &str) -> io::Result<MutexGuard<'_, State>> {
         let mut state = self.state.lock().unwrap();
         state.calls.push(call.to_owned());
+        if state.away.contains(&key(path)) {
+            // ERROR_BAD_NETPATH of Windows
+            return Err(io::Error::from_raw_os_error(53));
+        }
         match state.failing.get_mut(&(call, key(path))) {
             Some((kind, times)) if *times > 0 => {
                 *times -= 1;
