@@ -372,22 +372,16 @@ function installCore(table, shapes, makeFill) {
     window.requestAnimationFrame(showRows);
   }
 
-  // The fonts of the computer. The original's page asks its preload, which is the mock here. The port's page asks the browser and
-  // measures each font. So the browser names those of the mock and gives them one width for each letter, on any computer.
-  let mockFonts = null;
-  window.queryLocalFonts = async () => {
-    const isFirst = mockFonts === null;
-    mockFonts = await (window.electronAPI?.font?.getAvailable?.() ?? []);
-    if (isFirst) {
-      const measureText = CanvasRenderingContext2D.prototype.measureText;
-      CanvasRenderingContext2D.prototype.measureText = function measured(words) {
-        // `32px "<font>", serif` is how `crates/artifact-viewer/src/bridge/local_fonts.rs` measures, and nothing else does.
-        const [, family] = /^32px "?([^",]+)"?, (?:sans-)?serif$/.exec(this.font) ?? [];
-        return mockFonts.includes(family) ? { width: words.length * 16 } : measureText.call(this, words);
-      };
-    }
-    return mockFonts.map((family) => ({ family }));
-  };
+  // The page takes the names of the fonts from the mock, and then measures each one, because its list holds those with letters of one
+  // width. All the mock names are such fonts. So they measure alike here, also on a computer that has none of them.
+  const canvas = window.CanvasRenderingContext2D?.prototype;
+  if (canvas) {
+    const measureText = canvas.measureText;
+    canvas.measureText = function measured(words) {
+      // This is how `crates/artifact-viewer/src/bridge/local_fonts.rs` measures, and nothing else does.
+      return /^32px "?[^",]+"?, (?:sans-)?serif$/.test(this.font) ? { width: words.length * 16 } : measureText.call(this, words);
+    };
+  }
 
   // Where a dropped file is. The port's page asks the browser around it (`window_files.rs` of `crates/app`), and
   // hears the answer a moment later. The original asks its preload.
