@@ -272,7 +272,7 @@ The tests of a crate are in the crate, so take the `crates/` paths too. Then re-
 
 - a crate: `cargo test -p <crate>`, never with `--ignored`
 - `tests/unit/`: `npx vitest run tests/unit/<file>.test.ts`
-- `tests/app/screens/`: `node scripts/port-spec.mjs <file>`
+- `tests/app/screens/` and `crates/port-tools/screen-tests/`: `node scripts/port-spec.mjs <file>`
 - `tests/app/end-to-end/`, and a Rust test with `#[ignore]`: they start agents, so they run in the test container only:
   `node scripts/port-box.mjs specs <file>` and `node scripts/port-box.mjs ignored <crate>`
 
@@ -460,6 +460,7 @@ the one test first.
 | Lint (Clippy, part) | `node scripts/port-ci.mjs clippy` | `cargo clippy -p <crate> --all-targets -- -D warnings` |
 | Linux Unit, Windows Unit (group part) | `node scripts/port-ci.mjs tests <group>` | `cargo test -p <crate> <name>` |
 | Build UI (for UI tests) | `node scripts/port-spec.mjs <file>` builds it | |
+| Build Tests (for UI tests) | `cargo check --tests -p kangentic-screen-tests` | |
 | Build App, Build UI (for E2E tests) | `cargo run -p kangentic-app -- screens` | |
 | UI Test (n/m) | `node scripts/port-spec.mjs <files> --devtools --again` | `node scripts/port-spec.mjs <file> --devtools --again` |
 | Agent Test (n/m), E2E Test (n/m) | `node scripts/port-box.mjs ignored`, or `specs` | the same with a crate or a file |

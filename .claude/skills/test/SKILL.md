@@ -65,7 +65,7 @@ Where a new test goes and how it is written: `docs/contributing/rust-app.md`.
 
 ## Specs (`/test specs <files>`)
 
-`node scripts/port-spec.mjs <files> --workers 2` plays files of `tests/app/screens/` against the Rust page.
+`node scripts/port-spec.mjs <files> --workers 2` plays files of `crates/port-tools/screen-tests/` and `tests/app/screens/` against the Rust page.
 Play a file whose case fails once more with `--original`, to see whether that case passes there. A group is a name in
 `tests/app/checks.json`, and `--changed` picks the files that look at what the branch changed. Files that start agents or a shell go to
 the container: `node scripts/port-box.mjs specs <files>`.

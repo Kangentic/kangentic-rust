@@ -3,10 +3,11 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { isDevelopmentPage } from './build-page.mjs';
+import { casesIn, isRust, RUST_PROGRAM, RUST_SCREENS } from './rust-screens.mjs';
 
 /**
  * Where the files of each kind are. In the rig, its lists and its results a file is `ui/<name>` or `e2e/<name>`, and
- * only these functions know its folder.
+ * only these functions know its folder. A file of the screens in Rust is `ui/<name>.rs`, in `crates/port-tools/screen-tests/`.
  */
 export const FOLDERS = { ui: 'tests/app/screens', e2e: 'tests/app/end-to-end' };
 const TIERS = Object.keys(FOLDERS);
@@ -14,12 +15,14 @@ const TIERS = Object.keys(FOLDERS);
 /** The file of a spec, from the root of the repository. */
 export function fileOf(spec) {
   const [tier, name] = spec.split('/');
+  if (isRust(spec)) return `${RUST_SCREENS}/${name}`;
   return `${FOLDERS[tier]}/${name}`;
 }
 
 /** The spec a file on the disk is. */
 export function specOf(file) {
   const folder = path.basename(path.dirname(file));
+  if (isRust(file)) return `ui/${path.basename(file)}`;
   const tier = TIERS.find((one) => path.posix.basename(FOLDERS[one]) === folder);
   if (!tier) throw new Error(`${file} is in no folder of the tests of the app`);
   return `${tier}/${path.basename(file)}`;
@@ -27,14 +30,15 @@ export function specOf(file) {
 
 /** Every spec of the two tiers. */
 export function allSpecs(root) {
-  return TIERS.flatMap((tier) => fs.readdirSync(path.join(root, FOLDERS[tier]))
-    .filter((name) => name.endsWith('.spec.ts'))
+  const inFolder = (tier, folder, ending) => fs.readdirSync(path.join(root, folder))
+    .filter((name) => name.endsWith(ending))
     .sort()
-    .map((name) => `${tier}/${name}`));
+    .map((name) => `${tier}/${name}`);
+  return [...inFolder('ui', RUST_SCREENS, '.rs'), ...TIERS.flatMap((tier) => inFolder(tier, FOLDERS[tier], '.spec.ts'))];
 }
 
-/** A file for what 0.74.0 does not have, such as the window that waits for the core. Its name ends on `.rust.spec.ts`, and `--original` passes over it. */
-export const isRustOnly = (spec) => spec.endsWith('.rust.spec.ts');
+/** A file for what 0.74.0 does not have, such as the window that waits for the core. Its name ends on `.rust.spec.ts` or `_rust_only.rs`, and `--original` passes over it. */
+export const isRustOnly = (spec) => spec.endsWith('.rust.spec.ts') || spec.endsWith('_rust_only.rs');
 
 /** What the specs of a folder load beside themselves: its helpers and the stand-in core. A change of one is played again. */
 export function helpersOf(root, tier) {
@@ -59,10 +63,14 @@ export function specsNamed(word, { specs, groups }) {
     if (group.length === 0) throw new Error(`${word} has no specs`);
     return group;
   }
-  const wanted = word.replaceAll('\\', '/').replace(/^(.*\/)?tests\//, '').replace(/^app\/screens\//, 'ui/').replace(/^app\/end-to-end\//, 'e2e/')
-    .replace(/(\.spec)?(\.ts)?$/, '');
+  // A file keeps its name when it moves to Rust, but for the hyphens, which a module cannot have.
+  const plain = (name) => name.replace(/(\.spec)?(\.ts)?$|\.rs$/, '').replaceAll('-', '_');
+  const file = word.replaceAll('\\', '/');
+  const wanted = plain(file.includes(`${RUST_PROGRAM}/`)
+    ? `ui/${path.posix.basename(file)}`
+    : file.replace(/^(.*\/)?tests\//, '').replace(/^app\/screens\//, 'ui/').replace(/^app\/end-to-end\//, 'e2e/'));
   const found = specs.filter((spec) => {
-    const name = spec.replace(/\.spec\.ts$/, '');
+    const name = plain(spec);
     return name === wanted || name.endsWith(`/${wanted}`);
   });
   if (found.length === 0) throw new Error(`There is no group and no spec with the name ${word}`);
@@ -85,7 +93,7 @@ export function specsForTexts(texts, { specs, read }) {
     if (all.includes(path.posix.basename(spec))) return true;
     const text = read(spec);
     return testIds(text).some((id) => ids.has(id))
-      || [...text.matchAll(/getByTestId\('([\w:.-]+)'\)/g)].some((match) => ids.has(match[1]));
+      || [...text.matchAll(/(?:getByTestId\('|get_by_test_id\(")([\w:.-]+)['"]\)/g)].some((match) => ids.has(match[1]));
   });
 }
 
@@ -100,6 +108,11 @@ export function changedSpecs(root, specs) {
     .filter((file) => /^crates\/(?:[^/]+\/)+src\/.*\.rs$/.test(file) && fs.existsSync(path.join(root, file)))
     .map((file) => fs.readFileSync(path.join(root, file), 'utf8'));
   return specsForTexts(texts, { specs, read: (spec) => fs.readFileSync(path.join(root, fileOf(spec)), 'utf8') });
+}
+
+/** The cases of a file in Rust, by the names in its list. */
+export function rustCases(root, spec) {
+  return casesIn(fs.readFileSync(path.join(root, fileOf(spec)), 'utf8'));
 }
 
 /**

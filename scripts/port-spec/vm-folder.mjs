@@ -15,7 +15,7 @@ import { liveDataFolders, refuseLiveFolder } from '../port-bench/programs.mjs';
 import { VM_MARK } from './end-to-end.mjs';
 import { buildOriginalProgram, buildPortProgram } from './programs.mjs';
 
-/** What the specs, the rig and the original's program read. `crates` has only the recordings of the bridge. */
+/** What the specs, the rig and the original's program read. `crates` has only what they read there. */
 export const COPIED = [
   'package.json',
   'tsconfig.json',
@@ -31,6 +31,8 @@ export const COPIED = [
   'scripts/lib/build-environment.mjs',
   'scripts/port-run-copy.mjs',
   'crates/artifact-viewer/fixtures',
+  // The list of all files is read from here too.
+  'crates/port-tools/screen-tests/tests/screens',
   '.vite/build',
 ];
 

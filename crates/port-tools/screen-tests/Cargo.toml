@@ -1,0 +1,31 @@
+[package]
+name = "kangentic-screen-tests"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+description = "The tests of the screens in a browser. scripts/port-spec.mjs builds and plays them. No release has it"
+autotests = false
+
+[package.metadata.port]
+sources = []
+
+[lints]
+workspace = true
+
+# It brings a runner of its own. The one of Rust starts a thread for each case and never says that a run is over, so no two
+# cases could share a browser and nobody could close it. `cargo test` alone looks only at the lists and starts no browser.
+[[test]]
+name = "screens"
+path = "tests/main.rs"
+harness = false
+
+[dependencies]
+kangentic-library-features.workspace = true
+
+[dev-dependencies]
+kangentic-browser-page.workspace = true
+kangentic-library-features = { workspace = true, features = ["tests"] }
+serde.workspace = true
+serde_json.workspace = true

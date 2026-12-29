@@ -1386,7 +1386,7 @@ export async function createProject(
  * Before it, a second project had an id nobody had dismissed, so the checklist did open and
  * this wait resolved fast. So the store check below is not recovered pre-existing waste - it
  * keeps that gate change from regressing UI-suite time, by stopping every extra project in a
- * multi-project spec (`project-groups`, `project-sidebar-search`, whose `beforeEach` creates
+ * multi-project spec (`project-groups`, `project_sidebar_search.rs`, whose `beforeEach` creates
  * two or three projects per test) from newly burning the full timeout.
  *
  * Asking the store beats shortening a timeout that has to stay generous on CI.

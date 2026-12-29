@@ -53,7 +53,7 @@ A design comes from the task's Design agent, never from here.
 - A row in `tests/app/tests-plan.json` for each behavior, with the ways it can fail and the test for each
   (`.claude/rules/test-value.md`). `port-check.mjs` fails on a new line that no test runs.
 - The tests you wrote or changed, by name, and `cargo check --tests -p <crate>` for each changed crate at the end. Code Review checks the rest.
-- One screen test with each feature that is seen: `tests/app/screens/<feature>.rust.spec.ts`, written as
+- One screen test with each feature that is seen: `crates/port-tools/screen-tests/tests/screens/<feature>_rust_only.rs`, written as
   `docs/contributing/rust-app.md` says, and played with `node scripts/port-spec.mjs <feature>`. It takes the way a person
   takes through the feature. The cases of the logic stay in Rust. What needs the real core goes to `tests/app/end-to-end/`.
 - A part in `crates/libraries/`: `node scripts/port-own-parts.mjs <part>` leaves no line open.

@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { chosenSpecs, isEndedByNode, judge, readArguments, resultsFolder, screensLeft, summary } from '../../scripts/port-spec.mjs';
+import { chosenSpecs, didNodeEnd, isEndedByNode, judge, readArguments, resultsFolder, screensLeft, summary } from '../../scripts/port-spec.mjs';
 import { buildFeatures, buildSettings, filesWithTestStores, isFresh } from '../../scripts/port-spec/build-page.mjs';
 import { causeOf, drawnIds, withSetupErrors } from '../../scripts/port-spec/causes.mjs';
 import { isVirtualMachine, mayRunHere, refuseOutsideVm, RUNS_HERE, VM_MARK } from '../../scripts/port-spec/end-to-end.mjs';
@@ -375,6 +375,15 @@ describe('port-spec', () => {
       play('passed');
       expect(openResults(folder).casesOf('ui/a.spec.ts')).toMatchObject([{ name: 'group > one', status: 'passed' }]);
     });
+  });
+
+  it('sees that Node ended also beside a case that failed, for a page that is broken on purpose', () => {
+    const ended = { name: 'a', status: 'failed', errors: ['Error: worker process exited unexpectedly (code=3221226505, signal=null)'] };
+    const failed = { name: 'b', status: 'failed', errors: ['wrong'] };
+    expect(didNodeEnd([ended, failed])).toBe(true);
+    expect(isEndedByNode([ended, failed])).toBe(false);
+    expect(didNodeEnd([failed])).toBe(false);
+    expect(didNodeEnd(undefined)).toBe(false);
   });
 
   it('plays a file again when Node ended by itself, and never for a case that failed', () => {

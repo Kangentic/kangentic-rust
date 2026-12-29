@@ -5,7 +5,7 @@
 // There are three answers and no list of names or paths:
 //   documents    only documents changed. The small checks, and nothing else.
 //   crates       only files of crates changed. Clippy and tests for those and for what is built from them. The screens when the
-//                page is built from one of them, the container and end to end when the app is.
+//                page or the program that plays them is built from one of them, the container and end to end when the app is.
 //   everything   for all else, and for any doubt.
 // No job asks the frozen Electron code for its answers again. The unit tests compare the Rust code with the saved ones every time, and
 // port-check.mjs in Code Review asks again for those that a card changed.
@@ -25,7 +25,7 @@ import { fileURLToPath } from 'node:url';
 import { isEntrypoint } from '../lib/is-entrypoint.mjs';
 import { affectedBy, closest } from '../port-check-base.mjs';
 import { needsMacos } from './macos.mjs';
-import { APP, cratesOf } from './steps.mjs';
+import { APP, cratesOf, SCREEN_TESTS } from './steps.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -34,7 +34,7 @@ const SMALL = ['checks'];
 const OF_CRATES = ['lint', 'unit-tests-linux', 'unit-tests-windows'];
 const OF_MACOS = ['macos-check'];
 /** Two kinds of tests play the page for canvases. */
-const OF_PAGE = ['build-ui-page', 'build-app-pages', 'ui-tests'];
+const OF_PAGE = ['build-ui-page', 'build-ui-tests', 'build-app-pages', 'ui-tests'];
 const OF_APP = ['build-app', 'build-app-pages', 'agent-tests', 'e2e-tests'];
 export const JOBS = [...new Set([...SMALL, ...OF_CRATES, ...OF_MACOS, ...OF_PAGE, ...OF_APP])];
 
@@ -104,11 +104,12 @@ export function planOf({ changed, crates, reads, read = () => '' }) {
   const edited = new Set(code.map((file) => crateOf(file, crates).name));
   // The screen tests have a page of their own, which is built from the app.
   const page = builtFrom([APP, ...crates.filter(({ dependsOn }) => dependsOn.includes(APP)).map(({ name }) => name)], crates, reads);
+  const playsScreens = affectedBy({ changed: code, members: new Map(crates.map(({ name, folder, dependsOn }) => [name, { folder, dependsOn }])) }).has(SCREEN_TESTS);
   // A crate that no other is built from is started by a script, and Cargo cannot say by which.
   const isStarted = [...edited].some((name) => !crates.some(({ dependsOn }) => dependsOn.includes(name)));
   const jobs = [...new Set([
     ...SMALL, ...OF_CRATES, ...ofMacos,
-    ...(isStarted || [...edited].some((name) => page.has(name)) ? OF_PAGE : []),
+    ...(isStarted || playsScreens || [...edited].some((name) => page.has(name)) ? OF_PAGE : []),
     ...(isStarted || affected.has(APP) ? OF_APP : []),
   ])];
   // Only their own tests read the other crates, so nothing else is built from what they read.

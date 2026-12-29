@@ -1,0 +1,182 @@
+/**
+ * The screen tests written in Rust, as `scripts/port-spec.mjs` sees them. A name that is read wrong is a case that nobody misses
+ * when it does not run, and a proof that compares too little lets a test go whose new one checks less.
+ */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { chosenSpecs, readArguments } from '../../scripts/port-spec.mjs';
+import { allSpecs, fileOf, isRustOnly, specOf, specsForTexts, specsNamed } from '../../scripts/port-spec/files.mjs';
+import { listCases } from '../../scripts/port-spec/results.mjs';
+import { casesIn, chromiumProgram, isRust, RUST_SCREENS, rustTextKey } from '../../scripts/port-spec/rust-screens.mjs';
+import { BREAKS, compareBroken, differentNames, explained, namesInLists, pairOf } from '../../scripts/port-spec/same-tests.mjs';
+import { COPIED } from '../../scripts/port-spec/vm-folder.mjs';
+
+const ROOT = path.resolve(__dirname, '..', '..');
+
+const FILE = `//! A screen.
+use crate::runner::File;
+
+pub const FILE: File = File::free(&[
+    ("short", short),
+    (
+        "a group > a name with (brackets, ) and \\"quotes\\", and the option's word",
+        long_name,
+    ),
+]);
+
+fn short() {
+    let pair = ("no case", short);
+}
+`;
+
+describe('screen tests in Rust', () => {
+  let folder: string;
+
+  const write = (name: string, text: string) => {
+    const file = path.join(folder, name);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+    return file;
+  };
+
+  beforeEach(() => {
+    folder = fs.mkdtempSync(path.join(os.tmpdir(), 'port-spec-rust-'));
+  });
+
+  afterEach(() => {
+    fs.rmSync(folder, { recursive: true, force: true });
+  });
+
+  it('reads the names of the cases from the list, and nothing below it', () => {
+    expect(casesIn(FILE)).toEqual(['short', 'a group > a name with (brackets, ) and "quotes", and the option\'s word']);
+    expect(casesIn(FILE.replace('free', 'in_order'))).toHaveLength(2);
+    expect(casesIn('fn main() {}')).toEqual([]);
+  });
+
+  it('reads as many names in each file as its list has functions, and the program has a line for each file', () => {
+    const list = fs.readFileSync(path.join(ROOT, RUST_SCREENS, '..', 'screens.rs'), 'utf8').replace(/\s+|,(?=\s*\))/g, '');
+    const files = fs.readdirSync(path.join(ROOT, RUST_SCREENS)).filter((name) => name.endsWith('.rs'));
+    expect(files.length).toBeGreaterThan(0);
+    for (const name of files) {
+      const text = fs.readFileSync(path.join(ROOT, RUST_SCREENS, name), 'utf8');
+      const rows = /^pub const FILE[\s\S]*?^\]\);/m.exec(text)?.[0].match(/(?:^ {4}\(".*|^ {4}\()$/gm) ?? [];
+      expect(casesIn(text), name).toHaveLength(rows.length);
+      expect(rows.length, name).toBeGreaterThan(0);
+      expect(list).toContain(`("${name.slice(0, -3)}",&${name.slice(0, -3)}::FILE)`);
+    }
+  });
+
+  it('has a name for each file, and a file for each name', () => {
+    expect(fileOf('ui/toast_behavior.rs')).toBe(`${RUST_SCREENS}/toast_behavior.rs`);
+    expect(specOf(`${RUST_SCREENS}/toast_behavior.rs`)).toBe('ui/toast_behavior.rs');
+    expect(isRust('ui/toast_behavior.rs')).toBe(true);
+    expect(isRust('ui/toast-behavior.spec.ts')).toBe(false);
+    expect(isRustOnly('ui/toast_behavior_rust_only.rs')).toBe(true);
+    expect(isRustOnly('ui/toast_behavior.rs')).toBe(false);
+  });
+
+  it('finds the old and the new file by one word, written with either line', () => {
+    const specs = ['ui/toast-behavior.spec.ts', 'ui/toast_behavior.rs', 'ui/board-search.spec.ts'];
+    for (const word of ['toast-behavior', 'toast_behavior']) expect(specsNamed(word, { specs, groups: new Map() })).toEqual(specs.slice(0, 2));
+    expect(pairOf('toast-behavior', { specs, groups: new Map() })).toEqual({ old: specs[0], new: specs[1] });
+    expect(() => pairOf('board-search', { specs, groups: new Map() })).toThrow('not one old and one new file');
+  });
+
+  it('knows the files on disk, and lists their cases without a build', () => {
+    const specs = allSpecs(ROOT).filter(isRust);
+    expect(specs).toContain('ui/segmented_control.rs');
+    expect(listCases(ROOT, ['ui/segmented_control.rs']).get('ui/segmented_control.rs')).toHaveLength(10);
+    expect(COPIED).toContain(RUST_SCREENS);
+  });
+
+  it('plays a file again when it, its seed, the base or the engine has changed, and not for another file', () => {
+    const own = write(`${RUST_SCREENS}/toast.rs`, FILE);
+    write(`${RUST_SCREENS}/board.rs`, FILE);
+    write(`${RUST_SCREENS}/seeds/toast.js`, '1');
+    write(`${RUST_SCREENS}/../screens.rs`, 'mod toast;');
+    write(`${RUST_SCREENS}/../page.rs`, 'one');
+    write('vendor/rustwright-core/src/lib.rs', 'one');
+    write('crates/libraries/browser-page/src/page.rs', 'one');
+    const first = rustTextKey(folder, own);
+    write(`${RUST_SCREENS}/board.rs`, 'other');
+    write(`${RUST_SCREENS}/../screens.rs`, 'mod toast; mod board;');
+    expect(rustTextKey(folder, own)).toBe(first);
+    for (const name of [`${RUST_SCREENS}/toast.rs`, `${RUST_SCREENS}/seeds/toast.js`, `${RUST_SCREENS}/../page.rs`, 'vendor/rustwright-core/src/lib.rs', 'crates/libraries/browser-page/src/page.rs']) {
+      const before = rustTextKey(folder, own);
+      write(name, 'changed');
+      expect(rustTextKey(folder, own), name).not.toBe(before);
+    }
+    expect(rustTextKey(folder, path.join(folder, 'gone.rs'))).toBeNull();
+  });
+
+  it('stays out of a run in WebKit, which its engine does not speak with', () => {
+    const specs = ['ui/board-search.spec.ts', 'ui/toast_behavior.rs'];
+    const chosen = (...words: string[]) => chosenSpecs(readArguments(words), { specs, groups: new Map(), changed: () => [] });
+    expect(chosen('--all', '--webkit')).toEqual([specs[0]]);
+    expect(chosen('--all')).toEqual(specs);
+    expect(() => chosen('toast_behavior', '--webkit')).toThrow('Only Chromium plays ui/toast_behavior.rs');
+  });
+
+  it('takes the Chromium that Playwright installed, and says how to get one', () => {
+    let answer: string;
+    try {
+      answer = chromiumProgram(ROOT);
+    } catch (error) {
+      answer = (error as Error).message;
+    }
+    expect(answer).toMatch(/chromium_headless_shell|npx playwright install chromium$/);
+  });
+
+  it('finds the file that looks for a test id a change has touched', () => {
+    const specs = ['ui/toast_behavior.rs'];
+    const read = () => 'page.get_by_test_id("toast-close").click();';
+    expect(specsForTexts(['rsx! { button { "data-testid": "toast-close" } }'], { specs, read })).toEqual(specs);
+    expect(specsForTexts(['rsx! { button { "data-testid": "toast-open" } }'], { specs, read })).toEqual([]);
+  });
+
+  describe('the proof that an old file can go', () => {
+    const outcome = (name: string, status: string) => ({ name, status });
+
+    it('names a case that only one of them has', () => {
+      expect(differentNames(['a', 'b'], ['b', 'c'])).toEqual(['only the old file has: a', 'only the new file has: c']);
+      expect(differentNames(['a'], ['a'])).toEqual([]);
+    });
+
+    it('takes a difference for explained only on the one page, in the one file and for the one case that was looked at', () => {
+      const one = {
+        spec: 'ui/segmented_control.rs',
+        broken: 'no labels and states',
+        text: "only the old one fails: SegmentedControl on a fresh project > the Backlog count centers its digits' ink, which only an inner span can do",
+      };
+      expect(Object.keys(BREAKS)).toContain(one.broken);
+      expect(explained(one)).toContain('afterEach');
+      for (const other of [{ spec: 'ui/asana_auth.rs' }, { broken: 'no key arrives' }, { text: one.text.replace('old', 'new') }]) {
+        expect(explained({ ...one, ...other })).toBeNull();
+      }
+    });
+
+    it('names a case that only one of them fails on a broken page', () => {
+      const old = [outcome('a', 'failed'), outcome('b', 'failed'), outcome('c', 'passed')];
+      const now = [outcome('a', 'failed'), outcome('b', 'passed'), outcome('c', 'failed')];
+      expect(compareBroken(old, now)).toEqual({ differences: ['only the old one fails: b', 'only the new one fails: c'], noticed: ['a'] });
+    });
+
+    it('takes a case that Playwright never reached for one that failed', () => {
+      expect(compareBroken([outcome('a', 'not-run')], [outcome('a', 'failed')])).toEqual({ differences: [], noticed: ['a'] });
+    });
+
+    it('takes a case that ran out of time for one that failed, and one left out for none', () => {
+      expect(compareBroken([outcome('a', 'timedOut')], [outcome('a', 'failed')])).toEqual({ differences: [], noticed: ['a'] });
+      expect(compareBroken([outcome('a', 'skipped')], [outcome('a', 'passed')])).toEqual({ differences: [], noticed: [] });
+    });
+
+    it('puts the new name into every list', () => {
+      const lists = namesInLists({ old: 'ui/toast-behavior.spec.ts', new: 'ui/toast_behavior.rs' });
+      expect(lists).toContainEqual(['tests/app/tests-plan.json', '"tests/app/screens/toast-behavior.spec.ts#', `"${RUST_SCREENS}/toast_behavior.rs#`]);
+      expect(lists).toContainEqual(['tests/app/checks.json', '"tests/ui/toast-behavior.spec.ts"', '"tests/ui/toast_behavior.rs"']);
+      for (const [name] of lists) expect(fs.existsSync(path.join(ROOT, name)), name).toBe(true);
+    });
+  });
+});

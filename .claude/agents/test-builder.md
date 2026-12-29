@@ -98,7 +98,7 @@ The lowest place that can fail for the reason the bug would.
 | markup | what a screen draws: `dioxus_ssr` against `drawn(element)` | the same |
 | `crates/app` | that parts are connected: every message answered, every service in the list | `cargo test -p kangentic-app` |
 | container | a real terminal, a mock agent, the end of a process | `node scripts/port-box.mjs ignored <crate>` |
-| `tests/app/screens/` | what only a page shows: layout, focus, keys, clipping, dragging | `node scripts/port-spec.mjs <file>` |
+| `crates/port-tools/screen-tests/`, and `tests/app/screens/` for old ones | what only a page shows: layout, focus, keys, clipping, dragging | `node scripts/port-spec.mjs <file>` |
 | `tests/app/end-to-end/` | the whole program: a terminal, a restart, a worktree | commit, then `node scripts/port-box.mjs specs <file>` |
 | a script beside the app (`crates/app/*.mjs`) | the real window with its real core | `node crates/app/<script>` |
 

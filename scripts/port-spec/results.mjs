@@ -3,7 +3,8 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileOf, helpersOf } from './files.mjs';
+import { fileOf, helpersOf, rustCases } from './files.mjs';
+import { isRust, rustTextKey } from './rust-screens.mjs';
 
 /** What the rig puts around both pages. */
 const PLAYED_WITH = ['playwright-shim.ts', 'clock.ts', 'playwright.config.ts', 'serve.mjs'];
@@ -26,6 +27,12 @@ export function buildKey(root, folder, isOriginal) {
 /** Says whether a spec is the one that was played. */
 export function textKey(file) {
   return fs.existsSync(file) ? createHash('sha256').update(fs.readFileSync(file)).digest('hex').slice(0, 16) : null;
+}
+
+/** The same for a file by its name in the rig. One in Rust also has its seeds and the program around it. */
+function specKey(root, spec) {
+  const file = path.join(root, fileOf(spec));
+  return isRust(spec) ? rustTextKey(root, file) : textKey(file);
 }
 
 /** The build and how it was played: a pass without the app's name, or a step that had 5 seconds, counts only there. */
@@ -94,7 +101,7 @@ export function openResults(output) {
     reload,
     has: (spec) => files.has(spec),
     /** True when this very text of a spec was played, and not one from before it was changed. */
-    isPlayed: (root, spec) => files.has(spec) && files.get(spec).text === textKey(path.join(root, fileOf(spec))),
+    isPlayed: (root, spec) => files.has(spec) && files.get(spec).text === specKey(root, spec),
     casesOf: (spec) => files.get(spec)?.cases ?? null,
     /** Forgets what another build of this tier gave. */
     useBuild(tier, key) {
@@ -114,8 +121,9 @@ export function openResults(output) {
 }
 
 /** The names of the cases of some files, without playing one. */
-export function listCases(root, specs) {
-  const names = new Map(specs.map((spec) => [spec, []]));
+export function listCases(root, all) {
+  const names = new Map(all.map((spec) => [spec, isRust(spec) ? rustCases(root, spec) : []]));
+  const specs = all.filter((spec) => !isRust(spec));
   if (specs.length === 0) return names;
   const output = path.join(root, 'dist', 'port-spec', 'listed');
   fs.mkdirSync(output, { recursive: true });

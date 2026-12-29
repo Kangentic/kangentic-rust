@@ -246,7 +246,7 @@ describe('the Linux packages', () => {
 describe('the workflow file', () => {
   it('is read whole', () => {
     expect(jobs.map(({ id }) => id)).toEqual([
-      'plan', 'checks', 'lint', 'unit-tests-linux', 'unit-tests-windows', 'macos-check', 'build-ui-page', 'build-app', 'build-app-pages', 'ui-tests', 'agent-tests', 'e2e-tests', 'rust-app',
+      'plan', 'checks', 'lint', 'unit-tests-linux', 'unit-tests-windows', 'macos-check', 'build-ui-page', 'build-ui-tests', 'build-app', 'build-app-pages', 'ui-tests', 'agent-tests', 'e2e-tests', 'rust-app',
     ]);
     expect([copiesOf(jobOf('unit-tests-linux')), copiesOf(jobOf('unit-tests-windows'))]).toEqual([4, 10]);
     expect(copiesOf(jobOf('lint'))).toBe(2);
@@ -993,10 +993,13 @@ describe('the parts of the screen tests', () => {
     expect(files).toContain(CANVAS_FILE);
   });
 
-  it('find the page for canvases where its own job builds it', () => {
+  it('find the page for canvases and the tests in Rust where their own jobs build them', () => {
     const { body } = jobOf('ui-tests');
-    const place = /name: canvas-page\n {10}path: (\S+)/;
-    expect(place.exec(body)![1]).toBe(place.exec(jobOf('build-app-pages').body)![1]);
+    for (const [name, job] of [['canvas-page', 'build-app-pages'], ['screen-program', 'build-ui-tests']]) {
+      const place = new RegExp(`name: ${name}\\n {10}path: (\\S+)`);
+      expect(place.exec(body)![1], name).toBe(place.exec(jobOf(job).body)![1]);
+    }
+    expect(read('scripts/port-ci.mjs')).toContain("path.join(ROOT, 'dist', 'port-ci', 'screen-program', 'screens')");
   });
 
   it('are as many as the job says', () => {

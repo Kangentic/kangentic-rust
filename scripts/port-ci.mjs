@@ -8,7 +8,8 @@
 //                                              the app with its tools for developers.
 //                                              Names of crates leave out the others, and what is none of the group is passed over
 //   node scripts/port-ci.mjs page              builds the page of the screen tests, and puts it in dist/port-ci/page
-//   node scripts/port-ci.mjs screens <2/6>     the second of six parts of the screen tests, on that page
+//   node scripts/port-ci.mjs screen-program    builds the program of the screen tests in Rust into dist/port-ci/screen-program
+//   node scripts/port-ci.mjs screens <2/6>     the second of six parts of the screen tests, on that page and with that program
 //   node scripts/port-ci.mjs app-page          builds the page that the program shows into dist/port-ci/app-page, for the end to end tests
 //   node scripts/port-ci.mjs programs          builds the programs of those tests into dist/port-ci/programs. On Linux only
 //   node scripts/port-ci.mjs canvas-page       builds the page that shows canvases into dist/port-ci/app-page
@@ -79,6 +80,7 @@ import { IN_PARTS } from './port-box/inside.mjs';
 import { changedHere, cratesToCount, look } from './port-lines.mjs';
 import { HELD } from './port-own-parts.mjs';
 import { bindgenPlace } from './port-page-tests.mjs';
+import { isRust } from './port-spec/rust-screens.mjs';
 import { parseShardArgument } from './ui-shard-plan.mjs';
 
 /** On Linux GitHub's checkout stands at the place of the test container too, so both can use one cache. The job says where. */
@@ -86,6 +88,7 @@ const ROOT = process.env.PORT_CI_ROOT || path.resolve(path.dirname(fileURLToPath
 const PAGE = path.join(ROOT, 'dist', 'port-ci', 'page');
 const APP_PAGE = path.join(ROOT, 'dist', 'port-ci', 'app-page');
 const CANVAS_PAGE = path.join(APP_PAGE, 'viewer');
+const SCREEN_PROGRAM = path.join(ROOT, 'dist', 'port-ci', 'screen-program', 'screens');
 
 /** The packages that setup.sh of the test container installs, so there is one list. */
 export function linuxPackages(setup) {
@@ -154,13 +157,17 @@ export async function play(steps, { runStep = run, say = console.log, atOnce = o
 
 const hasPage = () => fs.existsSync(path.join(PAGE, 'index.html'));
 const hasCanvasPage = () => fs.existsSync(CANVAS_PAGE);
+const hasScreenProgram = () => fs.existsSync(SCREEN_PROGRAM);
 
 const playScreens = (label, files) => play([{
   label,
   command: 'node',
   args: ['scripts/port-spec.mjs', ...files, '--whole', '--devtools'],
   // The list of what is left out asks which page this is. port-spec.mjs sets it only when it builds one itself.
-  environment: { PORT_SPEC_PAGE: PAGE, CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS: 'true', ...(hasCanvasPage() ? { PORT_SPEC_VIEWER: CANVAS_PAGE } : {}) },
+  environment: {
+    PORT_SPEC_PAGE: PAGE, CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS: 'true', ...(hasCanvasPage() ? { PORT_SPEC_VIEWER: CANVAS_PAGE } : {}),
+    ...(hasScreenProgram() ? { PORT_SPEC_TESTS: SCREEN_PROGRAM } : {}),
+  },
 }]);
 
 async function screens(words) {
@@ -170,6 +177,7 @@ async function screens(words) {
   if (!hasPage()) throw new Error('There is no page in dist/port-ci/page. Run: node scripts/port-ci.mjs page');
   // Without it port-spec.mjs would build one, which needs a compiler.
   if (files.includes(CANVAS_FILE) && !hasCanvasPage()) throw new Error('There is no page in dist/port-ci/app-page/viewer. Run: node scripts/port-ci.mjs canvas-page');
+  if (files.some(isRust) && !hasScreenProgram()) throw new Error('There is no program in dist/port-ci/screen-program. Run: node scripts/port-ci.mjs screen-program');
   console.log(`== ${files.length} files, about ${Math.round(seconds)} seconds of cases`);
   return playScreens(`screen tests, part ${words[0]}`, files);
 }
@@ -190,6 +198,9 @@ function electronScreens(words) {
 
 /** The page with the tools for developers, which the terminal files and `npm run test:screens` play. */
 const page = () => play([{ label: 'the page of the screen tests', command: 'node', args: ['scripts/port-ci/page.mjs', 'tests', PAGE], stopsTheRest: true }]);
+
+/** The screen tests that are written in Rust, as one program for all parts. */
+const screenProgram = () => play([{ label: 'the program of the screen tests', command: 'node', args: ['scripts/port-spec/rust-screens.mjs', SCREEN_PROGRAM] }]);
 
 /** The page the program shows, in the folder that port-box.mjs takes it from. */
 const APP_PAGE_STEP = { label: 'the page of the app', command: 'node', args: ['scripts/port-ci/page.mjs', 'app', path.join(APP_PAGE, 'screens')] };
@@ -469,6 +480,7 @@ const JOBS = {
   'canvas-page': canvasPage,
   'app-pages': appPages,
   original,
+  'screen-program': screenProgram,
   screens,
   specs,
   'electron-screens': electronScreens,
