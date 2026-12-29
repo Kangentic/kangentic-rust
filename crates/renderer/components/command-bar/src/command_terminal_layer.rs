@@ -31,6 +31,7 @@ use kangentic_ui_stores_board::sessions::{select_live_command_terminal_slots, tr
 use kangentic_ui_stores_board::window::ToastVariant;
 use kangentic_ui_stores_board::{SessionState, Shared, Subscription};
 use kangentic_ui_utils_text::terminal_layout_transition::terminal_layout_scope_of;
+use kangentic_ui_window_manager::WindowContentKind;
 use kangentic_ui_window_manager::components::{WindowManagerLayer, portal_host};
 use kangentic_ui_window_manager::context::WindowManagerLayerOptions;
 use kangentic_ui_window_manager::persistence::workspace_saver::{WorkspaceSaver, WorkspaceTarget};
@@ -43,7 +44,6 @@ use kangentic_ui_window_manager::tiling::host_arrangement::{
     is_host_arranged, window_ids_in_reading_order,
 };
 use kangentic_ui_window_manager::tiling::resolve_layout::{TILE_GAP_PX, held_split_sizes};
-use kangentic_ui_window_manager::{ManagedWindow, WindowContentKind};
 use web_sys::Element as WebElement;
 
 use crate::command_terminal_context::{
@@ -1072,14 +1072,4 @@ pub fn CommandTerminalLayer(
             }
         }
     }
-}
-
-/// The slots of the windows that show, in the order of the store (`TaskWindows::command_terminal_slots`).
-#[must_use]
-pub fn command_terminal_window_slots(manager: &WindowManager) -> Vec<String> {
-    let state = manager.get();
-    let windows = state.windows.values();
-    windows
-        .map(|window: &Shared<ManagedWindow>| window.anchor.clone())
-        .collect()
 }

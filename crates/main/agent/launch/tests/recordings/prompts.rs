@@ -2,20 +2,16 @@ use std::sync::Mutex;
 
 use kangentic_agent_launch::board_prompts::*;
 use kangentic_agent_launch::prompt::{
-    RemoteAgentPaths, TaskVarsHost, WorkflowLines, WorkflowXmlInput,
+    RemoteAgentPaths, TaskVarsHost, WorkflowLines, WorkflowXmlInput, interpolate_task_template,
 };
 use kangentic_i18n::Locale;
 use kangentic_shared_domain::issue_links::IssueLinkServers;
-use kangentic_shared_types::{
-    BoardPromptChange, BoardPromptEntry, BoardPromptScope, BoardPromptSendResultOutcome, Session,
-    Task,
-};
+use kangentic_shared_types::{BoardPromptChange, BoardPromptEntry, BoardPromptScope, Task};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use thiserror::Error;
 
-use crate::terminal_namer::terminal;
-use crate::{each_case, finish};
+use crate::each_case;
 
 #[derive(Debug, Error, Clone, PartialEq)]
 #[error("{0}")]
@@ -30,27 +26,10 @@ struct Files {
     settings: Option<Map<String, Value>>,
 }
 
-/// How a paste ends.
-#[derive(Clone, Copy, Default)]
-enum Paste {
-    #[default]
-    Lands,
-    GivesUp,
-    Breaks,
-}
-
-/// Two projects with their prompts, and what the send asked for.
+/// A project with its prompts, and what was written to it.
 struct Host {
     files: Files,
-    other_files: Files,
     refused_file: Option<BoardPromptScope>,
-    open_project: Option<&'static str>,
-    has_task: bool,
-    target: TaskSendTarget,
-    hold_refusal: Option<String>,
-    session: Option<Session>,
-    is_ready: bool,
-    paste: Paste,
     calls: Mutex<Vec<Value>>,
 }
 
@@ -58,44 +37,8 @@ impl Host {
     fn new(files: Files) -> Self {
         Self {
             files,
-            other_files: Files {
-                team: json!([]),
-                local: json!([{ "id": "review", "name": "Review", "message": "One\r\nTwo\rThree" }]),
-                settings: None,
-            },
             refused_file: None,
-            open_project: Some("proj-1"),
-            has_task: true,
-            target: TaskSendTarget::Paste {
-                session_id: "session-1".to_owned(),
-            },
-            hold_refusal: None,
-            session: Some(terminal(&json!({ "projectId": "proj-2" }))),
-            is_ready: true,
-            paste: Paste::Lands,
             calls: Mutex::default(),
-        }
-    }
-
-    /// A project with two prompts.
-    fn with_prompts() -> Self {
-        Self::new(Files {
-            team: json!([
-                { "id": "review", "name": "Review", "message": "Review project one." },
-                { "id": "titled", "name": "Titled", "message": "Look at {{title}} now. [{{nope}}]" },
-            ]),
-            local: json!([]),
-            settings: None,
-        })
-    }
-
-    fn holding(outcome: BoardPromptSendResultOutcome, session_id: Option<&str>) -> Self {
-        Self {
-            target: TaskSendTarget::Hold {
-                session_id: session_id.map(str::to_owned),
-                outcome,
-            },
-            ..Self::with_prompts()
         }
     }
 
@@ -111,15 +54,10 @@ impl Host {
 impl PromptFilesHost for Host {
     type Failure = Failure;
 
-    fn prompt_entries(&self, project_path: &str) -> RawPromptEntries {
-        let files = if project_path == "/projects/two" {
-            &self.other_files
-        } else {
-            &self.files
-        };
+    fn prompt_entries(&self, _project_path: &str) -> RawPromptEntries {
         RawPromptEntries {
-            team: files.team.clone(),
-            local: files.local.clone(),
+            team: self.files.team.clone(),
+            local: self.files.local.clone(),
         }
     }
 
@@ -207,64 +145,6 @@ impl PromptVarsHost for Host {
     }
 }
 
-impl PromptSendHost for Host {
-    fn locale(&self) -> Locale {
-        Locale::En
-    }
-
-    fn project_context(&self, project_id: Option<&str>) -> ProjectContext {
-        let project_id = project_id.or(self.open_project);
-        let path = match project_id {
-            Some("proj-1") => Some("/projects/one"),
-            Some("proj-2") => Some("/projects/two"),
-            _ => None,
-        };
-        ProjectContext {
-            project_id: project_id.map(str::to_owned),
-            project_path: path.map(str::to_owned),
-        }
-    }
-
-    fn task(&self, _project_id: &str, task_id: &str) -> Result<Option<Task>, Failure> {
-        Ok(self.has_task.then(|| task(task_id)))
-    }
-
-    fn send_target(&self, _task_id: &str) -> TaskSendTarget {
-        self.target.clone()
-    }
-
-    fn hold(&self, prompt: HeldPrompt<'_>) -> Result<Result<(), String>, Failure> {
-        self.note(json!({
-            "held": prompt.message, "project": prompt.project_id, "task": prompt.task_id,
-            "session": prompt.sent_to_session,
-        }));
-        Ok(self.hold_refusal.clone().map_or(Ok(()), Err))
-    }
-
-    fn session(&self, session_id: &str) -> Option<Session> {
-        self.session
-            .clone()
-            .filter(|session| session.id == session_id)
-    }
-
-    fn is_agent_ready(&self, _session_id: &str) -> bool {
-        self.is_ready
-    }
-
-    async fn paste(&self, session_id: &str, message: &str) -> Result<(), PasteFailure<Failure>> {
-        self.note(json!({ "pasted": message, "session": session_id }));
-        let failure = Failure("engine diagnostic".to_owned());
-        match self.paste {
-            Paste::Lands => Ok(()),
-            Paste::GivesUp => Err(PasteFailure::Submit {
-                message: "Paste was cancelled.".to_owned(),
-                cause: failure,
-            }),
-            Paste::Breaks => Err(PasteFailure::Other(failure)),
-        }
-    }
-}
-
 /// A new task with this id, as the recordings have one.
 fn task(id: &str) -> Task {
     let cases = kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "read-task-plans");
@@ -324,182 +204,16 @@ fn finds_the_prompt_that_was_picked() {
 
 #[test]
 fn fills_in_a_prompt_for_a_task() {
-    let host = Host::with_prompts();
+    let host = Host::new(Files::default());
     let body = "{{title}}|{{projectName}}|{{projectPath}}|{{baseBranch}}|{{port}}|{{column}}|{{attachments}}|{{design_guide}}";
-    let known = interpolate_prompt_for_task(&host, "proj-1", &task("t1"), body).unwrap();
+    let filled = |project_id: &str, body: &str| {
+        let vars = prompt_template_vars_for_task(&host, project_id, &task("t1")).unwrap();
+        interpolate_task_template(body, &vars)
+    };
     assert_eq!(
-        known,
+        filled("proj-1", body),
         "Fix the login|One|/projects/one|main of Some(\"/projects/one\")|4100||\n/files/proj-1/t1.png|<guide of /projects/one>"
     );
-    let gone =
-        interpolate_prompt_for_task(&host, "gone", &task("t1"), "{{projectName}}{{baseBranch}}")
-            .unwrap();
+    let gone = filled("gone", "{{projectName}}{{baseBranch}}");
     assert_eq!(gone, "main of None");
-}
-
-/// The outcome of a send, or its refusal.
-fn sent_to_task(host: &Host, prompt_id: &str, project_id: Option<&str>) -> Result<Value, String> {
-    let sent = finish(send_board_prompt_to_task(
-        host, "task-1", prompt_id, project_id,
-    ));
-    sent.map(|sent| json!(sent.outcome))
-        .map_err(|error| error.to_string())
-}
-
-/// The cases of the original's `send-board-prompt.test.ts`.
-#[test]
-fn sends_a_prompt_to_the_agent_of_a_task() {
-    let host = Host::with_prompts();
-    assert_eq!(sent_to_task(&host, "titled", None), Ok(json!("sent")));
-    assert_eq!(
-        host.calls(),
-        [json!({ "pasted": "Look at Fix the login now. []", "session": "session-1" })]
-    );
-    for (outcome, session, shown) in [
-        (BoardPromptSendResultOutcome::Held, None, "held"),
-        (
-            BoardPromptSendResultOutcome::Held,
-            Some("session-1"),
-            "held",
-        ),
-        (
-            BoardPromptSendResultOutcome::Sent,
-            Some("session-1"),
-            "sent",
-        ),
-    ] {
-        let host = Host::holding(outcome, session);
-        assert_eq!(sent_to_task(&host, "titled", None), Ok(json!(shown)));
-        let message = "Look at {{title}} now. [{{nope}}]";
-        assert_eq!(
-            host.calls(),
-            [json!({ "held": message, "project": "proj-1", "task": "task-1", "session": session })]
-        );
-    }
-    let host = Host::holding(BoardPromptSendResultOutcome::Held, None);
-    assert_eq!(
-        sent_to_task(&host, "review", Some("proj-2")),
-        Ok(json!("held"))
-    );
-    assert_eq!(host.calls()[0]["held"], "One\nTwo\nThree");
-}
-
-#[test]
-fn says_why_a_prompt_does_not_reach_a_task() {
-    let no_project = Host {
-        open_project: None,
-        ..Host::with_prompts()
-    };
-    let no_task = Host {
-        has_task: false,
-        ..Host::with_prompts()
-    };
-    for (host, prompt_id, refusal) in [
-        (no_project, "review", "No project is open"),
-        (no_task, "review", "Task not found"),
-        (Host::with_prompts(), "", "Pick a saved prompt."),
-        (
-            Host::with_prompts(),
-            "deleted",
-            "That prompt is no longer saved in this project.",
-        ),
-    ] {
-        assert_eq!(
-            sent_to_task(&host, prompt_id, None),
-            Err(refusal.to_owned())
-        );
-        assert!(host.calls().is_empty());
-    }
-    let refusal = "Task #7 is in Done, where no agent runs.";
-    let host = Host {
-        hold_refusal: Some(refusal.to_owned()),
-        ..Host::holding(BoardPromptSendResultOutcome::Held, None)
-    };
-    assert_eq!(sent_to_task(&host, "review", None), Err(refusal.to_owned()));
-}
-
-#[test]
-fn tells_a_paste_that_gave_up_from_one_that_broke() {
-    let paste = |paste| {
-        let host = Host {
-            paste,
-            ..Host::with_prompts()
-        };
-        finish(send_board_prompt_to_task(&host, "task-1", "review", None)).unwrap_err()
-    };
-    let PromptSendError::Refused(refusal) = paste(Paste::GivesUp) else {
-        unreachable!("the paste engine gave up, which is a refusal");
-    };
-    assert_eq!(refusal.to_string(), "Paste was cancelled.");
-    let cause = std::error::Error::source(&refusal).unwrap();
-    assert_eq!(cause.to_string(), "engine diagnostic");
-    assert!(matches!(paste(Paste::Breaks), PromptSendError::Failed(_)));
-}
-
-fn sent_to_terminal(
-    host: &Host,
-    session_id: Option<&str>,
-    prompt_id: Option<&str>,
-) -> Result<Value, String> {
-    let sent = finish(send_board_prompt_to_command_terminal(
-        host, session_id, prompt_id,
-    ));
-    sent.map(|sent| json!(sent.outcome))
-        .map_err(|error| error.to_string())
-}
-
-#[test]
-fn sends_a_prompt_to_a_command_terminal() {
-    let host = Host::with_prompts();
-    let sent = sent_to_terminal(&host, Some("term-1"), Some("review"));
-    assert_eq!(sent, Ok(json!("sent")));
-    assert_eq!(
-        host.calls(),
-        [json!({ "pasted": "One\nTwo\nThree", "session": "term-1" })]
-    );
-    let host = Host {
-        session: Some(terminal(&json!({ "projectId": "proj-1" }))),
-        ..Host::with_prompts()
-    };
-    sent_to_terminal(&host, Some("term-1"), Some("titled")).unwrap();
-    assert_eq!(host.calls()[0]["pasted"], "Look at now. []");
-}
-
-#[test]
-fn says_why_a_prompt_does_not_reach_a_command_terminal() {
-    let ended = "That Command Terminal is no longer running.";
-    for changes in [
-        json!({ "projectId": "proj-2", "transient": false }),
-        json!({ "projectId": "proj-2", "workflowId": "wf-1" }),
-        json!({ "projectId": "proj-2", "shellFor": { "kind": "task", "taskId": "t" } }),
-        json!({ "projectId": "" }),
-        json!({ "projectId": "proj-gone" }),
-    ] {
-        let host = Host {
-            session: Some(terminal(&changes)),
-            ..Host::with_prompts()
-        };
-        let sent = sent_to_terminal(&host, Some("term-1"), Some("review"));
-        assert_eq!(sent, Err(ended.to_owned()));
-        assert!(host.calls().is_empty());
-    }
-    let host = Host::with_prompts();
-    for (session_id, prompt_id, refusal) in [
-        (None, Some("review"), ended),
-        (Some("gone"), Some("review"), ended),
-        (Some("term-1"), None, "Pick a saved prompt."),
-    ] {
-        assert_eq!(
-            sent_to_terminal(&host, session_id, prompt_id),
-            Err(refusal.to_owned())
-        );
-    }
-    let host = Host {
-        is_ready: false,
-        ..Host::with_prompts()
-    };
-    let starting = "That Command Terminal is still starting. Try again in a moment.";
-    let sent = sent_to_terminal(&host, Some("term-1"), Some("review"));
-    assert_eq!(sent, Err(starting.to_owned()));
-    assert!(host.calls().is_empty());
 }

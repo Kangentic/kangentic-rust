@@ -18,7 +18,6 @@ use kangentic_agent_launch::conversation::{
     CallWindow, TranscriptPageRead, TranscriptPageReadRequest,
 };
 use kangentic_agent_launch::launch::{CreateSessionRequest, FreshLaunch};
-use kangentic_agent_launch::prompt::{TemplateVars, interpolate_template};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_types::{
@@ -181,11 +180,6 @@ pub trait AgentAdapter: Send + Sync + 'static {
     /// `buildEnv`. It blocks.
     fn build_env(&self, _options: &SpawnCommandOptions) -> Result<Option<Variables>, Caught> {
         Ok(None)
-    }
-
-    /// `interpolateTemplate`
-    fn interpolate_template(&self, template: &str, variables: &TemplateVars) -> String {
-        interpolate_template(template, variables)
     }
 
     /// `removeHooks`. It blocks. With no session it lets go of every session of the folder.

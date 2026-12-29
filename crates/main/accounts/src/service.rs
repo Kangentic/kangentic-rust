@@ -799,18 +799,6 @@ impl AccountService {
         self.start(|inner| async move { inner.refresh_folder(&account).await })
     }
 
-    /// `reportProblem`
-    pub fn report_problem(
-        &self,
-        problem: AccountProblem,
-        agent: &str,
-        facts: AccountProblemFacts,
-        error: Option<&Caught>,
-        tags: &Tags,
-    ) {
-        self.0.reports.problem(problem, agent, facts, error, tags);
-    }
-
     /// A session on the account found it signed out.
     ///
     /// # Errors

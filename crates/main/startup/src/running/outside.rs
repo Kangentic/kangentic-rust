@@ -1,14 +1,12 @@
-//! What [`RunningApp`](super::RunningApp) asks of the window library and of the app's messages, and the thin types that
-//! ask this computer.
+//! What the running app asks of the tool server and of the tools for developers, its reports, and the thin types that ask
+//! this computer.
 
 use std::env;
 use std::error::Error;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use std::{fs, io};
 
-use futures_util::future::{BoxFuture, LocalBoxFuture};
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::off_main_exec::ExecOptions;
 use kangentic_analytics::analytics::caught::{Caught, Facts};
@@ -16,253 +14,16 @@ use kangentic_analytics::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ErrorReports, ReportDetails, ReportLevel,
 };
 use kangentic_analytics::analytics::machine_id::{MachineFacts, ProgramOutput};
-use kangentic_analytics::analytics::run_state::{RunStateSource, Unreadable, WindowReading};
-use kangentic_browser_sessions::jar_sweep::{JarOwners, read_task_ids};
-use kangentic_config::config::NoticeWindow;
-use kangentic_config::databases::{self, DialogWindows, OpenError};
+use kangentic_config::databases::OpenError;
 use kangentic_config::outside::{self as app_config, HandledReport, ReportTags, caught_error};
 use kangentic_database::{DatabaseKind, OpenFailure};
 use kangentic_db_repositories::RepositoryError;
-use kangentic_devtools::app_data::AppData;
-use kangentic_diagnostics::gpu_health::FeatureStatus;
-use kangentic_ipc_session_handlers::system::windows::AppWindow;
-use kangentic_pop_out::Display;
 use kangentic_remote_hosts::remote_hosting::system_host_name;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_types::{Project, ipc};
-use serde_json::Value;
 
 use crate::lock;
-use crate::program::{Later, MainWindow, NewMainWindow, Program, ToolServerAddress, WindowEvents};
-use crate::quit::app_parts::OpenProject;
+use crate::program::{Later, Program, ToolServerAddress};
 use crate::quit::clean_up::StepError;
-use crate::relaunch::RelaunchApp;
-use crate::updater::Updater;
-use crate::windows::{
-    ApplicationSubmenu, ImageMenuEntry, MessageBox, OpenMenu, TextMenuEntry, TextMenuPage,
-};
-
-type BoxError = Box<dyn Error + Send + Sync>;
-
-/// A window, asked from any thread.
-pub trait SharedWindow: Send + Sync {
-    fn is_destroyed(&self) -> bool;
-    /// Whether its page still loads.
-    fn is_loading(&self) -> bool;
-    fn is_minimized(&self) -> bool;
-    fn is_visible(&self) -> bool;
-    /// Sends a message to its page. Nothing happens when the window is gone.
-    fn send(&self, channel: &str, args: &[Value]);
-}
-
-/// What the window library answers from any thread.
-pub trait SharedDesktop: Send + Sync {
-    /// `BrowserWindow.getAllWindows()`
-    fn windows(&self) -> Vec<Arc<dyn SharedWindow>>;
-
-    fn show_message_box(
-        &self,
-        over: Option<&Arc<dyn SharedWindow>>,
-        message: databases::MessageBox,
-    ) -> BoxFuture<'static, Result<usize, BoxError>>;
-
-    /// `app.quit()`
-    fn quit(&self);
-
-    /// `BrowserWindow.getFocusedWindow() !== null`
-    ///
-    /// # Errors
-    /// When the window library cannot say.
-    fn has_focus(&self) -> Result<bool, Unreadable>;
-
-    /// `powerMonitor.getCurrentThermalState()`
-    ///
-    /// # Errors
-    /// When the system cannot say.
-    fn thermal_state(&self) -> Result<String, Unreadable>;
-}
-
-/// One entry of a menu.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum MenuItem {
-    Entry {
-        label: String,
-        accelerator: Option<&'static str>,
-        is_enabled: bool,
-    },
-    Separator,
-}
-
-impl MenuItem {
-    /// None for a line between two entries.
-    #[must_use]
-    pub fn label(&self) -> Option<&str> {
-        match self {
-            Self::Entry { label, .. } => Some(label),
-            Self::Separator => None,
-        }
-    }
-}
-
-impl From<&TextMenuEntry> for MenuItem {
-    fn from(entry: &TextMenuEntry) -> Self {
-        match entry {
-            TextMenuEntry::Item {
-                label,
-                accelerator,
-                is_enabled,
-                ..
-            } => Self::Entry {
-                label: label.clone(),
-                accelerator: Some(accelerator),
-                is_enabled: *is_enabled,
-            },
-            TextMenuEntry::Separator => Self::Separator,
-        }
-    }
-}
-
-impl From<&ImageMenuEntry> for MenuItem {
-    fn from(entry: &ImageMenuEntry) -> Self {
-        match entry {
-            ImageMenuEntry::Item {
-                label, accelerator, ..
-            } => Self::Entry {
-                label: label.clone(),
-                accelerator: *accelerator,
-                is_enabled: true,
-            },
-            ImageMenuEntry::Separator => Self::Separator,
-        }
-    }
-}
-
-/// The main window, and the handle to the same one for other threads.
-pub type MadeWindow = (Rc<dyn MainWindow>, Arc<dyn SharedWindow>);
-
-/// Hears the level and the text of a line in a page's console.
-pub type ConsoleListener = Box<dyn Fn(&str, &str)>;
-
-/// The window library, on the main thread.
-pub trait Desktop {
-    /// The part of it that any thread may ask.
-    fn shared(&self) -> Arc<dyn SharedDesktop>;
-
-    /// `app.disableHardwareAcceleration()`
-    fn disable_graphics_card(&self);
-    fn append_switch(&self, name: &str);
-    fn set_browser_data_folder(&self, folder: &str);
-    fn request_single_instance_lock(&self) -> bool;
-    fn set_app_id(&self, id: &str);
-
-    /// `Menu.setApplicationMenu(menu)`. None takes the menu of the window library away.
-    fn set_application_menu(&self, menu: Option<[ApplicationSubmenu; 3]>);
-
-    /// Both `setPermissionRequestHandler` and `setPermissionCheckHandler` take a rule like this one.
-    fn set_permission_request_handler(&self, is_allowed: fn(&str) -> bool);
-    fn set_permission_check_handler(&self, is_allowed: fn(&str) -> bool);
-
-    /// The app's icon in the dock of macOS.
-    fn set_dock_icon(&self);
-
-    /// Makes the main window.
-    ///
-    /// # Errors
-    /// When the window library refuses.
-    fn create_window(
-        &self,
-        window: NewMainWindow,
-        events: WindowEvents,
-    ) -> Result<MadeWindow, StepError>;
-
-    /// Tells `listener` the level and the text of each line the page writes to its console.
-    fn on_console_message(&self, window: &Rc<dyn MainWindow>, listener: ConsoleListener);
-
-    /// `applyDevTaskbarIdentity(window)`, with [`DEV_WINDOW_APP_ID`](crate::windows::DEV_WINDOW_APP_ID)
-    fn apply_dev_taskbar_identity(&self, window: &Rc<dyn MainWindow>);
-
-    /// `BrowserWindow.getAllWindows().length`
-    fn open_window_count(&self) -> usize;
-    fn hide_all_windows(&self);
-
-    /// Builds a menu. `on_pick` gets the place of the entry in `items`.
-    fn build_menu(
-        &self,
-        window: &Rc<dyn MainWindow>,
-        items: Vec<MenuItem>,
-        on_pick: Box<dyn Fn(usize)>,
-    ) -> Arc<dyn OpenMenu>;
-
-    /// The page of a window, for a menu over it.
-    fn page_of(&self, window: &Rc<dyn MainWindow>) -> Rc<dyn TextMenuPage>;
-
-    /// The main window, for the messages of its page.
-    fn window_of_app(&self, window: &Rc<dyn MainWindow>) -> Rc<dyn AppWindow>;
-
-    /// Puts the picture at `source` on the clipboard. One that cannot be read is not copied, and nobody hears of it.
-    fn copy_image(&self, source: &str);
-
-    fn show_message_box(
-        &self,
-        over: Option<&Rc<dyn MainWindow>>,
-        message: MessageBox,
-    ) -> Later<usize>;
-
-    fn displays(&self) -> Vec<Display>;
-    /// `nativeTheme.shouldUseDarkColors`
-    fn prefers_dark(&self) -> bool;
-    /// `app.getPreferredSystemLanguages()`
-    fn system_languages(&self) -> Vec<String>;
-
-    fn gpu_feature_status(&self) -> FeatureStatus;
-    fn gpu_info(&self) -> LocalBoxFuture<'static, Option<Value>>;
-
-    /// `app.getLocale()`
-    fn locale(&self) -> String;
-    /// `process.versions.chrome`, where the engine has such a version.
-    fn engine_version(&self) -> Option<String>;
-
-    /// `app.getAppPath()`
-    fn app_folder(&self) -> String;
-
-    /// Has the system start the app once this process is gone.
-    fn relaunch(&self);
-    /// `app.exit(0)`
-    fn exit(&self);
-}
-
-/// The app's messages: the parts that `registerAllIpc` makes for an open project (`src/main/ipc/`), and the phone link
-/// that hangs on them. [`MessagesOfApp`](super::messages::MessagesOfApp) is the real one.
-pub trait AppMessages: OpenProject {
-    /// `registerAllIpc`. A second window only takes the place of the first.
-    ///
-    /// # Errors
-    /// When a part cannot be made.
-    fn register(&self, program: &Rc<Program>, window: &Rc<dyn MainWindow>)
-    -> Result<(), StepError>;
-
-    /// `getOptionalIpcContext() !== null`
-    fn is_registered(&self) -> bool;
-
-    /// # Errors
-    /// When the global database cannot be read.
-    fn last_opened_project(&self) -> Result<Option<Project>, RepositoryError>;
-
-    /// `openProjectByPath`. It begins within the call.
-    fn open_project(&self, path: &str) -> Later<Option<Project>>;
-
-    fn activate_all_projects(&self) -> LocalBoxFuture<'static, Result<(), Caught>>;
-    fn prune_stale_worktree_projects(&self) -> LocalBoxFuture<'static, Result<(), Caught>>;
-
-    /// `mobileBridgeService.resumeAllSessions`
-    fn resume_phone_sessions(&self, reason: &str);
-    /// `mobileBridgeService.probeAllPresence`
-    fn probe_phones(&self, reason: &str);
-    /// `mobileBridgeService.releaseDiffHandlesUnder`
-    fn release_phone_diffs(&self, folder: &str);
-    /// `mobileBridgeService.dispose`
-    fn dispose_phone_link(&self);
-}
 
 /// The server that gives agents their tools (`mcp-http-server.ts`).
 /// [`AgentToolServer`](super::tool_server::AgentToolServer) is the real one.
@@ -294,94 +55,6 @@ pub trait DeveloperTools {
 
     /// What `installDevtools` does at each `before-quit`.
     fn quit(&self);
-}
-
-/// The main window for other threads. It is empty until there is one, and keeps the last one after that.
-#[derive(Clone, Default)]
-pub struct WindowSlot(Arc<Mutex<Option<NoticedWindow>>>);
-
-impl WindowSlot {
-    pub fn set(&self, window: Arc<dyn SharedWindow>) {
-        *lock(&self.0) = Some(NoticedWindow(window));
-    }
-
-    /// Also when it is destroyed.
-    #[must_use]
-    pub fn get(&self) -> Option<NoticedWindow> {
-        lock(&self.0).clone()
-    }
-}
-
-#[derive(Clone)]
-pub struct NoticedWindow(pub Arc<dyn SharedWindow>);
-
-impl NoticeWindow for NoticedWindow {
-    fn is_destroyed(&self) -> bool {
-        self.0.is_destroyed()
-    }
-
-    fn is_loading(&self) -> bool {
-        self.0.is_loading()
-    }
-}
-
-/// The windows the dialog of the global database stands over.
-pub struct DatabaseDialogWindows(pub Arc<dyn SharedDesktop>);
-
-impl DialogWindows for DatabaseDialogWindows {
-    type Window = NoticedWindow;
-
-    fn all(&self) -> Vec<NoticedWindow> {
-        self.0.windows().into_iter().map(NoticedWindow).collect()
-    }
-
-    fn is_destroyed(&self, window: &NoticedWindow) -> bool {
-        window.0.is_destroyed()
-    }
-
-    fn is_visible(&self, window: &NoticedWindow) -> bool {
-        window.0.is_visible()
-    }
-
-    fn show_message_box(
-        &self,
-        parent: Option<&NoticedWindow>,
-        message: databases::MessageBox,
-    ) -> impl Future<Output = Result<usize, BoxError>> + Send {
-        self.0
-            .show_message_box(parent.map(|parent| &parent.0), message)
-    }
-
-    fn send_project_list_changed(&self, window: &NoticedWindow) {
-        window.0.send(ipc::PROJECT_LIST_CHANGED, &[]);
-    }
-
-    fn quit(&self) {
-        self.0.quit();
-    }
-}
-
-/// What a report says of the app's window.
-pub struct WindowState {
-    pub window: WindowSlot,
-    pub desktop: Arc<dyn SharedDesktop>,
-}
-
-impl RunStateSource for WindowState {
-    fn main_window(&self) -> Result<Option<WindowReading>, Unreadable> {
-        Ok(self
-            .window
-            .get()
-            .map(|NoticedWindow(window)| WindowReading {
-                is_destroyed: window.is_destroyed(),
-                is_minimized: window.is_minimized(),
-                is_visible: window.is_visible(),
-            }))
-    }
-
-    fn app_focused(&self) -> Result<bool, Unreadable> {
-        self.desktop.has_focus()
-    }
 }
 
 /// An error as a report takes it.
@@ -499,23 +172,6 @@ impl app_config::ErrorReports for SettingsReports {
     }
 }
 
-/// Which projects and tasks still have browser data, from the app's databases.
-pub struct DatabaseJarOwners(pub AppData);
-
-impl JarOwners for DatabaseJarOwners {
-    fn projects(&self) -> Result<Vec<String>, String> {
-        let projects = self
-            .0
-            .with_projects(|projects| projects.list_including_hidden());
-        let projects = projects.map_err(|error| error.to_string())?;
-        Ok(projects.into_iter().map(|project| project.id).collect())
-    }
-
-    fn task_ids(&self, project: &str) -> Option<Vec<String>> {
-        read_task_ids(&self.0.databases.paths().project_database(project))
-    }
-}
-
 /// This computer, for its id.
 pub struct ThisMachine(pub Arc<OffMain>);
 
@@ -553,30 +209,6 @@ impl MachineFacts for ThisMachine {
     }
 }
 
-/// What a restart asks of the app.
-pub struct ThisApp {
-    pub updater: Rc<Updater>,
-    pub desktop: Rc<dyn Desktop>,
-}
-
-impl RelaunchApp for ThisApp {
-    fn install_pending_update_and_relaunch(&self) -> bool {
-        self.updater.quit_and_install_if_pending()
-    }
-
-    fn relaunch(&self) {
-        self.desktop.relaunch();
-    }
-
-    fn quit(&self) {
-        self.desktop.shared().quit();
-    }
-
-    fn write_file(&self, path: &str, contents: &str) -> io::Result<()> {
-        fs::write(path, contents)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -604,7 +236,7 @@ mod tests {
         let sent = Arc::new(Sent::default());
         let reports = SettingsReports::new(sent.clone());
         let stage = |stage: &str| ReportTags::from([("stage", stage.to_owned())]);
-        let error = || caught_error(&io::Error::other("the disk is gone"));
+        let error = || caught_error(&std::io::Error::other("the disk is gone"));
         reports.report("app_nap", &error(), stage("begin"), ReportLevel::Error);
         reports.report("app_nap", &error(), stage("begin"), ReportLevel::Error);
         reports.report("app_nap", &error(), stage("end"), ReportLevel::Error);
@@ -671,71 +303,5 @@ mod tests {
         assert!(!seen.again(&project).is_reported());
         failures.global_read_failed(&seen.again(&read), "projects.list");
         assert_eq!(lock(&sent.0)[1].1.tags["source"], "global_db_read");
-    }
-
-    struct Window;
-
-    impl SharedWindow for Window {
-        fn is_destroyed(&self) -> bool {
-            false
-        }
-
-        fn is_loading(&self) -> bool {
-            true
-        }
-
-        fn is_minimized(&self) -> bool {
-            true
-        }
-
-        fn is_visible(&self) -> bool {
-            false
-        }
-
-        fn send(&self, _channel: &str, _args: &[Value]) {}
-    }
-
-    struct NoWindows;
-
-    impl SharedDesktop for NoWindows {
-        fn windows(&self) -> Vec<Arc<dyn SharedWindow>> {
-            Vec::new()
-        }
-
-        fn show_message_box(
-            &self,
-            _over: Option<&Arc<dyn SharedWindow>>,
-            _message: databases::MessageBox,
-        ) -> BoxFuture<'static, Result<usize, BoxError>> {
-            Box::pin(async { Ok(0) })
-        }
-
-        fn quit(&self) {}
-
-        fn has_focus(&self) -> Result<bool, Unreadable> {
-            Err(Unreadable)
-        }
-
-        fn thermal_state(&self) -> Result<String, Unreadable> {
-            Err(Unreadable)
-        }
-    }
-
-    #[test]
-    fn a_report_reads_the_window_once_there_is_one() {
-        let window = WindowSlot::default();
-        let state = WindowState {
-            window: window.clone(),
-            desktop: Arc::new(NoWindows),
-        };
-        assert_eq!(state.main_window(), Ok(None));
-        window.set(Arc::new(Window));
-        let reading = WindowReading {
-            is_destroyed: false,
-            is_minimized: true,
-            is_visible: false,
-        };
-        assert_eq!(state.main_window(), Ok(Some(reading)));
-        assert_eq!(state.app_focused(), Err(Unreadable));
     }
 }

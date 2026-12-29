@@ -1,11 +1,13 @@
 //! When the start of the app has calmed down, so that work which can wait does not slow it (`boot-settle.ts`).
 
 use std::cell::RefCell;
+use std::pin::Pin;
 use std::rc::Rc;
 use std::time::Duration;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_activity_tracking::{TimerId, Timers};
+use kangentic_agent_core::agent_list;
 use tokio::sync::{oneshot, watch};
 
 /// The least time after the window loaded.
@@ -58,6 +60,17 @@ impl SettledAnywhere {
         if self.0.wait_for(|&settled| settled).await.is_err() {
             std::future::pending::<()>().await;
         }
+    }
+}
+
+/// For the list of agents, which asks from any thread.
+impl agent_list::BootSettle for SettledAnywhere {
+    fn is_settled(&self) -> bool {
+        self.is_settled()
+    }
+
+    fn when_settled(&self) -> Pin<Box<dyn Future<Output = ()> + Send>> {
+        Box::pin(self.clone().wait())
     }
 }
 

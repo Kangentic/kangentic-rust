@@ -12,10 +12,8 @@ use serde::{Deserialize, Serialize};
 use super::lines_of;
 use crate::clock::Clock;
 use crate::js_regex::JsRegex;
-use crate::shared::child_env::child_process_env;
 use crate::text_enum::text_enum;
-use crate::utility_process::off_main_cli::OffMain;
-use crate::utility_process::off_main_exec::{ExecError, ExecOptions, ExecOutput};
+use crate::utility_process::off_main_exec::{ExecError, ExecOutput};
 use crate::{SharedAnswer, lock, share};
 use kangentic_shared_domain::js::trim;
 
@@ -82,24 +80,6 @@ fn clean_wsl_text(text: &str) -> String {
 /// The lines that hold something, trimmed.
 fn full_lines_of(text: &str) -> impl Iterator<Item = &str> {
     lines_of(text).map(trim).filter(|line| !line.is_empty())
-}
-
-/// `defaultWslExec(args, timeoutMs)`
-#[must_use]
-pub fn default_wsl_exec(off_main: Arc<OffMain>) -> WslExec {
-    Arc::new(move |args, timeout| {
-        let off_main = Arc::clone(&off_main);
-        Box::pin(async move {
-            let options = ExecOptions {
-                env: Some(child_process_env([("WSL_UTF8", Some("1"))])),
-                timeout: Some(timeout),
-                windows_hide: true,
-                max_buffer: Some(4 * 1024 * 1024),
-                ..ExecOptions::default()
-            };
-            off_main.exec_file_async("wsl.exe", &args, options).await
-        })
-    })
 }
 
 /// `parseInteractiveEnvironment(stdout)`: `PATH`, `HOME` and the agents' homes, from between the markers.

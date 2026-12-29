@@ -16,7 +16,7 @@
 //! | `SESSION_GET_TASK_REPORT`, `SESSION_GET_TASK_ROUTE`, `SESSION_GET_TASK_LAST_MESSAGE` | its `TaskReports` |
 //! | `TASK_PR_CHECKS`, `TASK_PR_SEND_CHECKS` | `kangentic_pr`' `PrLinks` and `AgentDelivery` |
 //! | `TASK_CHANGES_COMMENT` | `kangentic_automations`' `ChangesComments`, with the project of `ProjectRepos::context` |
-//! | `TASK_SEND_BOARD_PROMPT` | `kangentic_agent_launch`'s `send_board_prompt_to_task`, with a `PromptSendHost` |
+//! | `TASK_SEND_BOARD_PROMPT` | the core, with `resolve_saved_prompt_message` of `kangentic_agent_launch` |
 
 mod exit;
 mod failed_launch;

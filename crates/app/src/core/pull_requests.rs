@@ -43,8 +43,7 @@ pub struct PullRequestMessages {
 }
 
 impl PullRequestMessages {
-    /// `sendBoardPromptToTask`. `send_board_prompt_to_task` of `agent-launch` is the same for a host with threads of its
-    /// own, which the sessions here are not.
+    /// `sendBoardPromptToTask`
     async fn send_board_prompt(
         &self,
         asked: messages::SendBoardPrompt,
