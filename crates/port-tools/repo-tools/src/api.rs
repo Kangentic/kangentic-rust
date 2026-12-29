@@ -5,8 +5,9 @@
 
 use std::path::Path;
 
+use crate::checkout;
 use crate::error::{ToolError, of_file};
-use crate::{checkout, git};
+use crate::git::git_says;
 use items::{File, Item, Kind};
 
 pub mod items;
@@ -46,19 +47,14 @@ fn sources(root: &Path, name: &str, branch: Option<&str>) -> Result<Vec<Source>,
     let place = format!("crates/{name}/src");
     let mut found = Vec::new();
     if let Some(branch) = branch {
-        let failed = || ToolError::Program(format!("git, asked for {branch},"));
         let folder = format!("{place}/");
-        let listed = git::output(
+        let listed = git_says(
             root,
             &["ls-tree", "-r", "--name-only", branch, "--", &folder],
-        );
-        for file in listed
-            .ok_or_else(failed)?
-            .lines()
-            .filter(|file| file.ends_with(".rs"))
-        {
-            let text = git::output(root, &["show", &format!("{branch}:{file}")]);
-            found.push(source(file.to_owned(), &text.ok_or_else(failed)?));
+        )?;
+        for file in listed.lines().filter(|file| file.ends_with(".rs")) {
+            let text = git_says(root, &["show", &format!("{branch}:{file}")])?;
+            found.push(source(file.to_owned(), &text));
         }
     } else if root.join(&place).is_dir() {
         files_below(&root.join(&place), &place, &mut found)?;

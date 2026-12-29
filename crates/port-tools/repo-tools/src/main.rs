@@ -4,7 +4,7 @@ use std::env;
 use std::process::ExitCode;
 
 use kangentic_repo_tools::error::ToolError;
-use kangentic_repo_tools::{api, bash_guard, licenses, notices, public_scan};
+use kangentic_repo_tools::{api, bash_guard, licenses, notices, public_scan, review_pack};
 
 const HELP: &str = "\
 cargo tools api <crate> [<Name>...]    what a crate offers: its public names, or these definitions
@@ -12,7 +12,8 @@ cargo tools bash-guard                 the hook that stops a chained shell comma
 cargo tools licenses [folder]          fails when a library has a license nobody cleared, or the notices are out of date
 cargo tools notices --repo             writes THIRD_PARTY_NOTICES
 cargo tools notices <file>             writes the license texts of all that is in a package
-cargo tools public-scan <what>         stops a commit or a push that would show something private";
+cargo tools public-scan <what>         stops a commit or a push that would show something private
+cargo tools review-pack [<base>]        what the finders of a code review read. --help has its options";
 
 /// Gives what the program ends with, and says what went wrong.
 fn ended(name: &str, result: Result<(), ToolError>) -> u8 {
@@ -37,6 +38,7 @@ fn main() -> ExitCode {
             ended(name, notices::run((file != "--repo").then_some(file)))
         }
         Some((name, rest)) if name == "public-scan" => public_scan::run(rest),
+        Some((name, rest)) if name == "review-pack" => review_pack::run(rest),
         _ => {
             eprintln!("{HELP}");
             2

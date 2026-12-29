@@ -10,6 +10,7 @@ mod bash_guard;
 mod licenses;
 mod notices;
 mod public_scan;
+mod review_pack;
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
