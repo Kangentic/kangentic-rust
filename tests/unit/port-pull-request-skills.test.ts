@@ -99,13 +99,19 @@ describe('the skills that talk to GitHub', () => {
 
 // How many cards can work side by side depends on it: a whole check takes in every crate that uses a changed one.
 describe('what a card checks on this computer', () => {
-  it.each([
-    'AGENTS.md', 'kangentic.json', '.claude/skills/code-review/SKILL.md', '.claude/skills/port-module/SKILL.md',
-    '.claude/skills/scaffold-feature/SKILL.md',
-  ])('%s asks for the changed crates alone', (file) => {
-    const calls = fs.readFileSync(path.resolve(__dirname, '../..', file), 'utf8').match(/node scripts\/port-check\.mjs[^`]*/g) ?? [];
+  const textOf = (file: string): string => fs.readFileSync(path.resolve(__dirname, '../..', file), 'utf8');
+  const wholeChecks = (file: string): string[] => textOf(file).match(/node scripts\/port-check\.mjs[^`]*/g) ?? [];
+
+  it.each(['AGENTS.md', '.claude/skills/code-review/SKILL.md', '.claude/skills/port-module/SKILL.md'])('%s asks for the changed crates alone', (file) => {
+    const calls = wholeChecks(file);
     expect(calls.length).toBeGreaterThan(0);
     for (const call of calls) expect(call).toMatch(/ --own$/);
+  });
+
+  // Code Review plays all tests of these crates a moment later, so Executing would only do it twice.
+  it.each(['kangentic.json', '.claude/skills/scaffold-feature/SKILL.md'])('%s only compiles them', (file) => {
+    expect(textOf(file)).toContain('`cargo check --tests');
+    expect(wholeChecks(file)).toEqual([]);
   });
 });
 

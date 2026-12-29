@@ -28,9 +28,12 @@ stay closed to admins too. A push of documents, skills and board settings alone 
 Each push starts a whole run, so there are few. The documents get their second look before the first push, one push mends every failure of
 a run, and a branch catches up with `main` once, in Merge.
 
-**Executing** and **Code Review** check on this computer, and only the crates the card changed: `node scripts/port-check.mjs main --own`.
-The crates that use those, the screens and the test container are left to the pull request. A whole check here fills the computer, and
-then few cards can work side by side.
+**Executing** compiles the crates the card changed with `cargo check --tests`, and plays the tests it wrote or changed, by name. **Code Review**
+checks those crates whole, once, on this computer: `node scripts/port-check.mjs main --own`. The crates that use them, the screens and the
+test container are left to the pull request. A whole check here fills the computer, and then few cards can work side by side.
+
+Code Review does not play on GitHub. One whole check takes 43 of the 60 computers of the account, so with three pull requests at once jobs
+already waited up to five minutes for one.
 
 Before each push both skills run `node scripts/public-scan.mjs` over the new commits, because everybody can read them from then on.
 
