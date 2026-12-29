@@ -9,7 +9,7 @@ import { isEntrypoint } from '../lib/is-entrypoint.mjs';
 
 /** The job that says which of the others run. */
 export const PLAN = 'plan';
-/** Runs on a push to `main` only. It says nothing about the code, so when it failed its run is red and not this. */
+/** Runs on a push to `main`, and when somebody asked for the caches. It says nothing about the code, so on `main` its run is red and not this. */
 export const ONLY_ON_MAIN = ['libraries', 'kept-pages', 'kept-image'];
 /** Jobs that run when somebody asked for a part. */
 export const ONLY_CHOSEN = ['chosen-linux', 'chosen-windows'];
@@ -31,7 +31,7 @@ export function judge(needs, { isChosen }) {
   const jobs = Object.entries(needs).map(([name, { result }]) => ({ name, result }));
   const isAsked = ({ name }) => ONLY_CHOSEN.includes(name);
   const whole = jobs.filter((job) => !isAsked(job) && ![PLAN, ...ONLY_ON_MAIN].includes(job.name));
-  const asked = jobs.filter(isAsked);
+  const asked = jobs.filter((job) => isAsked(job) || ONLY_ON_MAIN.includes(job.name));
   // A job nobody expected to run can still have failed.
   const isFine = ({ result }) => result === 'success' || result === 'skipped';
   const isGreen = isChosen
