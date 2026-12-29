@@ -102,9 +102,10 @@ impl TurnLedger for Ledger {
     }
 }
 
-/// As many that a wait of 50 ms before each, which a map built in the background takes, is over `TOO_LONG_MS`.
-const DOCUMENTS: usize = 60;
-const TOO_LONG_MS: f64 = 2000.0;
+/// A map that is built in the background rests 50 ms before each document. With this many it takes longer than
+/// `TOO_LONG_MS`, and one that never rests stays far below that on a slow computer too.
+const DOCUMENTS: usize = 240;
+const TOO_LONG_MS: f64 = 10_000.0;
 
 fn developer_tools(parts: DevelopmentParts) -> Rc<dyn DevelopmentMethods> {
     let changes = parts.clone();

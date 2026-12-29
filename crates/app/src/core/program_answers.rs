@@ -15,6 +15,7 @@ use super::app_program::AppProgram;
 use super::news::News;
 use super::thread::Registry;
 use crate::dev::IS_DEV;
+use crate::window_messages::OpenNamed;
 
 fn now<Answer: 'static>(answer: Answer) -> Answering<Answer> {
     Box::pin(std::future::ready(Ok(answer)))
@@ -68,6 +69,9 @@ pub fn answer(to: &mut Registry, program: &Rc<AppProgram>, news: &Rc<News>) {
             Ok(program.program.set_language_and_restart(Some(&locale))?)
         })
     });
+    // It does not wait for the start of the program, so that the first page shows this project.
+    let asked = Rc::clone(program);
+    to.answer(move |_, named: OpenNamed| Box::pin(asked.open_named(named.path)));
     // Only a build for developers has a button for it, and only there the original answers it.
     if IS_DEV {
         let asked = Rc::clone(program);

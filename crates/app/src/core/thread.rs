@@ -922,7 +922,8 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
             let missing = OnPathMissing { project: missing };
             registry.after_the_board(OPEN_PROJECT, move || pushes.send(&missing));
         }
-        Err(why) | Ok(Some((Err(why), _))) => desk.pushes.no_project(why),
+        Err(why) => desk.pushes.unread(why),
+        Ok(Some((Err(why), _))) => desk.pushes.no_project(why),
         Ok(Some((Ok(_), first))) => {
             if has_sessions {
                 let (agents, configs, project) = (

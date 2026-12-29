@@ -1,5 +1,6 @@
 //! Text and arguments the way JavaScript handles them, where `kangentic_shared_domain::js` has no helper.
 
+pub(crate) use kangentic_shared_domain::js::cut_to_string as cut;
 use kangentic_shared_domain::js::{first_units, length, stringify};
 use regex::Regex;
 use serde_json::{Map, Value};
@@ -12,17 +13,7 @@ pub(crate) fn pattern(text: &str) -> Regex {
     Regex::new(text).expect("a valid pattern")
 }
 
-/// `text.slice(0, units)`. Half an emoji becomes U+FFFD, because Rust text cannot hold one.
-pub(crate) fn cut(text: &str, units: usize) -> String {
-    let kept = first_units(text, units);
-    let mut cut = kept.to_owned();
-    if kept.len() < text.len() && length(kept) < units {
-        cut.push(char::REPLACEMENT_CHARACTER);
-    }
-    cut
-}
-
-/// `text.slice(units)`, where half an emoji becomes U+FFFD too.
+/// `text.slice(units)`, where half an emoji becomes U+FFFD.
 pub(crate) fn after(text: &str, units: usize) -> String {
     let passed = first_units(text, units);
     let rest = &text[passed.len()..];

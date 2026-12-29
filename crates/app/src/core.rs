@@ -208,8 +208,10 @@ async fn serve(
     let login_shell = async move { homes.settled().await };
     let after_the_board = Arc::new(AfterTheBoard::start(SERVICES, desk.clone(), login_shell));
     let told = Arc::clone(&after_the_board);
+    let pushes = desk.pushes.clone();
     services.answer(move |_, BoardCanBeUsed {}| {
         told.board_can_be_used();
+        pushes.board_can_be_used();
         async { Ok(()) }
     })?;
     let asked = Arc::clone(&stop);

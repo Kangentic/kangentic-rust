@@ -17,7 +17,7 @@ use super::rank::{
 };
 use crate::connection::{IndexDatabase, IndexError, ProjectDatabases};
 use crate::corpora::{CONVERSATION_CORPUS, IndexCorpus};
-use crate::query_text::{PASSAGES_SHOWN, collapse_spaces, cut, passage_key, related_query_texts};
+use crate::query_text::{PASSAGES_SHOWN, collapse_spaces, passage_key, related_query_texts};
 use crate::store::{ChunkRank, RetrievalStore};
 use crate::timed_slices::time_sync_work;
 use crate::types::{ChunkPlacement, EmbedOptions, Embedder};
@@ -285,7 +285,7 @@ fn code_body<'a>(path: &str, text: &'a str) -> &'a str {
 fn passage_line(text: &str) -> String {
     let collapsed = collapse_spaces(text);
     if js::length(&collapsed) > PASSAGE_CHARS {
-        format!("{}...", cut(&collapsed, PASSAGE_CHARS))
+        format!("{}...", js::cut(&collapsed, PASSAGE_CHARS))
     } else {
         collapsed
     }

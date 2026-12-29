@@ -106,7 +106,7 @@ pub fn first_units(text: &str, units: usize) -> &str {
 }
 
 /// `text.slice(0, units)` as it is sent, written or shown, where half an emoji at the cut becomes U+FFFD. It is one unit
-/// long too, so a length counted later stays the original's.
+/// long too, so a length counted later stays the same.
 #[must_use]
 pub fn cut(text: &str, units: usize) -> Cow<'_, str> {
     let kept = first_units(text, units);

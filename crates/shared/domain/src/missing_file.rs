@@ -1,6 +1,7 @@
 //! What a failed read says about the file: that it is not there, or nothing.
 
-use std::io;
+use std::path::Path;
+use std::{fs, io};
 
 /// Whether Node calls the error `ENOENT`. On Windows Rust's own kind does not say it: it leaves codes out, and it counts a
 /// network share that cannot be reached, which proves nothing about a file.
@@ -23,11 +24,57 @@ pub fn is_not_a_directory(error: &io::Error) -> bool {
         && !(cfg!(windows) && error.raw_os_error().is_some())
 }
 
+/// Removes a folder with all that is in it, or the file in its place. One that is not there is fine.
+///
+/// # Errors
+/// When something at the path stays.
+pub fn remove_tree(path: &Path) -> io::Result<()> {
+    let removed = match fs::remove_dir_all(path) {
+        Err(error) if error.kind() == io::ErrorKind::NotADirectory => fs::remove_file(path),
+        removed => removed,
+    };
+    match removed {
+        Err(error) if is_not_found(&error) => Ok(()),
+        removed => removed,
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use std::io;
+    use std::{fs, io};
 
-    use super::is_not_found;
+    use super::{is_not_a_directory, is_not_found, remove_tree};
+
+    #[test]
+    fn a_folder_goes_whole_and_a_file_in_its_place_too() {
+        let folder = tempfile::tempdir().unwrap();
+        let (tree, file) = (folder.path().join("tree"), folder.path().join("file"));
+        fs::create_dir_all(tree.join("deep")).unwrap();
+        fs::write(tree.join("deep/text"), "text").unwrap();
+        fs::write(&file, "text").unwrap();
+        for path in [&tree, &file] {
+            remove_tree(path).unwrap();
+            assert!(!path.exists());
+            remove_tree(path).unwrap();
+        }
+    }
+
+    /// Node 24 says `ENOENT` for each of these.
+    #[cfg(windows)]
+    #[test]
+    fn each_code_of_windows_for_a_missing_file_is_one() {
+        for code in [2, 3, 15, 123, 126, 161, 267, 4392] {
+            let error = io::Error::from_raw_os_error(code);
+            assert!(
+                is_not_found(&error) && !is_not_a_directory(&error),
+                "{code}"
+            );
+        }
+        // ERROR_ACCESS_DENIED and ERROR_SHARING_VIOLATION
+        for code in [5, 32] {
+            assert!(!is_not_found(&io::Error::from_raw_os_error(code)), "{code}");
+        }
+    }
 
     #[test]
     fn a_file_that_is_not_there_is_not_found() {

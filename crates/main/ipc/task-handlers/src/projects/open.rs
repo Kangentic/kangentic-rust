@@ -447,9 +447,9 @@ impl ProjectMessages {
         let project = self.to_open(project_id)?;
         let parts = &self.parts;
         parts.shown.show(&project.id, &project.path);
-        // As when it is opened: each question then says why it has no answer.
+        // Each question then says why it has no answer. `open_at_start` fails the same way, and reports it.
         if let Err(error) = parts.open_database(&project.id) {
-            parts.started.uncaught(&error);
+            tracing::error!("[PROJECT_OPEN] {error}");
         }
         parts.board.attach(&project.id, &project.path);
         // The original is done with it before its page asks for the columns. The files can have changed while no program

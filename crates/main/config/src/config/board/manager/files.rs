@@ -9,6 +9,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use kangentic_shared_domain::missing_file::is_not_found;
+
 use super::{BoardFile, Inner, REPORT_SOURCE, State, Turn};
 use crate::config::Values;
 use crate::config::board::file::{
@@ -266,7 +268,7 @@ impl Turn<'_> {
     pub(super) fn is_there(&self, path: &Path) -> bool {
         match self.known_text(path) {
             Some(Ok(_)) => true,
-            Some(Err(error)) if error.kind() == io::ErrorKind::NotFound => false,
+            Some(Err(error)) if is_not_found(error) => false,
             _ => self.inner.outside.disk.exists(path),
         }
     }
@@ -332,7 +334,7 @@ impl Turn<'_> {
             };
             let is_known = || match self.known_text(&folder.join(file.name())) {
                 Some(Ok(_)) => true,
-                Some(Err(error)) => error.kind() == io::ErrorKind::NotFound,
+                Some(Err(error)) => is_not_found(error),
                 None => false,
             };
             if !is_kept && is_known() {

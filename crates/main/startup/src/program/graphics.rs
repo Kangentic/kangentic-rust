@@ -65,11 +65,22 @@ pub fn resolve_graphics_mode(
     }
 }
 
+/// The run whose graphics card failed, as its report tells it.
+struct EndedRun {
+    /// None when nobody knows.
+    exit: Option<String>,
+    last_alive_at: Option<String>,
+    killed_by_the_card: bool,
+    /// The app has turned the card off for that.
+    engaged_now: bool,
+}
+
 impl Program {
     /// The browser that draws the windows has ended, and the core goes on. When it was the graphics card again and again, the
-    /// next window draws without it, and says so once. In Electron the browser is the app, and its next start decides this.
+    /// next window draws without it, and says so once.
     pub fn browser_ended(&self) {
-        if self.graphics.get().software {
+        // A test always draws with the card, and its next start reports the record.
+        if self.facts.is_test || self.graphics.get().software {
             return;
         }
         let Some(pending) = self.app.pending_gpu_escalation() else {
@@ -94,6 +105,16 @@ impl Program {
         });
         self.gpu_notice_waits.set(true);
         self.app.clear_gpu_escalation(&pending.last_at);
+        let program = self.this();
+        self.tasks.spawn(Box::pin(async move {
+            let ended = EndedRun {
+                exit: Some(RunExit::Abrupt.as_str().to_owned()),
+                last_alive_at: Some(now),
+                killed_by_the_card: true,
+                engaged_now: true,
+            };
+            program.report_gpu_escalation(&pending, &ended).await;
+        }));
     }
 
     /// Reports the record the last run left of its graphics card, and tells the user when the card ended that run.
@@ -126,14 +147,29 @@ impl Program {
             self.gpu_notice_waits.set(true);
         }
         app.clear_gpu_escalation(&pending.last_at);
+        let ended = EndedRun {
+            exit: context.previous_run_exit.map(str::to_owned),
+            last_alive_at: last_alive_at.clone(),
+            killed_by_the_card: killed_the_last_run,
+            engaged_now,
+        };
+        self.report_gpu_escalation(&pending, &ended).await;
+    }
+
+    async fn report_gpu_escalation(&self, pending: &GpuEscalationRecord, ended: &EndedRun) {
+        let app = &self.app;
         let gpu_info = self
             .within(GPU_INFO_TIMEOUT, app.gpu_info())
             .await
             .flatten();
-        if !should_report_escalation(&pending, context) {
+        let context = EscalationReportContext {
+            previous_run_exit: ended.exit.as_deref(),
+            last_known_alive_at: ended.last_alive_at.as_deref(),
+        };
+        if !should_report_escalation(pending, context) {
             return;
         }
-        let last_fault = summarize_gpu_faults(&pending).last_fault_death;
+        let last_fault = summarize_gpu_faults(pending).last_fault_death;
         let (reason, exit_code) = last_fault.map_or_else(
             || (pending.reason.clone(), pending.exit_code),
             |death| (death.reason, death.exit_code),
@@ -147,12 +183,12 @@ impl Program {
         };
         let facts = GpuReportFacts {
             feature_status_on_report: app.gpu_feature_status(),
-            previous_run_exit: last_exit.map_or_else(|| json!("unknown"), |exit| json!(exit)),
+            previous_run_exit: json!(ended.exit.as_deref().unwrap_or("unknown")),
             gpu_info_on_report: gpu_info.unwrap_or_default(),
-            killed_the_last_run,
-            software_rendering_engaged: engaged_now,
+            killed_the_last_run: ended.killed_by_the_card,
+            software_rendering_engaged: ended.engaged_now,
         };
-        let facts = match build_gpu_process_context(&pending, &facts) {
+        let facts = match build_gpu_process_context(pending, &facts) {
             Value::Object(facts) => facts.into_iter().collect(),
             _ => IndexMap::new(),
         };

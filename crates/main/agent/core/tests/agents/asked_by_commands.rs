@@ -184,7 +184,7 @@ async fn no_account_is_switched_before_the_app_has_a_switcher() {
     );
 }
 
-/// What `remoteSessionFiles()` and `remoteResumeSeed()` of the original answer. Without the files an agent on a host has no
+/// Without the files an agent on a host has no
 /// hooks and no tools, and without the seed a resumed Copilot starts empty.
 #[test]
 fn an_agent_names_what_its_session_needs_on_a_host() {

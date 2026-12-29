@@ -345,4 +345,43 @@ mod tests {
         assert_eq!(reader.peel("origin/main").await, Some(NEW.to_owned()));
         assert_eq!(fake.processes.lines().len(), 3);
     }
+
+    #[tokio::test]
+    async fn a_question_that_is_asked_again_takes_the_forgotten_names_along_again() {
+        let id = "a".repeat(40);
+        let fake = fake_git();
+        let git = fake.git.clone();
+        let (forget, told) = tokio::sync::oneshot::channel::<()>();
+        let reading = tokio::spawn(async move {
+            let reader = git.ref_reader("/repository");
+            reader.id_of("main").await;
+            reader.forget();
+            let forgets = async {
+                told.await.unwrap();
+                reader.forget();
+            };
+            tokio::join!(reader.id_of("HEAD"), forgets).0
+        });
+        tokio::task::yield_now().await;
+        fake.processes.last().prints(&format!("{id} commit 200\n"));
+        let mut asked = Vec::new();
+        let mut forget = Some(forget);
+        for round in 2..4 {
+            while fake.processes.lines().len() < round {
+                tokio::task::yield_now().await;
+            }
+            let child = fake.processes.last();
+            asked.push(child.asked()[0].clone());
+            if let Some(forget) = forget.take() {
+                forget.send(()).unwrap();
+                tokio::task::yield_now().await;
+            }
+            child.prints(&format!("{id} commit 200\n{id} commit 200\n"));
+        }
+        assert_eq!(
+            asked,
+            ["HEAD\nmain\n"; 2].map(|names| Asked::Write(names.to_owned()))
+        );
+        assert_eq!(reading.await.unwrap(), Some(id));
+    }
 }

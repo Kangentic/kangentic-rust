@@ -16,6 +16,7 @@ use kangentic_automations::turn_app::PasteOptions;
 use kangentic_browser_sessions::annotation_drafts::annotation_capture_path;
 use kangentic_ipc_helpers::session_captures::{path_for_agent, session_capture_dir};
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
+use kangentic_shared_domain::js;
 use kangentic_shared_types::{BrowserCaptureAndSendResult, BrowserCaptureInput};
 use serde_json::Value;
 
@@ -23,7 +24,7 @@ use super::BrowserMessages;
 use crate::app::Failure;
 use crate::browser_payload::{
     AnnotationsPayloadPaths, CaptureRules, build_annotations_payload, build_prompt_payload,
-    from_base64, is_valid_session_id, read_capture_input,
+    is_valid_session_id, read_capture_input,
 };
 
 /// The disk, for what goes with a message.
@@ -127,7 +128,7 @@ impl BrowserMessages {
         let screenshot = parts
             .platform
             .join(&[&folder, &format!("capture-{stamp}.png")]);
-        let picture = from_base64(&input.png_base64);
+        let picture = js::from_base64(&input.png_base64);
         parts.files.write(&screenshot, picture).await?;
 
         // The page takes its own idea of the folder from the board, which can be behind.

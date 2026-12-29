@@ -1075,7 +1075,7 @@ fn what_one_part_needs_of_another_is_handed_in_once() {
         ),
         1
     );
-    // `running.rs` starts the app as the original did, and only its tests start it.
+    // Only the tests of `running.rs` start the app with it.
     let sources: Vec<_> = all_sources()
         .into_iter()
         .filter(|(file, _)| {
@@ -1114,24 +1114,12 @@ fn what_one_part_needs_of_another_is_handed_in_once() {
 }
 
 /// Where a missing file is told from others by the kind of the error, and why it may be there.
-const TOLD_BY_KIND: [(&str, &str); 11] = [
+const TOLD_BY_KIND: [(&str, &str); 8] = [
     ("app/src/clean/builds.rs", "a tool for developers"),
     ("app/src/preview/kept_page.rs", "a tool for developers"),
     (
         "devtools/main/src/seed/git_changes.rs",
         "a tool for developers",
-    ),
-    (
-        "main/browser/pane/src/deleted.rs",
-        "in the app's own data folder",
-    ),
-    (
-        "main/browser/pane/src/windows.rs",
-        "in the app's own data folder",
-    ),
-    (
-        "main/config/src/config/board/manager/files.rs",
-        "`config/src/disk.rs` has settled the kind",
     ),
     (
         "main/remote/link/src/helper/host_files.rs",
@@ -1144,7 +1132,7 @@ const TOLD_BY_KIND: [(&str, &str); 11] = [
     ("shared/core-link/src/endpoint/unix.rs", "never on Windows"),
     (
         "shared/core-link/src/endpoint/windows.rs",
-        "a pipe and no file",
+        "only says that no core answers, and the next try reads the file again",
     ),
     (
         "shared/domain/src/missing_file.rs",

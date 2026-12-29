@@ -24,7 +24,7 @@ impl DatabaseReports {
         });
         let hears = Arc::clone(&this);
         databases.set_open_failure_notifier(Some(Arc::new(move |error| {
-            // Without a step no file was tried, and the original tells nobody of that.
+            // Without a step no file was tried, so there is nothing to report.
             if let Some((database, step)) = error.step() {
                 let error = hears.seen.first(error);
                 hears.failures.open_failed(&error, database, step);

@@ -17,7 +17,7 @@ use kangentic_browser_pane::{
     Pane, PaneError, PaneProcess, PaneSetup, PaneSystem, ProfileName, Reply, SavedProfile,
     WindowThread, reply,
 };
-use kangentic_shared_domain::missing_file::is_not_found;
+use kangentic_shared_domain::missing_file::{is_not_found, remove_tree};
 
 use desk::Line;
 #[cfg(all(target_os = "macos", feature = "engine"))]
@@ -88,9 +88,8 @@ impl ChromiumPanes {
 fn remove_folder(folder: &Path) -> Result<(), PaneError> {
     let end = Instant::now() + FILES_LIMIT;
     loop {
-        match std::fs::remove_dir_all(folder) {
+        match remove_tree(folder) {
             Ok(()) => return Ok(()),
-            Err(error) if is_not_found(&error) => return Ok(()),
             Err(error) if Instant::now() > end => {
                 return Err(PaneError::System {
                     code: error.raw_os_error().unwrap_or_default(),

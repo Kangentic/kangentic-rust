@@ -103,7 +103,12 @@ export function stopAtTheEnd(program, env) {
   try {
     const left = watchLeft(program, env);
     opened.delete(env.KANGENTIC_DATA_DIR);
-    left();
+    try {
+      left();
+    } catch (error) {
+      process.exitCode = 1;
+      said.push(`nobody looked for what runs: ${error.message}`);
+    }
     try {
       said.push(execFileSync(program, ['stop'], { env, encoding: 'utf8', timeout: LONGEST_STOP_MS }).trim());
     } catch (error) {

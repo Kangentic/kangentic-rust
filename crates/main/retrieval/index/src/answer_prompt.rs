@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use crate::answer_tasks::{
     AnswerTaskTable, format_task_field_glossary, format_task_table, summarize_task_table,
 };
-use crate::query_text::{cut, defuse_prompt_tags, prompt_tag_pattern};
+use crate::query_text::{defuse_prompt_tags, prompt_tag_pattern};
 
 /// The tags the prompt has. Text of the user that holds one is defused.
 pub const ANSWER_PROMPT_TAGS: [&str; 6] = [
@@ -344,7 +344,7 @@ pub fn format_code_passages(passages: &[CodePromptPassage]) -> String {
 fn format_history(history: &[AnswerHistoryTurn]) -> String {
     let turn = |turn: &AnswerHistoryTurn| {
         let answer = if js::length(&turn.answer) > HISTORY_ANSWER_CHARS {
-            format!("{}...", cut(&turn.answer, HISTORY_ANSWER_CHARS))
+            format!("{}...", js::cut(&turn.answer, HISTORY_ANSWER_CHARS))
         } else {
             turn.answer.clone()
         };

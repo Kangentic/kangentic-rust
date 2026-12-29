@@ -66,7 +66,8 @@ process had failed in a loop, and that the last failure was in the 90 seconds be
 killed the process. This is what 0.74.0 does.
 
 On Windows the core outlives its browser, so there it need not wait for a next start. When the window says that the browser ended,
-the core decides by the same rule (`browser_ended`). It saves the setting, and the next window opens without the card and tells the user.
+the core decides by the same rule (`browser_ended`). It saves the setting and reports the failure, and the next window opens without the
+card and tells the user.
 
 ## Terminals without WebGL
 

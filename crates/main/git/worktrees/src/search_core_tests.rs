@@ -466,6 +466,22 @@ async fn a_file_that_fails_ends_the_events_of_its_project_alone() {
     }
 }
 
+#[cfg(windows)]
+#[tokio::test]
+async fn a_network_share_out_of_reach_costs_only_its_own_events() {
+    let fixture = Fixture::new();
+    let alpha = fixture.add_project_with_events("alpha", &event("needle"));
+    fixture.add_session(
+        "alpha",
+        ["away", "t1", "claude_agent", "2026-06-01", "exited"],
+    );
+    fixture
+        .disk
+        .fail_always("open", r"away\events.jsonl", "UNKNOWN");
+    let found = fixture.search("needle", &[&alpha]).await;
+    assert_eq!(snippets(&found), ["Bash: needle"]);
+}
+
 #[tokio::test]
 async fn sessions_that_cannot_be_read_cost_only_their_events() {
     let fixture = Fixture::new();

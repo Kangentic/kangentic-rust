@@ -38,8 +38,8 @@ pub fn watch(window: &WebviewWindow, page: Option<u32>, pages: &Arc<Pages>) -> t
             if what != BrowserProcess::Browser {
                 return pages.say(&gone);
             }
-            // Without it no window shows anything any more. In Electron it is the app itself that ends then, and here the core
-            // and the agents go on. The core decides whether the next window draws without the graphics card, so it hears first.
+            // Without it no window shows anything any more, but the core and the agents go on. The core decides whether the
+            // next window draws without the graphics card, so it hears first.
             eprintln!(
                 "kangentic-app: the browser of the window has ended: {}",
                 gone.reason

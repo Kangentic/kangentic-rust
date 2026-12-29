@@ -129,7 +129,7 @@ impl Command {
         let (mut without_runtime, mut built_screens) = (false, false);
         let (mut dry_run, mut only_here) = (false, false);
         let (mut screens, mut like_a_person) = (Screens::Quick, false);
-        // As in the original, the first one counts, also when it is empty.
+        // The first one counts, also when it is empty.
         let (mut data_dir, mut project) = (None::<String>, None::<String>);
         while let Some(argument) = arguments.next() {
             match (argument.as_str(), named.as_deref()) {

@@ -38,8 +38,9 @@ fn the_runtime_beside_the_library_is_the_one_it_gets() {
     }
     assert_eq!(loaded_runtime(), None, "the test itself needs the runtime");
 
-    // It stays when the test ends, because Windows holds a loaded library.
-    let folder = tempfile::tempdir().expect("a folder").keep();
+    // It stays when the test ends, because Windows holds a loaded library. The next run takes the same one.
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("library-neighbors");
+    std::fs::create_dir_all(&folder).expect("a folder");
     let folder = folder.canonicalize().expect("the folder");
     let folder = PathBuf::from(folder.to_string_lossy().replace(r"\\?\", ""));
     std::fs::copy(shipped, folder.join("onnxruntime.dll")).expect("the library");

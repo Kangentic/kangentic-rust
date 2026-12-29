@@ -5549,6 +5549,7 @@ version = "0.74.0"
 dependencies = [
  "kangentic-library-features",
  "kangentic-run-guard",
+ "kangentic-shared-domain",
  "proptest",
  "serde",
  "serde_json",

@@ -12,6 +12,7 @@ use kangentic_diagnostics::crash_capture::MainFailure;
 use kangentic_diagnostics::install::Diagnostics;
 use kangentic_shared_types::{Number, ipc};
 use serde_json::Value;
+use tokio::sync::watch;
 
 use super::reports;
 use crate::messages::{AppPushes, AppStarted, SentPush};
@@ -73,6 +74,8 @@ pub struct Pushes {
     line: Arc<SharedState<AppPushes>>,
     /// Writes each push down, when the setting for it is on.
     records: Arc<OnceLock<Arc<Diagnostics>>>,
+    /// Changes with each page of the main window whose board can be used.
+    boards: watch::Sender<()>,
 }
 
 impl Default for Pushes {
@@ -80,6 +83,7 @@ impl Default for Pushes {
         Self {
             line: Arc::new(SharedState::new(AppStarted::default())),
             records: Arc::default(),
+            boards: watch::Sender::default(),
         }
     }
 }
@@ -192,10 +196,34 @@ impl Pushes {
         });
     }
 
-    /// Whether the start found no project to open. It is asked once, by who can mend it.
-    pub fn take_trouble(&self) -> bool {
-        self.line
-            .change(|started| (Vec::new(), started.trouble.take().is_some()))
+    /// The same when the start could not read which project was open last.
+    pub fn unread(&self, why: String) {
+        self.line.change(|started| {
+            started.trouble = Some(why);
+            started.is_unread = true;
+            (Vec::new(), ())
+        });
+    }
+
+    /// Whether the start could not read which project was open last. It is asked once, by who can mend it.
+    pub fn take_unread(&self) -> bool {
+        self.line.change(|started| {
+            let is_unread = std::mem::take(&mut started.is_unread);
+            if is_unread {
+                started.trouble = None;
+            }
+            (Vec::new(), is_unread)
+        })
+    }
+
+    /// A page has loaded, and its board can be used.
+    pub fn board_can_be_used(&self) {
+        self.boards.send_replace(());
+    }
+
+    /// Changes with the next page whose board can be used.
+    pub fn boards(&self) -> watch::Receiver<()> {
+        self.boards.subscribe()
     }
 
     /// False when no window is there to hear it.

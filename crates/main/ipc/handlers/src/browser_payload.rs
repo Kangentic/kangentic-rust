@@ -2,9 +2,6 @@
 
 use std::fmt::Write as _;
 
-use base64::Engine as _;
-use base64::alphabet;
-use base64::engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig};
 use indexmap::IndexMap;
 use kangentic_agent_launch::prompt::escape_xml;
 use kangentic_browser_sessions::annotation_drafts::{is_annotation_capture_id, is_annotation_item};
@@ -478,35 +475,10 @@ fn capture_lines(
     lines.collect()
 }
 
-const UNPADDED: GeneralPurpose = GeneralPurpose::new(
-    &alphabet::STANDARD,
-    GeneralPurposeConfig::new()
-        .with_decode_padding_mode(DecodePaddingMode::RequireNone)
-        .with_decode_allow_trailing_bits(true),
-);
-
-/// `Buffer.from(text, 'base64')`, which reads both alphabets, skips what is in neither and stops at a `=`.
-pub(crate) fn from_base64(text: &str) -> Vec<u8> {
-    let read = text.bytes().take_while(|byte| *byte != b'=');
-    let mut digits: Vec<u8> = read
-        .filter_map(|byte| match byte {
-            b'-' => Some(b'+'),
-            b'_' => Some(b'/'),
-            b'+' | b'/' => Some(byte),
-            _ => byte.is_ascii_alphanumeric().then_some(byte),
-        })
-        .collect();
-    // One digit alone is less than a byte.
-    if digits.len() % 4 == 1 {
-        digits.pop();
-    }
-    UNPADDED.decode(digits).unwrap_or_default()
-}
-
 /// `pngWidth`: the width that a PNG gives in its first chunk.
 #[must_use]
 pub fn png_width(png_base64: &str) -> Option<u32> {
-    let header = from_base64(js::first_units(png_base64, 44));
+    let header = js::from_base64(js::first_units(png_base64, 44));
     if header.len() < 24 || header[12..16] != *b"IHDR" {
         return None;
     }

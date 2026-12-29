@@ -359,9 +359,12 @@ impl SessionHistoryReader {
         let session_id = &attached.session_id;
         match self.read_change(attached).await {
             Ok(Some((contents, read))) if self.is_current(attached) && !contents.is_empty() => {
-                time_sync_work(label, || {
-                    self.dispatch(attached, &String::from_utf8_lossy(&contents), read);
+                let is_read = time_sync_work(label, || {
+                    self.dispatch(attached, &String::from_utf8_lossy(&contents), read)
                 });
+                if is_read && !attached.handoff_done.replace(true) {
+                    self.host.on_first_telemetry(session_id);
+                }
             }
             Ok(_) => {}
             Err(error) if is_not_found(&error) => {
@@ -426,15 +429,14 @@ impl SessionHistoryReader {
         Ok(Some((contents, HistoryRead::Append)))
     }
 
-    fn dispatch(&self, attached: &Attached, text: &str, read: HistoryRead) {
+    /// Whether the parser could read it.
+    fn dispatch(&self, attached: &Attached, text: &str, read: HistoryRead) -> bool {
         let session_id = &attached.session_id;
         let parsed = (attached.parser.borrow_mut())(text, read);
         match parsed {
             Ok(result) => {
                 dispatch_session_history_result(session_id, result, &*self.host);
-                if !attached.handoff_done.replace(true) {
-                    self.host.on_first_telemetry(session_id);
-                }
+                true
             }
             Err(error) => {
                 self.reporter.report(&error, at_stage("history_parse"));
@@ -443,6 +445,7 @@ impl SessionHistoryReader {
                     short(session_id),
                     logged(&error)
                 );
+                false
             }
         }
     }

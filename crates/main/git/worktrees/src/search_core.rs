@@ -328,6 +328,8 @@ fn search_events_file(
         Ok(file) => file,
         Err(error) => {
             let is_passed_over = match error.kind() {
+                // A network share that is out of reach is one of these. The search deletes nothing, so it passes it over.
+                io::ErrorKind::NotFound => true,
                 _ if is_not_found(&error) || is_not_a_directory(&error) => true,
                 // `access` answers with these there too, and on Windows it only looks whether the file is there.
                 io::ErrorKind::PermissionDenied => !platform.is_windows(),

@@ -1,5 +1,6 @@
 //! Places in pixels and in fractions of the overlay.
 
+pub(crate) use kangentic_shared_domain::js::{max, min};
 use serde::{Deserialize, Serialize};
 
 use super::types::FractionalRect;
@@ -16,26 +17,6 @@ pub struct PixelRect {
 pub struct ContainerSize {
     pub width: f64,
     pub height: f64,
-}
-
-/// `Math.min`, which gives `NaN` when either is.
-#[must_use]
-pub(crate) fn min(first: f64, second: f64) -> f64 {
-    if first.is_nan() || second.is_nan() {
-        f64::NAN
-    } else {
-        first.min(second)
-    }
-}
-
-/// `Math.max`, which gives `NaN` when either is.
-#[must_use]
-pub(crate) fn max(first: f64, second: f64) -> f64 {
-    if first.is_nan() || second.is_nan() {
-        f64::NAN
-    } else {
-        first.max(second)
-    }
 }
 
 /// `value || 1`

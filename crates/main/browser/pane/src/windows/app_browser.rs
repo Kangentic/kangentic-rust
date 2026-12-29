@@ -82,11 +82,11 @@ impl AppBrowser {
     }
 
     /// After a window could not be made. The browser of an earlier start can still be ending, and when that one had other
-    /// options, WebView2 refuses this one until it is gone. This waits for that, on the thread of the windows. A window
-    /// can be made again while what it gives is held.
+    /// options, WebView2 refuses this one until it is gone. This waits until this one gives a page, on the thread of the
+    /// windows, whatever the reason was. A window can be made again while what it gives is held.
     ///
     /// # Errors
-    /// When that is not the reason, or the other one does not end.
+    /// When this one gives no page in that time.
     pub fn wait_for_the_last_one(&self) -> Result<KeptRunning, PaneError> {
         let environment = LIVE
             .with(|live| live.app.borrow().clone())
@@ -335,18 +335,25 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().to_owned();
         let (is_there, runs) = mpsc::channel();
+        let (is_refused, refused) = mpsc::channel();
         let last = thread::spawn(move || {
             let last = make(&path, "--disable-gpu").unwrap().cast().unwrap();
             let host = create_offscreen().unwrap();
             let page = Some(hidden_page(&last, host).unwrap());
             let page = KeptRunning { host, page };
             is_there.send(()).unwrap();
+            refused.recv().unwrap();
             thread::sleep(3 * LOOK_AGAIN);
             drop(page);
             Instant::now()
         });
         runs.recv().unwrap();
         let browser = AppBrowser::start(folder.path(), "--disable-gpu --mute-audio").unwrap();
+        let environment = LIVE.with(|live| live.app.borrow().clone()).unwrap();
+        let host = create_offscreen().unwrap();
+        assert!(hidden_page(&environment, host).is_err());
+        drop(KeptRunning { host, page: None });
+        is_refused.send(()).unwrap();
         let kept = browser.wait_for_the_last_one().unwrap();
         let there_at = Instant::now();
         assert!(there_at > last.join().unwrap(), "it did not wait");
