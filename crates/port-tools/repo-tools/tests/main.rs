@@ -5,6 +5,7 @@
     reason = "a test fails by panicking"
 )]
 
+mod api;
 mod bash_guard;
 mod licenses;
 mod notices;

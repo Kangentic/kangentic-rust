@@ -34,8 +34,8 @@ start. Read that rule first. Leave the source of `port-record.mjs` and `port-che
   an input for your recording. Open one case, with `grep -n -A 40 '<its title>' <file>`, only when the title does
   not tell you the input, or when nothing can be recorded. `git grep -l '/<file name without .ts>' -- tests/unit` lists the tests of a file.
 - **Never read the source of a crate you only call.** `shared-types` alone is 160,000 tokens. Ask for its
-  names, then for the few you use: `node scripts/port-api.mjs shared/types`, then
-  `node scripts/port-api.mjs shared/types Task Swimlane`. Put `--from <branch>` in front of the crate when it
+  names, then for the few you use: `cargo tools api shared/types`, then
+  `cargo tools api shared/types Task Swimlane`. Put `--from <branch>` in front of the crate when it
   has not landed. The first 40 lines of a crate's `lib.rs` say how it is meant to be used.
 - Grep for its callers in `src/`. They show which inputs really arrive, and which quirks are relied on.
 - Sort its functions: **compute** (answer comes from the arguments), **clock** (also reads time, random
