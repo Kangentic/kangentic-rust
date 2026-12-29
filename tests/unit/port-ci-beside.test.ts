@@ -87,7 +87,13 @@ describe('what comes beside the caches', () => {
       expect(action.split(text), text).toHaveLength(2);
       return action.indexOf(text);
     };
-    const begun = at('beside.mjs begin');
+    const begun = at('beside.mjs begin $PARTS');
+    // Their files come out of a cache, and the caches that take long come after them.
+    const packages = at('beside.mjs begin packages');
+    expect(packages).toBeGreaterThan(at('name: Linux packages of main'));
+    expect(packages).toBeLessThan(at('name: Outside libraries of main'));
+    // Two of apt at once shut each other out, and the browser asks it too.
+    expect(at('beside.mjs end packages')).toBeLessThan(at('npx playwright install'));
     expect(begun).toBeLessThan(at('name: Outside libraries of main'));
     // It compiles what stands before sccache.
     expect(at('beside.mjs end rust')).toBeLessThan(at('port-ci.mjs sccache'));

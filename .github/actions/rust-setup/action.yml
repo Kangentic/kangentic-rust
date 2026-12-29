@@ -72,10 +72,11 @@ runs:
       with:
         path: dist/port-ci/packages
         key: linux-packages-${{ steps.computer.outputs.version }}-${{ hashFiles('scripts/port-box/setup.sh') }}
-    - name: Linux packages
+    # Nothing before the end of this setup needs them.
+    - name: Linux packages, begun
       if: inputs.packages == 'true' && runner.os == 'Linux'
       shell: bash
-      run: node scripts/port-ci.mjs install-packages
+      run: node scripts/port-ci/beside.mjs begin packages
     # Only a push to main saves it (the job `libraries`). A pull request can read what main saved and nothing of another one.
     # After a change of the lockfile the last one of main still has most libraries.
     - name: Outside libraries of main
@@ -133,6 +134,10 @@ runs:
       if: inputs.page-tools == 'true'
       shell: bash
       run: node scripts/port-ci.mjs tools
+    - name: Linux packages
+      if: inputs.packages == 'true' && runner.os == 'Linux'
+      shell: bash
+      run: node scripts/port-ci/beside.mjs end packages
     - name: npm packages
       if: inputs.npm != 'false'
       shell: bash

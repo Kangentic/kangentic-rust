@@ -21,6 +21,7 @@ export const PARTS = {
   // No install script runs: they fetch Electron and compile what only Electron loads, and no job here starts it.
   npm: 'npm ci --ignore-scripts --no-audit --no-fund',
   rust: 'node scripts/port-ci.mjs rust',
+  packages: 'node scripts/port-ci.mjs install-packages',
   // Those of the test container, by its own command and into its own folders. It has the same system as this computer and stands in
   // the same folder. So it finds them there, and fetches none.
   container: `${boxFolders} node scripts/port-box/inside.mjs packages npm`,

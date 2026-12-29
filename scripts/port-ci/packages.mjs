@@ -4,7 +4,7 @@
 // minutes, and asking it again changed nothing. So the next try leaves it out, and the servers of Ubuntu follow.
 //
 // Kept files need no server. One job still stood for 32 minutes before the first of them was unpacked, and said nothing. So that step
-// may ask no server, says what it waits for, and begins again after a while. Only then are the packages fetched.
+// can reach no server, says what it waits for, and begins again after a while. Only then are the packages fetched.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,8 +12,12 @@ import path from 'node:path';
 const SECONDS = [60, 120, 240];
 /** Unpacking all of them takes 40 seconds. */
 const KEPT_SECONDS = [90, 90];
-const FROM_KEPT = ['-y', '-q', '--no-install-recommends', '--no-download'];
-const QUIET = ['-y', '-qq', '--no-install-recommends'];
+/** Nobody answers there, so apt fails at once in place of waiting. Its own `--no-download` also refuses the files given by their place. */
+const NO_SERVER = ['-o', 'Acquire::http::Proxy=http://127.0.0.1:9', '-o', 'Acquire::https::Proxy=http://127.0.0.1:9', '-o', 'Acquire::Retries=0'];
+/** The computer is thrown away after the job, so no file has to reach the disk before the next one is written. */
+const FAST = ['-o', 'Dpkg::Options::=--force-unsafe-io'];
+const FROM_KEPT = ['-y', '-q', '--no-install-recommends', ...FAST, ...NO_SERVER];
+const QUIET = ['-y', '-qq', '--no-install-recommends', ...FAST];
 const FETCHED = '/var/cache/apt/archives';
 const SERVERS = '/etc/apt/apt-mirrors.txt';
 
@@ -42,7 +46,7 @@ export function installPackages(packages, folder, run = shown) {
   if (kept.length > 0) {
     for (const seconds of KEPT_SECONDS) {
       if (run(['timeout', '-k', '5', String(seconds), 'apt-get', 'install', ...FROM_KEPT, ...kept]) === 0) return `${kept.length} from the cache`;
-      console.log(`The kept files could not be installed within ${seconds} seconds`);
+      console.log(`The kept files could not be installed, or not within ${seconds} seconds`);
       // It may have been stopped between two packages, and apt does nothing before that is finished.
       run(['dpkg', '--configure', '-a']);
     }
