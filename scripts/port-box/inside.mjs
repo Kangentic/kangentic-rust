@@ -175,7 +175,7 @@ export function mutantArguments(crate, wishes, output) {
   const switches = wishes.filter((word) => word.startsWith('--'));
   return ['mutants', '--in-place', '--output', output, '--package', crate.startsWith('kangentic-') ? crate : `kangentic-${crate}`, ...files.flatMap((file) => ['--file', file]),
     ...switches, ...(switches.some((word) => word.startsWith('--shard=')) ? ['--sharding', 'round-robin'] : []),
-    '--cargo-arg=--offline', '--build-timeout', '300', '--minimum-test-timeout', '120', '--colors', 'never', '--', '--lib', '--bins', '--tests', '--', ...EVERY_TEST];
+    '--cargo-arg=--offline', '--build-timeout', '120', '--minimum-test-timeout', '120', '--colors', 'never', '--', '--lib', '--bins', '--tests', '--', ...EVERY_TEST];
 }
 
 /**

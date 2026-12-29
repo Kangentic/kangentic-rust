@@ -494,6 +494,21 @@ fn refuses_a_message_no_catalog_may_hold() {
     );
 }
 
+/// The parts of a text are put together again each time it is shown, so there are no more of them than it needs.
+#[test]
+fn a_number_sign_outside_a_plural_leaves_a_text_in_one_piece() {
+    let text = |text: &'static str| Part::Text(text.into());
+    assert_eq!(parse("Task #4 of #5"), Ok(vec![text("Task #4 of #5")]));
+    let cases = vec![("other", vec![text("no. #1")])];
+    assert_eq!(
+        parse("{kind, select, other {no. #1}}"),
+        Ok(vec![Part::Select {
+            name: "kind",
+            cases
+        }])
+    );
+}
+
 #[test]
 fn reads_the_po_format_lingui_writes() {
     let entries = po::parse(concat!(
