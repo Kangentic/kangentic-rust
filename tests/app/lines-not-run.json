@@ -1,10 +1,38 @@
 [
   {
+    "file": "crates/app/src/core/accounts.rs",
+    "function": "Restarts::workflow_agent",
+    "kind": "container",
+    "most": 19,
+    "reason": "It turns the three results of a workflow agent's restart into those of an account change. The restart ends a real process."
+  },
+  {
+    "file": "crates/app/src/core/app_program.rs",
+    "function": "ByTheWindow::write_file",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "Only the restart file of the developers' script of 0.74.0 asks for it, and the port never names such a file."
+  },
+  {
     "file": "crates/app/src/core/app_program.rs",
     "function": "CoreApp::begin",
     "kind": "container",
     "most": 19,
     "reason": "Only a core that runs agents, or that runs for longer than a test, gets here. How many of these lines a run of the tests reaches depends on its time."
+  },
+  {
+    "file": "crates/app/src/core/app_program.rs",
+    "function": "CoreApp::create_preview_clone",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "Only a preview for developers asks it."
+  },
+  {
+    "file": "crates/app/src/core/app_program.rs",
+    "function": "CoreApp::fill_preview_clone",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "Only a preview for developers asks it."
   },
   {
     "file": "crates/app/src/core/app_program.rs",
@@ -22,6 +50,34 @@
   },
   {
     "file": "crates/app/src/core/app_program.rs",
+    "function": "CoreApp::open_project",
+    "kind": "cannot-happen",
+    "most": 10,
+    "reason": "Only a preview for developers asks it."
+  },
+  {
+    "file": "crates/app/src/core/app_program.rs",
+    "function": "CoreApp::own_folders",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "Only a preview for developers asks it."
+  },
+  {
+    "file": "crates/app/src/core/app_program.rs",
+    "function": "CoreApp::preview_task_label",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "Only a preview for developers asks it."
+  },
+  {
+    "file": "crates/app/src/core/app_program.rs",
+    "function": "CoreApp::register_preview_tools",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "Only a preview for developers asks it."
+  },
+  {
+    "file": "crates/app/src/core/app_program.rs",
     "function": "CoreApp::resolve_client_id",
     "kind": "container",
     "most": 12,
@@ -36,10 +92,87 @@
   },
   {
     "file": "crates/app/src/core/app_program.rs",
+    "function": "CoreApp::show_context_menu",
+    "kind": "cannot-happen",
+    "most": 7,
+    "reason": "The trait asks for it, and the core never calls it: the program of the window keeps and shows its window itself."
+  },
+  {
+    "file": "crates/app/src/core/app_program.rs",
+    "function": "CoreApp::start_retrieval",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "Only a preview for developers asks it."
+  },
+  {
+    "file": "crates/app/src/core/app_program.rs",
     "function": "CoreApp::take_census",
     "kind": "container",
     "most": 12,
     "reason": "Only a core that runs agents gets here, and that one runs in the container."
+  },
+  {
+    "file": "crates/app/src/core/app_program.rs",
+    "function": "CoreApp::worktree_task_number",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "Only a preview for developers asks it."
+  },
+  {
+    "file": "crates/app/src/core/app_program.rs",
+    "function": "OnlyItself::kill_group",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "Only the end of a core whose clean-up took more than 6 seconds calls it, and it ends the process of the tests."
+  },
+  {
+    "file": "crates/app/src/core/app_program.rs",
+    "function": "OnlyItself::kill_self",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "Only the end of a core whose clean-up took more than 6 seconds calls it, and it ends the process of the tests."
+  },
+  {
+    "file": "crates/app/src/core/app_program.rs",
+    "function": "OnlyItself::kill_tree",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "Only the end of a core whose clean-up took more than 6 seconds calls it, and it ends the process of the tests."
+  },
+  {
+    "file": "crates/app/src/core/app_program.rs",
+    "function": "OpenWindow::bounds",
+    "kind": "cannot-happen",
+    "most": 9,
+    "reason": "The trait asks for it, and the core never calls it: the program of the window keeps and shows its window itself."
+  },
+  {
+    "file": "crates/app/src/core/app_program.rs",
+    "function": "OpenWindow::is_maximized",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it, and the core never calls it: the program of the window keeps and shows its window itself."
+  },
+  {
+    "file": "crates/app/src/core/app_program.rs",
+    "function": "OpenWindow::maximize",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it, and the core never calls it: the program of the window keeps and shows its window itself."
+  },
+  {
+    "file": "crates/app/src/core/app_program.rs",
+    "function": "OpenWindow::send",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it, and the core never calls it: the program of the window keeps and shows its window itself."
+  },
+  {
+    "file": "crates/app/src/core/app_program.rs",
+    "function": "OpenWindow::show",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "The trait asks for it, and the core never calls it: the program of the window keeps and shows its window itself."
   },
   {
     "file": "crates/app/src/core/awake.rs",
@@ -54,6 +187,69 @@
     "kind": "container",
     "most": 3,
     "reason": "Only a process whose core has published its reports. The running app in the container does."
+  },
+  {
+    "file": "crates/app/src/core/design_app.rs",
+    "function": "DesignApp::awaits_worktree",
+    "kind": "container",
+    "most": 13,
+    "reason": "It decides whether a Design agent waits for the task's worktree. Only a core that may start agents starts one."
+  },
+  {
+    "file": "crates/app/src/core/design_app.rs",
+    "function": "DesignApp::report_preflight_failure",
+    "kind": "container",
+    "most": 13,
+    "reason": "It tells the user that the checks before a Design agent's start failed. Only a core that may start agents has such a start."
+  },
+  {
+    "file": "crates/app/src/core/design_store.rs",
+    "function": "DesignApp::deliver",
+    "kind": "container",
+    "most": 45,
+    "reason": "It decides whether a note is typed into the Design agent, held or refused. It needs a Design agent in a terminal."
+  },
+  {
+    "file": "crates/app/src/core/design_store.rs",
+    "function": "DesignApp::paste",
+    "kind": "container",
+    "most": 23,
+    "reason": "It tells a paste that did not go in from any other failure. It types through the real session manager into a terminal."
+  },
+  {
+    "file": "crates/app/src/core/design_store.rs",
+    "function": "DesignApp::send_target",
+    "kind": "container",
+    "most": 20,
+    "reason": "It decides whether a message goes to the running Design agent or is held. It asks the real session manager for that agent."
+  },
+  {
+    "file": "crates/app/src/core/hosts/relay.rs",
+    "function": "SessionRelay::deliver",
+    "kind": "container",
+    "most": 12,
+    "reason": "It runs only for a live session on a host over SSH. The rules of the relay are tested in crates/main/remote/hosts/src/remote_session_relay/tests.rs."
+  },
+  {
+    "file": "crates/app/src/core/hosts/relay.rs",
+    "function": "SessionRelay::deliver_chunk",
+    "kind": "container",
+    "most": 11,
+    "reason": "It runs only for a live session on a host over SSH. The rules of the relay are tested in crates/main/remote/hosts/src/remote_session_relay/tests.rs."
+  },
+  {
+    "file": "crates/app/src/core/hosts/relay.rs",
+    "function": "SessionRelay::register",
+    "kind": "container",
+    "most": 12,
+    "reason": "It runs only for a live session on a host over SSH. The rules of the relay are tested in crates/main/remote/hosts/src/remote_session_relay/tests.rs."
+  },
+  {
+    "file": "crates/app/src/core/hosts/relay.rs",
+    "function": "SessionRelay::registration",
+    "kind": "container",
+    "most": 23,
+    "reason": "It runs only for a live session on a host over SSH. The rules of the relay are tested in crates/main/remote/hosts/src/remote_session_relay/tests.rs."
   },
   {
     "file": "crates/app/src/core/issue_links.rs",
@@ -84,6 +280,34 @@
     "reason": "Only a core that runs agents gets here, and that one runs in the container."
   },
   {
+    "file": "crates/app/src/core/moves.rs",
+    "function": "WorktreeOnly::ensure_worktree",
+    "kind": "cannot-happen",
+    "most": 15,
+    "reason": "The one of AgentLaunches. Only a resume asks for it, and resumes() in session_messages.rs always gives AppLaunches. The trait wants it. The one of MoveStarts is run by every move that makes a worktree."
+  },
+  {
+    "file": "crates/app/src/core/naming.rs",
+    "function": "Naming::resolve_naming_agent",
+    "kind": "container",
+    "most": 11,
+    "reason": "It chooses the agent that names a task. Only a core that may start agents makes Naming."
+  },
+  {
+    "file": "crates/app/src/core/naming.rs",
+    "function": "Naming::run_naming_call",
+    "kind": "container",
+    "most": 11,
+    "reason": "It starts an agent's program for one answer, which no test may do on this computer."
+  },
+  {
+    "file": "crates/app/src/core/naming.rs",
+    "function": "Naming::wait_for",
+    "kind": "container",
+    "most": 16,
+    "reason": "It waits for the name that a naming agent gives. Only a core that may start agents makes Naming."
+  },
+  {
     "file": "crates/app/src/core/no_agents.rs",
     "function": "*",
     "kind": "cannot-happen",
@@ -112,6 +336,13 @@
     "reason": "The end of a block that has returned one line above, and the line where a macro begins."
   },
   {
+    "file": "crates/app/src/core/owner_words.rs",
+    "function": "OwnerWords::turn_started_by_owner",
+    "kind": "container",
+    "most": 13,
+    "reason": "It says whether the owner started the turn of a running agent. Without an owner's list it is no, and only a core that may start agents has the list."
+  },
+  {
     "file": "crates/app/src/core/panes/outside.rs",
     "function": "HiddenInMain::page_failed",
     "kind": "library",
@@ -126,6 +357,20 @@
     "reason": "Only a window with a real browser hears these. What a crash of its page tells is Pushes::page_failed, which has a test."
   },
   {
+    "file": "crates/app/src/core/panes/shown.rs",
+    "function": "ShownApp::close_by_itself",
+    "kind": "container",
+    "most": 12,
+    "reason": "A page lives on only when the lane of a live session is handed over. The rule is tested in crates/main/browser/sessions/tests/sessions/lane_life.rs."
+  },
+  {
+    "file": "crates/app/src/core/panes/shown.rs",
+    "function": "ShownPanes::keep_page",
+    "kind": "container",
+    "most": 31,
+    "reason": "A page lives on only when the lane of a live session is handed over. The rule is tested in crates/main/browser/sessions/tests/sessions/lane_life.rs."
+  },
+  {
     "file": "crates/app/src/core/phones/outside.rs",
     "function": "PhonesOutside::link",
     "kind": "container",
@@ -138,6 +383,13 @@
     "kind": "container",
     "most": 3,
     "reason": "The core makes the phones' side only when it runs agents. scripts/port-tools/checks/phone.mjs sets the address in the container and reads the message that arrives. What the address decides is pushes_to, which has a test here."
+  },
+  {
+    "file": "crates/app/src/core/projects.rs",
+    "function": "WorkOnProjects::pause_task",
+    "kind": "container",
+    "most": 20,
+    "reason": "It pauses a running agent and notes that the app did it, not the user. The pause ends a real process."
   },
   {
     "file": "crates/app/src/core/reports.rs",
@@ -210,6 +462,13 @@
     "reason": "Only a core that runs agents gets here, and that one runs in the container."
   },
   {
+    "file": "crates/app/src/core/shells.rs",
+    "function": "ShellsHere::end_shell_pane",
+    "kind": "container",
+    "most": 15,
+    "reason": "It ends the terminal of a live shell."
+  },
+  {
     "file": "crates/app/src/core/start.rs",
     "function": "CoreProgram::start",
     "kind": "container",
@@ -222,6 +481,41 @@
     "kind": "container",
     "most": 39,
     "reason": "Only a core that runs agents gets here, and that one runs in the container."
+  },
+  {
+    "file": "crates/app/src/core/tools_here.rs",
+    "function": "ToolsHere::create_on_host",
+    "kind": "container",
+    "most": 16,
+    "reason": "It makes a project on a host, which has to be there over SSH."
+  },
+  {
+    "file": "crates/app/src/core/workflow_agents.rs",
+    "function": "AgentsOfTasks::start",
+    "kind": "container",
+    "most": 18,
+    "reason": "It starts a task's agent as a workflow does, not as a click of the user. Only a core that may start agents makes it."
+  },
+  {
+    "file": "crates/app/src/core/workflow_agents.rs",
+    "function": "AgentsOfTasks::start_blocked",
+    "kind": "container",
+    "most": 14,
+    "reason": "It takes the app's own error out of a workflow's, for a start that failed. Only a core that may start agents comes here."
+  },
+  {
+    "file": "crates/app/src/core/workflow_agents.rs",
+    "function": "NudgesLater::deliver",
+    "kind": "container",
+    "most": 12,
+    "reason": "It refuses a nudge as long as the moves are not made, and otherwise types it into a running agent. Only a core that may start agents makes it."
+  },
+  {
+    "file": "crates/app/src/core/workflow_agents.rs",
+    "function": "WorkflowAgents::paste",
+    "kind": "container",
+    "most": 16,
+    "reason": "It decides which results of a paste count as not arrived. It types through the real session manager into a terminal."
   },
   {
     "file": "crates/libraries/mcp-server/src/server.rs",
@@ -252,6 +546,13 @@
     "reason": "rmcp answers with an error only when its own task was ended from outside or panicked. Nothing here ends it, and a tool's panic is caught before it gets there."
   },
   {
+    "file": "crates/main/agent/core/src/adapter/run.rs",
+    "function": "joined",
+    "kind": "cannot-happen",
+    "most": 3,
+    "reason": "It passes on a panic of an adapter, or waits while the runtime shuts down. No adapter panics, and nothing waits for the second."
+  },
+  {
     "file": "crates/main/agent/core/src/hook/program.rs",
     "function": "failures",
     "kind": "container",
@@ -264,6 +565,20 @@
     "kind": "container",
     "most": 8,
     "reason": "It ends the hook that an agent started. tests of the hook play it in the container."
+  },
+  {
+    "file": "crates/main/automations/src/stop_script/computer.rs",
+    "function": "StopScriptComputer::run_script",
+    "kind": "container",
+    "most": 20,
+    "reason": "It starts a program of the project and hands its options on. What is decided around it has tests with a fake."
+  },
+  {
+    "file": "crates/main/boards/shared/src/keyring_secret_store.rs",
+    "function": "find_or_make",
+    "kind": "other-system",
+    "most": 27,
+    "reason": "It asks the keyring of a real desktop, which the container does not have. What is decided with its answer has tests with a fake one."
   },
   {
     "file": "crates/main/browser/chromium/src/app_side/process.rs",
