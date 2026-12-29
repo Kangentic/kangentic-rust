@@ -21,7 +21,7 @@ const TASK_WINDOW = id('task-detail-dialog');
 const CLOSE_TASK = id('task-detail-close');
 const CARD = '[data-swimlane-name] [data-task-id]';
 const DIFF = id('diff-editor-area');
-const SETTINGS_TABS = [
+export const SETTINGS_TABS = [
   'general', 'theme', 'agent', 'git', 'browser', 'shortcuts', 'boardPrompts', 'accounts', 'board', 'task', 'changes',
   'terminal', 'behavior', 'performance', 'hotkeys', 'notifications', 'language', 'workflows', 'dictation',
   'knowledgeGraph', 'mcpServer', 'browserAutomation', 'artifacts', 'mobile', 'ssh', 'privacy', 'developer',
@@ -31,7 +31,7 @@ const SETTINGS_TABS = [
  * Each page of the rail: its button and what the page draws. Three of them show a frame first and read what goes
  * into it after, so they end at what they hold and not at the page.
  */
-const RAIL_PAGES = [
+export const RAIL_PAGES = [
   { name: 'Agents', button: 'agent-monitor-button', shown: { present: [id('monitor-scroll')] } },
   { name: 'Graph', button: 'knowledge-graph-button', shown: { present: [id('knowledge-graph-body')] } },
   { name: 'Usage', button: 'usage-stats-button', shown: { present: [id('stats-page')], text: [{ selector: id('stats-page'), has: 'About these numbers' }] } },

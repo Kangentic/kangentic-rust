@@ -59,7 +59,7 @@ export function conversationLines({ sessionId, project, turns, topic, lastWords 
 }
 
 /** Write conversations and the ended sessions that name them. Nothing may run on the home. */
-function addConversations(home, projectId, conversations) {
+export function addConversations(home, projectId, conversations) {
   const { data, project, user } = homeFolders(home);
   // Outside the test container the port shows its agents' code no real home, only this folder of its own.
   const folders = [user, path.join(data, 'home')].map((seenAsHome) => path.join(seenAsHome, '.claude', 'projects', conversationFolder(project)));

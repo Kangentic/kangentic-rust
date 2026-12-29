@@ -63,8 +63,11 @@ export async function inTurns(programs, rounds, run) {
   }
 }
 
-/** Opens the program, runs `work` in its window and closes it. `hostProgram` has the terminals, or the page plays them too. */
-export async function inPlayedWindow({ program, home, seeded, hostProgram, logFile }, work) {
+/**
+ * Opens the program, runs `work` in its window and closes it. `hostProgram` has the terminals, or the page plays them
+ * too. `watch` gets the page before anything else is asked of it.
+ */
+export async function inPlayedWindow({ program, home, seeded, hostProgram, logFile, watch }, work) {
   const refreshMs = 1000 / displayRefreshRate();
   const host = hostProgram ? await startPlayedHost(path.resolve(hostProgram), home, logFile) : null;
   const running = await startProgram(program, home, { logFile }).catch(async (error) => {
@@ -74,6 +77,7 @@ export async function inPlayedWindow({ program, home, seeded, hostProgram, logFi
   const { page } = running;
   const { screen } = program;
   try {
+    await watch?.(page);
     const board = { card: screen.card, count: seeded.count, timeoutMs: 60_000 };
     await page.evaluateWhenReady(waitForBoard, board, 90_000);
     running.sendToBack();
