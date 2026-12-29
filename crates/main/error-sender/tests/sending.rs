@@ -4,7 +4,8 @@ use std::fs;
 use std::io;
 use std::path::Path;
 use std::sync::Arc;
-use std::time::Duration;
+use std::thread::sleep;
+use std::time::{Duration, Instant, SystemTime};
 
 use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_analytics::analytics::crash_notice::CrashNoticeHolder;
@@ -20,7 +21,9 @@ use kangentic_analytics::analytics::run_state::{MachineReadings, RunState, Tags}
 use kangentic_analytics::analytics::run_uptime::{QuitBy, RunUptime};
 use kangentic_analytics::outside::{Platform, SystemClock, SystemFiles};
 use kangentic_crash_reports::{Build, Frame, Kind, Module, Place, ProgramName, Record, Spool};
-use kangentic_error_sender::{GonePage, PageError, PageFailure, Seen, Sender, Setup, System};
+use kangentic_error_sender::{
+    GonePage, Pace, PageError, PageFailure, Seen, Sender, Setup, System, as_of,
+};
 use kangentic_shared_content::error_reporting::breadcrumbs::Breadcrumb;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use sentry::Envelope;
@@ -103,6 +106,7 @@ impl Run {
             started_at: Record::new(ProgramName::Core, build("0.75.0"), Kind::TooMany).at,
             spool: spool.clone(),
             page: Some(PAGE.to_owned()),
+            pace: Pace::default(),
         };
         change(&mut setup);
         let sender = Sender::new(setup).unwrap();
@@ -173,6 +177,14 @@ fn arrived(server: &StandIn) -> Vec<(Event<'static>, Vec<Attachment>)> {
     };
     let requests = server.requests().into_iter();
     requests.map(|request| read(request.body)).collect()
+}
+
+fn wait_until(what: &str, is_so: impl Fn() -> bool) {
+    let since = Instant::now();
+    while !is_so() {
+        assert!(since.elapsed() < IN_TIME, "never: {what}");
+        sleep(Duration::from_millis(10));
+    }
 }
 
 fn files_in(folder: &Path) -> usize {
@@ -573,6 +585,233 @@ fn a_report_waits_on_the_disk_while_no_server_is_there() {
     );
 }
 
+/// The core has a second for its end, and a server can take longer to answer than that.
+#[test]
+fn what_no_server_has_answered_at_the_end_goes_out_once_with_the_next_start() {
+    let folder = tempfile::tempdir().unwrap();
+    let server = StandIn::start();
+    // The system takes the connection, and nobody reads from it.
+    let silent = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = silent.local_addr().unwrap().port();
+    let nowhere = format!("http://0123456789abcdef@127.0.0.1:{port}/42");
+    let run = Run::with(&server, folder.path(), |setup| setup.address = nowhere).begin();
+    run.spool.keep(&panic_of_a_worker()).unwrap();
+    for name in ["FirstError", "SecondError", "ThirdError"] {
+        let error = Caught::named(name, "spawn failed");
+        run.reporting
+            .report_handled_error(&error, ReportDetails::default());
+    }
+    run.sender.look_at_records();
+    wait_until("the first one is on the disk", || {
+        files_in(folder.path()) == 2
+    });
+    let since = Instant::now();
+    run.sender.end();
+    assert!(since.elapsed() < Duration::from_secs(5));
+    assert_eq!(files_in(folder.path()), 4, "three reports and the record");
+    // From here on nothing goes out, and what comes is kept.
+    let late = Caught::named("LateError", "spawn failed");
+    run.reporting
+        .report_handled_error(&late, ReportDetails::default());
+    run.settle();
+    assert_eq!(files_in(folder.path()), 5);
+    for _ in 0..2 {
+        Run::started(&server, folder.path());
+    }
+    let all = arrived(&server);
+    let numbers: std::collections::HashSet<_> =
+        all.iter().map(|(event, _)| event.event_id).collect();
+    assert_eq!(
+        (all.len(), numbers.len(), files_in(folder.path())),
+        (5, 5, 0)
+    );
+}
+
+#[test]
+fn a_report_that_was_not_taken_goes_out_later_in_the_same_run() {
+    let (server, folder) = (StandIn::start(), tempfile::tempdir().unwrap());
+    server.answer("408 Request Timeout");
+    let run = Run::with(&server, folder.path(), |setup| {
+        setup.pace.look_every = Duration::from_millis(100);
+    })
+    .begin();
+    let error = Caught::named("Error", "spawn failed");
+    run.reporting
+        .report_handled_error(&error, ReportDetails::default());
+    wait_until("it is tried again", || server.requests().len() > 1);
+    assert_eq!(files_in(folder.path()), 1);
+    server.answer("200 OK");
+    wait_until("it is taken", || files_in(folder.path()) == 0);
+}
+
+#[test]
+fn a_core_that_reports_all_the_time_still_looks_for_records() {
+    let (server, folder) = (StandIn::start(), tempfile::tempdir().unwrap());
+    let run = Run::with(&server, folder.path(), |setup| {
+        setup.pace.look_every = Duration::from_millis(200);
+    })
+    .begin();
+    run.spool.keep(&panic_of_a_worker()).unwrap();
+    // Each comes sooner than the next look.
+    wait_until("the record is found", || {
+        let error = Caught::named("Error", "spawn failed");
+        run.reporting
+            .report_handled_error(&error, ReportDetails::default());
+        !run.spool.has_any()
+    });
+}
+
+/// The hook writes the panic down before anybody knows what it does to the core.
+#[test]
+fn a_panic_that_ends_the_core_is_not_sent_as_one_it_got_over() {
+    let (server, folder) = (StandIn::start(), tempfile::tempdir().unwrap());
+    let run = Run::with(&server, folder.path(), |setup| {
+        setup.pace.panic_settles = Duration::from_millis(500);
+    })
+    .begin();
+    let panic = Kind::Panic {
+        place: None,
+        ended_program: false,
+    };
+    for is_the_end in [true, false] {
+        let record = Record::new(ProgramName::Core, build("0.75.0"), panic.clone());
+        run.spool.keep(&record).unwrap();
+        run.sender.look_at_records();
+        run.settle();
+        assert!(run.spool.has_any(), "nobody knows yet");
+        if is_the_end {
+            assert!(run.spool.ended_by_panic(record.process_id));
+        }
+        // It looks again by itself.
+        wait_until("it is sent", || !run.spool.has_any());
+    }
+    let levels: Vec<_> = arrived(&server)
+        .iter()
+        .map(|(event, _)| event.level)
+        .collect();
+    assert_eq!(levels, [Level::Fatal, Level::Error]);
+}
+
+/// 0.74.0 asks for the words of the error that was thrown, and not of those it wraps.
+#[test]
+fn an_error_that_says_nothing_about_the_app_is_dropped_by_its_own_words() {
+    let (server, folder) = (StandIn::start(), tempfile::tempdir().unwrap());
+    let run = Run::started(&server, folder.path());
+    let report = |error: &Caught| {
+        run.reporting
+            .report_handled_error(error, ReportDetails::default());
+    };
+    for words in ["write EAGAIN", "write EPIPE", "EPIPE: broken pipe, write"] {
+        report(&Caught::named("Error", words));
+    }
+    let page_error = |message: &str| {
+        Seen::PageError(Box::new(PageError {
+            error: CaughtError {
+                name: Some("Error".to_owned()),
+                message: message.to_owned(),
+                ..CaughtError::default()
+            },
+            how: PageFailure::Caught,
+            tags: Tags::new(),
+            contexts: ReportDetails::default().contexts,
+            fingerprint: None,
+        }))
+    };
+    run.sender.report(page_error(
+        "TextModel got disposed before DiffEditorWidget model got reset",
+    ));
+    let mut outer = Caught::named("SpawnError", "no").facts().clone();
+    outer.error.stack = None;
+    report(&Caught::new(
+        outer,
+        Some(Caught::named("Error", "write EPIPE")),
+    ));
+    run.settle();
+    let all = arrived(&server);
+    assert_eq!(all.len(), 1);
+    assert_eq!(all[0].0.exception.last().unwrap().ty, "SpawnError");
+}
+
+#[test]
+fn a_report_that_had_to_wait_says_when_it_happened() {
+    let (server, folder) = (StandIn::start(), tempfile::tempdir().unwrap());
+    let run = Run::started(&server, folder.path());
+    let then = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+    let error = Caught::named("Error", "spawn failed");
+    let gone = || {
+        Seen::GonePage(GonePage {
+            process: "renderer",
+            reason: "crashed",
+            code: None,
+        })
+    };
+    as_of(then, || {
+        run.reporting
+            .report_handled_error(&error, ReportDetails::default());
+        run.sender.report(gone());
+    });
+    let other = Caught::named("OtherError", "spawn failed");
+    run.reporting
+        .report_handled_error(&other, ReportDetails::default());
+    run.settle();
+    let all = arrived(&server);
+    let times: Vec<_> = all
+        .iter()
+        .map(|(event, _)| event.timestamp == then)
+        .collect();
+    assert_eq!(times, [true, true, false]);
+    let Some(Context::Other(crash)) = all[1].0.contexts.get("native_crash") else {
+        panic!("{:?}", all[1].0.contexts);
+    };
+    assert_eq!(crash["crash_time"], "2023-11-14T22:13:20.000Z");
+}
+
+/// A program of this run still counts, so its number is not the last one.
+#[test]
+fn a_count_of_this_run_waits_for_the_next_start() {
+    let (server, folder) = (StandIn::start(), tempfile::tempdir().unwrap());
+    let run = Run::started(&server, folder.path());
+    let kind = Kind::Exit { code: 3 };
+    let mut count = Record::new(ProgramName::Terminals, build("0.75.0"), kind);
+    count.count = 12;
+    run.spool.keep_count(&count).unwrap();
+    run.sender.look_at_records();
+    run.settle();
+    assert!(server.requests().is_empty() && run.spool.has_any());
+    sleep(Duration::from_millis(5));
+    Run::started(&server, folder.path());
+    assert_eq!(tag(&arrived(&server)[0].0, "repeated"), Some("12"));
+    assert!(!run.spool.has_any());
+}
+
+/// One report stands for all that are too many, and it is not the record's own.
+#[test]
+fn a_record_that_is_one_too_many_goes_out_with_the_next_start() {
+    let (server, folder) = (StandIn::start(), tempfile::tempdir().unwrap());
+    let run = Run::started(&server, folder.path());
+    for number in 0..100 {
+        let error = Caught::named(&format!("Error{number}"), "spawn failed");
+        run.reporting
+            .report_handled_error(&error, ReportDetails::default());
+    }
+    run.settle();
+    let kind = Kind::Exit { code: 3 };
+    let record = Record::new(ProgramName::Terminals, build("0.75.0"), kind);
+    run.spool.keep(&record).unwrap();
+    run.sender.look_at_records();
+    run.settle();
+    let all = arrived(&server);
+    assert_eq!(all.len(), 101);
+    let words = all[100].0.message.as_deref().unwrap();
+    assert!(words.starts_with("More failures than this"), "{words}");
+    assert_ne!(all[100].0.event_id, record.id);
+    assert!(run.spool.has_any());
+    sleep(Duration::from_millis(5));
+    Run::started(&server, folder.path());
+    let sent = arrived(&server);
+    assert!(sent.iter().any(|(event, _)| event.event_id == record.id));
+}
+
 #[test]
 fn a_record_that_came_again_in_one_run_is_counted_and_forgotten() {
     let (server, folder) = (StandIn::start(), tempfile::tempdir().unwrap());
@@ -789,20 +1028,45 @@ fn before_its_start_a_sender_takes_nothing_and_it_starts_once() {
         contexts: ReportDetails::default().contexts,
         fingerprint: None,
     };
-    run.sender.set_user("too early");
+    run.sender.set_user("client-0");
     run.sender.set_context("early", serde_json::Map::new());
     run.sender.add_breadcrumb(Breadcrumb::default());
     assert!(run.sender.capture(message()).is_err());
+    run.reporting.init(None, None, None);
+    let hello = Capture {
+        what: Captured::Message("Hello".to_owned()),
+        ..message()
+    };
+    run.sender.capture(hello).unwrap();
     let run = run.begin();
     run.sender.start(&SDK_OPTIONS).unwrap();
     run.sender.capture(message()).unwrap();
     run.settle();
     let all = arrived(&server);
-    assert_eq!(all.len(), 1);
-    let event = &all[0].0;
-    assert_eq!(event.user.as_ref().unwrap().id.as_deref(), Some("client-1"));
+    let users: Vec<_> = all
+        .iter()
+        .map(|(event, _)| event.user.as_ref().unwrap().id.as_deref())
+        .collect();
+    assert_eq!(users, [Some("client-0"), Some("client-1")]);
+    let event = &all[1].0;
     assert!(!event.contexts.contains_key("early"));
     assert!(event.breadcrumbs.is_empty());
+}
+
+#[test]
+fn a_report_goes_out_although_the_disk_takes_none() {
+    let (server, folder) = (StandIn::start(), tempfile::tempdir().unwrap());
+    let run = Run::new(&server, folder.path());
+    // A file stands where the folder of the reports would be.
+    fs::write(run.spool.folder(), "no folder").unwrap();
+    let run = run.begin();
+    run.sender.report(Seen::GonePage(GonePage {
+        process: "renderer",
+        reason: "crashed",
+        code: None,
+    }));
+    run.settle();
+    assert_eq!(arrived(&server).len(), 1);
 }
 
 #[test]

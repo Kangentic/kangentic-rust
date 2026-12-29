@@ -55,7 +55,7 @@ pub struct HandledFailure {
     pub level: FailureLevel,
 }
 
-/// The usage and error reports. The port sends nothing, whatever is behind this.
+/// The usage counts, which the port drops, and the error reports.
 pub trait Reports: Send + Sync {
     /// The receiver leaves out what is no defect, and sends the same one once a run.
     fn failure(&self, failure: HandledFailure);

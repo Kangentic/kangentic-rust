@@ -87,8 +87,8 @@ impl CoreProgram {
         if let Some(name) = crate::webkit::variable_of_the_window() {
             command.env_remove(name);
         }
-        let (_, ending) = start_watched(&mut command)?;
-        crate::failures::watch(ProgramName::Core, ending);
+        let (started, ending) = start_watched(&mut command)?;
+        crate::failures::watch(ProgramName::Core, started.pid, ending);
         Ok(())
     }
 }

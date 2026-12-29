@@ -844,13 +844,12 @@ fn no_build_can_send_what_a_user_does_or_what_broke() {
         "ErrorSinkOff",
     );
     let sent = ("main/error-sender/src/sender.rs", "Sender");
-    let no_service = ("renderer/app/src/error_reporting.rs", "NoErrorService");
     // It hands what the page caught to the core.
     let to_the_core = ("app/src/screen/reports.rs", "CoreReports");
     for (name, expected) in [
         ("UsageTransport", vec![usage]),
         ("ErrorSink", vec![dropped, sent]),
-        ("ErrorService", vec![to_the_core, no_service]),
+        ("ErrorService", vec![to_the_core]),
     ] {
         let found: BTreeSet<_> = stand_for(name, &sources).into_iter().collect();
         let expected = expected.into_iter();

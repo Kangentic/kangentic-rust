@@ -122,6 +122,7 @@ pub use self::dictation::become_dictation_worker;
 pub use self::may_start::{MayNotStart, MayStart};
 pub use self::paths::plain as plain_path;
 pub use self::preview_programs::PreviewTerminals;
+pub use self::reports::check_address;
 pub use self::start::{
     COPY, CoreProgram, answers_as, build_of, copy_of, copy_with_time, find_core, stop_core,
     write_failure,

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { checkBuilder, neededFor, newestFolder, upload, uploadSettings } from '../../scripts/port-symbols.mjs';
+import { checkBuilder, checkRelease, neededFor, newestFolder, upload, uploadSettings } from '../../scripts/port-symbols.mjs';
 
 const ALLOWED = {
   KANGENTIC_SENTRY_UPLOAD: '1',
@@ -27,7 +27,7 @@ describe('port-symbols upload', () => {
   it('names each number, and passes when all of them were taken', async () => {
     const { run, check, done } = attempt({ uploaded: true, files: files() });
     await expect(done).resolves.toEqual(['kangentic-app', 'page']);
-    expect(check).toHaveBeenCalledWith('kept', ['kangentic-app', 'agent-hook', 'page']);
+    expect(check).toHaveBeenCalledWith('kept', LIST);
     expect(run).toHaveBeenCalledWith(
       { token: 'a-token', org: 'an-org', project: 'a-project' },
       ['kept', '--id', NUMBERS[0], '--id', NUMBERS[1], '--require-all', '--wait'],
@@ -73,12 +73,20 @@ describe('port-symbols builder', () => {
     const write = (name: string, text: string, encoding: BufferEncoding = 'utf8') => fs.writeFileSync(path.join(folder, name), text, encoding);
     fs.mkdirSync(folder, { recursive: true });
     write('hook.exe', 'cargo\\registry\\a.c');
-    for (const [text, encoding] of [[`\0${home}\\a.c`, 'utf8'], ['C:/Users/dev/a.c', 'utf8'], [`${home}\\a.c`, 'utf16le']] as const) {
+    for (const [text, encoding] of [[`\0${home}\\a.c`, 'utf8'], ['C:/Users/dev/a.c', 'utf8'], [`${home}\\a.c`, 'utf16le'], ['c:\\users\\Dev\\a.c', 'utf8'],
+      ['C:\\\\Users\\\\dev\\\\a.c', 'utf8']] as const) {
       write('app.exe', text, encoding);
       expect(() => checkBuilder(folder, list, home)).toThrow(/written into kangentic-app$/);
     }
+    // Nothing is uploaded that would not have passed `check` either.
+    const withTool = vi.fn();
+    expect(() => checkRelease(folder, { system: 'linux', ...list }, withTool, home)).toThrow('written into');
+    expect(withTool).toHaveBeenCalledWith(folder, neededFor({ system: 'linux' }));
     write('app.exe', 'C:\\Users\\Public\\a.c');
     expect(() => checkBuilder(folder, list, home)).not.toThrow();
+    // Elsewhere two names that differ in case are two folders.
+    write('app.exe', '/home/Dev/a.c');
+    expect(() => checkBuilder(folder, list, '/home/dev')).not.toThrow();
   });
 });
 

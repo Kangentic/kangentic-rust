@@ -1,7 +1,7 @@
 use std::io;
 use std::os::windows::io::{AsRawHandle, RawHandle};
 use std::os::windows::process::CommandExt;
-use std::process::{Child, Command};
+use std::process::{Child, Command, ExitStatus};
 use std::time::Duration;
 
 use windows::Win32::Foundation::{HANDLE, HANDLE_FLAG_INHERIT, HANDLE_FLAGS, SetHandleInformation};
@@ -14,16 +14,20 @@ use super::Detached;
 
 pub(super) struct Ending(Child);
 
+fn code_of(status: ExitStatus) -> Option<i64> {
+    status.code().map(|code| code.cast_unsigned().into())
+}
+
 impl Ending {
-    pub(super) fn code_within(&mut self, patience: Duration) -> Option<i32> {
+    pub(super) fn code_within(&mut self, patience: Duration) -> Option<i64> {
         let patience = u32::try_from(patience.as_millis()).unwrap_or(u32::MAX);
         // SAFETY: the child keeps its handle open during the call.
         unsafe { WaitForSingleObject(HANDLE(self.0.as_raw_handle()), patience) };
-        self.0.try_wait().ok().flatten()?.code()
+        code_of(self.0.try_wait().ok().flatten()?)
     }
 
-    pub(super) fn code(mut self) -> Option<i32> {
-        self.0.wait().ok()?.code()
+    pub(super) fn code(mut self) -> Option<i64> {
+        code_of(self.0.wait().ok()?)
     }
 }
 

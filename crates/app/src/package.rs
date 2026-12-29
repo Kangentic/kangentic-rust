@@ -14,6 +14,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 
+use kangentic_crash_reports::address_for_a_build;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
@@ -25,7 +26,7 @@ use crate::place::Place;
 use crate::shipped::{self, HOOK_PROGRAM, NOTICES, SPAWN_HELPER, Shipped, Source, VIEWER_FOLDER};
 
 use self::chromium::Chromium;
-use self::names::Release;
+use self::names::{Release, check_reports};
 
 const TAURI_VERSION: &str = "2.13.1";
 
@@ -73,6 +74,11 @@ pub fn run(
             "nobody has built the screens".to_owned(),
         ));
     }
+    let screens = checkout.join("crates/app/screens");
+    check_reports(
+        address_for_a_build().as_deref(),
+        built_screens.then_some(&*screens),
+    )?;
     // Whatever can be missing or wrong comes before the screens, which take minutes.
     for file in &list {
         if let Source::Npm(_) | Source::Checkout(_) | Source::Chromium(_) = file.from {

@@ -103,6 +103,9 @@ pub struct Frame {
     pub module: Option<usize>,
 }
 
+/// Of a program whose number nobody kept. No process of an app has it.
+pub const UNKNOWN_PROCESS: u32 = 0;
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Record {
     /// Also of the report, so one that is sent twice is still one.
@@ -136,6 +139,18 @@ impl Record {
             count: 1,
             frames: Vec::new(),
             modules: Vec::new(),
+        }
+    }
+
+    /// Whether the program is gone after what this tells. Most panics end a thread alone.
+    #[must_use]
+    pub fn says_it_ended(&self) -> bool {
+        match self.kind {
+            Kind::Native { .. } | Kind::Exit { .. } => true,
+            Kind::Panic { ended_program, .. } => {
+                ended_program || self.thread.as_deref() == Some("main")
+            }
+            Kind::TooMany => false,
         }
     }
 }

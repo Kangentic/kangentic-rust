@@ -74,16 +74,17 @@ pub struct Detached {
 pub struct Ending(platform::Ending);
 
 impl Ending {
-    /// The code it ended with, once it has. `None` when it still runs after this time, or was ended by a signal.
+    /// The code it ended with, once it has. `None` when it still runs after this time. Windows has codes without a sign, and
+    /// elsewhere one that a signal ended has 128 and the number of the signal, as a shell says it.
     #[must_use]
     pub fn code_within(&mut self, patience: Duration) -> Option<i64> {
-        self.0.code_within(patience).map(Into::into)
+        self.0.code_within(patience)
     }
 
     /// Waits for its end, however long that takes.
     #[must_use]
     pub fn code(self) -> Option<i64> {
-        self.0.code().map(Into::into)
+        self.0.code()
     }
 }
 

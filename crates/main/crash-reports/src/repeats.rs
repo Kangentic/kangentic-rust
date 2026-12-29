@@ -13,6 +13,15 @@ pub struct Repeats {
 }
 
 impl Repeats {
+    /// For a failure whose first time counts too.
+    #[must_use]
+    pub const fn after_one() -> Self {
+        Self {
+            times: 1,
+            written: None,
+        }
+    }
+
     /// It came again. The count, when it is to be written now.
     pub fn again(&mut self) -> Option<u64> {
         self.times += 1;
@@ -49,5 +58,6 @@ mod tests {
         assert_eq!(repeats.last(), Some(1000));
         assert_eq!(repeats.last(), None);
         assert_eq!(Repeats::default().last(), None);
+        assert_eq!(Repeats::after_one().last(), Some(1));
     }
 }

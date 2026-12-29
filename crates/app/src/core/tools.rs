@@ -446,7 +446,10 @@ fn context_app(
         settings: Arc::new(shared.settings.clone()),
         files: Rc::new(files_of(desk)),
         announcements: Arc::new(shared.announcements.clone()),
-        domains: Rc::new(ArtifactDomainReports::new(Arc::new(Log), |_| false)),
+        domains: Rc::new(ArtifactDomainReports::new(
+            Arc::new(Log),
+            super::reports::claim_site,
+        )),
         sessions: Rc::clone(&shared.agents.tool_slots),
         rows: Rc::new(AppRows {
             databases: Rc::new(shared.projects.clone()),
@@ -601,7 +604,7 @@ fn command_parts(
         workflow_calls: Rc::clone(&workflows.workflows) as _,
         workflow_checks: Rc::clone(&workflows.workflows) as _,
         branches: Rc::new(git.worktrees.clone()),
-        issue_links: Rc::new(IssueHost::new(git, board)),
+        issue_links: Rc::new(IssueHost::new(desk, git, board)),
         session_files: Rc::new(ThisDisk),
         usage: Rc::clone(&parts.conversations.stats) as _,
         artifacts: parts.artifacts.tools.clone(),

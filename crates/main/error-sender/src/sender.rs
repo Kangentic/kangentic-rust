@@ -1,12 +1,13 @@
 //! The sink of a build that has an address.
 
+use std::cell::Cell;
 use std::sync::mpsc::{self, SyncSender};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use kangentic_analytics::analytics::error_reporting::{
-    Capture, ErrorReporting, ErrorSink, SdkOptions,
+    Capture, Captured, ErrorReporting, ErrorSink, SdkOptions, is_ignored_error,
 };
 use kangentic_analytics::outside::BoxError;
 use kangentic_crash_reports::{Build, Spool};
@@ -16,6 +17,7 @@ use sentry::types::Dsn;
 use sentry::{Client, ClientOptions, Envelope, Hub, Scope, Transport};
 use serde_json::{Map, Value};
 use thiserror::Error;
+use tokio::sync::watch;
 
 use crate::courier::{Courier, Work, bytes_of};
 use crate::events::{Seen, app_context, of_capture, of_seen, release};
@@ -25,6 +27,24 @@ use crate::unsent::Unsent;
 
 /// So many reports wait for the thread at most. A flood is held back only after it.
 const MOST_WAITING: usize = 1000;
+/// How long the end of the core waits until what is not sent is on the disk.
+const TO_THE_DISK: Duration = Duration::from_secs(1);
+
+thread_local! {
+    /// When that happened which this thread reports now. None for something of this moment.
+    static HAPPENED: Cell<Option<SystemTime>> = const { Cell::new(None) };
+}
+
+/// `report` reports something on this thread that happened at this time, and had to wait.
+pub fn as_of(at: SystemTime, report: impl FnOnce()) {
+    HAPPENED.set(Some(at));
+    report();
+    HAPPENED.set(None);
+}
+
+fn moment() -> SystemTime {
+    HAPPENED.get().unwrap_or_else(SystemTime::now)
+}
 
 /// Why nothing can be sent.
 #[derive(Debug, Error)]
@@ -50,6 +70,25 @@ pub struct System {
     pub processor: String,
 }
 
+/// How long the sender waits for what.
+#[derive(Debug, Clone, Copy)]
+pub struct Pace {
+    /// How often the spool is looked at, for the programs that cannot tell the core, and how long a server that is not there
+    /// is left alone. It is one look into a folder that is mostly missing.
+    pub look_every: Duration,
+    /// So long after a panic of the core it is known whether the core goes on.
+    pub panic_settles: Duration,
+}
+
+impl Default for Pace {
+    fn default() -> Self {
+        Self {
+            look_every: Duration::from_secs(60),
+            panic_settles: Duration::from_secs(3),
+        }
+    }
+}
+
 /// What a sender is made of.
 pub struct Setup {
     /// Given by whoever builds a release.
@@ -63,6 +102,7 @@ pub struct Setup {
     pub spool: Spool,
     /// The number that ties the page of this build to its file with names. None when it has none.
     pub page: Option<String>,
+    pub pace: Pace,
 }
 
 /// See the crate. A clone is the same one.
@@ -76,6 +116,9 @@ pub struct Inner {
     pub started: OnceLock<Started>,
     flood: Mutex<Flood>,
     pub unsent: Unsent,
+    /// Who uses the app. It can be known before the start.
+    user: Mutex<Option<User>>,
+    is_ending: watch::Sender<bool>,
 }
 
 pub struct Started {
@@ -99,6 +142,15 @@ impl Transport for Queue {
     }
 }
 
+/// Whether this is an address that reports can go to.
+///
+/// # Errors
+/// When it is none.
+pub fn check_address(address: &str) -> Result<(), SenderError> {
+    address.parse::<Dsn>()?;
+    Ok(())
+}
+
 impl Sender {
     /// Checks the address, and starts nothing.
     ///
@@ -112,6 +164,8 @@ impl Sender {
             reporting: OnceLock::new(),
             started: OnceLock::new(),
             flood: Mutex::default(),
+            user: Mutex::default(),
+            is_ending: watch::Sender::new(false),
         })))
     }
 
@@ -122,11 +176,16 @@ impl Sender {
 
     /// Something ended or failed that nobody caught.
     pub fn report(&self, seen: Seen) {
-        if let Some(started) = self.0.started.get() {
-            started
-                .hub
-                .capture_event(of_seen(seen, self.0.setup.page.as_deref()));
+        let Some(started) = self.0.started.get() else {
+            return;
+        };
+        if let Seen::PageError(page) = &seen
+            && is_ignored_error(&page.error.message)
+        {
+            return;
         }
+        let event = of_seen(seen, moment(), self.0.setup.page.as_deref());
+        started.hub.capture_event(event);
     }
 
     /// Where the programs of the app write their records.
@@ -150,8 +209,13 @@ impl Sender {
         started.is_none_or(|started| started.client.flush(Some(timeout)))
     }
 
-    /// Writes down how often the failures of this run came again. For the end of the run. It uses no network.
+    /// Writes down what is not sent yet, and how often the failures of this run came again. For the end of the run. From then on
+    /// nothing uses the network.
     pub fn end(&self) {
+        self.0.is_ending.send_replace(true);
+        if !self.flush(TO_THE_DISK) {
+            tracing::warn!("[reports] the last ones may be lost");
+        }
         let last = self.0.flood().last();
         for event in last {
             self.0.keep(&event);
@@ -189,6 +253,8 @@ impl Sender {
         if self.0.started.set(started).is_err() {
             return Ok(());
         }
+        // Whoever sets it from here on finds the start done.
+        self.0.name_user();
         let mut courier = Courier::new(Arc::clone(&self.0), runtime, post);
         thread::Builder::new()
             .name("error-sender".to_owned())
@@ -200,6 +266,32 @@ impl Sender {
 impl Inner {
     pub fn flood(&self) -> MutexGuard<'_, Flood> {
         self.flood.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn user(&self) -> MutexGuard<'_, Option<User>> {
+        self.user.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// From the start on each report has the user.
+    fn name_user(&self) {
+        if let Some(started) = self.started.get() {
+            let user = self.user().clone();
+            started.hub.configure_scope(|scope| scope.set_user(user));
+        }
+    }
+
+    pub fn is_ending(&self) -> bool {
+        *self.is_ending.borrow()
+    }
+
+    /// Returns when the core ends.
+    pub async fn ends(&self) {
+        // The sender of it lives as long as this.
+        let _ = self
+            .is_ending
+            .subscribe()
+            .wait_for(|is_ending| *is_ending)
+            .await;
     }
 
     /// The computer, and the source `build` was made of.
@@ -246,15 +338,12 @@ impl ErrorSink for Sender {
     }
 
     fn set_user(&self, client_id: &str) {
-        if let Some(started) = self.0.started.get() {
-            let user = User {
-                id: Some(client_id.to_owned()),
-                ..User::default()
-            };
-            started
-                .hub
-                .configure_scope(|scope| scope.set_user(Some(user)));
-        }
+        let user = User {
+            id: Some(client_id.to_owned()),
+            ..User::default()
+        };
+        *self.0.user() = Some(user);
+        self.0.name_user();
     }
 
     fn set_context(&self, name: &str, context: Map<String, Value>) {
@@ -286,9 +375,15 @@ impl ErrorSink for Sender {
 
     fn capture(&self, capture: Capture) -> Result<(), BoxError> {
         let started = self.0.started.get().ok_or(SenderError::NotStarted)?;
-        started
-            .hub
-            .capture_event(of_capture(capture, self.0.setup.page.as_deref()));
+        // Before the words of the system or of a server are replaced. Of what an error wraps nobody asks.
+        if let Captured::Error(caught) = &capture.what
+            && is_ignored_error(&caught.error().message)
+        {
+            return Ok(());
+        }
+        let mut event = of_capture(capture, self.0.setup.page.as_deref());
+        event.timestamp = moment();
+        started.hub.capture_event(event);
         Ok(())
     }
 }

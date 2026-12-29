@@ -106,7 +106,7 @@ pub fn hear(program: ProgramName, guard: &RunGuard) {
     };
     // A program calls this once.
     let _ = HEARD.set(heard);
-    if IS_DEV {
+    if IS_DEV && !kangentic_crash_reports::has_address() {
         on_purpose::listen(program, guard);
     }
 }
@@ -132,17 +132,20 @@ pub fn browser_ended(code: i32) {
 }
 
 /// Another program of the app ended by itself with this code. When it could not write down why, this does.
-pub fn program_ended(program: ProgramName, code: i64) {
+pub fn program_ended(program: ProgramName, process_id: Option<u32>, code: i64) {
     let Some(heard) = HEARD.get() else {
         return;
     };
-    if let Err(error) = heard.spool.keep_end(program, this_build(), code) {
+    let kept = heard
+        .spool
+        .keep_end(program, process_id, this_build(), code);
+    if let Err(error) = kept {
         eprintln!("kangentic-app: the end of a program was not written down: {error}");
     }
 }
 
 /// Waits for the end of a program that nobody else waits for. Only on Windows can one end in a way it cannot tell of.
-pub fn watch(program: ProgramName, ending: Ending) {
+pub fn watch(program: ProgramName, process_id: u32, ending: Ending) {
     /// The thread only waits.
     const STACK: usize = 128 * 1024;
 
@@ -154,11 +157,19 @@ pub fn watch(program: ProgramName, ending: Ending) {
         .stack_size(STACK)
         .spawn(move || {
             if let Some(code) = ending.code().filter(|code| is_crash(*code)) {
-                program_ended(program, code);
+                program_ended(program, Some(process_id), code);
             }
         });
     if let Err(error) = watching {
         eprintln!("kangentic-app: the end of a program will not be written down: {error}");
+    }
+}
+
+/// The panic that this thread has just had ends the program.
+pub fn panic_ends_this_program() {
+    if let Some(heard) = HEARD.get() {
+        // Without a record there is nothing to note it on.
+        let _ = heard.spool.ended_by_panic(std::process::id());
     }
 }
 

@@ -133,6 +133,7 @@ async fn what_each_part_of_the_core_catches_arrives_once() {
     reports.start(None);
     reports.start(None);
     assert!(Log.is_active());
+    assert!(claim_site("example.com") && !claim_site("example.com"));
 
     log.report_handled_error(&caught("LogError"), tagged("log"));
     let mut settings_of_the_user = caught("RefusedError").facts().clone();
@@ -144,7 +145,7 @@ async fn what_each_part_of_the_core_catches_arrives_once() {
         .tags
         .insert("code".to_owned(), "uncaught".to_owned());
     assert!(
-        log.report_handled_error(&caught("PanicError"), of_the_terminals),
+        log.report_handled_error(&caught(PANIC), of_the_terminals),
         "its record says so already"
     );
 
@@ -249,7 +250,10 @@ async fn a_page_or_a_program_that_is_gone_is_reported_and_one_that_closed_is_not
         "context": null,
         "versions": { "kangentic": "", "electron": "", "node": "", "chrome": "" },
     });
-    page_reported(&serde_json::from_value(record).unwrap());
+    let mut record: CrashRecord = serde_json::from_value(record).unwrap();
+    page_reported(&record, Some("stats".to_owned()));
+    record.message = "Uncaught Error: write EPIPE".to_owned();
+    page_reported(&record, None);
 
     // The end of a worker is a reason to look at once at what it wrote down.
     played.reports.flush(IN_TIME);
@@ -276,6 +280,84 @@ async fn a_page_or_a_program_that_is_gone_is_reported_and_one_that_closed_is_not
     ];
     assert_eq!(said, expected);
     assert!(!played.spool.has_any());
+    assert_eq!(played.arrived()[2]["tags"]["window_kind"], "stats");
+}
+
+// runs-here: it starts only this test program again, which ends by itself
+#[tokio::test(flavor = "multi_thread")]
+async fn each_way_to_lose_a_page_is_named_and_an_end_from_outside_is_none() {
+    let test = "each_way_to_lose_a_page_is_named_and_an_end_from_outside_is_none";
+    let Some(played) = alone(test) else {
+        return;
+    };
+    played.reports.publish();
+    played.reports.start(None);
+    let lost = [
+        "crashed",
+        "oom",
+        "abnormal-exit",
+        "launch-failed",
+        "integrity-failure",
+    ];
+    for reason in lost.into_iter().chain(["killed", "clean-exit", "evicted"]) {
+        page_gone("renderer", reason, Some(5));
+    }
+    let arrived = played.arrived();
+    let reasons = arrived.iter().map(|event| &event["tags"]["exit.reason"]);
+    assert_eq!(reasons.collect::<Vec<_>>(), lost);
+}
+
+// runs-here: it starts only this test program again, which ends by itself
+#[tokio::test(flavor = "multi_thread")]
+async fn a_worker_that_ended_with_any_error_has_its_records_read() {
+    let test = "a_worker_that_ended_with_any_error_has_its_records_read";
+    let Some(played) = alone(test) else {
+        return;
+    };
+    played.reports.publish();
+    played.reports.start(None);
+    for (service, program) in [
+        ("kangentic-pty-host", ProgramName::Terminals),
+        ("kangentic-embeddings", ProgramName::EmbedWorker),
+        ("kangentic-dictation", ProgramName::DictationWorker),
+    ] {
+        played.reports.flush(IN_TIME);
+        played.spool.keep(&ended(program, 7)).unwrap();
+        // The code of a program that panicked.
+        worker_ended(service, 101);
+        played.reports.flush(IN_TIME);
+        assert!(!played.spool.has_any(), "{service}");
+    }
+    assert_eq!(played.said().len(), 3);
+}
+
+// runs-here: it starts only this test program again, which ends by itself
+#[tokio::test(flavor = "multi_thread")]
+async fn what_happened_before_the_start_keeps_its_time_and_its_user() {
+    let test = "what_happened_before_the_start_keeps_its_time_and_its_user";
+    let Some(played) = alone(test) else {
+        return;
+    };
+    let reports = &played.reports;
+    reports.publish();
+    page_gone("renderer", "crashed", Some(5));
+    assert!(reports.handled(&caught("EarlyError"), tagged("early")));
+    played.spool.keep(&ended(ProgramName::Core, 7)).unwrap();
+    let file = reports.guard.data_dir().join(CLIENT_ID_FILE);
+    std::fs::write(file, r#"{"clientId":"client-1"}"#).unwrap();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let started = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH);
+    let started = started.unwrap().as_secs_f64();
+    reports.start(None);
+    let all = played.arrived();
+    assert_eq!(all.len(), 3);
+    for event in &all {
+        assert_eq!(event["user"]["id"], "client-1");
+        assert!(event["timestamp"].as_f64().unwrap() < started, "{event}");
+    }
+    reports.set_user("client-2");
+    reports.handled(&caught("LaterError"), tagged("later"));
+    assert_eq!(played.arrived()[3]["user"]["id"], "client-2");
 }
 
 // runs-here: it starts only this test program again, which ends by itself
@@ -343,6 +425,9 @@ async fn a_core_that_may_not_send_says_that_nothing_was_reported() {
     silent.start(None);
     assert!(!log.report_handled_error(&caught("LogError"), tagged("log")));
     SilentTelemetry.report_handled_error(failure());
+    page_gone("renderer", "crashed", None);
+    assert!(!claim_site("example.com"));
+    assert!(!guard.data_dir().join(TOLD_SITES_FILE).exists());
     assert!(!Log.is_active());
     silent.flush(IN_TIME);
     assert!(played.arrived().is_empty());
@@ -457,6 +542,14 @@ async fn a_server_that_says_nothing_does_not_hold_up_the_end() {
     let since = std::time::Instant::now();
     reports.end();
     assert!(since.elapsed() < LAST_ONES * 5);
+    drop(silent);
+    // The next start brings it to a server that answers.
+    let server = StandIn::start();
+    let sender = sender_to(server.address(), Spool::in_data_folder(guard.data_dir()));
+    let next = Reports::of(sender, &guard, Handle::current());
+    next.start(None);
+    next.flush(IN_TIME);
+    assert_eq!(server.requests().len(), 1);
 }
 
 #[test]

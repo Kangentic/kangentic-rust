@@ -112,4 +112,4 @@ State: `toasts`, as many as the settings allow (5 by default)
 
 Short notices that go away by themselves, or stay when they carry a button. Past the limit the oldest timed toast goes first, then the oldest that stays. Other stores call it when something fails.
 
-A toast's `reported` field makes the card draw "This issue has been automatically reported to Kangentic" under its body. A failure toast sets it from the failed call through `ipc_failure_toast_fields`, and only a call whose error the core marked as reported gets it (see [Error reporting](../../telemetry/error-reporting.md), What the user sees). The app sends no reports yet.
+A toast's `reported` field makes the card draw "This issue has been automatically reported to Kangentic" under its body. A failure toast sets it from the failed call through `ipc_failure_toast_fields`, and only a call whose error the core marked as reported gets it (see [Error reporting](../../telemetry/error-reporting.md), What the user sees). A build with no address for reports marks none ([Error reports of the Rust app](../../telemetry/rust-error-reports.md)).

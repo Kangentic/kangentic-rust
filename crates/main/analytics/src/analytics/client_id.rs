@@ -31,6 +31,14 @@ pub fn derive_client_id(machine_id: &str, home_folder: &str) -> String {
     bytes_to_hex(&digest.finalize().into_bytes())
 }
 
+/// The id that an earlier start has found.
+#[must_use]
+pub fn cached_client_id(files: &dyn Files, cache_file: &Path) -> Option<String> {
+    let cache = read_json(files, cache_file)?;
+    let cached = js::text_member(&cache, "clientId").filter(|cached| !cached.is_empty())?;
+    Some(js::first_units(cached, CLIENT_ID_LENGTH))
+}
+
 /// The id from the cache, else from the computer's own id, else a random one, which the cache then
 /// keeps. Never fails, so the start never waits on it for longer than [`MACHINE_ID_TIMEOUT`].
 pub async fn resolve_client_id(
@@ -40,13 +48,8 @@ pub async fn resolve_client_id(
     machine_id: impl Future<Output = Result<String, BoxError>> + Send,
     random_id: impl FnOnce() -> Uuid + Send,
 ) -> String {
-    let cached = read_json(files, cache_file);
-    if let Some(cached) = cached
-        .as_ref()
-        .and_then(|cache| js::text_member(cache, "clientId"))
-        && !cached.is_empty()
-    {
-        return js::first_units(cached, CLIENT_ID_LENGTH);
+    if let Some(cached) = cached_client_id(files, cache_file) {
+        return cached;
     }
     let client_id = match tokio::time::timeout(MACHINE_ID_TIMEOUT, machine_id).await {
         Ok(Ok(machine_id)) => js::first_units(

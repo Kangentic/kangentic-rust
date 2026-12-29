@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 use std::rc::Rc;
-use std::sync::{Arc, LazyLock};
+use std::sync::{Arc, OnceLock};
 
 use kangentic_agent_launch::issue_links::{
     IssueLinkHost, IssueLinkStage, IssueLinkTitles, IssueRemote, IssueTitleRefresher,
@@ -22,14 +22,15 @@ use kangentic_pr::adapters::azure_devops::remote::AzureRemote;
 use kangentic_pr::adapters::github::remote::GitHubRemote;
 use kangentic_shared_domain::issue_links::ParsedIssueLink;
 use kangentic_shared_types::ExternalSource;
+use kangentic_startup::quit::ShutdownFlag;
 
 use super::board::BoardSide;
+use super::desk::Desk;
 use super::git::GitSide;
-use super::outside::Log;
+use super::outside::LogUntilQuit;
 
 /// `issueLinkReporter`: one for all who link an issue, because each failure is told once a run.
-static REPORTER: LazyLock<ChokepointReporter> =
-    LazyLock::new(|| ChokepointReporter::new("issue_link", Arc::new(Log)));
+static REPORTER: OnceLock<ChokepointReporter> = OnceLock::new();
 
 /// The boards, the sign-ins and the remotes, for whoever links an issue.
 #[derive(Clone)]
@@ -37,14 +38,16 @@ pub struct IssueHost {
     pub boards: Arc<BoardRegistry>,
     pub gitlab: GitLabAccounts,
     pub worktrees: Worktrees,
+    quitting: Arc<ShutdownFlag>,
 }
 
 impl IssueHost {
-    pub fn new(git: &GitSide, board: &BoardSide) -> Self {
+    pub fn new(desk: &Desk, git: &GitSide, board: &BoardSide) -> Self {
         Self {
             boards: Arc::clone(&board.boards),
             gitlab: git.clients.gitlab.clone(),
             worktrees: git.worktrees.clone(),
+            quitting: Arc::clone(&desk.quitting),
         }
     }
 }
@@ -83,7 +86,11 @@ impl IssueLinkHost for IssueHost {
     }
 
     fn report(&self, stage: IssueLinkStage, failure: BoardError) {
-        report_to(&REPORTER, stage, &failure);
+        let reporter = REPORTER.get_or_init(|| {
+            let log = Arc::new(LogUntilQuit(Arc::clone(&self.quitting)));
+            ChokepointReporter::new("issue_link", log)
+        });
+        report_to(reporter, stage, &failure);
     }
 }
 

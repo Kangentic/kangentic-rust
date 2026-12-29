@@ -9,7 +9,7 @@ use kangentic_shared_types::{CrashRecordKind, UpdatePhase};
 
 use super::*;
 use crate::messages::PageFailed;
-use crate::page_logged::PageLogged;
+use crate::page_logged::{PageLogged, give_window_kind, take_window_kind};
 use crate::window_messages::{
     BrowserProcess, ProcessGone, SecondStart, Standing, SystemEvent, SystemTold, WindowAct,
     WindowAnswer, WindowAsks, WindowCall, WindowStands,
@@ -145,6 +145,7 @@ fn crashes(logs: &Path) -> Vec<(String, String)> {
         .map(|file| {
             let text = std::fs::read(file.unwrap().path()).unwrap();
             let crash: Value = serde_json::from_slice(&text).unwrap();
+            assert!(crash["context"]["windowKind"].is_null(), "{crash}");
             let read = |name: &str| crash[name].as_str().unwrap().to_owned();
             (read("kind"), read("message"))
         })
@@ -228,7 +229,11 @@ async fn a_page_that_crashed_is_written_down_and_loads_again() {
         "message": "it broke", "stack": null, "origin": null, "context": null,
         "versions": { "kangentic": "unknown", "electron": "unknown", "node": "unknown", "chrome": "unknown" },
     });
-    let report: CrashReport = message(json!({ "record": record }));
+    let mut report: CrashReport = message(json!({ "record": record }));
+    give_window_kind(&mut report.record, "stats");
+    let mut own = report.record.clone();
+    assert_eq!(take_window_kind(&mut own).as_deref(), Some("stats"));
+    assert_eq!((json!(own), take_window_kind(&mut own)), (record, None));
     window.request(&report).await.unwrap();
     // One that the page got over leaves no line, and gets its answer.
     let failed = json!({ "error": { "message": "it broke" }, "tags": {}, "contexts": {}, "fingerprint": null });

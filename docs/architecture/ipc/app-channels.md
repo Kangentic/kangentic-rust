@@ -219,7 +219,7 @@ A cold open builds a window, starts a web view and loads the page before a file'
 - **Teardown.** A window's asks are dropped when its page navigates, its page's process dies or it is destroyed, since a reload runs no cleanup. A warm window whose page's process died or whose page failed to load is destroyed. When the main window closes, the window program closes every pop-out window, the warm one included. `destroy_all` closes them when the core ends.
 
 ## Analytics (3 channels)
-The app sends no analytics and no error reports, which 0.74.0 did. The channels are still answered.
+The app sends no usage analytics, which 0.74.0 did. It sends error reports only when its build was given an address for them ([Error reports of the Rust app](../../telemetry/rust-error-reports.md)). The channels are answered either way.
 
 | Channel | Pattern | Purpose |
 |---------|---------|---------|
@@ -333,7 +333,7 @@ Machine-global (like Config), never project-scoped. Backs Settings > Accounts an
 ## Crash notice (2 channels)
 | Channel | Pattern | Purpose |
 |---------|---------|---------|
-| `crashNotice:take` | invoke | The main window's read of the one notice after a crash whose report was accepted (`crates/main/analytics/src/analytics/crash_notice.rs`): `{ kind: 'app' \| 'window', crashedAt }` or null. Clears it, so a reload never shows it twice; a pop-out gets null. The app sends no reports, so no notice is waiting. 0.74.0 showed one after a report arrived. |
+| `crashNotice:take` | invoke | The main window's read of the one notice after a crash whose report was accepted (`crates/main/analytics/src/analytics/crash_notice.rs`): `{ kind: 'app' \| 'window', crashedAt }` or null. Clears it, so a reload never shows it twice; a pop-out gets null. A build with no address for reports never has one waiting. |
 | `crashNotice:ready` | on | A notice is waiting. Carries nothing: the window takes it, so a ping that reaches a page not yet subscribed loses nothing (the mount's take finds it). |
 
 ## Display language (2 channels)

@@ -1332,7 +1332,7 @@ Researched and not built as folder accounts:
 
 ## What is reported
 
-The app sends no error reports and no usage analytics. `crates/main/accounts/src/report.rs` builds each report below as 0.74.0 did. The core writes a report to the log and drops a usage count. Read "reported", "sent" and "counted" on this page with that.
+`crates/main/accounts/src/report.rs` builds each report below as 0.74.0 did. The core writes a report to the log, and sends it when the build was given an address for reports ([Error reports of the Rust app](../telemetry/rust-error-reports.md)). It drops a usage count, because the app sends no usage analytics. Read "reported", "sent" and "counted" on this page with that.
 
 Most of these declarations could not be run on a real second account, so in 0.74.0 a wrong guess first
 showed on a user's machine. 0.74.0 sent each of these to error reporting once per

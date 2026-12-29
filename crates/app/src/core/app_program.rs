@@ -107,7 +107,7 @@ const WEBGL_WAIT: Duration = Duration::from_millis(3_000);
 
 pub const RUN_UPTIME_FILE: &str = "analytics-run.json";
 pub const GPU_HEALTH_FILE: &str = "gpu-health.json";
-const CLIENT_ID_FILE: &str = "analytics-client-id.json";
+pub const CLIENT_ID_FILE: &str = "analytics-client-id.json";
 
 /// How long Windows is kept waiting for the core to end. Its own patience with a program that shows no window is as long.
 #[cfg(windows)]
@@ -708,7 +708,7 @@ impl ProgramApp for CoreApp {
             // Nothing of `node-pty` is here.
             | Step::SkipConsoleListHelper
             | Step::EnsureSpawnHelperPermissions
-            // The port counts nothing and sends nothing.
+            // The port sends no usage counts.
             | Step::InitAnalytics
             | Step::InitUsageAnalytics
             | Step::TrackSettingsSnapshot
@@ -889,7 +889,7 @@ impl ProgramApp for CoreApp {
 
     fn keep_client_id(&self, client_id: &str) {
         if !client_id.is_empty() {
-            self.reports.reporting.set_user(client_id);
+            self.reports.set_user(client_id);
         }
     }
 

@@ -55,8 +55,19 @@ fn without_folders(file: &str) -> String {
             .map_or(rest, |(_, path)| path)
             .to_owned();
     }
-    // The standard library: `/rustc/<commit>/library/...`, or its folder on this computer.
-    for start in ["library/", "crates/"] {
+    // The standard library: `/rustc/<commit>/library/...`, or its folder on this computer. Folders of its own are called `crates`.
+    let of_rust = file
+        .strip_prefix("/rustc/")
+        .and_then(|rest| rest.split_once('/'));
+    let of_rust = of_rust.map(|(_, path)| path).or_else(|| {
+        let (_, path) = file.split_once("/lib/rustlib/src/rust/")?;
+        Some(path)
+    });
+    if let Some(path) = of_rust {
+        return path.to_owned();
+    }
+    // Ours comes first, because a checkout can lie in a folder called `library`, and so can a folder in it.
+    for start in ["crates/", "library/"] {
         if file.starts_with(start) {
             return file;
         }
@@ -100,6 +111,22 @@ mod tests {
                 "library/core/src/option.rs",
                 "library",
             ),
+            (
+                "/rustc/1a2b3c/library/stdarch/crates/core_arch/src/x86/sse2.rs",
+                "library/stdarch/crates/core_arch/src/x86/sse2.rs",
+                "library",
+            ),
+            (
+                r"C:\Users\dev\.rustup\toolchains\stable\lib\rustlib\src\rust\library\std\src\io.rs",
+                "library/std/src/io.rs",
+                "library",
+            ),
+            (
+                "/home/dev/library/app/crates/main/git/core/src/library/a.rs",
+                "crates/main/git/core/src/library/a.rs",
+                "main/git/core",
+            ),
+            ("library/core/src/a.rs", "library/core/src/a.rs", "library"),
             ("/home/dev/target/out/made.rs", "made.rs", "made.rs"),
         ] {
             let place = Place {

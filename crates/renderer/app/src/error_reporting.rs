@@ -111,18 +111,6 @@ pub trait ErrorService {
     fn capture(&self, report: ErrorReport);
 }
 
-/// The service of the port, which sends nothing.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct NoErrorService;
-
-impl ErrorService for NoErrorService {
-    fn start(&self, _: ServiceOptions) -> Result<(), Box<CaughtError>> {
-        Ok(())
-    }
-
-    fn capture(&self, _: ErrorReport) {}
-}
-
 /// The error reports of one window.
 #[derive(Clone)]
 pub struct ErrorReporting {

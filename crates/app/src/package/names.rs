@@ -10,6 +10,7 @@ use std::{env, fs};
 use serde_json::{Value, json};
 
 use super::PROFILE;
+use crate::core::check_address;
 use crate::error::AppError;
 use crate::live::{PAGE_NAMES, PAGE_NUMBER, SYMBOLS_TOOL, cargo, finish, plain};
 
@@ -152,6 +153,21 @@ impl Release {
     }
 }
 
+/// A release that reports its errors needs an address that is one, and screens whose functions can be named. `built` is the
+/// folder of screens that were built before.
+pub fn check_reports(address: Option<&str>, built: Option<&Path>) -> Result<(), AppError> {
+    let Some(address) = address else {
+        return Ok(());
+    };
+    check_address(address).map_err(|error| AppError::NotWhole(error.to_string()))?;
+    if built.is_some_and(|screens| !screens.join(PAGE_NUMBER).is_file()) {
+        return Err(AppError::NotWhole(
+            "nobody can read a report of these screens. Build them with --small".to_owned(),
+        ));
+    }
+    Ok(())
+}
+
 /// The commit a release is made of. Changes that are in none are told, because the names of that commit alone would lie.
 fn commit_of(checkout: &Path) -> Option<String> {
     let ask = |words: &[&str]| {
@@ -198,6 +214,28 @@ fn trimmed_by_microsoft(home: &Path) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_release_with_reports_has_an_address_and_screens_that_can_be_read() {
+        let folder = tempfile::tempdir().unwrap();
+        let screens = Some(folder.path());
+        let address = Some("https://0123456789abcdef@example.com/42");
+        let said = |address, built| check_reports(address, built).map_err(|no| no.to_string());
+        said(None, screens).unwrap();
+        said(address, None).unwrap();
+        assert!(said(address, screens).unwrap_err().contains("--small"));
+        fs::write(folder.path().join(PAGE_NUMBER), "7").unwrap();
+        said(address, screens).unwrap();
+        for wrong in [
+            "example.com",
+            "https://example.com/42",
+            "https://key@example.com",
+        ] {
+            let no = said(Some(wrong), None).unwrap_err();
+            assert!(no.contains("the address for reports is not one"), "{no}");
+            assert!(!no.contains(wrong), "{no}");
+        }
+    }
 
     // runs-here: it asks git which commit this is, and git changes nothing.
     #[test]

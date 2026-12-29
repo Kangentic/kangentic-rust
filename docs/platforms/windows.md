@@ -32,7 +32,7 @@ Chromium or Electron program that inherits the variable reports its crashes to t
 terminal inherited it, so another program's crash reached Kangentic's crash reports (Sentry DESKTOP-1S, VS Code's
 `code` CLI).
 
-The app sends no crash reports. It still starts every child without the variable, which it can inherit from whatever
+The app's own crash reports do not use Crashpad. It still starts every child without the variable, which it can inherit from whatever
 started it (`child_process_env` and `without_crashpad_pipe_name` in `crates/main/agent/common/src/shared/child_env.rs`).
 
 ## Windows 10's ConPTY

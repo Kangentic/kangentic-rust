@@ -3,8 +3,9 @@
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
-use crate::record::{Build, Kind, ProgramName, Record, now};
+use crate::record::{Build, Kind, ProgramName, Record, UNKNOWN_PROCESS, now};
 
 /// The folder in the app's data folder.
 const FOLDER: &str = "crash-records";
@@ -12,6 +13,9 @@ const RECORD: &str = "json";
 const DUMP: &str = "dmp";
 /// How the name of a record ends that only counts how often an earlier one came again.
 const COUNT: &str = "-count";
+const UNFINISHED: &str = "part";
+/// Whoever writes a file here is done long before.
+const LEFT_BEHIND: Duration = Duration::from_secs(10 * 60);
 /// A program that fails over and over fills no disk.
 const MOST_RECORDS: usize = 100;
 /// More would fill the disk of somebody whose app crashes again and again.
@@ -95,19 +99,50 @@ impl Spool {
     /// # Errors
     /// When the disk refuses, or enough records wait already.
     pub fn keep_with_dump(&self, record: &Record, dump: &[u8]) -> io::Result<()> {
-        self.write(&name_of(record), DUMP, dump)?;
-        self.keep(record)
+        self.has_room(RECORD, MOST_RECORDS)?;
+        let name = name_of(record);
+        self.write(&name, DUMP, dump)?;
+        self.keep(record).inspect_err(|_| self.take_away(&name))
     }
 
-    /// All that waits, the oldest first. One that cannot be read is taken away.
+    /// All that waits, the oldest first. One that cannot be read is taken away, and so is what a program that died left half done.
     #[must_use]
     pub fn waiting(&self) -> Vec<Kept> {
+        self.forget_halves();
+        let with_dumps = self.records().into_iter().map(|kept| {
+            let dump = fs::read(self.path(&kept.name, DUMP)).ok();
+            Kept { dump, ..kept }
+        });
+        with_dumps.collect()
+    }
+
+    /// [`Self::waiting`] without the dumps, which are large.
+    #[must_use]
+    pub fn records(&self) -> Vec<Kept> {
         let mut names = self.names(RECORD);
         names.sort();
         names
             .into_iter()
             .filter_map(|name| self.read(name))
             .collect()
+    }
+
+    /// Takes away each dump without its record, and each file that was never finished. Nobody would send them, and the dumps
+    /// would take the room of others.
+    fn forget_halves(&self) {
+        let dumps = self.names(DUMP).into_iter().map(|name| (name, DUMP));
+        let alone = dumps.filter(|(name, _)| !self.path(name, RECORD).exists());
+        let unfinished = self.names(UNFINISHED).into_iter();
+        for (name, kind) in alone.chain(unfinished.map(|name| (name, UNFINISHED))) {
+            let path = self.path(&name, kind);
+            let written = fs::metadata(&path).and_then(|about| about.modified());
+            let is_old =
+                written.is_ok_and(|written| written.elapsed().is_ok_and(|age| age >= LEFT_BEHIND));
+            if is_old {
+                // The next look tries it again.
+                let _ = fs::remove_file(path);
+            }
+        }
     }
 
     /// Whether anything waits. It reads no record.
@@ -124,23 +159,39 @@ impl Spool {
         };
         Some(Kept {
             record,
-            dump: fs::read(self.path(&name, DUMP)).ok(),
+            dump: None,
             is_count: name.ends_with(COUNT),
             name,
         })
     }
 
-    /// Writes down that a program ended with this code, unless it has just told of its end itself. Says whether it wrote.
+    /// Writes down that a program ended with this code, unless it has told of its end itself. Says whether it wrote.
+    /// Without the number of its process, only a record from just now counts as its own.
     ///
     /// # Errors
     /// When the disk refuses, or enough records wait already.
-    pub fn keep_end(&self, program: ProgramName, build: Build, code: i64) -> io::Result<bool> {
-        let since = now() - RIGHT_BEFORE;
-        let told = |kept: &Kept| kept.record.program == program && kept.record.at >= since;
-        if self.waiting().iter().any(told) {
+    pub fn keep_end(
+        &self,
+        program: ProgramName,
+        process_id: Option<u32>,
+        build: Build,
+        code: i64,
+    ) -> io::Result<bool> {
+        let now = now();
+        let told = |kept: &Kept| {
+            let record = &kept.record;
+            let is_same = match process_id {
+                Some(process_id) => record.process_id == process_id,
+                None => (now - RIGHT_BEFORE..=now).contains(&record.at),
+            };
+            !kept.is_count && record.program == program && is_same && record.says_it_ended()
+        };
+        if self.records().iter().any(told) {
             return Ok(false);
         }
-        self.keep(&Record::new(program, build, Kind::Exit { code }))?;
+        let mut record = Record::new(program, build, Kind::Exit { code });
+        record.process_id = process_id.unwrap_or(UNKNOWN_PROCESS);
+        self.keep(&record)?;
         Ok(true)
     }
 
@@ -154,7 +205,7 @@ impl Spool {
                 && kept.record.at >= since
                 && matches!(kept.record.kind, Kind::Panic { .. })
         };
-        let Some(mut kept) = self.waiting().into_iter().rfind(is_it) else {
+        let Some(mut kept) = self.records().into_iter().rfind(is_it) else {
             return false;
         };
         if let Kind::Panic { ended_program, .. } = &mut kept.record.kind {
@@ -208,7 +259,7 @@ impl Spool {
     /// Under another name first, so that nobody reads half of it.
     fn write(&self, name: &str, kind: &str, bytes: &[u8]) -> io::Result<()> {
         fs::create_dir_all(&self.folder)?;
-        let unfinished = self.path(name, "part");
+        let unfinished = self.path(name, UNFINISHED);
         fs::write(&unfinished, bytes)?;
         fs::rename(&unfinished, self.path(name, kind))
     }
@@ -310,9 +361,42 @@ mod tests {
         let (_folder, spool) = spool();
         spool.keep(&record(1)).unwrap();
         fs::write(spool.folder().join("1-broken.json"), "{").unwrap();
-        fs::write(spool.folder().join("2-half.part"), "{").unwrap();
         assert_eq!(spool.waiting().len(), 1);
         assert!(!spool.folder().join("1-broken.json").exists());
+    }
+
+    #[test]
+    fn what_a_program_that_died_left_half_done_goes_after_a_while() {
+        let (_folder, spool) = spool();
+        spool.keep_with_dump(&record(1), b"dump").unwrap();
+        let halves = ["2-half.part", "3-alone.dmp"].map(|name| spool.folder().join(name));
+        for half in &halves {
+            fs::write(half, "half").unwrap();
+        }
+        assert_eq!(spool.waiting().len(), 1);
+        assert!(
+            halves.iter().all(|half| half.exists()),
+            "somebody may write them now"
+        );
+        let long_ago = std::time::SystemTime::now() - LEFT_BEHIND;
+        for entry in fs::read_dir(spool.folder()).unwrap() {
+            let file = fs::File::options().append(true).open(entry.unwrap().path());
+            file.unwrap().set_modified(long_ago).unwrap();
+        }
+        let waiting = spool.waiting();
+        assert!(!halves.iter().any(|half| half.exists()));
+        assert_eq!(waiting[0].dump.as_deref(), Some(&b"dump"[..]));
+        assert_eq!(spool.records()[0].dump, None);
+    }
+
+    #[test]
+    fn a_full_spool_keeps_no_dump_of_a_record_it_refuses() {
+        let (_folder, spool) = spool();
+        for at in 0..100 {
+            spool.keep(&record(at)).unwrap();
+        }
+        assert!(spool.keep_with_dump(&record(100), b"dump").is_err());
+        assert!(spool.names(DUMP).is_empty());
     }
 
     #[test]
@@ -345,7 +429,7 @@ mod tests {
         const FAIL_FAST: i64 = 0xc000_0409;
         let (_folder, spool) = spool();
         let build = || record(0).build;
-        let end = |program, code| spool.keep_end(program, build(), code).unwrap();
+        let end = |program, code| spool.keep_end(program, None, build(), code).unwrap();
         assert!(end(ProgramName::Terminals, FAIL_FAST));
         assert!(!end(ProgramName::Terminals, FAIL_FAST), "it was just told");
         assert!(end(ProgramName::SearchWorker, FAIL_FAST));
@@ -354,6 +438,45 @@ mod tests {
         earlier.program = ProgramName::Core;
         spool.keep(&earlier).unwrap();
         assert!(end(ProgramName::Core, FAIL_FAST));
+    }
+
+    #[test]
+    fn only_its_own_last_words_stand_for_the_end_of_a_program() {
+        let (_folder, spool) = spool();
+        let end = |process_id| {
+            let build = record(0).build;
+            spool
+                .keep_end(ProgramName::Core, Some(process_id), build, 5)
+                .unwrap()
+        };
+        // One that ended a moment ago is not the one that ends now.
+        assert!(end(1) && end(2) && !end(2));
+        let mut words = record(now());
+        for (process_id, ended_program, thread, expected) in [
+            (3, false, Some("search"), true),
+            (4, true, Some("search"), false),
+            (5, false, Some("main"), false),
+        ] {
+            words.id = uuid::Uuid::new_v4();
+            words.process_id = process_id;
+            words.thread = thread.map(str::to_owned);
+            words.kind = Kind::Panic {
+                place: None,
+                ended_program,
+            };
+            spool.keep(&words).unwrap();
+            assert_eq!(end(process_id), expected, "{words:?}");
+        }
+        // That there were too many says nothing of the end.
+        words.id = uuid::Uuid::new_v4();
+        (words.process_id, words.kind) = (6, Kind::TooMany);
+        spool.keep(&words).unwrap();
+        assert!(end(6));
+        let ended = spool.records().into_iter().map(|kept| kept.record);
+        let ended = ended.filter(|record| matches!(record.kind, Kind::Exit { .. }));
+        let numbers: Vec<_> = ended.map(|record| record.process_id).collect();
+        assert_eq!(numbers.len(), 4);
+        assert!(numbers.iter().all(|number| [1, 2, 3, 6].contains(number)));
     }
 
     #[test]

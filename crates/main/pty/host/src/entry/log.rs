@@ -16,7 +16,7 @@ use tracing_subscriber::layer::Context;
 
 use crate::core::handle::{CORE_THREAD, message_of};
 use crate::host_link::Outbox;
-use crate::protocol::{FromHost, LogLevel};
+use crate::protocol::{FromHost, LogLevel, PANIC};
 
 /// Sends each line to the app, which logs it as its own. An error is also written to the stderr of the host.
 pub struct HostLog(pub Arc<Outbox>);
@@ -98,7 +98,7 @@ pub(super) fn tell_of_crashes(outbox: Arc<Outbox>) {
 
 fn tell_of(outbox: &Outbox, thread: Option<&str>, message: &str, place: &str) {
     if thread == Some(CORE_THREAD) {
-        outbox.crash(&RemoteError::new(message));
+        outbox.crash(&RemoteError::named(PANIC, message));
         // The original writes the stack of the error here.
         outbox.write_stderr(&format!("    at {place}"));
     } else {
@@ -178,7 +178,7 @@ mod tests {
             written.concat(),
             "[pty-host] thread a-worker panicked at src/a.rs:1:2: index 3\n\
              [pty-host] thread without a name panicked at src/b.rs:3:4: plain\n\
-             [pty-host] uncaught exception; the host exits: Error: x is gone\n    at src/c.rs:5:6\n"
+             [pty-host] uncaught exception; the host exits: Panic: x is gone\n    at src/c.rs:5:6\n"
         );
     }
 }

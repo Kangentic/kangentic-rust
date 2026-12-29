@@ -72,8 +72,8 @@ fn bodies(page: &[u8]) -> Vec<&[u8]> {
 fn a_page_is_divided_into_two_with_one_number_and_one_code() {
     let whole = small_page();
     let page = divide(&whole).unwrap();
-    assert!(page.with_names.starts_with(&whole));
     assert_eq!(bodies(&page.shipped), bodies(&whole));
+    assert_eq!(bodies(&page.with_names), bodies(&whole));
     assert_eq!(bodies(&whole).len(), 2);
     assert!(page.shipped.len() < page.with_names.len());
     for text in ["the_page", "secret"] {
@@ -101,6 +101,13 @@ fn a_page_names_no_folder_of_its_builder() {
     blank_folder(&mut text, r"C:\Users\dev");
     let expected = br"____________\a.svg ____________/b.svg ____________";
     assert_eq!(text, expected);
+    let mut other = br"c:\users\Dev\a.svg C:\\Users\\dev\\b.svg /home/Dev".to_vec();
+    blank_folder(&mut other, r"C:\Users\dev");
+    blank_folder(&mut other, "/home/dev");
+    assert_eq!(
+        other,
+        br"____________\a.svg ______________\\b.svg /home/Dev"
+    );
     // A computer that does not say where its home is.
     blank_folder(&mut text, "");
     assert_eq!(text, expected);
@@ -114,8 +121,9 @@ fn a_function_of_the_page_is_found_by_its_number_and_by_its_place() {
     assert_eq!(functions.at_number(0), None);
     let start = |empty_steps: usize| {
         let body = [vec![0], vec![1; empty_steps], vec![0x0b]].concat();
+        // A report has the place in the page that people get.
         let found = page
-            .with_names
+            .shipped
             .windows(body.len())
             .position(|part| part == body);
         found.unwrap() as u64
@@ -369,6 +377,9 @@ fn a_report_reads_as_functions_and_lines() {
     assert_eq!(name_all(&build.kept(), sent.as_bytes()).unwrap(), text);
     let cut = &sent.as_bytes()[..sent.len() - 9];
     assert!(name_all(&build.kept(), cut).is_err());
+    let head = json!({ "type": "event", "length": u64::MAX });
+    let endless = format!("{{}}\n{head}\n{alone}\n");
+    assert!(name_all(&build.kept(), endless.as_bytes()).is_err());
 }
 
 /// A dump as `crash-reports` writes one, of a thread that crashed in `at` with these words on its stack.

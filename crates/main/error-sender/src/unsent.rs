@@ -1,4 +1,4 @@
-//! The reports the server did not take, and the counts of this run. They wait beside the records of the spool.
+//! The reports the server has not taken yet, and the counts of this run. They wait beside the records of the spool.
 //!
 //! Each file is an envelope as it would have gone out, so nothing of the user is in it either.
 

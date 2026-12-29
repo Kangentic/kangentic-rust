@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -267,6 +268,7 @@ impl Served {
     pub async fn start(scene: &Value) -> Self {
         let world = World::new(scene.get("world").cloned().unwrap_or_else(|| json!({})));
         let desk = Desk::new();
+        desk.computer.stands_still.store(true, Ordering::Relaxed);
         for (index, owner) in scene["panes"].as_array().into_iter().flatten().enumerate() {
             let owner = owner.as_str().unwrap();
             let url = format!("http://localhost:3000/{owner}");

@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 use std::panic::{PanicHookInfo, set_hook, take_hook};
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::thread;
 
 use uuid::Uuid;
@@ -82,16 +82,15 @@ impl Hook {
         self.happened(place);
     }
 
+    fn seen(&self) -> MutexGuard<'_, HashMap<Option<Place>, Again>> {
+        self.0.seen.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     fn happened(&self, place: Option<Place>) {
-        let Inner {
-            spool, seen, told, ..
-        } = &*self.0;
-        // Nothing below panics while it holds this. A second panic of this thread during the first would wait for ever.
-        let Ok(mut seen) = seen.try_lock() else {
-            // report-ok: as below.
-            let _ = spool.keep(&self.record(place, None));
-            return;
-        };
+        let Inner { spool, told, .. } = &*self.0;
+        // Another thread that panics now waits for this one. The same thread cannot come here twice, because Rust ends a
+        // program that panics inside its hook.
+        let mut seen = self.seen();
         let is_known = seen.contains_key(&place);
         let is_too_many = !is_known && seen.len() >= MOST_KINDS;
         let key = place.clone().filter(|_| !is_too_many);
@@ -127,8 +126,7 @@ impl Hook {
 
     /// Writes the last counts. For a program that ends in order.
     pub fn end(&self) {
-        let mut seen = self.0.seen.lock().unwrap_or_else(PoisonError::into_inner);
-        for again in seen.values_mut() {
+        for again in self.seen().values_mut() {
             if let Some(count) = again.repeats.last() {
                 again.write(&self.0.spool, count);
             }
@@ -212,14 +210,32 @@ mod tests {
         );
     }
 
-    /// It would wait for ever for what its own thread holds.
     #[test]
-    fn a_failure_while_another_is_written_down_is_written_too() {
+    fn many_threads_that_fail_at_once_are_one_record_and_a_count() {
+        const THREADS: u64 = 8;
+        const TIMES: u64 = 50;
         let (_folder, hook) = hook();
-        let seen = hook.0.seen.lock().unwrap();
-        hook.happened(place(1));
-        drop(seen);
-        assert_eq!(hook.0.spool.waiting().len(), 1);
+        let told = Arc::new(AtomicUsize::new(0));
+        let counter = Arc::clone(&told);
+        hook.tell(move || {
+            counter.fetch_add(1, Ordering::SeqCst);
+        });
+        thread::scope(|all| {
+            for _ in 0..THREADS {
+                all.spawn(|| (0..TIMES).for_each(|_| hook.happened(place(1))));
+            }
+        });
+        hook.end();
+        let mut counts: Vec<_> = hook
+            .0
+            .spool
+            .waiting()
+            .iter()
+            .map(|kept| (kept.is_count, kept.record.count))
+            .collect();
+        counts.sort_unstable();
+        assert_eq!(counts, [(false, 1), (true, THREADS * TIMES - 1)]);
+        assert_eq!(told.load(Ordering::SeqCst), 1);
     }
 
     #[test]

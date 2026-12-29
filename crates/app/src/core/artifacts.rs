@@ -74,6 +74,7 @@ use super::no_design_agent::NoDesignAgent;
 use super::outside::Log;
 use super::own_files::OwnFiles;
 use super::pushes::Pushes;
+use super::reports;
 use super::shared::{MainPage, OnTheDesk, Shared};
 use super::window_link::WindowLink;
 use crate::shipped::{VIEWER_FOLDER, beside_this_program};
@@ -174,7 +175,7 @@ impl ArtifactSide {
             projects: databases.clone(),
             sessions: sessions.clone(),
             announcements: announcements.clone(),
-            domain_reports: Arc::new(ArtifactDomainReports::new(log.clone(), |_| false)),
+            domain_reports: Arc::new(ArtifactDomainReports::new(log.clone(), reports::claim_site)),
             is_publish_link: Box::new(move |session_id, url| {
                 let publisher = asked.get().and_then(Weak::upgrade);
                 publisher.is_some_and(|publisher| publisher.is_publish_link(session_id, url))

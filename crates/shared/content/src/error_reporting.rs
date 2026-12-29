@@ -10,4 +10,5 @@ pub mod handled_error_copy;
 pub mod ipc_rejection;
 pub mod refusal;
 pub mod reported_failure_marker;
+pub mod switch;
 pub mod user_configuration_error;

@@ -13,6 +13,7 @@ use kangentic_ui_kit::link::Core;
 use kangentic_ui_utils_board::page::Spawn as _;
 
 use crate::messages::PageFailed;
+use crate::page_log::say_window_kind;
 
 /// Adds what every report of this window says.
 type AddTags = Box<dyn Fn(&mut ReportTags)>;
@@ -34,6 +35,11 @@ pub fn page_reporting(core: Core) -> ErrorReporting {
 impl ErrorService for CoreReports {
     /// The core has no steps of the page to send, so `before_breadcrumb` is asked for none.
     fn start(&self, options: ServiceOptions) -> Result<(), Box<CaughtError>> {
+        let mut tags = ReportTags::new();
+        (options.before_send)(&mut tags);
+        if let Some(kind) = tags.get("window_kind") {
+            say_window_kind(kind);
+        }
         // A page starts it once.
         let _ = self.before_send.set(options.before_send);
         Ok(())

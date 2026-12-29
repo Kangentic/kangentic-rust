@@ -338,7 +338,7 @@ impl WorkerRun for Run {
     }
 }
 
-/// `createChokepointReporter('dictation')`. The port sends nothing, so a report is a line of the log.
+/// `createChokepointReporter('dictation')`
 struct Reports(ChokepointReporter);
 
 fn caught(error: &CaughtError) -> Caught {

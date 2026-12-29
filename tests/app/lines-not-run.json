@@ -57,16 +57,9 @@
   },
   {
     "file": "crates/app/src/core/issue_links.rs",
-    "function": "(no function)",
-    "kind": "container",
-    "most": 1,
-    "reason": "Only a tracker that does not answer gets here, and the tests here reach none. What is told is report_to, which has a test."
-  },
-  {
-    "file": "crates/app/src/core/issue_links.rs",
     "function": "IssueHost::report",
     "kind": "container",
-    "most": 3,
+    "most": 7,
     "reason": "Only a tracker that does not answer gets here, and the tests here reach none. What is told is report_to, which has a test."
   },
   {
@@ -150,8 +143,8 @@
     "file": "crates/app/src/core/reports.rs",
     "function": "browser_of_panes_gone",
     "kind": "other-system",
-    "most": 1,
-    "reason": "On Windows the window writes the end of the browser down, because it is the one of the panes too."
+    "most": 3,
+    "reason": "On Windows the window writes the end of the browser down, because it is the one of the panes too. What it asks first is was_asked_to_end, which has a test."
   },
   {
     "file": "crates/app/src/core/reports.rs",
@@ -249,7 +242,7 @@
     "function": "stack_here",
     "kind": "cannot-happen",
     "most": 1,
-    "reason": "An address that lies behind the end of its file but in its memory. No program built here has one."
+    "reason": "A loaded file that nobody can read has no size, so its second address gets here. A test cannot load such a file."
   },
   {
     "file": "crates/main/crash-reports/src/native.rs",
@@ -326,7 +319,7 @@
     "function": "Hook::panicked",
     "kind": "container",
     "most": 1,
-    "reason": "A panic that cannot unwind ends the program at once, so no test here can have one."
+    "reason": "A panic that cannot unwind ends the program at once. tests/crashes.rs has one in the container."
   },
   {
     "file": "crates/main/crash-reports/src/release.rs",
@@ -369,5 +362,12 @@
     "kind": "cannot-happen",
     "most": 1,
     "reason": "An event of the library is always written as an object."
+  },
+  {
+    "file": "crates/main/error-sender/src/sender.rs",
+    "function": "Sender::end",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "No server is waited for any more by then. Only a disk that takes longer than a second gets here."
   }
 ]
