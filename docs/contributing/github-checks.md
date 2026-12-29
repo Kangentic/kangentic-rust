@@ -112,8 +112,9 @@ Do that when one part takes a quarter longer than the others. A file that the li
 | `rust-ours-<system>` | what the compiler answered for each of our libraries | any crate changed |
 | `rust-ours-pages` | the same for the page, outside libraries included | any crate changed |
 | `port-box-image` | the image of the test container | `scripts/port-box/setup.sh` or `docker.mjs` changed |
+| `linux-packages` | the files of the Linux packages | `scripts/port-box/setup.sh` or GitHub's computers changed |
 
-- **Only a push to `main` saves them,** in the jobs `Compiled before` and `Image of the test container`. A pull request cannot read what
+- **Only a push to `main` saves them,** in the jobs `Compiled before` and `Image and packages (Linux)`. A pull request cannot read what
   another one saved, so a cache saved there would only take room of the 10 GB. A run by hand with `caches` fills those of its own branch.
 - **A job takes the newest one of `main` when the very one is not there,** and compiles what differs.
 - **All of them together are about 6 GB, and each landing adds 3.** Above 10 GB GitHub throws out what was read longest ago, and once that was

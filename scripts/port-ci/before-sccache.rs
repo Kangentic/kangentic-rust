@@ -30,7 +30,9 @@ fn main() -> ExitCode {
     let has_too_many_words = words
         .iter()
         .any(|word| word.as_encoded_bytes().starts_with(b"@"));
-    let is_for_dx = words.first().is_some_and(|program| is_called(program, "dx"));
+    let is_for_dx = words
+        .first()
+        .is_some_and(|program| is_called(program, "dx"));
     let mut command = Command::new(&keeper);
     if is_called(&own_name, "rustc") {
         let Some(compiler) = std::env::var_os(REAL_COMPILER) else {

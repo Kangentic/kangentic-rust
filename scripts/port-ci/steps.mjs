@@ -134,12 +134,13 @@ export function recordingSteps(crates, hasRecorder, platform = process.platform)
 }
 
 /**
- * The examples that a test may start. Those of a screen crate are pages. And two of the same name would be written to one file, both at
- * once, so no test can rely on one of them.
+ * The examples that a test may start. Those of a screen crate are pages. Cargo builds a name in every crate that is asked for, screens
+ * too, and all of them would be written to one file at once. So one that two of them have is left out, and no test can rely on it.
  */
 export function examplesToBuild(those) {
-  const names = those.filter(({ drawsScreens }) => !drawsScreens).flatMap((crate) => crate.examples);
-  return names.filter((name) => names.indexOf(name) === names.lastIndexOf(name));
+  const all = those.flatMap(({ examples }) => examples);
+  const isAlone = (name) => all.indexOf(name) === all.lastIndexOf(name);
+  return those.filter(({ drawsScreens }) => !drawsScreens).flatMap(({ examples }) => examples.filter(isAlone));
 }
 
 /** `--keep-going`, so one crate that does not compile hides no other. */

@@ -206,7 +206,7 @@ jobs:
           key: ${{ steps.ours.outputs.cache-primary-key }}
 
   kept-image:
-    name: Image of the test container
+    name: Image and packages (Linux)
     if: github.event_name == 'push' || inputs.run == 'caches'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -231,6 +231,25 @@ jobs:
         with:
           path: dist/port-ci/image.tar
           key: ${{ steps.cache.outputs.cache-primary-key }}
+      - name: The kind of this computer
+        id: computer
+        run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
+      - name: Look for the packages
+        id: packages
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist/port-ci/packages
+          key: linux-packages-${{ steps.computer.outputs.version }}-${{ hashFiles('scripts/port-box/setup.sh') }}
+          lookup-only: true
+      - name: Fetch them
+        if: steps.packages.outputs.cache-hit != 'true'
+        run: node scripts/port-ci.mjs keep-packages
+      - name: Save the packages
+        if: steps.packages.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist/port-ci/packages
+          key: ${{ steps.packages.outputs.cache-primary-key }}
 
   checks:
     name: Format, licenses, scripts and docs
