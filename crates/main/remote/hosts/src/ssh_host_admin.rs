@@ -335,6 +335,7 @@ impl SshHostAdmin {
             } else {
                 rows.delete(&host.id)?;
             }
+            // The first error is the one that is told. Keys that stay lie in the app's own folder.
             let _ = setup.delete_host_keys(&host.id).await;
             return Err(error);
         }
@@ -528,6 +529,7 @@ impl SshHostAdmin {
             }
             self.disconnect(host_id).await;
             status.remove(host_id);
+            // The host goes all the same. Keys that stay lie in the app's own folder.
             let _ = setup.delete_host_keys(host_id).await;
             rows.mark_removed(host_id)?;
         }

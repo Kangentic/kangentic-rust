@@ -143,7 +143,8 @@ impl ProtocolCalls {
 
 fn end_subscription(subscription: Subscription) {
     for (receiver, token) in subscription {
-        // SAFETY: this is the page's thread. A page that is gone answers an error that needs nothing done.
+        // A page that is gone answers an error that needs nothing done.
+        // SAFETY: this is the page's thread.
         let _ = unsafe { receiver.remove_DevToolsProtocolEventReceived(token) };
     }
 }

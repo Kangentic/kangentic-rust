@@ -468,6 +468,7 @@ impl Turn<'_> {
                 }
                 drop(inner.turn_with(None, ahead, work));
             };
+            // It fails only when the write panicked, which is reported on its own.
             let _ = tokio::task::spawn_blocking(write).await;
         });
     }

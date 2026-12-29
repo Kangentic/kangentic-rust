@@ -95,6 +95,7 @@ impl CustomSounds {
         // A copy that breaks off leaves the earlier sound whole.
         let staged_path = format!("{target_path}.importing");
         let fail = |message| {
+            // The user hears of the refusal. A copy that stays is written over by the next one.
             let _ = self.files.remove_file(&staged_path);
             Ok(refused(message))
         };

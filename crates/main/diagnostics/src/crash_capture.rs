@@ -262,6 +262,7 @@ impl CrashCapture {
         }
         let name = format!("{}.json", record.ts.replace([':', '.'], "-"));
         let text = js::stringify_pretty(&json!(record));
+        // The app is ending with a crash, so there is nobody left to tell.
         let _ = files.write(&platform.join(&[&directory, &name]), text.as_bytes());
     }
 }

@@ -257,6 +257,7 @@ fn inside(worktree: &Path) -> PathBuf {
 
 /// A file that is not there is as good, and one that stays is looked at again by the next start.
 pub fn forget(file: &Path) {
+    // The next start looks at one that stays.
     let _ = fs::remove_file(file);
 }
 

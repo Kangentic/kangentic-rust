@@ -316,6 +316,7 @@ impl TranscriptionService {
         };
         if let Some(expected) = expected_frames.filter(|expected| *expected > 0) {
             let mut frames = session.frames.subscribe();
+            // After the limit it writes down what has come.
             let _ = timeout(FRAME_LIMIT, frames.wait_for(|count| *count >= expected)).await;
             if !self.is_active(dictation_session_id) {
                 return Ok(String::new());

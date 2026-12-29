@@ -218,6 +218,7 @@ impl PageDriver {
     async fn move_mouse(&self, to: Point, buttons: Buttons) -> Result<(), DriverError> {
         // Asked here too, because the answer to the move itself is ignored.
         assert_may_act_on_page("dispatchMouseMoveBounded")?;
+        // A move that is late or refused does not stop the step after it.
         let _ = timeout(
             MOUSE_MOVE_ACK_TIMEOUT,
             self.mouse(MouseEvent::Moved, to, buttons),

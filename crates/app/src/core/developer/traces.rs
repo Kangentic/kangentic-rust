@@ -25,7 +25,7 @@ impl TraceFiles for QueuedTraces {
     fn delete(&self, file: &Path) {
         let mut older = file.as_os_str().to_owned();
         older.push(ROTATED_FILE_SUFFIX);
-        // Neither has to be there.
+        // Neither has to be there. One that stays is old text of a trace that a developer turned on.
         let _ = std::fs::remove_file(file);
         let _ = std::fs::remove_file(PathBuf::from(older));
     }

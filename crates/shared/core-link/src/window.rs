@@ -358,6 +358,7 @@ async fn write_typed(
     };
     // A program that takes no input does not keep the connection of a window that left.
     let too_long = async {
+        // An error means that the window is gone too.
         let _ = also_left.changed().await;
         tokio::time::sleep(LEAVING_WAIT).await;
     };

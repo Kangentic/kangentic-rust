@@ -128,6 +128,7 @@ pub fn copy_of(this: &Path, build: &str, folder: &Path, part: &str) -> io::Resul
     let part = folder.join(part);
     copy_with_time(this, &part)?;
     if let Err(error) = fs::rename(&part, &program) {
+        // A part that stays only takes room.
         let _ = fs::remove_file(&part);
         // The other window was first, and Windows does not replace a program that runs.
         if !program.is_file() {
@@ -143,6 +144,7 @@ fn forget_other_builds(folder: &Path, this: &str) {
         let name = entry.file_name();
         let name = name.to_string_lossy();
         if name.starts_with(COPY) && name != this {
+            // One that still runs cannot go yet.
             let _ = fs::remove_file(entry.path());
         }
     }
@@ -190,7 +192,7 @@ async fn connect(guard: &RunGuard, core: &CoreProgram) -> Result<Window, AppErro
         let (core, data_dir, failure) =
             (core.clone(), guard.data_dir().to_owned(), failure.clone());
         move || {
-            // What an earlier core wrote there says nothing about this one.
+            // What an earlier core wrote there says nothing about this one. Mostly there is no such file.
             let _ = fs::remove_file(failure);
             core.start(&data_dir)
         }

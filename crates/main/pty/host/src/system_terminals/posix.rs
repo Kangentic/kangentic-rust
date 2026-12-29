@@ -227,6 +227,7 @@ unsafe fn close_inherited_when_it_runs(limit: RawFd) {
 /// The program that starts next must need none of them.
 unsafe fn close_each_on_exec(descriptors: std::ops::Range<RawFd>) {
     for descriptor in descriptors {
+        // Most of these numbers are no open file, and need no mark.
         // SAFETY: the caller promises it.
         unsafe { close_on_exec(descriptor) }.ok();
     }
@@ -342,6 +343,7 @@ fn fork_into_terminal(
     }
     // SAFETY: `forkpty` opened it for this process, and nothing else has it. Marking it changes nothing here.
     let terminal = unsafe {
+        // Without the mark a program that starts later may get this end too.
         close_on_exec(terminal).ok();
         OwnedFd::from_raw_fd(terminal)
     };
@@ -477,7 +479,7 @@ impl Terminal for PosixTerminal {
 
     fn kill(&self) -> Result<(), RemoteError> {
         if !self.has_exited.load(Ordering::SeqCst) {
-            // node-pty drops the error too.
+            // It fails for a program that has ended meanwhile, and its exit is told on its own.
             Fence::here()
                 .signal(self.pid(), ProcessSignal::HangUp, || true)
                 .ok();

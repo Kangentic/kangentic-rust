@@ -130,6 +130,7 @@ impl Console {
         // SAFETY: the console is open for as long as this value lives.
         unsafe {
             match self.newer {
+                // The console keeps its size then.
                 Some(newer) => (newer.resize)(self.handle, size).ok(),
                 None => ResizePseudoConsole(self.handle, size),
             }

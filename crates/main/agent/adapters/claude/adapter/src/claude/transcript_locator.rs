@@ -176,6 +176,7 @@ impl ClaudeTranscriptLocator {
         {
             let (locator, query, key) = (self.clone(), query.clone(), points.key.clone());
             let search = move || {
+                // Only the search is wanted. It remembers what it finds.
                 let _ = locator.find(&query);
                 locked(&locator.shared.started).remove(&key);
             };

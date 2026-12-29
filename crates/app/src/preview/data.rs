@@ -108,6 +108,7 @@ pub fn sweep(data: &Path) {
     let is_trash = format!("{PREVIEW_ENDING}{TRASH}");
     for entry in fs::read_dir(parent).into_iter().flatten().flatten() {
         if entry.file_name().to_string_lossy().contains(&is_trash) {
+            // One that is in use stays for the next preview.
             let _ = fs::remove_dir_all(entry.path());
         }
     }

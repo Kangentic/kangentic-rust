@@ -27,8 +27,9 @@ mod quietly {
 
     /// Windows lets a program come to the front only when the one that a person just started allows it.
     pub fn let_another_program_come_to_the_front() {
-        // SAFETY: it takes a number and touches no memory. It fails when this program is not in front itself, and then
-        // the other window's button in the taskbar blinks.
+        // It fails when this program is not in front itself. Then the other window's button in the
+        // taskbar blinks, and there is no more to do.
+        // SAFETY: it takes a number and touches no memory.
         let _ = unsafe { AllowSetForegroundWindow(ASFW_ANY) };
     }
 
@@ -135,6 +136,7 @@ mod on_windows {
                 .map(ToastDismissedEventArgs::Reason)
                 .transpose()?;
             if timed_out != Some(ToastDismissalReason::TimedOut) {
+                // It fails when the notice has ended already.
                 let _ = closed.send(NoticeEnd::Closed);
             }
             Ok(())

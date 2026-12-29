@@ -21,8 +21,10 @@ pub fn prepare(
         // A crash that cannot be written down ends like one without this crate.
         if let Ok(mut started) = helper.command().stdin(Stdio::piped()).spawn() {
             if let Some(mut input) = started.stdin.take() {
+                // A helper that gets only a part writes no dump.
                 let _ = input.write_all(context.as_bytes());
             }
+            // The program ends next either way.
             let _ = started.wait();
         }
     })?;

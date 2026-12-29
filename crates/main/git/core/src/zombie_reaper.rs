@@ -448,8 +448,10 @@ impl ZombieReaper {
             }
             return;
         }
+        // It fails for one that has ended, which is what this wants.
         let _ = processes.signal(SignalTarget::Process(pid), Some(Signal::Terminate));
         tokio::time::sleep(TERMINATE_GRACE).await;
+        // Most have ended during the wait.
         let _ = processes.signal(SignalTarget::Process(pid), Some(Signal::Kill));
     }
 

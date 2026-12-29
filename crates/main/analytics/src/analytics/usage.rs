@@ -135,6 +135,7 @@ impl BackgroundFlagWriter {
             .name("usage-flags".to_owned())
             .spawn(move || {
                 for (path, text) in waiting {
+                    // The next write holds all the flags again.
                     let _ = files.write(&path, &text);
                 }
             })?;

@@ -275,6 +275,7 @@ impl Turns {
 
     /// Keeps the turn after this process, until [`Self::give_back`]. A file that cannot be written keeps nothing.
     fn keep(&self) {
+        // Without the file the turn is not kept, and another build may take it.
         let _ = fs::write(&self.next, self.owner.to_string());
     }
 
@@ -310,6 +311,7 @@ pub fn say(line: &str) {
     if let Some(log) = env::var_os(LOG)
         && let Ok(mut log) = OpenOptions::new().create(true).append(true).open(log)
     {
+        // Nobody else hears of the log.
         let _ = writeln!(log, "[page] {line}");
     }
 }

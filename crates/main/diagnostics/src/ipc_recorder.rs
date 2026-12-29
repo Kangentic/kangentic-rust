@@ -210,6 +210,7 @@ impl IpcRecorder {
         self.queue.runtime().spawn_blocking(move || {
             for name in files.names_in(&logs).unwrap_or_default() {
                 if log_date(&name).is_some_and(|date| date < js::first_units(&cutoff, 10)) {
+                    // One that stays is tried again at the next start.
                     let _ = files.remove_file(&platform.join(&[&logs, &name]));
                 }
             }

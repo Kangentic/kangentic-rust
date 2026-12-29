@@ -98,7 +98,8 @@ mod on_windows {
         }
 
         pub fn close(&self) {
-            // SAFETY: Windows checks the address, and nothing is passed along. It fails when the window is gone.
+            // It fails when the window is gone.
+            // SAFETY: Windows checks the address, and nothing is passed along.
             let _ =
                 unsafe { PostMessageW(Some(HWND(self.0 as _)), WM_CLOSE, WPARAM(0), LPARAM(0)) };
         }

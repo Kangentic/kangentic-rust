@@ -520,7 +520,7 @@ impl<G: Grid + 'static> Core<G> {
             return false;
         };
         if !raw.root.is_killed.replace(true) {
-            // The original drops this error too.
+            // It fails for a program that is gone already, which is what the kill wanted.
             let _ = raw.root.terminal.kill();
         }
         true

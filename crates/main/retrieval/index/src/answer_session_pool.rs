@@ -317,6 +317,7 @@ impl<Primed: Send + 'static> Pool<Primed> {
         self.runtime.spawn(async move {
             exited.await;
             let remove = move || directories.remove(&pooled.directory);
+            // It fails only when the program ends.
             let _ = tokio::task::spawn_blocking(remove).await;
         });
     }

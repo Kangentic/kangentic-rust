@@ -603,6 +603,7 @@ impl Workflows {
                         state.entries_load_failed = false;
                     }
                     Err(_) if !state.entries_loaded => state.entries_load_failed = true,
+                    // The core has reported it, and the last list stays.
                     Err(_) => {}
                 });
                 if !this.memory().entries_rerun.get() {

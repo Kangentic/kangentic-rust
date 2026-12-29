@@ -124,6 +124,7 @@ pub fn rest(window: &WebviewWindow, is_open: watch::Receiver<bool>) -> tauri::Re
         let rests = own.with_webview(move |webview| {
             // Asked here, because it can open on this thread.
             if !*is_open.borrow() {
+                // It only holds more memory then.
                 let _ = set_rest(&webview.controller(), true);
             }
         });

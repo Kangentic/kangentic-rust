@@ -98,6 +98,7 @@ fn compile_library(library: &Library, real: &Path, has_metadata: &dyn Fn()) -> O
     let mut child = command
         .spawn()
         .inspect_err(|error| {
+            // `eprintln!` would panic when nobody reads this any more.
             let _ = writeln!(io::stderr(), "{} did not start: {error}", real.display());
         })
         .ok()?;
@@ -281,6 +282,7 @@ fn in_order(
 pub fn turn(live_folder: &Path) -> Option<HeldFile> {
     let turn = HeldFile::when_free(&live_folder.join("compiling"));
     turn.inspect_err(|error| {
+        // `eprintln!` would panic when nobody reads this any more.
         let _ = writeln!(
             io::stderr(),
             "two compiles can meet, because there is no lock: {error}"

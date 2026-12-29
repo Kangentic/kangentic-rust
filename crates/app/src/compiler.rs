@@ -226,7 +226,8 @@ impl Repeat {
 
     /// A file saved while the compiler ran may not be in the result, so then nothing is written down.
     fn remember(&self, started: SystemTime) {
-        // Without the note the crate is compiled again the next time, which is slow and never wrong.
+        // Without the note the crate is compiled again the next time, which is slow and never wrong. An old note that stays
+        // names other inputs, so it does not count for these.
         let _ = match self.inputs_before(started) {
             Some(inputs) => {
                 unseen::write_note(self);

@@ -52,7 +52,8 @@ fn put_in_place(files: &dyn Files, platform: Platform, fresh: &str, copy: &str) 
         return Err(error);
     }
     files.rename(fresh, copy).inspect_err(|_| {
-        // The hooks of a running session name the copy, so an old one is better than none.
+        // The hooks of a running session name the copy, so an old one is better than none. When this fails too, the next
+        // start makes a new copy, and the caller hears the first error.
         let _ = files.rename(&old, copy);
     })
 }

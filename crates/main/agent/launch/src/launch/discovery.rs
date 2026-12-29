@@ -54,6 +54,7 @@ impl DiscoveryWarmup {
         };
         let all_ended = async {
             for mut read in running {
+                // An error means that the read is over, which is what this waits for.
                 let _ = read.changed().await;
             }
         };

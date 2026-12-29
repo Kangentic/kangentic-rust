@@ -792,6 +792,7 @@ impl DesignAgents {
     async fn remove_session_folder(&self, folder: String) {
         let files = Arc::clone(&self.parts.files);
         let removed = tokio::task::spawn_blocking(move || files.remove_tree(&folder));
+        // A folder that stays costs only its space.
         let _ = removed.await;
     }
 

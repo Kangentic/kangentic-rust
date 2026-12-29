@@ -156,6 +156,7 @@ impl AppendQueue {
             }
             // A failure loses the lines of this file. There is nobody left to tell.
             if self.shared.make_directory(&path).is_ok() {
+                // A failure loses these lines, and there is nobody left to tell.
                 let _ = self.shared.files.append(&path, &text);
             }
             lock(&self.shared.state).lengths.remove(&path);

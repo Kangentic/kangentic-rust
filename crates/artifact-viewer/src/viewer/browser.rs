@@ -321,10 +321,12 @@ impl Page for Browser {
     }
 
     fn append(&self, parent: &Element, child: &Element) {
+        // It fails only for an element that would then be in itself.
         let _ = parent.append_child(child);
     }
 
     fn append_text(&self, parent: &Element, text: &str) {
+        // Every element takes a text.
         let _ = parent.append_child(&self.document.create_text_node(text));
     }
 
@@ -370,6 +372,7 @@ impl Page for Browser {
     fn move_before(&self, parent: &Element, node: &Element, before: Option<&Element>) {
         let before = before.map_or(JsValue::NULL, |before| before.into());
         if let Ok(move_before) = reads(parent, "moveBefore").dyn_into::<Function>() {
+            // One that cannot be moved stays where it is, and only the order of Tab is off.
             let _ = move_before.call2(parent, node, &before);
         }
     }
@@ -797,6 +800,7 @@ fn method(running: &Rc<Running>, command: Command) -> JsValue {
         }
         let promise: Promise = Promise::new(&mut |resolve: Function, _: Function| {
             let answer = Box::new(move |value: serde_json::Value| {
+                // Resolving a promise does not throw.
                 let _ = resolve.call1(&JsValue::UNDEFINED, &to_js(&value));
             });
             running.now(|viewer| viewer.run_later(command, &first, answer));
@@ -810,9 +814,11 @@ fn method(running: &Rc<Running>, command: Command) -> JsValue {
 fn define_global(running: &Rc<Running>, window: &Window) {
     let commands = Object::new();
     for command in Command::ALL {
+        // A new object takes every property.
         let _ = Reflect::set(&commands, &command.name().into(), &method(running, command));
     }
     let property = Object::new();
+    // A new object takes every property, and a new page has none of this name.
     let _ = Reflect::set(&property, &"value".into(), &Object::freeze(&commands));
     let _ = Reflect::define_property(window, &VIEWER_GLOBAL.into(), &property);
 }

@@ -293,6 +293,7 @@ pub fn remove_grok_hooks_file(files: &dyn Files, platform: Platform, directory: 
         return;
     }
     let hooks_folder = platform.dirname(&path);
+    // Each fails while something else is in the folder, and then the folder has to stay.
     let _ = files.remove_directory(&hooks_folder);
     let _ = files.remove_directory(&platform.dirname(&hooks_folder));
 }

@@ -69,6 +69,7 @@ impl LocalFonts for WebFonts {
                 let _ = window.set_timeout_with_callback(&resolve);
             }
         });
+        // This promise only resolves.
         let _ = JsFuture::from(timer).await;
     }
 

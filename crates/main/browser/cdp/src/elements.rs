@@ -200,6 +200,7 @@ impl PageDriver {
     /// Lets go of an object in the page. A miss keeps it alive until the page navigates.
     async fn release(&self, object_id: &str) {
         let params = json!({ "objectId": object_id });
+        // One that stays goes when the page navigates.
         let _ = self.send("Runtime.releaseObject", Some(params)).await;
     }
 

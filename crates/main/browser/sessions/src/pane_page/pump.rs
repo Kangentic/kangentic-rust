@@ -131,6 +131,7 @@ impl Pump {
             Message::Watch(_) => {}
             Message::Barrier(reached) => {
                 self.hear_what_is_there().await;
+                // Whoever asked has stopped waiting.
                 let _ = reached.send(());
             }
             Message::Closed => self.end(),

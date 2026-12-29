@@ -70,6 +70,7 @@ pub fn read_bar_corner(project_id: Option<&str>) -> AnnotationBarCorner {
 /// Without a storage the corner is not kept, and the bar still moves for now.
 pub fn write_bar_corner(project_id: Option<&str>, corner: AnnotationBarCorner) {
     if let Some(storage) = local_storage() {
+        // A blocked storage only forgets the corner.
         let _ = storage.set_item(&storage_key(project_id), corner.as_str());
     }
 }

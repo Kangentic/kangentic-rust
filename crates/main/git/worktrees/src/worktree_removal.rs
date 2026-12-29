@@ -804,7 +804,8 @@ impl WorktreeManager {
         let holders = processes
             .holders(worktree_path, profile.scan_timeout())
             .await;
-        // The folder stays, and so does git's note of it. The next prune takes it.
+        // The folder stays, so git keeps its note of it. This is for the notes of folders that are gone, and a prune that
+        // fails leaves them to the next one.
         let _ = worktrees.prune(&self.project_path, timeout).await;
         tracing::warn!(
             "[WORKTREE] remove finished: {worktree_path} removed=false timedOut={timed_out} total={}ms{}",

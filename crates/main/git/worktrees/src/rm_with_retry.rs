@@ -376,6 +376,7 @@ pub(crate) async fn remove_until_deadline<Pass: Future<Output = DiskResult<()>>>
             }
             match signal {
                 Some(signal) => {
+                    // Only the time that passed counts. The loop asks for the signal itself.
                     let _ = tokio::time::timeout(delay, signal.cancelled()).await;
                 }
                 None => sleep(delay).await,

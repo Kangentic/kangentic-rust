@@ -123,9 +123,11 @@ where
     // An inner transaction is a part of the outer one, which is told once.
     if result.is_ok() && connection.is_autocommit() {
         if is_measured && let Some(observer) = watcher(|watchers| &watchers.write_hold) {
+            // The commit is done, so a panic of the observer must not make a failure of it.
             let _ = catch_unwind(AssertUnwindSafe(|| observer(connection, held)));
         }
         if let Some(hook) = watcher(|watchers| &watchers.after_commit) {
+            // The commit is done, so a panic of the hook must not make a failure of it.
             let _ = catch_unwind(AssertUnwindSafe(|| hook(connection)));
         }
     }

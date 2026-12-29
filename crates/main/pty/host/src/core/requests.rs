@@ -338,10 +338,11 @@ impl<G: Grid + 'static> Core<G> {
         match command {
             HostCommand::Write { pty_id, data } => {
                 if let Some(raw) = self.raw_ptys.borrow().get(&pty_id) {
-                    // The original drops the error of this and the next write.
+                    // It fails once the program has ended, and its exit is told on its own.
                     let _ = raw.root.terminal.write(&data);
                 } else if let Some(pty) = self.running_pty(pty_id) {
                     self.stamp_input(&pty.session_id, &data);
+                    // It fails once the program has ended, and its exit is told on its own.
                     let _ = pty.root.terminal.write(&data);
                 }
             }
@@ -457,6 +458,7 @@ impl<G: Grid + 'static> Core<G> {
 
     fn resize_pty(&self, pty_id: u64, cols: u32, rows: u32) {
         if let Some(raw) = self.raw_ptys.borrow().get(&pty_id) {
+            // It fails once the program has ended, and its exit is told on its own.
             let _ = raw.root.terminal.resize(cols, rows);
             if let Some(screen) = &raw.screen {
                 screen.borrow_mut().resize(cols as usize, rows as usize);

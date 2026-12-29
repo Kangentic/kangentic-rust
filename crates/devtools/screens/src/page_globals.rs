@@ -57,6 +57,7 @@ impl PageGlobals {
         let object = Object::new();
         for (method, call) in methods {
             let function = self.function(call);
+            // A new object takes every property.
             let _ = Reflect::set(&object, &method.into(), &function);
         }
         self.put(name, &object);
@@ -66,6 +67,7 @@ impl PageGlobals {
 impl Drop for PageGlobals {
     fn drop(&mut self) {
         for name in &self.names {
+            // `put` made them, and they can go again.
             let _ = Reflect::delete_property(&self.window, &(*name).into());
         }
     }

@@ -21,6 +21,7 @@ pub(super) struct DriftProbe {
 impl TaskGit {
     /// Notes how far the branch is behind. A failure is not told to anyone.
     pub(super) async fn surface_base_drift(self, probe: DriftProbe) {
+        // The card then has no note of how far it is behind.
         let _ = self.note_commits_behind(&probe).await;
     }
 

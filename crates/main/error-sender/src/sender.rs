@@ -132,7 +132,7 @@ struct Queue(SyncSender<Work>);
 
 impl Transport for Queue {
     fn send_envelope(&self, envelope: Envelope) {
-        // report-ok: a thousand wait already, so this one says nothing new.
+        // report-ok: a thousand wait already, or the thread that sends has ended with the program.
         let _ = self.0.try_send(Work::Envelope(Box::new(envelope)));
     }
 
@@ -320,7 +320,7 @@ impl Inner {
     /// Writes a report down for the next start, over one of the same number.
     pub fn keep(&self, event: &Event<'static>) {
         let bytes = bytes_of(&event.clone().into());
-        // report-ok: the disk refused a report, and would refuse one about it.
+        // report-ok: the disk refused a report and would refuse one about it, or enough of them wait already.
         let _ = self.unsent.keep(event.event_id, &bytes);
     }
 }

@@ -96,6 +96,7 @@ pub async fn reset_status_files(
         .collect();
     main.with_files(move |files| {
         for path in paths {
+            // The folder may not be there yet. The agent makes the file later.
             let _ = files.write(&path, b"");
         }
     })

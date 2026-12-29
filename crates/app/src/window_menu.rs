@@ -114,9 +114,12 @@ fn run(pick: Pick, page: &WebviewWindow, click: &MenuClick) {
             Some(script) => ClickedPage(page).run_script(script),
             None => {
                 let picture = click.picture.as_deref().and_then(picture_in);
-                // As in the original, one that cannot be read is not copied, and nobody hears of it.
-                if let Some(picture) = picture {
-                    let _ = page.state::<KeptClipboard>().write_picture(&picture);
+                // An address that holds no picture is not copied, and nobody hears of it. A clipboard that
+                // another app holds open refuses the picture, and keeps what it has.
+                if let Some(picture) = picture
+                    && let Err(error) = page.state::<KeptClipboard>().write_picture(&picture)
+                {
+                    eprintln!("kangentic-app: could not copy the picture: {error}");
                 }
             }
         },

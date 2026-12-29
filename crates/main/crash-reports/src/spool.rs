@@ -224,12 +224,13 @@ impl Spool {
 
     /// Takes the whole folder away, for a user who turned reports off.
     pub fn forget_all(&self) {
-        // Mostly it is not there.
+        // Mostly it is not there. One that cannot be removed is tried again by the next start with reports off.
         let _ = fs::remove_dir_all(&self.folder);
     }
 
     fn take_away(&self, name: &str) {
         for kind in [RECORD, DUMP] {
+            // Often there is no dump. A record that stays is sent once more.
             let _ = fs::remove_file(self.path(name, kind));
         }
     }

@@ -260,6 +260,7 @@ pub fn read_codex_hook_load_evidence(
     match machine.disk.read_text(events_path) {
         Ok(events) if !js::trim(&events).is_empty() => return Evidence::Events,
         Err(error) if !is_not_found(&error) => return Evidence::Unknown,
+        // No event yet. The files around it are looked at next.
         Ok(_) | Err(_) => {}
     }
     // At the outcome the files may be gone already, and a distro's hooks run another script.

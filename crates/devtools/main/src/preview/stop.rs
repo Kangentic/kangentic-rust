@@ -371,6 +371,7 @@ impl PreviewStops {
                 .write(&temporary, PREVIEW_STOP_FOR_WORKTREE_REMOVAL.as_bytes())
                 .and_then(|()| files.rename(&temporary, &stop_file));
             if written.is_err() {
+                // The error of the write is the one that is told.
                 let _ = files.remove_file(&temporary);
             }
             written

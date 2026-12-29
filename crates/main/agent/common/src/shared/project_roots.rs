@@ -102,6 +102,7 @@ impl ProjectRoots {
                     let repository = self.repository_from_git_file(&directory, &contents);
                     return Ok([directory].into_iter().chain(repository).collect());
                 }
+                // There is none here, or nobody may look at it. The folder above is tried next.
                 Ok(_) | Err(_) => {}
             }
             let parent = self.platform.dirname(&directory);

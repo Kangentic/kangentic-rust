@@ -159,6 +159,7 @@ impl ProjectParts {
         }
         all_ended(&*self.background, exits).await?;
         for session_id in named() {
+            // They are removed again right below, where a failure counts.
             let _ = self.sessions.remove(session_id);
         }
         self.remove_sessions_of(tasks.iter().map(|task| task.id.as_str()))
@@ -236,20 +237,24 @@ impl ProjectParts {
         let names = self.files.names_in(&folder);
         if names.is_ok_and(|names| names.iter().all(|name| name == "settings.local.json")) {
             let options = RemoveWithRetryOptions::within(CLAUDE_FOLDER_REMOVAL_BUDGET);
+            // One that stays harms nobody.
             let _ = self.git.remove_folder(&folder, &options).await;
         }
     }
 
     /// Removes what the app wrote into the project itself.
     async fn remove_own_files(&self, project_path: &str) {
+        // Lines that stay hide only files of the app from git.
         let _ = remove_local_ignores(&*self.files, self.platform, project_path);
         let team_file = self.platform.join(&[project_path, "kangentic.json"]);
         if self.files.exists(&team_file)
             && self.git.tracking(project_path, "kangentic.json").await == FileTracking::Untracked
         {
+            // One that is in use stays in the project.
             let _ = self.files.remove_file(&team_file);
         }
         let local_file = self.platform.join(&[project_path, "kangentic.local.json"]);
+        // Most projects have none. One that is in use stays.
         let _ = self.files.remove_file(&local_file);
     }
 }

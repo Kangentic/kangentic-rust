@@ -44,6 +44,7 @@ pub fn remove_tree_when_free(files: &(impl Files + ?Sized), path: &str) {
         }
         thread::sleep(Duration::from_millis(wait_ms));
     }
+    // What stays after the last try is the session of a run that is over.
     let _ = files.remove_tree(path);
 }
 

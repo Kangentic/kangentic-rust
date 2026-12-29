@@ -147,6 +147,7 @@ impl<T> Store<'_, T> {
 
     /// Removes a file and its row. The row goes even when the file does not.
     fn remove(&self, id: &str, file_path: &str) -> Result<()> {
+        // The row is what the user sees, so it goes also when the file stays.
         let _ = self.files.remove_file(file_path);
         let sql = format!("DELETE FROM {} WHERE id = ?", self.table.name);
         run(self.connection, &sql, [id])?;
@@ -157,6 +158,7 @@ impl<T> Store<'_, T> {
     fn remove_all(&self, owner_id: &str) -> Result<Vec<String>> {
         let paths = self.paths(owner_id)?;
         for path in &paths {
+            // The rows are what the user sees, so they go also when a file stays.
             let _ = self.files.remove_file(path);
         }
         let Table { name, owner, .. } = self.table;
@@ -171,6 +173,7 @@ impl<T> Store<'_, T> {
             let windows = self.files.windows_paths();
             let folder = folder_of(path, windows);
             if self.files.remove_folder(folder).is_ok() {
+                // It stays when something else is in it.
                 let _ = self.files.remove_folder(folder_of(folder, windows));
             }
         }

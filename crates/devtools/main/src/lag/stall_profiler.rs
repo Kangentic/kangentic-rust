@@ -225,6 +225,7 @@ impl StallProfiler {
             timer.abort();
         }
         if let Some(rolling) = lock(&self.rolling).take() {
+            // The profiles are not wanted any more.
             let _ = rolling.older.stop();
             let _ = rolling.newer.stop();
         }
@@ -266,6 +267,7 @@ impl StallProfiler {
         let newer = match self.start_profile(now) {
             Ok(newer) => newer,
             Err(error) => {
+                // The caller hears why the second did not start.
                 let _ = older.stop();
                 return Err(error);
             }
@@ -347,6 +349,7 @@ impl StallProfiler {
         let (next, text) = match self.start_profile(now) {
             Ok(next) => (Some(next), rolling.older.stop()),
             Err(error) => {
+                // The error of the start is told below.
                 let _ = rolling.older.stop();
                 (None, Err(error))
             }
@@ -374,6 +377,7 @@ impl StallProfiler {
                     );
                 }
                 for live in next.into_iter().chain([rolling.newer]) {
+                    // The profiler ends here, and the profiles are not wanted any more.
                     let _ = live.stop();
                 }
                 None

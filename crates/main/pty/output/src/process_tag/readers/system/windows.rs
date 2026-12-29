@@ -285,6 +285,8 @@ impl WindowsApi for SystemWindows {
     fn visible_windows(&self) -> Vec<VisibleWindow> {
         let mut windows: Vec<VisibleWindow> = Vec::new();
         let list = (&raw mut windows).expose_provenance().cast_signed();
+        // Kept from 0.74.0: when the list breaks off, an app whose window is missing in it counts
+        // as one with none.
         // SAFETY: `add_window` gets the address of `windows`, which lives until the call is over.
         unsafe { EnumWindows(Some(add_window), LPARAM(list)) }.ok();
         windows

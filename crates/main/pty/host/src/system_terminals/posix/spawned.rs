@@ -105,6 +105,7 @@ fn open_terminal(columns: u32, rows: u32) -> io::Result<(OwnedFd, OwnedFd)> {
     unsafe {
         let ours = check("posix_openpt failed", libc::posix_openpt(libc::O_RDWR))?;
         let ours = OwnedFd::from_raw_fd(ours);
+        // Without the mark a program that starts later may get this end too.
         close_on_exec(ours.as_raw_fd()).ok();
         check("grantpt failed", libc::grantpt(ours.as_raw_fd()))?;
         check("unlockpt failed", libc::unlockpt(ours.as_raw_fd()))?;

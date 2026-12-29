@@ -52,6 +52,7 @@ fn remove_plugin_file(files: &dyn Files, file: &str) -> bool {
 
 /// A folder with something of the user's in it stays, because this removes only an empty one.
 fn remove_empty_plugin_folders(files: &dyn Files, platform: Platform, project_root: &str) {
+    // Each fails while something else is in the folder, and then the folder has to stay.
     let _ = files.remove_directory(&plugins_directory(project_root, platform));
     let _ = files.remove_directory(&platform.join(&[project_root, ".opencode"]));
 }
@@ -199,6 +200,7 @@ pub fn remove_hooks(files: &dyn Files, platform: Platform, directory: &str) {
     let v2_directory = platform.join(&[&plugins_directory(directory, platform), V2_PLUGIN_DIRNAME]);
     let removed_v2 = remove_plugin_file(files, &platform.join(&[&v2_directory, V2_PLUGIN_ENTRY]));
     if removed_v2 {
+        // It fails while something else is in the folder, and then the folder has to stay.
         let _ = files.remove_directory(&v2_directory);
     }
     if removed_v1 || removed_v2 {

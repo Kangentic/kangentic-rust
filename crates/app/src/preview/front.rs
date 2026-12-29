@@ -200,6 +200,7 @@ async fn serve(listener: tokio::net::TcpListener, shared: Arc<Shared>) {
             tokio::time::sleep(TRY_AGAIN).await;
             continue;
         };
+        // Without it a small answer only leaves later.
         let _ = stream.set_nodelay(true);
         let shared = Arc::clone(&shared);
         tauri::async_runtime::spawn(async move {

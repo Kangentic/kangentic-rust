@@ -118,8 +118,9 @@ fn step(window: HWND) {
         reason = "it is between 0 and 255"
     )]
     let alpha = (opacity.clamp(0.0, 1.0) * 255.0).round() as u8;
-    // SAFETY: `window` was made by `fade` on this thread. A call that fails leaves it as it was.
+    // SAFETY: `window` was made by `fade` on this thread.
     unsafe {
+        // A call that fails leaves it as it was.
         let _ = SetLayeredWindowAttributes(window, COLORREF(0), alpha, LWA_ALPHA);
         if is_over {
             let _ = KillTimer(Some(window), TIMER);
@@ -197,10 +198,11 @@ fn create(host: HWND) -> Result<HWND, PaneError> {
 pub(super) fn fit(host: HWND) {
     let Some(window) = of(host) else { return };
     let mut area = RECT::default();
-    // SAFETY: both windows belong to this thread. A size that cannot be read or set leaves the last one.
+    // SAFETY: both windows belong to this thread.
     unsafe {
         if GetClientRect(host, &raw mut area).is_ok() {
             let flags = SWP_NOACTIVATE | SWP_SHOWWINDOW;
+            // A size that cannot be read or set leaves the last one.
             let _ = SetWindowPos(window, Some(HWND_TOP), 0, 0, area.right, area.bottom, flags);
         }
     }

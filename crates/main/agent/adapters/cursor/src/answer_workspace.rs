@@ -105,6 +105,7 @@ pub fn remove_cursor_chat(machine: &Machine, chat_id: &str, place: Option<&CliPl
     let workspaces = disk.names_in(&chats).unwrap_or_default().into_iter();
     let mut found = workspaces.map(|workspace| platform.join(&[&chats, &workspace, chat_id]));
     if let Some(chat) = found.find(|chat| disk.exists(chat)) {
+        // A chat that stays is only one more in Cursor's list.
         let _ = disk.remove_tree(&chat);
     }
 }

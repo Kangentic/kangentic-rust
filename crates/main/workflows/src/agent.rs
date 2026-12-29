@@ -284,7 +284,7 @@ impl Workflows {
         }
         join_all(exits).await;
         for session in &sessions {
-            // Files that stay behind cost nothing: the original does not say so either.
+            // Without the project's row nobody knows where its files are.
             let Ok(project) = self.app.projects.get(&session.project_id) else {
                 continue;
             };
@@ -292,6 +292,7 @@ impl Workflows {
                 || session.cwd.clone(),
                 |project| self.app.hosts.local_folder(&project, &session.cwd),
             );
+            // Files that stay cost only their space.
             let _ = self
                 .app
                 .folders

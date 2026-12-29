@@ -711,6 +711,7 @@ impl Relay {
         // The host may be out of reach, and then there is nothing more to do for it.
         let _ = self.deps.files.unwatch_hooks(host_id, session_id).await;
         if was_whole && !pushed.tails.is_empty() {
+            // What a host out of reach sends later is asked for by nobody, and dropped.
             let _ = self.deps.files.unwatch_files(host_id, session_id).await;
         }
         if !registration.reattach {

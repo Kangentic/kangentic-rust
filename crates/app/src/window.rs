@@ -224,6 +224,7 @@ fn terminal_join(
 ) -> u32 {
     let hear = Box::new(move |heard| {
         let word = |word: &str| InvokeResponseBody::Json(format!("\"{word}\""));
+        // It fails only when the page is gone, and then nobody has to hear it.
         let _ = updates.send(match heard {
             Heard::Output(bytes) => InvokeResponseBody::Raw(bytes),
             Heard::Gap => word("gap"),
@@ -778,7 +779,8 @@ fn show(
             // The core can ask before that too, and is answered now. So the page starts with nothing beside it.
             PageLoadEvent::Finished if has_core && *is_open.borrow() => {
                 if how.waits {
-                    // It opened while the page was loading, or the page is loaded again.
+                    // It opened while the page was loading, or the page is loaded again. It fails only for a window that
+                    // is closing.
                     let _ = window.eval(OPEN_PAGE);
                 }
                 answer(&window);

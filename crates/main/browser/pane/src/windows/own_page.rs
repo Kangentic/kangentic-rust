@@ -222,8 +222,9 @@ impl Drop for OwnPage {
             };
             page.calls.end(&PaneError::Closed);
             let to = page.listening.get();
-            // SAFETY: this is the page's thread. A handler that was never added answers an error that needs nothing done.
+            // SAFETY: this is the page's thread.
             unsafe {
+                // A handler that was never added answers an error that needs nothing done.
                 let _ = page.view.remove_NavigationStarting(to.starting);
                 let _ = page.view.remove_ContentLoading(to.content);
                 let _ = page.view.remove_NavigationCompleted(to.completed);

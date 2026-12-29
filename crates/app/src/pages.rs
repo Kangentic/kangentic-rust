@@ -388,6 +388,7 @@ impl Pages {
         if made.is_err() {
             // It can be there already, hidden, and nobody would ever close it.
             if let Ok(window) = self.window(app, Some(page)) {
+                // One that stays is hidden, and the error of `make` is the one that is told.
                 let _ = window.destroy();
             }
             self.forget(page);

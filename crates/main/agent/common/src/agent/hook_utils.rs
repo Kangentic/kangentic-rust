@@ -421,9 +421,11 @@ pub fn safely_update_settings_file(
     };
     let updated = update();
     if updated.is_err() && backed_up {
+        // Kept from 0.74.0: when this copy fails too, the backup below still goes.
         let _ = files.copy(&backup, path);
     }
     if backed_up {
+        // A backup that stays is written over by the next one.
         let _ = files.remove_file(&backup);
     }
     if let Err(error) = updated {

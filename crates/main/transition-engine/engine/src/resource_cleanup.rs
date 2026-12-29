@@ -454,7 +454,7 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
             cleaned += usize::from(is_cleaned?);
         }
         if !branches.is_empty() {
-            // Neither has anything to say when it fails: a branch may never have been there.
+            // When it fails, git can still count a branch as in use and keep it. A branch that stays loses nobody's work.
             let _ = self
                 .git
                 .run_here(project_path, &["worktree", "prune"])

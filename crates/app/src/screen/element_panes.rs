@@ -142,7 +142,7 @@ impl ElementPane {
     }
 
     fn tell(&self, name: &str, given: &[JsValue]) {
-        // The original catches it too.
+        // A pane that is closing or has no page yet refuses it, and its next page asks for all of this again.
         let _ = self.call(name, given);
     }
 

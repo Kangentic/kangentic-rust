@@ -446,8 +446,8 @@ impl HiddenPage {
 
 impl Drop for HiddenPage {
     fn drop(&mut self) {
-        // SAFETY: this is the page's thread. A page that is already closed answers an error that needs
-        // nothing done.
+        // A page that is already closed answers an error that needs nothing done.
+        // SAFETY: this is the page's thread.
         let _ = unsafe { self.controller.Close() };
         window::destroy(self.host);
     }

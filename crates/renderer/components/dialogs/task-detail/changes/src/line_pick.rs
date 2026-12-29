@@ -316,6 +316,7 @@ impl Drop for DeletedTint {
     fn drop(&mut self) {
         for element in &self.0 {
             let classes = element.class_list();
+            // It fails only for a name with a space in it.
             classes
                 .remove_2(PICKED_DELETED_ROW_CLASS, PICKED_DELETED_MARGIN_CLASS)
                 .ok();

@@ -120,13 +120,15 @@ pub(super) fn show(window: HWND, is_shown: bool) {
         release_keyboard(window);
     }
     let command = if is_shown { SW_SHOWNOACTIVATE } else { SW_HIDE };
-    // SAFETY: `window` is a pane's own window on this thread. The answer is only whether it was shown.
+    // The answer is only whether it was shown.
+    // SAFETY: `window` is a pane's own window on this thread.
     let _ = unsafe { ShowWindow(window, command) };
 }
 
 /// Windows looks past a window that is turned off, and gives the mouse to the one under it.
 pub(super) fn take_input(window: HWND, takes: bool) {
-    // SAFETY: `window` is a pane's own window on this thread. The answer is only whether it was off before.
+    // The answer is only whether it was off before.
+    // SAFETY: `window` is a pane's own window on this thread.
     let _ = unsafe { EnableWindow(window, takes) };
 }
 
@@ -139,6 +141,7 @@ pub(super) fn release_keyboard(window: HWND) {
         if IsChild(window, GetFocus()).as_bool()
             && let Ok(parent) = GetParent(window)
         {
+            // The keyboard then stays in the hidden page until the user clicks elsewhere.
             let _ = SetFocus(Some(parent));
         }
     }

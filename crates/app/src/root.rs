@@ -31,6 +31,7 @@ fn close_the_whole_window() {
         let _ = invoke("window_close");
     });
     if let Some(window) = web_sys::window() {
+        // Without it the page keeps the browser's own `close`.
         let _ = Reflect::set(&window, &"close".into(), close.as_ref());
     }
     close.forget();

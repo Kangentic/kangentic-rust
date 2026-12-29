@@ -38,6 +38,7 @@ pub fn prepare(
                 // A crash that cannot be written down ends like one without this crate.
                 let _ = client.send_crash_context(context, Some(DUMP_WITHIN), Some(DUMP_WITHIN));
             }
+            // This only takes an ended helper out of the system's list.
             let _ = started.try_wait();
         }
         false

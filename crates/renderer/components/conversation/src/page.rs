@@ -251,6 +251,7 @@ pub fn wait(milliseconds: i32) -> impl Future<Output = ()> + 'static {
     });
     async move {
         if let Some(over) = over {
+            // This promise only resolves.
             let _ = over.await;
         }
     }

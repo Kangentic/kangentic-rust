@@ -183,6 +183,7 @@ impl Log {
     /// A full disk is no reason to end a preview.
     fn say(&self, line: &str) {
         let time = self.from.elapsed().as_secs_f64();
+        // A full disk is no reason to end a preview.
         let _ = writeln!(&*self.file, "[preview] {time:.1} s: {line}");
     }
 
@@ -240,6 +241,7 @@ fn hear_signals(files: &Files, asked: &Arc<AtomicBool>) {
 
 /// Without it, whoever asked for the stop takes the preview for one that does not hear.
 fn say_stopping(files: &Files) {
+    // Whoever asked for the stop then ends this program without waiting.
     let _ = fs::write(files.stopping(), std::process::id().to_string());
 }
 
@@ -754,6 +756,7 @@ impl<'a> Preview<'a> {
             if Instant::now() > end {
                 self.log
                     .say("The window did not close by itself, so it was ended.");
+                // It can have ended just now. Nobody reads how it did.
                 let _ = window.kill();
                 let _ = window.wait();
                 break;
