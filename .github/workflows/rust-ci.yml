@@ -265,8 +265,6 @@ jobs:
           # The container gets the commit as a bundle, and Git makes none that is whole from a cut history.
           fetch-depth: 0
       - uses: ./.github/actions/rust-setup
-      - name: Room for the image
-        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
       - run: node scripts/port-box.mjs ignored
 
   end-to-end:
@@ -289,8 +287,6 @@ jobs:
         with:
           name: app-page
           path: dist/port-ci/app-page
-      - name: Room for the image
-        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
       - run: node scripts/port-box.mjs specs end-to-end
 
   # A part of the check, by hand. The names come in as variables and never as text of a command.
@@ -316,9 +312,6 @@ jobs:
           libraries: ${{ (inputs.run == 'crates' || inputs.run == 'end-to-end') && 'ubuntu-24.04' || '' }}
           page-tools: ${{ inputs.run == 'screens' || inputs.run == 'end-to-end' }}
           browser: ${{ inputs.run == 'screens' }}
-      - name: Room for the image
-        if: inputs.run == 'container' || inputs.run == 'end-to-end'
-        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
       - run: node scripts/port-ci.mjs chosen
 
   chosen-windows:
