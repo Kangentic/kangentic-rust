@@ -10,6 +10,9 @@ import {
 import { openSshServer, serverSettings } from '../../scripts/port-box/sshd.mjs';
 import { boxEnvironment, isInstallBox, isTestBox } from '../../scripts/port-spec/box.mjs';
 
+// A job on GitHub says here where its container works. These tests ask what a person gets.
+for (const name of Object.keys(process.env)) if (name.startsWith('PORT_BOX_')) delete process.env[name];
+
 interface Answer { status: number | null; stdout?: string; stderr?: string }
 interface Held { id: string; isRunning: boolean; madeBy: number; isAlone?: boolean; madeAt?: string }
 
