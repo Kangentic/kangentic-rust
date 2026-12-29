@@ -162,3 +162,298 @@ impl LiveRefusals for SettleRefusals {
         sibling_host_removal(sibling_id, held_here, live_session_ids)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+    use std::sync::Mutex;
+
+    use base64::Engine as _;
+    use base64::engine::general_purpose::STANDARD;
+    use indexmap::IndexMap;
+    use kangentic_agent_common::Platform;
+    use kangentic_agent_common::agent::cli_target::{SshCliPlace, SshRoot};
+    use kangentic_agent_common::files::SystemFiles;
+    use kangentic_pty_lifecycle::remote_sessions::TranscriptRequest as GivenTranscripts;
+    use kangentic_remote_hosts::error::Result;
+    use kangentic_remote_hosts::remote_host_service::WatchFilesAnswer;
+    use kangentic_remote_hosts::remote_session_relay::{
+        RemoteSessionFiles, RemoteSessionRelayDeps, TranscriptParser,
+    };
+    use kangentic_remote_hosts::report::{ReportSource, Reporter};
+    use kangentic_remote_link::Later;
+    use kangentic_remote_link::protocol::messages::{
+        HostCommandRequest, HostCommandResult, HostFileSearch, HostFileWrite, HostWriteResult,
+        RemoveFilesResult, WatchedFile,
+    };
+    use kangentic_shared_types::RemoteTranscriptFile;
+    use serde_json::{Value, json};
+    use tempfile::TempDir;
+
+    use super::*;
+
+    /// A host that writes down what is sent and followed, and does it.
+    #[derive(Clone, Default)]
+    struct FakeHost(Arc<Mutex<Vec<Value>>>);
+
+    impl FakeHost {
+        fn note<T: Send + 'static>(&self, asked: Value, answer: T) -> Later<Result<T>> {
+            self.0.lock().unwrap().push(asked);
+            Box::pin(std::future::ready(Ok(answer)))
+        }
+    }
+
+    impl RemoteSessionFiles for FakeHost {
+        fn write_files(
+            &self,
+            host_id: &str,
+            files: Vec<HostFileWrite>,
+            _: Option<Vec<String>>,
+        ) -> Later<Result<HostWriteResult>> {
+            let paths: Vec<_> = files.iter().map(|file| file.path.clone()).collect();
+            let answer = HostWriteResult {
+                written: files.len() as u64,
+                conflicts: None,
+            };
+            self.note(json!(["write", host_id, paths]), answer)
+        }
+
+        fn write_file_raw(&self, _: &str, _: &str, _: String, _: u32) -> Later<Result<()>> {
+            unreachable!("this start has no launcher")
+        }
+
+        fn watch_hooks(
+            &self,
+            host_id: &str,
+            session_id: &str,
+            directory: &str,
+            status_file: &str,
+        ) -> Later<Result<()>> {
+            let asked = json!(["hooks", host_id, session_id, directory, status_file]);
+            self.note(asked, ())
+        }
+
+        fn unwatch_hooks(&self, _: &str, _: &str) -> Later<Result<()>> {
+            unreachable!("nothing ends here")
+        }
+
+        fn watch_files(
+            &self,
+            _: &str,
+            session_id: &str,
+            files: Vec<WatchedFile>,
+            _: Vec<HostFileSearch>,
+        ) -> Later<Result<WatchFilesAnswer>> {
+            let answer = WatchFilesAnswer {
+                watching: true,
+                sizes: None,
+                searching: None,
+                restarts: None,
+            };
+            self.note(json!(["files", session_id, files]), answer)
+        }
+
+        fn unwatch_files(&self, _: &str, _: &str) -> Later<Result<()>> {
+            unreachable!("nothing ends here")
+        }
+
+        fn remove_files(
+            &self,
+            _: &str,
+            _: Vec<String>,
+            _: Option<IndexMap<String, String>>,
+        ) -> Later<Result<RemoveFilesResult>> {
+            unreachable!("nothing is claimed here")
+        }
+
+        fn remove_empty_directories(&self, _: &str, _: Vec<String>) -> Later<Result<()>> {
+            unreachable!("nothing ends here")
+        }
+
+        fn run_command(&self, _: &str, _: HostCommandRequest) -> Later<Result<HostCommandResult>> {
+            unreachable!("nothing is copied here")
+        }
+    }
+
+    struct NoFailure;
+
+    impl Reporter for NoFailure {
+        fn report(
+            &self,
+            _: ReportSource,
+            error: &kangentic_remote_hosts::error::HostError,
+            stage: &str,
+            _: Option<kangentic_analytics::analytics::handled_report::RanForBucket>,
+        ) -> bool {
+            unreachable!("{stage}: {}", error.message())
+        }
+    }
+
+    /// An agent with one file for each conversation, in the copy of the host's home.
+    struct OneFile(String);
+
+    impl TranscriptParser for OneFile {
+        fn remote_transcript_files(
+            &self,
+            agent_session_id: &str,
+            request: &TranscriptRequest,
+        ) -> Vec<RemoteTranscriptFile> {
+            assert_eq!(request.cwd, "the project");
+            let file = Path::new(&self.0).join(format!("{agent_session_id}.jsonl"));
+            vec![RemoteTranscriptFile::Path(file.display().to_string())]
+        }
+    }
+
+    struct Bench {
+        relay: SessionRelay,
+        host: FakeHost,
+        folder: TempDir,
+    }
+
+    impl Bench {
+        fn new() -> Self {
+            let (host, folder) = (FakeHost::default(), tempfile::tempdir().unwrap());
+            let copy = folder.path().join("copy").display().to_string();
+            let agent: Arc<dyn TranscriptParser> = Arc::new(OneFile(copy));
+            let relay = RemoteSessionRelay::new(RemoteSessionRelayDeps {
+                files: Arc::new(host.clone()),
+                disk: Arc::new(SystemFiles),
+                platform: Platform::current(),
+                clock: Arc::new(|| 0),
+                reporter: Arc::new(NoFailure),
+                log: Arc::new(|line| unreachable!("{line}")),
+                is_rename_onto_held_file: |_| false,
+            });
+            let transcripts = HostTranscripts::from_iter([("one".to_owned(), agent)]);
+            Self {
+                relay: SessionRelay {
+                    relay,
+                    transcripts: Arc::new(transcripts),
+                    runtime: Handle::current(),
+                    heard: RefCell::default(),
+                },
+                host,
+                folder,
+            }
+        }
+
+        fn path(&self, parts: &[&str]) -> String {
+            let folder = self.folder.path().to_path_buf();
+            let path = parts.iter().fold(folder, |path, part| path.join(part));
+            path.display().to_string()
+        }
+
+        async fn starts(&self) {
+            let session = self.path(&["project", "s"]);
+            std::fs::create_dir_all(&session).unwrap();
+            std::fs::write(self.path(&["project", "s", "settings.json"]), "{}").unwrap();
+            let roots = [("project", "/home/dev/app"), ("copy", "/home/dev")];
+            let roots = roots.map(|(local, host)| SshRoot {
+                local: self.path(&[local]),
+                host: host.to_owned(),
+            });
+            let target = json!({
+                "kind": "ssh", "hostId": "h", "home": "/home/dev", "shellName": "sh",
+                "localHome": self.path(&["copy"]), "roots": [],
+            });
+            let registration = RemoteRegistration {
+                host_id: "h".to_owned(),
+                session_id: "s".to_owned(),
+                place: SshCliPlace {
+                    host_id: "h".to_owned(),
+                    home: "/home/dev".to_owned(),
+                    shell_name: "sh".to_owned(),
+                    local_home: self.path(&["copy"]),
+                    roots: roots.to_vec(),
+                    linux_cli_path: None,
+                    files: None,
+                },
+                status_output_path: self.path(&["project", "s", "status.json"]),
+                local_session_directory: session,
+                extra_files: Vec::new(),
+                launcher: None,
+                transcripts: GivenTranscripts {
+                    agent_name: Some("one".to_owned()),
+                    cwd: "the project".to_owned(),
+                    cli_target: serde_json::from_value(target).unwrap(),
+                },
+                agent_session_id: Some("talk".to_owned()),
+                reattach: false,
+                resume_seed: None,
+            };
+            self.relay.register(registration).await.unwrap();
+        }
+
+        fn hook(&self, folder: protocol::HookFolder, name: &str, content: &str) {
+            self.relay.deliver(&RemoteHookFile {
+                session_id: "s".to_owned(),
+                folder,
+                name: name.to_owned(),
+                content: content.to_owned(),
+                claim: None,
+            });
+        }
+
+        fn text(&self, parts: &[&str]) -> String {
+            std::fs::read_to_string(self.path(parts)).unwrap()
+        }
+    }
+
+    /// Each part of a start has to reach the host in its own place. A lost one shows a card that never works or waits.
+    #[tokio::test]
+    async fn a_start_on_a_host_sends_its_files_and_follows_its_hooks_and_its_conversation() {
+        let bench = Bench::new();
+        bench.starts().await;
+        let asked = bench.host.0.lock().unwrap().clone();
+        let folder = "/home/dev/app/s";
+        assert_eq!(
+            asked[0],
+            json!(["write", "h", [format!("{folder}/settings.json")]])
+        );
+        assert_eq!(asked[1][0], "hooks");
+        assert_eq!((&asked[1][1], &asked[1][2]), (&json!("h"), &json!("s")));
+        assert!(asked[1][3].as_str().unwrap().starts_with(folder));
+        assert_eq!(asked[1][4], format!("{folder}/status.json"));
+        let file = json!({ "key": "0", "path": "/home/dev/talk.jsonl" });
+        assert_eq!(asked[2..], [json!(["files", "s", [file]])]);
+    }
+
+    /// What an agent on a host tells is read here from files, so a piece in the wrong place is never seen.
+    #[tokio::test]
+    async fn what_a_host_sends_lands_where_the_readers_look() {
+        let bench = Bench::new();
+        bench.starts().await;
+        let name = |ending: &str| format!("1234567890123456789-1.{ending}");
+        bench.hook(protocol::HookFolder::Status, "status.json", "a status");
+        bench.hook(protocol::HookFolder::Inbox, &name("rec"), "an event");
+        bench.hook(protocol::HookFolder::Requests, &name("req"), "a question");
+        assert_eq!(bench.text(&["project", "s", "status.json"]), "a status");
+        let session = bench.path(&["project", "s"]);
+        let hooks = kangentic_agent_common::agent::wsl_hook_transport::wsl_hook_paths(
+            &session,
+            Platform::current(),
+        );
+        for (folder, name, content) in [
+            (&hooks.inbox, name("rec"), "an event"),
+            (&hooks.requests, name("req"), "a question"),
+        ] {
+            let text = std::fs::read_to_string(Path::new(folder).join(name)).unwrap();
+            assert_eq!(text, content);
+        }
+
+        let piece = |offset: u64, reset: bool, text: &str| {
+            bench.relay.deliver_chunk(&RemoteFileChunk {
+                session_id: "s".to_owned(),
+                key: "0".to_owned(),
+                offset,
+                reset,
+                size: offset + text.len() as u64,
+                data: STANDARD.encode(text),
+            });
+            bench.text(&["copy", "talk.jsonl"])
+        };
+        assert_eq!(piece(0, false, "one\n"), "one\n");
+        assert_eq!(piece(4, false, "two\n"), "one\ntwo\n");
+        assert_eq!(piece(0, true, "new\n"), "new\n");
+    }
+}

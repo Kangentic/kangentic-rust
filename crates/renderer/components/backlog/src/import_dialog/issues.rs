@@ -284,15 +284,16 @@ mod tests {
         }))
         .expect("an issue");
         let loaded = [LoadedIssue::from(issue)];
-        let made = loaded[0].haystack().as_ptr();
-        for typed in ["m", "me", "merge"] {
+        // Stands for the text that the first key made. A text made anew would have the title.
+        let made = loaded[0].0.haystack.set("kept from before".to_owned());
+        made.expect("nobody has looked in it yet");
+        for (typed, found) in [("k", 1), ("kept", 1), ("merge", 0)] {
             let filters = IssueFilters {
                 text: typed.to_owned(),
                 ..IssueFilters::default()
             };
             let left = filters.leave(&loaded);
-            assert_eq!(left.len(), 1, "{typed}");
-            assert_eq!(left[0].haystack().as_ptr(), made, "{typed}");
+            assert_eq!(left.len(), found, "{typed}");
         }
     }
 }

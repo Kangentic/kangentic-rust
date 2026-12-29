@@ -50,13 +50,6 @@
   },
   {
     "file": "crates/app/src/core/app_program.rs",
-    "function": "CoreApp::open_project",
-    "kind": "cannot-happen",
-    "most": 10,
-    "reason": "Only a preview for developers asks it."
-  },
-  {
-    "file": "crates/app/src/core/app_program.rs",
     "function": "CoreApp::own_folders",
     "kind": "cannot-happen",
     "most": 3,
@@ -165,7 +158,7 @@
     "function": "OpenWindow::send",
     "kind": "cannot-happen",
     "most": 3,
-    "reason": "The trait asks for it, and the core never calls it: the program of the window keeps and shows its window itself."
+    "reason": "Only the updater and the announcements send through it, once they have found news on the internet, which no test asks."
   },
   {
     "file": "crates/app/src/core/app_program.rs",
@@ -222,34 +215,6 @@
     "kind": "container",
     "most": 20,
     "reason": "It decides whether a message goes to the running Design agent or is held. It asks the real session manager for that agent."
-  },
-  {
-    "file": "crates/app/src/core/hosts/relay.rs",
-    "function": "SessionRelay::deliver",
-    "kind": "container",
-    "most": 12,
-    "reason": "It runs only for a live session on a host over SSH. The rules of the relay are tested in crates/main/remote/hosts/src/remote_session_relay/tests.rs."
-  },
-  {
-    "file": "crates/app/src/core/hosts/relay.rs",
-    "function": "SessionRelay::deliver_chunk",
-    "kind": "container",
-    "most": 11,
-    "reason": "It runs only for a live session on a host over SSH. The rules of the relay are tested in crates/main/remote/hosts/src/remote_session_relay/tests.rs."
-  },
-  {
-    "file": "crates/app/src/core/hosts/relay.rs",
-    "function": "SessionRelay::register",
-    "kind": "container",
-    "most": 12,
-    "reason": "It runs only for a live session on a host over SSH. The rules of the relay are tested in crates/main/remote/hosts/src/remote_session_relay/tests.rs."
-  },
-  {
-    "file": "crates/app/src/core/hosts/relay.rs",
-    "function": "SessionRelay::registration",
-    "kind": "container",
-    "most": 23,
-    "reason": "It runs only for a live session on a host over SSH. The rules of the relay are tested in crates/main/remote/hosts/src/remote_session_relay/tests.rs."
   },
   {
     "file": "crates/app/src/core/issue_links.rs",
@@ -544,13 +509,6 @@
     "kind": "library",
     "most": 1,
     "reason": "rmcp answers with an error only when its own task was ended from outside or panicked. Nothing here ends it, and a tool's panic is caught before it gets there."
-  },
-  {
-    "file": "crates/main/agent/core/src/adapter/run.rs",
-    "function": "joined",
-    "kind": "cannot-happen",
-    "most": 3,
-    "reason": "It passes on a panic of an adapter, or waits while the runtime shuts down. No adapter panics, and nothing waits for the second."
   },
   {
     "file": "crates/main/agent/core/src/hook/program.rs",

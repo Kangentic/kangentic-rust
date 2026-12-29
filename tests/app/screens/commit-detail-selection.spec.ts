@@ -768,10 +768,12 @@ async function waitForHeldRead(page: Page): Promise<void> {
   await expect.poll(() => page.evaluate(() => typeof (window as unknown as HeldReadWindow).__mockGitFileContentResolve)).toBe('function');
 }
 
-/** Lets the held read answer, and gives the page two frames to draw what it makes of it. */
+/** Holds reads no longer, lets a held one answer, and gives the page two frames to draw what it makes of it. */
 async function releaseRead(page: Page): Promise<void> {
   await page.evaluate(async () => {
-    (window as unknown as HeldReadWindow).__mockGitFileContentResolve?.();
+    const host = window as unknown as HeldReadWindow;
+    host.__mockGitFileContentDeferred = false;
+    host.__mockGitFileContentResolve?.();
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   });
 }
@@ -793,9 +795,11 @@ test('a read that answers late never replaces the file picked after it, and a pa
 
       await releaseRead(ownPage);
       expect(await shown()).toContain('BETA_UNCOMMITTED_MARKER');
-      // The late answer did come: it is what the first file shows at once now, while it is read again.
+      // The late answer was kept: the first file shows it though a new read of it would get no answer.
+      await holdNextRead(ownPage);
       await fileRowButton(ownPage, PATH_A).click();
       await expect.poll(shown, { timeout: 8000 }).toContain('ALPHA_UNCOMMITTED_MARKER');
+      await releaseRead(ownPage);
     });
 
     await test.step('a file seen in Branch still shows as Working once it is picked there', async () => {

@@ -309,6 +309,29 @@ mod tests {
         };
         let expected = format!("/mirror/.claude/projects/-srv-work/{CONVERSATION}.jsonl");
         assert_eq!(slashes(path), expected);
+        for (name, folder) in [
+            ("aider", "/shell/.aider.chat.history."),
+            ("antigravity", "/mirror/.gemini/antigravity"),
+            (
+                "copilot",
+                "/shell/.kangentic/sessions/s/copilot-config/session-state/",
+            ),
+            ("cursor", "/mirror/.cursor/"),
+            ("droid", "/mirror/.factory/"),
+            ("grok", "/mirror/.grok/"),
+            ("qwen", "/mirror/.qwen/"),
+        ] {
+            let found = known[name].remote_transcript_files(CONVERSATION, &request);
+            assert!(!found.is_empty(), "{name}");
+            for file in &found {
+                let RemoteTranscriptFile::Path(path) = file else {
+                    panic!("{name} knows its path: {file:?}");
+                };
+                let path = slashes(path);
+                assert!(path.starts_with(folder), "{name}: {path}");
+                assert!(path.contains(CONVERSATION), "{name}: {path}");
+            }
+        }
         // Only the host knows the time in these names.
         for (name, folder) in [("codex", "/mirror/.codex/"), ("gemini", "/mirror/.gemini/")] {
             let found = known[name].remote_transcript_files(CONVERSATION, &request);

@@ -12,7 +12,7 @@
  */
 import { test, expect, chromium, type Browser, type Locator, type Page } from '@playwright/test';
 import path from 'node:path';
-import { waitForViteReady, gotoVite, computedColor, toastCountRightNow } from './helpers';
+import { waitForViteReady, gotoVite, computedColor, settleFrames, toastCountRightNow } from './helpers';
 import { openWorkflowOnPage, closeWorkflowsPage } from './helpers/workflows-page';
 
 test.describe.configure({ mode: 'parallel' });
@@ -1456,9 +1456,7 @@ test.describe('Workflow tasks on the board', () => {
         expect(await page.evaluate(() => (window as unknown as {
           __zustandStores: { config: { getState: () => { config: { notifications: { toasts: { onWorkflowStalled: boolean } } } } } };
         }).__zustandStores.config.getState().config.notifications.toasts.onWorkflowStalled)).toBe(false);
-        await page.evaluate(() => new Promise<void>((resolve) => {
-          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-        }));
+        await settleFrames(page);
         await expect(flag).toHaveCount(1);
       });
 

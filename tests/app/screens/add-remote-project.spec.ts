@@ -61,6 +61,11 @@ async function addHost(name: string) {
   await expect.poll(() => page.evaluate(async () => (await window.electronAPI.ssh.listHosts()).length)).toBeGreaterThan(0);
 }
 
+/** The folder of each remote project on its host. `path` of such a project is a folder of this computer. */
+async function foldersOnHosts(): Promise<Array<string | undefined>> {
+  return page.evaluate(async () => (await window.electronAPI.projects.list()).map((project) => project.remote?.path));
+}
+
 async function projectPaths(): Promise<string[]> {
   return page.evaluate(async () => (await window.electronAPI.projects.list()).map((project) => project.path));
 }
@@ -695,7 +700,7 @@ test('Cancel while the host still checks the folder adds no project', async () =
       for (let frame = 0; frame < 2; frame += 1) await new Promise((resolve) => requestAnimationFrame(resolve));
     });
 
-    expect(await projectPaths()).not.toContain(folder);
+    expect(await foldersOnHosts()).not.toContain(folder);
   } finally {
     await page.evaluate(() => {
       window.electronAPI.ssh.probeRemoteFolder =

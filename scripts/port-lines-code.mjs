@@ -251,8 +251,10 @@ export function withoutListed(joined, list) {
   if (listed.size < list.length) problems.push('a function is in the list twice');
   for (const [file, { open }] of joined) {
     const byName = Map.groupBy(open, ({ name }) => name);
-    const unlisted = [...byName].filter(([name, lines]) => lines.length > (listed.get(`${file} ${name}`)?.most ?? 0)).flatMap(([, lines]) => lines);
-    const kept = unlisted.length > (listed.get(`${file} *`)?.most ?? 0) ? unlisted : [];
+    const entryOf = (name) => listed.get(`${file} ${name}`);
+    const tooMany = [...byName].filter(([name, lines]) => entryOf(name) && lines.length > entryOf(name).most).flatMap(([, lines]) => lines);
+    const unlisted = [...byName].filter(([name]) => !entryOf(name)).flatMap(([, lines]) => lines);
+    const kept = [...tooMany, ...(unlisted.length > (entryOf('*')?.most ?? 0) ? unlisted : [])].sort((left, right) => left.line - right.line);
     if (kept.length > 0) left.set(file, kept);
   }
   return { left, problems };

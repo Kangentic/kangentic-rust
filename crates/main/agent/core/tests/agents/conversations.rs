@@ -176,13 +176,17 @@ async fn a_part_of_a_conversation_says_where_the_next_begins() {
     let computer = Computer::new();
     let agent = computer.agents.get("kimi").expect("an agent");
     let kept = keep(&computer, "kimi");
-    let window = WindowRequest {
-        start_byte: 0,
-        max_bytes: 1_048_576,
-        attributed_message_ids: ["m-1".to_owned()].into_iter().collect(),
+    let part = |start_byte, max_bytes| {
+        let window = WindowRequest {
+            start_byte,
+            max_bytes,
+            attributed_message_ids: ["m-1".to_owned()].into_iter().collect(),
+        };
+        agent
+            .parse_transcript_window(kept.conversation.clone(), window)
+            .expect("a reader")
     };
-    let read = agent.parse_transcript_window(kept.conversation, window);
-    let read = read.expect("a reader").await.expect("no error");
+    let read = part(0, 1_048_576).await.expect("no error");
     assert_eq!(read.total_bytes, kept.bytes);
     assert_eq!(read.first_byte_offset, 0);
     assert_eq!(
@@ -191,4 +195,24 @@ async fn a_part_of_a_conversation_says_where_the_next_begins() {
     );
     assert!(read.attributed_message_ids.contains("m-1"));
     assert!(!read.entries.is_empty());
+    assert_eq!(read.next_byte_offset, kept.bytes);
+
+    // In two parts, the second from where the first says, it is the same conversation.
+    let first = part(0, kept.bytes * 2 / 3).await.expect("no error");
+    assert!(first.next_byte_offset > 0 && first.next_byte_offset < kept.bytes);
+    let second = part(first.next_byte_offset, 1_048_576).await;
+    let second = second.expect("no error");
+    // The offset is the one of the last line break, and the next part begins after it.
+    assert_eq!(second.first_byte_offset, first.next_byte_offset + 1);
+    assert!(!first.entries.is_empty() && !second.entries.is_empty());
+    // One line of the file has no time, and such an entry gets the time at which it is read.
+    let without_times = |entries| {
+        let mut entries = json!(entries);
+        for entry in entries.as_array_mut().expect("a list") {
+            entry.as_object_mut().expect("an entry").remove("ts");
+        }
+        entries
+    };
+    let both = [first.entries, second.entries].concat();
+    assert_eq!(without_times(both), without_times(read.entries));
 }

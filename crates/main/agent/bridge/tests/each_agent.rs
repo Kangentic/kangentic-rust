@@ -9,6 +9,7 @@ use std::time::Duration;
 use kangentic_activity_tracking::ActivitySource;
 use kangentic_agent_antigravity::antigravity::capabilities::HelpFeatures;
 use kangentic_agent_bridge::{BridgedAgents, KnownAdapters, SessionSide, agents_of_host};
+use kangentic_agent_claude::claude::background_task_output::claude_tasks_cwd_slug;
 use kangentic_agent_common::clock::{Clock as _, SystemClock};
 use kangentic_agent_common::utility_process::off_main_exec::{ExecError, ExecFailure, ExecOutput};
 use kangentic_agent_gemini::Machine as HostMachine;
@@ -216,9 +217,26 @@ fn each_agent_is_watched_by_what_it_has() {
             assert!(!output.detects_idle(sign), "{name} waits at {sign}");
         }
     }
+    let box_end = "\u{2570}\u{2500}\u{2500}\u{256f}";
+    for (name, sign) in [
+        ("aider", "> "),
+        ("ollama", ">>> "),
+        ("kimi", "> "),
+        ("kimi", "\u{276f} "),
+        ("gemini", box_end),
+        ("gemini", "I'm ready."),
+        ("qwen", box_end),
+        ("qwen", "I'm ready."),
+        ("antigravity", "? for shortcuts"),
+        ("droid", "> \u{1b}[0m\u{1b}[7m \u{1b}[27m"),
+    ] {
+        let output = of_host(name).unwrap().output_activity().unwrap();
+        assert!(output.detects_idle(sign), "{name} waits at {sign}");
+        assert!(!output.detects_idle("Thinking"), "{name} works");
+    }
 }
 
-/// Kimi's own log tells of its commands, and nothing on the computer has to be there for it.
+/// Kimi's own log tells of its commands, and the port needs no other program to read it.
 #[test]
 fn an_agent_tells_of_its_commands_in_the_background_or_not() {
     let bench = Bench::new();
@@ -284,7 +302,7 @@ async fn a_store_shows_only_a_conversation_of_this_start() {
 /// Without a login no agent makes a conversation, and the card says so.
 #[tokio::test]
 async fn a_login_is_looked_for_where_the_session_ran() {
-    use SessionIdLoginEvidence::{SignedIn, Unknown};
+    use SessionIdLoginEvidence::{SignedIn, SignedOut, Unknown};
     // Only Antigravity is signed in.
     let bench = Bench::on(Computer::with_programs(|line| {
         if line.contains("login --status") {
@@ -317,7 +335,7 @@ async fn a_login_is_looked_for_where_the_session_ran() {
     let codex = bench.session("codex").session_id_login().unwrap();
     let account = Some(account.display().to_string());
     assert_eq!(codex(query("/codex", account)).await, SignedIn);
-    assert_ne!(codex(query("/codex", None)).await, SignedIn);
+    assert_eq!(codex(query("/codex", None)).await, SignedOut);
 
     let features = HelpFeatures {
         login_command: true,
@@ -450,32 +468,53 @@ fn a_change_of_the_status_becomes_an_event() {
 
 /// Only Claude moves a conversation to the background and writes down what a shell or the user did there. For any other
 /// agent a guess would end a shell that still runs.
-#[test]
-fn no_other_agent_tells_of_moves_shells_or_refusals() {
+#[tokio::test]
+async fn only_claude_tells_of_moves_shells_and_refusals() {
     let bench = Bench::new();
-    let others = bench.computer.agents.adapters().map(|agent| agent.name());
-    for name in others.filter(|name| *name != "claude") {
+    let folder = claude_tasks_cwd_slug(&bench.project);
+    let temp = bench.computer.beside_home("temp").join("claude");
+    let tasks = temp.join(folder).join("a-conversation").join("tasks");
+    let output = tasks.join("shell-1.output");
+    write(&output, "ready");
+    let told = "<task-notification><task-id>shell-1</task-id><status>completed</status></task-notification>";
+    let refusal = json!({ "type": "tool_result", "tool_use_id": "tool-1", "is_error": true });
+    let lines = [
+        json!({ "type": "user", "message": { "content": told } }),
+        json!({
+            "type": "user", "timestamp": "1970-01-01T00:00:05.000Z",
+            "message": { "content": [refusal] },
+        }),
+    ];
+    let transcript = bench.computer.beside_home("account").join("projects");
+    let transcript = transcript.join("a-folder").join(format!("{ID}.jsonl"));
+    write(&transcript, &lines.map(|line| format!("{line}\n")).concat());
+    let transcript = transcript.display().to_string();
+    // Claude finds all of it, so the others are asked where there is something to find.
+    for agent in bench.computer.agents.adapters() {
+        let name = agent.name();
+        let is_claude = name == "claude";
         let session = bench.session(name);
         let moved = session.confirm_background_move(BackgroundMove {
             cwd: bench.project.clone(),
             from_agent_session_id: "old".to_owned(),
             to_agent_session_id: ID.to_owned(),
             cli_target: None,
-            transcript_path: None,
+            transcript_path: Some(transcript.clone()),
         });
-        assert!(moved.is_none(), "{name}");
+        assert_eq!(moved.is_some(), is_claude, "{name}");
         let shell = session.background_shell_output_file(&bench.project, "shell-1", None);
-        assert_eq!(shell, None, "{name}");
+        assert_eq!(shell, is_claude.then(|| output.clone()), "{name}");
         let conversation = Conversation {
             cwd: &bench.project,
             agent_session_id: ID,
             cli_target: None,
-            transcript_path: None,
+            transcript_path: Some(&transcript),
         };
         let ended = session.terminated_shells(conversation, &["shell-1".to_owned()]);
-        assert_eq!(ended, [""; 0], "{name}");
+        let found = |one: &str| Vec::from_iter(is_claude.then(|| one.to_owned()));
+        assert_eq!(ended, found("shell-1"), "{name}");
         let since = Number::new(0.0);
         let refused = session.rejected_prompt_tools(conversation, &["tool-1"], since);
-        assert_eq!(refused, [""; 0], "{name}");
+        assert_eq!(refused, found("tool-1"), "{name}");
     }
 }

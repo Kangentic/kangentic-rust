@@ -1143,7 +1143,7 @@ async fn waits_eight_seconds_at_most_for_the_help_of_a_host() {
     );
 }
 
-/// `codex-ssh-remote.test.ts`: a host's Codex is asked over the host's own connection.
+/// A host's Codex is asked over the host's own connection.
 #[tokio::test(start_paused = true)]
 async fn asks_the_codex_of_a_host_at_the_start_of_a_session() {
     let host = Host::that_answers(|request| Ok(codex_of_a_host(request)));

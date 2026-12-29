@@ -230,6 +230,7 @@ test.describe('ImportDialog - filter and reconcile behaviour', () => {
       await createProject(page, 'import-unknown-kind');
       await openImportDialog(page, 'From a later version');
       await expect(page.getByTestId('import-dialog')).toContainText('Unsupported source: tracker_of_a_later_version');
+      await expect(page.getByTestId('import-loading')).toHaveCount(0);
       await waitForSyncSettled(page);
       expect(await getReconcileCallCount(page)).toBe(0);
     } finally {

@@ -167,10 +167,10 @@ async fn place_kept(app: &App, page: Option<u32>, pointer: &str) -> Value {
         .unwrap()
 }
 
-/// `saveWindowBounds()` and `savePopOutBounds(kind, window, configManager)`
+/// The main window and one of its own come back where the user left them.
 // runs-here: the core is a task of this test, and the only process is git, in a temp folder
 #[tokio::test(flavor = "multi_thread")]
-async fn a_window_that_was_moved_opens_there_the_next_time() {
+async fn the_place_of_a_window_that_was_moved_is_kept() {
     let app = App::start().await;
     let place = json!({ "x": 10, "y": 20, "width": 1000, "height": 700 });
     assert_eq!(place_kept(&app, None, "/windowBounds").await, place);

@@ -299,13 +299,17 @@ async fn only_the_main_window_that_loses_the_keyboard_is_told_so() {
         desk.pushes.write_failed("the last push");
         Ok(())
     };
-    shown.desk.ask(last).await.unwrap();
     let heard = async {
         let mut blurs = Vec::new();
         loop {
             if let Update::Change { change, .. } = follower.next().await.unwrap() {
                 if change.channel == ipc::TRANSCRIBE_WINDOW_BLUR {
                     blurs.push(change.to);
+                    // What the window says and what the desk is asked come on two ways, so the last push is asked for
+                    // only once the last word of the window is through.
+                    if change.to == Some(MAIN_PAGE) {
+                        shown.desk.ask(last).await.unwrap();
+                    }
                 } else if SentPush::read::<config::OnWriteFailed>(&change).is_some() {
                     break blurs;
                 }
@@ -674,6 +678,37 @@ async fn a_box_of_the_program_stands_over_the_main_window_and_its_button_is_told
         cancel_button: Some(1),
     };
     assert_eq!(asked, expected);
+}
+
+/// A project that the command of a preview names is opened, and one outside of the test projects is refused before that.
+// runs-here: the core is a task of this test, and the only process is git, in a temp folder
+#[tokio::test(flavor = "multi_thread")]
+async fn the_program_opens_a_folder_of_the_test_projects_and_no_other() {
+    let shown = shown().await;
+    let outside = tempfile::tempdir().unwrap();
+    for (path, opens) in [
+        (outside.path().to_string_lossy().into_owned(), false),
+        (shown.chosen.clone(), true),
+    ] {
+        let (tell, told) = tokio::sync::oneshot::channel();
+        let asked = path.clone();
+        let open = move |_: &Desk| {
+            let opened = app_here().unwrap().open_project(&asked);
+            tokio::task::spawn_local(async move {
+                let opened = opened.await.map(|project| project.unwrap().path);
+                tell.send(opened.map_err(|error| error.to_string()))
+                    .unwrap();
+            });
+            Ok(())
+        };
+        shown.desk.ask(open).await.unwrap();
+        let opened = told.await.unwrap();
+        assert_eq!(opened.is_ok(), opens, "{opened:?}");
+        if let Ok(opened) = opened {
+            assert_eq!(Path::new(&opened), Path::new(&path));
+        }
+        assert_eq!(outside.path().read_dir().unwrap().count(), 0);
+    }
 }
 
 /// A message of a page asks for it too, and there a test skips it, as in the original.

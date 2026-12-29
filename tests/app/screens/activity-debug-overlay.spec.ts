@@ -21,6 +21,11 @@ interface OverlayWindow {
   __mockFireExit: (sessionId: string, exitCode: number, projectId: string, intentional: boolean) => void;
 }
 
+interface DeveloperSettings { developer?: { activityDebugOverlay?: boolean } }
+interface SettingsWindow {
+  __zustandStores: { config: { getState: () => { config: DeveloperSettings; globalConfig: DeveloperSettings } } };
+}
+
 const snapshotOf = (sessionId: string) => ({
   sessionId, activity: 'thinking', reason: { kind: 'turn-active' }, pendingToolCount: 0, subagentDepth: 0, backgroundShellIds: [],
   anonymousBackgroundShellCount: 0, exemptBackgroundShellIds: [], turnActive: true, permissionPending: false, permissionAwaitedToolId: null,
@@ -135,11 +140,39 @@ test('after a switch of the project the panel has none of the old rows, and with
 test('a setting of the project does not turn the panel on', async () => {
   const { browser, page } = await launchWithSessions({ isOn: false, projectOverride: true });
   try {
+    // The setting of the project has arrived, and the one of the app is still off.
+    await expect.poll(() => page.evaluate(() => {
+      const { config, globalConfig } = (window as unknown as SettingsWindow).__zustandStores.config.getState();
+      return [config.developer?.activityDebugOverlay, globalConfig.developer?.activityDebugOverlay];
+    })).toEqual([true, false]);
     await settleFrames(page);
     await expect(overlayOf(page)).toHaveCount(0);
     // The shortcut reads the setting of the app as off, so it turns the panel on.
     await page.keyboard.press('Control+Alt+Shift+D');
     await expect(overlayOf(page)).toBeVisible();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('sessions the core knows nothing of are named, and Resync asks for the list again', async () => {
+  const { browser, page } = await launchWithSessions({ isOn: true });
+  try {
+    const overlay = overlayOf(page);
+    await expect(overlay).toContainText('Task one');
+    await page.evaluate(() => { (window as unknown as OverlayWindow).__stats = {}; });
+    await expect(overlay).toContainText('Activity engine has no state for 2 sessions', { timeout: 8000 });
+    await expect(overlay).toContainText('Task one');
+
+    // The list of the core has one session less, which no push has said.
+    await page.evaluate(() => {
+      const { sessions } = window.electronAPI;
+      const list = sessions.list.bind(sessions);
+      sessions.list = async () => (await list()).filter((session) => session.id !== 'one-session');
+    });
+    await overlay.getByRole('button', { name: 'Resync' }).click();
+    await expect(overlay).toContainText('Activity engine has no state for 1 session ', { timeout: 8000 });
+    await expect(overlay).not.toContainText('Task one');
   } finally {
     await browser.close();
   }
@@ -194,10 +227,9 @@ test('a panel left outside a smaller window comes back into it when it is turned
     await page.keyboard.press('Control+Alt+Shift+D');
     await expect(overlay).toHaveCount(0);
     await page.keyboard.press('Control+Alt+Shift+D');
-    await expect(overlay).toBeVisible();
-    const reachable = await overlay.getByText('Activity Engine Debugger').boundingBox();
-    expect(reachable?.x ?? 9999).toBeLessThan(964);
-    expect(reachable?.y ?? 9999).toBeLessThan(700);
+    // It comes back into the window when its rows are there and it has its full width.
+    await expect(overlay).toContainText('Task two');
+    await expect.poll(isInside).toBe(true);
   } finally {
     await browser.close();
   }

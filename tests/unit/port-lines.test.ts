@@ -189,6 +189,10 @@ describe('what is left open', () => {
     expect(whole(3).left.size).toBe(0);
     expect(whole(2).left.get(file)).toHaveLength(3);
     expect(withoutListed(two, [entry, { ...entry, function: '*', most: 2 }]).left.size).toBe(0);
+    // One with an entry of its own keeps to that, whatever room the file has.
+    const over = joinRuns(code, [saw([1], [2, 3, 5])]);
+    const left = withoutListed(over, [entry, { ...entry, function: '*', most: 3 }]).left;
+    expect(rowsOf(file, left.get(file) ?? [])).toEqual([`${file}: one: 2-3`]);
   });
 
   it('says what is wrong with the list', () => {

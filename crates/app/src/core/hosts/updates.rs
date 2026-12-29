@@ -607,11 +607,14 @@ mod tests {
 
             updates.end_unused_terminal(&idle);
             updates.end_shell(&idle).await.unwrap();
-            updates
-                .resume_tasks(SessionsByProject::new())
-                .await
-                .unwrap();
-            let expected = ["ends the unused idle", "ends the shell idle", "resumes {}"];
+            let paused = SessionsByProject::from_iter([(
+                "project".to_owned(),
+                ["idle".to_owned()].into_iter().collect(),
+            )]);
+            let resumes = format!("resumes {paused:?}");
+            assert!(resumes.contains("project") && resumes.contains("idle"));
+            updates.resume_tasks(paused).await.unwrap();
+            let expected = ["ends the unused idle", "ends the shell idle", &resumes];
             assert_eq!(*world.0.borrow(), expected);
         };
         LocalSet::new().run_until(test).await;

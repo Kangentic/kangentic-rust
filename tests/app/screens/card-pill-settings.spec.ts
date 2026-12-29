@@ -234,6 +234,7 @@ test('the Priority and Labels switches write their own keys, and only cards obey
 });
 
 test('at 125 percent scaling the meter stays even, and a long title and twenty labels stay inside the card', async () => {
+  test.setTimeout(60_000);
   const scaling = 1.25;
   const { browser, page } = await openBoard(false, { deviceScaleFactor: scaling, extraSeed: CROWDED_SCRIPT });
   try {

@@ -1077,13 +1077,17 @@ test.describe('Column Manager overview reads saved overrides by the column\'s ow
 
   test('a model list that lands after the Column Manager opened shows the saved model, not Default', async () => {
     await withAliasPage(async (page) => {
-      await setAgentListOverrides(page, CLAUDE_ALIASES_WITHOUT_MODELS);
+      const { capabilities } = CLAUDE_ALIASES_WITHOUT_MODELS.claude;
+      await setAgentListOverrides(page, { claude: { capabilities: { ...capabilities, modelDisplayNames: {} } } });
       await seedSavedLaneOverrides(page, { 'Code Review': { agent: null, model: 'claude-sonnet-5' } });
       const dialog = await openColumn(page);
+      const model = dialog.locator('input[data-testid="column-model-override"]');
+      // Without the list nobody knows its name.
+      await expect(model).toHaveValue('claude-sonnet-5');
 
       await setAgentListOverrides(page, CLAUDE_WITH_ALIASES);
 
-      await expect(dialog.locator('input[data-testid="column-model-override"]')).toHaveValue('Sonnet 5');
+      await expect(model).toHaveValue('Sonnet 5');
     });
   });
 });

@@ -369,7 +369,7 @@ test.describe('column agent limit', () => {
       }, PROJECT_ID);
 
       await expect(page.getByTestId('queued-placeholder')).toHaveCount(0);
-      await expect(page.getByTestId('task-detail-dialog')).toBeVisible();
+      await expect(page.getByTestId('task-detail-dialog').getByTestId('terminal-tab-container')).toBeVisible();
     });
 
     test('the Changes pill opens Changes beside the line', async () => {

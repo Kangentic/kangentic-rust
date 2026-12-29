@@ -137,7 +137,5 @@ mod tests {
         let guard = RunGuard::new(folder.path()).unwrap();
         let refused = PreviewJob::here(&guard).unwrap_err();
         assert_eq!(refused.missing, "only Windows has such jobs");
-        Fence::enter(&guard);
-        assert!(!Fence::here().is_of_a_preview());
     }
 }

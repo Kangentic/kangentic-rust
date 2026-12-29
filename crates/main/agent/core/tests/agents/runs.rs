@@ -80,12 +80,15 @@ async fn each_agent_answers_a_question_with_its_own_cli() {
     for name in names() {
         let computer = computer("Blue.\n");
         let agent = computer.agents.get(name).expect("an agent");
-        let Some(answer) = agent.answer_from_context(question(&computer)) else {
+        let request = question(&computer);
+        let project = request.cwd.clone();
+        let Some(answer) = agent.answer_from_context(request) else {
             assert!(matches!(name, "kimi" | "warp"), "{name}");
             continue;
         };
         let answer = answer.await;
-        asked(&computer, name);
+        let run = asked(&computer, name);
+        assert_eq!(run.cwd.as_deref(), Some(project.as_str()), "{name}");
         if matches!(name, "goose" | "ollama") {
             assert_eq!(answer.expect("an answer"), "Blue.", "{name}");
         }

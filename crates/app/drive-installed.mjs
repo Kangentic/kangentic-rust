@@ -165,7 +165,8 @@ try {
     await open();
     await isProjectOpen();
     const now = (await app.ask('session:list')).find((one) => one.id === last.id);
-    assert.notEqual(now?.status, 'running', 'the reopened board knows that the agent has ended');
+    assert.ok(now, 'the reopened board still has the session');
+    assert.notEqual(now.status, 'running', 'the reopened board knows that the agent has ended');
     say('an agent ended while no window was open, and the board did not show it as running');
   }
 
