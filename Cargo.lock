@@ -5783,6 +5783,7 @@ dependencies = [
  "js-sys",
  "kangentic-app",
  "kangentic-i18n",
+ "kangentic-library-features",
  "kangentic-shared-domain",
  "kangentic-ui-kit",
  "kangentic-ui-sidebar",
