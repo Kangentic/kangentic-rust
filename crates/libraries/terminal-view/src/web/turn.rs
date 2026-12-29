@@ -9,7 +9,7 @@ use std::rc::{Rc, Weak};
 
 use wasm_bindgen::prelude::Closure;
 use wasm_bindgen::{JsCast, JsValue};
-use web_sys::{MessageChannel, MessagePort};
+use web_sys::{MessageChannel, MessagePort, Window};
 
 use super::Error;
 use super::timers::timers_of;
@@ -29,6 +29,7 @@ struct Queue {
     waiting: VecDeque<Weak<dyn Waiting>>,
     /// A turn is on its way, or running.
     is_asked: bool,
+    window: Window,
     port: MessagePort,
     /// Kept so the browser can call it.
     _run: Closure<dyn FnMut()>,
@@ -39,6 +40,11 @@ struct Queue {
 
 thread_local! {
     static QUEUE: RefCell<Option<Queue>> = const { RefCell::new(None) };
+}
+
+/// Works on the queue, once a terminal has made it.
+fn with_queue<R>(work: impl FnOnce(&mut Queue) -> Option<R>) -> Option<R> {
+    QUEUE.with_borrow_mut(|queue| queue.as_mut().and_then(work))
 }
 
 /// Milliseconds on a clock that never goes back.
@@ -62,6 +68,7 @@ pub(super) fn wait(one: Weak<dyn Waiting>) -> Result<(), Error> {
 }
 
 fn new_queue() -> Result<Queue, Error> {
+    let window = web_sys::window().ok_or(Error::Missing("window"))?;
     let channel = MessageChannel::new()?;
     let run = Closure::<dyn FnMut()>::new(run);
     channel
@@ -70,6 +77,7 @@ fn new_queue() -> Result<Queue, Error> {
     Ok(Queue {
         waiting: VecDeque::new(),
         is_asked: false,
+        window,
         port: channel.port2(),
         _run: run,
         go_on: Closure::new(go_on),
@@ -83,32 +91,27 @@ fn hold(queue: &mut Queue) -> Result<(), Error> {
     if queue.waiting.is_empty() {
         return Ok(());
     }
-    let window = web_sys::window().ok_or(Error::Missing("window"))?;
+    let window = &queue.window;
     if window.document().is_none_or(|document| document.hidden()) {
         // Nothing is drawn, and timers run once a second.
         return ask(queue);
     }
     let go_on = queue.go_on.as_ref().unchecked_ref();
     queue.holds = Some((
-        timers_of(&window).request_animation_frame(go_on)?,
-        timers_of(&window).set_timeout(go_on, FRAME_WAIT)?,
+        timers_of(window).request_animation_frame(go_on)?,
+        timers_of(window).set_timeout(go_on, FRAME_WAIT)?,
     ));
     Ok(())
 }
 
 /// The frame is being drawn, and the message comes after it.
 fn go_on() {
-    QUEUE.with_borrow_mut(|queue| {
-        if let Some(queue) = queue
-            && let Some((frame, timer)) = queue.holds.take()
-        {
-            if let Some(window) = web_sys::window() {
-                timers_of(&window).cancel_animation_frame(frame);
-                timers_of(&window).clear_timeout(timer);
-            }
-            // The page is going away when it takes no message any more.
-            ask(queue).ok();
-        }
+    with_queue(|queue| {
+        let (frame, timer) = queue.holds.take()?;
+        timers_of(&queue.window).cancel_animation_frame(frame);
+        timers_of(&queue.window).clear_timeout(timer);
+        // The page is going away when it takes no message any more.
+        ask(queue).ok()
     });
 }
 
@@ -121,8 +124,7 @@ fn ask(queue: &mut Queue) -> Result<(), Error> {
 }
 
 fn next() -> Option<Rc<dyn Waiting>> {
-    QUEUE.with_borrow_mut(|queue| {
-        let queue = queue.as_mut()?;
+    with_queue(|queue| {
         loop {
             if let Some(one) = queue.waiting.pop_front()?.upgrade() {
                 return Some(one);
@@ -136,21 +138,18 @@ fn run() {
     // Nothing of the queue is held while a terminal works, because its owner may write again.
     while let Some(one) = next() {
         if one.take_piece() {
-            QUEUE.with_borrow_mut(|queue| {
-                if let Some(queue) = queue {
-                    queue.waiting.push_back(Rc::downgrade(&one));
-                }
+            with_queue(|queue| {
+                queue.waiting.push_back(Rc::downgrade(&one));
+                Some(())
             });
         }
         if now() - start >= LONGEST {
             break;
         }
     }
-    QUEUE.with_borrow_mut(|queue| {
-        if let Some(queue) = queue {
-            queue.is_asked = false;
-            // The page is going away when it takes neither.
-            hold(queue).or_else(|_| ask(queue)).ok();
-        }
+    with_queue(|queue| {
+        queue.is_asked = false;
+        // The page is going away when it takes neither.
+        hold(queue).or_else(|_| ask(queue)).ok()
     });
 }

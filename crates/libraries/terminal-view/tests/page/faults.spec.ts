@@ -11,8 +11,8 @@ test.use({ launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-s
 
 interface Shown {
   write(text: string, done?: () => void): void;
-  use_webgl(isWanted: boolean): void;
-  is_webgl(): boolean;
+  useWebgl(isWanted: boolean): void;
+  isWebgl(): boolean;
 }
 
 declare global {
@@ -34,7 +34,7 @@ const open = (page: Page) => page.evaluate(() => {
   document.body.append(parent);
   window.told = [];
   const { Shown } = window.part as unknown as { Shown: new (...given: unknown[]) => Shown };
-  window.shown = new Shown(parent, 40, 10, 'monospace', 15, (name: string, value?: string) => window.told.push(value ? `${name} ${value}` : name));
+  window.shown = new Shown(parent, 40, 10, { font: 'monospace', size: 15 }, (name: string, value?: string) => window.told.push(value ? `${name} ${value}` : name));
 });
 
 /** The browser gets two frames, in which a terminal draws what it has to. */
@@ -79,9 +79,9 @@ async function callsAfter(page: Page, name: string, text: string): Promise<numbe
 test('a terminal draws with the graphics card and on a canvas, and says nothing', async ({ page }) => {
   await open(page);
   await write(page, 'acme line\r\n');
-  await page.evaluate(() => window.shown.use_webgl(true));
+  await page.evaluate(() => window.shown.useWebgl(true));
   await write(page, 'QWZ\r\n');
-  expect(await page.evaluate(() => window.shown.is_webgl())).toBe(true);
+  expect(await page.evaluate(() => window.shown.isWebgl())).toBe(true);
   expect(await faults(page)).toEqual([]);
 });
 
@@ -89,7 +89,7 @@ test('a terminal draws with the graphics card and on a canvas, and says nothing'
 for (const name of ['texSubImage2D', 'texImage2D']) {
   test(`glyphs that ${name} refuses are told, and the next drawing sends them again`, async ({ page }) => {
     await open(page);
-    await page.evaluate(() => window.shown.use_webgl(true));
+    await page.evaluate(() => window.shown.useWebgl(true));
     await refuse(page, 'WebGL2RenderingContext', name, 'throws');
     await write(page, 'abc');
     await expect.poll(() => faults(page)).toEqual(['fault glyphs_refused']);
@@ -102,7 +102,7 @@ for (const name of ['texSubImage2D', 'texImage2D']) {
 
 test('a graphics card that gives no texture is told', async ({ page }) => {
   await open(page);
-  await page.evaluate(() => window.shown.use_webgl(true));
+  await page.evaluate(() => window.shown.useWebgl(true));
   await refuse(page, 'WebGL2RenderingContext', 'createTexture', 'gives nothing');
   await write(page, 'abc');
   await expect.poll(() => faults(page)).toEqual(['fault glyphs_refused']);
@@ -112,7 +112,7 @@ test('a graphics card that gives no texture is told', async ({ page }) => {
 test('a graphics card that is taken away while the glyphs are sent is no fault of theirs', async ({ page }) => {
   await open(page);
   await page.evaluate(() => {
-    window.shown.use_webgl(true);
+    window.shown.useWebgl(true);
     const card = document.querySelector<HTMLCanvasElement>('#box .xterm-screen canvas')?.getContext('webgl2')?.getExtension('WEBGL_lose_context');
     // It goes away at the moment a texture is asked for.
     WebGL2RenderingContext.prototype.createTexture = () => {
@@ -145,20 +145,20 @@ test('a new background that no canvas takes in is told', async ({ page }) => {
 
 test('a graphics card that does not come back leaves a canvas that draws', async ({ page }) => {
   await open(page);
-  await page.evaluate(() => window.shown.use_webgl(true));
+  await page.evaluate(() => window.shown.useWebgl(true));
   await write(page, 'acme');
   await page.evaluate(() => {
     document.querySelector<HTMLCanvasElement>('#box .xterm-screen canvas')?.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
   });
   // The terminal waits 3 s for it.
   await expect.poll(() => page.evaluate(() => window.told.includes('webgl lost')), { timeout: 10_000 }).toBe(true);
-  expect(await page.evaluate(() => window.shown.is_webgl())).toBe(false);
+  expect(await page.evaluate(() => window.shown.isWebgl())).toBe(false);
   expect(await faults(page)).toEqual([]);
 });
 
 test('a lost graphics card and no canvas to go on with are told', async ({ page }) => {
   await open(page);
-  await page.evaluate(() => window.shown.use_webgl(true));
+  await page.evaluate(() => window.shown.useWebgl(true));
   await write(page, 'acme');
   await page.evaluate(() => {
     const context = document.querySelector<HTMLCanvasElement>('#box .xterm-screen canvas')?.getContext('webgl2');

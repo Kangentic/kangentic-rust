@@ -1,0 +1,383 @@
+{
+ "1.25 pixels for one > sharp letters and thin lines": {
+  "all of it": {
+   "width": 361,
+   "height": 101,
+   "drawn": 11381,
+   "sum": 2919301843
+  },
+  "a cell": [
+   8,
+   16
+  ]
+ },
+ "2 pixels for one > sharp letters and thin lines": {
+  "all of it": {
+   "width": 578,
+   "height": 162,
+   "drawn": 12348,
+   "sum": 1265030435
+  },
+  "a cell": [
+   8,
+   16
+  ]
+ },
+ "a bar for a cursor": {
+  "before it ever had the keyboard": {
+   "width": 96,
+   "height": 48,
+   "drawn": 330,
+   "sum": 984117888
+  },
+  "with the keyboard": {
+   "width": 96,
+   "height": 48,
+   "drawn": 346,
+   "sum": 3860652416
+  },
+  "without it": {
+   "width": 96,
+   "height": 48,
+   "drawn": 349,
+   "sum": 3651331136
+  },
+  "hidden": {
+   "width": 96,
+   "height": 48,
+   "drawn": 330,
+   "sum": 984117888
+  }
+ },
+ "a block for a cursor": {
+  "before it ever had the keyboard": {
+   "width": 96,
+   "height": 48,
+   "drawn": 330,
+   "sum": 984117888
+  },
+  "with the keyboard": {
+   "width": 96,
+   "height": 48,
+   "drawn": 330,
+   "sum": 984117888
+  },
+  "without it": {
+   "width": 96,
+   "height": 48,
+   "drawn": 349,
+   "sum": 3651331136
+  },
+  "hidden": {
+   "width": 96,
+   "height": 48,
+   "drawn": 330,
+   "sum": 984117888
+  }
+ },
+ "a canvas that the browser makes smaller": {
+  "is drawn again": {
+   "width": 104,
+   "height": 48,
+   "drawn": 4535,
+   "sum": 2805703339
+  },
+  "is empty while a program holds its frame back": {
+   "width": 104,
+   "height": 48,
+   "drawn": 0,
+   "sum": 0
+  },
+  "and drawn after that": {
+   "width": 104,
+   "height": 48,
+   "drawn": 4535,
+   "sum": 2805703339
+  }
+ },
+ "a cursor that blinked for five minutes stays": {
+  "one look only": [
+   1373304832
+  ]
+ },
+ "a cursor that blinks": {
+  "there": {
+   "width": 32,
+   "height": 16,
+   "drawn": 222,
+   "sum": 1637990872
+  },
+  "gone": {
+   "width": 32,
+   "height": 16,
+   "drawn": 94,
+   "sum": 3914254808
+  },
+  "there again": {
+   "width": 32,
+   "height": 16,
+   "drawn": 222,
+   "sum": 1637990872
+  },
+  "still": {
+   "width": 32,
+   "height": 16,
+   "drawn": 222,
+   "sum": 1637990872
+  }
+ },
+ "a cursor that rests as bar": {
+  "at rest": {
+   "width": 48,
+   "height": 32,
+   "drawn": 1429,
+   "sum": 344414751
+  }
+ },
+ "a cursor that rests as block": {
+  "at rest": {
+   "width": 48,
+   "height": 32,
+   "drawn": 1502,
+   "sum": 619431464
+  }
+ },
+ "a cursor that rests as none": {
+  "at rest": {
+   "width": 48,
+   "height": 32,
+   "drawn": 99,
+   "sum": 1827582231
+  }
+ },
+ "a cursor that rests as outline": {
+  "at rest": {
+   "width": 48,
+   "height": 32,
+   "drawn": 1423,
+   "sum": 1922136669
+  }
+ },
+ "a cursor that rests as underline": {
+  "at rest": {
+   "width": 48,
+   "height": 32,
+   "drawn": 102,
+   "sum": 190053208
+  }
+ },
+ "a underline for a cursor": {
+  "before it ever had the keyboard": {
+   "width": 96,
+   "height": 48,
+   "drawn": 330,
+   "sum": 984117888
+  },
+  "with the keyboard": {
+   "width": 96,
+   "height": 48,
+   "drawn": 330,
+   "sum": 984117888
+  },
+  "without it": {
+   "width": 96,
+   "height": 48,
+   "drawn": 349,
+   "sum": 3651331136
+  },
+  "hidden": {
+   "width": 96,
+   "height": 48,
+   "drawn": 330,
+   "sum": 984117888
+  }
+ },
+ "colors a program sets": {
+  "two of the palette": {
+   "width": 160,
+   "height": 48,
+   "drawn": 910,
+   "sum": 765646275
+  },
+  "text, ground and cursor": {
+   "width": 160,
+   "height": 48,
+   "drawn": 1038,
+   "sum": 3802320323
+  },
+  "two of them back": {
+   "width": 160,
+   "height": 48,
+   "drawn": 1038,
+   "sum": 2767362135
+  },
+  "the theme set once more": {
+   "width": 160,
+   "height": 48,
+   "drawn": 1038,
+   "sum": 1434871895
+  }
+ },
+ "looks that change": {
+  "smaller": {
+   "width": 120,
+   "height": 44,
+   "drawn": 1212,
+   "sum": 1095688853
+  },
+  "smaller: a cell": [
+   5,
+   11
+  ],
+  "larger, with a part of a pixel": {
+   "width": 192,
+   "height": 72,
+   "drawn": 2706,
+   "sum": 3830576918
+  },
+  "larger, with a part of a pixel: a cell": [
+   8,
+   18
+  ],
+  "thicker": {
+   "width": 192,
+   "height": 64,
+   "drawn": 2549,
+   "sum": 1889826331
+  },
+  "thicker: a cell": [
+   8,
+   16
+  ],
+  "high lines": {
+   "width": 192,
+   "height": 88,
+   "drawn": 3105,
+   "sum": 3632256438
+  },
+  "high lines: a cell": [
+   8,
+   22
+  ],
+  "far letters": {
+   "width": 264,
+   "height": 88,
+   "drawn": 3809,
+   "sum": 1924209656
+  },
+  "far letters: a cell": [
+   11,
+   22
+  ],
+  "near letters": {
+   "width": 168,
+   "height": 88,
+   "drawn": 2791,
+   "sum": 1327249375
+  },
+  "near letters: a cell": [
+   7,
+   22
+  ],
+  "another theme": {
+   "width": 168,
+   "height": 88,
+   "drawn": 2791,
+   "sum": 2092256080
+  },
+  "another theme: a cell": [
+   7,
+   22
+  ],
+  "another font": {
+   "width": 168,
+   "height": 88,
+   "drawn": 2774,
+   "sum": 1922497718
+  },
+  "another font: a cell": [
+   7,
+   22
+  ]
+ },
+ "marks, colors, letters and lines": {
+  "nothing": {
+   "width": 352,
+   "height": 160,
+   "drawn": 0,
+   "sum": 0
+  },
+  "marks": {
+   "width": 352,
+   "height": 160,
+   "drawn": 54540,
+   "sum": 1369540382
+  },
+  "colors": {
+   "width": 352,
+   "height": 160,
+   "drawn": 54540,
+   "sum": 1825490718
+  },
+  "letters": {
+   "width": 352,
+   "height": 160,
+   "drawn": 53934,
+   "sum": 1063350541
+  },
+  "lines": {
+   "width": 352,
+   "height": 160,
+   "drawn": 50555,
+   "sum": 151049575
+  },
+  "one changed, one cleared and all moved up": {
+   "width": 352,
+   "height": 160,
+   "drawn": 7414,
+   "sum": 1041268171
+  }
+ },
+ "more letters than fit on one sheet": {
+  "the last of them": {
+   "width": 400,
+   "height": 320,
+   "drawn": 65568,
+   "sum": 1134558720
+  }
+ },
+ "selected text": {
+  "with the keyboard": {
+   "width": 240,
+   "height": 80,
+   "drawn": 8972,
+   "sum": 2925109412
+  },
+  "without it": {
+   "width": 240,
+   "height": 80,
+   "drawn": 8888,
+   "sum": 3838135828
+  },
+  "not any more": {
+   "width": 240,
+   "height": 80,
+   "drawn": 2774,
+   "sum": 1608850004
+  }
+ },
+ "two terminals side by side": {
+  "the second": {
+   "width": 80,
+   "height": 32,
+   "drawn": 346,
+   "sum": 1612971434
+  },
+  "the first": {
+   "width": 80,
+   "height": 32,
+   "drawn": 234,
+   "sum": 349705146
+  }
+ }
+}

@@ -10,6 +10,9 @@ use super::Error;
 use crate::draw::color::Colors;
 use crate::input::compose::TextBox;
 
+/// The classes of a scrollbar that is not shown.
+pub(super) const NO_BAR: &str = "xterm-invisible xterm-scrollbar xterm-vertical";
+
 const STYLE: &str = "
 .xterm { cursor: text; position: relative; user-select: none; -webkit-user-select: none; }
 .xterm.focus, .xterm:focus { outline: none; }
@@ -90,11 +93,7 @@ impl Elements {
         }
         text_box.set_tab_index(0);
         let composition = element(document, "div", "composition-view")?;
-        let bar = element(
-            document,
-            "div",
-            "xterm-invisible xterm-scrollbar xterm-vertical",
-        )?;
+        let bar = element(document, "div", NO_BAR)?;
         bar.set_attribute("role", "presentation")?;
         bar.set_attribute("aria-hidden", "true")?;
         let slider = element(document, "div", "xterm-slider")?;
