@@ -10,6 +10,8 @@ use super::parts::shows_in_page;
 /// The names of the original's lists are those of its bundles. The notice shows neither.
 const PROGRAM: &str = "main";
 const PAGE: &str = "page";
+/// In every list that has the sources of the page that shows an artifact.
+const VIEWER: &str = "crates/artifact-viewer/examples/build-page.rs";
 
 /// One program.
 #[derive(Debug, Clone)]
@@ -67,8 +69,13 @@ impl Stale {
         let (Some(runs), Some(newest)) = (&self.runs.made_from, &self.newest.made_from) else {
             return Some("a program that nobody knows".to_owned());
         };
+        // A checkout can have the page that shows an artifact from another one, and nobody knows its sources until it is built here.
+        // What is only in one list is then no change. New code of the program shows in a file that both have.
+        let is_only_known_now = |name: &str| {
+            runs.has(VIEWER) != newest.has(VIEWER) && runs.has(name) != newest.has(name)
+        };
         let mut others = runs.other_code(newest).into_iter();
-        others.find(|name| !shows_in_page(name))
+        others.find(|name| !shows_in_page(name) && !is_only_known_now(name))
     }
 
     /// The names for the notice, and the file that brought it. `page_waits` when a whole new page is ready too.
@@ -108,7 +115,11 @@ mod tests {
         }
 
         fn made_from(&self) -> Option<MadeFrom> {
-            let sources: Vec<PathBuf> = [CORE, CARD].map(|name| self.0.path().join(name)).into();
+            self.made_from_these(&[CORE, CARD])
+        }
+
+        fn made_from_these(&self, names: &[&str]) -> Option<MadeFrom> {
+            let sources: Vec<PathBuf> = names.iter().map(|name| self.0.path().join(name)).collect();
             let made_from = MadeFrom::read(&mut Contents::of(self.0.path()), &sources, "");
             Some(made_from.with_code(self.0.path()))
         }
@@ -149,6 +160,26 @@ mod tests {
         checkout.write(CORE, "fn one() { 3 } // More.");
         stale.is_built("8".to_owned(), checkout.made_from());
         assert!(names(&stale).is_empty());
+    }
+
+    #[test]
+    fn what_shows_an_artifact_is_new_only_when_it_was_known_before() {
+        let checkout = Checkout::new();
+        checkout.write(VIEWER, "fn main() {}");
+        let with_viewer = || checkout.made_from_these(&[CORE, CARD, VIEWER]);
+        // It came from another checkout, and is built here for the first time.
+        let mut stale = Stale::new("1".to_owned(), checkout.made_from());
+        checkout.write(CORE, "fn one() {} // More.");
+        stale.is_built("2".to_owned(), with_viewer());
+        assert!(names(&stale).is_empty());
+        checkout.write(CORE, "fn one() { 1 }");
+        stale.is_built("3".to_owned(), with_viewer());
+        assert_eq!(stale.list(false), (vec![PROGRAM], Some(CORE)));
+        // A restart brings a new one of these too.
+        let mut stale = Stale::new("3".to_owned(), with_viewer());
+        checkout.write(VIEWER, "fn main() { 1 }");
+        stale.is_built("4".to_owned(), with_viewer());
+        assert_eq!(stale.list(false), (vec![PROGRAM], Some(VIEWER)));
     }
 
     #[test]

@@ -735,7 +735,7 @@ async function playMerges(root, app) {
   let from = 0;
   const since = () => logOf(app).slice(from);
   const mark = () => { from = logOf(app).length; };
-  await until('the program to be kept', () => /The program is kept|The program is not kept/.test(logOf(app)), FIRST_PAGE_MS);
+  await until('the program to be kept, if one is built', () => !logOf(app).includes('Building the program') || /The program is kept|The program is not kept/.test(logOf(app)), FIRST_PAGE_MS);
 
   /** One click on the button of the notice, or the keys, and the board of the next window. */
   const again = async (what, act) => {
