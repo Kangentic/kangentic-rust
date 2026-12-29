@@ -6,7 +6,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use kangentic_analytics::outside::{Files, SystemFiles};
-use kangentic_shared_domain::missing_file::is_not_found;
+use kangentic_shared_domain::missing_file::remove_tree;
 
 pub trait UploadFiles: Files {
     /// The names in a folder.
@@ -43,10 +43,7 @@ impl UploadFiles for SystemFiles {
     }
 
     fn remove_folder(&self, folder: &Path) -> io::Result<()> {
-        match fs::remove_dir_all(folder) {
-            Err(error) if is_not_found(&error) => Ok(()),
-            removed => removed,
-        }
+        remove_tree(folder)
     }
 }
 

@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use crate::connection::{IndexDatabase, IndexError, ProjectDatabases};
 use crate::corpora::CONVERSATION_CORPUS;
 use crate::fusion::{MatchKind, reciprocal_rank_fusion};
-use crate::query_text::{collapse_spaces, cut, escape_fts_match_query, words};
+use crate::query_text::{collapse_spaces, escape_fts_match_query, words};
 use crate::store::RetrievalStore;
 use crate::timed_slices::time_sync_work;
 use crate::types::{EmbedOptions, Embedder, LexicalHit, SemanticHit, StoredChunk};
@@ -95,7 +95,7 @@ pub fn mark_range(snippet: &str, query: &str) -> (usize, usize) {
 fn head_snippet(text: &str) -> String {
     let collapsed = collapse_spaces(text);
     if js::length(&collapsed) > SNIPPET_LENGTH {
-        format!("{}\u{2026}", cut(&collapsed, SNIPPET_LENGTH))
+        format!("{}\u{2026}", js::cut(&collapsed, SNIPPET_LENGTH))
     } else {
         collapsed
     }

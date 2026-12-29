@@ -9,7 +9,6 @@ use std::{fs, io};
 #[cfg(windows)]
 use std::{thread, time::Duration};
 
-use kangentic_artifact_viewer::bridge::messages::projects::OpenByPath;
 use kangentic_artifact_viewer::bridge::messages::window::FlashFrame;
 use kangentic_artifact_viewer::bridge::window_start::ERROR_REPORTING_ARGUMENT;
 #[cfg(windows)]
@@ -66,7 +65,7 @@ use crate::window_crashes;
 use crate::window_crashes::page_ended;
 use crate::window_files::{self, DroppedFiles, tell_paths};
 use crate::window_menu;
-use crate::window_messages::{Happened, KeepOneReady, OpenKind, OpenWaiting};
+use crate::window_messages::{Happened, KeepOneReady, OpenKind, OpenNamed, OpenWaiting};
 use crate::window_panes::{self, BROWSER_FOLDER, WindowPanes};
 #[cfg(windows)]
 use crate::window_rest::rest_while_minimized;
@@ -320,6 +319,11 @@ fn start_threads() -> io::Result<()> {
     Ok(())
 }
 
+/// The window that waits opens with the project that was open last.
+fn fits_the_waiting_one(named: &Named) -> bool {
+    named.project.is_none()
+}
+
 /// Opens the window and stays until it is closed. The core goes on after that. One that is `minimized` never shows.
 pub fn open(
     guard: &RunGuard,
@@ -338,8 +342,7 @@ pub fn open(
     // Live updates change the page and the program while one would wait. One that waited is never minimized.
     let keeps_one_ready = cfg!(windows) && is_alone && !minimized && matches!(shows, Shows::Inside);
     let names_folder = names_data_dir(&named);
-    // The one that waits opens with the project that was open last.
-    let waiting = (keeps_one_ready && named.project.is_none()).then(|| {
+    let waiting = (keeps_one_ready && fits_the_waiting_one(&named)).then(|| {
         original_program()
             .and_then(|program| build_of(&program))
             .map(|build| OpenWaiting {
@@ -426,10 +429,7 @@ fn names_data_dir(named: &Named) -> bool {
 /// `openProjectByPath` for the folder that the start names. It is done before the page asks for its first board, so that
 /// the page shows this project at once. The core may have run for long, so this is no argument of its start.
 pub async fn open_project(core: &kangentic_core_link::Window, path: String) {
-    let asked = OpenByPath {
-        path,
-        overrides: None,
-    };
+    let asked = OpenNamed { path };
     let opened = core.request(&asked);
     let why = match tokio::time::timeout(OPENS_WITHIN, opened).await {
         Ok(Ok(_)) => return,
@@ -878,7 +878,7 @@ fn show(
         let Ok(_runs) = opening.app_browser.wait_for_the_last_one() else {
             return Err(error);
         };
-        eprintln!("kangentic-app: the browser of the last start was still there: {error}");
+        eprintln!("kangentic-app: the window is made again, because it failed at first: {error}");
         make()
     });
     let window = window?;
@@ -1086,6 +1086,21 @@ fn draws_without_graphics_card(settings: Option<&str>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_start_that_names_a_project_leaves_the_waiting_window_alone() {
+        let project = Some("C:/a project".to_owned());
+        let data_dir = Some("C:/data".to_owned());
+        assert!(fits_the_waiting_one(&Named::default()));
+        assert!(fits_the_waiting_one(&Named {
+            data_dir,
+            project: None
+        }));
+        assert!(!fits_the_waiting_one(&Named {
+            data_dir: None,
+            project
+        }));
+    }
 
     /// The page says `inBytes` (`crates/app/src/screen`), and whoever does not gets text.
     #[test]

@@ -172,10 +172,7 @@ impl LagJournalReport {
             ),
             "long-frame" => (&mut self.long_frames, line.remove("frame")),
             "window" => {
-                let has_note = match line.get("note") {
-                    None | Some(Value::Null | Value::Bool(false)) => false,
-                    Some(note) => note.as_str() != Some("") && note.as_f64() != Some(0.0),
-                };
+                let has_note = js::is_truthy_if_any(line.get("note"));
                 let mut names = vec!["at", "process", "maxMs", "p99Ms", "meanMs"];
                 names.extend(has_note.then_some("note"));
                 (&mut self.windows, Some(members(&line, &names)))

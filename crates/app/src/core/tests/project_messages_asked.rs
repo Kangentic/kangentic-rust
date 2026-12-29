@@ -272,9 +272,11 @@ async fn a_project_whose_database_is_broken_leaves_a_crash_record() {
     std::fs::write(&database, "this is no database".repeat(100)).unwrap();
 
     let desk = DeskThread::start(&desktop.guard, Handle::current()).unwrap();
+    let crashes = Path::new(&other.path).join(".kangentic/logs/crashes");
+    // The start has shown the project, and only an opening writes one.
+    assert!(!crashes.exists());
     let open: project_messages::Open = message(json!({ "id": other.id }));
     desk.tell(open).await.unwrap();
-    let crashes = Path::new(&other.path).join(".kangentic/logs/crashes");
     let written = async {
         loop {
             let first = std::fs::read_dir(&crashes)
@@ -638,6 +640,24 @@ async fn a_start_without_the_folder_of_the_last_project_says_which_one_is_gone()
         .state()
         .read(|started| started.trouble.clone());
     assert_eq!(trouble, None, "the page shows no text of its own beside it");
+}
+
+/// The page says why. Nothing is mended by reading the databases again, so nothing asks for that.
+#[tokio::test]
+async fn a_start_whose_last_project_is_refused_does_not_load_the_page_again() {
+    let mut desktop = start();
+    desktop.current().await;
+    let move_away = |desk: &Desk| {
+        let sql = "UPDATE projects SET path = '/elsewhere'";
+        desk.databases.global()?.execute_batch(sql).unwrap();
+        Ok(())
+    };
+    desktop.desk.ask(move_away).await.unwrap();
+    desktop.desk.finish().await;
+    desktop.desk = DeskThread::start(&desktop.guard, Handle::current()).unwrap();
+    let pushes = &desktop.desk.pushes;
+    assert!(!pushes.take_unread());
+    assert!(pushes.state().read(|started| started.trouble.is_some()));
 }
 
 #[tokio::test]

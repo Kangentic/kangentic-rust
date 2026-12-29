@@ -425,6 +425,8 @@ pub(crate) fn system_error(code: &str) -> io::Error {
         "EXDEV" => 17,
         "ENOSPC" => 112,
         "ELOOP" => 1921,
+        // A network share that is out of reach (ERROR_BAD_NETPATH).
+        "UNKNOWN" => 53,
         // No number of Windows has this code.
         "ENOTDIR" => return io::ErrorKind::NotADirectory.into(),
         other => panic!("no number for {other}"),

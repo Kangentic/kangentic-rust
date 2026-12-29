@@ -409,6 +409,17 @@ impl Request for SecondStart {
     type Answer = bool;
 }
 
+/// The start names this folder, and its project is the first one that is shown.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OpenNamed {
+    pub path: String,
+}
+
+impl Request for OpenNamed {
+    const NAME: &'static str = "window.openNamed";
+    type Answer = ();
+}
+
 /// How a window was opened. One that waits stands in only for a start of its own kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OpenKind {

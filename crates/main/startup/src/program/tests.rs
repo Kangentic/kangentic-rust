@@ -1148,7 +1148,7 @@ fn draws_as_the_original() {
     }
 }
 
-/// The app of the original dies with its browser, and the next start decides. The core goes on, so it decides at once.
+/// The core goes on without its browser, so it decides and reports at once.
 #[tokio::test(start_paused = true)]
 async fn a_browser_that_died_of_the_graphics_card_turns_it_off() {
     let record = |deaths: usize, before_ms: i64| {
@@ -1160,14 +1160,16 @@ async fn a_browser_that_died_of_the_graphics_card_turns_it_off() {
         })
     };
     let off = json!({ "graphicsAccelerationEnabled": false });
-    for (gpu, config, turns_off) in [
-        (Some(record(3, 1_000)), json!({}), true),
-        (Some(record(2, 1_000)), json!({}), false),
-        (Some(record(3, 600_000)), json!({}), false),
-        (Some(record(3, 1_000)), off, false),
-        (None, json!({}), false),
+    for (test, gpu, config, turns_off) in [
+        (false, Some(record(3, 1_000)), json!({}), true),
+        (false, Some(record(2, 1_000)), json!({}), false),
+        (false, Some(record(3, 600_000)), json!({}), false),
+        (false, Some(record(3, 1_000)), off, false),
+        (false, None, json!({}), false),
+        (true, Some(record(3, 1_000)), json!({}), false),
     ] {
         let world = World {
+            test,
             gpu,
             config: config.as_object().unwrap().clone(),
             ..World::default()
@@ -1178,6 +1180,7 @@ async fn a_browser_that_died_of_the_graphics_card_turns_it_off() {
             .graphics
             .set(resolve_graphics_mode(false, &world.config, || None, None));
         runs.program.browser_ended();
+        runs.tasks.run();
         let saved = [
             json!(["config.save", { "graphicsAccelerationEnabled": false, "graphicsAccelerationOffBy": "app" }]),
         ];
@@ -1187,6 +1190,20 @@ async fn a_browser_that_died_of_the_graphics_card_turns_it_off() {
             turns_off,
             "{world:?} {done:?}"
         );
+        let reports: Vec<_> = done
+            .iter()
+            .filter(|note| name_of(note) == "reportHandledError")
+            .collect();
+        assert_eq!(reports.len(), usize::from(turns_off), "{done:?}");
+        for report in reports {
+            assert_eq!(report[2]["source"], "gpu_process");
+            let facts = &report[3]["gpu_process"];
+            assert_eq!(facts["previousRunExit"], "abrupt", "{facts}");
+        }
+        let cleared = done
+            .iter()
+            .any(|note| name_of(note) == "clearGpuEscalation");
+        assert_eq!(cleared, turns_off);
         assert_eq!(runs.program.gpu_notice_waits.get(), turns_off);
         assert_eq!(runs.program.graphics.get().engaged_now, turns_off);
     }

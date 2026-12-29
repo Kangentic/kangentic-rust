@@ -22,7 +22,7 @@ const SETTLED: Duration = Duration::from_secs(40 * 60);
 const FOLDERS: [&str; 2] = ["core", "preview"];
 
 /// How the names begin that the scripts of this repository give to their folders in Temp. Nothing else there is looked at.
-const OF_SCRIPTS: [&str; 20] = [
+const OF_SCRIPTS: [&str; 23] = [
     "agent-page-",
     "board-both-",
     "compare-columns-",
@@ -36,10 +36,13 @@ const OF_SCRIPTS: [&str; 20] = [
     "first-open-",
     "join-board-",
     "port-actions-",
+    "port-agents-",
     "port-bench-",
     "port-ladder-",
+    "port-launch-",
     "port-panes-",
     "port-played-",
+    "port-soak-",
     "port-spec-",
     "port-speed-",
     "preview-check-",
@@ -261,8 +264,15 @@ mod tests {
     #[test]
     fn the_folder_of_each_script_that_opens_the_app_is_known() {
         const MAKES: &str = "mkdtempSync(path.join(os.tmpdir(), '";
+        let app = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let folders =
+            ["port-actions", "port-bench"].map(|name| app.join("../../scripts").join(name));
         let mut made = 0;
-        for script in entries(Path::new(env!("CARGO_MANIFEST_DIR"))) {
+        for script in folders
+            .iter()
+            .flat_map(|folder| entries(folder))
+            .chain(entries(app))
+        {
             if script.extension().is_none_or(|ending| ending != "mjs") {
                 continue;
             }
@@ -274,7 +284,7 @@ mod tests {
                 made += 1;
             }
         }
-        assert!(made >= 10, "the scripts make their folders another way now");
+        assert!(made >= 15, "the scripts make their folders another way now");
     }
 
     #[test]

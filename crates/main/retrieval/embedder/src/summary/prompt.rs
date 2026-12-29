@@ -40,16 +40,14 @@ pub struct SummaryInput {
     pub closing_messages: Vec<String>,
 }
 
-/// The text on one line, and at most this long. Half an emoji at the cut becomes U+FFFD, as it does once the
-/// original hashes or sends its text.
+/// The text on one line, and at most this long.
 fn clip(text: &str, limit: usize) -> String {
     let joined = js::join_spaces(text);
     let collapsed = js::trim(&joined);
     if js::length(collapsed) <= limit {
         return collapsed.to_owned();
     }
-    let kept: Vec<u16> = collapsed.encode_utf16().take(limit).collect();
-    format!("{}...", String::from_utf16_lossy(&kept))
+    format!("{}...", js::cut(collapsed, limit))
 }
 
 /// A task as the prompt has it, without its label.

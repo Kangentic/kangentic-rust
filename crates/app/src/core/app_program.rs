@@ -512,7 +512,7 @@ impl CoreApp {
                 // The browser gives no list of its features here.
                 return self.crashes.gpu_process_gone(&gone.reason, exit_code, None);
             }
-            // The app of the original ends with it, and writes no file. The window has written the report down.
+            // It leaves no crash record. The window has written the report down.
             BrowserProcess::Browser => {
                 return tracing::error!("[APP] The browser of the window ended: {}", gone.reason);
             }
@@ -1383,6 +1383,15 @@ impl AppProgram {
                 this.program.crash_notice_waits();
             }
         }));
+    }
+
+    /// Opens the folder that the start names, now or once the database can be read.
+    pub fn open_named(
+        &self,
+        path: String,
+    ) -> impl Future<Output = Result<(), kangentic_ipc_helpers::app::Failure>> + use<> {
+        let messages = self.app.messages.clone();
+        self.app.database_dialog.open_named(path, messages)
     }
 
     /// Shows the window that is open. False without one, and then whoever asks opens it: a window of the port is a

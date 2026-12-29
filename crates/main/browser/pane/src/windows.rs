@@ -29,6 +29,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
+use kangentic_shared_domain::missing_file::{is_not_found, remove_tree};
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use windows::core::{PCWSTR, PWSTR};
 
@@ -131,9 +132,8 @@ fn plain_path(path: &Path) -> PathBuf {
 fn remove_folder(folder: &Path) -> Result<(), PaneError> {
     let end = Instant::now() + FILES_LIMIT;
     loop {
-        match std::fs::remove_dir_all(folder) {
+        match remove_tree(folder) {
             Ok(()) => return Ok(()),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
             Err(error) if Instant::now() > end => return Err(error.into()),
             Err(_) => std::thread::sleep(Duration::from_millis(100)),
         }
@@ -271,7 +271,7 @@ impl PaneSystem for WindowsPanes {
         };
         let folders = match self.home.data_dir.join(PROFILES_FOLDER).read_dir() {
             Ok(folders) => folders,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(error) if is_not_found(&error) => return Ok(Vec::new()),
             Err(error) => return Err(unreadable(error)),
         };
         let is_deleted = deleted::is_noted(&self.home.data_dir).map_err(unreadable)?;

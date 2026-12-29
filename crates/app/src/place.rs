@@ -43,7 +43,8 @@ impl Place {
 
     fn with(mut self, variable: Option<PathBuf>, flag: Option<&str>) -> Self {
         if let Some(named) = variable.or_else(|| flag.map(PathBuf::from)) {
-            self.data_dir = named;
+            // The core runs in another folder than the window that starts it.
+            self.data_dir = std::path::absolute(&named).unwrap_or(named);
         }
         self
     }
@@ -233,11 +234,15 @@ mod tests {
             place.data_dir
         };
         assert_eq!(folder(None, None), own.data_dir);
-        assert_eq!(folder(None, Some("flag")), PathBuf::from("flag"));
+        // Named from here, because the core reads the name in another folder.
+        let from_here = |name: &str| env::current_dir().unwrap().join(name);
+        assert_eq!(folder(None, Some("flag")), from_here("flag"));
         assert_eq!(
             folder(Some("variable"), Some("flag")),
-            PathBuf::from("variable")
+            from_here("variable")
         );
+        let whole = from_here("whole").display().to_string();
+        assert_eq!(folder(Some(&whole), None), PathBuf::from(&whole));
     }
 
     #[test]

@@ -70,6 +70,9 @@ function crashRecords(home) {
     .filter((file) => path.basename(path.dirname(file)) === 'crashes' && fs.statSync(path.join(home, file)).isFile());
 }
 
+/** What the program has written into its log. The walks share one. */
+const logged = (logFile) => (fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8') : '');
+
 /** Runs in the page: finishes the task, as a drag to Done does. */
 async function finish(taskId) {
   const ask = async (name, params) => JSON.parse(await window.__TAURI__.core.invoke('core_request', { name, params: JSON.stringify(params) }));
@@ -148,6 +151,7 @@ async function walk({ program, home, seeded, logFile, agents }) {
   addConversations(home, seeded.projectId, [{ taskId: finished, turns: TURNS, topic: 'the large file', lastWords: LAST_WORDS }]);
   const failures = [];
   const times = {};
+  const before = logged(logFile).length;
   let take = () => [];
   const watch = async (page) => {
     take = await listen(page);
@@ -175,17 +179,30 @@ async function walk({ program, home, seeded, logFile, agents }) {
       note(step);
       if (stops) {
         failures.push({ step, error: stops.message });
-        const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
-        fs.writeFileSync(path.join(path.dirname(logFile), `walk-${agents}.png`), Buffer.from(data, 'base64'));
+        try {
+          const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
+          fs.writeFileSync(path.join(path.dirname(logFile), `walk-${agents}.png`), Buffer.from(data, 'base64'));
+        } catch (error) {
+          // A page that is gone gives no picture, and what went wrong before is still told.
+          failures.push({ step: 'the picture', error: error.message });
+        }
         // What is still open would stop every step after it.
         return;
       }
     }
-    times['a key'] = median((await timeKeys()).times);
+    try {
+      times['a key'] = median((await timeKeys()).times);
+    } catch (error) {
+      failures.push({ step: 'typing', error: error.message });
+    }
+    await sleep(LATE_MS);
     note('typing');
   });
   // The window and the core have ended, so all that they had to say is written.
   for (const file of crashRecords(home)) failures.push({ step: 'a crash record', error: file });
+  for (const line of logged(logFile).slice(before).split('\n')) {
+    if (line.includes('panicked at')) failures.push({ step: 'a panic', error: line.trim() });
+  }
   return { agents, times, failures };
 }
 

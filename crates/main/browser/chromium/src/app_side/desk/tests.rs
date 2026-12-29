@@ -349,8 +349,8 @@ fn the_saved_profiles_are_the_folders_with_their_name() {
     std::fs::write(&file, "text").unwrap();
     let refused = at(file).saved_profiles();
     let is_refused = matches!(refused, Err(PaneError::ProfilesUnreadable { .. }));
-    // Windows says of a file that the folder is not there, and Node does too.
-    assert!(is_refused || cfg!(windows));
+    // Windows says of a file that the folder is not there.
+    assert_eq!(is_refused, !cfg!(windows));
 }
 
 #[tokio::test]

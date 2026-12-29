@@ -31,6 +31,9 @@ impl Topic for AppPushes {
 pub struct AppStarted {
     /// Why no project is open, when one could not be opened.
     pub trouble: Option<String>,
+    /// Whether that is because the database with the projects could not be read. Only the core asks.
+    #[serde(skip)]
+    pub is_unread: bool,
     /// How many pushes were sent. The link numbers them the same way, so it need not go with the state.
     #[serde(skip)]
     pub sent: u64,

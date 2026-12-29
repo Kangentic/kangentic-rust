@@ -50,7 +50,7 @@ fn cuts_by_utf16_units() {
     assert_eq!(js::first_units("a", 0), "");
 }
 
-/// Half an emoji at the cut is what the original writes and sends for it.
+/// The half of it becomes one replacement character.
 #[test]
 fn keeps_half_an_emoji_at_a_cut_as_one_unit() {
     each_case("cut-text", |case| {

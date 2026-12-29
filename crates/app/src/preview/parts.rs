@@ -19,7 +19,7 @@ use RunBy::{Core, Nobody, Preview, Window};
 
 /// The modules of `crates/app/src`. One with a `/` after it is `name.rs` and all in its folder. What it does not name fails the
 /// test below.
-const OF_THE_APP: [(&str, RunBy); 60] = [
+const OF_THE_APP: [(&str, RunBy); 61] = [
     ("bridge.rs", Window),
     ("clean/", Nobody),
     ("command.rs", Window),
@@ -46,6 +46,7 @@ const OF_THE_APP: [(&str, RunBy); 60] = [
     ("memory_pools.rs", Core),
     ("menu_click.rs", Window),
     ("messages.rs", Window),
+    ("nothing_to_see.rs", Nobody),
     ("only_window.rs", Window),
     ("opened_later.rs", Window),
     ("package.rs", Nobody),

@@ -12,6 +12,8 @@ use std::fs::{self, File};
 use std::io::{self, Write as _};
 use std::path::Path;
 
+use kangentic_shared_domain::missing_file::{is_not_found, remove_tree};
+
 use crate::ProfileName;
 
 /// The folder WebView2 makes inside the data folder it is given.
@@ -25,7 +27,7 @@ const ASIDE: &str = "deleted-profiles";
 fn read(data_dir: &Path) -> io::Result<BTreeSet<String>> {
     match fs::read(data_dir.join(LIST)) {
         Ok(list) => Ok(serde_json::from_slice(&list).unwrap_or_default()),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(BTreeSet::new()),
+        Err(error) if is_not_found(&error) => Ok(BTreeSet::new()),
         Err(error) => Err(error),
     }
 }
@@ -34,7 +36,7 @@ fn read(data_dir: &Path) -> io::Result<BTreeSet<String>> {
 fn write(data_dir: &Path, folders: &BTreeSet<String>) -> io::Result<()> {
     if folders.is_empty() {
         return match fs::remove_file(data_dir.join(LIST)) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+            Err(error) if !is_not_found(&error) => Err(error),
             _ => Ok(()),
         };
     }
@@ -92,7 +94,7 @@ pub(crate) fn set_aside(data_dir: &Path) -> io::Result<()> {
             continue;
         };
         match fs::rename(from, to) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => {}
+            Err(error) if !is_not_found(&error) => {}
             _ => drop(done.insert(folder)),
         }
     }
@@ -113,10 +115,7 @@ pub(crate) fn has_aside(data_dir: &Path) -> bool {
 
 /// Delete what [`set_aside`] moved. A profile can hold thousands of files.
 pub(crate) fn remove_aside(data_dir: &Path) -> io::Result<()> {
-    match fs::remove_dir_all(data_dir.join(ASIDE)) {
-        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
-        _ => Ok(()),
-    }
+    remove_tree(&data_dir.join(ASIDE))
 }
 
 #[cfg(test)]

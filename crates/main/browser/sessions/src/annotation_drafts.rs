@@ -12,7 +12,7 @@ use std::thread;
 use std::time::{Duration, SystemTime};
 
 use kangentic_shared_domain::js;
-use kangentic_shared_domain::missing_file::is_not_found;
+use kangentic_shared_domain::missing_file::{is_not_found, remove_tree};
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
 use tokio::sync::oneshot;
@@ -99,7 +99,7 @@ impl DraftDisk for LocalDisk {
     }
 
     fn remove_folder(&self, folder: &Path) -> io::Result<()> {
-        std::fs::remove_dir_all(folder)
+        remove_tree(folder)
     }
 
     fn names_in(&self, folder: &Path) -> io::Result<Vec<String>> {
@@ -269,29 +269,6 @@ pub fn parse_annotation_draft(text: &str) -> Option<Value> {
     let value =
         serde_json::from_str(text).or_else(|_| serde_json::from_str(&without_lone_halves(text)));
     normalize_annotation_draft(&value.ok()?)
-}
-
-/// Node's `Buffer.from(text, 'base64')`: it takes both alphabets, skips what is in neither, and stops at `=`.
-fn decode_base64(text: &str) -> Vec<u8> {
-    let mut bytes = Vec::with_capacity(text.len() / 4 * 3);
-    let (mut held, mut bits) = (0_u32, 0_u32);
-    for byte in text.bytes().take_while(|byte| *byte != b'=') {
-        let sextet = match byte {
-            b'A'..=b'Z' => byte - b'A',
-            b'a'..=b'z' => byte - b'a' + 26,
-            b'0'..=b'9' => byte - b'0' + 52,
-            b'+' | b'-' => 62,
-            b'/' | b'_' => 63,
-            _ => continue,
-        };
-        held = (held << 6 | u32::from(sextet)) & 0xFFFF;
-        bits += 6;
-        if bits >= 8 {
-            bits -= 8;
-            bytes.push((held >> bits & 0xFF) as u8);
-        }
-    }
-    bytes
 }
 
 /// Another program has the file open, or a scanner reads it.
@@ -547,7 +524,7 @@ impl AnnotationDrafts {
         if js::length(png_base64) > MAX_CAPTURE_BASE64_LENGTH {
             return Err(AnnotationError::CaptureTooLarge);
         }
-        let bytes = decode_base64(png_base64);
+        let bytes = js::from_base64(png_base64);
         if !bytes.starts_with(&PNG_SIGNATURE) {
             return Err(AnnotationError::NotAPng);
         }

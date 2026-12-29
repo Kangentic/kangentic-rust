@@ -545,6 +545,71 @@ async fn a_retry_that_finds_no_project_to_open_still_goes_on() {
     }
 }
 
+// runs-here: the core is a task of this test, and the only process is git, in a temp folder
+#[tokio::test]
+async fn a_folder_that_the_start_names_opens_once_a_retry_opens_the_database() {
+    let (_folder, guard) = data_of_a_test();
+    let (core, window, good) = core_with_a_broken_database(&guard, "").await;
+    let folder = guard.test_projects_dir().join("named by the start");
+    std::fs::create_dir(&folder).unwrap();
+    let path = folder.display().to_string();
+    crate::window::open_project(&window, path.clone()).await;
+    let file = guard.data_dir().join("index.db");
+    let mend = || std::fs::write(&file, &good).unwrap();
+    answered_until(&window, 0, WindowAct::Reload, mend).await;
+    let current = window.request(&project_messages::GetCurrent {}).await;
+    assert_eq!(current.unwrap().unwrap().path, path);
+    let _ = window.request(&StopCore {}).await;
+    core.await.unwrap().unwrap();
+}
+
+// runs-here: the core is a task of this test, and no project opens, so nothing starts
+#[tokio::test]
+async fn a_retry_says_which_folder_is_gone_to_the_page_that_loads_again() {
+    let (_folder, guard) = data_of_a_test();
+    let lose = "UPDATE projects SET path = path || '-gone'";
+    let (core, window, good) = core_with_a_broken_database(&guard, lose).await;
+    let file = guard.data_dir().join("index.db");
+    let mend = || std::fs::write(&file, &good).unwrap();
+    answered_until(&window, 0, WindowAct::Reload, mend).await;
+    let mut pushes = window.follow::<AppPushes>().await.unwrap();
+    let Update::Whole { state, .. } = pushes.next().await.unwrap() else {
+        panic!("a line begins with its state");
+    };
+    assert_eq!(state.trouble, None);
+    window.request(&BoardCanBeUsed {}).await.unwrap();
+    let missing = async {
+        loop {
+            if let Update::Change { change, .. } = pushes.next().await.unwrap()
+                && let Some(missing) = change.read::<project_messages::OnPathMissing>()
+            {
+                return missing.project.path;
+            }
+        }
+    };
+    let missing = tokio::time::timeout(Duration::from_secs(10), missing);
+    assert!(missing.await.unwrap().ends_with("-gone"));
+    let _ = window.request(&StopCore {}).await;
+    core.await.unwrap().unwrap();
+}
+
+/// The core can be there before its window, and the dialog waits for it.
+// runs-here: the core is a task of this test, and the only process is git, in a temp folder
+#[tokio::test]
+async fn a_start_without_its_database_waits_for_a_window_that_can_say_so() {
+    let (_folder, guard) = data_of_a_test();
+    let (core, window, good) = core_with_a_broken_database(&guard, "").await;
+    // The program starts with it, and nobody hears the questions of the core yet.
+    window.request(&BoardCanBeUsed {}).await.unwrap();
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let file = guard.data_dir().join("index.db");
+    let mend = || std::fs::write(&file, &good).unwrap();
+    let shown = answered_until(&window, 0, WindowAct::Reload, mend).await;
+    assert_eq!(shown.len(), 1);
+    let _ = window.request(&StopCore {}).await;
+    core.await.unwrap().unwrap();
+}
+
 // runs-here: the core is a task of this test, and nothing starts
 #[tokio::test]
 async fn a_start_without_its_database_ends_the_app_and_leaves_the_file() {
@@ -578,10 +643,10 @@ async fn a_start_that_names_a_folder_shows_its_project_first() {
     let folder = Path::new(&last.path).with_file_name("named by the start");
     std::fs::create_dir(&folder).unwrap();
     let path = folder.display().to_string();
-    let began = std::time::Instant::now();
     crate::window::open_project(&window, path.clone()).await;
-    // Without a word of the window the services start after 5 s, and the folder must not wait for them.
-    assert!(began.elapsed() < Duration::from_secs(4));
+    // Without a word of the window the services start after 5 s, and the folder must not wait for them. The program writes
+    // this file when it starts.
+    assert!(!guard.data_dir().join("analytics-run.json").exists());
     let named = current().await;
     assert_eq!(named.path, path);
 

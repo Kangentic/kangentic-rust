@@ -35,18 +35,6 @@ pub(crate) fn words(text: &str) -> impl Iterator<Item = &str> {
     text.split(js::is_space).filter(|word| !word.is_empty())
 }
 
-/// `text.slice(0, units)` of a text that is longer. Half an emoji at the cut becomes U+FFFD, as it does once the
-/// original writes its text out.
-pub(crate) fn cut(text: &str, units: usize) -> String {
-    let kept = js::first_units(text, units);
-    let half = if js::length(kept) < units {
-        "\u{FFFD}"
-    } else {
-        ""
-    };
-    format!("{kept}{half}")
-}
-
 /// `text.replace(/\s+/g, ' ').trim()`.
 pub(crate) fn collapse_spaces(text: &str) -> String {
     words(text).collect::<Vec<_>>().join(" ")

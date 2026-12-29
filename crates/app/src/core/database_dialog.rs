@@ -1,28 +1,40 @@
 //! The dialog of a global database that cannot be read, at the start and while the app runs. The window's program shows
 //! it for the core.
 
+use std::cell::RefCell;
 use std::error::Error;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
-use kangentic_config::databases::{DialogWindows, GlobalDatabaseDialog, MessageBox, SoftDatabase};
+use kangentic_artifact_viewer::bridge::messages::projects::OnPathMissing;
+use kangentic_config::databases::{
+    Databases, DialogWindows, GlobalDatabaseDialog, MessageBox, SoftDatabase,
+};
+use kangentic_ipc_helpers::app::Failure;
 use kangentic_ipc_task_handlers::projects::ProjectMessages;
 use kangentic_shared_types::ipc;
 use kangentic_startup::quit::clean_up::StepError;
 use serde_json::Value;
 use tokio::runtime::Handle;
 use tokio::sync::Notify;
+use tokio::time::Instant;
 
 use super::app_program::is_played;
 use super::database_reports::DatabaseReports;
 use super::desk::Desk;
 use super::pushes::Pushes;
 use super::shared::AppProjects;
-use super::window_link::WindowLink;
+use super::window_link::{WindowError, WindowLink};
 use crate::window_messages::{ShownMessage, WindowAct, WindowCall};
 
 /// How long the core waits for the window to close before it ends without it.
 const CLOSES_WITHIN: Duration = Duration::from_secs(5);
+/// How long the start waits for a window that can show its dialog, and how often it looks. A window can open after it.
+const WINDOW_OPENS_WITHIN: Duration = Duration::from_secs(60);
+const LOOKS_AGAIN: Duration = Duration::from_millis(100);
+/// How long a page that loads again may take until it hears of a folder that is gone.
+const PAGE_LOADS_WITHIN: Duration = Duration::from_secs(30);
 
 /// The main window, which is the only one that the dialog is shown over.
 #[derive(Clone)]
@@ -62,25 +74,32 @@ impl DialogWindows for OverTheMainWindow {
         true
     }
 
+    /// Only the start asks without a parent.
     async fn show_message_box(
         &self,
-        _parent: Option<&()>,
+        parent: Option<&()>,
         message: MessageBox,
     ) -> Result<usize, Box<dyn Error + Send + Sync>> {
-        let shown = self
-            .link
-            .ask::<usize>(WindowCall::ShowMessage(ShownMessage {
-                page: None,
-                is_error: true,
-                title: message.title.to_owned(),
-                message: message.message,
-                detail: message.detail,
-                buttons: message.buttons,
-                plain_buttons: true,
-                default_button: Some(message.default_button),
-                cancel_button: Some(message.cancel_button),
-            }));
-        Ok(shown.await?)
+        let shown = WindowCall::ShowMessage(ShownMessage {
+            page: None,
+            is_error: true,
+            title: message.title.to_owned(),
+            message: message.message,
+            detail: message.detail,
+            buttons: message.buttons,
+            plain_buttons: true,
+            default_button: Some(message.default_button),
+            cancel_button: Some(message.cancel_button),
+        });
+        let until = Instant::now() + WINDOW_OPENS_WITHIN;
+        loop {
+            match self.link.ask::<usize>(shown.clone()).await {
+                Err(WindowError::NoWindow) if parent.is_none() && Instant::now() < until => {
+                    tokio::time::sleep(LOOKS_AGAIN).await;
+                }
+                answer => return Ok(answer?),
+            }
+        }
     }
 
     fn send_project_list_changed(&self, _main: &()) {
@@ -102,6 +121,9 @@ pub struct DatabaseDialog {
     soft: Arc<SoftDatabase>,
     reports: Arc<DatabaseReports>,
     main: OverTheMainWindow,
+    databases: Arc<Databases>,
+    /// The folder that the start names, for as long as the database cannot be read.
+    named: Rc<RefCell<Option<String>>>,
 }
 
 impl DatabaseDialog {
@@ -113,13 +135,35 @@ impl DatabaseDialog {
             stop: Arc::clone(stop),
         };
         let (databases, soft) = (Arc::clone(&desk.databases), Arc::clone(&desk.soft));
-        let dialog =
-            GlobalDatabaseDialog::new(databases, Arc::clone(&soft), main.clone(), is_played());
+        let dialog = GlobalDatabaseDialog::new(
+            Arc::clone(&databases),
+            Arc::clone(&soft),
+            main.clone(),
+            is_played(),
+        );
         Self {
             dialog,
             soft,
             reports: Arc::clone(&desk.database_reports),
             main,
+            databases,
+            named: Rc::default(),
+        }
+    }
+
+    /// Opens the folder that the start names. While the database cannot be read, [`Self::ensure_readable`] does it later.
+    pub fn open_named(
+        &self,
+        path: String,
+        messages: ProjectMessages,
+    ) -> impl Future<Output = Result<(), Failure>> + use<> {
+        let (databases, named) = (Arc::clone(&self.databases), Rc::clone(&self.named));
+        async move {
+            let opened = messages.open_by_path(&path, None).await;
+            if opened.is_err() && databases.global().is_err() {
+                named.replace(Some(path));
+            }
+            opened.map(drop)
         }
     }
 
@@ -137,34 +181,33 @@ impl DatabaseDialog {
             }));
     }
 
-    /// `ensureGlobalDbReadable`. In the original no window is there yet. Here the page is, and it has read nothing. So it
-    /// loads again once the database opens, with the project that the start could not find.
+    /// `ensureGlobalDbReadable`. The page is there already and has read nothing. So it loads again once the database opens,
+    /// with the project that the start could not find.
     pub fn ensure_readable(
         &self,
         projects: AppProjects,
         messages: ProjectMessages,
     ) -> impl Future<Output = Result<(), StepError>> + use<> {
         let (dialog, main) = (Arc::clone(&self.dialog), self.main.clone());
+        let named = Rc::clone(&self.named);
         async move {
             if let Err(error) = dialog.ensure_readable().await {
                 main.closes().await;
                 return Err(error as StepError);
             }
-            if !main.pushes.take_trouble() {
+            if !main.pushes.take_unread() {
                 return Ok(());
             }
-            let last = projects.rows(|projects| projects.get_last_opened());
-            let opened = last
-                .map_err(|error| error.to_string())
-                .and_then(|last| match last {
-                    Some(last) => messages
-                        .open_at_start(&last.id)
-                        .map_err(|error| error.to_string()),
-                    None => Ok(()),
-                });
-            if let Err(why) = opened {
-                tracing::error!("[start] the project did not open: {why}");
-                main.pushes.no_project(why);
+            let named = named.take();
+            let mut is_open = false;
+            if let Some(path) = named {
+                match messages.open_by_path(&path, None).await {
+                    Ok(_) => is_open = true,
+                    Err(why) => tracing::error!("[start] the folder was not opened: {why}"),
+                }
+            }
+            if !is_open {
+                open_last(&main.pushes, &projects, &messages);
             }
             let (page, act) = (None, WindowAct::Reload);
             // Without a window there is no page that has missed anything.
@@ -175,6 +218,29 @@ impl DatabaseDialog {
             Ok(())
         }
     }
+}
+
+/// Opens the project that was open last. The page that loads next says why there is none, or asks where its folder is.
+fn open_last(pushes: &Pushes, projects: &AppProjects, messages: &ProjectMessages) {
+    let last = match projects.rows(|projects| projects.get_last_opened()) {
+        Ok(Some(last)) => last,
+        Ok(None) => return,
+        Err(why) => return pushes.no_project(why.to_string()),
+    };
+    let Err(why) = messages.open_at_start(&last.id) else {
+        return;
+    };
+    let why = why.to_string();
+    tracing::error!("[start] the project did not open: {why}");
+    if !why.contains(ipc::PROJECT_PATH_MISSING_PREFIX) {
+        return pushes.no_project(why);
+    }
+    let (mut boards, pushes) = (pushes.boards(), pushes.clone());
+    tokio::task::spawn_local(async move {
+        if let Ok(Ok(())) = tokio::time::timeout(PAGE_LOADS_WITHIN, boards.changed()).await {
+            pushes.send(&OnPathMissing { project: last });
+        }
+    });
 }
 
 #[cfg(test)]

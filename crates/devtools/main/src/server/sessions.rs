@@ -50,31 +50,6 @@ fn key_bytes(keys: &str) -> &str {
     }
 }
 
-/// `Buffer.from(text, 'base64')`: takes both alphabets, passes over any other character, and ends at the
-/// first `=`.
-fn from_base64(text: &str) -> Vec<u8> {
-    let sixes = text.bytes().take_while(|byte| *byte != b'=');
-    let sixes = sixes.filter_map(|byte| match byte {
-        b'A'..=b'Z' => Some(byte - b'A'),
-        b'a'..=b'z' => Some(byte - b'a' + 26),
-        b'0'..=b'9' => Some(byte - b'0' + 52),
-        b'+' | b'-' => Some(62),
-        b'/' | b'_' => Some(63),
-        _ => None,
-    });
-    let (mut bytes, mut held, mut bits) = (Vec::new(), 0_u16, 0);
-    for six in sixes {
-        held = held << 6 | u16::from(six);
-        bits += 6;
-        if bits >= 8 {
-            bits -= 8;
-            bytes.push((held >> bits) as u8);
-            held &= (1 << bits) - 1;
-        }
-    }
-    bytes
-}
-
 fn unknown_project(id: &str) -> Reply {
     let detail = format!("Project {id} is not registered in this preview.");
     Reply::error(404, "unknown-project", &detail)
@@ -159,7 +134,10 @@ impl Inspector {
             let detail =
                 "Raw `bytes` form requires Settings → Developer → Allow Unsafe Operations.";
             self.require_unsafe(detail)?;
-            sessions.write(session_id, &String::from_utf8_lossy(&from_base64(bytes)));
+            sessions.write(
+                session_id,
+                &String::from_utf8_lossy(&js::from_base64(bytes)),
+            );
         } else {
             return Err(Reply::error(
                 400,
