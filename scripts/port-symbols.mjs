@@ -47,10 +47,17 @@ export function neededFor(list) {
   return needed;
 }
 
-/** Whether a program holds this folder in its bytes. C code on Windows also writes its file names with two bytes a letter. */
+/**
+ * Whether a program holds this folder in its bytes. C code on Windows also writes its file names with two bytes a letter, and Windows
+ * does not tell large letters from small ones.
+ */
 export function namesFolder(bytes, folder) {
-  const spellings = [folder, folder.replaceAll('\\', '/')];
-  return spellings.some((text) => ['utf8', 'utf16le'].some((encoding) => bytes.includes(Buffer.from(text, encoding))));
+  const isWindows = /^[a-z]:/i.test(folder);
+  // One letter for each byte, so a program of any size and with any bytes can be compared without case.
+  const plain = (buffer) => (isWindows ? buffer.toString('latin1').toLowerCase() : buffer);
+  const program = plain(bytes);
+  const spellings = [folder, folder.replaceAll('\\', '/'), folder.replaceAll('\\', '\\\\')];
+  return spellings.some((text) => ['utf8', 'utf16le'].some((encoding) => program.includes(plain(Buffer.from(text, encoding)))));
 }
 
 /** People install these programs, and a home folder has the name of a person in it. */
@@ -76,9 +83,9 @@ export function uploadSettings(env) {
 const numberOf = (text) => String(text).toLowerCase().slice(0, 36);
 
 /** `run` starts the server's own tool, and a test gives another. */
-export async function upload({ folder, list, env, check, run }) {
+export async function upload({ folder, list, env, check = checkRelease, run }) {
   const settings = uploadSettings(env);
-  check(folder, neededFor(list));
+  check(folder, list);
   const numbers = list.files.map((file) => file.number);
   const result = await run(settings, [folder, ...numbers.flatMap((number) => ['--id', number]), '--require-all', '--wait']);
   if (result?.uploaded !== true) throw new Error('the upload took no file');
@@ -99,6 +106,12 @@ function tool(...words) {
 
 const checkWithTool = (folder, needed) => tool('check', folder, ...needed);
 
+/** All that has to be true of a build before anybody gets it. */
+export function checkRelease(folder, list, withTool = checkWithTool, home = os.homedir()) {
+  withTool(folder, neededFor(list));
+  checkBuilder(folder, list, home);
+}
+
 /** As `uploadNativeDebugFiles` of scripts/build.js calls it. */
 async function runSentry({ token, org, project }, words) {
   const { createSentrySDK } = createRequire(import.meta.url)('sentry');
@@ -113,13 +126,12 @@ async function main([command, ...words]) {
   const list = JSON.parse(fs.readFileSync(path.join(folder, 'symbols.json'), 'utf8'));
   console.error(`port-symbols: ${folder}`);
   if (command === 'check') {
-    checkWithTool(folder, neededFor(list));
-    checkBuilder(folder, list);
+    checkRelease(folder, list);
     console.log('port-symbols: every program has its names');
   } else if (command === 'names' && report) {
     tool('names', folder, path.resolve(report));
   } else if (command === 'upload') {
-    const names = await upload({ folder, list, env: process.env, check: checkWithTool, run: runSentry });
+    const names = await upload({ folder, list, env: process.env, run: runSentry });
     console.log(`port-symbols: uploaded the names of ${names.join(', ')}`);
   } else {
     throw new Error('say check, names <report> or upload');

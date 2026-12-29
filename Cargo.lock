@@ -5724,6 +5724,7 @@ dependencies = [
  "kangentic-library-features",
  "kangentic-port-fixtures",
  "kangentic-run-guard",
+ "kangentic-shared-content",
  "libc",
  "minidump-writer",
  "object 0.41.1",

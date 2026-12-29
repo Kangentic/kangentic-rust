@@ -65,6 +65,9 @@ words! {
     }
 }
 
+/// The name of the error that a panic of the host is told as. The hook of the host has written that one down.
+pub const PANIC: &str = "Panic";
+
 impl HandledErrorCode {
     /// `APP_NAP_HOST_FAILURE_CODES`: the host could not hold off macOS's App Nap.
     #[must_use]

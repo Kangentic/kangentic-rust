@@ -286,7 +286,7 @@ impl ReportedProcesses for NoAgents {
     }
 }
 
-/// The port sends nothing, so what a page counts or reports ends here.
+/// The port sends no usage counts, so what a page counts ends here.
 impl UsageCounts for NoUsage {
     fn track_event(&self, _name: &str, _props: UmamiProps) {}
 

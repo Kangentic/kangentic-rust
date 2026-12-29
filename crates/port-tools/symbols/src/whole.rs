@@ -113,12 +113,13 @@ fn in_dwarf(data: &[u8], places: &[u64]) -> Result<Vec<Vec<Named>>, Failure> {
     let symbols = file.symbol_map();
     let mut all = Vec::with_capacity(places.len());
     for place in places {
-        let mut found = context.find_frames(base + place).skip_all_loads()?;
+        let address = base.saturating_add(*place);
+        let mut found = context.find_frames(address).skip_all_loads()?;
         let mut named = Vec::new();
         while let Some(frame) = found.next()? {
             let function = match &frame.function {
                 Some(function) => plain(&function.raw_name()?),
-                None => symbol_at(&symbols, base + place).unwrap_or_else(unknown),
+                None => symbol_at(&symbols, address).unwrap_or_else(unknown),
             };
             let line = frame.location.and_then(|place| {
                 let file = place.file?;
@@ -127,7 +128,7 @@ fn in_dwarf(data: &[u8], places: &[u64]) -> Result<Vec<Vec<Named>>, Failure> {
             named.push(Named { function, line });
         }
         if named.is_empty() {
-            let alone = symbol_at(&symbols, base + place);
+            let alone = symbol_at(&symbols, address);
             named.extend(alone.map(|function| Named {
                 function,
                 line: None,

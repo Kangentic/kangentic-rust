@@ -1,5 +1,6 @@
 //! Reads the frames of a stack that is text.
 
+use kangentic_analytics::analytics::error_reporting::SENTRY_STACK_FRAME_LIMIT;
 use sentry::protocol::{Addr, Frame, Stacktrace};
 
 /// Stands for a file that is not the app's.
@@ -15,6 +16,8 @@ pub fn frames_of_text(stack: &str) -> Option<Stacktrace> {
     if frames.is_empty() {
         frames = stack.lines().filter_map(webkit_frame).collect();
     }
+    // `before_send` knows a stack that was cut by this length.
+    frames.truncate(SENTRY_STACK_FRAME_LIMIT);
     frames.reverse();
     (!frames.is_empty()).then(|| Stacktrace {
         frames,
@@ -118,6 +121,15 @@ mod tests {
         assert_eq!(outer.filename.as_deref(), Some("lib.rs"));
         assert_eq!(outer.in_app, Some(false));
         assert_eq!(frames_of_text("no stack at all"), None);
+    }
+
+    #[test]
+    fn a_long_stack_keeps_its_innermost_frames() {
+        let lines = (0..70).map(|line| format!("\n    at crates/a.rs:{line}:1"));
+        let stack = format!("Error{}", lines.collect::<String>());
+        let frames = frames_of_text(&stack).unwrap().frames;
+        let ends = [frames.first(), frames.last()].map(|frame| frame.unwrap().lineno);
+        assert_eq!((frames.len(), ends), (50, [Some(49), Some(0)]));
     }
 
     #[test]

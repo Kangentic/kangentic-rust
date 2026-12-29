@@ -23,3 +23,16 @@ fn the_code_of_a_process_is_known_once_it_has_ended() {
     let refused = started_with("--no-such-word").code();
     assert!(refused.is_some_and(|code| code != 0), "{refused:?}");
 }
+
+/// The code of a program that Windows ended for an error, and of one that a signal ended.
+// runs-here: starts only a shell that ends itself at once
+#[test]
+fn the_end_of_a_program_that_failed_has_the_code_the_system_gives_it() {
+    let (shell, words, expected) = if cfg!(windows) {
+        ("cmd", ["/c", "exit -1073740791"], 0xc000_0409)
+    } else {
+        ("sh", ["-c", "kill -SEGV $$"], 128 + 11)
+    };
+    let (_, ending) = start_watched(Command::new(shell).args(words)).unwrap();
+    assert_eq!(ending.code(), Some(expected));
+}

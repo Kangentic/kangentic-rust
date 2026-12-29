@@ -16,7 +16,20 @@ const COMMIT: Option<&str> = option_env!("KANGENTIC_BUILD_COMMIT");
 const STAND_IN: &str = "KANGENTIC_ERROR_REPORT_STAND_IN";
 
 fn given(value: Option<&str>) -> Option<String> {
-    value.filter(|text| !text.is_empty()).map(str::to_owned)
+    let text = value?.trim();
+    (!text.is_empty()).then(|| text.to_owned())
+}
+
+/// The address that the programs of a release will have, for whoever builds one now.
+#[must_use]
+pub fn address_for_a_build() -> Option<String> {
+    given(env::var("KANGENTIC_ERROR_REPORT_ADDRESS").ok().as_deref())
+}
+
+/// Whether whoever built this program gave it an address.
+#[must_use]
+pub fn has_address() -> bool {
+    given(ADDRESS).is_some()
 }
 
 /// The address in the build, or that of a stand-in on this computer where one may be named: in a build with the tools for
@@ -120,7 +133,11 @@ mod tests {
     #[test]
     fn this_build_has_no_address() {
         assert_eq!(given(ADDRESS), None);
-        assert_eq!(given(Some("")), None);
+        assert!(!has_address() && address_for_a_build().is_none());
+        for blank in ["", "  ", "\r\n"] {
+            assert_eq!(given(Some(blank)), None);
+        }
+        assert_eq!(given(Some(" a \n")).as_deref(), Some("a"));
         let folder = tempfile::tempdir().unwrap();
         let hook = Hook::of_small_program(ProgramName::AgentHook, folder.path(), || false);
         assert!(hook.is_none());

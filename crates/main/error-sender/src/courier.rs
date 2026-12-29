@@ -7,11 +7,12 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender};
 use std::time::{Duration, Instant};
 
+use jiff::Timestamp;
 use kangentic_analytics::analytics::error_reporting::{
     Attachment, AttachmentData, is_ignored_error,
 };
 use kangentic_analytics::analytics::event::ErrorEvent;
-use kangentic_crash_reports::Kept;
+use kangentic_crash_reports::{Kept, Kind, Record};
 use sentry::protocol::{Attachment as SentAttachment, AttachmentType, EnvelopeItem, Event};
 use sentry::{Envelope, Scope};
 use serde_json::Value;
@@ -22,10 +23,6 @@ use crate::events::of_record;
 use crate::flood::Verdict;
 use crate::post::{Answer, Post};
 use crate::sender::Inner;
-
-/// How often the spool is looked at, for the programs that cannot tell the core. It is one look into a folder that is mostly
-/// missing.
-const LOOK_EVERY: Duration = Duration::from_secs(60);
 
 pub enum Work {
     Envelope(Box<Envelope>),
@@ -45,7 +42,7 @@ struct Ready {
 enum Stays {
     InSpool(Box<Kept>),
     OnDisk(PathBuf),
-    /// It is written down under this number when the server does not take it.
+    /// The disk has not taken it yet. This is its number there.
     Nowhere(Uuid),
 }
 
@@ -59,10 +56,12 @@ pub struct Courier {
     /// What the server did not take yet.
     waiting: Vec<Ready>,
     not_before: Option<Instant>,
+    next_look: Instant,
 }
 
 impl Courier {
     pub fn new(inner: Arc<Inner>, runtime: Runtime, post: Post) -> Self {
+        let next_look = Instant::now() + inner.setup.pace.look_every;
         Self {
             inner,
             runtime,
@@ -71,6 +70,7 @@ impl Courier {
             records: HashMap::new(),
             waiting: Vec::new(),
             not_before: None,
+            next_look,
         }
     }
 
@@ -79,18 +79,22 @@ impl Courier {
         self.waiting = unsent.into_iter().filter_map(from_disk).collect();
         self.send_waiting();
         loop {
-            match work.recv_timeout(LOOK_EVERY) {
+            // However much comes in, the look is not put off.
+            let patience = self.next_look.saturating_duration_since(Instant::now());
+            match work.recv_timeout(patience) {
                 Ok(Work::Envelope(envelope)) => self.envelope(*envelope),
                 Ok(Work::LookAtRecords) => self.look_at_records(),
                 Ok(Work::Done(done)) => {
                     // Whoever asked may have stopped waiting.
                     let _ = done.send(());
                 }
-                Err(RecvTimeoutError::Timeout) => {
-                    self.look_at_records();
-                    self.send_waiting();
-                }
+                Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => return,
+            }
+            if self.next_look <= Instant::now() {
+                self.next_look = Instant::now() + self.inner.setup.pace.look_every;
+                self.look_at_records();
+                self.send_waiting();
             }
         }
     }
@@ -103,6 +107,11 @@ impl Courier {
         };
         let setup = &inner.setup;
         for kept in setup.spool.waiting() {
+            if may_still_end_the_core(&kept.record, setup.pace.panic_settles) {
+                let then = Instant::now() + setup.pace.panic_settles;
+                self.next_look = self.next_look.min(then);
+                continue;
+            }
             // The count of this run is still being written.
             let is_unfinished = kept.is_count && kept.record.at >= setup.started_at;
             if is_unfinished || !self.looked_at.insert(kept.record.id) {
@@ -177,12 +186,8 @@ impl Courier {
         attachments: &mut Vec<Attachment>,
         is_from_before: bool,
     ) -> Option<Event<'static>> {
-        let errors = event.exception.values.iter().filter_map(|error| {
-            let value = error.value.as_deref()?;
-            Some(format!("{}: {value}", error.ty))
-        });
-        let mut texts = event.message.iter().cloned().chain(errors);
-        if texts.any(|text| is_ignored_error(&text)) {
+        // The words of an error were looked at before they were replaced (`sender.rs`).
+        if event.message.as_deref().is_some_and(is_ignored_error) {
             return None;
         }
         let reporting = self.inner.reporting.get()?;
@@ -233,14 +238,26 @@ impl Courier {
         }
     }
 
-    /// Says whether the server is there and took it.
-    fn send(&mut self, ready: Ready) -> bool {
-        if self.not_before.is_some_and(|time| Instant::now() < time) {
+    /// Says whether the server is there and took it. The core can end at any time while this waits for the server, so the
+    /// report is on the disk before.
+    fn send(&mut self, mut ready: Ready) -> bool {
+        self.write_down(&mut ready);
+        let is_too_early = self.not_before.is_some_and(|time| Instant::now() < time);
+        if is_too_early || self.inner.is_ending() {
             self.wait(ready);
             return false;
         }
         self.not_before = None;
-        let answer = self.runtime.block_on(self.post.send(ready.bytes.clone()));
+        let sent = async {
+            tokio::select! {
+                answer = self.post.send(ready.bytes.clone()) => Some(answer),
+                () = self.inner.ends() => None,
+            }
+        };
+        let Some(answer) = self.runtime.block_on(sent) else {
+            self.wait(ready);
+            return false;
+        };
         let pause = match answer {
             Answer::Taken(code) | Answer::Refused(code) => {
                 if let Some(reporting) = self.inner.reporting.get() {
@@ -258,23 +275,44 @@ impl Courier {
             }
             Answer::Later(pause) => pause,
             // The others would wait for the same.
-            Answer::Nothing => LOOK_EVERY,
+            Answer::Nothing => self.inner.setup.pace.look_every,
         };
         self.not_before = Some(Instant::now() + pause);
         self.wait(ready);
         false
     }
 
-    fn wait(&mut self, mut ready: Ready) {
-        if let Stays::Nowhere(id) = ready.stays {
-            match self.inner.unsent.keep(id, &ready.bytes) {
-                Ok(path) => ready.stays = Stays::OnDisk(path),
-                // report-ok: enough wait already, or the disk refuses. This is a report, and it is lost.
-                Err(_) => return,
-            }
+    fn write_down(&self, ready: &mut Ready) {
+        if let Stays::Nowhere(id) = ready.stays
+            // report-ok: enough wait already, or the disk refuses. It can still be sent now.
+            && let Ok(path) = self.inner.unsent.keep(id, &ready.bytes)
+        {
+            ready.stays = Stays::OnDisk(path);
         }
-        self.waiting.push(ready);
     }
+
+    /// One that is not on the disk is lost, so that no more wait than the disk takes.
+    fn wait(&mut self, ready: Ready) {
+        if !matches!(ready.stays, Stays::Nowhere(_)) {
+            self.waiting.push(ready);
+        }
+    }
+}
+
+/// Whether a panic of this core is so new that nobody knows yet if the core goes on. `Spool::ended_by_panic` notes it when it
+/// does not. When the core ends before the next look, the next one sends the record.
+fn may_still_end_the_core(record: &Record, settles: Duration) -> bool {
+    let is_open = matches!(
+        record.kind,
+        Kind::Panic {
+            ended_program: false,
+            ..
+        }
+    );
+    let age = Timestamp::now().as_millisecond() - record.at;
+    is_open
+        && record.process_id == std::process::id()
+        && u64::try_from(age).is_ok_and(|age| Duration::from_millis(age) < settles)
 }
 
 pub fn bytes_of(envelope: &Envelope) -> Vec<u8> {

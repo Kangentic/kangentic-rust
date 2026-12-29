@@ -21,7 +21,7 @@ const SMALL: u64 = 4096;
 /// Stands for the folder the app is installed in. What is loaded from there is the app's own.
 pub const OWN_FOLDER: &str = "app/program/";
 /// Stands for a file with no number, which can be one of the user's.
-const UNNAMED: &str = "unnamed";
+pub const UNNAMED: &str = "unnamed";
 
 const SIGNATURE: &[u8; 4] = b"MDMP";
 const VERSION: u32 = 0xA793;
@@ -343,7 +343,7 @@ pub fn without_user_data(raw: &[u8], version: &str) -> Result<Vec<u8>> {
 fn clean_modules(raw: Raw<'_>, modules: &[usize], written: &mut Written) -> Result<Vec<u8>> {
     let mut list = number(modules.len())?.to_le_bytes().to_vec();
     let mut own_folder = None;
-    for module in modules {
+    for (index, module) in modules.iter().enumerate() {
         let whole = Part {
             size: MODULE,
             at: *module,
@@ -373,7 +373,8 @@ fn clean_modules(raw: Raw<'_>, modules: &[usize], written: &mut Written) -> Resu
         // The first one is the program itself.
         let own_folder =
             own_folder.get_or_insert_with(|| path[..path.len() - name.len()].to_owned());
-        let name = if path.starts_with(own_folder.as_str()) {
+        let is_beside_it = !own_folder.is_empty() && path.starts_with(own_folder.as_str());
+        let name = if index == 0 || (is_beside_it && numbers.is_some()) {
             format!("{OWN_FOLDER}{name}")
         } else if numbers.is_some() {
             name.to_owned()

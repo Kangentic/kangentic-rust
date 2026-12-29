@@ -385,6 +385,8 @@ impl GuestPage for FakePage {
 pub struct FakeComputer {
     began: Instant,
     ahead: AtomicI64,
+    /// For a test that cannot pause the time, because it talks over a real connection.
+    pub stands_still: AtomicBool,
 }
 
 impl FakeComputer {
@@ -395,7 +397,11 @@ impl FakeComputer {
 
 impl Machine for FakeComputer {
     fn now(&self) -> Timestamp {
-        let ran = i64::try_from(self.began.elapsed().as_millis()).unwrap();
+        let ran = if self.stands_still.load(Ordering::Relaxed) {
+            0
+        } else {
+            i64::try_from(self.began.elapsed().as_millis()).unwrap()
+        };
         Timestamp::from_millisecond(1_767_225_600_000 + ran + self.ahead.load(Ordering::Relaxed))
             .unwrap()
     }
@@ -510,6 +516,7 @@ impl World {
         let runtime = Handle::current();
         let computer = Arc::new(FakeComputer {
             began: Instant::now(),
+            stands_still: AtomicBool::new(false),
             ahead: AtomicI64::new(0),
         });
         let told = Arc::new(Told::default());

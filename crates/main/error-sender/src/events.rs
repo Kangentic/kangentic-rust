@@ -5,7 +5,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use jiff::Timestamp;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_analytics::analytics::error_reporting::{Capture, CaptureLevel, Captured};
+use kangentic_analytics::analytics::error_reporting::{
+    Capture, CaptureLevel, Captured, SENTRY_STACK_FRAME_LIMIT,
+};
 use kangentic_analytics::analytics::native_crash::{
     ARTIFACT_VIEWER_CRASH_FINGERPRINT_PREFIX, ARTIFACT_VIEWER_CRASH_MESSAGE,
     BROWSER_GUEST_CRASH_FINGERPRINT_PREFIX, BROWSER_GUEST_CRASH_MESSAGE,
@@ -152,7 +154,7 @@ fn exceptions(caught: &Caught, source: Option<&str>) -> Vec<Exception> {
     let mut all = vec![exception(&error, Some(error.message.clone()), true)];
     let mut cause = caught.cause();
     while let Some(error) = cause {
-        all.push(exception(error.error(), None, true));
+        all.push(exception(&words::without_words(error.error()), None, true));
         cause = error.cause();
     }
     all.reverse();
@@ -186,11 +188,12 @@ pub fn of_capture(capture: Capture, page: Option<&str>) -> Event<'static> {
 }
 
 /// `page` is the number of this build's page.
-pub fn of_seen(seen: Seen, page: Option<&str>) -> Event<'static> {
+pub fn of_seen(seen: Seen, at: SystemTime, page: Option<&str>) -> Event<'static> {
     let mut event = match seen {
-        Seen::GonePage(gone) => of_gone_page(&gone),
+        Seen::GonePage(gone) => of_gone_page(&gone, at),
         Seen::PageError(error) => of_page_error(*error),
     };
+    event.timestamp = at;
     add_page(&mut event, page);
     event
 }
@@ -219,7 +222,7 @@ fn add_page(event: &mut Event<'static>, page: Option<&str>) {
 }
 
 /// No web view hands out a dump of a page that crashed, so a message stands for it.
-fn of_gone_page(gone: &GonePage) -> Event<'static> {
+fn of_gone_page(gone: &GonePage, at: SystemTime) -> Event<'static> {
     let GonePage {
         process,
         reason,
@@ -262,8 +265,8 @@ fn of_gone_page(gone: &GonePage) -> Event<'static> {
     }
     if *process == PAGE_PROCESS && has_crashed {
         // The notice in the window that loaded again goes by it (`crash_notice.rs`).
-        let now = to_iso_string(Timestamp::now());
-        add_context("native_crash", "crash_time", now.into());
+        let at = Timestamp::try_from(at).unwrap_or_else(|_| Timestamp::now());
+        add_context("native_crash", "crash_time", to_iso_string(at).into());
     }
     event
 }
@@ -366,7 +369,8 @@ fn line_of(place: Option<&Place>) -> String {
 
 fn of_panic(event: &mut Event<'static>, record: &Record, place: Option<&Place>) {
     let place_text = line_of(place);
-    let outermost_first = record.frames.iter().rev();
+    let innermost = record.frames.iter().take(SENTRY_STACK_FRAME_LIMIT);
+    let outermost_first = innermost.rev();
     let frames: Vec<SentFrame> = outermost_first
         .map(|frame| native_frame(*frame, &record.modules))
         .collect();
@@ -455,5 +459,7 @@ pub fn app_context(app_name: &str, build: &Build, started_at: Option<i64>) -> Co
 }
 
 fn time(milliseconds: i64) -> SystemTime {
-    UNIX_EPOCH + Duration::from_millis(u64::try_from(milliseconds).unwrap_or(0))
+    // A damaged record can say anything.
+    let since = Duration::from_millis(u64::try_from(milliseconds).unwrap_or(0));
+    UNIX_EPOCH.checked_add(since).unwrap_or(UNIX_EPOCH)
 }

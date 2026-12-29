@@ -78,11 +78,13 @@ fn parts_of(data: &[u8]) -> Result<Vec<(String, &[u8])>, SymbolsError> {
             .as_u64()
             .and_then(|length| usize::try_from(length).ok())
             .ok_or_else(|| no_report("a part has no length"))?;
-        let part = data
-            .get(end + 1..end + 1 + length)
+        let start = end + 1;
+        let part = start
+            .checked_add(length)
+            .and_then(|stop| data.get(start..stop))
             .ok_or_else(|| no_report("a part is cut short"))?;
         parts.push((head["type"].as_str().unwrap_or_default().to_owned(), part));
-        at = end + 1 + length + 1;
+        at = start + length + 1;
     }
     Ok(parts)
 }
@@ -116,11 +118,10 @@ impl Namer<'_> {
 
     fn name_crash(&self, crash: &Crash) -> Result<String, SymbolsError> {
         let find = |address: u64| {
-            let loaded = crash
-                .loaded
-                .iter()
-                .find(|loaded| (loaded.base..loaded.base + loaded.size).contains(&address))?;
-            Some((loaded, address - loaded.base))
+            crash.loaded.iter().find_map(|loaded| {
+                let place = address.checked_sub(loaded.base)?;
+                (place < loaded.size).then_some((loaded, place))
+            })
         };
         let spot = |(loaded, place): (&dump::Loaded, u64)| Spot::Program {
             name: loaded.name.clone(),

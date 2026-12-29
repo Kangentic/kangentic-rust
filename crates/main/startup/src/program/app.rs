@@ -269,7 +269,7 @@ pub trait ProgramApp {
     /// `peekPreviousRun`
     fn peek_previous_run(&self) -> Option<PreviousRun>;
 
-    /// `initErrorReporting({ previousRun })`. The port sends nothing.
+    /// `initErrorReporting({ previousRun })`
     fn init_error_reporting(&self, previous_run: Option<&PreviousRun>);
 
     /// `app.commandLine.appendSwitch`: a switch of the browser engine.

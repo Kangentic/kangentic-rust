@@ -27,8 +27,9 @@ Every row is an optional member of an agent. Most are on the `AgentAdapter` trai
 transcript members are functions of the agent's own crate, which the relay reaches through a trait of its own (`crates/main/remote/hosts/src/remote_session_relay/exports.rs`). The [trait
 table](adapter-interface.md#agent-adapter-interface) says which trait is read where.
 
-The app sends no error reports and no analytics, which 0.74.0 did. The Sentry issues named below
-are why some members exist.
+The app sends no usage analytics, and error reports only from a build that was given an address for them
+([Error reports of the Rust app](../../telemetry/rust-error-reports.md)). The Sentry issues named below come from 0.74.0 and are why some members
+exist.
 
 | Member | Declared as | Purpose |
 |----------|------|---------|

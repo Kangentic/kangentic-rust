@@ -6,6 +6,7 @@
 //! board is there has to say so too.
 
 use std::fmt::{Debug, Write as _};
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use js_sys::{Date, Error, Object, Promise, Reflect};
@@ -26,7 +27,7 @@ use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::console;
 
 use crate::dev::IS_DEV;
-use crate::page_logged::PageLogged;
+use crate::page_logged::{PageLogged, give_window_kind};
 use crate::screen::place_again::page_has_panicked;
 
 #[wasm_bindgen]
@@ -42,6 +43,15 @@ extern "C" {
 /// The panic has sent its record. The browser reports it once more, as an instruction that cannot be run, and what still runs
 /// in the page fails after it. The window loads the page again.
 static HAS_PANICKED: AtomicBool = AtomicBool::new(false);
+
+/// What this window is for. Known once the page has started its reports.
+static WINDOW_KIND: OnceLock<String> = OnceLock::new();
+
+/// Every record from now on says what this window is for.
+pub fn say_window_kind(kind: &str) {
+    // A window stays what it is.
+    let _ = WINDOW_KIND.set(kind.to_owned());
+}
 
 /// Sends it and waits for nothing. In a plain browser there is nobody to send it to.
 fn send<R: Request>(message: &R) {
@@ -98,8 +108,15 @@ fn now() -> WindowNow {
     }
 }
 
+fn report_of(mut record: CrashRecord) -> CrashReport {
+    if let Some(kind) = WINDOW_KIND.get() {
+        give_window_kind(&mut record, kind);
+    }
+    CrashReport { record }
+}
+
 fn report(record: CrashRecord) {
-    send(&CrashReport { record });
+    send(&report_of(record));
 }
 
 fn listen(name: &str, hear: impl Fn(JsValue) + 'static) {
@@ -175,7 +192,7 @@ pub fn hear_panics() {
             column: place.map_or(Number::ZERO, |place| place.column().into()),
         };
         let record = window_error(&event, &error, now());
-        if let Ok(report) = serde_json::to_string(&CrashReport { record }) {
+        if let Ok(report) = serde_json::to_string(&report_of(record)) {
             say("page_panicked", &[("report", &report)]);
         }
     }));

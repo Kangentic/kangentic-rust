@@ -75,6 +75,7 @@ use super::waiting_window::WaitingWindow;
 use super::window_link::WindowLink;
 use crate::messages::{FirstBoard, PageFailed, PageHears};
 use crate::page_logged::PageLogged;
+use crate::page_logged::take_window_kind;
 use crate::window_messages::{ClaimPage, Happened, SecondStart};
 
 /// The settings, in the data folder.
@@ -199,6 +200,7 @@ struct EndsTheCore {
 impl Drop for EndsTheCore {
     fn drop(&mut self) {
         if thread::panicking() {
+            crate::failures::panic_ends_this_program();
             self.is_broken.store(true, Ordering::Release);
             self.stop.notify_one();
         }
@@ -362,10 +364,11 @@ impl DeskThread {
             async { Ok(()) }
         })?;
         let crashes = Arc::clone(&self.records.diagnostics.crashes);
-        services.answer(move |_, report: CrashReport| {
+        services.answer(move |_, mut report: CrashReport| {
+            let window_kind = take_window_kind(&mut report.record);
             // Only the app's own pages have a way to the core.
             crashes.page_reported(&report.record, true);
-            reports::page_reported(&report.record);
+            reports::page_reported(&report.record, window_kind);
             async { Ok(()) }
         })?;
         services.answer(move |_, failed: PageFailed| {

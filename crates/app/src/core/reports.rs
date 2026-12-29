@@ -11,16 +11,17 @@ mod panic_words;
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use kangentic_agent_common::Platform as AgentPlatform;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::shared::project_roots::ProjectRoots;
 use kangentic_agent_common::utility_process::stderr_tail::path_pattern;
 use kangentic_analytics::analytics::caught::Caught;
+use kangentic_analytics::analytics::client_id::cached_client_id;
 use kangentic_analytics::analytics::crash_notice::CrashNoticeHolder;
 use kangentic_analytics::analytics::error_reporting::{
-    ErrorReporting, ErrorSink, ErrorSinkOff, ReportSurroundings, ReportedApp,
+    ErrorReporting, ErrorSink, ErrorSinkOff, ReportSurroundings, ReportedApp, is_ignored_error,
 };
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
 use kangentic_analytics::analytics::os_props::{ThisSystem, read_operating_system_props};
@@ -29,6 +30,7 @@ use kangentic_analytics::analytics::run_state::{
     MachineReadings, RunState, RunStateSource, Tags, Unreadable, WindowReading,
 };
 use kangentic_analytics::analytics::run_uptime::{PreviousRun, RunUptime};
+use kangentic_analytics::analytics::usage::{BackgroundFlagWriter, UsageAnalytics};
 use kangentic_analytics::outside::{self as analytics, Clock as _};
 use kangentic_browser_sessions::machine_state::{CpuSpeedLimits, WakeClock};
 use kangentic_config::config::atomic_write_json;
@@ -40,8 +42,11 @@ use kangentic_diagnostics::descriptor_table::{DescriptorTable, SystemDescriptors
 use kangentic_diagnostics::sqlite_busy::{
     PtyHostHeld, RetrievalWriteHolds, SQLITE_BUSY_LOOKBACK_MS, SQLITE_BUSY_REPORT_DELAY_MS,
 };
-use kangentic_error_sender::{GonePage, PageError, PageFailure, Seen, Sender, Setup, System};
+use kangentic_error_sender::{
+    GonePage, Pace, PageError, PageFailure, Seen, Sender, SenderError, Setup, System, as_of,
+};
 use kangentic_pty_host::host_transport::UtilityHostTransport;
+use kangentic_pty_host::protocol::PANIC;
 use kangentic_pty_host::scheduling_gap::SchedulingGap;
 use kangentic_run_guard::RunGuard;
 use kangentic_shared_content::error_reporting::handled_error_copy::{
@@ -53,8 +58,9 @@ use kangentic_startup::running::outside::SettingsReports;
 use serde_json::Value;
 use tokio::runtime::Handle;
 
-use super::app_program::{RUN_UPTIME_FILE, facts};
+use super::app_program::{CLIENT_ID_FILE, RUN_UPTIME_FILE, facts};
 use super::desk::Desk;
+use super::git::NoUsage;
 use super::window_link::WindowLink;
 use crate::failures;
 use crate::messages::PageFailed;
@@ -64,6 +70,8 @@ use crate::window_messages::Standing;
 const APP_NAME: &str = "Kangentic";
 /// So many failures wait for the start of the reports. A start that has more of them has one cause.
 const MOST_WAITING: usize = 25;
+/// Which sites of artifacts were told already. 0.74.0 also keeps there how the app was used, and that stays as it is.
+const TOLD_SITES_FILE: &str = "analytics-usage.json";
 /// How long the end of the core waits for what was reported last.
 const LAST_ONES: Duration = Duration::from_secs(1);
 /// How long a core that keeps failing as it starts waits for its earlier reports to go out.
@@ -134,24 +142,39 @@ pub fn worker_ended(service: &str, code: i64) {
         _ => return,
     };
     if is_crash(code) {
-        program_ended(program, code);
+        failures::program_ended(program, None, code);
+    }
+    // On most systems it has written down itself why, and nobody else says so.
+    if code != 0 {
+        look_at_records();
     }
 }
 
-/// Another program of the app has crashed.
-fn program_ended(program: ProgramName, code: i64) {
-    failures::program_ended(program, code);
-    if let Some(sender) = here().and_then(|reports| reports.sender.clone()) {
+fn look_at_records() {
+    if let Some(sender) = here().and_then(|reports| reports.sender.as_ref()) {
         sender.look_at_records();
     }
 }
 
-/// The browser of the panes has crashed, and all of its pages with it. Each of them tells.
+/// The browser of the panes has ended by itself, and all of its pages with it. Each of them tells.
 pub fn browser_of_panes_gone(code: Option<i32>) {
-    // There it is the browser of the windows too, and the window's program has written its end down.
-    if !cfg!(windows) {
-        program_ended(ProgramName::Chromium, code.map_or(-1, i64::from));
+    // On Windows it is the browser of the windows too, and the window's program has written its end down.
+    if !cfg!(windows) && !was_asked_to_end(code) {
+        let code = code.map_or(-1, i64::from);
+        failures::program_ended(ProgramName::Chromium, None, code);
+        look_at_records();
     }
+}
+
+/// Whether a program of Linux or macOS ended in order, or because somebody ended it: the end of the session, Ctrl+C, a user, or
+/// the system when there is no memory left.
+fn was_asked_to_end(code: Option<i32>) -> bool {
+    const HANGUP: i32 = 128 + 1;
+    const INTERRUPT: i32 = 128 + 2;
+    const KILL: i32 = 128 + 9;
+    const TERMINATE: i32 = 128 + 15;
+
+    matches!(code, Some(0 | HANGUP | INTERRUPT | KILL | TERMINATE))
 }
 
 /// A page, or a process of the browser, is gone. `reason` is Chromium's word, and one that says all was well is no failure.
@@ -186,11 +209,29 @@ pub fn page_failed(failed: PageFailed) {
     }
 }
 
-/// An error that nobody caught in a page of the app.
-pub fn page_reported(record: &CrashRecord) {
-    if let Some(reports) = here() {
-        reports.seen(Seen::PageError(Box::new(uncaught(record))));
+/// An error that nobody caught in a page of the app. `window_kind` is `main`, or what the window beside it is for.
+pub fn page_reported(record: &CrashRecord, window_kind: Option<String>) {
+    if let Some(reports) = here()
+        && !is_ignored(record)
+    {
+        let mut error = uncaught(record);
+        error
+            .tags
+            .extend(window_kind.map(|kind| ("window_kind".to_owned(), kind)));
+        reports.seen(Seen::PageError(Box::new(error)));
     }
+}
+
+/// `Uncaught TypeError: x is not a function`
+fn words_of(record: &CrashRecord) -> &str {
+    record.message.trim_start_matches("Uncaught ")
+}
+
+/// Whether the error is one that says nothing about the app. [`uncaught`] leaves its words out, so they are asked for here.
+fn is_ignored(record: &CrashRecord) -> bool {
+    let words = words_of(record);
+    let without_class = words.split_once(": ").map(|(_, words)| words);
+    is_ignored_error(words) || without_class.is_some_and(is_ignored_error)
 }
 
 fn uncaught(record: &CrashRecord) -> PageError {
@@ -218,7 +259,7 @@ fn uncaught(record: &CrashRecord) -> PageError {
         ))
     });
     // It begins with the class and the message of the error, and the message can hold any text.
-    let message = record.message.trim_start_matches("Uncaught ");
+    let message = words_of(record);
     let stack = record.stack.as_deref().map(|stack| {
         let after = stack.split_once(message).filter(|_| !message.is_empty());
         after.map_or(stack, |(_, frames)| frames).to_owned()
@@ -328,14 +369,33 @@ struct Handled {
     reporting: ErrorReporting,
     /// Whether this build and its switches let anything out.
     may_send: bool,
-    /// Those from before the start of the reports. None from then on.
-    early: Mutex<Option<Vec<(Caught, ReportDetails)>>>,
+    /// What happened before the start of the reports, and when. None from then on.
+    early: Mutex<Option<Vec<(SystemTime, Early)>>>,
+}
+
+enum Early {
+    Handled(Caught, ReportDetails),
+    Seen(Seen),
+}
+
+impl Handled {
+    /// Before the start of the reports it keeps what `make` gives, and says whether there was room. None from then on.
+    fn keep_early(&self, make: impl FnOnce() -> Early) -> Option<bool> {
+        let mut early = lock(&self.early);
+        let early = early.as_mut()?;
+        let has_room = early.len() < MOST_WAITING;
+        if has_room {
+            early.push((SystemTime::now(), make()));
+        }
+        Some(has_room)
+    }
 }
 
 /// The terminals' program tells of the panic that ends it, and it has written the same down with its place and stack.
-fn is_written_down(details: &ReportDetails) -> bool {
+fn is_written_down(error: &Caught, details: &ReportDetails) -> bool {
     let has = |name: &str, value: &str| details.tags.get(name).is_some_and(|tag| tag == value);
-    has("source", "pty_host") && has("code", "uncaught")
+    let is_panic = error.facts().error.name.as_deref() == Some(PANIC);
+    is_panic && has("source", "pty_host") && has("code", "uncaught")
 }
 
 impl ErrorReports for Handled {
@@ -343,15 +403,12 @@ impl ErrorReports for Handled {
         if !self.may_send || error.facts().is_user_configuration {
             return false;
         }
-        if is_written_down(&details) {
+        if is_written_down(error, &details) {
             return true;
         }
-        if let Some(early) = &mut *lock(&self.early) {
-            let has_room = early.len() < MOST_WAITING;
-            if has_room {
-                early.push((error.clone(), details));
-            }
-            return has_room;
+        let early = || Early::Handled(error.clone(), details.clone());
+        if let Some(is_kept) = self.keep_early(early) {
+            return is_kept;
         }
         self.reporting.report_handled_error(error, details)
     }
@@ -381,6 +438,19 @@ pub struct Reports {
     /// Held while they start, because two can ask for it.
     starting: Mutex<()>,
     guard: RunGuard,
+    /// Read when the first one is asked for. None when nobody could write it.
+    told_sites: OnceLock<Option<UsageAnalytics>>,
+}
+
+/// Whether nobody has reported this site of an artifact yet. True once for each in the life of an install, and for no more than 100.
+/// A core that sends nothing claims none, so that a later one still tells it.
+pub fn claim_site(domain: &str) -> bool {
+    here().is_some_and(|reports| reports.may_send() && reports.claim_site(domain))
+}
+
+/// Whether reports can go to this address. For whoever builds a release.
+pub fn check_address(address: &str) -> Result<(), SenderError> {
+    kangentic_error_sender::check_address(address)
 }
 
 fn system() -> System {
@@ -448,6 +518,7 @@ fn sender_to(address: String, spool: Spool) -> Option<Sender> {
         started_at: facts.started_at.as_millisecond(),
         spool,
         page: option_env!("KANGENTIC_PAGE_NUMBER").map(str::to_owned),
+        pace: Pace::default(),
     });
     sender
         .inspect_err(|error| tracing::error!("[reports] nothing will be sent: {error}"))
@@ -529,7 +600,24 @@ impl Reports {
             sender,
             starting: Mutex::default(),
             guard: guard.clone(),
+            told_sites: OnceLock::new(),
         })
+    }
+
+    fn claim_site(&self, domain: &str) -> bool {
+        let told = self.told_sites.get_or_init(|| {
+            let files = Arc::new(analytics::SystemFiles);
+            let writer = BackgroundFlagWriter::start(files.clone());
+            let writer = writer
+                .inspect_err(|error| tracing::error!("[reports] no site will be told: {error}"))
+                .ok()?;
+            let clock = Arc::new(analytics::SystemClock);
+            let told = UsageAnalytics::new(Arc::new(NoUsage), clock, files, Box::new(writer));
+            told.init(&self.guard.data_dir().join(TOLD_SITES_FILE));
+            Some(told)
+        });
+        told.as_ref()
+            .is_some_and(|told| told.claim_artifact_domain_report(domain))
     }
 
     /// From now on the whole process reports here. Only the first is heard, and the core makes one.
@@ -602,13 +690,29 @@ impl Reports {
 
     /// Something ended or failed that nobody caught.
     pub fn seen(&self, seen: Seen) {
-        if let Some(sender) = &self.sender {
+        let Some(sender) = &self.sender else {
+            return;
+        };
+        let early = || Early::Seen(seen.clone());
+        if self.handled.keep_early(early).is_none() {
             sender.report(seen);
+        }
+    }
+
+    /// Who uses the app. It can be known before the start.
+    pub fn set_user(&self, client_id: &str) {
+        if let Some(sender) = &self.sender {
+            sender.set_user(client_id);
         }
     }
 
     /// Starts them on a thread of their own. Later calls change nothing.
     pub fn begin(self: &Arc<Self>, previous_run: Option<PreviousRun>) {
+        if !self.may_send() {
+            // They may have been on in an earlier run.
+            failures::forget(&self.guard);
+            return;
+        }
         let this = Arc::clone(self);
         let started = thread::Builder::new()
             .name("start-reports".to_owned())
@@ -620,13 +724,13 @@ impl Reports {
 
     fn start(&self, previous_run: Option<PreviousRun>) {
         let _alone = lock(&self.starting);
-        if !self.may_send() {
-            // They may have been on in an earlier run.
-            failures::forget(&self.guard);
+        if !self.may_send() || self.reporting.is_active() {
             return;
         }
-        if self.reporting.is_active() {
-            return;
+        // What an earlier run left goes out at once, and only this file knows by now who used the app.
+        let file = self.guard.data_dir().join(CLIENT_ID_FILE);
+        if let Some(client_id) = cached_client_id(&analytics::SystemFiles, &file) {
+            self.set_user(&client_id);
         }
         let variable = |name| std::env::var(name).ok();
         self.reporting.init(
@@ -635,8 +739,13 @@ impl Reports {
             variable("KANGENTIC_ERROR_REPORTING").as_deref(),
         );
         let early = lock(&self.handled.early).take();
-        for (error, details) in early.into_iter().flatten() {
-            self.reporting.report_handled_error(&error, details);
+        for (at, early) in early.into_iter().flatten() {
+            as_of(at, || match early {
+                Early::Handled(error, details) => {
+                    self.reporting.report_handled_error(&error, details);
+                }
+                Early::Seen(seen) => self.seen(seen),
+            });
         }
     }
 
@@ -644,7 +753,7 @@ impl Reports {
     /// before its service of the reports begins, so then this waits a little until they are out.
     pub async fn send_earlier_failures(self: &Arc<Self>) {
         let waiting = match self.sender.as_ref().map(Sender::spool) {
-            Some(spool) if spool.has_any() => spool.waiting(),
+            Some(spool) if spool.has_any() => spool.records(),
             _ => return,
         };
         // Read here, because the start of the program writes that file anew.
@@ -668,11 +777,12 @@ impl Reports {
         if let Some(sender) = &self.sender
             && !sender.flush(patience)
         {
-            tracing::warn!("[reports] the last ones may go out with the next start");
+            tracing::warn!("[reports] the last ones go out with the next start");
         }
     }
 
-    /// For the end of the core. A core that ends before its services began still sends what it caught.
+    /// For the end of the core. A core that ends before its services began still sends what it caught. What is not sent by then
+    /// is on the disk, for the next start.
     pub fn end(&self) {
         let has_early = lock(&self.handled.early)
             .as_ref()
@@ -739,9 +849,16 @@ mod tests {
             ..ReportDetails::default()
         };
         let uncaught = HandledErrorCode::Uncaught.as_str();
-        assert!(is_written_down(&tags("pty_host", uncaught)));
-        assert!(!is_written_down(&tags("pty_host", "heartbeat_stall")));
-        assert!(!is_written_down(&tags("dictation", uncaught)));
+        let panic = Caught::named(PANIC, "");
+        assert!(is_written_down(&panic, &tags("pty_host", uncaught)));
+        assert!(!is_written_down(
+            &panic,
+            &tags("pty_host", "heartbeat_stall")
+        ));
+        assert!(!is_written_down(&panic, &tags("dictation", uncaught)));
+        // Another error that ends them is one the hook never sees.
+        let other = Caught::named("FrameTooLargeError", "");
+        assert!(!is_written_down(&other, &tags("pty_host", uncaught)));
     }
 
     fn page_record(message: &str, stack: &str, origin: &str) -> CrashRecord {
@@ -802,10 +919,67 @@ mod tests {
         assert!(!reports.handled(&error, ReportDetails::default()));
         reports.remember_roots(&["/work/app"]);
         assert!(reports.around.roots.known_project_roots().is_empty());
-        reports.start(None);
+        let spool = Spool::in_data_folder(guard.data_dir());
+        spool.keep(&record(ProgramName::Core, 1, 1)).unwrap();
+        reports.begin(None);
         reports.end();
         assert!(!reports.reporting.is_active());
         let left = std::fs::read_dir(guard.data_dir()).unwrap().count();
-        assert_eq!(left, 0, "a build that sends nothing writes nothing");
+        assert_eq!(
+            left, 0,
+            "it writes nothing, and takes away what one that sent has left"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_site_is_told_once_in_the_life_of_an_install() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let file = guard.data_dir().join(TOLD_SITES_FILE);
+        let used = r#"{ "milestones": { "first_task": true }, "featureFirstUse": {} }"#;
+        std::fs::write(&file, used).unwrap();
+        let of_a_start = || Reports::of(None, &guard, Handle::current());
+        let first = of_a_start();
+        assert!(first.claim_site("example.com") && !first.claim_site("example.com"));
+        assert!(first.claim_site("*.example.org"));
+        let kept = || {
+            let text = std::fs::read(&file).unwrap();
+            serde_json::from_slice::<Value>(&text).unwrap_or_default()
+        };
+        let sites = serde_json::json!(["example.com", "*.example.org"]);
+        // Another thread writes it.
+        while kept()["reportedArtifactDomains"] != sites {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        assert_eq!(kept()["milestones"]["first_task"], true);
+        let next = of_a_start();
+        assert!(!next.claim_site("example.com") && next.claim_site("example.net"));
+    }
+
+    #[test]
+    fn a_browser_that_somebody_ended_did_not_fail() {
+        for code in [0, 129, 130, 137, 143] {
+            assert!(was_asked_to_end(Some(code)), "{code}");
+        }
+        // It ended by itself with 1, was aborted, and read what is not there.
+        for code in [Some(1), Some(134), Some(139), Some(-1), None] {
+            assert!(!was_asked_to_end(code), "{code:?}");
+        }
+    }
+
+    #[test]
+    fn an_error_of_the_page_that_says_nothing_is_known_by_its_words() {
+        const ENDED: &str = "TextModel got disposed before DiffEditorWidget model got reset";
+        for (message, expected) in [
+            (format!("Uncaught Error: {ENDED}"), true),
+            (ENDED.to_owned(), true),
+            (
+                "Uncaught Error: Error invoking remote method 'a': no title".to_owned(),
+                true,
+            ),
+            ("Uncaught TypeError: no title".to_owned(), false),
+        ] {
+            assert_eq!(is_ignored(&page_record(&message, "", "")), expected);
+        }
     }
 }

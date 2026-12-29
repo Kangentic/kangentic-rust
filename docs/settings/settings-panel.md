@@ -72,8 +72,9 @@ Lists every keyboard hotkey in one card per area (General, Dictation, Task detai
 The Privacy tab has no settings. It has four cards: Analytics, Knowledge Graph, Opting out and Questions
 (`crates/renderer/components/settings/tabs/src/privacy_tab.rs`).
 
-**The app sends no analytics and no reports,** and the tab still shows 0.74.0's text, which says what 0.74.0 collects. The analytics ID tile is
-drawn only when there is an ID, and `resolve_client_id` in `crates/app/src/core/app_program.rs` gives none. What 0.74.0 sends, and what
-`KANGENTIC_TELEMETRY=0` and `KANGENTIC_ERROR_REPORTING=0` turn off in it, is in [Usage analytics](../telemetry/usage-analytics.md) and
+**The app sends no usage analytics,** and error reports only from a build that was given an address for them ([Error reports of the Rust
+app](../telemetry/rust-error-reports.md)). The tab still shows 0.74.0's text, which says what 0.74.0 collects. The analytics ID tile is
+drawn only when there is an ID, and `resolve_client_id` in `crates/app/src/core/app_program.rs` gives none. Each of
+`KANGENTIC_TELEMETRY=0` and `KANGENTIC_ERROR_REPORTING=0` turns the error reports off. What 0.74.0 sends is in [Usage analytics](../telemetry/usage-analytics.md) and
 [Error reporting](../telemetry/error-reporting.md). The Knowledge Graph card says what stays on this computer and what a question hands to the
 agent that answers it.

@@ -27,6 +27,7 @@ use super::git::{GitSide, NoUsage};
 use super::issue_links::IssueHost;
 use super::outside::Log;
 use super::parts::Sides;
+use super::reports;
 use super::shared::{AppProjects, OnTheDesk, Shared};
 
 /// The three parts that answer.
@@ -182,9 +183,12 @@ impl TaskSide {
             agents: Rc::clone(&agents.of_tasks),
             workflows: Rc::clone(&workflows.workflows) as _,
             renames: worktrees.clone(),
-            issue_links: Rc::new(IssueHost::new(git, board)),
+            issue_links: Rc::new(IssueHost::new(desk, git, board)),
             pull_requests: Rc::new(git.links.clone()),
-            artifacts: Rc::new(ArtifactDomainReports::new(Arc::new(Log), |_| false)),
+            artifacts: Rc::new(ArtifactDomainReports::new(
+                Arc::new(Log),
+                reports::claim_site,
+            )),
             ends: Rc::clone(&board.deletion) as _,
             asked: Rc::new(desk.configs.clone()),
         };

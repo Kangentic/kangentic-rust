@@ -15,8 +15,10 @@ sources:
   - resource: crates/main/error-sender/src/courier.rs
   - resource: crates/main/error-sender/src/events.rs
   - resource: crates/main/error-sender/src/flood.rs
+  - resource: crates/main/error-sender/src/post.rs
   - resource: crates/main/error-sender/src/unsent.rs
   - resource: crates/main/error-sender/src/words.rs
+  - resource: crates/shared/content/src/error_reporting/switch.rs
   - resource: crates/app/src/failures.rs
   - resource: crates/app/src/failures/on_purpose.rs
   - resource: crates/app/src/page_recovery.rs
@@ -40,10 +42,15 @@ without a network, and a panic or a crash ends one of them.
 2. **The core sends.** `crates/main/error-sender` holds the Sentry SDK, and no other code of the app speaks to that server. It starts with the services, after
    the board can be used. When a record of an earlier run waits, it starts at once on a thread of its own. So a crash during
    the start arrives with the next one.
-3. **The file goes when the server has taken it.** A report keeps its id, so a second try is no second report. What the server
-   did not take waits on the disk, at most 30 of them.
+3. **The file goes when the server has taken it.** Each report is on the disk before it is sent and keeps its id, so a second try is no second report. What
+   the server did not take waits there, at most 30 of them, and is tried again each minute. A refusal deletes it. A time-out (408) or a server in
+   trouble (429, 5xx) does not. The app keeps a pause that the server asks for, for a day at most.
 
-A failure that the code caught skips the first step. It goes from `Log` in `core/outside.rs` to the core's one `ErrorReporting`.
+A failure that the code caught skips the first step. It goes from `Log` in `core/outside.rs` to the core's one `ErrorReporting`. What came before that one
+has started waits in a list, and is sent with the time it happened.
+
+The end of the app waits for no server that does not answer. It cuts off the report that is under way, which goes out with the next start. A panic of
+the core waits 3 s before it is sent, because only then it is clear whether it ended the core. When it did, the next start sends it.
 
 A core that crashes in its first minute, twice in a row, waits up to 3 s at its next start for the reports to go out. Otherwise nobody would hear of a
 core that never lives long enough to send.
@@ -66,6 +73,9 @@ core that never lives long enough to send.
 `part` is the crate that the place lies in. A panic is grouped by its place. In 0.74.0 the parts of the app that are a crate here were
 one bundle, so a report could not name one.
 
+A program that ended because the app asked it to is no failure, and neither is one that ended with the app. That holds for the browser of the panes on Linux and
+macOS too. When that browser ends while no pane is open, nobody hears of it, and the next pane starts another one.
+
 **After a panic the page is dead,** because WebAssembly cannot go on. The window loads itself again and opens where it was: the same project, view and
 windows (`screen/place_again.rs`). When it fails twice in a minute it stays as it is, and a dialog of the system says to restart the app. Text that was typed
 and not saved is lost. In 0.74.0 React kept the rest of the window alive.
@@ -83,7 +93,8 @@ and not saved is lost. In 0.74.0 React kept the rest of the window alive.
   start, an update, a database. Here `words.rs` has a list of how the app's own messages begin. Every other becomes
   `Handled <source> failure: <Name>`, with its stack.
 - **What a worker printed before it ended.** The report has the number of lines.
-- **The name of a file that is not the app's.** A frame in one is called `elsewhere`.
+- **The name of a file that is not the app's.** A frame in one is called `elsewhere`. A dump and the stack of a panic name a loaded file only when it has
+  the number its maker gave it for debugging, or is the program itself.
 - **The memory of the program.** `dump.rs` writes a new dump and copies only what is on its list: the registers, the loaded files by name, and stacks in which each word
   that is no address became `0defaced0defaced`. The command line and the environment, which Linux puts into a dump, are not on it.
 - **A page of a Browser pane.** Chromium's processes write no dump, because their memory holds the user's pages.
@@ -102,7 +113,9 @@ Nothing is sent, and no hook, folder or dump is made, unless the build was given
 `KANGENTIC_ERROR_REPORTING=0` turn all of it off, and what already waited is deleted. As in 0.74.0 a build that is no release reports only with
 `KANGENTIC_ERROR_REPORTING=1`.
 
-Whoever builds a release gives the address in `KANGENTIC_ERROR_REPORT_ADDRESS`. `package` adds the commit by itself.
+Whoever builds a release gives the address in `KANGENTIC_ERROR_REPORT_ADDRESS`. `package` adds the commit by itself. An empty address is none. With a
+wrong one `package` fails before it builds. With an address it also fails when the page was built without its number, because nobody could find the
+names for its reports.
 
 ## The names of a release
 
@@ -126,7 +139,7 @@ function that the compiler put into another one shows as that other one. A panic
   step that divides the page writes over the home folder there. The page of the artifact viewer gets the same flags, and the check does not read it.
 - `node scripts/port-symbols.mjs names <report> [folder]` turns a report into functions on this computer, and into lines when a build has them. It takes a saved
   event or a dump.
-- `node scripts/port-symbols.mjs upload [folder]` sends the files to the server of the reports. It refuses to run without
+- `node scripts/port-symbols.mjs upload [folder]` sends the files to the server of the reports, after the same checks as `check`. It refuses to run without
   `KANGENTIC_SENTRY_UPLOAD=1`, `KANGENTIC_SENTRY_TOKEN`, `KANGENTIC_SENTRY_ORG` and `KANGENTIC_SENTRY_PROJECT`, or when a file is missing.
 
 WebKit, which draws the page on Linux and macOS, gives the number of a function and no address. The server cannot name those. `names` can.

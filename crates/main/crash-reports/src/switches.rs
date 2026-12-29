@@ -3,23 +3,9 @@
 use std::env;
 use std::path::Path;
 
-use crate::spool::Spool;
+use kangentic_shared_content::error_reporting::switch::resolve_error_reporting_enabled;
 
-/// Whether to report errors: `KANGENTIC_TELEMETRY` and `KANGENTIC_ERROR_REPORTING` first, and else only in
-/// a packaged app.
-#[must_use]
-pub fn resolve_error_reporting_enabled(
-    telemetry: Option<&str>,
-    error_reporting: Option<&str>,
-    is_packaged: bool,
-) -> bool {
-    let is_off = |value| matches!(value, Some("0" | "false"));
-    let is_on = |value| matches!(value, Some("1" | "true"));
-    if is_off(telemetry) || is_off(error_reporting) {
-        return false;
-    }
-    is_on(error_reporting) || is_on(telemetry) || is_packaged
-}
+use crate::spool::Spool;
 
 /// What decides whether this program writes a crash down.
 #[derive(Debug, Clone, PartialEq, Eq)]

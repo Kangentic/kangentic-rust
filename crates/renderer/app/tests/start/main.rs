@@ -17,7 +17,9 @@ use futures_util::FutureExt as _;
 use futures_util::future::LocalBoxFuture;
 use kangentic_i18n::{Locale, set_language};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_ui_app::error_reporting::{ErrorReporting, NoErrorService};
+use kangentic_ui_app::error_reporting::{
+    ErrorReport, ErrorReporting, ErrorService, ServiceOptions,
+};
 use kangentic_ui_app::index::{IndexPage, WindowParts, WindowRoot, start_window};
 use kangentic_ui_kit::link::{Core, FakeCore};
 use kangentic_ui_stores_board::Subscription;
@@ -27,6 +29,17 @@ use serde_json::{Value, json};
 use window::{Log, Window, hearing_errors};
 
 type Hears = Box<dyn Fn(CaughtError)>;
+
+/// What these windows report is told to nobody.
+struct NoErrorService;
+
+impl ErrorService for NoErrorService {
+    fn start(&self, _: ServiceOptions) -> Result<(), Box<CaughtError>> {
+        Ok(())
+    }
+
+    fn capture(&self, _: ErrorReport) {}
+}
 
 struct Document {
     has_icon: bool,

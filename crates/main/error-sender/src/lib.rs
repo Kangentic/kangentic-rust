@@ -10,7 +10,7 @@
 //! - something the core saw end or fail, such as a page: [`Sender::report`].
 //!
 //! Each goes to one thread, which starts with the first of them. There `before_send` takes out what is the user's, after `words` left only the app's own, `flood` holds back
-//! what came before, and `post` sends the rest. What the server did not take waits on the disk for the next start (`unsent`).
+//! what came before, and `post` sends the rest. Each is on the disk until the server has taken it (`unsent`).
 
 mod courier;
 mod events;
@@ -22,4 +22,4 @@ mod unsent;
 mod words;
 
 pub use events::{GonePage, PageError, PageFailure, Seen};
-pub use sender::{Sender, SenderError, Setup, System};
+pub use sender::{Pace, Sender, SenderError, Setup, System, as_of, check_address};

@@ -71,7 +71,7 @@ use super::developer::TracesOfSessions;
 use super::git::NoUsage;
 use super::live_typing::Later;
 use super::may_start::MayStart;
-use super::outside::{Log, LogUntilQuit, SilentTelemetry};
+use super::outside::{LogUntilQuit, SilentTelemetry};
 use super::reports;
 use super::tools::ServerLater;
 use super::wsl::RunRelays;
@@ -215,7 +215,7 @@ impl SessionSide {
         let program = std::env::current_exe()?;
 
         let host_reports = Arc::new(PtyHostReports::new(ReportParts {
-            reports: Arc::new(Log),
+            reports: log.clone(),
             run_state_tags: Box::new(reports::run_state_tags),
             note_app_nap_process_failure: Box::new(reports::note_app_nap_failure),
             redact_event_text: Box::new(reports::redacted),

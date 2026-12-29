@@ -420,14 +420,14 @@ Removing a host asks first. Its projects are hidden and their agents suspended u
 
 ## Privacy
 
-**This app sends no analytics and no crash or error reports.** 0.74.0 sends them. The tab's text is still that of 0.74.0, so it describes what 0.74.0 collects. The tab has no settings. It has four cards:
+**This app sends no usage analytics.** It sends crash and error reports only when whoever built it gave it an address for them. 0.74.0 sends both. The tab's text is still that of 0.74.0, so it describes what 0.74.0 collects. The tab has no settings. It has four cards:
 
 - **Analytics**: what is collected, what is not (task content, file paths, project names, code, usernames, emails), and how it works. 0.74.0 also shows an analytics ID here to copy. This app has none, so it shows none.
 - **Knowledge Graph**: what runs on this computer, and what goes to the agent you choose. This part holds for this app too.
-- **Opting out**: the `KANGENTIC_TELEMETRY=0` and `KANGENTIC_ERROR_REPORTING=0` environment variables.
+- **Opting out**: the `KANGENTIC_TELEMETRY=0` and `KANGENTIC_ERROR_REPORTING=0` environment variables. Each of them turns the reports of this app off.
 - **Questions**: the address to write to, `support@kangentic.com`.
 
-[Usage analytics](../telemetry/usage-analytics.md) and [Error reporting](../telemetry/error-reporting.md) have the details of what 0.74.0 sends.
+[Usage analytics](../telemetry/usage-analytics.md) and [Error reporting](../telemetry/error-reporting.md) have the details of what 0.74.0 sends, and [Error reports of the Rust app](../telemetry/rust-error-reports.md) of what this app does.
 
 ## Developer
 

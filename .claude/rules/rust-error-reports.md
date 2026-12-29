@@ -14,6 +14,7 @@ paths:
   - "crates/app/src/core/reports.rs"
   - "crates/app/src/core/reports/**"
   - "crates/app/src/screen/reports.rs"
+  - "crates/shared/content/src/error_reporting/**"
   - "**/src/main.rs"
   - "**/src/bin/**"
   - "scripts/port-symbols.mjs"
@@ -33,6 +34,7 @@ app that "just closed". A report that says too much sends a title or a path of t
 - Only `crates/main/error-sender` speaks to a server, and only the core uses it. A program writes a `Record` into the spool of the
   data folder. No program but the core waits for a network.
 - The hook is the only one that reports a panic. Whoever catches a panic, or sees a program end, does not report it a second time.
+  The terminals name their own panic with `PANIC` of `pty-host`'s `protocol.rs`, and the core reports any other failure of theirs.
 - The core's parts report through `Log` or `LogUntilQuit` of `core/outside.rs`. Never hand a part a sink of its own that drops
   what it gets. `report_handled_error` answers whether a report was made, never `true` because a line was logged.
 

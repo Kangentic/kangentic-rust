@@ -116,11 +116,20 @@ pub fn blank_folder(page: &mut [u8], folder: &str) {
     if folder.is_empty() {
         return;
     }
-    for spelling in [folder.to_owned(), folder.replace('\\', "/")] {
+    // Windows does not tell large letters from small ones.
+    let is_windows = folder.as_bytes().get(1) == Some(&b':');
+    let is_same = |part: &[u8], spelling: &str| {
+        part == spelling.as_bytes() || is_windows && part.eq_ignore_ascii_case(spelling.as_bytes())
+    };
+    for spelling in [
+        folder.to_owned(),
+        folder.replace('\\', "/"),
+        folder.replace('\\', r"\\"),
+    ] {
         let mut from = 0;
         while let Some(rest) = page.get_mut(from..) {
             let mut places = rest.windows(spelling.len());
-            let Some(at) = places.position(|part| part == spelling.as_bytes()) else {
+            let Some(at) = places.position(|part| is_same(part, &spelling)) else {
                 break;
             };
             rest.iter_mut()
@@ -146,13 +155,16 @@ pub fn divide(page: &[u8]) -> Option<Divided> {
         return None;
     }
     let mut shipped = page.get(..HEADER)?.to_vec();
-    let mut with_names = shipped.clone();
+    let mut for_tools = Vec::new();
     for section in sections(page)? {
-        if section.kind != CUSTOM {
+        if section.kind == CUSTOM {
+            for_tools.extend(section.whole);
+        } else {
             shipped.extend(section.whole);
         }
-        with_names.extend(section.whole);
     }
+    // They come last, so that a function has one place in both. A report has the place in the copy that people get.
+    let mut with_names = [&shipped[..], &for_tools].concat();
     let hash = Sha256::digest(&shipped);
     let id = Uuid::from_slice(hash.get(..16)?).ok()?;
     for copy in [&mut shipped, &mut with_names] {

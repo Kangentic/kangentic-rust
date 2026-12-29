@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use kangentic_crash_reports::Repeats;
-use sentry::protocol::{Event, Level};
+use sentry::protocol::{Event, Frame, Level};
 use uuid::Uuid;
 
 /// So many reports of one run are sent. After them comes one that says so, and its count says how many there were.
@@ -33,13 +33,10 @@ struct Again {
 }
 
 impl Again {
-    fn new(first: &Event<'static>) -> Self {
+    fn new(first: &Event<'static>, repeats: Repeats) -> Self {
         let mut first = Box::new(first.clone());
         first.event_id = Uuid::new_v4();
-        Self {
-            first,
-            repeats: Repeats::default(),
-        }
+        Self { first, repeats }
     }
 
     fn with(&self, count: u64) -> Box<Event<'static>> {
@@ -67,7 +64,8 @@ impl Flood {
             return again.came();
         }
         if self.seen.len() < MOST_REPORTS {
-            self.seen.insert(key, Again::new(&event));
+            self.seen
+                .insert(key, Again::new(&event, Repeats::default()));
             return Verdict::Send(Box::new(event));
         }
         if let Some(rest) = &mut self.rest {
@@ -81,7 +79,8 @@ impl Flood {
             user: event.user,
             ..Event::new()
         };
-        self.rest = Some(Again::new(&last));
+        // This one was not sent, so it counts already.
+        self.rest = Some(Again::new(&last, Repeats::after_one()));
         Verdict::Send(Box::new(last))
     }
 
@@ -93,25 +92,41 @@ impl Flood {
     }
 }
 
-/// What makes two reports the same: who, how bad, which words and which place.
+/// What makes two reports the same: who, how bad, which words and which place. A page that crashed and one without memory
+/// have the same words, and differ in the reason.
 fn key(event: &Event<'static>) -> String {
     let exceptions = event.exception.values.iter().map(|exception| {
         let frames = exception.stacktrace.iter().flat_map(|stack| &stack.frames);
-        let place = frames
-            .last()
-            .map(|frame| (&frame.filename, frame.lineno, frame.instruction_addr));
+        let place = frames.last().map(|frame| {
+            let code = place_in_file(frame);
+            (&frame.filename, frame.lineno, &frame.function, code)
+        });
         format!("{} {:?} {place:?}", exception.ty, exception.value)
     });
     let exceptions: Vec<String> = exceptions.collect();
-    let program = event.tags.get("program");
+    let who = ["program", "exit.reason"].map(|name| event.tags.get(name));
     format!(
-        "{program:?} {} {:?} {:?} {exceptions:?}",
+        "{who:?} {} {:?} {:?} {exceptions:?}",
         event.level, event.fingerprint, event.message
     )
 }
 
+/// The program or the page a frame is in, and how far into it. Each process has a program at another place in memory, so its
+/// address alone says nothing. WebKit names only the function.
+fn place_in_file(frame: &Frame) -> Option<(Option<&str>, u64)> {
+    let start = match frame.image_addr {
+        Some(start) => start.0,
+        None if frame.addr_mode.is_some() => 0,
+        None => return None,
+    };
+    let address = frame.instruction_addr?.0;
+    Some((frame.package.as_deref(), address.wrapping_sub(start)))
+}
+
 #[cfg(test)]
 mod tests {
+    use sentry::protocol::{Addr, Exception, Stacktrace};
+
     use super::*;
 
     fn event(message: &str) -> Event<'static> {
@@ -163,7 +178,85 @@ mod tests {
                 Verdict::Send(_)
             ));
         }
-        assert_eq!(flood.last()[0].tags["repeated"], "50");
+        assert_eq!(flood.last()[0].tags["repeated"], "51");
+    }
+
+    /// `None` for the start of a program: the page has none.
+    fn thrown(
+        package: &str,
+        function: Option<&str>,
+        start: Option<u64>,
+        at: u64,
+    ) -> Event<'static> {
+        let frame = Frame {
+            package: Some(package.to_owned()),
+            function: function.map(str::to_owned),
+            addr_mode: start.is_none().then(|| "rel:0".to_owned()),
+            image_addr: start.map(Addr),
+            instruction_addr: Some(Addr(at)),
+            ..Frame::default()
+        };
+        let thrown = Exception {
+            ty: "Panic".to_owned(),
+            stacktrace: Some(Stacktrace {
+                frames: vec![Frame::default(), frame],
+                ..Stacktrace::default()
+            }),
+            ..Exception::default()
+        };
+        Event {
+            exception: vec![thrown].into(),
+            ..Event::new()
+        }
+    }
+
+    #[test]
+    fn a_place_in_a_program_is_the_same_wherever_the_program_lies() {
+        let one = key(&thrown("app.exe", None, Some(0x1000), 0x1234));
+        assert_eq!(one, key(&thrown("app.exe", None, Some(0x9000), 0x9234)));
+        for other in [
+            thrown("app.exe", None, Some(0x1000), 0x1235),
+            thrown("library.dll", None, Some(0x1000), 0x1234),
+            // Only the page counts from the start of its file.
+            thrown("app.exe", None, None, 0x9234),
+        ] {
+            assert_ne!(one, key(&other));
+        }
+        let unknown = |at| {
+            let mut event = thrown("nowhere", None, None, at);
+            let error = &mut event.exception.values[0];
+            error.stacktrace.as_mut().unwrap().frames[1].addr_mode = None;
+            event
+        };
+        assert_eq!(key(&unknown(1)), key(&unknown(2)));
+    }
+
+    #[test]
+    fn two_reports_differ_in_who_how_bad_and_where() {
+        let one = thrown("page.wasm", Some("wasm-function[7]"), None, 7);
+        let changed = |change: fn(&mut Event<'static>)| {
+            let mut event = one.clone();
+            change(&mut event);
+            event
+        };
+        assert_eq!(
+            key(&one),
+            key(&changed(|event| event.event_id = Uuid::nil()))
+        );
+        for other in [
+            thrown("page.wasm", Some("wasm-function[8]"), None, 7),
+            thrown("page.wasm", Some("wasm-function[7]"), None, 8),
+            changed(|event| event.level = Level::Fatal),
+            changed(|event| event.fingerprint = vec!["group".into()].into()),
+            changed(|event| event.message = Some("words".to_owned())),
+            changed(|event| event.exception.values[0].ty = "TypeError".to_owned()),
+            changed(|event| event.exception.values[0].value = Some("words".to_owned())),
+            changed(|event| {
+                event.tags.insert("program".to_owned(), "core".to_owned());
+            }),
+        ] {
+            assert_ne!(key(&one), key(&other));
+        }
     }
 
     #[test]

@@ -11,6 +11,8 @@ const CONNECT_WITHIN: Duration = Duration::from_secs(10);
 const ANSWER_WITHIN: Duration = Duration::from_secs(30);
 /// How long the server is left alone when it asks for that and names no time.
 const PAUSE: Duration = Duration::from_secs(60);
+/// No server is left alone for longer, whatever it asks.
+const LONGEST_PAUSE: Duration = Duration::from_secs(24 * 60 * 60);
 const LIMITS: &str = "x-sentry-rate-limits";
 
 /// What became of an envelope.
@@ -67,6 +69,14 @@ fn answer_of(status: StatusCode, headers: &HeaderMap) -> Answer {
         Answer::Taken(status.as_u16())
     } else if status == StatusCode::TOO_MANY_REQUESTS {
         Answer::Later(pause(headers))
+    } else if [
+        StatusCode::PROXY_AUTHENTICATION_REQUIRED,
+        StatusCode::REQUEST_TIMEOUT,
+    ]
+    .contains(&status)
+    {
+        // This says nothing about the report.
+        Answer::Nothing
     } else if status.is_client_error() {
         Answer::Refused(status.as_u16())
     } else {
@@ -91,7 +101,10 @@ fn pause(headers: &HeaderMap) -> Duration {
         is_ours.then_some(seconds)
     });
     let after = || text(RETRY_AFTER.as_str())?.trim().parse().ok();
-    ours.max().or_else(after).map_or(PAUSE, Duration::from_secs)
+    let asked = ours.max().or_else(after);
+    asked.map_or(PAUSE, |seconds| {
+        Duration::from_secs(seconds).min(LONGEST_PAUSE)
+    })
 }
 
 #[cfg(test)]
@@ -109,6 +122,7 @@ mod tests {
     fn waits_as_long_as_the_server_asks() {
         for (name, value, seconds) in [
             ("retry-after", "7", 7),
+            ("retry-after", "18446744073709551615", 24 * 60 * 60),
             ("retry-after", "Wed, 21 Oct 2026 07:28:00 GMT", 60),
             (
                 LIMITS,
@@ -129,6 +143,8 @@ mod tests {
             (200, Answer::Taken(200)),
             (302, Answer::Nothing),
             (400, Answer::Refused(400)),
+            (407, Answer::Nothing),
+            (408, Answer::Nothing),
             (429, Answer::Later(PAUSE)),
             (500, Answer::Nothing),
             (503, Answer::Nothing),

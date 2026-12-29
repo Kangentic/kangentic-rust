@@ -398,7 +398,10 @@ fn parts(
             spares,
             board: desk.board_files.clone(),
             settings: desk.configs.clone(),
-            issue_titles: issue_titles(IssueHost::new(git, board), Arc::clone(&desk.databases)),
+            issue_titles: issue_titles(
+                IssueHost::new(desk, git, board),
+                Arc::clone(&desk.databases),
+            ),
             replays: replays(calls),
         }),
         terminals: Rc::clone(&agents.terminal_restores),

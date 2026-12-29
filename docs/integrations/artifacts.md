@@ -426,6 +426,7 @@ the default browser, and the tip shows one row.
 
 ## The unrecognised-domain report
 
-0.74.0 reported the domain of a link that no row in the table matches to Sentry, once per install,
-so the table could grow from what is used. Only the domain and who added it went out, never a
-private host. The app sends no reports and no analytics, so nothing is sent.
+The domain of a link that no row in the table matches goes into an error report, once per install,
+so the table can grow from what is used. The report holds only the domain and who added it, never a
+private host. `analytics-usage.json` in the data folder remembers which domains were told. A build
+with no address for reports sends nothing and remembers nothing.

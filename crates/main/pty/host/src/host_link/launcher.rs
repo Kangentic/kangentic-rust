@@ -29,7 +29,7 @@ pub struct LauncherParts {
     pub guard: RunGuard,
     /// Where the conversations run.
     pub runtime: Handle,
-    /// Starts the program of the host with `core-link`'s `start_detached`, and gives its process id.
+    /// Starts the program of the host with `core-link`'s `start_watched`, and gives its process id.
     pub start: Box<dyn Fn() -> io::Result<u32> + Send + Sync>,
     pub is_alive: Arc<dyn Fn(u32) -> bool + Send + Sync>,
     /// What the host with this number ended with, asked once its link is lost. It may wait a moment for the end.

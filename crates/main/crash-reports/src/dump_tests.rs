@@ -33,6 +33,10 @@ fn wide(text: &[u8]) -> Vec<u8> {
 
 /// `padded`: four bytes between the count and the first record, as some writers do.
 fn raw(padded: bool) -> Vec<u8> {
+    raw_of(padded, AMD64, r"C:\Users\secret-1\app.exe")
+}
+
+fn raw_of(padded: bool, processor: u16, program: &str) -> Vec<u8> {
     let mut raw = Raw(vec![0; 32 + 7 * 12]);
     let mut streams = Vec::new();
     let head = |count: u32| {
@@ -42,18 +46,19 @@ fn raw(padded: bool) -> Vec<u8> {
     };
 
     let mut system = vec![0; 56];
-    put(&mut system, 0, &AMD64.to_le_bytes());
+    put(&mut system, 0, &processor.to_le_bytes());
     let about = raw.text("secret-1 host");
     put(&mut system, 24, &about.to_le_bytes());
     streams.push((SYSTEM_INFO, raw.add(&system)));
 
-    let name = raw.text(r"C:\Users\secret-1\app.exe");
+    let name = raw.text(program);
     let mut numbers = b"RSDS".to_vec();
     numbers.extend([7; 20]);
     numbers.extend(b"C:\\build\\secret-1\\app.pdb\0");
     let numbers = raw.add(&numbers);
     let other = raw.add(b"secret-1");
     let (system_name, user_name) = (raw.text("/usr/lib/libc.so.6"), raw.text("/srv/secret-1.db"));
+    let beside_it = raw.text(r"C:\Users\secret-1\secret-1.dll");
     let build_id = raw.add(b"LEpB01234567890123456789");
     let mut module = vec![0; MODULE];
     put(&mut module, 0, &MODULE_BASE.to_le_bytes());
@@ -61,11 +66,12 @@ fn raw(padded: bool) -> Vec<u8> {
     put(&mut module, 20, &name.to_le_bytes());
     put(&mut module, 76, &placed(numbers).unwrap());
     put(&mut module, 84, &placed(other).unwrap());
-    let mut list = head(3);
+    let mut list = head(4);
     list.extend(&module);
     for (base, name, numbers) in [
         (1_u64, system_name, build_id),
         (2, user_name, Part::default()),
+        (3, beside_it, Part::default()),
     ] {
         let mut other = vec![0; MODULE];
         put(&mut other, 0, &(base << 40).to_le_bytes());
@@ -88,8 +94,9 @@ fn raw(padded: bool) -> Vec<u8> {
     }
     let stack = raw.add(&stack);
     let mut registers = vec![0; 1232];
-    put(&mut registers, 0x30, &0x10_001f_u32.to_le_bytes());
-    for at in [0, 0x78, 0x1a0, 0x300, 1224] {
+    let flags = if processor == AMD64 { 0x30 } else { 0 };
+    put(&mut registers, flags, &0x10_001f_u32.to_le_bytes());
+    for at in [8, 0x78, 0x1a0, 0x300, 1224] {
         put(&mut registers, at, TEXT);
     }
     put(&mut registers, 0xf8, &(MODULE_BASE + 9).to_le_bytes());
@@ -196,6 +203,51 @@ fn what_a_stack_is_walked_by_stays() {
         "it was a write, and the address is gone"
     );
     assert_eq!(clean.u32(20, "").unwrap(), 1_700_000_000);
+}
+
+#[test]
+fn another_processor_keeps_its_flags_elsewhere() {
+    const PROGRAM: &str = "/home/secret-1/app";
+    for processor in [ARM64, ARM64_OLD] {
+        let clean = without_user_data(&raw_of(true, processor, PROGRAM), "1").unwrap();
+        assert!(!has(&clean, b"secret") && !has(&clean, &wide(b"secret")));
+        assert!(has(&clean, &wide(b"app/program/app")));
+        assert!(has(&clean, &0x10_001f_u32.to_le_bytes()));
+    }
+    let of_nobody = raw_of(false, 5, PROGRAM);
+    assert_eq!(
+        without_user_data(&of_nobody, "1"),
+        Err(DumpError::Processor)
+    );
+}
+
+/// With no folder to compare with, a file beside it is not taken for the app's own.
+#[test]
+fn a_program_without_a_folder_is_named_and_the_rest_goes_by_its_number() {
+    let clean = without_user_data(&raw_of(false, AMD64, "app"), "1").unwrap();
+    assert!(!has(&clean, b"secret") && !has(&clean, &wide(b"secret")));
+    assert!(has(&clean, &wide(b"app/program/app")) && has(&clean, &wide(b"libc.so.6")));
+    assert!(!has(&clean, &wide(b"app/program/libc")));
+}
+
+#[test]
+fn a_dump_that_misses_a_part_or_has_too_much_says_so() {
+    let changed = |at: usize, value: u32| {
+        let mut raw = raw(false);
+        put(&mut raw, at, &value.to_le_bytes());
+        without_user_data(&raw, "1")
+    };
+    // The kind of the first three parts, and the count of all.
+    for (at, what) in [(32, "system"), (44, "modules"), (56, "threads")] {
+        assert_eq!(changed(at, 0), Err(DumpError::Missing(what)));
+    }
+    assert_eq!(changed(8, 513), Err(DumpError::TooMany("streams")));
+    let whole = raw(false);
+    let modules = super::Raw(&whole).part(48, "").unwrap().at;
+    assert_eq!(
+        changed(modules, 4097),
+        Err(DumpError::TooMany("the modules"))
+    );
 }
 
 #[test]
