@@ -79,8 +79,7 @@ impl Program {
     /// The browser that draws the windows has ended, and the core goes on. When it was the graphics card again and again, the
     /// next window draws without it, and says so once.
     pub fn browser_ended(&self) {
-        // A test always draws with the card, and its next start reports the record.
-        if self.facts.is_test || self.graphics.get().software {
+        if self.graphics.get().software {
             return;
         }
         let Some(pending) = self.app.pending_gpu_escalation() else {

@@ -21,8 +21,9 @@ window shows them where they are.
 
 When it happens again and again, turn graphics acceleration off: switch off **Graphics acceleration** in
 **Settings > Performance** and choose **Restart now**. The app also does this by itself when graphics failures ended its last run.
-You then get a toast that says so, and the setting has a note under it. That is rare, because a window
-that closes does not end the run. So do not wait for it.
+You then get a toast that says so, and the setting has a note under it. On Windows it is enough that they ended the window, and the
+next window opens without the card. On macOS and Linux it is rare, because a window that closes does not end the run. So do not
+wait for it there.
 
 When the window does not stay open long enough for that, restart the computer. Before you open the app, write
 `"graphicsAccelerationEnabled": false` into `config.json` in this app's

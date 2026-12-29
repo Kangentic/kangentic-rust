@@ -1160,16 +1160,14 @@ async fn a_browser_that_died_of_the_graphics_card_turns_it_off() {
         })
     };
     let off = json!({ "graphicsAccelerationEnabled": false });
-    for (test, gpu, config, turns_off) in [
-        (false, Some(record(3, 1_000)), json!({}), true),
-        (false, Some(record(2, 1_000)), json!({}), false),
-        (false, Some(record(3, 600_000)), json!({}), false),
-        (false, Some(record(3, 1_000)), off, false),
-        (false, None, json!({}), false),
-        (true, Some(record(3, 1_000)), json!({}), false),
+    for (gpu, config, turns_off) in [
+        (Some(record(3, 1_000)), json!({}), true),
+        (Some(record(2, 1_000)), json!({}), false),
+        (Some(record(3, 600_000)), json!({}), false),
+        (Some(record(3, 1_000)), off, false),
+        (None, json!({}), false),
     ] {
         let world = World {
-            test,
             gpu,
             config: config.as_object().unwrap().clone(),
             ..World::default()
