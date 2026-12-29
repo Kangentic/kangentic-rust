@@ -396,7 +396,11 @@ async fn registered(agent: &Agent, case: &Case, platform: Platform) -> Value {
     let answers = requests
         .iter()
         .map(|request| agent.call("kangentic_register_project", request));
-    let results = join_all(answers).await;
+    let mut results = join_all(answers).await;
+    // Equal calls that go out together arrive in any order. The one that added the project was recorded first.
+    if requests.windows(2).all(|pair| pair[0] == pair[1]) {
+        results.sort_by_key(|result| result["isError"] == true);
+    }
     let after = agent.call("kangentic_list_projects", &json!({})).await;
     let mut log = log.take();
     log.retain(|entry| entry.get("read").is_none());

@@ -736,6 +736,12 @@ async fn a_popup_opened_on_another_thread_waits_until_its_page_is_known() {
         question: opens("http://a/"),
     });
     let request = next(&opener.popups);
+    // From here on the window is being made. An `open` before that is kept for the desk and comes back at once.
+    let until = Instant::now() + LIMIT;
+    while lock(&rig.system.gate).is_some() {
+        assert!(Instant::now() < until, "no window was asked for");
+        thread::yield_now();
+    }
     let (asked, was_asked) = channel();
     thread::spawn(move || {
         let _ = asked.send(request.open(setup(false, None).0));
@@ -779,9 +785,14 @@ async fn a_pane_no_window_takes_stays_as_it_was_and_a_later_move_counts() {
     };
     assert_eq!(pane.move_to(elsewhere).await, Err(PaneError::BadWindow));
     pane.place(Rect::new(110, 50, 400, 300)).await.unwrap();
-    // The first of these two is not awaited, so it is refused after the second was asked for.
+    // The window's thread waits until the desk has both, so the first is refused after the second was asked for.
+    let (go_on, held) = channel();
+    rig.thread.run(Box::new(move || next(&held)));
     let refused = pane.move_to(elsewhere);
-    pane.cut(vec![Rect::new(10, 10, 5, 5)]).await.unwrap();
+    let cut = pane.cut(vec![Rect::new(10, 10, 5, 5)]);
+    rig.panes.processes().await.unwrap();
+    go_on.send(()).unwrap();
+    cut.await.unwrap();
     assert_eq!(refused.await, Err(PaneError::BadWindow));
     rig.is_quiet().await;
     pane.place(Rect::new(5, 5, 40, 30)).await.unwrap();
