@@ -10,14 +10,16 @@ export const cratesWith = (files, members) => new Set([...members].filter(([, { 
 /**
  * The crates that changed, and every crate that depends on one of them. With `own`, the crates of a branch, no other than those. One of
  * them that did not change itself is still in when it depends on one that did: `changed` may be only what is new since the last pass.
+ * What is `owed` from last time is always in, also when the branch did not change it.
  */
-export function affectedBy({ changed, members, everything = false, own }) {
+export function affectedBy({ changed, members, everything = false, own, owed = [] }) {
   const affected = everything ? new Set(members.keys()) : cratesWith(changed, members);
   for (let size = -1; size !== affected.size;) {
     size = affected.size;
     for (const [name, { dependsOn }] of members) if (dependsOn.some((dependency) => affected.has(dependency))) affected.add(name);
   }
   if (own) for (const name of affected) if (!own.has(name)) affected.delete(name);
+  for (const name of owed) if (members.has(name)) affected.add(name);
   return affected;
 }
 

@@ -1,9 +1,9 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { chosenCommands, groupSteps, linuxPackages, play, rustVersion } from '../../scripts/port-ci.mjs';
+import { chosen, chosenCommands, groupSteps, linuxPackages, play, run, rustVersion } from '../../scripts/port-ci.mjs';
 import { conflictsIn } from '../../scripts/port-ci/desktop.mjs';
-import { judge, ONLY_CHOSEN, ONLY_ON_MAIN } from '../../scripts/port-ci/gate.mjs';
+import { judge, main as endGate, ONLY_CHOSEN, ONLY_ON_MAIN } from '../../scripts/port-ci/gate.mjs';
 import { brokenLibraries, librarySteps } from '../../scripts/port-ci/libraries.mjs';
 import { groupMemory, openMeter } from '../../scripts/port-ci/meter.mjs';
 import { BUILDS_ITS_PAGE, screenShards, screenSpecs, secondsFrom } from '../../scripts/port-ci/screens.mjs';
@@ -67,17 +67,17 @@ describe('the workflow file', () => {
   });
 
   it('has a token that only reads, and no secret', () => {
-    const levels = [...workflow.matchAll(/^ *(?:contents|checks|pull-requests|actions|packages|id-token|issues): (\w+)$/gm)].map((match) => match[1]);
-    expect(levels.length).toBeGreaterThan(0);
-    expect(levels.filter((level) => level !== 'read' && level !== 'none')).toEqual([]);
+    expect(workflow).toMatch(/^ *contents: read$/m);
+    // Whatever it is that somebody may write.
+    expect(`${workflow}${setupAction}${treeAction}`).not.toMatch(/: *["']?write(-all)?["']?\s*$/m);
     expect(workflow).toMatch(/^permissions:\n {2}contents: read\n\S*\n?/m);
-    expect(`${workflow}${setupAction}`).not.toMatch(/\bsecrets\b\./);
+    expect(`${workflow}${setupAction}`).not.toMatch(/\bsecrets\b/);
     // The comment says why it is never used, so only a key counts.
     expect(workflow).not.toMatch(/^\s*pull_request_target:/m);
   });
 
   it('hands what a person typed to a command as a variable, never as its text', () => {
-    const commands = [workflow, setupAction].flatMap((text) => [...text.matchAll(/^ *(?:- )?run: (?:\|\n((?: {8,}.*\n)+)|(.*))$/gm)].map((match) => match[1] ?? match[2]));
+    const commands = [workflow, setupAction].flatMap((text) => [...text.matchAll(/^ *(?:- )?run: (?:[|>][+-]?\n((?: {8,}.*\n)+)|(.*))$/gm)].map((match) => match[1] ?? match[2]));
     expect(commands.length).toBeGreaterThan(15);
     expect(commands.filter((command) => /\$\{\{(?! matrix\.)/.test(command))).toEqual([]);
   });
@@ -136,8 +136,8 @@ describe('the check that a merge needs', () => {
     expect(gate.condition).toBe('${{ always() }}');
   });
 
-  it('has the name that tested-tree looks for, and another one for a part', () => {
-    expect(gate.body).toContain("&& 'Rust app' || 'Chosen part only' }}");
+  it('has the name that tested-tree looks for, and another one for a run by hand', () => {
+    expect(gate.body).toContain("name: ${{ github.event_name != 'workflow_dispatch' && 'Rust app' || inputs.run == 'everything' && 'Everything, by hand' || 'Chosen part only' }}");
     expect(/^ {10}required: (.*)$/m.exec(jobOf('tested-tree').body)?.[1]).toBe('Rust app');
   });
 
@@ -160,6 +160,24 @@ describe('the check that a merge needs', () => {
     }
   });
 
+  it('ends on the status that GitHub reads', () => {
+    const print = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    try {
+      const skipped = Object.fromEntries(gate.needs.map((id) => [id, 'skipped']));
+      expect(endGate({ NEEDS: JSON.stringify(results()), CHOSEN: 'false', TESTED: 'false' })).toBe(0);
+      expect(endGate({ NEEDS: JSON.stringify(results({ clippy: 'failure' })), CHOSEN: 'false', TESTED: 'false' })).toBe(1);
+      expect(endGate({ NEEDS: JSON.stringify(results(skipped)), CHOSEN: 'false', TESTED: 'true' })).toBe(0);
+      expect(endGate({ NEEDS: JSON.stringify(results(skipped)), CHOSEN: 'true', TESTED: 'false' })).toBe(1);
+      expect(endGate({ NEEDS: JSON.stringify(results({ ...skipped, 'chosen-linux': 'success' })), CHOSEN: 'true', TESTED: 'false' })).toBe(0);
+      expect(endGate({})).toBe(1);
+    } finally {
+      print.mockRestore();
+    }
+    expect(gate.body).toContain('NEEDS: ${{ toJSON(needs) }}');
+    expect(gate.body).toContain("CHOSEN: ${{ github.event_name == 'workflow_dispatch' && inputs.run != 'everything' }}");
+    expect(gate.body).toContain("TESTED: ${{ needs.tested-tree.outputs.tested == 'true' }}");
+  });
+
   it('takes a skipped job for a passed one only when the same files were tested before', () => {
     const skipped = Object.fromEntries(gate.needs.map((id) => [id, 'skipped']));
     expect(judge(results(skipped), { isChosen: false, isTested: true }).isGreen).toBe(true);
@@ -180,6 +198,19 @@ describe('the groups of crates', () => {
     expect(groupOf('crates/new-part')).toBe('core');
     expect(groupOf('crates/application')).toBe('core');
     expect(groupOf('crates/app')).toBe('screens');
+  });
+
+  it('know of each crate what its steps ask', () => {
+    const target = (kind: string, name: string, more = {}) => ({ kind: [kind], name, ...more });
+    const member = (folder: string, dependencies: string[], targets: object[]) => ({
+      name: folder, manifest_path: `C:\\work\\crates\\${folder}\\Cargo.toml`, dependencies: dependencies.map((name) => ({ name })), targets,
+    });
+    const [screen, tool] = cratesOf([
+      member('board', ['dioxus'], [target('lib', 'board'), target('example', 'page')]),
+      member('tool', ['serde'], [target('bin', 'tool'), target('example', 'helper'), target('example', 'bench', { 'required-features': ['bench'] })]),
+    ], 'C:\\work');
+    expect(screen).toMatchObject({ name: 'board', folder: 'crates/board', drawsScreens: true, hasLibrary: true, examples: ['page'] });
+    expect(tool).toMatchObject({ folder: 'crates/tool', drawsScreens: false, hasLibrary: false, examples: ['helper'] });
   });
 
   it('are those of the workflow', () => {
@@ -267,6 +298,24 @@ describe('what a person asks for', () => {
     expect(() => chosenCommands({ RUN: 'everything' })).toThrow();
   });
 
+  it('fails when any of its commands did, and runs them all', () => {
+    const ran: string[] = [];
+    const ending = (...statuses: (number | null)[]) => (args: string[]): number | null => {
+      ran.push(args.at(-1)!);
+      return statuses[ran.length - 1];
+    };
+    expect(chosen({ RUN: 'container', NAMES: 'a b' }, ending(1, 0))).toBe(1);
+    expect(ran.splice(0)).toEqual(['a', 'b']);
+    expect(chosen({ RUN: 'container', NAMES: 'a b' }, ending(0, null))).toBe(1);
+    ran.length = 0;
+    expect(chosen({ RUN: 'container', NAMES: 'a b' }, ending(0, 0))).toBe(0);
+  });
+
+  it.each(['crates', 'screens'])('says of %s that it needs a name', (what) => {
+    expect(/description: '(Crates or files.*)'/.exec(workflow)![1]).toContain('Crates and screens need at least one');
+    expect(chosenCommands({ RUN: what })[0]).toHaveLength(2);
+  });
+
   it('is offered by the workflow', () => {
     const options = /options: \[(everything.*)\]/.exec(workflow)![1].split(', ').slice(1);
     for (const run of options) expect(chosenCommands({ RUN: run, NAMES: 'one' }).length, run).toBeGreaterThan(0);
@@ -284,9 +333,14 @@ describe('the outside libraries', () => {
 
   it('are broken when one does not compile, and not when ours are refused', () => {
     const ours = new Set(['kangentic-app']);
-    expect(brokenLibraries('error: could not compile `kangentic-app` (lib) due to 1 error\n', ours)).toEqual([]);
-    expect(brokenLibraries('error: could not compile `kangentic-app` (lib)\nerror: could not compile `serde` (lib)\n', ours)).toEqual(['serde']);
-    expect(brokenLibraries('error: failed to parse the lockfile\n', ours)).toEqual(['the build itself']);
+    const refused = 'error: could not compile `kangentic-app` (lib) due to 1 error\n';
+    const broken = (text: string, status: number | null = 101): string[] => brokenLibraries({ status, text }, ours);
+    expect(broken(refused)).toEqual([]);
+    expect(broken(`${refused}error: could not compile \`serde\` (lib)\n`)).toEqual(['serde']);
+    expect(broken(`error: failed to run custom build command for \`gtk-sys v0.18.0\`\n${refused}`)).toEqual(['gtk-sys']);
+    expect(broken('error: failed to parse the lockfile\n')).toEqual(['the build itself']);
+    // Somebody ended Cargo after the first refusal.
+    expect(broken(refused, null)).toEqual(['the build itself']);
   });
 });
 
@@ -336,6 +390,14 @@ describe('a job', () => {
   it('goes on after a step that failed, and stops after a build that did', async () => {
     expect(await play([step('a'), step('b'), step('c')], { ...quiet, runStep: failing('a', 'c') })).toEqual([{ label: 'a', text: 'a' }, { label: 'c', text: 'c' }]);
     expect(await play([step('a', { stopsTheRest: true }), step('b')], { ...quiet, runStep: failing('a', 'b') })).toEqual([{ label: 'a', text: 'a' }]);
+  });
+
+  it('takes the status of a program as it is, and no program for a failure', async () => {
+    const node = (code: string) => run({ command: 'node', args: ['-e', code] }, true);
+    expect(await node('console.log("out"); console.error("err")')).toMatchObject({ status: 0, text: expect.stringMatching(/out[\s\S]*err|err[\s\S]*out/) });
+    expect((await node('process.exit(3)')).status).toBe(3);
+    expect((await node('process.kill(process.pid)')).status).not.toBe(0);
+    expect((await run({ command: 'port-ci-no-such-program', args: [] }, true)).status).toBeNull();
   });
 
   it('runs neighbours at once, up to the number of processors', async () => {

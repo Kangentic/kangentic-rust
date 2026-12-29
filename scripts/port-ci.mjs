@@ -69,7 +69,7 @@ function crates() {
 }
 
 /** Runs a program and gives back its status and what it printed. `isQuiet` keeps that for the end. */
-function run({ command, args, environment = {} }, isQuiet) {
+export function run({ command, args, environment = {} }, isQuiet) {
   return new Promise((resolve) => {
     const program = command === 'node' ? process.execPath : command;
     const child = spawn(program, args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env: { ...buildEnvironment(), ...environment } });
@@ -172,9 +172,9 @@ async function libraries() {
   const ours = new Set(all.map(({ name }) => name));
   const environment = { RUSTC_WORKSPACE_WRAPPER: makeRefuser(ROOT) };
   const runStep = async (step) => {
-    const { text } = await run({ ...step, environment }, true);
-    const broken = brokenLibraries(text, ours);
-    return broken.length === 0 ? { status: 0, text: '' } : { status: 1, text: `${text}\nThese did not compile: ${broken.join(', ')}\n` };
+    const ended = await run({ ...step, environment }, true);
+    const broken = brokenLibraries(ended, ours);
+    return broken.length === 0 ? { status: 0, text: '' } : { status: 1, text: `${ended.text}\nThese did not compile: ${broken.join(', ')}\n` };
   };
   return play(librarySteps(all), { runStep });
 }
@@ -191,9 +191,11 @@ export function chosenCommands({ RUN: what, NAMES: names = '' }) {
   throw new Error(`Nobody can run ${JSON.stringify(what)}`);
 }
 
-/** Each command says itself what failed, so only the last status counts here. */
-function chosen() {
-  const statuses = chosenCommands(process.env).map((args) => spawnSync(process.execPath, args, { cwd: ROOT, stdio: 'inherit', env: { ...buildEnvironment(), ...process.env } }).status);
+const statusOf = (args) => spawnSync(process.execPath, args, { cwd: ROOT, stdio: 'inherit', env: buildEnvironment() }).status;
+
+/** Each command says itself what failed. All of them run, and one that failed fails the job. */
+export function chosen(environment = process.env, runCommand = statusOf) {
+  const statuses = chosenCommands(environment).map((args) => runCommand(args));
   return statuses.every((status) => status === 0) ? 0 : 1;
 }
 

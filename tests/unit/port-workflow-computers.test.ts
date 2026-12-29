@@ -51,8 +51,9 @@ function computersOf({ id, lines }: Job): string[] {
     if (/^ {8}\S/.test(line)) isExclude = line === '        exclude:';
     if (!isExclude) block.push(line);
   }
-  if (block.some((line) => line.includes('{'))) return [`${id} has a matrix that is filled in or in braces`];
-  const values = block.flatMap((line) => { const found = /^ {8,}(?:- )?["']?os["']?\s*:(.*)$/.exec(line); return found ? valuesOf(found[1]) : []; });
+  // `*name` brings in what stands somewhere else in the file.
+  if (block.some((line) => line.includes('{') || /[:-]\s+\*/.test(line))) return [`${id} has a matrix that is filled in, in braces or a reference`];
+  const values = block.flatMap((line) => { const found = /^ {8,}(?:-\s+)?["']?os["']?\s*:(.*)$/.exec(line); return found ? valuesOf(found[1]) : []; });
   return values.length > 0 ? values : [`${id} has no os in its matrix`];
 }
 
@@ -83,6 +84,8 @@ describe('every workflow runs on standard computers', () => {
     ['another key of the matrix', job('    runs-on: ${{ matrix.runner }}')],
     ['one more in a matrix', matrix('        os: [ubuntu-24.04, windows-2025-8core]')],
     ['one more in an include', matrix('        os: [ubuntu-24.04]\n        include:\n          - os: ubuntu-24.04-8core')],
+    ['an include with more spaces', matrix('        os: [ubuntu-24.04]\n        include:\n          -   os: ubuntu-24.04-8core')],
+    ['an include that is a reference', matrix('        os: [ubuntu-24.04]\n        include: *more')],
     ['an include in braces', matrix('        os: [ubuntu-24.04]\n        include:\n          - { os: ubuntu-24.04-8core }')],
     ['an include that is filled in', matrix('        os: [ubuntu-24.04]\n        include: ${{ fromJSON(inputs.more) }}')],
     ['a matrix that is filled in', job('    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix: ${{ fromJSON(inputs.matrix) }}')],

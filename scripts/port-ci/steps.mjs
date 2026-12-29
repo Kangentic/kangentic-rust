@@ -67,7 +67,7 @@ export function cratesIn(group, crates, groups = GROUPS) {
   return crates.filter(({ folder }) => groupOf(folder, groups) === group);
 }
 
-/** Plays the recordings of all crates. The other group has more tests, so the two take about as long. */
+/** Plays the recordings of all crates. The other group has more tests. */
 export const PLAYS_RECORDINGS = 'screens';
 
 /** The crates of each group. */

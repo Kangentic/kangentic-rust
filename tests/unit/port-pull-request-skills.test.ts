@@ -21,7 +21,7 @@ function commandsIn(text: string): string[] {
 /** Those that act on a repository. `gh pr view` alone is the name of a command and not one to run. */
 function withoutRepository(text: string): string[] {
   return commandsIn(text)
-    .filter((command) => /^gh (pr|run|workflow) [\w-]+ (?!--required$)/.test(command))
+    .filter((command) => /^gh (pr|run|workflow|issue|label) [\w-]+ (?!--required$)/.test(command))
     .filter((command) => !command.includes(REPOSITORY));
 }
 
@@ -29,7 +29,12 @@ function withoutRepository(text: string): string[] {
 function forbidden(text: string): string[] {
   return commandsIn(text).filter((command) => (/^gh /.test(command) && / --admin\b/.test(command))
     || /^gh (api|repo|release|secret|variable|cache|workflow (enable|disable)|run delete)\b/.test(command)
-    || (/^git push\b/.test(command) && / (--force(?!-with-lease)|-f|--mirror|--all|--tags)\b/.test(command)));
+    // A merge commit, and a merge that GitHub does by itself later, on a commit whose checks nobody read.
+    || (/^gh pr merge\b/.test(command) && / --(merge|auto)\b/.test(command))
+    || (/^git push\b/.test(command) && / (--force(?!-with-lease)|-f|--mirror|--all|--tags)\b/.test(command))
+    // One of `main`, by its name or as the source branch, one that forces by a plus, and one from another checkout.
+    || (/^git push\b/.test(command) && /[ :](main|refs\/heads\/main|<sourceBranch>)( |$)| \+/.test(command))
+    || /^git -C \S+ push\b/.test(command));
 }
 
 describe('the skills that talk to GitHub', () => {
@@ -52,7 +57,36 @@ describe('the skills that talk to GitHub', () => {
   });
 
   it('scans the commits before each push', () => {
-    for (const name of ['pull-request', 'merge-pull-request']) expect(readSkill(name)).toContain('node scripts/public-scan.mjs origin/<sourceBranch>..HEAD');
+    const scan = 'node scripts/public-scan.mjs origin/<sourceBranch>..HEAD';
+    // Each step that pushes has the command, or names the step that does.
+    const before = (name: string, heading: string, push: string): string => {
+      const text = readSkill(name);
+      const step = text.slice(text.indexOf(heading));
+      expect(text, heading).toContain(heading);
+      expect(step, heading).toContain(push);
+      return step.slice(0, step.indexOf(push));
+    };
+    expect(before('pull-request', '## Step 4 - Push', '`git push origin HEAD:<branch>')).toContain(scan);
+    expect(before('pull-request', '5. Run Step 0 again', '`git push origin HEAD:<branch>')).toMatch(/run the scan of\s+Step 4/);
+    expect(before('merge-pull-request', '- **A wrong sentence', '`git push origin HEAD:<prHead>')).toContain('scan as Step 2 item 2 says');
+    expect(before('merge-pull-request', '## Step 2 - Re-verify', '`git push origin HEAD:<prHead>')).toContain(scan);
+  });
+
+  it('merges in the Merge column alone', () => {
+    expect(commandsIn(readSkill('pull-request')).filter((command) => command.startsWith('gh pr merge'))).toEqual([]);
+  });
+
+  it('takes a skipped check for a green one, but not the one that a merge needs', () => {
+    // On a pull request some jobs of rust-ci.yml are always skipped. Counting them as missing would merge nothing.
+    const merge = readSkill('merge-pull-request').replace(/\s+/g, ' ');
+    expect(merge).toContain('**Require EVERY check in the rollup to be green**');
+    expect(merge).toContain('Green is SUCCESS, or SKIPPED');
+    expect(merge).toContain('`Rust app` itself has to read SUCCESS');
+    expect(readSkill('pull-request')).toContain('`Rust app` reads `pass`, every other row `pass` or `skipping`');
+  });
+
+  it('gives no branch a name that the settings refuse', () => {
+    expect(readSkill('pull-request')).toContain('It never ends in the letters `main`');
   });
 
   it('merges only the commit whose checks it read', () => {
@@ -72,5 +106,9 @@ describe('the readers', () => {
   it('find what goes past a check', () => {
     expect(forbidden('`gh pr merge 1 --admin` `git push --force origin x` `git push origin HEAD:x --force-with-lease` `gh api user`'))
       .toEqual(['gh pr merge 1 --admin', 'git push --force origin x', 'gh api user']);
+    const refused = ['gh pr merge 1 --merge', 'gh pr merge 1 --rebase --auto', 'git push origin main', 'git push origin HEAD:main', 'git push origin HEAD:refs/heads/main',
+      'git push origin <sourceBranch>', 'git push origin +HEAD:x', 'git -C <projectRoot> push origin x'];
+    expect(forbidden(refused.map((command) => `\`${command}\``).join(' '))).toEqual(refused);
+    expect(forbidden('`git push origin HEAD:fix/main-window --force-with-lease` `git push origin --delete <branch>` `gh pr merge 1 --rebase --delete-branch`')).toEqual([]);
   });
 });

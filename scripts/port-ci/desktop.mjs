@@ -14,6 +14,8 @@ const DESKTOP = 'https://github.com/Kangentic/kangentic.git';
 /** Where this repo left the desktop's. Given to Git by name, because the two may share no other history. */
 export const LEFT_AT = 'ce556826c5b18db34fb0f5e507440814ce73cd76';
 const SHOWN = 20;
+/** The job has 20 minutes. A server that stops to answer must not take them, because this never fails. */
+const LONGEST = 5 * 60_000;
 
 /** The names of the files in conflict, from what `git merge-tree --write-tree --name-only` prints: the tree, then one file a line. */
 export function conflictsIn(output) {
@@ -22,8 +24,8 @@ export function conflictsIn(output) {
 }
 
 function git(args, environment = {}) {
-  const { status, stdout, stderr } = spawnSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, windowsHide: true, env: { ...process.env, ...environment } });
-  return { status, stdout: (stdout ?? '').trim(), reason: (stderr ?? '').trim().split('\n').at(-1) };
+  const { status, stdout, stderr, error } = spawnSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, windowsHide: true, timeout: LONGEST, env: { ...process.env, ...environment } });
+  return { status, stdout: (stdout ?? '').trim(), reason: error?.message ?? (stderr ?? '').trim().split('\n').at(-1) };
 }
 
 export function desktopMerge(root, { desktop = DESKTOP, leftAt = LEFT_AT } = {}) {

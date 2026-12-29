@@ -27,7 +27,7 @@ on:
         options: [everything, crates, screens, container, end-to-end]
         default: everything
       names:
-        description: 'Crates or files, with a space between them. Nothing for all'
+        description: 'Crates or files, with a space between them. Crates and screens need at least one, for the others nothing is all'
         type: string
         default: ''
       system:
@@ -44,7 +44,8 @@ on:
 permissions:
   contents: read
 
-# A new push ends the older run of its branch. On `main` the older one goes on, because it can be the one that fills the cache.
+# A new push ends the older run of its branch. On `main` the older one goes on, because it can be the one that fills the cache. One
+# that still waits there gives its place to the newest.
 concurrency:
   group: rust-ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name != 'push' }}
@@ -190,6 +191,8 @@ jobs:
           path: dist/port-ci/page
           retention-days: 1
           if-no-files-found: error
+          # A job that is played again finds the files of its first try under this name.
+          overwrite: true
 
   app-page:
     name: Pages of the app
@@ -213,6 +216,8 @@ jobs:
           path: dist/port-ci/app-page
           retention-days: 1
           if-no-files-found: error
+          # A job that is played again finds the files of its first try under this name.
+          overwrite: true
 
   screens:
     name: Screens (${{ matrix.shardIndex }}/6)
@@ -242,6 +247,7 @@ jobs:
           name: screens-${{ matrix.shardIndex }}
           path: dist/port-spec/port/cases.*
           retention-days: 7
+          overwrite: true
 
   # What starts agents or ends processes. The guards of the app let that happen in this container only, on GitHub as anywhere else.
   container:
@@ -333,10 +339,11 @@ jobs:
           libraries: windows-2025
       - run: node scripts/port-ci.mjs chosen
 
-  # The check that a merge needs. A run for a part gets another name here, because the same name on the same commit would pass for
-  # the whole check. It always runs: GitHub takes a skipped check for a passed one.
+  # The check that a merge needs. A run by hand gets another name here, because the same name on the same commit would pass for the
+  # check of the pull request, and a run by hand leaves out what the commits show to everybody. It always runs: GitHub takes a
+  # skipped check for a passed one.
   gate:
-    name: ${{ (github.event_name != 'workflow_dispatch' || inputs.run == 'everything') && 'Rust app' || 'Chosen part only' }}
+    name: ${{ github.event_name != 'workflow_dispatch' && 'Rust app' || inputs.run == 'everything' && 'Everything, by hand' || 'Chosen part only' }}
     needs: [tested-tree, libraries, checks, clippy, tests, page, app-page, screens, container, end-to-end, chosen-linux, chosen-windows]
     if: ${{ always() }}
     runs-on: ubuntu-24.04

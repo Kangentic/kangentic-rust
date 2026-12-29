@@ -30,12 +30,16 @@ export function makeRefuser(root) {
   return program;
 }
 
+/** What Cargo ends with when something did not compile. */
+const NOT_COMPILED = 101;
+
 /**
- * The outside libraries that did not compile. Our crates are refused, so Cargo always ends with an error and its status says
- * nothing. A text without one refusal is an error too: then the build stopped before it began.
+ * The outside libraries that did not compile, or whose build script failed. Our crates are refused, so Cargo always ends with an
+ * error. A text without one refusal is an error too: then the build stopped before it began. So is another status than the one of
+ * a refusal: then somebody ended Cargo, and it has not built them all.
  */
-export function brokenLibraries(text, ours) {
-  const failed = [...text.matchAll(/^error: could not compile `([^`]+)`/gm)].map(([, name]) => name);
-  if (failed.length === 0) return ['the build itself'];
+export function brokenLibraries({ status, text }, ours) {
+  const failed = [...text.matchAll(/^error: (?:could not compile|failed to run custom build command for) `([^`\s]+)/gm)].map(([, name]) => name);
+  if (failed.length === 0 || status !== NOT_COMPILED) return ['the build itself'];
   return [...new Set(failed.filter((name) => !ours.has(name)))];
 }
