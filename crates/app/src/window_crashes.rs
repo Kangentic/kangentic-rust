@@ -2,11 +2,17 @@
 //! `child-process-gone`. The words for the reason are Chromium's, which the crash files and the notice have.
 
 use std::sync::Arc;
+#[cfg(windows)]
+use std::time::Duration;
 
 use tauri::WebviewWindow;
 
 use crate::pages::Pages;
 use crate::window_messages::{BrowserProcess, ProcessGone};
+
+/// How long a window that shows nothing any more waits for the core.
+#[cfg(windows)]
+const CORE_HEARS: Duration = Duration::from_secs(2);
 
 /// The page of this window, and the graphics process that all of them share, which only the main window tells of.
 #[cfg(windows)]
@@ -19,25 +25,28 @@ pub fn watch(window: &WebviewWindow, page: Option<u32>, pages: &Arc<Pages>) -> t
             let what = match failed.process {
                 on_windows::Process::Page => BrowserProcess::Page,
                 on_windows::Process::Graphics if page.is_none() => BrowserProcess::Graphics,
-                // Without it no window shows anything any more. In Electron it is the app itself that ends then, and here
-                // the core and the agents go on.
-                on_windows::Process::Browser if page.is_none() => {
-                    eprintln!(
-                        "kangentic-app: the browser of the window has ended: {}",
-                        failed.reason
-                    );
-                    crate::failures::browser_ended(failed.exit_code);
-                    return app.exit(1);
-                }
+                on_windows::Process::Browser if page.is_none() => BrowserProcess::Browser,
                 on_windows::Process::Graphics | on_windows::Process::Browser => return,
             };
-            pages.say(&ProcessGone {
+            let gone = ProcessGone {
                 page,
                 what,
                 reason: failed.reason.to_owned(),
                 exit_code: Some(failed.exit_code),
                 url: failed.url,
-            });
+            };
+            if what != BrowserProcess::Browser {
+                return pages.say(&gone);
+            }
+            // Without it no window shows anything any more. In Electron it is the app itself that ends then, and here the core
+            // and the agents go on. The core decides whether the next window draws without the graphics card, so it hears first.
+            eprintln!(
+                "kangentic-app: the browser of the window has ended: {}",
+                gone.reason
+            );
+            crate::failures::browser_ended(failed.exit_code);
+            let app = app.clone();
+            pages.say_and_then(&gone, CORE_HEARS, move || app.exit(1));
         };
         if let Err(error) = on_windows::hear_failures(&webview.controller(), hear) {
             eprintln!("kangentic-app: nobody hears when the page crashes: {error}");

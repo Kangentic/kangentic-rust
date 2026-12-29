@@ -5,8 +5,9 @@ use std::time::Duration;
 use indexmap::IndexMap;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::ReportDetails;
-use kangentic_analytics::analytics::run_uptime::PreviousRun;
+use kangentic_analytics::analytics::run_uptime::{PreviousRun, RunExit};
 use kangentic_analytics::analytics::umami::{PropValue, UmamiProps};
+use kangentic_analytics::js::iso_time;
 use kangentic_config::config::Values;
 use kangentic_diagnostics::gpu_health::{
     EscalationReportContext, GpuEscalationRecord, GpuReportFacts, build_gpu_process_context,
@@ -65,6 +66,36 @@ pub fn resolve_graphics_mode(
 }
 
 impl Program {
+    /// The browser that draws the windows has ended, and the core goes on. When it was the graphics card again and again, the
+    /// next window draws without it, and says so once. In Electron the browser is the app, and its next start decides this.
+    pub fn browser_ended(&self) {
+        if self.graphics.get().software {
+            return;
+        }
+        let Some(pending) = self.app.pending_gpu_escalation() else {
+            return;
+        };
+        let now = iso_time(self.now());
+        let context = EscalationReportContext {
+            previous_run_exit: Some(RunExit::Abrupt.as_str()),
+            last_known_alive_at: Some(&now),
+        };
+        if !gpu_ended_previous_run(&pending, context) {
+            return;
+        }
+        tracing::warn!("[GPU-HEALTH] The next window starts without graphics acceleration.");
+        self.save_settings([
+            ("graphicsAccelerationEnabled", json!(false)),
+            ("graphicsAccelerationOffBy", json!("app")),
+        ]);
+        self.graphics.set(GraphicsMode {
+            software: true,
+            engaged_now: true,
+        });
+        self.gpu_notice_waits.set(true);
+        self.app.clear_gpu_escalation(&pending.last_at);
+    }
+
     /// Reports the record the last run left of its graphics card, and tells the user when the card ended that run.
     pub(super) async fn report_pending_gpu_escalation(&self, previous_run: &UmamiProps) {
         let app = &self.app;

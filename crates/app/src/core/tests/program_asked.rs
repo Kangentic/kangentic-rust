@@ -276,6 +276,50 @@ async fn a_page_that_crashed_is_written_down_and_loads_again() {
     core.await.unwrap().unwrap();
 }
 
+// runs-here: the core is a task of this test, and the only process is git, in a temp folder
+#[tokio::test]
+async fn a_browser_that_ended_with_its_graphics_turns_them_off_for_the_next_window() {
+    let folder = tempfile::tempdir().unwrap();
+    let guard = RunGuard::new(folder.path()).unwrap();
+    let claim = claim(&guard, Role::Core).unwrap();
+    let records = Records::new(&guard, Handle::current());
+    let desk = DeskThread::start_with(&guard, Handle::current(), &records).unwrap();
+    let core = tokio::spawn(async move { serve(claim, &desk, String::new()).await });
+    let window = Window::connect(&guard, Role::Core).await.unwrap();
+    let (page, now) = (None, Standing::default());
+    window.request(&WindowStands { page, now }).await.unwrap();
+    window.request(&BoardCanBeUsed {}).await.unwrap();
+    window.request(&crash_notice::Take {}).await.unwrap();
+    let graphics = BrowserProcess::Graphics;
+    for what in [graphics, graphics, graphics, BrowserProcess::Browser] {
+        let gone = ProcessGone {
+            page,
+            what,
+            reason: "crashed".to_owned(),
+            exit_code: Some(-1),
+            url: String::new(),
+        };
+        window.request(&gone).await.unwrap();
+    }
+    // The answer comes when the news is on its way to the desk.
+    let settings = guard.data_dir().join("config.json");
+    let off_by = || {
+        let saved: Option<Value> = serde_json::from_slice(&std::fs::read(&settings).ok()?).ok();
+        Some(saved?["graphicsAccelerationOffBy"].as_str()?.to_owned())
+    };
+    let told = async {
+        while off_by().is_none() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(5), told)
+        .await
+        .unwrap();
+    assert_eq!(off_by().unwrap(), "app");
+    let _ = window.request(&StopCore {}).await;
+    core.await.unwrap().unwrap();
+}
+
 // runs-here: the core is a task of this test, and nothing sleeps or shuts down
 #[tokio::test]
 async fn a_window_passes_on_what_the_system_tells() {

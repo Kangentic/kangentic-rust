@@ -27,7 +27,7 @@ graphics process that crashes ends the window at most. The agents go on, and the
 
 | System | Who draws the app | When the graphics process dies |
 |---|---|---|
-| Windows | WebView2, one browser for the app's pages and the Browser panes | `crates/app/src/window_crashes.rs` hears it from the main window and tells the core, which writes it down. When the browser itself ends, the window's program ends with it. |
+| Windows | WebView2, one browser for the app's pages and the Browser panes | `crates/app/src/window_crashes.rs` hears it from the main window and tells the core, which writes it down. When the browser itself ends, the window's program waits at most 2 seconds until the core has heard of it, and ends. |
 | Linux | WebKitGTK for the app's pages, a Chromium of our own for the Browser panes (`kangentic-chromium`) | WebKit tells only of a page that ended. A Chromium that ends takes the panes and leaves the app. |
 | macOS | WebKit for the app's pages, Chromium inside the app for the Browser panes | WebKit tells only of a page. The Chromium of the panes is in the app's own process there, so its fatal would end the window. Nobody has tried it on a Mac. |
 
@@ -60,8 +60,10 @@ window, so a change restarts the app, after a question.
 process had failed in a loop, and that the last failure was in the 90 seconds before the end, it saves the setting as off with
 `graphicsAccelerationOffBy: 'app'` and tells the user once (`resolve_graphics_mode` and `report_pending_gpu_escalation` in
 `crates/main/startup/src/program/graphics.rs`). The app never turns it on again and names no cause, because nobody found out what
-killed the process. This is what 0.74.0 does. It seldom happens here: a crash of the graphics process does not end the core, and a
-window that closes over and over does not count as a run that ended. On such a computer the user has to turn the setting off.
+killed the process. This is what 0.74.0 does.
+
+On Windows the core outlives its browser, so there it need not wait for a next start. When the window says that the browser ended,
+the core decides by the same rule (`browser_ended`). It saves the setting, and the next window opens without the card and tells the user.
 
 ## Terminals without WebGL
 

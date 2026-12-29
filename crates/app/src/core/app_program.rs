@@ -499,14 +499,19 @@ impl CoreApp {
     /// `render-process-gone` and `child-process-gone`: a file for the crash, and the main window's page loads again.
     fn process_gone(&self, gone: &ProcessGone) {
         let exit_code = gone.exit_code.map(Number::from);
-        let process = match gone.what {
-            BrowserProcess::Page => "renderer",
-            BrowserProcess::Graphics => "GPU",
-        };
-        reports::page_gone(process, &gone.reason, gone.exit_code.map(i64::from));
-        if gone.what == BrowserProcess::Graphics {
-            // The browser gives no list of its features here.
-            return self.crashes.gpu_process_gone(&gone.reason, exit_code, None);
+        let report =
+            |process| reports::page_gone(process, &gone.reason, gone.exit_code.map(i64::from));
+        match gone.what {
+            BrowserProcess::Page => report("renderer"),
+            BrowserProcess::Graphics => {
+                report("GPU");
+                // The browser gives no list of its features here.
+                return self.crashes.gpu_process_gone(&gone.reason, exit_code, None);
+            }
+            // The app of the original ends with it, and writes no file. The window has written the report down.
+            BrowserProcess::Browser => {
+                return tracing::error!("[APP] The browser of the window ended: {}", gone.reason);
+            }
         }
         let exit_code = exit_code.unwrap_or(Number::ZERO);
         self.crashes
@@ -1305,6 +1310,9 @@ impl AppProgram {
         self.app.desktop.on_crashed(Rc::new(move |gone| {
             if let Some(this) = this.upgrade() {
                 this.app.process_gone(gone);
+                if gone.what == BrowserProcess::Browser {
+                    this.program.browser_ended();
+                }
             }
         }));
         let this = Rc::downgrade(self);
