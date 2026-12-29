@@ -18,6 +18,8 @@ sources:
   - resource: scripts/port-ci/desktop.mjs
   - resource: scripts/port-ci/meter.mjs
   - resource: scripts/port-ci/watch.mjs
+  - resource: scripts/port-box.mjs
+  - resource: scripts/port-box/inside.mjs
   - resource: .claude/skills/run-on-github/SKILL.md
 ---
 # Checks on GitHub
@@ -41,7 +43,7 @@ The file says where a job runs and what it waits for. What the job does is one c
 | Page of the screen tests | `node scripts/port-ci.mjs page` | |
 | Page of the app | `node scripts/port-ci.mjs app-page` | |
 | Page for canvases, and its tests | `node scripts/port-ci.mjs canvas-page`, then `canvases` | |
-| Container, tests that start agents | `node scripts/port-box.mjs ignored` | |
+| Container, tests that start agents, in two parts | `node scripts/port-box.mjs ignored 1/2` | |
 | Screens, in parts | `node scripts/port-ci.mjs screens 1/10` | the page |
 | End to end, in parts | `node scripts/port-ci.mjs end-to-end 1/5` | the page of the app and the one for canvases |
 | Rust app | `node scripts/port-ci/gate.mjs` | all |
@@ -103,6 +105,12 @@ The seconds of the crates and of the recordings come from the log of a whole run
 that ends in `.log`, and name that file in the same command.
 
 Do that when one part takes a quarter longer than the others. A file that the list does not know is weighed by its number of cases.
+
+The tests that start agents are cut by name. Each part compiles all of them, asks the test programs which tests with `#[ignore]` they have, and
+cuts that answer. So a new test is in exactly one part, and nobody adds it to a list. A part fails when it has no test, and when the number of
+tests that ran is another one than it has. The few tests that take more than ten seconds are in `LONG_TESTS` of `scripts/port-box/inside.mjs`
+with their seconds, and any other counts as three. The longest takes a minute, and no part can be faster than that. Without a part
+`node scripts/port-box.mjs ignored` plays all.
 
 ## The caches
 

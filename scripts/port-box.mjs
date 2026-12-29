@@ -2,6 +2,7 @@
 //
 //   node scripts/port-box.mjs test [crate]     compiles the workspace, or one crate, on Linux and runs its tests
 //   node scripts/port-box.mjs ignored [crate]  the same for the tests with #[ignore], which never run outside of it
+//   node scripts/port-box.mjs ignored <1/2>    the first of two parts of all of those, for a job of GitHub
 //       [--oldest-git] [--newest-git]         with the oldest Git the app takes, or the newest. Else with the one of Ubuntu
 //   node scripts/port-box.mjs lines [crate]    which lines all of those tests run together, for scripts/port-lines.mjs
 //   node scripts/port-box.mjs mutants <crate> [files]
@@ -59,12 +60,13 @@ import { computerLine, meterLine, openMeter } from './port-ci/meter.mjs';
 import { memoryGate } from './port-memory.mjs';
 import { FROM_A_COPY } from './port-run-copy.mjs';
 import { pageFor } from './port-spec.mjs';
+import { parseShardArgument } from './ui-shard-plan.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SETUP = path.join(ROOT, 'scripts', 'port-box', 'setup.sh');
 const GIGABYTE = 1024 ** 3;
 
-const USAGE = 'port-box: use test [crate], ignored [crate], lines [crate], mutants <crate> [files], specs [groups or files] [--original] [--without-name] [--quick] [--small] [--screens] [--webkit], window [parts] [--oldest-webkit], package, install [deb|rpm], image <file>, bench [steps] [--rounds=3] [--profile], tools [checks] or shell. test, ignored and specs take --devtools, and the first two --oldest-git or --newest-git';
+const USAGE = 'port-box: use test [crate], ignored [crate or part such as 1/2], lines [crate], mutants <crate> [files], specs [groups or files] [--original] [--without-name] [--quick] [--small] [--screens] [--webkit], window [parts] [--oldest-webkit], package, install [deb|rpm], image <file>, bench [steps] [--rounds=3] [--profile], tools [checks] or shell. test, ignored and specs take --devtools, and the first two --oldest-git or --newest-git';
 
 /** The tools for developers of the app, which any other build has none of. */
 const TOOLS = '--devtools';
@@ -77,15 +79,20 @@ const SCREENS = '--screens';
 /** The WebKitGTK that Ubuntu 24.04 first came with, in an image of its own. */
 const OLDEST = '--oldest-webkit';
 
+/** One part of the tests with #[ignore], such as `1/2`. */
+const isPart = (word) => /^\d+\/\d+$/.test(word);
+
 export function readArguments([what, ...rest]) {
   const known = { specs: [...SPEC_SWITCHES, SCREENS, '--small'], window: [OLDEST], test: [TOOLS, ...GITS], ignored: [TOOLS, ...GITS], bench: ['--profile'] }[what] ?? [];
   const switches = rest.filter((word) => known.includes(word) || (what === 'bench' && /^--rounds=[1-9]$/.test(word)));
   const words = rest.filter((word) => !switches.includes(word));
   const option = words.find((word) => word.startsWith('-'));
   if (option) throw new Error(`port-box: there is no option ${option}`);
-  if ((what === 'test' || what === 'ignored') && words.length <= 1) {
-    // Cargo takes the feature only when the crate that has it is among the chosen ones.
-    if (switches.includes(TOOLS) && words.some((crate) => crate !== 'app' && crate !== 'kangentic-app')) {
+  if ((what === 'ignored' || (what === 'test' && !words.some(isPart))) && words.length <= 1) {
+    const [part] = words.filter(isPart);
+    if (part) parseShardArgument(part);
+    // Cargo takes the feature only when the crate that has it is among the chosen ones. A part is cut from all of them.
+    if (switches.includes(TOOLS) && words.some((crate) => crate !== part && crate !== 'app' && crate !== 'kangentic-app')) {
       throw new Error(`port-box: ${TOOLS} is for the app. Give kangentic-app, or no crate`);
     }
     return { what, inside: [...words, ...switches] };
@@ -135,12 +142,15 @@ export function insideCommand(words, before = 'cd /box/work/source') {
   return ['bash', '-lc', `${before}\nexec node scripts/port-box/inside.mjs ${quoted}`];
 }
 
+/** What the step that fetches packages is told beside its name. */
+const PACKAGES_FOR = { package: ['bundler'], ignored: ['--tests-only'] };
+
 /** What each container of a run is asked for. `files` are on this computer. Only the first two have a network. */
 export function containers({ image, commit, wishes, files }) {
   const sources = [files.bundle, '/box/in/source.bundle'];
   return {
     setup: { image: BASE, isSetup: true, hasNetwork: true, command: ['bash', '/setup.sh', ...(wishes.hasOldestWebKit ? ['oldest'] : [])], takes: [[files.setup, '/setup.sh']], saveAs: image },
-    packages: { image, hasNetwork: true, command: insideCommand(['packages', ...(wishes.what === 'package' ? ['bundler'] : [])], takeSources(commit)), takes: [sources] },
+    packages: { image, hasNetwork: true, command: insideCommand(['packages', ...(PACKAGES_FOR[wishes.what] ?? [])], takeSources(commit)), takes: [sources] },
     // Both take the sources once more, because another run can have put its own there since the packages came.
     play: {
       image,

@@ -5,7 +5,7 @@ import { BASE, INSTALL_BASES, NAME, PLACES, createArguments, isAlive, limits, op
 import { memoryOf, openMachine } from '../../scripts/port-box/machine.mjs';
 import { builtPages, containers, freeNeeded, insideCommand, installContainers, isMeasurement, keptImage, readArguments, shell, takeSources } from '../../scripts/port-box.mjs';
 import {
-  EVERY_TEST, failedTests, gitOf, groupNumbers, hasIgnored, ignoredSteps, lastOfEach, LEFT_OUT, mutantArguments, mutantsStatus, passedTests, specsStatus, testSteps, whatBroke, whatFailed,
+  EVERY_TEST, failedTests, gitOf, groupNumbers, hasIgnored, ignoredSteps, lastOfEach, LEFT_OUT, listedTests, mutantArguments, mutantsStatus, passedTests, playedTests, specsStatus, testSteps, testsOfPart, whatBroke, whatFailed,
 } from '../../scripts/port-box/inside.mjs';
 import { openSshServer, serverSettings } from '../../scripts/port-box/sshd.mjs';
 import { boxEnvironment, isInstallBox, isTestBox } from '../../scripts/port-spec/box.mjs';
@@ -417,6 +417,9 @@ describe('port-box.mjs', () => {
     expect(readArguments(['bench', '40', '--profile'])).toEqual({ what: 'bench', inside: ['40', '--profile'], profiles: true });
     expect(readArguments(['bench', '8,20', '--rounds=3'])).toEqual({ what: 'bench', inside: ['8,20', '--rounds=3'], profiles: false });
     expect(readArguments(['ignored', 'pty-host'])).toEqual({ what: 'ignored', inside: ['pty-host'] });
+    expect(readArguments(['ignored', '1/2'])).toEqual({ what: 'ignored', inside: ['1/2'] });
+    expect(readArguments(['ignored', '1/2', '--devtools']).inside).toEqual(['1/2', '--devtools']);
+    expect(() => readArguments(['ignored', '3/2'])).toThrow('outside 1 to 2');
     expect(readArguments(['ignored', 'kangentic-app', '--devtools']).inside).toEqual(['kangentic-app', '--devtools']);
     expect(readArguments(['specs', 'devtools-sessions', '--devtools']).inside).toEqual(['devtools-sessions', '--devtools']);
     expect(readArguments(['test', '--devtools']).inside).toEqual(['--devtools']);
@@ -428,7 +431,7 @@ describe('port-box.mjs', () => {
     expect(readArguments(['window'])).toEqual({ what: 'window', inside: [], hasOldestWebKit: false });
     expect(readArguments(['window', 'drive', '--oldest-webkit'])).toEqual({ what: 'window', inside: ['drive'], hasOldestWebKit: true });
     expect(readArguments(['window', 'system', 'speed'])).toEqual({ what: 'window', inside: ['system', 'speed'], hasOldestWebKit: false });
-    for (const wrong of [['mutants'], ['mutants', 'run-guard', '/etc/passwd'], ['lines', 'a', 'b'], ['specs', '--oldest-git'], ['install', 'dmg'], ['package', 'deb'], ['window', 'no-such-part'], ['specs', '--oldest-webkit'], [], ['ignored', 'a', 'b'], ['ignored', '--original'], ['tests'], ['test', '--ignored'], ['test', 'a', '--include-ignored'], ['test', 'a', 'b'], ['test', '--original'], ['specs', '--vm'], ['bench', 'many'], ['bench', '8', '20'], ['bench', '--devtools'], ['bench', '--rounds=0'], ['specs', '--rounds=3'], ['tools', '--original'], ['specs', '--screens', '--small']]) {
+    for (const wrong of [['mutants'], ['mutants', 'run-guard', '/etc/passwd'], ['lines', 'a', 'b'], ['specs', '--oldest-git'], ['install', 'dmg'], ['package', 'deb'], ['window', 'no-such-part'], ['specs', '--oldest-webkit'], [], ['ignored', 'a', 'b'], ['ignored', '1/2', 'a'], ['test', '1/2'], ['ignored', '--original'], ['tests'], ['test', '--ignored'], ['test', 'a', '--include-ignored'], ['test', 'a', 'b'], ['test', '--original'], ['specs', '--vm'], ['bench', 'many'], ['bench', '8', '20'], ['bench', '--devtools'], ['bench', '--rounds=0'], ['specs', '--rounds=3'], ['tools', '--original'], ['specs', '--screens', '--small']]) {
       expect(() => readArguments(wrong)).toThrow('port-box: ');
     }
   });
@@ -456,6 +459,13 @@ describe('port-box.mjs', () => {
     for (const { command } of [asked.play, asked.shell]) expect(command.at(-1)).toContain('git checkout');
     // A run that was stopped leaves its turn, and a new container gives its process number to another program.
     expect(asked.play.command.at(-1)).toContain('rm -f dist/port-spec/running.txt');
+  });
+
+  it('leaves out for the ignored tests what none of them starts, and for no other command', () => {
+    const fetches = (...words: string[]) => containers({ image: IMAGE, commit: 'a'.repeat(40), wishes: readArguments(words), files }).packages.command.at(-1);
+    for (const words of [['ignored'], ['ignored', '1/2']]) expect(fetches(...words)).toMatch(/inside\.mjs 'packages' '--tests-only'$/);
+    for (const words of [['test'], ['lines'], ['specs'], ['tools'], ['shell']]) expect(fetches(...words)).toMatch(/inside\.mjs 'packages'$/);
+    expect(fetches('package')).toMatch(/inside\.mjs 'packages' 'bundler'$/);
   });
 
   it('makes the image with the oldest WebKit by the same script, and brings the pictures of a window out', () => {
@@ -541,6 +551,42 @@ describe('the steps inside', () => {
     // The app's tests start agents with the hook program, which is of another crate.
     const app = { ...packages[0], name: 'kangentic-app', manifest_path: '/box/work/source/crates/app/Cargo.toml' };
     expect(ignoredSteps([...packages, app], 'app').at(-2)!.args).toEqual(['build', '-p', 'kangentic-agent-core', '--bins']);
+  });
+
+  describe('of one part of the ignored tests', () => {
+    /** What a test program answers to --list. */
+    const listing = (...names: string[]): string => `${names.map((name) => `${name}: test\n`).join('')}\n${names.length} ${names.length === 1 ? 'test' : 'tests'}, 0 benchmarks\n`;
+    const stepsOf = (part?: string) => ignoredSteps(packages, undefined, ({ name }: { name: string }) => name === 'kangentic-core-link', part);
+    const cut = (part: string, answer: string) => {
+      const asks = stepsOf(part).at(-1)!;
+      if (!('next' in asks)) throw new Error('the last step asks for no names');
+      return asks.next(answer);
+    };
+
+    it('ask the programs for their tests, and then play those of the part by their whole names', () => {
+      const whole = stepsOf();
+      expect(stepsOf('1/2').slice(0, -1)).toEqual(whole.slice(0, -1));
+      expect(stepsOf('1/2').at(-1)!.args).toEqual([...whole.at(-1)!.args, '--list']);
+      const names = ['a::one', 'a::one_more', 'b'];
+      const parts = ['1/2', '2/2'].map((part) => cut(part, listing(...names)));
+      // The same crates as before, or Cargo would compile once more. The name of one test can be the beginning of another.
+      for (const { args } of parts) expect(args.slice(0, 8)).toEqual(['test', '-p', 'kangentic-core-link', '--tests', '--no-fail-fast', '--', '--ignored', '--exact']);
+      expect(parts.flatMap(({ args }) => args.slice(8)).sort()).toEqual(names);
+      expect(parts.map(({ count }) => count).sort()).toEqual([1, 2]);
+    });
+
+    it('know how many have to run, also when two programs have a test of the same name', () => {
+      const { args, count } = cut('1/1', listing('same', 'a') + listing('same') + listing());
+      expect([args.slice(8), count]).toEqual([['a', 'same'], 3]);
+      expect(playedTests('test result: ok. 2 passed; 0 failed; 0 ignored;\ntest result: FAILED. 0 passed; 1 failed; 0 ignored;\n')).toBe(3);
+    });
+
+    it('fail when the answer is not whole, and when a part would play nothing', () => {
+      expect(listedTests(listing('a', 'b'))).toEqual(['a', 'b']);
+      expect(() => listedTests('a: test\n\n2 tests, 0 benchmarks\n')).toThrow('have 2 tests, and 1');
+      expect(() => listedTests(listing())).toThrow('have 0 tests');
+      expect(() => testsOfPart(['a'], '2/2')).toThrow('has no test');
+    });
   });
 
   it('take another Git when they are asked to, and the one of the system else', () => {

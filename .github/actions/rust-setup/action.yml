@@ -4,6 +4,9 @@ description: >-
   scripts/port-ci.mjs or npm, so the same can be done by hand. Needs a checkout.
 
 inputs:
+  npm:
+    description: "'false' for a job whose commands load nothing but Node itself."
+    default: 'true'
   rust:
     description: "'true' for a job that runs Cargo."
     default: 'false'
@@ -49,6 +52,7 @@ runs:
         node-version: 24.15.0
     # No install script runs: they fetch Electron and compile what only Electron loads, and no job here starts it.
     - name: npm packages
+      if: inputs.npm == 'true'
       shell: bash
       run: |
         # It fetches from outside, and once ended after a second without a word.
