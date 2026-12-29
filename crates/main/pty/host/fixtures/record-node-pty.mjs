@@ -76,7 +76,9 @@ const cases = [
   make('its folder through a link', 'pwd', ['-P'], { cwd: '/proc/self/root/tmp' }),
   make('arguments as they are', 'printf', ['<%s>', 'a', '', 'b  c', '"', "it's", '\\', '$HOME', 'größe', '漢字', 'a\nb', '-n']),
   make('an argument ends at a zero', 'printf', ['<%s>', 'a\0b', 'c']),
-  make('no signal is ignored, held back or caught', 'grep', ['^Sig[BIC]', '/proc/self/status']),
+  // The C library ignores its own signal 32 in what it starts, and lets nobody change that. So whether that one is ignored
+  // depends on who started the test, and it is left out.
+  sh('no signal is ignored, held back or caught', "grep '^Sig[BIC]' /proc/self/status | sed -E '/^SigIgn/s/8(.{7})$/0\\1/'"),
   make('no other file is open', 'ls', ['/proc/self/fd']),
   sh('it leads a session of its own in this terminal', 'test -t 0 && test -t 1 && test -t 2 && set -- $(cat /proc/$$/stat) && test $5 = $$ && test $6 = $$ && test $8 = $$ && echo yes'),
   // The terminal.
