@@ -2,13 +2,13 @@
  * Checks what `/preview` promises, with real previews of this worktree. Windows only, because it asks Windows which
  * window is minimized and which one has the keyboard.
  *
- *   node crates/app/preview-check.mjs [the part to check: board, edits, fresh, beside, ends or electron]
+ *   node crates/app/preview-check.mjs [the part to check: board, edits, fresh, beside, ends, merges or electron]
  *
  * After a change of what holds a preview together the first run stops with `A restart is needed`. It has built the new program by
  * then, and the next run starts from that.
  *
  * It needs a worktree in which no preview runs. The first run builds the page, which takes minutes. Later ones take
- * about a minute a part. It is a script because the window's page is reached with the browser's debugging protocol, for which
+ * about a minute a part. `merges` builds a clone of its own, which takes half an hour or more. It is a script because the window's page is reached with the browser's debugging protocol, for which
  * `scripts/port-bench/cdp.mjs` has the client. It ends no process: every preview is asked to stop.
  */
 import assert from 'node:assert/strict';
@@ -20,7 +20,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { attachToPage, freePort, sleep } from '../../scripts/port-bench/cdp.mjs';
 import { removeFolder } from '../../scripts/port-bench/folders.mjs';
-import { colorsInTheMiddle, foregroundPid, readProcesses, restoreWithoutFocus, sendWindowsToBack, windowStatesOf } from '../../scripts/port-bench/system.mjs';
+import { colorsInTheMiddle, foregroundPid, minimizeWindows, placeWindow, readProcesses, restoreWithoutFocus, sendToWindow, sendWindowsToBack, windowStatesOf } from '../../scripts/port-bench/system.mjs';
 // The original's own, which the app of a task reads and writes.
 import exitRecords from '../../scripts/preview-exit-record.js';
 
@@ -33,7 +33,7 @@ const used = new Set([checkout]);
 /** Building the page for the first time. It can wait 10 minutes for memory, twice, and for the page of another worktree. */
 const FIRST_PAGE_MS = 40 * 60_000;
 const TITLE = 'This card outlives a restart';
-const parts = { board: checkBoard, edits: checkEdits, fresh: checkFresh, beside: checkBeside, ends: checkEnds, electron: checkElectron };
+const parts = { board: checkBoard, edits: checkEdits, fresh: checkFresh, beside: checkBeside, ends: checkEnds, merges: checkMerges, electron: checkElectron };
 
 const started = performance.now();
 const say = (text) => console.log(`${((performance.now() - started) / 1000).toFixed(1).padStart(6)} s  ${text}`);
@@ -634,6 +634,200 @@ async function checkEnds() {
   assert.equal(vanished.code, 3, vanished.output);
   assert.match(vanished.output, /vanished/);
   say('a watcher tells a crash from a preview that is gone without a word');
+}
+
+/**
+ * The app that somebody works in, in a clone that each merge moves forward (`--live`). The clone and its data go again at the end.
+ * It has a project to work in and starts no agent: without the job of a preview nothing may.
+ */
+async function checkMerges() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'merges-check-'));
+  const app = { folder: path.join(root, 'app') };
+  try {
+    await playMerges(root, app);
+  } finally {
+    if (app.pid && isAlive(app.pid)) console.error((await runIn(app.folder, '--stop')).output);
+    await app.ended;
+    used.delete(app.folder);
+    for (const folder of [root, app.data].filter(Boolean)) {
+      try { removeFolder(folder); } catch (error) { console.error(`${folder} stays: ${error.message}`); }
+    }
+  }
+}
+
+/** Starts it as somebody does, in a terminal that it stays in, and answers once its page is there. */
+async function openLive(app) {
+  used.add(app.folder);
+  app.debugging = await freePort();
+  app.output = '';
+  const browser = `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=${app.debugging}`;
+  const child = spawn(process.execPath, [commandOf(app.folder), '--live', '--unfocused', '--env', browser], { cwd: app.folder });
+  for (const stream of [child.stdout, child.stderr]) stream.on('data', (text) => { app.output += text; });
+  app.ended = once(child, 'close').then(([code]) => { app.code = code; return code; });
+  await until('the app to say its number', () => app.code !== undefined || /PID: +\d+/.test(app.output), FIRST_PAGE_MS);
+  assert.equal(app.code, undefined, app.output);
+  app.pid = Number(worded(app.output, 'PID'));
+  app.log = worded(app.output, 'Log');
+  await until('its window', () => logOf(app).includes('The window is process'), 60_000);
+  app.data = dataOf(app);
+  await attach(app);
+}
+
+const logOf = (app) => fs.readFileSync(app.log, 'utf8');
+/** What the cross of a window sends it. */
+const WM_CLOSE = 0x0010;
+const NOTICE = 'Main process changed';
+const hasNotice = (page) => page.evaluate((title) => [...document.querySelectorAll('[data-testid="toast-title"]')].some((one) => one.innerText.trim() === title), NOTICE);
+const notice = (page) => page.waitFor((title) => [...document.querySelectorAll('[data-testid="toast-title"]')].some((one) => one.innerText.trim() === title), NOTICE, { timeoutMs: 30_000, what: 'the notice' });
+
+/** The place of the window on the screen. It is minimized, so it comes up behind all others for this. */
+async function placeOf(app, wanted) {
+  const window = windowStatesOf(app.window).find((one) => one.isVisible && one.hasTitle);
+  restoreWithoutFocus(window);
+  sendWindowsToBack([app.window]);
+  if (wanted) placeWindow(window, wanted);
+  await sleep(1000);
+  const place = await app.page.evaluate(() => [screenX, screenY, outerWidth, outerHeight]);
+  minimizeWindows(app.window, true);
+  return place;
+}
+
+async function playMerges(root, app) {
+  // Whoever merges, and the checkout that the merges move forward.
+  const work = path.join(root, 'work');
+  const git = (folder, ...words) => execFileSync('git', ['-C', folder, '-c', 'user.name=dev', '-c', 'user.email=dev@example.com', ...words], { encoding: 'utf8' });
+  execFileSync('git', ['clone', '--quiet', '--shared', checkout, work]);
+  execFileSync('git', ['clone', '--quiet', '--shared', work, app.folder]);
+  const at = { board: 'crates/renderer/components/board/src/kanban_board.rs', core: 'crates/app/src/core/quit.rs' };
+  /** One merge: what is committed elsewhere comes into the checkout that the app runs from. */
+  const merge = (what, name, change) => {
+    const file = path.join(work, name);
+    const before = fs.readFileSync(file, 'utf8');
+    const after = change(before);
+    assert.notEqual(after, before, `${what} changes ${name}`);
+    fs.writeFileSync(file, after);
+    git(work, 'commit', '--quiet', '--no-verify', '-am', what);
+    git(app.folder, 'pull', '--quiet', '--ff-only');
+    say(`merged: ${what}`);
+    return performance.now();
+  };
+  const took = (since) => `${((performance.now() - since) / 1000).toFixed(1)} s`;
+
+  await openLive(app);
+  const project = path.join(app.data, 'test-projects', 'daily');
+  execFileSync('git', ['init', '--quiet', project]);
+  git(project, 'commit', '--quiet', '--allow-empty', '-m', 'first');
+  await app.page.waitFor(() => !!window.__TAURI__?.core, undefined, { timeoutMs: FIRST_PAGE_MS, what: 'the page' });
+  await app.page.evaluate((params) => window.__TAURI__.core.invoke('core_request', { name: 'project:openByPath', params }), JSON.stringify({ path: project }));
+  // The builds of a new checkout, and the new page and program, if there are any. A restart takes them.
+  const settled = await runIn(app.folder, '--status', '--wait', '--within=2400');
+  assert.ok([0, 3].includes(settled.code), settled.output);
+  let from = 0;
+  const since = () => logOf(app).slice(from);
+  const mark = () => { from = logOf(app).length; };
+  await until('the program to be kept', () => /The program is kept|The program is not kept/.test(logOf(app)), FIRST_PAGE_MS);
+
+  /** One click on the button of the notice, or the keys, and the board of the next window. */
+  const again = async (what, act) => {
+    const before = app.window;
+    const asked = performance.now();
+    await act();
+    await until('the window to close', () => !isAlive(before), 30_000);
+    app.page.close();
+    await attach(app);
+    await toTheBoard(app.page);
+    say(`${what}: the board was there after ${took(asked)}`);
+  };
+  await again('a restart by the keys', () => app.page.press({ key: 'F5', code: 'F5', keyCode: 116, modifiers: 2 + 8 }));
+  await isOutOfTheWay(app, 'after the restart');
+  await sleep(3000);
+  assert.ok(!(await hasNotice(app.page)), 'nothing waits');
+  const placed = await placeOf(app, { x: 90, y: 70, width: 1240, height: 810 });
+
+  // Somebody is in the middle of something from here on.
+  const { page } = app;
+  await press(page, '[data-testid="settings-button"]');
+  await page.waitFor(() => !!document.querySelector('[data-testid="settings-search"]'), undefined, { what: 'the settings' });
+  await sleep(500);
+  await press(page, '[data-testid="settings-search"]');
+  await page.waitFor(() => document.activeElement?.dataset.testid === 'settings-search', undefined, { what: 'the search to have the keyboard' });
+  await page.send('Input.insertText', { text: 'Half a ti' });
+  await page.evaluate(() => { document.activeElement.isTheSame = true; });
+  const core = await coreOf(page);
+  const isUntouched = async (what) => {
+    assert.deepEqual(await page.evaluate(() => [document.activeElement.isTheSame, document.activeElement.value]), [true, 'Half a ti'], `${what}: the dialog is still open, with what was typed`);
+    assert.equal(await coreOf(page), core, `${what}: the core is the same one`);
+  };
+
+  mark();
+  let merged = merge('a screen', at.board, (text) => text.replace('class: "h-full",', 'class: "h-full check-merged",'));
+  await page.waitFor(() => !!document.querySelector('.check-merged'), undefined, { timeoutMs: 900_000, what: 'the merged screen' });
+  say(`the merged screen was there after ${took(merged)}`);
+  await isUntouched('a screen');
+  await until('the program behind it', () => /The program is kept|did not build/.test(since()), 900_000);
+  await sleep(1000);
+  assert.ok(!(await hasNotice(page)), 'a screen brings no notice');
+
+  mark();
+  merged = merge('a comment in the core', at.core, (text) => `// left by preview-check.mjs\n${text}`);
+  await until('the program with the comment', () => since().includes('The program is kept'), 900_000);
+  await sleep(1000);
+  assert.ok(!(await hasNotice(page)), 'a comment brings no notice');
+  say(`a comment was built in ${took(merged)}, and nobody hears of it`);
+
+  mark();
+  merged = merge('a core that does not build', at.core, (text) => `${text}\ncompile_error!("left by preview-check.mjs");\n`);
+  await until('the build to fail', () => since().includes('error: left by preview-check.mjs'), 900_000);
+  assert.equal((await runIn(app.folder, '--status', '--wait', '--within=60')).code, 2, 'the status says so too');
+  await isUntouched('a core that does not build');
+  assert.ok(!(await hasNotice(page)), 'a failed build brings no notice');
+  say('the app went on with the core that it had, and the log has the words of the compiler');
+
+  // The second one comes while the first is being built.
+  mark();
+  merge('its repair', at.core, (text) => text.replace(/\ncompile_error!.*\n$/, '\npub const MERGED: &str = "the first";\n'));
+  await until('the build of the repair', () => /because \S*quit\.rs was saved/.test(since()), 60_000);
+  await sleep(3000);
+  assert.ok(!(await hasNotice(page)), 'the notice waits for the program');
+  merged = merge('a second one right after it', at.core, (text) => text.replace('"the first"', '"the second"'));
+  await until('the notice', () => since().includes('The window offers a restart'), 900_000);
+  await notice(page);
+  say(`the notice was there ${took(merged)} after the second merge`);
+  assert.equal(since().split('The window offers a restart').length, 2, 'one notice for both');
+  await until('the program of the second one', () => since().includes('The program is kept'), 60_000);
+  await isUntouched('two merges in a row');
+
+  const pressed = async () => {
+    await page.evaluate(() => [...document.querySelectorAll('[data-testid="toast"]')].find((toast) => toast.innerText.includes('Main process changed')).querySelector('[data-testid="toast-action"]').click());
+  };
+  await again('the click on Restart', pressed);
+  await isOutOfTheWay(app, 'after the click');
+  assert.notEqual(await coreOf(app.page), core, 'the new core runs');
+  assert.ok(await app.page.evaluate(() => !!document.querySelector('.check-merged')), 'with the merged screen');
+  assert.deepEqual(await placeOf(app), placed, 'the window is where it was');
+  await sleep(3000);
+  assert.ok(!(await hasNotice(app.page)), 'and nothing waits any more');
+
+  const second = await runIn(app.folder, '--live', '--unfocused');
+  assert.equal(second.code, 0, second.output);
+  assert.match(second.output, /is open already/);
+  await isOutOfTheWay(app, 'after a second start that nobody looks at');
+
+  app.page.close();
+  const stopped = await runIn(app.folder, '--stop');
+  assert.match(stopped.output, /stopped cleanly/);
+  assert.equal(await app.ended, 0, 'and so did the command in the terminal');
+  assert.ok(fs.existsSync(path.join(app.data, 'index.db')), 'the data stays');
+
+  await openLive(app);
+  await toTheBoard(app.page);
+  say('the next start has the same project');
+  // As by its cross.
+  sendToWindow(windowStatesOf(app.window).find((one) => one.isVisible && one.hasTitle).handle, WM_CLOSE, 0);
+  app.page.close();
+  await until('the end of the command, because its window was closed', () => app.code !== undefined, 45_000);
+  assert.equal(app.code, 0, app.output);
+  say('a window that somebody closes ends the command in the terminal too');
 }
 
 const named = process.argv[2];

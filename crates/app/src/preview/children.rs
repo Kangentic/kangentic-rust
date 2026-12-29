@@ -10,6 +10,23 @@ use std::process::{Child, Command, ExitStatus};
 
 use crate::live::say_to;
 
+/// How much of the computer they may take.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pace {
+    /// Somebody waits for them.
+    Fast,
+    /// Somebody works beside them, so all else on the computer comes first.
+    Quiet,
+}
+
+impl Pace {
+    /// How many compilers run at once. `None` for as many as there are processors.
+    fn jobs(self) -> Option<usize> {
+        let processors = std::thread::available_parallelism().map_or(1, usize::from);
+        (self == Self::Quiet).then(|| (processors / 4).max(1))
+    }
+}
+
 /// One of them, with all that it starts. Dropping it ends them.
 pub struct Builder {
     child: Child,
@@ -17,7 +34,7 @@ pub struct Builder {
 }
 
 impl Builder {
-    pub fn start(mut command: Command, log: &File) -> io::Result<Self> {
+    pub fn start(mut command: Command, log: &File, pace: Pace) -> io::Result<Self> {
         say_to(&mut command, log)?;
         // The linker of Windows shares one helper among all builds of a user, unless it is told a name. One that a
         // builder started would end with it, in the middle of somebody else's build.
@@ -25,7 +42,10 @@ impl Builder {
             "_MSPDBSRV_ENDPOINT_",
             format!("kangentic-preview-{}", std::process::id()),
         );
-        platform::prepare(&mut command);
+        if let Some(jobs) = pace.jobs() {
+            command.env("CARGO_BUILD_JOBS", jobs.to_string());
+        }
+        platform::prepare(&mut command, pace);
         let mut child = command.spawn()?;
         match platform::Group::around(&child) {
             Ok(group) => Ok(Self { child, group }),
@@ -57,6 +77,7 @@ mod platform {
     use std::ffi::c_void;
     use std::io;
     use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+    use std::os::windows::process::CommandExt;
     use std::process::{Child, Command};
 
     use windows::Win32::Foundation::HANDLE;
@@ -65,6 +86,9 @@ mod platform {
         JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
         SetInformationJobObject,
     };
+    use windows::Win32::System::Threading::{BELOW_NORMAL_PRIORITY_CLASS, CREATE_NO_WINDOW};
+
+    use super::Pace;
 
     /// Closing the handle ends everything in the job. Nothing else has it, and no child gets it.
     pub struct Group(Option<OwnedHandle>);
@@ -100,7 +124,13 @@ mod platform {
         }
     }
 
-    pub fn prepare(_command: &mut Command) {}
+    /// All that it starts has the same priority.
+    pub fn prepare(command: &mut Command, pace: Pace) {
+        if pace == Pace::Quiet {
+            // In place of the flags it had. There is no console here that a window could open for.
+            command.creation_flags(CREATE_NO_WINDOW.0 | BELOW_NORMAL_PRIORITY_CLASS.0);
+        }
+    }
 }
 
 #[cfg(unix)]
@@ -110,6 +140,8 @@ mod platform {
     use std::process::{Child, Command};
 
     use kangentic_agent_common::process::{Processes, Signal, SignalTarget, SystemProcesses};
+
+    use super::Pace;
 
     /// The group that a child leads. Its number is that of the child, and no new process gets it while one is in it.
     pub struct Group(Option<u32>);
@@ -136,8 +168,19 @@ mod platform {
         }
     }
 
-    pub fn prepare(command: &mut Command) {
+    /// All that it starts has the same priority.
+    pub fn prepare(command: &mut Command, pace: Pace) {
         command.process_group(0);
+        if pace == Pace::Quiet {
+            // SAFETY: Between the fork and the program this only asks the system for a lower priority, which takes no memory and no lock.
+            // One that is refused is as good.
+            unsafe {
+                command.pre_exec(|| {
+                    libc::nice(10);
+                    Ok(())
+                });
+            }
+        }
     }
 }
 
@@ -188,8 +231,12 @@ mod tests {
             .spawn()
             .unwrap();
 
-        let mut builder =
-            Builder::start(program_that_waits(), &File::create(&log).unwrap()).unwrap();
+        let mut builder = Builder::start(
+            program_that_waits(),
+            &File::create(&log).unwrap(),
+            Pace::Fast,
+        )
+        .unwrap();
         let said = || {
             std::fs::read_to_string(&log)
                 .unwrap()
@@ -222,7 +269,8 @@ mod tests {
         let log = folder.path().join("log");
         let mut command = Command::new("sh");
         command.args(["-c", "sleep 60 & echo $!"]);
-        let mut builder = Builder::start(command, &File::create(&log).unwrap()).unwrap();
+        let mut builder =
+            Builder::start(command, &File::create(&log).unwrap(), Pace::Fast).unwrap();
         assert!(within(10, || !builder.runs()));
         let left: u32 = std::fs::read_to_string(&log)
             .unwrap()

@@ -23,8 +23,9 @@ use kangentic_ui_stores_board::screen::ask;
 use kangentic_ui_utils_board::dev_restart::{DevRestart, DevRestartHost};
 use kangentic_ui_utils_board::open::{PersistentToastInput, TimedToastInput, Toasts};
 use kangentic_ui_utils_board::page::Spawn;
+use serde_json::Value;
 use wasm_bindgen::prelude::*;
-use wasm_bindgen_futures::spawn_local;
+use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::CustomEvent;
 
 use super::app::App;
@@ -66,8 +67,6 @@ impl DevRestartHost for Host {
 }
 
 /// `None` in a build for users, whose title bar has no badge.
-///
-/// The original's development script also tells the window when the main process was built again. Nothing here does.
 pub fn dev_build(
     core: &Core,
     stores: &AppStores,
@@ -78,11 +77,43 @@ pub fn dev_build(
             stores: stores.clone(),
             core: core.clone(),
         };
+        let restart = Rc::new(DevRestart::new(Rc::new(host), ipc_failure_toast_fields));
+        stores.spawn(Box::pin(hear_what_is_stale(Rc::clone(&restart))));
         DevBuild {
-            restart: Rc::new(DevRestart::new(Rc::new(host), ipc_failure_toast_fields)),
+            restart,
             preview_task_title,
         }
     })
+}
+
+/// Where the program that builds the app says what a restart would bring (`preview/front.rs`).
+const STALE: &str = "/_kangentic/stale";
+
+/// `kangentic:main-stale` of the original's development script. The first question is its query, so a window that opens late hears
+/// it too. Each later one is answered once the list is another one. It ends where nobody answers: in a window whose page
+/// comes from the program itself, and in one that has asked again since.
+async fn hear_what_is_stale(restart: Rc<DevRestart<Host>>) {
+    let mut asks = STALE.to_owned();
+    while let Some(said) = answer_of(&asks).await {
+        let Some(names) = said.get("bundles").and_then(Value::as_array) else {
+            return;
+        };
+        let names: Vec<&str> = names.iter().filter_map(Value::as_str).collect();
+        asks = format!("{STALE}?{}", names.join(","));
+        restart.take_main_stale(&said);
+    }
+}
+
+/// `None` when it is no JSON.
+async fn answer_of(address: &str) -> Option<Value> {
+    let asked = web_sys::window()?.fetch_with_str(address);
+    let answer = JsFuture::from(asked).await.ok()?;
+    let answer: web_sys::Response = answer.dyn_into().ok()?;
+    if !answer.ok() {
+        return None;
+    }
+    let text = JsFuture::from(answer.text().ok()?).await.ok()?;
+    serde_json::from_str(&text.as_string()?).ok()
 }
 
 /// Where a preview hears that a patch is in (`preview/front.rs`).

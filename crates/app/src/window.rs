@@ -357,6 +357,7 @@ pub fn open(
         unfocused,
         minimized,
         is_preview: false,
+        has_supervisor: false,
         keeps_one_ready,
         waits: false,
     };
@@ -371,6 +372,7 @@ pub fn wait_to_open(guard: &RunGuard, unfocused: bool) -> Result<ExitCode, AppEr
         unfocused,
         minimized: false,
         is_preview: false,
+        has_supervisor: false,
         keeps_one_ready: true,
         waits: true,
     };
@@ -391,6 +393,8 @@ struct How {
     unfocused: bool,
     minimized: bool,
     is_preview: bool,
+    /// One of `preview` started it, and says when it closes or starts again.
+    has_supervisor: bool,
     /// The core has the next one ready, once this one is closed.
     keeps_one_ready: bool,
     /// It opens when the core says so.
@@ -407,17 +411,35 @@ fn kind_of(unfocused: bool) -> OpenKind {
     }
 }
 
-/// The same for a preview. Its core ends with the window, because nothing would ask it again.
+/// The same for a preview, and for the app that somebody works in while it is updated. Its core ends with the window, because
+/// nothing would ask it again, and the next start can have a newer one.
 pub fn open_preview(guard: &RunGuard, preview: &PreviewWindow) -> Result<ExitCode, AppError> {
-    preview::wait_until_inside(guard)?;
+    let is_live = preview.is_live();
+    if !is_live {
+        preview::wait_until_inside(guard)?;
+    }
     start_threads().map_err(AppError::io("the window cannot start its threads"))?;
+    let _only = if is_live {
+        match tauri::async_runtime::block_on(only_window::start(guard, None)) {
+            Ok(Start::Opens(only)) => Some(only),
+            Ok(Start::IsOpen) => return Ok(ExitCode::SUCCESS),
+            Err(error) => {
+                eprintln!("kangentic-app: cannot tell whether a window is open: {error}");
+                None
+            }
+        }
+    } else {
+        None
+    };
     let shows = Shows::Server(preview.server);
     // Behind everything else is the taskbar.
     let in_background = preview.opens_in_background();
     let how = How {
-        unfocused: in_background,
+        // The app comes back as it was, maximized too, and a preview stays small.
+        unfocused: in_background && !is_live,
         minimized: in_background,
-        is_preview: true,
+        is_preview: !is_live,
+        has_supervisor: true,
         keeps_one_ready: false,
         waits: false,
     };
@@ -829,7 +851,7 @@ fn show(
     if minimized {
         preview::show_minimized(&window);
     }
-    if is_preview {
+    if how.has_supervisor {
         let (of_core, of_restart) = (Arc::clone(pages), Arc::clone(pages));
         let core = preview::OfTheCore {
             renew: Box::new(move || of_core.main.core.renew()),

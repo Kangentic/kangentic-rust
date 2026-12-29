@@ -21,7 +21,7 @@ JavaScript library, such as dragging, the charts and the lists that draw only wh
   about 6,000 lines a crate is slow to change under live updates, so split it into two when you can.
 - It has example pages in `examples/pages/main.rs`: `Pages` with one `Page` for each screen, made-up data and a
   `FakeCore`. Copy `ui-kit`'s, and its `dioxus` line under `[dev-dependencies]`.
-- `cargo run -p kangentic-app -- live` shows the app, and `live --pages kangentic-<crate>` shows one crate's pages. Add
+- `/preview` shows the app, and `cargo run -p kangentic-app -- live --pages kangentic-<crate>` shows one crate's pages. Add
   `--unfocused`, so the window never takes the keyboard from whoever is typing. Stop it with the task that started
   it, before `port-check.mjs`: Windows cannot replace a program that runs. Start it again after a change of a
   `Cargo.toml`, and stop it whenever you do not use it. `dx serve` was seen at 9 GB of memory. Never

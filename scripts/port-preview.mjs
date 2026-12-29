@@ -7,6 +7,11 @@
  *   node scripts/port-preview.mjs --restart
  *   node scripts/port-preview.mjs --stop [--port=<port>]
  *
+ * With `--live` it starts the app that somebody works in, in any checkout, on that checkout's lasting data, and stays with it until
+ * the window is closed or Ctrl+C is pressed: what `npm start` is to the original (docs/contributing/rust-app.md).
+ *
+ *   node scripts/port-preview.mjs --live [--unfocused] [--env KEY=VALUE]...
+ *
  * It starts a program that an earlier preview kept, of any worktree. That one finds the right program and page for this
  * worktree, and has built behind the window what has changed (crates/app/src/preview/kept_program.rs). Cargo takes 5 s to
  * find that nothing has changed, and minutes in a new worktree. It is what this falls back to when no program was kept.
@@ -20,6 +25,8 @@ import path from 'node:path';
 
 const checkout = path.resolve(import.meta.dirname, '..');
 const program = process.platform === 'win32' ? 'kangentic-app.exe' : 'kangentic-app';
+/** The one that stays in this terminal. */
+const isLive = process.argv.includes('--live');
 
 /** `data_home` of crates/app/src/place.rs. */
 function dataHome() {
@@ -51,17 +58,19 @@ function keptProgram() {
  *
  * On Windows Node ends with itself all that it has started, and a preview goes on after this. A detached program stays out of
  * that. It has no console then, so what it says comes through here.
+ *
+ * The app that somebody works in is started by a program that stays in this terminal and hears Ctrl+C itself.
  */
 function run(file, env) {
   return new Promise((resolve) => {
     const started = spawn(file, ['preview', ...process.argv.slice(2)], {
       cwd: checkout,
       env: { ...process.env, KANGENTIC_NO_CONSOLE: '1', ...env },
-      stdio: ['ignore', 'pipe', 'pipe'],
-      detached: process.platform === 'win32',
+      stdio: isLive ? ['ignore', 'inherit', 'inherit'] : ['ignore', 'pipe', 'pipe'],
+      detached: !isLive && process.platform === 'win32',
     });
-    started.stdout.pipe(process.stdout);
-    started.stderr.pipe(process.stderr);
+    started.stdout?.pipe(process.stdout);
+    started.stderr?.pipe(process.stderr);
     started.once('error', (error) => {
       console.error(`[preview] ${file} did not start: ${error.message}`);
       resolve(null);
@@ -70,14 +79,29 @@ function run(file, env) {
   });
 }
 
+// It ends once that program has, which closes the app first.
+if (isLive) for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => {});
+
+/** From a copy where it stays in the terminal, because Windows lets Cargo write no program that runs. */
+async function runBuilt() {
+  if (!isLive) return run(built, {});
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'kangentic-port-'));
+  const copy = path.join(folder, program);
+  fs.copyFileSync(built, copy);
+  const ended = await run(copy, { KANGENTIC_COPIED_FROM: built });
+  fs.rmSync(folder, { recursive: true, force: true });
+  return ended;
+}
+
 const built = path.join(checkout, 'target', 'debug', program);
 const kept = keptProgram();
 // The kept program is in no checkout. It takes this one for its own by the name of the program that Cargo would write here.
 let code = kept ? await run(kept, { KANGENTIC_COPIED_FROM: built }) : null;
-if (code === null) {
+// One that was kept before there was `--live` answers 1. A newer one says 2 when the app does not start.
+if (code === null || (isLive && kept && code === 1)) {
   console.log(`[preview] ${kept ? 'The program that was kept did not start' : 'No program was kept yet'}, so Cargo builds one.`);
   const build = spawnSync('cargo', ['build', '-p', 'kangentic-app', '--features', 'devtools'], { cwd: checkout, stdio: 'inherit' });
   if (build.error) console.error(`[preview] ${build.error.message}`);
-  code = build.status === 0 ? await run(built, {}) : build.status;
+  code = build.status === 0 ? await runBuilt() : build.status;
 }
 process.exitCode = code ?? 1;

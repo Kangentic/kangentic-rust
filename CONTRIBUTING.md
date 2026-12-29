@@ -69,10 +69,10 @@ your PR comes from a fork.
 git clone https://github.com/<you>/kangentic-rust.git
 cd kangentic-rust
 npm install
-cargo run -p kangentic-app -- live
+node scripts/port-preview.mjs --live
 ```
 
-`live` opens the app and shows your edits in the open window. The first time it stops and names a tool that is missing,
+That opens the app and shows your edits in the open window. The first time it stops and names a tool that is missing,
 first `dx` and then Tailwind, and prints how to get it. Do that, and run it again. The first build takes minutes and the
 next ones seconds.
 

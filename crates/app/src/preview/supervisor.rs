@@ -20,16 +20,18 @@ use kangentic_run_guard::RunGuard;
 use kangentic_startup::start::DEV_RESTART_BACKGROUND_LINE;
 
 use super::agents::{PreviewAgents, write_mock_agent};
-use super::children::Builder;
+use super::children::{Builder, Pace};
 use super::core_updates::{Build, CoreUpdates};
 use super::data;
 use super::files::{Files, now_iso};
-use super::kept_page::START;
+use super::kept_page::{Found, MadeFrom, START};
 use super::kept_program;
 use super::launcher::watch_with;
-use super::options::PreviewWindow;
+use super::options::{Kind, PreviewWindow};
 use super::page_builder::{KEPT, PageBuilder, Pages};
-use super::saves::Saves;
+use super::parts::RunBy;
+use super::saves::{MERGE_SETTLES, SETTLES, Saves};
+use super::stale::Stale;
 use super::together::Together;
 use super::updates::{Next, Updates, Ways};
 use super::window::{EARLIER_PAGE, NEW_CORE, NEWEST_PAGE, QUIT, RESTART, WINDOW};
@@ -49,12 +51,10 @@ const WINDOW_ENDS: Duration = Duration::from_secs(8);
 
 const CEILING: &str = "GIT_CEILING_DIRECTORIES";
 
-pub fn run(
-    place: &Place,
-    port: u16,
-    fresh: bool,
-    agents: PreviewAgents,
-) -> Result<ExitCode, AppError> {
+/// How often a program is built once more because something was saved while it was looked at. After that it is taken as it is.
+const LOOKS_AT_A_PROGRAM: u8 = 3;
+
+pub fn run(place: &Place, port: u16, kind: Kind) -> Result<ExitCode, AppError> {
     let checkout = place.checkout()?;
     let files = Files::new(checkout, port);
     files
@@ -67,16 +67,20 @@ pub fn run(
     let log = Log {
         file: Arc::new(log.map_err(AppError::io("cannot write the log of the preview"))?),
         from: Instant::now(),
+        pace: if kind.waits_for_the_restart() {
+            Pace::Quiet
+        } else {
+            Pace::Fast
+        },
     };
     // Nobody sees what this program prints.
-    hold_together(place, port, (fresh, agents), &files, &log)
-        .inspect_err(|error| log.say(&error.to_string()))
+    hold_together(place, port, kind, &files, &log).inspect_err(|error| log.say(&error.to_string()))
 }
 
 fn hold_together(
     place: &Place,
     port: u16,
-    how: (bool, PreviewAgents),
+    kind: Kind,
     files: &Files,
     log: &Log,
 ) -> Result<ExitCode, AppError> {
@@ -96,12 +100,14 @@ fn hold_together(
         .write_pid()
         .map_err(AppError::io("cannot say which process this is"))?;
     let stop = Stop::watch(files.clone());
-    let data = place.preview_data_dir();
+    let data = data_of(place, kind);
     log.say(&format!("Data: {}", data.display()));
-    log.say(match how.1 {
-        PreviewAgents::Mock => "Agents: the mock one.",
-        PreviewAgents::Real => "Agents: real ones, on the cheapest model at the lowest effort.",
-    });
+    if let Kind::Preview { agents, .. } = kind {
+        log.say(match agents {
+            PreviewAgents::Mock => "Agents: the mock one.",
+            PreviewAgents::Real => "Agents: real ones, on the cheapest model at the lowest effort.",
+        });
+    }
     if let Some(missing) = original_program()
         .ok()
         .and_then(|app| live::missing_beside(&app))
@@ -115,13 +121,17 @@ fn hold_together(
 
     // The builders end with the preview. What the window started stays until its core has written its last.
     let mut together = None;
-    let ended = Preview::prepare(place, port, how, files, log, &stop).and_then(|mut preview| {
+    let ended = Preview::prepare(place, port, kind, files, log, &stop).and_then(|mut preview| {
         let tools = Tools::find(place)?;
+        if kind.is_live() {
+            // That job lets agents start (`core/may_start.rs`), and it would end them with this program.
+            return preview.run(tools, None);
+        }
         let held = Together::new(&preview.guard);
         let held = held.map_err(AppError::io(
             "cannot hold the programs of the preview together",
         ))?;
-        preview.run(tools, together.insert(held))
+        preview.run(tools, Some(together.insert(held)))
     });
     let exit_code = match ended {
         Ok(exit_code) => exit_code,
@@ -141,6 +151,12 @@ fn hold_together(
     if let Err(error) = files.write_record(exit_code) {
         log.say(&format!("cannot write how it ended: {error}"));
     }
+    if kind.is_live() {
+        if let Err(error) = core {
+            log.say(&format!("the core may still run: {error}"));
+        }
+        return Ok(has_ended(files, log, exit_code));
+    }
     let started = Instant::now();
     // A core that still runs has its databases open, so nothing is taken from under it.
     match core.map(|()| data::take_away(&data)) {
@@ -158,13 +174,26 @@ fn hold_together(
     if let Err(error) = data::start_sweeper() {
         log.say(&format!("the data stays until the next preview: {error}"));
     }
+    Ok(has_ended(files, log, exit_code))
+}
+
+fn has_ended(files: &Files, log: &Log, exit_code: i32) -> ExitCode {
     log.say(&format!("Ended with {exit_code}."));
     files.clear_stale();
-    Ok(if exit_code == 0 {
+    if exit_code == 0 {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
-    })
+    }
+}
+
+/// The app that somebody works in keeps its data in the checkout's own folder, and a preview beside it.
+fn data_of(place: &Place, kind: Kind) -> PathBuf {
+    if kind.is_live() {
+        place.data_dir.clone()
+    } else {
+        place.preview_data_dir()
+    }
 }
 
 /// Asks the core of this data folder to end, and waits until it has. The window has asked it already, unless it crashed.
@@ -177,6 +206,8 @@ fn end_core(data: &Path) -> Result<(), AppError> {
 struct Log {
     file: Arc<File>,
     from: Instant,
+    /// Of all that it starts.
+    pace: Pace,
 }
 
 impl Log {
@@ -187,7 +218,7 @@ impl Log {
     }
 
     fn start(&self, command: Command, program: &'static str) -> Result<Builder, AppError> {
-        Builder::start(command, &self.file)
+        Builder::start(command, &self.file, self.pace)
             .map_err(AppError::io(format!("{program} did not start")))
     }
 }
@@ -257,10 +288,24 @@ struct Preview<'a> {
     /// from any other command of the app, and then without the tools for developers.
     program: PathBuf,
     port: u16,
-    fresh: bool,
-    agents: PreviewAgents,
+    kind: Kind,
     viewer: RefCell<Viewer>,
+    /// What waits for the restart, where a change does that.
+    stale: RefCell<Option<Waiting>>,
 }
+
+/// What an app that somebody works in would get from a restart, and who still finds that out.
+struct Waiting {
+    stale: Stale,
+    /// Says what the program with this build is made from.
+    looks: Option<Receiver<(String, Look)>>,
+    /// How often nobody could say it since somebody did.
+    in_vain: u8,
+    said: Vec<&'static str>,
+}
+
+/// `None` when something was saved meanwhile.
+type Look = Result<Option<MadeFrom>, AppError>;
 
 /// The page that shows an artifact, which is built beside each window.
 struct Viewer {
@@ -275,7 +320,7 @@ impl<'a> Preview<'a> {
     fn prepare(
         place: &'a Place,
         port: u16,
-        (fresh, agents): (bool, PreviewAgents),
+        kind: Kind,
         files: &'a Files,
         log: &'a Log,
         stop: &'a Stop,
@@ -284,12 +329,14 @@ impl<'a> Preview<'a> {
         let own = RunGuard::new(&place.data_dir)?;
         let build_folder =
             folder_in(&own, FOLDER).map_err(AppError::io("cannot use the live folder"))?;
-        let data = place.preview_data_dir();
-        // One of a preview that crashed can still run there.
+        let data = data_of(place, kind);
+        // One of a preview that crashed can still run there, or one of an app whose window was closed.
         end_core(&data)?;
         let guard = RunGuard::new(&data)?;
-        data::make_empty(&data)
-            .map_err(AppError::io("cannot empty the data folder of the preview"))?;
+        if !kind.is_live() {
+            data::make_empty(&data)
+                .map_err(AppError::io("cannot empty the data folder of the preview"))?;
+        }
         let newest =
             folder_in(&guard, "newest").map_err(AppError::io("cannot use the preview's folder"))?;
         let preview = Self {
@@ -302,13 +349,13 @@ impl<'a> Preview<'a> {
             build_folder,
             program: newest.join(format!("{}{}", live::APP, std::env::consts::EXE_SUFFIX)),
             port,
-            fresh,
-            agents,
+            kind,
             viewer: RefCell::new(Viewer {
                 build: None,
                 made: None,
                 is_right: false,
             }),
+            stale: RefCell::new(None),
         };
         fs::create_dir_all(newest).map_err(AppError::io("cannot use the preview's folder"))?;
         // This one is a copy of the program that the launcher was.
@@ -351,14 +398,23 @@ impl<'a> Preview<'a> {
     }
 
     /// The exit code, once the window is closed or somebody asked for the end.
-    fn run(&mut self, tools: Tools, together: &Together) -> Result<i32, AppError> {
+    fn run(&mut self, tools: Tools, together: Option<&Together>) -> Result<i32, AppError> {
         // The page is served from the first moment, so no other preview takes the port for a free one.
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, self.port))
             .map_err(AppError::io(format!("port {} is not free", self.port)))?;
-        let mut clones = if self.fresh { Vec::new() } else { self.fill()? };
+        let mut clones = match self.kind {
+            Kind::Preview {
+                fresh: false,
+                agents,
+                ..
+            } => self.fill(agents)?,
+            _ => Vec::new(),
+        };
+        let waits = self.kind.waits_for_the_restart();
         let log = self.files.log();
         // Before anybody reads the sources, so no save falls in between.
-        let mut saves = Saves::watch(self.checkout)
+        let settles = if waits { MERGE_SETTLES } else { SETTLES };
+        let mut saves = Saves::watch(self.checkout, settles)
             .inspect_err(|error| {
                 self.log.say(&format!(
                     "a change needs a new preview, because nobody tells of it: {error}"
@@ -377,6 +433,7 @@ impl<'a> Preview<'a> {
                 (&self.build_folder, shelf),
                 tools,
                 &log,
+                (self.log.pace, waits),
             );
             Ok::<_, AppError>((kept.join(), known.join().unwrap_or_default(), pages?))
         })?;
@@ -396,6 +453,17 @@ impl<'a> Preview<'a> {
         let sources = kept
             .as_ref()
             .map(|kept| kept.made_from.names_in(self.checkout));
+        if waits {
+            *self.stale.get_mut() = Some(Waiting {
+                stale: Stale::new(
+                    this.clone(),
+                    kept.as_ref().and_then(|kept| self.code_of(kept)),
+                ),
+                looks: None,
+                in_vain: 0,
+                said: Vec::new(),
+            });
+        }
         let core = CoreUpdates::new(Self::built_program()?, this, sources.unwrap_or_default());
         self.viewer.get_mut().is_right = kept.as_ref().is_some_and(kept_program::has_right_viewer);
         self.log
@@ -403,13 +471,14 @@ impl<'a> Preview<'a> {
         match pages.why_earlier() {
             None => self.log.say("The page is the newest one, from an earlier preview."),
             Some(why) if pages.has_page() => self.log.say(&format!(
-                "The window opens with an EARLIER PAGE, because {why}. The new one is built, and the window loads it then."
+                "The window opens with an EARLIER PAGE, because {why}. The new one is built, and the window {} then.",
+                if waits { "says so" } else { "loads it" }
             )),
             Some(_) => self
                 .log
                 .say("There is no page yet, so the window opens once the first one is built."),
         }
-        let mut updates = Updates::new(self.checkout, self.files, core, pages, saves);
+        let mut updates = Updates::new(self.checkout, self.files, core, pages, saves, waits);
         updates.start();
         match &kept {
             Some(kept) => updates.program_is_earlier(&kept.differs),
@@ -434,12 +503,15 @@ impl<'a> Preview<'a> {
             return Ok(0);
         }
 
-        let mut in_background = true;
+        let mut in_background = self.kind.opens_in_background();
         loop {
             self.build_viewer();
             let mut window = self.open_window(in_background, together)?;
             let build =
                 build_of(&self.program).map_err(AppError::io("cannot tell which program runs"))?;
+            if let Some(waiting) = self.stale.get_mut() {
+                waiting.stale.window_opens(&build);
+            }
             updates.window_is_new(build);
             let ended = match self.keep_open(&mut window, &mut updates) {
                 Ok(Some(ended)) => ended,
@@ -473,7 +545,9 @@ impl<'a> Preview<'a> {
         // What the title of the window says. A new one says nothing about its page.
         let mut is_newest = true;
         self.until(|| {
-            if updates.pages.why_earlier().is_none() != is_newest {
+            // Somebody who works in the app gets the notice in place of a title.
+            let tells = !self.kind.waits_for_the_restart();
+            if tells && updates.pages.why_earlier().is_none() != is_newest {
                 is_newest = !is_newest;
                 self.tell(window, if is_newest { NEWEST_PAGE } else { EARLIER_PAGE });
             }
@@ -496,6 +570,7 @@ impl<'a> Preview<'a> {
         {
             self.keep_for_the_next(updates.core.newest().to_owned(), since);
         }
+        self.say_what_waits(updates);
         if next == Next::Nothing {
             return Ok(());
         }
@@ -514,6 +589,11 @@ impl<'a> Preview<'a> {
                 updates.core_failed(error.to_string());
                 return Ok(());
             }
+        }
+        if next == Next::Ready {
+            self.log
+                .say("The new program is ready for the next start of the app.");
+            return Ok(());
         }
         if let Some(window) = window {
             if next == Next::Restart {
@@ -545,21 +625,88 @@ impl<'a> Preview<'a> {
         answers
     }
 
+    /// What the program with this copy is made from, with its code. An earlier one kept only what is in its files.
+    fn code_of(&self, kept: &Found) -> Option<MadeFrom> {
+        if kept.made_from.knows_code() {
+            return Some(kept.made_from.clone());
+        }
+        let is_as_built = kept.is_exact();
+        is_as_built.then(|| kept.made_from.clone().with_code(self.checkout))
+    }
+
+    /// Tells the window what it would get from a restart, once that is ready. `main-bundle-staleness.js` says it too when the
+    /// list is empty again.
+    fn say_what_waits(&self, updates: &mut Updates) {
+        let mut waiting = self.stale.borrow_mut();
+        let Some(waiting) = waiting.as_mut() else {
+            return;
+        };
+        let answer = waiting
+            .looks
+            .as_ref()
+            .and_then(|looks| looks.try_recv().ok());
+        if let Some((build, look)) = answer {
+            waiting.looks = None;
+            let may_look_again = waiting.in_vain < LOOKS_AT_A_PROGRAM;
+            match look {
+                Ok(None) if may_look_again => {
+                    waiting.in_vain += 1;
+                    if !updates.is_building_program() {
+                        updates.program_is_due("something was saved meanwhile".to_owned());
+                    }
+                }
+                look => {
+                    waiting.in_vain = 0;
+                    // Another command can have taken it away before there was a copy, and then it is built once more.
+                    if build_of(&self.program).is_ok_and(|ready| ready == build) {
+                        waiting.stale.is_built(build, look.ok().flatten());
+                    }
+                }
+            }
+        }
+        let (names, why) = waiting.stale.list(updates.pages.waits_for_the_restart());
+        if names == waiting.said {
+            return;
+        }
+        match why {
+            _ if names.is_empty() => self.log.say("Nothing waits for a restart any more."),
+            Some(file) => self.log.say(&format!(
+                "The window offers a restart. {file} is another one in the new program."
+            )),
+            None => self
+                .log
+                .say("The window offers a restart, for the page that was built whole."),
+        }
+        if !names.is_empty() {
+            let file = why.unwrap_or("the page");
+            updates.screen.is_old(RunBy::Window, file);
+        }
+        updates.pages.say_stale(&names);
+        waiting.said = names;
+    }
+
     /// Beside the rest, because the window waits for its new core.
     fn keep_for_the_next(&self, newest: String, since: SystemTime) {
         let (place, log) = (self.place.clone(), self.log.clone());
         let viewer = self.viewer.borrow().made;
-        thread::spawn(
-            move || match kept_program::keep_built(&place, &newest, since, viewer) {
-                Ok(true) => log.say("The program is kept for the next preview."),
-                Ok(false) => log.say(
+        let (tell, looks) = channel();
+        if let Some(waiting) = self.stale.borrow_mut().as_mut() {
+            waiting.looks = Some(looks);
+        }
+        thread::spawn(move || {
+            let look = kept_program::keep_built(&place, &newest, since, viewer);
+            match &look {
+                Ok(Some(_)) => log.say("The program is kept for the next preview."),
+                Ok(None) => log.say(
                     "The program is not kept, because something was saved or built meanwhile.",
                 ),
                 Err(error) => log.say(&format!(
                     "the next preview has to build its program: {error}"
                 )),
-            },
-        );
+            }
+            // A preview takes a new program at once, so nobody waits for this there.
+            let _ = tell.send((newest, look));
+        });
     }
 
     fn tell(&self, window: &mut Child, word: &str) {
@@ -602,9 +749,9 @@ impl<'a> Preview<'a> {
     }
 
     /// The seeds of the original, and the copies of the worktree that are its two projects.
-    fn fill(&self) -> Result<Vec<Builder>, AppError> {
+    fn fill(&self, agents: PreviewAgents) -> Result<Vec<Builder>, AppError> {
         let data = self.guard.data_dir();
-        let agent = match self.agents {
+        let agent = match agents {
             PreviewAgents::Mock => write_mock_agent(data, self.checkout).map(Some),
             PreviewAgents::Real => Ok(None),
         };
@@ -685,7 +832,11 @@ impl<'a> Preview<'a> {
     }
 
     /// The window runs from a copy of the program that its core is started from too.
-    fn open_window(&self, in_background: bool, together: &Together) -> Result<Child, AppError> {
+    fn open_window(
+        &self,
+        in_background: bool,
+        together: Option<&Together>,
+    ) -> Result<Child, AppError> {
         let failed = || AppError::io("cannot open the window of the preview");
         let copy = || {
             let part = format!("part-{}", std::process::id());
@@ -697,28 +848,34 @@ impl<'a> Preview<'a> {
                 &part,
             )
         };
-        let folder = (!self.fresh).then(|| self.checkout.to_string_lossy());
+        let is_live = self.kind.is_live();
+        let has_project = !is_live && !self.kind.is_fresh();
+        let folder = has_project.then(|| self.checkout.to_string_lossy());
         let restart_file = self.files.restart();
         let window = PreviewWindow::new(
             self.address(),
             &self.program,
-            folder.as_deref(),
+            (is_live, folder.as_deref()),
             &restart_file.to_string_lossy(),
             in_background,
         );
         let mut command = plain(&copy().map_err(failed())?, &std::env::temp_dir());
-        self.agents.give(&mut command, self.guard.data_dir());
+        if let Kind::Preview { agents, .. } = self.kind {
+            agents.give(&mut command, self.guard.data_dir());
+            command.env(CEILING, self.ceiling()?);
+        }
         command
             .arg(WINDOW)
             .args(window.arguments())
             .env(DATA_DIR, self.guard.data_dir())
             .env(COPIED_FROM, Self::built_program()?)
-            .env(CEILING, self.ceiling()?)
             // How it hears this program, and that this program is gone.
             .stdin(Stdio::piped());
         say_to(&mut command, &self.log.file).map_err(failed())?;
         let mut window = command.spawn().map_err(failed())?;
-        if let Err(error) = together.take_in(&mut window) {
+        if let Some(together) = together
+            && let Err(error) = together.take_in(&mut window)
+        {
             // It has started nothing, because nobody told it that it may.
             let _ = window.kill();
             let _ = window.wait();
@@ -779,8 +936,13 @@ impl<'a> Preview<'a> {
 
     /// Before the window opens again. As in the original, no failure of a build ends the preview, because its data would go
     /// with it. A program that does not build leaves the last one. `None` when somebody asked for the end first.
+    ///
+    /// Where a change waits for the restart, all that is ready is built. What is not brings the next notice.
     fn build_again(&self, updates: &mut Updates) -> Result<Option<()>, AppError> {
         updates.window_is_gone();
+        if self.kind.waits_for_the_restart() && updates.hears_saves() {
+            return Ok((!self.stop.is_asked()).then_some(()));
+        }
         if !updates.hears_saves() {
             updates.build_program();
         }
@@ -830,6 +992,29 @@ mod tests {
         assert!(stop.is_asked());
         let said = fs::read_to_string(files.stopping()).unwrap();
         assert_eq!(said, std::process::id().to_string());
+    }
+
+    /// Emptying it would take the boards of whoever works in the app.
+    #[test]
+    fn only_a_preview_has_data_that_goes_with_it() {
+        let place = Place {
+            checkout: None,
+            data_dir: PathBuf::from("port").join("checkout"),
+            tools_dir: PathBuf::from("port").join("tools"),
+        };
+        let live = Kind::Live {
+            in_background: false,
+        };
+        assert_eq!(data_of(&place, live), place.data_dir);
+        let as_live = Kind::Preview {
+            fresh: false,
+            agents: PreviewAgents::Mock,
+            as_live: true,
+        };
+        for kind in [Kind::default(), as_live] {
+            assert_eq!(data_of(&place, kind), place.preview_data_dir());
+        }
+        assert_ne!(place.data_dir, place.preview_data_dir());
     }
 
     #[test]

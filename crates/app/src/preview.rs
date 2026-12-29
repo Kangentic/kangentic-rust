@@ -13,15 +13,20 @@
 //!   of the task waits seconds.
 //! - The window and its core are those of the app. The window hears the supervisor through its input (`window.rs`).
 //!
+//! The app that somebody works in runs the same way, as `npm start` does for the original. `Kind` (`options.rs`) says what differs: its
+//! data stays, and a new program (`stale.rs`) or a whole new page waits until they start the app again.
+//!
 //! The supervisor and the window run from copies, so cargo can build this program while a preview is open. All that the window
 //! starts is in one job of the preview (`together.rs`), and which agents start in it is `agents.rs`.
 
 mod agents;
 mod ask;
 mod children;
+mod code;
 mod core_updates;
 mod data;
 mod files;
+mod follow;
 mod front;
 mod kept_page;
 mod kept_program;
@@ -31,6 +36,7 @@ mod page_builder;
 mod parts;
 mod saves;
 mod shelf;
+mod stale;
 mod state;
 mod stop;
 mod supervisor;
@@ -47,7 +53,7 @@ pub use self::files::{is_alive, shared_folder, turn_to_start_if_free};
 pub use self::kept_page::{Kept as KeptPages, is_code};
 pub use self::launcher::SUPERVISOR;
 pub use self::options::{
-    Asked, NO_ACTIVITY_HOLD, PreviewWindow, REAL_AGENTS, is_launch_argument, port_of,
+    Asked, Kind, KindArguments, NO_ACTIVITY_HOLD, Open, PreviewWindow, is_launch_argument, port_of,
 };
 pub use self::together::wait_until_inside;
 pub use self::window::{
@@ -58,12 +64,12 @@ use crate::error::AppError;
 use crate::place::{Place, checkout_around};
 
 pub fn run(asked: Asked) -> Result<ExitCode, AppError> {
-    let place = Place::of_checkout()?;
+    let worktree = || worktree(&Place::of_checkout()?);
     match asked {
-        Asked::Open(open) => launcher::open(&place, &open),
-        Asked::Stop { port } => stop::stop(&worktree(&place)?, port),
-        Asked::Wait { port } => wait::wait_for_the_end(&worktree(&place)?, port),
-        Asked::Question(question) => ask::ask(&worktree(&place)?, question),
+        Asked::Open(open) => launcher::open(&home_of_kind(open.kind)?, &open),
+        Asked::Stop { port } => stop::stop(&worktree()?, port),
+        Asked::Wait { port } => wait::wait_for_the_end(&worktree()?, port),
+        Asked::Question(question) => ask::ask(&worktree()?, question),
     }
 }
 
@@ -92,8 +98,17 @@ pub fn page_behind(
 }
 
 /// The supervisor, which the launcher starts.
-pub fn supervise(port: u16, fresh: bool, agents: PreviewAgents) -> Result<ExitCode, AppError> {
-    supervisor::run(&Place::of_checkout()?, port, fresh, agents)
+pub fn supervise(port: u16, kind: Kind) -> Result<ExitCode, AppError> {
+    supervisor::run(&home_of_kind(kind)?, port, kind)
+}
+
+/// Somebody who works in the app can name the folder of its data. A preview has one of its own, whatever is named.
+fn home_of_kind(kind: Kind) -> Result<Place, AppError> {
+    if kind.is_live() {
+        Place::find()
+    } else {
+        Place::of_checkout()
+    }
 }
 
 /// Deletes what every preview moved aside.
