@@ -31,6 +31,10 @@ impl AccountLoginListener for Listener {
         lock(&self.0).push(format!("output {data}"));
     }
 
+    fn on_backlog_read(&self, _: &str) {
+        lock(&self.0).push("backlog read".to_owned());
+    }
+
     fn on_ended(&self, _: &str, account_id: &str, cancelled: bool) {
         lock(&self.0).push(format!("ended {account_id} cancelled={cancelled}"));
     }
@@ -156,7 +160,11 @@ fn runs_the_command_with_the_account_env_and_tells_its_output_and_end() {
         settle().await;
         assert_eq!(
             rig.take(),
-            ["output open this page", "ended account-1 cancelled=false"]
+            [
+                "output open this page",
+                "backlog read",
+                "ended account-1 cancelled=false"
+            ]
         );
         assert_eq!(runner.backlog(&login_id), "");
         assert_eq!(runner.login_id_for("account-1"), None);
@@ -172,6 +180,35 @@ fn runs_the_command_with_the_account_env_and_tells_its_output_and_end() {
     assert_eq!(options.env["AGENT_HOME"], "/accounts/1");
     assert_eq!(options.env["PATH"], "/usr/bin");
     assert_eq!(options.env["TERM"], "xterm-256color");
+}
+
+#[test]
+fn says_between_which_outputs_the_backlog_was_read() {
+    let rig = Rig::default();
+    replay(async {
+        let runner = rig.runner(Platform::Linux);
+        let login_id = runner
+            .start("account-1", command("/usr/bin/agent", &[]))
+            .await
+            .unwrap();
+        assert_eq!(runner.backlog(&login_id), "");
+        rig.prints(0, "first");
+        // It says nothing, and an empty text means something else to whoever hears it.
+        rig.prints(0, "");
+        settle().await;
+        assert_eq!(runner.backlog(&login_id), "first");
+        rig.prints(0, "second");
+        settle().await;
+        assert_eq!(
+            rig.take(),
+            [
+                "backlog read",
+                "output first",
+                "backlog read",
+                "output second"
+            ]
+        );
+    });
 }
 
 #[test]

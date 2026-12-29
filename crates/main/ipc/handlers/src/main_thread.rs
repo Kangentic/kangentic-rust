@@ -91,4 +91,10 @@ impl<App: 'static> MainThread<App> {
             None => drop(self.0.send(Box::new(note))),
         }
     }
+
+    /// Does not wait, and on the app's own thread it is told after what others told before.
+    pub fn tell_in_turn(&self, note: impl FnOnce(&Rc<App>) + Send + 'static) {
+        // An app that is gone needs to hear nothing.
+        drop(self.0.send(Box::new(note)));
+    }
 }

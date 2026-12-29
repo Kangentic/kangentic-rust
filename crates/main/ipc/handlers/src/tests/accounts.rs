@@ -24,7 +24,7 @@ use kangentic_ipc_helpers::app::TaskLocks;
 use kangentic_port_fixtures::Case;
 use kangentic_pty_sessions::events::{Events, ManagerEvent, TurnEnded};
 use kangentic_pty_sessions::manager::AccountHome;
-use kangentic_shared_types::Session;
+use kangentic_shared_types::{Session, ipc};
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
 
@@ -488,6 +488,13 @@ async fn replay_case(case: &Case) {
         let mut happened = happened.borrow_mut();
         let answers = std::mem::take(&mut happened.answers).into_values();
         let mut events = std::mem::take(&mut happened.events);
+        // Not in the recording: an answer and the output come on two ways here, so an empty output says in the output
+        // what the backlog has.
+        let before = events.len();
+        events
+            .retain(|event| event[1] != json!(ipc::ACCOUNTS_LOGIN_OUTPUT) || event[3] != json!(""));
+        let asks_for_backlog = values[0] == json!("backlog") && values[1].is_string();
+        assert_eq!(before - events.len(), usize::from(asks_for_backlog));
         events.extend(answers);
         if !is_in_order {
             events.sort_by_cached_key(Value::to_string);

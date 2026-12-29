@@ -745,13 +745,19 @@ impl AccountLoginListener for Host {
     /// Goes to the window alone. The log of messages would keep it, and it shows the address of the sign-in.
     fn on_output(&self, login_id: &str, data: &str) {
         let values = [json!(login_id), json!(data)];
-        self.main.tell(move |app| {
+        self.main.tell_in_turn(move |app| {
             let window = &app.parts.window;
             if !window.is_destroyed() {
                 let channel = ipc::ACCOUNTS_LOGIN_OUTPUT;
                 only_logged(channel, window.send(channel, &values));
             }
         });
+    }
+
+    /// An answer can come before or after the output around it. So the window hears in the output itself, as an empty
+    /// text, what the backlog has.
+    fn on_backlog_read(&self, login_id: &str) {
+        self.on_output(login_id, "");
     }
 
     fn on_ended(&self, login_id: &str, account_id: &str, cancelled: bool) {

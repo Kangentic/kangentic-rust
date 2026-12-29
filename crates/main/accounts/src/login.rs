@@ -40,8 +40,13 @@ pub struct AccountLoginCommand {
 }
 
 /// Told what a sign-in does.
+///
+/// The first two are called in the order of the output, and with a lock held. So they only pass on what they are told.
 pub trait AccountLoginListener: Send + Sync + 'static {
+    /// Never an empty text.
     fn on_output(&self, login_id: &str, data: &str);
+    /// The backlog was read here: it has all output before this, and none after it.
+    fn on_backlog_read(&self, login_id: &str);
     fn on_ended(&self, login_id: &str, account_id: &str, cancelled: bool);
 }
 
@@ -182,7 +187,11 @@ impl Inner {
     }
 
     fn printed(&self, login_id: &str, data: &str) {
-        if let Some(login) = self.state().logins.get_mut(login_id) {
+        if data.is_empty() {
+            return;
+        }
+        let mut state = self.state();
+        if let Some(login) = state.logins.get_mut(login_id) {
             login.backlog.push_str(data);
             let cut = login.backlog.len() - js::last_units(&login.backlog, BACKLOG_LIMIT).len();
             login.backlog.drain(..cut);
@@ -282,6 +291,7 @@ impl AccountLoginRunner {
     #[must_use]
     pub fn backlog(&self, login_id: &str) -> String {
         let state = self.0.state();
+        self.0.listener.on_backlog_read(login_id);
         state
             .logins
             .get(login_id)
