@@ -306,9 +306,17 @@ async fn a_day_of_failures_tells_nothing_of_the_user() {
         until(program, ARRIVES, || !asked.exists()).await;
     }
     let is_crash = |program: &str| of_program(&server, program).iter().any(|one| one.has_dump);
-    until("both dumps arrive", ARRIVES, || {
-        is_crash("search-worker") && is_crash("terminals")
-    })
+    let panicked = |program: &str| {
+        of_program(&server, program)
+            .iter()
+            .any(|one| one.event["fingerprint"][0] == "panic")
+    };
+    // A panic of the core is held for a moment, until it is clear that the core goes on. So wait for it too.
+    until(
+        "both dumps and the panic of the core arrive",
+        ARRIVES,
+        || is_crash("search-worker") && is_crash("terminals") && panicked("core"),
+    )
     .await;
     core.finish_run().await;
 
@@ -322,11 +330,6 @@ async fn a_day_of_failures_tells_nothing_of_the_user() {
     println!("the sources of what arrived: {sources:?}");
     assert!(sources.contains("render"), "{sources:?}");
     assert!(sources.len() > 2, "{sources:?}");
-    let panicked = |program: &str| {
-        of_program(&server, program)
-            .iter()
-            .any(|one| one.event["fingerprint"][0] == "panic")
-    };
     for program in ["search-worker", "terminals", "core"] {
         assert!(panicked(program), "{program}");
     }
