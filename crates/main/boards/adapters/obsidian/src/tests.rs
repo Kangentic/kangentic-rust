@@ -1,8 +1,8 @@
 //! Compares what is read from a vault with the original. The recorded vaults are in memory, and what
 //! depends on the file system is from the original's own tests, on a real folder.
 
-use std::collections::{BTreeMap, BTreeSet, HashSet};
-use std::io::{Error, ErrorKind, Result as IoResult};
+use std::collections::HashSet;
+use std::io::Result as IoResult;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -10,9 +10,8 @@ use std::time::Duration;
 use kangentic_browser_cdp::file_url;
 use kangentic_port_fixtures::{Case, load};
 use kangentic_shared_types::{FileAttachmentRef, ImportFetchInput, Number};
-use serde_json::{Value, json};
+use serde_json::json;
 
-use super::adapter::{label_of, parse_folder};
 use super::checklist::{task_priority_name, task_title};
 use super::embeds::{VaultIndex, embed_targets, resolve_embed};
 use super::frontmatter::{is_kanban_board, property_list, property_text, split_note};
@@ -26,81 +25,10 @@ use crate::error::BoardError;
 use crate::outside::HttpResponse;
 use crate::shared::adapter::{BoardAdapter, FindImported};
 use crate::shared::download_file::MAX_ATTACHMENT_SIZE;
-use crate::testing::{FakeHttp, FixedClock, outcome, to_json};
+use crate::testing::{FakeHttp, FixedClock, to_json};
 
 fn cases(name: &str) -> Vec<Case> {
     load(env!("CARGO_MANIFEST_DIR"), name)
-}
-
-/// The files of a recording, which were all made at the start of 2026.
-struct RecordedFiles(BTreeMap<String, String>);
-
-fn key(path: &Path) -> String {
-    path.to_string_lossy()
-        .replace('\\', "/")
-        .trim_end_matches('/')
-        .to_owned()
-}
-
-impl RecordedFiles {
-    fn text(&self, path: &Path) -> IoResult<&String> {
-        self.0
-            .get(&key(path))
-            .ok_or_else(|| Error::from(ErrorKind::NotFound))
-    }
-
-    fn under(&self, folder: &Path) -> impl Iterator<Item = &str> {
-        let start = format!("{}/", key(folder));
-        self.0
-            .keys()
-            .filter_map(move |file| file.strip_prefix(&start))
-    }
-}
-
-impl VaultFiles for RecordedFiles {
-    fn is_folder(&self, path: &Path) -> bool {
-        self.under(path).next().is_some()
-    }
-
-    fn is_file(&self, path: &Path) -> bool {
-        self.text(path).is_ok()
-    }
-
-    fn entries(&self, folder: &Path) -> IoResult<Vec<VaultEntry>> {
-        let names: BTreeSet<&str> = self
-            .under(folder)
-            .filter_map(|file| file.split('/').next())
-            .collect();
-        let entry = |name: &str| VaultEntry {
-            name: name.to_owned(),
-            kind: if self.is_file(&folder.join(name)) {
-                VaultEntryKind::File
-            } else {
-                VaultEntryKind::Folder
-            },
-        };
-        Ok(names.into_iter().map(entry).collect())
-    }
-
-    fn stats(&self, file: &Path) -> IoResult<VaultFileStats> {
-        Ok(VaultFileStats {
-            size: self.text(file)?.len() as u64,
-            created: Some(1_767_225_600_000),
-            modified: 1_767_225_600_000,
-        })
-    }
-
-    fn read(&self, file: &Path) -> IoResult<Vec<u8>> {
-        Ok(self.text(file)?.clone().into_bytes())
-    }
-
-    fn real_path(&self, path: &Path) -> IoResult<PathBuf> {
-        if self.is_file(path) || self.is_folder(path) {
-            Ok(path.to_path_buf())
-        } else {
-            Err(ErrorKind::NotFound.into())
-        }
-    }
 }
 
 fn adapter(kind: VaultItemKind, files: Arc<dyn VaultFiles>, http: FakeHttp) -> ObsidianAdapter {
@@ -109,14 +37,6 @@ fn adapter(kind: VaultItemKind, files: Arc<dyn VaultFiles>, http: FakeHttp) -> O
         VaultItemKind::Checklist => ObsidianAdapter::checklist,
     };
     make(Arc::new(http), Arc::new(FixedClock(0)), files)
-}
-
-fn kind_of(name: &str) -> VaultItemKind {
-    match name {
-        "notes" => VaultItemKind::Notes,
-        "checklist" => VaultItemKind::Checklist,
-        kind => panic!("{kind}"),
-    }
 }
 
 fn input(adapter: &ObsidianAdapter, repository: &str, page: f64) -> ImportFetchInput {
@@ -134,70 +54,161 @@ fn reference(url: &str) -> FileAttachmentRef {
     }
 }
 
-async fn step(adapter: &ObsidianAdapter, step: &Value) -> Result<Value, BoardError> {
-    let folder = step[1].as_str();
-    Ok(match step[0].as_str().unwrap() {
-        "fetch" => {
-            let count = step[3].as_u64().unwrap() as usize;
-            let find: FindImported =
-                Arc::new(move |_, ids: &[String]| Ok(ids.iter().take(count).cloned().collect()));
-            let input = input(adapter, folder.unwrap(), step[2].as_f64().unwrap());
-            to_json(adapter.fetch(&input, find, None).await?)
-        }
-        "check" => to_json(adapter.check_cli(folder, None).await?),
-        "ids" => to_json(
-            adapter
-                .list_external_ids(adapter.id(), folder.unwrap(), None)
-                .unwrap()
-                .await?,
-        ),
-        "files" => {
-            let urls = step[1].as_array().unwrap();
-            let references: Vec<_> = urls
-                .iter()
-                .map(|url| reference(url.as_str().unwrap()))
-                .collect();
-            to_json(
-                adapter
-                    .download_file_attachments(&references)
-                    .unwrap()
-                    .await?,
-            )
-        }
-        method => panic!("{method}"),
-    })
-}
-
 /// The recorded folders are on a Windows drive, because the original was recorded on Windows.
 #[cfg(windows)]
-#[tokio::test]
-async fn reads_a_vault_as_the_original_does() {
-    let files = |case: &Case| Arc::new(RecordedFiles(case.files().clone()));
-    for case in cases("obsidian-items") {
-        let kind = kind_of(&case.argument::<String>(1));
-        let read = read_vault_items(&*files(&case), &case.argument::<String>(0), kind);
-        case.assert_returns(&outcome(read.map(to_json)));
+mod recorded_vaults {
+    use std::collections::{BTreeMap, BTreeSet};
+    use std::io::{Error, ErrorKind};
+
+    use serde_json::Value;
+
+    use super::super::adapter::{label_of, parse_folder};
+    use super::*;
+    use crate::testing::outcome;
+
+    /// The files of a recording, which were all made at the start of 2026.
+    struct RecordedFiles(BTreeMap<String, String>);
+
+    fn key(path: &Path) -> String {
+        path.to_string_lossy()
+            .replace('\\', "/")
+            .trim_end_matches('/')
+            .to_owned()
     }
-    for case in cases("obsidian-adapter") {
-        let kind = kind_of(&case.argument::<String>(0));
-        let adapter = adapter(kind, files(&case), FakeHttp::default());
-        let mut outcomes = Vec::new();
-        for given in case.raw_argument(1).unwrap().as_array().unwrap() {
-            outcomes.push(outcome(step(&adapter, given).await));
+
+    impl RecordedFiles {
+        fn text(&self, path: &Path) -> IoResult<&String> {
+            self.0
+                .get(&key(path))
+                .ok_or_else(|| Error::from(ErrorKind::NotFound))
         }
-        case.assert_returns(&outcomes);
+
+        fn under(&self, folder: &Path) -> impl Iterator<Item = &str> {
+            let start = format!("{}/", key(folder));
+            self.0
+                .keys()
+                .filter_map(move |file| file.strip_prefix(&start))
+        }
     }
-    let folders = cases("obsidian-folder")
-        .into_iter()
-        .chain(cases("obsidian-shared-folder"));
-    for case in folders {
-        let (files, folder) = (files(&case), case.argument::<String>(0));
-        let parsed = parse_folder(&*files, &folder)
-            .map(|parsed| json!([parsed, label_of(&*files, &folder)]));
-        case.assert_returns(&outcome(parsed));
+
+    impl VaultFiles for RecordedFiles {
+        fn is_folder(&self, path: &Path) -> bool {
+            self.under(path).next().is_some()
+        }
+
+        fn is_file(&self, path: &Path) -> bool {
+            self.text(path).is_ok()
+        }
+
+        fn entries(&self, folder: &Path) -> IoResult<Vec<VaultEntry>> {
+            let names: BTreeSet<&str> = self
+                .under(folder)
+                .filter_map(|file| file.split('/').next())
+                .collect();
+            let entry = |name: &str| VaultEntry {
+                name: name.to_owned(),
+                kind: if self.is_file(&folder.join(name)) {
+                    VaultEntryKind::File
+                } else {
+                    VaultEntryKind::Folder
+                },
+            };
+            Ok(names.into_iter().map(entry).collect())
+        }
+
+        fn stats(&self, file: &Path) -> IoResult<VaultFileStats> {
+            Ok(VaultFileStats {
+                size: self.text(file)?.len() as u64,
+                created: Some(1_767_225_600_000),
+                modified: 1_767_225_600_000,
+            })
+        }
+
+        fn read(&self, file: &Path) -> IoResult<Vec<u8>> {
+            Ok(self.text(file)?.clone().into_bytes())
+        }
+
+        fn real_path(&self, path: &Path) -> IoResult<PathBuf> {
+            if self.is_file(path) || self.is_folder(path) {
+                Ok(path.to_path_buf())
+            } else {
+                Err(ErrorKind::NotFound.into())
+            }
+        }
     }
-    for case in cases("obsidian-label") {
-        case.assert_returns(&label_of(&*files(&case), &case.argument::<String>(0)));
+
+    fn kind_of(name: &str) -> VaultItemKind {
+        match name {
+            "notes" => VaultItemKind::Notes,
+            "checklist" => VaultItemKind::Checklist,
+            kind => panic!("{kind}"),
+        }
+    }
+
+    async fn step(adapter: &ObsidianAdapter, step: &Value) -> Result<Value, BoardError> {
+        let folder = step[1].as_str();
+        Ok(match step[0].as_str().unwrap() {
+            "fetch" => {
+                let count = step[3].as_u64().unwrap() as usize;
+                let find: FindImported = Arc::new(move |_, ids: &[String]| {
+                    Ok(ids.iter().take(count).cloned().collect())
+                });
+                let input = input(adapter, folder.unwrap(), step[2].as_f64().unwrap());
+                to_json(adapter.fetch(&input, find, None).await?)
+            }
+            "check" => to_json(adapter.check_cli(folder, None).await?),
+            "ids" => to_json(
+                adapter
+                    .list_external_ids(adapter.id(), folder.unwrap(), None)
+                    .unwrap()
+                    .await?,
+            ),
+            "files" => {
+                let urls = step[1].as_array().unwrap();
+                let references: Vec<_> = urls
+                    .iter()
+                    .map(|url| reference(url.as_str().unwrap()))
+                    .collect();
+                to_json(
+                    adapter
+                        .download_file_attachments(&references)
+                        .unwrap()
+                        .await?,
+                )
+            }
+            method => panic!("{method}"),
+        })
+    }
+
+    #[tokio::test]
+    async fn reads_a_vault_as_the_original_does() {
+        let files = |case: &Case| Arc::new(RecordedFiles(case.files().clone()));
+        for case in cases("obsidian-items") {
+            let kind = kind_of(&case.argument::<String>(1));
+            let read = read_vault_items(&*files(&case), &case.argument::<String>(0), kind);
+            case.assert_returns(&outcome(read.map(to_json)));
+        }
+        for case in cases("obsidian-adapter") {
+            let kind = kind_of(&case.argument::<String>(0));
+            let adapter = adapter(kind, files(&case), FakeHttp::default());
+            let mut outcomes = Vec::new();
+            for given in case.raw_argument(1).unwrap().as_array().unwrap() {
+                outcomes.push(outcome(step(&adapter, given).await));
+            }
+            case.assert_returns(&outcomes);
+        }
+        let folders = cases("obsidian-folder")
+            .into_iter()
+            .chain(cases("obsidian-shared-folder"));
+        for case in folders {
+            let (files, folder) = (files(&case), case.argument::<String>(0));
+            let parsed = parse_folder(&*files, &folder)
+                .map(|parsed| json!([parsed, label_of(&*files, &folder)]));
+            case.assert_returns(&outcome(parsed));
+        }
+        for case in cases("obsidian-label") {
+            case.assert_returns(&label_of(&*files(&case), &case.argument::<String>(0)));
+        }
     }
 }
 

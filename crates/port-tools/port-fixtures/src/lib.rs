@@ -65,6 +65,22 @@ pub fn load(crate_dir: &str, fixture: &str) -> Vec<Case> {
     parse(&text, fixture).unwrap_or_else(|problem| panic!("{}: {problem}", file.display()))
 }
 
+/// Puts this program into the folder the recorder works in on Windows. There the original gives `/Users/dev` the drive of
+/// the working folder, and a checkout can be on another drive than the recorder was. Elsewhere it does nothing.
+///
+/// It holds for the whole program, so no test beside it may name a file by a relative path.
+///
+/// # Panics
+/// When Windows does not say where it is.
+pub fn work_on_the_drive_of_the_recorder() {
+    #[cfg(windows)]
+    {
+        let windows = std::env::var_os("SystemRoot").unwrap_or_else(|| panic!("no SystemRoot"));
+        std::env::set_current_dir(&windows)
+            .unwrap_or_else(|error| panic!("{}: {error}", windows.display()));
+    }
+}
+
 fn parse(text: &str, fixture: &str) -> Result<Vec<Case>, String> {
     let recording: Value = serde_json::from_str(text).map_err(|error| error.to_string())?;
     let cases = recording

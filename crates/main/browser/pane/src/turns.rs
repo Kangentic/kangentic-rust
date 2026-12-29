@@ -52,6 +52,7 @@ impl ProfileTurns {
         self.making.borrow().contains_key(&pane)
     }
 
+    #[cfg(windows)]
     pub(crate) fn end_making(&self, pane: u64) {
         self.making.borrow_mut().remove(&pane);
     }

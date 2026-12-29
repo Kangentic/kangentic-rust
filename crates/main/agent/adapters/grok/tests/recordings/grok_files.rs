@@ -260,6 +260,7 @@ fn needs_a_drive(platform: Platform, case: &Case) -> bool {
 
 #[test]
 fn trusts_the_folder_of_a_task() {
+    kangentic_port_fixtures::work_on_the_drive_of_the_recorder();
     for (fixture, platform) in [
         ("grok-trust-ensure-linux", LINUX),
         ("grok-trust-ensure-win32", WINDOWS),

@@ -9,7 +9,7 @@ use crate::agent::host_files::{
 use crate::lock;
 use crate::process::fake::FakeProcesses;
 use futures_util::FutureExt;
-use kangentic_port_fixtures::load;
+use kangentic_port_fixtures::{load, work_on_the_drive_of_the_recorder};
 use serde::Deserialize;
 use serde_json::json;
 use std::sync::Mutex;
@@ -120,6 +120,7 @@ fn targets(platform: Platform, environment: Environment) -> (Arc<FakeProcesses>,
 
 #[test]
 fn maps_each_path_as_the_original_on_each_platform() {
+    work_on_the_drive_of_the_recorder();
     for platform in [Platform::Windows, Platform::Linux] {
         for case in load(FOLDER, &format!("place-paths-{platform}")) {
             let path: String = case.argument(0);

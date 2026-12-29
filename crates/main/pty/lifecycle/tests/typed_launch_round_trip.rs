@@ -15,11 +15,9 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use kangentic_agent_common::shared::paths::{quote_arg, quote_multiline_arg};
+use kangentic_agent_common::shared::paths::quote_multiline_arg;
 use kangentic_pty_lifecycle::Platform;
-use kangentic_pty_lifecycle::spawn::typed_launch::{
-    TypedLaunch, TypedLaunchInput, TypedLaunchRoute, build_typed_launch,
-};
+use kangentic_pty_lifecycle::spawn::typed_launch::{TypedLaunchInput, build_typed_launch};
 
 /// What a shell or cmd would act on, and a command it must not run.
 const AWKWARD: &str = r#"Fix %PATH% at 100% with %PROBE% and %NOTSET% a&b a|b a<b a>b a^b !bang! ; say "hi" C:\dir\%PROBE%\x it's $HOME & echo pwned> injected.txt & rem <task> </task> END"#;
@@ -82,23 +80,6 @@ impl Rig {
         }
     }
 
-    fn launch(&self, command: &str, shell: &str, platform: Platform) -> TypedLaunch {
-        let session = self.folder.join("session");
-        let launch = build_typed_launch(&TypedLaunchInput {
-            command,
-            shell,
-            session_directory: session.to_str(),
-            platform,
-            batch_shim_launch: &shim_launch,
-            reassert_env: None,
-            raw_command: false,
-        });
-        if let Some(launcher) = &launch.launcher {
-            fs::write(&launcher.file_path, &launcher.contents).unwrap();
-        }
-        launch
-    }
-
     /// Runs the shell and returns what the program was given.
     fn arguments_from(&self, shell: &mut Command, typed_line: Option<&str>) -> Vec<String> {
         let file = self.folder.join("arguments.json");
@@ -133,16 +114,6 @@ impl Rig {
         });
         serde_json::from_slice(&written).unwrap()
     }
-}
-
-/// Reads the shims these tests write, and any other as the app does.
-fn shim_launch(
-    shim: &str,
-) -> Option<kangentic_agent_common::agent::npm_shim_target::BatchShimLaunch> {
-    use kangentic_agent_common::agent::npm_shim_target::{NpmShims, batch_shim_environment_of};
-    let files = kangentic_agent_common::files::SystemFiles;
-    NpmShims::new(&files, Platform::current())
-        .direct_launch_of_batch_shim(shim, &batch_shim_environment_of(None))
 }
 
 fn text(path: &Path) -> &str {
@@ -192,12 +163,44 @@ fn bash_reads_a_long_command_from_its_launcher() {
 mod on_windows {
     use std::os::windows::process::CommandExt;
 
+    use kangentic_agent_common::shared::paths::quote_arg;
+    use kangentic_pty_lifecycle::spawn::typed_launch::{TypedLaunch, TypedLaunchRoute};
+
     use super::*;
 
     const SHIM: &str = "@echo off\r\n\"%~dp0agent.exe\" %*\r\n";
     /// A shim nobody can read past.
     const ODD_SHIM: &str =
         "@echo off\r\nif defined NEVER_SET set \"MODE=ci\"\r\n\"%~dp0agent.exe\" %*\r\n";
+
+    impl Rig {
+        fn launch(&self, command: &str, shell: &str, platform: Platform) -> TypedLaunch {
+            let session = self.folder.join("session");
+            let launch = build_typed_launch(&TypedLaunchInput {
+                command,
+                shell,
+                session_directory: session.to_str(),
+                platform,
+                batch_shim_launch: &shim_launch,
+                reassert_env: None,
+                raw_command: false,
+            });
+            if let Some(launcher) = &launch.launcher {
+                fs::write(&launcher.file_path, &launcher.contents).unwrap();
+            }
+            launch
+        }
+    }
+
+    /// Reads the shims these tests write, and any other as the app does.
+    fn shim_launch(
+        shim: &str,
+    ) -> Option<kangentic_agent_common::agent::npm_shim_target::BatchShimLaunch> {
+        use kangentic_agent_common::agent::npm_shim_target::{NpmShims, batch_shim_environment_of};
+        let files = kangentic_agent_common::files::SystemFiles;
+        NpmShims::new(&files, Platform::current())
+            .direct_launch_of_batch_shim(shim, &batch_shim_environment_of(None))
+    }
 
     fn run_cmd(rig: &Rig, launch: &TypedLaunch) -> Vec<String> {
         let mut cmd = Command::new("cmd.exe");
