@@ -116,6 +116,8 @@ Do that when one part takes a quarter longer than the others. A file that the li
 - **Only a push to `main` saves them,** in the jobs `Compiled before` and `Image of the test container`. A pull request cannot read what
   another one saved, so a cache saved there would only take room of the 10 GB. A run by hand with `caches` fills those of its own branch.
 - **A job takes the newest one of `main` when the very one is not there,** and compiles what differs.
+- **All of them together are about 6 GB, and each landing adds 3.** Above 10 GB GitHub throws out what was read longest ago, and once that was
+  the image. So `port-ci.mjs drop-unused` takes out each answer that a job did not use before the folder is saved.
 - **`sccache` asks its folder before it asks the compiler.** So a pull request compiles the crates it changed and those above them, and takes
   the rest as `main` compiled it. Programs and tests are never kept, because each is linked and large.
 - **A stand-in for the compiler** (`scripts/port-ci/only-libraries.rs`) refuses our crates when the first cache is made, and our programs

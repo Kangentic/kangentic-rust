@@ -24,6 +24,7 @@
 //   node scripts/port-ci.mjs libraries         builds the outside libraries of all jobs, and nothing of ours, for the cache
 //   node scripts/port-ci.mjs ours              compiles our crates, without the programs, for the cache of sccache
 //   node scripts/port-ci.mjs sccache           fetches sccache, starts it, and tells the next steps of the job to use it
+//   node scripts/port-ci.mjs drop-unused       takes out of its folder what this job did not use, before that is saved
 //   node scripts/port-ci.mjs rust              installs the compiler that the test container has
 //   node scripts/port-ci.mjs tools             fetches what builds the page, on Linux
 //   node scripts/port-ci.mjs packages          prints the Linux packages that the test container has too
@@ -43,7 +44,7 @@ import { fileURLToPath } from 'node:url';
 import { isEntrypoint } from './lib/is-entrypoint.mjs';
 import { testCount, whyItFailed } from './port-check-output.mjs';
 import { annotate } from './port-ci/annotate.mjs';
-import { makeFront } from './port-ci/before-sccache.mjs';
+import { dropUnused, makeFront } from './port-ci/before-sccache.mjs';
 import { desktopMerge } from './port-ci/desktop.mjs';
 import { brokenLibraries, librarySteps, makeRefuser, ownSteps } from './port-ci/libraries.mjs';
 import { computerLine, meterLine, openMeter } from './port-ci/meter.mjs';
@@ -235,12 +236,18 @@ const CI_FOLDER = path.join(ROOT, 'dist', 'port-ci');
 /** What a compiler answered is kept in a folder, which the cache of GitHub holds as one entry. */
 async function startSccache() {
   const program = await fetchSccache(path.join(CI_FOLDER, 'bin'));
-  const environment = { RUSTC_WRAPPER: makeFront(ROOT), PORT_CI_SCCACHE: program, SCCACHE_DIR: path.join(CI_FOLDER, 'sccache'), SCCACHE_CACHE_SIZE: '2G', SCCACHE_IDLE_TIMEOUT: '0' };
+  const environment = { RUSTC_WRAPPER: makeFront(ROOT), PORT_CI_SCCACHE: program, SCCACHE_DIR: path.join(CI_FOLDER, 'sccache'), SCCACHE_CACHE_SIZE: '2G', SCCACHE_IDLE_TIMEOUT: '0', PORT_CI_SINCE: String(Date.now()) };
   if (process.env.GITHUB_ENV) fs.appendFileSync(process.env.GITHUB_ENV, Object.entries(environment).map(([name, value]) => `${name}=${value}\n`).join(''));
   // Before any build, because the first one would wait for whatever keeps its output open.
   const { status } = spawnSync(program, ['--start-server'], { stdio: 'ignore', env: { ...process.env, ...environment } });
   console.log(`sccache ${status === 0 ? 'runs' : 'did not start'}: ${program}`);
   return status === 0 ? 0 : 1;
+}
+
+function dropOldAnswers() {
+  const { kept, dropped } = dropUnused(path.join(CI_FOLDER, 'sccache'), Number(process.env.PORT_CI_SINCE));
+  console.log(`== ${kept} answers stay, and ${dropped} that nothing asked for are gone`);
+  return 0;
 }
 
 /** How much came out of the cache. Quiet where none is used. */
@@ -312,6 +319,7 @@ async function main() {
   if (job === 'chosen') return chosen();
   if (job === 'end-to-end') return endToEnd(words);
   if (job === 'sccache') return startSccache();
+  if (job === 'drop-unused') return dropOldAnswers();
   if (job === 'tools') {
     console.log(`The tools are in ${await fetchTools()}`);
     return 0;
@@ -324,7 +332,7 @@ async function main() {
     console.log(desktopMerge(ROOT));
     return 0;
   }
-  if (!Object.hasOwn(JOBS, job)) throw new Error(`port-ci: use ${[...Object.keys(JOBS), 'end-to-end', 'desktop', 'chosen', 'sccache', 'rust', 'tools', 'packages', 'seconds'].join(', ')}`);
+  if (!Object.hasOwn(JOBS, job)) throw new Error(`port-ci: use ${[...Object.keys(JOBS), 'end-to-end', 'desktop', 'chosen', 'sccache', 'drop-unused', 'rust', 'tools', 'packages', 'seconds'].join(', ')}`);
   console.log(`== ${computerLine(ROOT)}`);
   const meter = openMeter(ROOT);
   // What the first job of the workflow chose. Nothing there is all of them.

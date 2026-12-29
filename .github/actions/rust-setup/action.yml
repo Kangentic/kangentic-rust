@@ -50,7 +50,13 @@ runs:
     # No install script runs: they fetch Electron and compile what only Electron loads, and no job here starts it.
     - name: npm packages
       shell: bash
-      run: npm ci --ignore-scripts --no-audit --no-fund
+      run: |
+        # It fetches from outside, and once ended after a second without a word.
+        for try in 1 2 3; do
+          if npm ci --ignore-scripts --no-audit --no-fund; then exit 0; fi
+          echo "npm ci failed, try $try of 3"
+        done
+        exit 1
     - name: Linux packages
       if: inputs.packages == 'true' && runner.os == 'Linux'
       shell: bash
