@@ -64,6 +64,13 @@
   },
   {
     "file": "crates/app/src/core/app_program.rs",
+    "function": "CoreApp::quit",
+    "kind": "container",
+    "most": 18,
+    "reason": "It ends a whole program with its core and its window. crates/app/preview-check.mjs restarts and stops a daily run in its part `merges`, and a preview in its part `edits`. Which core closes its window first is ends_with_its_window, which has a test here."
+  },
+  {
+    "file": "crates/app/src/core/app_program.rs",
     "function": "CoreApp::register_preview_tools",
     "kind": "cannot-happen",
     "most": 3,
