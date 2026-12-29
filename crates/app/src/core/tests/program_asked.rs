@@ -5,7 +5,7 @@ use kangentic_artifact_viewer::bridge::messages::own::CrashReport;
 use kangentic_artifact_viewer::bridge::messages::{
     announcements, crash_notice, gpu_health, language, updater,
 };
-use kangentic_shared_types::{CrashRecordKind, UpdatePhase};
+use kangentic_shared_types::{CrashNoticeKind, CrashRecordKind, UpdatePhase, ipc};
 
 use super::*;
 use crate::messages::PageFailed;
@@ -316,6 +316,49 @@ async fn a_browser_that_ended_with_its_graphics_turns_them_off_for_the_next_wind
         .await
         .unwrap();
     assert_eq!(off_by().unwrap(), "app");
+    let _ = window.request(&StopCore {}).await;
+    core.await.unwrap().unwrap();
+}
+
+// runs-here: the core is a task of this test, and the only process is git, in a temp folder
+#[tokio::test]
+async fn an_open_window_hears_that_a_crash_was_reported_and_gets_the_notice_once() {
+    let folder = tempfile::tempdir().unwrap();
+    let guard = RunGuard::new(folder.path()).unwrap();
+    let claim = claim(&guard, Role::Core).unwrap();
+    let records = Records::new(&guard, Handle::current());
+    let desk = DeskThread::start_with(&guard, Handle::current(), &records).unwrap();
+    let core = tokio::spawn(async move { serve(claim, &desk, String::new()).await });
+    let window = Window::connect(&guard, Role::Core).await.unwrap();
+    let (page, now) = (None, Standing::default());
+    window.request(&WindowStands { page, now }).await.unwrap();
+    window.request(&BoardCanBeUsed {}).await.unwrap();
+    let take = async || window.request(&crash_notice::Take {}).await.unwrap();
+    assert!(take().await.is_none());
+    let mut pushes = window.follow::<AppPushes>().await.unwrap();
+    assert!(matches!(pushes.next().await.unwrap(), Update::Whole { .. }));
+
+    let crash = json!({ "found_at_startup": true, "previous_run_exit": "abrupt" });
+    let report = json!({ "level": "fatal", "contexts": { "native_crash": crash } });
+    let notices = &records.reports.crash_notices;
+    // One that the server refused is no news.
+    notices.on_sent_event(report.as_object().unwrap(), Some(503));
+    assert!(take().await.is_none());
+    notices.on_sent_event(report.as_object().unwrap(), Some(200));
+    let is_told = async {
+        loop {
+            if let Update::Change { change, .. } = pushes.next().await.unwrap()
+                && change.channel == ipc::CRASH_NOTICE_READY
+            {
+                break;
+            }
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(30), is_told)
+        .await
+        .unwrap();
+    assert_eq!(take().await.unwrap().kind, CrashNoticeKind::App);
+    assert!(take().await.is_none());
     let _ = window.request(&StopCore {}).await;
     core.await.unwrap().unwrap();
 }

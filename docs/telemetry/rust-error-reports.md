@@ -53,6 +53,8 @@ without a network, and a panic or a crash ends one of them.
 A failure that the code caught skips the first step. It goes from `Log` in `core/outside.rs` to the core's one `ErrorReporting`. What came before that one
 has started waits in a list, and is sent with the time it happened.
 
+Once the server has taken the report of a crash, the main window says so, one time in a run. A window that was open before the report left hears of it too.
+
 The end of the app waits for no server that does not answer. It cuts off the report that is under way, which goes out with the next start. A panic of
 the core waits 3 s before it is sent, because only then it is clear whether it ended the core. When it did, the next start sends it.
 

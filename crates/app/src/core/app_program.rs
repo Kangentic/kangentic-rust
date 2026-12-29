@@ -1353,6 +1353,7 @@ impl AppProgram {
         end_on_a_signal(&self.program);
         #[cfg(any(windows, target_os = "linux"))]
         self.hear_the_system();
+        self.hear_of_a_crash_notice();
         let this = Rc::clone(self);
         OnTheDesk.spawn(Box::pin(async move {
             match this.program.prepare() {
@@ -1361,6 +1362,26 @@ impl AppProgram {
                 Err(error) => tracing::error!("[start] the program did not start: {error}"),
             }
             this.started.send_replace(true);
+        }));
+    }
+
+    /// A report can arrive while a window is open, and its page has asked for the notice by then. A notice from before this
+    /// waits for the page, which gets its answer once the start is over.
+    fn hear_of_a_crash_notice(self: &Rc<Self>) {
+        let (say, mut told) = mpsc::unbounded_channel();
+        let notices = &self.app.reports.crash_notices;
+        notices.set_on_waiting(Arc::new(move || {
+            // It fails only once the desk has ended.
+            let _ = say.send(());
+        }));
+        let this = Rc::downgrade(self);
+        OnTheDesk.spawn(Box::pin(async move {
+            while told.recv().await.is_some() {
+                let Some(this) = this.upgrade() else {
+                    return;
+                };
+                this.program.crash_notice_waits();
+            }
         }));
     }
 
