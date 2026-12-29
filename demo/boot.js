@@ -406,9 +406,10 @@
    *
    * The boot veil hides the app with `visibility: hidden`, and Chromium will not focus anything
    * under a hidden ancestor, so a field click swaps the veil for opacity in the same task (nothing
-   * paints in between) before it focuses. Besides here only a scene that restores a window lies under the
-   * opacity veil (runBootSteps), because there an arriving terminal could take focus too. Once a field holds focus, a terminal that arrives later is refused it (arrival
-   * focus reads it as occupied).
+   * paints in between) before it focuses. Two more kinds of scene lie under that veil (runBootSteps): one that
+   * restores a window, whose terminal has to take focus as it arrives, and one that plays up to a pose.
+   * Once a field holds focus, a terminal that arrives later is refused it (arrival focus reads it as
+   * occupied).
    *
    * The focus never scrolls: a focus scrolls its element into view through every box above it, and
    * in an embedded frame that carries on into the page embedding it.
@@ -969,7 +970,7 @@
     window.electronAPI.app.getVersion = function () { return Promise.resolve(version); };
     if (errors.length > 0) return;
     // Restart now on a display language. The desktop saves the language and restarts in it; a
-    // page cannot restart, so the frame switches in place (demo/language.ts). The mock's own call
+    // page cannot restart, so the frame switches in place (demo/core.mts). The mock's own call
     // runs first, so its ship check, the saved config, and the recorded request are unchanged.
     // It resolves once the switch has landed, so the prompt closes on the switched frame, and a
     // failure reaches the renderer's own "Couldn't restart" toast.
@@ -1051,7 +1052,18 @@
   function noteProgramFailure(event) {
     programFailure = event.reason && event.reason.message ? event.reason.message : String(event.reason);
   }
+  /** The script that loads the program is not there, or it throws. A file that is missing tells only its own element. */
+  function noteLoaderFailure(event) {
+    var isLoader = function (address) { return /\/assets\/app-[^/]*\.js$/.test(address || ''); };
+    if (event.target !== window && isLoader(event.target.src)) programFailure = 'its script is missing';
+    else if (event.target === window && isLoader(event.filename)) programFailure = event.message;
+  }
+  function stopNotingFailures() {
+    window.removeEventListener('unhandledrejection', noteProgramFailure);
+    window.removeEventListener('error', noteLoaderFailure, true);
+  }
   window.addEventListener('unhandledrejection', noteProgramFailure);
+  window.addEventListener('error', noteLoaderFailure, true);
   /**
    * Resolves once the app's program runs. It is fetched and compiled after the page itself, so the time that a scene
    * has for its steps begins here, or a slow line would end on the error card. A program that does not come is told at
@@ -1059,7 +1071,7 @@
    */
   function waitForProgram() {
     if (typeof window.__demoProgramRuns !== 'function') {
-      window.removeEventListener('unhandledrejection', noteProgramFailure);
+      stopNotingFailures();
       return Promise.resolve();
     }
     return new Promise(function (resolve, reject) {
@@ -1068,10 +1080,15 @@
         var runs = window.__demoProgramRuns();
         var late = performance.now() > programDeadline;
         if (!runs && programFailure === null && !late) return void window.requestAnimationFrame(poll);
-        window.removeEventListener('unhandledrejection', noteProgramFailure);
+        stopNotingFailures();
         if (runs) resolve(); else reject(new Error('The app did not load: ' + (programFailure === null ? 'it took too long' : programFailure)));
       })();
     });
+  }
+
+  /** The program starts in English, and a scene of another language is switched here (demo/core.mts). The original's has them all. */
+  function showStartLanguage() {
+    return typeof window.__demoShowStartLanguage === 'function' ? window.__demoShowStartLanguage() : null;
   }
 
   function waitForSelector(selector, deadline) {
@@ -1426,15 +1443,18 @@
     // with a caret, and not for the terminal of a restored window, which asks for the keyboard once, as it arrives.
     // The original's terminals arrive after the steps, so its veil always hides.
     var restoresWindow = typeof window.__demoOpenQuestions === 'function' && !!effective.config.workspaceByProject;
-    if (veiled && restoresWindow) document.body.style.opacity = '0';
-    else if (veiled) document.body.style.visibility = 'hidden';
+    if (veiled && restoresWindow) {
+      document.body.style.opacity = '0';
+      // A visitor's click has nothing to hit yet. The steps' own clicks go to their element and pass.
+      document.body.style.pointerEvents = 'none';
+    } else if (veiled) document.body.style.visibility = 'hidden';
     // The board is the gate every step waits behind; an empty install never mounts one, so its
     // gate is the app having rendered at all. It must NOT be the scene's own ready element: on an
     // empty-install scene whose steps are what REVEAL that element, the chain would wait for what
     // the first step is there to produce and time out having clicked nothing. Nothing is lost by
     // the weaker gate, because `scene.ready` is awaited after the steps below either way.
     // Nothing is measured or revealed before the faces are in (fonts, above).
-    var chain = fontsReady.then(waitForProgram).then(function () {
+    var chain = fontsReady.then(waitForProgram).then(showStartLanguage).then(function () {
       deadline = performance.now() + BOOT_TIMEOUT_MS;
       return waitForSelector(emptyInstall ? '#root > *' : '[data-swimlane-name]', deadline);
     });

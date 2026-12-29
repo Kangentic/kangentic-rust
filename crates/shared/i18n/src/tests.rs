@@ -409,14 +409,14 @@ fn a_text_with_no_translation_shows_its_english() {
     );
 }
 
-/// The file `examples/write-texts.rs` writes for Polish, which no other test reads before it is given here.
+/// The file `examples/write-texts.rs` writes for Polish. This program has Polish packed in, so the texts go to a place
+/// of their own, as they do in a program without them.
 #[test]
 fn a_page_can_hand_over_the_texts_of_a_language() {
     let polish = include_str!(concat!(env!("OUT_DIR"), "/texts-pl.txt"));
-    assert!(!crate::give_texts(Locale::Pl, "one text\0".to_owned()));
+    let shown = crate::catalog::before_and_after(crate::msg!("Cancel"), polish);
+    assert_eq!(shown, ["Cancel", "Anuluj"]);
     assert!(crate::give_texts(Locale::Pl, polish.to_owned()));
-    assert!(crate::give_texts(Locale::Pl, polish.to_owned()));
-    assert_eq!(crate::msg!("Cancel").in_language(Locale::Pl), "Anuluj");
 }
 
 #[test]

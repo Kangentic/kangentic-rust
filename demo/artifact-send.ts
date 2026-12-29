@@ -9,7 +9,7 @@
  */
 import { checkedNotes, formatNote } from './from-app/artifact-notes';
 
-/** A recorded Send as the web build indexes it (demo/vite.config.mts). */
+/** A recorded Send as the web build indexes it (demo/assets.mts). */
 export interface RecordedArtifactSend {
   artifactId: string;
   version: number;

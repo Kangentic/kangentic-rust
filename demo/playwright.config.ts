@@ -1,9 +1,10 @@
 /**
- * How the tests and the captures of the web demo are played (`npm run test:demo`, `npm run demo:posters`).
+ * How the tests and the posters of the web demo are played (`npm run test:demo`, `npm run demo:posters`).
  *
  * It is not the `playwright.config.ts` at the top of the repo. That one starts Vite over `src/`, which the demo does
  * without, and its global setup ends every Electron program of a test it finds on this computer.
- * Each test starts a server of its own over the finished build (`demo/static-server.mjs`).
+ * Each spec starts a server of its own over the finished build (`demo/static-server.mjs`). `npm run capture` stays with the
+ * other one, because the video and the walkthrough open the page that its Vite serves.
  */
 import path from 'node:path';
 import { defineConfig } from '@playwright/test';
@@ -32,7 +33,8 @@ export default defineConfig({
       testMatch: '**/*.spec.ts',
       timeout: 30_000,
       fullyParallel: true,
-      workers: 3,
+      // One at a time on a computer that somebody works on.
+      workers: process.env.CI ? 3 : 1,
       // The size every terminal recording was made for (demo/README.md, geometry).
       use: { viewport: { width: 1600, height: 1000 } },
     },

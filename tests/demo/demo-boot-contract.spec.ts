@@ -139,13 +139,49 @@ test('a program that arrives after the time for a scene\'s steps still reports r
   await expect(page.locator('[data-testid="demo-error"]')).toHaveCount(0);
 });
 
-test('a program that does not load shows the error card at once', async ({ page }) => {
-  await page.route('**/assets/app-*.wasm', (route) => route.fulfill({ status: 404, contentType: 'text/plain', body: 'missing' }));
-  await page.goto(demoUrl({ view: 'board', embed: '1', still: '1' }));
-  const errorCard = page.locator('[data-testid="demo-error"]');
-  await expect(errorCard).toBeVisible();
-  await expect(errorCard).toContainText('The app did not load');
-  await expect(page.locator('html')).not.toHaveAttribute('data-demo-ready');
+test('a scene that restores a window takes no click while its steps still run', async ({ page }) => {
+  // It lies under an opacity of 0, where the browser would still give a visitor's click to what they do not see.
+  const scene = Object.values(SCENES).find((candidate) => (candidate.steps ?? []).length > 0 && candidate.config?.workspaceByProject);
+  if (!scene) throw new Error('no scene both restores a window and has steps');
+  let sendProgram = (): void => undefined;
+  const mayCome = new Promise<void>((resolve) => { sendProgram = resolve; });
+  await page.route('**/assets/app-*.wasm', async (route) => {
+    await mayCome;
+    await route.continue();
+  });
+  await page.goto(demoUrl({ view: scene.name, embed: '1', still: '1' }), { waitUntil: 'domcontentloaded' });
+  const body = page.locator('body');
+  await expect(body).toHaveCSS('opacity', '0');
+  await expect(body).toHaveCSS('pointer-events', 'none');
+  sendProgram();
+  await waitForDemoReady(page);
+  await expect(body).toHaveCSS('opacity', '1');
+  await expect(body).toHaveCSS('pointer-events', 'auto');
+});
+
+/** Each way in which a host can serve the page without its program. */
+const MISSING_PROGRAMS = [
+  { title: 'that is not there', file: '**/assets/app-*.wasm', answer: { status: 404, contentType: 'text/plain', body: 'missing' } },
+  { title: 'whose script is not there', file: '**/assets/app-*.js', answer: { status: 404, contentType: 'text/plain', body: 'missing' } },
+  { title: 'whose script throws', file: '**/assets/app-*.js', answer: { status: 200, contentType: 'text/javascript', body: 'throw new Error("broken");' } },
+];
+
+for (const { title, file, answer } of MISSING_PROGRAMS) {
+  test(`a program ${title} shows the error card at once`, async ({ page }) => {
+    await page.route(file, (route) => route.fulfill(answer));
+    await page.goto(demoUrl({ view: 'board', embed: '1', still: '1' }));
+    const errorCard = page.locator('[data-testid="demo-error"]');
+    await expect(errorCard).toBeVisible();
+    await expect(errorCard).toContainText('The app did not load');
+    await expect(page.locator('html')).not.toHaveAttribute('data-demo-ready');
+  });
+}
+
+test('a frame that starts in another language is ready in it', async ({ page }) => {
+  await page.goto(demoUrl({ state: encodeState({ config: { displayLanguage: 'de' } }), embed: '1', still: '1' }));
+  await waitForDemoReady(page);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+  await expect(page.getByRole('button', { name: 'Einstellungen' }).first()).toBeVisible();
 });
 
 // validateSessionPatch refusals

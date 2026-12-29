@@ -29,7 +29,11 @@ async function launchAsVisitor() {
   return { browser, context: browser.contexts()[0], close: () => launched.close() };
 }
 
-/** @returns {Promise<number>} */
+/**
+ * The one of `scripts/port-bench/cdp.mjs` cannot be taken: that file loads one with `import.meta`.
+ *
+ * @returns {Promise<number>}
+ */
 function freePort() {
   return new Promise((resolve, reject) => {
     const server = net.createServer().on('error', reject);
@@ -101,10 +105,8 @@ export async function measureWeight({ distDir, scene = 'board', mode = 'still', 
   try {
     const packing = await browser.newContext();
     const packingPage = await packing.newPage();
-    if (!line) {
-      await packingPage.goto(`${server.url}?view=${scene}&embed=1&${mode}=1`);
-      await packingPage.waitForSelector('html[data-demo-ready="1"]', { state: 'attached', timeout: READY_TIMEOUT_MS });
-    }
+    await packingPage.goto(`${server.url}?view=${scene}&embed=1&${mode}=1`);
+    await packingPage.waitForSelector('html[data-demo-ready="1"]', { state: 'attached', timeout: READY_TIMEOUT_MS });
     await packing.close();
     const pidsBefore = new Set(await rendererPids(browser));
     server.sent.length = 0;

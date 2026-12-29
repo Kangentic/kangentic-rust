@@ -70,19 +70,31 @@ fn split(text: String) -> Unpacked {
 /// each message.
 #[must_use]
 pub fn give_texts(locale: Locale, texts: String) -> bool {
+    keep(&UNPACKED[locale as usize], texts)
+}
+
+fn keep(unpacked: &OnceLock<Unpacked>, texts: String) -> bool {
     let texts = split(texts);
     if texts.ends.len() != MESSAGES.ends.len() {
         return false;
     }
     // Who gives them twice gives the same ones.
-    UNPACKED[locale as usize].get_or_init(|| texts);
+    unpacked.get_or_init(|| texts);
     true
 }
 
 /// The text of message `index` in one language.
 fn translated(locale: Locale, index: usize) -> &'static str {
-    let unpacked = &UNPACKED[locale as usize];
-    let known = match PACKED[locale as usize] {
+    text_of(PACKED[locale as usize], &UNPACKED[locale as usize], index)
+}
+
+/// The text in the language with these packed texts, or with none and those it was given. English until it has any.
+fn text_of(
+    packed: Option<(&[u8], usize)>,
+    unpacked: &'static OnceLock<Unpacked>,
+    index: usize,
+) -> &'static str {
+    let known = match packed {
         Some((packed, length)) => Some(unpacked.get_or_init(|| unpack(packed, length))),
         None => unpacked.get(),
     };
@@ -113,6 +125,19 @@ const fn compare_part(row: &[u8], start: usize, end: usize, text: &[u8]) -> Orde
         }
         at += 1;
     }
+}
+
+/// A message in a language that this program was built without: before its texts are given, and after.
+#[cfg(test)]
+pub(crate) fn before_and_after(message: Message, texts: &str) -> [&'static str; 2] {
+    static GIVEN: OnceLock<Unpacked> = OnceLock::new();
+    let show = || text_of(None, &GIVEN, message.0.into());
+    let before = show();
+    assert!(!keep(&GIVEN, "one text\0".to_owned()));
+    assert_eq!(show(), before);
+    assert!(keep(&GIVEN, texts.to_owned()));
+    assert!(keep(&GIVEN, texts.to_owned()));
+    [before, show()]
 }
 
 /// How many messages the app has.

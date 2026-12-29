@@ -208,7 +208,7 @@ says how one is made.
 
 ## Texts
 
-The English stays in the code, in `t!("...")`. A text that is not in `src/locales/en/` stops the build, so there is no
+The English stays in the code, in `t!("...")`. A text that is not in `crates/shared/i18n/locales/en/` stops the build, so there is no
 command to extract or check them. `crates/shared/i18n/src/lib.rs` has every form.
 
 ## Disk

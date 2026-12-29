@@ -15,7 +15,7 @@
  *
  * Recalibrating: run `npm run build:demo` and then this spec. Each test logs what it read on every
  * run, CI's included (the `demo` job's log), so take the ubuntu-24.04 runner's value, add 15
- * percent, and round up. Change the README's sentence that states the two budgets
+ * percent, and round up. Change the README's table of the budgets
  * (demo/README.md, "What the page ships, and what it costs") with them. Raise a budget only with the cause named
  * there; a budget raised to fit whatever the build now reads guards nothing. The floor fails a read
  * that came back empty or from a frame that never booted.
@@ -32,7 +32,7 @@ const DIST_DIR = demoDistDir(path.resolve(__dirname, '..', '..'));
 /**
  * MB after a forced GC, V8 heap plus array buffers, about 15 percent over what the build read on Windows on 2026-12-29:
  * 9.5 MB still and 15.1 MB looping. Repeated reads agree to 0.1 MB still and 0.6 MB looping, so the headroom is for
- * creep, not noise. The Electron app's page read 25.5 and 30 MB with the same Chromium. The program's own memory lies beside
+ * creep, not noise. The Electron app's page read 25.7 and 30.8 MB with the same Chromium. The program's own memory lies beside
  * this heap, and has a budget of its own below.
  */
 const BOARD_STILL_BUDGET_MB = 11;

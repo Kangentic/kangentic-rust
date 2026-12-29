@@ -3,9 +3,8 @@
  * fonts and pages around it (`demo/assets.mts`). `scripts/build-demo.js` bundles this file and runs it.
  *
  * Nothing here reads `src/`. The folder it writes is all that a host needs: static files, each with a hash of what is in
- * it in its name, but for the three a host names itself: `index.html`, `stage.html` and `scenes.json`.
+ * it in its path, but for the three a host names itself: `index.html`, `stage.html` and `scenes.json`.
  */
-import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -13,6 +12,7 @@ import { build } from 'esbuild';
 import { buildPage } from '../scripts/port-spec/build-page.mjs';
 import { SCENES } from '../tests/captures/scenes';
 import { buildScenesManifest, demoDir, hashedName, minifyClassicScript, planDemoAssets, readAppVersion, repoRoot, type PlannedAsset, type ViewerFile } from './assets.mts';
+import { findOptimizer, optimizedName, refuseOtherFolder, writeBuild } from './build-files.mts';
 import { buildCoreScript } from './core.mts';
 
 const PACKAGE = 'kangentic-demo-page';
@@ -30,31 +30,22 @@ export interface DemoBuildOptions {
   quick: boolean;
 }
 
-/** Where `dx` keeps the optimizer it fetches. `cargo run -p kangentic-app -- screens --small` makes it fetch one. */
-function findOptimizer(): string {
-  const tools = path.join(os.homedir(), '.dx', 'tools');
-  const versions = existsSync(tools) ? readdirSync(tools).filter((name) => name.startsWith('binaryen-')).sort() : [];
-  const program = process.platform === 'win32' ? 'wasm-opt.exe' : 'wasm-opt';
-  const found = versions.map((version) => path.join(tools, version, 'bin', program)).findLast((file) => existsSync(file));
-  if (!found) throw new Error('[demo] wasm-opt is missing. Run "cargo run -p kangentic-app -- screens --small" once, which fetches it, or build with --quick.');
-  return found;
-}
-
 /**
  * Makes the program smaller once more, for size alone. Each result is kept by what went in, because it takes a minute
  * and a build for another address changes nothing here.
  */
-function optimize(program: Buffer): Buffer {
+function optimize(program: Buffer, optimizer: string): Buffer {
   const folder = path.join(targetFolder(), 'demo-optimized');
-  const [before, after] = ['in', 'out'].map((end) => path.join(folder, hashedName(`${end}.wasm`, program)));
+  const options = ['-Oz', '--strip-debug', '--strip-producers', ...WASM_FEATURES.map((name) => `--enable-${name}`)];
+  const name = optimizedName(program, optimizer, options);
+  const [before, after] = ['in', 'out'].map((end) => path.join(folder, `${end}-${name}.wasm`));
   if (existsSync(after)) return readFileSync(after);
   // Only the last one is worth its place on the disk.
   rmSync(folder, { recursive: true, force: true });
   mkdirSync(folder, { recursive: true });
   writeFileSync(before, program);
   const half = `${after}.half`;
-  const args = [before, '-o', half, '-Oz', '--strip-debug', '--strip-producers', ...WASM_FEATURES.map((name) => `--enable-${name}`)];
-  const { status, error } = spawnSync(findOptimizer(), args, { stdio: 'inherit', windowsHide: true });
+  const { status, error } = spawnSync(optimizer, [before, '-o', half, ...options], { stdio: 'inherit', windowsHide: true });
   if (error) throw new Error(`[demo] wasm-opt did not start: ${error.message}`);
   if (status !== 0) throw new Error(`[demo] wasm-opt ended with ${status}`);
   rmSync(before);
@@ -133,13 +124,13 @@ function only<Item>(items: Item[], what: string): Item {
   return items[0];
 }
 
-/** The built page's files, its program and its WebAssembly named by what is in them. */
-function takeAppPage(folder: string, quick: boolean): { html: string; program: string; files: PlannedAsset[] } {
+/** The built page's files, its program and its WebAssembly named by what is in them. With no optimizer the program stays as compiled. */
+function takeAppPage(folder: string, optimizer: string | null): { html: string; program: string; files: PlannedAsset[] } {
   const names = readdirSync(path.join(folder, 'assets'));
   const wasm = only(names.filter((name) => name.endsWith('.wasm')), 'WebAssembly files');
   const script = only(names.filter((name) => name.endsWith('.js')), 'programs');
   const read = (name: string): Buffer => readFileSync(path.join(folder, 'assets', name));
-  const compiled = quick ? read(wasm) : optimize(read(wasm));
+  const compiled = optimizer === null ? read(wasm) : optimize(read(wasm), optimizer);
   const wasmFile = { fileName: hashedName('assets/app.wasm', compiled), source: compiled };
   const written = read(script).toString('utf8');
   if (written.split(wasm).length !== 2) throw new Error(`[demo] the page's program does not name ${wasm} once`);
@@ -176,21 +167,15 @@ function pageHtml(built: string, base: string, wasm: string, classic: string[], 
   ].join('\n');
 }
 
-/** Only a folder that holds an earlier build, or nothing, is emptied. */
-function emptyFolder(folder: string): void {
-  if (existsSync(folder) && readdirSync(folder).length > 0 && !existsSync(path.join(folder, 'scenes.json'))) {
-    throw new Error(`[demo] ${folder} holds something other than a web demo, so it is left alone`);
-  }
-  rmSync(folder, { recursive: true, force: true });
-  mkdirSync(folder, { recursive: true });
-}
-
 export async function buildDemo(options: DemoBuildOptions): Promise<void> {
   const { base, outDir, quick } = options;
   const version = readAppVersion();
   console.log(`[demo] app version stamped into the frame: ${version}`);
   console.log(`[demo] the ${quick ? 'quick' : 'small'} page, for ${base}`);
-  const page = takeAppPage(buildAppPage(options), quick);
+  // Both before the long part of the build, so that neither ends it when it is nearly done.
+  refuseOtherFolder(outDir);
+  const optimizer = quick ? null : findOptimizer();
+  const page = takeAppPage(buildAppPage(options), optimizer);
   const parts = await bundleParts();
   const planned = planDemoAssets(version, base, buildViewerFiles());
   const languages = buildLanguageFiles();
@@ -206,12 +191,7 @@ export async function buildDemo(options: DemoBuildOptions): Promise<void> {
     // The site reads the list of scenes at its own build, by this name.
     { fileName: 'scenes.json', source: buildScenesManifest(version) },
   ];
-  emptyFolder(outDir);
-  for (const file of files) {
-    const place = path.join(outDir, file.fileName);
-    mkdirSync(path.dirname(place), { recursive: true });
-    writeFileSync(place, file.source);
-  }
+  writeBuild(outDir, files);
   console.log(`[demo] scenes.json emitted: ${Object.keys(SCENES).length} scenes`);
   const wasm = page.files[0].fileName;
   console.log(`[demo] ${files.length} files in ${outDir}, ${(statSync(path.join(outDir, wasm)).size / 1e6).toFixed(1)} MB of them the app's program`);

@@ -1,7 +1,7 @@
 /**
  * What the web demo puts around the app's page: the classic scripts that run before it, the recordings, the scene-only
- * rows' scripts, the guest pages, the fonts, the recorded artifacts, and scenes.json. All but scenes.json have a content
- * hash in their name.
+ * rows' scripts, the guest pages, the fonts, the recorded artifacts, and scenes.json. All but scenes.json have a hash of
+ * their content in their path.
  *
  * Both builds take it: the demo of the app (demo/build.mts), and the original's, which the screens are compared with
  * (demo/vite.config.mts). Nothing here reads src/.
@@ -13,9 +13,9 @@ import { transformSync } from 'esbuild';
 import { bakeBoardHtml, bakedFaceStyle, demoArtifactToken, loadDemoArtifactPictures, loadDemoArtifacts, loadDemoArtifactStills, servedSegments, type DemoArtifact } from '../tests/captures/helpers/demo-artifacts';
 import { artifactAsOfVersion, buildDemoPreConfig, buildDemoSceneRowScripts, buildDemoSendFrameScripts, DEMO_PROJECTS, DEMO_SCENE_TASKS, shippedKnowledgeGraph } from '../tests/captures/helpers/demo-dataset';
 import { buildCellWidthTable, loadDemoChanges, loadDemoEnds, loadDemoHistory, loadDemoMessageTrails, loadDemoOpenFrames, loadDemoPeeks, loadDemoPeekTimelines, loadDemoRecordings, loadDemoScrollback, loadDemoSendFrames, loadDemoTiledFrames, loadDemoTranscripts, readLiveTailMs, type DemoArtifactSendEntry, type DemoRecordingEntry, type DemoSendEntry } from '../tests/captures/helpers/demo-scrollback';
-// The cap main keeps per session, so a replayed trail slices exactly as a pushed one does.
 import DEFAULT_CONFIG from './from-app/default-config.json';
 import { SCENES } from '../tests/captures/scenes';
+// The cap main keeps per session, so a replayed trail slices exactly as a pushed one does.
 import { MESSAGE_TRAIL_MAX_ENTRIES } from './from-app/message-trail-limit';
 import { DEMO_FONT_STACKS, DEMO_TERMINAL_LINE_HEIGHT, demoFontFaces } from '../scripts/lib/demo-fonts.mjs';
 
@@ -44,8 +44,7 @@ export interface PlannedAsset { fileName: string; source: string | Uint8Array }
  * The classic scripts run before first paint on every frame, and no bundler sees them, so
  * they would ship as written: boot.js and the mock are mostly comments, and the seed is
  * generated with its applier's indentation and comments intact. Minified they come to about a
- * third of the gzipped bytes for boot.js and the mock and four fifths for the seed (demo/README.md,
- * What the page ships). Each is an IIFE or assigns to `window`, and with no output format set
+ * third of the gzipped bytes for boot.js and the mock and four fifths for the seed. Each is an IIFE or assigns to `window`, and with no output format set
  * esbuild leaves top-level names alone, so the globals the scripts share stay as they are. The hash
  * is taken over the minified bytes, which are the ones a visitor caches.
  */

@@ -25,7 +25,7 @@
  * set, names the element whose rect the ready message reports, so a host can crop a dialog scene
  * to the dialog without knowing the layout.
  *
- * Evaluated only in Node: demo/vite.config.mts serializes its values into the static build, and the
+ * Evaluated only in Node: demo/assets.mts serializes its values into the static build, and the
  * capture rig reads it as well, so every value is plain data. It calls no Node API itself; the
  * completed-task report reaches main's assembler, whose import chain is Node-safe and side-effect
  * free. tests/unit/scene-registry.test.ts pins the shape.
@@ -1257,7 +1257,7 @@ const SETTINGS_TABS_SCENES: Record<string, { ready: string; alt: string; focus?:
   // Deutsch picked from the Language picker, whose menu lists each shipped language by its own
   // name and code. The restart prompt it opens is the pose, so the poster, a still and the rest
   // are the Switch to Deutsch? prompt. Live, Restart now switches the whole frame to German in
-  // place (demo/language.ts stands in for the desktop's restart), and then the cut switches it
+  // place (demo/core.mts stands in for the desktop's restart), and then the cut switches it
   // back to English behind the veil the same way. Every control is found by its test id, since
   // its label changes with the language. Deutsch because the site's Language page names it, and
   // a Latin script needs no CJK font on the runner that shoots the posters.
@@ -2037,7 +2037,7 @@ export const SCENES: Record<string, SceneDefinition> = {
   // scene-only Design row, and its canvas is the one its Claude Code session drew and saved with
   // kangentic_artifact_save in its recording, against a preview seeded with this board
   // (scripts/lib/demo-mcp-capture.mjs read it back). The web build serves the real viewer page
-  // beside it (demo/vite.config.mts), so the boards, the box and the note are the app's own. The
+  // beside it (demo/assets.mts), so the boards, the box and the note are the app's own. The
   // cycle switches to Select, boxes the table's toolbar, types a note and adds it as note 1, which
   // is the pose. The cut removes the note and puts the tool back on Draw, where the view opens.
   'artifacts-canvas': {

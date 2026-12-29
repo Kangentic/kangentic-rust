@@ -6,8 +6,8 @@
  * (src/renderer/components/dialogs/board-manager/automation-icons.tsx).
  *
  * The registry resolves a name from a small core set at once and from lucide's whole icon map
- * only once that map has loaded, because loading it eagerly cost a web demo frame 2.3 MB of heap
- * (demo/README.md, What the page ships). So this file pins three things beyond the lookups:
+ * only once that map has loaded, because loading it eagerly cost a web demo frame of the
+ * Electron app 2.3 MB of heap. So this file pins three things beyond the lookups:
  * - the core set's components ARE the full map's, so nothing remounts when the map lands;
  * - a pending name loads the map, a failed load retries, and an unknown name stays unknown;
  * - no renderer file but `icon-catalog.ts` imports lucide's `icons`, which would pull the map back

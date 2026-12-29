@@ -43,24 +43,30 @@ const MIME_TYPES = {
 const PACKED_TYPES = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg', '.wasm', '.map', '.txt', '.ttf']);
 
 /**
- * Sends `body` as a line of that speed does: a piece at a time, and all answers share the line.
+ * Sends `body` as a line of that speed does: a piece at a time, and all answers share the line. A timer wakes late, on
+ * Windows by up to 16 ms. So the next piece is reckoned from when the last one was due, and not from when it went.
  *
  * @param {{ megabitsPerSecond: number; latencyMs: number }} line
  */
-function slowLine({ megabitsPerSecond, latencyMs }) {
+export function slowLine({ megabitsPerSecond, latencyMs }) {
   const bytesPerMs = (megabitsPerSecond * 1e6) / 8 / 1000;
   const pieceBytes = Math.max(1024, Math.round(bytesPerMs * 20));
   let freeAt = 0;
+  let answers = 0;
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   return async (response, body) => {
     await wait(latencyMs);
+    // Nothing was on the line until now.
+    if (answers === 0) freeAt = Math.max(freeAt, performance.now());
+    answers += 1;
     for (let offset = 0; offset < body.length && !response.destroyed; offset += pieceBytes) {
       const piece = body.subarray(offset, offset + pieceBytes);
-      const start = Math.max(freeAt, performance.now());
-      freeAt = start + piece.length / bytesPerMs;
-      await wait(freeAt - performance.now());
+      freeAt += piece.length / bytesPerMs;
+      const early = freeAt - performance.now();
+      if (early > 0) await wait(early);
       response.write(piece);
     }
+    answers -= 1;
     response.end();
   };
 }

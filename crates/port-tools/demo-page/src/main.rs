@@ -18,7 +18,7 @@ mod page {
     /// `demo/core.mts` writes them there: the language of the scene, and the computer that the sample install is on.
     const START: &str = "__demoStart";
 
-    /// What `demo/boot.js` calls for a language that a visitor picked. A page cannot start again, so it changes in place.
+    /// What `demo/core.mts` calls for another language than English. A page cannot start again, so it changes in place.
     const SHOW_LANGUAGE: &str = "__demoShowLanguage";
 
     #[component]

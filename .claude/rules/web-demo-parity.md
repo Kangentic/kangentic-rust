@@ -133,7 +133,7 @@ protect holds as it did. Read them with this in mind:
   `executeJavaScript` runs the renderer's own guest scripts in that page, as Electron runs them in
   the guest's main world, so the annotation layer and Inspect draw for real, and `demo/boot.js`
   counts what the guest's own `createElement` makes as the page's. The Artifacts view's
-  `<webview>` loads the real viewer page (`src/artifact-viewer/`), which the build emits beside a
+  `<webview>` loads the real viewer page (`crates/artifact-viewer/`), which the build emits beside a
   canvas an agent saved in a recording (`fixtures/demo/artifacts/`, read back by
   `scripts/lib/demo-mcp-capture.mjs` from the save it made against a `/preview`, never written by
   hand). Its times are moved to one minute before the frame's clock as it is read back. Each board
@@ -421,7 +421,7 @@ protect holds as it did. Read them with this in mind:
   next free ticket or never prints it, when a scene-only project lives on a host the dataset does
   not list or lacks a boot a visitor can start there, when a scene restores windows on a project
   its frame does not open on, when a `__mockTaskReports` key is not an archived task of the open project or the scenes seed
-  reports for more than one task, when `boot.js`'s `STATE_KEYS` or `demo/vite.config.mts`'s
+  reports for more than one task, when `boot.js`'s `STATE_KEYS` or `demo/assets.mts`'s
   `scenes.json` fields drift from the type, and when
   `boot.js` reads `settle` or a `settle` selector names a testid no renderer file stamps. It also
   holds a `state` scene to no pose and a `boot` scene to boot steps or a pose, each choreography to
