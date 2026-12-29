@@ -155,6 +155,20 @@ try {
   if (await app.page.evaluate((wanted) => !document.querySelector(wanted), PANE)) await app.press('[data-testid="browser-toggle"]');
   await paneShows();
   await app.picture(path.join(pictures, 'again.png'));
+
+  if (withAgent) {
+    const last = await agentRuns(task);
+    await close();
+    // The program that its terminal runs in. This is the test container, and the agent is the mock.
+    process.kill(last.pid, 'SIGKILL');
+    await until('the agent to be gone', async () => { try { process.kill(last.pid, 0); return false; } catch { return true; } });
+    await open();
+    await isProjectOpen();
+    const now = (await app.ask('session:list')).find((one) => one.id === last.id);
+    assert.notEqual(now?.status, 'running', 'the reopened board knows that the agent has ended');
+    say('an agent ended while no window was open, and the board did not show it as running');
+  }
+
   await close();
   say(`quit, started again, and found the project, the task, the setting${withAgent ? ', the agent' : ''} and the page`);
   passed = true;

@@ -105,9 +105,16 @@ impl CallerSessions for Sessions {
 impl AgentSessions for Sessions {
     fn is_writable(&self, session_id: &str) -> bool {
         assert_no_database_is_held();
-        let known = lock(&self.known);
-        let session = known.get(session_id);
-        session.is_some_and(|session| session["closed"] != true)
+        let mut known = lock(&self.known);
+        let Some(session) = known.get_mut(session_id) else {
+            return false;
+        };
+        // It takes input after it was looked at this many times.
+        if let Some(looks) = session["opensAfter"].as_u64() {
+            session["opensAfter"] = json!(looks.saturating_sub(1));
+            return looks == 0;
+        }
+        session["closed"] != true
     }
 
     fn activity(&self, session_id: &str) -> Option<ActivityState> {
@@ -784,6 +791,41 @@ async fn a_turn_that_ends_while_its_message_is_queued_still_gets_it() {
     settle().await;
     assert_eq!(pastes.log.take().len(), 1);
     assert_eq!(sends.pending_for("a"), 0);
+}
+
+/// The original looks at the session and sends in one step. Here an agent that was hidden can be taken over between two
+/// looks. The message goes to it or waits for it, and never both.
+#[tokio::test]
+async fn a_message_sent_while_a_hidden_agent_is_taken_over_arrives_once() {
+    let agent = Agent::start().await;
+    let calls = cases("steering-calls");
+    let (mut pasted, mut held) = (0, 0);
+    for target in [json!({ "taskId": "2" }), json!({ "sessionId": "mate" })] {
+        for looks in 0..5 {
+            let world = World::new(calls[0].argument(2));
+            let mut app: Value = calls[0].argument(1);
+            app["sessions"]["mate"]["opensAfter"] = json!(looks);
+            let caller = Some("own".to_owned());
+            let (tools, clock) = steering_tools_of(&app, &world.log, DesignRole::Unset, caller);
+            give(&agent, &world, tools, clock);
+            world.log.take();
+            let mut message = target.clone();
+            message["message"] = json!("Go.");
+            let answer = agent.call("kangentic_send_session_message", &message).await;
+            assert_eq!(answer.get("isError"), None, "{looks} {answer}");
+            settle().await;
+            let log = world.log.take();
+            let count = |kind: &str| log.iter().filter(|entry| entry.get(kind).is_some()).count();
+            let arrived = (count("paste"), count("hold"));
+            assert!(
+                matches!(arrived, (1, 0) | (0, 1)),
+                "{target} {looks} {log:?}"
+            );
+            pasted += arrived.0;
+            held += arrived.1;
+        }
+    }
+    assert!(pasted > 0 && held > 0, "{pasted} {held}");
 }
 
 /// The app may keep its sessions in a `LocalSet`, where tokio lets nobody say that a step blocks.

@@ -15,7 +15,7 @@
 import { test, expect } from '@playwright/test';
 import { chromium, type Browser, type Page } from '@playwright/test';
 import path from 'node:path';
-import { waitForViteReady, gotoVite, waitForDiffToSettle } from './helpers';
+import { waitForViteReady, gotoVite, settleFrames, waitForDiffToSettle } from './helpers';
 
 const MOCK_SCRIPT = path.join(__dirname, 'mock-electron-api.js');
 const VITE_URL = `http://localhost:${process.env.PLAYWRIGHT_VITE_PORT || '5173'}`;
@@ -225,6 +225,50 @@ test.describe('Changes panel: comments on picked lines', () => {
     } finally {
       await page.evaluate(() => { delete (window as unknown as { __mockChangesCommentResult?: unknown }).__mockChangesCommentResult; });
     }
+  });
+
+  test('other lines picked while a comment is on its way stay picked, with their field and its text', async () => {
+    await openPickedFile();
+    await page.evaluate(() => {
+      const pageWindow = window as unknown as {
+        __mockChangesCommentCalls?: unknown[];
+        __mockChangesCommentResult?: () => Promise<{ outcome: string }>;
+        __releaseComment?: () => void;
+      };
+      pageWindow.__mockChangesCommentCalls = [];
+      pageWindow.__mockChangesCommentResult = () => new Promise((resolve) => {
+        pageWindow.__releaseComment = () => resolve({ outcome: 'sent' });
+      });
+    });
+    const input = page.locator('[data-testid="line-comment-input"]');
+    try {
+      // The field floats under line 5, so line 1 stays free for the next pick.
+      await lineNumberCell(5).click();
+      await input.fill('add a test for six');
+      await input.press('Enter');
+      await expect.poll(async () => (await readCommentCalls()).length).toBe(1);
+
+      await lineNumberCell(1).click();
+      await expect(input).toHaveValue('');
+      await input.fill('why keep one?');
+    } finally {
+      await page.evaluate(async () => {
+        const pageWindow = window as unknown as { __mockChangesCommentResult?: unknown; __releaseComment?: () => void };
+        delete pageWindow.__mockChangesCommentResult;
+        pageWindow.__releaseComment?.();
+        // The answer is handled in microtasks, all of them ahead of this timer.
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+    }
+    await settleFrames(page);
+    await expect(input).toHaveValue('why keep one?');
+    await expect(page.locator('.line-pick-line')).not.toHaveCount(0);
+
+    // The second comment goes out with the lines picked for it.
+    await input.press('Enter');
+    await expect.poll(async () => (await readCommentCalls()).map((call) => `${call.input.lines}: ${call.input.comment}`))
+      .toEqual(['5: add a test for six', '1: why keep one?']);
+    await expect(page.locator('[data-testid="line-comment-field"]')).toHaveCount(0);
   });
 });
 

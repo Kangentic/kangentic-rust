@@ -423,6 +423,30 @@ test.describe('Workflows header', () => {
     }
   });
 
+  test('a second press on the confirm\'s Start starts the workflow once', async () => {
+    const { browser, page } = await launch('draft');
+    try {
+      await page.evaluate(() => {
+        const counted = window as typeof window & { __workflowStarts: number };
+        const start = window.electronAPI.workflows.start;
+        counted.__workflowStarts = 0;
+        window.electronAPI.workflows.start = (...input) => {
+          counted.__workflowStarts += 1;
+          return start(...input);
+        };
+      });
+      await byTestId(page, 'workflow-start').click();
+      const confirm = byTestId(page, 'workflow-start-confirm');
+      await confirm.getByRole('button', { name: 'Start workflow' }).dblclick();
+      await expect(confirm).toHaveCount(0);
+      await expect(byTestId(page, 'workflow-pause')).toBeVisible();
+      await settleFrames(page);
+      expect(await page.evaluate(() => (window as typeof window & { __workflowStarts: number }).__workflowStarts)).toBe(1);
+    } finally {
+      await browser.close();
+    }
+  });
+
   test('Start\'s confirm reads right for a workflow of one task', async () => {
     const { browser, page } = await launch('one-task-draft');
     try {

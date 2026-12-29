@@ -415,6 +415,36 @@ test.describe('Column Manager', () => {
     await page.keyboard.press('Control+S');
     await expect(boardManager()).toBeHidden({ timeout: 8000 });
   });
+
+  test('a second press while the save is out creates a new column once', async () => {
+    await openColumnManager('Executing');
+    await boardManager().locator('[data-testid="board-manager-add-column"]').click();
+    await boardManager().locator('[data-testid="board-manager-name"]').fill('Created Once');
+    // The create waits, so the save is still out at the second press.
+    await page.evaluate(() => {
+      const held = window as typeof window & { __columnCreates: number; __releaseColumnCreates: () => void };
+      const create = window.electronAPI.swimlanes.create;
+      held.__columnCreates = 0;
+      const released = new Promise<void>((resolve) => { held.__releaseColumnCreates = resolve; });
+      window.electronAPI.swimlanes.create = async (...input) => {
+        held.__columnCreates += 1;
+        await released;
+        return create(...input);
+      };
+    });
+    const creates = () => page.evaluate(() => (window as typeof window & { __columnCreates: number }).__columnCreates);
+
+    await page.keyboard.press('Control+S');
+    await expect.poll(creates).toBe(1);
+    await page.keyboard.press('Control+S');
+    await settleFrames(page);
+    expect(await creates()).toBe(1);
+
+    await page.evaluate(() => { (window as typeof window & { __releaseColumnCreates: () => void }).__releaseColumnCreates(); });
+    await expect(boardManager()).toBeHidden({ timeout: 8000 });
+    const columnNames = await page.evaluate(async () => (await window.electronAPI.swimlanes.list()).map((lane) => lane.name));
+    expect(columnNames.filter((name) => name === 'Created Once')).toHaveLength(1);
+  });
 });
 
 test.describe('Column Manager sub-dialogs', () => {

@@ -159,6 +159,59 @@ async fn the_chosen_agent_names_a_task_checks_a_condition_and_sums_a_finished_ta
     core.finish_run().await;
 }
 
+impl AgentRun {
+    /// Opens a Command Terminal, and waits until the first turn of its agent is over.
+    async fn terminal_after_a_turn(&self, slot: &str) -> String {
+        let project = self.project().await.id;
+        let input = json!({ "input": { "projectId": project, "slot": slot } });
+        let session = self.send::<sessions::SpawnTransient>(input).await.session;
+        let folder = Path::new(&session.cwd).join(".kangentic/sessions");
+        let has_ended = || {
+            let folders = fs::read_dir(&folder).into_iter().flatten();
+            let ended = folders.filter(|one| {
+                let folder = one.as_ref().unwrap().path();
+                folder.join("turn-end.emitted").exists()
+            });
+            ended.count()
+        };
+        let before = has_ended();
+        until("a turn is over", LIMIT, || has_ended() > before).await;
+        session.id
+    }
+
+    /// The name of a Command Terminal, as the windows get it.
+    async fn terminal_name(&self, session_id: &str) -> Option<String> {
+        let sessions = self.send::<sessions::List>(json!({})).await;
+        let ours = sessions.into_iter().find(|one| one.id == session_id);
+        ours.unwrap().command_terminal_label.flatten()
+    }
+}
+
+/// `CommandTerminalNamer` asks once for each terminal, at its first prompt, and only when Settings names an agent for it.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn the_chosen_agent_names_a_command_terminal_after_its_first_prompt() {
+    let mut core = AgentRun::begin_answering().await;
+    let early = core.terminal_after_a_turn("slot-1").await;
+    core.set(json!({ "automation": { "agent": "claude", "model": "haiku" } }))
+        .await;
+    let named = core.terminal_after_a_turn("slot-2").await;
+    let name = found("the terminal has a name", LIMIT, async || {
+        core.terminal_name(&named).await
+    })
+    .await;
+    assert_eq!(name, NAME);
+    assert_eq!(core.terminal_name(&early).await, None);
+
+    // The user allows no more names in this hour.
+    core.set(json!({ "autoNameRateLimitPerHour": 1 })).await;
+    let refused = core.terminal_after_a_turn("slot-3").await;
+    let calls = core.arguments_of_starts();
+    assert_eq!(calls.matches("--print").count(), 1, "{calls}");
+    assert_eq!(core.terminal_name(&refused).await, None);
+    core.finish_run().await;
+}
+
 /// A workflow of the open project.
 struct Plan<'a> {
     core: &'a AgentRun,

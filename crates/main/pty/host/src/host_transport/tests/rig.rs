@@ -356,6 +356,7 @@ pub struct Rig {
     pub monitor: Arc<LagMonitor>,
     pub ping_failures: Arc<Mutex<Vec<RemoteError>>>,
     pub folder: TempDir,
+    pub processes: Arc<FakeProcesses>,
     reports: Arc<PtyHostReports>,
     sent: Arc<Sent>,
     stall_file: PathBuf,
@@ -445,6 +446,7 @@ impl Rig {
             Box::new(move || Ok(Arc::clone(&fallback) as Arc<dyn HostTransport>)) as StartFallback
         });
         let failures = Arc::clone(&ping_failures);
+        let processes = Arc::new(FakeProcesses::default());
         let parts = TransportParts {
             launcher: launcher.clone(),
             init: HostInit {
@@ -455,7 +457,7 @@ impl Rig {
             reports: Arc::clone(&reports),
             monitor: Arc::clone(&monitor),
             descriptors: Arc::new(DescriptorTable::new(Arc::new(NoDescriptors))),
-            trees: ChildTrees::new(Arc::new(FakeProcesses::default()), Platform::Linux),
+            trees: ChildTrees::new(processes.clone(), Platform::Linux),
             telemetry: crashes.clone(),
             crash_run: Arc::default(),
             home_directory: "/home/dev".to_owned(),
@@ -483,6 +485,7 @@ impl Rig {
             monitor,
             ping_failures,
             folder,
+            processes,
             reports,
             sent,
             stall_file,

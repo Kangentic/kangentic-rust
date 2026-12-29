@@ -62,6 +62,29 @@ async fn each_window_gets_the_sessions_it_shows_until_it_is_forgotten() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_key_from_one_of_two_windows_reaches_the_terminal_once_and_its_echo_both() {
+    on_local_set(async {
+        let rig = rig();
+        let terminal = rig.spawn(json!({})).await;
+        let other = FakePort::default();
+        rig.handle.attach_renderer_port(2, other.host_end());
+        rig.show(&["session-1"]).await;
+        let shown =
+            json!({ "type": "setRendererFocus", "rendererId": 2, "sessionIds": ["session-1"] });
+        rig.command(shown).await;
+        rig.port.types("session-1", "a").await;
+        other.types("session-1", "b").await;
+        assert_eq!(terminal.written(), ["a", "b"]);
+        terminal.print("ab");
+        flush().await;
+        let echo = json!({ "type": "data", "sessionId": "session-1", "data": "ab" });
+        assert_eq!(rig.port.received(), [echo.clone()]);
+        assert_eq!(other.received(), [echo]);
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_key_waits_for_the_paste_before_it() {
     on_local_set(async {
         let rig = rig();

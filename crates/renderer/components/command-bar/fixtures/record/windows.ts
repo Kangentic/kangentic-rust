@@ -131,6 +131,7 @@ const removed = (session: Session, change: Partial<Session> = {}): Step => ['pus
 
 const HEAD = 'git.worktreeHead';
 const saved = { version: 1, windows: [], focusedTaskId: null, tileTree: null, tileTreeRect: { x: 0, y: 0, w: 1, h: 1 } };
+const savedWindow = (slot: string) => ({ taskId: slot, title: slot, geometry: { x: 0, y: 0, w: 0.5, h: 1 }, restoreGeometry: null, state: 'floating' as const });
 
 export const windowRecordings = {
   'window-terminal': {
@@ -233,6 +234,8 @@ export const windowRecordings = {
       [world(runs({ hasUserInput: true })), [call('open', 'slot-1'), call('resume', 'c1')]],
       [world(runs({ hasUserInput: true })), [call('open', 'slot-1'), call('open', 'slot-2'), call('resume', 'c1'), call('focus', 'cmd-window-1'), call('resume', 'c2')]],
       [world({ sessions: [1, 2, 3, 4].map((slot) => terminal(slot, { hasUserInput: true })), pairs: [1, 2, 3, 4].map((slot) => pair(slot)) }), [call('reconcile', false), call('resume', 'c1'), call('beside', 'c2')]],
+      // Two are there and none is in front, so nobody's terminal is taken, not even one that was never used.
+      [world({ sessions: [terminal(1), terminal(2)], pairs: [pair(1), pair(2)], config: { commandTerminalWorkspace: { ...saved, windows: ['slot-1', 'slot-2'].map(savedWindow) } } }), [call('restore'), call('resume', 'c1')]],
       // Windows for the terminals that run.
       [world({ sessions: [terminal(3), terminal(1)], pairs: [pair(3)] }), [call('reconcile', true), call('reconcile', false), ['state', { sessions: [terminal(3)], pairs: [pair(3)] }], call('reconcile', true), ['state', { sessions: [], pairs: [] }], call('reconcile', true)]],
       [world({ sessions: [terminal(1), terminal(2)] }), [call('restore'), call('expand', 'cmd-window-1'), call('restore')]],

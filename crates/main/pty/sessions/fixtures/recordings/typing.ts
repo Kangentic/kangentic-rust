@@ -129,6 +129,9 @@ const played = async (script: Script, body: Body) => {
       .then((result) => log('ends', result ?? null), (error: unknown) => log('fails', failureOf(error)))
       .finally(() => { ended = true; });
     for (let turn = 0; turn < 5; turn += 1) await time.advanceAsync(0);
+    // A long text goes out in many turns of the loop, and no time passes before its last one.
+    await time.advanceAsync(script.drainMs ?? 0);
+    for (let turn = 0; turn < 50; turn += 1) await time.advanceAsync(0);
     for (let step = 0; !ended && step < 10_000; step += 1) await time.advanceAsync(500);
     await time.advanceAsync(20_000);
     return { calls, listeners: session.eventNames().reduce((count, name) => count + session.listenerCount(name), 0) };
@@ -269,6 +272,8 @@ const submits: Array<[string, SubmitOptions, Script]> = [
   ['go', {}, { onWrite: [['any', 1, 0, ['abort']]] }], ['go', {}, { onWrite: [...drawn, ['any', 1, 100, ['abort']]] }], ['go', {}, { onWrite: [...drawn, ['any', 1, 500, ['abort']]] }], ['go', {}, { onWrite: [...drawn, [enter, 1, 100, ['abort']]] }], ['go', {}, { onWrite: [...drawn, [enter, 1, 0, ['abort']]] }],
   ['go', { timeoutMs: 500 }, { onWrite: drawn }], ['go', { timeoutMs: 100, source: 'slow' }, { onWrite: drawn }], ['go', { timeoutMs: 500 }, { onWrite: [...drawn, ['any', 1, 400, ['abort']]] }], ['go', { timeoutMs: 1_500 }, { onWrite: drawn }], ['go', { timeoutMs: 100 }, { drainMs: 300 }], ['go', { timeoutMs: 100 }, { drainMs: 300, at: [[200, ['abort']]] }],
   ['x'.repeat(9_000), {}, { drainMs: 20_000 }], ['go', {}, { drainMs: 16_000 }],
+  // A text of 100,000 characters may take longer than a short one, up to its own limit.
+  ...[150, 400].map((drainMs): [string, SubmitOptions, Script] => ['x'.repeat(100_000), {}, { drainMs, onWrite: [[enter, 1, 600, thinking]] }]),
   // The agent's own check.
   ['go', {}, { verifier: [[true, 40]], onWrite: drawn }], ['go', {}, { verifier: [[false, 0]], onWrite: taken }], ['go', {}, { verifier: [['no such file', 40]], onWrite: drawn }], ['go', {}, { verifier: [['no such file', 400]], onWrite: taken }], ['go', {}, { verifier: [[true, 400]], onWrite: taken }],
   ['go', {}, { verifier: [[false, 40], [true, 40]], onWrite: drawn }], ['go', {}, { verifier: [[true, 3_500], [false, 0]], onWrite: drawn }], ['go', { allowAnyDataFallback: false }, { verifier: [[true, 0]], onWrite: [...drawn, [enter, 1, 30, redraw]] }],

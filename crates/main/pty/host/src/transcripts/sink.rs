@@ -250,10 +250,17 @@ mod tests {
             }
             transcripts.append("project-free", "session-2", "lands");
             assert!(started_at.elapsed() < Duration::from_millis(500));
-            // Another project does not wait behind the lock.
-            while folder.written("project-free").is_empty() {
-                tokio::time::sleep(Duration::from_millis(5)).await;
-            }
+            // Another project does not wait behind the lock, which is held until its text is there.
+            let lands = async {
+                while folder.written("project-free").is_empty() {
+                    tokio::time::sleep(Duration::from_millis(5)).await;
+                }
+            };
+            let in_time = tokio::time::timeout(Duration::from_secs(3), lands).await;
+            assert!(
+                in_time.is_ok(),
+                "the free project waited for the locked one"
+            );
             held.release();
             transcripts.drain().await;
             assert_eq!(folder.written("project-a"), ["one", "two", "three"]);

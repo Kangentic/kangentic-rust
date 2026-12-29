@@ -276,6 +276,9 @@ const grids: Story[] = [
   // A shell with no agent keeps no modes of an agent, and a paused session has no terminal.
   { steps: [spawn(ONE, { bare: true, agentName: undefined, agentSessionId: undefined, mintedAgentSessionId: undefined, openingPrompt: undefined }), host(alt(ONE)), call('resetTerminal', ONE), wait(500), look()] },
   { agent: hooks, steps: [spawn(ONE), upAndRunning(ONE), host(alt(ONE)), call('suspend', ONE, {}), wait(3_000), call('resetTerminal', ONE), exit(ONE, 1), wait(100), call('resetTerminal', ONE), wait(500), look()] },
+  // A size asked for while the terminal is being made, by a first start and by one that waited in the line.
+  { agent: hooks, answers: { spawn: [{ value: { ok: true, pid: 5 }, after: 500 }] }, steps: [spawn(ONE), wait(100), call('resize', ONE, 90, 33), look(), wait(1_000), look(), call('resize', ONE, 91, 34), look()] },
+  { agent: hooks, answers: { spawn: [{ value: { ok: true, pid: 5 } }, { value: { ok: true, pid: 6 }, after: 500 }] }, steps: [call('setMaxConcurrent', 1), spawn(ONE), other(TWO), exit(ONE, 1), wait(100), call('resize', TWO, 90, 33), look(ONE, TWO), wait(1_000), look(ONE, TWO), call('suspend', TWO, {}), exit(TWO, 2), wait(3_000), look(ONE, TWO)] },
 ];
 
 const at = (byteOffset: number, more: Fields = {}): Step => ['trail', { anchor: { agentSessionId: `agent-${ONE}`, byteOffset }, pending: false, reading: false, ...more }];
@@ -405,6 +408,12 @@ const remote: Story[] = [
   { agent: hooks, steps: [['relay', {}], spawn(ONE, { ...there, ...terminal }), host(link('host-0001', 'reconnecting')), call('endCommandTerminal', ONE, {}), wait(20_000), look()] },
   // An agent nobody took over yet is not told of, although it works.
   { agent: hooks, answers: { spawn: [STARTED] }, steps: [['relay', {}], spawn(ONE, { ...there, hiddenUntilAdopted: true }), upAndRunning(ONE), host(stream(ONE, [{ type: 'prompt' }])), addHost, call('adoptSession', ONE), look(), addHost] },
+  // The link is down when the time of a silent start is over, and nothing is said of its agent before the link is back.
+  { agent: hooks, answers: { spawn: [STARTED] }, steps: [['relay', {}], spawn(ONE, there), host(seen(ONE), line(ONE)), wait(1_000), host(link(HOST, 'reconnecting')), wait(130_000), look(), host(link(HOST, 'connected')), wait(1_000), look(), wait(130_000), look()] },
+  // The agent of a Command Terminal says no goodbye, and its silence ends nothing.
+  { agent: hooks, answers: { spawn: [STARTED] }, steps: [['relay', {}], spawn(ONE, { ...there, ...terminal }), upAndRunning(ONE), host(stream(ONE, [{ type: 'prompt' }, { type: 'idle' }])), wait(400_000), look()] },
+  // It is stopped while the link is away. The stop goes to the host, and nothing on this computer is looked for or ended.
+  ...['kill', 'suspend'].map((end): Story => ({ agent: hooks, answers: { spawn: [STARTED] }, steps: [['relay', {}], spawn(ONE, there), upAndRunning(ONE), wait(100_000), host(link(HOST, 'reconnecting')), call(end, ONE, {}), wait(20_000), look(), host(link(HOST, 'connected')), exit(ONE, 1), wait(5_000), look()] })),
 ];
 
 const typedLine = 'dev@host:~$ clear; claude --resume abc\r\n\u001b[H\u001b[2J\u001b[3J';
@@ -448,6 +457,15 @@ const limits: Story[] = [
     { agent: hooks, hears, answers: { listProcesses: [SHELL_ONLY] }, steps: [start, host(seen(ONE), line(ONE)), wait(130_000), look(), wait(60_000), look()] },
     { agent: hooks, hears, answers: { listProcesses: [WITH_AGENT] }, steps: [start, host(seen(ONE), line(ONE)), wait(130_000), ['answers', 'listProcesses', [SHELL_ONLY]], call('retireAgentlessSession', ONE), wait(1_000), look(), wait(60_000), look()] },
   ])),
+  // An agent that is gone is taken out of its shell, whose own end says that something failed.
+  { agent: hooks, answers: { listProcesses: [SHELL_ONLY] }, steps: [spawn(ONE), upAndRunning(ONE), host(stream(ONE, [{ type: 'prompt' }])), wait(60_000), call('retireAgentlessSession', ONE), look(), exit(ONE, 1, 1), wait(1_000), look()] },
+  // It prints all the time after its grace, and its output is not read for each line. The wait grows by half each time, and
+  // the story ends before it has half milliseconds, which no real timer keeps.
+  { agent: hooks, answers: { listProcesses: [WITH_AGENT], getRawScrollback: [{ value: 'loading' }] }, steps: [spawn(ONE), host(seen(ONE), line(ONE)), wait(29_000), ...Array.from({ length: 22 }).flatMap((): Step[] => [host(seen(ONE)), wait(2_000)]), look()] },
+  // It waits at a screen that a person answers, for longer than a start may take.
+  ...(['trust_prompt', 'sign_in'] as const).map((screen): Story => ({ agent: { ...hooks, screen, waits: true }, answers: { listProcesses: [WITH_AGENT], getRawScrollback: [{ value: 'Trust this folder?' }] }, steps: [spawn(ONE), host(seen(ONE), line(ONE)), wait(31_000), look(), host(seen(ONE)), wait(130_000), look(), upAndRunning(ONE), wait(1_000), look()] })),
+  // The profile of the shell takes a minute and a half before the line runs.
+  { agent: hooks, answers: { listProcesses: [WITH_AGENT] }, steps: [spawn(ONE), host(seen(ONE)), wait(90_000), look(), upAndRunning(ONE), wait(60_000), look()] },
 ];
 
 const STILL_LIVE: Step = ['settler', { outcome: 'still_live', ranForMs: 5_000, liveSessionIds: ['session-8'] }];
@@ -560,6 +578,8 @@ const endings: Story[] = [
   ...[['fix the tests', 'fix the tests'], ['fix the tests', 'other'], ['  ', 'mine'], ['fix', null], ['fix', '  ']].map(([label, name]): Story => ({ agent: hooks, steps: [
     spawn(ONE, terminal), call('setCommandTerminalLabel', ONE, label), call('getCommandTerminalName', 'project-1', 'slot-1'), look(), call('renameCommandTerminal', ONE, name), look(), call('renameCommandTerminal', ONE, name), call('setCommandTerminalLabel', ONE, 'auto'), look(), call('getCommandTerminalName', 'project-1', 'slot-1'),
   ] })),
+  // The task starts again while the terminal of its first agent has its grace, and that one ends late.
+  ...['suspend', 'kill'].map((end): Story => ({ agent: hooks, steps: [spawn(ONE), upAndRunning(ONE), call(end, ONE, {}), wait(500), spawn(TWO, { resuming: true }), look(ONE, TWO), upAndRunning(TWO), wait(3_000), look(ONE, TWO), exit(ONE, 1, 1), wait(1_000), look(ONE, TWO)] })),
 ];
 
 const ENTRY = { taskId: '00000001-0000-0000-0000-000000000000', pid: 9, startKey: 'k', label: 'node (vite)', outcome: 'stopped', reason: null, because: null, place: 'project' };
@@ -657,6 +677,8 @@ const windows: Story[] = [
   ]),
   // The agent of a Command Terminal in a distro said goodbye, and another one started in its shell.
   { agent: hooks, steps: [call('setShell', UBUNTU), spawn(ONE, terminal), upAndRunning(ONE), host(stream(ONE, [{ type: 'session_end' }])), wait(1_000), host(stream(ONE, [{ type: 'session_start' }])), wait(10_000), look()] },
+  // One in a distro that says no goodbye is not ended for its silence.
+  { agent: hooks, steps: [call('setShell', UBUNTU), spawn(ONE, terminal), upAndRunning(ONE), host(stream(ONE, [{ type: 'prompt' }, { type: 'idle' }])), wait(400_000), look()] },
   // A start from the line that goes through a batch file nobody can read: one that cmd would misread, and one that is too long.
   ...["claude.cmd 'a&b'", `claude.cmd "a&b"`, 'claude.cmd a&b', `claude.cmd ${'x'.repeat(8_000)}`].map((command): Story => ({ agent: hooks, steps: [call('setShell', 'powershell.exe'), call('setMaxConcurrent', 1), spawn(ONE), other(TWO, { command }), look(ONE, TWO), call('kill', ONE), exit(ONE, 1), wait(3_000), look(ONE, TWO)] })),
   // An agent in a distro names its transcript as the distro sees it.

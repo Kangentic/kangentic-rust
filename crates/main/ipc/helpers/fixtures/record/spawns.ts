@@ -634,6 +634,9 @@ const TYPED: Array<[World, Call[]]> = [
   [given(long(), { ...boxed, spawns: 'queued' }), [hold(), spawn(), ['gone', made(9)], look]],
   [given(long(), { ...boxed, spawns: 'queued', input: { $each: [false, true] } }), [spawn(), ['changed', made(8), 'running'], look]],
   [given(long(), { ...boxed, spawns: 'queued', input: after(20) }), [spawn(), ['changed', made(8), 'running'], ['changed', made(8), 'suspended'], ['tick', 20], look]],
+  // The first message fits, and the column's message after it does not. The agent starts with the first, and the other
+  // one is typed.
+  [given([...long().slice(0, 2), lane("first_message = '{{title}}'"), says('sent', '{{description}}')], { agents: { claude: { verifies: true } } }), [hold(), spawn(), look]],
   // A held message is part of what is typed. Left out: the first of these with a row in place of the task's command.
   // The original then waits for the agent (`launched`) before it says that the row runs, and the port after, because
   // paste_in_background of kangentic-automations starts its work once the caller has returned. All else is the same.

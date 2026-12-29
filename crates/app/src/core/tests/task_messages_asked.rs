@@ -225,6 +225,43 @@ async fn a_task_takes_open_changes_to_its_worktree_and_pulls_from_its_base() {
     assert!(worktree.join("later.txt").is_file());
 }
 
+// runs-here: the only process is git, in a temp folder
+#[tokio::test]
+async fn open_changes_that_do_not_fit_the_new_base_stay_in_the_projects_folder() {
+    let desktop = start();
+    let project = desktop.project_path().await;
+    let folder = Path::new(&project);
+    fill_repository(folder);
+    git(folder, &["checkout", "-q", "-b", "other"]);
+    std::fs::write(folder.join("changed.txt"), "theirs\n").unwrap();
+    git(folder, &["commit", "-q", "-a", "-m", "theirs"]);
+    git(folder, &["push", "-q", "origin", "other"]);
+    git(folder, &["checkout", "-q", "main"]);
+    std::fs::write(folder.join("changed.txt"), "two\n").unwrap();
+    let task = desktop.create("work", "To Do").await;
+
+    let input = json!({ "taskId": task.id, "newBaseBranch": "other", "enableWorktree": true });
+    let switched = desktop
+        .send::<task_messages::SwitchBranch>(json!({ "input": input, "projectId": null }))
+        .await
+        .unwrap();
+    let worktree = switched.worktree_path.unwrap();
+    let read = |folder: &Path, name| std::fs::read_to_string(folder.join(name)).unwrap();
+    assert_eq!(read(folder, "changed.txt"), "two\n");
+    assert_eq!(read(folder, "new.txt"), "new\n");
+    let worktree = Path::new(&worktree);
+    assert_eq!(read(worktree, "new.txt"), "new\n", "a new file fits always");
+    let both = read(worktree, "changed.txt");
+    assert!(
+        both.contains("theirs\n") && both.contains("two\n"),
+        "{both}"
+    );
+    assert_eq!(
+        git(worktree, &["diff", "--name-only", "--diff-filter=U"]),
+        "changed.txt"
+    );
+}
+
 #[tokio::test]
 async fn a_text_that_is_no_issue_is_refused_in_the_answer() {
     let desktop = start();

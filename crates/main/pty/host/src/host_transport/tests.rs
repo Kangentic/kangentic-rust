@@ -8,6 +8,7 @@ mod rig;
 
 use std::sync::atomic::Ordering;
 
+use kangentic_agent_common::process::{Signal, SignalTarget};
 use kangentic_diagnostics::event_loop_lag::{EventLoopLagSpike, LagRecord};
 use serde_json::json;
 
@@ -296,6 +297,30 @@ async fn a_shutdown_is_no_crash() {
     assert_eq!(rig.starts(), 1);
     assert_eq!(*lock(&rig.lifecycle.downs), 0);
     assert!(!rig.host().was_killed.load(Ordering::SeqCst));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_quit_while_the_next_host_is_waited_for_starts_none() {
+    let rig = between_hosts().await;
+    rig.transport.shut_down(None);
+    pass(60_000).await;
+    assert_eq!(rig.starts(), 2);
+
+    // The host was gone just before the quit was known. Nobody is told that there is one again.
+    let rig = Rig::started();
+    rig.host().exits(0);
+    rig.transport.shut_down(None);
+    pass(60_000).await;
+    assert_eq!(rig.starts(), 1);
+    assert!(lock(&rig.lifecycle.ups).is_empty());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_lost_agent_is_ended_with_all_it_started() {
+    let rig = Rig::started();
+    rig.transport.stop_lost_pty_tree(4711);
+    let whole_group = (SignalTarget::Group(4711), Some(Signal::Kill));
+    assert_eq!(rig.processes.signals(), [whole_group]);
 }
 
 #[tokio::test(start_paused = true)]

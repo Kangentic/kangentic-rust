@@ -4,9 +4,13 @@ use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::io;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use kangentic_agent_common::Platform;
+use kangentic_agent_common::process::{
+    Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions,
+};
 use kangentic_agent_common::utility_process::stderr_tail::{StderrSource, StderrTail};
 use kangentic_core_link::{JoinFrom, TerminalEvent, TerminalView, Window};
 use kangentic_remote_link::process::{ProgramStart, RunningProgram};
@@ -25,7 +29,10 @@ use crate::core::tests::parts_with;
 use crate::core::windows::TerminalSnapshot;
 use crate::host_link::{LauncherParts, LinkLauncher};
 use crate::host_transport::{HostLauncher as _, HostNews, HostProcess};
+use crate::lock;
 use crate::protocol::LogLevel;
+use crate::spawn::testing::{FakeProcesses, starter_over};
+use crate::spawn::worker_service::WorkerSpawnService;
 
 const PATIENCE: Duration = Duration::from_secs(30);
 /// How long a program of these tests keeps the thread of the terminals from going on.
@@ -162,16 +169,24 @@ fn start() -> Rig {
 
 /// `flooded` counts what an [`Echo`] on this computer or on a host has flooded.
 pub(super) fn start_with(connect_to: ConnectTo, flooded: Arc<AtomicU64>) -> Rig {
-    let folder = tempfile::tempdir().unwrap();
-    let guard = RunGuard::new(folder.path()).unwrap();
-    let outbox = Arc::<Outbox>::default();
     let programs = Programs {
         flooded: Arc::clone(&flooded),
     };
+    start_making(connect_to, flooded, move |wiring| {
+        parts_with(wiring.emit, Some(wiring.terminals), Box::new(programs))
+    })
+}
+
+fn start_making<G: Grid + 'static>(
+    connect_to: ConnectTo,
+    flooded: Arc<AtomicU64>,
+    make_core: impl FnOnce(CoreWiring) -> CoreParts<G> + Send + 'static,
+) -> Rig {
+    let folder = tempfile::tempdir().unwrap();
+    let guard = RunGuard::new(folder.path()).unwrap();
+    let outbox = Arc::<Outbox>::default();
     let parts = HostParts {
-        make_core: Box::new(move |wiring| {
-            parts_with(wiring.emit, Some(wiring.terminals), Box::new(programs))
-        }),
+        make_core: Box::new(make_core),
         remote: RemoteParts {
             connect_to,
             programs: Arc::new(NoPrograms),
@@ -360,6 +375,83 @@ pub(super) async fn two_windows_type_and_read(rig: &mut Rig) {
     rig.command(json!({ "type": "removeSession", "sessionId": "session-1" }));
     assert_eq!(read_until(&mut view, "]").await, "[two]");
     assert_eq!(soon(view.next()).await.unwrap(), TerminalEvent::Ended);
+}
+
+/// Made-up programs whose start takes until the test lets it end.
+struct HeldStarts {
+    has_begun: Arc<AtomicBool>,
+    may_end: Mutex<std::sync::mpsc::Receiver<()>>,
+    programs: Arc<FakeProcesses>,
+}
+
+impl Processes for HeldStarts {
+    fn spawn(&self, command: &str, args: &[String], options: &SpawnOptions) -> Child {
+        self.has_begun.store(true, Ordering::SeqCst);
+        // A test that failed has let go of its end.
+        drop(lock(&self.may_end).recv());
+        self.programs.spawn(command, args, options)
+    }
+
+    fn signal(&self, target: SignalTarget, signal: Option<Signal>) -> Result<(), SignalError> {
+        self.programs.signal(target, signal)
+    }
+}
+
+/// On Windows the start of a program can take hundreds of milliseconds.
+#[tokio::test]
+async fn a_key_is_answered_while_a_program_is_being_started() {
+    let (lets_end, may_end) = std::sync::mpsc::channel();
+    let has_begun = Arc::<AtomicBool>::default();
+    let programs = Arc::<FakeProcesses>::default();
+    let held = HeldStarts {
+        has_begun: Arc::clone(&has_begun),
+        may_end: Mutex::new(may_end),
+        programs: Arc::clone(&programs),
+    };
+    let nowhere: ConnectTo = Arc::new(|_| Arc::new(|| Box::pin(std::future::pending())));
+    let mut rig = start_making(nowhere, Arc::default(), move |wiring| {
+        let terminals = Programs {
+            flooded: Arc::default(),
+        };
+        let emit = Arc::clone(&wiring.emit);
+        let mut parts = parts_with(wiring.emit, Some(wiring.terminals), Box::new(terminals));
+        let starter = crate::spawn::starter::ProgramStarter {
+            processes: Arc::new(held),
+            ..starter_over(&Arc::default(), Platform::Linux)
+        };
+        let starts = WorkerSpawnService::on_a_thread(emit, Arc::new(|_| None), starter, None);
+        parts.deps.programs = Rc::new(starts);
+        parts
+    });
+    rig.init();
+    assert_eq!(rig.next().await, FromHost::Ready);
+    rig.spawn("echo").await;
+    let window = rig.window().await;
+    let place = snapshot(&window).await.place.unwrap();
+    let (mut view, input) = soon(window.join_terminal(place.terminal, JoinFrom::Oldest))
+        .await
+        .unwrap();
+
+    let git = json!({ "kind": "execFile", "file": "git", "args": [], "options": {} });
+    let asked = rig.post("exec", git);
+    soon(async {
+        while !has_begun.load(Ordering::SeqCst) {
+            sleep(Duration::from_millis(1)).await;
+        }
+    })
+    .await;
+    input.send(b"k").await.unwrap();
+    assert_eq!(read_until(&mut view, "]").await, "[k]");
+    assert!(programs.started().is_empty());
+
+    lets_end.send(()).unwrap();
+    soon(programs.next()).await.exits(0);
+    loop {
+        if let FromHost::Reply { id, answer } = rig.next().await {
+            assert_eq!((id, answer.is_ok()), (asked, true));
+            break;
+        }
+    }
 }
 
 #[tokio::test]

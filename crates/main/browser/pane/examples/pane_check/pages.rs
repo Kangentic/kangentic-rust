@@ -154,10 +154,11 @@ fn page(name: &str, color: &str) -> String {
     )
 }
 
+/// The page lets its frame ask for a place. Else the browser refuses by itself, and nobody is asked.
 fn holder(port: &str) -> String {
     format!(
         "<!doctype html><title>holder</title><body style='margin:0;background:#00a000'>\
-         <iframe src='http://localhost:{port}/blue' \
+         <iframe src='http://localhost:{port}/blue' allow='geolocation' \
          style='position:absolute;left:50px;top:50px;width:240px;height:150px;border:0'></iframe>"
     )
 }

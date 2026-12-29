@@ -15,7 +15,7 @@
 import { test, expect } from '@playwright/test';
 import { chromium, type Browser, type Page } from '@playwright/test';
 import path from 'node:path';
-import { waitForViteReady, gotoVite } from './helpers';
+import { waitForViteReady, gotoVite, settleFrames } from './helpers';
 
 const MOCK_SCRIPT = path.join(__dirname, 'mock-electron-api.js');
 const VITE_URL = `http://localhost:${process.env.PLAYWRIGHT_VITE_PORT || '5173'}`;
@@ -355,6 +355,39 @@ test.describe('Changes panel: the pull request section', () => {
     } finally {
       await page.evaluate(() => { delete (window as unknown as { __mockSendPrChecksResult?: unknown }).__mockSendPrChecksResult; });
     }
+    await closeTask();
+  });
+
+  test('Send pressed twice while the first send is out sends once', async () => {
+    await page.evaluate(() => {
+      const target = window as unknown as {
+        __mockSendPrChecksCalls: unknown[];
+        __mockSendPrChecksResult?: () => Promise<{ outcome: string; count: number }>;
+        __releasePrChecksSend?: () => void;
+      };
+      target.__mockSendPrChecksCalls = [];
+      target.__mockSendPrChecksResult = () => new Promise((resolve) => {
+        target.__releasePrChecksSend = () => resolve({ outcome: 'sent', count: 2 });
+      });
+    });
+    const sendCalls = () => page.evaluate(() => (window as unknown as { __mockSendPrChecksCalls: unknown[] }).__mockSendPrChecksCalls);
+    const send = page.locator('[data-testid="changes-pr-send"]');
+    try {
+      await openTask('Failing PR Task');
+      await send.dblclick();
+      await expect.poll(async () => (await sendCalls()).length).toBeGreaterThan(0);
+      await expect(send).toBeDisabled();
+      await settleFrames(page);
+      expect(await sendCalls()).toEqual([{ taskId: 'task-failing', projectId: PROJECT_ID }]);
+    } finally {
+      await page.evaluate(() => {
+        const target = window as unknown as { __mockSendPrChecksResult?: unknown; __releasePrChecksSend?: () => void };
+        delete target.__mockSendPrChecksResult;
+        target.__releasePrChecksSend?.();
+      });
+    }
+    // The answer gives the button back.
+    await expect(send).toBeEnabled();
     await closeTask();
   });
 

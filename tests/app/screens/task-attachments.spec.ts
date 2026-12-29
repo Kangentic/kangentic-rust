@@ -335,6 +335,48 @@ test.describe('Image Attachments', () => {
     await expect(dialog).not.toBeVisible();
   });
 
+  test('a rejected create keeps the pasted file and the description, and the next Create sends them', async () => {
+    await openNewTaskDialog();
+    await page.locator('input[placeholder="Task title"]').fill('Refused with a file');
+    const description = page.locator('textarea');
+    await description.fill('Look at the picture.');
+    await description.evaluate((element) => {
+      const base64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==';
+      const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([bytes], 'test.png', { type: 'image/png' }));
+      element.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: transfer }));
+    });
+    const chips = page.locator('[data-testid="attachment-chip"]');
+    await expect(chips).toHaveCount(1);
+    const fileName = (await chips.innerText()).trim();
+
+    // The first create is refused, and the one after it goes through.
+    await page.evaluate(() => {
+      const recorded = window as typeof window & { __sentFiles?: string[] };
+      const create = window.electronAPI.tasks.create;
+      window.electronAPI.tasks.create = async () => {
+        window.electronAPI.tasks.create = async (input) => {
+          recorded.__sentFiles = (input.pendingAttachments ?? []).map((attachment) => attachment.filename);
+          window.electronAPI.tasks.create = create;
+          return create(input);
+        };
+        throw new Error('the picture could not be written');
+      };
+    });
+    const createButton = page.locator('button[type="submit"]:has-text("Create")');
+    await createButton.click();
+    await expect(page.locator('[data-testid="toast"]').filter({ hasText: 'The picture could not be written.' })).toBeVisible();
+    await expect(createButton).toBeEnabled();
+    await expect(chips).toHaveCount(1);
+    await expect(chips).toContainText(fileName);
+    await expect(description).toHaveValue('Look at the picture.');
+
+    await createButton.click();
+    await expect(chips).toHaveCount(0);
+    expect(await page.evaluate(() => (window as typeof window & { __sentFiles?: string[] }).__sentFiles)).toEqual([fileName]);
+  });
+
   test('drop zone highlights on drag over', async () => {
     await openNewTaskDialog();
 
