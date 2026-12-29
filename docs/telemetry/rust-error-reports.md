@@ -122,7 +122,8 @@ function that the compiler put into another one shows as that other one. A panic
 
 - `node scripts/port-symbols.mjs check [folder]` fails when a program of this system has no functions there, or those of another build. It also fails
   when a program or the page holds the home folder of whoever built it, because that has the name of a person in it. `package` tells every compiler to
-  leave that folder and the checkout out.
+  leave that folder and the checkout out. Dioxus writes the path of each picture into the page all the same, so the
+  step that divides the page writes over the home folder there. The page of the artifact viewer gets the same flags, and the check does not read it.
 - `node scripts/port-symbols.mjs names <report> [folder]` turns a report into functions on this computer, and into lines when a build has them. It takes a saved
   event or a dump.
 - `node scripts/port-symbols.mjs upload [folder]` sends the files to the server of the reports. It refuses to run without

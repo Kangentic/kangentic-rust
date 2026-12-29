@@ -37,7 +37,8 @@ fn main() -> ExitCode {
 fn run(words: &[&str]) -> Result<bool, SymbolsError> {
     match words {
         ["page", screens, names] => {
-            take::divide_page(Path::new(screens), Path::new(names))?;
+            let home = env::home_dir().unwrap_or_default();
+            take::divide_page(Path::new(screens), Path::new(names), &home)?;
         }
         ["begin", folder, version, commit] => {
             let commit = Some(*commit).filter(|commit| *commit != "-");

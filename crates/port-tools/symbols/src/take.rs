@@ -194,15 +194,16 @@ fn run(program: &str, arguments: &[&OsStr]) -> Result<(), SymbolsError> {
 }
 
 /// Takes the names out of the page in a folder of screens, and keeps the page with them in `names`, under its number.
-/// The two have one number, and their code is the same to the byte.
-pub fn divide_page(screens: &Path, names: &Path) -> Result<String, SymbolsError> {
+/// The two have one number, and their code is the same to the byte. Neither names `home`, the folder of whoever built it.
+pub fn divide_page(screens: &Path, names: &Path, home: &Path) -> Result<String, SymbolsError> {
     let mut pages = Vec::new();
     find_pages(screens, &mut pages).map_err(of_file(screens))?;
     let [path] = &pages[..] else {
         let why = format!("it has {} pages of wasm in place of one", pages.len());
         return Err(unreadable(screens, why));
     };
-    let whole = fs::read(path).map_err(of_file(path))?;
+    let mut whole = fs::read(path).map_err(of_file(path))?;
+    page::blank_folder(&mut whole, &home.to_string_lossy());
     let page = page::divide(&whole).ok_or_else(|| unreadable(path, "it is no page with names"))?;
     fs::create_dir_all(names).map_err(of_file(names))?;
     let kept = names.join(format!("{}.wasm", page.number));
