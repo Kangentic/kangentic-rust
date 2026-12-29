@@ -7,6 +7,7 @@ pub mod client;
 pub mod engines;
 pub mod hardware;
 pub mod info;
+pub mod library_file;
 mod locks;
 pub mod messages;
 pub mod models;

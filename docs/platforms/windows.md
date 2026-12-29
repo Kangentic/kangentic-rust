@@ -83,8 +83,9 @@ start.
 The embedding worker loads `onnxruntime.dll`, which asks for Microsoft's C++ runtime (`MSVCP140.dll`,
 `VCRUNTIME140.dll` and their companions). A computer may not have it, or may have one older than the tools
 onnxruntime was built with. Before 0.74.0 shipped the runtime, the worker then failed to load on every start, and
-semantic search fell back to keyword matches (Sentry DESKTOP-38). This app ships it beside the library too, but the search
-worker does not ask Windows to look there, which dictation does. So semantic search may still not load on such a computer. The app's own program and `agent-hook` carry the runtime inside them.
+semantic search fell back to keyword matches (Sentry DESKTOP-38). This app ships it beside the library too. The
+search worker and dictation both open their library so that Windows looks beside it first (`crates/main/transcription/src/library_file.rs`), before System32.
+The app's own program and `agent-hook` carry the runtime inside them.
 
 The package command (`crates/app/src/package/libraries.rs`) reads the import tables of the libraries in a folder and
 copies each runtime DLL they ask for beside them, from the newest redistributable folder of the build computer

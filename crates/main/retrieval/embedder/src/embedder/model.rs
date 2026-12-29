@@ -1,9 +1,11 @@
 //! A sentence model run by onnxruntime, with the settings transformers.js 4.3 gives onnxruntime-node.
 
+use std::mem::ManuallyDrop;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
 use kangentic_shared_content::retrieval::embedding_models::{EmbeddingDtype, EmbeddingPooling};
+use kangentic_transcription::library_file::open_with_neighbors;
 use ort::environment::Environment;
 use ort::ep::{DirectML, WebGPU};
 use ort::logging::LogLevel;
@@ -221,7 +223,16 @@ fn open_library(library_dir: &Path) -> Result<Environment, ModelError> {
     if let Some(environment) = &*opened {
         return Ok(environment.clone());
     }
-    let environment = ort::init_from(library_file(library_dir))
+    let library = library_file(library_dir);
+    if cfg!(windows) {
+        // `ort` does not ask Windows to look beside the library for the C++ runtime that the app ships
+        // there. It takes the library that is loaded already, so this one stays until the process ends.
+        let _loaded = ManuallyDrop::new(
+            open_with_neighbors(&library)
+                .map_err(|error| ModelError::Library(error.to_string()))?,
+        );
+    }
+    let environment = ort::init_from(library)
         .map_err(|error| ModelError::Library(error.to_string()))?
         .with_name("kangentic-embeddings")
         .with_telemetry(false)

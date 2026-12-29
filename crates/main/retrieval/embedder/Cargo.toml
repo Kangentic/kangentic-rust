@@ -43,6 +43,11 @@ workspace = true
 name = "all"
 path = "tests/main.rs"
 
+# A program of its own: a library is loaded once in a process, and stays.
+[[test]]
+name = "library_neighbors"
+path = "tests/library_neighbors.rs"
+
 [dependencies]
 futures-util.workspace = true
 indexmap.workspace = true
@@ -84,3 +89,6 @@ sha2.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
 tracing-subscriber.workspace = true
+
+[target.'cfg(windows)'.dev-dependencies]
+windows.workspace = true

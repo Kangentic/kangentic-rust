@@ -51,8 +51,8 @@ installer at all: 0.38.0 and 0.39.0 shipped without two packages that the search
 
 ONNX Runtime asks for Microsoft's C++ runtime, which a computer may not have. A build machine always has it, so a try there proves nothing. The command
 puts the runtime beside each library that asks for it, reads out of every program and library what it asks for, and fails when something is neither there nor a
-part of Windows (`crates/app/src/package/libraries.rs`). Dictation's library is opened so that Windows looks beside it first, so a copy
-that is older than the library's own tools is worse than none, and the command refuses it. The search worker's library is not opened that way. The app's own program and `agent-hook` carry the runtime inside. More is in
+part of Windows (`crates/app/src/package/libraries.rs`). Dictation and the search worker open their library so that Windows looks beside it first. So a copy
+that is older than the library's own tools is worse than none, and the command refuses it. The app's own program and `agent-hook` carry the runtime inside. More is in
 [Windows](windows.md#the-msvc-runtime-beside-onnxruntime).
 
 ## Packaging
