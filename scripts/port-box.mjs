@@ -51,6 +51,7 @@ import { BASE, INSTALL_BASES, NAME, openDocker } from './port-box/docker.mjs';
 import { OPTIMIZED_PARTS, WINDOW_PARTS } from './port-box/window.mjs';
 import { openMachine } from './port-box/machine.mjs';
 import { joinKept } from './port-lines.mjs';
+import { annotate } from './port-ci/annotate.mjs';
 import { computerLine, meterLine, openMeter } from './port-ci/meter.mjs';
 import { memoryGate } from './port-memory.mjs';
 import { FROM_A_COPY } from './port-run-copy.mjs';
@@ -393,5 +394,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     console.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 2;
   }
+  const found = path.join(ROOT, 'dist', 'port-box', 'results.txt');
+  if (process.exitCode !== 0 && fs.existsSync(found)) annotate(process.argv.slice(2).join(' '), fs.readFileSync(found, 'utf8'));
   if (meter) console.log(`== ${process.argv.slice(2).join(' ')}: ${meterLine(meter.end())}`);
 }

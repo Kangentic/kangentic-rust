@@ -33,6 +33,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isEntrypoint } from './lib/is-entrypoint.mjs';
 import { testCount, whyItFailed } from './port-check-output.mjs';
+import { annotate } from './port-ci/annotate.mjs';
 import { desktopMerge } from './port-ci/desktop.mjs';
 import { brokenLibraries, librarySteps, makeRefuser } from './port-ci/libraries.mjs';
 import { computerLine, meterLine, openMeter } from './port-ci/meter.mjs';
@@ -246,6 +247,7 @@ async function main() {
   const meter = openMeter(ROOT);
   const failures = await JOBS[job](words);
   console.log(whyItFailed(failures, { most: 400, log: 'the output above' }).join('\n'));
+  annotate([job, ...words].join(' '), whyItFailed(failures, { log: 'the log' }).join('\n'));
   console.log(`\n== ${[job, ...words].join(' ')}: ${meterLine(meter.end())}`);
   console.log(`Job: ${failures.length === 0 ? 'passed' : `failed: ${failures.map(({ label }) => label).join(', ')}`}`);
   return failures.length === 0 ? 0 : 1;
