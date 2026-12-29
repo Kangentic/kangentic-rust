@@ -974,9 +974,15 @@ mod tests {
                     let answer = bridge.request("add".to_owned(), "7".to_owned()).await;
                     assert_eq!(answer.unwrap(), "1", "each core starts empty");
                 }
+                let old = match &*bridge.link.borrow() {
+                    Link::Up(window) => Some(Arc::clone(window)),
+                    Link::Looking | Link::Down(_) => None,
+                };
                 bridge.renew();
-                // Until the next question no longer goes to the old one.
-                while matches!(&*bridge.link.borrow(), Link::Up(_)) {
+                // Until the next question no longer goes to the old one. The next one can be up before this looks again.
+                let is_old =
+                    |window: &Arc<Window>| old.as_ref().is_some_and(|old| Arc::ptr_eq(old, window));
+                while matches!(&*bridge.link.borrow(), Link::Up(window) if is_old(window)) {
                     tokio::time::sleep(Duration::from_millis(1)).await;
                 }
             }
