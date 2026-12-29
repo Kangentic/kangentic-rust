@@ -500,6 +500,8 @@ async fn writes_its_turns_with_no_task_at_each_end() {
     rig.agents.transient_turn_ended("other");
     rig.agents.transient_turn_ended("gone");
     rig.agents.transient_turn_ended(&session);
+    let written = |count| rig.host.turns.lock().unwrap().len() == count;
+    until(|| written(1)).await;
     settle().await;
     let turn = TurnWrite {
         project_id: PROJECT.to_owned(),
@@ -512,6 +514,8 @@ async fn writes_its_turns_with_no_task_at_each_end() {
     };
     assert_eq!(*rig.host.turns.lock().unwrap(), from_ref(&turn));
     rig.agents.end_session(&session).await.unwrap();
+    // The end of the session does not wait for the write.
+    until(|| written(2)).await;
     assert_eq!(*rig.host.turns.lock().unwrap(), [turn.clone(), turn]);
 }
 

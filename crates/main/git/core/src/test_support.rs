@@ -686,17 +686,28 @@ impl RemoteGitRunner for FakeRemote {
 
 /// A repository with the branch `main` in a temp folder, which goes with it.
 pub(crate) struct Repository {
-    folder: tempfile::TempDir,
+    /// The real path. Windows can name the temp folder in its short form, and git answers with the long one.
+    path: String,
+    _folder: tempfile::TempDir,
 }
 
 impl Repository {
+    fn empty() -> Self {
+        let folder = tempfile::Builder::new()
+            .prefix("git-core-")
+            .tempdir()
+            .unwrap();
+        let path = SystemFiles
+            .real_path(folder.path().to_str().unwrap())
+            .unwrap();
+        Self {
+            path,
+            _folder: folder,
+        }
+    }
+
     pub fn new() -> Self {
-        let repository = Self {
-            folder: tempfile::Builder::new()
-                .prefix("git-core-")
-                .tempdir()
-                .unwrap(),
-        };
+        let repository = Self::empty();
         repository.git(&["init", "-q", "-b", "main"]);
         repository.configure();
         repository
@@ -704,7 +715,7 @@ impl Repository {
 
     /// Written to the file, because a start of git is slow on a busy computer.
     fn configure(&self) {
-        let path = self.folder.path().join(".git/config");
+        let path = Path::new(&self.path).join(".git/config");
         let settings = "[user]\n\temail = dev@example.com\n\tname = Dev\n\
                         [core]\n\tautocrlf = false\n[commit]\n\tgpgsign = false\n";
         let before = std::fs::read_to_string(&path).unwrap();
@@ -712,12 +723,11 @@ impl Repository {
     }
 
     pub fn path(&self) -> String {
-        self.folder.path().to_str().unwrap().to_owned()
+        self.path.clone()
     }
 
     pub fn at(&self, relative_path: &str) -> String {
-        self.folder
-            .path()
+        Path::new(&self.path)
             .join(relative_path)
             .to_str()
             .unwrap()
@@ -725,14 +735,14 @@ impl Repository {
     }
 
     pub fn write(&self, relative_path: &str, contents: &[u8]) {
-        let path = self.folder.path().join(relative_path);
+        let path = Path::new(&self.path).join(relative_path);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, contents).unwrap();
     }
 
     /// Runs git here, and gives what it printed.
     pub fn git(&self, args: &[&str]) -> String {
-        git_in(self.folder.path(), args)
+        git_in(Path::new(&self.path), args)
     }
 
     /// Commits a new file, and gives the id of the commit.
@@ -747,12 +757,7 @@ impl Repository {
 
     /// A clone of it, in a temp folder of its own.
     pub fn clone_here(&self) -> Self {
-        let clone = Self {
-            folder: tempfile::Builder::new()
-                .prefix("git-core-")
-                .tempdir()
-                .unwrap(),
-        };
+        let clone = Self::empty();
         clone.git(&["clone", "-q", &self.path(), "."]);
         clone.configure();
         clone
