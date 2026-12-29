@@ -97,7 +97,7 @@ npm run demo:serve                 # serves dist/demo/ and prints the address
 npm run build:demo -- --original   # the demo of 0.74.0 into dist/demo-original/, to compare with
 ```
 
-Nothing puts it on the web from this repo. The public demo is the one of 0.74.0.
+Nothing puts it on the web from this repo. The public demo is the one of 0.74.0. `rust-nightly.yml` builds this one each night and plays its tests.
 
 ### Other build and check scripts
 

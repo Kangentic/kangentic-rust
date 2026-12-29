@@ -20,7 +20,7 @@ check of a pull request.
 | Tests that start agents | `container` | none for all, or crates |
 | End to end files | `end-to-end` | none for all, or files |
 
-One end to end file takes 17 minutes, because its one computer first builds the app and both pages. The whole check takes 10 to 13, with 46
+One end to end file takes 17 minutes, because its one computer first builds the app and both pages. The whole check takes 9 to 13, with 46
 computers. So take the part for a file when others need the computers, and the whole check when they do not.
 
 `crates` runs on Linux and Windows. `-f system=linux` or `-f system=windows` takes one of them. `-f lines=true` adds a third job, which fails

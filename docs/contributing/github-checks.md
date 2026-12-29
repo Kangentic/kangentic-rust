@@ -48,7 +48,7 @@ The file says where a job runs and what it waits for. What the job does is one c
 | Job | Command | Waits for |
 |---|---|---|
 | Plan | `node scripts/port-ci/plan.mjs` | |
-| Format, Licenses, Docs | `node scripts/port-ci.mjs checks`, then `desktop` | |
+| Format, Licenses, Docs | `node scripts/port-ci.mjs checks`, and by night `desktop` | |
 | Lint, for the programs and for the page | `node scripts/port-ci.mjs clippy programs`, or `page` | |
 | Linux Unit and Windows Unit, three groups in parts | `node scripts/port-ci.mjs tests core 1/5`, or `screens` or `tools` | |
 | macOS Check | `node scripts/port-ci.mjs macos` | |
@@ -73,12 +73,12 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
   passes `--ignored` on.
 - **`Electron Parity` asks the frozen Electron code once more for the recordings,** and fails when a saved answer is another one now. The
   unit tests compare the Rust code with the saved answers on both systems, and need no Electron for it. The Electron code never changes. So a pull
-  request plays this only for the recordings it touched, and the night plays all. It runs on Windows, where the recordings were made,
+  request plays this only for the recordings it touched. The night and a run by hand leave it out. It runs on Windows, where the recordings were made,
   because the original answers some questions differently on Linux.
 - **`macOS Check` compiles and builds no program.** A pull request plays it when a changed file has a condition that is true on a Mac, when a
   library changed, and when the job itself did. The account has five of these computers. The tests run there each night, without
   those that start agents, and no merge waits for them.
-- **The merge with the desktop repo never fails.** It warns with the names of the files in conflict.
+- **The merge with the desktop repo is tried by night and never fails.** The log names the files in conflict, for the day of that merge.
 - **No test gets a second try.**
 - **`node scripts/port-ci/watch.mjs pr <number>` waits for the checks,** and `run <run-id>` for one run. It says each result once and ends on
   `Checks: green`, `Checks: red` or `Checks: still running`.
@@ -101,7 +101,7 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
 - **Two states count as good:** `main`, and the pull request at its last green check. The one that leaves less to play decides. So a pull
   request that only caught up plays what `main` brought. `Rust app` keeps the name of the commit it was green on as the name of an
   artifact, `tested-<commit>`, and the next run reads it.
-- **The whole check runs on `main` each night.** When it finds what a pull request let through, mend the choice in the same change.
+- **The whole check runs on `main` each night,** all but `Electron Parity`. When it finds what a pull request let through, mend the choice in the same change.
 
 ## What the night does
 

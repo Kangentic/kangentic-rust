@@ -1,6 +1,7 @@
 // Tries to merge this commit with the main branch of the desktop repo, which this code goes back into one day. It only reads.
 //
-// It warns and never fails: the desktop repo moves by itself, and a pull request here is not at fault for that.
+// It never fails: the desktop repo moves by itself, and nobody here is at fault for that. Files in conflict are a list for the day of the
+// merge. It warns only when it could not find out.
 //
 // The fetch goes into a repository of its own, made for it and removed after it, which borrows the objects of this one. A fetch
 // with a depth writes into the repository where history ends, and all worktrees of a checkout share that: run in one, it cut the
@@ -13,7 +14,6 @@ import path from 'node:path';
 const DESKTOP = 'https://github.com/Kangentic/kangentic.git';
 /** Where this repo left the desktop's. Given to Git by name, because the two may share no other history. */
 export const LEFT_AT = 'ce556826c5b18db34fb0f5e507440814ce73cd76';
-const SHOWN = 20;
 /** The job has 20 minutes. A server that stops to answer must not take them, because this never fails. */
 const LONGEST = 5 * 60_000;
 
@@ -47,9 +47,8 @@ export function desktopMerge(root, { desktop = DESKTOP, leftAt = LEFT_AT } = {})
     if (status !== 1) return warning(`git merge-tree did not work: ${reason}`);
     const files = conflictsIn(stdout);
     return [
-      warning(`${files.length} files are in conflict with ${theirs} of the desktop repo.`),
-      ...files.slice(0, SHOWN).map((file) => `  ${file}`),
-      ...(files.length > SHOWN ? [`  and ${files.length - SHOWN} more`] : []),
+      `${files.length} files are in conflict with ${theirs} of the desktop repo:`,
+      ...files.map((file) => `  ${file}`),
     ].join('\n');
   } finally {
     fs.rmSync(folder, { recursive: true, force: true });

@@ -50,7 +50,7 @@ env:
 jobs:
   # Says which of the jobs below run, and for which crates. scripts/port-ci/plan.mjs has the rules. A pull request plays what its
   # change can break. A push to `main` plays nothing when the pull request behind it was up to date, because that tested these very
-  # files. All else plays everything.
+  # files. All else plays everything, but the night and a run by hand leave out `electron-parity`.
   plan:
     name: Plan
     runs-on: ubuntu-24.04
@@ -109,8 +109,9 @@ jobs:
           rust: 'true'
       - name: Check
         run: node scripts/port-ci.mjs checks
+      # A pull request here cannot mend a conflict with a repo that moves by itself. So it is a list in the log of the night.
       - name: Merge with the desktop repo (never fails)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && github.event_name == 'schedule' }}
         run: node scripts/port-ci.mjs desktop
 
   lint:
