@@ -7,5 +7,6 @@
 import { execFileSync } from 'node:child_process';
 
 export function gitOutput(cwd, args) {
-  return execFileSync('git', ['-c', 'core.longpaths=true', ...args], { cwd, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  // A list of files or a diff can be longer than the 1 MiB that Node keeps by default.
+  return execFileSync('git', ['-c', 'core.longpaths=true', ...args], { cwd, encoding: 'utf-8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 }
