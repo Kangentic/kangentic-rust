@@ -243,6 +243,13 @@ struct Asking {
     input: std_mpsc::Sender<String>,
 }
 
+fn asking(console: &Console, input: &std_mpsc::Sender<String>) -> Option<Asking> {
+    console.asks_first().then(|| Asking {
+        question: FirstQuestion::default(),
+        input: input.clone(),
+    })
+}
+
 /// Writes until the terminal lets go of its input or a write fails.
 fn write_input(
     mut to: impl Write,
@@ -395,10 +402,7 @@ pub fn start_terminal(start: &TerminalStart<'_>) -> Result<StartedTerminal, Star
     let shell = Arc::new(shell);
     let is_open = Arc::new(AtomicBool::new(true));
     let (text, texts) = std_mpsc::channel();
-    let asking = console.asks_first().then(|| Asking {
-        question: FirstQuestion::default(),
-        input: text.clone(),
-    });
+    let asking = asking(&console, &text);
     // From here on, whatever goes wrong closes the console, because the terminal does when it is dropped.
     let terminal = ConsoleTerminal {
         is_newer: console.asks_first(),
@@ -442,9 +446,13 @@ impl Drop for ConsoleTerminal {
 
 #[cfg(test)]
 mod tests {
+    use std::os::windows::io::AsRawHandle;
     use std::sync::Mutex;
+    use std::time::Duration;
 
+    use super::super::console_library::tests::MadeUp;
     use super::*;
+    use crate::protocol::RawArguments;
 
     /// Takes so many writes, then fails.
     struct Pipe {
@@ -518,5 +526,172 @@ mod tests {
         let units: Vec<u16> = "A=1\0B=\0\0".encode_utf16().collect();
         assert_eq!(environment_block(&env.into_iter().collect()), units);
         assert_eq!(environment_block(&Environment::default()), [0, 0]);
+    }
+
+    /// A terminal over a console that is made up, and a shell that is a plain file: nothing can end that.
+    fn terminal_over(console: Option<Console>, has_exited: bool) -> ConsoleTerminal {
+        let file = tempfile::tempfile().unwrap();
+        let (text, texts) = std_mpsc::channel();
+        // Nobody reads it, and it is there until the test ends.
+        std::mem::forget(texts);
+        ConsoleTerminal {
+            is_newer: console.as_ref().is_some_and(Console::asks_first),
+            shell: Arc::new(Shell {
+                process: OwnedHandle::from(file),
+                pid: 41,
+                has_exited: AtomicBool::new(has_exited),
+            }),
+            console: RefCell::new(console),
+            input: RefCell::new(Some(text)),
+            is_open: Arc::new(AtomicBool::new(true)),
+        }
+    }
+
+    // runs-here: its console and its shell are made up.
+    #[test]
+    fn a_kill_closes_the_console_once_and_takes_no_input_after_it() {
+        let made_up = MadeUp::consoles();
+        let terminal = terminal_over(Some(made_up.console()), false);
+        assert_eq!(terminal.pid(), 41);
+        assert!(terminal.asks_the_host() && terminal.is_open());
+        terminal.write("dir\r").unwrap();
+        terminal.resize(65_536 + 132, 50).unwrap();
+        // The shell ends with its console, so nobody has to end it.
+        let (closed, was_closed) = std_mpsc::channel();
+        let shell = Arc::clone(&terminal.shell);
+        made_up.when_closed(move || {
+            shell.has_exited.store(true, Ordering::SeqCst);
+            closed
+                .send(thread::current().name().map(str::to_owned))
+                .unwrap();
+        });
+        terminal.kill().unwrap();
+        // Not on this thread, which could be the one that has to take the last output.
+        let by = was_closed.recv_timeout(Duration::from_secs(10)).unwrap();
+        assert_eq!(by.as_deref(), Some("kangentic-terminal-close"));
+        assert!(!terminal.is_open());
+        let error = terminal.write("dir\r").unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::BrokenPipe);
+        terminal.kill().unwrap();
+        terminal.release();
+        drop(terminal);
+        assert_eq!(
+            made_up.asked(),
+            ["create 80x24", "resize to 132x50", "close"]
+        );
+    }
+
+    /// Closing it would end what the shell left running in it.
+    // runs-here: its console and its shell are made up.
+    #[test]
+    fn the_console_of_a_shell_that_ended_by_itself_stays() {
+        let made_up = MadeUp::consoles();
+        let terminal = terminal_over(Some(made_up.console()), true);
+        assert!(terminal.is_open());
+        let refused = |columns, rows| terminal.resize(columns, rows).unwrap_err().to_string();
+        let words = "Cannot resize a pty that has already exited";
+        assert_eq!(refused(80, 24), words);
+        // As in node-pty, a size with nothing in it is refused first.
+        assert_eq!(refused(0, 24), check_size(0, 24).unwrap_err().to_string());
+        terminal.release();
+        assert!(!terminal.is_open());
+        drop(terminal);
+        assert_eq!(made_up.asked(), ["create 80x24"]);
+    }
+
+    // runs-here: its shell is made up and has ended.
+    #[test]
+    fn a_terminal_whose_input_failed_is_not_open() {
+        let terminal = terminal_over(None, true);
+        assert!(terminal.is_open() && !terminal.asks_the_host());
+        terminal.is_open.store(false, Ordering::SeqCst);
+        assert!(!terminal.is_open());
+        assert!(terminal.shell.has_exited.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn a_pipe_takes_as_much_as_it_has_room_for_without_a_reader() {
+        let (reader, writer) = pipe().unwrap();
+        let sent = vec![b'x'; PIPE_BYTES as usize];
+        File::from(writer).write_all(&sent).unwrap();
+        let mut read = Vec::new();
+        File::from(reader).read_to_end(&mut read).unwrap();
+        assert_eq!(read, sent);
+    }
+
+    // runs-here: Windows finds no such program, so nothing starts.
+    #[test]
+    fn a_program_that_is_not_there_does_not_start() {
+        let made_up = MadeUp::consoles();
+        let console = made_up.console();
+        let folder = std::env::temp_dir();
+        let folder = folder.to_str().unwrap();
+        let begin = |line| start_shell(&console, line, folder, &Environment::default());
+        let error = begin(r"C:\no\such\program.exe").err().unwrap();
+        // `ERROR_FILE_NOT_FOUND`
+        assert_eq!(code_of(&error), 2);
+        let failure = no_console(error);
+        assert_eq!(failure, refused("Cannot launch conpty"));
+    }
+
+    fn failure_to_start(file: &str, args: &str, folder: &str) -> Option<StartFailure> {
+        let args = RawArguments::Line(args.to_owned());
+        let env = Environment::default();
+        let started = start_terminal(&TerminalStart {
+            file,
+            args: &args,
+            cwd: folder,
+            env: &env,
+            columns: 0,
+            rows: 0,
+            name: "xterm",
+        });
+        started.err()
+    }
+
+    // runs-here: none of these is a program, so nothing starts.
+    #[test]
+    fn says_why_a_terminal_did_not_start() {
+        let made_up = MadeUp::consoles();
+        let folder = tempfile::tempdir().unwrap();
+        let folder = folder.path().to_str().unwrap();
+        let none = format!(r"{folder}\none.exe");
+        assert_eq!(
+            failure_to_start(&none, "", folder),
+            Some(refused(format!("File not found: {none}")))
+        );
+        assert_eq!(
+            failure_to_start(folder, "", folder),
+            Some(refused(format!("File not found: {folder}")))
+        );
+        assert!(made_up.asked().is_empty());
+
+        // `ERROR_BAD_EXE_FORMAT` or `ERROR_EXE_MACHINE_TYPE_MISMATCH`, by the version of Windows. The console was there
+        // by then, and is closed again.
+        let text = format!(r"{folder}\text.exe");
+        std::fs::write(&text, "no program").unwrap();
+        let failure = failure_to_start(&text, "", folder).unwrap();
+        let is_no_program = matches!(failure, StartFailure::NotStarted { code: 193 | 216 });
+        assert!(is_no_program, "{failure:?}");
+        assert_eq!(made_up.asked(), ["create 80x24", "close"]);
+    }
+
+    #[test]
+    fn a_handle_stays_the_same_for_windows() {
+        let file = OwnedHandle::from(tempfile::tempfile().unwrap());
+        assert_eq!(raw(&file).0, file.as_raw_handle());
+    }
+
+    #[test]
+    fn what_was_taken_for_the_question_is_printed_when_nothing_follows() {
+        let made_up = MadeUp::consoles();
+        let (chunk, mut chunks) = mpsc::channel(READS_AHEAD);
+        let (text, texts) = std_mpsc::channel();
+        let asking = asking(&made_up.console(), &text);
+        assert!(asking.is_some());
+        drop(text);
+        read_output(&b"\x1b["[..], &chunk, asking);
+        assert_eq!(chunks.try_recv().unwrap(), b"\x1b[");
+        assert!(texts.recv().is_err());
     }
 }

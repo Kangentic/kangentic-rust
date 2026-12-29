@@ -98,10 +98,12 @@ mod tests {
 
     #[test]
     fn a_command_line_is_quoted_as_node_pty_quotes_it() {
-        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "command-lines") {
-            let file: String = case.argument(0);
-            let args: RawArguments = case.argument(1);
-            case.assert_returns(&command_line(&file, &args));
+        for fixture in ["command-lines", "random-command-lines"] {
+            for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), fixture) {
+                let file: String = case.argument(0);
+                let args: RawArguments = case.argument(1);
+                case.assert_returns(&command_line(&file, &args));
+            }
         }
     }
 

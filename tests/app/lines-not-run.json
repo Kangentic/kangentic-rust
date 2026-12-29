@@ -397,5 +397,33 @@
     "kind": "cannot-happen",
     "most": 1,
     "reason": "No server is waited for any more by then. Only a disk that takes longer than a second gets here."
+  },
+  {
+    "file": "crates/main/pty/host/src/system_terminals/conpty.rs",
+    "function": "ConsoleAttribute::new",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Only when Windows refuses to put one console into a list that it just made for one."
+  },
+  {
+    "file": "crates/main/pty/host/src/system_terminals/conpty.rs",
+    "function": "ConsoleTerminal::close",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "Only when Windows has no thread left to give. Then the shell is ended and its console stays."
+  },
+  {
+    "file": "crates/main/pty/host/src/system_terminals/conpty.rs",
+    "function": "Shell::end",
+    "kind": "other-system",
+    "most": 4,
+    "reason": "Ends a shell that still runs. That needs a Windows machine for tests, and there is none. Which shell is ended is console_process_to_end, which has a test, and a_kill_closes_the_console_once_and_takes_no_input_after_it shows that one which ended with its console is left alone."
+  },
+  {
+    "file": "crates/main/pty/host/src/system_terminals/conpty.rs",
+    "function": "start_terminal",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "Only in a preview, for a program of the Microsoft Store, which Windows takes out of the preview's job. A test is no preview. Whether a program is in the job is Fence::holds, which run-guard tests."
   }
 ]
