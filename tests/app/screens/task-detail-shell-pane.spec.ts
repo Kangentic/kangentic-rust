@@ -131,6 +131,19 @@ test('the shell pane opens, shares the side, expands, and closes when its shell 
     await expect.poll(lastFocusedSessionIds).toEqual(expect.arrayContaining([SESSION_ID, firstShellId]));
   });
 
+  await test.step('Ctrl+C typed in the shell reaches the shell, not the agent', async () => {
+    type Written = { sessionId: string; payload: string };
+    const writes = () => page.evaluate(() => (
+      (window as unknown as { electronAPI: { sessions: { __writeCalls: Written[] } } }).electronAPI.sessions.__writeCalls
+        .filter((call) => call.payload === '\x03')
+    ));
+    const textarea = shellPane.locator('.xterm-helper-textarea');
+    await expect(textarea).toBeAttached();
+    await textarea.focus();
+    await page.keyboard.press('Control+c');
+    await expect.poll(async () => (await writes()).map((call) => call.sessionId)).toEqual([firstShellId]);
+  });
+
   await test.step('Changes and the shell take turns on the side, and the shell keeps running', async () => {
     await changesPill.click();
     await expect(page.locator('[data-testid="changes-expand"]')).toBeVisible();

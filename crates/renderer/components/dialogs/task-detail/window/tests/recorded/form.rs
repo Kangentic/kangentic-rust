@@ -60,14 +60,16 @@ fn Holds(with: Value) -> Element {
     shown.insert("preview".to_owned(), json!(preview));
     let is = |name: &str| with[name] == true;
     rsx! {
-        TaskDetailEditForm {
-            task: Shared::new(task),
-            form,
-            attachments,
-            branch_config,
-            is_session_active: is("isSessionActive"),
-            is_archived: is("isArchived"),
-            is_in_todo: is("isInTodo"),
+        if !is("isClosed") {
+            TaskDetailEditForm {
+                task: Shared::new(task),
+                form,
+                attachments,
+                branch_config,
+                is_session_active: is("isSessionActive"),
+                is_archived: is("isArchived"),
+                is_in_todo: is("isInTodo"),
+            }
         }
         {part("Form", held, None)}
     }

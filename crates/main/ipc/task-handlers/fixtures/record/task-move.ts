@@ -698,6 +698,8 @@ const FAILURES: Array<[World, Call[]]> = [
 ];
 
 const OVERTAKEN: Array<[World, Call[]]> = [
+  // The agent of the column is changed while the task is on its way there.
+  [world([card(), lane("agent_override = 'claude', model_override = 'big'")], { worktree: { runs: lane("agent_override = 'codex'") } }), [TO_WORK, PLACE]],
   [world([card()], { worktree: { runs: `UPDATE tasks SET swimlane_id = '${CODE_REVIEW}'` } }), [TO_WORK]],
   [world([card()], { worktree: { runs: "UPDATE tasks SET session_id = 'other'" } }), [TO_WORK, PLACE]],
   [world([card()], { worktree: { runs: 'DELETE FROM task_moves; DELETE FROM tasks' } }), [TO_WORK]],

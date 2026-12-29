@@ -63,6 +63,8 @@ const loadOn = (platform: 'win32' | 'darwin' | 'linux') => ({
     [text({ ...marks, agent: { autoResumeSessionsOnRestart: false }, stopLeftoverProcesses: false })],
     // A Design agent that was cleared stays cleared at the next start.
     [text({ ...marks, artifacts: { designAgent: { agent: null, model: null, effort: null } } })],
+    // Some of the notification switches only: each one that is not named stays at its default.
+    [text({ ...marks, notifications: { muted: false, desktop: { onAgentIdle: false }, toasts: { onPlanComplete: false } } })],
   ],
 });
 

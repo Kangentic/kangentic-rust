@@ -1015,6 +1015,23 @@ async fn keeps_the_list_for_the_next_run_of_the_app() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn keeps_nothing_without_a_path_for_the_file() {
+    let mut bench = ClaudeBench::linux();
+    bench.plays_pipes();
+    bench.services.last_scan_path = None;
+    let models = models_of(&bench, ProbeTimings::default());
+    bench.played.over_pipes(|talk| talk.prints(answer(&opus())));
+    let before = bench.bench.disk.files();
+    models.probe(CLI, false).await;
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert_eq!(json!(models.cached_models(CLI).await), opus_list());
+    // Only the trust in the probe's folder is written.
+    let files = bench.bench.disk.files();
+    let mut added = files.keys().filter(|file| !before.contains_key(*file));
+    assert!(added.all(|file| file == STATE), "{:?}", files.keys());
+}
+
+#[tokio::test(start_paused = true)]
 async fn does_not_look_for_the_file_again() {
     let (bench, models) = search();
     bench.played.over_pipes(|_| {});

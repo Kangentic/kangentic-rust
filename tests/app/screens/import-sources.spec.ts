@@ -362,6 +362,30 @@ test.describe('The Script source', () => {
     await browser.close();
   });
 
+  test('with nothing cached, it says nothing was found only once the sync has answered', async () => {
+    const { browser, page } = await launchPage();
+    await createProject(page, 'import-first-sync');
+    await page.evaluate((source) => {
+      (window as unknown as ImportMockWindow).__mockImportSourcesPreset = [source];
+      const held = window as unknown as { __releaseSync?: () => void };
+      window.electronAPI.backlog.importReconcile = () => new Promise((resolve) => {
+        held.__releaseSync = () => resolve({ issues: [], added: 0, updated: 0, removed: 0 });
+      });
+    }, SCRIPT_SOURCE);
+    await openPopover(page);
+    await page.locator('[data-testid="import-source-script-src"]').click();
+
+    const nothingFound = page.getByText('No items found');
+    await expect.poll(() => page.evaluate(() => typeof (window as unknown as { __releaseSync?: () => void }).__releaseSync))
+      .toBe('function');
+    await expect(nothingFound).toHaveCount(0);
+
+    await page.evaluate(() => (window as unknown as { __releaseSync: () => void }).__releaseSync());
+    await expect(nothingFound).toBeVisible();
+
+    await browser.close();
+  });
+
   test('Add Source no longer offers a Repository folder', async () => {
     const { browser, page } = await launchPage();
     await createProject(page, 'import-no-repo-folder');

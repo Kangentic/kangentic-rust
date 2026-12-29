@@ -78,6 +78,8 @@ const plainLaunches = (agentPath: string, cwd: string): Launch[] => {
     ...[ID, '', undefined].flatMap((sessionId) => [on({ sessionId, resume: true }), on({ sessionId })]),
     on({ sessionId: ID, resume: true, readOnly: true, prompt: 'Go on' }), on({ sessionId: ID, resume: true, readOnly: true, permissionMode: 'plan' } as Options),
     ...['opus', 'Opus', 'opus 5.5', 'claude-opus-5-5', 'sonnet[1m]', '  ', '', 'us.anthropic.claude-opus-5-5'].map((model) => on({ model, effort: model })),
+    // A name that would start a second program, were its quote written as it is.
+    ...['cmd.exe', 'pwsh'].map((shell) => on({ shell, model: 'x" & calc', effort: 'high" & calc' })),
     on({ nonInteractive: true, prompt: '--help' }), on({ prompt: '' }), on({ readableDirectories: [] }), on(mcp), on({ eventsOutputPath: '/s/1/events.jsonl' }), on({ statusOutputPath: '', ...mcp }),
   ];
 };
@@ -123,6 +125,8 @@ const settingsLaunches = ({ root, tree, home, session, separator }: Places): Lau
     // The account's folder, and the warning of the mode that asks for nothing.
     ...[under(home, '.kangentic-accounts', '1'), under(home, '.claude'), ''].map((accountFolder) => inRoot({}, { accountFolder })), inRoot(team({ autoMemoryDirectory: '/mine' }), { accountFolder: under(home, 'other') }),
     ...['bypassPermissions', 'plan'].map((permissionMode) => inRoot({}, { permissionMode, skipBypassWarning: true, bypassAvailable: true } as Options)),
+    // A board task in bypass answers no warning for the user.
+    inRoot({}, { permissionMode: 'bypassPermissions' } as Options),
   ];
 };
 
@@ -149,6 +153,8 @@ const variableLaunches = (cwd: string, home: string, targets: CliTarget[]): Laun
     ...choices.flatMap((project) => choices.map((user) => ({ options, files: chose(project, user) }))),
     ...environments.flatMap((env) => [{ options, env, files: chose(undefined, undefined) }, { options, env, files: chose('default', undefined) }, ...targets.map((target) => ({ options, env, target, files: chose(undefined, undefined) }))]),
     { options: { ...options, projectRoot: '/p/root' }, files: { [`${home}/x`]: '', '/p/root/.claude/settings.json': json({ tui: 'default' }) } },
+    // A resume gets the variables of a start.
+    { options: { ...options, sessionId: ID, resume: true }, files: chose(undefined, undefined) },
   ];
 };
 

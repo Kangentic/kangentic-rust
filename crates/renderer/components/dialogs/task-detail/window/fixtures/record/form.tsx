@@ -17,9 +17,9 @@ import { requestIssueLinksFocus } from '../../../../../../../../src/renderer/com
 import { useConfigStore } from '../../../../../../../../src/renderer/stores/config-store';
 import type { Task, TaskArtifactChanges, TaskAttachment, TaskIssueLinkChanges } from '../../../../../../../../src/shared/types';
 
-interface Shows { task: Task; isSessionActive?: boolean; isArchived?: boolean; isInTodo?: boolean }
+interface Shows { task: Task; isSessionActive?: boolean; isArchived?: boolean; isInTodo?: boolean; isClosed?: boolean }
 
-function Form({ task: of, isSessionActive = false, isArchived = false, isInTodo = false }: Shows) {
+function Form({ task: of, isSessionActive = false, isArchived = false, isInTodo = false, isClosed = false }: Shows) {
   const [title, setTitle] = useState(of.title);
   const [description, setDescription] = useState(of.description);
   const [prUrl, setPrUrl] = useState(of.pr_url ?? '');
@@ -39,7 +39,7 @@ function Form({ task: of, isSessionActive = false, isArchived = false, isInTodo 
   const held = { title, prUrl, labels, artifactChanges, issueLinkChanges, priority, agentOverride, modelOverride, effortOverride, permissionOverride, profileId, runMode };
   return (
     <>
-      <TaskDetailEditForm
+      {!isClosed && <TaskDetailEditForm
         {...held}
         task={of}
         description={description}
@@ -61,7 +61,7 @@ function Form({ task: of, isSessionActive = false, isArchived = false, isInTodo 
         isSessionActive={isSessionActive}
         isArchived={isArchived}
         isInTodo={isInTodo}
-      />
+      />}
       {part('Form', { ...held, preview: attachments.previewAttachment?.filename })}
     </>
   );
@@ -134,6 +134,8 @@ const issueScenes: Step[][] = [
   // The title is looked up while another one is removed.
   [...shown({}, linked), click('issue-link-add'), ['type', 'issue-link-add-input', '#9'], ['key', 'issue-link-add-input', 'Enter'], click('issue-link-remove'), ['answer', RESOLVE, { ok: true, link: issue('9') }], ['gone']],
   [...shown({ host: { projectId: '' } }), click('issue-link-add'), ['type', 'issue-link-add-input', '#9'], ['key', 'issue-link-add-input', 'Enter'], ['answer', RESOLVE, { ok: false, refusal: 'not-found', message: 'no such issue' }], ['gone']],
+  // The form is closed while the lookup is out, and its answer comes after that.
+  [...shown({}, linked), click('issue-link-add'), ['type', 'issue-link-add-input', '#9'], ['key', 'issue-link-add-input', 'Enter'], show({ isClosed: true }, linked), ['answer', RESOLVE, { ok: true, link: issue('9') }], ['gone']],
 ];
 /** The field opens with the next frame, so only a browser can play this one: `examples/pages` does, beside the original. */
 const askedScenes: Step[][] = [[['askForIssues'], ...shown(), ['wait', 16], ['gone']]];

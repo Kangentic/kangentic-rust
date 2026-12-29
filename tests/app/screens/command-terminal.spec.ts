@@ -4809,6 +4809,7 @@ test.describe('Command Terminal', () => {
         const rail = page.getByTestId('command-terminal-rail');
         await expect(page.getByTestId('command-terminal-earlier-row')).toHaveCount(0);
         await expect(page.getByTestId('command-terminal-earlier-heading')).toHaveCount(0);
+        await expect(page.getByTestId('command-terminal-earlier-search')).toHaveCount(0);
         await expect(rail).not.toContainText('Earlier');
         await expect(rail).not.toContainText('resume it from here');
         // The rail holds Add terminal, its one terminal under Running, and its fold row: nothing for Earlier.

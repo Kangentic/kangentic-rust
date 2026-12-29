@@ -557,9 +557,13 @@ mod tests {
         ]);
         let table = PosixProcessTable::new(script.clone());
         assert_eq!(pids(&table.list_all().await), [10, 20]);
+        let started = tokio::time::Instant::now();
         for _ in 0..3 {
             assert!(table.list_all().await.is_empty());
         }
+        // One of the three never ends, and is given up after a second and a half.
+        let waited = started.elapsed();
+        assert!(waited >= Duration::from_millis(1500) && waited < Duration::from_millis(1600));
         assert_eq!(
             script.log().iter().filter(|line| *line == "ended").count(),
             3

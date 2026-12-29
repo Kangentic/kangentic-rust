@@ -114,3 +114,30 @@ async fn refuses_a_description_that_is_too_long() {
     let words = "The description is over the 27500 character limit. Shorten it, or attach the rest as a file.";
     assert!(text.contains(words), "{text}");
 }
+
+/// The original's schema wants a number and turns no text into one. A refused call reaches no command.
+#[tokio::test]
+async fn refuses_a_number_given_as_text() {
+    let agent = Agent::start().await;
+    let world = World::new(json!({}));
+    let log = world.log.clone();
+    agent.give(move || {
+        let mut tools = Toolbox::new("", Arc::clone(&world.reports), ToolCaller::External);
+        task_tools::register(
+            &mut tools,
+            &world.resolver,
+            &task_tools_of(&world, None, None),
+        );
+        tools.finish().unwrap()
+    });
+    let arguments = json!({ "title": "T", "priority": "2" });
+    let result = agent.call("kangentic_create_task", &arguments).await;
+    assert_eq!(result["isError"], json!(true), "{result}");
+    let text = result["content"][0]["text"].as_str().unwrap();
+    assert!(text.contains("Input validation error"), "{text}");
+    assert_eq!(json!(log.take()), json!([]));
+    // The same call with a number does reach one.
+    let arguments = json!({ "title": "T", "priority": 2 });
+    agent.call("kangentic_create_task", &arguments).await;
+    assert_ne!(json!(log.take()), json!([]));
+}

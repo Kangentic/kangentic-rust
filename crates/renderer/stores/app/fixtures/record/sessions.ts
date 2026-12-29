@@ -82,6 +82,11 @@ const sync: Scenario[] = [
     ],
   },
   {
+    about: 'an empty list takes the rows of before off',
+    before: [...put(session('s1', 't1'), session('s2', 't2', { status: 'suspended' }))],
+    steps: synced([]),
+  },
+  {
     about: 'a newer sync, or a cancel, ends the one before it',
     before: opened(),
     steps: [

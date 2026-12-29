@@ -533,13 +533,32 @@ const SCENES: Step[][] = [
     ['processStatusUpdate', 'one', usage({ sessionId: 'agent-a', contextWindow: { ...usage().contextWindow, totalOutputTokens: 40, usedTokens: 100, contextWindowSize: 200_000 } })], LOOK,
     ['seedOccupancyIfUnknown', 'one', 12.5], ['setEarlierToolCallCount', 'one', 3], ['setEarlierToolCallCount', 'one', 3], ['caches'],
   ],
+  // The one hold for all of an agent's work: a process that started under it leaves, and the hold stays.
+  [
+    ['advance', 1000], ['set', 'roots', { one: 100 }], ['set', 'processes', PROCESSES.slice(0, 2)], ['initSession', 'one', PARSER, true],
+    ['ingestEvents', 'one', [event('prompt', {}, 1000), event('background_shell_start', { detail: HOLD, expiresAfterMs: 1_800_000 }, 1000), event('idle', {}, 1000)], null],
+    ['advance', 2000], ['set', 'processes', PROCESSES.slice(0, 3)], ['advance', 4000], LOOK,
+    ['set', 'processes', PROCESSES.slice(0, 2)], ['advance', 2000], LOOK, ['advance', 10_000], LOOK,
+  ],
   // One session learns that a usage window began again, and the other's report is out of date.
   [
     ['initSession', 'one', PARSER, true], ['initSession', 'two', PARSER, true], ['processStatusUpdate', 'one', usage({ rateLimits: [fiveHours(80, 18_000)] })],
     ['setSessionUsage', 'two', { rateLimits: [fiveHours(1, 18_000)] }], ['caches'],
   ],
+  // An agent whose clock is far behind the app's: leaving plan mode is dated by the app's clock.
+  [
+    ['advance', 100_000], ['initSession', 'one', PARSER, true],
+    ['ingestEvents', 'one', [event('prompt', { planMode: true }, 1000), event('tool_start', { tool: 'Read', toolId: 'tool-1', planMode: false }, 1000)], null],
+    LOOK, ['advance', 2000], LOOK,
+  ],
   // Exactly one event too many.
   [['initSession', 'one', PARSER, false], ['ingestEvents', 'one', many(501, 'first'), null], ['caches']],
+  // Esc during a tool: no hook says that the turn ended, and the idle prompt alone ends it.
+  [
+    ['advance', 1000], ['initSession', 'one', PARSER, true], ['suppressPty', 'one'],
+    ['ingestEvents', 'one', [event('prompt', {}, 1000), event('tool_start', { tool: 'Bash', detail: 'ls', toolId: 'tool-1' }, 1000)], null], LOOK,
+    ['notifyPtyIdle', 'one'], ['advance', 5000], LOOK,
+  ],
   // After Ctrl+C, a prompt the app made up from the output is no new prompt of the user.
   [
     ['advance', 1000], ['initSession', 'one', PARSER, true],

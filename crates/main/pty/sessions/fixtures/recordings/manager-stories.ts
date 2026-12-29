@@ -641,6 +641,9 @@ const programs: Story[] = [
   ...[true, false].map((pauseLoses): Story => ({ agent: { ...hooks, pauseLoses }, steps: [call('setIdleTimeout', 1), spawn(ONE), upAndRunning(ONE), host(stream(ONE, [{ type: 'idle' }])), wait(200_000), look()] })),
   // The output of a background shell, which has a size.
   { agent: { ...hooks, shellFile: '/tmp/out' }, files: { '/tmp/out': 'twelve bytes' }, steps: [spawn(ONE), upAndRunning(ONE), host(stream(ONE, [{ type: 'prompt' }, { type: 'background_shell_start', detail: 'shell-1' }])), call('getBackgroundShellOutputBytes', ONE, 'shell-1'), wait(30_000), ['append', '/tmp/out', ' and more'], call('getBackgroundShellOutputBytes', ONE, 'shell-1'), call('getBackgroundShellOutputBytes', TWO, 'shell-1'), look()] },
+  // A task session is not renamed as a Command Terminal, a session that reported nothing has no usage, and the
+  // reason is asked of a session that ended and of one nobody knows.
+  { agent: hooks, steps: [spawn(ONE), call('getUsageCacheForProject', 'project-1'), call('renameCommandTerminal', ONE, 'Mine'), look(), exit(ONE, 0), call('getActivityReason', ONE), call('getActivityReason', 'nobody')] },
   // Sessions of two projects.
   { agent: hooks, steps: [
     spawn(ONE), other(TWO, { projectId: 'project-2' }), upAndRunning(ONE), upAndRunning(TWO), host(stream(ONE, [{ type: 'prompt' }], { model: { id: 'm-1', displayName: 'M' } }), stream(TWO, [{ type: 'idle' }], { model: { id: 'm-2', displayName: 'M2' } })), wait(5_000),
@@ -733,6 +736,8 @@ const files: Story[] = [
   ] })),
   // It moves while it is being ended.
   { agent: { ...reader, history: HISTORY }, files: { ...here, [HISTORY]: told([]) }, steps: [spawn(ONE, FILES), upAndRunning(ONE), hookLine({ type: 'session_start' }, started('agent-moved', { movesConversation: true, inBackgroundSession: true })), wait(1_100), call('suspend', ONE, {}), wait(5_000), exit(ONE, 1), wait(30_000), look()] },
+  // The history of the conversation it moved to is written only after it was looked for.
+  { agent: { ...reader, history: HISTORY }, files: here, steps: [spawn(ONE, FILES), upAndRunning(ONE), hookLine({ type: 'session_start' }, started('agent-moved', { movesConversation: true })), wait(3_000), look(), ['write', HISTORY, told([{ type: 'prompt' }], usageOf())], wait(5_000), look()] },
   // Its status is the first to tell its id.
   { agent: { ...reader, givesId: 'hook' }, files: here, steps: [spawn(ONE, unknownId), upAndRunning(ONE), look(), says({ sessionId: 'agent-7' }), wait(2_000), look(), exit(ONE, 1), wait(1_000), look()] },
   { agent: { ...reader, givesId: 'hook' }, files: here, steps: [spawn(ONE, unknownId), upAndRunning(ONE), hookLine({ type: 'session_start' }, started('agent-8')), wait(2_000), look(), says({ sessionId: 'agent-8' }), wait(2_000), look()] },

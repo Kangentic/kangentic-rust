@@ -79,6 +79,45 @@ async function waitForAgentListLoaded(page: Page): Promise<void> {
   ).toBeGreaterThan(0);
 }
 
+// Protects the footer's version: nothing wrong stands there while the answer is
+// out, and the version shows up when it comes.
+test('the status bar shows the version once it arrives, and nothing in its place before', async () => {
+  await waitForViteReady(VITE_URL);
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
+    const page = await context.newPage();
+    await page.addInitScript({ path: MOCK_SCRIPT });
+    // Holds the answer from the first ask on.
+    await page.addInitScript(`
+      (function () {
+        var answer = window.electronAPI.app.getVersion;
+        var release;
+        var gate = new Promise(function (resolve) { release = resolve; });
+        window.__releaseVersion = function () { release(); };
+        window.electronAPI.app.getVersion = async function () {
+          window.__versionAsked = true;
+          await gate;
+          return answer();
+        };
+      })();
+    `);
+    await gotoVite(page, VITE_URL);
+
+    const statusBar = page.locator('[data-testid="app-status-bar"]');
+    const pill = page.locator('[data-testid="status-bar-version-pill"]');
+    await expect(statusBar).toBeVisible({ timeout: 15000 });
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __versionAsked?: boolean }).__versionAsked === true)).toBe(true);
+    await expect(pill).toHaveCount(0);
+    await expect(statusBar).not.toContainText(/undefined|null|v\d/);
+
+    await page.evaluate(() => (window as unknown as { __releaseVersion: () => void }).__releaseVersion());
+    await expect(pill).toHaveText('v0.1.0');
+  } finally {
+    await browser.close();
+  }
+});
+
 test.describe('StatusBar agent-not-found warning', () => {
   test('does not warn when the project default agent is found, even though Claude itself is not', async () => {
     const { browser, page } = await launchWithCodexProject({

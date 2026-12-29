@@ -101,6 +101,12 @@ const oddRow = () => {
        (session_id, task_id, disposition, state, previous_state, enter_trigger, started_ms, started_at, recorded_at, reason_kind, agent)
      VALUES ('one', NULL, 'paused', 'dreaming', 'idle', 'x', 5, 'a', 'b', 'new-kind', 'someone')`,
   ).run();
+  // And one that a version from before the reason and agent columns wrote.
+  database.prepare(
+    `INSERT INTO session_activity_intervals
+       (session_id, task_id, disposition, state, previous_state, enter_trigger, started_ms, started_at, recorded_at)
+     VALUES ('one', NULL, 'idle', 'idle', 'thinking', 'x', 6, 'a', 'b')`,
+  ).run();
   return new ActivityIntervalStore(database).getForSession('one');
 };
 

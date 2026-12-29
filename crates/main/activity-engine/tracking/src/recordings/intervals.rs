@@ -93,6 +93,15 @@ fn reads_a_row_of_another_version() {
                 [],
             )
             .unwrap();
+        // And one that a version from before the reason and agent columns wrote.
+        database
+            .execute(
+                "INSERT INTO session_activity_intervals
+                   (session_id, task_id, disposition, state, previous_state, enter_trigger, started_ms, started_at, recorded_at)
+                 VALUES ('one', NULL, 'idle', 'idle', 'thinking', 'x', 6, 'a', 'b')",
+                [],
+            )
+            .unwrap();
         case.assert_returns(
             &ActivityIntervalStore::new(&database)
                 .for_session("one")
