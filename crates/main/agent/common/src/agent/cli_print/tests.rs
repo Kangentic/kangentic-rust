@@ -153,6 +153,8 @@ async fn gives_the_prompt_on_stdin_and_answers_with_the_title() {
     let options = &child.options;
     assert_eq!(options.env.keys().collect::<Vec<_>>(), ["PATH", "NO_COLOR"]);
     assert!(options.detached && !options.shell && options.windows_hide);
+    // It costs tokens, so it ends with the app.
+    assert!(!options.outlives_app);
     assert_eq!(options.cwd.as_deref(), Some("/run"));
     child.prints("\"Fix Login Bug.\"\n");
     child.exits(0);

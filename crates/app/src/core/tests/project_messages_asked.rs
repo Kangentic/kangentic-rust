@@ -26,7 +26,7 @@ impl Desktop {
         folder
     }
 
-    async fn made(&self, name: &str) -> Project {
+    pub async fn made(&self, name: &str) -> Project {
         let folder = self.folder(name).await;
         let input = json!({ "name": name, "path": folder.display().to_string() });
         self.send::<project_messages::Create>(json!({ "input": input }))

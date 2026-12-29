@@ -702,3 +702,36 @@ fn process_failed(pane: &LivePane, args: ICoreWebView2ProcessFailedEventArgs) ->
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The policy lets a page start sound and save more than one file. No other right may get one of these two names.
+    #[test]
+    fn a_right_that_webview2_asks_for_keeps_its_meaning() {
+        let is_let_through = |kind: &COREWEBVIEW2_PERMISSION_KIND| {
+            let kind = permission_kind(*kind);
+            matches!(
+                kind,
+                PermissionKind::Autoplay | PermissionKind::MultipleDownloads
+            )
+        };
+        // WebView2 numbers them from 0. The last ones here are of a later version.
+        let let_through: Vec<_> = (0..40)
+            .map(COREWEBVIEW2_PERMISSION_KIND)
+            .filter(is_let_through)
+            .collect();
+        assert_eq!(
+            let_through,
+            [
+                COREWEBVIEW2_PERMISSION_KIND_MULTIPLE_AUTOMATIC_DOWNLOADS,
+                COREWEBVIEW2_PERMISSION_KIND_AUTOPLAY,
+            ]
+        );
+        assert_eq!(
+            permission_kind(COREWEBVIEW2_PERMISSION_KIND_CLIPBOARD_READ),
+            PermissionKind::ClipboardRead
+        );
+    }
+}

@@ -220,6 +220,32 @@ async fn an_answer_to_input_is_shown_at_once_and_only_for_the_session_that_was_t
     .await;
 }
 
+#[tokio::test(start_paused = true)]
+async fn the_echo_of_a_key_does_not_wait_behind_a_session_that_prints_all_the_time() {
+    on_local_set(async {
+        let rig = rig();
+        let typed = rig.spawn(json!({})).await;
+        let flood = rig
+            .spawn(json!({ "ptyId": 2, "sessionId": "session-2" }))
+            .await;
+        rig.show(&["session-1", "session-2"]).await;
+        rig.feed(&typed, "\x1b[?1049h").await;
+        flush().await;
+        rig.forget_events();
+        let line = "build output ".repeat(300);
+        for _ in 0..200 {
+            flood.print(&line);
+        }
+        rig.command(json!({ "type": "write", "ptyId": 1, "data": "x" }))
+            .await;
+        typed.print("x");
+        after(1).await;
+        let echo = json!({ "type": "data", "sessionId": "session-1", "data": "x" });
+        assert!(rig.of("data").contains(&echo));
+    })
+    .await;
+}
+
 fn seen(chunks: u64) -> Value {
     json!({ "type": "outputSeen", "sessionId": "session-1", "chunks": chunks })
 }

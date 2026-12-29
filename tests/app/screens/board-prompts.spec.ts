@@ -351,6 +351,17 @@ test('a picked prompt opens the panel on its starting terminal at once', async (
   expect(await sawStartTarget()).toBe(false);
 });
 
+test('a prompt pressed twice in the toolbar menu starts one terminal', async ({ page }) => {
+  await boot(page);
+  await page.getByTestId('board-prompts-picker').click();
+  await page.getByTestId('board-prompt-option-release-project-a').dblclick();
+  await expect(page.getByTestId('board-command-terminal')).toHaveAttribute('data-count', '1');
+  await settleFrames(page);
+  // The second press may land beside the panel and hide it. The start then runs on without a window.
+  expect(await spawnCalls(page)).toEqual([expect.objectContaining({ projectId: 'project-a', boardPromptId: 'release-project-a' })]);
+  await expect(page.getByTestId('board-command-terminal')).toHaveAttribute('data-count', '1');
+});
+
 test('a prompt still being delivered shows its terminal, and the agent once it is on screen', async ({ page }) => {
   await boot(page, { holdDelivery: true });
   await pickFromToolbar(page, 'release-project-a');
@@ -816,6 +827,17 @@ test('a task header send reaches a running agent with no toast, and an idle task
   await expect(page.getByTestId('kebab-prompts')).toHaveCount(0);
 });
 
+test('a prompt pressed twice in the task header menu is sent once', async ({ page }) => {
+  await boot(page);
+  await openMaximizedTaskDetail(page, RUNNING_TASK_ID);
+  await page.getByTestId('task-prompts-button').click();
+  await page.getByTestId('task-prompt-option-deps-project-a').dblclick();
+  await expect.poll(async () => (await taskSends(page)).length).toBeGreaterThan(0);
+  await settleFrames(page);
+  expect(await taskSends(page)).toEqual([{ taskId: RUNNING_TASK_ID, promptId: 'deps-project-a', projectId: 'project-a' }]);
+  await expect(page.getByTestId('task-prompts-menu')).toHaveCount(0);
+});
+
 test('the Prompts flyout stays inside its menu and scrolls past five prompts', async ({ page }) => {
   await page.setViewportSize({ width: 964, height: 600 });
   await boot(page);
@@ -978,4 +1000,21 @@ test('a running Command Terminal takes a prompt from its own menu', async ({ pag
     __mockSendTerminalPromptCalls?: Array<{ sessionId: string; promptId: string }>;
   }).__mockSendTerminalPromptCalls ?? [])).toEqual([{ sessionId, promptId: 'deps-project-a' }]);
   await expect(page.getByText("Couldn't send the prompt")).toHaveCount(0);
+});
+
+test('a prompt pressed twice in a Command Terminal menu is sent once', async ({ page }) => {
+  await boot(page, { liveTerminals: 1 });
+  await openCommandTerminal(page);
+  const terminal = page.getByTestId('command-terminal-window');
+  await expect(terminal).toBeVisible();
+  await showAgentInFirstTerminal(page);
+  await terminal.locator('[aria-label="Actions"]').click();
+  await page.getByTestId('command-bar-kebab-prompts').hover();
+  await page.getByTestId('command-bar-kebab-prompt-deps-project-a').dblclick();
+  const terminalSends = () => page.evaluate(() => (window as typeof window & {
+    __mockSendTerminalPromptCalls?: Array<{ sessionId: string; promptId: string }>;
+  }).__mockSendTerminalPromptCalls ?? []);
+  await expect.poll(async () => (await terminalSends()).length).toBeGreaterThan(0);
+  await settleFrames(page);
+  expect(await terminalSends()).toEqual([{ sessionId: 'existing-1', promptId: 'deps-project-a' }]);
 });

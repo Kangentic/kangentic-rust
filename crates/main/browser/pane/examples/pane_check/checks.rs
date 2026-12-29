@@ -206,6 +206,18 @@ async fn frame_from_another_site(rig: &Rig, one: &Tab) -> Outcome {
         inside == json!(["/blue", 1]) && asked.session.is_some() && asked.session == session,
         format!("{inside}, {} from {:?}", asked.method, asked.session),
     );
+    let code = "new Promise(done => navigator.geolocation.getCurrentPosition(() => done('yes'), error => done(error.code)))";
+    let answer = one.eval_in(session.as_deref(), code).await?;
+    let asked = std::mem::take(&mut *lock(&one.client.permissions));
+    rig.check(
+        "a frame of another site is denied a permission as the page is",
+        answer == 1
+            && asked
+                .iter()
+                .map(|request| request.kind)
+                .eq([PermissionKind::Geolocation]),
+        format!("{answer} {asked:?}"),
+    );
     let refused = one.pane.send(None, "Foo.bar", json!({})).await;
     rig.check(
         "a refused command says why",

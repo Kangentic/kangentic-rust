@@ -64,7 +64,7 @@ const shells = [
   'bash', 'C:\\Program Files\\Git\\bin\\bash.exe', '/bin/zsh', 'wsl.exe -d Ubuntu', 'wsl.exe -d powershell', 'WSL -d cmd-test', '/opt/cmdline/bash',
 ];
 const quotedArguments = [
-  '', '--', '-p', 'a.b/c:d-e', 'two words', 'C:\\a b\\', 'C:\\a\\b.exe', "it's", 'say "hi"', '\u201ccurly\u201d \u201elow', '`tick` $HOME', '100% \\%PATH%', 'one\ntwo\r\nthree\rfour\tfive', '  spaces  \n ', '\ufeffmark', 'été 😀', '\u0000nul', '!bang^ & | < >', "'\\''", '\\"',
+  '', '--', '-p', 'a.b/c:d-e', 'two words', 'C:\\a b\\', 'C:\\a\\b.exe', "it's", 'say "hi"', '\u201ccurly\u201d \u201elow', '`tick` $HOME', '$(whoami) ${HOME} $((1+1))', '100% \\%PATH%', 'one\ntwo\r\nthree\rfour\tfive', '  spaces  \n ', '\ufeffmark', 'été 😀', '\u0000nul', '!bang^ & | < >', "'\\''", '\\"',
 ];
 const quoteCase = (platform: NodeJS.Platform) => ({
   platform,

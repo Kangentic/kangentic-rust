@@ -729,6 +729,25 @@ async fn a_hidden_page_shows_no_box_for_a_certificate() {
     assert!(!pane.client.permission(&request));
 }
 
+/// No pane has used the jar yet, so nothing but the page itself can set what it may do.
+#[tokio::test(start_paused = true)]
+async fn a_hidden_page_that_opens_before_any_pane_asks_the_policy() {
+    for purpose in [
+        HiddenPageUse::Lane,
+        HiddenPageUse::Snapshot,
+        HiddenPageUse::Still,
+    ] {
+        let world = PaneWorld::new();
+        let (_page, pane) = open_hidden(&world, purpose).await;
+        let may = |kind| {
+            let url = SHOP.to_owned();
+            pane.client.permission(&PermissionRequest { url, kind })
+        };
+        assert!(may(PermissionKind::Autoplay));
+        assert!(!may(PermissionKind::Camera) && !may(PermissionKind::ClipboardRead));
+    }
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_still_is_silent_drawn_at_one_and_opens_nothing() {
     let world = PaneWorld::new();

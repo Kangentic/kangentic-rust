@@ -213,11 +213,27 @@ fn run_hook(
 /// The conversation of every payload here, where the agent's start named none.
 const CONVERSATION: &str = "00000000-0000-4000-8000-000000000000";
 
+/// Puts the app's plugins where the core looks from the folder it runs in. What it finds beside its program depends on
+/// where that was built.
+fn put_plugins(folder: &Path) {
+    const PLUGINS: &str = "src/main/agent/adapters/opencode/plugin";
+    let checkout = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let place = folder.join("data").join(PLUGINS);
+    fs::create_dir_all(&place).unwrap();
+    for plugin in ["kangentic-activity.mjs", "kangentic-activity-v2.mjs"] {
+        fs::copy(checkout.join(PLUGINS).join(plugin), place.join(plugin)).unwrap();
+    }
+}
+
 /// Runs an agent from its start until it has come back from Done. `goes_on` is what its command then holds. When the
 /// first start holds it too, both have to name one conversation.
 async fn runs_whole(agent: &str, turn: Option<Turn>, goes_on: Option<&str>) {
     let test_box = TestBox::here().unwrap();
-    let mut core = AgentRun::begin_as(test_box, agent, |folder, _| write_mock(folder, agent)).await;
+    let begin = |folder: &Path, _: &Path| {
+        put_plugins(folder);
+        write_mock(folder, agent)
+    };
+    let mut core = AgentRun::begin_as(test_box, agent, begin).await;
     let project = core.send::<projects::GetCurrent>(json!({})).await.unwrap();
     let asked = json!({ "id": project.id, "agentName": agent });
     core.send::<projects::SetDefaultAgent>(asked).await;

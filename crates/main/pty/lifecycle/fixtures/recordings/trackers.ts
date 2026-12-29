@@ -19,6 +19,8 @@ const youngInputs: Array<[string, number | null, number]> = [
   [before(5_000), START - 1_000, START], [before(5_000), START - 11_999, START], [before(5_000), START - 12_000, START],
   [before(1_000), null, START], [before(59_999), null, START], [before(60_000), null, START], [before(30_000), START - 20_000, START],
   ['not-a-date', null, START], ['', null, START], ['not-a-date', START - 20_000, START], [before(-5_000), null, START], [before(1_000), 0, START],
+  // Its first screen took longer than a minute to appear.
+  [before(90_000), START - 1_000, START], [before(90_000), START - 12_000, START],
 ];
 
 const safeKill = async (code: string | null) => {

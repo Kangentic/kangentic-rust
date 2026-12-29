@@ -5,6 +5,7 @@ use kangentic_artifact_viewer::bridge::messages::{knowledge_graph, search};
 use kangentic_shared_types::SearchHit;
 
 use super::git_messages::fill_repository;
+use super::tool_server_asked::Agent;
 use super::*;
 
 impl Desktop {
@@ -140,6 +141,34 @@ async fn a_search_finds_tasks_events_and_conversations() {
     // The worker lets go of the databases before the core ends.
     desktop.desk.finish().await;
     assert_eq!(open_databases(&desktop.guard), Vec::<String>::new());
+}
+
+// runs-here: it listens on 127.0.0.1 alone, and the only process is git, in a temp folder
+#[tokio::test]
+async fn a_project_of_a_removed_host_is_gone_from_the_search_and_for_agents() {
+    let desktop = start();
+    let agent = Agent::of(&desktop).await;
+    desktop.made("Orchard").await;
+    let kinds = |hits: Vec<Value>| -> Vec<Value> {
+        let kinds = hits.into_iter().map(|mut hit| hit["kind"].take());
+        kinds.collect()
+    };
+    assert_eq!(kinds(desktop.found("orchard").await), ["project"]);
+    let listed = agent.does("kangentic_list_projects", json!({})).await;
+    assert!(listed.contains("Orchard"), "{listed}");
+
+    let remove_its_host = |desk: &Desk| {
+        let global = desk.databases.global()?;
+        let sql = "INSERT INTO ssh_hosts (id, name, destination, created_at, removed_at)
+                   VALUES ('h', 'Box', 'dev@box', 't', 't');
+                   UPDATE projects SET remote_host_id = 'h', remote_path = '/srv/work' WHERE name = 'Orchard';";
+        global.execute_batch(sql).unwrap();
+        Ok(())
+    };
+    desktop.desk.ask(remove_its_host).await.unwrap();
+    assert_eq!(kinds(desktop.found("orchard").await), [""; 0]);
+    let listed = agent.does("kangentic_list_projects", json!({})).await;
+    assert!(!listed.contains("Orchard"), "{listed}");
 }
 
 #[tokio::test]

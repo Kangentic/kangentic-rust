@@ -150,7 +150,7 @@ impl AgentRun {
         (session, folder.join(format!("{conversation}.jsonl")))
     }
 
-    fn arguments_of_starts(&self) -> String {
+    pub fn arguments_of_starts(&self) -> String {
         fs::read_to_string(self.folder.path().join(STARTS)).unwrap_or_default()
     }
 

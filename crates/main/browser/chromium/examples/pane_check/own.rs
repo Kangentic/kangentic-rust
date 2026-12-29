@@ -309,6 +309,18 @@ async fn frame_of_another_site(rig: &Rig) -> Outcome {
         logged.session.as_deref() == Some(session.as_str()) && said == "localhost",
         format!("{said} from {:?}, attached as {session}", logged.session),
     );
+    let code = "new Promise(done => navigator.geolocation.getCurrentPosition(() => done('yes'), error => done(error.code)))";
+    let answer = tab.eval_in(Some(&session), code).await?;
+    let asked = std::mem::take(&mut *lock(&tab.client.permissions));
+    rig.check(
+        "a frame of another site is denied a permission as the page is",
+        answer == 1
+            && asked
+                .iter()
+                .map(|request| request.kind)
+                .eq([PermissionKind::Geolocation]),
+        format!("{answer} {asked:?}"),
+    );
     Ok(())
 }
 

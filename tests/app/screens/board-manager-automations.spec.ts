@@ -15,7 +15,7 @@
  * old test was deleted, not lower.
  */
 import { test, expect } from '@playwright/test';
-import { launchPage, waitForBoard, createProject, clickPastDragSwallow } from './helpers';
+import { launchPage, waitForBoard, createProject, clickPastDragSwallow, settleFrames } from './helpers';
 import type { Browser, Page } from '@playwright/test';
 
 // Each describe is isolated per worker (separate process; per-test page launch /
@@ -632,6 +632,29 @@ test.describe('Column automations', () => {
   });
 
   // 10 ─ Names are unique within a column ────────────────────────────────────
+
+  test('Save with an unnamed automation asks for its name and writes nothing', async () => {
+    // Done refuses an empty name, so the row without one is seeded.
+    await seedColumn('Executing', [
+      { name: '', type: 'run_script', trigger: 'enter', config: { script: 'echo 1' } },
+      { name: 'Named', type: 'run_script', trigger: 'enter', config: { script: 'echo 2' } },
+    ]);
+    await openColumn('Executing');
+    const namedSwitch = row('Named').locator('[data-testid="column-automation-enabled"]');
+    await namedSwitch.click();
+    await expect(namedSwitch).toHaveAttribute('aria-checked', 'false');
+    await dialog().locator('[data-testid="board-manager-save"]').click();
+
+    const toast = page.locator('[data-testid="toast"]').filter({ hasText: 'Automation needs a name' });
+    await expect(toast).toContainText('Name it before saving.');
+    // The row without a name opens, ready to be named.
+    await expect(editDialog().locator('[data-testid="edit-automation-name"]')).toHaveValue('');
+    await settleFrames(page);
+    await expect(dialog()).toBeVisible();
+    const stored = await readColumnRows('Executing');
+    expect(stored.map((entry) => ({ name: entry.name, enabled: entry.enabled })))
+      .toEqual([{ name: '', enabled: true }, { name: 'Named', enabled: true }]);
+  });
 
   test('a duplicate name blocks Done, and the same name on another column is fine', async () => {
     await seedColumn('Executing', [

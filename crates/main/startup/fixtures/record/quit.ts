@@ -205,6 +205,7 @@ export default {
       [[{ id: 'closes', pid: 11, startedAgo: 0, closeIsGraceful: true, listeners: 1 }, { id: 'zero', pid: 0, startedAgo: 0 }], []],
       [[{ id: 'a', pid: 11, startedAgo: 0 }], [{ id: 'p', pid: 21, listeners: 2 }, { id: 'q', pid: 0 }]],
       [[], [{ id: 'p', pid: 21, isGone: true, listeners: 1 }]],
+      [[{ id: 'gone', pid: 11, isGone: true, listeners: 1 }, { id: 'gone-too', pid: 12, startedAgo: 0, isGone: true }, { id: 'lives', pid: 13, listeners: 1 }, { id: 'young', pid: 14, startedAgo: 0 }], [{ id: 'p', pid: 21, isGone: true }, { id: 'q', pid: 22 }]],
     ] as Array<[Row[], Row[]]>).flatMap(([rows, parked]): Array<[Row[], Row[], boolean]> => [[rows, parked, true], [rows, parked, false]]),
   },
 };

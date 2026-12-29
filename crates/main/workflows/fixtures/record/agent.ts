@@ -96,6 +96,11 @@ const prompts: Array<[World, Call[]]> = [
     { projects: [{ id: 'a' }], unlisted: ['a'], rows: { a: [workflow('w', { state: 'draft', brief: 'B' })] } },
     [['first', 'a', 'w', TEMPLATE]],
   ],
+  // The saved plan is there and cannot be read.
+  [
+    { projects: [{ id: 'a' }], rows: { a: [workflow('w', { state: 'running', brief: 'B' }), task('t', { workflow_id: 'w' }), 'DROP TABLE task_links'] } },
+    [['continue', 'a', 'w', TEMPLATE, 'not-resumed'], ['continue', 'a', 'w', TEMPLATE, 'saved-elsewhere']],
+  ],
   // Quotes, what a shell reads, and other alphabets.
   [
     { projects: [{ id: 'a' }], rows: { a: [workflow('w', { state: 'draft', brief: MIXED })] } },
