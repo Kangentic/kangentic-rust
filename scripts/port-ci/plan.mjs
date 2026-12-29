@@ -25,9 +25,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
 /** Always played: format, licenses, scripts and docs. */
 const SMALL = ['checks'];
-const OF_CRATES = ['clippy', 'tests', 'recordings'];
-const OF_PAGE = ['page', 'screens'];
-const OF_APP = ['programs', 'canvas-page', 'canvases', 'container', 'end-to-end'];
+const OF_CRATES = ['lint', 'unit-tests', 'recordings'];
+const OF_PAGE = ['build-ui-page', 'ui-tests'];
+const OF_APP = ['build-app', 'build-canvas-page', 'canvas-tests', 'agent-tests', 'e2e-tests'];
 export const JOBS = [...SMALL, ...OF_CRATES, ...OF_PAGE, ...OF_APP];
 
 /** Text for people. In a folder of code it can be what a test reads, so there it is none. */
@@ -155,7 +155,6 @@ async function planOfPull(environment, crates, reads) {
 
 async function plan(environment) {
   if (environment.TESTED === 'true') return { answer: 'nothing', why: 'the pull request behind this push tested the same files', jobs: [], crates: [] };
-  if (environment.CHOSEN === 'true') return { answer: 'nothing', why: 'somebody asked for a part, and that has a job of its own', jobs: [], crates: [] };
   if (environment.GITHUB_EVENT_NAME !== 'pull_request') return everything([], 'only a pull request leaves something out');
   const metadata = execFileSync('cargo', ['metadata', '--no-deps', '--format-version', '1'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   const crates = cratesOf(JSON.parse(metadata).packages, ROOT);

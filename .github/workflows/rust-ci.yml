@@ -1,8 +1,10 @@
 name: Rust app
-run-name: ${{ inputs.id && format('Rust app, {0} ({1})', inputs.run, inputs.id) || '' }}
+run-name: ${{ inputs.id && format('Rust app ({0})', inputs.id) || '' }}
 
 # The whole check of the Rust app. Each job is one command of scripts/port-ci.mjs or scripts/port-box.mjs, which runs on a computer
 # of a person too. So this file says where and in which order, and the scripts say what.
+#
+# The caches it reads are filled by rust-cache.yml, and rust-part.yml plays a part of it by hand.
 #
 # `pull_request_target` never goes under `on:`. It would hand the code of a stranger a token that may write.
 #
@@ -10,7 +12,7 @@ run-name: ${{ inputs.id && format('Rust app, {0} ({1})', inputs.run, inputs.id) 
 # scripts/tested-tree.mjs looks for it to spare `main` a second run of the same files.
 #
 # One short job says which of the others a pull request needs (scripts/port-ci/plan.mjs). These are the numbers when it needs all.
-# Jobs at once: 26 start together, and 21 more wait for the three that build pages. The account has 60 for all its repositories, so the
+# Jobs at once: 23 start together, and 21 more wait for the three that build pages. The account has 60 for all its repositories, so the
 # first jobs of two pull requests run side by side. This is the one place with these numbers, and tests/unit/port-ci.test.ts counts them.
 #
 # Standard computers only, by their plain names: those cost nothing in a public repo, and a larger one is billed there too.
@@ -24,20 +26,6 @@ on:
     - cron: '23 3 * * *'
   workflow_dispatch:
     inputs:
-      run:
-        description: 'What to run'
-        type: choice
-        options: [everything, crates, screens, container, end-to-end, caches]
-        default: everything
-      names:
-        description: 'Crates or files, with a space between them. Crates and screens need at least one, for the others nothing is all'
-        type: string
-        default: ''
-      system:
-        description: 'For crates: where'
-        type: choice
-        options: [both, linux, windows]
-        default: both
       id:
         description: 'A word that whoever starts the run finds it by'
         type: string
@@ -47,8 +35,8 @@ on:
 permissions:
   contents: read
 
-# A new push ends the older run of its branch. On `main` the older one goes on, because it can be the one that fills the cache. One
-# that still waits there gives its place to the newest. Runs by hand with different words in `id` go side by side.
+# A new push ends the older run of its branch. On `main` the older one goes on, so that each landing gets its answer. Runs by hand with
+# different words in `id` go side by side.
 concurrency:
   group: rust-ci-${{ github.event_name }}-${{ github.ref }}-${{ inputs.id }}
   cancel-in-progress: ${{ github.event_name != 'push' }}
@@ -64,7 +52,7 @@ jobs:
   # change can break. A push to `main` plays nothing when the pull request behind it was up to date, because that tested these very
   # files. All else plays everything.
   plan:
-    name: What to play
+    name: Plan
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -76,190 +64,35 @@ jobs:
       jobs: ${{ steps.plan.outputs.jobs }}
       crates: ${{ steps.plan.outputs.crates }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The merge that GitHub makes of a pull request, and its two parents.
           fetch-depth: 2
-      - id: tree
+      - name: Tested by its pull request
+        id: tree
         if: github.event_name == 'push'
         uses: ./.github/actions/tested-tree
         with:
           required: Rust app
-      - id: plan
+      - name: Choose the jobs
+        id: plan
         run: node scripts/port-ci/plan.mjs
         env:
           GITHUB_TOKEN: ${{ github.token }}
           HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
           HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
           TESTED: ${{ steps.tree.outputs.tested == 'true' }}
-          CHOSEN: ${{ github.event_name == 'workflow_dispatch' && inputs.run != 'everything' }}
-
-  # The caches that all other jobs read. A pull request sees only what `main` saved, so these run on each push to `main`, also when its
-  # tests are skipped. Each ends after a look when its cache is there, and saves only what was built to the end. A run by hand fills
-  # those of its own branch, which no other branch sees.
-  libraries:
-    name: Compiled before (${{ matrix.os }})
-    if: github.event_name == 'push' || inputs.run == 'caches'
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, windows-2025]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Look for the outside libraries
-        id: cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            /box/work/cargo/registry/index
-            /box/work/cargo/registry/cache
-            ~/.cargo/registry/src/*/aws-lc-sys-*
-            /box/work/cargo/registry/src/*/aws-lc-sys-*
-            target
-          key: rust-libraries-${{ matrix.os }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/port-tools/library-features/Cargo.toml', '.cargo/config.toml', 'scripts/port-box/setup.sh', 'scripts/port-ci/steps.mjs', 'scripts/port-ci/libraries.mjs') }}
-          lookup-only: true
-      - name: Look for our crates
-        id: ours
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: dist/port-ci/sccache
-          key: rust-ours-${{ matrix.os }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/**', '.cargo/config.toml', 'scripts/port-box/setup.sh', 'scripts/port-ci/steps.mjs', 'scripts/port-ci/libraries.mjs', 'scripts/port-ci/*.rs') }}
-          lookup-only: true
-      - if: steps.cache.outputs.cache-hit != 'true' || steps.ours.outputs.cache-hit != 'true'
-        uses: ./.github/actions/rust-setup
-        with:
-          rust: 'true'
-          packages: 'true'
-          # Only the very ones, so nothing old goes into a new cache.
-          libraries: ${{ steps.cache.outputs.cache-hit == 'true' && matrix.os || '' }}
-          ours: ${{ matrix.os }}
-      - name: Build the outside libraries
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: node scripts/port-ci.mjs libraries
-      - name: Save them
-        if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            /box/work/cargo/registry/index
-            /box/work/cargo/registry/cache
-            ~/.cargo/registry/src/*/aws-lc-sys-*
-            /box/work/cargo/registry/src/*/aws-lc-sys-*
-            target
-          key: ${{ steps.cache.outputs.cache-primary-key }}
-      - name: Compile our crates
-        if: steps.ours.outputs.cache-hit != 'true'
-        run: node scripts/port-ci.mjs ours
-      - name: Drop the answers that nothing asked for
-        if: steps.ours.outputs.cache-hit != 'true'
-        run: node scripts/port-ci.mjs drop-unused
-      - name: Save what the compiler answered
-        if: steps.ours.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: dist/port-ci/sccache
-          key: ${{ steps.ours.outputs.cache-primary-key }}
-
-  # The same for the crates as a page has them, outside libraries included.
-  kept-pages:
-    name: Compiled before (pages)
-    if: github.event_name == 'push' || inputs.run == 'caches'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Look for them
-        id: ours
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: dist/port-ci/sccache
-          key: rust-ours-pages-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/**', '.cargo/config.toml', 'scripts/port-box/setup.sh', 'scripts/port-ci/steps.mjs', 'scripts/port-ci/libraries.mjs', 'scripts/port-ci/*.rs') }}
-          lookup-only: true
-      - if: steps.ours.outputs.cache-hit != 'true'
-        uses: ./.github/actions/rust-setup
-        with:
-          rust: 'true'
-          ours: pages
-          page-tools: 'true'
-      - name: Page of the screen tests
-        if: steps.ours.outputs.cache-hit != 'true'
-        run: node scripts/port-ci.mjs page
-      - name: Page of the app
-        if: steps.ours.outputs.cache-hit != 'true'
-        run: node scripts/port-ci.mjs app-page
-      - name: Page for canvases
-        if: steps.ours.outputs.cache-hit != 'true'
-        run: node scripts/port-ci.mjs canvas-page
-      - name: Drop the answers that nothing asked for
-        if: steps.ours.outputs.cache-hit != 'true'
-        run: node scripts/port-ci.mjs drop-unused
-      - name: Save what the compiler answered
-        if: steps.ours.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: dist/port-ci/sccache
-          key: ${{ steps.ours.outputs.cache-primary-key }}
-
-  kept-image:
-    name: Image and packages (Linux)
-    if: github.event_name == 'push' || inputs.run == 'caches'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    env:
-      PORT_BOX_PROCESSORS: 4
-      PORT_BOX_FREE: 0
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Look for it
-        id: cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: dist/port-ci/image.tar
-          key: port-box-image-${{ hashFiles('scripts/port-box/setup.sh', 'scripts/port-box/docker.mjs') }}
-          lookup-only: true
-      - name: Make it
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: node scripts/port-box.mjs image dist/port-ci/image.tar
-      - name: Save it
-        if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: dist/port-ci/image.tar
-          key: ${{ steps.cache.outputs.cache-primary-key }}
-      - name: The kind of this computer
-        id: computer
-        run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
-      - name: Look for the packages
-        id: packages
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: dist/port-ci/packages
-          key: linux-packages-${{ steps.computer.outputs.version }}-${{ hashFiles('scripts/port-box/setup.sh') }}
-          lookup-only: true
-      - name: Fetch them
-        if: steps.packages.outputs.cache-hit != 'true'
-        run: node scripts/port-ci.mjs keep-packages
-      - name: Save the packages
-        if: steps.packages.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: dist/port-ci/packages
-          key: ${{ steps.packages.outputs.cache-primary-key }}
 
   checks:
-    name: Format, licenses, scripts and docs
+    name: Format, Licenses, Docs
     needs: [plan]
     if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"checks"') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The scan reads the commits of the pull request.
           fetch-depth: 0
@@ -269,18 +102,20 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: node scripts/public-scan.mjs "$BASE..$HEAD"
-      - uses: ./.github/actions/rust-setup
+      - name: Set up
+        uses: ./.github/actions/rust-setup
         with:
           rust: 'true'
-      - run: node scripts/port-ci.mjs checks
+      - name: Check
+        run: node scripts/port-ci.mjs checks
       - name: Merge with the desktop repo (never fails)
         if: ${{ !cancelled() }}
         run: node scripts/port-ci.mjs desktop
 
-  clippy:
-    name: Clippy (${{ matrix.part }})
+  lint:
+    name: Lint (Clippy, ${{ matrix.part }})
     needs: [plan]
-    if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"clippy"') }}
+    if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"lint"') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
@@ -288,20 +123,23 @@ jobs:
       matrix:
         part: [programs, page]
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/rust-setup
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up
+        uses: ./.github/actions/rust-setup
         with:
           rust: 'true'
           packages: 'true'
           libraries: ubuntu-24.04
-      - run: node scripts/port-ci.mjs clippy ${{ matrix.part }}
+      - name: Clippy
+        run: node scripts/port-ci.mjs clippy ${{ matrix.part }}
         env:
           CRATES: ${{ needs.plan.outputs.crates }}
 
-  tests:
-    name: Tests (${{ matrix.group }} ${{ matrix.part }}, ${{ matrix.os }})
+  unit-tests:
+    name: Unit Test (${{ matrix.group }}, ${{ matrix.system }} ${{ matrix.part }})
     needs: [plan]
-    if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"tests"') }}
+    if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"unit-tests"') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
@@ -310,59 +148,65 @@ jobs:
         # Windows links slower, so it gets more parts. The parts of a group are cut by seconds.
         include:
           - os: ubuntu-24.04
+            system: Linux
             group: core
             part: 1/2
           - os: ubuntu-24.04
+            system: Linux
             group: core
             part: 2/2
           - os: ubuntu-24.04
+            system: Linux
             group: screens
             part: 1/2
           - os: ubuntu-24.04
+            system: Linux
             group: screens
             part: 2/2
           - os: ubuntu-24.04
+            system: Linux
             group: tools
             part: 1/1
           - os: windows-2025
+            system: Windows
             group: core
-            part: 1/5
+            part: 1/3
           - os: windows-2025
+            system: Windows
             group: core
-            part: 2/5
+            part: 2/3
           - os: windows-2025
+            system: Windows
             group: core
-            part: 3/5
+            part: 3/3
           - os: windows-2025
-            group: core
-            part: 4/5
-          - os: windows-2025
-            group: core
-            part: 5/5
-          - os: windows-2025
+            system: Windows
             group: screens
-            part: 1/4
+            part: 1/3
           - os: windows-2025
+            system: Windows
             group: screens
-            part: 2/4
+            part: 2/3
           - os: windows-2025
+            system: Windows
             group: screens
-            part: 3/4
+            part: 3/3
           - os: windows-2025
-            group: screens
-            part: 4/4
-          - os: windows-2025
+            system: Windows
             group: tools
             part: 1/1
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/rust-setup
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up
+        uses: ./.github/actions/rust-setup
         with:
           rust: 'true'
           packages: 'true'
           libraries: ${{ matrix.os }}
           ours: ${{ matrix.os }}
-      - run: node scripts/port-ci.mjs tests ${{ matrix.group }} ${{ matrix.part }}
+      - name: Test
+        run: node scripts/port-ci.mjs tests ${{ matrix.group }} ${{ matrix.part }}
         env:
           CRATES: ${{ needs.plan.outputs.crates }}
 
@@ -378,27 +222,34 @@ jobs:
       matrix:
         part: [1, 2, 3]
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/rust-setup
-      - run: node scripts/port-ci.mjs recordings ${{ matrix.part }}/3
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up
+        uses: ./.github/actions/rust-setup
+      - name: Compare with the original
+        run: node scripts/port-ci.mjs recordings ${{ matrix.part }}/3
         env:
           CRATES: ${{ needs.plan.outputs.crates }}
 
-  page:
-    name: Page of the screen tests
+  build-ui-page:
+    name: Build (UI test page)
     needs: [plan]
-    if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"page"') }}
+    if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"build-ui-page"') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/rust-setup
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up
+        uses: ./.github/actions/rust-setup
         with:
           rust: 'true'
           ours: pages
           page-tools: 'true'
-      - run: node scripts/port-ci.mjs page
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - name: Build
+        run: node scripts/port-ci.mjs page
+      - name: Keep the page
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: page
           path: dist/port-ci/page
@@ -409,15 +260,17 @@ jobs:
 
   # The page of the app and then the programs, which have it inside. One job, because a second one would set up a computer once more on
   # the longest way through this run.
-  programs:
-    name: Page and programs of the app
+  build-app:
+    name: Build (app)
     needs: [plan]
-    if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"programs"') }}
+    if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"build-app"') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/rust-setup
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up
+        uses: ./.github/actions/rust-setup
         with:
           rust: 'true'
           packages: 'true'
@@ -425,8 +278,10 @@ jobs:
           ours: ubuntu-24.04
           ours-too: pages
           page-tools: 'true'
-      - run: node scripts/port-ci.mjs programs
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - name: Build
+        run: node scripts/port-ci.mjs programs
+      - name: Keep the programs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: programs
           # Their names in it begin after dist/port-ci.
@@ -442,20 +297,24 @@ jobs:
 
   # What end to end needs beside the programs: the page for canvases, and a build of the frozen Electron code. The helpers of the tests
   # start only with that one there, for the port too.
-  canvas-page:
-    name: Page for canvases and frozen code
+  build-canvas-page:
+    name: Build (canvas page)
     needs: [plan]
-    if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"canvas-page"') }}
+    if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"build-canvas-page"') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/rust-setup
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up
+        uses: ./.github/actions/rust-setup
         with:
           rust: 'true'
           ours: pages
-      - run: node scripts/port-ci.mjs canvas-page
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - name: Build
+        run: node scripts/port-ci.mjs canvas-page
+      - name: Keep the canvas page
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: canvas-page
           path: dist/port-ci/app-page/viewer
@@ -463,8 +322,10 @@ jobs:
           if-no-files-found: error
           # A job that is played again finds the files of its first try under this name.
           overwrite: true
-      - run: node scripts/port-ci.mjs original
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - name: Build the frozen Electron code
+        run: node scripts/port-ci.mjs original
+      - name: Keep the frozen Electron code
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: original
           path: .vite/build
@@ -475,27 +336,31 @@ jobs:
           overwrite: true
 
   # A page of its own, with one file of tests. End to end does not wait for them.
-  canvases:
-    name: Tests of the page for canvases
-    needs: [plan, canvas-page]
-    if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"canvases"') && needs.canvas-page.result == 'success' }}
+  canvas-tests:
+    name: UI Test (canvas page)
+    needs: [plan, build-canvas-page]
+    if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"canvas-tests"') && needs.build-canvas-page.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/rust-setup
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up
+        uses: ./.github/actions/rust-setup
         with:
           browser: 'true'
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - name: Get the canvas page
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: canvas-page
           path: dist/port-ci/app-page/viewer
-      - run: node scripts/port-ci.mjs canvases
+      - name: Test
+        run: node scripts/port-ci.mjs canvases
 
-  screens:
-    name: Screens (${{ matrix.shardIndex }}/10)
-    needs: [plan, page]
-    if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"screens"') && needs.page.result == 'success' }}
+  ui-tests:
+    name: UI Test (${{ matrix.shardIndex }}/10)
+    needs: [plan, build-ui-page]
+    if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"ui-tests"') && needs.build-ui-page.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
@@ -503,17 +368,22 @@ jobs:
       matrix:
         shardIndex: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/rust-setup
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up
+        uses: ./.github/actions/rust-setup
         with:
           browser: 'true'
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - name: Get the page
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: page
           path: dist/port-ci/page
-      - run: node scripts/port-ci.mjs screens ${{ matrix.shardIndex }}/10
+      - name: Test
+        run: node scripts/port-ci.mjs screens ${{ matrix.shardIndex }}/10
       # The seconds of each file, for `port-ci.mjs seconds`, and what each failed case said.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - name: Keep times and failures
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
           name: screens-${{ matrix.shardIndex }}
@@ -522,10 +392,10 @@ jobs:
           overwrite: true
 
   # What starts agents or ends processes. The guards of the app let that happen in this container only, on GitHub as anywhere else.
-  container:
-    name: Container, tests that start agents (${{ matrix.part }}/2)
+  agent-tests:
+    name: Agent Test (${{ matrix.part }}/2)
     needs: [plan]
-    if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"container"') }}
+    if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"agent-tests"') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -538,26 +408,28 @@ jobs:
       PORT_BOX_FREE: 0
       PORT_BOX_JOBS: 4
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The container gets the commit as a bundle, and Git makes none that is whole from a cut history.
           fetch-depth: 0
           # The container sees this folder.
           persist-credentials: false
-      - uses: ./.github/actions/rust-setup
+      - name: Set up
+        uses: ./.github/actions/rust-setup
         with:
           libraries: ubuntu-24.04
           ours: ubuntu-24.04
           image: 'true'
-          # port-box.mjs loads none for these tests, and the container fetches its own.
-          npm: 'false'
-      - run: node scripts/port-box.mjs ignored ${{ matrix.part }}/2
+          npm: container
+      - name: Test
+        run: node scripts/port-box.mjs ignored ${{ matrix.part }}/2
 
   # Each part gets the programs ready, so it compiles nothing and takes no cache but the image. The container's checkout is this one.
-  end-to-end:
-    name: End to end (${{ matrix.part }}/10)
-    needs: [plan, programs, canvas-page]
-    if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"end-to-end"') && needs.programs.result == 'success' && needs.canvas-page.result == 'success' }}
+  e2e-tests:
+    name: E2E Test (${{ matrix.part }}/10)
+    needs: [plan, build-app, build-canvas-page]
+    if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"e2e-tests"') && needs.build-app.result == 'success' && needs.build-canvas-page.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -571,30 +443,36 @@ jobs:
       PORT_BOX_PAGES: dist/port-ci/app-page
       PORT_BOX_PROGRAMS: dist/port-ci/programs
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The container sees this folder.
           persist-credentials: false
-      - uses: ./.github/actions/rust-setup
+      - name: Set up
+        uses: ./.github/actions/rust-setup
         with:
           image: 'true'
-          # The container has its own.
-          npm: 'false'
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+          npm: played
+      - name: Get the programs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: programs
           path: dist/port-ci
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - name: Get the canvas page
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: canvas-page
           path: dist/port-ci/app-page/viewer
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - name: Get the frozen Electron code
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: original
           path: .vite/build
-      - run: node scripts/port-ci.mjs end-to-end ${{ matrix.part }}/10
+      - name: Test
+        run: node scripts/port-ci.mjs end-to-end ${{ matrix.part }}/10
       # The seconds of each file, for `port-ci.mjs seconds`, and what each failed case said.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - name: Keep times and failures
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
           name: end-to-end-${{ matrix.part }}
@@ -602,65 +480,25 @@ jobs:
           retention-days: 7
           overwrite: true
 
-  # A part of the check, by hand. The names come in as variables and never as text of a command.
-  chosen-linux:
-    name: Chosen part (Linux)
-    if: github.event_name == 'workflow_dispatch' && inputs.run != 'everything' && inputs.run != 'caches' && (inputs.run != 'crates' || inputs.system != 'windows')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    env:
-      RUN: ${{ inputs.run }}
-      NAMES: ${{ inputs.names }}
-      PORT_BOX_PROCESSORS: 4
-      PORT_BOX_MEMORY: 12g
-      PORT_BOX_FREE: 0
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-      - uses: ./.github/actions/rust-setup
-        with:
-          rust: ${{ inputs.run != 'container' }}
-          packages: ${{ inputs.run != 'container' }}
-          libraries: ${{ (inputs.run == 'crates' || inputs.run == 'end-to-end') && 'ubuntu-24.04' || '' }}
-          page-tools: ${{ inputs.run == 'screens' || inputs.run == 'end-to-end' }}
-          browser: ${{ inputs.run == 'screens' }}
-      - run: node scripts/port-ci.mjs chosen
-
-  chosen-windows:
-    name: Chosen part (Windows)
-    if: github.event_name == 'workflow_dispatch' && inputs.run == 'crates' && inputs.system != 'linux'
-    runs-on: windows-2025
-    timeout-minutes: 60
-    env:
-      RUN: ${{ inputs.run }}
-      NAMES: ${{ inputs.names }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/rust-setup
-        with:
-          rust: 'true'
-          packages: 'true'
-          libraries: windows-2025
-      - run: node scripts/port-ci.mjs chosen
-
   # The check that a merge needs. A run by hand gets another name here, because the same name on the same commit would pass for the
   # check of the pull request, and a run by hand leaves out what the commits show to everybody. It always runs: GitHub takes a
   # skipped check for a passed one.
-  gate:
-    name: ${{ github.event_name != 'workflow_dispatch' && 'Rust app' || inputs.run == 'everything' && 'Everything, by hand' || 'Chosen part only' }}
-    needs: [plan, libraries, kept-pages, kept-image, checks, clippy, tests, recordings, page, programs, canvas-page, canvases, screens, container, end-to-end, chosen-linux, chosen-windows]
+  rust-app:
+    name: ${{ github.event_name == 'workflow_dispatch' && 'Everything, by hand' || 'Rust app' }}
+    needs: [plan, checks, lint, unit-tests, recordings, build-ui-page, build-app, build-canvas-page, canvas-tests, ui-tests, agent-tests, e2e-tests]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: node scripts/port-ci/gate.mjs
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Ask each job
+        run: node scripts/port-ci/gate.mjs
         env:
           NEEDS: ${{ toJSON(needs) }}
-          CHOSEN: ${{ github.event_name == 'workflow_dispatch' && inputs.run != 'everything' }}
       # The next run of this pull request asks which commit was green last. Its name says it, so nobody has to fetch it.
-      - if: github.event_name == 'pull_request'
+      - name: Remember this commit as tested
+        if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: tested-${{ github.sha }}

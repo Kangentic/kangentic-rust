@@ -18,7 +18,7 @@ while any of its runs exist, after its file and its branch are gone.
   A helper the probe uses (`probe-ssh-daemon.entry.ts`) counts as named through that probe.
 - **Any other probe stays in the scratchpad.** That covers one that only answered a question for
   the task at hand, and one whose answer is already written down without it.
-- **No probe runs on GitHub.** A pull request runs `rust-ci.yml` and nothing else, so a probe that
+- **No probe runs on GitHub.** A pull request starts `rust-ci.yml` and nothing else, so a probe that
   needs another operating system waits for a machine that has it. Name it in your report.
 
 ## Enforcement (self-maintaining)

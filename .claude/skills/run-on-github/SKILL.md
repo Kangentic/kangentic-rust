@@ -6,15 +6,15 @@ allowed-tools: Read, Glob, Grep, Write, Bash(git:*), Bash(node:*), Bash(gh run:*
 
 # Run on GitHub
 
-Starts `.github/workflows/rust-ci.yml` by hand on a branch of its own, waits for it and says what failed. It opens no pull request,
-merges nothing and changes no code. A run by hand ends on `Everything, by hand` or `Chosen part only`, so it never counts as the check of a pull
-request.
+Starts the whole check (`.github/workflows/rust-ci.yml`) or a part of it (`rust-part.yml`) by hand on a branch of its own, waits for it and says
+what failed. It opens no pull request, merges nothing and changes no code. A run by hand has no job named `Rust app`, so it never counts as the
+check of a pull request.
 
 **Usage:** `/run-on-github [what] [names]`
 
 | You want | `run` | `names` |
 |---|---|---|
-| The whole check (default) | `everything` | none |
+| The whole check (default) | none, it is a workflow of its own | none |
 | Clippy and tests of some crates | `crates` | at least one crate, such as `git-core database` |
 | Some screen files | `screens` | at least one file, such as `spawn-stall-toast` |
 | Tests that start agents | `container` | none for all, or crates |
@@ -35,7 +35,9 @@ comes first.
 
 ## Step 2 - Start it
 
-`gh workflow run rust-ci.yml --repo Kangentic/kangentic-rust --ref trial/<word> -f run=crates -f names="git-core database" -f id=<word>`
+The whole check: `gh workflow run rust-ci.yml --repo Kangentic/kangentic-rust --ref trial/<word> -f id=<word>`
+
+A part: `gh workflow run rust-part.yml --repo Kangentic/kangentic-rust --ref trial/<word> -f run=crates -f names="git-core database" -f id=<word>`
 
 Leave out `-f names=` when the table says none. Runs of one branch with another word in `id` go side by side. The same word again ends the
 older run.
@@ -43,7 +45,7 @@ older run.
 The command prints the address of the run, with its number. When it prints none:
 `gh run list --repo Kangentic/kangentic-rust --branch trial/<word> --limit 3 --json databaseId,displayTitle,status`
 
-The account runs 60 jobs at once for all its repositories, and the whole check takes 16 of them. So start no second whole check while others
+The account runs 60 jobs at once for all its repositories, and the head of `rust-ci.yml` says how many the whole check takes. So start no second whole check while others
 wait for theirs.
 
 ## Step 3 - Wait

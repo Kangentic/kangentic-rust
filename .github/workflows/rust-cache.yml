@@ -1,0 +1,186 @@
+name: Rust caches
+run-name: ${{ inputs.id && format('Rust caches ({0})', inputs.id) || '' }}
+
+# Fills the caches that rust-ci.yml reads. A pull request sees only what `main` saved, so this runs on each push to `main`, also when the
+# tests of that push are skipped. A run by hand fills those of its own branch, which no other branch sees. It says nothing about the code.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      id:
+        description: 'A word that whoever starts the run finds it by'
+        type: string
+        default: ''
+
+# Nothing here writes, and there is no secret.
+permissions:
+  contents: read
+
+# The older run goes on, because it can be the one that fills the cache. One that still waits gives its place to the newest.
+concurrency:
+  group: rust-cache-${{ github.ref }}
+  cancel-in-progress: false
+
+# A fetch that brings under 100 KB a second for half a minute ends, and the checkout begins it again.
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: 100000
+  GIT_HTTP_LOW_SPEED_TIME: 30
+
+jobs:
+  # What Cargo and the compiler made on each system. It ends after a look when both caches are there, and saves only what was built to the end.
+  compiled:
+    name: Compiled code (${{ matrix.system }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            system: Linux
+          - os: windows-2025
+            system: Windows
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Look for the outside libraries
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            /box/work/cargo/registry/index
+            /box/work/cargo/registry/cache
+            ~/.cargo/registry/src/*/aws-lc-sys-*
+            /box/work/cargo/registry/src/*/aws-lc-sys-*
+            target
+          key: rust-libraries-${{ matrix.os }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/port-tools/library-features/Cargo.toml', '.cargo/config.toml', 'scripts/port-box/setup.sh', 'scripts/port-ci/steps.mjs', 'scripts/port-ci/libraries.mjs') }}
+          lookup-only: true
+      - name: Look for our crates
+        id: ours
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist/port-ci/sccache
+          key: rust-ours-${{ matrix.os }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/**', '.cargo/config.toml', 'scripts/port-box/setup.sh', 'scripts/port-ci/steps.mjs', 'scripts/port-ci/libraries.mjs', 'scripts/port-ci/*.rs') }}
+          lookup-only: true
+      - if: steps.cache.outputs.cache-hit != 'true' || steps.ours.outputs.cache-hit != 'true'
+        uses: ./.github/actions/rust-setup
+        with:
+          rust: 'true'
+          packages: 'true'
+          # Only the very ones, so nothing old goes into a new cache.
+          libraries: ${{ steps.cache.outputs.cache-hit == 'true' && matrix.os || '' }}
+          ours: ${{ matrix.os }}
+      - name: Build the outside libraries
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: node scripts/port-ci.mjs libraries
+      - name: Save them
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            /box/work/cargo/registry/index
+            /box/work/cargo/registry/cache
+            ~/.cargo/registry/src/*/aws-lc-sys-*
+            /box/work/cargo/registry/src/*/aws-lc-sys-*
+            target
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - name: Compile our crates
+        if: steps.ours.outputs.cache-hit != 'true'
+        run: node scripts/port-ci.mjs ours
+      - name: Drop the answers that nothing asked for
+        if: steps.ours.outputs.cache-hit != 'true'
+        run: node scripts/port-ci.mjs drop-unused
+      - name: Save what the compiler answered
+        if: steps.ours.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist/port-ci/sccache
+          key: ${{ steps.ours.outputs.cache-primary-key }}
+
+  # The same for the crates as a page has them, outside libraries included.
+  compiled-pages:
+    name: Compiled code (pages)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Look for them
+        id: ours
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist/port-ci/sccache
+          key: rust-ours-pages-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/**', '.cargo/config.toml', 'scripts/port-box/setup.sh', 'scripts/port-ci/steps.mjs', 'scripts/port-ci/libraries.mjs', 'scripts/port-ci/*.rs') }}
+          lookup-only: true
+      - if: steps.ours.outputs.cache-hit != 'true'
+        uses: ./.github/actions/rust-setup
+        with:
+          rust: 'true'
+          ours: pages
+          page-tools: 'true'
+      - name: Page of the screen tests
+        if: steps.ours.outputs.cache-hit != 'true'
+        run: node scripts/port-ci.mjs page
+      - name: Page of the app
+        if: steps.ours.outputs.cache-hit != 'true'
+        run: node scripts/port-ci.mjs app-page
+      - name: Page for canvases
+        if: steps.ours.outputs.cache-hit != 'true'
+        run: node scripts/port-ci.mjs canvas-page
+      - name: Drop the answers that nothing asked for
+        if: steps.ours.outputs.cache-hit != 'true'
+        run: node scripts/port-ci.mjs drop-unused
+      - name: Save what the compiler answered
+        if: steps.ours.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist/port-ci/sccache
+          key: ${{ steps.ours.outputs.cache-primary-key }}
+
+  image:
+    name: Container image, Linux packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      PORT_BOX_PROCESSORS: 4
+      PORT_BOX_FREE: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Look for it
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist/port-ci/image.tar
+          key: port-box-image-${{ hashFiles('scripts/port-box/setup.sh', 'scripts/port-box/docker.mjs') }}
+          lookup-only: true
+      - name: Make it
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: node scripts/port-box.mjs image dist/port-ci/image.tar
+      - name: Save it
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist/port-ci/image.tar
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - name: The kind of this computer
+        id: computer
+        run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
+      - name: Look for the packages
+        id: packages
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist/port-ci/packages
+          key: linux-packages-${{ steps.computer.outputs.version }}-${{ hashFiles('scripts/port-box/setup.sh') }}
+          lookup-only: true
+      - name: Fetch them
+        if: steps.packages.outputs.cache-hit != 'true'
+        run: node scripts/port-ci.mjs keep-packages
+      - name: Save the packages
+        if: steps.packages.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist/port-ci/packages
+          key: ${{ steps.packages.outputs.cache-primary-key }}

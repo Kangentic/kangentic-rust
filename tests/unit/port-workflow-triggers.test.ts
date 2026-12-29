@@ -3,11 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { WORKFLOWS_DIR, readWorkflow } from './helpers/read-workflow';
 
-// One workflow in this repo starts by itself, the check of the Rust app, and none that publishes, signs or writes runs here at
+// Two workflows in this repo start by themselves, the check of the Rust app and the caches it reads, and none that publishes, signs or writes runs here at
 // all. The one exception to the second is a scan that writes its results to this repo's own page.
 //
 // The workflows came with the desktop repo. There they run on pushes, pull requests, comments and a
-// schedule, and two of them publish packages. Here a push has to start that check alone, also
+// schedule, and two of them publish packages. Here a push has to start those two alone, also
 // once GitHub Actions is on.
 //
 // The `port-` in this file's name matters: scripts/port-check.mjs runs these tests for a branch that
@@ -28,8 +28,12 @@ const NEVER_BY_ITSELF = ['workflow_dispatch', 'workflow_call'];
 const MAY_START_BY_ITSELF: Record<string, { triggers: string[]; reason: string }> = {
   'rust-ci.yml': {
     triggers: ['pull_request', 'push', 'schedule'],
-    reason: 'The check that a merge needs. It reads and never writes, has no secret, and on a push to main it fills the cache. '
+    reason: 'The check that a merge needs. It reads and never writes, and has no secret. '
       + 'Each night it plays everything on main, because a pull request plays only what it can break.',
+  },
+  'rust-cache.yml': {
+    triggers: ['push'],
+    reason: 'Fills the caches of main that the check reads. It was a part of that check, and has no secret either.',
   },
 };
 

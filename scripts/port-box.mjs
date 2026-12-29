@@ -446,6 +446,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     process.exitCode = 2;
   }
   const found = path.join(ROOT, 'dist', 'port-box', 'results.txt');
-  if (process.exitCode !== 0 && fs.existsSync(found)) annotate(process.argv.slice(2).join(' '), fs.readFileSync(found, 'utf8'));
+  if (process.exitCode !== 0 && fs.existsSync(found)) annotate(process.argv.slice(2).join(' '), fs.readFileSync(found, 'utf8').replaceAll(/^passed {2}.*\r?\n/gm, ''));
   if (meter) console.log(`== ${process.argv.slice(2).join(' ')}: ${meterLine(meter.end())}`);
 }

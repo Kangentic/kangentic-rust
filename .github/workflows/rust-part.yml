@@ -1,0 +1,82 @@
+name: Rust app, one part
+run-name: Rust app, ${{ inputs.run }}${{ inputs.id && format(' ({0})', inputs.id) || '' }}
+
+# Plays some crates or files on a computer of GitHub, by hand. .claude/skills/run-on-github/ starts it. The whole check is rust-ci.yml.
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: 'What to run'
+        type: choice
+        options: [crates, screens, container, end-to-end]
+        default: crates
+      names:
+        description: 'Crates or files, with a space between them. Crates and screens need at least one, for the others nothing is all'
+        type: string
+        default: ''
+      system:
+        description: 'For crates: where'
+        type: choice
+        options: [both, linux, windows]
+        default: both
+      id:
+        description: 'A word that whoever starts the run finds it by'
+        type: string
+        default: ''
+
+# Nothing here writes, and there is no secret.
+permissions:
+  contents: read
+
+# Runs with different words in `id` go side by side. The same word again ends the older run.
+concurrency:
+  group: rust-part-${{ github.ref }}-${{ inputs.id }}
+  cancel-in-progress: true
+
+# A fetch that brings under 100 KB a second for half a minute ends, and the checkout begins it again.
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: 100000
+  GIT_HTTP_LOW_SPEED_TIME: 30
+
+jobs:
+  # The names come in as variables and never as text of a command.
+  linux:
+    name: Chosen part (Linux)
+    if: inputs.run != 'crates' || inputs.system != 'windows'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      RUN: ${{ inputs.run }}
+      NAMES: ${{ inputs.names }}
+      PORT_BOX_PROCESSORS: 4
+      PORT_BOX_MEMORY: 12g
+      PORT_BOX_FREE: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/rust-setup
+        with:
+          rust: ${{ inputs.run != 'container' }}
+          packages: ${{ inputs.run != 'container' }}
+          libraries: ${{ (inputs.run == 'crates' || inputs.run == 'end-to-end') && 'ubuntu-24.04' || '' }}
+          page-tools: ${{ inputs.run == 'screens' || inputs.run == 'end-to-end' }}
+          browser: ${{ inputs.run == 'screens' }}
+      - run: node scripts/port-ci.mjs chosen
+
+  windows:
+    name: Chosen part (Windows)
+    if: inputs.run == 'crates' && inputs.system != 'linux'
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      RUN: ${{ inputs.run }}
+      NAMES: ${{ inputs.names }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/rust-setup
+        with:
+          rust: 'true'
+          packages: 'true'
+          libraries: windows-2025
+      - run: node scripts/port-ci.mjs chosen

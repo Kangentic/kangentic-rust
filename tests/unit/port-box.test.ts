@@ -7,7 +7,7 @@ import { BASE, INSTALL_BASES, NAME, PLACES, createArguments, isAlive, limits, op
 import { memoryOf, openMachine } from '../../scripts/port-box/machine.mjs';
 import { builtPages, builtPrograms, containers, freeNeeded, insideCommand, installContainers, isMeasurement, keptImage, readArguments, shell, takeSources } from '../../scripts/port-box.mjs';
 import {
-  EVERY_TEST, failedTests, gitOf, groupNumbers, hasIgnored, ignoredSteps, lastOfEach, LEFT_OUT, listedTests, mutantArguments, mutantsStatus, passedTests, playedTests, specsStatus, takePrograms, testSteps, testsOfPart, whatBroke, whatFailed,
+  EVERY_TEST, failedTests, gitOf, groupNumbers, hasIgnored, ignoredSteps, lastOfEach, LEFT_OUT, listedTests, mutantArguments, mutantsStatus, notPlayed, passedTests, specsStatus, takePrograms, testSteps, testsOfPart, whatBroke, whatFailed,
 } from '../../scripts/port-box/inside.mjs';
 import { openSshServer, serverSettings } from '../../scripts/port-box/sshd.mjs';
 import { boxEnvironment, isInstallBox, isTestBox } from '../../scripts/port-spec/box.mjs';
@@ -615,13 +615,18 @@ describe('the steps inside', () => {
       // The same crates as before, or Cargo would compile once more. The name of one test can be the beginning of another.
       for (const { args } of parts) expect(args.slice(0, 8)).toEqual(['test', '-p', 'kangentic-core-link', '--tests', '--no-fail-fast', '--', '--ignored', '--exact']);
       expect(parts.flatMap(({ args }) => args.slice(8)).sort()).toEqual(names);
-      expect(parts.map(({ count }) => count).sort()).toEqual([1, 2]);
+      expect(parts.flatMap(({ expected }) => expected).sort()).toEqual(names);
     });
 
-    it('know how many have to run, also when two programs have a test of the same name', () => {
-      const { args, count } = cut('1/1', listing('same', 'a') + listing('same') + listing());
-      expect([args.slice(8), count]).toEqual([['a', 'same'], 3]);
-      expect(playedTests('test result: ok. 2 passed; 0 failed; 0 ignored;\ntest result: FAILED. 0 passed; 1 failed; 0 ignored;\n')).toBe(3);
+    it('know which have to run, also when two programs have a test of the same name', () => {
+      const { args, expected } = cut('1/1', listing('same', 'a') + listing('same') + listing());
+      expect([args.slice(8), expected]).toEqual([['a', 'same'], ['same', 'a', 'same']]);
+      const ended = 'test same ... ok\ntest a - should panic ... ok\ntest same ... FAILED\n';
+      expect(notPlayed(expected, ended)).toEqual([]);
+      // A test that starts its own program again prints its name twice, and that hides no other one.
+      expect(notPlayed(expected, `${ended}test same ... ok\n`)).toEqual([]);
+      expect(notPlayed(expected, 'test same ... ok\ntest same ... ok\ntest same ... ok\n')).toEqual(['a']);
+      expect(notPlayed(expected, 'test same ... ok\ntest a ... ignored\n')).toEqual(['same', 'a']);
     });
 
     it('fail when the answer is not whole, and when a part would play nothing', () => {

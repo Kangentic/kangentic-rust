@@ -2,7 +2,8 @@
 //
 //   packages         fetches what Cargo and npm need. The only one that has a network. With `tests-only` it leaves out the browsers and the
 //                    program for SSH hosts, which no test with #[ignore] starts. With `played` it fetches only what plays the end to end
-//                    files, for a run whose programs come from outside
+//                    files, for a run whose programs come from outside, and with `npm` the npm packages alone. A computer of GitHub runs
+//                    these two itself while it loads the image (scripts/port-ci/beside.mjs), and the container then finds them done
 //   test [crate]     compiles, and runs the tests that carry no #[ignore]
 //   ignored [crate]  runs the tests that carry #[ignore]: they start agents, listen on every address or end processes
 //   ignored <1/2>    runs the first of two parts of them. The programs say themselves which tests they have, and that list is cut
@@ -131,14 +132,21 @@ function cutStep({ label, args }, part) {
       return {
         label: `${label}, part ${part}`,
         args: [...args.slice(0, args.indexOf('--')), '--', '--ignored', '--exact', ...names],
-        count: listed.filter((name) => names.includes(name)).length,
+        expected: listed.filter((name) => names.includes(name)),
       };
     },
   };
 }
 
-/** How many tests ran, whether they passed or not. */
-export const playedTests = (printed) => [...printed.matchAll(/^test result: \w+\. (\d+) passed; (\d+) failed;/gm)].reduce((total, [, passed, failed]) => total + Number(passed) + Number(failed), 0);
+/**
+ * The names in `expected` that no program played, a name as often as it is missing. It asks for names and not for a number, because a test
+ * can start its own program once more, and that one prints its results too.
+ */
+export function notPlayed(expected, printed) {
+  const ended = [...printed.matchAll(/^test (.+?)(?: - should panic)? \.\.\. (?:ok|FAILED)$/gm)].map((match) => match[1]);
+  const times = (names, name) => names.filter((other) => other === name).length;
+  return [...new Set(expected)].flatMap((name) => Array(Math.max(0, times(expected, name) - times(ended, name))).fill(name));
+}
 
 /**
  * The same for the tests with #[ignore]. Without a name it takes the crates that have one, because most have none. A part has the same
@@ -281,6 +289,7 @@ const BUNDLER = ['install', 'tauri-cli', '--version', '2.13.1', '--locked', '--r
 async function packages(extra) {
   const works = async (program, ...args) => (await shown(program, args)).status === 0;
   const npm = () => whenChanged('node-modules', 'package-lock.json', () => works('npm', 'ci', '--no-audit', '--no-fund'));
+  if (extra === 'npm') return await npm() ? 0 : 1;
   if (extra === 'played') return await npm() && await works('npx', 'playwright', 'install', 'chromium') ? 0 : 1;
   // Its lock file is made again on every fetch, so nothing is saved by asking first.
   if (!await works('cargo', 'fetch', '--locked')) return 1;
@@ -373,15 +382,15 @@ async function play(title, stepsOf, words, { namesPassed = false, environment } 
   const failures = [];
   const steps = stepsOf(JSON.parse(metadata).packages, crate);
   while (steps.length > 0) {
-    const { label, args, next, count } = steps.shift();
+    const { label, args, next, expected = [] } = steps.shift();
     const started = Date.now();
     const ended = await shown('cargo', [args[0], '--offline', '--locked', ...features, ...args.slice(1)], { ...environment, ...gitOf(words) });
     let { status, text } = ended;
     if (status === 0) {
       try {
         if (next) steps.unshift(next(ended.printed));
-        const played = playedTests(ended.printed);
-        if (count !== undefined && played !== count) throw new Error(`${played} tests ran, and this part has ${count}`);
+        const missing = notPlayed(expected, ended.printed);
+        if (missing.length > 0) throw new Error(`These tests of this part did not run: ${missing.join(', ')}`);
       } catch (error) {
         [status, text] = [1, `${text}\n${error.message}\n`];
       }

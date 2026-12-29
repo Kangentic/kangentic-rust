@@ -1,8 +1,8 @@
 // Says why a job failed where it can be read at once. GitHub gives out the log of a job only when the whole run has ended,
 // which can be half an hour later. An annotation is there as soon as its job is, and `gh run view <id>` prints it.
 
-/** A longer text is in the log. Its end says more than its middle. */
-const MOST = 6000;
+/** GitHub cuts the end off after about 4000 characters, and the end says more than the middle. The whole text is in the log. */
+const MOST = 3500;
 
 /** GitHub reads one line as one command. So line ends are written its way. */
 export function annotation(title, text) {

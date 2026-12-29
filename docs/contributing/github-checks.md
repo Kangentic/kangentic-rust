@@ -5,12 +5,16 @@ description: How the workflow that checks the Rust app on GitHub is built, how i
 tags: [contributing, testing, github, ci]
 sources:
   - resource: .github/workflows/rust-ci.yml
+  - resource: .github/workflows/rust-cache.yml
+  - resource: .github/workflows/rust-part.yml
   - resource: .github/actions/rust-setup/action.yml
   - resource: scripts/port-ci.mjs
   - resource: scripts/port-ci/steps.mjs
   - resource: scripts/port-ci/gate.mjs
   - resource: scripts/port-ci/plan.mjs
   - resource: scripts/port-ci/programs.mjs
+  - resource: scripts/port-ci/beside.mjs
+  - resource: scripts/port-ci/annotate.mjs
   - resource: scripts/port-ci/screens.mjs
   - resource: scripts/port-ci/libraries.mjs
   - resource: scripts/port-ci/only-libraries.rs
@@ -26,7 +30,8 @@ sources:
 # Checks on GitHub
 
 `.github/workflows/rust-ci.yml` checks each pull request for all that its change can break, and the whole Rust app each night. On a push to
-`main` it fills the caches, and it tests again only when no pull request tested the same files. The [board test gate](board-test-gate.md) says who opens the
+`main` it tests again only when no pull request tested the same files. Two smaller files stand beside it: `rust-cache.yml` fills the caches on each push to
+`main`, and `rust-part.yml` plays a part by hand. The [board test gate](board-test-gate.md) says who opens the
 pull request and who merges it.
 
 The file says where a job runs and what it waits for. What the job does is one command of `scripts/port-ci.mjs` or
@@ -36,24 +41,24 @@ The file says where a job runs and what it waits for. What the job does is one c
 
 | Job | Command | Waits for |
 |---|---|---|
-| What to play | `node scripts/port-ci/plan.mjs` | |
-| Format, licenses, scripts and docs | `node scripts/port-ci.mjs checks`, then `desktop` | |
-| Clippy, for the programs and for the page | `node scripts/port-ci.mjs clippy programs`, or `page` | |
-| Tests, three groups in parts, on Linux and on Windows | `node scripts/port-ci.mjs tests core 1/5`, or `screens` or `tools` | |
+| Plan | `node scripts/port-ci/plan.mjs` | |
+| Format, Licenses, Docs | `node scripts/port-ci.mjs checks`, then `desktop` | |
+| Lint, for the programs and for the page | `node scripts/port-ci.mjs clippy programs`, or `page` | |
+| Unit Test, three groups in parts, on Linux and on Windows | `node scripts/port-ci.mjs tests core 1/5`, or `screens` or `tools` | |
 | Recordings, in parts, the longest first | `node scripts/port-ci.mjs recordings 1/3` | |
-| Page of the screen tests | `node scripts/port-ci.mjs page` | |
-| Page and programs of the app | `node scripts/port-ci.mjs programs` | |
-| Page for canvases and frozen code | `node scripts/port-ci.mjs canvas-page`, then `original` | |
-| Tests of the page for canvases | `node scripts/port-ci.mjs canvases` | the page for canvases |
-| Container, tests that start agents, in two parts | `node scripts/port-box.mjs ignored 1/2` | |
-| Screens, in parts | `node scripts/port-ci.mjs screens 1/10` | the page |
-| End to end, in parts | `node scripts/port-ci.mjs end-to-end 1/10` | the programs, the page for canvases and the frozen code |
+| Build (UI test page) | `node scripts/port-ci.mjs page` | |
+| Build (app) | `node scripts/port-ci.mjs programs` | |
+| Build (canvas page) | `node scripts/port-ci.mjs canvas-page`, then `original` | |
+| UI Test (canvas page) | `node scripts/port-ci.mjs canvases` | the canvas page |
+| Agent Test, in the container, in two parts | `node scripts/port-box.mjs ignored 1/2` | |
+| UI Test, in parts | `node scripts/port-ci.mjs screens 1/10` | the UI test page |
+| E2E Test, in parts | `node scripts/port-ci.mjs end-to-end 1/10` | the app and the canvas page |
 | Rust app | `node scripts/port-ci/gate.mjs` | all |
 
 `page`, `app-page`, `programs` and `canvas-page` need Linux, because their tools are fetched for Linux. On another system `node scripts/port-spec.mjs <file>`
 and `cargo run -p kangentic-app -- screens` build the same pages.
 
-- **`Rust app` is the one check a merge needs.** It asks each job how it ended. A job that `What to play` asked for and that was skipped
+- **`Rust app` is the one check a merge needs.** It asks each job how it ended. A job that `Plan` asked for and that was skipped
   is red, because GitHub itself counts a skipped job as passed. Keep the name: the skills and `scripts/tested-tree.mjs` look for it.
 - **A step that fails does not hide the next one.** Each job ends on the names of the tests that failed, and says
   why in an annotation. `gh run view <run-id>` prints those as soon as the job has ended, and the log only once the whole run has. Each job
@@ -69,7 +74,7 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
 
 ## What a pull request plays
 
-`What to play` reads the changed files and gives one of three answers. Its log says which one, and why.
+`Plan` reads the changed files and gives one of three answers. Its log says which one, and why.
 
 | Answer | When | What runs |
 |---|---|---|
@@ -128,6 +133,12 @@ tests that ran is another one than it has. The few tests that take more than ten
 with their seconds, and any other counts as three. The longest takes a minute, and no part can be faster than that. Without a part
 `node scripts/port-box.mjs ignored` plays all.
 
+## How a computer is set up
+
+`.github/actions/rust-setup` puts on it what the job asks for, and nothing else. The npm packages and the compiler are fetched while the caches
+come down, because each of them waits for the network and not for the others. `scripts/port-ci/beside.mjs` begins them, and a later step waits for
+each and prints what it said. One that failed is tried three times, and then the job is red.
+
 ## The caches
 
 | Cache | What is in it | Made anew when |
@@ -138,8 +149,8 @@ with their seconds, and any other counts as three. The longest takes a minute, a
 | `port-box-image` | the image of the test container | `scripts/port-box/setup.sh` or `docker.mjs` changed |
 | `linux-packages` | the files of the Linux packages | `scripts/port-box/setup.sh` or GitHub's computers changed |
 
-- **Only a push to `main` saves them,** in the jobs `Compiled before` and `Image and packages (Linux)`. A pull request cannot read what
-  another one saved, so a cache saved there would only take room of the 10 GB. A run by hand with `caches` fills those of its own branch.
+- **Only `rust-cache.yml` saves them,** on each push to `main`. A pull request cannot read what another one saved, so a cache saved there
+  would only take room of the 10 GB. Started by hand it fills those of its own branch.
 - **A job takes the newest one of `main` when the very one is not there,** and compiles what differs.
 - **All of them together are about 6 GB, and each landing adds 3.** Above 10 GB GitHub throws out what was read longest ago, and once that was
   the image. So `port-ci.mjs drop-unused` takes out each answer that a job did not use before the folder is saved.
@@ -163,9 +174,9 @@ with their seconds, and any other counts as three. The longest takes a minute, a
 
 `/run-on-github` does this from a branch without a pull request, waits for the run and says what failed.
 
-The workflow takes `run` (`everything`, `crates`, `screens`, `container`, `end-to-end` or `caches`), `names` for the crates or files, and
-`system` for crates. A word in `id` names the run, and runs of one branch with different words go side by side. `crates` and `screens` need at least one name, and for the others no name means all. A run by hand ends on the
-check `Everything, by hand` or `Chosen part only`, so it can never pass for the check of a pull request.
+`rust-ci.yml` started by hand plays the whole check. `rust-part.yml` takes `run` (`crates`, `screens`, `container` or `end-to-end`), `names` for the
+crates or files, and `system` for crates. A word in `id` names the run, and runs of one branch with different words go side by side. `crates` and `screens` need at least one name, and for the others no name means all. The last job of
+the whole check is called `Everything, by hand` then, and a part has no such job. So neither can pass for the check of a pull request.
 
 ## Changing it
 

@@ -24,7 +24,9 @@ const PR_JOB_CEILING = 21;
 const MACOS_JOB_CAP = 5;
 
 /** Workflows that run on a push to main with no tested-tree gate, each with why. */
-const PUSH_WITHOUT_GATE_ALLOWED: Record<string, string> = {};
+const PUSH_WITHOUT_GATE_ALLOWED: Record<string, string> = {
+  'rust-cache.yml': 'It runs no test. It saves the caches of main, which a pull request can only read when main saved them.',
+};
 
 function workflowNames(): string[] {
   return fs.readdirSync(WORKFLOWS_DIR).filter((name) => /\.ya?ml$/.test(name)).sort();
