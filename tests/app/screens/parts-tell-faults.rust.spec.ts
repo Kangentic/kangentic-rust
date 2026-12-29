@@ -14,6 +14,8 @@ const TASK_ID = 'task-parts';
 const SESSION_ID = 'sess-parts';
 /** Only a user would write it, so it is easy to see in a report. */
 const USER_TEXT = 'Fix Acme billing';
+/** A card of no workflow. The other one belongs to a workflow that runs, so nobody can drag it out of its column. */
+const FREE_CARD = 'Tidy Acme invoices';
 
 const BOARD = `
   window.__mockWorkflows = [{ workflow: { id: 'wf-parts', title: 'Usage budgets', state: 'running', draft: null, color_slot: 5, agent_name: 'claude' } }];
@@ -43,6 +45,10 @@ const BOARD = `
       workflow_id: 'wf-parts', workflow_project_id: '${PROJECT_ID}', skipped_swimlane_ids: [], canvas_x: null, canvas_y: null,
     };
     state.tasks.push(task);
+    state.tasks.push(Object.assign({}, task, {
+      id: 'task-free', display_id: 2, title: '${FREE_CARD}', swimlane_id: lanes['Executing'], session_id: null, worktree_path: null,
+      branch_name: null, workflow_id: null, workflow_project_id: null,
+    }));
     var nodes = [];
     for (var i = 0; i < 30; i++) {
       nodes.push({
@@ -268,7 +274,7 @@ test('dragging says that it cannot read where an element was moved to, and the c
         return name === 'transform' ? 'acme(1px)' : Reflect.apply(getPropertyValue, this, [name]) as string;
       };
     });
-    const card = page.locator('[data-swimlane-name="Code Review"]').getByText(USER_TEXT).first();
+    const card = page.locator('[data-swimlane-name="Executing"]').getByText(FREE_CARD).first();
     const target = page.locator('[data-swimlane-name="Planning"]');
     const [from, to] = [await card.boundingBox(), await target.boundingBox()];
     if (!from || !to) throw new Error('No place of the card or the column');
@@ -278,7 +284,7 @@ test('dragging says that it cannot read where an element was moved to, and the c
     await page.locator('.drag-overlay').waitFor({ state: 'visible', timeout: 5000 });
     await page.mouse.move(to.x + to.width / 2, to.y + 80, { steps: 20 });
     await page.mouse.up();
-    await expect(target.getByText(USER_TEXT)).toBeVisible();
+    await expect(target.getByText(FREE_CARD).first()).toBeVisible();
     await expectFaults(page, 'drag', ['transform_unreadable']);
   });
 });

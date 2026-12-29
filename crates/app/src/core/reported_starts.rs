@@ -13,12 +13,13 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_git_worktrees::WorktreeError;
 use kangentic_ipc_handlers::register_all::messages::caught;
 use kangentic_ipc_helpers::spawn_failure::spawn_failure_of;
+use kangentic_workflows::WorkflowError;
 
 /// How many are kept. One that nobody hands on to a message stays until so many others came after it.
 const KEPT: usize = 16;
 
 /// An error is known by where it lies in memory. Another one can lie there later, so its text counts too.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct Known {
     place: usize,
     text: String,
@@ -33,8 +34,15 @@ impl Known {
     }
 }
 
-/// What went wrong, without the errors that only say in which step.
-fn innermost<'a>(error: &'a (dyn Error + 'static)) -> &'a (dyn Error + 'static) {
+/// What went wrong, without the errors that only say in which step or carry another one.
+fn innermost<'a>(mut error: &'a (dyn Error + 'static)) -> &'a (dyn Error + 'static) {
+    while let Some(of_workflow) = error.downcast_ref::<WorkflowError>() {
+        error = match of_workflow {
+            WorkflowError::Shared(shared) => &**shared,
+            WorkflowError::App(carried) => &**carried,
+            _ => return error,
+        };
+    }
     let (_, error) = spawn_failure_of(error);
     error.downcast_ref().map_or(error, WorktreeError::inner)
 }
@@ -45,6 +53,7 @@ pub struct ReportedStarts(Rc<RefCell<VecDeque<(Known, Caught)>>>);
 
 impl ReportedStarts {
     /// The error for a report of a failed start. One that was here before comes with its marks.
+    #[track_caller]
     pub fn report(&self, error: &(dyn Error + 'static)) -> Caught {
         let known = Known::of(innermost(error));
         let mut starts = self.0.borrow_mut();
@@ -59,12 +68,21 @@ impl ReportedStarts {
         first
     }
 
-    /// The error a message failed with. It is dropped after that, so nobody asks for it again.
+    /// The error a message failed with. It is dropped after that, so nobody asks for it again, unless another message
+    /// waited for the same start.
+    #[track_caller]
     pub fn end(&self, error: &(dyn Error + 'static)) -> Caught {
         let known = Known::of(innermost(error));
         let mut starts = self.0.borrow_mut();
         let place = starts.iter().position(|(other, _)| *other == known);
-        let first = place.and_then(|place| starts.remove(place));
+        let is_shared = matches!(error.downcast_ref(), Some(WorkflowError::Shared(_)));
+        let first = place.and_then(|place| {
+            if is_shared {
+                starts.get(place).cloned()
+            } else {
+                starts.remove(place)
+            }
+        });
         let failed = caught(error);
         match first {
             None => failed,
@@ -79,6 +97,7 @@ impl ReportedStarts {
 mod tests {
     use kangentic_ipc_handlers::app::Failure;
     use kangentic_ipc_helpers::worktree_setup_error::WorktreeSetupError;
+    use kangentic_ipc_task_handlers::task_move::workflow_error_of;
 
     use super::*;
 
@@ -107,6 +126,28 @@ mod tests {
         assert!(failed.is_reported());
         let message = "Worktree setup failed: the disk is full";
         assert_eq!(failed.error().message, message);
+    }
+
+    #[test]
+    fn a_workflows_start_is_known_to_each_message_that_waited_for_it() {
+        let app = WorkflowError::App("no folder".into());
+        for error in [app, WorkflowError::DatabaseClosed].map(Rc::new) {
+            let starts = ReportedStarts::default();
+            starts.report(&*error).mark_reported();
+            for _ in 0..2 {
+                let failure: Failure = WorkflowError::Shared(error.clone()).into();
+                assert!(starts.end(&*failure).is_reported(), "{error}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_task_that_a_workflow_starts_is_known_in_the_workflows_error() {
+        let starts = ReportedStarts::default();
+        let failure: Failure = "no terminal".into();
+        starts.report(&*failure).mark_reported();
+        let failure: Failure = workflow_error_of(failure).into();
+        assert!(starts.end(&*failure).is_reported());
     }
 
     #[test]
