@@ -50,6 +50,11 @@ impl Told {
                 web_sys::console::error_1(&format!("failed {error}").into());
                 format!("failed {error}")
             }
+            Event::Fault(fault) => {
+                // As above.
+                web_sys::console::error_1(&format!("fault {}", fault.word()).into());
+                format!("fault {}", fault.word())
+            }
         };
         self.words.borrow_mut().push(word);
     }
