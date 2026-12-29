@@ -187,7 +187,8 @@ mod tests {
         let worktrees = real_worktrees();
         let runtime = tokio::runtime::Runtime::new().unwrap();
         let handle = runtime.handle().clone();
-        runtime.shutdown_background();
+        // It waits until the threads are gone.
+        runtime.shutdown_timeout(Duration::from_secs(60));
         let _guard = handle.enter();
         let cwd = folder.path();
         let limit = Duration::from_secs(60);
