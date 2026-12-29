@@ -175,15 +175,15 @@ can send may be left out. Say why in the commit body.
 
 ## 5. Check and commit
 
-Run `node scripts/port-format.mjs`, then `node scripts/port-check.mjs main --own`. It ends on `Rust checks: passed`. After a failure
-the reasons are its last lines, and `target/port-check.log` has all output, so never run it again only to see
-why it failed. Commit with `/commit`, and name in the body any bug you kept and anything you left out of `sources`. A bug that
+Run `node scripts/port-format.mjs`, then `cargo check --tests -p <crate>` with one `-p` for each crate you changed, and
+`cargo test -p <crate> <name>` for the tests you wrote or changed. A new or changed recording also needs
+`node scripts/port-record.mjs crates/<place>/fixtures/record.ts --check`. Commit with `/commit`, and name in the body any bug you kept and anything you left out of `sources`. A bug that
 somebody could misuse stays out of it, as `rust-port.md` says. A report goes where the card says.
 
-With `--own` it covers the crates you changed. The crates that only use them, the screens and the test container are the pull
-request's, on GitHub. Run it once, when all your work is done, and until then `cargo test -p <crate>` and
-`cargo clippy -p <crate> --all-targets`. When it fails, mend that and play the failed test alone until you
-trust it, 20 times for one that fails only now and then. Then start the check again: it takes only what has not passed.
+Clippy, all tests of these crates, the lines no test runs and the licenses are Code Review's, with
+`node scripts/port-check.mjs main --own`. The crates that only use yours, the screens and the test container are the pull
+request's, on GitHub. When a test fails, mend that and play it alone until you
+trust it, 20 times for one that fails only now and then.
 
 One pass is enough. When `main` moves after it, do not rebase and do not check again: the Testing column
 rebases, and GitHub checks everything, whatever landed. Rebase earlier only for something you need from `main`.

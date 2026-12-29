@@ -91,7 +91,7 @@ the posters are shot and its numbers.
 
 ### Other build and check scripts
 
-- `node scripts/port-check.mjs main --own` is what a card checks here. Its steps are in [Working on the Rust app](rust-app.md#tests). GitHub checks the rest for
+- `node scripts/port-check.mjs main --own` is what Code Review checks here. Its steps are in [Working on the Rust app](rust-app.md#tests). GitHub checks the rest for
   the pull request.
 - `node scripts/port-docs.mjs` checks that these pages name files, commands, settings, messages and tools that exist. It is a step of the check.
 - `node scripts/port-host-asset.mjs` packs the program for an SSH host. See [SSH remote](../platforms/ssh-remote.md).
