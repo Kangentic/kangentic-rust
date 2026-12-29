@@ -56,18 +56,24 @@ fn line_text(line: &Line, columns: usize, content: &Content) -> String {
     text.trim_end_matches('␀').to_owned()
 }
 
-fn buffer_text(buffer: &Buffer, content: &Content) -> Value {
+fn buffer_text(buffer: &Buffer, content: &Content, from: usize) -> Value {
+    let lines = buffer.lines.iter().skip(from);
     json!({
         "cursor": [buffer.x, buffer.y],
         "saved": [buffer.saved_x, buffer.saved_y],
         "base": buffer.base,
         "top": buffer.display_top,
         "margins": [buffer.scroll_top, buffer.scroll_bottom],
-        "lines": buffer.lines.iter().map(|line| line_text(line, content.columns(), content)).collect::<Vec<_>>(),
+        "lines": lines.map(|line| line_text(line, content.columns(), content)).collect::<Vec<_>>(),
     })
 }
 
 fn state(terminal: &mut Terminal) -> Value {
+    state_from(terminal, |_| 0)
+}
+
+/// What it holds from a line on, and what it said since it was asked last.
+fn state_from(terminal: &mut Terminal, from: impl Fn(&Buffer) -> usize) -> Value {
     let (mut replies, mut titles, mut bells) = (String::new(), Vec::new(), 0);
     let mut clipboard = Vec::new();
     for event in terminal.take_events() {
@@ -116,6 +122,7 @@ fn state(terminal: &mut Terminal) -> Value {
         MouseEncoding::Sgr => "SGR",
         MouseEncoding::SgrPixels => "SGR_PIXELS",
     };
+    let text_of = |buffer: &Buffer| buffer_text(buffer, content, from(buffer));
     let mut state = json!({
         "size": [content.columns(), content.rows()],
         "modes": on.join(" "),
@@ -124,8 +131,8 @@ fn state(terminal: &mut Terminal) -> Value {
         "replies": replies,
         "titles": titles,
         "bells": bells,
-        "normal": buffer_text(content.normal_buffer(), content),
-        "alternate": if content.is_alternate() { buffer_text(content.buffer(), content) } else { Value::Null },
+        "normal": text_of(content.normal_buffer()),
+        "alternate": if content.is_alternate() { text_of(content.buffer()) } else { Value::Null },
     });
     if !clipboard.is_empty() {
         state["clipboard"] = json!(clipboard);
@@ -283,7 +290,8 @@ fn repeated_marks_stay_small() {
     }
 }
 
-fn session(name: &str, scrollback: usize, sizes: &[[usize; 2]]) -> Value {
+/// A recorded session: the size of its window, and its output in pieces.
+fn recorded(name: &str) -> ([usize; 2], Vec<String>) {
     let file = format!(
         "{}/../../../tests/captures/fixtures/demo/{name}.json",
         env!("CARGO_MANIFEST_DIR")
@@ -291,9 +299,16 @@ fn session(name: &str, scrollback: usize, sizes: &[[usize; 2]]) -> Value {
     let recorded: Value = serde_json::from_str(&fs::read_to_string(file).unwrap()).unwrap();
     let size =
         ["cols", "rows"].map(|side| usize::try_from(recorded[side].as_u64().unwrap()).unwrap());
+    let pieces = recorded["stream"].as_array().unwrap();
+    let text = |piece: &Value| piece["data"].as_str().unwrap().to_owned();
+    (size, pieces.iter().map(text).collect())
+}
+
+fn session(name: &str, scrollback: usize, sizes: &[[usize; 2]]) -> Value {
+    let (size, pieces) = recorded(name);
     let mut terminal = open(size, scrollback);
-    for chunk in recorded["stream"].as_array().unwrap() {
-        terminal.write(chunk["data"].as_str().unwrap());
+    for piece in &pieces {
+        terminal.write(piece);
     }
     for [columns, rows] in sizes {
         terminal.resize(*columns, *rows);
@@ -310,5 +325,110 @@ fn holds_the_same_after_recorded_agent_sessions() {
             case.argument(1),
             &case.argument::<Vec<[usize; 2]>>(2),
         )
+    });
+}
+
+/// A value as `String` of JavaScript writes it.
+fn plain(value: &Value) -> String {
+    match value {
+        Value::String(text) => text.clone(),
+        Value::Array(values) => values.iter().map(plain).collect::<Vec<_>>().join(","),
+        value => value.to_string(),
+    }
+}
+
+/// The same text `stateText` in `fixtures/drive.ts` writes.
+fn state_text(state: &Value) -> String {
+    let is_buffer = |name: &str| name == "normal" || name == "alternate";
+    let state_fields = state.as_object().unwrap();
+    let mut names: Vec<&String> = state_fields
+        .keys()
+        .filter(|name| !is_buffer(name))
+        .collect();
+    names.sort();
+    let mut parts: Vec<String> = names
+        .iter()
+        .map(|name| format!("{name} {}", plain(&state[name.as_str()])))
+        .collect();
+    for buffer in ["normal", "alternate"].map(|name| &state[name]) {
+        if !buffer.is_null() {
+            let place =
+                ["cursor", "saved", "base", "top", "margins"].map(|name| plain(&buffer[name]));
+            parts.push(place.join(" "));
+            parts.extend(buffer["lines"].as_array().unwrap().iter().map(plain));
+        }
+    }
+    parts.join("\n")
+}
+
+/// FNV-1a over the UTF-16 units, as `digest` in `fixtures/drive.ts`.
+fn digest(text: &str) -> String {
+    let hash = text.encode_utf16().fold(0x811c_9dc5_u32, |hash, unit| {
+        (hash ^ u32::from(unit)).wrapping_mul(0x0100_0193)
+    });
+    format!("{hash:x}")
+}
+
+fn lines_digest(buffer: &Value) -> Value {
+    if buffer.is_null() {
+        return Value::Null;
+    }
+    let lines: Vec<String> = buffer["lines"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(plain)
+        .collect();
+    json!(digest(&lines.join("\n")))
+}
+
+/// An agent that ended leaves its own screen, its margins and its colors. A recording can stop before that.
+const SHELL_AGAIN: &str = "\x1b[?1049l\x1b[r\x1b[0m\r\n";
+
+/// Hours of work: the history is full several times over, and the window changes its size on the way.
+#[test]
+fn holds_the_same_through_one_long_run() {
+    let cases = load(env!("CARGO_MANIFEST_DIR"), "grid-long");
+    compare(&cases, |case| {
+        let mut terminal = open([80, 24], case.argument(0));
+        let every: usize = case.argument(1);
+        let play = |name: &String| {
+            let ([columns, rows], pieces) = recorded(name);
+            let sizes = if case.argument(2) {
+                [[columns, rows], [61, 20], [columns, rows], [200, 50]]
+            } else {
+                [[154, 37]; 4]
+            };
+            let quarter = pieces.len().div_ceil(4);
+            let (mut screens, mut steps) = (Vec::new(), 0);
+            let mut done = |terminal: &mut Terminal| {
+                steps += 1;
+                if steps % every == 0 {
+                    let shown =
+                        state_from(terminal, |buffer| usize::try_from(buffer.base).unwrap());
+                    screens.push(digest(&state_text(&shown)));
+                }
+            };
+            for (index, piece) in pieces.iter().enumerate() {
+                if index % quarter == 0 {
+                    let [columns, rows] = sizes[index / quarter];
+                    terminal.resize(columns, rows);
+                    done(&mut terminal);
+                }
+                terminal.write(piece);
+                done(&mut terminal);
+            }
+            terminal.write(SHELL_AGAIN);
+            done(&mut terminal);
+            let whole = state(&mut terminal);
+            json!({
+                "screens": screens.join(" "),
+                "lines": whole["normal"]["lines"].as_array().unwrap().len(),
+                "normal": lines_digest(&whole["normal"]),
+                "alternate": lines_digest(&whole["alternate"]),
+            })
+        };
+        let names: Vec<String> = case.argument(3);
+        names.iter().map(play).collect()
     });
 }

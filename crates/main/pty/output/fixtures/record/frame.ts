@@ -2,6 +2,11 @@ import { HeadlessFrameBuffer } from '../../../../../../src/main/pty/buffer/headl
 import cmdFailures from '../../../../../../tests/fixtures/conpty-cmd-failures.json';
 import windows10 from '../../../../../../tests/fixtures/conpty-win10-handoff.json';
 import launchCaptures from '../../../../../../tests/fixtures/launch-output-captures.json';
+import claude from '../../../../../../tests/captures/fixtures/demo/contoso-web-claude-api-client.json';
+import codex from '../../../../../../tests/captures/fixtures/demo/online-boutique-codex-redis-ttl.json';
+import copilot from '../../../../../../tests/captures/fixtures/demo/contoso-web-copilot-rate-limit.json';
+import cursor from '../../../../../../tests/captures/fixtures/demo/contoso-web-cursor-integration.json';
+import opencode from '../../../../../../tests/captures/fixtures/demo/spring-petclinic-opencode-caffeine.json';
 import { numbers, pick } from './random';
 
 /** Text to write, or a new size. */
@@ -150,6 +155,51 @@ const cases: Array<[[number, number], Step[], number[]]> = [
   ...Array.from({ length: 240 }, (_, seed) => randomCase(seed + 1)),
 ];
 
+const SESSIONS: Record<string, { cols: number; rows: number; stream: { data: string }[] }> = {
+  'contoso-web-claude-api-client': claude,
+  'online-boutique-codex-redis-ttl': codex,
+  'contoso-web-cursor-integration': cursor,
+  'spring-petclinic-opencode-caffeine': opencode,
+  'contoso-web-copilot-rate-limit': copilot,
+};
+
+/** An agent that ended leaves its own screen, its margins and its colors. A recording can stop before that. */
+const SHELL_AGAIN = '\x1b[?1049l\x1b[r\x1b[0m\r\n';
+
+/** Recorded sessions, one after the other in one terminal whose window changes its size. What the terminal host would write
+ *  then comes as one number, after each so many pieces and after each session. */
+async function longRun(every: number, names: string[]): Promise<unknown> {
+  const frame = new HeadlessFrameBuffer(80, 24);
+  const answer: unknown[] = [];
+  for (const name of names) {
+    const { cols, rows, stream } = SESSIONS[name];
+    const sizes: [number, number][] = [[cols, rows], [61, 20], [cols, rows], [200, 50]];
+    const quarter = Math.ceil(stream.length / sizes.length);
+    const frames: string[] = [];
+    for (const [index, { data }] of stream.entries()) {
+      if (index % quarter === 0) {
+        await frame.serialize();
+        frame.resize(...sizes[index / quarter]);
+      }
+      frame.write(data);
+      if ((index + 1) % every === 0) frames.push(digest(await frame.serialize()));
+    }
+    frame.write(SHELL_AGAIN);
+    const whole = await frame.serialize();
+    answer.push({ frames: frames.join(' '), whole: digest(whole), length: whole.length, cursorRow: frame.cursorRow(), screen: digest(frame.screenRows().join('\n')) });
+  }
+  frame.dispose();
+  return answer;
+}
+
+/** FNV-1a over the UTF-16 units. */
+function digest(text: string): string {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < text.length; index += 1) hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193);
+  return (hash >>> 0).toString(16);
+}
+
 export default {
   'headless-frame': { call: drive, inputs: cases },
+  'long-frames': { call: longRun, inputs: [[8, Object.keys(SESSIONS)]] },
 };
