@@ -6353,6 +6353,7 @@ dependencies = [
 name = "kangentic-library-features"
 version = "0.74.0"
 dependencies = [
+ "addr2line",
  "aead",
  "bitflags 2.13.2",
  "brotli",
@@ -6382,6 +6383,7 @@ dependencies = [
  "futures-util",
  "getrandom 0.3.4",
  "getrandom 0.4.4",
+ "gimli 0.34.1",
  "hybrid-array",
  "hyper",
  "hyper-util",
