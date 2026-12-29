@@ -582,7 +582,7 @@ pub fn start_terminal(start: &TerminalStart<'_>) -> Result<StartedTerminal, Star
     })
 }
 
-/// None of these starts a program. `tests/real_terminals.rs` and `tests/node_pty.rs` do.
+/// Only the last of these starts a program. Those that need a terminal are `tests/real_terminals.rs` and `tests/node_pty.rs`.
 #[cfg(test)]
 mod tests {
     use std::os::unix::net::UnixStream;
@@ -773,5 +773,44 @@ mod tests {
             assert!(input.is_closed());
         };
         LocalSet::new().run_until(play).await;
+    }
+
+    /// Else a program that runs would count as ended.
+    #[test]
+    #[ignore = "needs the VM"]
+    fn a_signal_does_not_end_the_wait_for_a_program() {
+        use std::os::unix::thread::JoinHandleExt;
+        use std::process::{Command, Stdio};
+        use std::time::Duration;
+
+        static HEARD: AtomicUsize = AtomicUsize::new(0);
+        extern "C" fn hear(_: c_int) {
+            HEARD.fetch_add(1, Ordering::SeqCst);
+        }
+
+        // SAFETY: zeros are a value of a `sigaction`, and without a flag the call that a signal meets ends with an
+        // error. The handler only counts, which it may at any moment.
+        unsafe {
+            let mut action: libc::sigaction = std::mem::zeroed();
+            action.sa_sigaction = hear as *const () as libc::sighandler_t;
+            let answer = libc::sigaction(libc::SIGUSR2, &raw const action, std::ptr::null_mut());
+            assert_eq!(answer, 0);
+        }
+        let mut program = Command::new("sh")
+            .args(["-c", "read line; exit 3"])
+            .stdin(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let pid = program.id().cast_signed();
+        let waiting = thread::spawn(move || wait_for(pid));
+        for _ in 0..20 {
+            thread::sleep(Duration::from_millis(5));
+            // SAFETY: nobody has joined the thread, so its name still holds.
+            unsafe { libc::pthread_kill(waiting.as_pthread_t(), libc::SIGUSR2) };
+        }
+        drop(program.stdin.take());
+        let ended = waiting.join().unwrap();
+        assert!(HEARD.load(Ordering::SeqCst) > 0);
+        assert_eq!((ended.code, ended.signal), (3, Some(0)));
     }
 }

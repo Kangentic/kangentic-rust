@@ -93,9 +93,10 @@ const cases = [
   sh('a key is taken as it is', 'read line; printf %s "$line" | od -c', { input: 'a\x16\x03b\r' }),
   sh('a line is shown again', 'read line; echo "got $line"', { input: 'abc\x12\r' }),
   make('the end of the input', 'cat', [], { input: 'abc\r\x04' }),
-  // Before a program has the terminal, these two reach nobody.
-  sh('Ctrl+C', 'printf runs; sleep 60', { after: 'runs', input: '\x03' }),
-  sh('Ctrl+\\', 'ulimit -c 0; printf runs; sleep 60', { after: 'runs', input: '\x1c' }),
+  // Before a program has the terminal, these two reach nobody. The shell waits by itself, because it drops a Ctrl+C that
+  // comes while it starts a program.
+  sh('Ctrl+C', 'printf runs; read line', { after: 'runs', input: '\x03' }),
+  sh('Ctrl+\\', 'ulimit -c 0; printf runs; read line', { after: 'runs', input: '\x1c' }),
   // How it ends.
   ...[0, 1, 3, 127, 255].map((code) => sh(`the code ${code}`, `exit ${code}`)),
   ...['HUP', 'INT', 'KILL', 'TERM', 'USR1'].map((signal) => sh(`the signal ${signal}`, `kill -${signal} $$`)),
