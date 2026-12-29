@@ -63,7 +63,11 @@ fn alone(test: &str) -> Option<Played> {
             reports,
         });
     }
-    let folder = tempfile::tempdir().unwrap();
+    // A path is of the user too, so the data folder has the marker in its name.
+    let folder = tempfile::Builder::new()
+        .prefix(OF_THE_USER)
+        .tempdir()
+        .unwrap();
     let (_, module) = module_path!().split_once("::").unwrap();
     let ended = Command::new(env::current_exe().unwrap())
         .args([&format!("{module}::{test}"), "--exact", "--nocapture"])
