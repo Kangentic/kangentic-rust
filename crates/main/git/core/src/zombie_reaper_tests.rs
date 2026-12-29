@@ -4,7 +4,8 @@
 
 use super::*;
 use crate::error::PlainError;
-use crate::test_support::{FakeChild, FakeGit, Log, RunAnswer, fake_git_on, printed};
+use crate::test_log::Log;
+use crate::test_support::{FakeChild, FakeGit, RunAnswer, fake_git_on, printed};
 use kangentic_agent_common::process::{ExitStatus, NodeError};
 use kangentic_agent_common::utility_process::off_main_exec::{ExecCommand, ExecFailure};
 use kangentic_port_fixtures::load;

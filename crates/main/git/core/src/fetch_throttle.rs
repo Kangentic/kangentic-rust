@@ -320,8 +320,9 @@ mod tests {
     use super::*;
     use crate::error::PlainError;
     use crate::remote_git::RemoteGitResult;
+    use crate::test_log::Log;
     use crate::test_support::{
-        FakeClock, FakeGit, FakeRemote, Log, Repository, fake_git, fake_git_on, git_in, real_git_at,
+        FakeClock, FakeGit, FakeRemote, Repository, fake_git, fake_git_on, git_in, real_git_at,
     };
     use kangentic_agent_common::Platform;
     use kangentic_agent_common::process::{ChildEvent, ExitStatus};
