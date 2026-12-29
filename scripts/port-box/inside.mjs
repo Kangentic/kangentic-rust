@@ -40,6 +40,8 @@ const TOOLS = '--devtools';
 const GITS = { '--oldest-git': '/opt/git-oldest/bin', '--newest-git': '/opt/git-newest/bin' };
 export const gitOf = (words, before = process.env.PATH) => words.filter((word) => word in GITS).map((word) => ({ PATH: `${GITS[word]}:${before}` }))[0] ?? {};
 const featuresOf = (words) => (words.includes(TOOLS) ? ['--features', 'kangentic-app/devtools'] : []);
+/** The same for one step. Cargo refuses the feature in a step that does not build the app. */
+export const featuresOfStep = (words, args) => (args.includes(APP) || args.includes('--workspace') ? featuresOf(words) : []);
 
 /** The Cargo arguments of each step, from what `cargo metadata` says of the crates. */
 export function testSteps(packages, crate, isWanted) {
@@ -421,14 +423,13 @@ const mutants = (crate, ...wishes) => withEveryTest('mutants', async (environmen
 
 async function play(title, stepsOf, words, { namesPassed = false, environment } = {}) {
   const [crate] = words.filter((word) => !word.startsWith('--'));
-  const features = featuresOf(words);
   const metadata = execFileSync('cargo', ['metadata', '--no-deps', '--format-version', '1', '--offline'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   const failures = [];
   const steps = stepsOf(JSON.parse(metadata).packages, crate);
   while (steps.length > 0) {
     const { label, args, next, expected = [] } = steps.shift();
     const started = Date.now();
-    const ended = await shown('cargo', [args[0], '--offline', '--locked', ...features, ...args.slice(1)], { ...environment, ...gitOf(words) });
+    const ended = await shown('cargo', [args[0], '--offline', '--locked', ...featuresOfStep(words, args), ...args.slice(1)], { ...environment, ...gitOf(words) });
     let { status, text } = ended;
     if (status === 0) {
       try {
