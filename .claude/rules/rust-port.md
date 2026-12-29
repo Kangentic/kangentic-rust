@@ -24,6 +24,7 @@ test proves. Porting one piece, step by step, is `.claude/skills/port-module/SKI
   `node scripts/port-check-features.mjs --write`. Two kinds stay in your crate: one for Linux or macOS alone, and one that only
   tests need, such as `tokio/test-util`. That one is also in `tests` of `crates/port-tools/library-features`, so that all tests have it.
   A new crate outside of `crates/libraries/` that uses none of ours takes `kangentic-library-features.workspace = true`.
+  `crates/port-tools/repo-tools` does not, so that `cargo tools` compiles in seconds in a new worktree.
 - **What stands in for a JavaScript library lies in `crates/libraries/`** and needs nothing of the app: no store, no message to the
   core, no setting, no text for the user. Whoever uses it hands these in. It may use others in `libraries/` and plain helpers of
   `shared/`. Its `README.md` says what it stands in for. Look there before you write such a part.

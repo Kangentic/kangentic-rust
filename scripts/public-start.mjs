@@ -18,8 +18,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { COPY, FIRST_UNCLEANED, LIST } from './public-scan.mjs';
 import { makeHistory, shownOfFrozen } from './public-start/history.mjs';
+
+// The first two stand in crates/port-tools/repo-tools/src/public_scan.rs too, and so does the place of the list.
+/** The last commit that the desktop repo has too. */
+const COPY = 'ce556826c5b18db34fb0f5e507440814ce73cd76';
+/** The first commit after it in the history that was never cleaned. */
+const FIRST_UNCLEANED = '772d1aa6f5866e9f49f31599a4d563016664b6d5';
+const LIST = path.join(os.homedir(), '.config', 'kangentic-rust', 'public-scan.json');
 
 const NOTES = 'port';
 const START = 'refs/public/main';

@@ -1,4 +1,4 @@
 # What a push shows cannot be taken back. It stops a name, a key or a home folder, and the history that was never cleaned
 # wherever it is not already. .husky/_/pre-push and .husky/_/h are
 # what husky writes there, and they are committed so that a worktree without npm install runs this too.
-node scripts/public-scan.mjs --pre-push "$1" "$2"
+cargo tools public-scan --pre-push "$1" "$2"

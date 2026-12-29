@@ -96,16 +96,16 @@ jobs:
         with:
           # The scan reads the commits of the pull request.
           fetch-depth: 0
+      - name: Set up
+        uses: ./.github/actions/rust-setup
+        with:
+          rust: 'true'
       - name: What the commits show to everybody
         if: github.event_name == 'pull_request'
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
-        run: node scripts/public-scan.mjs "$BASE..$HEAD"
-      - name: Set up
-        uses: ./.github/actions/rust-setup
-        with:
-          rust: 'true'
+        run: cargo tools public-scan "$BASE..$HEAD"
       - name: Check
         run: node scripts/port-ci.mjs checks
       # A pull request here cannot mend a conflict with a repo that moves by itself. So it is a list in the log of the night.

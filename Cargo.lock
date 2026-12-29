@@ -7014,6 +7014,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-repo-tools"
+version = "0.74.0"
+dependencies = [
+ "fancy-regex 0.22.0",
+ "regex",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.24",
+]
+
+[[package]]
 name = "kangentic-retrieval-embedder"
 version = "0.74.0"
 dependencies = [

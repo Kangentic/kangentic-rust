@@ -64,7 +64,7 @@ That opens the window with live updates. In a worktree below `.kangentic/worktre
 | `crates/protocol` | What the phone and the desktop say to each other |
 | `crates/artifact-viewer` | The table of all messages, and the page that shows a saved artifact |
 | `crates/devtools` | The inspection server and its tools, in development builds only |
-| `crates/port-tools` | What compares and measures. None of it ships |
+| `crates/port-tools` | What compares, measures and checks. None of it ships |
 | `src/` | The Electron app of 0.74.0, unchanged |
 
 ## Build system
@@ -103,6 +103,8 @@ Nothing puts it on the web from this repo. The public demo is the one of 0.74.0.
 
 - `node scripts/port-check.mjs main --own` is what Code Review checks here. Its steps are in [Working on the Rust app](rust-app.md#tests). GitHub checks the rest for
   the pull request.
+- `cargo tools` lists the commands of this repo that are written in Rust (`crates/port-tools/repo-tools`). They compile into `target/tools` the first time, which takes some 10
+  seconds, and a start takes half a second more than the program itself. `cargo tools public-scan <from>..<to>` says what those commits would show to everybody.
 - `node scripts/port-docs.mjs` checks that these pages name files, commands, settings, messages and tools that exist. It is a step of the check.
 - `node scripts/port-host-asset.mjs` packs the program for an SSH host. See [SSH remote](../platforms/ssh-remote.md).
 - `npm run cursor:rules` writes the Cursor copies of `.claude/rules/` and `.claude/agents/`. `npm install` runs it too. See

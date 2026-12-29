@@ -188,7 +188,7 @@ A commit is public as soon as it is pushed, and deleting the line later does not
 - No recording or transcript of your own agent sessions. Make the content up
 - No description of a security problem, in the commit message either. Report it as [SECURITY.md](SECURITY.md) says
 
-A `pre-push` hook looks for home folders, email addresses and keys in what you push (`scripts/public-scan.mjs`). It does not find everything.
+A `pre-push` hook looks for home folders, email addresses and keys in what you push (`cargo tools public-scan`). It does not find everything, and the first time it takes a few seconds to compile.
 
 ### Testing
 

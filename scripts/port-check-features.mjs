@@ -192,10 +192,13 @@ const carried = (graph, features) => [...features].find(([key]) => graph.package
 const reaches = (graph, id) => carried(graph, featuresFor(graph, [id])) !== undefined;
 const isForTests = (graph, features) => carried(graph, features)?.split(',').includes('tests') ?? false;
 
+/** It compiles in a folder of its own, for a commit in a new worktree too, and must not bring `tokio` and SQLite there. */
+const REPO_TOOLS = 'kangentic-repo-tools';
+
 /** Our crates that have to come to library-features and do not: `all` of the time, and in their `tests` to its feature of that name. */
 export function without(graph, triple = NATIVE) {
   const ours = graph.members.map((id) => graph.packages.get(id))
-    .filter((entry) => entry.name !== CARRIER && !LIBRARIES.test(entry.manifest_path) && (triple !== PAGE || isOfPage(entry)));
+    .filter((entry) => entry.name !== CARRIER && entry.name !== REPO_TOOLS && !LIBRARIES.test(entry.manifest_path) && (triple !== PAGE || isOfPage(entry)));
   const names = (list) => list.map(({ name }) => name);
   return {
     all: names(ours.filter(({ id }) => !reaches(graph, id))),

@@ -71,7 +71,7 @@ On a conflict, list the files with `git diff --name-only --diff-filter=U`. Mend 
 
 Run these on the commits as they will go up. A failure stops the push. Mend it, commit, and begin this step again.
 
-1. `node scripts/public-scan.mjs origin/main..HEAD` has to end on `Public scan: passed`. A line with `STOP` names the place and the
+1. `cargo tools public-scan origin/main..HEAD` has to end on `Public scan: passed`. A line with `STOP` names the place and the
    kind. Take it out of the commit itself, because a later commit that removes it still shows it.
 2. **A small change:** the tests that read those files, and the pages of `docs/`. They take seconds.
 

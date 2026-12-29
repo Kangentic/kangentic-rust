@@ -299,9 +299,9 @@ When the PR is there already, look only at the files changed since its last push
 Steps 3.5 and 3.6 wrote files after Step 0, so run `node scripts/port-format.mjs` once more and commit what it changed.
 `git status --porcelain` has to be empty: what is left out now costs a run of its own later.
 
-1. **Read what the push would show to everybody:** `node scripts/public-scan.mjs origin/<sourceBranch>..HEAD`. It has to end
+1. **Read what the push would show to everybody:** `cargo tools public-scan origin/<sourceBranch>..HEAD`. It has to end
    on `Public scan: passed`. Take out what it names, from the commit that brought it in and not in a new one on top,
-   because each commit is public. When the script is not there or cannot look, stop: nothing is pushed without it.
+   because each commit is public. When it does not start or cannot look, stop: nothing is pushed without it.
 2. `<branch>` must not end in the letters `main` (Step 1.5 item 2). For an open PR whose branch does, end on `Needs owner:`.
 3. Run: `git push origin HEAD:<branch> --force-with-lease`
 
