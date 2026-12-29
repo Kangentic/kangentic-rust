@@ -10,7 +10,8 @@ use std::vec;
 
 use rmcp::model::{
     CallToolRequest, CallToolRequestParams, ClientNotification, ClientRequest, CustomResult,
-    ErrorCode, ErrorData, InitializeResult, JsonRpcMessage, RequestId, ServerResult,
+    ErrorCode, ErrorData, InitializeResult, JsonRpcMessage, JsonRpcResponse, RequestId,
+    ServerResult,
 };
 use rmcp::service::{
     NotificationContext, RequestContext, RxJsonRpcMessage, TxJsonRpcMessage, serve_directly,
@@ -170,10 +171,9 @@ async fn run_calls(tools: SharedTools, calls: Vec<Call>, mut report: impl FnMut(
         batch,
         None,
     );
-    while open > 0 {
-        let Some((index, result)) = arrived.recv().await else {
-            break;
-        };
+    while open > 0
+        && let Some((index, result)) = arrived.recv().await
+    {
         if taken_back.contains(&index) {
             continue;
         }
@@ -206,10 +206,11 @@ impl Transport<RoleServer> for Batch {
         message: TxJsonRpcMessage<RoleServer>,
     ) -> impl Future<Output = Result<(), Infallible>> + Send + 'static {
         let sent = match message {
-            JsonRpcMessage::Response(response) => match response.result {
-                ServerResult::CustomResult(CustomResult(result)) => Some((response.id, result)),
-                _ => None,
-            },
+            JsonRpcMessage::Response(JsonRpcResponse {
+                id,
+                result: ServerResult::CustomResult(CustomResult(result)),
+                ..
+            }) => Some((id, result)),
             // `ToolRunner` answers every call with a result. An answer all the same, so nobody waits.
             JsonRpcMessage::Error(error) => error
                 .id
@@ -309,6 +310,7 @@ mod tests {
     use crate::protocol::read;
     use crate::schema::{object, string};
     use crate::{Definition, Tools};
+    use rmcp::model::{InitializedNotification, ListToolsRequest};
     use serde_json::json;
 
     /// The original reads the whole HTTP request before a tool starts, so the first look at the signal
@@ -342,6 +344,48 @@ mod tests {
             assert_eq!(seen, [(json!("kept"), false), (json!("taken back"), true)]);
             waiting.abort();
         }
+    }
+
+    /// The protocol lets none of these through today. If one ever gets there, it is answered, because the
+    /// client would wait for ever.
+    #[tokio::test]
+    async fn what_no_tool_can_answer_is_an_error_and_never_silence() {
+        let (results, mut arrived) = mpsc::unbounded_channel();
+        let all_answered = CancellationToken::new();
+        let gone = CallToolRequest::new(CallToolRequestParams::new("gone"));
+        let messages: Vec<RxJsonRpcMessage<RoleServer>> = vec![
+            JsonRpcMessage::notification(ClientNotification::InitializedNotification(
+                InitializedNotification::default(),
+            )),
+            JsonRpcMessage::request(
+                ClientRequest::ListToolsRequest(ListToolsRequest::default()),
+                rmcp_id(4),
+            ),
+            JsonRpcMessage::request(ClientRequest::CallToolRequest(gone), rmcp_id(5)),
+        ];
+        let batch = Batch {
+            messages: messages.into_iter(),
+            results,
+            all_answered: all_answered.clone(),
+        };
+        let runner = ToolRunner {
+            tools: Arc::new(Tools::default()),
+            taken_back: Vec::new(),
+        };
+        let running = serve_directly(runner, batch, None);
+        let mut answers = [arrived.recv().await.unwrap(), arrived.recv().await.unwrap()];
+        answers.sort_by_key(|(index, _)| *index);
+        let error = |words: &str| ToolResult::error(words).into_json();
+        assert_eq!(
+            answers,
+            [
+                (4, error("Method not found")),
+                (5, error("Tool gone not found"))
+            ]
+        );
+        all_answered.cancel();
+        running.waiting().await.unwrap();
+        assert_eq!(arrived.recv().await, None);
     }
 
     /// The clock is paused, so the first call ends only once the second one's result has gone everywhere.

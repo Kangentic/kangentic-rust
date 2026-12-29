@@ -710,6 +710,7 @@ fn with_escaped_slashes(source: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::comparing;
     use crate::recorded::build;
     use kangentic_port_fixtures::{Case, load};
     use serde_json::json;
@@ -744,6 +745,19 @@ mod tests {
         }
     }
 
+    /// Schemas and values from a fixed seed. About half of the values fit.
+    #[test]
+    fn random_values_come_to_the_same_and_so_do_their_issues() {
+        let answered: Vec<_> = comparing::cases("random-schemas")
+            .into_iter()
+            .map(|case| {
+                let answers = answers(&case, true);
+                (case, answers)
+            })
+            .collect();
+        comparing::assert_all_return(&answered);
+    }
+
     #[test]
     fn refuses_a_pattern_rust_reads_another_way() {
         for (source, flags) in [
@@ -767,6 +781,9 @@ mod tests {
             ("(?i)a", ""),
             ("a{,2}", ""),
             ("a{2 }", ""),
+            // JavaScript reads the first as the four characters `a{2,`, and throws on the second.
+            ("a{2,", ""),
+            ("a\\", ""),
         ] {
             assert!(Pattern::new(source, flags).is_err(), "/{source}/{flags}");
         }

@@ -181,11 +181,8 @@ async fn listen(bind_address: &str) -> Result<(TcpListener, u16), StartError> {
 }
 
 fn bind(address: SocketAddr) -> io::Result<std::net::TcpListener> {
-    let socket = Socket::new(
-        Domain::for_address(address),
-        Type::STREAM,
-        Some(Protocol::TCP),
-    )?;
+    let domain = Domain::for_address(address);
+    let socket = Socket::new(domain, Type::STREAM, Some(Protocol::TCP))?;
     if address.is_ipv6() {
         // `::` takes IPv4 as well, as it does in Node. Windows leaves that off by itself.
         socket.set_only_v6(false)?;
@@ -196,14 +193,25 @@ fn bind(address: SocketAddr) -> io::Result<std::net::TcpListener> {
     Ok(socket.into())
 }
 
-async fn accept_connections(listener: TcpListener, gate: Arc<Gate>, closed: CancellationToken) {
+/// Where connections come from.
+trait Accept: Send + 'static {
+    fn next(&mut self) -> impl Future<Output = io::Result<TcpStream>> + Send;
+}
+
+impl Accept for TcpListener {
+    async fn next(&mut self) -> io::Result<TcpStream> {
+        Ok(self.accept().await?.0)
+    }
+}
+
+async fn accept_connections(mut listener: impl Accept, gate: Arc<Gate>, closed: CancellationToken) {
     loop {
         let accepted = tokio::select! {
             () = closed.cancelled() => return,
-            accepted = listener.accept() => accepted,
+            accepted = listener.next() => accepted,
         };
         match accepted {
-            Ok((stream, _)) => {
+            Ok(stream) => {
                 tokio::spawn(serve_connection(stream, gate.clone(), closed.clone()));
             }
             Err(error) => {
@@ -216,9 +224,8 @@ async fn accept_connections(listener: TcpListener, gate: Arc<Gate>, closed: Canc
 }
 
 async fn serve_connection(stream: TcpStream, gate: Arc<Gate>, closed: CancellationToken) {
-    if let Err(error) = stream.set_nodelay(true) {
-        tracing::debug!(%error, "a connection stays without TCP_NODELAY");
-    }
+    // Without it a short answer may wait for the next one. A connection that is gone already refuses it.
+    let _ = stream.set_nodelay(true);
     let service = service_fn(move |request| {
         let gate = gate.clone();
         async move { Ok::<_, Infallible>(gate.handle(request).await) }
@@ -416,10 +423,14 @@ async fn exchange(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{recorded, test_tools};
+    use crate::{comparing, recorded, test_tools};
     use kangentic_port_fixtures::{Case, load};
+    use proptest::collection::vec;
+    use proptest::prelude::*;
+    use proptest::sample::{Index, select};
     use serde_json::{Map, json};
     use std::collections::BTreeMap;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     fn head(case: &Case, method: &str, target: &str) -> (Head, Bytes) {
         let request: Value = case.argument(0);
@@ -493,6 +504,68 @@ mod tests {
         }
     }
 
+    /// Messages from a fixed seed, with places in them changed. `null` is an answer that never comes, because
+    /// the batch takes a request back.
+    #[tokio::test(start_paused = true)]
+    async fn answers_random_messages_as_the_library_does() {
+        let (head, hosts) = (json_head(), ["localhost".to_owned()]);
+        let mut answered = Vec::new();
+        for case in comparing::cases("random-messages") {
+            let reply = exchange(&head, Some(case.argument(0)), test_tools::all(), &hosts);
+            let answer = match tokio::time::timeout(Duration::from_secs(1), reply).await {
+                Ok(reply) => {
+                    let (status, _, body) = written(reply).await;
+                    json!({ "status": status, "body": body })
+                }
+                Err(_) => Value::Null,
+            };
+            answered.push((case, answer));
+        }
+        comparing::assert_all_return(&answered);
+    }
+
+    /// Content types and bearer tokens put together from parts of good ones.
+    #[tokio::test]
+    async fn takes_and_refuses_the_same_headers() {
+        let gate = gate();
+        let mut answered = Vec::new();
+        for case in comparing::cases("random-headers") {
+            let header = (case.argument::<String>(0), case.argument::<String>(1));
+            let mut head = json_head();
+            head.target = "/mcp/project".to_owned();
+            // The recorder sends a body that is no JSON behind a token, so 400 means the token was taken.
+            let mut body = "{";
+            if header.0 != "authorization" {
+                head.headers.retain(|(name, _)| *name != header.0);
+                head.headers.push(token_header());
+                body = r#"{"jsonrpc":"2.0","id":7,"method":"ping"}"#;
+            }
+            head.headers.push(header);
+            let reply = gate.answer(&head, async { Some(Bytes::from(body)) }).await;
+            answered.push((case, Value::from(reply.status)));
+        }
+        comparing::assert_all_return(&answered);
+    }
+
+    /// A stream, the end of a session, and the methods there is nothing for.
+    #[tokio::test]
+    async fn a_request_without_a_message_gets_the_answer_of_the_library() {
+        let gate = gate();
+        let mut compared = 0;
+        for case in load(env!("CARGO_MANIFEST_DIR"), "exchanges") {
+            let (mut head, _) = head(&case, "POST", "/mcp/project");
+            if head.method == "POST" {
+                continue;
+            }
+            head.headers.push(token_header());
+            let body = async { panic!("only a POST has a body to wait for") };
+            let (status, headers, body) = written(gate.answer(&head, body).await).await;
+            case.assert_returns(&json!({ "status": status, "headers": headers, "body": body }));
+            compared += 1;
+        }
+        assert!(compared > 10, "only {compared} cases");
+    }
+
     /// What a client sends beside every POST.
     fn json_head() -> Head {
         let headers = [
@@ -550,12 +623,115 @@ mod tests {
         }
     }
 
+    /// A listener whose first tries fail, as when the system has no file left to give.
+    struct Failing(u32, TcpListener);
+
+    impl Accept for Failing {
+        async fn next(&mut self) -> io::Result<TcpStream> {
+            if self.0 > 0 {
+                self.0 -= 1;
+                return Err(io::Error::other("too many open files"));
+            }
+            self.1.next().await
+        }
+    }
+
+    #[tokio::test]
+    async fn goes_on_after_a_connection_it_could_not_take() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let closed = CancellationToken::new();
+        let begun = Instant::now();
+        let running = tokio::spawn(accept_connections(
+            Failing(2, listener),
+            Arc::new(gate()),
+            closed.clone(),
+        ));
+        let mut stream = TcpStream::connect(address).await.unwrap();
+        let request = b"GET / HTTP/1.1\r\nhost: 127.0.0.1\r\nconnection: close\r\n\r\n";
+        stream.write_all(request).await.unwrap();
+        let mut answer = String::new();
+        stream.read_to_string(&mut answer).await.unwrap();
+        assert!(answer.starts_with("HTTP/1.1 4"), "{answer}");
+        assert!(
+            begun.elapsed() >= Duration::from_millis(200),
+            "it waits after each"
+        );
+        closed.cancel();
+        running.await.unwrap();
+    }
+
+    fn token_header() -> (String, String) {
+        ("x-kangentic-token".to_owned(), "the-token".to_owned())
+    }
+
+    /// The status and text a body gets from a caller who may be here. It fails when none comes.
+    async fn posted(gate: &Gate, body: Vec<u8>) -> (u16, String) {
+        let mut head = json_head();
+        head.target = "/mcp/project".to_owned();
+        head.headers.push(token_header());
+        let reply = gate.answer(&head, async { Some(Bytes::from(body)) });
+        let reply = tokio::time::timeout(Duration::from_secs(10), reply).await;
+        let (status, _, body) = written(reply.unwrap()).await;
+        (status, body.unwrap())
+    }
+
+    /// Bytes of any kind, and requests with some bytes replaced and the end cut off.
+    fn any_body() -> impl Strategy<Value = Vec<u8>> {
+        let good = select(vec![
+            r#"{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"echo","arguments":{"text":"a","count":2}}}"#,
+            r#"[{"jsonrpc":"2.0","id":1,"method":"ping"},{"jsonrpc":"2.0","id":"b","method":"tools/list"}]"#,
+            r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{"experimental":{"a":{}}},"clientInfo":{"name":"a","version":"1"}}}"#,
+        ]);
+        let edits = vec((any::<Index>(), any::<u8>()), 0..4);
+        let broken =
+            (good, edits, any::<Index>(), any::<bool>()).prop_map(|(good, edits, end, is_cut)| {
+                let mut body = good.as_bytes().to_vec();
+                for (place, byte) in edits {
+                    let place = place.index(body.len());
+                    body[place] = byte;
+                }
+                if is_cut {
+                    body.truncate(end.index(body.len()));
+                }
+                body
+            });
+        prop_oneof![vec(any::<u8>(), 0..300), broken]
+    }
+
+    #[test]
+    fn any_body_gets_a_short_answer() {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let gate = gate();
+        proptest!(|(body in any_body())| {
+            let sent = body.len();
+            let (status, text) = runtime.block_on(posted(&gate, body));
+            prop_assert!([200, 202, 400].contains(&status), "{status}");
+            prop_assert_eq!(text.is_empty(), status == 202);
+            prop_assert!(status == 202 || serde_json::from_str::<Value>(&text).is_ok(), "{text}");
+            // The list of tools is the longest answer, and one HTTP request can ask for it a few times.
+            prop_assert!(text.len() < 50_000 + 100 * sent, "{} bytes for {sent}", text.len());
+        });
+    }
+
+    /// Deep enough to use up the stack of a reader that calls itself for each level.
+    #[tokio::test]
+    async fn a_very_deep_body_is_refused() {
+        for start in ["[", r#"{"a":"#] {
+            let (status, text) = posted(&gate(), start.repeat(500_000).into_bytes()).await;
+            assert_eq!(status, 400);
+            assert_eq!(text, error_message(PARSE_ERROR, "Parse error"));
+        }
+    }
+
     #[tokio::test]
     async fn a_host_that_panics_is_an_error_of_the_server() {
         let mut head = json_head();
         head.target = "/mcp/broken".to_owned();
-        head.headers
-            .push(("x-kangentic-token".to_owned(), "the-token".to_owned()));
+        head.headers.push(token_header());
         let reply = gate()
             .answer(&head, async { Some(Bytes::from("{}")) })
             .await;

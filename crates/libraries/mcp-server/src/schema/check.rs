@@ -513,11 +513,10 @@ impl Schema {
     }
 
     fn value_issue(&self, check: &Check, value: &mut Value) -> Option<Issue> {
-        match value {
-            Value::String(text) => self.string_issue(check, text),
-            Value::Number(number) => self.number_issue(check, number.as_f64()?),
-            _ => None,
+        if let Value::String(text) = value {
+            return self.string_issue(check, text);
         }
+        self.number_issue(check, value.as_f64()?)
     }
 
     fn string_issue(&self, check: &Check, text: &mut String) -> Option<Issue> {

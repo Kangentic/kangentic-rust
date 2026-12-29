@@ -109,15 +109,30 @@ impl Session {
 
     /// Sends a request with these header lines beside those of its token and body.
     async fn send_with(&self, head: &[u8], body: &Value) -> TcpStream {
+        self.send_bytes(&self.request(head, body)).await
+    }
+
+    /// Opens a connection and sends these bytes on it.
+    async fn send_bytes(&self, bytes: &[u8]) -> TcpStream {
         let mut connection = TcpStream::connect(self.host()).await.unwrap();
+        connection.write_all(bytes).await.unwrap();
+        connection
+    }
+
+    fn request(&self, head: &[u8], body: &Value) -> Vec<u8> {
         let (token, body) = (self.server.token(), body.to_string());
         let start = format!(
             "POST /mcp/project/session-1 HTTP/1.1\r\nX-Kangentic-Token: {token}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n",
             body.len()
         );
-        let request = [start.as_bytes(), head, b"\r\n\r\n", body.as_bytes()].concat();
-        connection.write_all(&request).await.unwrap();
-        connection
+        [start.as_bytes(), head, b"\r\n\r\n", body.as_bytes()].concat()
+    }
+
+    /// Asks for a greeting on a connection of its own, and fails when none comes.
+    async fn is_served(&self) {
+        let mut connection = self.send(&call("greet")).await;
+        let greeting = timeout(Duration::from_secs(20), answer(&mut connection)).await;
+        assert!(greeting.unwrap().is_some());
     }
 
     async fn hears(&mut self, words: &str) {
@@ -245,12 +260,13 @@ async fn a_server_that_is_dropped_closes() {
 #[tokio::test]
 async fn a_tool_ends_after_its_client_hung_up() {
     let mut session = Session::start("127.0.0.1").await;
-    let connection = session.send(&call("slow")).await;
+    let mut connection = session.send(&call("slow")).await;
     session.hears("message 1").await;
     session.hears("started").await;
-    drop(connection);
-    // Long enough for the server to see it. The tool must not.
-    tokio::time::sleep(Duration::from_millis(200)).await;
+    // The server lets go of the connection once it sees that. The tool must not.
+    connection.shutdown().await.unwrap();
+    let answered = timeout(Duration::from_secs(20), answer(&mut connection)).await;
+    assert_eq!(answered.unwrap(), None);
     session.go_on.notify_one();
     session.hears("ended, taken back: false").await;
 }
@@ -262,11 +278,105 @@ async fn a_call_taken_back_sees_its_signal_and_gets_no_answer() {
     let mut connection = session.send(&json!([call("slow"), cancel])).await;
     session.hears("message null").await;
     session.hears("started").await;
-    tokio::time::sleep(Duration::from_millis(200)).await;
     session.go_on.notify_one();
     session.hears("ended, taken back: true").await;
-    let silence = timeout(Duration::from_millis(300), answer(&mut connection)).await;
-    assert!(silence.is_err(), "answered with {silence:?}");
+    // An answer would be on its way before that of a later request, and before the end of the connection.
+    session.is_served().await;
+    session.server.close();
+    let answered = timeout(Duration::from_secs(20), answer(&mut connection)).await;
+    assert_eq!(answered.unwrap(), None);
+}
+
+/// An agent keeps one connection for all of its calls.
+#[tokio::test]
+async fn one_connection_carries_several_calls() {
+    let session = Session::start("127.0.0.1").await;
+    let mut connection = session.send(&call("greet")).await;
+    let first = answer(&mut connection).await.unwrap();
+    let head = format!(
+        "Host: {}\r\nAccept: application/json, text/event-stream",
+        session.host()
+    );
+    let mut second = call("greet");
+    second["id"] = json!(2);
+    let request = session.request(head.as_bytes(), &second);
+    connection.write_all(&request).await.unwrap();
+    let second = answer(&mut connection).await.unwrap();
+    assert_eq!((&first["id"], &second["id"]), (&json!(1), &json!(2)));
+    assert_eq!(first["result"], second["result"]);
+    // Then the agent ends, and the server lets go as well.
+    connection.shutdown().await.unwrap();
+    let answered = timeout(Duration::from_secs(20), answer(&mut connection)).await;
+    assert_eq!(answered.unwrap(), None);
+    session.is_served().await;
+}
+
+/// The library sends the head at once, long before the first beat.
+#[tokio::test]
+async fn a_client_can_open_a_stream() {
+    let session = Session::start("127.0.0.1").await;
+    let request = format!(
+        "GET /mcp/project HTTP/1.1\r\nHost: {}\r\nAuthorization: Bearer {}\r\nAccept: text/event-stream\r\n\r\n",
+        session.host(),
+        session.server.token()
+    );
+    let mut connection = session.send_bytes(request.as_bytes()).await;
+    let status = timeout(Duration::from_secs(20), status_line(&mut connection)).await;
+    assert_eq!(status.unwrap(), "HTTP/1.1 200 OK");
+}
+
+#[tokio::test]
+async fn a_broken_request_stops_nobody_else() {
+    let session = Session::start("127.0.0.1").await;
+    let head = format!("Host: {}", session.host());
+    let whole = session.request(head.as_bytes(), &call("greet"));
+    let broken: [&[u8]; 4] = [
+        b"",
+        b"\0\x01\xFF no request\r\n\r\n",
+        b"POST /mcp/project HTTP/1.1\r\nHost",
+        // Its body is shorter than it says.
+        &whole[..whole.len() - 5],
+    ];
+    for bytes in broken {
+        let mut connection = session.send_bytes(bytes).await;
+        // The server may have hung up already.
+        let _ = connection.shutdown().await;
+        let mut received = Vec::new();
+        let ended = connection.read_to_end(&mut received);
+        // Whether it says why or only hangs up, it does not keep the connection.
+        let _ = timeout(Duration::from_secs(20), ended).await.unwrap();
+        session.is_served().await;
+    }
+}
+
+/// An agent gets the address, and a log never gets the token.
+#[tokio::test]
+async fn a_server_says_where_it_is_and_keeps_its_token() {
+    let session = Session::start("127.0.0.1").await;
+    let url = session.server.url_for_project("project-1");
+    assert_eq!(url, format!("http://{}/mcp/project-1", session.host()));
+    let printed = format!("{:?}", session.server);
+    assert!(printed.contains(session.server.base_url()), "{printed}");
+    assert!(!printed.contains(session.server.token()), "{printed}");
+}
+
+/// A text with a zero in it is refused before anything asks the network for it.
+#[tokio::test]
+async fn a_name_that_cannot_be_looked_up_is_no_address_to_listen_on() {
+    let (sender, _said) = mpsc::unbounded_channel();
+    let host = SlowTool {
+        said: sender,
+        go_on: Arc::new(Notify::new()),
+    };
+    let network = NetworkConfig {
+        bind_address: "no\0name".to_owned(),
+        callback_host: None,
+    };
+    let started = McpServer::start(Arc::new(host), &network).await;
+    assert!(
+        matches!(&started, Err(StartError::Listen { address, .. }) if address == "no\0name"),
+        "{started:?}"
+    );
 }
 
 #[tokio::test]
