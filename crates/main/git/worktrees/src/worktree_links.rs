@@ -304,7 +304,7 @@ mod tests {
             let root = Repository::new();
             root.write(
                 ".gitignore",
-                "datasets/\nvendor/\nnode_modules/\ntree/\nlinked-already/\n",
+                "datasets/\nvendor/\nnode_modules/\ntree/\nlinked-already/\nparts*/\n",
             );
             root.write("tracked/a.txt", "a");
             root.commit("first");
@@ -367,11 +367,15 @@ mod tests {
     async fn skips_what_it_must_not_link() {
         let project = Project::new();
         project.root.make_folder("vendor/deep");
+        // Both are there and git ignores them, so only their names keep them out.
+        project.root.make_folder("node_modules/.cache");
+        project.root.make_folder("parts[1]");
         make_link(&project.root, "datasets", "tree/vendor", LinkKind::Junction);
         project.root.write("tree/datasets/own.txt", "own");
         let entries = [
             "missing",
             "data*",
+            "parts[1]",
             "node_modules/.cache",
             "../datasets",
             "untracked",
