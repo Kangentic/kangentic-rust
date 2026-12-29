@@ -134,6 +134,36 @@ async fn a_terminal_whose_program_has_ended_takes_no_size_and_a_kill_does_nothin
         .await;
 }
 
+/// On a busy computer node-pty loses the end of a long output, when the program ends before all of it was read.
+#[cfg(unix)]
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn what_was_printed_last_is_not_lost() {
+    use std::fmt::Write;
+
+    const LINE: &str = "i=0; while [ $i -lt 3000 ]; do echo \"line $i\"; i=$((i+1)); done";
+    LocalSet::new()
+        .run_until(async {
+            let started: Vec<_> = (0..8).map(|_| start(Some(LINE))).collect();
+            let expected = (0..3000).fold(String::new(), |mut lines, line| {
+                write!(lines, "line {line}\r\n").unwrap();
+                lines
+            });
+            for (_terminal, mut feed) in started {
+                let mut printed = Vec::new();
+                let reading = async {
+                    while let Some(chunk) = feed.output.recv().await {
+                        printed.extend(chunk);
+                    }
+                };
+                timeout(LIMIT, reading).await.unwrap();
+                assert_eq!(exit_of(&mut feed).await.code, 0);
+                assert!(printed == expected.as_bytes(), "{} bytes", printed.len());
+            }
+        })
+        .await;
+}
+
 /// With no folder a program starts in the one of the host.
 #[cfg(unix)]
 #[tokio::test]
