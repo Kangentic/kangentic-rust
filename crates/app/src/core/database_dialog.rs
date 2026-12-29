@@ -14,6 +14,7 @@ use tokio::runtime::Handle;
 use tokio::sync::Notify;
 
 use super::app_program::is_played;
+use super::database_reports::DatabaseReports;
 use super::desk::Desk;
 use super::pushes::Pushes;
 use super::shared::AppProjects;
@@ -99,6 +100,7 @@ impl DialogWindows for OverTheMainWindow {
 pub struct DatabaseDialog {
     dialog: Arc<GlobalDatabaseDialog<OverTheMainWindow>>,
     soft: Arc<SoftDatabase>,
+    reports: Arc<DatabaseReports>,
     main: OverTheMainWindow,
 }
 
@@ -113,15 +115,22 @@ impl DatabaseDialog {
         let (databases, soft) = (Arc::clone(&desk.databases), Arc::clone(&desk.soft));
         let dialog =
             GlobalDatabaseDialog::new(databases, Arc::clone(&soft), main.clone(), is_played());
-        Self { dialog, soft, main }
+        Self {
+            dialog,
+            soft,
+            reports: Arc::clone(&desk.database_reports),
+            main,
+        }
     }
 
     /// `setGlobalDbFailureNotifier`
     pub fn tell_of_failures(&self) {
         let (dialog, runtime) = (Arc::clone(&self.dialog), self.main.runtime.clone());
+        let reports = Arc::clone(&self.reports);
         self.soft
             .set_failure_notifier(Arc::new(move |error, operation| {
                 tracing::error!("[db] {operation}: {error}");
+                reports.global_unread(error, operation);
                 if let Some(asking) = dialog.notify_unavailable(error, operation, Some(())) {
                     runtime.spawn(asking);
                 }

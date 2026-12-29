@@ -11,19 +11,25 @@ mod stand_in;
 use std::env;
 use std::path::Path;
 use std::process::Command;
+use std::rc::Rc;
 
+use kangentic_activity_tracking::{SystemClock, Timers};
 use kangentic_agent_common::telemetry::{HandledError, Telemetry as _};
 use kangentic_analytics::analytics::handled_report::{self, ReportLevel};
 use kangentic_artifact_viewer::bridge::messages::{mcp_server, swimlanes, tasks};
 use kangentic_artifacts::artifacts::domain_report::MessageReports as _;
 use kangentic_browser_pane::{ProcessFailure, ProcessFailureReason, ProcessKind};
+use kangentic_config::databases::SoftlyOptions;
 use kangentic_config::outside::{self as settings, HandledReport, ReportTags};
 use kangentic_crash_reports::{Kind, Record, Spool};
 use kangentic_db_repositories::{FailureLog as _, ProjectRoots as _, SoftAccess};
 use kangentic_ipc_helpers::app::OpenProject as _;
 use kangentic_ipc_helpers::task_write_announce::SenderPage;
 use kangentic_shared_types::{McpConnectionCheck, SeenByCore};
+use tokio::task::LocalSet;
 
+use super::super::database_dialog::DatabaseDialog;
+use super::super::desk::Desk;
 use super::super::outside::{FoldersOfReports, Log, SilentTelemetry};
 use super::super::pushes::Pushes;
 use super::super::services::TOOL_SERVER;
@@ -212,6 +218,64 @@ async fn what_each_part_of_the_core_catches_arrives_once() {
     let tags = &all[1]["tags"];
     assert_eq!(tags["main_window"], "none", "{tags}");
     assert_eq!(tags["app_focused"], "no", "{tags}");
+}
+
+// runs-here: it starts only this test program again, which ends by itself
+#[tokio::test(flavor = "multi_thread")]
+async fn a_database_that_does_not_open_is_one_report_whoever_asked_for_it() {
+    let Some(played) = alone("a_database_that_does_not_open_is_one_report_whoever_asked_for_it")
+    else {
+        return;
+    };
+    played.reports.publish();
+    played.reports.start(None);
+    let guard = &played.reports.guard;
+    let file = guard.data_dir().join("index.db");
+    std::fs::write(file, format!("no database, but {OF_THE_USER}").repeat(200)).unwrap();
+    let playing = async {
+        let timers = Rc::new(Timers::new(Rc::new(SystemClock::default())));
+        let desk = Desk::new(guard, Handle::current(), timers).unwrap();
+        let read = |operation| {
+            let options = SoftlyOptions {
+                notify: true,
+                ..SoftlyOptions::default()
+            };
+            let read = || desk.databases.global().map(drop);
+            desk.soft.softly(operation, (), read, options);
+        };
+        read("projects.list");
+        read("projects.list");
+        // Once the program has its dialog, it reports what the desk reported before.
+        DatabaseDialog::new(&desk, &Arc::default()).tell_of_failures();
+        read("projects.getLastOpened");
+        // A read that fails while the database is open is a report of its own, and the first is enough.
+        for operation in ["groups.list", "projects.list"] {
+            let options = SoftlyOptions {
+                notify: true,
+                ..SoftlyOptions::default()
+            };
+            let read = || Err::<(), _>(std::io::Error::other(OF_THE_USER));
+            desk.soft.softly(operation, (), read, options);
+        }
+    };
+    LocalSet::new().run_until(playing).await;
+    let arrived = played.arrived();
+    let about = |event: &Value| {
+        let tags = ["source", "stage", "operation", "database"];
+        tags.map(|tag| event["tags"][tag].as_str().unwrap_or("none").to_owned())
+    };
+    let about: Vec<_> = arrived.iter().map(about).collect();
+    let opening = about.iter().filter(|tags| tags[0] == "db_open").count();
+    assert_eq!(opening, 1, "{about:?}");
+    let reading: Vec<_> = about
+        .iter()
+        .filter(|tags| tags[0] == "global_db_read")
+        .collect();
+    assert_eq!(
+        reading,
+        [&["global_db_read", "none", "groups.list", "global"].map(str::to_owned)],
+        "{about:?}"
+    );
 }
 
 // runs-here: it starts only this test program again, which ends by itself

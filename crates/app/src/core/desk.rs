@@ -41,6 +41,7 @@ use tokio::runtime::Handle;
 use tokio::sync::mpsc::UnboundedReceiver;
 
 use super::app_program::facts;
+use super::database_reports::DatabaseReports;
 use super::developer::Developer;
 use super::hosts::HostsLater;
 use super::message_failures::MessageFailures;
@@ -140,6 +141,7 @@ pub struct Desk {
     pub open_reads: Arc<OpenReads>,
     /// `softly`, for what a page asks while it starts.
     pub soft: Arc<SoftDatabase>,
+    pub database_reports: Arc<DatabaseReports>,
     pub dev_ports: Arc<DevPortListeners>,
     /// Which project is on another computer. The way to it is filled in once the agents are made.
     pub hosts: HostsLater,
@@ -205,6 +207,7 @@ impl Desk {
             Arc::new(SystemStamps),
             ProjectAccess::Owner,
         ));
+        let database_reports = DatabaseReports::listen(&databases);
         let pushes = Pushes::default();
         let (window, window_news) = WindowLink::new(panes_without_windows(guard));
         let notices = Arc::new(WriteFailureNotices::new(Arc::new(Log)));
@@ -230,8 +233,10 @@ impl Desk {
         let quitting = Arc::<ShutdownFlag>::default();
         let soft = SoftDatabase::new(Arc::new(Log), quitting.clone());
         // Until the program has a dialog for it (`database_dialog.rs`).
-        soft.set_failure_notifier(Arc::new(|error, operation| {
+        let unread = Arc::clone(&database_reports);
+        soft.set_failure_notifier(Arc::new(move |error, operation| {
             tracing::error!("[db] {operation}: {error}");
+            unread.global_unread(error, operation);
         }));
         let tasks = Rc::new(TokioTasks);
         let main = MainThread {
@@ -279,6 +284,7 @@ impl Desk {
             write_failures: notices,
             open_reads,
             soft: Arc::new(soft),
+            database_reports,
             dev_ports,
             hosts,
             home_links: Arc::default(),
