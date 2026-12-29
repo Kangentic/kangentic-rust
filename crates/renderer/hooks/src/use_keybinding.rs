@@ -2,10 +2,11 @@
 //!
 //! The root gives [`Shortcuts`] as a context once. A component then calls [`use_keybinding`].
 
+use kangentic_ui_stores_board::screen::use_effect_each_drawing;
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use dioxus::core::{queue_effect, use_hook};
+use dioxus::core::use_hook;
 use dioxus::prelude::use_context;
 use kangentic_shared_content::keybindings::registry::{
     effective_combo, get_keybinding, is_mouse_combo,
@@ -107,7 +108,7 @@ pub fn use_keybinding(
     // Draws again when the person sets other keys.
     use_store(&shortcuts.config, move |config| combo_of(config, action_id));
     let keybinding = use_hook(|| Rc::new(Keybinding::new(shortcuts, action_id)));
-    queue_effect(move || keybinding.update(Rc::new(handler), options));
+    use_effect_each_drawing(move || keybinding.update(Rc::new(handler), options));
 }
 
 /// One shortcut that listens, for code with no component. It ends when it is dropped.

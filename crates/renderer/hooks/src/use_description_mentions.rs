@@ -1,9 +1,10 @@
 //! The menu of files and folders that opens at an `@` in a description field.
 
+use kangentic_ui_stores_board::screen::use_effect_each_drawing;
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 
-use dioxus::core::{queue_effect, use_hook};
+use dioxus::core::use_hook;
 use kangentic_i18n::{Message, msg};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{
@@ -116,7 +117,7 @@ pub fn use_description_mentions(page: &MentionPage, inputs: MentionInputs) -> De
     mentions.take_inputs(inputs);
     let _drawn = use_live(&mentions.0.state);
     let drawn = mentions.clone();
-    queue_effect(move || drawn.follow_up());
+    use_effect_each_drawing(move || drawn.follow_up());
     mentions
 }
 

@@ -1,10 +1,11 @@
 //! What a task's base names: a branch, a tag or a commit.
 
+use kangentic_ui_stores_board::screen::use_effect_each_drawing;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use dioxus::core::{queue_effect, use_hook};
+use dioxus::core::use_hook;
 use dioxus::prelude::use_context;
 use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, Shared, ready};
@@ -217,7 +218,7 @@ pub fn use_base_ref_kind(
     let row = use_hook(|| Rc::new(BaseRefRow::new(refs)));
     let _ = use_live(&row.resolved);
     let kind = row.draw(reference, project_id, enabled);
-    queue_effect(move || row.after_draw());
+    use_effect_each_drawing(move || row.after_draw());
     kind
 }
 

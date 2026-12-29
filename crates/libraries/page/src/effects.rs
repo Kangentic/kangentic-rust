@@ -55,6 +55,15 @@ pub fn use_effect_after_children<Of: Clone + PartialEq + 'static, Ends: 'static>
     use_effect_in_turn(of, effect, true);
 }
 
+/// Runs `effect` after each drawing of the component: React's `useEffect` with no list of dependencies.
+///
+/// It takes its turn among the effects above in the order in which the component names them. One that Dioxus queues
+/// by itself, with `queue_effect`, runs after all of them, also after those that the component names later.
+pub fn use_effect_each_drawing(effect: impl FnOnce() + 'static) {
+    let (page, own, end) = use_place(|| ());
+    page.queue(end, own, false, Box::new(effect));
+}
+
 /// Says whether this component is gone, for an effect that ends: it can end for good, or only to run again. It takes a
 /// component with an effect.
 pub fn use_is_gone() -> Rc<Cell<bool>> {
@@ -97,6 +106,22 @@ struct Page {
 }
 
 impl Page {
+    /// Puts an effect of the component that is drawn now among those that wait for this drawing.
+    fn queue(&self, end: End, of: OwnEffects, is_after_children: bool, run: Box<dyn FnOnce()>) {
+        let round = self.round.get();
+        self.waiting.borrow_mut().push(Waiting {
+            round,
+            is_after_children,
+            scope: current_scope_id(),
+            of,
+            end,
+            run,
+        });
+        // Whichever component has its turn first runs them all. One that is gone by then has none.
+        let page = self.clone();
+        queue_effect(move || page.run(round));
+    }
+
     /// Runs all that were drawn up to this round, and nothing that one of them draws meanwhile. Nothing is borrowed
     /// then.
     fn run(&self, round: u64) {
@@ -155,6 +180,25 @@ fn use_own_effects() -> OwnEffects {
     use_hook(|| has_context().unwrap_or_else(|| provide_context(OwnEffects::default())))
 }
 
+/// The place of one effect among those of its component. `end` ends it, if it runs.
+fn use_place(end: impl Fn() + 'static) -> (Page, OwnEffects, End) {
+    let page = use_hook(|| {
+        let known = try_consume_context::<Page>();
+        known.unwrap_or_else(|| provide_root_context(Page::default()))
+    });
+    let own = use_own_effects();
+    let (end, _) = use_hook(|| {
+        let end: End = Rc::new(end);
+        own.ends.borrow_mut().push(Rc::clone(&end));
+        let ends_with_component = EndsWithComponent {
+            own: own.clone(),
+            page: page.clone(),
+        };
+        (end, Rc::new(ends_with_component))
+    });
+    (page, own, end)
+}
+
 fn use_effect_in_turn<Of: Clone + PartialEq + 'static, Ends: 'static>(
     of: Of,
     effect: impl FnOnce(&Of) -> Ends + 'static,
@@ -162,20 +206,9 @@ fn use_effect_in_turn<Of: Clone + PartialEq + 'static, Ends: 'static>(
 ) {
     let last = use_hook(|| Rc::new(RefCell::new(None::<Of>)));
     let ends = use_hook(|| Rc::new(Cell::new(None::<Ends>)));
-    let page = use_hook(|| {
-        let known = try_consume_context::<Page>();
-        known.unwrap_or_else(|| provide_root_context(Page::default()))
-    });
-    let own = use_own_effects();
-    let (end, _) = use_hook(|| {
+    let (page, own, end) = use_place({
         let ends = Rc::clone(&ends);
-        let end: End = Rc::new(move || drop(ends.take()));
-        own.ends.borrow_mut().push(Rc::clone(&end));
-        let ends_with_component = EndsWithComponent {
-            own: own.clone(),
-            page: page.clone(),
-        };
-        (end, Rc::new(ends_with_component))
+        move || drop(ends.take())
     });
     if last.borrow().as_ref() == Some(&of) {
         return;
@@ -187,15 +220,5 @@ fn use_effect_in_turn<Of: Clone + PartialEq + 'static, Ends: 'static>(
         end_before();
         ends.set(Some(effect(&of)));
     };
-    let round = page.round.get();
-    page.waiting.borrow_mut().push(Waiting {
-        round,
-        is_after_children,
-        scope: current_scope_id(),
-        of: own,
-        end,
-        run: Box::new(run),
-    });
-    // Whichever component has its turn first runs them all. One that is gone by then has none.
-    queue_effect(move || page.run(round));
+    page.queue(end, own, is_after_children, Box::new(run));
 }

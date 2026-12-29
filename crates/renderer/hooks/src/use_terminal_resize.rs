@@ -3,10 +3,11 @@
 //! The panel collapses when the user says so, or while something holds it collapsed. The hold never changes what
 //! the user chose.
 
+use kangentic_ui_stores_board::screen::use_effect_each_drawing;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use dioxus::core::{queue_effect, schedule_update};
+use dioxus::core::schedule_update;
 use dioxus::prelude::{MouseEvent, use_context, use_hook};
 use indexmap::IndexSet;
 use kangentic_shared_types::{ConfigPatch, Number, Session};
@@ -448,6 +449,6 @@ pub fn use_terminal_resize(given: TerminalPanelGiven<HtmlElement>) -> ResizableP
     });
     let shown = controls.draw(&given);
     let draws = controls.clone();
-    queue_effect(move || draws.after_draw(&given, shown));
+    use_effect_each_drawing(move || draws.after_draw(&given, shown));
     ResizablePanel { shown, controls }
 }

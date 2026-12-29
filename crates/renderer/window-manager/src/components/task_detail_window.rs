@@ -10,10 +10,10 @@ mod links;
 mod questions;
 mod title_bar;
 
+use kangentic_ui_stores_board::screen::use_effect_each_drawing;
 use std::cell::Cell;
 use std::rc::Rc;
 
-use dioxus::core::queue_effect;
 use dioxus::prelude::*;
 use futures_util::FutureExt;
 use kangentic_artifact_viewer::bridge::messages::{shell, window as system_window};
@@ -654,7 +654,7 @@ pub fn TaskDetailWindow(
     });
 
     let body_slot = use_element_ref();
-    queue_effect({
+    use_effect_each_drawing({
         let (app, panels, now) = (app.clone(), panels.clone(), now);
         let (closing_view, body_slot) = (Rc::clone(&closing_view), body_slot.clone());
         move || {

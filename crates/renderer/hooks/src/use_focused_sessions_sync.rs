@@ -3,10 +3,11 @@
 //! The main process sends the output of a session only to a window that asked for it. So every terminal the person
 //! can see has to be in the list this sends, and one that nobody sees should not be.
 
+use kangentic_ui_stores_board::screen::use_effect_each_drawing;
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use dioxus::core::{queue_effect, use_hook};
+use dioxus::core::use_hook;
 use dioxus::prelude::use_context;
 use indexmap::IndexSet;
 use kangentic_shared_types::{
@@ -347,5 +348,5 @@ pub fn use_focused_sessions_sync(panel_shows_terminal: bool) {
         move || TerminalsOnScreen::read(&reads, panel_shows_terminal),
     );
     let focused = use_hook(|| Rc::new(FocusedSessions::new(page)));
-    queue_effect(move || focused.after_draw(screen));
+    use_effect_each_drawing(move || focused.after_draw(screen));
 }

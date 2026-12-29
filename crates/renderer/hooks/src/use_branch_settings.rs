@@ -2,11 +2,12 @@
 //!
 //! It reads no store. A task's form can show a task of a project that is not open, so the caller names the project.
 
+use kangentic_ui_stores_board::screen::use_effect_each_drawing;
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
 
-use dioxus::core::{queue_effect, use_hook};
+use dioxus::core::use_hook;
 use dioxus::prelude::use_context;
 use kangentic_i18n::{Message, msg};
 use kangentic_shared_domain::git::{is_valid_git_branch_name, task_uses_worktree};
@@ -280,6 +281,6 @@ pub fn use_branch_settings(
     let _ = use_live(&settings.0.form);
     let _ = use_live(&settings.0.base_ref.resolved);
     let state = settings.draw(options);
-    queue_effect(move || settings.after_draw());
+    use_effect_each_drawing(move || settings.after_draw());
     state
 }
