@@ -211,6 +211,16 @@ describe('the workflow file', () => {
     }
   });
 
+  it('gives the setup only inputs that it has, and each of them once', () => {
+    // GitHub refuses the whole action when a name is there twice, and only says so when a job runs.
+    const names = [...setupAction.slice(0, setupAction.indexOf('\nruns:')).matchAll(/^ {2}([\w-]+):$/gm)].map((match) => match[1]);
+    expect(names.length).toBeGreaterThan(7);
+    expect(new Set(names).size).toBe(names.length);
+    const given = [...workflow.matchAll(/uses: \.\/\.github\/actions\/rust-setup\n +with:\n((?: {10}.*\n)+)/g)].flatMap((match) => [...match[1].matchAll(/^ {10}([\w-]+):/gm)].map((one) => one[1]));
+    expect(given.length).toBeGreaterThan(20);
+    expect(given.filter((name) => !names.includes(name))).toEqual([]);
+  });
+
   it('says in its head how many jobs run at once', () => {
     const onPullRequest = jobs.filter(({ id }) => ![PLAN, ...ONLY_ON_MAIN, ...ONLY_CHOSEN, 'gate'].includes(id));
     const count = (those: Job[]): number => those.reduce((total, job) => total + copiesOf(job), 0);

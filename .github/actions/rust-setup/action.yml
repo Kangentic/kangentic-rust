@@ -10,9 +10,6 @@ inputs:
   rust:
     description: "'true' for a job that runs Cargo."
     default: 'false'
-  npm:
-    description: "'false' for a job whose scripts need no npm package."
-    default: 'true'
   packages:
     description: "'true' for a job that compiles. Installs on Linux what the test container has, and nothing on Windows."
     default: 'false'
