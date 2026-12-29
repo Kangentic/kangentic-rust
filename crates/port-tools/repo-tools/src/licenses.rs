@@ -87,13 +87,20 @@ pub fn is_cleared(license: &str) -> bool {
     expression.either() && expression.at == expression.words.len()
 }
 
+/// Whether others wrote a package. One without a source is of the workspace in `root`, but for a copy that lies in
+/// `vendor/`.
+fn is_of_others(package: &Value, root: &Path) -> bool {
+    let manifest = Path::new(package["manifest_path"].as_str().unwrap_or_default());
+    package["source"].is_string() || manifest.starts_with(root.join("vendor"))
+}
+
 /// What stands against these packages of `cargo metadata`, or how many come from outside. `is_ours`: the crates
-/// without a source are those of this repo, and have to name its license.
-pub fn judge(packages: &[Value], is_ours: bool) -> Result<usize, String> {
+/// of the workspace in `root` are those of this repo, and have to name its license.
+pub fn judge(packages: &[Value], root: &Path, is_ours: bool) -> Result<usize, String> {
     let text = |package: &Value, key: &str| package[key].as_str().unwrap_or_default().to_owned();
     let (outside, own): (Vec<_>, Vec<_>) = packages
         .iter()
-        .partition(|package| package["source"].is_string());
+        .partition(|package| is_of_others(package, root));
     let refused: Vec<String> = outside
         .iter()
         .filter(|package| !is_cleared(&text(package, "license")))
@@ -144,7 +151,9 @@ pub fn run(folder: Option<&str>) -> Result<(), ToolError> {
     let packages = metadata["packages"]
         .as_array()
         .ok_or_else(|| ToolError::Refused("Cargo named no packages".into()))?;
-    let outside = judge(packages, is_ours).map_err(ToolError::Refused)?;
+    // As Cargo writes it, so that it is the beginning of each manifest's path.
+    let workspace = Path::new(metadata["workspace_root"].as_str().unwrap_or_default());
+    let outside = judge(packages, workspace, is_ours).map_err(ToolError::Refused)?;
     println!("licenses: {outside} packages, every license cleared");
     if is_ours {
         notices::check(&root)?;

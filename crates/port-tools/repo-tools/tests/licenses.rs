@@ -1,4 +1,5 @@
 use std::fs;
+use std::path::Path;
 
 use kangentic_repo_tools::licenses::{is_cleared, judge};
 use serde_json::{Value, json};
@@ -42,7 +43,7 @@ fn outside(name: &str, license: Value) -> Value {
 #[test]
 fn names_each_package_nobody_cleared() {
     let fine = [outside("one", json!("MIT")), outside("two", json!("ISC"))];
-    assert_eq!(judge(&fine, true), Ok(2));
+    assert_eq!(judge(&fine, Path::new("work"), true), Ok(2));
     let mut unnamed = outside("four", Value::Null);
     unnamed["license_file"] = Value::Null;
     let refused = judge(
@@ -52,6 +53,7 @@ fn names_each_package_nobody_cleared() {
             outside("three", Value::Null),
             unnamed,
         ],
+        Path::new("work"),
         true,
     );
     let text = refused.unwrap_err();
@@ -77,11 +79,30 @@ fn a_crate_of_this_repo_names_its_license() {
         own("three", Value::Null),
     ];
     assert!(
-        judge(&crates, true)
+        judge(&crates, Path::new("work"), true)
             .unwrap_err()
             .ends_with("Cargo.toml of two, three")
     );
-    assert_eq!(judge(&crates, false), Ok(0));
+    assert_eq!(judge(&crates, Path::new("work"), false), Ok(0));
+}
+
+#[test]
+fn a_copy_in_vendor_is_the_work_of_others() {
+    let root = Path::new("work");
+    let lies_in = |folder: &str, license: &str| {
+        let manifest = root.join(folder).join("Cargo.toml");
+        json!({ "name": folder, "version": "1.0.0", "source": null, "license": license, "manifest_path": manifest })
+    };
+    let ours = lies_in("crates/app", "AGPL-3.0-only");
+    let copy = lies_in("vendor/engine", "MIT");
+    assert_eq!(judge(&[ours.clone(), copy], root, true), Ok(1));
+    // The name of a folder further in, or one that only begins like it, says nothing.
+    for folder in ["crates/vendor/engine", "vendored/engine"] {
+        let refused = judge(&[ours.clone(), lies_in(folder, "MIT")], root, true);
+        assert!(refused.unwrap_err().contains("license.workspace"), "{folder}");
+    }
+    let refused = judge(&[ours, lies_in("vendor/engine", "GPL-3.0-only")], root, true);
+    assert!(refused.unwrap_err().contains("has the license GPL-3.0-only"));
 }
 
 // runs-here: it starts only this program, and through it `cargo metadata`, which builds nothing.

@@ -1,0 +1,26 @@
+[package]
+name = "kangentic-browser-page"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+description = "A page in Chromium for tests: finds, clicks, fills, types and waits as Playwright does"
+autotests = false
+
+# No original does this. It stands in for Playwright.
+[package.metadata.port]
+sources = []
+
+[lints]
+workspace = true
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
+
+[dependencies]
+# Ours to change, see its README. Nothing but this crate calls it, so a new version is one place.
+rustwright-core = { path = "../../../vendor/rustwright-core", default-features = false }
+serde_json.workspace = true
+thiserror.workspace = true

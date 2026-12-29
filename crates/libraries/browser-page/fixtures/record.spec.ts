@@ -1,0 +1,239 @@
+/**
+ * Asks Playwright what it says about `page.html`, and writes the answers to `answers.json`. `tests/answers.rs` puts the same
+ * questions to this crate. A new kind of question or element goes here first.
+ *
+ *   npx playwright test --config crates/libraries/browser-page/fixtures/playwright.config.ts
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { expect, test } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+
+type Text = string | { source: string; flags: string };
+type Ask = { selector: string; to: string; not?: boolean; text?: Text; texts?: string[]; name?: string; value?: unknown; focus?: string; holds?: boolean };
+type Fill = { selector: string; does: 'fill' | 'press' | 'type' | 'check' | 'uncheck' | 'select' | 'keys'; text: string; ends?: unknown };
+type Press = { selector: string; does: 'click' | 'hover' | 'right' | 'double' | 'force' | 'place'; at?: number; ends?: Record<string, unknown> };
+
+const HERE = __dirname;
+const id = (name: string) => `#${name}`;
+const button = (rest: string) => `internal:role=button${rest}`;
+/** Writes down what reached the page, and how far it and its box were scrolled. */
+const LISTEN = fs.readFileSync(path.join(HERE, 'listen.js'), 'utf8');
+/** Writes down which keys and changes the page heard, and what stands in the fields. */
+const HEAR = fs.readFileSync(path.join(HERE, 'hear.js'), 'utf8');
+const CONTROLS = 'button, input, a[href], [role], [aria-label], [aria-describedby]';
+/** Long enough for some looks at a busy page. A check that cannot hold waits for all of it. */
+const LOOK = 700;
+
+const SELECTORS = [
+  // By role, with the whole name, a part of it, a pattern and a state.
+  ...['button', 'link', 'textbox', 'checkbox', 'radio', 'heading', 'img', 'dialog', 'tab', 'switch', 'menuitem', 'menu', 'option', 'listbox', 'combobox',
+    'list', 'listitem', 'table', 'row', 'cell', 'columnheader', 'navigation', 'main', 'region', 'group', 'progressbar', 'paragraph', 'presentation', 'generic', 'document']
+    .map((role) => `internal:role=${role}`),
+  button('[name="Save"s]'), button('[name="Save"i]'), button('[name="save"i]'), button('[name="save"s]'), button('[name="SAVE ALL"s]'),
+  button('[name="First part"s]'), button('[name="First part hidden part"s]'), button('[name="Close the window"s]'), button('[name="close"i]'),
+  button('[name=/^sav/i]'), button('[name=/^sav/]'), button('[name="b"s]'), button('[name="In the shadow"s]'), button('[name="nothing has this"i]'),
+  button('[name="covered"s]'), button('[disabled=true]'), button('[disabled=false][name="off"s]'), button('[include-hidden=true][name="Save"i]'),
+  'internal:role=heading[level=2]', 'internal:role=heading[level=3]', 'internal:role=heading[name="A heading"s]', 'internal:role=checkbox[checked=true]',
+  'internal:role=checkbox[checked=false]', 'internal:role=switch[checked=true]', 'internal:role=tab[selected=true]', 'internal:role=tab[selected=false]',
+  'internal:role=dialog[name="Delete task"s]', 'internal:role=textbox[name="Your name"i]', 'internal:role=option[name="Large one"s]', 'internal:role=option[name="inner"s]',
+  // By text. The smallest element that holds it counts, and a script or a hidden element is as good as any.
+  'internal:text="inner"i', 'internal:text="inner"s', 'internal:text="Two words here"i', 'internal:text="Two words here"s', 'internal:text="two"s', 'internal:text="two"i',
+  'internal:text="outer inner end"i', 'internal:text="hidden part"i', 'internal:text="insideScript"i', 'internal:text="hard space"s', 'internal:text="zerowidth"s',
+  'internal:text="softhyphen"s', 'internal:text="small"s', 'internal:text="SMALL"s', 'internal:text=/^tw/', 'internal:text=/^TW/i', 'internal:text="In the shadow"s',
+  'internal:text="Go"s', 'internal:text="say \\"hi\\" >> there\'s"s', 'text=inner', 'text="inner"', 'text=OUTER', 'text=/^twenty/', 'text=two', 'text="two"', 'text=Agree', 'text=First part',
+  // By label, hint, title, picture and test id.
+  'internal:label="Its label"i', 'internal:label="its"i', 'internal:label="Your name"s', 'internal:label="Close the window"i', 'internal:label="Size"s', 'internal:label="One"s',
+  'internal:label="First part"i', 'internal:label="Agree"s', 'internal:attr=[placeholder="hint"i]', 'internal:attr=[placeholder="hint"s]', 'internal:attr=[placeholder="Only a hint"s]',
+  'internal:attr=[title="a title"i]', 'internal:attr=[title="A title"s]', 'internal:attr=[alt="a picture"i]',
+  // Parts of CSS that Playwright adds.
+  'button:has-text("save")', 'button:has-text("SAVE")', 'section:has-text("scrolled out")', 'p:has-text("two words here")', 'li:text("two")', 'li:text-is("two")', 'li:text-is("Two")',
+  'button:visible', '#seen :visible', '#names button:not(:visible)', 'ul:has(li)', 'ul:has(> li)', '#t-list li:nth-child(2)', 'li:nth-match(li, 2)', ':is(h2, h3)', '#in-shadow', 'section button:first-child',
+  // One after the other, by place, and with something inside.
+  '#t-list >> li', '#t-list >> li >> nth=0', '#t-list >> li >> nth=-1', '#t-list >> li >> nth=9', '#names >> internal:role=button[name="Save"i] >> nth=0', 'section >> li >> nth=1',
+  'li >> internal:has-text="two"i', 'li >> internal:has-text="two"s', 'li >> internal:has-text=/^two$/', 'li >> internal:has-not-text="two"i', 'section >> internal:has="#t-list"',
+  'section >> internal:has-not="button"', 'section >> internal:has="internal:role=dialog"', 'section >> internal:has="internal:text=\\"twenty two\\"s"', '#t-list >> internal:or="#t-nested"', 'li >> internal:and=".none"',
+  'button >> internal:and="[title]"', '#t-list >> visible=true', '#s-off >> visible=true', 'section >> visible=true', '#t-inner >> xpath=..', '//ul/li', '#t-inner >> ..', '.many >> nth=1', '.a.b', '.many.a',
+];
+
+const words = (selector: string, to: string, text: Text, more: Partial<Ask> = {}): Ask => ({ selector: id(selector), to, text, ...more });
+const pattern = (source: string, flags = ''): Text => ({ source, flags });
+
+/** Each is asked as it stands and with `not`. */
+function asks(ids: string[]): Ask[] {
+  const all: Ask[] = [];
+  // Every element, for each state it can have.
+  for (const one of ids) for (const to of ['visible', 'hidden', 'attached', 'enabled', 'disabled', 'editable', 'empty', 'in-viewport']) all.push({ selector: id(one), to });
+  // Nobody, and two at once. Both decide whether a check says no or cannot say anything.
+  for (const selector of ['#nobody', '.many']) {
+    for (const to of ['visible', 'hidden', 'attached', 'enabled', 'disabled', 'editable', 'empty', 'in-viewport', 'focused', 'checked']) all.push({ selector, to });
+    all.push({ selector, to: 'text', text: '1' }, { selector, to: 'text', text: '' }, { selector, to: 'contains', text: '1' }, { selector, to: 'attribute', name: 'class', text: 'many a' });
+    all.push({ selector, to: 'name', text: '' }, { selector, to: 'description', text: '' }, { selector, to: 'class', text: 'many a' }, { selector, to: 'css', name: 'display', text: 'block' });
+    all.push({ selector, to: 'count', value: 0 }, { selector, to: 'count', value: 3 }, { selector, to: 'texts', texts: ['1', '2', '3'] }, { selector, to: 'texts', texts: [] });
+  }
+  for (const one of ['check', 'check-inside', 'c-mixed', 'c-radio', 'c-role', 'switch', 'plain', 'r-label', 'around', 'e-label-check', 'e-in-check', 'n-menu-check', 'n-switch', 'tree-item']) all.push({ selector: id(one), to: 'checked' });
+  all.push(
+    words('t-spaces', 'text', 'Two words here'), words('t-spaces', 'text', ' Two  words here '), words('t-spaces', 'text', 'two words here'), words('t-spaces', 'text', 'Two words'),
+    words('t-spaces', 'contains', 'words here'), words('t-spaces', 'contains', 'Words'), words('t-spaces', 'text', pattern('^Two')), words('t-spaces', 'text', pattern('Two\\s+words')),
+    words('t-spaces', 'text', pattern('^\\s+Two')), words('t-spaces', 'contains', pattern('here')), words('t-spaces', 'text', ''),
+    words('t-nested', 'text', 'Outer inner end'), words('t-off', 'text', 'seen off'), words('t-off', 'text', 'seen'), words('t-upper', 'text', 'small'), words('t-upper', 'text', 'SMALL'),
+    words('t-shy', 'text', 'softhyphen'), words('t-nbsp', 'text', 'hard space'), words('t-zero', 'text', 'zerowidth'), words('t-script', 'text', 'text'), words('t-script', 'text', 'var insideScript;text'),
+    words('host', 'text', 'In the shadow'), words('host', 'contains', 'shadow'), words('blocks', 'text', 'OneTwo'), words('s-off', 'text', 'off'), words('s-empty', 'text', ''),
+    words('v-area', 'text', 'lines'), words('v-text', 'text', ''), words('button-value', 'text', 'Go'),
+    { selector: '#t-list li', to: 'texts', texts: ['one', 'two', 'twenty two'] }, { selector: '#t-list li', to: 'texts', texts: ['two', 'one', 'twenty two'] },
+    { selector: '#t-list li', to: 'texts', texts: ['one', 'two'] }, { selector: '#t-list li', to: 'texts', texts: ['one', 'two', 'twenty'] }, { selector: '#t-list li', to: 'count', value: 3 }, { selector: '#t-list li', to: 'count', value: 2 },
+    words('v-text', 'value', '  two  spaces '), words('v-text', 'value', 'two spaces'), words('v-text', 'value', pattern('two')), words('v-select', 'value', 'b'), words('v-area', 'value', 'lines'), words('around', 'value', 'typed'),
+    words('v-empty', 'value', ''), words('plain', 'value', ''), words('e-label-text', 'value', 'in it'), words('plain-div', 'value', ''), words('v-number', 'value', ''),
+    words('plain', 'attribute', 'plain', { name: 'id' }), words('plain', 'attribute', 'Plain', { name: 'id' }), words('plain', 'attribute', '', { name: 'title' }), words('d-title', 'attribute', 'A title', { name: 'title' }),
+    words('d-title', 'attribute', 'A  title', { name: 'title' }), words('d-title', 'attribute', pattern('title$'), { name: 'title' }), words('e-off', 'attribute', '', { name: 'disabled' }),
+    { selector: '#e-off', to: 'some-attribute', name: 'disabled' }, { selector: '#plain', to: 'some-attribute', name: 'disabled' }, { selector: '#nobody', to: 'some-attribute', name: 'disabled' },
+    { selector: '.many >> nth=1', to: 'class', text: 'many b' }, { selector: '.many >> nth=1', to: 'class', text: 'many  b' }, { selector: '.many >> nth=1', to: 'class', text: pattern('\\bb\\b') }, words('plain', 'class', ''),
+    words('t-upper', 'css', 'uppercase', { name: 'text-transform' }), words('t-upper', 'css', 'none', { name: 'text-transform' }), words('s-clear', 'css', '0', { name: 'opacity' }), words('box', 'css', pattern('^200'), { name: 'width' }),
+    words('box', 'css', '200px', { name: '--nothing' }), words('box', 'css', '', { name: '--nothing' }),
+    { selector: '#v-text', to: 'property', name: 'value', value: '  two  spaces ' }, { selector: '#c-radio', to: 'property', name: 'checked', value: true }, { selector: '#c-radio', to: 'property', name: 'checked', value: false },
+    { selector: '#c-mixed', to: 'property', name: 'indeterminate', value: true }, { selector: '#plain', to: 'property', name: 'tabIndex', value: 0 }, { selector: '#plain', to: 'property', name: 'nothing', value: 'x' },
+    { selector: '#half', to: 'in-viewport', value: 0.4 }, { selector: '#half', to: 'in-viewport', value: 0.9 },
+    words('plain', 'name', 'Save'), words('plain', 'name', 'save'), words('plain', 'name', pattern('^sav', 'i')), words('plain', 'name', 'Sav'), words('d-children', 'description', 'Outer bold'), words('d-children', 'description', 'Outer'),
+  );
+  return all;
+}
+
+const FOCUS: Ask[] = [
+  { selector: '#f-button', to: 'focused', focus: '#f-button' }, { selector: '#f-none', to: 'focused', focus: '#f-button' }, { selector: '#f-none', to: 'focused', focus: '#f-none' },
+  { selector: '#f-in-shadow', to: 'focused', focus: '#f-in-shadow' }, { selector: '#f-host', to: 'focused', focus: '#f-in-shadow' }, { selector: '#nobody', to: 'focused', focus: '#f-button' },
+];
+
+const PRESSES: Press[] = [
+  ...['plain', 'r-covered', 'r-through', 'r-no-events', 'r-moving', 'r-crawling', 'r-label', 'r-in-label', 'r-child', 'r-off', 'r-lines', 'r-wrapped', 'e-aria', 'e-aria-parent', 'e-legend', 'e-fieldset',
+    's-off', 's-unseen', 's-clear', 's-flat', 's-in-flat', 's-contents', 'b-first', 'b-last', 'half', 'beside', 'far-one', 'far-two', 'in-shadow', 'nobody', 'around', 'link', 'e-label-off', 'e-in-off', 'e-in-role-off', 'e-label-check', 'e-in-check', 'e-inert', 'n-label-select', 'n-inner-svg', 'n-flex']
+    .map((name): Press => ({ selector: id(name), does: 'click' })),
+  ...['plain', 'r-covered', 'r-off', 'r-moving', 'b-last'].map((name): Press => ({ selector: id(name), does: 'hover' })),
+  ...['plain', 'r-covered', 'r-off', 's-off'].map((name): Press => ({ selector: id(name), does: 'force' })),
+  { selector: '.many', does: 'click' }, { selector: '#plain', does: 'right' }, { selector: '#plain', does: 'double' }, { selector: '#box', does: 'place', at: 5 }, { selector: '#far-one', does: 'place', at: 3 },
+];
+
+/** What is written, and what the page heard of it. */
+const FILLS: Fill[] = [
+  ...['i-text', 'i-number', 'i-date', 'i-range', 'i-color', 'i-area', 'i-rich', 'i-rich-part', 'i-label', 'i-in-label', 'i-short', 'i-check', 'i-pass', 'e-off-input', 'e-read', 's-hidden-input', 'e-role-text', 'plain', 'i-select', 'nobody', 'e-inert']
+    .map((name): Fill => ({ selector: id(name), does: 'fill', text: '12345' })),
+  { selector: '#i-text', does: 'fill', text: '' }, { selector: '#i-area', does: 'fill', text: 'two\nlines' }, { selector: '#i-area', does: 'fill', text: '' }, { selector: '#i-text', does: 'fill', text: 'a "b" \u00e9 \u4f60 \ud83d\ude00' },
+  { selector: '#i-text', does: 'fill', text: 'old' }, { selector: '#i-number', does: 'fill', text: 'abc' }, { selector: '#i-number', does: 'fill', text: ' 7 ' }, { selector: '#i-date', does: 'fill', text: '2026-02-03' }, { selector: '#i-range', does: 'fill', text: '70' },
+  { selector: '#i-color', does: 'fill', text: '#ff0000' }, { selector: '#i-rich', does: 'fill', text: '' }, { selector: '.many', does: 'fill', text: 'x' },
+  ...['Enter', 'Escape', 'Tab', 'Shift+Tab', 'a', 'A', 'Shift+a', 'Shift+A', 'Control+a', 'Control+A', 'Control+Shift+p', 'Control+KeyB', 'Alt+ArrowLeft', 'Meta+k', 'ControlOrMeta+z', 'Backspace', 'Delete', 'Home', 'End', 'PageDown', 'ArrowDown', 'F2', 'F12', 'Space', ' ', '+', 'Control++',
+    'Control+-', 'Control+=', '/', '?', 'Shift+/', '1', '!', 'Shift+1', 'Digit5', 'KeyC', 'Shift+KeyC', 'Shift+Digit5', 'Comma', 'Control+,', 'Control+Comma', 'Period', '[', '{', 'Backquote', 'Control+`', 'Shift+Backquote', "'", '"', 'Control', 'Shift', 'Alt', 'Meta', 'ControlLeft', 'ShiftRight', 'Numpad1', 'NumpadEnter',
+    'NumpadAdd', 'Insert', 'ContextMenu', 'CapsLock', 'Control+Enter', 'Shift+Enter', 'Control+Alt+Shift+x', 'nothing', '\u00e9', 'Control+Tab', 'Shift+ArrowDown', 'Control+Home', 'Control+Backspace']
+    .map((text): Fill => ({ selector: '#i-text', does: 'press', text })),
+  ...['Enter', 'Shift+Enter', 'Control+End', 'x'].map((text): Fill => ({ selector: '#i-area', does: 'press', text })), { selector: '#i-in-form', does: 'press', text: 'Enter' }, { selector: '#i-focus', does: 'press', text: 'Enter' }, { selector: '#i-focus', does: 'press', text: ' ' },
+  { selector: '#plain', does: 'press', text: 'Enter' }, { selector: '#plain', does: 'press', text: 'Space' }, { selector: '#e-off', does: 'press', text: 'a' }, { selector: '#f-none', does: 'press', text: 'a' }, { selector: '#s-off', does: 'press', text: 'a' }, { selector: '#i-rich-part', does: 'press', text: 'a' },
+  { selector: '#nobody', does: 'press', text: 'a' }, { selector: '.many', does: 'press', text: 'a' }, { selector: '#i-text', does: 'type', text: 'aB 1!\u00e9\n' }, { selector: '#i-area', does: 'type', text: 'x\ny' }, { selector: '#i-short', does: 'type', text: 'abcd' }, { selector: '#i-text', does: 'type', text: '\u4f60{}~' },
+  { selector: '#i-text', does: 'keys', text: '+Shift a b -Shift c' }, { selector: '#i-text', does: 'keys', text: '+Control a -Control x' }, { selector: '#i-text', does: 'keys', text: '+a +a -a' }, { selector: '#i-text', does: 'keys', text: '+Shift +ArrowLeft -ArrowLeft -Shift x' }, { selector: '#i-text', does: 'keys', text: '+Alt Shift+b -Alt' },
+  ...['i-check', 'check', 'check-inside', 'c-radio', 'c-role', 'c-mixed', 'switch', 'plain', 'r-in-label', 'r-label', 'e-label-check', 'e-in-check', 'n-inner-check', 'nobody', 'e-off'].flatMap((name): Fill[] => [{ selector: id(name), does: 'check', text: '' }, { selector: id(name), does: 'uncheck', text: '' }]),
+  ...['a', 'b', 'First', 'Second one', 'Second  one', 'c', 'Third', 'nothing', ''].map((text): Fill => ({ selector: '#i-select', does: 'select', text })), { selector: '#i-many', does: 'select', text: 'y' }, { selector: '#n-label-select', does: 'select', text: 'a' }, { selector: '#plain', does: 'select', text: 'a' },
+];
+
+async function write(page: Page, one: Fill) {
+  const target = page.locator(one.selector);
+  const options = { timeout: LOOK };
+  const keys = async () => {
+    await target.focus(options);
+    for (const key of one.text.split(' ')) await (key.startsWith('+') ? page.keyboard.down(key.slice(1)) : key.startsWith('-') ? page.keyboard.up(key.slice(1)) : page.keyboard.press(key));
+  };
+  const run = {
+    fill: () => target.fill(one.text, options), press: () => target.press(one.text, options), type: () => target.pressSequentially(one.text, options), check: () => target.check(options), uncheck: () => target.uncheck(options),
+    select: () => target.selectOption(one.text, options), keys,
+  };
+  return holds(run[one.does]());
+}
+
+async function open(page: Page) {
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await page.setContent(fs.readFileSync(path.join(HERE, 'page.html'), 'utf8'));
+}
+
+const holds = (check: Promise<unknown>) => check.then(() => true, () => false);
+
+function ask(page: Page, one: Ask) {
+  const target = expect(page.locator(one.selector));
+  const side = one.not ? target.not : target;
+  const text = typeof one.text === 'object' ? new RegExp(one.text.source, one.text.flags) : one.text ?? '';
+  const options = { timeout: LOOK };
+  const run: Record<string, () => Promise<void>> = {
+    visible: () => side.toBeVisible(options), hidden: () => side.toBeHidden(options), attached: () => side.toBeAttached(options), enabled: () => side.toBeEnabled(options),
+    disabled: () => side.toBeDisabled(options), editable: () => side.toBeEditable(options), empty: () => side.toBeEmpty(options), focused: () => side.toBeFocused(options), checked: () => side.toBeChecked(options),
+    'in-viewport': () => side.toBeInViewport({ ...options, ratio: one.value as number | undefined }), text: () => side.toHaveText(text, options), contains: () => side.toContainText(text, options),
+    texts: () => side.toHaveText(one.texts ?? [], options), count: () => side.toHaveCount(one.value as number, options), value: () => side.toHaveValue(text, options), class: () => side.toHaveClass(text, options),
+    attribute: () => side.toHaveAttribute(one.name ?? '', text, options), 'some-attribute': () => side.toHaveAttribute(one.name ?? '', options), css: () => side.toHaveCSS(one.name ?? '', text, options),
+    property: () => side.toHaveJSProperty(one.name ?? '', one.value, options), name: () => side.toHaveAccessibleName(text, options), description: () => side.toHaveAccessibleDescription(text, options),
+  };
+  return holds(run[one.to]());
+}
+
+/** The word that Playwright compared, which a check that cannot hold tells. */
+async function said(check: Promise<void>): Promise<string | null> {
+  const nobody = 'no element has this';
+  try { await check; return nobody; } catch (error) { return ((error as { matcherResult?: { actual?: string } }).matcherResult?.actual) ?? null; }
+}
+
+async function press(locator: Locator, one: Press) {
+  const options = { timeout: LOOK };
+  const at = { x: one.at ?? 0, y: one.at ?? 0 };
+  const run = {
+    click: () => locator.click(options), hover: () => locator.hover(options), right: () => locator.click({ ...options, button: 'right' }), double: () => locator.dblclick(options),
+    force: () => locator.click({ ...options, force: true }), place: () => locator.click({ ...options, position: at }),
+  };
+  return holds(run[one.does]());
+}
+
+const parts = 8;
+for (let part = 0; part < parts; part += 1) {
+  test(`answers ${part + 1}`, async ({ page }) => {
+    await open(page);
+    const mine = <T>(list: T[]) => list.map((one, place) => ({ one, place })).filter(({ place }) => place % parts === part);
+    const ids = await page.evaluate(() => [...document.querySelectorAll('section [id]')].map((one) => one.id));
+    const both = (list: Ask[]) => list.flatMap((one) => [one, { ...one, not: true }]);
+    const found = await Promise.all(mine(SELECTORS).map(async ({ one, place }) => ({
+      place, selector: one,
+      // An element without an id is told by what it is and holds.
+      found: await page.locator(one).evaluateAll((all) => all.map((element) => element.id || `${element.localName}:${(element.textContent ?? '').trim().slice(0, 30)}`)),
+    })));
+    const names = await Promise.all(mine(ids).map(async ({ one, place }) => ({
+      place, id: one,
+      name: await said(expect(page.locator(id(one))).toHaveAccessibleName('no element has this', { timeout: LOOK })),
+      description: await said(expect(page.locator(id(one))).toHaveAccessibleDescription('no element has this', { timeout: LOOK })),
+    })));
+    const checks = await Promise.all(mine(both(asks(ids))).map(async ({ one, place }) => ({ place, ...one, holds: await ask(page, one) })));
+    const focused = [];
+    for (const { one, place } of mine(both(FOCUS))) {
+      await page.locator(one.focus ?? '').evaluate((element: HTMLElement) => { (document.activeElement as HTMLElement | null)?.blur(); element.focus(); });
+      focused.push({ place, ...one, holds: await ask(page, one) });
+    }
+    const presses = [];
+    for (const { one, place } of mine(PRESSES)) {
+      await open(page);
+      await page.mouse.move(0, 0);
+      await page.evaluate(() => scrollTo(0, 0));
+      await page.evaluate(LISTEN);
+      const done = await press(page.locator(one.selector), one);
+      // Where one that never came off left the page depends on the moment it gave up.
+      presses.push({ place, ...one, ends: done ? await page.evaluate(() => (window as unknown as { told: () => Record<string, unknown> }).told()) : null });
+    }
+    const fills = [];
+    for (const { one, place } of mine(FILLS)) {
+      await open(page);
+      await page.evaluate(HEAR);
+      const done = await write(page, one);
+      fills.push({ place, ...one, ends: done ? await page.evaluate(() => (window as unknown as { written: () => unknown }).written()) : null });
+    }
+    // The controls of a whole screen, in the order they stand there.
+    await page.setContent(fs.readFileSync(path.join(HERE, 'screen.html'), 'utf8'));
+    const controls = page.locator(CONTROLS);
+    const count = await controls.count();
+    const screen = await Promise.all(mine(Array.from({ length: count }, (_, at) => at)).map(async ({ one, place }) => ({
+      place, at: one,
+      name: await said(expect(controls.nth(one)).toHaveAccessibleName('no element has this', { timeout: LOOK })),
+      description: await said(expect(controls.nth(one)).toHaveAccessibleDescription('no element has this', { timeout: LOOK })),
+    })));
+    fs.mkdirSync(test.info().project.outputDir, { recursive: true });
+    fs.writeFileSync(path.join(test.info().project.outputDir, `part-${part}.json`), JSON.stringify({ found, names, checks, focused, presses, fills, screen }));
+  });
+}
