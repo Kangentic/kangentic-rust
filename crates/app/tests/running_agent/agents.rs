@@ -807,3 +807,86 @@ async fn a_minute_after_the_start_the_trust_of_folders_that_are_gone_is_taken_aw
     }
     core.finish_run().await;
 }
+
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn the_monitor_hears_of_an_agent_that_gets_a_prompt_and_its_usage_is_written_while_it_runs() {
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    let project = core.send::<projects::GetCurrent>(json!({})).await.unwrap();
+    let mut pushes = core.window.follow::<Pushes>().await.unwrap();
+    let shown = core.send::<monitor::Subscribe>(json!({})).await;
+    assert!(shown.rows.is_empty());
+
+    let task = core.working_task().await;
+
+    // Nobody asks for it: the core tells.
+    let hearing = async {
+        loop {
+            let Update::Change { change, .. } = pushes.next().await.unwrap() else {
+                continue;
+            };
+            if change["method"] != json!(monitor::OnChanged::METHOD) {
+                continue;
+            }
+            let rows = change["params"]["snapshot"]["rows"].clone();
+            let rows: Vec<MonitorSessionRow> = serde_json::from_value(rows).unwrap();
+            if let Some(row) = rows.into_iter().next() {
+                break row;
+            }
+        }
+    };
+    let row = timeout(LIMIT, hearing).await.unwrap();
+    assert_eq!((row.task_id, row.task_title), (task.id.clone(), task.title));
+    assert_eq!(row.column_name, "Executing");
+    // The last lines above the cursor, which the mock leaves in row 12.
+    let peeking = async {
+        loop {
+            let shown = core.send::<monitor::GetSnapshot>(json!({})).await;
+            let peek = shown.rows.iter().flat_map(|row| &row.output_peek);
+            if peek
+                .into_iter()
+                .any(|line| line.starts_with("line 11 at width"))
+            {
+                break;
+            }
+            sleep(Duration::from_millis(200)).await;
+        }
+    };
+    timeout(LIMIT, peeking).await.unwrap();
+
+    let prompt =
+        json!({ "id": "p", "name": "Say it", "body": "Look at {{title}}.", "icon": "code" });
+    let change = json!({ "kind": "create", "prompt": prompt, "scope": "team" });
+    core.send::<board_config::ApplyPromptChange>(
+        json!({ "projectPath": project.path, "change": change }),
+    )
+    .await;
+    let saved = core
+        .send::<board_config::GetPrompts>(json!({ "projectPath": project.path }))
+        .await;
+    let saved = serde_json::to_value(saved).unwrap()["team"][0]["id"].clone();
+    let sent = core
+        .send::<tasks::SendBoardPrompt>(
+            json!({ "taskId": task.id, "promptId": saved, "projectId": null }),
+        )
+        .await;
+    assert_eq!(sent.outcome, BoardPromptSendResultOutcome::Sent);
+    assert!(core.has_read("Look at Fix the door."));
+    let input = json!({ "file": "a.txt", "lines": "1-2", "view": "working", "diff": "+one", "comment": "Why two?" });
+    let sent = core
+        .send::<tasks::SendChangesComment>(
+            json!({ "taskId": task.id, "input": input, "projectId": null }),
+        )
+        .await;
+    assert_eq!(sent.outcome, ChangesCommentResultOutcome::Sent);
+    assert!(core.has_read("Why two?"));
+
+    assert_eq!(core.written_cost(&project.id), None);
+    report_usage(Path::new(&project.path));
+    until("the usage is written", NEXT_WRITE, || {
+        core.written_cost(&project.id) == Some(0.25)
+    })
+    .await;
+    assert!(core.written_intervals(&project.id) > 0);
+    core.finish_run().await;
+}

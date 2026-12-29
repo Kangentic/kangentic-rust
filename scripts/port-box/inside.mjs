@@ -82,14 +82,15 @@ const HOOK_PROGRAM = { label: 'the hook program of the app', args: ['build', '-p
 
 /**
  * About how long a test with #[ignore] takes, in seconds, for those that take more than ten. The test programs do not say it, so these
- * are from the times in a log of GitHub. A name that is gone or new costs balance and leaves out nothing.
+ * are from the times in a log of GitHub. A name that is gone or new costs balance and leaves out nothing. They begin in the order of
+ * their names, so a long one belongs in a module whose name comes early. One that begins last keeps its part waiting alone.
  */
 const LONG_TESTS = {
   'running_agent::by_itself::the_chosen_agent_names_a_task_checks_a_condition_and_sums_a_finished_task_up': 61,
   'running_agent::agents::a_minute_after_the_start_the_trust_of_folders_that_are_gone_is_taken_away': 61,
   'running_agent::agents::an_agent_that_waits_is_paused_unless_its_task_is_open_in_a_window': 60,
   'running_agent::a_finished_task_tells_of_its_route_and_of_what_its_agent_did': 46,
-  'running_agent::the_monitor_hears_of_an_agent_that_gets_a_prompt_and_its_usage_is_written_while_it_runs': 45,
+  'running_agent::agents::the_monitor_hears_of_an_agent_that_gets_a_prompt_and_its_usage_is_written_while_it_runs': 45,
   'running_agent::between_agents::a_conversation_goes_on_under_the_account_that_the_owner_or_its_agent_picks': 26,
   'running_agent::between_agents::a_question_of_search_is_answered_by_the_agent_that_was_chosen': 25,
   'running_agent::by_itself::a_workflow_runs_waits_for_a_reopened_task_and_tells_when_it_is_complete': 21,
