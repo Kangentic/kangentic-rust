@@ -51,6 +51,7 @@ import { BASE, INSTALL_BASES, NAME, openDocker } from './port-box/docker.mjs';
 import { OPTIMIZED_PARTS, WINDOW_PARTS } from './port-box/window.mjs';
 import { openMachine } from './port-box/machine.mjs';
 import { joinKept } from './port-lines.mjs';
+import { computerLine, meterLine, openMeter } from './port-ci/meter.mjs';
 import { memoryGate } from './port-memory.mjs';
 import { FROM_A_COPY } from './port-run-copy.mjs';
 import { pageFor } from './port-spec.mjs';
@@ -215,8 +216,9 @@ async function main() {
     console.error(whyNot);
     return 2;
   }
-  if (!isClean()) {
-    console.error('port-box: commit first. The container gets the last commit, and not what was changed since');
+  const changed = changedFiles();
+  if (changed !== '') {
+    console.error(`port-box: commit first. The container gets the last commit, and not what was changed since:\n${changed}`);
     return 2;
   }
   const commit = git('rev-parse', 'HEAD');
@@ -348,10 +350,13 @@ function webSocketPackage() {
   }
 }
 
-/** Whether the last commit has all that Git knows of this checkout. */
-function isClean() {
-  return git('status', '--porcelain', '--untracked-files=no') === '';
-}
+/**
+ * What Git knows of this checkout and the last commit has not. Without the right to run a file: on Linux `npm ci` gives it to the
+ * program of each of our own packages, and the container gets the commit, which has none of that.
+ */
+const changedFiles = () => git('-c', 'core.fileMode=false', 'status', '--porcelain', '--untracked-files=no');
+
+const isClean = () => changedFiles() === '';
 
 /** The page the port shows and the one of the viewer, built on this computer. The container gets a copy. A number is taken of the one a package holds. */
 function buildScreens(waitForMemory, switches, withTools) {
@@ -379,10 +384,14 @@ export async function shell(docker, asked, { open = (args) => spawnSync('docker'
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  // On GitHub each job says what it used, as those of port-ci.mjs do.
+  const meter = process.env.CI ? openMeter(ROOT) : undefined;
+  if (meter) console.log(`== ${computerLine(ROOT)}`);
   try {
     process.exitCode = await main();
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 2;
   }
+  if (meter) console.log(`== ${process.argv.slice(2).join(' ')}: ${meterLine(meter.end())}`);
 }
