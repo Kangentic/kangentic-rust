@@ -745,6 +745,10 @@ async function playMerges(root, app) {
   const mark = () => { from = logOf(app).length; };
   await until('the program to be kept, if one is built', () => !logOf(app).includes('Building the program') || /The program is kept|The program is not kept/.test(logOf(app)), FIRST_PAGE_MS);
 
+  // A screen that is merged before this waits for the restart. A new page that is held is on the screen after the restart below.
+  await until('dx to have its page', () => /takes live updates now|gets it when the app starts again/.test(logOf(app)), FIRST_PAGE_MS);
+  say('dx has its page');
+
   /** One click on the button of the notice, or the keys, and the board of the next window. */
   const again = async (what, act) => {
     const before = app.window;

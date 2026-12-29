@@ -63,6 +63,7 @@ minimized then. A preview never takes the keyboard and needs no flag for it.
 included, and keeps the app up to date while you work in it. The app opens at once with the program and the page that were built last. What is newer
 is built behind the window. The command stays in the terminal and prints the log. Ctrl+C, a closed terminal and a closed window all end it, and the
 agents are paused first. A second Ctrl+C does not wait for that. `--stop` and `--status` work as for a preview, and a second start shows the window that is open.
+`--status` ends with 0 here also when all is built and waits for the restart, because the notice tells of that.
 
 `cargo run -p kangentic-app --features devtools -- live` starts the same app and returns, because Windows lets Cargo write no program that runs.
 
