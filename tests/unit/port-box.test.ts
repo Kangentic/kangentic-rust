@@ -538,6 +538,9 @@ describe('the steps inside', () => {
     expect(steps.map(({ label }) => label)).toEqual(['compile', 'examples a test may start', 'tests with #[ignore]']);
     expect(steps.at(-1)!.args).toEqual(['test', '-p', 'kangentic-core-link', '--tests', '--no-fail-fast', '--', '--ignored', ...LEFT_OUT.flatMap((name) => ['--skip', name])]);
     expect(passedTests('test a::b ... ok\ntest a::c ... FAILED\ntest d ... ignored\n')).toEqual(['a::b']);
+    // The app's tests start agents with the hook program, which is of another crate.
+    const app = { ...packages[0], name: 'kangentic-app', manifest_path: '/box/work/source/crates/app/Cargo.toml' };
+    expect(ignoredSteps([...packages, app], 'app').at(-2)!.args).toEqual(['build', '-p', 'kangentic-agent-core', '--bins']);
   });
 
   it('take another Git when they are asked to, and the one of the system else', () => {
