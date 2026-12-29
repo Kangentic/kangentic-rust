@@ -74,7 +74,7 @@ use super::plan_approvals::{PlanSide, WriterLater};
 use super::pop_outs::messages;
 use super::projects::{ProjectSide, tools_file};
 use super::pull_requests;
-use super::removed_worktrees::{let_go_of_removed, tell_the_agents};
+use super::removed_worktrees::tell_the_agents;
 use super::search::SearchSide;
 use super::services::{HOSTS, PHONES, SEARCH_INDEX, SIGN_INS, TERMINAL_HOST, WORKFLOWS};
 use super::session_messages::{SessionMessagesSide, SessionsFrom};
@@ -394,7 +394,6 @@ impl PartsOfCore {
             designs.turn_ends_are_made(&turn_ends.owner);
         }
         let handlers = git.handlers(desk, shared, &writers, index.clone());
-        let_go_of_removed(&git);
         let removed_worktrees = live.map(|_| tell_the_agents(desk, shared, &git, agents));
         let shared_parts = SharedParts {
             sides: &sides,

@@ -1,4 +1,4 @@
-//! Who is told that a worktree goes away: what watches its folder, and the CLIs that remember it.
+//! Who is told that a worktree is gone: the CLIs that remember it.
 
 use std::rc::Rc;
 use std::sync::Arc;
@@ -28,17 +28,6 @@ impl Distros for AppDistros {
     fn facts<'a>(&'a self, distro: &'a str) -> LocalBoxFuture<'a, Result<WslDistroFacts, Failure>> {
         Box::pin(async move { Ok(self.0.resolve_facts(distro).await?) })
     }
-}
-
-/// `setWorktreeRemovingListener`: Windows tells a watcher of a folder that is gone about it without an end.
-pub fn let_go_of_removed(git: &GitSide) {
-    let watcher = git.watcher.clone();
-    let removing = move |path: String| {
-        watcher.release_under(&path);
-        Box::pin(async { Ok(()) }) as _
-    };
-    git.worktrees
-        .set_worktree_removing_listener(Some(Arc::new(removing)));
 }
 
 /// `setWorktreeRemovedListener`. The agents write into the settings of their CLIs, so this belongs to a core that

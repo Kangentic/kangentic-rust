@@ -197,7 +197,8 @@ impl ZombieReaper {
         }
     }
 
-    /// `setIdentityTreeStop(next)`. Only Windows uses it. Without one a process is ended by its pid alone.
+    /// `setIdentityTreeStop(next)`. Only Windows uses it. The app hands in its terminal host's.
+    /// Without one a process is ended by its pid alone, which another program may have by then.
     pub fn set_identity_tree_stop(&self, next: Option<IdentityTreeStop>) {
         *self
             .identity_tree_stop
