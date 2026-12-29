@@ -122,6 +122,8 @@ Do that when one part takes a quarter longer than the others. A file that the li
   when the second is. So Cargo builds what lies below them and nothing else.
 - **`scripts/port-ci/before-sccache.rs` stands before `sccache`,** which takes each variable of Cargo for a part of its question. That
   program leaves out the ones that say only how Cargo was called, or an answer from one job would not be found in the next.
+- **The unpacked source of `aws-lc-sys` lies in the first cache too.** Its build script names two folders. Unpacked anew they are newer than what was
+  built from them, so Cargo built it again in each job, and with it every crate of ours above it.
 - **`dx` calls the compiler by itself,** past the setting that names `sccache`. So the same program stands in the path as `rustc`.
 - **A library has the same features whichever crates are built,** or it would be compiled once for each job.
   `node scripts/port-check-features.mjs` checks that for Windows, Linux and the page.

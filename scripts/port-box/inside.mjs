@@ -22,7 +22,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { testCount, whyItFailed } from '../port-check-output.mjs';
 import { isTestBox } from '../port-spec/box.mjs';
-import { APP, PROGRAMS } from '../port-ci/steps.mjs';
+import { APP, examplesToBuild, PROGRAMS } from '../port-ci/steps.mjs';
 import { measure } from '../port-lines.mjs';
 import { openSshServer, trustServer } from './sshd.mjs';
 
@@ -47,8 +47,7 @@ export function testSteps(packages, crate, isWanted) {
   const chosen = crate ? members.filter(({ name, folder }) => name === crate || name === `kangentic-${crate}` || folder === crate) : members;
   if (chosen.length === 0) throw new Error(crate ? `There is no crate ${crate}` : 'No crate has such a test');
   const selected = crate || isWanted ? chosen.flatMap(({ name }) => ['-p', name]) : ['--workspace'];
-  // The examples of a screen crate are pages. All of them would be written to the same file.
-  const examples = chosen.filter(({ drawsScreens }) => !drawsScreens).flatMap((member) => member.examples);
+  const examples = examplesToBuild(chosen);
   return [
     // First, because `cargo test` stops at the first crate that does not compile.
     { label: 'compile', args: ['build', ...selected, '--tests', '--keep-going'] },
