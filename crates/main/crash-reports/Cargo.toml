@@ -18,6 +18,7 @@ workspace = true
 # The addresses of a stack. The standard library gives only its text.
 backtrace = "0.3"
 crash-handler = "0.8"
+kangentic-library-features.workspace = true
 minidump-writer = "0.15"
 # Reads the number that ties a program to its file with names.
 object = { version = "0.41", default-features = false, features = ["elf", "macho", "pe", "read_core", "std"] }
@@ -38,6 +39,7 @@ workspace = true
 features = ["Win32_Foundation", "Win32_System_LibraryLoader"]
 
 [dev-dependencies]
+kangentic-port-fixtures.workspace = true
 # Reads a dump as the reporter does.
 kangentic-analytics.workspace = true
 kangentic-run-guard.workspace = true
