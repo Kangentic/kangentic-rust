@@ -41,14 +41,12 @@ static ASCII_PLACES: LazyLock<[u8; 256]> = LazyLock::new(|| {
     places
 });
 
-/// The order of two texts of printable ASCII, without the collator, as V8 does it. `None` for any other text.
+/// The order of two texts without the collator, as V8 does it. `None` when a character other than printable ASCII
+/// comes before the place that decides.
 ///
 /// No two of these characters mean something else together, so the first two with another place decide. Texts with
 /// the same letters differ in their capitals alone, and the small letter comes first.
 fn compare_ascii(left: &str, right: &str) -> Option<Ordering> {
-    if !left.is_ascii() || !right.is_ascii() {
-        return None;
-    }
     let places = &*ASCII_PLACES;
     let (left, right) = (left.as_bytes(), right.as_bytes());
     let mut by_capitals = Ordering::Equal;
@@ -64,7 +62,8 @@ fn compare_ascii(left: &str, right: &str) -> Option<Ordering> {
             by_capitals = right.cmp(left);
         }
     }
-    // A control character at the end counts for nothing, so it does not make a text the longer one.
+    // A control character at the end counts for nothing, so it does not make a text the longer one. A mark at the
+    // end belongs to the letter before it.
     let shared = left.len().min(right.len());
     if left[shared..]
         .iter()
@@ -113,6 +112,8 @@ mod tests {
                 ("[abAB]{0,5}", "[abAB]{0,5}"),
                 ("[aB\\-_ 1\t\u{1}]{0,5}", "[aB\\-_ 1\t\u{1}]{0,5}"),
                 ("[aAeé\u{301}]{0,4}", "[aAeé\u{301}]{0,4}"),
+                ("[a-zé\u{301}\u{b7}\u{200d}ßÆ中]{0,4}", "[a-zé\u{301}\u{b7}\u{200d}ßÆ中]{0,4}"),
+                ("[lL\u{b7}\u{387}m]{0,4}", "[lL\u{b7}\u{387}m]{0,4}"),
             ]
         ) {
             prop_assert_eq!(compare_text(&left, &right), COLLATOR.compare(&left, &right));
