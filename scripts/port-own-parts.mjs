@@ -22,7 +22,7 @@ const KEPT = path.join(ROOT, 'dist', 'port-lines');
 const LIST = path.join(ROOT, 'tests', 'app', 'lines-not-run.json');
 
 /** The parts whose lines are all run. A part comes in here once it is, and never goes out again. */
-export const HELD = ['charts', 'color-picker', 'diff-editor', 'drag', 'flow-canvas', 'glob', 'graph-view', 'i18n', 'markdown', 'page', 'pixelmatch', 'virtual-list'];
+export const HELD = ['charts', 'color-picker', 'diff-editor', 'drag', 'flow-canvas', 'glob', 'graph-view', 'i18n', 'markdown', 'mcp-server', 'page', 'pixelmatch', 'pty-host', 'terminal-view', 'virtual-list'];
 
 /** Parts outside crates/libraries, and what the path of their code begins with. The rest of `pty-host` has an original in src/. */
 export const ELSEWHERE = {
