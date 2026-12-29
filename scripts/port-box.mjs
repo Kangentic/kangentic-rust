@@ -8,6 +8,8 @@
 //   node scripts/port-box.mjs mutants <crate> [files]
 //                                             breaks the code in one place after the other, and names each break that no
 //                                             test notices. Only in here, because broken code can end or remove anything
+//       [--shard=0/20]                        only each 20th break, spread over all files: a sample of a large crate
+//       [--re=<expression>]                   only the breaks whose name fits, as results.txt has it. More than one may be given
 //   node scripts/port-box.mjs specs [groups or files] [--original]
 //                                             plays end to end files of the original, against the port or the original
 //       [--without-name] [--quick]            for a port that has not all joined. port-spec.mjs says what each does
@@ -68,12 +70,15 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SETUP = path.join(ROOT, 'scripts', 'port-box', 'setup.sh');
 const GIGABYTE = 1024 ** 3;
 
-const USAGE = 'port-box: use test [crate], ignored [crate or part such as 1/2], lines [crate], mutants <crate> [files], specs [groups or files] [--original] [--without-name] [--quick] [--small] [--screens] [--webkit], window [parts] [--oldest-webkit], package, install [deb|rpm], image <file>, bench [steps] [--rounds=3] [--profile], tools [checks] or shell. test, ignored and specs take --devtools, and the first two --oldest-git or --newest-git';
+const USAGE = 'port-box: use test [crate], ignored [crate or part such as 1/2], lines [crate], mutants <crate> [files] [--shard=0/20] [--re=<expression>], specs [groups or files] [--original] [--without-name] [--quick] [--small] [--screens] [--webkit], window [parts] [--oldest-webkit], package, install [deb|rpm], image <file>, bench [steps] [--rounds=3] [--profile], tools [checks] or shell. test, ignored and specs take --devtools, and the first two --oldest-git or --newest-git';
 
 /** The tools for developers of the app, which any other build has none of. */
 const TOOLS = '--devtools';
 /** Another Git than the one of Ubuntu. setup.sh has both. */
 const GITS = ['--oldest-git', '--newest-git'];
+
+/** Which breaks `mutants` makes. */
+const isChoiceOfBreaks = (word) => /^--re=./.test(word) || (/^--shard=\d+\/\d+$/.test(word) && Number(word.slice(8).split('/')[0]) < Number(word.split('/')[1]));
 
 /** Go on to port-spec.mjs as they are, and SCREENS chooses its files. */
 const SPEC_SWITCHES = ['--original', '--without-name', '--quick', '--webkit', TOOLS];
@@ -86,7 +91,7 @@ const isPart = (word) => /^\d+\/\d+$/.test(word);
 
 export function readArguments([what, ...rest]) {
   const known = { specs: [...SPEC_SWITCHES, SCREENS, '--small'], window: [OLDEST], test: [TOOLS, ...GITS], ignored: [TOOLS, ...GITS], bench: ['--profile'] }[what] ?? [];
-  const switches = rest.filter((word) => known.includes(word) || (what === 'bench' && /^--rounds=[1-9]$/.test(word)));
+  const switches = rest.filter((word) => known.includes(word) || (what === 'bench' && /^--rounds=[1-9]$/.test(word)) || (what === 'mutants' && isChoiceOfBreaks(word)));
   const words = rest.filter((word) => !switches.includes(word));
   const option = words.find((word) => word.startsWith('-'));
   if (option) throw new Error(`port-box: there is no option ${option}`);
@@ -100,7 +105,7 @@ export function readArguments([what, ...rest]) {
     return { what, inside: [...words, ...switches] };
   }
   if (what === 'lines' && words.length <= 1) return { what, inside: words };
-  if (what === 'mutants' && words.length > 0 && words.slice(1).every((word) => /^crates\/[\w./*-]+\.rs$/.test(word))) return { what, inside: words };
+  if (what === 'mutants' && words.length > 0 && words.slice(1).every((word) => /^crates\/[\w./*-]+\.rs$/.test(word))) return { what, inside: [...words, ...switches] };
   if (what === 'specs') {
     const passedOn = switches.filter((word) => word !== '--small');
     const [isOriginal, hasScreens, isSmall] = ['--original', SCREENS, '--small'].map((word) => switches.includes(word));

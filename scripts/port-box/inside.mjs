@@ -9,7 +9,8 @@
 //   ignored <1/2>    runs the first of two parts of them. The programs say themselves which tests they have, and that list is cut
 //   Both take --devtools: the app with its tools for developers. And --oldest-git or --newest-git.
 //   lines [crate]    runs both with counters, for scripts/port-lines.mjs
-//   mutants <crate> [files]   breaks the code in one place after the other (cargo-mutants), and runs both each time
+//   mutants <crate> [files] [--shard=k/n] [--re=<expression>]   breaks the code in one place after the other (cargo-mutants), and
+//                    runs both each time
 //   specs [groups or files] [switches of port-spec.mjs]   plays end to end files of the original, or with --screens the
 //                    files of the screens, on a page that was built outside
 //   window [parts]    drives the real window. window.mjs has the parts
@@ -164,9 +165,15 @@ export function ignoredSteps(packages, crate, hasOne = ({ manifest_path: manifes
 /** All tests, those with #[ignore] too, for the runs that ask what tests see together. */
 export const EVERY_TEST = ['--include-ignored', ...LEFT_OUT.flatMap((name) => ['--skip', name])];
 
-/** What cargo-mutants is asked for. In the checkout itself, which is taken anew for each run, so one build is enough. */
-export function mutantArguments(crate, files, output) {
+/**
+ * What cargo-mutants is asked for. In the checkout itself, which is taken anew for each run, so one build is enough. `wishes` are files and
+ * the switches of port-box.mjs. A shard takes each n-th break, because the first ones would all be in the first few files.
+ */
+export function mutantArguments(crate, wishes, output) {
+  const files = wishes.filter((word) => !word.startsWith('--'));
+  const switches = wishes.filter((word) => word.startsWith('--'));
   return ['mutants', '--in-place', '--output', output, '--package', crate.startsWith('kangentic-') ? crate : `kangentic-${crate}`, ...files.flatMap((file) => ['--file', file]),
+    ...switches, ...(switches.some((word) => word.startsWith('--shard=')) ? ['--sharding', 'round-robin'] : []),
     '--cargo-arg=--offline', '--minimum-test-timeout', '120', '--colors', 'never', '--', '--lib', '--bins', '--tests', '--', ...EVERY_TEST];
 }
 
@@ -175,6 +182,26 @@ export function mutantArguments(crate, files, output) {
  * gives 3 too. 4: the tests fail without any break.
  */
 export const mutantsStatus = (status, missed) => (status === 3 ? (missed > 0 ? 2 : 0) : status ?? 2);
+
+/**
+ * For the tests while the code is broken. A break that keeps a loop going can fill a list, so no program gets more than 3 GB of data. And a
+ * random test keeps no input that failed once, because it would then notice every later break.
+ */
+export const FOR_MUTANTS = { CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: `prlimit --data=${3 * 1024 ** 3}`, PROPTEST_DISABLE_FAILURE_PERSISTENCE: 'true' };
+
+/**
+ * Which tests noticed the breaks, the most frequent first, from what the tests printed for each break they caught. One that noticed nearly
+ * all of them fails for another reason, and then the run proves nothing.
+ */
+export function noticedBy(logs, most = 8) {
+  const counts = new Map();
+  for (const name of logs.flatMap(failedTests)) counts.set(name, (counts.get(name) ?? 0) + 1);
+  const unnamed = logs.filter((text) => failedTests(text).length === 0).length;
+  return [
+    ...[...counts].sort(([, left], [, right]) => right - left).slice(0, most).map(([name, count]) => `${count} of ${logs.length} noticed by ${name}`),
+    ...(unnamed > 0 ? [`${unnamed} of ${logs.length} noticed, and no failed test is named: the program ended before it could`] : []),
+  ];
+}
 
 /** Names of the tests that passed, in the order they ended. */
 export function passedTests(text) {
@@ -364,15 +391,22 @@ const lines = (...crates) => withEveryTest('lines', async (environment) => {
   return passed ? 0 : 1;
 });
 
-const mutants = (crate, ...files) => withEveryTest('mutants', async (environment) => {
+/** What the tests printed for each break they caught. */
+function logsOfCaught(folder) {
+  const { outcomes } = JSON.parse(fs.readFileSync(path.join(folder, 'outcomes.json'), 'utf8'));
+  return outcomes.filter(({ summary }) => summary === 'CaughtMutant').map((one) => fs.readFileSync(path.join(folder, one.log_path), 'utf8'));
+}
+
+const mutants = (crate, ...wishes) => withEveryTest('mutants', async (environment) => {
   const output = path.join(ROOT, 'dist', 'port-mutants');
   fs.rmSync(output, { recursive: true, force: true });
   fs.mkdirSync(output, { recursive: true });
-  const { status } = await shown('cargo', mutantArguments(crate, files, output), environment);
+  const { status } = await shown('cargo', mutantArguments(crate, wishes, output), { ...environment, ...FOR_MUTANTS });
   const found = (name) => fs.readFileSync(path.join(output, 'mutants.out', `${name}.txt`), 'utf8').split('\n').filter(Boolean);
   const [missed, timeout, caught, unviable] = ['missed', 'timeout', 'caught', 'unviable'].map(found);
   write([`Breaks: ${caught.length} noticed, ${missed.length} not noticed, ${timeout.length} never ended, ${unviable.length} do not compile`,
-    ...missed.map((name) => `not noticed  ${name}`), ...timeout.map((name) => `never ended  ${name}`)]);
+    ...missed.map((name) => `not noticed  ${name}`), ...timeout.map((name) => `never ended  ${name}`),
+    ...noticedBy(logsOfCaught(path.join(output, 'mutants.out')))]);
   return mutantsStatus(status, missed.length);
 });
 
