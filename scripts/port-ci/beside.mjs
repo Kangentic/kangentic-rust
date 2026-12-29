@@ -2,6 +2,7 @@
 //
 //   node scripts/port-ci/beside.mjs begin npm rust    starts both, and goes on at once
 //   node scripts/port-ci/beside.mjs end npm           waits for one, prints what it said, and fails when it failed
+//   node scripts/port-ci/beside.mjs run npm           does one right here, with the same three tries
 //
 // The next steps of the job run meanwhile, so none of them may need what is still on its way.
 import { spawn, spawnSync } from 'node:child_process';
@@ -22,6 +23,7 @@ export const PARTS = {
   npm: 'npm ci --ignore-scripts --no-audit --no-fund',
   rust: 'node scripts/port-ci.mjs rust',
   packages: 'node scripts/port-ci.mjs install-packages',
+  browser: 'node scripts/port-ci/browser.mjs',
   // Those of the test container, by its own command and into its own folders. It has the same system as this computer and stands in
   // the same folder. So it finds them there, and fetches none.
   container: `${boxFolders} node scripts/port-box/inside.mjs packages npm`,

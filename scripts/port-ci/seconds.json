@@ -344,6 +344,10 @@
    "seconds": 11.2,
    "tests": 5
   },
+  "ui/artifact-viewer-page.spec.ts": {
+   "seconds": 60,
+   "tests": 58
+  },
   "ui/artifacts-image-message-outcomes.spec.ts": {
    "seconds": 4.2,
    "tests": 1

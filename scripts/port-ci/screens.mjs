@@ -10,13 +10,13 @@ import { planShards, weighSpecs } from '../ui-shard-plan.mjs';
 
 const SECONDS = path.join('scripts', 'port-ci', 'seconds.json');
 
-/** Builds a page of its own with Cargo. So it has a job of its own, and the screen jobs need no compiler. */
-export const BUILDS_ITS_PAGE = 'ui/artifact-viewer-page.spec.ts';
+/** Plays the page for canvases, which is another page than that of all other files. */
+export const CANVAS_FILE = 'ui/artifact-viewer-page.spec.ts';
 
-/** Every other screen file with a case to play, as port-spec.mjs names it. */
+/** Every screen file with a case to play, as port-spec.mjs names it. */
 export function screenSpecs(root) {
   const leftOut = readLeftOut(root);
-  return allSpecs(root).filter((spec) => spec.startsWith('ui/') && spec !== BUILDS_ITS_PAGE && !leftOutEntry(leftOut, spec, '*'));
+  return allSpecs(root).filter((spec) => spec.startsWith('ui/') && !leftOutEntry(leftOut, spec, '*'));
 }
 
 /**

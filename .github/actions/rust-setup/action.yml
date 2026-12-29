@@ -19,9 +19,6 @@ inputs:
   ours:
     description: 'What to take of our own crates from the last run on main, such as ubuntu-24.04, windows-2025 or pages. The compiler is asked only for the rest.'
     default: ''
-  ours-too:
-    description: 'A second one of these, for a job that builds a page and programs.'
-    default: ''
   image:
     description: "'true' for a job that plays the test container. Its image comes from main."
     default: 'false'
@@ -53,13 +50,14 @@ runs:
       uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: 24.15.0
-    # Both only fetch, and take a minute one after the other. So they come while the caches do, and a step below waits for each.
-    - name: npm packages and compiler, begun
-      if: inputs.npm != 'false' || inputs.rust == 'true'
+    # All of them only fetch, and take a minute one after the other. So they come while the caches do, and a step below waits for each.
+    # The browser installs Linux packages, and no two may do that at once. So in a job that installs others too, it comes after those.
+    - name: npm packages, compiler and browser, begun
+      if: inputs.npm != 'false' || inputs.rust == 'true' || inputs.browser == 'true'
       shell: bash
       run: node scripts/port-ci/beside.mjs begin $PARTS
       env:
-        PARTS: ${{ inputs.npm == 'true' && 'npm' || inputs.npm != 'false' && inputs.npm || '' }} ${{ inputs.rust == 'true' && 'rust' || '' }}
+        PARTS: ${{ inputs.npm == 'true' && 'npm' || inputs.npm != 'false' && inputs.npm || '' }} ${{ inputs.rust == 'true' && 'rust' || '' }} ${{ inputs.browser == 'true' && inputs.packages != 'true' && 'browser' || '' }}
     # GitHub changes what is on its computers every week or two, and the files fit only the ones they were fetched on.
     - name: The kind of this computer
       id: computer
@@ -101,14 +99,6 @@ runs:
         path: dist/port-ci/sccache
         key: rust-ours-${{ inputs.ours }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/**', '.cargo/config.toml', 'scripts/port-box/setup.sh', 'scripts/port-ci/steps.mjs', 'scripts/port-ci/libraries.mjs', 'scripts/port-ci/*.rs') }}
         restore-keys: rust-ours-${{ inputs.ours }}-
-    # Into the same folder, where the answers of both lie side by side.
-    - name: The same for a second build
-      if: inputs.ours-too != ''
-      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: dist/port-ci/sccache
-        key: rust-ours-${{ inputs.ours-too }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/**', '.cargo/config.toml', 'scripts/port-box/setup.sh', 'scripts/port-ci/steps.mjs', 'scripts/port-ci/libraries.mjs', 'scripts/port-ci/*.rs') }}
-        restore-keys: rust-ours-${{ inputs.ours-too }}-
     - name: Compiler
       if: inputs.rust == 'true'
       shell: bash
@@ -147,12 +137,6 @@ runs:
     - name: Browser
       if: inputs.browser == 'true'
       shell: bash
-      run: |
-        # It fetches Linux packages too, from a server that can be slow. It takes half a minute.
-        for try in 1 2 3; do
-          if timeout -k 5 120 npx playwright install --with-deps chromium; then exit 0; fi
-          echo "The browser failed or took over two minutes, try $try of 3"
-          # A package can be half installed, and apt does nothing before that is finished.
-          sudo dpkg --configure -a
-        done
-        exit 1
+      run: node scripts/port-ci/beside.mjs "$WORD" browser
+      env:
+        WORD: ${{ inputs.packages == 'true' && 'run' || 'end' }}

@@ -10,9 +10,8 @@
 //   node scripts/port-ci.mjs page              builds the page of the screen tests, and puts it in dist/port-ci/page
 //   node scripts/port-ci.mjs screens <2/6>     the second of six parts of the screen tests, on that page
 //   node scripts/port-ci.mjs app-page          builds the page that the program shows into dist/port-ci/app-page, for the end to end tests
-//   node scripts/port-ci.mjs programs          the same, and then the programs with that page inside, into dist/port-ci/programs. On Linux only
+//   node scripts/port-ci.mjs programs          builds the programs of those tests into dist/port-ci/programs. On Linux only
 //   node scripts/port-ci.mjs canvas-page       builds the page that shows canvases into dist/port-ci/app-page
-//   node scripts/port-ci.mjs canvases          plays the screen file of that page
 //   node scripts/port-ci.mjs original          builds the frozen Electron code into .vite/build, where the end to end tests look for it
 //   node scripts/port-ci.mjs end-to-end <2/10> the second of ten parts of the end to end tests, in the test container
 //   node scripts/port-ci.mjs recordings <1/2> [names]
@@ -54,8 +53,8 @@ import { brokenLibraries, librarySteps, makeRefuser, ownSteps } from './port-ci/
 import { computerLine, meterLine, openMeter } from './port-ci/meter.mjs';
 import { brokenCrates } from './port-ci/ours.mjs';
 import { installPackages, keepPackages } from './port-ci/packages.mjs';
-import { BUILD, keepPrograms, programFiles, putPageInside } from './port-ci/programs.mjs';
-import { BUILDS_ITS_PAGE, programShards, readSeconds, screenShards, writeSeconds } from './port-ci/screens.mjs';
+import { BUILD, keepPrograms, programFiles } from './port-ci/programs.mjs';
+import { CANVAS_FILE, programShards, readSeconds, screenShards, writeSeconds } from './port-ci/screens.mjs';
 import {
   APP, buildEnvironment, checkSteps, CLIPPY_PARTS, clippyOf, clippySteps, cratesIn, cratesInPart, cratesOf, namedCrates, partOf, recordingSteps, testSteps, TOOLS_GROUP, toolsSteps,
 } from './port-ci/steps.mjs';
@@ -134,13 +133,14 @@ export async function play(steps, { runStep = run, say = console.log, atOnce = o
 }
 
 const hasPage = () => fs.existsSync(path.join(PAGE, 'index.html'));
+const hasCanvasPage = () => fs.existsSync(CANVAS_PAGE);
 
 const playScreens = (label, files) => play([{
   label,
   command: 'node',
   args: ['scripts/port-spec.mjs', ...files, '--whole', '--devtools'],
   // The list of what is left out asks which page this is. port-spec.mjs sets it only when it builds one itself.
-  environment: { PORT_SPEC_PAGE: PAGE, CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS: 'true' },
+  environment: { PORT_SPEC_PAGE: PAGE, CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS: 'true', ...(hasCanvasPage() ? { PORT_SPEC_VIEWER: CANVAS_PAGE } : {}) },
 }]);
 
 async function screens(words) {
@@ -148,6 +148,8 @@ async function screens(words) {
   const { files, seconds } = screenShards(ROOT, shardTotal)[shardIndex - 1];
   if (files.length === 0) throw new Error(`Part ${words[0]} has no file, and a run with nothing in it would pass.`);
   if (!hasPage()) throw new Error('There is no page in dist/port-ci/page. Run: node scripts/port-ci.mjs page');
+  // Without it port-spec.mjs would build one, which needs a compiler.
+  if (files.includes(CANVAS_FILE) && !hasCanvasPage()) throw new Error('There is no page in dist/port-ci/app-page/viewer. Run: node scripts/port-ci.mjs canvas-page');
   console.log(`== ${files.length} files, about ${Math.round(seconds)} seconds of cases`);
   return playScreens(`screen tests, part ${words[0]}`, files);
 }
@@ -164,12 +166,9 @@ const page = () => play([{ label: 'the page of the screen tests', command: 'node
 /** The page the program shows, in the folder that port-box.mjs takes it from. */
 const appPage = () => play([{ label: 'the page of the app', command: 'node', args: ['scripts/port-ci/page.mjs', 'app', path.join(APP_PAGE, 'screens')] }]);
 
-/** One after the other, because the page is compiled into the app. */
+/** Without a page inside: the tests play it from its folder. The build of the app then puts an empty one there. */
 async function programs() {
   if (process.platform !== 'linux') throw new Error('The programs are for the test container, so only Linux builds them');
-  const withoutPage = await appPage();
-  if (withoutPage.length > 0) return withoutPage;
-  putPageInside(ROOT, path.join(APP_PAGE, 'screens'));
   const failures = await play([{ label: 'the programs of the end to end tests', command: 'cargo', args: BUILD }]);
   if (failures.length > 0) return failures;
   const { packages, target_directory: target } = metadata();
@@ -183,11 +182,6 @@ const original = () => play([{ label: 'the frozen Electron code', command: 'node
 
 /** The page that shows an agent's canvases. It lies beside the other one there, and has a screen file of its own. */
 const canvasPage = () => play([{ label: 'the page for canvases', command: 'cargo', args: ['run', '-p', 'kangentic-artifact-viewer', '--example', 'build-page', '--', CANVAS_PAGE] }]);
-const canvases = () => play([{
-  label: 'the tests of the page for canvases', command: 'node', args: ['scripts/port-spec.mjs', BUILDS_ITS_PAGE, '--whole'],
-  // The file plays no other page. port-spec.mjs wants the folder of one all the same.
-  environment: { PORT_SPEC_PAGE: CANVAS_PAGE, PORT_SPEC_VIEWER: CANVAS_PAGE },
-}]);
 
 /** Container and all. It says itself why a file failed. */
 function endToEnd(words) {
@@ -329,7 +323,6 @@ const JOBS = {
   'app-page': appPage,
   programs,
   'canvas-page': canvasPage,
-  canvases,
   original,
   screens,
   specs,
