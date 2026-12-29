@@ -32,7 +32,7 @@ sources:
 
 What a crash costs depends on which program it hits:
 
-- **The page or the window.** No agent is touched, because agents run below the terminal host. When only the page's process dies, the window loads it again (see [Renderer crash recovery](../system-overview.md#renderer-crash-recovery)). When the whole browser of the window ends, the window program ends with it, and the next start opens a window on the same core. In 0.74.0 that ended the app and its agents.
+- **The page or the window.** No agent is touched, because agents run below the terminal host. When only the page's process dies, or the page's own code panics, the window loads it again (see [Renderer crash recovery](../system-overview.md#renderer-crash-recovery)). When the whole browser of the window ends, the window program ends with it, and the next start opens a window on the same core. In 0.74.0 that ended the app and its agents.
 - **The terminal host.** The agents in it are lost, and the core resumes them in a new host. See [PTY host](#pty-host).
 - **The core.** The terminal host ends with it, and so do the agents. An open window starts the core again. The next core recovers the sessions as after a quit.
 
