@@ -426,6 +426,7 @@ impl Program {
         // One that is not filled is shown as it is.
         self.tasks.spawn(Box::pin(async move {
             if app.fill_preview_clone(&first).await.is_ok() {
+                // One that is not filled is shown as it is.
                 let _ = app.fill_preview_clone(&second).await;
             }
         }));

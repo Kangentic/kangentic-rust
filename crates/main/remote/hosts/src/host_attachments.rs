@@ -104,7 +104,8 @@ pub async fn copy_attachments_to_host(
             biased;
             copied = &mut failures => copied,
             () = tokio::time::sleep_until(ends_at) => {
-                // Looked at now: a caller's stop that comes later is not the first.
+                // Looked at now: a caller's stop that comes later is not the first. It writes down why it stopped, and the
+                // answer is read after the copy has ended.
                 let _ = stop();
                 failures.await
             }

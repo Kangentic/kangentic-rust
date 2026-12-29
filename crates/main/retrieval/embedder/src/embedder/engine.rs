@@ -366,6 +366,7 @@ impl Inner {
         // Only now that there is a batch. The status marks the project every 1.5 seconds, and a hold each time
         // would never let an idle worker end.
         client.set_warm_hold(true);
+        // After the limit the batch runs although somebody still asks.
         let _ = timeout(
             pacing.interactive_idle_wait_cap,
             client.wait_for_interactive_idle(),

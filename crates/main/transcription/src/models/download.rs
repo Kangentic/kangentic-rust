@@ -238,6 +238,7 @@ impl Downloader {
 
     async fn remove_part(&self, target: &Path) -> Result<(), NodeError> {
         let (disk, part) = (Arc::clone(&self.disk), part_of(target));
+        // Often there is none. The error of the download is the one that is told.
         blocking(move || disk.remove_file(&part)).await?.ok();
         Ok(())
     }

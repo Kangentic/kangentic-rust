@@ -32,6 +32,7 @@ fn was_in_backlog(storage: &Storage) -> bool {
         kept.as_deref() == Some(expected)
     };
     let was = is(HAS_PANICKED, "1") && is(VIEW, BACKLOG);
+    // One that stays only makes a later load open the backlog again.
     let _ = storage.remove_item(HAS_PANICKED);
     was
 }
@@ -47,6 +48,7 @@ pub fn keep_place(board: &Board) -> Option<Subscription> {
             BoardView::Board => "board",
             BoardView::Backlog => BACKLOG,
         };
+        // Without it a page that panicked comes back to the view from before.
         let _ = storage.set_item(VIEW, view);
     };
     remember(board.get().active_view);

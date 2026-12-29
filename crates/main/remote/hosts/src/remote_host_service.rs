@@ -334,6 +334,8 @@ impl RemoteHostService {
                 Err(error) if !was_dropped => {
                     held.last_connect_failure.insert(id, message_of(error));
                 }
+                // It was let go on the way, so it has no failure to show. The caller gets the
+                // error.
                 Err(_) => {}
             }
             outcome

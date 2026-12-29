@@ -152,7 +152,8 @@ impl DirectoryMover {
             Ok(total_entries) => Ok(MovedBy::Copy { total_entries }),
             Err(CopyFailure::Counting(error)) => Err(error),
             Err(CopyFailure::Copying(error)) => {
-                // Kept from the original: this takes away a folder that was at the new place before, too.
+                // Kept from the original: this takes away a folder that was at the new place before, too. When it fails, a
+                // part of the copy stays there. The caller hears why the copy failed.
                 let _ = self.remove_directory_tree(to).await;
                 Err(error)
             }

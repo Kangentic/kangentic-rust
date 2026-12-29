@@ -554,6 +554,7 @@ impl AddProjectWindow for PageAround {
 
     fn open_project(&self, project_id: &str) -> LocalBoxFuture<'static, ()> {
         let opened = self.stores.projects.open_project(project_id);
+        // The store has told the user why a project did not open.
         Box::pin(async move { _ = opened.await })
     }
 

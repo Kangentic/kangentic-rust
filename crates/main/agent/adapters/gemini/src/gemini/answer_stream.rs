@@ -116,7 +116,7 @@ pub fn remove_gemini_chat(
         name == session_id || name.starts_with("session-") && name.contains(short_id)
     };
     for name in names.iter().filter(|name| is_of_run(name)) {
-        // The answer is already there, so a chat that stays does no harm.
+        // The run is over, and how it ended is told already. A chat that stays only costs its space.
         let _ = remove_file_or_tree(disk, &platform.join(&[&chats, name]));
     }
 }

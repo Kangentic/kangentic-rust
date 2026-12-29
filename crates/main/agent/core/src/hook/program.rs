@@ -272,6 +272,7 @@ fn on_panic(script: HookScript) {
             hook.panicked(panic);
         }
         if script == HookScript::DesignEdit {
+            // With nobody to read it only the text is lost. The exit code still says it.
             let _ = writeln!(io::stderr(), "{UNCHECKED_TEXT}");
             std::process::exit(i32::from(BLOCKED));
         }
@@ -299,6 +300,7 @@ pub fn main(arguments: impl IntoIterator<Item = OsString>) -> u8 {
         .copied()
         .find(|script| script.as_str() == name)
     else {
+        // With nobody to read it only the text is lost. The exit code still says it.
         let _ = writeln!(io::stderr(), "agent-hook: unknown hook \"{name}\"");
         return 1;
     };
@@ -318,6 +320,7 @@ pub fn main(arguments: impl IntoIterator<Item = OsString>) -> u8 {
     ) {
         Ok(()) => 0,
         Err(_) if script == HookScript::DesignEdit => {
+            // With nobody to read it only the text is lost. The exit code still says it.
             let _ = writeln!(io::stderr(), "{UNCHECKED_TEXT}");
             BLOCKED
         }

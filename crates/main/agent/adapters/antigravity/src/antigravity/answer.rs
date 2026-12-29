@@ -169,6 +169,7 @@ pub fn remove_conversation(disk: &dyn Disk, data: &AntigravityData, conversation
         ("presence", "lock"),
         ("annotations", "pbtxt"),
     ] {
+        // A file that stays belongs to a run that is over.
         let _ = disk.remove_file(&data.path(&[directory, &format!("{conversation_id}.{ending}")]));
     }
 }

@@ -146,7 +146,8 @@ fn link_and_note(
     note: &Path,
     whole: impl FnOnce() -> Option<i32>,
 ) -> Option<i32> {
-    // That of an earlier page would take what is old for unchanged.
+    // That of an earlier page would take what is old for unchanged. Mostly there is none, and a disk that does not let go
+    // of it refuses the new one below too, which is said.
     let _ = fs::remove_file(note);
     let written = |words: &[String]| -> Result<(), PatchError> {
         let files = Files::read(&files_in(words, &["a", "o"]), |name| name.starts_with(OURS))?;
@@ -203,6 +204,7 @@ fn link_small(words: &[String], folder: &Path, real: &Path) -> Result<Option<i32
     let text = small_words(words, objects, needed.kept);
     fs::write(&list, text).map_err(failed(&list))?;
     let code = pass_on(real, &[format!("@{}", list.display())]);
+    // The patch is linked by now, so a folder that stays only takes room.
     let _ = fs::remove_dir_all(&own);
     Ok(code)
 }

@@ -327,6 +327,7 @@ impl GpuHealth {
         let record = serde_json::to_value(record).unwrap_or_default();
         if (self.atomic_write_json)(path, &record).is_err() {
             let text = js::stringify_pretty(&record) + "\n";
+            // Both ways failed then, and only this record is lost.
             let _ = self.files.write(&self.path, text.as_bytes());
         }
     }
@@ -414,6 +415,7 @@ pub fn clear_gpu_escalation(files: &dyn Files, path: &str, reported_last_at: Opt
     {
         return;
     }
+    // One that stays is read again at the next start, and may be reported twice.
     let _ = files.remove_file(path);
 }
 

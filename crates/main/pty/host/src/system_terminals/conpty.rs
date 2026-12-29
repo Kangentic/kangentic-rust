@@ -63,6 +63,7 @@ impl Shell {
         // SAFETY: the process is held open by `self`, and `code` lives through the call that fills it.
         unsafe {
             WaitForSingleObject(raw(&self.process), INFINITE);
+            // The process has ended and is held open. Were this to fail, the code would read as 0.
             GetExitCodeProcess(raw(&self.process), &raw mut code).ok();
         }
         self.has_exited.store(true, Ordering::SeqCst);
@@ -228,11 +229,14 @@ fn read_output(mut from: impl Read, output: &mpsc::Sender<Vec<u8>>, mut asking: 
             }
         }
         if !printed.is_empty() {
+            // With nobody there to take it, reading goes on all the same, so that the console can
+            // close.
             let _ = output.blocking_send(printed);
         }
     }
     let rest = asking.map(|asking| asking.question.rest());
     if let Some(rest) = rest.filter(|rest| !rest.is_empty()) {
+        // Nobody takes the output any more.
         let _ = output.blocking_send(rest);
     }
 }
@@ -382,7 +386,8 @@ pub fn start_terminal(start: &TerminalStart<'_>) -> Result<StartedTerminal, Star
     let size = console_size(columns, rows);
     let console =
         Console::new(size, raw(&console_input), raw(&console_output)).map_err(no_console)?;
-    // A program that ignores Ctrl+C hands that on to what it starts.
+    // A program that ignores Ctrl+C hands that on to what it starts. If this fails, the shell may ignore it too, and starts
+    // all the same.
     // SAFETY: it takes no pointer.
     unsafe { SetConsoleCtrlHandler(None, false) }.ok();
     let shell = start_shell(&console, &line, &folder, start.env).map_err(|error| {

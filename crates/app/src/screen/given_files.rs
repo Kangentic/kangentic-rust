@@ -312,6 +312,7 @@ fn dispatch_drag(heard: &Heard, files: &[File]) -> bool {
     let carried = carrying(files);
     // No file is a link that was offered without its text.
     if let Some(carried) = carried.as_ref().filter(|_| files.is_empty()) {
+        // Without it the drop carries no address.
         let _ = carried.set_data(ADDRESSES, &heard.addresses);
     }
     heard.about.set_data_transfer(carried.as_ref());
@@ -326,7 +327,7 @@ fn dispatch_paste(target: &EventTarget, files: &[File], text: &str) -> bool {
     about.set_composed(true);
     let carried = carrying(files);
     if let Some(carried) = carried.as_ref().filter(|_| !text.is_empty()) {
-        // A file manager copies the path as a text too.
+        // A file manager copies the path as a text too. Without it the paste carries the files alone.
         let _ = carried.set_data("text/plain", text);
     }
     about.set_clipboard_data(carried.as_ref());

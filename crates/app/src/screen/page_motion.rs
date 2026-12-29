@@ -69,6 +69,7 @@ fn change_rules(of: &JsValue) {
             let text = read(&media, "mediaText").and_then(|text| text.as_string());
             let changed = text.and_then(|text| without_question(&text));
             if let Some(changed) = changed {
+                // Without it this rule goes on following the setting of the system.
                 let _ = Reflect::set(&media, &"mediaText".into(), &changed.into());
             }
         }

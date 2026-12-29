@@ -296,6 +296,7 @@ impl BrowserSide {
         let popups = Popups::new(&shared.desktop, Arc::clone(&shown), policy);
         let to_popups = MainThread::of(&popups, &OnTheDesk);
         shown.open_windows_with(to_popups.clone());
+        // Set once, here.
         let _ = hidden.popups.set(to_popups);
         let news = Arc::new(NewsOfGuests(Arc::downgrade(&shown)));
         input.set_sender(Some(agent_input_sender(news.clone())));

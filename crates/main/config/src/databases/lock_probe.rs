@@ -27,6 +27,7 @@ pub fn write_lock_held_elsewhere(connection: &Connection) -> rusqlite::Result<bo
         Err(error) => {
             // Left open, the transaction would hold the lock here, and every later answer would be "free".
             if !connection.is_autocommit() {
+                // The error from before is the one that is told.
                 let _ = connection.execute_batch("ROLLBACK");
             }
             Err(error)

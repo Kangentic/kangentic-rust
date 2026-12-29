@@ -59,12 +59,14 @@ impl StorePage for BrowserStorePage {
             let _ = classes.remove_1(&class);
         }
         if theme != "dark" {
+            // As above.
             let _ = classes.add_1(&format!("theme-{theme}"));
         }
     }
 
     fn turn_motion(&self, on: bool) {
         if let Some(classes) = root_classes() {
+            // The name is a fixed one with no space in it.
             let _ = classes.toggle_with_force("no-motion", !on);
         }
     }

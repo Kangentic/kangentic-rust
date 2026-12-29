@@ -315,6 +315,7 @@ impl FrameAnswers {
     /// Ends when every frame answered, refused, or used its time up.
     async fn answered(self) {
         for reply in self.replies {
+            // A frame that refuses or is late keeps the speed it has.
             let _ = timeout_at(self.deadline, reply).await;
         }
     }

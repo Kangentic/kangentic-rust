@@ -624,7 +624,7 @@ impl AntigravityAdapter {
         let answer = run_cli_print_answer(&self.services.runs, run).await;
         if let Some(id) = conversation.id() {
             let disk = Arc::clone(&self.services.disk);
-            // It cannot fail, and the answer is what the caller waits for.
+            // It drops the errors of the disk itself, and a chat that stays only costs its space.
             let _ = spawn_blocking(move || remove_conversation(&*disk, &data, &id)).await;
         }
         Ok(answer?)
@@ -665,6 +665,7 @@ impl AntigravityAdapter {
         tokio::spawn(async move {
             exited.await;
             if let Some(id) = conversation.id() {
+                // A conversation that stays is only one more in agy's list.
                 let _ = spawn_blocking(move || remove_conversation(&*disk, &data, &id)).await;
             }
         });

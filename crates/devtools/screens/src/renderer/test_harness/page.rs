@@ -25,6 +25,7 @@ pub fn read_collapsed() -> bool {
 /// With a blocked storage the panel still folds, only not across a reload.
 pub fn write_collapsed(is_collapsed: bool) {
     if let Some(storage) = storage() {
+        // A blocked storage only forgets it.
         let _ = storage.set_item(COLLAPSED_STORAGE_KEY, &is_collapsed.to_string());
     }
 }

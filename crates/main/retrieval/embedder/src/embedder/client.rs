@@ -267,6 +267,7 @@ impl Drop for Question {
         state.questions -= 1;
         if state.questions == 0 {
             for waiter in std::mem::take(&mut state.idle_waiters) {
+                // Whoever waited has given up.
                 let _ = waiter.send(());
             }
         }
@@ -546,6 +547,7 @@ impl State {
 
     fn settle(&mut self, id: u64, vectors: Vectors) {
         if let Some(answer) = self.pending.remove(&id) {
+            // Whoever asked has given up.
             let _ = answer.send(vectors);
         }
     }

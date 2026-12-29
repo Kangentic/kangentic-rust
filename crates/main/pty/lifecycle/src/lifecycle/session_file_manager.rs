@@ -93,6 +93,7 @@ impl SessionFileManager {
         // Whatever is gone already is fine.
         let _ = self.files.remove_file(&format!("{folder}/settings.json"));
         if !folder.is_empty() {
+            // A folder that is in use stays, with a few small files in it.
             let _ = self.files.remove_tree(&folder);
         }
     }

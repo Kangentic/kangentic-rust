@@ -456,6 +456,7 @@ pub fn deep_stack() -> String {
     // Fails only for a page that froze it, which then keeps its 10.
     let _ = Reflect::set(&class, &limit, &200.into());
     let stack = Reflect::get(&js_sys::Error::new(""), &"stack".into());
+    // As above.
     let _ = Reflect::set(&class, &limit, &before);
     stack
         .ok()

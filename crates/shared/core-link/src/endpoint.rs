@@ -31,6 +31,7 @@ impl Drop for Lock {
     /// Closing the file is not enough on Linux and macOS. A process that this one starts just now has a copy of it until it
     /// runs its program, and the next in this role would find the lock still held. When this fails, closing lets go of it.
     fn drop(&mut self) {
+        // Closing the file lets go of it too.
         let _ = self.file.unlock();
     }
 }

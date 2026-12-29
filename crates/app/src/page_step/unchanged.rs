@@ -68,6 +68,8 @@ pub fn hand_back(folder: &Path, name: &str) -> bool {
 fn forget_code(folder: &Path) {
     for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
         if is_code(&entry.path()) {
+            // One that is in use stays. The step then writes into it, and into the kept page with
+            // it.
             let _ = fs::remove_file(entry.path());
         }
     }

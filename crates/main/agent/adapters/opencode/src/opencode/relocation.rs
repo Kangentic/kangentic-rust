@@ -89,7 +89,8 @@ fn rewrite_paths(
             ))?;
             for (row_id, path) in rows {
                 if let Some(moved) = moved(&path) {
-                    // The new path can be taken by a row that must be the only one with it. The old row stays.
+                    // The new path can be taken by a row that must be the only one with it. After that and after any
+                    // other error the old row stays, and the rows after it still move.
                     let _ = update.execute((moved, row_id));
                 }
             }

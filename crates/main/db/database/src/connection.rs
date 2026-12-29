@@ -216,7 +216,8 @@ impl Opening {
             });
         let compared = compared.map_err(|error| {
             if log_waiting {
-                // Closing would copy the waiting log into the file, and a refused file stays as it is.
+                // Closing would copy the waiting log into the file, and a refused file stays as it is. SQLite refuses this
+                // setting only to a connection that is closed.
                 let _ = connection.set_db_config(DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, true);
             }
             let stage = match error {

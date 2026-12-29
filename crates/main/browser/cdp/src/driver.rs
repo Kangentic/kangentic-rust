@@ -177,6 +177,7 @@ impl PageDriver {
             .map(|session| session.interception_ready.clone());
         self.run(|_| async {
             if let Some(mut ready) = ready {
+                // When the task that answers is gone, the call goes on and fails by itself.
                 let _ = ready.wait_for(|is_ready| *is_ready).await;
             }
         })

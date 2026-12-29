@@ -245,6 +245,7 @@ impl LocalArtifactFs {
             let disk = self.local.disk.clone();
             // The write failed already, and that is what the caller hears.
             let _ = blocking(move || {
+                // A part that stays goes with its folder.
                 let _ = disk.remove_file(&staging);
                 Ok(())
             })

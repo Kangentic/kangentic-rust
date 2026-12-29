@@ -120,11 +120,13 @@ pub struct AfterWorkflows {
 impl AfterWorkflows {
     /// The core has one of these, so nobody has set it.
     pub fn mover_is_made(&self, mover: &Rc<TaskMover>) {
+        // Set once, here.
         let _ = self.mover.set(Rc::downgrade(mover));
     }
 
     /// The core has one of these, so nobody has set it.
     pub fn turn_ends_are_made(&self, moves: &Rc<MovesFromRows>) {
+        // Set once, here.
         let _ = self.rows.set(Rc::downgrade(moves));
     }
 }

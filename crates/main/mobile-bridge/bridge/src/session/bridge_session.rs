@@ -441,6 +441,7 @@ impl BridgeSession {
         let frames = arrive.clone();
         // Neither can fail while the session listens. After that nobody wants to know.
         let on_frame = self.transport.on_frame(Box::new(move |frame| {
+            // It fails only once the session is gone.
             let _ = frames.send(Arrival::Frame(frame.to_vec()));
         }));
         let on_state = self.transport.on_state_change(Box::new(move |state| {

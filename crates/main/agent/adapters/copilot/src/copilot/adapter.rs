@@ -586,8 +586,8 @@ impl AnswerRun {
         };
         let answer = run_cli_print_answer(&self.0.runs, run).await;
         blocking(move || {
-            // What stays is only clutter: the run is over.
             let home = copilot_home_directory(&machine, place.as_ref());
+            // What stays is only clutter: the run is over.
             let _ =
                 machine
                     .disk

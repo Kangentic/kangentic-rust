@@ -77,6 +77,7 @@ impl Shelf {
                 self.own
                     .keep(&one.id, &parts_of(&folder, |_| true)?, &one.made_from)
             });
+        // A later `make_room` takes what stays, once it is old.
         let _ = fs::remove_dir_all(beside);
         Ok(Found {
             folder: taken?,
@@ -107,6 +108,7 @@ impl Shelf {
                 })
                 .and_then(|_| fs::rename(&unfinished, &place));
             if kept.is_err() {
+                // A later `make_room` takes what stays, once it is old.
                 let _ = fs::remove_dir_all(&unfinished);
                 // Another worktree can have been first with the same one.
                 if !place.exists() {
@@ -156,6 +158,7 @@ impl Shelf {
             let is_unfinished = entry.file_name().to_string_lossy().starts_with(UNFINISHED);
             if !(stays.contains(&folder) || is_unfinished && is_young()) {
                 Kept::new(folder.clone(), self.needs).forget();
+                // One that is in use stays, and goes the next time.
                 let _ = fs::remove_dir_all(&folder);
             }
         }

@@ -81,6 +81,7 @@ pub fn parse_kimi_code_config(text: &str) -> KimiCodeConfig {
         if let Some(delimiter) = delimiter {
             // A text of many lines is passed over, with the line it ends in.
             if !raw[3..].contains(delimiter) {
+                // This only skips to the line where the text ends.
                 let _ = lines.by_ref().find(|line| line.contains(delimiter));
             }
             continue;

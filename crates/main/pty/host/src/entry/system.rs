@@ -367,6 +367,7 @@ fn orphan_api() -> (LoadOrphanApi, PinRun) {
     let for_runs = Arc::clone(&loaded);
     let load = move || {
         let api = SystemOrphans::load().map_err(|error| RemoteError::new(error.to_string()))?;
+        // A second load is of the same library, so the first one does.
         let _ = loaded.set(api.clone());
         Ok(Rc::new(api) as Rc<dyn OrphanApi>)
     };

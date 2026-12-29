@@ -144,8 +144,10 @@ impl LooksAhead {
                     paths: &this.paths,
                     has_hosts: false,
                 };
+                // What it refuses is told by the core's thread. Here it only reads ahead.
                 let _ = check_paths(allowed, name, &asked);
                 if let Some(folder) = this.folder_of(name, &asked).filter(|_| works_in_one) {
+                    // As above.
                     let _ = check(&this.paths, Path::new(&folder));
                 }
                 drop(during);

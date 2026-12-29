@@ -369,6 +369,7 @@ impl<G: Grid + 'static> Host<G> {
             env: remote.env,
         });
         let screens = RemoteScreens::new(router.hub().clone(), Arc::clone(&self.terminals));
+        // Set once, here.
         let _ = shown.set(Arc::downgrade(&screens));
         // The parts were there until now, so nothing is running yet.
         let _ = self.running.set(Running {
@@ -445,6 +446,7 @@ impl<G: Grid + 'static> Host<G> {
                 _ = is_app_gone.wait_for(|is_gone| *is_gone) => {}
             }
         };
+        // After this long the program ends, told or not.
         let _ = timeout(LAST_NEWS_WAIT, told).await;
     }
 }

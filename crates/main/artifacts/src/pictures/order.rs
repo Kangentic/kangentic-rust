@@ -23,6 +23,7 @@ struct Turn {
 
 impl Turn {
     async fn passed(self) {
+        // The next one starts either way.
         let _ = timeout_at(self.released_at, self.over).await;
     }
 }

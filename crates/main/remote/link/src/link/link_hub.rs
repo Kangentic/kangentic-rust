@@ -149,7 +149,8 @@ impl State {
         let tapped = (!self.tapped.is_empty())
             .then(|| json!({ "type": "setTapped", "sessionIds": self.tapped }));
         for command in focus.chain(tapped) {
-            // These are lists of session ids. One of thousands, past a frame, would throw in the original.
+            // These are lists of session ids. It fails for a link that is down, which asks for them again once it is up, and
+            // for a list of thousands that no frame holds.
             let _ = link.post(PtyCommand(event(command).0));
         }
     }

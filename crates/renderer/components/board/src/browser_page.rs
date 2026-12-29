@@ -187,6 +187,7 @@ impl Element for BrowserElement {
         let bubbles = EventInit::new();
         bubbles.set_bubbles(true);
         if let Ok(event) = Event::new_with_event_init_dict("input", &bubbles) {
+            // It fails only for an event that is being sent, and this one is new.
             let _ = self.0.dispatch_event(&event);
         }
     }
@@ -198,6 +199,7 @@ impl Element for BrowserElement {
         enter.set_bubbles(true);
         enter.set_cancelable(true);
         if let Ok(event) = KeyboardEvent::new_with_keyboard_event_init_dict("keydown", &enter) {
+            // It fails only for an event that is being sent, and this one is new.
             let _ = self.0.dispatch_event(&event);
         }
     }
@@ -257,6 +259,7 @@ impl StyledElement for BrowserElement {
     fn replace_children(&self, children: &[Self]) {
         self.0.set_text_content(None);
         for child in children {
+            // It fails only for an element that would then be in itself.
             let _ = self.0.append_child(child.0.unchecked_ref::<Node>());
         }
     }
@@ -357,6 +360,7 @@ impl Page for BrowserPage {
     fn extend_selection_backward(&self) {
         if let Some(selection) = selection() {
             let selection = selection.unchecked_ref::<Selected>();
+            // It fails only for words that the browser does not know.
             let _ = selection.modify("extend", "backward", "character");
         }
     }

@@ -70,6 +70,7 @@ pub(super) fn answered(ask: AskId, answer: Answer) {
         .unwrap_or_else(PoisonError::into_inner)
         .remove(&ask);
     if let Some(waiting) = waiting {
+        // Whoever asked has stopped waiting, and took it for a no.
         let _ = waiting.send(answer);
         return system::wake();
     }

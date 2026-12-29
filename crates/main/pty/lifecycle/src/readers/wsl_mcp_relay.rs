@@ -169,6 +169,7 @@ fn on_server(mut requested: Url, server_base_url: &str) -> String {
         let _ = requested.set_scheme(server.scheme());
         let _ = requested.set_host(server.host_str());
         if let Some(port) = server.port() {
+            // It fails only for an address without a host, which this one has.
             let _ = requested.set_port(Some(port));
         }
     }

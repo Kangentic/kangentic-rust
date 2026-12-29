@@ -206,12 +206,14 @@ impl DesignAgentSide {
 
     /// Gives what was made later its place. The core has one of these, so nobody has set it.
     pub fn connect(&self, workflows: &Rc<Workflows>, browsers: &BrowserSide) {
+        // Both are set once, here.
         let _ = self.workflows.set(Rc::clone(workflows));
         let _ = self.app.0.browser.set(Arc::clone(&browsers.designs));
     }
 
     /// What tells the owner's turns from the others is made with the ends of the turns.
     pub fn turn_ends_are_made(&self, owner: &Rc<OwnerTurns>) {
+        // Set once, here.
         let _ = self.owner.set(Rc::clone(owner));
     }
 

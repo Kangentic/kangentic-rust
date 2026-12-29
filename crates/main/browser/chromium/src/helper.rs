@@ -73,6 +73,7 @@ fn start_writer(mut output: impl Write + Send + 'static) -> JoinHandle<()> {
 #[cfg(not(target_os = "macos"))]
 fn stop_writer(writer: JoinHandle<()>) {
     say_to(None);
+    // It fails when the writer panicked, and the program ends next either way.
     let _ = writer.join();
 }
 

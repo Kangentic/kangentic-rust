@@ -112,6 +112,7 @@ unsafe extern "system" fn hear(
     // SAFETY: it is the address that `show_with` gave, and that call waits until the dialog is gone.
     let heard = unsafe { &*(data as *const Heard) };
     if let Some(of_test) = heard.first {
+        // The test only listens in. The answer to Windows is the one below.
         // SAFETY: these are the arguments that Windows gave.
         let _ = unsafe { of_test(dialog, told, first, second, data) };
     }

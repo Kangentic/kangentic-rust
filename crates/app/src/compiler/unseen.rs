@@ -63,7 +63,8 @@ impl Unseen {
 
 /// Writes down what others see of the crate that was just compiled.
 pub fn write_note(repeat: &Repeat) {
-    // Without it the next edit compiles all crates that use this one, which is slow and never wrong.
+    // Without it the next edit compiles all crates that use this one, which is slow and never wrong. An old one that stays
+    // is of another edit and is not taken for this one.
     let _ = match note_for(repeat) {
         Some(note) => fs::write(note_of(repeat), note),
         None => fs::remove_file(note_of(repeat)),
@@ -72,6 +73,7 @@ pub fn write_note(repeat: &Repeat) {
 
 /// The sources changed while they were compiled, so nobody knows what others see of the crate now.
 pub fn forget_note(repeat: &Repeat) {
+    // One that stays can hide an edit from the crates that use this one, until the next edit of it.
     let _ = fs::remove_file(note_of(repeat));
 }
 

@@ -317,8 +317,8 @@ impl TrustReader {
                 "[codex] hook trust read on the host failed, sessions run without hooks: {error}"
             ),
         }
-        // A folder that stays is cleared with the host's temporary folder.
         let remove = host_command("rm", &["-rf", "--", scratch], HOST_SCRATCH_TIMEOUT_MS);
+        // A folder that stays is cleared with the host's temporary folder.
         let _ = files.run_command(remove).await;
         answer
     }
@@ -405,6 +405,7 @@ async fn remove_scratch_after_exit(machine: Machine, run: Option<OffMainChild>, 
         };
         bounded_wait(exit, SCRATCH_RELEASE_WAIT).await;
     }
+    // A folder that stays is in the temporary folder.
     let _ = machine
         .blocking(move |machine| machine.disk.remove_tree(&scratch))
         .await;

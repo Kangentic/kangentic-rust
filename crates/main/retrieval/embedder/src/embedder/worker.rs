@@ -122,6 +122,8 @@ pub fn run_embed_worker(open: OpenModel) -> ! {
                         break;
                     }
                 }
+                // A line that is no request has nobody to answer. Whoever wrote it has a time
+                // limit.
                 Err(_) => {}
             }
         }
@@ -137,6 +139,7 @@ pub fn run_embed_worker(open: OpenModel) -> ! {
                 // What Node prints for a library it cannot load. The app's restart policy looks for the code, and
                 // then starts no other worker in this run.
                 let text = format!("Error: {failure}\n  code: 'ERR_DLOPEN_FAILED'\n");
+                // The program ends next either way.
                 let _ = std::io::stderr().write_all(text.as_bytes());
                 std::process::exit(1)
             }

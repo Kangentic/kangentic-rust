@@ -821,6 +821,7 @@ impl Inner {
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
                 self.remember(&turn, project, None, None, None, false);
             }
+            // A file the disk does not give now leaves the settings read before.
             Err(_) => {}
         }
     }

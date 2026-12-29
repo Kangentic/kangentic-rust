@@ -121,7 +121,7 @@ impl PaneCookieJars {
     /// that this program opens itself.
     pub async fn put_back(&self, partition: &str, page: &PanePage) {
         if let Ok(profile) = profile_of(partition) {
-            // Without them the jar is still of use.
+            // Past the limit the page opens without the rest, and its user signs in again.
             let _ = timeout(
                 COOKIE_LIMIT,
                 self.0.put_back(&profile, page.pane().as_ref()),
@@ -222,7 +222,7 @@ impl Jars {
             },
         );
         let created = created.await.map_err(jar_error)?;
-        // Without them the jar is still of use.
+        // Past the limit the jar is used without the rest, and its user signs in again.
         let _ = timeout(COOKIE_LIMIT, self.put_back(profile, created.as_ref())).await;
         Ok(Arc::clone(pane.insert(created)))
     }
@@ -233,17 +233,24 @@ impl Jars {
         let Some(kept) = kept.filter(|kept| !kept.is_empty()) else {
             return;
         };
-        let Ok(answer) = pane.send(None, READ_COOKIES, json!({})).await else {
-            return;
+        let answer = match pane.send(None, READ_COOKIES, json!({})).await {
+            Ok(answer) => answer,
+            Err(error) => {
+                tracing::warn!("[browser] the cookies of this run were not put back: {error}");
+                return;
+            }
         };
         let there: Vec<_> = read_cookies(&answer).unwrap_or_default();
         let there: Vec<_> = there.iter().filter_map(as_details).collect();
+        let mut refused = 0;
         for cookie in kept {
             if !there.iter().any(|other| is_same_cookie(other, &cookie)) {
-                let _ = pane
-                    .send(None, "Network.setCookie", write_cookie(cookie))
-                    .await;
+                let put = pane.send(None, "Network.setCookie", write_cookie(cookie));
+                refused += usize::from(put.await.is_err());
             }
+        }
+        if refused > 0 {
+            tracing::warn!("[browser] {refused} cookies of this run were not put back");
         }
     }
 }
@@ -354,6 +361,7 @@ impl CookieJar for PaneCookieJar {
         let (jars, profile) = (Arc::clone(&self.jars), self.profile.clone());
         Box::pin(async move {
             if let Ok(profile) = profile {
+                // After the limit the caller goes on, and a page that is needed is made.
                 let _ = timeout(COOKIE_LIMIT, jars.pages.page_has_come(&profile)).await;
             }
         })
@@ -370,6 +378,7 @@ impl CookieJar for PaneCookieJar {
             (Arc::clone(&self.jars), self.profile.clone(), self.cookies());
         Box::pin(async move {
             let profile = profile?;
+            // After the limit the hidden page below reads them.
             let _ = timeout(COOKIE_LIMIT, jars.pages.page_has_come(&profile)).await;
             let Some(pane) = jars.pages.pane_in(&profile) else {
                 // The hidden page that reads them has to be made first.

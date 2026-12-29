@@ -121,7 +121,8 @@ impl ChildTrees {
         }
         let kill = |target| self.processes.signal(target, Some(Signal::Kill));
         if kill(SignalTarget::Group(pid)).is_err() {
-            // One that is gone already is what was asked for.
+            // One that is gone already is what was asked for. One that the system does not let go is left, because there
+            // is no harder way to end it.
             let _ = kill(SignalTarget::Process(pid));
         }
     }

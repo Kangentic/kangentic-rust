@@ -187,6 +187,7 @@ impl IndexPage for BrowserIndexPage {
                 // Every page knows these names.
                 let _ = link.set_attribute(name, value);
             }
+            // Without it the window only has no icon.
             let _ = head.append_child(&link);
         }
     }

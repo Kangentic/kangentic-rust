@@ -596,9 +596,12 @@ impl LocalArtifactStore {
         ]);
         self.files.rename_folder(&destination, &aside).await?;
         if let Err(error) = self.files.rename_folder(source, &destination).await {
+            // Kept from 0.74.0: when this fails too, the old files stay beside it under another
+            // name, and a later sweep removes them.
             let _ = self.files.rename_folder(&aside, &destination).await;
             return Err(error);
         }
+        // The new files are in place, and a later sweep takes what stays of the old ones.
         let _ = self.files.remove_tree(&aside).await;
         Ok(())
     }
@@ -619,6 +622,7 @@ impl LocalArtifactStore {
         }
         .await;
         if written.is_err() {
+            // The caller hears why the write failed, and a later sweep takes what stays.
             let _ = self.files.remove_tree(&staging).await;
         }
         written
@@ -738,6 +742,7 @@ impl LocalArtifactStore {
             self.discard_staged(staged).await;
         }
         if let Ok(folder) = self.artifact_folder(task_id, artifact_id) {
+            // The caller hears why the save failed. A folder without its record is no artifact.
             let _ = self.files.remove_tree(&folder).await;
         }
     }

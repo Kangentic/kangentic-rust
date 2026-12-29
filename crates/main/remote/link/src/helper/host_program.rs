@@ -402,6 +402,7 @@ impl Daemon {
         if let Ok(text) = serde_json::to_vec(&record)
             && self.files.write(&path, &text, DEFAULT_MODE).is_ok()
         {
+            // The exit has its own file, and only the line in the log is missing.
             let _ = self.append(&format!("exit: {reason} {}", detail.unwrap_or_default()));
         }
     }

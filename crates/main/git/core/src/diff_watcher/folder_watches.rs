@@ -205,6 +205,7 @@ impl Drop for EachFolder {
         // A thread that is gone needs no telling.
         let _ = self.to_thread.send(Told::Stop);
         if let Some(thread) = self.thread.take() {
+            // It fails only when the thread panicked, and the watch ends either way.
             let _ = thread.join();
         }
     }

@@ -77,6 +77,7 @@ pub(crate) fn share<T: Clone + Send + Sync + 'static>(
 
 /// Runs an answer nobody waits for yet: up to its first wait now, and the rest on its own.
 pub(crate) fn start<T: Clone + Send + Sync + 'static>(answer: &SharedAnswer<T>) {
+    // Only its first part has to run here. The answer goes to whoever asks for it.
     let _ = answer.clone().now_or_never();
     tokio::spawn(answer.clone());
 }

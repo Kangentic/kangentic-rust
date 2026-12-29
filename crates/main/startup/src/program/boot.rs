@@ -248,6 +248,7 @@ impl Program {
                     }
                     drop(done);
                 }));
+                // After the limit the start goes on, and so does the search.
                 let _ = self.within(REAP_CAP, finished).await;
                 self.startup_timer.end_phase("reapZombieElectron");
             }

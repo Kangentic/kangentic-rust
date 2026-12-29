@@ -101,7 +101,7 @@ impl Hook {
             return;
         }
         let record = self.record(place, is_too_many.then_some(Kind::TooMany));
-        // report-ok: this is the report, and there is nowhere else to say that the disk refused it.
+        // report-ok: this is the report, and there is nowhere else to say that the disk refused it or that enough wait.
         let _ = spool.keep(&record);
         let mut count = record;
         count.id = Uuid::new_v4();

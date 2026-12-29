@@ -82,7 +82,8 @@ mod windows_system {
 
     pub(crate) fn resize(window: sys::cef_window_handle_t, width: i32, height: i32) {
         let flags = SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE;
-        // SAFETY: the window is Chromium's own, on this thread. One that is gone is an error that needs nothing.
+        // A window that is gone needs no size.
+        // SAFETY: the window is Chromium's own, on this thread.
         let _ = unsafe { SetWindowPos(native(window), None, 0, 0, width, height, flags) };
     }
 
@@ -120,6 +121,7 @@ mod windows_system {
     }
 
     pub(crate) fn wake() {
+        // Without the signal the answer is seen at the next message or at the time limit.
         // SAFETY: the event lives as long as the process.
         let _ = unsafe { SetEvent(woken()) };
     }
@@ -142,6 +144,7 @@ mod windows_system {
             // messages other threads sent and takes none from the queue.
             unsafe {
                 MsgWaitForMultipleObjects(Some(&[woken()]), false, left, QS_SENDMESSAGE);
+                // It only says whether a message is there.
                 let _ = PeekMessageW(&mut message, None, 0, 0, sent);
             }
         }
@@ -149,6 +152,8 @@ mod windows_system {
 
     /// Hear when a page gets the keyboard and loses it. Chromium only tells the first.
     pub(crate) fn watch_focus() {
+        // Windows refuses a hook of one's own thread only when it has no memory left. The pages
+        // work without it, and only who has the keyboard is not told.
         // SAFETY: `focus_moved` lives as long as the program, and hears only of this thread's windows.
         let _ = unsafe {
             SetWindowsHookExW(
@@ -297,6 +302,7 @@ mod linux_system {
     pub(crate) fn made(window: sys::cef_window_handle_t) {
         let change = ChangeWindowAttributesAux::new().event_mask(EventMask::FOCUS_CHANGE);
         if let Some(display) = display() {
+            // It fails for a window that is gone, and that one gets no keyboard.
             let _ = display
                 .change_window_attributes(native(window), &change)
                 .map(|changed| changed.check());

@@ -109,6 +109,7 @@ impl PowerSaveBlocker for AskingBlocker {
                 tokio::task::spawn_blocking(macos::prevent_idle_sleep).await
             {
                 let _ = dropped.await;
+                // It logs a refusal itself, and macOS lets go when the app ends.
                 let _ =
                     tokio::task::spawn_blocking(move || macos::allow_idle_sleep(assertion)).await;
             }

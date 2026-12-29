@@ -230,6 +230,7 @@ async fn tell(events: &mpsc::Sender<ProgramEvent>, event: ProgramEvent) {
 
 async fn finished(reading: Option<JoinHandle<()>>) {
     if let Some(reading) = reading {
+        // It fails only when the reader panicked, and the program's end is told all the same.
         let _ = reading.await;
     }
 }

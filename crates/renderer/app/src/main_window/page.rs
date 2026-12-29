@@ -142,6 +142,7 @@ impl MainPage for BrowserMainPage {
             if is_over.get() {
                 return;
             }
+            // Without the marks only the entry in the browser's own timings is missing.
             let _ = performance.mark("renderer-mount-end");
             let _ = performance.measure_with_start_mark_and_end_mark(
                 "[renderer] mount",

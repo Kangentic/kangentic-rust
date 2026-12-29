@@ -378,6 +378,7 @@ impl HostMemoryCensusSendRecord {
             at_ms: Some(now_ms),
         };
         let record = json!({ "lastSentAt": iso_string(now_ms) });
+        // Without the file the next start may send one event too early.
         let _ = (self.atomic_write_json)(Path::new(&self.path), &record);
     }
 }

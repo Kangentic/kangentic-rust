@@ -838,7 +838,8 @@ impl WorktreeManager {
         switch_to_new_branch(&git, worktree_path, &args, branch_name, commit.as_deref()).await?;
         // Git notes origin's branch as the one to pull from, and only for a start on origin.
         if known.name.starts_with("origin/") && !start_point.starts_with("origin/") {
-            // Without one there is nothing to take back.
+            // Without one there is nothing to take back. When git fails, a pull there takes origin's branch, and the
+            // worktree is made all the same.
             let _ = git.raw(&["branch", "--unset-upstream", branch_name]).await;
         }
         log_create_step(
@@ -1469,6 +1470,7 @@ impl WorktreeManager {
         // Offline, the ones known from before do.
         let args = ["fetch", "--prune", "--no-auto-gc"];
         let fetch = || self.git.raw(&args);
+        // Offline, the ones known from before do.
         let _ = past_half_made_worktrees(None, None, failed_at_half_made_worktree, fetch).await;
         let listed = self
             .git

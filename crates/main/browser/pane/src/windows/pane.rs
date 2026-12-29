@@ -245,8 +245,9 @@ pub(super) fn close(id: u64, error: &PaneError) {
         .into_values()
         .map(LiveDownload::end)
         .collect();
-    // SAFETY: this is the page's thread. A browser that ended has closed the page already, which answers
-    // an error that needs nothing done.
+    // A browser that ended has closed the page already, which answers an error that needs nothing
+    // done.
+    // SAFETY: this is the page's thread.
     let _ = unsafe { pane.controller.Close() };
     window::destroy(pane.host);
     for (path, completed) in downloads {
@@ -270,6 +271,7 @@ impl LiveDownload {
         let is_complete = unsafe { self.operation.State(&mut state) }.is_ok()
             && state == COREWEBVIEW2_DOWNLOAD_STATE_COMPLETED;
         if !is_complete {
+            // A download whose browser is gone needs no cancel.
             // SAFETY: as above.
             let _ = unsafe { self.operation.Cancel() };
         }
@@ -296,9 +298,9 @@ impl HeldPopup {
 
 impl Drop for HeldPopup {
     fn drop(&mut self) {
-        // SAFETY: this is the page's thread, and the deferral keeps the arguments alive. A page that is
-        // gone answers an error that needs nothing done.
+        // SAFETY: this is the page's thread, and the deferral keeps the arguments alive.
         unsafe {
+            // A page that is gone answers an error that needs nothing done.
             let _ = self.args.SetHandled(true);
             let _ = self.deferral.Complete();
         }
@@ -448,11 +450,14 @@ fn start(
     controller: ICoreWebView2Controller,
 ) -> Result<(WindowsPane, Vec<String>), PaneError> {
     if !window::exists(host) {
+        // The caller hears of the window. A page that does not close goes with its browser.
         // SAFETY: this is the page's thread. The window around the page went while the page was made.
         let _ = unsafe { controller.Close() };
         return Err(PaneError::BadWindow);
     }
     if !making.is_wanted() || !browser::is_current(new.system, generation) {
+        // The caller hears that the pane is closed. A page that does not close goes with its
+        // browser.
         // SAFETY: this is the page's thread. The pane was closed, or its browser ended, while the page was
         // made.
         let _ = unsafe { controller.Close() };

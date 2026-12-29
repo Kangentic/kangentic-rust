@@ -369,7 +369,7 @@ impl OpenStore {
                 .and_then(|()| files.write(&temporary_path, &content))
                 .and_then(|()| files.rename(&temporary_path, &self.file_path));
             if written.is_err() {
-                // What cannot be removed either is replaced by the next write.
+                // What cannot be removed either is replaced by the next write of this run. After that it stays.
                 let _ = files.remove_file(&temporary_path);
             }
         })

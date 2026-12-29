@@ -374,10 +374,13 @@ pub fn write_copilot_session_config(
 pub fn remove_copilot_session_config(machine: &Machine, config_directory: &str) {
     let (disk, platform) = (&*machine.disk, machine.platform);
     let hooks_folder = platform.join(&[config_directory, HOOKS_FOLDER]);
+    // A folder stays when something else is in it, and a file that stays is in this session's own.
     let _ = disk.remove_file(&platform.join(&[&hooks_folder, HOOKS_FILE]));
     let _ = disk.remove_directory(&hooks_folder);
     for name in ["settings.json", "config.json", "mcp-config.json"] {
+        // As above.
         let _ = disk.remove_file(&platform.join(&[config_directory, name]));
     }
+    // As above.
     let _ = disk.remove_directory(config_directory);
 }

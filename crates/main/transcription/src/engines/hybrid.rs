@@ -191,6 +191,7 @@ impl TranscriptionEngine for HybridEngine {
             // A load that still runs would hand its model to an engine that has let go.
             let has_load = lock(&final_load).load.is_some();
             if has_load {
+                // Only the end of the load is waited for.
                 let _ = final_ready(&final_load).await;
             }
             for engine in engines {

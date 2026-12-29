@@ -670,6 +670,7 @@ impl Reader<'_> {
             return Err(NotJson);
         }
         if self.take(b'e') || self.take(b'E') {
+            // An exponent may go without a sign.
             let _ = self.take(b'+') || self.take(b'-');
             if self.digits() == 0 {
                 return Err(NotJson);

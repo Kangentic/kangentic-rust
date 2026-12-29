@@ -16,6 +16,7 @@ pub async fn wait_to_exit(
     let deadline = Instant::now() + wait;
     while Instant::now() < deadline {
         if live_child_count() == 0 {
+            // At the deadline the program ends, and the transcripts are written up to there.
             let _ = timeout_at(deadline, drain_transcripts()).await;
             return;
         }

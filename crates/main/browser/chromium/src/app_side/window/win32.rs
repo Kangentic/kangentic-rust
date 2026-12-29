@@ -123,6 +123,7 @@ fn release_keyboard(window: HWND) {
         if IsChild(window, GetFocus()).as_bool()
             && let Ok(parent) = GetParent(window)
         {
+            // The keyboard then stays in the hidden page until the user clicks elsewhere.
             let _ = SetFocus(Some(parent));
         }
     }
@@ -181,7 +182,8 @@ impl HostWindows for Win32Windows {
             release_keyboard(handle(host));
         }
         let command = if is_shown { SW_SHOWNOACTIVATE } else { SW_HIDE };
-        // SAFETY: `host` is a pane's own window on this thread. The answer is only whether it was shown.
+        // The answer is only whether it was shown.
+        // SAFETY: `host` is a pane's own window on this thread.
         let _ = unsafe { ShowWindow(handle(host), command) };
     }
 

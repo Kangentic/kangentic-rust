@@ -74,6 +74,7 @@ pub struct LogMirror {
 /// Prints errors and warnings to stderr and the rest to stdout, as Node does. An app with no terminal cannot
 /// print, and that is no reason to fail.
 pub fn print_to_terminal(level: LogEntryLevel, line: &str) {
+    // This is the log itself, so there is no other place to say it.
     let _ = match level {
         LogEntryLevel::Error | LogEntryLevel::Warn => writeln!(std::io::stderr(), "{line}"),
         _ => writeln!(std::io::stdout(), "{line}"),

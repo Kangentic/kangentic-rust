@@ -455,7 +455,7 @@ impl Worker {
         entry.session.cancel();
         let events = self.events.clone();
         tokio::spawn(async move {
-            // In a task of its own, so that a fault in it still lets go of the engine.
+            // In a task of its own, so that a panic in it still lets go of the engine. The hook has written that panic down.
             let _ = tokio::spawn(entry.session.drain()).await;
             let _ = events.send(Event::Drained(entry.engine));
         });

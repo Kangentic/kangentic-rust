@@ -278,6 +278,7 @@ impl Kept {
 
     /// From now on there is none.
     pub fn forget(&self) {
+        // One that stays still counts, and `keep` says so when it cannot remove it.
         let _ = forget(&self.folder.join(LIST));
     }
 

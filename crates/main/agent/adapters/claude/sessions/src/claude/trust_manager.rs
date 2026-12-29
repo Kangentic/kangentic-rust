@@ -271,6 +271,7 @@ fn rename_retrying_while_held(machine: &Machine, from: &str, to: &str) -> io::Re
             Ok(()) => return Ok(true),
             Err(error) if !is_held(&error) => return Err(error),
             Err(_) if attempt < RENAME_ATTEMPTS => std::thread::sleep(RENAME_RETRY_STEP * attempt),
+            // Still held after the last try. The `false` below makes the caller write in place.
             Err(_) => {}
         }
     }
@@ -521,7 +522,8 @@ impl ClaudeTrust {
         let text = js::stringify_pretty(&Value::Object(data));
         let written = self.replace_with_copy(&target, &copy, text.as_bytes(), mode);
         if !matches!(written, Err(ClaudeTrustError::CutShort { .. })) {
-            // It is the copy of a login, and mostly it is already gone.
+            // Mostly it is already gone. One that stays is the copy of a login, and the first write of a later run
+            // removes it.
             let _ = disk.remove_file(&copy);
         }
         written

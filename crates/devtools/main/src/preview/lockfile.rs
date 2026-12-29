@@ -79,11 +79,13 @@ impl Lockfiles {
             other: Map::new(),
         };
         let text = js::stringify_pretty(&serde_json::to_value(record).unwrap_or_default());
+        // Without the file the tools do not find this preview. The preview itself goes on.
         let _ = (self.files).write(&self.path(options.project_root), text.as_bytes());
     }
 
     /// `removeLockfile(projectRoot)`. Fine when there is none.
     pub fn remove(&self, project_root: &str) {
+        // One that stays names a program that has ended, and the next preview writes over it.
         let _ = self.files.remove_file(&self.path(project_root));
         self.reset_shots(project_root);
     }

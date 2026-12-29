@@ -140,6 +140,7 @@ impl Checkout<'_> {
     /// Takes over what was fetched. A branch that went its own way stays as it is.
     async fn fast_forward(&self, branch: &str, fetched: &str) {
         if fetched == format!("origin/{branch}") && self.resolves(fetched).await {
+            // Git refuses a branch that has gone its own way, and it stays as it is.
             let _ = self.run_git(&["merge", "--ff-only", fetched]).await;
         }
     }

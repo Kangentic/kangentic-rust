@@ -286,6 +286,8 @@ impl Git {
                     "[FETCH] all-remotes refresh timed out after {limit}s; using existing refs"
                 );
             }
+            // Offline or with no remote, the branches known from before do. The next ask fetches
+            // again.
             Err(_) => {}
         }
     }

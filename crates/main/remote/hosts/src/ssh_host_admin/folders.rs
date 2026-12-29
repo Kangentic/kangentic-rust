@@ -250,6 +250,7 @@ impl SshHostAdmin {
                 .await
         {
             let remove = |disk: &dyn Disk, path: &str| disk.remove_tree(path);
+            // The first error is the one that is told. The folder is new and empty.
             let _ = setup.on_disk("rm", &shell_folder, remove).await;
             return Err(error);
         }
