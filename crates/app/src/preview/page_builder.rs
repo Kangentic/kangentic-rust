@@ -365,7 +365,9 @@ impl Pages for PageBuilder {
         {
             match started.join() {
                 Ok(Ok(running)) => {
-                    self.front.follow(running.address);
+                    // Whoever edits a screen wants its patch at once, and not one more build for each.
+                    let compiles = self.waits.then(|| self.how.checkout.clone());
+                    self.front.follow(running.address, compiles);
                     self.running = Some(running);
                 }
                 Ok(Err(error)) => self.failed(&error.to_string(), screen, say),

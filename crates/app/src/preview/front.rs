@@ -29,7 +29,6 @@ use hyper::service::service_fn;
 use hyper::{Method, Request, Response, StatusCode};
 use hyper_util::rt::TokioIo;
 use serde::Deserialize;
-use serde::de::IgnoredAny;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::TcpStream;
 use tokio::sync::watch;
@@ -38,6 +37,8 @@ use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::handshake::derive_accept_key;
 use tokio_tungstenite::tungstenite::protocol::{Role, WebSocketConfig};
 use tokio_util::io::ReaderStream;
+
+use super::markup::Uncompiled;
 
 /// Where a page of `dioxus` looks for live updates.
 const UPDATES: &str = "/_dioxus";
@@ -95,12 +96,32 @@ struct Builder {
     page: String,
 }
 
+/// Patches that would take markup from the page (`markup.rs`).
+#[derive(Default)]
+struct LeftOut {
+    /// The one that is built now is of that kind.
+    is_next: bool,
+    /// The file of the last one. A window can hear of it after the next build has begun.
+    last: Option<String>,
+}
+
+impl LeftOut {
+    fn has(&self, said: &str) -> bool {
+        if !self.is_next && self.last.is_none() {
+            return false;
+        }
+        let patch = patch_in(said);
+        patch.is_some_and(|patch| self.is_next || self.last == Some(patch))
+    }
+}
+
 struct Shared {
     page: watch::Sender<Option<Page>>,
     builder: watch::Sender<Option<Builder>>,
     tell: Sender<(Heard, SystemTime)>,
     /// How many windows run each page.
     windows: Mutex<HashMap<String, usize>>,
+    left_out: Mutex<LeftOut>,
     /// What waits for the restart, by the names in the original's message.
     stale: watch::Sender<Vec<String>>,
     /// How often somebody has asked for that. One window does, so only its last question waits for an answer.
@@ -111,6 +132,11 @@ impl Shared {
     /// A number in it is never half written.
     fn windows(&self) -> MutexGuard<'_, HashMap<String, usize>> {
         self.windows.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Nothing waits while it is held.
+    fn left_out(&self) -> MutexGuard<'_, LeftOut> {
+        self.left_out.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Fails once the supervisor is on its way out, and then nobody has to know.
@@ -134,6 +160,7 @@ impl Front {
             builder: watch::Sender::new(None),
             tell,
             windows: Mutex::default(),
+            left_out: Mutex::default(),
             stale: watch::Sender::default(),
             asked_stale: watch::Sender::default(),
         });
@@ -174,12 +201,14 @@ impl Front {
         })
     }
 
-    /// Hears a builder that has just been started, in place of the one before it.
-    pub fn follow(&mut self, address: SocketAddr) {
+    /// Hears a builder that has just been started, in place of the one before it. With a checkout it is asked to compile the
+    /// markup that it only sent.
+    pub fn follow(&mut self, address: SocketAddr, compiles: Option<PathBuf>) {
         self.leave();
+        *self.shared.left_out() = LeftOut::default();
         let shared = Arc::clone(&self.shared);
         self.follows = Some(tauri::async_runtime::spawn(async move {
-            hear(&shared, address).await;
+            hear(&shared, address, compiles.map(Uncompiled::new)).await;
         }));
     }
 
@@ -492,7 +521,8 @@ where
                 },
                 said = of(&mut behind) => match said {
                     Some(Ok(Message::Text(text))) => {
-                        let is_for_the_front = [LOAD_AGAIN, SHUTDOWN].contains(&text.as_str());
+                        let is_for_the_front = [LOAD_AGAIN, SHUTDOWN].contains(&text.as_str())
+                            || shared.left_out().has(&text);
                         if !is_for_the_front && window.send(Message::Text(text)).await.is_err() {
                             return;
                         }
@@ -523,12 +553,24 @@ async fn of(
 }
 
 /// Tells the supervisor what `dx` says to every page, for as long as this is followed. It listens before its first build.
-async fn hear(shared: &Shared, address: SocketAddr) {
+async fn hear(shared: &Shared, address: SocketAddr, mut uncompiled: Option<Uncompiled>) {
     loop {
         if let Some(mut socket) = socket_of(address).await {
-            while let Some(Ok(message)) = socket.next().await {
+            loop {
+                let again = uncompiled.as_ref().and_then(Uncompiled::asks_again_at);
+                let message = tokio::select! {
+                    message = socket.next() => message,
+                    () = at(again) => {
+                        uncompiled.iter_mut().for_each(Uncompiled::ask_again);
+                        continue;
+                    }
+                };
+                let Some(Ok(message)) = message else { break };
                 if let Message::Text(text) = message
                     && let Some(heard) = of_update(&text)
+                    && uncompiled
+                        .as_mut()
+                        .is_none_or(|all| goes_on(shared, all, &heard, &text))
                 {
                     shared.tell(heard);
                 }
@@ -536,6 +578,27 @@ async fn hear(shared: &Shared, address: SocketAddr) {
         }
         tokio::time::sleep(TRY_AGAIN).await;
     }
+}
+
+/// Waits for ever where there is no time.
+async fn at(time: Option<tokio::time::Instant>) {
+    match time {
+        Some(time) => tokio::time::sleep_until(time).await,
+        None => std::future::pending().await,
+    }
+}
+
+/// Whether the windows get this, and the supervisor hears of it.
+fn goes_on(shared: &Shared, uncompiled: &mut Uncompiled, heard: &Heard, said: &str) -> bool {
+    let goes_on = uncompiled.hears(heard, markup_in(said));
+    let mut left_out = shared.left_out();
+    left_out.is_next = uncompiled.leaves_out();
+    if !goes_on {
+        left_out.last = patch_in(said);
+    } else if *heard == Heard::Patch {
+        left_out.last = None;
+    }
+    goes_on
 }
 
 /// The parts of `DevserverMsg` that say what changes on the screen.
@@ -552,12 +615,53 @@ enum Update {
 #[derive(Deserialize)]
 struct Changes {
     #[serde(default)]
-    templates: Vec<IgnoredAny>,
+    templates: Vec<Template>,
     /// How long it took. `dx` leaves it out of what it only repeats.
     #[serde(default)]
     ms_elapsed: u64,
     /// Hundreds of thousands of numbers that only the page needs.
-    jump_table: Option<IgnoredAny>,
+    jump_table: Option<Table>,
+}
+
+#[derive(Deserialize)]
+struct Template {
+    key: Option<Key>,
+}
+
+#[derive(Deserialize)]
+struct Key {
+    /// By its path in the checkout.
+    file: String,
+}
+
+#[derive(Deserialize)]
+struct Table {
+    #[serde(default)]
+    lib: PathBuf,
+}
+
+fn changes_in(said: &str) -> Option<Changes> {
+    match serde_json::from_str(said).ok()? {
+        Update::HotReload(changes) => Some(changes),
+        _ => None,
+    }
+}
+
+/// The files whose markup this has.
+fn markup_in(said: &str) -> Vec<String> {
+    let templates = changes_in(said).map(|changes| changes.templates);
+    let keys = templates
+        .into_iter()
+        .flatten()
+        .filter_map(|template| template.key);
+    keys.map(|key| key.file).collect()
+}
+
+/// The name of the patch's file. `dx` names it in more than one way.
+fn patch_in(said: &str) -> Option<String> {
+    let table = changes_in(said)?.jump_table?;
+    let name = table.lib.file_name().unwrap_or_default();
+    Some(name.to_string_lossy().into_owned())
 }
 
 fn of_update(said: &str) -> Option<Heard> {
@@ -810,7 +914,7 @@ mod tests {
         play_out(async {
             let (mut front, address, heard) = started();
             let (builder, say) = dx("\"HotPatchStart\"");
-            front.follow(builder);
+            front.follow(builder, None);
             let next = || heard.recv_timeout(PATIENCE).unwrap().0;
             assert_eq!(next(), Heard::Building);
             say.send_replace(
@@ -821,6 +925,48 @@ mod tests {
             let asked = format!("POST {SHOWN} HTTP/1.1\r\nHost: here\r\nContent-Length: 0\r\n\r\n");
             stream.write_all(asked.as_bytes()).await.unwrap();
             assert_eq!(next(), Heard::Shown);
+        });
+    }
+
+    /// A merge of code comes after one of markup. The window never gets the patch without that markup.
+    #[test]
+    fn a_window_keeps_its_markup_through_a_patch_for_something_else() {
+        const MARKUP: &str = r#"{"HotReload":{"templates":[{"key":{"file":"crates/board/src/lane.rs","line":3},"template":{}}],"assets":[],"jump_table":null}}"#;
+        const START: &str = "\"HotPatchStart\"";
+        let patch = |file: &str| {
+            format!(
+                r#"{{"HotReload":{{"templates":[],"assets":[],"ms_elapsed":9,"jump_table":{{"lib":"{file}","map":{{}}}}}}}}"#
+            )
+        };
+        play_out(async {
+            let checkout = tempfile::tempdir().unwrap();
+            fs::create_dir_all(checkout.path().join("crates/board/src")).unwrap();
+            fs::write(checkout.path().join("crates/board/Cargo.toml"), "").unwrap();
+            let folder = tempfile::tempdir().unwrap();
+            let (mut front, address, heard) = started();
+            front.show(page(folder.path(), "one"));
+            let (builder, say) = dx(MARKUP);
+            front.follow(builder, Some(checkout.path().to_owned()));
+            let hears = || heard.recv_timeout(PATIENCE).unwrap().0;
+            assert_eq!(hears(), Heard::Markup);
+            front.join(builder, "one".to_owned());
+            let mut window = window(address, "one").await;
+            assert_eq!(next(&mut window).await.as_deref(), Some(MARKUP));
+            say.send_replace(START.to_owned());
+            assert_eq!(hears(), Heard::Building);
+            assert_eq!(next(&mut window).await.as_deref(), Some(START));
+            say.send_replace(patch("wasm/first.wasm"));
+            says_nothing(&mut window).await;
+            say.send_replace(format!("{START} "));
+            assert_eq!(hears(), Heard::Building, "the patch is no news");
+            assert!(next(&mut window).await.is_some());
+            // One that hears the first patch only now does not take it for the second.
+            assert!(front.shared.left_out().has(&patch("/wasm/first.wasm")));
+            let second = patch("wasm/second.wasm");
+            assert!(!front.shared.left_out().has(&second));
+            say.send_replace(second.clone());
+            assert_eq!(next(&mut window).await, Some(second));
+            assert_eq!(hears(), Heard::Patch);
         });
     }
 

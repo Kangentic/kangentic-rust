@@ -772,9 +772,16 @@ async function playMerges(root, app) {
   await page.waitFor(() => !!document.querySelector('.check-merged'), undefined, { timeoutMs: 900_000, what: 'the merged screen' });
   say(`the merged screen was there after ${took(merged)}`);
   await isUntouched('a screen');
-  await until('the program behind it', () => /The program is kept|did not build/.test(since()), 900_000);
-  await sleep(1000);
+  const behind = await runIn(app.folder, '--status', '--wait', '--within=900');
+  assert.equal(behind.code, 0, behind.output);
+  assert.ok(!since().includes('Building the program'), 'the program has nothing of this screen');
   assert.ok(!(await hasNotice(page)), 'a screen brings no notice');
+  // The page got it as markup, which a patch for something else takes away again.
+  await page.evaluate(() => {
+    window.checkMissed = 0;
+    setInterval(() => { window.checkMissed += document.querySelector('.check-merged') ? 0 : 1; }, 50);
+  });
+  const keepsScreen = async (what) => assert.equal(await page.evaluate(() => window.checkMissed), 0, `${what}: the merged screen is still there, and was all the time`);
 
   mark();
   merged = merge('a comment in the core', at.core, (text) => `// left by preview-check.mjs\n${text}`);
@@ -782,6 +789,8 @@ async function playMerges(root, app) {
   await sleep(1000);
   assert.ok(!(await hasNotice(page)), 'a comment brings no notice');
   say(`a comment was built in ${took(merged)}, and nobody hears of it`);
+  await runIn(app.folder, '--status', '--wait', '--within=300');
+  await keepsScreen('a comment');
 
   mark();
   merged = merge('a core that does not build', at.core, (text) => `${text}\ncompile_error!("left by preview-check.mjs");\n`);
@@ -804,6 +813,7 @@ async function playMerges(root, app) {
   assert.equal(since().split('The window offers a restart').length, 2, 'one notice for both');
   await until('the program of the second one', () => since().includes('The program is kept'), 60_000);
   await isUntouched('two merges in a row');
+  await keepsScreen('two merges in a row');
 
   const pressed = async () => {
     await page.evaluate(() => [...document.querySelectorAll('[data-testid="toast"]')].find((toast) => toast.innerText.includes('Main process changed')).querySelector('[data-testid="toast-action"]').click());

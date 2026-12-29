@@ -73,11 +73,12 @@ worktree. A task's own preview is the one it means without a name.
 | The window's own code (`window*.rs`, `pages.rs`, `shipped.rs`, `preview/window.rs`) | Exit code 3, until you restart | The build, 20 to 90 s, then `--restart` in 3 to 6 s |
 | What holds the preview together (the rest of `preview/`, `compiler*`, `page_step*`, `page_linker.rs`), and `.cargo/config.toml` | Exit code 3, and it says to end the preview and open it again | A new start |
 
-The times are from a computer on which other tasks compile too. Three things to know:
+The times are from a computer on which other tasks compile too. Four things to know:
 
 - **An open dialog and what is typed in it stay,** unless your edit is in the dialog itself, or in a component or markup around it. `dioxus` makes
   such a part anew, with all that is in it. The dialog for a new task sits in its lane, so an edit of the lane closes it. A page that loads
   again and a restart close every dialog.
+- **Markup goes back to what it was when you then edit logic in another crate.** No build has the markup yet. Any edit of logic in its own crate brings it back.
 - **Just after a start it takes longer.** Edits wait until the builder of the page is ready, 1 to 6 minutes behind the window, and the page then loads
   again once. Exit code 0 before your first edit does not say that this is over. So open or type what has to stay only after your first edit is on the screen.
 - **After a new page or a restart the board is drawn about a second after exit code 0.** Use `kangentic_devtools_wait` for what you want to see.
