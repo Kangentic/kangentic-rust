@@ -10,8 +10,9 @@ use crate::line_count::line_count_worker::{LineCountEntry, LineCountReply, LineC
 use crate::remote_git::{
     RemoteAnswer, RemoteGitResult, RemoteGitUnavailableError, RemoteLineCount,
 };
+use crate::test_log::Log;
 use crate::test_support::{
-    FakeClock, FakeGit, Log, Repository, ScriptedFiles, fake_git_over, printed, real_git_at,
+    FakeClock, FakeGit, Repository, ScriptedFiles, fake_git_over, printed, real_git_at,
 };
 use kangentic_port_fixtures::load;
 use serde::Deserialize;

@@ -35,6 +35,8 @@ pub mod remote_git;
 pub mod spawn_with_abort;
 pub mod task_worktree_folder;
 #[cfg(test)]
+mod test_log;
+#[cfg(test)]
 mod test_support;
 mod text_enum;
 pub mod windows_error_codes;
