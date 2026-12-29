@@ -399,6 +399,34 @@
     "reason": "No server is waited for any more by then. Only a disk that takes longer than a second gets here."
   },
   {
+    "file": "crates/main/git/core/src/diff_watcher/folder_watches.rs",
+    "function": "SystemFolderWatches::open",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "Linux alone watches each folder by itself. The tests of the watches run it in the container."
+  },
+  {
+    "file": "crates/main/git/core/src/git.rs",
+    "function": "code_of",
+    "kind": "other-system",
+    "most": 3,
+    "reason": "Linux and macOS have a function of this name of their own, one line long. The tests that name an error run it in the container."
+  },
+  {
+    "file": "crates/main/git/worktrees/src/spare_worktree.rs",
+    "function": "Worktrees::list_spare_folders",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "Puts names in the order that Node reads a folder in on Linux and macOS. The tests of the spares run it in the container."
+  },
+  {
+    "file": "crates/main/git/worktrees/src/worktree_copy/copy_entries.rs",
+    "function": "Planner::add_tree",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "A folder on Windows has only files, folders and links. In the container a test puts a pipe in one, which is left out."
+  },
+  {
     "file": "crates/main/pty/host/src/system_terminals/conpty.rs",
     "function": "ConsoleAttribute::new",
     "kind": "cannot-happen",
@@ -425,5 +453,33 @@
     "kind": "other-system",
     "most": 1,
     "reason": "Only in a preview, for a program of the Microsoft Store, which Windows takes out of the preview's job. A test is no preview. Whether a program is in the job is Fence::holds, which run-guard tests."
+  },
+  {
+    "file": "crates/main/pty/host/src/system_terminals/posix.rs",
+    "function": "Program::run",
+    "kind": "container",
+    "most": 26,
+    "reason": "Runs in the process that fork made, which then becomes the program, and its counts are lost with it. every_start_does_what_node_pty_does compares all it does with node-pty in the container."
+  },
+  {
+    "file": "crates/main/pty/host/src/system_terminals/posix.rs",
+    "function": "close_inherited_when_it_runs",
+    "kind": "container",
+    "most": 11,
+    "reason": "Runs in the process that fork made, whose counts are lost. every_start_does_what_node_pty_does lists the open files of a program in the container. What it does without close_range is close_each_on_exec, which has a test here."
+  },
+  {
+    "file": "crates/main/pty/host/src/system_terminals/posix.rs",
+    "function": "fail",
+    "kind": "container",
+    "most": 5,
+    "reason": "Runs in the process that fork made and ends it without writing its counts. every_start_does_what_node_pty_does compares its words and its code with node-pty in the container."
+  },
+  {
+    "file": "crates/main/pty/host/src/system_terminals/posix.rs",
+    "function": "fork_into_terminal",
+    "kind": "container",
+    "most": 3,
+    "reason": "Only the process that fork made comes to these lines, and its counts are lost. Every terminal the tests start in the container goes through them."
   }
 ]
