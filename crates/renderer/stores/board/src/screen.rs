@@ -287,6 +287,7 @@ pub fn caught(failure: Failure) -> CaughtError {
         name: Some(failure.name),
         message: failure.message,
         code: failure.code.map(ErrorCode::Text),
+        seen: failure.seen,
         ..CaughtError::default()
     }
 }

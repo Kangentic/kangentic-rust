@@ -36,6 +36,7 @@ use kangentic_agent_mcp_http::{
     profile_tools, project_tools, prompt_tools, session_tools, shell_pane_tools, turn_wait_tools,
     usage_tools, workflow_tools,
 };
+use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_analytics::analytics::handled_report::ChokepointDetails;
 use kangentic_analytics::analytics::usage::{AnalyticsFeature, UsageAnalytics};
 use kangentic_artifacts::artifacts::design_roles::{DesignCaller, DesignRole, design_role_of};
@@ -51,6 +52,7 @@ use kangentic_browser_sessions::throttle::Throttles;
 use kangentic_browser_sessions::viewport::Viewports;
 use kangentic_mcp_server::{Caller, ToolHost, Tools};
 use kangentic_remote_hosts::host_transfer::ProjectHosts;
+use kangentic_shared_content::error_reporting::handled_error_copy::ErrorCode;
 use serde_json::Value;
 use tokio::runtime::Handle;
 
@@ -462,18 +464,32 @@ fn says_hello(message: &Value) -> bool {
     }
 }
 
+impl ToolsOfCaller {
+    fn request_failed(&self, error: &Caught) {
+        let tags = [("stage".to_owned(), "request".to_owned())];
+        let details = ChokepointDetails {
+            tags: tags.into_iter().collect(),
+            ..ChokepointDetails::default()
+        };
+        self.parts.reports.requests.report(error, details);
+    }
+}
+
 impl ToolHost for ToolsOfCaller {
+    fn address_unreadable(&self) {
+        let mut facts = Facts::default();
+        facts.error.name = Some("TypeError".to_owned());
+        facts.error.message = "Invalid URL".to_owned();
+        facts.error.code = Some(ErrorCode::Text("ERR_INVALID_URL".to_owned()));
+        self.request_failed(&Caught::new(facts, None));
+    }
+
     fn tools(&self, caller: &Caller) -> Option<Tools> {
         match self.tools_of(caller) {
             Ok(tools) => tools,
             Err(error) => {
                 tracing::error!("[mcp-http] Request handler crashed: {error}");
-                let tags = [("stage".to_owned(), "request".to_owned())];
-                let details = ChokepointDetails {
-                    tags: tags.into_iter().collect(),
-                    ..ChokepointDetails::default()
-                };
-                self.parts.reports.requests.report(error.caught(), details);
+                self.request_failed(error.caught());
                 // The server answers 500 when its host unwinds. It has no other way to hear of a failure, and `None`
                 // is a project that is not there. This one runs no panic hook, so nothing is taken for a crash.
                 std::panic::resume_unwind(Box::new(error))

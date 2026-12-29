@@ -12,7 +12,10 @@ use kangentic_shared_content::error_reporting::reported_failure_marker::{
 };
 
 use super::caught::{Caught, Facts};
-use super::handled_report::{ChokepointDetails, ChokepointReporter, ErrorReports, ran_for_bucket};
+use super::handled_report::{
+    ChokepointDetails, ChokepointReporter, ErrorReports, ReportLevel, fingerprint_of,
+    ran_for_bucket,
+};
 use super::run_state::Tags;
 use crate::outside::Clock;
 
@@ -52,6 +55,13 @@ fn tags<const COUNT: usize>(tags: [(&str, &str); COUNT]) -> Tags {
         .collect()
 }
 
+/// What to group a report by. An error of a handler has no stack of the place it was made at, only the one it was
+/// caught at, which is the same for all of them. So the channel tells two apart.
+fn by_channel(error: &Caught, channel: &str) -> Vec<String> {
+    fingerprint_of(error, ReportLevel::Error)
+        .unwrap_or_else(|| vec!["{{ default }}".to_owned(), channel.to_owned()])
+}
+
 impl IpcHandlerReports {
     #[must_use]
     pub fn new(reports: Arc<dyn ErrorReports>, clock: Arc<dyn Clock>) -> Self {
@@ -77,6 +87,7 @@ impl IpcHandlerReports {
             let details = ChokepointDetails {
                 tags: tags([("channel", channel)]),
                 detail_tags: tags([("ran_for", ran_for.as_str())]),
+                fingerprint: Some(by_channel(&error, channel)),
                 ..ChokepointDetails::default()
             };
             self.reporter.report(&error, details);
@@ -91,12 +102,18 @@ impl IpcHandlerReports {
         listener: impl Future<Output = Result<(), Caught>>,
     ) {
         if let Err(error) = listener.await {
-            let details = ChokepointDetails {
-                tags: tags([("channel", channel), ("kind", "listener")]),
-                ..ChokepointDetails::default()
-            };
-            self.reporter.report(&error, details);
-            tracing::error!("[IPC] listener for {channel} failed: {error}");
+            self.listener_failed(channel, &error);
         }
+    }
+
+    /// Reports the failure of a message the window does not wait on.
+    pub fn listener_failed(&self, channel: &str, error: &Caught) {
+        let details = ChokepointDetails {
+            tags: tags([("channel", channel), ("kind", "listener")]),
+            fingerprint: Some(by_channel(error, channel)),
+            ..ChokepointDetails::default()
+        };
+        self.reporter.report(error, details);
+        tracing::error!("[IPC] listener for {channel} failed: {error}");
     }
 }

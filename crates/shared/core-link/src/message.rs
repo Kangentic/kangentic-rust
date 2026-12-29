@@ -2,6 +2,7 @@
 
 use std::fmt;
 
+use kangentic_shared_types::SeenByCore;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
@@ -102,6 +103,9 @@ pub struct Failure {
     /// A system error's code (`ENOENT`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub code: Option<String>,
+    /// The page makes no report of what the core has seen.
+    #[serde(default, skip_serializing_if = "SeenByCore::is_no")]
+    pub seen: SeenByCore,
 }
 
 impl Failure {
@@ -111,6 +115,7 @@ impl Failure {
             name: name.into(),
             message: message.into(),
             code: None,
+            seen: SeenByCore::No,
         }
     }
 }

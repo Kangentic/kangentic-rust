@@ -872,29 +872,31 @@ async fn an_answer_about_processes_is_told_when_it_comes_too_late() {
             ..TaggedReapResult::default()
         })
         .unwrap();
-        for (end, is_told) in [
-            (LateEnd::Answered(Some(answer)), true),
+        for (end, told) in [
+            (LateEnd::Answered(Some(answer.clone())), vec![answer]),
             (
                 LateEnd::Answered(Some(json!("no answer of this kind"))),
-                false,
+                vec![json!("TypeError")],
             ),
-            (LateEnd::Failed, false),
-            (LateEnd::Lost, false),
+            (LateEnd::Failed, vec![]),
+            (LateEnd::Lost, vec![]),
         ] {
             let kept = Arc::clone(&killed);
-            let hear = Box::new(move |late| lock(&kept).push(serde_json::to_value(late).unwrap()));
+            let hear = Box::new(move |late: Result<TaggedReapResult, HostRequestError>| {
+                let told = late.map(|late| serde_json::to_value(late).unwrap());
+                lock(&kept).push(told.unwrap_or_else(|error| json!(error.name())));
+            });
             let asked = transport.reap_tagged_processes(reap.clone(), wait, Some(hear));
             assert!(asked.await.is_err());
             assert_eq!(rig.last_asked().2, Some(wait));
             rig.end_late(end);
-            assert_eq!(!std::mem::take(&mut *lock(&killed)).is_empty(), is_told);
+            assert_eq!(std::mem::take(&mut *lock(&killed)), told);
         }
 
         let stop: StopProcessRequest =
             serde_json::from_value(json!({ "pid": 4242, "startKey": "start-4242", "mainPid": 1 }))
                 .unwrap();
-        let kept = Arc::clone(&killed);
-        let hear = Box::new(move |late| lock(&kept).push(serde_json::to_value(late).unwrap()));
+        let hear = Box::new(|_| panic!("it ends nothing here"));
         assert!(
             transport
                 .stop_reported_process(stop.clone(), wait, Some(hear))

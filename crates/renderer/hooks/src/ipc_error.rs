@@ -8,6 +8,7 @@ use kangentic_shared_content::error_reporting::reported_failure_marker::{
     has_reported_failure_marker, without_reported_failure_marker,
 };
 use kangentic_shared_domain::js;
+use kangentic_shared_types::SeenByCore;
 use kangentic_ui_utils_board::open::FailureFields;
 use regex::Regex;
 
@@ -43,7 +44,8 @@ fn message_without_channel(error: &CaughtError) -> Option<String> {
 /// Whether the main process sent this error to error reporting.
 #[must_use]
 pub fn ipc_error_was_reported(error: &CaughtError) -> bool {
-    error.name.is_some() && has_reported_failure_marker(&error.message)
+    error.seen == SeenByCore::Reported
+        || (error.name.is_some() && has_reported_failure_marker(&error.message))
 }
 
 /// The text of a toast for a failed call.

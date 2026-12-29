@@ -2,7 +2,7 @@
 //! which can hold a path or a user's text.
 
 use indexmap::IndexMap;
-use kangentic_shared_types::Number;
+use kangentic_shared_types::{Number, SeenByCore};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -20,6 +20,9 @@ pub struct CaughtError {
     pub errno: Option<Number>,
     pub syscall: Option<String>,
     pub stack: Option<String>,
+    /// For a question that the core failed to answer. It is no part of the error's own text.
+    #[serde(skip)]
+    pub seen: SeenByCore,
 }
 
 /// `ENOENT`, or an exit status.

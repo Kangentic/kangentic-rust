@@ -32,7 +32,7 @@ use kangentic_pty_lifecycle::readers::system_watches::SystemWatches;
 use kangentic_remote_hosts::remote_hosting::system_host_name;
 use kangentic_remote_hosts::ssh_setup::system_user_name;
 use kangentic_run_guard::{RunGuard, RunRefused};
-use kangentic_shared_types::{Project, ProjectCreateInput};
+use kangentic_shared_types::{Project, ProjectCreateInput, SeenByCore};
 use kangentic_startup::files::{JsonDisk, JsonFiles, LocalJsonDisk, LocalReads, OpenReads};
 use kangentic_startup::quit::ShutdownFlag;
 use kangentic_startup::start::BootSettle;
@@ -43,7 +43,8 @@ use tokio::sync::mpsc::UnboundedReceiver;
 use super::app_program::facts;
 use super::developer::Developer;
 use super::hosts::HostsLater;
-use super::outside::{DeskWatcher, FoldersOfReports, Log, WatchedFiles};
+use super::message_failures::MessageFailures;
+use super::outside::{DeskWatcher, FoldersOfReports, Log, LogUntilQuit, WatchedFiles};
 use super::paths::plain;
 use super::pushes::Pushes;
 use super::shared::{AppProjects, OpenNow};
@@ -95,7 +96,12 @@ impl From<DeskError> for Failure {
             | DeskError::Repository(RepositoryError::Refused(_)) => "RefusalError",
             _ => "Error",
         };
-        Self::new(name, error.to_string())
+        let mut failure = Self::new(name, error.to_string());
+        if matches!(error, DeskError::Broken) {
+            // The hook reported the panic.
+            failure.seen = SeenByCore::Seen;
+        }
+        failure
     }
 }
 
@@ -159,6 +165,8 @@ pub struct Desk {
     pub quitting: Arc<ShutdownFlag>,
     /// The crashes of all the processes that the core starts.
     pub crashes: Arc<UtilityCrashRun>,
+    /// Reports what the messages of the pages fail with.
+    pub message_reports: Rc<MessageFailures>,
     /// Empty in a build that is no developer's.
     pub developer: Developer,
 }
@@ -283,6 +291,9 @@ impl Desk {
             timers,
             auto_update: Rc::default(),
             stay_awake: Arc::default(),
+            message_reports: Rc::new(MessageFailures::new(Arc::new(LogUntilQuit(Arc::clone(
+                &quitting,
+            ))))),
             quitting,
             crashes: Arc::default(),
             developer: Developer::default(),

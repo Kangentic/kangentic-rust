@@ -112,8 +112,11 @@ impl RendererFailures {
     }
 }
 
-/// Whether the failure is nobody's fault, or main reported it already.
+/// Whether the failure is nobody's fault, or the core has seen it already.
 fn is_expected(error: &CaughtError) -> bool {
+    if !error.seen.is_no() {
+        return true;
+    }
     let Some(name) = error.name.as_deref() else {
         return false;
     };

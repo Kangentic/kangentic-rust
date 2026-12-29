@@ -88,6 +88,7 @@ pub fn caught(failure: &Failure) -> CaughtError {
         name: Some(failure.name.clone()),
         message: failure.message.clone(),
         code: failure.code.clone().map(ErrorCode::Text),
+        seen: failure.seen,
         ..CaughtError::default()
     }
 }

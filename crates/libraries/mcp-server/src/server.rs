@@ -42,6 +42,9 @@ pub trait ToolHost: Send + Sync + 'static {
     /// It is asked once per request, so the tools always match the settings of the moment. It may block,
     /// because it runs on a thread that can wait.
     fn tools(&self, caller: &Caller) -> Option<Tools>;
+
+    /// A caller with the right token sent an address that nobody can read. It gets a 500.
+    fn address_unreadable(&self) {}
 }
 
 /// Where the server listens.
@@ -374,6 +377,7 @@ impl Gate {
             Ok(None) => return HttpReply::empty(404),
             Err(_) => {
                 tracing::error!("a request to the MCP server has an address nobody can read");
+                self.host.address_unreadable();
                 return HttpReply::empty(500);
             }
         };
@@ -430,6 +434,7 @@ mod tests {
     use proptest::sample::{Index, select};
     use serde_json::{Map, json};
     use std::collections::BTreeMap;
+    use std::sync::atomic::{AtomicUsize, Ordering};
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     fn head(case: &Case, method: &str, target: &str) -> (Head, Bytes) {
@@ -603,9 +608,15 @@ mod tests {
         }
     }
 
-    struct OneProject;
+    /// Counts the addresses it was told of.
+    #[derive(Default)]
+    struct OneProject(AtomicUsize);
 
     impl ToolHost for OneProject {
+        fn address_unreadable(&self) {
+            self.0.fetch_add(1, Ordering::Relaxed);
+        }
+
         fn tools(&self, caller: &Caller) -> Option<Tools> {
             assert_ne!(
                 caller.project_id, "broken",
@@ -616,10 +627,14 @@ mod tests {
     }
 
     fn gate() -> Gate {
+        gate_of(Arc::default())
+    }
+
+    fn gate_of(host: Arc<OneProject>) -> Gate {
         Gate {
             token: "the-token".to_owned(),
             allowed_hosts: allowed_hosts(4000, &NetworkConfig::default()),
-            host: Arc::new(OneProject),
+            host,
         }
     }
 
@@ -750,11 +765,14 @@ mod tests {
     /// Every request the app turns away before its library sees it.
     #[tokio::test]
     async fn refuses_as_the_app_does() {
-        let gate = gate();
+        let host = Arc::<OneProject>::default();
+        let gate = gate_of(Arc::clone(&host));
         for case in load(env!("CARGO_MANIFEST_DIR"), "refusals") {
             let (head, body) = head(&case, "POST", "/mcp/project");
             let reply = gate.answer(&head, async { Some(body) }).await;
             let (status, headers, body) = written(reply).await;
+            let unreadable = host.0.swap(0, Ordering::Relaxed);
+            assert_eq!(unreadable, usize::from(status == 500), "{}", head.target);
             if status == 500 {
                 // The original throws here, and its server answers 500 with nothing in it.
                 case.assert_result(&Err::<Value, _>("Invalid URL"));

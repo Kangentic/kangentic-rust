@@ -47,6 +47,9 @@ pub enum LateEnd {
 /// Told once, when a request that timed out ends after all.
 pub type OnLate = Box<dyn FnOnce(LateEnd) + Send>;
 
+/// Hears an answer that came after the wait for it. An error is an answer that nobody can read.
+pub type HearLate<T> = Box<dyn FnOnce(Result<T, HostRequestError>) + Send>;
+
 /// `PtyHostRequestOptions`
 pub struct RequestOptions {
     /// The transport has its own when it is missing.
@@ -151,14 +154,12 @@ impl dyn HostTransport {
         &self,
         request: HostRequest,
         timeout: Duration,
-        on_late: Option<Box<dyn FnOnce(T) + Send>>,
+        on_late: Option<HearLate<T>>,
     ) -> Later<Result<T, HostRequestError>> {
-        let hear = |on_late: Box<dyn FnOnce(T) + Send>| -> OnLate {
+        let hear = |on_late: HearLate<T>| -> OnLate {
             Box::new(move |end| {
-                if let LateEnd::Answered(answer) = end
-                    && let Ok(answer) = read_answer(answer)
-                {
-                    on_late(answer);
+                if let LateEnd::Answered(answer) = end {
+                    on_late(read_answer(answer));
                 }
             })
         };
@@ -197,7 +198,7 @@ impl dyn HostTransport {
         &self,
         request: TaggedReapRequest,
         timeout: Duration,
-        on_late: Option<Box<dyn FnOnce(TaggedReapResult) + Send>>,
+        on_late: Option<HearLate<TaggedReapResult>>,
     ) -> Later<Result<TaggedReapResult, HostRequestError>> {
         self.ask_or_hear_late(HostRequest::ReapTaggedProcesses(request), timeout, on_late)
     }
@@ -207,7 +208,7 @@ impl dyn HostTransport {
         &self,
         request: StopProcessRequest,
         timeout: Duration,
-        on_late: Option<Box<dyn FnOnce(StopProcessResult) + Send>>,
+        on_late: Option<HearLate<StopProcessResult>>,
     ) -> Later<Result<StopProcessResult, HostRequestError>> {
         self.ask_or_hear_late(HostRequest::StopReportedProcess(request), timeout, on_late)
     }

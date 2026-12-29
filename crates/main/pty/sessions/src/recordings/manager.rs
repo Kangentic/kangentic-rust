@@ -1074,3 +1074,39 @@ fn long_lists_of_random_steps_end_as_in_the_original() {
 fn an_answer_that_comes_late_still_counts() {
     assert_all_play("manager-late", Platform::Linux);
 }
+
+#[test]
+fn a_late_answer_that_nobody_can_read_is_reported_once_and_told_to_nobody() {
+    let story = json!({
+        "agent": null,
+        "hostPid": 500,
+        "answers": { "stopReportedProcess": [{ "fails": "timeout" }] },
+        "steps": [
+            ["stops", 4242, "start-4242"],
+            ["late", "zebra-marker"],
+            ["stops", 4242, "start-4242"],
+            ["late", "zebra-marker"],
+        ],
+    });
+    let story: Story = serde_json::from_value(story).unwrap();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_time()
+        .start_paused(true)
+        .build()
+        .unwrap();
+    let log = LocalSet::new().block_on(&runtime, async {
+        let player = Player::new(&story, BTreeMap::new(), Platform::Linux, Vec::new()).await;
+        for step in &story.steps {
+            player.take(step).await;
+        }
+        player.fake.log.take()
+    });
+    let of_answer =
+        |entry: &&Value| entry[1] == "report" && entry[5]["stage"] == "late_reap_answer";
+    let reports: Vec<_> = log.iter().filter(of_answer).collect();
+    assert_eq!(reports.len(), 1, "{log:?}");
+    let report = reports[0].to_string();
+    assert!(report.contains("session_manager"), "{report}");
+    assert!(!report.contains("zebra-marker"), "{report}");
+    assert!(!log.iter().any(|entry| entry[1] == "late outcome"));
+}

@@ -44,6 +44,7 @@ mod live_typing;
 mod log;
 mod may_start;
 mod memory_census;
+mod message_failures;
 mod moves;
 mod naming;
 mod news;

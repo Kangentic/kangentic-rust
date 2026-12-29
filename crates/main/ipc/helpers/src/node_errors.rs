@@ -17,7 +17,7 @@ pub(crate) fn node_failure(error: &io::Error, call: &'static str, path: &str) ->
         errno: Some(Number::new(f64::from(error.errno))),
         code: error.node.code.map(ErrorCode::Text),
         syscall: Some(call.to_owned()),
-        stack: None,
+        ..CaughtError::default()
     };
     let facts = Facts {
         error,

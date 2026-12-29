@@ -365,6 +365,26 @@ pub enum IpcLogEntryArgs {
     IpcPayloadTruncated(IpcPayloadTruncated),
 }
 
+/// What the core's own reports know of a question of the page that failed.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SeenByCore {
+    /// The page is the only one that knows of it.
+    #[default]
+    No,
+    /// The core looked at it, and sent no report.
+    Seen,
+    /// The core sent a report of it, which a toast says.
+    Reported,
+}
+
+impl SeenByCore {
+    #[must_use]
+    pub fn is_no(&self) -> bool {
+        *self == Self::No
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct IpcLogEntryError {
     pub name: String,

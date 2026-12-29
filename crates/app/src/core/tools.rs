@@ -31,7 +31,9 @@ use kangentic_agent_mcp_http::diagnostics_tools::Diagnostics;
 use kangentic_agent_mcp_http::error::ToolError;
 use kangentic_agent_mcp_http::register_project::Registrations;
 use kangentic_agent_mcp_http::reports::ToolReports;
-use kangentic_analytics::analytics::handled_report::ErrorReports;
+use kangentic_analytics::analytics::handled_report::{
+    ChokepointDetails, ChokepointReporter, ErrorReports,
+};
 use kangentic_artifacts::artifacts::domain_report::ArtifactDomainReports;
 use kangentic_browser_cdp::DiskShotFiles;
 use kangentic_config::config::BoardConfigManager;
@@ -53,7 +55,7 @@ use kangentic_pty_lifecycle::readers::wsl_mcp_relay::{McpRelayServer, SystemRela
 use kangentic_retrieval_index::retrieval_service::EmbedEngine as _;
 use kangentic_shared_types::{McpConnectionFailure, ipc};
 use kangentic_startup::program::ToolServerAddress;
-use kangentic_startup::running::outside::ToolServer as _;
+use kangentic_startup::running::outside::{ToolServer as _, caught};
 use kangentic_startup::running::tool_server::{AgentToolServer, Registered};
 use kangentic_workflows::agent_app::McpConnection;
 use serde_json::{Map, Value, json};
@@ -185,6 +187,8 @@ impl Listening {
             if let Err(error) = started.await {
                 tracing::error!("[tools] the server did not start: {error}");
                 server.note_start_failure(&error);
+                ChokepointReporter::new("mcp_server_start", Arc::new(Log))
+                    .report(&caught(&*error), ChokepointDetails::default());
                 tried.set();
                 return;
             }

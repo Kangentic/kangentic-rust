@@ -26,6 +26,7 @@ name = "flood"
 path = "tests/flood.rs"
 
 [dependencies]
+kangentic-shared-types.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
@@ -39,7 +40,6 @@ uuid.workspace = true
 windows.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
-kangentic-shared-types.workspace = true
 kangentic-speed-kit.workspace = true
 portable-pty = "0.9"
 proptest.workspace = true

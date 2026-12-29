@@ -34,6 +34,7 @@ use kangentic_retrieval_index::retrieval_service::RebuildError;
 use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_shared_content::error_reporting::refusal::{RefusalError, SignInRefusedError};
 use kangentic_shared_content::error_reporting::user_configuration_error::UserConfigurationError;
+use kangentic_shared_types::SeenByCore;
 use kangentic_transition_engine::transition_engine::{GroupError, StartError};
 use kangentic_workflows::WorkflowError;
 
@@ -42,7 +43,13 @@ use crate::command_terminals::CommandTerminalStartError;
 /// The failure as a window gets it.
 #[must_use]
 pub fn link_failure(error: &(dyn Error + 'static)) -> kangentic_core_link::Failure {
-    let caught = caught(error).error().clone();
+    link_failure_of(&caught(error), SeenByCore::No)
+}
+
+/// The same of an error that a report may have read. `seen` says so to the page.
+#[must_use]
+pub fn link_failure_of(error: &Caught, seen: SeenByCore) -> kangentic_core_link::Failure {
+    let caught = error.error().clone();
     kangentic_core_link::Failure {
         name: caught.name.unwrap_or_else(|| "Error".to_owned()),
         message: caught.message,
@@ -50,6 +57,7 @@ pub fn link_failure(error: &(dyn Error + 'static)) -> kangentic_core_link::Failu
             ErrorCode::Text(code) => Some(code),
             ErrorCode::Number(_) => None,
         }),
+        seen,
     }
 }
 

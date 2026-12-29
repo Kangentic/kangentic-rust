@@ -188,6 +188,20 @@ fn caught(error: &HostRequestError) -> Caught {
     Caught::named(error.name(), &error.to_string())
 }
 
+/// What a clean-up did after the wait for it had ended. This answer is the only word of it, so one that nobody can read is
+/// reported.
+fn late_answer<T>(reporter: &ChokepointReporter, answer: Result<T, HostRequestError>) -> Option<T> {
+    let unreadable = |error: &HostRequestError| {
+        tracing::warn!("[pty-host] a late answer could not be handled: {error}");
+        let details = ChokepointDetails {
+            tags: [("stage".to_owned(), "late_reap_answer".to_owned())].into(),
+            ..ChokepointDetails::default()
+        };
+        reporter.report(&caught(error), details);
+    };
+    answer.inspect_err(unreadable).ok()
+}
+
 type SessionLookup = Rc<dyn Fn(&str) -> bool>;
 type TaskWindowLookup = Rc<dyn Fn(&str, &str) -> bool>;
 type AccountHomes = Rc<dyn Fn(&str) -> AccountHome>;

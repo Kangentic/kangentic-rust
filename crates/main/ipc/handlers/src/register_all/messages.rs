@@ -23,7 +23,7 @@ use serde_json::{from_value, to_value};
 use crate::app::Failure;
 
 pub use self::board_connections::{BoardConnections, board_connections};
-pub use self::failures::{caught, link_failure};
+pub use self::failures::{caught, link_failure, link_failure_of};
 pub use self::own::{
     accounts, analytics, backlog, board, browser, command_terminals, task_details, task_settings,
 };
