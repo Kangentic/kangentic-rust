@@ -43,8 +43,8 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
 
 - **`Rust app` is the one check a merge needs.** It asks each job how it ended. A job that should have run and was skipped is red,
   because GitHub itself counts a skipped job as passed. Keep the name: the skills and `scripts/tested-tree.mjs` look for it.
-- **A step that fails does not hide the next one.** Each job ends on the names of the tests that failed. The jobs of `port-ci.mjs`
-  then say the memory, disk and minutes they used. A computer of GitHub has 4 processors, 16 GB of memory and 14 GB of disk.
+- **A step that fails does not hide the next one.** Each job ends on the names of the tests that failed. Each job
+  then says the memory, disk and minutes it used. A computer of GitHub has 4 processors, 16 GB of memory and 14 GB of disk.
 - **Tests that start agents or end processes run in the container only,** on GitHub as anywhere else. No command of `port-ci.mjs`
   passes `--ignored` on.
 - **The recordings of the original are played again on Windows only,** by the job of the group `screens`. They were made there, and the
@@ -83,7 +83,7 @@ Do that when one part takes a quarter longer than the others. A file that the li
 ## Starting a part by hand
 
 The workflow takes `run` (`everything`, `crates`, `screens`, `container` or `end-to-end`), `names` for the crates or files, and
-`system` for crates. `crates` and `screens` need at least one name, and for the others no name means all. A run by hand ends on the
+`system` for crates. A word in `id` names the run, and runs of one branch with different words go side by side. `crates` and `screens` need at least one name, and for the others no name means all. A run by hand ends on the
 check `Everything, by hand` or `Chosen part only`, so it can never pass for the check of a pull request.
 
 ## Changing it
