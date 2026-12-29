@@ -154,8 +154,8 @@ object files that the edit reaches are linked into the patch. Markup inside a cl
 counts as logic. The preview skill has a table of what each kind of edit does and how long it takes.
 
 `dx` sends a change of markup to the page and compiles nothing. When it then builds a patch for another crate, the page drops that markup, and so
-does `dx`. In the app you work in, `crates/app/src/preview/markup.rs` leaves that patch out and has the crate of the markup compiled right after it, so
-a merged screen stays, and the change after it shows one build later. A preview does not wait for a second build. There an edit of logic in the same crate brings the markup back.
+does `dx`. A dialog that was not open yet does not get it at all. In the app you work in, `crates/app/src/preview/markup.rs` has the crate of the markup
+compiled as soon as the page shows it, so a merged screen stays. A preview does not build that much. There an edit of logic in the same crate brings the markup back.
 
 One preview takes 2.4 GB of memory at rest. While it starts it needs 12 to 15 GB for a minute or two, so
 previews take turns with that part and wait until 20 GB are free, for at most 10 minutes. The log then says `The page waits:` and why. Stop a preview you
