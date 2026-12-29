@@ -857,19 +857,36 @@ mod tests {
             home: folder.path(),
         })
         .unwrap();
-        let databases = Databases::new(
+        let databases = Arc::new(Databases::new(
             paths,
             Arc::new(LocalDisk),
             Arc::new(SystemStamps),
             ProjectAccess::Owner,
-        );
+        ));
         let database: Box<dyn OwnerDatabase> =
-            Box::new(ProjectDatabase::new(Arc::new(databases), "one"));
+            Box::new(ProjectDatabase::new(Arc::clone(&databases), "one"));
         assert_eq!(database.token().unwrap(), None);
         database.set_token("first").unwrap();
         database.set_token("second").unwrap();
         assert_eq!(database.token().unwrap().as_deref(), Some("second"));
         assert!(database.tasks().unwrap().is_empty() && database.session_ids().unwrap().is_empty());
+        // A row that is not named here has its folder swept, so those of finished tasks are named too.
+        let rows = "INSERT INTO tasks (id, display_id, title, archived_at, swimlane_id, position, created_at, updated_at)
+                SELECT task, number, '', archived, (SELECT id FROM swimlanes LIMIT 1), 0, '', ''
+                FROM (SELECT 'open' AS task, 1 AS number, NULL AS archived UNION ALL SELECT 'finished', 2, '2026-05-01');
+            INSERT INTO sessions (id, task_id, session_type, started_at, status, command, cwd)
+                VALUES ('runs', 'open', 'claude_agent', '', 'running', '', ''),
+                    ('ended', 'finished', 'claude_agent', '', 'exited', '', '');";
+        databases
+            .project("one")
+            .unwrap()
+            .execute_batch(rows)
+            .unwrap();
+        let tasks = database.tasks().unwrap().into_iter().map(|task| task.id);
+        assert_eq!(tasks.collect::<Vec<_>>(), ["open", "finished"]);
+        let mut sessions = database.session_ids().unwrap();
+        sessions.sort_unstable();
+        assert_eq!(sessions, ["ended", "runs"]);
     }
 
     /// What deletes a folder's uploads takes the same proof.

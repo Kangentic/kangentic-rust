@@ -786,6 +786,12 @@ mod tests {
         assert_eq!(disk().read_utf8(&at("real/kept")).unwrap(), "kept");
         assert!(["EPERM", "EISDIR"].contains(&disk().unlink_path(&at("real")).unwrap_err().code()));
         assert_eq!(disk().rmdir(&at("real")).unwrap_err().code(), "ENOTEMPTY");
-        assert_eq!(disk().read_utf8(&at("real")).unwrap_err().code(), "EISDIR");
+        let error = disk().read_utf8(&at("real")).unwrap_err();
+        assert_eq!((error.code(), error.syscall), ("EISDIR", "read"));
+        // Node knows no path there, because the file is open by then.
+        assert_eq!(
+            error.to_string(),
+            "EISDIR: illegal operation on a directory, read"
+        );
     }
 }

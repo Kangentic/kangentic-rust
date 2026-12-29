@@ -74,12 +74,11 @@ mod tests {
     #[test]
     fn tells_a_link_from_a_folder_and_a_file() {
         let folder = folder_with_a_link();
-        let platform = Platform::current();
-        for (name, expected) in [("linked", true), ("real", false), ("file.txt", false)] {
-            assert_eq!(
-                is_link(&SystemFiles, platform, &folder.at(name)).unwrap(),
-                expected
-            );
+        for platform in [Platform::current(), Platform::Windows] {
+            for (name, expected) in [("linked", true), ("real", false), ("file.txt", false)] {
+                let is_link = is_link(&SystemFiles, platform, &folder.at(name)).unwrap();
+                assert_eq!(is_link, expected, "{name}");
+            }
         }
     }
 
@@ -124,6 +123,12 @@ mod tests {
         }
         for relative in ["real/inner", "real/missing/deeper", "", "."] {
             assert!(!on_path(relative), "{relative}");
+        }
+        // Only what is below the root counts, and the root may be a link itself.
+        let root = folder.at("linked");
+        for relative in ["inner", "./inner", "/inner", ".", ""] {
+            let is_found = has_link_on_path(&SystemFiles, Platform::current(), &root, relative);
+            assert!(!is_found, "{relative}");
         }
     }
 }

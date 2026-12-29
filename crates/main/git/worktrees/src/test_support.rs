@@ -363,8 +363,7 @@ impl FaultyDisk {
         self.0.lock().unwrap().skipped.push(call);
     }
 
-    /// `lstat` says of a link to a folder that it is a folder.
-    #[cfg(windows)]
+    /// `lstat` says of a link to a folder that it is a folder, as Windows may.
     pub fn call_a_link_a_folder(&self, lies: bool) {
         self.0.lock().unwrap().lies_about_links = lies;
     }
