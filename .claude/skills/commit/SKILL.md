@@ -83,10 +83,10 @@ because commitlint refuses a longer one.
      uncommitted on purpose. Read them with `git diff`, commit them too, and say so in the body. Leave
      out a file that looks like a secret (`.env`, a key, a credentials file) and name it in your report.
    - **Anywhere else** `git add -A` would sweep in someone else's work, so confirm with the user first.
-3. Look at what it would show: `node scripts/public-scan.mjs --staged --message <that file>`. This skill never amends, so the
+3. Look at what it would show: `cargo tools public-scan --staged --message <that file>`. This skill never amends, so the
    look comes before the commit.
    - A line with `STOP` names the place and the kind, never the words. Take them out, `git add -A`, and look again. What the
-     code needs gets a made-up value. When the scan is wrong, mend the scan (`scripts/public-scan.mjs`, with a test).
+     code needs gets a made-up value. When the scan is wrong, mend the scan (`crates/port-tools/repo-tools/src/public_scan/`, with a test).
    - A line with `later` stops nothing. Take it out of the message all the same.
    - When it ends with "cannot be read", the list of names is missing on this computer. Commit, and say in the report that nobody looked.
 4. Commit: `git commit -F <that file>`, and read the subject git prints. It has to be the new one.

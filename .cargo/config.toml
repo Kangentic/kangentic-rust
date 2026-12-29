@@ -8,3 +8,8 @@ jobs = 8
 # agent can see it through query_db: more functions, and LIKE that skips binary values. crates/main/db/database sets the rest
 # as it opens a file.
 LIBSQLITE3_FLAGS = "SQLITE_ENABLE_MATH_FUNCTIONS SQLITE_ENABLE_PERCENTILE SQLITE_ENABLE_GEOPOLY SQLITE_ENABLE_FTS4 SQLITE_LIKE_DOESNT_MATCH_BLOBS"
+
+# The commands of this repo's own: `cargo tools` lists them. They have a folder of their own, because Cargo lets one build at a
+# time into a folder, and a commit would wait for a long build.
+[alias]
+tools = "run --quiet --release --target-dir target/tools -p kangentic-repo-tools --"

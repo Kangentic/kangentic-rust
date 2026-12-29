@@ -38,7 +38,7 @@ a test runs each new line. One crate takes a minute here when nothing else build
 
 Code Review does not start the whole check. That takes 46 of the 60 computers of the account.
 
-Before each push both skills run `node scripts/public-scan.mjs` over the new commits, because everybody can read them from then on.
+Before each push both skills run `cargo tools public-scan` over the new commits, because everybody can read them from then on.
 
 Each run ends on a line the board reads. `PR: ready to merge` moves the task to Merge, and
 `PR: merged` moves it to Done. A stop that needs a person ends on `Needs owner:` and stays where

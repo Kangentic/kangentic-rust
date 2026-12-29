@@ -126,7 +126,7 @@ All else, such as an unclear comment, is a line in the report and holds nothing 
    Resolve conflicts the same way `/pull-request` does. A conflict that needs a person's judgment
    (two changes that each make sense and cannot both stand) is a hold: `git rebase --abort`, report
    the files and the choice, and end on `Needs owner: <the choice>`. If the rebase changed
-   history, run `node scripts/public-scan.mjs origin/<sourceBranch>..HEAD`, which has to end on
+   history, run `cargo tools public-scan origin/<sourceBranch>..HEAD`, which has to end on
    `Public scan: passed`, and push the local HEAD to the PR's remote head:
    `git push origin HEAD:<prHead> --force-with-lease`. **The checks then run once more, also after a rebase without
    any conflict:** two changes that are each right can be wrong together.

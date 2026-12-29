@@ -1,5 +1,5 @@
 # Gitleaks finds keys by their shape, and tests are full of made-up ones. These two rules are off where only such keys lie. All
-# other rules look everywhere, and scripts/public-scan.mjs looks for the keys of known services in every file.
+# other rules look everywhere, and `cargo tools public-scan` looks for the keys of known services in every file.
 title = "Kangentic"
 
 [extend]

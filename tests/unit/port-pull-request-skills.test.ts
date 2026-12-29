@@ -57,7 +57,7 @@ describe('the skills that talk to GitHub', () => {
   });
 
   it('scans the commits before each push', () => {
-    const scan = 'node scripts/public-scan.mjs origin/<sourceBranch>..HEAD';
+    const scan = 'cargo tools public-scan origin/<sourceBranch>..HEAD';
     // Each step that pushes has the command, or names the step that does.
     const before = (name: string, heading: string, push: string): string => {
       const text = readSkill(name);
@@ -117,7 +117,7 @@ describe('what a card checks on this computer', () => {
 
 it('fails a pull request when the scan of its commits is gone', () => {
   const workflow = fs.readFileSync(path.resolve(__dirname, '../../.github/workflows/rust-ci.yml'), 'utf8');
-  expect(workflow).toMatch(/if: github\.event_name == 'pull_request'\r?\n(?: +\S.*\r?\n)+? +run: node scripts\/public-scan\.mjs/);
+  expect(workflow).toMatch(/if: github\.event_name == 'pull_request'\r?\n(?: +\S.*\r?\n)+? +run: cargo tools public-scan /);
 });
 
 describe('the readers', () => {

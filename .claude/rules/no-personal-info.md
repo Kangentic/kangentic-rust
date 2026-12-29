@@ -22,11 +22,11 @@ Never put these into a committed file, a file name, or the text of a commit, a p
 
 ## Enforcement (self-maintaining)
 
-- **Script (blocking):** `scripts/public-scan.mjs` reads the text and the added lines. `/commit` runs it before each commit,
+- **Command (blocking):** `cargo tools public-scan` reads the text and the added lines. `/commit` runs it before each commit,
   `/pull-request` and `/merge-pull-request` before each push, and `.husky/pre-push` before a push by hand. The pull request runs it
   too. It names the place and never the words. The names of other projects are in a list outside the repo. Without that list it
   fails in a checkout that has the history before the clean start, and looks for all the rest in any other.
-- **Test:** `tests/unit/public-scan.test.ts` holds what it finds and what it lets through.
+- **Test:** `crates/port-tools/repo-tools/tests/public_scan.rs` holds what it finds and what it lets through.
 - **Review:** `/code-review` looks for what no pattern knows: a new client's name, where a bug came from. The `platform-guard`
   agent, started by hand, finds paths of one computer in code and tests.
 

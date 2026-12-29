@@ -35,7 +35,7 @@ comes first.
 ## Step 1 - Push the commit
 
 1. `git status --porcelain` has to be empty. GitHub sees commits only, so commit with `/commit` first.
-2. `git fetch origin main`, then `node scripts/public-scan.mjs origin/main..HEAD`. It has to end on `Public scan: passed`. Take out what it names,
+2. `git fetch origin main`, then `cargo tools public-scan origin/main..HEAD`. It has to end on `Public scan: passed`. Take out what it names,
    from the commit that brought it in.
 3. Choose one short word for this run, such as `linux-paths`. It is letters, digits and hyphens, and never ends in `main`.
 4. `git push origin HEAD:refs/heads/trial/<word>`. A second push of a changed history takes `--force-with-lease`. The local branch keeps its name.

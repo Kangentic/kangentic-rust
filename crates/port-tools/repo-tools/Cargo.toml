@@ -1,0 +1,31 @@
+[package]
+name = "kangentic-repo-tools"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+autotests = false
+rust-version.workspace = true
+description = "The commands that check and land a change of this repo. `cargo tools` lists them"
+
+# No original does this.
+[package.metadata.port]
+sources = []
+
+[lints]
+workspace = true
+
+# Not `kangentic-library-features`, as other crates that use none of ours: it brings `tokio` and SQLite, and then the
+# first scan in a new worktree would compile them. `port-check-features.mjs` knows this crate.
+[dependencies]
+fancy-regex.workspace = true
+regex.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[[test]]
+name = "all"
+path = "tests/main.rs"

@@ -199,13 +199,14 @@ group('one set of features for each library', () => {
     expect(wantedFeatures(two(['extra']), NATIVE).get('library target')?.onlyInTests).toEqual([]);
   });
 
-  it('wants every crate to come to library-features, but for those in crates/libraries', () => {
+  it('wants every crate to come to library-features, but for those in crates/libraries and the tools of the repo', () => {
     const metadata = workspace({
       [CARRIER]: { folder: 'port-tools/library-features', features: { tests: [] } },
       first: { folder: 'main/first', uses: [carried, forTests] },
       above: { folder: 'main/above', uses: [{ to: 'first' }] },
       forgotten: { folder: 'main/forgotten' },
       drag: { folder: 'libraries/drag' },
+      'kangentic-repo-tools': { folder: 'port-tools/repo-tools' },
     });
     expect(without(readGraph(metadata))).toEqual({ all: ['forgotten'], tests: ['above'] });
   });
