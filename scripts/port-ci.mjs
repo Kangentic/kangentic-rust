@@ -20,6 +20,7 @@
 //   node scripts/port-ci.mjs desktop           says whether the desktop repo's main still merges. It never fails
 //
 //   node scripts/port-ci.mjs crates <names>    clippy and the tests of a few crates
+//   node scripts/port-ci.mjs new-lines         whether a test runs each line that this branch changed. On Windows only
 //   node scripts/port-ci.mjs specs <files>     a few screen files. It builds the page when there is none
 //   node scripts/port-ci.mjs chosen            what a run by hand asks for, from RUN and NAMES
 //
@@ -46,7 +47,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isEntrypoint } from './lib/is-entrypoint.mjs';
+import { toCountAgain } from './port-check-base.mjs';
 import { testCount, whyItFailed } from './port-check-output.mjs';
+import { toolsFolder } from './port-chromium.mjs';
 import { annotate } from './port-ci/annotate.mjs';
 import { dropUnused, makeFront } from './port-ci/before-sccache.mjs';
 import { desktopMerge } from './port-ci/desktop.mjs';
@@ -59,7 +62,8 @@ import { CANVAS_FILE, programShards, readSeconds, screenShards, writeSeconds } f
 import {
   APP, buildEnvironment, checkSteps, CLIPPY_PARTS, clippyOf, clippySteps, cratesIn, cratesInPart, cratesOf, namedCrates, partOf, recordingSteps, testSteps, TOOLS_GROUP, toolsSteps,
 } from './port-ci/steps.mjs';
-import { fetchSccache, fetchTools } from './port-ci/tools.mjs';
+import { fetchLineCounter, fetchSccache, fetchTools } from './port-ci/tools.mjs';
+import { changedHere, cratesToCount, look } from './port-lines.mjs';
 import { parseShardArgument } from './ui-shard-plan.mjs';
 
 /** On Linux GitHub's checkout stands at the place of the test container too, so both can use one cache. The job says where. */
@@ -204,6 +208,39 @@ function endToEnd(words) {
 
 const crateSteps = (those) => [...clippyOf(those), ...testSteps(those), ...recordingSteps(those, hasRecorder)];
 
+const MAIN = 'origin/main';
+const CHANGED_LINES = ['scripts/port-lines.mjs', '--changed', MAIN];
+const countStep = (label, names) => ({ label: `tests with counters, ${names.length} ${label}`, command: 'node', args: ['scripts/port-lines.mjs', 'run', ...names] });
+
+/** The lines still open after the crates with new lines were counted. What it prints names them. */
+const linesStillOpen = () => {
+  const { status, stderr } = spawnSync(process.execPath, CHANGED_LINES, { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  return status === 1 ? stderr : '';
+};
+
+/** As port-check.mjs has it: the crates with new lines first, and then those that use a crate with a line that is still open. */
+export async function newLines({ counted, members, stillOpen = linesStillOpen, playSteps = play }) {
+  if (counted.length > 0) {
+    const failures = await playSteps([
+      { label: 'the tools that read the counters', command: 'rustup', args: ['component', 'add', 'llvm-tools'], stopsTheRest: true },
+      countStep('crates with new lines', counted),
+    ]);
+    if (failures.length > 0) return failures;
+    const more = toCountAgain({ open: stillOpen(), members, counted });
+    if (more.length > 0) {
+      const failuresOfOthers = await playSteps([countStep('crates that may run the lines still open', more)]);
+      if (failuresOfOthers.length > 0) return failuresOfOthers;
+    }
+  }
+  return playSteps([{ label: 'each new line is run by a test', command: 'node', args: CHANGED_LINES }]);
+}
+
+async function newLinesHere() {
+  if (process.platform !== 'win32') throw new Error('The counter that this fetches is for Windows');
+  await fetchLineCounter(path.join(toolsFolder(), 'bin'));
+  return newLines({ counted: cratesToCount(look(), changedHere(MAIN)), members: new Map(crates().map((member) => [member.name, member])) });
+}
+
 /** What compiling the app takes on Windows, on top of its tests. It is compiled when all it is built from is, with nothing left to do beside it. */
 const APP_COMPILE_SECONDS = 160;
 
@@ -333,6 +370,7 @@ const JOBS = {
   },
   tests,
   crates: (words) => play(crateSteps(namedCrates(words, crates()))),
+  'new-lines': newLinesHere,
   page,
   'app-page': appPage,
   programs,

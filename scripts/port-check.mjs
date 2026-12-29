@@ -1,7 +1,7 @@
 // Runs the checks a branch needs, and says whether the Electron type check, lint and unit tests have to
 // run as well.
 //
-//   node scripts/port-check.mjs [base] [--own] [--again]     base defaults to main; uncommitted files count too
+//   node scripts/port-check.mjs [base] [--own [--here]] [--again]     base defaults to main; uncommitted files count too
 //
 // Clippy and the tests cover the crates the branch changed and every crate that depends on one of
 // them. The rest of the workspace is the same as before, so it is type-checked only when a library both use changed.
@@ -36,15 +36,19 @@
 // Only for a new line that no test of its own crate runs does it ask the crates that use that one. What it passed on is kept apart, so
 // a check without --own never takes it for its own.
 //
-// The last line is `Rust checks: passed`, `Rust checks: failed` or `Rust checks: nothing to check`. It is the last of these
-// when the branch changed only notes in port/, or nothing.
+// With --own a branch that changed more than three crates, or the app, plays only the short steps here. It names the command that plays
+// clippy, the tests, the recordings and the new lines of its crates on GitHub, and ends on `Rust checks: the crates on GitHub` with exit code 3,
+// because nobody has checked them yet. --here plays them here all the same.
+//
+// The last line is `Rust checks: passed`, `Rust checks: failed`, `Rust checks: the crates on GitHub` or `Rust checks: nothing to check`. It is
+// the last of these when the branch changed only notes in port/, or nothing.
 // The line before it is `Electron tiers: not needed`, or `Electron tiers: needed (<file>)`.
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { affectedBy, changesALibrary, closest, cratesWith, owedAfter, toCountAgain } from './port-check-base.mjs';
+import { affectedBy, changesALibrary, closest, cratesWith, isForGitHub, owedAfter, runOnGitHub, toCountAgain } from './port-check-base.mjs';
 import { isOfPage } from './port-check-features.mjs';
 import { testCount, whyItFailed } from './port-check-output.mjs';
 import { recordingsToPlay } from './port-check-recordings.mjs';
@@ -63,6 +67,7 @@ os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const again = process.argv.includes('--again');
 const onlyOwn = process.argv.includes('--own');
+const allHere = process.argv.includes('--here');
 const base = process.argv.slice(2).find((argument) => !argument.startsWith('--')) ?? 'main';
 const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\0').filter(Boolean);
 
@@ -100,10 +105,11 @@ const sayInBoth = (text) => {
   console.log(text);
   fs.appendFileSync(path.join(root, LOG), `${text}\n`);
 };
+const ON_GITHUB = 'the crates on GitHub';
 const verdict = (result) => {
   sayInBoth(`\nElectron tiers: ${firstElectronFile ? `needed (${firstElectronFile})` : 'not needed'}`);
   sayInBoth(`Rust checks: ${result}`);
-  process.exit(result === 'failed' ? 1 : 0);
+  process.exit({ failed: 1, [ON_GITHUB]: 3 }[result] ?? 0);
 };
 const state = { files: filesNow(root), mergeBase, onlyOwn };
 const known = again ? undefined : passedAt(root, state);
@@ -125,6 +131,7 @@ const readNow = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const edited = cratesWith(ofBranch, members);
 /** With --own no other crate is looked at, whatever changed. */
 const own = onlyOwn ? edited : undefined;
+const cratesOnGitHub = onlyOwn && !allHere && isForGitHub(edited);
 /** What there is to look at when the files of `good` are known to be good. */
 function comparedWith(good, changed, owed) {
   const wasIn = (file) => spawnSync('git', ['-C', root, 'show', `${good}:${file}`], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).stdout;
@@ -232,7 +239,7 @@ const failedBefore = failures.length;
 step('no test that runs here starts or ends a process', process.execPath, ['scripts/port-safety.mjs']);
 checkFeatures();
 for (const { label, args } of formatCommands([...members.keys()], { check: true })) step(label, 'cargo', args);
-if (affected.size > 0) {
+if (affected.size > 0 && !cratesOnGitHub) {
   step(`clippy, ${affected.size} of ${members.size} crates`, 'cargo', ['clippy', ...selected, '--all-targets', '--keep-going', '--', '-D', 'warnings']);
   if (inPage.length > 0) {
     // Their tests run natively, and so may an example of a crate that draws no screens.
@@ -252,6 +259,17 @@ if (failures.length > failedBefore) {
   explain();
   console.log('Fix this first. The tests, the type check of the workspace and the recordings did not run.');
   verdict('failed');
+}
+const others = () => {
+  step('licenses', process.execPath, ['scripts/port-licenses.mjs'], { runsAgain: true });
+  step('coverage claims', process.execPath, ['scripts/port-coverage.mjs', '--check'], { runsAgain: true });
+};
+if (cratesOnGitHub) {
+  others();
+  explain();
+  if (failures.length > 0) verdict('failed');
+  sayInBoth(`\n== ${edited.size} crates changed${edited.has(APP) ? ', and the app is one of them' : ''}. GitHub plays them, from a commit that /run-on-github pushed:\n${runOnGitHub(edited)}`);
+  verdict(ON_GITHUB);
 }
 const counted = cratesToCount(look(), changedHere(mergeBase));
 let allCounted = true;
@@ -287,8 +305,7 @@ const reached = recordingsToPlay({ recorders, folders, changed, textOf: (crate) 
 const recordings = recorders.filter((crate) => reached.includes(crate) || isOwed(playing(crate)));
 console.log(`== recordings: ${recordings.length} of ${recorders.length} crates have one that a changed file can reach, or that failed before`);
 for (const crate of recordings) step(playing(crate), process.execPath, ['scripts/port-record.mjs', recordOf(crate), '--check'], { runsAgain: true });
-step('licenses', process.execPath, ['scripts/port-licenses.mjs'], { runsAgain: true });
-step('coverage claims', process.execPath, ['scripts/port-coverage.mjs', '--check'], { runsAgain: true });
+others();
 pruneIncremental(path.join(root, 'target'), { edited: [...edited] });
 
 const failed = failures.length === 0 ? [] : owedAfter(failures);

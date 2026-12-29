@@ -23,6 +23,16 @@ export function affectedBy({ changed, members, everything = false, own, owed = [
   return affected;
 }
 
+/** A branch that changed more crates than this plays them on GitHub. One crate takes about a minute here when nothing else builds. */
+const MOST_HERE = 3;
+const APP = 'kangentic-app';
+
+/** Whether the crates a branch changed are too much for a computer on which other cards build too. The app is built from nearly all. */
+export const isForGitHub = (edited) => edited.size > MOST_HERE || edited.has(APP);
+
+/** What starts them there. `trial/<word>` is the branch that /run-on-github pushes. */
+export const runOnGitHub = (edited) => `gh workflow run rust-part.yml --repo Kangentic/kangentic-rust --ref trial/<word> -f run=crates -f lines=true -f names="${[...edited].map((name) => name.replace(/^kangentic-/, '')).join(' ')}" -f id=<word>`;
+
 /** The first of those with the fewest crates to look at. */
 export function closest(candidates) {
   return candidates.reduce((best, one) => (one.affected.size < best.affected.size ? one : best));

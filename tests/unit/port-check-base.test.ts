@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { affectedBy, changesALibrary, closest, cratesWith, owedAfter, toCountAgain } from '../../scripts/port-check-base.mjs';
+import { affectedBy, changesALibrary, closest, cratesWith, isForGitHub, owedAfter, runOnGitHub, toCountAgain } from '../../scripts/port-check-base.mjs';
 
 const members = new Map([
   ['types', { folder: 'crates/types', dependsOn: [] }],
@@ -42,6 +42,22 @@ describe('what the check looks at', () => {
     expect(closest([main, last]).good).toBe('last');
     expect(closest([last, main]).good).toBe('last');
     expect(closest([main, { ...last, affected: main.affected }]).good).toBe('main');
+  });
+});
+
+describe('where the crates of a card are played', () => {
+  it('is this computer for a few crates, and GitHub for more or for the app', () => {
+    expect(isForGitHub(new Set())).toBe(false);
+    expect(isForGitHub(new Set(['kangentic-a', 'kangentic-b', 'kangentic-c']))).toBe(false);
+    expect(isForGitHub(new Set(['kangentic-a', 'kangentic-b', 'kangentic-c', 'kangentic-d']))).toBe(true);
+    expect(isForGitHub(new Set(['kangentic-app']))).toBe(true);
+  });
+
+  it('is started by one command that names all of them and asks for the new lines', () => {
+    const command = runOnGitHub(new Set(['kangentic-app', 'kangentic-git-core']));
+    expect(command).toContain('-f names="app git-core"');
+    expect(command).toContain('-f lines=true');
+    expect(command).toContain('--repo Kangentic/kangentic-rust');
   });
 });
 

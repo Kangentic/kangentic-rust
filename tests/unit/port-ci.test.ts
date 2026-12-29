@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { appPagesSteps, chosen, chosenCommands, groupSteps, linuxPackages, longestFirst, play, recordingPart, run, rustVersion } from '../../scripts/port-ci.mjs';
+import { appPagesSteps, chosen, chosenCommands, groupSteps, linuxPackages, longestFirst, newLines, play, recordingPart, run, rustVersion } from '../../scripts/port-ci.mjs';
 import { annotate, annotation } from '../../scripts/port-ci/annotate.mjs';
 import { dropUnused, makeFront } from '../../scripts/port-ci/before-sccache.mjs';
 import { conflictsIn } from '../../scripts/port-ci/desktop.mjs';
@@ -16,7 +16,7 @@ import { JOBS as PLANNED } from '../../scripts/port-ci/plan.mjs';
 import { BUILD, keepPrograms, programFiles } from '../../scripts/port-ci/programs.mjs';
 import { CANVAS_FILE, isLeftOutCaseByCase, programShards, programSpecs, screenShards, screenSpecs, secondsFrom, secondsFromLog } from '../../scripts/port-ci/screens.mjs';
 import { buildEnvironment, checkSteps, clippySteps, cratesIn, cratesInPart, cratesOf, GROUPS, groupOf, groupsOf, namedCrates, partOf, PROGRAMS, recordingSteps, testSteps, TOOLS_GROUP } from '../../scripts/port-ci/steps.mjs';
-import { DX_VERSION, SCCACHE, TAILWIND_VERSION } from '../../scripts/port-ci/tools.mjs';
+import { DX_VERSION, LLVM_COV_VERSION, SCCACHE, TAILWIND_VERSION } from '../../scripts/port-ci/tools.mjs';
 import { hasIgnored, LEFT_OUT, testsOfPart } from '../../scripts/port-box/inside.mjs';
 import { EMPTY_PAGE } from '../../scripts/port-spec/build-page.mjs';
 import { allSpecs, readGroups, readLeftOut, specsNamed } from '../../scripts/port-spec/files.mjs';
@@ -191,7 +191,7 @@ describe('the workflow file', () => {
     expect([copiesOf(jobOf('unit-tests-linux')), copiesOf(jobOf('unit-tests-windows'))]).toEqual([4, 10]);
     expect(copiesOf(jobOf('lint'))).toBe(2);
     expect(cacheJobs.map(({ id }) => id)).toEqual(['compiled', 'compiled-pages', 'image']);
-    expect(jobsIn(partWorkflow).map(({ id }) => id)).toEqual(['linux', 'windows']);
+    expect(jobsIn(partWorkflow).map(({ id }) => id)).toEqual(['linux', 'windows', 'new-lines']);
   });
 
   it('names each action of others by its full hash', () => {
@@ -599,6 +599,53 @@ describe('what a person asks for', () => {
     const options = /options: \[(crates.*)\]/.exec(partWorkflow)![1].split(', ');
     expect(options).toHaveLength(4);
     for (const run of options) expect(chosenCommands({ RUN: run, NAMES: 'one' }).length, run).toBeGreaterThan(0);
+  });
+});
+
+describe('the new lines of a branch', () => {
+  const members = new Map([['core', { folder: 'crates/core', dependsOn: [] }], ['window', { folder: 'crates/window', dependsOn: ['core'] }]]);
+  type Steps = Parameters<typeof play>[0];
+  /** Which crates were counted, and whether the lines were asked for at the end. */
+  const playing = (failsAt = -1) => {
+    const played: string[] = [];
+    const playSteps = async (steps: Steps) => {
+      played.push(steps.at(-1)!.args.slice(1).join(' '));
+      return played.length - 1 === failsAt ? [{ label: 'x', text: '' }] : [];
+    };
+    return { played, playSteps };
+  };
+  const asked = '--changed origin/main';
+
+  it('are counted in their crates, and then in those that use a crate with an open line', async () => {
+    const { played, playSteps } = playing();
+    expect(await newLines({ counted: ['core'], members, stillOpen: () => 'no test runs crates/core/src/lib.rs:4', playSteps })).toEqual([]);
+    expect(played).toEqual(['run core', 'run window', asked]);
+  });
+
+  it('need no other crate when none is open', async () => {
+    const { played, playSteps } = playing();
+    await newLines({ counted: ['core'], members, stillOpen: () => '', playSteps });
+    expect(played).toEqual(['run core', asked]);
+  });
+
+  it('are asked for also when no crate has to be counted', async () => {
+    const { played, playSteps } = playing();
+    await newLines({ counted: [], members, stillOpen: () => '', playSteps });
+    expect(played).toEqual([asked]);
+  });
+
+  it.each([0, 1])('are not judged after a test failed (%i)', async (failsAt) => {
+    const { played, playSteps } = playing(failsAt);
+    expect(await newLines({ counted: ['core'], members, stillOpen: () => 'no test runs crates/core/src/lib.rs:4', playSteps })).toHaveLength(1);
+    expect(played).not.toContain(asked);
+  });
+
+  it('are counted by the tool that the container has', () => {
+    expect(setup).toContain(`\nLLVM_COV=${LLVM_COV_VERSION}`);
+  });
+
+  it('have the whole history, because Git says which are new', () => {
+    expect(jobsIn(partWorkflow).find(({ id }) => id === 'new-lines')!.body).toContain('fetch-depth: 0');
   });
 });
 
