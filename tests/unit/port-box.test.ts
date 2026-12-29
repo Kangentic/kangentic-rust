@@ -32,6 +32,8 @@ interface FakeDocker {
   /** Gets the second place at the moment this run makes its container. */
   rival?: Held;
   alive?: number[];
+  /** Numbers about which the system says nothing. */
+  unsaid?: number[];
   answers?: Record<string, Answer>;
   ends?: number | null;
   goesAfter?: number;
@@ -40,11 +42,12 @@ interface FakeDocker {
 }
 
 /** A Docker with at most one container at each place, and a list of what it was asked. */
-function fakeDocker({ held, second, waiting, rival, alive = [], answers = {}, ends = 0, goesAfter, isAlone = false, hasRoom = true }: FakeDocker = {}) {
+function fakeDocker({ held, second, waiting, rival, alive = [], unsaid = [], answers = {}, ends = 0, goesAfter, isAlone = false, hasRoom = true }: FakeDocker = {}) {
   const asked: string[][] = [];
   const lines: string[] = [];
   const stops: string[] = [];
   const living = new Set(alive);
+  const unknown = new Set(unsaid);
   const places = new Map<string, Held>();
   if (held) places.set(NAME, held);
   if (second) places.set(SECOND, second);
@@ -77,10 +80,11 @@ function fakeDocker({ held, second, waiting, rival, alive = [], answers = {}, en
   const docker = openDocker({
     run,
     follow: async (args: string[]) => { asked.push(args); return ends; },
-    alive: (pid: number) => living.has(pid),
+    alive: (pid: number, _command?: unknown, whenUnsaid = true) => (unknown.has(pid) ? whenUnsaid : living.has(pid)),
     // The other run ends while this one waits.
     pause: () => {
       living.clear();
+      unknown.clear();
       pauses += 1;
       if (pauses === goesAfter) places.delete(NAME);
     },
@@ -280,8 +284,9 @@ describe('openDocker', () => {
     const itself = process.pid;
     expect(isAlive(itself, () => 'node scripts/port-box.mjs test')).toBe(true);
     expect(isAlive(itself, () => 'notepad.exe')).toBe(false);
-    // The system did not say, so the container stays.
+    // The system did not say, so the container stays, unless the caller says otherwise.
     expect(isAlive(itself, () => '')).toBe(true);
+    expect(isAlive(itself, () => '', false)).toBe(false);
   });
 
   const other = { id: 'other', isRunning: true, madeBy: 200, madeAt: '2026-12-28T09:00:00Z' };
@@ -353,6 +358,17 @@ describe('openDocker', () => {
       expect(isGone.lines).toEqual([]);
       expect(placesOf(isGone.asked)).toEqual([NAME]);
     }
+  });
+
+  it('drops an announcement whose maker the system says nothing about, and keeps a container at a place', async () => {
+    const announced = fakeDocker({ waiting: { ...third, isRunning: false }, unsaid: [300] });
+    await announced.docker.inContainer({ image: IMAGE, command: ['true'] });
+    expect(announced.lines).toEqual([]);
+    expect(announced.places.size).toBe(0);
+    const taken = fakeDocker({ held: other, unsaid: [200] });
+    await taken.docker.inContainer({ image: IMAGE, command: ['true'] });
+    expect(placesOf(taken.asked)).toEqual([SECOND]);
+    expect([...taken.places]).toEqual([[NAME, other]]);
   });
 
   it('steps back when a run that measures came first in the same moment', async () => {
