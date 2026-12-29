@@ -53,9 +53,3 @@ export function brokenLibraries({ status, text }, ours) {
   if (failed.length === 0 || status !== NOT_COMPILED) return ['the build itself'];
   return [...new Set(failed.filter((name) => !ours.has(name)))];
 }
-
-/** The same for a build of ours, in which only programs and tests are refused. */
-export function brokenCrates({ status, text }) {
-  if (!text.includes('error: no program is built here') || status !== NOT_COMPILED) return ['the build itself'];
-  return [...new Set([...text.matchAll(/^error: (?:could not compile `([^`\s]+)` \(lib\)|failed to run custom build command for `([^`\s]+))/gm)].map(([, lib, script]) => lib ?? script))];
-}
