@@ -605,6 +605,11 @@ impl Hearing {
                     Ok(None) => {}
                     // One event that failed must not cost the ones after it.
                     Err(error) => {
+                        let error = CaughtError {
+                            name: Some("TypeError".to_owned()),
+                            message: error.to_string(),
+                            ..CaughtError::default()
+                        };
                         let ids = &self.viewer.app.ids;
                         ids.report_failure("artifacts", "viewer_event", &error);
                     }
@@ -615,20 +620,17 @@ impl Hearing {
 }
 
 /// What the page tells. `None` for a kind of event that this app does not know.
-fn event_of(event: Value) -> Result<Option<ViewerEvent>, CaughtError> {
+fn event_of(event: Value) -> Result<Option<ViewerEvent>, serde_json::Error> {
     let Some(kind) = event["type"].as_str().map(str::to_owned) else {
         return Ok(None);
     };
     serde_json::from_value(event).map(Some).or_else(|error| {
-        let error = error.to_string();
-        if error.starts_with(&format!("unknown variant `{kind}`")) {
-            return Ok(None);
+        let unknown = format!("unknown variant `{kind}`");
+        if error.to_string().starts_with(&unknown) {
+            Ok(None)
+        } else {
+            Err(error)
         }
-        Err(CaughtError {
-            name: Some("TypeError".to_owned()),
-            message: error,
-            ..CaughtError::default()
-        })
     })
 }
 
