@@ -184,9 +184,18 @@ async function planOfPull(environment, crates, reads, read) {
   return closest(plans);
 }
 
+/**
+ * What a run plays that is not of a pull request. The night and a run by hand do not ask the Electron code for its answers again: it is frozen,
+ * and a changed answer had to pass that in its pull request. A push that no pull request tested asks for them.
+ */
+export function wholeRun(event) {
+  const all = everything([], 'only a pull request leaves something out');
+  return ['schedule', 'workflow_dispatch'].includes(event) ? { ...all, jobs: JOBS.filter((job) => !OF_RECORDINGS.includes(job)) } : all;
+}
+
 async function plan(environment) {
   if (environment.TESTED === 'true') return { answer: 'nothing', why: 'the pull request behind this push tested the same files', jobs: [], crates: [], recorded: [] };
-  if (environment.GITHUB_EVENT_NAME !== 'pull_request') return everything([], 'only a pull request leaves something out');
+  if (environment.GITHUB_EVENT_NAME !== 'pull_request') return wholeRun(environment.GITHUB_EVENT_NAME);
   const metadata = execFileSync('cargo', ['metadata', '--no-deps', '--format-version', '1'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   const crates = cratesOf(JSON.parse(metadata).packages, ROOT);
   const files = list(git('ls-files', '-z'));

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { JOBS as ALL_JOBS, lastGreen, planOf, readsOutside } from '../../scripts/port-ci/plan.mjs';
+import { JOBS as ALL_JOBS, lastGreen, planOf, readsOutside, wholeRun } from '../../scripts/port-ci/plan.mjs';
 import { cratesOf } from '../../scripts/port-ci/steps.mjs';
 import { closest } from '../../scripts/port-check-base.mjs';
 
@@ -94,6 +94,11 @@ describe('what a pull request plays', () => {
   it('plays all levels for a crate that a script starts, because Cargo does not say which', () => {
     expect(plan('crates/main/host/src/main.rs').jobs).toEqual(expect.arrayContaining(JOBS));
     expect(plan('crates/tools/page/src/main.rs').jobs).toEqual(expect.arrayContaining(JOBS));
+  });
+
+  it('is everything outside a pull request, and the Electron code is asked again only for a push', () => {
+    expect(wholeRun('push').jobs).toEqual(ALL_JOBS);
+    for (const event of ['schedule', 'workflow_dispatch']) expect(wholeRun(event)).toMatchObject({ answer: 'everything', jobs: ALL_JOBS.filter((job) => job !== 'electron-parity') });
   });
 
   it('asks the frozen Electron code again only for the recordings that changed', () => {
