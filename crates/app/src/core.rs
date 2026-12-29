@@ -17,6 +17,7 @@ mod captures;
 mod command_terminals;
 mod conversations;
 mod database_dialog;
+mod database_reports;
 mod design_adapters;
 mod design_agents;
 mod design_app;
