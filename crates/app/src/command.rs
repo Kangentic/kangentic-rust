@@ -21,6 +21,7 @@ pub enum Command {
         minimized: bool,
         /// For a script that starts the app as a person does: one window at a time, and one that waits for the next start.
         like_a_person: bool,
+        named: Named,
     },
     /// The next window, which shows nothing until the core says so. The core starts it.
     WaitingWindow { unfocused: bool },
@@ -63,6 +64,19 @@ pub enum Command {
     /// Asks the core to end.
     Stop,
 }
+
+/// The folders that a start names.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Named {
+    /// `--data-dir`. The variable `KANGENTIC_DATA_DIR` goes before it.
+    pub data_dir: Option<String>,
+    /// `--cwd=`: the project to open in place of the last one.
+    pub project: Option<String>,
+}
+
+const DATA_DIR_IS: &str = "--data-dir=";
+const DATA_DIR: &str = "--data-dir";
+const PROJECT_IS: &str = "--cwd=";
 
 /// How the screens are built.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -115,10 +129,23 @@ impl Command {
         let (mut without_runtime, mut built_screens) = (false, false);
         let (mut dry_run, mut only_here) = (false, false);
         let (mut screens, mut like_a_person) = (Screens::Quick, false);
+        // As in the original, the first one counts, also when it is empty.
+        let (mut data_dir, mut project) = (None::<String>, None::<String>);
         while let Some(argument) = arguments.next() {
             match (argument.as_str(), named.as_deref()) {
                 (UNFOCUSED, None | Some("live" | WAITING_WINDOW)) => unfocused = true,
                 (LIKE_A_PERSON, None) => like_a_person = true,
+                (DATA_DIR, None) => {
+                    // Without a folder after it, it names none.
+                    let named = arguments.next_if(|name| !name.starts_with('-'));
+                    data_dir = data_dir.or(named);
+                }
+                (one, None) if one.starts_with(DATA_DIR_IS) => {
+                    data_dir = data_dir.or_else(|| Some(one[DATA_DIR_IS.len()..].to_owned()));
+                }
+                (one, None) if one.starts_with(PROJECT_IS) => {
+                    project = project.or_else(|| Some(one[PROJECT_IS.len()..].to_owned()));
+                }
                 // For a look through the tools for developers, as the original's preview in the background.
                 ("--minimized", None) if IS_DEV => minimized = true,
                 ("--small", Some("screens")) => screens = Screens::Small,
@@ -156,6 +183,10 @@ impl Command {
                 unfocused: unfocused || minimized,
                 minimized,
                 like_a_person,
+                named: Named {
+                    data_dir: data_dir.filter(|name| !name.is_empty()),
+                    project: project.filter(|name| !name.is_empty()),
+                },
             },
         })
     }
@@ -210,6 +241,7 @@ mod tests {
             unfocused,
             minimized,
             like_a_person: false,
+            named: Named::default(),
         };
         assert_eq!(parse("").unwrap(), window(false, false));
         assert_eq!(parse("--unfocused").unwrap(), window(true, false));
@@ -221,6 +253,7 @@ mod tests {
             unfocused: true,
             minimized: false,
             like_a_person: true,
+            named: Named::default(),
         };
         assert_eq!(parse("--like-a-person --unfocused").unwrap(), like_a_person);
         assert_eq!(parse("screens").unwrap(), Command::Screens(Screens::Quick));
@@ -309,6 +342,28 @@ mod tests {
         );
     }
 
+    /// The cases of `getDataDirFromArgs` and `getCwdArg`.
+    #[test]
+    fn a_start_names_its_data_folder_and_its_project() {
+        let named = |arguments: &[&str]| {
+            let arguments = arguments.iter().map(|argument| (*argument).to_owned());
+            match Command::parse(arguments).unwrap() {
+                Command::Open { named, .. } => (named.data_dir, named.project),
+                other => panic!("{other:?}"),
+            }
+        };
+        let some = |name: &str| Some(name.to_owned());
+        assert_eq!(named(&["--data-dir=/a b"]), (some("/a b"), None));
+        assert_eq!(named(&["--data-dir", "/a b"]), (some("/a b"), None));
+        assert_eq!(named(&["--data-dir=/a", "--data-dir=/b"]).0, some("/a"));
+        assert_eq!(named(&["--data-dir=", "--data-dir=/b"]).0, None);
+        assert_eq!(named(&["--data-dir"]).0, None);
+        let both = named(&["--data-dir", "--cwd=/repo", "--data-dir=/b"]);
+        assert_eq!(both, (some("/b"), some("/repo")));
+        assert_eq!(named(&["--cwd=/a=b", "--cwd=/c"]).1, some("/a=b"));
+        assert_eq!(named(&["--cwd="]).1, None);
+    }
+
     #[test]
     fn refuses_what_it_does_not_know() {
         for line in [
@@ -320,6 +375,9 @@ mod tests {
             "package --small",
             "screens --without-runtime",
             "stop --unfocused",
+            "stop --data-dir=/a",
+            "live --cwd=/a",
+            "--cwd /a",
             "terminals --unfocused",
             "embed-worker --unfocused",
             "waiting-window --like-a-person",

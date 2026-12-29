@@ -174,7 +174,11 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
     let arguments = std::env::args_os().skip(1);
     let command =
         Command::parse(arguments.map(|argument| argument.to_string_lossy().into_owned()))?;
-    let place = place::Place::find()?;
+    let flag = match &command {
+        Command::Open { named, .. } => named.data_dir.as_deref(),
+        _ => None,
+    };
+    let place = place::Place::find(flag)?;
     let guard = kangentic_run_guard::RunGuard::new(&place.data_dir)?;
     #[cfg(target_os = "linux")]
     if matches!(
@@ -209,6 +213,7 @@ fn carry_out(
             unfocused,
             minimized,
             like_a_person,
+            named,
         } => {
             marks::mark("window-runs");
             window::open(
@@ -216,12 +221,14 @@ fn carry_out(
                 &window::Shows::Inside,
                 (unfocused, minimized),
                 like_a_person,
+                named,
             )
         }
         Command::WaitingWindow { unfocused } => window::wait_to_open(guard, unfocused),
         Command::Empty => {
             marks::mark("window-runs");
-            window::open(guard, &window::Shows::Nothing, (true, false), false)
+            let named = command::Named::default();
+            window::open(guard, &window::Shows::Nothing, (true, false), false, named)
         }
         Command::Preview(asked) => preview::run(asked),
         Command::PreviewServer { port, kind } => preview::supervise(port, kind),

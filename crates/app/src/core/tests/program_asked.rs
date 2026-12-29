@@ -487,3 +487,37 @@ async fn a_start_without_its_database_ends_the_app_and_leaves_the_file() {
     let left = std::fs::read(guard.data_dir().join("index.db")).unwrap();
     assert_eq!(left, NO_DATABASE.as_bytes());
 }
+
+/// The window asks it before its page asks for the first board, so no service has started yet.
+// runs-here: the core is a task of this test, and the only process is git, in a temp folder
+#[tokio::test]
+async fn a_start_that_names_a_folder_shows_its_project_first() {
+    let (_folder, guard) = data_of_a_test();
+    let claim = claim(&guard, Role::Core).unwrap();
+    let desk = DeskThread::start(&guard, Handle::current()).unwrap();
+    let core = tokio::spawn(async move { serve(claim, &desk, String::new()).await });
+    let window = Window::connect(&guard, Role::Core).await.unwrap();
+    let current = async || {
+        let asked = window.request(&project_messages::GetCurrent {}).await;
+        asked.unwrap().unwrap()
+    };
+    let last = current().await;
+    let folder = Path::new(&last.path).with_file_name("named by the start");
+    std::fs::create_dir(&folder).unwrap();
+    let path = folder.display().to_string();
+    let began = std::time::Instant::now();
+    crate::window::open_project(&window, path.clone()).await;
+    // Without a word of the window the services start after 5 s, and the folder must not wait for them.
+    assert!(began.elapsed() < Duration::from_secs(4));
+    let named = current().await;
+    assert_eq!(named.path, path);
+
+    // The start of the core leaves it open, and a folder that is gone changes nothing.
+    window.request(&BoardCanBeUsed {}).await.unwrap();
+    window.request(&crash_notice::Take {}).await.unwrap();
+    let gone = folder.with_file_name("gone").display().to_string();
+    crate::window::open_project(&window, gone).await;
+    assert_eq!(current().await.id, named.id);
+    let _ = window.request(&StopCore {}).await;
+    core.await.unwrap().unwrap();
+}
