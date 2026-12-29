@@ -1,0 +1,491 @@
+//! Each rule gets a page that breaks it, so a rule that stops matching fails here and does not pass on every page.
+
+use indexmap::IndexMap;
+
+use kangentic_repo_tools::docs::facts::{
+    Facts, Keys, Names, Source, camel, keys_below, structs_of, tables_of,
+};
+use kangentic_repo_tools::docs::page::Page;
+use kangentic_repo_tools::docs::rules::{NameReader, RULES, code};
+
+fn set(names: &[&str]) -> Names {
+    names.iter().map(|name| (*name).to_owned()).collect()
+}
+
+fn facts() -> Facts {
+    let words = ["read_diff", "MAX_LINES", "DiffReader", "spawn"];
+    let electron = [
+        "readDiff",
+        "makeDiff",
+        "MAX_LINES",
+        "MAX_FILES",
+        "DiffReader",
+    ];
+    let keys = [
+        "theme",
+        "agent",
+        "agent.cliPaths",
+        "agent.idle",
+        "windowBounds",
+        "windowBounds.x",
+    ];
+    let tools = [
+        "kangentic_find_task",
+        "kangentic_browser_click",
+        "kangentic_browser_eval",
+        "kangentic_browser_wait",
+    ];
+    let tables = [
+        ("tasks", set(&["id", "title"])),
+        ("row_a", set(&["id"])),
+        ("row_b", set(&["at"])),
+    ];
+    Facts {
+        words: words.map(str::to_owned).into(),
+        electron_names: electron.map(str::to_owned).into(),
+        labels: set(&["pty:drain"]),
+        npm_scripts: set(&["build"]),
+        app_commands: set(&["live"]),
+        app_flags: set(&["--unfocused"]),
+        settings: Keys {
+            all: set(&keys),
+            open: set(&["agent.cliPaths"]),
+        },
+        board_keys: set(&["columns", "stopScript"]),
+        setting_rows: set(&["agent.login"]),
+        tabs: set(&["General", "Knowledge Graph"]),
+        messages: set(&["task:move", "pty:data"]),
+        tools: set(&tools),
+        dev_tools: set(&["kangentic_devtools_click"]),
+        locks: set(&["kangentic_browser_click", "kangentic_browser_eval"]),
+        leaves: set(&["kangentic_browser_wait"]),
+        variables: set(&["title", "port"]),
+        tables: tables
+            .map(|(name, columns)| (name.to_owned(), columns))
+            .into(),
+        own_tests: set(&["port-"]),
+        ..Facts::of_files(set(&[
+            "crates/main/git/src/lib.rs",
+            "crates/main/git/src/diff.rs",
+            "src/main/git/diff.ts",
+            "src/locales/en/board.po",
+            "scripts/port-check.mjs",
+            "tests/unit/diff.test.ts",
+            "tests/unit/port-check.test.ts",
+            "tests/app/screens/board.spec.ts",
+            "docs/settings/app-config.md",
+        ]))
+    }
+}
+
+fn found_on(page: &str, rule: &str, text: &str) -> Vec<String> {
+    let (_, check) = RULES.iter().find(|(name, _)| *name == rule).unwrap();
+    check(&[Page::read(page, text, &[])], &facts())
+}
+
+fn found(rule: &str, text: &str) -> Vec<String> {
+    found_on("docs/architecture/page.md", rule, text)
+}
+
+/// The rule finds these things, in this order, and nothing else.
+fn finds(found: &[String], wanted: &[&str]) {
+    let are_same = found.len() == wanted.len()
+        && found
+            .iter()
+            .zip(wanted)
+            .all(|(line, part)| line.contains(part));
+    assert!(are_same, "found {found:#?}, and wanted {wanted:#?}");
+}
+
+#[test]
+fn allows_a_path_that_is_there() {
+    for text in [
+        "See `crates/main/git/src/diff.rs`.",
+        "See `crates/main/git/src/diff.rs:12`.",
+        "See `crates/main/git/`.",
+        "See `crates/main/git/src/{lib,diff}.rs`.",
+        "See `crates/main/*/src/lib.rs`.",
+        "See `diff.rs`.",
+        "See `src/locales/en/board.po`.",
+        "See `tests/unit/port-check.test.ts`.",
+        "See `tests/app/screens/board.spec.ts` in `tests/app/screens/` and `tests/app`.",
+        // One of the reader, and one of another program.
+        "Write `src/app.ts` in your project.",
+        "Goose has it in `crates/goose/src/cli.rs`.",
+        "In 0.74.0 this was\n`src/main/git/diff.ts`.",
+    ] {
+        assert_eq!(found("paths", text), Vec::<String>::new(), "{text}");
+    }
+}
+
+#[test]
+fn refuses_a_path_that_is_gone_or_of_the_electron_app() {
+    let of_electron = "is of the Electron app";
+    for (text, why) in [
+        ("See `crates/main/git/src/gone.rs`.", "is not there"),
+        (
+            "See `crates/main/git/src/{lib,gone}.rs`.",
+            "gone.rs is not there",
+        ),
+        ("See `crates/main/hg/*.rs`.", "is not there"),
+        ("See `gone.rs`.", "no file is called gone.rs"),
+        ("See `src/main/git/diff.ts`.", of_electron),
+        ("See `diff.ts`.", of_electron),
+        ("See `tests/unit/diff.test.ts`.", of_electron),
+        ("See [the diff](../../src/main/git/diff.ts).", of_electron),
+        ("```\nsrc/main/git/diff.ts\n```", of_electron),
+        // 0.74.0 is in another paragraph, or in the row above.
+        ("So did 0.74.0.\n\nSee `src/main/git/diff.ts`.", of_electron),
+        ("| 0.74.0 |\n| `src/main/git/diff.ts` |", of_electron),
+        // What is nowhere is refused beside 0.74.0 too.
+        (
+            "Unlike 0.74.0, see `crates/main/git/src/gone.rs`.",
+            "is not there",
+        ),
+        ("Unlike 0.74.0, see `gone.rs`.", "no file is called gone.rs"),
+    ] {
+        finds(&found("paths", text), &[why]);
+    }
+}
+
+#[test]
+fn reads_the_sources_of_a_page_and_holds_the_one_that_a_test_of_the_original_pins() {
+    let page =
+        |source: &str| format!("---\ntype: Guide\nsources:\n  - resource: {source}\n---\n# Page\n");
+    finds(&found("paths", &page("crates/main/git/src/diff.rs")), &[]);
+    let wrong = found("paths", &page("src/main/git/diff.ts"));
+    finds(
+        &wrong,
+        &["sources: src/main/git/diff.ts is of the Electron app"],
+    );
+    let titled = page("\"crates/gone.rs\"\n    title: One").replace("\n", "\r\n");
+    finds(
+        &found("paths", &titled),
+        &["sources: crates/gone.rs is not there"],
+    );
+    let held = found_on(
+        "docs/settings/app-config.md",
+        "paths",
+        &page("src/shared/types.ts"),
+    );
+    finds(&held, &[]);
+}
+
+#[test]
+fn says_in_which_line_it_is_with_the_frontmatter_counted() {
+    let wrong = found("paths", "---\ntype: Guide\n---\n# Page\n\nSee `gone.rs`.");
+    assert_eq!(
+        wrong,
+        ["docs/architecture/page.md:6: no file is called gone.rs"]
+    );
+}
+
+#[test]
+fn a_paragraph_ends_where_the_next_item_row_or_heading_begins() {
+    let page = Page::read("docs/page.md", "- 0.74.0 did\n  this\n- it does", &[]);
+    let of_the_original: Vec<bool> = page.lines.iter().map(|line| line.is_original).collect();
+    assert_eq!(of_the_original, [true, true, false]);
+}
+
+#[test]
+fn code_stands_between_backticks_of_the_same_number() {
+    let page = Page::read("docs/page.md", "a `b` ``c`d`` ` e", &[]);
+    assert_eq!(page.lines[0].code, ["b", "c`d"]);
+}
+
+#[test]
+fn a_section_that_is_left_out_goes_with_all_below_it_and_every_line_keeps_its_number() {
+    let text = [
+        "# Guide",
+        "## Testing",
+        "one",
+        "### The old tests",
+        "two",
+        "#### Unit Tests",
+        "three",
+        "## Last",
+        "four",
+    ]
+    .join("\n");
+    let shown = |left_out: &[&str]| Page::read("docs/page.md", &text, left_out).text;
+    assert_eq!(
+        shown(&["The old tests"]),
+        "# Guide\n## Testing\none\n### The old tests\n\n\n\n## Last\nfour"
+    );
+    assert_eq!(shown(&[]), text);
+}
+
+#[test]
+fn names_refuses_one_that_only_the_electron_app_has_in_either_spelling() {
+    let electron = ["makeDiff is a name of the Electron app"];
+    let spelled = ["make_diff is makeDiff of the Electron app in Rust spelling"];
+    finds(&found("names", "It calls `makeDiff()`."), &electron);
+    finds(&found("names", "At most `MAX_FILES`."), &["MAX_FILES"]);
+    finds(&found("names", "It calls `make_diff`."), &spelled);
+    finds(
+        &found("names", "As in 0.74.0 it calls `make_diff()`."),
+        &spelled,
+    );
+    finds(&found("names", "Codex sends `exec_begin`."), &[]);
+}
+
+#[test]
+fn names_allows_one_of_the_rust_code_in_either_spelling_and_one_of_another_program() {
+    let text = "It calls `readDiff()`, `read_diff()`, `DiffReader` and `CreateProcessW`, at most `MAX_LINES`. 0.74.0 had `makeDiff()`.";
+    finds(&found("names", text), &[]);
+}
+
+#[test]
+fn knows_a_name_from_a_sentence_a_word_and_a_value() {
+    let reader = NameReader::default();
+    for (code, name) in [
+        ("a.readDiff(one)", "readDiff"),
+        ("Diff::read_diff()", "read_diff"),
+        ("MAX_LINES", "MAX_LINES"),
+        ("DiffReader", "DiffReader"),
+        ("readDiff", "readDiff"),
+    ] {
+        assert_eq!(reader.name_in(code), Some(name));
+    }
+    for code in [
+        "true",
+        "read diff",
+        "\"readDiff\"",
+        "Diff",
+        "12px",
+        "--read-diff",
+    ] {
+        assert_eq!(reader.name_in(code), None, "{code}");
+    }
+    assert_eq!(camel("read_diff_2_x"), "readDiff2X");
+}
+
+#[test]
+fn commands_refuses_what_neither_package_json_nor_scripts_nor_the_app_has() {
+    let good = "`npm run build`, `node scripts/port-check.mjs main`, `cargo run -p kangentic-app -- live --unfocused # a note --x`, `cargo run -p kangentic-app --features devtools -- live`";
+    finds(&found("commands", good), &[]);
+    let wrong = "```\nnpm run gone\nnode scripts/gone.mjs\ncargo run -p kangentic-app -- gone --loud=1\n```";
+    let wanted = [
+        "npm run gone",
+        "node scripts/gone.mjs",
+        "no command gone",
+        "no flag --loud=1",
+    ];
+    finds(&found("commands", wrong), &wanted);
+}
+
+const APP_CONFIG: &str = "docs/settings/app-config.md";
+const ROWS: &str = "| `theme` | x |\n| `agent.cliPaths` | x |\n| `agent.idle` | x |\n| `windowBounds` | x and y |\n";
+
+#[test]
+fn settings_wants_a_row_for_each_but_not_for_the_parts_of_an_object_that_has_one() {
+    let without = |row: &str| found_on(APP_CONFIG, "settings", &ROWS.replace(row, ""));
+    finds(&without("nothing"), &[]);
+    finds(
+        &without("| `agent.idle` | x |\n"),
+        &["app-config.md: agent.idle is missing"],
+    );
+    let wanted = ["windowBounds is missing", "windowBounds.x is missing"];
+    finds(&without("| `windowBounds` | x and y |\n"), &wanted);
+}
+
+#[test]
+fn settings_refuses_a_key_that_is_none() {
+    let wrong = ["there is no setting agent.gone"];
+    let with_a_row = format!("{ROWS}| `agent.gone` | x |\n");
+    finds(&found_on(APP_CONFIG, "settings", &with_a_row), &wrong);
+    finds(&found("settings", "Set `agent.gone`."), &wrong);
+    // The keys below `agent.cliPaths` are the user's own, and the last one is a call.
+    let good = "Set `agent.idle`, `agent.cliPaths.claude`, or press `agent.login`. It calls `agent.spawn`.";
+    finds(&found("settings", good), &[]);
+}
+
+#[test]
+fn settings_wants_each_key_of_the_board_file_on_its_page() {
+    let page = "docs/settings/board-config.md";
+    let wrong = found_on(page, "settings", "It has `columns` and stopScripts only.");
+    finds(&wrong, &["board-config.md: stopScript is missing"]);
+}
+
+#[test]
+fn tabs_refuses_one_that_is_none() {
+    let good = "Open Settings > General, or Settings > Knowledge\nGraph.";
+    finds(&found("tabs", good), &[]);
+    finds(
+        &found("tabs", "Open Settings > Gone."),
+        &["no tab \"Gone\""],
+    );
+}
+
+#[test]
+fn messages_wants_each_on_a_page_of_its_folder_and_refuses_one_that_is_none() {
+    let page = "docs/architecture/ipc/board-channels.md";
+    finds(
+        &found_on(page, "messages", "`task:move` and `pty:data`"),
+        &[],
+    );
+    let missing = ["docs/architecture/ipc/: pty:data is on no page"];
+    finds(&found_on(page, "messages", "`task:move`"), &missing);
+    let other = "It sends `task:gone`, and logs `pty:drain` and `http:x`.";
+    finds(&found("messages", other), &["no message task:gone"]);
+}
+
+#[test]
+fn tools_wants_a_heading_for_each_and_the_two_lists_right() {
+    let headings: Vec<String> = facts()
+        .tools
+        .iter()
+        .map(|tool| format!("### {tool}\n"))
+        .collect();
+    let good = headings.join("\n")
+        + "\n- **Lock the pane.** `click`, `eval`.\n- **Leave the pane to the user.** `wait`.\n";
+    let with = |from: &str, to: &str| {
+        let page = "docs/integrations/mcp-server/browser-panes.md";
+        found_on(page, "tools", &good.replace(from, to))
+    };
+    finds(&with("nothing", ""), &[]);
+    finds(
+        &with("### kangentic_find_task", ""),
+        &["kangentic_find_task has no heading"],
+    );
+    finds(&with(", `eval`", ""), &["lacks kangentic_browser_eval"]);
+    finds(
+        &with("`click`", "`click`, `wait`"),
+        &["names kangentic_browser_wait"],
+    );
+}
+
+#[test]
+fn tools_refuses_one_that_is_none() {
+    let good = "Call `kangentic_find_task`, `kangentic_devtools_click` or `kangentic_browser_*`.";
+    finds(&found("tools", good), &[]);
+    finds(
+        &found("tools", "Call `kangentic_find_gone`."),
+        &["no tool kangentic_find_gone"],
+    );
+}
+
+#[test]
+fn variables_wants_each_on_both_pages_that_list_them() {
+    let overview = "docs/architecture/system-overview.md";
+    finds(
+        &found_on(overview, "variables", "{{title}}"),
+        &["{{port}} is missing"],
+    );
+    let engine = "docs/architecture/automations/transition-engine.md";
+    finds(&found_on(engine, "variables", "{{title}} {{port}}"), &[]);
+}
+
+#[test]
+fn tables_wants_each_table_and_column_and_refuses_one_that_is_none() {
+    let on = |text: &str| found_on("docs/database/board-tables.md", "tables", text);
+    let head = "| Column | Type |\n|---|---|\n| id | TEXT |\n";
+    let tasks = format!("# Board tables\n\n## tasks table\n\n{head}| title | TEXT |\n");
+    let rows = format!("\n## row_a and row_b tables\n\n{head}| at | TEXT |\n");
+    finds(&on(&(tasks.clone() + &rows)), &[]);
+    finds(
+        &on(&tasks),
+        &[
+            "the table row_a is on no page",
+            "the table row_b is on no page",
+        ],
+    );
+    let without_title = tasks.replace("| title | TEXT |\n", "") + &rows;
+    finds(&on(&without_title), &["tasks.title is missing"]);
+    let with_a_column = format!("{tasks}| gone | TEXT |\n{rows}");
+    finds(
+        &on(&with_a_column),
+        &["board-tables.md:9: tasks has no column gone"],
+    );
+    let with_a_table = format!("{tasks}{rows}\n## gone table\n");
+    finds(&on(&with_a_table), &["there is no table gone"]);
+}
+
+#[test]
+fn code_refuses_a_page_that_is_gone_and_an_address_of_the_website_but_not_in_a_test() {
+    let rust = |path: &str, text: &str| {
+        code(
+            &[Source {
+                path: path.to_owned(),
+                text: text.to_owned(),
+            }],
+            &facts(),
+        )
+    };
+    let file = "crates/main/git/src/lib.rs";
+    finds(&rust(file, "// docs/settings/app-config.md says why."), &[]);
+    let gone = "// docs/settings/gone.md says why.";
+    finds(&rust(file, gone), &["docs/settings/gone.md is not there"]);
+    let address = "const HELP: &str = \"https://kangentic.com/help/\";";
+    finds(&rust(file, address), &["docs_links.rs"]);
+    finds(&rust("crates/main/git/tests/pages.rs", gone), &[]);
+}
+
+#[test]
+fn takes_the_keys_of_a_struct_as_json_has_them() {
+    let code = r#"
+#[serde(rename_all = "camelCase")]
+pub struct AppConfig {
+    /// The look.
+    pub color_theme: Option<OrUnknown<Theme>>,
+    #[serde(
+        default,
+        rename = "_by",
+    )]
+    pub by: String,
+    #[serde(skip)]
+    pub order: KeyOrder,
+    pub agent: Option<Agent>,
+    pub last: bool,
+}
+
+pub struct Agent {
+    pub cli_paths: IndexMap<String, Server>,
+    pub r#type: String,
+}
+"#;
+    let keys = keys_below("AppConfig", &structs_of(code));
+    let wanted = [
+        "colorTheme",
+        "_by",
+        "agent",
+        "agent.cli_paths",
+        "agent.type",
+        "last",
+    ];
+    assert_eq!(keys.all, set(&wanted));
+    assert!(keys.all.iter().eq(wanted));
+    assert_eq!(keys.open, set(&["agent.cli_paths"]));
+}
+
+#[test]
+fn takes_the_columns_of_a_table_the_ones_that_were_added_later_and_no_constraint() {
+    let schema = "CREATE TABLE tasks (
+      id TEXT PRIMARY KEY, -- a, b
+      kind TEXT NOT NULL CHECK (kind IN ('a', 'b'))
+    , later TEXT DEFAULT NULL, UNIQUE (id, kind));
+
+CREATE TABLE \"sent\" (id TEXT);
+CREATE INDEX idx ON tasks(id);
+CREATE VIRTUAL TABLE words USING fts5(
+      text,
+      content='chunks'
+    );";
+    let wanted = [
+        ("tasks".to_owned(), set(&["id", "kind", "later"])),
+        ("sent".to_owned(), set(&["id"])),
+        ("words".to_owned(), set(&["text"])),
+    ];
+    assert_eq!(tables_of(schema), IndexMap::from(wanted));
+}
+
+#[test]
+fn says_which_list_came_out_empty() {
+    assert_eq!(facts().empty_lists(), Vec::<&str>::new());
+    let without = Facts {
+        messages: Names::new(),
+        settings: Keys::default(),
+        ..facts()
+    };
+    assert_eq!(without.empty_lists(), ["settings", "messages"]);
+}

@@ -16,7 +16,7 @@
 //
 // Tests marked #[ignore] never run here (AGENTS.md), and no test runs at all while port-safety.mjs finds
 // one that should be marked and is not. A branch that changed rules, skills, docs or the port's own
-// scripts gets the few unit tests that read those. port-docs.mjs reads the pages of docs/ on every branch, because a file, a
+// scripts gets the few unit tests that read those. `cargo tools docs` reads the pages of docs/ on every branch, because a file, a
 // command, a setting or a message that a branch renames can be named in one.
 //
 // When the format, the test markers, a dropped error without its reason (port-dropped.mjs), the features of the libraries or clippy fail, it ends there. The fix changes a file, so the long steps would run
@@ -163,7 +163,8 @@ const waitForMemory = memoryGate();
  * are shown here also when it passes.
  */
 function step(label, command, args, { isTests = false, runsAgain = false, tells } = {}) {
-  if (command === 'cargo') waitForMemory();
+  // The tools are one small crate.
+  if (command === 'cargo' && args[0] !== 'tools') waitForMemory();
   console.log(`== ${label}`);
   fs.writeSync(log, `\n== ${label}\n`);
   const started = Date.now();
@@ -209,7 +210,7 @@ function checkFeatures() {
   step('one set of features for each library', process.execPath, ['scripts/port-check-features.mjs']);
 }
 const hasMoreThanNotes = ofBranch.some((file) => !isPortNote(file));
-if (hasMoreThanNotes) step('the pages of docs/ name what is there', process.execPath, ['scripts/port-docs.mjs'], { runsAgain: true });
+if (hasMoreThanNotes) step('the pages of docs/ name what is there', 'cargo', ['tools', 'docs'], { runsAgain: true });
 const PLAN_ROWS = 'each row of the plan has its test';
 // A row can name a test, a spec or a program in any folder, so every change can take one away. It takes two seconds.
 if (isOwed(PLAN_ROWS) || changed.length > 0) {

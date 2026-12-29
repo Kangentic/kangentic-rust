@@ -110,7 +110,7 @@ something else than before, change its `description`, its line in `index.md` and
 npx vitest run tests/unit/okf-docs-conformance.test.ts tests/unit/docs-path-citations.test.ts tests/unit/docs-links.test.ts tests/unit/writing-style-characters.test.ts
 ```
 
-Then `node scripts/port-docs.mjs`, which names what a page speaks of and is not there.
+Then `cargo tools docs`, which names what a page speaks of and is not there.
 
 ### 6. Report
 

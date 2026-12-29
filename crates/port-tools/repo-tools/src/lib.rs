@@ -3,6 +3,7 @@
 pub mod api;
 pub mod bash_guard;
 mod checkout;
+pub mod docs;
 pub mod error;
 mod git;
 pub mod licenses;

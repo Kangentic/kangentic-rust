@@ -200,7 +200,7 @@ export function checkSteps(crates, unitTests) {
     node('one set of features for each library', ['scripts/port-check-features.mjs']),
     cargo('licenses', ['tools', 'licenses']),
     node('coverage claims', ['scripts/port-coverage.mjs', '--check']),
-    node('the pages of docs/ name what is there', ['scripts/port-docs.mjs']),
+    cargo('the pages of docs/ name what is there', ['tools', 'docs']),
     // A checkout on GitHub has no branch called main, only the one of the server.
     node('each row of the plan has its test', ['scripts/port-tests-plan.mjs', 'check', 'origin/main']),
     node('unit tests of the scripts, rules, docs and workflows', [
