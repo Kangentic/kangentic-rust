@@ -11,7 +11,7 @@
 // The crates whose code the branch changed run their tests with counters in them, once, in place of the plain run. Then each new
 // line has to have been run by a test (port-lines.mjs). When one was not, the crates that use its crate run theirs with
 // counters too, because a test there may be the one. And each row of tests/app/tests-plan.json needs its test (port-tests-plan.mjs).
-// A part in crates/libraries stands in for a library, and nobody else tests it. So when the branch changed one, port-own-parts.mjs fails
+// A part that stands in for a library is tested by nobody else. So when the branch changed one, port-own-parts.mjs fails
 // on a line that no test of it runs, in its page too.
 //
 // Tests marked #[ignore] never run here (AGENTS.md), and no test runs at all while `cargo tools safety` finds
@@ -60,6 +60,7 @@ import { changedBetween, filesNow, lastGood, passedAt, rememberPass } from './po
 import { formatCommands } from './port-format.mjs';
 import { changedHere, cratesToCount, look } from './port-lines.mjs';
 import { memoryGate } from './port-memory.mjs';
+import { partsOf } from './port-own-parts.mjs';
 import { pruneIncremental } from './port-prune.mjs';
 import { crateFolders } from './port-safety.mjs';
 
@@ -302,7 +303,7 @@ if (allCounted) {
   step('each new line is run by a test', process.execPath, [LINES, '--changed', mergeBase], { runsAgain: true, tells: /no run compiled/ });
 }
 // Not a part that was only built again because something below it changed.
-const parts = [...new Set(changed.map((file) => /^crates\/libraries\/([^/]+)\//.exec(file)?.[1]).filter((part) => part && members.has(`kangentic-${part}`)))];
+const parts = partsOf(changed).filter((part) => members.has(`kangentic-${part}`));
 for (const part of parts) step(`every line of ${part} is run by a test of its own`, process.execPath, ['scripts/port-own-parts.mjs', part, '--changed', base]);
 // The other crates are what they were, and everything they are built from is too, but for a library.
 if (!onlyOwn && affected.size < members.size && changed.includes('Cargo.lock') && changesALibrary(wasIn('Cargo.lock'), readNow('Cargo.lock'))) step('type check of the whole workspace', 'cargo', ['check', '--workspace', '--all-targets']);
