@@ -93,12 +93,13 @@ const cases = [
   sh('a key is taken as it is', 'read line; printf %s "$line" | od -c', { input: 'a\x16\x03b\r' }),
   sh('a line is shown again', 'read line; echo "got $line"', { input: 'abc\x12\r' }),
   make('the end of the input', 'cat', [], { input: 'abc\r\x04' }),
-  sh('Ctrl+C', 'sleep 20', { input: '\x03' }),
-  sh('Ctrl+\\', 'ulimit -c 0; sleep 20', { input: '\x1c' }),
+  // Before a program has the terminal, these two reach nobody.
+  sh('Ctrl+C', 'printf runs; sleep 60', { after: 'runs', input: '\x03' }),
+  sh('Ctrl+\\', 'ulimit -c 0; printf runs; sleep 60', { after: 'runs', input: '\x1c' }),
   // How it ends.
   ...[0, 1, 3, 127, 255].map((code) => sh(`the code ${code}`, `exit ${code}`)),
   ...['HUP', 'INT', 'KILL', 'TERM', 'USR1'].map((signal) => sh(`the signal ${signal}`, `kill -${signal} $$`)),
-  sh('what was printed last is not lost', 'i=0; while [ $i -lt 3000 ]; do echo "line $i"; i=$((i+1)); done'),
+  // No long output: on a busy computer node-pty loses its end. That ours does not is a test in real_terminals.rs.
   // What cannot start.
   make('no such folder', 'echo', ['no'], { cwd: `${ROOT}/none` }),
   make('a file for a folder', 'echo', ['no'], { cwd: `${ROOT}/plain` }),
@@ -135,12 +136,19 @@ for (let sample = 0; sample < SAMPLES; sample += 1) {
 
 // ---- What came of it. ----
 
-const play = ({ file, args, env, cwd, columns, rows, term, input }) => new Promise((resolve) => {
+/** `input` is typed once `after` was printed, or at once. */
+const play = ({ file, args, env, cwd, columns, rows, term, input, after = '' }) => new Promise((resolve) => {
   const terminal = spawn(file, args, { env, cwd, cols: columns, rows, name: term });
   let output = '';
-  terminal.onData((data) => { output += data; });
+  let typed = input === '';
+  const type = () => {
+    if (typed || !output.includes(after)) return;
+    typed = true;
+    terminal.write(input);
+  };
+  terminal.onData((data) => { output += data; type(); });
   terminal.onExit(({ exitCode, signal }) => resolve({ output, code: exitCode, signal: signal ?? null }));
-  if (input) terminal.write(input);
+  type();
 });
 
 layOut();

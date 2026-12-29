@@ -14,7 +14,7 @@ use serde::Deserialize;
 use tokio::task::LocalSet;
 use tokio::time::timeout;
 
-const LIMIT: Duration = Duration::from_secs(20);
+const LIMIT: Duration = Duration::from_secs(50);
 const RECORDING: &str = include_str!("../fixtures/node-pty-linux.json");
 
 #[derive(Deserialize)]
@@ -46,6 +46,9 @@ struct Case {
     rows: u32,
     term: String,
     input: String,
+    /// What is printed before the input is typed. Without it that happens at once.
+    #[serde(default)]
+    after: String,
     #[serde(flatten)]
     end: End,
 }
@@ -85,12 +88,17 @@ async fn play(case: &Case) -> End {
         name: &case.term,
     });
     let StartedTerminal { terminal, mut feed } = started.unwrap();
-    if !case.input.is_empty() {
-        terminal.write(&case.input).unwrap();
-    }
     let ending = async {
         let mut printed = Vec::new();
-        while let Some(chunk) = feed.output.recv().await {
+        let mut typed = case.input.is_empty();
+        loop {
+            if !typed && String::from_utf8_lossy(&printed).contains(&case.after) {
+                terminal.write(&case.input).unwrap();
+                typed = true;
+            }
+            let Some(chunk) = feed.output.recv().await else {
+                break;
+            };
             printed.extend(chunk);
         }
         let exit = (&mut feed.exited).await.unwrap();
