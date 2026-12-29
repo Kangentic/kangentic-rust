@@ -288,12 +288,26 @@ describe('the workflow file', () => {
     expect(entries).toHaveLength(2);
     expect(entries[0]).toEqual(entries[1]);
     const names = [...entries[0][1].matchAll(/'([^']+)'/g)].map((match) => match[1]);
-    // What the build reads: its sources, the packages it bundles, its own scripts, and its settings.
-    expect(names).toEqual(expect.arrayContaining(['src/**', 'packages/**', 'scripts/**/*.js', 'package-lock.json', 'tsconfig.json', 'vite.config.mts', 'lingui.config.ts']));
+    // What the build reads: its sources, the packages it bundles, its settings, and the scripts that these and the build name. Not all of
+    // scripts/, because a change of another one would have it built anew.
+    const scripts = new Set(['scripts/build.js']);
+    for (const file of ['vite.config.mts', ...scripts]) follow(file);
+    function follow(file: string): void {
+      const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
+      for (const [, name] of text.matchAll(/(?:from |require\w*\()'(\.[^']+)'/g)) {
+        const place = path.posix.join(path.posix.dirname(file), name);
+        const found = [place, `${place}.js`].find((one) => one.startsWith('scripts/') && fs.existsSync(path.join(ROOT, one)));
+        if (!found || scripts.has(found)) continue;
+        scripts.add(found);
+        follow(found);
+      }
+    }
+    expect(names.filter((name) => name.startsWith('scripts/')).sort()).toEqual([...scripts].sort());
+    expect(names).toEqual(expect.arrayContaining(['src/**', 'packages/**', 'package.json', 'package-lock.json', 'tsconfig.json', 'vite.config.mts', 'lingui.config.ts']));
     for (const name of names) expect(fs.existsSync(path.join(ROOT, name.replace(/\*.*$/, ''))), name).toBe(true);
     // An older one could be of other code, so nothing but the very one counts, and without it the job builds.
     expect(workflow).not.toContain('restore-keys');
-    expect(jobOf('build-ui-page').body).toContain("if: steps.original.outputs.cache-hit != 'true'\n        run: node scripts/port-ci.mjs original\n");
+    expect(jobOf('build-app').body).toContain("if: steps.original.outputs.cache-hit != 'true'\n        run: node scripts/port-ci.mjs original\n");
   });
 
   it('takes under each name only what a job of main keeps under it', () => {
@@ -737,7 +751,7 @@ describe('the programs of the end to end tests', () => {
     expect([uploaded('build-app', 'programs'), downloads.programs]).toEqual(Array(2).fill(variable('PORT_BOX_PROGRAMS')));
     expect([uploaded('build-app-pages', 'app-page'), downloads['app-page']]).toEqual(Array(2).fill(`${variable('PORT_BOX_PAGES')}/screens`));
     expect(downloads['canvas-page']).toBe(`${variable('PORT_BOX_PAGES')}/viewer`);
-    expect(jobOf('build-ui-page').body).toMatch(/path: \.vite\/build\n {10}include-hidden-files: true/);
+    expect(jobOf('build-app').body).toMatch(/path: \.vite\/build\n {10}include-hidden-files: true/);
     expect(downloads.original).toBe('.vite/build');
   });
 });

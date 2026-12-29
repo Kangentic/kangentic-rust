@@ -238,8 +238,7 @@ jobs:
         env:
           CRATES: ${{ needs.plan.outputs.recorded }}
 
-  # The page of the screen tests, and a build of the frozen Electron code. The helpers of the end to end tests start only with that one
-  # there, for the port too.
+  # The page of the screen tests.
   build-ui-page:
     name: Build UI (for UI tests)
     needs: [plan]
@@ -266,29 +265,10 @@ jobs:
           if-no-files-found: error
           # A job that is played again finds the files of its first try under this name.
           overwrite: true
-      # It never changes, so `main` keeps it. This builds it only when there is none.
-      - name: Get the frozen Electron code of main
-        id: original
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .vite/build
-          key: electron-code-${{ hashFiles('src/**', 'packages/**', 'scripts/**/*.js', 'package.json', 'package-lock.json', 'tsconfig.json', 'vite.config.mts', 'lingui.config.ts') }}
-      - name: Build the frozen Electron code
-        if: steps.original.outputs.cache-hit != 'true'
-        run: node scripts/port-ci.mjs original
-      - name: Keep the frozen Electron code
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: original
-          path: .vite/build
-          # The folder begins with a dot, and so does one in it.
-          include-hidden-files: true
-          retention-days: 1
-          if-no-files-found: error
-          overwrite: true
 
   # The programs of the end to end tests. Those play the page from its folder in a browser, and never the one inside the program. So this
-  # job builds without a page, and the next one builds that beside it.
+  # job builds without a page, and the next one builds that beside it. The helpers of these tests start only with a build of the frozen
+  # Electron code there, for the port too.
   build-app:
     name: Build App (for E2E tests)
     needs: [plan]
@@ -301,7 +281,6 @@ jobs:
       - name: Set up
         uses: ./.github/actions/rust-setup
         with:
-          npm: 'false'
           rust: 'true'
           packages: 'true'
           libraries: ubuntu-24.04
@@ -318,6 +297,26 @@ jobs:
           retention-days: 1
           if-no-files-found: error
           # A job that is played again finds the files of its first try under this name.
+          overwrite: true
+      # It never changes, so `main` keeps it. This builds it only when there is none.
+      - name: Get the frozen Electron code of main
+        id: original
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .vite/build
+          key: electron-code-${{ hashFiles('src/**', 'packages/**', 'scripts/build.js', 'scripts/copy-external-scripts.js', 'scripts/build-artifact-viewer.js', 'scripts/i18n-catalogs.js', 'scripts/sentry-upload-gate.js', 'scripts/renderer-optimize-deps.json', 'scripts/vite-refresh-hook-signatures.mjs', 'scripts/vite-lingui-catalog-hmr.mjs', 'package.json', 'package-lock.json', 'tsconfig.json', 'vite.config.mts', 'lingui.config.ts') }}
+      - name: Build the frozen Electron code
+        if: steps.original.outputs.cache-hit != 'true'
+        run: node scripts/port-ci.mjs original
+      - name: Keep the frozen Electron code
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: original
+          path: .vite/build
+          # The folder begins with a dot, and so does one in it.
+          include-hidden-files: true
+          retention-days: 1
+          if-no-files-found: error
           overwrite: true
 
   # The page of the app, and the one for canvases, which has a file of the screen tests as well. Both at once: the first one compiles one
@@ -434,8 +433,8 @@ jobs:
   # Each part gets the programs ready, so it compiles nothing and takes no cache but the image. The container's checkout is this one.
   e2e-tests:
     name: E2E Test (${{ matrix.part }}/8)
-    needs: [plan, build-ui-page, build-app, build-app-pages]
-    if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"e2e-tests"') && needs.build-ui-page.result == 'success' && needs.build-app.result == 'success' && needs.build-app-pages.result == 'success' }}
+    needs: [plan, build-app, build-app-pages]
+    if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"e2e-tests"') && needs.build-app.result == 'success' && needs.build-app-pages.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:

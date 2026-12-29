@@ -29,9 +29,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const SMALL = ['checks'];
 const OF_CRATES = ['lint', 'unit-tests-linux', 'unit-tests-windows'];
 const OF_RECORDINGS = ['electron-parity'];
-/** Two kinds of tests play the page for canvases, and the end to end tests need the frozen Electron code of `build-ui-page`. */
+/** Two kinds of tests play the page for canvases. */
 const OF_PAGE = ['build-ui-page', 'build-app-pages', 'ui-tests'];
-const OF_APP = ['build-ui-page', 'build-app', 'build-app-pages', 'agent-tests', 'e2e-tests'];
+const OF_APP = ['build-app', 'build-app-pages', 'agent-tests', 'e2e-tests'];
 export const JOBS = [...new Set([...SMALL, ...OF_CRATES, ...OF_RECORDINGS, ...OF_PAGE, ...OF_APP])];
 
 /** Text for people. In a folder of code it can be what a test reads, so there it is none. */
