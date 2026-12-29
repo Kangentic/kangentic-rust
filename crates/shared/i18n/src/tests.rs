@@ -593,6 +593,8 @@ fn a_macro_finds_the_message_with_its_context() {
     assert_eq!(Some(find("Cancel", "")), Message::find("Cancel", ""));
     let question = find("Switch to {language}?", "Display language prompt");
     assert_eq!(question.english(), "Switch to ?");
+    let filled = question.with([("language", "Deutsch".into())]);
+    assert_eq!(filled.english(), "Switch to Deutsch?");
 }
 
 #[test]
