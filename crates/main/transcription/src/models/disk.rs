@@ -60,3 +60,21 @@ pub(crate) async fn blocking<Output: Send + 'static>(
         .await
         .map_err(|error| NodeError::plain(error.to_string()))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_model_is_removed_whole_and_one_that_is_gone_is_fine() {
+        let folder = tempfile::tempdir().unwrap();
+        let (model, other) = (folder.path().join("model"), folder.path().join("other"));
+        for file in [model.join("deep/weights.onnx"), other.join("tokens.txt")] {
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, "text").unwrap();
+        }
+        SystemDisk.remove_tree(&model).unwrap();
+        SystemDisk.remove_tree(&model).unwrap();
+        assert!(!model.exists() && other.join("tokens.txt").exists());
+    }
+}

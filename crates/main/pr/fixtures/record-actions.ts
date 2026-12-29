@@ -145,6 +145,8 @@ export default {
   'action-pull': recording([
     [{ tasks: [fork()], answers: git(status('work'), ['--verify --quiet', { stderr: '' }], ['git fetch', ''], ['git merge', ''], ['rev-parse', `${NEWER}\n`]) }, [PULL]],
     [{ tasks: [fork()], answers: git(status('work'), HERE, ['git fetch', ''], ['git merge', '']), remotes: [APP, 'https://git.test/fork/app.git'] }, [PULL]],
+    // The commit is here afterwards, so the task remembers it.
+    [{ tasks: [fork()], answers: git(status('work'), ['--verify --quiet', { stderr: '' }, `${NEWER}\n`], ['git fetch', ''], ['git merge', '']), remotes: [APP, 'https://git.test/fork/app.git'] }, [PULL]],
     // It moved on both sides.
     [{ tasks: [fork()], answers: git(status('work'), HERE, ['git fetch', ''], ['git merge', { stderr: 'fatal: Not possible to fast-forward, aborting.', exitCode: 128 }]) }, [PULL]],
     [{ tasks: [fork()], answers: git(status('work'), HERE, ['git fetch', ''], ['git merge', { stderr: 'fatal: Not possible to fast-forward, aborting.', exitCode: 128 }]), remotes: [APP, 'https://git.test/fork/app.git'] }, [PULL]],

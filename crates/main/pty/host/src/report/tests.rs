@@ -112,6 +112,45 @@ fn stall(outcome: StallOutcome) -> HeartbeatStall {
     }
 }
 
+/// Each start would send it again.
+#[test]
+fn a_stall_whose_file_cannot_be_removed_is_not_sent() {
+    let app = app();
+    app.reports
+        .record_stall_at_quit(&app.stall_file(), &stall(StallOutcome::Shutdown))
+        .unwrap();
+    let read = || {
+        app.reports
+            .stall_from_last_run(app.stall_file().to_str().unwrap())
+    };
+    // Another program reads the file and lets nobody remove it.
+    #[cfg(windows)]
+    let refused = {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_SHARE_READ: u32 = 1;
+        let mut options = std::fs::OpenOptions::new();
+        options.read(true).share_mode(FILE_SHARE_READ);
+        let _held = options.open(app.stall_file()).unwrap();
+        read()
+    };
+    #[cfg(unix)]
+    let refused = {
+        use std::os::unix::fs::PermissionsExt;
+        let allow = |mode| std::fs::Permissions::from_mode(mode);
+        std::fs::set_permissions(app.folder.path(), allow(0o500)).unwrap();
+        let refused = read();
+        std::fs::set_permissions(app.folder.path(), allow(0o700)).unwrap();
+        refused
+    };
+    assert!(refused.is_err());
+    assert_eq!(app.sent_count(), 0);
+    assert!(app.stall_file().exists());
+
+    read().unwrap();
+    assert_eq!(app.sent_count(), 1);
+    assert!(!app.stall_file().exists());
+}
+
 #[test]
 fn a_failure_of_the_host_is_sent_with_its_code_and_without_its_text() {
     let app = app();

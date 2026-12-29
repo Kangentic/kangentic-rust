@@ -170,11 +170,80 @@ impl DatabaseDialog {
 
 #[cfg(test)]
 mod tests {
-    use kangentic_core_link::{Role, Services, Update, Window, claim};
+    use std::rc::Rc;
+
+    use kangentic_activity_tracking::{SystemClock, Timers};
+    use kangentic_config::databases::SoftlyOptions;
+    use kangentic_core_link::{Follower, Role, Services, Update, Window, claim};
     use kangentic_run_guard::RunGuard;
+    use tokio::task::LocalSet;
 
     use super::*;
     use crate::window_messages::{Standing, WindowAnswer, WindowAsks, WindowStands};
+
+    /// A window that hears what the core asks through this link.
+    async fn window_of(guard: &RunGuard, link: &WindowLink) -> (Window, Follower<WindowAsks>) {
+        let mut services = Services::new();
+        link.register(&mut services).unwrap();
+        let claim = claim(guard, Role::Core).unwrap();
+        tokio::spawn(claim.serve(services, std::future::pending()));
+        let window = Window::connect(guard, Role::Core).await.unwrap();
+        let mut asks = window.follow::<WindowAsks>().await.unwrap();
+        assert!(matches!(asks.next().await.unwrap(), Update::Whole { .. }));
+        let (page, now) = (None, Standing::default());
+        window.request(&WindowStands { page, now }).await.unwrap();
+        (window, asks)
+    }
+
+    #[tokio::test]
+    async fn a_failed_read_is_asked_about_once_until_a_retry_opens_the_database() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let playing = async {
+            let timers = Rc::new(Timers::new(Rc::new(SystemClock::default())));
+            let desk = Desk::new(&guard, Handle::current(), timers).unwrap();
+            let (window, mut asks) = window_of(&guard, &desk.window).await;
+            DatabaseDialog::new(&desk, &Arc::default()).tell_of_failures();
+            let fail = |why: &'static str| {
+                let options = SoftlyOptions {
+                    notify: true,
+                    ..SoftlyOptions::default()
+                };
+                let read = || Err::<(), _>(std::io::Error::other(why));
+                desk.soft.softly("projects.list", (), read, options);
+            };
+            fail("the first");
+            fail("the second");
+            for (asked, why) in [(1, "the first"), (2, "the third")] {
+                let (id, message) = loop {
+                    let Update::Change { change, .. } = asks.next().await.unwrap() else {
+                        panic!("the line starts over");
+                    };
+                    // The core also gets in touch with the Browser panes.
+                    if let WindowCall::ShowMessage(message) = change.call {
+                        break (change.id, message);
+                    }
+                };
+                assert_eq!(message.message, "Kangentic can't read its database");
+                assert!(message.detail.contains(why), "{}", message.detail);
+                // The first button, which tries again.
+                let answer = Ok(Value::from(0));
+                window.request(&WindowAnswer { id, answer }).await.unwrap();
+                // Then the pages load their list of projects.
+                while desk.pushes.count() < asked {
+                    tokio::time::sleep(Duration::from_millis(5)).await;
+                }
+                if asked == 1 {
+                    fail("the third");
+                }
+            }
+            desk.close();
+        };
+        let limit = Duration::from_secs(30);
+        let thread = LocalSet::new();
+        let played = thread.run_until(tokio::time::timeout(limit, playing));
+        played.await.unwrap();
+    }
 
     /// What the dialog says and when it comes is recorded in `config`. This is the way to the window and back.
     #[tokio::test(flavor = "multi_thread")]
@@ -182,15 +251,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let guard = RunGuard::new(folder.path()).unwrap();
         let (link, _news) = WindowLink::new(Arc::new(kangentic_browser_pane::UnavailablePanes));
-        let mut services = Services::new();
-        link.register(&mut services).unwrap();
-        let claim = claim(&guard, Role::Core).unwrap();
-        tokio::spawn(claim.serve(services, std::future::pending()));
-        let window = Window::connect(&guard, Role::Core).await.unwrap();
-        let mut asks = window.follow::<WindowAsks>().await.unwrap();
-        assert!(matches!(asks.next().await.unwrap(), Update::Whole { .. }));
-        let (page, now) = (None, Standing::default());
-        window.request(&WindowStands { page, now }).await.unwrap();
+        let (window, mut asks) = window_of(&guard, &link).await;
 
         let stop = Arc::new(Notify::new());
         let main = OverTheMainWindow {

@@ -124,7 +124,7 @@ impl MemoryDisk {
         lock(&self.entries).away = Some(key(folder));
     }
 
-    /// Every later `access` or `rm` of the path fails.
+    /// Every later `access`, `rm` or `unlink` of the path fails.
     pub fn refuse(&self, call: &'static str, path: &str) {
         lock(&self.entries).refused.insert((call, key(path)));
     }
@@ -237,7 +237,9 @@ impl Files for MemoryDisk {
     }
 
     fn remove_file(&self, path: &str) -> io::Result<()> {
-        let removed = lock(&self.entries).files.remove(&key(path));
+        let mut entries = lock(&self.entries);
+        entries.check("unlink", &key(path))?;
+        let removed = entries.files.remove(&key(path));
         removed
             .map(|_| ())
             .ok_or_else(|| io::ErrorKind::NotFound.into())

@@ -328,4 +328,32 @@ mod tests {
         };
         assert!(refusals > 0, "WebView2 let two browsers have one folder");
     }
+
+    // runs-here: a browser that nobody sees, in a temp folder, and it ends by itself
+    #[test]
+    fn a_start_waits_while_the_last_browser_is_still_there() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().to_owned();
+        let (is_there, runs) = mpsc::channel();
+        let last = thread::spawn(move || {
+            let last = make(&path, "--disable-gpu").unwrap().cast().unwrap();
+            let host = create_offscreen().unwrap();
+            let page = Some(hidden_page(&last, host).unwrap());
+            let page = KeptRunning { host, page };
+            is_there.send(()).unwrap();
+            thread::sleep(3 * LOOK_AGAIN);
+            drop(page);
+            Instant::now()
+        });
+        runs.recv().unwrap();
+        let browser = AppBrowser::start(folder.path(), "--disable-gpu --mute-audio").unwrap();
+        let kept = browser.wait_for_the_last_one().unwrap();
+        let there_at = Instant::now();
+        assert!(there_at > last.join().unwrap(), "it did not wait");
+        assert!(kept.page.is_some());
+        drop(kept);
+        LIVE.with(|live| live.app.take());
+        let closing = browser.wait_for_the_last_one();
+        assert!(matches!(closing, Err(PaneError::Closed)));
+    }
 }
