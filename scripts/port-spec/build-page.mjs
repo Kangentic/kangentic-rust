@@ -11,6 +11,7 @@ import { withoutSecrets } from '../lib/build-environment.mjs';
 
 const TAILWIND = 'tailwindcss-4.3.5';
 const PACKAGE = 'kangentic-spec-page';
+const APP = 'kangentic-app';
 
 /** The folder of the port's tools: `Place::tools_dir` in `crates/app/src/place.rs`. */
 function toolsFolder() {
@@ -62,6 +63,41 @@ export function isFresh(root, page, builtWith, settings) {
       .every(isOlder);
 }
 
+/** Builds the page of a package with `dx`, and gives back its folder. */
+function buildWithDx(root, targetFolder, name, features) {
+  const built = path.join(targetFolder, 'dx', name, 'release', 'web', 'public');
+  const end = process.platform === 'win32' ? '.exe' : '';
+  const tools = toolsFolder();
+  const dx = path.join(tools, 'bin', `dx${end}`);
+  const tailwind = path.join(tools, TAILWIND, `tailwindcss${end}`);
+  for (const tool of [dx, tailwind]) {
+    if (!fs.existsSync(tool)) throw new Error(`${tool} is missing. \`cargo run -p kangentic-app -- screens\` says how to get it.`);
+  }
+  const styles = path.join('crates', 'renderer', 'kit', 'styles');
+  run(tailwind, ['-i', path.join(styles, 'app.css'), '-o', path.join(styles, 'built.css')], root);
+  // `dx` leaves the files of earlier builds there.
+  fs.rmSync(built, { recursive: true, force: true });
+  // The specs check behavior and not speed, so the page takes the quick profile. `Dioxus.toml` leaves out `wasm-opt`.
+  const profile = ['--release', '--profile', 'wasm-check', '--debug-symbols', 'false'];
+  run(dx, ['build', '--web', '--package', name, ...features, ...profile], root);
+  if (!fs.existsSync(path.join(built, 'index.html'))) throw new Error(`dx left no page in ${built}`);
+  return built;
+}
+
+/**
+ * Builds the page that the program shows, as `kangentic-app screens` does, into `folder`. That command compiles the whole program
+ * first, which takes GitHub longer than half of the page.
+ */
+export function buildAppPage(root, targetFolder, folder) {
+  const built = buildWithDx(root, targetFolder, APP, []);
+  fs.rmSync(folder, { recursive: true, force: true });
+  fs.cpSync(built, folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, 'empty.html'), EMPTY_PAGE);
+}
+
+/** What `kangentic-app empty` shows, as in `crates/app/src/live.rs`. */
+export const EMPTY_PAGE = '<!doctype html><title>Kangentic Port</title><p>Empty</p>\n';
+
 /** Builds the port's page when it is not up to date, and gives back its folder. */
 export function buildPortPage(root, targetFolder) {
   const made = path.join(targetFolder, 'dx', PACKAGE);
@@ -70,23 +106,8 @@ export function buildPortPage(root, targetFolder) {
   const builtWith = path.join(made, 'built-with.txt');
   const settings = buildSettings();
   if (isFresh(root, path.join(built, 'index.html'), builtWith, settings)) return built;
-  const end = process.platform === 'win32' ? '.exe' : '';
-  const tools = toolsFolder();
-  const dx = path.join(tools, 'bin', `dx${end}`);
-  const tailwind = path.join(tools, TAILWIND, `tailwindcss${end}`);
-  for (const tool of [dx, tailwind]) {
-    if (!fs.existsSync(tool)) throw new Error(`${tool} is missing. \`cargo run -p kangentic-app -- screens\` says how to get it.`);
-  }
   const began = new Date();
-  const styles = path.join('crates', 'renderer', 'kit', 'styles');
-  run(tailwind, ['-i', path.join(styles, 'app.css'), '-o', path.join(styles, 'built.css')], root);
-  // `dx` leaves the files of earlier builds there.
-  fs.rmSync(built, { recursive: true, force: true });
-  // The specs check behavior and not speed, so the page takes the quick profile. `Dioxus.toml` leaves out `wasm-opt`.
-  const profile = ['--release', '--profile', 'wasm-check', '--debug-symbols', 'false'];
-  run(dx, ['build', '--web', '--package', PACKAGE, ...buildFeatures(), ...profile], root);
-  const page = path.join(built, 'index.html');
-  if (!fs.existsSync(page)) throw new Error(`dx left no page in ${built}`);
+  const page = path.join(buildWithDx(root, targetFolder, PACKAGE, buildFeatures()), 'index.html');
   // A file saved while the build ran may not be in it, so `isFresh` has to find it younger than the page.
   fs.utimesSync(page, began, began);
   fs.writeFileSync(builtWith, settings);

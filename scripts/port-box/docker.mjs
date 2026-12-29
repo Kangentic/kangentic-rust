@@ -50,6 +50,23 @@ export function limits(environment = process.env) {
   return { memory, processors };
 }
 
+/** The folder of the container that keeps what was fetched and compiled. */
+export const WORK = '/box/work';
+
+/**
+ * What is mounted there: a volume of its own. A computer of GitHub has nothing else on it, and its cache is unpacked into this very
+ * folder. So there it is the folder itself, and paths that a build left are right on both sides.
+ */
+function workMount(place, { PORT_BOX_WORK: folder, GITHUB_ACTIONS: isOnGitHub } = process.env) {
+  if (!folder) return `type=volume,source=${volumeOf(place)},target=${WORK}`;
+  if (folder !== WORK || !isOnGitHub) throw new Error(`port-box: PORT_BOX_WORK is for a computer of GitHub, and there it is ${WORK}`);
+  return `type=bind,source=${WORK},target=${WORK}`;
+}
+
+/** What a build in the container is told from outside: the program that knows what was compiled before, and how many compilers run. */
+const HANDED_ON = ['RUSTC_WRAPPER', 'SCCACHE_DIR', 'SCCACHE_IDLE_TIMEOUT', 'PORT_BOX_JOBS'];
+const handedOn = (environment = process.env) => (environment.PORT_BOX_WORK ? HANDED_ON.filter((name) => environment[name]).flatMap((name) => ['--env', `${name}=${environment[name]}`]) : []);
+
 /** The arguments of `docker create`. `isSetup` makes an image, which only root can. `isInstall` installs a package. */
 export function createArguments({ image, command, hasNetwork = false, isSetup = false, isInstall = false, isAlone = false, place = NAME, script = process.pid, environment }) {
   const { memory, processors } = limits(environment);
@@ -76,7 +93,8 @@ export function createArguments({ image, command, hasNetwork = false, isSetup = 
       '--user', 'dev',
       '--cap-drop', 'ALL',
       '--security-opt', 'no-new-privileges',
-      '--mount', `type=volume,source=${volumeOf(place)},target=/box/work`,
+      '--mount', workMount(place, environment),
+      ...handedOn(environment),
     ]),
     image,
     ...command,
@@ -234,6 +252,8 @@ export function openDocker({
   return {
     whyNot,
     hasImage,
+    load: (file) => must(['load', '--quiet', '--input', file]),
+    save: (image, file) => must(['save', '--output', file, ownName(image)]),
     /** By its full name, so nothing of the user's can be meant. */
     removeImage: (image) => run(['image', 'rm', ownName(image)]),
     /**

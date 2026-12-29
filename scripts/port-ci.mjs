@@ -3,11 +3,16 @@
 //   node scripts/port-ci.mjs checks            format, licenses, and the tests of the scripts, rules, docs and workflows
 //   node scripts/port-ci.mjs clippy [names]    for the programs, for the page, and with the tools for developers
 //   node scripts/port-ci.mjs tests <group> [names]
-//                                              the tests of a group of crates: screens or core. On Windows `screens` plays all recordings too.
+//                                              the tests of a group of crates: screens or core.
 //                                              Names of crates leave out the others, and what is none of the group is passed over
 //   node scripts/port-ci.mjs page              builds the page of the screen tests, and puts it in dist/port-ci/page
 //   node scripts/port-ci.mjs screens <2/6>     the second of six parts of the screen tests, on that page
-//   node scripts/port-ci.mjs app-page          builds the app's own pages into dist/port-ci/app-page, for the end to end tests
+//   node scripts/port-ci.mjs app-page          builds the page that the program shows into dist/port-ci/app-page, for the end to end tests
+//   node scripts/port-ci.mjs canvas-page       the same for the page that shows canvases
+//   node scripts/port-ci.mjs canvases          plays the screen file of that page
+//   node scripts/port-ci.mjs end-to-end <2/5>  the second of five parts of the end to end tests, in the test container
+//   node scripts/port-ci.mjs recordings <1/2> [names]
+//                                              the first of two parts of the recordings. On Windows only
 //   node scripts/port-ci.mjs desktop           says whether the desktop repo's main still merges. It never fails
 //
 //   node scripts/port-ci.mjs crates <names>    clippy and the tests of a few crates
@@ -15,6 +20,8 @@
 //   node scripts/port-ci.mjs chosen            what a run by hand asks for, from RUN and NAMES
 //
 //   node scripts/port-ci.mjs libraries         builds the outside libraries of all jobs, and nothing of ours, for the cache
+//   node scripts/port-ci.mjs ours              compiles our crates, without the programs, for the cache of sccache
+//   node scripts/port-ci.mjs sccache           fetches sccache, starts it, and tells the next steps of the job to use it
 //   node scripts/port-ci.mjs rust              installs the compiler that the test container has
 //   node scripts/port-ci.mjs tools             fetches what builds the page, on Linux
 //   node scripts/port-ci.mjs packages          prints the Linux packages that the test container has too
@@ -35,16 +42,18 @@ import { isEntrypoint } from './lib/is-entrypoint.mjs';
 import { testCount, whyItFailed } from './port-check-output.mjs';
 import { annotate } from './port-ci/annotate.mjs';
 import { desktopMerge } from './port-ci/desktop.mjs';
-import { brokenLibraries, librarySteps, makeRefuser } from './port-ci/libraries.mjs';
+import { brokenCrates, brokenLibraries, librarySteps, makeRefuser, ownSteps } from './port-ci/libraries.mjs';
 import { computerLine, meterLine, openMeter } from './port-ci/meter.mjs';
-import { BUILDS_ITS_PAGE, screenShards, writeSeconds } from './port-ci/screens.mjs';
-import { buildEnvironment, checkSteps, clippyOf, clippySteps, cratesIn, cratesOf, namedCrates, PLAYS_RECORDINGS, recordingSteps, testSteps } from './port-ci/steps.mjs';
-import { fetchTools } from './port-ci/tools.mjs';
+import { BUILDS_ITS_PAGE, programShards, screenShards, writeSeconds } from './port-ci/screens.mjs';
+import { buildEnvironment, checkSteps, clippyOf, clippySteps, cratesIn, cratesOf, namedCrates, recordingSteps, testSteps } from './port-ci/steps.mjs';
+import { fetchSccache, fetchTools } from './port-ci/tools.mjs';
 import { parseShardArgument } from './ui-shard-plan.mjs';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+/** On Linux GitHub's checkout stands at the place of the test container too, so both can use one cache. The job says where. */
+const ROOT = process.env.PORT_CI_ROOT || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PAGE = path.join(ROOT, 'dist', 'port-ci', 'page');
 const APP_PAGE = path.join(ROOT, 'dist', 'port-ci', 'app-page');
+const CANVAS_PAGE = path.join(APP_PAGE, 'viewer');
 
 /** The packages that setup.sh of the test container installs, so there is one list. */
 export function linuxPackages(setup) {
@@ -139,26 +148,47 @@ async function specs(words) {
 }
 
 /** The page with the tools for developers, which the terminal files and `npm run test:screens` play. */
-const page = () => play([{ label: 'the page of the screen tests', command: 'node', args: ['scripts/port-ci/page.mjs', PAGE], stopsTheRest: true }]);
+const page = () => play([{ label: 'the page of the screen tests', command: 'node', args: ['scripts/port-ci/page.mjs', 'tests', PAGE], stopsTheRest: true }]);
 
-/** The two pages the program itself shows, in the folder that port-box.mjs takes them from, and the file that plays one of them. */
-async function appPage() {
-  const failures = await play([{ label: 'the pages of the app', command: 'cargo', args: ['run', '-p', 'kangentic-app', '--', 'screens'], stopsTheRest: true }]);
-  if (failures.length > 0) return failures;
-  fs.rmSync(APP_PAGE, { recursive: true, force: true });
-  const own = path.join(ROOT, 'crates', 'app', 'screens');
-  fs.cpSync(own, path.join(APP_PAGE, 'screens'), { recursive: true });
-  fs.cpSync(path.join(ROOT, 'target', 'debug', 'artifact-viewer'), path.join(APP_PAGE, 'viewer'), { recursive: true });
-  return play([{ label: 'the page for canvases', command: 'node', args: ['scripts/port-spec.mjs', BUILDS_ITS_PAGE, '--whole'], environment: { PORT_SPEC_PAGE: own } }]);
+/** The page the program shows, in the folder that port-box.mjs takes it from. */
+const appPage = () => play([{ label: 'the page of the app', command: 'node', args: ['scripts/port-ci/page.mjs', 'app', path.join(APP_PAGE, 'screens')] }]);
+
+/** The page that shows an agent's canvases. It lies beside the other one there, and has a screen file of its own. */
+const canvasPage = () => play([{ label: 'the page for canvases', command: 'cargo', args: ['run', '-p', 'kangentic-artifact-viewer', '--example', 'build-page', '--', CANVAS_PAGE] }]);
+const canvases = () => play([{
+  label: 'the tests of the page for canvases', command: 'node', args: ['scripts/port-spec.mjs', BUILDS_ITS_PAGE, '--whole'],
+  // The file plays no other page. port-spec.mjs wants the folder of one all the same.
+  environment: { PORT_SPEC_PAGE: CANVAS_PAGE, PORT_SPEC_VIEWER: CANVAS_PAGE },
+}]);
+
+/** Container and all. It says itself why a file failed. */
+function endToEnd(words) {
+  const { shardIndex, shardTotal } = parseShardArgument(words[0]);
+  const { files, seconds } = programShards(ROOT, shardTotal)[shardIndex - 1];
+  if (files.length === 0) throw new Error(`Part ${words[0]} has no file, and a run with nothing in it would pass.`);
+  console.log(`== ${files.length} files, about ${Math.round(seconds)} seconds of cases`);
+  return statusOf(['scripts/port-box.mjs', 'specs', ...files]) ?? 1;
 }
 
 const crateSteps = (those) => [...clippyOf(those), ...testSteps(those), ...recordingSteps(those, hasRecorder)];
 
 /** The names are those of a whole change, so a group can hold none of them. Then there is nothing to do, and it says so. */
-export function groupSteps(group, words, all, hasRecorderFor = hasRecorder) {
-  const wanted = words.length === 0 ? all : namedCrates(words, all);
-  const inGroup = cratesIn(group, wanted);
-  return [...(inGroup.length === 0 ? [] : testSteps(inGroup)), ...(group === PLAYS_RECORDINGS ? recordingSteps(wanted, hasRecorderFor) : [])];
+export function groupSteps(group, words, all) {
+  const inGroup = cratesIn(group, words.length === 0 ? all : namedCrates(words, all));
+  return inGroup.length === 0 ? [] : testSteps(inGroup);
+}
+
+/** Every so-manieth recording. They take about the same time. */
+export function recordingPart(part, words, all, hasRecorderFor = hasRecorder, platform = process.platform) {
+  const { shardIndex, shardTotal } = parseShardArgument(part);
+  return recordingSteps(words.length === 0 ? all : namedCrates(words, all), hasRecorderFor, platform).filter((_, index) => index % shardTotal === shardIndex - 1);
+}
+
+function recordings([part, ...words]) {
+  if (process.platform !== 'win32') throw new Error('The recordings were made on Windows, and only there they come out the same');
+  const steps = recordingPart(part, words, crates());
+  if (steps.length === 0) console.log(`== none of the named crates has a recording in part ${part}`);
+  return play(steps);
 }
 
 function tests([group, ...words]) {
@@ -171,13 +201,38 @@ function tests([group, ...words]) {
 async function libraries() {
   const all = crates();
   const ours = new Set(all.map(({ name }) => name));
-  const environment = { RUSTC_WORKSPACE_WRAPPER: makeRefuser(ROOT) };
-  const runStep = async (step) => {
-    const ended = await run({ ...step, environment }, true);
-    const broken = brokenLibraries(ended, ours);
-    return broken.length === 0 ? { status: 0, text: '' } : { status: 1, text: `${ended.text}\nThese did not compile: ${broken.join(', ')}\n` };
-  };
-  return play(librarySteps(all), { runStep });
+  return play(librarySteps(all), { runStep: expectingRefusals({ RUSTC_WRAPPER: '', RUSTC_WORKSPACE_WRAPPER: makeRefuser(ROOT) }, (ended) => brokenLibraries(ended, ours)) });
+}
+
+const expectingRefusals = (environment, brokenIn) => async (step) => {
+  const ended = await run({ ...step, environment }, true);
+  const broken = brokenIn(ended);
+  return broken.length === 0 ? { status: 0, text: '' } : { status: 1, text: `${ended.text}\nThese did not compile: ${broken.join(', ')}\n` };
+};
+
+/** Here too each step ends with an error, because every program is refused. */
+function ours() {
+  const keeper = process.env.RUSTC_WRAPPER;
+  if (!keeper) throw new Error('Without sccache nothing would be kept. Run: node scripts/port-ci.mjs sccache');
+  return play(ownSteps(crates()), { runStep: expectingRefusals({ RUSTC_WRAPPER: makeRefuser(ROOT), PORT_CI_SCCACHE: keeper }, brokenCrates) });
+}
+
+const CI_FOLDER = path.join(ROOT, 'dist', 'port-ci');
+
+/** What a compiler answered is kept in a folder, which the cache of GitHub holds as one entry. */
+async function startSccache() {
+  const program = await fetchSccache(path.join(CI_FOLDER, 'bin'));
+  const environment = { RUSTC_WRAPPER: program, SCCACHE_DIR: path.join(CI_FOLDER, 'sccache'), SCCACHE_CACHE_SIZE: '2G', SCCACHE_IDLE_TIMEOUT: '0' };
+  if (process.env.GITHUB_ENV) fs.appendFileSync(process.env.GITHUB_ENV, Object.entries(environment).map(([name, value]) => `${name}=${value}\n`).join(''));
+  // Before any build, because the first one would wait for whatever keeps its output open.
+  const { status } = spawnSync(program, ['--start-server'], { stdio: 'ignore', env: { ...process.env, ...environment } });
+  console.log(`sccache ${status === 0 ? 'runs' : 'did not start'}: ${program}`);
+  return status === 0 ? 0 : 1;
+}
+
+/** How much came out of the cache. Quiet where none is used. */
+function sayWhatWasKept() {
+  if (process.env.RUSTC_WRAPPER) spawnSync(process.env.RUSTC_WRAPPER, ['--show-stats'], { stdio: 'inherit' });
 }
 
 /** One command of a run by hand. The names come from outside, so each has to look like a crate or a file, and never like an option. */
@@ -217,12 +272,16 @@ const JOBS = {
   crates: (words) => play(crateSteps(namedCrates(words, crates()))),
   page,
   'app-page': appPage,
+  'canvas-page': canvasPage,
+  canvases,
   screens,
   specs,
+  recordings,
   libraries,
+  ours,
 };
 
-const TAKES_CRATES = new Set(['clippy', 'tests']);
+const TAKES_CRATES = new Set(['clippy', 'tests', 'recordings']);
 
 async function main() {
   const [job, ...words] = process.argv.slice(2);
@@ -235,6 +294,8 @@ async function main() {
     return 0;
   }
   if (job === 'chosen') return chosen();
+  if (job === 'end-to-end') return endToEnd(words);
+  if (job === 'sccache') return startSccache();
   if (job === 'tools') {
     console.log(`The tools are in ${await fetchTools()}`);
     return 0;
@@ -247,7 +308,7 @@ async function main() {
     console.log(desktopMerge(ROOT));
     return 0;
   }
-  if (!Object.hasOwn(JOBS, job)) throw new Error(`port-ci: use ${[...Object.keys(JOBS), 'desktop', 'chosen', 'rust', 'tools', 'packages', 'seconds'].join(', ')}`);
+  if (!Object.hasOwn(JOBS, job)) throw new Error(`port-ci: use ${[...Object.keys(JOBS), 'end-to-end', 'desktop', 'chosen', 'sccache', 'rust', 'tools', 'packages', 'seconds'].join(', ')}`);
   console.log(`== ${computerLine(ROOT)}`);
   const meter = openMeter(ROOT);
   // What the first job of the workflow chose. Nothing there is all of them.
@@ -256,6 +317,7 @@ async function main() {
   console.log(whyItFailed(failures, { most: 400, log: 'the output above' }).join('\n'));
   annotate([job, ...words].join(' '), whyItFailed(failures, { log: 'the log' }).join('\n'));
   console.log(`\n== ${[job, ...words].join(' ')}: ${meterLine(meter.end())}`);
+  sayWhatWasKept();
   console.log(`Job: ${failures.length === 0 ? 'passed' : `failed: ${failures.map(({ label }) => label).join(', ')}`}`);
   return failures.length === 0 ? 0 : 1;
 }

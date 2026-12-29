@@ -25,9 +25,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
 /** Always played: format, licenses, scripts and docs. */
 const SMALL = ['checks'];
-const OF_CRATES = ['clippy', 'tests'];
+const OF_CRATES = ['clippy', 'tests', 'recordings'];
 const OF_PAGE = ['page', 'screens'];
-const OF_APP = ['app-page', 'container', 'end-to-end'];
+const OF_APP = ['app-page', 'canvases', 'container', 'end-to-end'];
 export const JOBS = [...SMALL, ...OF_CRATES, ...OF_PAGE, ...OF_APP];
 
 /** Text for people. In a folder of code it can be what a test reads, so there it is none. */

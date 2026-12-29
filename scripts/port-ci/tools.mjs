@@ -1,4 +1,5 @@
-// Fetches the two programs that build the page, to where scripts/port-spec/build-page.mjs looks for them.
+// Fetches the two programs that build the page, to where scripts/port-spec/build-page.mjs looks for them, and the one that keeps
+// what the compiler made of our crates.
 //
 // By their hashes: a release on GitHub can be changed by whoever owns it. `dx` as its makers built it can report its use to them.
 // build-page.mjs turns that off for each build. On a computer of a person the one of `cargo install` is used.
@@ -10,6 +11,7 @@ import path from 'node:path';
 
 export const DX_VERSION = '0.7.10';
 export const TAILWIND_VERSION = '4.3.5';
+export const SCCACHE_VERSION = '0.19.0';
 
 export const DOWNLOADS = {
   linux: {
@@ -23,6 +25,34 @@ export const DOWNLOADS = {
     },
   },
 };
+
+const sccache = (target, sha256) => ({
+  url: `https://github.com/mozilla/sccache/releases/download/v${SCCACHE_VERSION}/sccache-v${SCCACHE_VERSION}-${target}.tar.gz`,
+  folder: `sccache-v${SCCACHE_VERSION}-${target}`,
+  sha256,
+});
+
+/** By the name Node has for the system. The one for Linux needs nothing of it, so it runs in the test container too. */
+export const SCCACHE = {
+  linux: sccache('x86_64-unknown-linux-musl', 'aa73c7270c997894038c0d8f0d297865f57569e1687883322bc431713d4bb9dd'),
+  win32: sccache('x86_64-pc-windows-msvc', '130e4f8eb672e76590e9993c2ab890c4763b88238577bb11d8062158c7698353'),
+};
+
+/** Puts sccache into a folder and gives back its place. */
+export async function fetchSccache(folder, platform = process.platform) {
+  const wanted = SCCACHE[platform];
+  if (!wanted) throw new Error(`There is no sccache for ${platform} here`);
+  const program = path.join(folder, wanted.folder, platform === 'win32' ? 'sccache.exe' : 'sccache');
+  if (fs.existsSync(program)) return program;
+  fs.mkdirSync(folder, { recursive: true });
+  const packed = path.join(folder, 'sccache.tar.gz');
+  fs.writeFileSync(packed, await fetched(wanted));
+  // By its name alone, because another tar on Windows takes the colon of a drive for a computer.
+  const { status } = spawnSync('tar', ['-xzf', 'sccache.tar.gz'], { cwd: folder, stdio: 'inherit' });
+  fs.rmSync(packed);
+  if (status !== 0 || !fs.existsSync(program)) throw new Error('sccache could not be unpacked');
+  return program;
+}
 
 async function fetched({ url, sha256 }) {
   const response = await fetch(url);

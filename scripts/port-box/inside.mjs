@@ -22,6 +22,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { testCount, whyItFailed } from '../port-check-output.mjs';
 import { isTestBox } from '../port-spec/box.mjs';
+import { PROGRAMS } from '../port-ci/steps.mjs';
 import { measure } from '../port-lines.mjs';
 import { openSshServer, trustServer } from './sshd.mjs';
 
@@ -105,10 +106,13 @@ function keptAnswers(folder) {
   return files.flatMap((name) => [`== ${name}`, JSON.stringify(JSON.parse(fs.readFileSync(path.join(folder, name), 'utf8')))]);
 }
 
+/** The settings of the image ask for three compilers, for the computer of a person. GitHub has nobody to leave room for. */
+const JOBS = process.env.PORT_BOX_JOBS ? { CARGO_BUILD_JOBS: process.env.PORT_BOX_JOBS } : {};
+
 /** Runs a program, shows what it prints and gives it back. */
 function shown(program, args, environment = {}) {
   return new Promise((resolve) => {
-    const child = spawn(program, args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...environment } });
+    const child = spawn(program, args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...JOBS, ...environment } });
     let text = '';
     for (const [stream, out] of [[child.stdout, process.stdout], [child.stderr, process.stderr]]) {
       stream.setEncoding('utf8');
@@ -308,7 +312,7 @@ function takeScreens() {
 }
 
 /** The programs of the port that a window needs in here, and the folder they are in. */
-const PORT_PROGRAMS = ['kangentic-app', 'kangentic-box-window', 'kangentic-agent-core'].flatMap((name) => ['-p', name]);
+const PORT_PROGRAMS = PROGRAMS.slice(0, 3).flatMap((name) => ['-p', name]);
 
 async function bench(...words) {
   const profiles = words.includes('--profile');
@@ -339,7 +343,7 @@ async function bench(...words) {
 /** The port with the page that was built outside. */
 async function buildPort(words, extra = []) {
   takeScreens();
-  const { status } = await shown('cargo', ['build', '--offline', '--locked', ...featuresOf(words), ...PORT_PROGRAMS, '-p', 'kangentic-remote-host-program', ...extra]);
+  const { status } = await shown('cargo', ['build', '--offline', '--locked', ...featuresOf(words), ...PROGRAMS.flatMap((name) => ['-p', name]), ...extra]);
   if (status !== 0) write(['The port did not compile.']);
   return status === 0;
 }

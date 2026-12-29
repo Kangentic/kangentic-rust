@@ -5,11 +5,17 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { clippySteps, groupsOf, testSteps } from './steps.mjs';
+import { clippySteps, groupsOf, PROGRAMS, testSteps } from './steps.mjs';
 
-/** The builds of the jobs, each once. Only Linux has clippy. */
+/** What the container compiles, in the same words as scripts/port-box/inside.mjs. */
+const IN_CONTAINER = [
+  { label: 'all crates', command: 'cargo', args: ['build', '--workspace', '--tests'] },
+  { label: 'the programs of the end to end tests', command: 'cargo', args: ['build', ...PROGRAMS.flatMap((name) => ['-p', name])] },
+];
+
+/** The builds of the jobs, each once. Only Linux has clippy and the container. */
 export function librarySteps(crates, platform = process.platform) {
-  const jobs = [...groupsOf(crates).flatMap((group) => testSteps(group)), ...(platform === 'linux' ? clippySteps(crates) : [])];
+  const jobs = [...groupsOf(crates).flatMap((group) => testSteps(group)), ...(platform === 'linux' ? [...IN_CONTAINER, ...clippySteps(crates)] : [])];
   const builds = jobs.filter(({ command, args }) => command === 'cargo' && !args.includes('--doc') && !args.includes('--example'))
     .map(({ label, args }) => {
       const words = args.includes('--') ? args.slice(0, args.indexOf('--')) : args;
@@ -21,6 +27,10 @@ export function librarySteps(crates, platform = process.platform) {
   const seen = new Set();
   return builds.filter(({ args }) => !seen.has(args.join(' ')) && seen.add(args.join(' ')));
 }
+
+/** The same builds for our own crates. What clippy says is not kept, so it is not among them. */
+export const ownSteps = (crates, platform = process.platform) => librarySteps(crates, platform).filter(({ args }) => args[0] === 'build')
+  .map((step) => ({ ...step, label: step.label.replace('libraries of', 'our crates of') }));
 
 /** Compiles the stand-in, and gives back its place. */
 export function makeRefuser(root) {
@@ -42,4 +52,10 @@ export function brokenLibraries({ status, text }, ours) {
   const failed = [...text.matchAll(/^error: (?:could not compile|failed to run custom build command for) `([^`\s]+)/gm)].map(([, name]) => name);
   if (failed.length === 0 || status !== NOT_COMPILED) return ['the build itself'];
   return [...new Set(failed.filter((name) => !ours.has(name)))];
+}
+
+/** The same for a build of ours, in which only programs and tests are refused. */
+export function brokenCrates({ status, text }) {
+  if (!text.includes('error: no program is built here') || status !== NOT_COMPILED) return ['the build itself'];
+  return [...new Set([...text.matchAll(/^error: (?:could not compile `([^`\s]+)` \(lib\)|failed to run custom build command for `([^`\s]+))/gm)].map(([, lib, script]) => lib ?? script))];
 }

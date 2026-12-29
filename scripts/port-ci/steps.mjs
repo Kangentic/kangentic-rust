@@ -88,6 +88,9 @@ export function namedCrates(words, crates) {
   });
 }
 
+/** The programs that the end to end tests start. */
+export const PROGRAMS = [APP, 'kangentic-box-window', 'kangentic-agent-core', 'kangentic-remote-host-program'];
+
 const cargo = (label, args, more = {}) => ({ label, command: 'cargo', args, ...more });
 const node = (label, args, more = {}) => ({ label, command: 'node', args, ...more });
 const chosen = (crates) => crates.flatMap(({ name }) => ['-p', name]);

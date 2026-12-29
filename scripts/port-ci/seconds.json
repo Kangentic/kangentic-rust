@@ -1,5 +1,289 @@
 {
  "files": {
+  "e2e/activity-in-the-program.spec.ts": {
+   "seconds": 3,
+   "tests": 1
+  },
+  "e2e/agent-accounts.spec.ts": {
+   "seconds": 3.7,
+   "tests": 1
+  },
+  "e2e/agent-activity-special-modes.spec.ts": {
+   "seconds": 44.2,
+   "tests": 4
+  },
+  "e2e/agent-session-id-capture.spec.ts": {
+   "seconds": 46.6,
+   "tests": 6
+  },
+  "e2e/agent-session-resume.spec.ts": {
+   "seconds": 27.7,
+   "tests": 6
+  },
+  "e2e/agents-resume-whole.spec.ts": {
+   "seconds": 49.8,
+   "tests": 7
+  },
+  "e2e/background-shell-idle.spec.ts": {
+   "seconds": 16.5,
+   "tests": 3
+  },
+  "e2e/board-prompt-runs-once.spec.ts": {
+   "seconds": 7.1,
+   "tests": 1
+  },
+  "e2e/board-prompts.spec.ts": {
+   "seconds": 7.5,
+   "tests": 1
+  },
+  "e2e/browser-agent-key-focus.spec.ts": {
+   "seconds": 74.6,
+   "tests": 3
+  },
+  "e2e/browser-ctrl-enter-pty.spec.ts": {
+   "seconds": 5.1,
+   "tests": 1
+  },
+  "e2e/browser-parked-capture.spec.ts": {
+   "seconds": 19.2,
+   "tests": 2
+  },
+  "e2e/browser-popup-window.spec.ts": {
+   "seconds": 19.6,
+   "tests": 3
+  },
+  "e2e/bulk-delete-worktrees.spec.ts": {
+   "seconds": 4.5,
+   "tests": 1
+  },
+  "e2e/claude-activity-detection.spec.ts": {
+   "seconds": 13.5,
+   "tests": 7
+  },
+  "e2e/claude-hook-path.spec.ts": {
+   "seconds": 6.4,
+   "tests": 1
+  },
+  "e2e/codex-activity-detection.spec.ts": {
+   "seconds": 11.3,
+   "tests": 2
+  },
+  "e2e/column-agent-limit.spec.ts": {
+   "seconds": 5.9,
+   "tests": 4
+  },
+  "e2e/command-terminal-reload-recovery.spec.ts": {
+   "seconds": 5.2,
+   "tests": 1
+  },
+  "e2e/command-terminal-restart.spec.ts": {
+   "seconds": 19.2,
+   "tests": 2
+  },
+  "e2e/config-changes.spec.ts": {
+   "seconds": 5.9,
+   "tests": 1
+  },
+  "e2e/conversation-memory-search.spec.ts": {
+   "seconds": 4.7,
+   "tests": 1
+  },
+  "e2e/copilot-activity-detection.spec.ts": {
+   "seconds": 9.6,
+   "tests": 3
+  },
+  "e2e/cursor-activity-detection.spec.ts": {
+   "seconds": 93.9,
+   "tests": 5
+  },
+  "e2e/devtools-inspection.spec.ts": {
+   "seconds": 0,
+   "tests": 3
+  },
+  "e2e/devtools-page.spec.ts": {
+   "seconds": 0,
+   "tests": 1
+  },
+  "e2e/devtools-sessions.spec.ts": {
+   "seconds": 0,
+   "tests": 1
+  },
+  "e2e/done-worktree-lifecycle.spec.ts": {
+   "seconds": 5.5,
+   "tests": 2
+  },
+  "e2e/finished-task-record.spec.ts": {
+   "seconds": 4.1,
+   "tests": 1
+  },
+  "e2e/gemini-activity-detection.spec.ts": {
+   "seconds": 5.3,
+   "tests": 1
+  },
+  "e2e/grok-activity-detection.spec.ts": {
+   "seconds": 13.5,
+   "tests": 2
+  },
+  "e2e/kimi-activity-detection.spec.ts": {
+   "seconds": 27.9,
+   "tests": 3
+  },
+  "e2e/moves-by-tool-and-drag.spec.ts": {
+   "seconds": 52,
+   "tests": 3
+  },
+  "e2e/nothing-leaves.spec.ts": {
+   "seconds": 6.9,
+   "tests": 1
+  },
+  "e2e/opencode-activity-detection.spec.ts": {
+   "seconds": 10,
+   "tests": 3
+  },
+  "e2e/os-reduced-motion.spec.ts": {
+   "seconds": 0.9,
+   "tests": 1
+  },
+  "e2e/other-project.spec.ts": {
+   "seconds": 33.1,
+   "tests": 4
+  },
+  "e2e/outside-changes.spec.ts": {
+   "seconds": 26,
+   "tests": 3
+  },
+  "e2e/phone-link.spec.ts": {
+   "seconds": 1.9,
+   "tests": 1
+  },
+  "e2e/project-delete.spec.ts": {
+   "seconds": 9.6,
+   "tests": 3
+  },
+  "e2e/project-folder-ownership.spec.ts": {
+   "seconds": 8.3,
+   "tests": 2
+  },
+  "e2e/resume-miss-heal.spec.ts": {
+   "seconds": 5.8,
+   "tests": 1
+  },
+  "e2e/session-exit.spec.ts": {
+   "seconds": 4.6,
+   "tests": 2
+  },
+  "e2e/session-model-name.spec.ts": {
+   "seconds": 14.1,
+   "tests": 3
+  },
+  "e2e/session-move-lifecycle.spec.ts": {
+   "seconds": 11,
+   "tests": 6
+  },
+  "e2e/session-no-false-resume.spec.ts": {
+   "seconds": 7.6,
+   "tests": 2
+  },
+  "e2e/session-queue.spec.ts": {
+   "seconds": 8.3,
+   "tests": 2
+  },
+  "e2e/session-rapid-moves.spec.ts": {
+   "seconds": 3.9,
+   "tests": 2
+  },
+  "e2e/session-reconciliation.spec.ts": {
+   "seconds": 6.3,
+   "tests": 1
+  },
+  "e2e/session-resume-expired.spec.ts": {
+   "seconds": 5.5,
+   "tests": 2
+  },
+  "e2e/session-resume-os-killed.spec.ts": {
+   "seconds": 7,
+   "tests": 1
+  },
+  "e2e/session-resume.spec.ts": {
+   "seconds": 19.7,
+   "tests": 4
+  },
+  "e2e/settings-after-restart.spec.ts": {
+   "seconds": 31.4,
+   "tests": 5
+  },
+  "e2e/shell-pane.spec.ts": {
+   "seconds": 2.8,
+   "tests": 1
+  },
+  "e2e/sign-in-terminal.spec.ts": {
+   "seconds": 3.9,
+   "tests": 1
+  },
+  "e2e/task-delete.spec.ts": {
+   "seconds": 7.9,
+   "tests": 4
+  },
+  "e2e/task-process-reap.spec.ts": {
+   "seconds": 11.9,
+   "tests": 1
+  },
+  "e2e/task-prompt.spec.ts": {
+   "seconds": 8.7,
+   "tests": 3
+  },
+  "e2e/terminal-fit-invariant.spec.ts": {
+   "seconds": 10.8,
+   "tests": 1
+  },
+  "e2e/terminal-fullscreen-select-replay-focus.spec.ts": {
+   "seconds": 3.5,
+   "tests": 1
+  },
+  "e2e/terminal-input-second-renderer.spec.ts": {
+   "seconds": 4.8,
+   "tests": 1
+  },
+  "e2e/terminal-rendering.spec.ts": {
+   "seconds": 4.8,
+   "tests": 1
+  },
+  "e2e/terminal-width-drift-selfheal.spec.ts": {
+   "seconds": 5.2,
+   "tests": 1
+  },
+  "e2e/terminals-come-back.spec.ts": {
+   "seconds": 47.6,
+   "tests": 5
+  },
+  "e2e/turn-end-automation.spec.ts": {
+   "seconds": 16.4,
+   "tests": 2
+  },
+  "e2e/two-programs.rust.spec.ts": {
+   "seconds": 5.4,
+   "tests": 1
+  },
+  "e2e/usage-history-survives-delete.spec.ts": {
+   "seconds": 4.5,
+   "tests": 1
+  },
+  "e2e/warp-activity-detection.spec.ts": {
+   "seconds": 8.3,
+   "tests": 2
+  },
+  "e2e/webgl-atlas-font.spec.ts": {
+   "seconds": 0.9,
+   "tests": 2
+  },
+  "e2e/window-light-dismiss-pty-survival.spec.ts": {
+   "seconds": 4.7,
+   "tests": 1
+  },
+  "e2e/workflow-engine.spec.ts": {
+   "seconds": 50.3,
+   "tests": 4
+  },
   "ui/activity-log-first-frame.spec.ts": {
    "seconds": 0,
    "tests": 1
