@@ -22,20 +22,27 @@ const SETTLED: Duration = Duration::from_secs(40 * 60);
 const FOLDERS: [&str; 2] = ["core", "preview"];
 
 /// How the names begin that the scripts of this repository give to their folders in Temp. Nothing else there is looked at.
-const OF_SCRIPTS: [&str; 13] = [
+const OF_SCRIPTS: [&str; 20] = [
+    "agent-page-",
     "board-both-",
     "compare-columns-",
     "compare-outside-",
     "compare-session-end-",
+    "drive-installed-",
     "drive-panes-",
+    "drive-starts-",
     "drive-task-windows-",
     "drive-windows-",
     "first-open-",
     "join-board-",
     "port-actions-",
     "port-bench-",
+    "port-ladder-",
+    "port-panes-",
+    "port-played-",
     "port-spec-",
     "port-speed-",
+    "preview-check-",
 ];
 /// The program under its own name.
 const PROGRAM: &str = if cfg!(windows) {
@@ -249,6 +256,25 @@ mod tests {
         in_data_folders(port.path(), &of_core, later(), true);
         assert!(core.exists() && !supervisor.exists() && !window.exists());
         assert!(data.exists(), "only what was set aside goes whole");
+    }
+
+    #[test]
+    fn the_folder_of_each_script_that_opens_the_app_is_known() {
+        const MAKES: &str = "mkdtempSync(path.join(os.tmpdir(), '";
+        let mut made = 0;
+        for script in entries(Path::new(env!("CARGO_MANIFEST_DIR"))) {
+            if script.extension().is_none_or(|ending| ending != "mjs") {
+                continue;
+            }
+            let text = fs::read_to_string(&script).unwrap();
+            for after in text.split(MAKES).skip(1) {
+                let name = after.split('\'').next().unwrap();
+                let is_known = OF_SCRIPTS.iter().any(|start| name.starts_with(start));
+                assert!(is_known, "{name} of {}", script.display());
+                made += 1;
+            }
+        }
+        assert!(made >= 10, "the scripts make their folders another way now");
     }
 
     #[test]
