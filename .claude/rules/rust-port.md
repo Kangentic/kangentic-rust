@@ -91,6 +91,10 @@ it for the VM. A test that is harmless for another reason says so above it: `// 
 - A crate returns its own `thiserror` enum. No `unwrap`, `expect` or `panic!` outside tests, which clippy
   denies. For a true invariant, override it on that one item with
   `#[expect(clippy::expect_used, reason = "...")]`. Use `expect`, not `allow`, so a stale override shows.
+- **No failure is dropped without a reason.** `let _ =`, `.ok();` and an empty `Err` arm need a `//` comment right above or on the line that
+  says why nobody has to hear of it, or what happens instead. One comment covers the drops that follow it without a gap. Where the original
+  reports, report. A few kinds need no comment, such as a message to a receiver that has gone. `KINDS` in `scripts/port-dropped.mjs` has them, each with its
+  reason. Never add a kind to get a place through.
 - `unsafe` only to call the operating system or a C library. It sits in one small module behind a safe
   function, and each block has a `// SAFETY:` comment saying why it holds.
 - Never hold a lock across an `.await`. Work that blocks goes to `spawn_blocking`.
@@ -133,6 +137,8 @@ The error, unsafe and trait rules follow Microsoft's
 - **Script:** `node scripts/port-check-features.mjs`, a step of it when a `Cargo.toml`, `Cargo.lock` or that script changed, fails when a library comes to other
   features in one of our crates than in another, and when the lists of `library-features` are out of date. It works out what Cargo would do,
   for Windows, Linux and the page, and builds nothing. macOS is not looked at.
+- **Script:** `node scripts/port-dropped.mjs`, a step of it too, fails on a failure that is dropped without a reason. It cannot tell whether
+  the reason is true, so `/code-review` reads it. Clippy's own lints for this read no comment, so they are not used.
 - **Lints:** `[workspace.lints]` in the root `Cargo.toml` denies `unwrap`, `expect`, `panic!`, `todo!`,
   `dbg!` and an unsafe block with no comment.
 - **Review:** the correctness finder in `/code-review` reads the originals a crate names and compares.
