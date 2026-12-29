@@ -28,10 +28,11 @@
 //                                              those of Linux: node scripts/port-box.mjs package
 //   node scripts/port-ci.mjs desktop           says whether the desktop repo's main still merges. It never fails
 //
-//   node scripts/port-ci.mjs crates <names>    clippy and the tests of a few crates
+//   node scripts/port-ci.mjs crates [2/3] <names>
+//                                              clippy and the tests of a few crates, or of a part of them
 //   node scripts/port-ci.mjs new-lines         whether a test runs each line that this branch changed. On Windows only
 //   node scripts/port-ci.mjs specs <files>     a few screen files. It builds the page when there is none
-//   node scripts/port-ci.mjs chosen            what a run by hand asks for, from RUN and NAMES
+//   node scripts/port-ci.mjs chosen            what a run by hand asks for, from RUN, NAMES and PART
 //
 //   node scripts/port-ci.mjs libraries         builds the outside libraries of all jobs, and nothing of ours, for the cache
 //   node scripts/port-ci.mjs ours              compiles our crates, without the programs, for the cache of sccache
@@ -226,7 +227,21 @@ function endToEnd(words, more = []) {
   return statusOf(['scripts/port-box.mjs', 'specs', ...files, ...more]) ?? 1;
 }
 
-const crateSteps = (those) => [...clippyOf(those), ...testSteps(those), ...recordingSteps(those, hasRecorder)];
+/** What the app takes on Windows on top of its tests: compiled as for users, and once more with its tools for developers. */
+const APP_TWICE_SECONDS = 435;
+
+/** Clippy, tests and recordings of the named crates that are in this part. Few crates in many parts leave one empty, and it says so. */
+export function crateSteps(named, { part = '1/1', known = {}, hasRecorderFor = hasRecorder } = {}) {
+  const those = cratesInPart(named, part, { ...known, [APP]: (known[APP] ?? 0) + APP_TWICE_SECONDS });
+  return those.length === 0 ? [] : [...clippyOf(those), ...testSteps(those), ...recordingSteps(those, hasRecorderFor)];
+}
+
+function cratesHere(words) {
+  const part = isPart(words[0]) ? words.shift() : '1/1';
+  const steps = crateSteps(namedCrates(words, crates()), { part, known: readSeconds(ROOT).crates });
+  if (steps.length === 0) console.log(`== none of the named crates is in part ${part}`);
+  return play(steps);
+}
 
 const MAIN = 'origin/main';
 const CHANGED_LINES = ['scripts/port-lines.mjs', '--changed', MAIN];
@@ -391,11 +406,11 @@ function sayWhatWasKept() {
 }
 
 /** One command of a run by hand. The names come from outside, so each has to look like a crate or a file, and never like an option. */
-export function chosenCommands({ RUN: what, NAMES: names = '' }) {
+export function chosenCommands({ RUN: what, NAMES: names = '', PART: part = '1/1' }) {
   const words = names.split(/\s+/).filter(Boolean);
   const odd = words.find((word) => !/^[\w][\w./-]*$/.test(word));
   if (odd !== undefined) throw new Error(`${JSON.stringify(odd)} is no name of a crate or a file`);
-  if (what === 'crates') return [['scripts/port-ci.mjs', 'crates', ...words]];
+  if (what === 'crates') return [['scripts/port-ci.mjs', 'crates', part, ...words]];
   if (what === 'screens') return [['scripts/port-ci.mjs', 'specs', ...words]];
   if (what === 'container') return words.length === 0 ? [['scripts/port-box.mjs', 'ignored']] : words.map((word) => ['scripts/port-box.mjs', 'ignored', word]);
   if (what === 'end-to-end') return [['scripts/port-box.mjs', 'specs', ...(words.length === 0 ? ['end-to-end'] : words)]];
@@ -431,7 +446,7 @@ const JOBS = {
     if (process.platform !== 'darwin') throw new Error('Only a Mac compiles for macOS, because some libraries ask its own compiler');
     return play(macosSteps(words.length === 0 ? [] : namedCrates(words, crates()).map(({ name }) => name)));
   },
-  crates: (words) => play(crateSteps(namedCrates(words, crates()))),
+  crates: cratesHere,
   'new-lines': newLinesHere,
   page,
   'app-page': appPage,

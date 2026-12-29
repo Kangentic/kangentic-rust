@@ -19,6 +19,11 @@ on:
         type: choice
         options: [both, linux, windows]
         default: both
+      parts:
+        description: 'For crates: on how many Windows computers. Six of them take two on Linux'
+        type: choice
+        options: ['1', '3', '6']
+        default: '1'
       lines:
         description: 'For crates: also whether a test runs each line that the branch changed since main'
         type: boolean
@@ -45,11 +50,16 @@ env:
 jobs:
   # The names come in as variables and never as text of a command.
   linux:
-    name: Chosen part (Linux)
+    name: Chosen part (Linux ${{ matrix.part }})
     if: inputs.run != 'crates' || inputs.system != 'windows'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.run == 'crates' && inputs.parts == '6' && '["1/2", "2/2"]' || '["1/1"]') }}
     env:
+      PART: ${{ matrix.part }}
       RUN: ${{ inputs.run }}
       NAMES: ${{ inputs.names }}
       PORT_BOX_PROCESSORS: 4
@@ -73,11 +83,16 @@ jobs:
       - run: node scripts/port-ci.mjs chosen
 
   windows:
-    name: Chosen part (Windows)
+    name: Chosen part (Windows ${{ matrix.part }})
     if: inputs.run == 'crates' && inputs.system != 'linux'
     runs-on: windows-2025
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.parts == '6' && '["1/6", "2/6", "3/6", "4/6", "5/6", "6/6"]' || inputs.parts == '3' && '["1/3", "2/3", "3/3"]' || '["1/1"]') }}
     env:
+      PART: ${{ matrix.part }}
       RUN: ${{ inputs.run }}
       NAMES: ${{ inputs.names }}
     steps:
@@ -95,7 +110,8 @@ jobs:
     name: New lines (Windows)
     if: inputs.run == 'crates' && inputs.lines
     runs-on: windows-2025
-    timeout-minutes: 60
+    # It counts all changed crates on one computer, and for a line that is open all that use its crate.
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
