@@ -105,6 +105,7 @@ Nothing puts it on the web from this repo. The public demo is the one of 0.74.0.
   the pull request.
 - `cargo tools` lists the commands of this repo that are written in Rust (`crates/port-tools/repo-tools`). They compile into `target/tools` the first time, which takes some 10
   seconds, and a start takes half a second more than the program itself. `cargo tools public-scan <from>..<to>` says what those commits would show to everybody.
+  `cargo tools api <crate>` shows its public names, and with names behind it their definitions without the source around them.
   `cargo tools notices --repo` writes `THIRD_PARTY_NOTICES` again, after a change of what is ported or of its list in `src/notices/lists.rs`.
 - `node scripts/port-docs.mjs` checks that these pages name files, commands, settings, messages and tools that exist. It is a step of the check.
 - `node scripts/port-host-asset.mjs` packs the program for an SSH host. See [SSH remote](../platforms/ssh-remote.md).

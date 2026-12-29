@@ -4,9 +4,10 @@ use std::env;
 use std::process::ExitCode;
 
 use kangentic_repo_tools::error::ToolError;
-use kangentic_repo_tools::{bash_guard, licenses, notices, public_scan};
+use kangentic_repo_tools::{api, bash_guard, licenses, notices, public_scan};
 
 const HELP: &str = "\
+cargo tools api <crate> [<Name>...]    what a crate offers: its public names, or these definitions
 cargo tools bash-guard                 the hook that stops a chained shell command of an agent
 cargo tools licenses [folder]          fails when a library has a license nobody cleared, or the notices are out of date
 cargo tools notices --repo             writes THIRD_PARTY_NOTICES
@@ -27,6 +28,7 @@ fn ended(name: &str, result: Result<(), ToolError>) -> u8 {
 fn main() -> ExitCode {
     let words: Vec<String> = env::args().skip(1).collect();
     let code = match words.split_first() {
+        Some((name, rest)) if name == "api" => ended(name, api::run(rest)),
         Some((name, _)) if name == "bash-guard" => bash_guard::run(),
         Some((name, rest)) if name == "licenses" && rest.len() < 2 => {
             ended(name, licenses::run(rest.first().map(String::as_str)))
