@@ -677,6 +677,9 @@ describe('the steps inside', () => {
     const words = mutantArguments('run-guard', ['crates/main/run-guard/src/fence.rs'], '/out');
     expect(words).toEqual(expect.arrayContaining(['--in-place', 'kangentic-run-guard', 'crates/main/run-guard/src/fence.rs', '--cargo-arg=--offline']));
     expect(words.slice(-EVERY_TEST.length)).toEqual(EVERY_TEST);
+    // Neither a build nor a test goes on for ever.
+    for (const limit of ['--build-timeout', '--minimum-test-timeout']) expect(Number(words[words.indexOf(limit) + 1])).toBeGreaterThan(0);
+    expect(words.indexOf('--build-timeout')).toBeLessThan(words.indexOf('--'));
     expect(EVERY_TEST.filter((word) => word === '--skip')).toHaveLength(LEFT_OUT.length);
   });
 
