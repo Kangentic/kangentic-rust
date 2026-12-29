@@ -15,7 +15,9 @@ use kangentic_pty_lifecycle::spawn::pty_spawn::resolve_agent_shell_args;
 use tokio::task::LocalSet;
 use tokio::time::timeout;
 
-const LIMIT: Duration = Duration::from_secs(30);
+/// Far more than a shell needs, which is 3 seconds at the most for the first one of a computer. Once on Windows that one
+/// gave no prompt for 30 seconds.
+const LIMIT: Duration = Duration::from_secs(150);
 const UP: &str = "\u{1b}[A";
 
 async fn read_until(feed: &mut TerminalFeed, text: &str) {
@@ -27,7 +29,10 @@ async fn read_until(feed: &mut TerminalFeed, text: &str) {
         }
     };
     let read = timeout(LIMIT, reading).await;
-    assert!(read.is_ok(), "{text} did not come after {printed}");
+    assert!(
+        read.is_ok(),
+        "{text} did not come in {LIMIT:?}, after {printed}"
+    );
 }
 
 /// Types an agent's line, one of a person, and both again with the arrow keys. `own_handler` is set as a profile would.

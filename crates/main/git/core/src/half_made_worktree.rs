@@ -8,7 +8,7 @@
 //!
 //! For a new branch that starts on origin's, `git worktree add` also writes into the repository's settings from where the
 //! branch pulls. Windows then lets nobody else open that file for a moment, and a fetch that begins just then ends with
-//! `fatal: unknown error occurred while reading the configuration files`. Seen with git 2.56, once in some hundred starts.
+//! `fatal: unknown error occurred while reading the configuration files`. Seen with git 2.56, once in about a thousand starts.
 
 use std::time::Duration;
 
