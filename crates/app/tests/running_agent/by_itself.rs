@@ -15,6 +15,9 @@ use super::*;
 const NAME: &str = "Paint The Garden Door";
 const SUMMARY: &str = "Repaired the door so that it opens again.";
 
+/// One line for each start of the agent that was for one answer.
+const ANSWERS: &str = "answers.txt";
+
 /// Longer than two steps of a workflow with their checks.
 const TWO_STEPS: Duration = Duration::from_secs(120);
 
@@ -24,11 +27,13 @@ fn write_answering_agent(folder: &Path, read: &Path) -> PathBuf {
     let whole = fs::read_to_string(&agent).unwrap();
     let (first, rest) = whole.split_once('\n').unwrap();
     let (name, summary) = (json!(NAME), json!(SUMMARY));
+    let answers = json!(folder.join(ANSWERS));
     let text = format!(
         "{first}
 const asked = process.argv.includes('--print') ? require('node:fs').readFileSync(0, 'utf8') : null;
 const conditions = /<conditions>([\\s\\S]*?)<\\/conditions>/.exec(asked ?? '');
 if (asked !== null) {{
+  require('node:fs').appendFileSync({answers}, 'asked\\n');
   let answer = {name};
   if (conditions) {{
     const met = !/^Title: .*needs-you/m.test(asked);
@@ -219,8 +224,8 @@ async fn the_chosen_agent_names_a_command_terminal_after_its_first_prompt() {
     // The user allows no more names in this hour.
     core.set(json!({ "autoNameRateLimitPerHour": 1 })).await;
     let refused = core.terminal_after_a_turn("slot-3").await;
-    let calls = core.arguments_of_starts();
-    assert_eq!(calls.matches("--print").count(), 1, "{calls}");
+    let answers = fs::read_to_string(core.folder.path().join(ANSWERS)).unwrap();
+    assert_eq!(answers.lines().count(), 1, "one name was asked for");
     assert_eq!(core.terminal_name(&refused).await, None);
     core.finish_run().await;
 }
