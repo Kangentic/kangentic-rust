@@ -10,6 +10,7 @@ use std::time::Duration;
 use kangentic_activity_tracking::TraceRecorder;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::ChokepointReporter;
+use kangentic_diagnostics::event_loop_lag::time_sync_work;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{SessionEvent, SessionUsage};
 
@@ -401,8 +402,10 @@ impl StatusFileReader {
                 return;
             }
             let raw = String::from_utf8_lossy(&contents);
-            this.dispatch_status_usage(&attached, &*hook, &raw);
-            this.dispatch_status_events(&attached, &*hook, &raw);
+            time_sync_work("status-file:status", || {
+                this.dispatch_status_usage(&attached, &*hook, &raw);
+                this.dispatch_status_events(&attached, &*hook, &raw);
+            });
         });
     }
 
@@ -551,7 +554,10 @@ impl StatusFileReader {
             return;
         }
         attached.events_offset.set(stat.size);
-        if let Err(error) = self.dispatch_events(attached, &contents) {
+        let dispatched = time_sync_work("status-file:events", || {
+            self.dispatch_events(attached, &contents)
+        });
+        if let Err(error) = dispatched {
             self.reporter.report(&error, at_stage("events_dispatch"));
             tracing::error!(
                 "[status-file-reader] Events for {} failed to dispatch {}",

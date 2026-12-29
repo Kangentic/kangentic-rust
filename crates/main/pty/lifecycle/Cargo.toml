@@ -58,6 +58,7 @@ kangentic-activity-tracking.workspace = true
 kangentic-agent-common.workspace = true
 kangentic-agent-launch.workspace = true
 kangentic-analytics.workspace = true
+kangentic-diagnostics.workspace = true
 kangentic-mobile-bridge-relay.workspace = true
 kangentic-protocol.workspace = true
 kangentic-pty-output.workspace = true

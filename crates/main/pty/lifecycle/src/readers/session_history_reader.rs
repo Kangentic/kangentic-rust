@@ -13,6 +13,7 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{
     ChokepointReporter, is_defect_or_environment_failure,
 };
+use kangentic_diagnostics::event_loop_lag::time_sync_work;
 use kangentic_shared_types::{Activity, SessionEvent, SessionUsagePatch, StoredCliTarget};
 use serde::Deserialize;
 
@@ -130,6 +131,8 @@ struct Attached {
     /// Reads asked for. They run one after another.
     reads_waiting: Cell<usize>,
     reading: Cell<bool>,
+    /// The first read has begun.
+    was_read: Cell<bool>,
 }
 
 impl Attached {
@@ -281,6 +284,7 @@ impl SessionHistoryReader {
             started_at_end,
             defer_eof_init: Cell::new(defer_eof_init),
             reads_waiting: Cell::new(0),
+            was_read: Cell::default(),
             reading: Cell::new(false),
         });
     }
@@ -339,17 +343,25 @@ impl SessionHistoryReader {
             while let waiting @ 1.. = attached.reads_waiting.get() {
                 attached.reads_waiting.set(waiting - 1);
                 let Some(this) = this.upgrade() else { return };
-                this.process_change(&attached).await;
+                let label = if attached.was_read.replace(true) {
+                    "history:change"
+                } else {
+                    "history:initial"
+                };
+                this.process_change(&attached, label).await;
             }
             attached.reading.set(false);
         });
     }
 
-    async fn process_change(&self, attached: &Rc<Attached>) {
+    /// The parse and what it passes on are timed under `label`.
+    async fn process_change(&self, attached: &Rc<Attached>, label: &str) {
         let session_id = &attached.session_id;
         match self.read_change(attached).await {
             Ok(Some((contents, read))) if self.is_current(attached) && !contents.is_empty() => {
-                self.dispatch(attached, &String::from_utf8_lossy(&contents), read);
+                time_sync_work(label, || {
+                    self.dispatch(attached, &String::from_utf8_lossy(&contents), read);
+                });
             }
             Ok(_) => {}
             Err(error) if is_not_found(&error) => {
