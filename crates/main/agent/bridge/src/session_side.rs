@@ -21,9 +21,9 @@ use kangentic_pty_sessions::agent::{
 };
 use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_types::{
-    AgentStartupScreen, Number, SessionIdHookLoadEvidence, SessionIdLoginEvidence,
-    SessionIdStoreEvidence, SessionUsageModel, SessionUsagePatch, SpawnFolderTrust, SpawnHookTrust,
-    SpawnPluginMajor, StartupScreenFacts, StoredCliTarget,
+    AgentStartupScreen, Number, RemoteResumeSeed, SessionIdHookLoadEvidence,
+    SessionIdLoginEvidence, SessionIdStoreEvidence, SessionUsageModel, SessionUsagePatch,
+    SpawnFolderTrust, SpawnHookTrust, SpawnPluginMajor, StartupScreenFacts, StoredCliTarget,
 };
 use tokio::sync::mpsc;
 
@@ -129,6 +129,21 @@ impl AgentParser for SessionSide {
     fn remove_hooks(&self, directory: &str, session_id: &str) -> Result<(), Caught> {
         self.adapter.remove_hooks(directory, Some(session_id));
         Ok(())
+    }
+
+    fn remote_session_files(&self) -> Vec<String> {
+        let files = self.adapter.remote_session_files();
+        files.iter().map(ToString::to_string).collect()
+    }
+
+    fn remote_resume_seed(
+        &self,
+        agent_session_id: &str,
+        cli_target: &StoredCliTarget,
+        session_directory: &str,
+    ) -> Option<RemoteResumeSeed> {
+        self.adapter
+            .remote_resume_seed(agent_session_id, cli_target, session_directory)
     }
 }
 

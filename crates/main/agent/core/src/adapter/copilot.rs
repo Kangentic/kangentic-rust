@@ -4,15 +4,15 @@ use std::sync::Arc;
 
 use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_copilot as shared;
-use kangentic_agent_copilot::copilot::CopilotAdapter;
+use kangentic_agent_copilot::copilot::{COPILOT_REMOTE_SESSION_FILES, CopilotAdapter};
 use kangentic_agent_launch::conversation::{
     CallWindow, TranscriptPageRead, TranscriptPageReadRequest,
 };
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_types::{
-    AgentCapabilities, AgentDetectionInfoKangenticMcp, SubmissionContextType, TranscriptToolCounts,
-    TranscriptUsage,
+    AgentCapabilities, AgentDetectionInfoKangenticMcp, RemoteResumeSeed, StoredCliTarget,
+    SubmissionContextType, TranscriptToolCounts, TranscriptUsage,
 };
 
 use super::convert::{event_listener, usage_model};
@@ -197,6 +197,20 @@ impl AgentAdapter for CopilotAgent {
 
     fn remove_hooks(&self, directory: &str, session_id: Option<&str>) {
         self.adapter.remove_hooks(directory, session_id);
+    }
+
+    fn remote_session_files(&self) -> &'static [&'static str] {
+        COPILOT_REMOTE_SESSION_FILES
+    }
+
+    fn remote_resume_seed(
+        &self,
+        agent_session_id: &str,
+        cli_target: &StoredCliTarget,
+        session_directory: &str,
+    ) -> Option<RemoteResumeSeed> {
+        self.adapter
+            .remote_resume_seed(agent_session_id, cli_target, session_directory)
     }
 
     fn detect_first_output(&self, data: &str) -> bool {

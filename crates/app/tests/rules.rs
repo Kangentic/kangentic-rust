@@ -1188,3 +1188,40 @@ fn a_lost_network_share_is_not_taken_for_a_missing_file() {
         "`is_not_found` of `shared-domain` tells them apart"
     );
 }
+
+/// The names of the functions in the block that begins at `head`.
+fn functions_after(code: &str, head: &str) -> BTreeSet<String> {
+    let (_, block) = code.split_once(head).unwrap();
+    let block = block.split("\n}\n").next().unwrap();
+    block
+        .split("fn ")
+        .skip(1)
+        .filter_map(|rest| rest.split_once('(').map(|(name, _)| name.to_owned()))
+        .collect()
+}
+
+/// Each of these has a harmless answer of its own. So an agent's answer that is not passed on is missed by nobody: on an SSH
+/// host three agents ran without their hooks.
+#[test]
+fn a_terminal_hears_all_that_an_agent_can_answer() {
+    let read = |file: &str| {
+        let text = std::fs::read_to_string(crates().join(file)).unwrap();
+        text.replace("\r\n", "\n")
+    };
+    let side = read("main/agent/bridge/src/session_side.rs");
+    for (file, name) in [
+        ("main/pty/lifecycle/src/agent_parser.rs", "AgentParser"),
+        ("main/pty/sessions/src/agent.rs", "SessionAgent"),
+    ] {
+        let asked = functions_after(&read(file), &format!("pub trait {name}"));
+        let passed_on = functions_after(&side, &format!("impl {name} for SessionSide"));
+        assert!(asked.len() > 10, "{name}: {asked:?}");
+        let missing: Vec<_> = asked.difference(&passed_on).collect();
+        // The hooks run the app's own program, and no Node.js.
+        let known: &[&str] = match name {
+            "AgentParser" => &["hooks_run_node"],
+            _ => &[],
+        };
+        assert_eq!(missing, known, "{name}");
+    }
+}

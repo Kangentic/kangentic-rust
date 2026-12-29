@@ -5,7 +5,7 @@ use std::sync::Arc;
 use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_droid::DroidAdapter;
 use kangentic_agent_droid::adapter::{self as shared, HeadlessModel};
-use kangentic_agent_droid::droid_adapter::{DROID, DROID_REMOTE_FILES};
+use kangentic_agent_droid::droid_adapter::{DROID, DROID_REMOTE_FILES, DROID_REMOTE_SESSION_FILES};
 use kangentic_agent_droid::hook_manager::droid_file_change_tools;
 use kangentic_agent_droid::startup_failure::identify_droid_user_setup_failure;
 use kangentic_agent_launch::accounts::AgentAccountSupport;
@@ -158,6 +158,10 @@ impl AgentAdapter for DroidAgent {
 
     fn remove_hooks(&self, directory: &str, session_id: Option<&str>) {
         self.adapter.remove_hooks(directory, session_id);
+    }
+
+    fn remote_session_files(&self) -> &'static [&'static str] {
+        &DROID_REMOTE_SESSION_FILES
     }
 
     fn detect_first_output(&self, data: &str) -> bool {

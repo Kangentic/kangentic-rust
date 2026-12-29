@@ -22,10 +22,10 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_types::{
     AgentCapabilities, AgentExecutionServer, AgentLaunchOptionInfo, AgentLiveTelemetryUnsupported,
-    AgentRemoteExecutionInfo, AgentStartupScreen, Number, RemoteServerStatus,
+    AgentRemoteExecutionInfo, AgentStartupScreen, Number, RemoteResumeSeed, RemoteServerStatus,
     ResolvedExecutionTarget, ResumeTranscriptFacts, SessionIdCreation, SessionUsagePatch,
-    SpawnFolderTrust, SpawnHookTrust, SpawnPluginMajor, StartupScreenFacts, SubmissionContextType,
-    TranscriptToolCounts, TranscriptUsage,
+    SpawnFolderTrust, SpawnHookTrust, SpawnPluginMajor, StartupScreenFacts, StoredCliTarget,
+    SubmissionContextType, TranscriptToolCounts, TranscriptUsage,
 };
 
 #[macro_use]
@@ -195,6 +195,21 @@ pub trait AgentAdapter: Send + Sync + 'static {
     }
 
     fn take_spawn_plugin_major(&self, _session_id: &str) -> Option<SpawnPluginMajor> {
+        None
+    }
+
+    /// `remoteSessionFiles`: the files of the session's folder that an SSH host needs beside the usual ones.
+    fn remote_session_files(&self) -> &'static [&'static str] {
+        &[]
+    }
+
+    /// `remoteResumeSeed`: the folder an SSH host copies before the agent resumes there. It blocks.
+    fn remote_resume_seed(
+        &self,
+        _agent_session_id: &str,
+        _cli_target: &StoredCliTarget,
+        _session_directory: &str,
+    ) -> Option<RemoteResumeSeed> {
         None
     }
 
