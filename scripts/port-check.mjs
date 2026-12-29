@@ -19,7 +19,7 @@
 // scripts gets the few unit tests that read those. port-docs.mjs reads the pages of docs/ on every branch, because a file, a
 // command, a setting or a message that a branch renames can be named in one.
 //
-// When the format, the test markers, the features of the libraries or clippy fail, it ends there. The fix changes a file, so the long steps would run
+// When the format, the test markers, a dropped error without its reason (port-dropped.mjs), the features of the libraries or clippy fail, it ends there. The fix changes a file, so the long steps would run
 // again anyway.
 //
 // A step that passes prints one line. Why the others failed comes after the last step, each compiler error
@@ -240,6 +240,7 @@ const APP = 'kangentic-app';
 const WITH_TOOLS = ['-p', APP, '--features', 'devtools'];
 const failedBefore = failures.length;
 step('no test that runs here starts or ends a process', process.execPath, ['scripts/port-safety.mjs']);
+step('no result is thrown away without a reason', process.execPath, ['scripts/port-dropped.mjs']);
 checkFeatures();
 for (const { label, args } of formatCommands([...members.keys()], { check: true })) step(label, 'cargo', args);
 if (affected.size > 0 && !cratesOnGitHub) {

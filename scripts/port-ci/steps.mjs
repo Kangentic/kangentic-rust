@@ -195,6 +195,7 @@ export function checkSteps(crates, unitTests) {
   const tests = unitTests.filter((file) => file.endsWith('.test.ts') && wanted.some((name) => file.startsWith(name)));
   return [
     node('no test that runs here starts or ends a process', ['scripts/port-safety.mjs']),
+    node('no result is thrown away without a reason', ['scripts/port-dropped.mjs']),
     ...formatCommands(crates.map(({ name }) => name), { check: true }).map(({ label, args }) => cargo(label, args)),
     node('one set of features for each library', ['scripts/port-check-features.mjs']),
     node('licenses', ['scripts/port-licenses.mjs']),
