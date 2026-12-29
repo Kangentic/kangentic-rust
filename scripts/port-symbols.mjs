@@ -1,7 +1,8 @@
 // The files that turn the addresses of a crash report into names and lines. `kangentic-app package` keeps them in
 // target/ship/symbols/<version>-<commit>, and none of them is in the installer.
 //
-//   node scripts/port-symbols.mjs check [folder]            fails when a program, its names, their number or the commit is missing
+//   node scripts/port-symbols.mjs check [folder]            fails when a program, its names, their number or the commit is missing,
+//                                                           and when a program names the home folder of whoever built it
 //   node scripts/port-symbols.mjs names <report> [folder]   prints the stacks of a report or a dump with their names
 //   node scripts/port-symbols.mjs upload [folder]           for whoever publishes a release. Nobody runs it here
 //
@@ -10,6 +11,7 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -43,6 +45,18 @@ export function neededFor(list) {
   const needed = NEEDED[list.system];
   if (!needed) throw new Error(`nobody said what a release of ${list.system} needs`);
   return needed;
+}
+
+/** Whether a program holds this folder in its bytes. C code on Windows also writes its file names with two bytes a letter. */
+export function namesFolder(bytes, folder) {
+  const spellings = [folder, folder.replaceAll('\\', '/')];
+  return spellings.some((text) => ['utf8', 'utf16le'].some((encoding) => bytes.includes(Buffer.from(text, encoding))));
+}
+
+/** People install these programs, and a home folder has the name of a person in it. */
+export function checkBuilder(folder, list, home = os.homedir()) {
+  const telling = list.files.filter((file) => namesFolder(fs.readFileSync(path.join(folder, file.program)), home));
+  if (telling.length > 0) throw new Error(`the home folder of this computer is written into ${telling.map((file) => file.name).join(', ')}`);
 }
 
 export function uploadSettings(env) {
@@ -100,6 +114,7 @@ async function main([command, ...words]) {
   console.error(`port-symbols: ${folder}`);
   if (command === 'check') {
     checkWithTool(folder, neededFor(list));
+    checkBuilder(folder, list);
     console.log('port-symbols: every program has its names');
   } else if (command === 'names' && report) {
     tool('names', folder, path.resolve(report));
