@@ -41,8 +41,10 @@ fn keep(keeper: &OsStr, compiler: &OsStr, words: &[OsString]) -> ExitCode {
             .find(|pair| pair[0] == option)
             .map(|pair| pair[1].to_string_lossy())
     };
-    let is_build_script = after("--crate-name").is_some_and(|name| name.starts_with("build_script"));
-    let is_program = after("--crate-type").is_some_and(|kind| kind == "bin") && !is_build_script;
+    // Cargo's own questions name `bin` too, and its build stops when they are refused.
+    let is_needed = after("--crate-name")
+        .is_none_or(|name| name == "___" || name.starts_with("build_script"));
+    let is_program = after("--crate-type").is_some_and(|kind| kind == "bin") && !is_needed;
     if is_program || words.iter().any(|word| word == "--test") {
         eprintln!("error: no program is built here");
         return ExitCode::FAILURE;

@@ -5,7 +5,8 @@ import { chosen, chosenCommands, groupSteps, linuxPackages, play, recordingPart,
 import { annotate, annotation } from '../../scripts/port-ci/annotate.mjs';
 import { conflictsIn } from '../../scripts/port-ci/desktop.mjs';
 import { judge, main as endGate, ONLY_CHOSEN, ONLY_ON_MAIN, PLAN } from '../../scripts/port-ci/gate.mjs';
-import { brokenCrates, brokenLibraries, librarySteps, ownSteps } from '../../scripts/port-ci/libraries.mjs';
+import { brokenLibraries, librarySteps, ownSteps } from '../../scripts/port-ci/libraries.mjs';
+import { brokenCrates } from '../../scripts/port-ci/ours.mjs';
 import { groupMemory, openMeter } from '../../scripts/port-ci/meter.mjs';
 import { JOBS as PLANNED } from '../../scripts/port-ci/plan.mjs';
 import { BUILDS_ITS_PAGE, programShards, programSpecs, screenShards, screenSpecs, secondsFrom } from '../../scripts/port-ci/screens.mjs';
@@ -420,6 +421,8 @@ describe('our own crates', () => {
     expect(broken(`${refused}error: could not compile \`kangentic-app\` (lib) due to 2 errors\n`)).toEqual(['kangentic-app']);
     expect(broken(`${refused}error: failed to run custom build command for \`kangentic-i18n v0.74.0\`\n`)).toEqual(['kangentic-i18n']);
     expect(broken('error: failed to parse the lockfile\n')).toEqual(['the build itself']);
+    // Cargo's first question was refused, so not one crate was compiled.
+    expect(broken('error: failed to run `rustc` to learn about target-specific information\n  error: no program is built here\n')).toEqual(['the build itself']);
     expect(broken(refused, null)).toEqual(['the build itself']);
   });
 });
