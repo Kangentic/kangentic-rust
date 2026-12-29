@@ -25,6 +25,8 @@ struct Seen {
     ids: HashMap<String, Option<String>>,
     /// Those that were forgotten. The next question takes them along, because one more name costs nothing.
     forgotten: Vec<String>,
+    /// Goes up with each [`RefReader::forget`], so that an answer from before it is not kept.
+    times_forgotten: u64,
 }
 
 fn commit_of(reference: &str) -> String {
@@ -115,34 +117,46 @@ impl RefReader<'_> {
         self.read_ahead(revisions).await;
     }
 
-    /// Asks for these revisions at once.
-    pub async fn read_ahead(&self, revisions: Vec<String>) {
-        let unread: Vec<String> = {
-            let mut seen = self.seen();
-            let mut unread: Vec<String> = Vec::with_capacity(revisions.len());
-            for revision in revisions {
-                let can_ask = is_one_line(&revision) && !is_option_shaped_ref(&revision);
-                if can_ask && !seen.ids.contains_key(&revision) && !unread.contains(&revision) {
-                    unread.push(revision);
-                }
-            }
+    /// Asks for these revisions at once, and once more when something moved the refs while git answered.
+    pub async fn read_ahead(&self, mut revisions: Vec<String>) {
+        loop {
+            let (unread, times_forgotten) = self.take_unread(revisions);
             if unread.is_empty() {
                 return;
             }
+            let ids = self.git.ids_of(self.repository, &unread).await;
+            let mut seen = self.seen();
+            if seen.times_forgotten == times_forgotten {
+                // One without an answer is asked for by itself when somebody needs it, as in the original.
+                let answered = unread
+                    .into_iter()
+                    .zip(ids)
+                    .filter_map(|(name, id)| Some((name, id?)));
+                seen.ids.extend(answered);
+                return;
+            }
+            revisions = unread;
+        }
+    }
+
+    /// Those of these revisions that git has to be asked for, with the forgotten ones, and how often it forgot until now.
+    fn take_unread(&self, revisions: Vec<String>) -> (Vec<String>, u64) {
+        let mut seen = self.seen();
+        let mut unread: Vec<String> = Vec::with_capacity(revisions.len());
+        for revision in revisions {
+            let can_ask = is_one_line(&revision) && !is_option_shaped_ref(&revision);
+            if can_ask && !seen.ids.contains_key(&revision) && !unread.contains(&revision) {
+                unread.push(revision);
+            }
+        }
+        if !unread.is_empty() {
             for revision in std::mem::take(&mut seen.forgotten) {
                 if !unread.contains(&revision) {
                     unread.push(revision);
                 }
             }
-            unread
-        };
-        let ids = self.git.ids_of(self.repository, &unread).await;
-        // One without an answer is asked for by itself when somebody needs it, as in the original.
-        let answered = unread
-            .into_iter()
-            .zip(ids)
-            .filter_map(|(name, id)| Some((name, id?)));
-        self.seen().ids.extend(answered);
+        }
+        (unread, seen.times_forgotten)
     }
 
     /// `git rev-parse --verify <revision>`: the id behind it.
@@ -162,6 +176,7 @@ impl RefReader<'_> {
     /// Something may have moved the refs, such as a fetch.
     pub fn forget(&self) {
         let mut seen = self.seen();
+        seen.times_forgotten += 1;
         let known: Vec<String> = seen.ids.drain().map(|(revision, _)| revision).collect();
         seen.forgotten.extend(known);
         seen.forgotten.sort_unstable();
@@ -298,5 +313,33 @@ mod tests {
         assert_eq!(before, [Some(ID.to_owned()), None]);
         assert_eq!(after, None);
         assert_eq!(fake.processes.lines(), ["git cat-file --batch-check"; 2]);
+    }
+
+    /// A spare worktree switches its branch while origin is asked, and both read through one reader.
+    #[tokio::test]
+    async fn an_answer_from_before_it_forgot_is_not_kept() {
+        const OLD: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        const NEW: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+        let fake = fake_git();
+        let reader = fake.git.ref_reader("/repository");
+        let fetch = async {
+            let asked_before = fake.processes.last();
+            reader.forget();
+            asked_before.prints(&format!("{OLD} commit 200\n"));
+            while fake.processes.lines().len() < 2 {
+                tokio::task::yield_now().await;
+            }
+            let again = fake.processes.last();
+            assert_eq!(
+                again.asked()[0],
+                Asked::Write("origin/main^{commit}\n".to_owned())
+            );
+            again.prints(&format!("{NEW} commit 200\n"));
+        };
+        let both = async { tokio::join!(biased; reader.peel("origin/main"), fetch).0 };
+        let peeled = tokio::time::timeout(std::time::Duration::from_secs(5), both).await;
+        assert_eq!(peeled.unwrap(), Some(NEW.to_owned()));
+        assert_eq!(reader.peel("origin/main").await, Some(NEW.to_owned()));
+        assert_eq!(fake.processes.lines().len(), 2);
     }
 }
