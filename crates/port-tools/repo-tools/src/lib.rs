@@ -9,3 +9,4 @@ pub mod licenses;
 pub mod notices;
 mod patterns;
 pub mod public_scan;
+pub mod review_pack;

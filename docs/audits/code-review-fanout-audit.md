@@ -5,9 +5,12 @@ description: "Where a /code-review fan-out's tokens went on 2026-08-29 and which
 tags: [audit, code-review, tokens, subagents]
 sources:
   - resource: .claude/skills/code-review/SKILL.md
-  - resource: scripts/build-review-pack.mjs
+  - resource: crates/port-tools/repo-tools/src/review_pack.rs
 ---
 # Code-review fan-out token audit
+
+The pack was built by a script, `build-review-pack.mjs`, until 2026-12-29. Since then `cargo tools review-pack` builds it, byte for
+byte the same. The script that replayed merged pull requests (14.2) is gone, because they are in the desktop repo.
 
 Audited: 2026-08-29. Subject: the `/code-review main` run against task #568 (2026-08-29, agent
 session `6d47b681`), which fanned out 10 finder subagents at what the UI reported as 194k to
@@ -401,7 +404,7 @@ inverts the priority the task set: the authoring experience owns the layout.
   every number from the same inputs.
 ## 10. Post-audit validation: the R1 pack, A/B measured
 
-Implemented after this audit: R1 (pack, assembled by `scripts/build-review-pack.mjs` so the
+Implemented after this audit: R1 (pack, assembled by `build-review-pack.mjs` so the
 driver pays one Bash call instead of ~100k output tokens writing the pack itself; the script
 also emits the pre-existing-dirty list), R2 (`effort: medium` pinned in every finder/auditor
 frontmatter; a new `review-finder` agent replaces `general-purpose` for the six universal
@@ -550,7 +553,7 @@ marked, line-numbered gap - when that saves at least 15% of the body
   committed-vs-base and dirty the two disagree. The failure is silent - prefixed line numbers come
   from the body and stay correct, so a misplaced window shows unchanged code and omits changed
   code while looking perfectly well-formed. Measured on a real mixed-layer file, the naive
-  derivation dropped **18 of 80** changed lines. `tests/unit/build-review-pack.test.ts` pins this
+  derivation dropped **18 of 80** changed lines. `crates/port-tools/repo-tools/tests/review_pack.rs` pins this
   red-green.
 
 ### 13.3 Pack size, measured over eight merged PRs
@@ -645,7 +648,7 @@ change and every number is identical - but it is not a no-op for everyone: someo
 deliberately set a non-default `diff.context` now gets a different union diff than they used to.
 That is accepted. One reproducible pack across every machine and CI is worth more in a shared
 review artifact than honouring a personal diff preference.
-`tests/unit/build-review-pack.test.ts` pins the whole family by asserting a byte-identical pack
+`crates/port-tools/repo-tools/tests/review_pack.rs` pins the whole family by asserting a byte-identical pack
 under each hostile setting.
 
 One boundary escapes that claim, and it is the operating system rather than git config. The 1MB
@@ -724,7 +727,7 @@ the result and declined (14.3).
 
 ### 14.2 Replay over the same eight PRs
 
-`scripts/replay-review-pack-corpus.mjs` automates 13.3's method: an isolated clone,
+`replay-review-pack-corpus.mjs` automated 13.3's method: an isolated clone,
 `refs/pull/<n>/head` for the reviewed head (this repo rebase-merges, so the pull ref is the only
 source), `gh pr view` for the base, three arms per PR. Control is the script 13.3 shipped; its
 column reproduces 13.3's treatment column byte for byte, as 13.5 says it must.

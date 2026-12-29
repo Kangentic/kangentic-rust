@@ -7018,6 +7018,7 @@ name = "kangentic-repo-tools"
 version = "0.74.0"
 dependencies = [
  "fancy-regex 0.22.0",
+ "indexmap",
  "regex",
  "serde_json",
  "tempfile",

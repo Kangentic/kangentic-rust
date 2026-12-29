@@ -3,7 +3,7 @@
 
 /** How the names of those unit tests begin. */
 export const REPO_TESTS = [
-  'port-', 'public-', 'bash-guard', 'review-verdict', 'build-review-pack', 'board-turn-end-contracts', 'rules-index-parity', 'writing-style-characters',
+  'port-', 'public-', 'bash-guard', 'review-verdict', 'board-turn-end-contracts', 'rules-index-parity', 'writing-style-characters',
   // What reads the pages of docs/.
   'okf-docs-conformance', 'docs-path-citations', 'docs-bundle', 'docs-links', 'mcp-tool-list-parity', 'readme-translations',
   'task-template-vars-parity', 'artifact-platforms', 'code-corpus',

@@ -85,7 +85,7 @@ const isRust = (file) => file.startsWith('crates/') || WORKSPACE_FILES.has(file)
 // Notes on the port. No test reads them.
 const isPortNote = (file) => file.startsWith('port/');
 // The port's own scripts, the ones its agents work with, and the lists they read. The Electron app never loads them.
-const isPortTool = (file) => /^(scripts|tests\/unit)\/(port-|public-|bash-guard\.|review-verdict|build-review-pack)|^tests\/app\/[^/]+\.json$/.test(file);
+const isPortTool = (file) => /^(scripts|tests\/unit)\/(port-|public-|bash-guard\.|review-verdict|[a-z]+-review-pack)|^tests\/app\/[^/]+\.json$/.test(file);
 // Everything the Electron app, its build or its tests can read.
 const isElectron = (file) => !isPortTool(file) && (/^(src|tests|scripts|packages|build|config|demo)\//.test(file)
   || /^(package(-lock)?\.json|index\.html|electron-builder\.yml|tsconfig[^/]*\.json|[^/]+\.config\.[^/]+)$/.test(file));
@@ -94,7 +94,6 @@ const firstElectronFile = ofBranch.find(isElectron);
 const SLOW_TESTS = {
   'port-record': ['port-record'],
   'bash-guard': ['bash-guard'],
-  'build-review-pack': ['build-review-pack'],
 };
 const isChanged = (name) => changed.some((file) => file.startsWith(`scripts/${name}`) || file.startsWith(`tests/unit/${name}`));
 const runsHere = (test) => REPO_TESTS.some((name) => test.startsWith(name))
