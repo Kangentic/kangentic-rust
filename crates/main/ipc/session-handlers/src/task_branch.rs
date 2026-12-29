@@ -34,7 +34,6 @@ use crate::app::{
     Sessions, TaskBoardChange, TaskLocks, TaskWriteAnnouncer,
 };
 use crate::task_parts::{TaskStarts, Work, filled};
-use crate::task_update::no_change;
 
 /// Git, as these messages ask it.
 pub trait BranchGit {
@@ -173,7 +172,7 @@ pub struct TaskBranchMessages {
 fn base_change(task_id: &str, base_branch: Option<&str>) -> TaskUpdateInput {
     TaskUpdateInput {
         base_branch: Some(base_branch.map(str::to_owned)),
-        ..no_change(task_id)
+        ..TaskUpdateInput::no_change(task_id)
     }
 }
 

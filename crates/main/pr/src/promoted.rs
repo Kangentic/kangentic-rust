@@ -9,7 +9,6 @@ use kangentic_shared_types::{Task, TaskUpdateInput};
 use crate::linking::{PrLinks, filled};
 use crate::registry::PullRequestRegistry;
 use crate::shared::connector::DetectedPr;
-use crate::task_patch::unchanged;
 
 impl PullRequestRegistry {
     /// `promotedPullRequestFields(externalUrl)`: the pull request an item's address is of.
@@ -56,7 +55,7 @@ impl PrLinks {
             let patch = TaskUpdateInput {
                 pr_url: Some(Some(found.url.clone())),
                 pr_number: Some(Some(found.number)),
-                ..unchanged(task_id)
+                ..TaskUpdateInput::no_change(task_id)
             };
             tasks.update(patch).map(Some)
         })

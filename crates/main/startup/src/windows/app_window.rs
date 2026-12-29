@@ -8,6 +8,7 @@ use std::sync::LazyLock;
 use kangentic_agent_common::Platform;
 use kangentic_config::config::Values;
 use kangentic_pop_out::{Display, PopOutWindow, Rect, SavedBounds, WindowError};
+use kangentic_shared_domain::js::is_truthy_if_any as is_truthy;
 use kangentic_shared_types::{AppConfig, Number, OrUnknown, PopOutKind, ThemeChoice, ThemeMode};
 use regex::Regex;
 use serde_json::{Map, Value, json};
@@ -19,16 +20,6 @@ const FALLBACK_BACKGROUND: &str = "#18181b";
 pub const DEV_PROCESS_APP_ID: &str = "com.kangentic.port.dev";
 /// Of its windows. It differs from the process, or Windows shows the icon of the program file.
 pub const DEV_WINDOW_APP_ID: &str = "com.kangentic.port.dev.window";
-
-/// What JavaScript takes for true.
-fn is_truthy(value: Option<&Value>) -> bool {
-    match value {
-        None | Some(Value::Null | Value::Bool(false)) => false,
-        Some(Value::Number(number)) => number.as_f64() != Some(0.0),
-        Some(Value::String(text)) => !text.is_empty(),
-        Some(_) => true,
-    }
-}
 
 /// `resolveBackgroundColor()`: the color of the theme, for a window whose page has not drawn yet.
 #[must_use]

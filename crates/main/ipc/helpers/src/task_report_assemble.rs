@@ -104,20 +104,6 @@ fn moment(text: &str) -> f64 {
     parse_date(text, &TimeZone::system())
 }
 
-/// `Math.max(left, right)`, which is `NaN` when either is.
-fn larger(left: f64, right: f64) -> f64 {
-    if left.is_nan() || right.is_nan() {
-        f64::NAN
-    } else {
-        left.max(right)
-    }
-}
-
-/// `Math.min(left, right)`
-fn smaller(left: f64, right: f64) -> f64 {
-    -larger(-left, -right)
-}
-
 /// `(left, right) => left - right`
 fn by_size(left: f64, right: f64) -> Ordering {
     left.partial_cmp(&right).unwrap_or(Ordering::Equal)
@@ -203,8 +189,8 @@ fn bands_of<'a>(
             continue;
         };
         let (started_ms, ended_ms) = (interval.started_ms.get(), ended_ms.get());
-        let start_ms = span_start_ms.map_or(started_ms, |span| larger(started_ms, span));
-        let end_ms = span_end_ms.map_or(ended_ms, |span| smaller(ended_ms, span));
+        let start_ms = span_start_ms.map_or(started_ms, |span| js::max(started_ms, span));
+        let end_ms = span_end_ms.map_or(ended_ms, |span| js::min(ended_ms, span));
         if end_ms <= start_ms {
             continue;
         }
@@ -240,7 +226,7 @@ fn on_one_line<'a>(bands: &[Band<'a>]) -> Vec<Band<'a>> {
     let mut line = Vec::new();
     let mut reached_ms = f64::NEG_INFINITY;
     for band in bands {
-        let start_ms = larger(band.start_ms, reached_ms);
+        let start_ms = js::max(band.start_ms, reached_ms);
         if band.end_ms <= start_ms {
             continue;
         }
@@ -281,7 +267,7 @@ fn split_of(bands: Option<&[Band<'_>]>, start_ms: f64, end_ms: f64) -> TaskRepor
     let split = bands.map(|bands| {
         let mut split = Split::default();
         for band in bands.iter().take_while(|band| band.start_ms < end_ms) {
-            let overlap_ms = smaller(end_ms, band.end_ms) - larger(start_ms, band.start_ms);
+            let overlap_ms = js::min(end_ms, band.end_ms) - js::max(start_ms, band.start_ms);
             // As in the original, a time that is no number is not left out.
             if overlap_ms <= 0.0 {
                 continue;
@@ -392,7 +378,7 @@ fn columns_of_run(
         .iter()
         .filter(|stay| is_working_column(stay.column))
         .map(|stay| {
-            let overlap_ms = smaller(end_ms, stay.end_ms) - larger(start_ms, stay.start_ms);
+            let overlap_ms = js::min(end_ms, stay.end_ms) - js::max(start_ms, stay.start_ms);
             (stay.column, overlap_ms)
         })
         .filter(|(_, overlap_ms)| *overlap_ms > 0.0)

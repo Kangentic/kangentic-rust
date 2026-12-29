@@ -48,7 +48,6 @@ use super::outside::{
 use super::prepare::{
     PrepareInput, PrepareRefusal, PreparedSpawn, StartupResume, prepare_agent_spawn, short,
 };
-use super::task_update::no_change;
 use super::timing::StartupTimer;
 use kangentic_accounts::identity::filled;
 
@@ -453,7 +452,7 @@ impl Pass<'_> {
     fn set_session(&self, task_id: &str, session_id: Option<&str>) -> Result<(), StartupError> {
         let update = TaskUpdateInput {
             session_id: Some(session_id.map(str::to_owned)),
-            ..no_change(task_id)
+            ..TaskUpdateInput::no_change(task_id)
         };
         self.parts
             .rows

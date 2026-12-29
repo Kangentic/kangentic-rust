@@ -1,9 +1,7 @@
 //! What a script on a host answers: lines that start with `KG:`, among whatever a login shell prints.
 
-use base64::alphabet;
-use base64::engine::general_purpose::{GeneralPurpose, GeneralPurposeConfig};
-use base64::engine::{DecodePaddingMode, Engine};
 use kangentic_remote_link::protocol::messages::HostCommandResult;
+pub(crate) use kangentic_shared_domain::js::from_base64;
 use kangentic_shared_domain::js::trim;
 
 const LINE_PREFIX: &str = "KG:";
@@ -77,29 +75,4 @@ pub(crate) fn line_value<'a>(lines: &'a [String], key: &str) -> Option<&'a str> 
 pub(crate) fn whole_number(text: &str) -> Option<u64> {
     let is_number = !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
     is_number.then(|| text.parse().unwrap_or(u64::MAX))
-}
-
-/// `Buffer.from(text, 'base64')`, which passes over what is no base64 and ends at the first `=`.
-pub(crate) fn from_base64(text: &str) -> Vec<u8> {
-    const LENIENT: GeneralPurpose = GeneralPurpose::new(
-        &alphabet::STANDARD,
-        GeneralPurposeConfig::new()
-            .with_decode_allow_trailing_bits(true)
-            .with_decode_padding_mode(DecodePaddingMode::RequireNone),
-    );
-    let mut characters: Vec<u8> = text
-        .bytes()
-        .take_while(|byte| *byte != b'=')
-        .filter_map(|byte| match byte {
-            b'-' => Some(b'+'),
-            b'_' => Some(b'/'),
-            b'+' | b'/' => Some(byte),
-            _ => byte.is_ascii_alphanumeric().then_some(byte),
-        })
-        .collect();
-    if characters.len() % 4 == 1 {
-        // Six bits, which make no byte.
-        characters.pop();
-    }
-    LENIENT.decode(characters).unwrap_or_default()
 }

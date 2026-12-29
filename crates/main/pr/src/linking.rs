@@ -42,7 +42,6 @@ use crate::report::{PrReporter, caught};
 use crate::shared::connector::{PrResolveOptions, ResolvedPr};
 use crate::shared::errors::PrError;
 use crate::shared::remotes::Remotes;
-use crate::task_patch::unchanged;
 use ladder::Ladder;
 use repolls::Repolls;
 
@@ -384,7 +383,7 @@ impl PrLinks {
                 Some(sha) => {
                     let patch = TaskUpdateInput {
                         head_sha: Some(Some(sha)),
-                        ..unchanged(&task.id)
+                        ..TaskUpdateInput::no_change(&task.id)
                     };
                     self.update(&request.project_id, &patch)?
                 }
@@ -585,7 +584,7 @@ impl PrLinks {
             _ => task.pr_merge_readiness.clone(),
         };
 
-        let mut patch = unchanged(&task.id);
+        let mut patch = TaskUpdateInput::no_change(&task.id);
         let changed = next.filter(|next| {
             !is_same || task.pr_state != next.state || task.pr_merge_readiness != next_readiness
         });

@@ -16,7 +16,6 @@ use rusqlite::Connection;
 
 use super::{PrLinkRequest, PrLinkResult, PrLinks, filled, short};
 use crate::shared::connector::{PrLookupCaller, PrResolveOptions};
-use crate::task_patch::unchanged;
 
 /// `LinkPROptions`: which task, and how to look. The task is the one with the id, or else of the session, or
 /// else of the branch.
@@ -275,7 +274,7 @@ impl PrLinks {
             }
             let patch = TaskUpdateInput {
                 pushed_branch: Some(Some(branch.to_owned())),
-                ..unchanged(&fresh.id)
+                ..TaskUpdateInput::no_change(&fresh.id)
             };
             tasks.update(patch).map(drop)
         })

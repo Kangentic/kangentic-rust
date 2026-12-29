@@ -23,7 +23,6 @@ use kangentic_usage_stats::merge_tool_breakdowns;
 use super::parts::{OwnCalls, PauseRequest, ResumeRequest, SessionPullRequests};
 use super::{AppSessions, ProjectRepos, RetrievalCalls};
 use crate::app::{Failure, SenderPage, TaskBoardChange, TaskWriteAnnouncer};
-use crate::task_update::no_change;
 
 /// `markOwnCallIdle`: an agent that waits for one of the app's own tools is not idle for the user.
 #[must_use]
@@ -279,7 +278,7 @@ impl AppSessions {
         }
         tasks.update(TaskUpdateInput {
             session_id: Some(None),
-            ..no_change(task_id)
+            ..TaskUpdateInput::no_change(task_id)
         })?;
         Ok(())
     }

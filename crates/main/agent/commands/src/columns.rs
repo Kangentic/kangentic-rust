@@ -268,36 +268,6 @@ fn shown(
         .collect())
 }
 
-const fn no_change(id: String) -> SwimlaneUpdateInput {
-    SwimlaneUpdateInput {
-        id,
-        plan_exit_target_id: None,
-        name: None,
-        description: None,
-        color: None,
-        icon: None,
-        position: None,
-        is_archived: None,
-        is_ghost: None,
-        permission_mode: None,
-        auto_spawn: None,
-        auto_command: None,
-        auto_command_mode: None,
-        first_message_enabled: None,
-        first_message: None,
-        first_message_filter: None,
-        first_message_condition: None,
-        plan_approval: None,
-        agent_override: None,
-        model_override: None,
-        effort_override: None,
-        handoff_context: None,
-        session_target: None,
-        session_spawn_strategy: None,
-        max_agents: None,
-    }
-}
-
 /// `update_column`
 pub(crate) fn update_column(
     params: Params<'_>,
@@ -309,7 +279,7 @@ pub(crate) fn update_column(
     let database = context.database()?;
     let swimlanes = context.swimlanes(&database);
     let column = resolve_column(&swimlanes, Some(column_name), ANY_COLUMN)?.swimlane;
-    let mut updates = no_change(column.id.clone());
+    let mut updates = SwimlaneUpdateInput::no_change(&column.id);
     let mut changed = Vec::new();
 
     if let Some(name) = params.value("name") {

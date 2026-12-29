@@ -35,7 +35,6 @@ use crate::project_repos::ProjectRepos;
 use crate::reap_verdict::ReapVerdict;
 use crate::session_folders::{FolderRemoval, remove_session_folders};
 use crate::spawn_failure::thrown;
-use crate::task_update::no_change;
 use crate::task_windows::TaskWindows;
 use outside::{
     ChurnReads, DesignAgentEnds, DraftRemoval, ReapCaller, RemovableWorktrees, TaskSessions,
@@ -153,7 +152,7 @@ impl TaskCleanup {
                 rows,
                 TaskUpdateInput {
                     session_id: Some(None),
-                    ..no_change(&task.id)
+                    ..TaskUpdateInput::no_change(&task.id)
                 },
             )?;
         }
@@ -306,7 +305,7 @@ impl TaskCleanup {
                         branch_name: Some(None),
                         resolved_base_branch: Some(None),
                         head_sha: head.sha.filter(|sha| !sha.is_empty()).map(Some),
-                        ..no_change(&task.id)
+                        ..TaskUpdateInput::no_change(&task.id)
                     },
                 )?;
             }
@@ -379,7 +378,7 @@ impl TaskCleanup {
                 rows,
                 TaskUpdateInput {
                     branch_name: Some(branch),
-                    ..no_change(&task.id)
+                    ..TaskUpdateInput::no_change(&task.id)
                 },
             )?;
         }
@@ -398,7 +397,7 @@ impl TaskCleanup {
             let change = TaskUpdateInput {
                 worktree_path: Some(None),
                 head_sha: head.sha.filter(|sha| !sha.is_empty()).map(Some),
-                ..no_change(&task.id)
+                ..TaskUpdateInput::no_change(&task.id)
             };
             with_tasks(rows, |tasks| tasks.update(change).map(drop))?;
         }

@@ -32,7 +32,6 @@ use crate::agent_delivery::AgentDelivery;
 use crate::js_text;
 use crate::linking::{LinkPrOptions, filled, short};
 use crate::shared::connector::{PrCreateInput, PrLookupCaller, PrResolveOptions};
-use crate::task_patch::unchanged;
 
 /// `gitActionsReporter`. One for the whole app, because it remembers what it reported.
 pub struct GitActionsReporter(ChokepointReporter);
@@ -141,7 +140,7 @@ impl GitActions {
             }
             let patch = TaskUpdateInput {
                 pr_head_local_sha: Some(Some(head.to_owned())),
-                ..unchanged(task_id)
+                ..TaskUpdateInput::no_change(task_id)
             };
             tasks.update(patch).map(drop)
         })??;
@@ -189,7 +188,7 @@ impl GitActions {
             }
             let patch = TaskUpdateInput {
                 pushed_branch: Some(Some(branch.to_owned())),
-                ..unchanged(&task.id)
+                ..TaskUpdateInput::no_change(&task.id)
             };
             tasks.update(patch).map(drop)
         })??;
@@ -367,7 +366,7 @@ impl GitActions {
             if let Some(full) = full.filter(|full| !full.is_empty()) {
                 let patch = TaskUpdateInput {
                     pr_head_local_sha: Some(Some(full)),
-                    ..unchanged(task_id)
+                    ..TaskUpdateInput::no_change(task_id)
                 };
                 self.update_task_that_is_there(&resolved.project_id, &patch)?;
             }
@@ -459,7 +458,7 @@ impl GitActions {
             pr_head_repository: Some(None),
             pr_maintainer_can_push: Some(None),
             pr_head_local_sha: Some(None),
-            ..unchanged(task_id)
+            ..TaskUpdateInput::no_change(task_id)
         };
         self.update_task_that_is_there(&resolved.project_id, &patch)?;
         drop(held);

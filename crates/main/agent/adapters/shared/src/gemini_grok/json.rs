@@ -4,6 +4,7 @@ use std::sync::LazyLock;
 
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_shared_domain::js::in_property_order;
+pub use kangentic_shared_domain::js::is_truthy_if_any as is_truthy;
 use serde_json::{Map, Value};
 
 pub type Record = Map<String, Value>;
@@ -56,17 +57,6 @@ pub fn object<'record>(record: &'record Record, key: &str) -> Option<&'record Re
 /// `Array.isArray(record[key]) ? record[key] : undefined`
 pub fn list<'record>(record: &'record Record, key: &str) -> Option<&'record Vec<Value>> {
     record.get(key)?.as_array()
-}
-
-/// Whether `value` passes as a condition of JavaScript.
-pub fn is_truthy(value: Option<&Value>) -> bool {
-    match value {
-        None | Some(Value::Null) => false,
-        Some(Value::Bool(value)) => *value,
-        Some(Value::Number(value)) => value.as_f64() != Some(0.0),
-        Some(Value::String(value)) => !value.is_empty(),
-        Some(Value::Array(_) | Value::Object(_)) => true,
-    }
 }
 
 /// The value with its keys as JavaScript holds them: those that look like an index first.

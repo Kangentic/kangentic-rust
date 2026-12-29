@@ -115,10 +115,6 @@ export default {
     inputs: [['id', 'a b.png'], ['id', 'é🚀/\\:*.md'], ['id', ''], ['id', `${'x'.repeat(300)}.png`], ['id', 'x'.repeat(300)], ['id', `${'x'.repeat(300)}.${'e'.repeat(15)}`],
       ['id', `${'x'.repeat(300)}.${'e'.repeat(16)}`], ['id', `${'x'.repeat(248)}.png`], ['id', `${'x'.repeat(249)}.png`], ['id', '../..']],
   },
-  'from-base64': {
-    call: (text: string) => [...Buffer.from(text, 'base64')],
-    inputs: ['', 'YWJj', 'YWI=', 'YQ==', 'YQ', 'YQ==YQ==', 'a', 'YWJjZ', 'Y W\nJj', '-_-_', '+/+/', 'YW!Jj', 'é', 'YWJjé', 'YR==', '=YQ'].map((text) => [text]),
-  },
   'attachment-from-bytes': {
     call: (bytes: number[], named: string, override: string | null) => attachmentFromBytes(Buffer.from(bytes), named, override ?? undefined),
     inputs: [[[1, 2, 255], '/home/dev/a.png', null], [[], 'C:\\x\\b.txt', 'mine.md'], [[104], 'plain', ''], [[104], '', null]],

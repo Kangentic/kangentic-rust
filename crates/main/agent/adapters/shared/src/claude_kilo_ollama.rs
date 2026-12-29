@@ -7,6 +7,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use kangentic_agent_common::agent::cli_print::{in_current_chat, parse_json_line};
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_shared_domain::js;
+pub use kangentic_shared_domain::js::is_truthy;
 use serde_json::{Map, Value};
 use tokio::task::JoinHandle;
 
@@ -35,17 +36,6 @@ async fn answer_of<Answer>(work: JoinHandle<Answer>) -> Answer {
         // The runtime ends before the work did, and with it this wait.
         Err(failure) if failure.is_cancelled() => std::future::pending().await,
         Err(failure) => std::panic::resume_unwind(failure.into_panic()),
-    }
-}
-
-/// Whether JavaScript counts the value as true.
-pub fn is_truthy(value: &Value) -> bool {
-    match value {
-        Value::Null => false,
-        Value::Bool(value) => *value,
-        Value::Number(number) => number.as_f64() != Some(0.0),
-        Value::String(text) => !text.is_empty(),
-        Value::Array(_) | Value::Object(_) => true,
     }
 }
 

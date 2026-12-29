@@ -36,7 +36,6 @@ use crate::resume_id_reconcile::{ResumeTarget, reconcile_resume_agent_session_id
 use crate::session_lifecycle::SessionRows;
 use crate::spawn_intent::{SpawnIntent, SpawnIntentOptions, SpawnMode, resolve_spawn_intent};
 use crate::spawn_preamble::resolve_effective_permission_mode;
-use crate::task_update::no_change;
 use crate::{given, short};
 
 /// A new session, as its row says it.
@@ -678,7 +677,7 @@ impl AgentStarts {
             TaskRepository::new(connection, stamps).update(TaskUpdateInput {
                 session_id: Some(Some(session_id.to_owned())),
                 agent: Some(Some(record.agent_name.to_owned())),
-                ..no_change(record.task_id)
+                ..TaskUpdateInput::no_change(record.task_id)
             })
         })?;
         if let Some(retired) = given(record.retire_record_id) {

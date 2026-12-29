@@ -536,7 +536,7 @@ impl Apply<'_> {
             }
             self.swimlanes.update(SwimlaneUpdateInput {
                 plan_exit_target_id: Some(target.map(|target| target.id.clone())),
-                ..no_change(&lane.id)
+                ..SwimlaneUpdateInput::no_change(&lane.id)
             })?;
         }
         Ok(())
@@ -773,7 +773,7 @@ impl ColumnFields<'_> {
             first_message: Some(first_message.first_message),
             first_message_filter: Some(first_message.first_message_filter),
             first_message_condition: Some(first_message.first_message_condition),
-            ..no_change(id)
+            ..SwimlaneUpdateInput::no_change(id)
         }
     }
 
@@ -802,36 +802,5 @@ impl ColumnFields<'_> {
             max_agents: Some(self.max_agents()),
             is_archived: Some(self.is_archived()),
         }
-    }
-}
-
-/// An update of the column that changes nothing.
-fn no_change(id: &str) -> SwimlaneUpdateInput {
-    SwimlaneUpdateInput {
-        id: id.to_owned(),
-        plan_exit_target_id: None,
-        name: None,
-        description: None,
-        color: None,
-        icon: None,
-        position: None,
-        is_archived: None,
-        is_ghost: None,
-        permission_mode: None,
-        auto_spawn: None,
-        auto_command: None,
-        auto_command_mode: None,
-        first_message_enabled: None,
-        first_message: None,
-        first_message_filter: None,
-        first_message_condition: None,
-        plan_approval: None,
-        agent_override: None,
-        model_override: None,
-        effort_override: None,
-        handoff_context: None,
-        session_target: None,
-        session_spawn_strategy: None,
-        max_agents: None,
     }
 }

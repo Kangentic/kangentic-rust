@@ -53,6 +53,20 @@ const notificationSettings = [
 ];
 
 export default {
+  'from-base64': {
+    call: (text: string) => [...Buffer.from(text, 'base64')],
+    inputs: ['', 'YWJj', 'YWI=', 'YQ==', 'YQ', 'YQ==YQ==', 'a', 'YWJjZ', 'Y W\nJj', '-_-_', '+/+/', 'YW!Jj', 'é', 'YWJjé', 'YR==', '=YQ'].map((text) => [text]),
+  },
+  'number-of-text': {
+    call: (text: string) => String(Number(text)),
+    inputs: each(['', ' ', ' 12 ', '1.5', '.5', '5.', '.', '1e3', '1E-2', 'e3', '+7', '-7', '+-7', '--7', '0x1F', '0XfF', '0x', '0xG', '-0x1', '0o17', '0O7', '0o8', '0b101', '0B2', 'Infinity', '+Infinity', '-Infinity', 'inf', 'infinity', 'nan', 'NaN', '1_000', '1,5', '12px', '\u{FEFF}3\u{A0}', '9007199254740993', '1e400']),
+  },
+  'is-truthy': { call: (value: unknown) => Boolean(value), inputs: each([null, false, true, 0, -1, 0.5, '', ' ', '0', [], [0], {}, { a: null }]) },
+  'cut-text': {
+    // A half of an emoji becomes U+FFFD when it is written.
+    call: (text: string, units: number) => Buffer.from(text.slice(0, units)).toString(),
+    inputs: [0, 1, 2, 3, 4, 5, 9].flatMap((units) => ['', 'ab', 'a🚀é', '🚀🚀'].map((text) => [text, units])),
+  },
   'date-parse': { call: (text: string) => Date.parse(text), inputs: each(dates) },
   'date-parse-local': {
     call: (text: string) => Date.parse(text),

@@ -24,7 +24,6 @@ pub mod refresh_scheduler;
 pub mod registry;
 pub mod report;
 pub mod shared;
-mod task_patch;
 #[cfg(test)]
 mod test_support;
 

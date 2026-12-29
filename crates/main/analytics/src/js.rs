@@ -3,30 +3,16 @@
 
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
-pub use kangentic_shared_domain::js::{SPACE, is_space, stringify_pretty, trim};
+pub(crate) use kangentic_shared_domain::js::is_truthy_if_any as is_truthy;
+pub use kangentic_shared_domain::js::{
+    SPACE, cut_to_string as first_units, is_space, stringify_pretty, trim,
+};
 use kangentic_shared_domain::js::{parse_date, parse_int, to_iso_string};
 use serde_json::{Map, Value};
-
-/// `text.slice(0, units)`. A cut through an emoji leaves half of one, which reads as U+FFFD here. The shared
-/// one drops it, and what is sent would be one character shorter.
-pub fn first_units(text: &str, units: usize) -> String {
-    let kept: Vec<u16> = text.encode_utf16().take(units).collect();
-    String::from_utf16_lossy(&kept)
-}
 
 /// `Number.parseInt(text, 10) || 0`
 pub(crate) fn parse_int_or_zero(text: &str) -> f64 {
     parse_int(text).unwrap_or(0.0)
-}
-
-/// Whether `if (value)` holds. A missing value is `undefined`.
-pub(crate) fn is_truthy(value: Option<&Value>) -> bool {
-    match value {
-        None | Some(Value::Null | Value::Bool(false)) => false,
-        Some(Value::Number(number)) => number.as_f64() != Some(0.0),
-        Some(Value::String(text)) => !text.is_empty(),
-        Some(_) => true,
-    }
 }
 
 /// `new Date(milliseconds).toISOString()`. A time no date can hold, which the original throws on, gives

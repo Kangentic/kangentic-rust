@@ -6,10 +6,10 @@ use kangentic_shared_content::board::task_description_limit::{
 };
 use kangentic_shared_domain::git::pr_number_from_url;
 use kangentic_shared_domain::js::{length, trim};
-use kangentic_shared_types::{Number, OrUnknown, TaskArtifactSource};
+use kangentic_shared_types::{Number, OrUnknown, TaskArtifactSource, TaskUpdateInput};
 use serde_json::{Value, json};
 
-use super::{automations_disabled, new_task, no_change, resolve_link_state};
+use super::{automations_disabled, new_task, resolve_link_state};
 use crate::app::BranchReadError;
 use crate::artifact_params::parse_artifact_inputs;
 use crate::attachments::{add_attachments, attachments_of_call};
@@ -150,7 +150,7 @@ pub(crate) async fn create_task(
         let tasks = context.tasks(&database);
         let mut task = tasks.create(input)?;
         if pr_url.is_some() || pr_number.is_some() {
-            let mut update = no_change(&task.id);
+            let mut update = TaskUpdateInput::no_change(&task.id);
             update.pr_url = pr_url.map(Some);
             update.pr_number = pr_number.map(Some);
             task = tasks.update(update)?;

@@ -19,7 +19,6 @@ use kangentic_transition_engine::held_pause::is_held_pause;
 
 use super::columns::EnterGroup;
 use super::start::StartPlan;
-use super::unchanged::no_change;
 use super::{Move, Planned, filled, short};
 use crate::app::{Failure, KeptRepos};
 use crate::launches::TaskProject;
@@ -426,7 +425,7 @@ impl Move {
         tasks.update(TaskUpdateInput {
             model_override: Some(None),
             effort_override: Some(None),
-            ..no_change(&task.id)
+            ..TaskUpdateInput::no_change(&task.id)
         })?;
         tracing::info!(
             "[TASK_MOVE] Cleared model/effort overrides on task {} (cross-agent move {source} -> {target}, no live \

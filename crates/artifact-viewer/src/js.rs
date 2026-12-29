@@ -1,24 +1,6 @@
 //! The places where JavaScript's arithmetic answers differently from Rust's.
 
-pub(crate) use kangentic_shared_domain::js::round;
-
-/// `Math.min(left, right)`, which is NaN when either is.
-pub(crate) fn min(left: f64, right: f64) -> f64 {
-    if left.is_nan() || right.is_nan() {
-        f64::NAN
-    } else {
-        left.min(right)
-    }
-}
-
-/// `Math.max(left, right)`, which is NaN when either is.
-pub(crate) fn max(left: f64, right: f64) -> f64 {
-    if left.is_nan() || right.is_nan() {
-        f64::NAN
-    } else {
-        left.max(right)
-    }
-}
+pub(crate) use kangentic_shared_domain::js::{max, min, round};
 
 /// `Math.hypot(x, y)`, rounded the way V8 does it.
 pub(crate) fn hypot(x: f64, y: f64) -> f64 {

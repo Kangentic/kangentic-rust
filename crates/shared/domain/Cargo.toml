@@ -91,6 +91,7 @@ open = []
 workspace = true
 
 [dependencies]
+base64.workspace = true
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-i18n.workspace = true

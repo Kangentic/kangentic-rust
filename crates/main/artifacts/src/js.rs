@@ -1,10 +1,9 @@
 //! JavaScript's own functions that no crate below has yet.
 
-use std::borrow::Cow;
 use std::fmt::Write;
 
 use indexmap::IndexMap;
-use kangentic_shared_domain::js::{first_units, length, trim};
+pub(crate) use kangentic_shared_domain::js::{cut, from_base64, to_number};
 use serde::{Deserialize, Deserializer};
 
 /// `encodeURI(text)`
@@ -34,47 +33,6 @@ pub(crate) fn replace_units(text: &str, stays: impl Fn(char) -> bool) -> String 
         }
     }
     replaced
-}
-
-/// `text.slice(0, units)` as it is written to a file, where half of a character becomes U+FFFD.
-#[must_use]
-pub(crate) fn cut(text: &str, units: usize) -> Cow<'_, str> {
-    let kept = first_units(text, units);
-    if kept.len() < text.len() && length(kept) < units {
-        return Cow::Owned(format!("{kept}\u{FFFD}"));
-    }
-    Cow::Borrowed(kept)
-}
-
-/// `Number(text)`. `None` for `NaN`.
-#[must_use]
-pub(crate) fn to_number(text: &str) -> Option<f64> {
-    let text = trim(text);
-    if text.is_empty() {
-        return Some(0.0);
-    }
-    for (prefixes, radix) in [(["0x", "0X"], 16), (["0o", "0O"], 8), (["0b", "0B"], 2)] {
-        if let Some(digits) = prefixes.iter().find_map(|prefix| text.strip_prefix(prefix)) {
-            if digits.is_empty() {
-                return None;
-            }
-            return digits.chars().try_fold(0.0, |number, digit| {
-                Some(number * f64::from(radix) + f64::from(digit.to_digit(radix)?))
-            });
-        }
-    }
-    match text {
-        "Infinity" | "+Infinity" => Some(f64::INFINITY),
-        "-Infinity" => Some(f64::NEG_INFINITY),
-        // Rust also reads "inf" and "nan", which JavaScript does not.
-        _ if text.bytes().all(|byte| {
-            byte.is_ascii_digit() || matches!(byte, b'.' | b'+' | b'-' | b'e' | b'E')
-        }) =>
-        {
-            text.parse().ok()
-        }
-        _ => None,
-    }
 }
 
 /// `count.toLocaleString("en-US")` for a whole number.

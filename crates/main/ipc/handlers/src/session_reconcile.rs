@@ -20,7 +20,9 @@ use kangentic_pty_sessions::registry::{
 };
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::js;
-use kangentic_shared_types::{AutoCommandMode, Project, Session, SuspendedBy, Task};
+use kangentic_shared_types::{
+    AutoCommandMode, Project, Session, SuspendedBy, Task, TaskUpdateInput,
+};
 use kangentic_transition_engine::StoredMode;
 use kangentic_transition_engine::column_strategy::apply_profile_to_lane;
 use kangentic_transition_engine::resume_prompt_delivery::text_left_to_type;
@@ -39,7 +41,6 @@ use tokio_util::sync::CancellationToken;
 use crate::app::{Failure, HANDLER_STEP, KeptRepos as _, Reports, RestartedSessions};
 use crate::git_stats_capture::{GitStatsCapture, resolve_default_base_branch};
 use crate::session_metrics::SessionMetrics;
-use crate::task_update::no_change;
 
 /// One start of a paused session, which stays in its column.
 #[derive(Clone)]
@@ -233,7 +234,7 @@ impl SessionReconcile {
             }
             _ => {}
         }
-        let mut change = no_change(task_id);
+        let mut change = TaskUpdateInput::no_change(task_id);
         change.session_id = Some(None);
         repos.tasks().update(change)?;
         Ok(())
@@ -441,7 +442,7 @@ impl SessionReconcile {
             .get_by_id(task_id)?
             .ok_or_else(|| RefusalError::new(not_found()))?;
         let relink = |session_id: Option<&str>| -> Result<Task, Failure> {
-            let mut change = no_change(task_id);
+            let mut change = TaskUpdateInput::no_change(task_id);
             change.session_id = Some(session_id.map(str::to_owned));
             tasks.update(change)?;
             // It was there a line ago, so this is a defect and no refusal.

@@ -3,7 +3,7 @@
 //! The layout is a JSON object the window writes. Members this version does not know stay in it.
 
 use kangentic_db_repositories::TaskRepository;
-use kangentic_shared_domain::js;
+use kangentic_shared_domain::js::{self, is_truthy};
 use kangentic_shared_types::LocalArtifactsChangedEvent;
 use serde_json::{Map, Value};
 
@@ -26,17 +26,6 @@ fn saved_view_state(
         Ok(Value::Object(state)) => Some(state),
         _ => None,
     })
-}
-
-/// `if (value)` of JavaScript.
-fn is_truthy(value: &Value) -> bool {
-    match value {
-        Value::Null => false,
-        Value::Bool(value) => *value,
-        Value::Number(number) => number.as_f64() != Some(0.0),
-        Value::String(text) => !text.is_empty(),
-        Value::Array(_) | Value::Object(_) => true,
-    }
 }
 
 fn save(tasks: &TaskRepository<'_>, task_id: &str, state: State) -> Result<(), ArtifactError> {

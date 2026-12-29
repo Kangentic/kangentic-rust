@@ -30,7 +30,6 @@ use kangentic_transition_engine::terminal_submit_scheduler::ScheduleKeystrokesOp
 
 use super::columns::{Carried, EnterGroup, mode_of, opened};
 use super::commit::{Live, Moved};
-use super::unchanged::no_change;
 use super::{Move, Planned, filled, short};
 use crate::app::{Failure, KeptRepos, defaults_of};
 
@@ -108,7 +107,7 @@ impl Move {
         self.parts.keystrokes.cancel(&task.id);
         match &live.fate {
             LiveSessionFate::Switch => {
-                let changes = no_change(&task.id);
+                let changes = TaskUpdateInput::no_change(&task.id);
                 let isolated_in = self
                     .suspend_for_restart(moved, session_id, SpawnPhase::NewSession, changes)
                     .await?;
@@ -133,7 +132,7 @@ impl Move {
                 let changes = TaskUpdateInput {
                     model_override: (!is_locked).then_some(None),
                     effort_override: (!is_locked).then_some(None),
-                    ..no_change(&task.id)
+                    ..TaskUpdateInput::no_change(&task.id)
                 };
                 self.suspend_for_restart(moved, session_id, SpawnPhase::SwitchingAgent, changes)
                     .await?;
@@ -189,7 +188,12 @@ impl Move {
     ) -> Result<Planned, Failure> {
         let task = &moved.task;
         let suspended = self
-            .suspend_for_restart(moved, session_id, phase, no_change(&task.id))
+            .suspend_for_restart(
+                moved,
+                session_id,
+                phase,
+                TaskUpdateInput::no_change(&task.id),
+            )
             .await;
         let to = CarriedTo {
             project_id: &moved.project.id,

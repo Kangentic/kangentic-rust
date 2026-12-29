@@ -50,7 +50,6 @@ use crate::main_thread::MainThread;
 use crate::orphan_worktree_facts::OrphanWorktreeFacts;
 use crate::project_rows::{ProjectRows, caught};
 use crate::session_disk::SessionDisk;
-use crate::task_update::no_change;
 use crate::{given, short};
 
 const REMOVAL_TIMEOUT: Duration = Duration::from_secs(3);
@@ -507,7 +506,7 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
             self.delete_session_records(&task.id, ended_sessions)?;
             self.update(TaskUpdateInput {
                 session_id: Some(None),
-                ..no_change(&task.id)
+                ..TaskUpdateInput::no_change(&task.id)
             })?;
             tracing::info!(
                 "[RESOURCE_CLEANUP] Cleared the session of task \"{title}\" ({short_id}), restored to To Do with its worktree and branch kept"
@@ -602,7 +601,7 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
                 resolved_base_branch: Some(None),
                 session_id: Some(None),
                 head_sha: head_sha.map(Some),
-                ..no_change(&task.id)
+                ..TaskUpdateInput::no_change(&task.id)
             })?;
         }
         Ok(true)
@@ -720,7 +719,7 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
             }
             self.update(TaskUpdateInput {
                 worktree_path: Some(None),
-                ..no_change(&task.id)
+                ..TaskUpdateInput::no_change(&task.id)
             })?;
             tracing::info!(
                 "[RESOURCE_CLEANUP] Retry pass cleaned Done-task worktree: {title} ({short_id})"

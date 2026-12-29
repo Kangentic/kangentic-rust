@@ -1,39 +1,10 @@
 //! What JavaScript does and Rust does not, beside what `kangentic_shared_domain::js` has.
 
 use kangentic_i18n::{Locale, format_number};
-use kangentic_shared_domain::js::{first_units, in_property_order, length, round, stringify, trim};
+pub(crate) use kangentic_shared_domain::js::{cut_to_string as cut, is_truthy, to_number};
+use kangentic_shared_domain::js::{first_units, in_property_order, length, round, stringify};
 use kangentic_shared_types::Number;
 use serde_json::{Map, Value, json};
-
-/// `Number(text)`. `None` for `NaN`.
-pub(crate) fn to_number(text: &str) -> Option<f64> {
-    let text = trim(text);
-    if text.is_empty() {
-        return Some(0.0);
-    }
-    for (prefixes, radix) in [(["0x", "0X"], 16), (["0o", "0O"], 8), (["0b", "0B"], 2)] {
-        if let Some(digits) = prefixes.iter().find_map(|prefix| text.strip_prefix(prefix)) {
-            if digits.is_empty() {
-                return None;
-            }
-            return digits.chars().try_fold(0.0, |number, digit| {
-                Some(number * f64::from(radix) + f64::from(digit.to_digit(radix)?))
-            });
-        }
-    }
-    match text {
-        "Infinity" | "+Infinity" => Some(f64::INFINITY),
-        "-Infinity" => Some(f64::NEG_INFINITY),
-        // Rust also reads "inf" and "nan", which JavaScript does not.
-        _ if text.bytes().all(|byte| {
-            byte.is_ascii_digit() || matches!(byte, b'.' | b'+' | b'-' | b'e' | b'E')
-        }) =>
-        {
-            text.parse().ok()
-        }
-        _ => None,
-    }
-}
 
 /// `Number(value)`. `None` for `NaN`.
 pub(crate) fn number_of(value: &Value) -> Option<f64> {
@@ -42,17 +13,6 @@ pub(crate) fn number_of(value: &Value) -> Option<f64> {
         Value::Bool(value) => Some(f64::from(u8::from(*value))),
         Value::Number(number) => number.as_f64(),
         value => to_number(&to_text(Some(value))),
-    }
-}
-
-/// `Boolean(value)`
-pub(crate) fn is_truthy(value: &Value) -> bool {
-    match value {
-        Value::Null => false,
-        Value::Bool(value) => *value,
-        Value::Number(number) => number.as_f64() != Some(0.0),
-        Value::String(text) => !text.is_empty(),
-        Value::Array(_) | Value::Object(_) => true,
     }
 }
 
@@ -110,15 +70,6 @@ pub(crate) fn count(value: usize) -> Number {
         reason = "a count of rows is far below 2^53"
     )]
     Number::new(value as f64)
-}
-
-/// `text.slice(0, units)`. A cut inside a character leaves U+FFFD, where JavaScript keeps its half.
-pub(crate) fn cut(text: &str, units: usize) -> String {
-    let mut kept = first_units(text, units).to_owned();
-    if kept.len() < text.len() && length(&kept) < units {
-        kept.push(char::REPLACEMENT_CHARACTER);
-    }
-    kept
 }
 
 /// `JSON.stringify(text.slice(0, units) + end)`, where `end` is plain text. Half a character is written as its

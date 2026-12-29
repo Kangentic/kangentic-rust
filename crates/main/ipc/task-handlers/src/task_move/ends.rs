@@ -12,7 +12,6 @@ use kangentic_transition_engine::session_lifecycle::{QueuedFreshStartFate, Sessi
 use kangentic_usage_stats::merge_tool_breakdowns;
 
 use super::commit::Moved;
-use super::unchanged::no_change;
 use super::{Move, Planned, filled, short};
 use crate::app::{Failure, KeptRepos};
 
@@ -254,7 +253,7 @@ impl Move {
                 }
                 Settled::Untouched => {}
             }
-            self.end_session(moved, session_id, no_change(&task.id))
+            self.end_session(moved, session_id, TaskUpdateInput::no_change(&task.id))
                 .await?;
         } else if let Some(record) = self.latest_record(moved)?.filter(|record| {
             has_conversation(record)
@@ -328,7 +327,7 @@ impl Move {
             self.wait_if_own_session(moved, session_id).await;
             let record = self.own_record(moved, Some(session_id))?;
             self.settle_record(moved, session_id, record.as_ref(), true)?;
-            self.end_session(moved, session_id, no_change(&task.id))
+            self.end_session(moved, session_id, TaskUpdateInput::no_change(&task.id))
                 .await?;
             tracing::info!(
                 "[TASK_MOVE] Suspended session for task {short_id} (target column has auto_spawn=false)"

@@ -22,7 +22,6 @@ use kangentic_shared_types::{
 use kangentic_transition_engine::spawn_progress::{RunningJob, SpawnPhase};
 
 use super::outside::{EarlyLaunch, MoveStart, StartTold};
-use super::unchanged::no_change;
 use super::{Move, filled, short};
 use crate::app::Failure;
 use crate::launches::{TaskProject, is_abort, thrown};
@@ -331,7 +330,7 @@ impl Move {
         if filled(current.session_id.as_deref()).is_some() {
             tasks.update(TaskUpdateInput {
                 session_id: Some(None),
-                ..no_change(task_id)
+                ..TaskUpdateInput::no_change(task_id)
             })?;
         }
         if !is_aborted && current.swimlane_id == self.asked.input.target_swimlane_id {

@@ -7,26 +7,9 @@ use regress::{Match, Regex};
 use serde_json::Value;
 
 pub(crate) use kangentic_shared_domain::js::{
-    in_property_order, is_space, join_spaces, length, stringify, trim, trim_end, trim_start,
+    cut_to_string as first_units, in_property_order, is_space, join_spaces, length, stringify,
+    trim, trim_end, trim_start,
 };
-
-/// `text.slice(0, count)`. Half an emoji at the cut becomes U+FFFD, which is one unit long as well, so every
-/// length counted later stays the original's.
-pub(crate) fn first_units(text: &str, count: usize) -> String {
-    let mut left = count;
-    let mut kept = String::new();
-    for character in text.chars() {
-        if left < character.len_utf16() {
-            if left > 0 {
-                kept.push('\u{fffd}');
-            }
-            break;
-        }
-        left -= character.len_utf16();
-        kept.push(character);
-    }
-    kept
-}
 
 /// `text.slice(-count)` for a count above 0, with half an emoji as U+FFFD.
 pub(crate) fn last_units(text: &str, count: usize) -> Cow<'_, str> {
