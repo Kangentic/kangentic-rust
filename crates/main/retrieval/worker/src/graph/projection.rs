@@ -151,6 +151,9 @@ pub struct ProjectionPass<'a, Database> {
     pub dimensions: usize,
     pub duty_cycle: f64,
     pub scan_batch: usize,
+    /// Whether it waits for its turn before each write, as all work in the background does. A seed does not, because
+    /// somebody waits for it.
+    pub waits_to_write: bool,
     pub clock: &'a dyn WorkClock,
     pub timer: &'a SyncWorkTimer,
     pub stamps: &'a dyn Stamps,
@@ -287,6 +290,12 @@ impl<Database: IndexDatabase> ProjectionPass<'_, Database> {
         self.rest(self.clock.now() - started_at).await;
     }
 
+    async fn write_turn(&self) {
+        if self.waits_to_write {
+            await_write_turn(self.database, self.clock).await;
+        }
+    }
+
     async fn rest(&self, worked_ms: f64) {
         self.clock
             .sleep(projection_sleep_ms(worked_ms, self.duty_cycle))
@@ -402,7 +411,7 @@ impl<Database: IndexDatabase> ProjectionPass<'_, Database> {
             sums.insert(doc_id.clone(), read);
             counts.documents_read += 1;
             counts.vectors_read += vectors_read;
-            await_write_turn(self.database, self.clock).await;
+            self.write_turn().await;
             if self.aborted() {
                 return Ok(None);
             }
@@ -413,7 +422,7 @@ impl<Database: IndexDatabase> ProjectionPass<'_, Database> {
             report();
         }
         if !gone.is_empty() {
-            let turn = || await_write_turn(self.database, self.clock);
+            let turn = || self.write_turn();
             delete_doc_sums(self.database, CORPUS, &gone, turn, || !self.aborted()).await?;
         }
         Ok(Some(ReadSums {

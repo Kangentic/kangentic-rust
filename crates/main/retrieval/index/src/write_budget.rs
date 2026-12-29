@@ -43,9 +43,11 @@ impl WorkClock for SystemWorkClock {
     }
 
     fn sleep(&self, ms: f64) -> Later<()> {
-        Box::pin(tokio::time::sleep(Duration::from_secs_f64(
-            ms.max(0.0) / 1000.0,
-        )))
+        // On Windows a timer of nothing takes a tick of 15.6 ms.
+        if ms <= 0.0 {
+            return self.yield_turn();
+        }
+        Box::pin(tokio::time::sleep(Duration::from_secs_f64(ms / 1000.0)))
     }
 
     fn yield_turn(&self) -> Later<()> {

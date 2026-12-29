@@ -608,6 +608,7 @@ where
                 DUTY_CYCLE
             },
             scan_batch: SCAN_BATCH,
+            waits_to_write: true,
             clock: &*deps.clock,
             timer: &deps.timer,
             stamps: &*deps.stamps,
