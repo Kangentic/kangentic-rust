@@ -69,7 +69,7 @@ test('the frame keeps its own clock, zone and locale whatever the visitor runs',
     };
   }, DEMO_CLOCK_START);
 
-  // The page opened at the fixed instant and runs from there at real speed.
+  // The page opened at the fixed instant, and a still's clock stands a little after it.
   expect(read.year).toBe(2026);
   expect(read.month).toBe(10);
   expect(read.driftMs).toBeGreaterThanOrEqual(0);

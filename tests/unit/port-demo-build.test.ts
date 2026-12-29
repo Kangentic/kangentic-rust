@@ -1,19 +1,41 @@
 /**
- * What the build of the web demo does with the disk (`demo/build-files.mts`), and the slow line it is measured over. A wrong folder that is emptied is somebody's
- * work, and a wrong place for the optimizer ends the build on another system.
+ * What the build of the web demo does with the disk (`demo/build-files.mts`), when it builds the app's page again, and
+ * the slow line it is measured over. A wrong folder that is emptied is somebody's work, a page kept from another build
+ * names its files where the host has none, and a wrong place for the optimizer ends the build on another system.
  */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { slowLine } from '../../demo/static-server.mjs';
 import { dxToolsFolder, findOptimizer, optimizedName, refuseOtherFolder, writeBuild } from '../../demo/build-files.mts';
+import { buildPage } from '../../scripts/port-spec/build-page.mjs';
+
+/** The builds of the page that `dx` was asked for. */
+const pageBuilds = vi.hoisted((): string[][] => []);
+
+// No tool runs here. `dx` is only heard, and leaves the page where it would.
+vi.mock('node:child_process', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('node:child_process')>()),
+  spawnSync: (_program: string, args: string[], options: { cwd: string }) => {
+    if (args[0] === 'build') {
+      pageBuilds.push(args);
+      const built = path.join(options.cwd, 'target', 'dx', args[args.indexOf('--package') + 1], 'release', 'web', 'public');
+      fs.mkdirSync(built, { recursive: true });
+      fs.writeFileSync(path.join(built, 'index.html'), '');
+    }
+    return { status: 0 };
+  },
+}));
 
 const PROGRAM = process.platform === 'win32' ? 'wasm-opt.exe' : 'wasm-opt';
 
 let folder: string;
 beforeEach(() => { folder = fs.mkdtempSync(path.join(os.tmpdir(), 'demo-build-')); });
-afterEach(() => { fs.rmSync(folder, { recursive: true, force: true }); });
+afterEach(() => {
+  vi.unstubAllEnvs();
+  fs.rmSync(folder, { recursive: true, force: true });
+});
 
 const put = (name: string, text = ''): void => {
   const file = path.join(folder, name);
@@ -76,6 +98,42 @@ describe('the folder of the build', () => {
     expect(() => writeBuild(path.join(folder, 'demo'), broken)).toThrow();
     writeBuild(path.join(folder, 'demo'), files);
     expect(fs.readdirSync(path.join(folder, 'demo')).sort()).toEqual(['assets', 'scenes.json']);
+  });
+});
+
+describe('the page of the app', () => {
+  /** Empty files where `scripts/port-spec/build-page.mjs` looks for its tools, inside the folder of the test. */
+  const putTools = (): void => {
+    for (const name of ['LOCALAPPDATA', 'XDG_DATA_HOME', 'HOME']) vi.stubEnv(name, folder);
+    const data = process.platform === 'darwin' ? path.join('Library', 'Application Support') : '';
+    const tools = path.join(data, 'kangentic-port', 'tools');
+    const source = fs.readFileSync(path.resolve(__dirname, '..', '..', 'scripts', 'port-spec', 'build-page.mjs'), 'utf8');
+    const tailwind = /const TAILWIND = '([^']+)';/.exec(source)?.[1] ?? 'no tailwind named';
+    const end = process.platform === 'win32' ? '.exe' : '';
+    put(path.join(tools, 'bin', `dx${end}`));
+    put(path.join(tools, tailwind, `tailwindcss${end}`));
+  };
+
+  it('is built again for another address or profile, and kept for the same one', () => {
+    putTools();
+    fs.mkdirSync(path.join(folder, 'crates'));
+    const anHourAgo = new Date(Date.now() - 3_600_000);
+    for (const name of ['Cargo.lock', 'Cargo.toml']) {
+      put(name);
+      fs.utimesSync(path.join(folder, name), anHourAgo, anHourAgo);
+    }
+    const buildsAfter = (profile: string, extra: string[]): number => {
+      buildPage(folder, path.join(folder, 'target'), { packageName: 'kangentic-demo-page', profile, extra });
+      return pageBuilds.length;
+    };
+    const elsewhere = ['--base-path', 'kangentic'];
+    expect([
+      buildsAfter('wasm-demo', []),
+      buildsAfter('wasm-demo', []),
+      buildsAfter('wasm-demo', elsewhere),
+      buildsAfter('wasm-check', elsewhere),
+      buildsAfter('wasm-demo', []),
+    ]).toEqual([1, 1, 2, 3, 4]);
   });
 });
 
