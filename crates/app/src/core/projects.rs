@@ -774,3 +774,36 @@ impl RuntimeSettings for NothingRuns {
         self.developer.refresh();
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use kangentic_analytics::analytics::caught::Caught;
+    use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
+
+    use super::*;
+    use crate::core::shared::Facts;
+
+    /// Whether the build and its switches let reports out.
+    struct Lets(bool);
+
+    impl ErrorReports for Lets {
+        fn report_handled_error(&self, _error: &Caught, _details: ReportDetails) -> bool {
+            self.0
+        }
+
+        fn is_shutting_down(&self) -> bool {
+            false
+        }
+    }
+
+    #[test]
+    fn who_reports_hears_whether_it_went_out() {
+        for lets_out in [true, false] {
+            let reports = ChokepointReports::new(Arc::new(Lets(lets_out)), Rc::new(Facts));
+            let told = Told(Rc::new(reports));
+            let error: Failure = std::io::Error::other("the folder stays").into();
+            let was_sent = told.report_and_tell("project", &error, &[("stage", "remove")], &[]);
+            assert_eq!(was_sent, lets_out);
+        }
+    }
+}

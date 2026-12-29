@@ -212,6 +212,16 @@ mod tests {
         );
     }
 
+    /// It would wait for ever for what its own thread holds.
+    #[test]
+    fn a_failure_while_another_is_written_down_is_written_too() {
+        let (_folder, hook) = hook();
+        let seen = hook.0.seen.lock().unwrap();
+        hook.happened(place(1));
+        drop(seen);
+        assert_eq!(hook.0.spool.waiting().len(), 1);
+    }
+
     #[test]
     fn more_kinds_than_that_are_counted_together() {
         let (_folder, hook) = hook();

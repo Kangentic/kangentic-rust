@@ -6,8 +6,8 @@ use std::ffi::OsStr;
 
 #[cfg(feature = "devtools")]
 use super::columns::row;
+use super::stand_in::StandIn;
 use super::*;
-use crate::stand_in::StandIn;
 
 /// In the title of the task, in the text of its agent and in the path of all that the app has.
 const OF_THE_USER: &str = "zebra-marker";

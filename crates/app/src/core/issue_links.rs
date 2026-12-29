@@ -83,18 +83,21 @@ impl IssueLinkHost for IssueHost {
     }
 
     fn report(&self, stage: IssueLinkStage, failure: BoardError) {
-        let mut details = ChokepointDetails::default();
-        let mut tag =
-            |name: &str, value: &str| details.tags.insert(name.to_owned(), value.to_owned());
-        match stage {
-            IssueLinkStage::ServersWarm => tag("stage", "servers_warm"),
-            IssueLinkStage::Lookup(tracker) => {
-                tag("stage", "lookup");
-                tag("tracker", tracker.as_str())
-            }
-        };
-        REPORTER.report(&caught(&failure), details);
+        report_to(&REPORTER, stage, &failure);
     }
+}
+
+fn report_to(reporter: &ChokepointReporter, stage: IssueLinkStage, failure: &BoardError) {
+    let mut details = ChokepointDetails::default();
+    let mut tag = |name: &str, value: &str| details.tags.insert(name.to_owned(), value.to_owned());
+    match stage {
+        IssueLinkStage::ServersWarm => tag("stage", "servers_warm"),
+        IssueLinkStage::Lookup(tracker) => {
+            tag("stage", "lookup");
+            tag("tracker", tracker.as_str())
+        }
+    };
+    reporter.report(&caught(failure), details);
 }
 
 /// The issue links of one project.
@@ -168,12 +171,50 @@ pub fn issue_titles(host: IssueHost, databases: Arc<Databases>) -> IssueTitles {
 
 #[cfg(test)]
 mod tests {
+    use kangentic_analytics::analytics::caught::Caught;
+    use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
     use kangentic_ipc_helpers::app::OpenProject as _;
     use kangentic_run_guard::RunGuard;
+    use kangentic_shared_types::IssueTracker;
     use tokio::runtime::Handle;
 
     use super::*;
     use crate::core::thread::DeskThread;
+
+    /// Keeps the tags of each report.
+    #[derive(Default)]
+    struct Kept(std::sync::Mutex<Vec<String>>);
+
+    impl ErrorReports for Kept {
+        fn report_handled_error(&self, _error: &Caught, details: ReportDetails) -> bool {
+            let words = ["source", "stage", "tracker"].map(|name| details.tags.get(name).cloned());
+            let words: Vec<_> = words.into_iter().flatten().collect();
+            self.0.lock().unwrap().push(words.join(" "));
+            true
+        }
+
+        fn is_shutting_down(&self) -> bool {
+            false
+        }
+    }
+
+    #[test]
+    fn a_failure_says_at_which_step_and_of_which_tracker() {
+        let kept = Arc::new(Kept::default());
+        let reporter = ChokepointReporter::new("issue_link", kept.clone());
+        let failure = BoardError::CliUnavailable {
+            name: "BrokenError",
+            message: "no title".to_owned(),
+        };
+        for stage in [
+            IssueLinkStage::ServersWarm,
+            IssueLinkStage::Lookup(IssueTracker::Github),
+        ] {
+            report_to(&reporter, stage, &failure);
+        }
+        let expected = ["issue_link servers_warm", "issue_link lookup github"];
+        assert_eq!(*kept.0.lock().unwrap(), expected);
+    }
 
     #[tokio::test]
     async fn an_issue_without_a_title_gets_one_and_is_not_asked_about_again() {

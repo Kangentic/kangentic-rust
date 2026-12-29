@@ -1,0 +1,488 @@
+//! What the whole process reports. There is one such place in a process, so each test here plays itself once more in a
+//! program of its own, with the reports on. What it sends goes to a server on this computer.
+
+#[expect(
+    dead_code,
+    reason = "these tests read what arrives and change no answer"
+)]
+#[path = "../../../../main/error-sender/tests/stand_in.rs"]
+mod stand_in;
+
+use std::env;
+use std::path::Path;
+use std::process::Command;
+
+use kangentic_agent_common::telemetry::{HandledError, Telemetry as _};
+use kangentic_analytics::analytics::handled_report::{self, ReportLevel};
+use kangentic_artifacts::artifacts::domain_report::MessageReports as _;
+use kangentic_browser_pane::{ProcessFailure, ProcessFailureReason, ProcessKind};
+use kangentic_config::outside::{self as settings, HandledReport, ReportTags};
+use kangentic_crash_reports::{Kind, Record, Spool};
+use kangentic_db_repositories::{FailureLog as _, ProjectRoots as _, SoftAccess};
+
+use super::super::outside::{FoldersOfReports, Log, SilentTelemetry};
+use super::super::pushes::Pushes;
+use super::*;
+use stand_in::StandIn;
+
+/// Set in the program that plays one test. It names the data folder.
+const PLAYED_IN: &str = "KANGENTIC_TEST_REPORTS_IN";
+/// Stands for whatever belongs to the user.
+const OF_THE_USER: &str = "zebra-marker";
+const IN_TIME: Duration = Duration::from_secs(20);
+
+struct Played {
+    server: StandIn,
+    spool: Spool,
+    reports: Arc<Reports>,
+}
+
+/// None in the program that starts the other one, which has passed then.
+fn alone(test: &str) -> Option<Played> {
+    if let Some(folder) = env::var_os(PLAYED_IN) {
+        let guard = RunGuard::new(Path::new(&folder)).unwrap();
+        let (server, spool) = (StandIn::start(), Spool::in_data_folder(guard.data_dir()));
+        let sender = sender_to(server.address(), spool.clone());
+        let reports = Reports::of(sender, &guard, Handle::current());
+        return Some(Played {
+            server,
+            spool,
+            reports,
+        });
+    }
+    let folder = tempfile::tempdir().unwrap();
+    let (_, module) = module_path!().split_once("::").unwrap();
+    let ended = Command::new(env::current_exe().unwrap())
+        .args([&format!("{module}::{test}"), "--exact", "--nocapture"])
+        .env(PLAYED_IN, folder.path())
+        .env("KANGENTIC_ERROR_REPORTING", "1")
+        .env_remove("KANGENTIC_TELEMETRY")
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&ended.stdout);
+    let errors = String::from_utf8_lossy(&ended.stderr);
+    assert!(ended.status.success(), "{said}{errors}");
+    assert!(said.contains("1 passed"), "{said}");
+    None
+}
+
+impl Played {
+    /// Each event that arrived.
+    fn arrived(&self) -> Vec<Value> {
+        self.reports.flush(IN_TIME);
+        let requests = self.server.requests().into_iter();
+        let events = requests.map(|request| {
+            let text = String::from_utf8(request.body).unwrap();
+            assert!(!text.contains(OF_THE_USER), "{text}");
+            // The head of the envelope, the head of the event, and the event.
+            serde_json::from_str(text.lines().nth(2).unwrap()).unwrap()
+        });
+        events.collect()
+    }
+
+    /// What each says in a word: its message or its class, and the part of the app it names.
+    fn said(&self) -> Vec<String> {
+        let events = self.arrived().into_iter().map(|event| {
+            let thrown = event["exception"]["values"].as_array();
+            let class = thrown.and_then(|all| all.last()?["type"].as_str());
+            let what = class.or(event["message"].as_str()).unwrap();
+            let source = event["tags"]["source"].as_str().unwrap_or("none");
+            format!("{what} of {source}")
+        });
+        events.collect()
+    }
+}
+
+fn tagged(source: &str) -> ReportDetails {
+    ReportDetails {
+        tags: [("source".to_owned(), source.to_owned())].into(),
+        ..ReportDetails::default()
+    }
+}
+
+fn caught(name: &str) -> Caught {
+    Caught::named(name, &format!("no {OF_THE_USER}"))
+}
+
+fn ended(program: ProgramName, process_id: u32) -> Record {
+    let mut record = Record::new(program, failures::this_build(), Kind::Exit { code: 3 });
+    record.process_id = process_id;
+    record
+}
+
+// runs-here: it starts only this test program again, which ends by itself
+#[tokio::test(flavor = "multi_thread")]
+async fn what_each_part_of_the_core_catches_arrives_once() {
+    let Some(played) = alone("what_each_part_of_the_core_catches_arrives_once") else {
+        return;
+    };
+    let reports = &played.reports;
+    assert!(here().is_none());
+    reports.publish();
+    assert!(reports.may_send());
+    let log: &dyn ErrorReports = &Log;
+
+    // One from before the start waits for it. So many wait, and no more.
+    assert!(log.report_handled_error(&caught("EarlyError"), tagged("early")));
+    for _ in 1..MOST_WAITING {
+        assert!(log.report_handled_error(&caught("EarlyError"), tagged("early")));
+    }
+    assert!(!log.report_handled_error(&caught("EarlyError"), tagged("early")));
+    assert!(!Log.is_active());
+    assert_eq!(played.server.requests().len(), 0);
+    reports.start(None);
+    reports.start(None);
+    assert!(Log.is_active());
+
+    log.report_handled_error(&caught("LogError"), tagged("log"));
+    let mut settings_of_the_user = caught("RefusedError").facts().clone();
+    settings_of_the_user.is_user_configuration = true;
+    let refused = Caught::new(settings_of_the_user, None);
+    assert!(!log.report_handled_error(&refused, tagged("log")));
+    let mut of_the_terminals = tagged("pty_host");
+    of_the_terminals
+        .tags
+        .insert("code".to_owned(), "uncaught".to_owned());
+    assert!(
+        log.report_handled_error(&caught("PanicError"), of_the_terminals),
+        "its record says so already"
+    );
+
+    let error = std::io::Error::other(OF_THE_USER);
+    Log.report(&error, "open");
+    let access = SoftAccess {
+        operation: "listAll",
+        note: "The list reads as empty.",
+        tag: "[db]",
+        expected: false,
+    };
+    Log.degraded(&error, access);
+    let of_settings: &dyn settings::ErrorReports = &Log;
+    of_settings.report(
+        "config",
+        caught("ConfigError").error(),
+        ReportTags::default(),
+        ReportLevel::Error,
+    );
+    of_settings.send(HandledReport {
+        message: "EACCES: rename failed".to_owned(),
+        tags: [("source", "write".to_owned())].into(),
+        fingerprint: vec!["write".to_owned()],
+    });
+    assert!(Log.report_message(
+        "Handled artifact message",
+        tagged("artifacts").tags,
+        vec!["artifacts".to_owned()]
+    ));
+    let contexts = serde_json::json!({ "spawn": { "attempts": 3 }, "no_group": 3 });
+    SilentTelemetry.report_handled_error(HandledError {
+        message: "Handled spawn failure".to_owned(),
+        tags: [("source".to_owned(), "spawn".to_owned())]
+            .into_iter()
+            .collect(),
+        contexts: contexts.as_object().unwrap().clone(),
+        fingerprint: Vec::new(),
+    });
+    reports.on_table_high()(&Tags::new());
+
+    let said = played.said();
+    let expected = [
+        "EarlyError of early",
+        "LogError of log",
+        "Error of db",
+        "ConfigError of config",
+        "Error of write",
+        "Handled artifact message of artifacts",
+        "Error of spawn",
+        "Main process descriptor table high of none",
+    ];
+    assert_eq!(said, expected);
+    let all = played.arrived();
+    let spawn = &all[6]["contexts"];
+    assert_eq!(spawn["spawn"]["attempts"], 3);
+    assert!(spawn.get("no_group").is_none());
+    let tags = &all[1]["tags"];
+    assert_eq!(tags["main_window"], "none", "{tags}");
+    assert_eq!(tags["app_focused"], "no", "{tags}");
+}
+
+// runs-here: it starts only this test program again, which ends by itself
+#[tokio::test(flavor = "multi_thread")]
+async fn a_page_or_a_program_that_is_gone_is_reported_and_one_that_closed_is_not() {
+    let test = "a_page_or_a_program_that_is_gone_is_reported_and_one_that_closed_is_not";
+    let Some(played) = alone(test) else {
+        return;
+    };
+    played.reports.publish();
+    played.reports.start(None);
+    let failed = |kind, reason| ProcessFailure {
+        kind,
+        reason,
+        exit_code: Some(5),
+    };
+    let pushes = Pushes::default();
+    for failure in [
+        failed(ProcessKind::Page, ProcessFailureReason::Crashed),
+        failed(ProcessKind::Browser, ProcessFailureReason::Unresponsive),
+        failed(ProcessKind::Browser, ProcessFailureReason::Crashed),
+    ] {
+        pushes.page_failed("artifact-viewer", &failure, OF_THE_USER);
+    }
+    page_gone("artifact-viewer", "clean-exit", Some(0));
+    page_failed(PageFailed {
+        error: CaughtError {
+            name: Some("DrawError".to_owned()),
+            message: "Handled render failure: DrawError".to_owned(),
+            ..CaughtError::default()
+        },
+        tags: tagged("render").tags,
+        contexts: HandledErrorContexts::new(),
+        fingerprint: None,
+    });
+    let record = serde_json::json!({
+        "ts": "2026-01-01T00:00:00.000Z",
+        "kind": "renderer-window-error",
+        "source": "renderer",
+        "message": OF_THE_USER,
+        "stack": null,
+        "origin": null,
+        "context": null,
+        "versions": { "kangentic": "", "electron": "", "node": "", "chrome": "" },
+    });
+    page_reported(&serde_json::from_value(record).unwrap());
+
+    // The end of a worker is a reason to look at once at what it wrote down.
+    played.reports.flush(IN_TIME);
+    let worker = ended(ProgramName::SearchWorker, 7);
+    played.spool.keep(&worker).unwrap();
+    worker_ended("a thread of the core", 0xc000_0005);
+    worker_ended("kangentic-pty-host", 0);
+    worker_ended("kangentic-embeddings", 0);
+    worker_ended("kangentic-dictation", 0);
+    played.reports.flush(IN_TIME);
+    assert!(played.spool.has_any(), "nobody has looked yet");
+    let crash = if cfg!(windows) { 0xc000_0005 } else { 139 };
+    SilentTelemetry.worker_ended("kangentic-retrieval", None);
+    played.reports.flush(IN_TIME);
+    assert!(played.spool.has_any(), "nobody knows how it ended");
+    SilentTelemetry.worker_ended("kangentic-retrieval", Some(crash));
+
+    let said = played.said();
+    let expected = [
+        "An artifact viewer page crashed of none",
+        "DrawError of render",
+        "Error of none",
+        "The program search-worker ended with code 3 of none",
+    ];
+    assert_eq!(said, expected);
+    assert!(!played.spool.has_any());
+}
+
+// runs-here: it starts only this test program again, which ends by itself
+#[tokio::test(flavor = "multi_thread")]
+async fn every_part_of_the_core_sees_one_state_of_the_run() {
+    let Some(played) = alone("every_part_of_the_core_sees_one_state_of_the_run") else {
+        return;
+    };
+    let reports = &played.reports;
+    assert!(run_state_tags().is_empty());
+    assert_eq!(redacted("as it was"), "as it was");
+    assert!(!Arc::ptr_eq(&run_state(), &run_state()));
+    assert!(!Arc::ptr_eq(&descriptors(), &descriptors()));
+    reports.publish();
+    assert!(Arc::ptr_eq(&run_state(), &reports.run_state));
+    assert!(Arc::ptr_eq(&descriptors(), &reports.descriptors));
+    note_app_nap_failure();
+    let tags = run_state_tags();
+    assert_eq!(tags["cpu_speed_limit"], "unknown");
+    assert!(tags.contains_key("since_wake"), "{tags:?}");
+
+    let root = env::temp_dir().join(OF_THE_USER);
+    let root = root.to_string_lossy();
+    FoldersOfReports.remember(&[&root]);
+    let printed = format!("thread 'x' panicked at a.rs:1:2:\nno title\nnote: run with {root}");
+    let sent = SilentTelemetry.redact_event_text(&printed);
+    assert!(sent.starts_with("thread 'x' panicked at a.rs:1:2\nnote: run with "));
+    assert!(!sent.contains(OF_THE_USER), "{sent}");
+
+    let around = &reports.around;
+    assert!(!handled_report::ErrorReports::is_shutting_down(
+        &*reports.handled
+    ));
+    let quitting = Arc::new(ShutdownFlag::default());
+    around.quitting.set(Arc::clone(&quitting)).ok().unwrap();
+    quitting.set();
+    assert!(handled_report::ErrorReports::is_shutting_down(
+        &*reports.handled
+    ));
+    assert!(ShutdownState::is_shutting_down(&**around));
+}
+
+// runs-here: it starts only this test program again, which ends by itself
+#[tokio::test(flavor = "multi_thread")]
+async fn a_core_that_may_not_send_says_that_nothing_was_reported() {
+    let Some(played) = alone("a_core_that_may_not_send_says_that_nothing_was_reported") else {
+        return;
+    };
+    let failure = || HandledError {
+        message: "Handled spawn failure".to_owned(),
+        tags: [("source".to_owned(), "spawn".to_owned())]
+            .into_iter()
+            .collect(),
+        contexts: serde_json::Map::new(),
+        fingerprint: Vec::new(),
+    };
+    let log: &dyn ErrorReports = &Log;
+    // Before anybody has made the reports, and then with ones that have no server.
+    assert!(!log.report_handled_error(&caught("LogError"), tagged("log")));
+    SilentTelemetry.report_handled_error(failure());
+    let folder = tempfile::tempdir().unwrap();
+    let guard = RunGuard::new(folder.path()).unwrap();
+    let silent = Reports::of(None, &guard, Handle::current());
+    silent.publish();
+    silent.start(None);
+    assert!(!log.report_handled_error(&caught("LogError"), tagged("log")));
+    SilentTelemetry.report_handled_error(failure());
+    assert!(!Log.is_active());
+    silent.flush(IN_TIME);
+    assert!(played.arrived().is_empty());
+    assert!(!Spool::in_data_folder(guard.data_dir()).has_any());
+}
+
+// runs-here: it starts only this test program again, which ends by itself
+#[tokio::test(start_paused = true)]
+async fn a_busy_database_and_too_many_files_say_who_held_them() {
+    let Some(played) = alone("a_busy_database_and_too_many_files_say_who_held_them") else {
+        return;
+    };
+    let reports = &played.reports;
+    reports.start(None);
+    let failed = |class: &str, errno: &str| {
+        let mut details = tagged("db");
+        details.tags.insert("errno".to_owned(), errno.to_owned());
+        reports.handled(&caught(class), details);
+    };
+    failed("FullError", "EMFILE");
+    // Two of one class would be one report and a count.
+    for (class, gap) in [
+        ("HeldError", SchedulingGap::Yes),
+        ("FreeError", SchedulingGap::No),
+        ("OldError", SchedulingGap::Unknown),
+    ] {
+        reports.follow_terminals(move |_| gap);
+        failed(class, "SQLITE_BUSY");
+        // It waits a moment for whoever holds the database. The clock of this test does not.
+        tokio::time::sleep(Duration::from_millis(SQLITE_BUSY_REPORT_DELAY_MS * 2)).await;
+    }
+    let all = played.arrived();
+    let held: Vec<_> = all
+        .iter()
+        .filter(|event| event["tags"]["errno"] == "SQLITE_BUSY")
+        .map(|event| event["contexts"]["sqlite_busy"]["pty_host_held"].as_str())
+        .collect();
+    assert_eq!(held, [Some("yes"), Some("no"), Some("unknown")]);
+    let files = all.iter().find(|event| event["tags"]["errno"] == "EMFILE");
+    assert!(files.unwrap()["contexts"]["descriptor_table"].is_object());
+}
+
+// runs-here: it starts only this test program again, which ends by itself
+#[tokio::test(flavor = "multi_thread")]
+async fn a_core_that_failed_once_starts_at_once_and_its_report_goes_out_beside_it() {
+    let test = "a_core_that_failed_once_starts_at_once_and_its_report_goes_out_beside_it";
+    let Some(played) = alone(test) else {
+        return;
+    };
+    let reports = &played.reports;
+    reports.send_earlier_failures().await;
+    assert!(!reports.reporting.is_active(), "there is nothing to send");
+    played.spool.keep(&ended(ProgramName::Core, 7)).unwrap();
+    reports.send_earlier_failures().await;
+    let since = std::time::Instant::now();
+    while played.server.requests().is_empty() {
+        assert!(since.elapsed() < IN_TIME, "nothing arrived");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(
+        played.said(),
+        ["The program core ended with code 3 of none"]
+    );
+}
+
+// runs-here: it starts only this test program again, which ends by itself
+#[tokio::test(flavor = "multi_thread")]
+async fn a_core_that_keeps_failing_sends_its_reports_before_it_goes_on() {
+    let Some(played) = alone("a_core_that_keeps_failing_sends_its_reports_before_it_goes_on")
+    else {
+        return;
+    };
+    for process_id in [7, 8] {
+        let record = ended(ProgramName::Core, process_id);
+        played.spool.keep(&record).unwrap();
+    }
+    played.reports.send_earlier_failures().await;
+    assert!(
+        !played.server.requests().is_empty(),
+        "it has waited for them"
+    );
+}
+
+// runs-here: it starts only this test program again, which ends by itself
+#[tokio::test(flavor = "multi_thread")]
+async fn a_core_that_ends_early_still_sends_what_it_caught() {
+    let Some(played) = alone("a_core_that_ends_early_still_sends_what_it_caught") else {
+        return;
+    };
+    let reports = &played.reports;
+    assert!(reports.handled(&caught("StartError"), tagged("start")));
+    reports.end();
+    assert_eq!(played.said(), ["StartError of start"]);
+}
+
+// runs-here: it starts only this test program again, which ends by itself
+#[tokio::test(flavor = "multi_thread")]
+async fn a_server_that_says_nothing_does_not_hold_up_the_end() {
+    if env::var_os(PLAYED_IN).is_none() {
+        alone("a_server_that_says_nothing_does_not_hold_up_the_end");
+        return;
+    }
+    let folder = env::var_os(PLAYED_IN).unwrap();
+    let guard = RunGuard::new(Path::new(&folder)).unwrap();
+    // The system takes the connection, and nobody reads from it.
+    let silent = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = silent.local_addr().unwrap().port();
+    let address = format!("http://0123456789abcdef@127.0.0.1:{port}/42");
+    let sender = sender_to(address, Spool::in_data_folder(guard.data_dir()));
+    let reports = Reports::of(sender, &guard, Handle::current());
+    assert!(reports.handled(&caught("StartError"), tagged("start")));
+    let since = std::time::Instant::now();
+    reports.end();
+    assert!(since.elapsed() < LAST_ONES * 5);
+}
+
+#[test]
+fn a_window_that_is_minimized_is_not_visible() {
+    use crate::window_messages::Standing;
+
+    for minimized in [false, true] {
+        let reading = reading_of(Standing {
+            minimized,
+            ..Standing::default()
+        });
+        assert_eq!(
+            (
+                reading.is_minimized,
+                reading.is_visible,
+                reading.is_destroyed
+            ),
+            (minimized, !minimized, false)
+        );
+    }
+}
+
+#[tokio::test]
+async fn an_address_that_is_none_reports_nothing() {
+    let folder = tempfile::tempdir().unwrap();
+    let guard = RunGuard::new(folder.path()).unwrap();
+    let spool = Spool::in_data_folder(guard.data_dir());
+    assert!(sender_to("no address".to_owned(), spool).is_none());
+}

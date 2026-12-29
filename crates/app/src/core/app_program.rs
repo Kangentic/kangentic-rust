@@ -632,11 +632,8 @@ impl ProgramApp for CoreApp {
             }
             Step::StartHostMemorySampler => self.sample_memory(program),
             Step::StartDescriptorTableProbe => {
-                let reporting = self.reports.reporting.clone();
-                let probe = self.reports.descriptors.start(move |tags| {
-                    tracing::error!("[descriptors] the table is nearly full: {tags:?}");
-                    reporting.report_descriptor_table_high(tags.clone());
-                });
+                let on_high = self.reports.on_table_high();
+                let probe = self.reports.descriptors.start(on_high);
                 self.descriptor_probe.replace(Some(probe));
             }
             Step::ReportAbandonedLaunches => {

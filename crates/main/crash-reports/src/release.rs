@@ -100,6 +100,22 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_folder_that_is_a_link_is_known() {
+        let folder = tempfile::tempdir().unwrap();
+        let spool = Spool::in_data_folder(folder.path());
+        assert!(!spool.is_a_link(), "it is not there yet");
+        std::fs::create_dir(spool.folder()).unwrap();
+        assert!(!spool.is_a_link());
+        std::fs::remove_dir(spool.folder()).unwrap();
+        let elsewhere = tempfile::tempdir().unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(elsewhere.path(), spool.folder()).unwrap();
+        #[cfg(windows)]
+        junction::create(elsewhere.path(), spool.folder()).unwrap();
+        assert!(spool.is_a_link());
+    }
+
     /// Whoever gives one builds a release. No test and no other build has one.
     #[test]
     fn this_build_has_no_address() {

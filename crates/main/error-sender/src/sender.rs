@@ -129,6 +129,12 @@ impl Sender {
         }
     }
 
+    /// Where the programs of the app write their records.
+    #[must_use]
+    pub fn spool(&self) -> &Spool {
+        &self.0.setup.spool
+    }
+
     /// A program wrote a record. Without this call it is found within a minute.
     pub fn look_at_records(&self) {
         if let Some(started) = self.0.started.get() {

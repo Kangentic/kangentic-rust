@@ -319,3 +319,29 @@ fn to_sdk(attachment: Attachment) -> SentAttachment {
         ty: kind,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_goes_out_as_it_was_checked() {
+        for (kind, data) in [
+            ("event.minidump", AttachmentData::Bytes(b"MDMP".to_vec())),
+            (
+                "event.view_hierarchy",
+                AttachmentData::Text("MDMP".to_owned()),
+            ),
+        ] {
+            let checked = Attachment {
+                attachment_type: Some(kind.to_owned()),
+                filename: "core.dmp".to_owned(),
+                data,
+            };
+            let sent = to_sdk(checked);
+            assert_eq!(sent.buffer, b"MDMP");
+            assert_eq!(sent.filename, "core.dmp");
+            assert_eq!(sent.ty.unwrap().as_str(), kind);
+        }
+    }
+}

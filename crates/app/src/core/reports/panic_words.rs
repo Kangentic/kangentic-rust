@@ -70,6 +70,7 @@ mod tests {
             ),
             ("thread 'x' panicked at a title", "thread 'x' panicked at "),
             ("thread 'x' panicked at é.rs:9", "thread 'x' panicked at "),
+            ("thread 'x' panicked at a.rs:9:é", "thread 'x' panicked at "),
             (
                 "thread 'x' panicked at a.rs:1:2:\none\nthread 'y' panicked at b.rs:3:4:\ntwo",
                 "thread 'x' panicked at a.rs:1:2\nthread 'y' panicked at b.rs:3:4",
