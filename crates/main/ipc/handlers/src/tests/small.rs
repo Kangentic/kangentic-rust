@@ -1,6 +1,6 @@
 //! `fixtures/record/small.ts`
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -258,4 +258,19 @@ fn another_thread_reaches_the_app_on_its_own() {
         0,
         "an app that is gone answers nothing"
     );
+}
+
+#[test]
+fn a_note_in_turn_comes_after_what_another_thread_told_before() {
+    let bench = Bench::new();
+    let notes = Rc::new(RefCell::new(Vec::new()));
+    let main = MainThread::of(&notes, &*bench);
+    let other = main.clone();
+    std::thread::spawn(move || other.tell(|notes| notes.borrow_mut().push("another thread")))
+        .join()
+        .unwrap();
+    main.tell_in_turn(|notes| notes.borrow_mut().push("in turn"));
+    main.tell(|notes| notes.borrow_mut().push("at once"));
+    bench.settle();
+    assert_eq!(*notes.borrow(), ["at once", "another thread", "in turn"]);
 }

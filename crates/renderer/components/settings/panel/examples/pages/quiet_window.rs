@@ -374,6 +374,10 @@ impl LoginWindow for QuietWindow {
 
     fn login_backlog(&self, login_id: &str) -> Answer<String> {
         let answer = self.ask("accounts.loginBacklog", json!([login_id]));
+        // As the core does, which says in the output what the backlog has.
+        if let Some(hear) = &*self.answers.login.terminal.borrow() {
+            hear(login_id, "");
+        }
         let backlog = || {
             self.answers
                 .login

@@ -41,24 +41,39 @@ pub trait LoginWindow: Window {
     fn login_input(&self, login_id: &str, data: &str);
     /// `accounts.loginResize`
     fn login_resize(&self, login_id: &str, columns: usize, rows: usize);
-    /// `accounts.onLoginOutput`, until the answer is dropped.
+    /// `accounts.onLoginOutput`, until the answer is dropped. An empty text says that the backlog was read here: it
+    /// has all that came before, and nothing that comes after.
     fn on_login_output(&self, hear: HearLoginOutput) -> Subscription;
     fn clipboard(&self) -> Rc<dyn Clipboard>;
 }
 
 /// Puts what a sign-in printed before its terminal was there in front of what it prints now.
+///
+/// The backlog and the output come on two ways, and either can be first. Where the backlog ends is said in the output.
 #[derive(Debug, Default)]
 pub struct LoginOutput {
     has_backlog: bool,
+    /// Whether the place in the output was heard where the backlog was read.
+    is_past_backlog: bool,
     /// What came while the backlog was on its way.
     held: Vec<String>,
+    /// How many of `held` the backlog has too.
+    held_in_backlog: usize,
 }
 
 impl LoginOutput {
     /// What to write now that this was printed.
     pub fn hear<'a>(&mut self, chunk: &'a str) -> Option<&'a str> {
+        if chunk.is_empty() {
+            if !self.is_past_backlog {
+                self.is_past_backlog = true;
+                self.held_in_backlog = self.held.len();
+            }
+            return None;
+        }
         if self.has_backlog {
-            return Some(chunk);
+            // What the backlog has too is on the screen already.
+            return self.is_past_backlog.then_some(chunk);
         }
         self.held.push(chunk.to_owned());
         None
@@ -67,9 +82,17 @@ impl LoginOutput {
     /// What to write now that the backlog is here, or cannot be read.
     pub fn receive(&mut self, backlog: Result<String, CaughtError>) -> Vec<String> {
         self.has_backlog = true;
-        let held = std::mem::take(&mut self.held);
-        // The main process added what was held to the end of the backlog too.
-        backlog.map_or(held, |backlog| vec![backlog])
+        let mut held = std::mem::take(&mut self.held);
+        let Ok(backlog) = backlog else {
+            self.is_past_backlog = true;
+            return held;
+        };
+        let after = if self.is_past_backlog {
+            held.split_off(self.held_in_backlog)
+        } else {
+            Vec::new()
+        };
+        std::iter::once(backlog).chain(after).collect()
     }
 }
 
@@ -363,8 +386,36 @@ mod tests {
     fn what_came_before_the_backlog_is_in_it() {
         let mut output = LoginOutput::default();
         assert_eq!(output.hear("held"), None);
+        assert_eq!(output.hear(""), None);
         assert_eq!(output.receive(Ok("old held".to_owned())), ["old held"]);
         assert_eq!(output.hear("live"), Some("live"));
+    }
+
+    #[test]
+    fn output_that_overtakes_an_older_backlog_is_kept() {
+        let mut output = LoginOutput::default();
+        assert_eq!(output.hear("held"), None);
+        assert_eq!(output.hear(""), None);
+        assert_eq!(output.hear("first"), None);
+        assert_eq!(output.hear("second"), None);
+        assert_eq!(
+            output.receive(Ok("old held".to_owned())),
+            ["old held", "first", "second"]
+        );
+        assert_eq!(output.hear("live"), Some("live"));
+    }
+
+    #[test]
+    fn a_backlog_that_overtakes_its_own_output_is_not_repeated() {
+        let mut output = LoginOutput::default();
+        assert_eq!(output.hear("old"), None);
+        assert_eq!(output.receive(Ok("old late".to_owned())), ["old late"]);
+        assert_eq!(output.hear("late"), None);
+        assert_eq!(output.hear(""), None);
+        assert_eq!(output.hear("live"), Some("live"));
+        // Another reader of the backlog, which changes nothing here.
+        assert_eq!(output.hear(""), None);
+        assert_eq!(output.hear("more"), Some("more"));
     }
 
     #[test]
