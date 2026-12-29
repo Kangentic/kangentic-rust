@@ -28,6 +28,8 @@
 //   node scripts/port-ci.mjs rust              installs the compiler that the test container has
 //   node scripts/port-ci.mjs tools             fetches what builds the page, on Linux
 //   node scripts/port-ci.mjs packages          prints the Linux packages that the test container has too
+//   node scripts/port-ci.mjs install-packages  installs them, from the cache when they are there
+//   node scripts/port-ci.mjs keep-packages     fetches them for the cache
 //   node scripts/port-ci.mjs seconds <files>   writes scripts/port-ci/seconds.json from cases.jsonl files of port-spec.mjs, and from logs
 //
 // The last job, which waits for all others, is scripts/port-ci/gate.mjs.
@@ -49,6 +51,7 @@ import { desktopMerge } from './port-ci/desktop.mjs';
 import { brokenLibraries, librarySteps, makeRefuser, ownSteps } from './port-ci/libraries.mjs';
 import { computerLine, meterLine, openMeter } from './port-ci/meter.mjs';
 import { brokenCrates } from './port-ci/ours.mjs';
+import { installPackages, keepPackages } from './port-ci/packages.mjs';
 import { BUILDS_ITS_PAGE, programShards, readSeconds, screenShards, writeSeconds } from './port-ci/screens.mjs';
 import {
   APP, buildEnvironment, checkSteps, CLIPPY_PARTS, clippyOf, clippySteps, cratesIn, cratesInPart, cratesOf, namedCrates, partOf, recordingSteps, testSteps, TOOLS_GROUP, toolsSteps,
@@ -232,6 +235,7 @@ function ours() {
 }
 
 const CI_FOLDER = path.join(ROOT, 'dist', 'port-ci');
+const KEPT_PACKAGES = path.join(CI_FOLDER, 'packages');
 
 /** What a compiler answered is kept in a folder, which the cache of GitHub holds as one entry. */
 async function startSccache() {
@@ -312,6 +316,14 @@ async function main() {
     console.log(linuxPackages(readSetup()).join(' '));
     return 0;
   }
+  if (job === 'install-packages') {
+    console.log(`== Linux packages: ${installPackages(linuxPackages(readSetup()), KEPT_PACKAGES)}`);
+    return 0;
+  }
+  if (job === 'keep-packages') {
+    console.log(`== ${keepPackages(linuxPackages(readSetup()), KEPT_PACKAGES)} files of Linux packages`);
+    return 0;
+  }
   if (job === 'rust') {
     installRust();
     return 0;
@@ -332,7 +344,7 @@ async function main() {
     console.log(desktopMerge(ROOT));
     return 0;
   }
-  if (!Object.hasOwn(JOBS, job)) throw new Error(`port-ci: use ${[...Object.keys(JOBS), 'end-to-end', 'desktop', 'chosen', 'sccache', 'drop-unused', 'rust', 'tools', 'packages', 'seconds'].join(', ')}`);
+  if (!Object.hasOwn(JOBS, job)) throw new Error(`port-ci: use ${[...Object.keys(JOBS), 'end-to-end', 'desktop', 'chosen', 'sccache', 'drop-unused', 'rust', 'tools', 'packages', 'install-packages', 'keep-packages', 'seconds'].join(', ')}`);
   console.log(`== ${computerLine(ROOT)}`);
   const meter = openMeter(ROOT);
   // What the first job of the workflow chose. Nothing there is all of them.

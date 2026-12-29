@@ -11,6 +11,7 @@ import { judge, main as endGate, ONLY_CHOSEN, ONLY_ON_MAIN, PLAN } from '../../s
 import { brokenLibraries, librarySteps, ownSteps } from '../../scripts/port-ci/libraries.mjs';
 import { brokenCrates } from '../../scripts/port-ci/ours.mjs';
 import { groupMemory, openMeter } from '../../scripts/port-ci/meter.mjs';
+import { installPackages, keepPackages } from '../../scripts/port-ci/packages.mjs';
 import { JOBS as PLANNED } from '../../scripts/port-ci/plan.mjs';
 import { BUILDS_ITS_PAGE, programShards, programSpecs, screenShards, screenSpecs, secondsFrom, secondsFromLog } from '../../scripts/port-ci/screens.mjs';
 import { buildEnvironment, checkSteps, clippySteps, cratesIn, cratesInPart, cratesOf, GROUPS, groupOf, groupsOf, namedCrates, partOf, PROGRAMS, recordingSteps, testSteps, TOOLS_GROUP } from '../../scripts/port-ci/steps.mjs';
@@ -111,6 +112,51 @@ describe('the answers of the compiler', () => {
     expect(saves.map(({ id }) => id)).toEqual(['libraries', 'kept-pages']);
     for (const { body } of saves) expect(body).toMatch(/run: node scripts\/port-ci\.mjs drop-unused\n {6}- name: Save what the compiler answered\n/);
   });
+});
+
+describe('the Linux packages', () => {
+  const withFolder = (names: string[], look: (folder: string) => void): void => {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'port-ci-packages-'));
+    for (const name of names) fs.writeFileSync(path.join(folder, name), name);
+    look(folder);
+    fs.rmSync(folder, { recursive: true, force: true });
+  };
+  /** Answers each command by what is in it, and remembers them. */
+  const answering = (fails: (text: string) => boolean) => {
+    const asked: string[] = [];
+    return { asked, run: (command: string[]): number => (asked.push(command.join(' ')), fails(command.join(' ')) ? 1 : 0) };
+  };
+
+  it('come from the cache, and then nothing is fetched', () => withFolder(['xvfb.deb', 'notes.txt'], (folder) => {
+    const { asked, run: answer } = answering(() => false);
+    expect(installPackages(['xvfb'], folder, answer)).toBe('1 from the cache');
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toMatch(/^apt-get install .*xvfb\.deb$/);
+  }));
+
+  it('are fetched when none is kept or the kept ones do not fit, and leave out a server that is slow', () => withFolder(['old.deb'], (folder) => {
+    let isSlow = true;
+    const { asked, run: answer } = answering((text) => {
+      if (text.startsWith('sed ')) isSlow = false;
+      return text.includes('old.deb') || (text.startsWith('timeout ') && isSlow);
+    });
+    expect(installPackages(['xvfb'], folder, answer)).toBe('fetched');
+    expect(asked.map((text) => text.replace(/ -.*? /g, ' '))[1]).toContain('apt-get update');
+    expect(asked.filter((text) => text.startsWith('sed '))).toEqual(['sed -i /azure/d /etc/apt/apt-mirrors.txt']);
+    expect(asked.at(-1)).toMatch(/^apt-get install .* xvfb$/);
+  }));
+
+  it('fail the job when no server gives them, and an empty folder is never kept', () => withFolder([], (folder) => {
+    const nothing = answering((text) => text.startsWith('timeout '));
+    expect(() => installPackages(['xvfb'], folder, nothing.run)).toThrow('failed 3 times');
+    expect(() => keepPackages(['xvfb'], folder, () => 0, path.join(folder, 'none'))).toThrow('empty cache');
+  }));
+
+  it('are kept with all that was fetched for them', () => withFolder(['xvfb.deb', 'libx.deb', 'lock'], (fetched) => {
+    const folder = path.join(fetched, 'kept');
+    expect(keepPackages(['xvfb'], folder, () => 0, fetched)).toBe(2);
+    expect(fs.readdirSync(folder).sort()).toEqual(['libx.deb', 'xvfb.deb']);
+  }));
 });
 
 describe('the workflow file', () => {
@@ -359,8 +405,10 @@ describe('the commands of a job', () => {
     expect(steps.map(words).filter((text) => text.includes('--example '))).toEqual([expect.stringContaining('--example helper')]);
     expect(steps.map(words).join('\n')).not.toContain('--example page');
     // Two of one name would be written to the same file at the same time, which Windows refuses.
-    const twins = ['crates/libraries/a', 'crates/libraries/b'].map((folder) => crate(folder, { examples: ['page', path.basename(folder)] }));
-    expect(testSteps(twins).map(words).find((text) => text.includes('--example '))).toMatch(/ --example a --example b$/);
+    const twins = [false, true].map((drawsScreens) => ['a', 'b'].map((name) => crate(`crates/libraries/${name}`, { examples: ['page', name], drawsScreens: drawsScreens && name === 'b' })));
+    const asked = twins.map((those) => testSteps(those).map(words).find((text) => text.includes('--example ')));
+    expect(asked[0]).toMatch(/ --example a --example b$/);
+    expect(asked[1]).toMatch(/ --example a$/);
     expect(() => testSteps([])).toThrow();
   });
 
