@@ -1,9 +1,8 @@
 //! [`use_terminal`] itself: a pane for one component.
 
-use kangentic_ui_stores_board::screen::use_effect_each_drawing;
 use std::rc::Rc;
 
-use dioxus::core::{use_drop, use_hook};
+use dioxus::core::{queue_effect, use_drop, use_hook};
 use kangentic_ui_common::page::ElementRef;
 use kangentic_ui_hooks::use_keybinding::use_keybinding;
 use kangentic_ui_stores_board::screen::Screens;
@@ -154,7 +153,7 @@ pub fn use_terminal(options: TerminalOptions) -> TerminalHandle {
         .as_deref()
         .is_some_and(|id| !id.is_empty());
     let (pane, shown) = (Rc::clone(&handle.pane), options);
-    use_effect_each_drawing(move || pane.update(shown));
+    queue_effect(move || pane.update(shown));
     let (handler, mut shortcut) = handle.pane.reset_shortcut();
     // The pane has the session of the last drawing until the effect above runs.
     shortcut.enabled = has_session;

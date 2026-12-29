@@ -3,13 +3,12 @@
 //! The root makes one [`DictationPage`] and gives it as a context, and one component calls [`use_dictation`].
 //! What else acts on a dictation, such as the chip's buttons, goes through [`DictationActions`].
 
-use kangentic_ui_stores_board::screen::use_effect_each_drawing;
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::LazyLock;
 
-use dioxus::core::use_hook;
+use dioxus::core::{queue_effect, use_hook};
 use dioxus::prelude::use_context;
 use futures_util::future::LocalBoxFuture;
 use kangentic_i18n::t;
@@ -1249,5 +1248,5 @@ pub fn use_dictation<P: DictationPlace>() {
         (config.config_loaded, own, combo)
     });
     let draws = Rc::clone(&mounted);
-    use_effect_each_drawing(move || draws.0.after_draw());
+    queue_effect(move || draws.0.after_draw());
 }

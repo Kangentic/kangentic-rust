@@ -4,7 +4,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::rc::Rc;
 
-use dioxus::core::schedule_update;
+use dioxus::core::{Runtime, current_scope_id, queue_effect, schedule_update};
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_domain::js;
@@ -16,7 +16,7 @@ use kangentic_ui_hooks::reactive::use_memo_with;
 use kangentic_ui_hooks::use_keybinding::{KeybindingOptions, use_keybinding};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{ARCHIVE, LOADER_CIRCLE, MESSAGE_SQUARE_EXCLAMATION_POINT};
-use kangentic_ui_stores_board::screen::{Screens, use_effect_each_drawing, use_effect_on};
+use kangentic_ui_stores_board::screen::{Screens, use_effect_on};
 use kangentic_ui_stores_board::{Running, Shared};
 use kangentic_virtual_list::virtual_list::ListOptions;
 use wasm_bindgen::JsCast;
@@ -322,6 +322,7 @@ pub fn ConversationView(
             scroll_to_turn_uuid.clone(),
             initial_position,
         );
+        let scope = current_scope_id();
         let run = move || {
             view.after_draw(rows, paging, has_rows && !is_empty);
             if !has_rows || has_opened.replace(true) {
@@ -355,7 +356,7 @@ pub fn ConversationView(
             go_to_opening_place();
             view.opened();
         };
-        use_effect_each_drawing(run);
+        queue_effect(move || Runtime::current().in_scope(scope, run));
     }
     // As in the original this runs once, so a view that opens with no turns never hears the wheel.
     use_effect_on((), {

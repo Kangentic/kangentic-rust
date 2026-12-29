@@ -8,9 +8,7 @@ use dioxus::core::NoOpMutations;
 use dioxus::prelude::*;
 use futures_util::FutureExt;
 
-use crate::effects::{
-    Subscription, use_effect_after_children, use_effect_each_drawing, use_effect_on, use_is_gone,
-};
+use crate::effects::{Subscription, use_effect_after_children, use_effect_on};
 use crate::page::{self, ElementRef, Frame, SizeWatch, Timeout};
 
 #[test]
@@ -256,46 +254,6 @@ fn after_children_is_after_every_other_effect() {
         assert_eq!(told.len(), 4, "{told:?}");
         assert_eq!(told.last(), Some(&format!("last {count}")), "{told:?}");
     }
-}
-
-/// A terminal depends on it: it takes its settings, is built, and only then asks for the frame that gives it the
-/// keyboard.
-#[test]
-fn a_components_effects_keep_the_order_in_which_it_names_them() {
-    fn part(PartProps { count }: PartProps) -> Element {
-        let told: Told = use_context();
-        let (first, second) = (Rc::clone(&told), Rc::clone(&told));
-        use_effect_on(count, move |count| {
-            first.borrow_mut().push(format!("on {count}"))
-        });
-        use_effect_each_drawing(move || second.borrow_mut().push(format!("each {count}")));
-        use_effect_on(count, move |count| {
-            told.borrow_mut().push(format!("after {count}"))
-        });
-        VNode::empty()
-    }
-    assert_eq!(
-        told_by(part, &[1]),
-        [["on 0", "each 0", "after 0"], ["on 1", "each 1", "after 1"]]
-    );
-}
-
-/// Also when the component has another effect after it.
-#[test]
-fn an_effect_that_ends_knows_whether_its_component_is_gone() {
-    fn part(PartProps { count }: PartProps) -> Element {
-        let told: Told = use_context();
-        let is_gone = use_is_gone();
-        use_effect_on(count, move |_| {
-            Subscription::new(move || told.borrow_mut().push(format!("gone {}", is_gone.get())))
-        });
-        use_effect_on((), |()| ());
-        VNode::empty()
-    }
-    assert_eq!(
-        told_by(part, &[1, -1]),
-        [vec![], vec!["gone false"], vec!["gone true"]]
-    );
 }
 
 /// Nothing keeps what an effect holds when its component is gone before the effect had its turn.

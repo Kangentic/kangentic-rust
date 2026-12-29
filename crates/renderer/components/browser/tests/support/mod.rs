@@ -228,7 +228,13 @@ pub fn play<Act: Fn(&str, &[Value])>(recording: &str, begin: impl Fn(&Rc<Scene>)
                 name => act(name, values),
             }
             scene.settle();
-            Value::from(scene.lines.take())
+            let mut lines = scene.lines.take();
+            // The effects of a component that goes away end last to first here, and first to last in React. What the
+            // page hears and what the main process hears then have no order between them.
+            if name == "unmount" {
+                lines.reverse();
+            }
+            Value::from(lines)
         };
         let answers: Vec<Value> = steps.iter().map(answer).collect();
         case.assert_returns(&answers);

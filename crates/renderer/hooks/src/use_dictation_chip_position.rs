@@ -1,10 +1,9 @@
 //! Where the dictation chip stands. It follows the field or the terminal the text goes to.
 
-use kangentic_ui_stores_board::screen::use_effect_each_drawing;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use dioxus::core::use_hook;
+use dioxus::core::{queue_effect, use_hook};
 use dioxus::prelude::use_context;
 use kangentic_ui_stores::dictation::{DictationState, DictationTargetKind, Element, GuestAnchor};
 use kangentic_ui_stores::{Shared, Store, Subscription};
@@ -198,6 +197,6 @@ pub fn use_dictation_chip_position<P: DictationPlace>(
     let position = use_hook(|| Rc::new(ChipPosition::new(page)));
     let target = use_store(&position.inner.page.dictation, ChipTarget::read);
     let follows = Rc::clone(&position);
-    use_effect_each_drawing(move || follows.after_draw(chip, target));
+    queue_effect(move || follows.after_draw(chip, target));
     use_live(position.placement())
 }

@@ -2,11 +2,10 @@
 //!
 //! The store crates know no screen library. This is the one place where their [`Store`] meets `dioxus`.
 
-use kangentic_ui_stores_board::screen::use_effect_each_drawing;
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use dioxus::core::{schedule_update, use_hook};
+use dioxus::core::{queue_effect, schedule_update, use_hook};
 use kangentic_ui_stores::{State, Store, Subscription};
 
 /// Reads a part of a store, and draws the component again when that part is another value:
@@ -118,7 +117,7 @@ pub fn use_effect_with<D: PartialEq + 'static>(
 ) {
     let effect = use_hook(|| Rc::new(Effect::default()));
     // Another drawing can come before this one's turn, so what runs now says nothing yet.
-    use_effect_each_drawing(move || effect.update(with, start));
+    queue_effect(move || effect.update(with, start));
 }
 
 /// Keeps what `compute` gave until `with` is another value: `useMemo` with its list.

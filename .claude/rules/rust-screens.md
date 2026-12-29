@@ -58,10 +58,7 @@ JavaScript library, such as dragging, the charts and the lists that draw only wh
   Those two and all that the next three name come from its `src/screen.rs`. Never write a second copy. The two effects lie in
   `crates/libraries/page`, and a part in `crates/libraries` takes them from there.
 - A `useEffect` with dependencies is `use_effect_on`. `use_effect` runs again for each signal it reads. A parent's
-  effects run before its children's, and in React after them: `use_effect_after_children` where that matters.
-  One with no list is `use_effect_each_drawing`, never `queue_effect`: that one runs after every `use_effect_on`,
-  also one named later.
-- A key, a timer or a message from outside reads no signal and calls no `Callback` before it has entered
+  effects run before its children's, and in React after them: `use_effect_after_children` where that matters.- A key, a timer or a message from outside reads no signal and calls no `Callback` before it has entered
   `Screens::here()`, taken in the component. Without that it panics. `Screens::spawn` starts work from there.
 - Never hand a property `if open { close } else { show }` with two callbacks that live as long as the component. It keeps
   the first one it got. Put the choice inside one new closure.

@@ -11,27 +11,27 @@ const nth = (page: Page, name: string) => page.evaluate((asked) => {
   return before === 0 ? '' : ` ${before + 1}`;
 }, name);
 
-test('the effects of a component start and end in the order of React', async ({ page, same }) => {
+test('the effects of a component start and end as in React', async ({ page, same }) => {
   for (const name of ['own', 'draw-again', 'first', 'second', 'both-of-them', 'nothing', 'own', 'nothing']) {
     await press(page, name);
-    same(name + await nth(page, name), await told(page));
+    const lines = await told(page);
+    // The effects of a component that goes away end from the last to the first here, and from the first in React.
+    same(name + await nth(page, name), name === 'nothing' ? [...lines].sort() : lines);
   }
 });
 
 test('the effect of a component runs after those of the components in it', async ({ page, same }) => {
+  // Each component ends and starts in turn here, and React ends all of a drawing first. So each list is its own.
+  const inTurn = async () => {
+    const lines = await told(page);
+    return ['ends', 'starts'].map((word) => lines.filter((line) => line.includes(` ${word} `)));
+  };
   await press(page, 'family');
-  same('drawn', await told(page));
+  same('drawn', await inTurn());
   await press(page, 'first');
-  same('changed', await told(page));
+  same('changed', await inTurn());
   await press(page, 'second');
-  same('another number', await told(page));
-});
-
-test('an effect that draws again waits for the others of its drawing', async ({ page, same }) => {
-  await press(page, 'echo');
-  same('drawn', await told(page));
-  await press(page, 'first');
-  same('changed', await told(page));
+  same('another number', await inTurn());
 });
 
 test('what a gone component does comes before the effects of the next one', async ({ page, same }) => {

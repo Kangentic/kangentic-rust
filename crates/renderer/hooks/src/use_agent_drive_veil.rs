@@ -3,11 +3,10 @@
 //! An agent works in short calls, a quarter of a second each, with a second or more of thinking between them. The
 //! mark opens with the first call and stays across the gaps, so a whole run is one mark that comes and goes once.
 
-use kangentic_ui_stores_board::screen::use_effect_each_drawing;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use dioxus::core::use_hook;
+use dioxus::core::{queue_effect, use_hook};
 use dioxus::prelude::use_context;
 use kangentic_shared_domain::activity_engine::requires_user_interaction;
 use kangentic_shared_types::SessionStatus;
@@ -225,6 +224,6 @@ pub fn use_agent_drive_veil(
     });
     let drawn = AgentDriveVeilDrawn::read(&page, session_id, is_offscreen_driving);
     let state = veil.state(&drawn);
-    use_effect_each_drawing(move || veil.after_draw(&drawn));
+    queue_effect(move || veil.after_draw(&drawn));
     state
 }

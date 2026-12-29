@@ -3,11 +3,10 @@
 //! [`Conversation`] is the hook without its screen library, as [`Pager`] is for the history. The host calls
 //! [`use_conversation_state`] and draws what comes back with `ConversationBody`.
 
-use kangentic_ui_stores_board::screen::use_effect_each_drawing;
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
-use dioxus::core::{schedule_update, use_hook};
+use dioxus::core::{queue_effect, schedule_update, use_hook};
 use indexmap::IndexSet;
 use kangentic_i18n::{Locale, t};
 use kangentic_shared_domain::conversation::transcript_to_markdown;
@@ -133,7 +132,7 @@ pub fn use_conversation_state(options: ConversationStateOptions) -> Conversation
         Conversation::new(window, Rc::new(move || redraw()))
     });
     let state = conversation.draw(options);
-    use_effect_each_drawing(move || conversation.after_draw());
+    queue_effect(move || conversation.after_draw());
     state
 }
 
