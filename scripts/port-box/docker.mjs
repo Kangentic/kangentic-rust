@@ -14,7 +14,7 @@ export const NAME = 'kangentic-port-box';
 export const PLACES = [NAME, `${NAME}-2`];
 /** The sources, what Cargo and npm fetched, and what was compiled. It makes the second run at a place a short one. */
 export const volumeOf = (place) => `${ownName(place)}-work`;
-/** The container of a run that measures and waits. It is never started. Every checkout sees it, and starts nothing before that run. */
+/** The container of a run that measures and waits. It is never started. A checkout with this script sees it, and starts nothing before that run. */
 export const WAITING = `${NAME}-waiting`;
 /** What has to be free of the real memory before a second run starts beside another one. */
 const ROOM = 16 * 1024 ** 3;
@@ -127,15 +127,18 @@ function commandOf(pid) {
   return (stdout ?? '').trim();
 }
 
-/** Whether a run of port-box has this number. The system gives the number of an ended one to another program. */
-export function isAlive(pid, command = commandOf) {
+/**
+ * Whether a run of port-box has this number. The system gives the number of an ended one to another program. `whenUnsaid` is the
+ * answer when the system does not say what has the number.
+ */
+export function isAlive(pid, command = commandOf, whenUnsaid = true) {
   try {
     process.kill(pid, 0);
   } catch (error) {
     if (error.code !== 'EPERM') return false;
   }
   const text = command(pid);
-  return text === '' || text.includes('port-box');
+  return text === '' ? whenUnsaid : text.includes('port-box');
 }
 
 /** How often a container whose script is gone is asked to go, five seconds apart. */
@@ -196,7 +199,8 @@ export function openDocker({
       const found = container(place);
       if (!found) return undefined;
       if (Number.isNaN(found.madeBy)) throw new Error(`port-box: there is a container ${place} that this script did not make`);
-      if (found.madeBy !== script && alive(found.madeBy)) return found;
+      // A container at a place holds somebody's work, so it stays when in doubt. `WAITING` holds none, and it would hold up every run.
+      if (found.madeBy !== script && alive(found.madeBy, undefined, place !== WAITING)) return found;
       // The run that made it can be taking it away at this moment, and then Docker refuses a second time.
       if (removals > REMOVALS) throw new Error(`port-box: the old container ${place} cannot be removed`);
       if (removals > 0) pause(5_000);
