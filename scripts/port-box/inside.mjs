@@ -167,14 +167,15 @@ export const EVERY_TEST = ['--include-ignored', ...LEFT_OUT.flatMap((name) => ['
 
 /**
  * What cargo-mutants is asked for. In the checkout itself, which is taken anew for each run, so one build is enough. `wishes` are files and
- * the switches of port-box.mjs. A shard takes each n-th break, because the first ones would all be in the first few files.
+ * the switches of port-box.mjs. A shard takes each n-th break, because the first ones would all be in the first few files. A build has a
+ * limit too: a crate can use its own code in its build script, and a break there can keep the build going for ever.
  */
 export function mutantArguments(crate, wishes, output) {
   const files = wishes.filter((word) => !word.startsWith('--'));
   const switches = wishes.filter((word) => word.startsWith('--'));
   return ['mutants', '--in-place', '--output', output, '--package', crate.startsWith('kangentic-') ? crate : `kangentic-${crate}`, ...files.flatMap((file) => ['--file', file]),
     ...switches, ...(switches.some((word) => word.startsWith('--shard=')) ? ['--sharding', 'round-robin'] : []),
-    '--cargo-arg=--offline', '--minimum-test-timeout', '120', '--colors', 'never', '--', '--lib', '--bins', '--tests', '--', ...EVERY_TEST];
+    '--cargo-arg=--offline', '--build-timeout', '300', '--minimum-test-timeout', '120', '--colors', 'never', '--', '--lib', '--bins', '--tests', '--', ...EVERY_TEST];
 }
 
 /**
