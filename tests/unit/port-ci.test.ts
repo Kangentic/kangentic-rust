@@ -139,8 +139,10 @@ describe('the Linux packages', () => {
     const { asked, run: answer } = answering(() => false);
     expect(installPackages(['xvfb'], folder, answer)).toBe('1 from the cache');
     expect(asked).toHaveLength(1);
-    // It may ask no server and has a limit, because one job stood there for half an hour.
-    expect(asked[0]).toMatch(/^timeout -k 5 \d+ apt-get install .*--no-download .*xvfb\.deb$/);
+    // It reaches no server and has a limit, because one job stood there for half an hour.
+    expect(asked[0]).toMatch(/^timeout -k 5 \d+ apt-get install .*Acquire::http::Proxy=http:\/\/127\.0\.0\.1:9 .*xvfb\.deb$/);
+    // With this word apt refuses the files too. Every job then fetched them once more, and only its log said so.
+    expect(asked[0]).not.toContain('--no-download');
   }));
 
   it('are tried once more when they took too long, and what was cut off is finished first', () => withFolder(['xvfb.deb'], (folder) => {
@@ -182,7 +184,7 @@ describe('the workflow file', () => {
     expect(jobs.map(({ id }) => id)).toEqual([
       'plan', 'checks', 'lint', 'unit-tests', 'recordings', 'build-ui-page', 'build-app', 'build-canvas-page', 'canvas-tests', 'ui-tests', 'agent-tests', 'e2e-tests', 'rust-app',
     ]);
-    expect(copiesOf(jobOf('unit-tests'))).toBe(12);
+    expect(copiesOf(jobOf('unit-tests'))).toBe(13);
     expect(copiesOf(jobOf('lint'))).toBe(2);
     expect(cacheJobs.map(({ id }) => id)).toEqual(['compiled', 'compiled-pages', 'image']);
     expect(jobsIn(partWorkflow).map(({ id }) => id)).toEqual(['linux', 'windows']);

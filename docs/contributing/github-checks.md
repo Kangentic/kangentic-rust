@@ -51,8 +51,8 @@ The file says where a job runs and what it waits for. What the job does is one c
 | Build (canvas page) | `node scripts/port-ci.mjs canvas-page`, then `original` | |
 | UI Test (canvas page) | `node scripts/port-ci.mjs canvases` | the canvas page |
 | Agent Test, in the container, in two parts | `node scripts/port-box.mjs ignored 1/2` | |
-| UI Test, in parts | `node scripts/port-ci.mjs screens 1/10` | the UI test page |
-| E2E Test, in parts | `node scripts/port-ci.mjs end-to-end 1/10` | the app and the canvas page |
+| UI Test, in parts | `node scripts/port-ci.mjs screens 1/12` | the UI test page |
+| E2E Test, in parts | `node scripts/port-ci.mjs end-to-end 1/8` | the app and the canvas page |
 | Rust app | `node scripts/port-ci/gate.mjs` | all |
 
 `page`, `app-page`, `programs` and `canvas-page` need Linux, because their tools are fetched for Linux. On another system `node scripts/port-spec.mjs <file>`
@@ -120,16 +120,17 @@ has each of its cases, since none of them can fail a run. Each of these jobs kee
 node scripts/port-ci.mjs seconds screens-*/cases.jsonl end-to-end-*/cases.jsonl
 ```
 
-The seconds of the crates and of the recordings come from the log of a whole run. Save it with `gh run view <run-id> --log` as a file
-that ends in `.log`, and name that file in the same command.
+The seconds of the crates and of the recordings come from the log of a whole run. Save it as a file that ends in `.log`, and name that file
+in the same command. `gh run view <run-id> --log` gives up on a run with this many jobs, so take the log of each job with
+`gh run view --job <job-id> --log` and join them.
 
 The longest file is the least that any part can take, so past ten parts end to end needs a shorter file and not another part.
 
 Write the seconds anew when one part takes a quarter longer than the others. A file that the list does not know is weighed by its number of cases.
 
 The tests that start agents are cut by name. Each part compiles all of them, asks the test programs which tests with `#[ignore]` they have, and
-cuts that answer. So a new test is in exactly one part, and nobody adds it to a list. A part fails when it has no test, and when the number of
-tests that ran is another one than it has. The few tests that take more than ten seconds are in `LONG_TESTS` of `scripts/port-box/inside.mjs`
+cuts that answer. So a new test is in exactly one part, and nobody adds it to a list. A part fails when it has no test, and when one of its
+tests did not run. It compares names and not numbers, because a test can start its own program once more. The few tests that take more than ten seconds are in `LONG_TESTS` of `scripts/port-box/inside.mjs`
 with their seconds, and any other counts as three. The longest takes a minute, and no part can be faster than that. Without a part
 `node scripts/port-box.mjs ignored` plays all.
 
@@ -137,7 +138,8 @@ with their seconds, and any other counts as three. The longest takes a minute, a
 
 `.github/actions/rust-setup` puts on it what the job asks for, and nothing else. The npm packages and the compiler are fetched while the caches
 come down, because each of them waits for the network and not for the others. `scripts/port-ci/beside.mjs` begins them, and a later step waits for
-each and prints what it said. One that failed is tried three times, and then the job is red.
+each and prints what it said. One that failed is tried three times, and then the job is red. The Linux packages are installed the same way, as
+soon as their files came out of the cache. A job that plays the test container fetches its npm packages and its browser while the image loads.
 
 ## The caches
 
