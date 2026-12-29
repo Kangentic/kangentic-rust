@@ -30,6 +30,9 @@ pub(crate) trait HostWindows: Send + Sync {
     fn raise(&self, host: Host) -> Result<(), PaneError>;
     /// Hiding gives the keyboard back to the window around it when the page has it.
     fn show(&self, host: Host, is_shown: bool);
+    /// Whether the user's mouse reaches the page. Without, it goes to what is under the window. Chromium gets an
+    /// agent's clicks without the window, so they reach the page all the same.
+    fn take_input(&self, host: Host, takes: bool) -> Result<(), PaneError>;
     fn set_parent(&self, host: Host, parent: WindowHandle) -> Result<(), PaneError>;
     /// Show the window everywhere except under these holes, measured from its own corner. The holes also let the
     /// mouse through.
@@ -90,6 +93,9 @@ impl HostWindows for NoWindows {
         Err(PaneError::Unavailable)
     }
     fn show(&self, _: Host, _: bool) {}
+    fn take_input(&self, _: Host, _: bool) -> Result<(), PaneError> {
+        Err(PaneError::Unavailable)
+    }
     fn set_parent(&self, _: Host, _: WindowHandle) -> Result<(), PaneError> {
         Err(PaneError::Unavailable)
     }

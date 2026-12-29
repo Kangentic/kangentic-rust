@@ -259,6 +259,19 @@ impl HostWindows for X11Windows {
         }
     }
 
+    fn take_input(&self, host: Host, takes: bool) -> Result<(), PaneError> {
+        let (display, window) = (display()?, window_of(host.0)?);
+        let connection = &*display.connection;
+        // What the window shows is another shape, which stays. The windows inside this one get no mouse either.
+        let asked = if takes {
+            shape::mask(connection, SO::SET, SK::INPUT, window, 0, 0, NONE)
+        } else {
+            let (how, order) = (SO::SET, ClipOrdering::UNSORTED);
+            shape::rectangles(connection, how, SK::INPUT, order, window, 0, 0, &[])
+        };
+        asked.map_err(no_answer)?.check().map_err(refused)
+    }
+
     fn set_parent(&self, host: Host, parent: WindowHandle) -> Result<(), PaneError> {
         let (display, window, parent) = (display()?, window_of(host.0)?, window_of(parent.0)?);
         let moved = display
@@ -296,5 +309,71 @@ impl HostWindows for X11Windows {
             &parts,
         );
         cut.map_err(no_answer)?.check().map_err(refused)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::process::Command;
+
+    use super::*;
+
+    const OWN_SCREEN: &str = "KANGENTIC_TEST_OWN_SCREEN";
+
+    /// The window the mouse is in, of those right inside `parent`.
+    fn under_the_mouse(display: &Display, parent: Window) -> Window {
+        let asked = display.connection.query_pointer(parent).unwrap();
+        asked.reply().unwrap().child
+    }
+
+    #[test]
+    #[ignore = "needs the VM"]
+    fn a_pane_that_takes_no_input_leaves_the_mouse_to_the_window_around_it() {
+        if std::env::var_os(OWN_SCREEN).is_none() {
+            let test = "app_side::window::x11::tests::a_pane_that_takes_no_input_leaves_the_mouse_to_the_window_around_it";
+            let ran = Command::new("xvfb-run")
+                .arg("-a")
+                .arg(std::env::current_exe().unwrap())
+                .args([test, "--exact", "--ignored", "--nocapture"])
+                .env(OWN_SCREEN, "1")
+                .output()
+                .unwrap();
+            let said = String::from_utf8_lossy(&ran.stdout);
+            let why = String::from_utf8_lossy(&ran.stderr);
+            assert!(
+                ran.status.success() && said.contains("1 passed"),
+                "{said}{why}"
+            );
+            return;
+        }
+        let display = display().unwrap();
+        let app = display
+            .make(display.screen.root, Rect::new(0, 0, 300, 200))
+            .unwrap();
+        let shown = display.connection.map_window(app).unwrap();
+        shown.check().unwrap();
+        let bounds = Rect::new(100, 50, 100, 100);
+        let around = WindowHandle(isize::try_from(app).unwrap());
+        let pane = X11Windows
+            .create(Some(around), bounds, Box::new(|| {}))
+            .unwrap();
+        X11Windows.show(pane, true);
+        let moved =
+            display
+                .connection
+                .warp_pointer(NONE, display.screen.root, 0, 0, 0, 0, 150, 100);
+        moved.unwrap().check().unwrap();
+
+        let window = window_of(pane.0).unwrap();
+        assert_eq!(under_the_mouse(&display, app), window);
+        X11Windows.take_input(pane, false).unwrap();
+        assert_eq!(under_the_mouse(&display, app), NONE);
+        // A menu that opens and closes meanwhile changes only what is seen.
+        let menu = Rect::new(0, 0, 20, 20);
+        X11Windows.cut(pane, bounds, &[menu]).unwrap();
+        X11Windows.cut(pane, bounds, &[]).unwrap();
+        assert_eq!(under_the_mouse(&display, app), NONE);
+        X11Windows.take_input(pane, true).unwrap();
+        assert_eq!(under_the_mouse(&display, app), window);
     }
 }

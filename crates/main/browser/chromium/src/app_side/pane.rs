@@ -76,6 +76,11 @@ impl Pane for ChromiumPane {
         self.ask(move |desk, to| desk.show(pane, true, to))
     }
 
+    fn take_input(&self, takes: bool) -> Reply<()> {
+        let pane = self.id;
+        self.ask(move |desk, to| desk.take_input(pane, takes, to))
+    }
+
     fn hide(&self) -> Reply<()> {
         let pane = self.id;
         self.ask(move |desk, to| desk.show(pane, false, to))
