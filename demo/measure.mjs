@@ -168,7 +168,7 @@ function stableName(name) {
 /** What the browser downloads before the board paints, by reading the built index.html. */
 function eagerAssets() {
   const html = fs.readFileSync(path.join(distDir, 'index.html'), 'utf8');
-  const names = [...html.matchAll(/(?:src|href)="[^"]*\/([^/"]+\.(?:js|css))"/g)].map((match) => match[1]);
+  const names = [...html.matchAll(/(?:src|href)="[^"]*\/([^/"]+\.(?:js|css|wasm))"/g)].map((match) => match[1]);
   return names.map((name) => {
     const filePath = fs.existsSync(path.join(distDir, name)) ? path.join(distDir, name) : path.join(distDir, 'assets', name);
     return { name: stableName(name), raw: fs.statSync(filePath).size, gzip: gzipSize(filePath) };

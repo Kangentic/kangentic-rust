@@ -271,8 +271,9 @@ describe('the demo without src/', () => {
     const pageParts = ['artifacts-entry.ts', 'choreography-entry.ts', 'replay-emulator-entry.ts'].map((name) => `demo/${name}`);
     const bundled = await build({
       absWorkingDir: REPO_ROOT,
-      entryPoints: ['tests/captures/helpers/marketing-fixture.ts', 'tests/captures/helpers/demo-artifacts.ts', 'tests/captures/helpers/demo-task-report.ts', ...pageParts, ...specs, ...scenes],
+      entryPoints: ['tests/captures/helpers/marketing-fixture.ts', 'tests/captures/helpers/demo-artifacts.ts', 'tests/captures/helpers/demo-task-report.ts', 'demo/build.mts', 'demo/parts-entry.ts', ...pageParts, ...specs, ...scenes],
       bundle: true, write: false, metafile: true, outdir: 'never-written', platform: 'node', format: 'esm', packages: 'external', logLevel: 'silent',
+      loader: { '.svg': 'text' },
     });
     const loaded = Object.keys(bundled.metafile.inputs);
     expect(loaded).toContain('tests/captures/helpers/demo-dataset.ts');

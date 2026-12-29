@@ -1,5 +1,6 @@
-//! The pages of the Browser panes where the original's tests run: the element itself, as in the original. A test gives
-//! it the methods of Electron's `<webview>`, and sends its events. One that it has not given is not there yet.
+//! The pages of the Browser panes where the app's root is in a plain browser: the element itself, as in the original.
+//! Whoever puts it there, a test or a page of its own, gives it the methods of Electron's `<webview>` and sends its
+//! events. A method that is not given is not there yet.
 
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};

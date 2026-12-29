@@ -75,7 +75,7 @@ export function readBuildBase(distDir) {
   // `*`, not `+`: a build made for the root serves `/assets/...`, with nothing before it. The UI
   // tier's bundle (scripts/build-ui-bundle.mjs) is one, and reads here as the base `/`.
   const match = html.match(/<script[^>]+type="module"[^>]+src="([^"]*)\/assets\//);
-  if (!match) throw new Error(`Could not find the module script in ${indexPath}; is this a Vite build?`);
+  if (!match) throw new Error(`Could not find the module script in ${indexPath}; is this a web build?`);
   return `${match[1]}/`;
 }
 

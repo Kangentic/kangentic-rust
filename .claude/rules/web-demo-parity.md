@@ -12,14 +12,29 @@ paths:
   - .github/workflows/demo-poster-gate.yml
 ---
 
-# Rule: the web build is the real renderer, kept at parity by machinery, not by hand
+# Rule: the web build is the real screens, kept at parity by machinery, not by hand
 
-`npm run build:demo` builds the desktop renderer for a plain browser (`dist/demo/`), where the
-site and the docs embed it to show the actual app rather than a screenshot or a recreation. It is
-the same `src/renderer` bundle the Electron build ships, running against the in-browser mock of
-the bridge (`tests/ui/mock-electron-api.js`) and seeded with the sample install
-(`tests/captures/helpers/demo-dataset.ts`). Parity with the desktop app is therefore a property of
-three things staying in step, and each is enforced rather than remembered.
+`npm run build:demo` builds the app's own screens for a plain browser (`dist/demo/`), where the
+site and the docs embed them to show the actual app rather than a screenshot or a recreation. They run
+against the in-browser mock of the bridge (`tests/ui/mock-electron-api.js`) and are seeded with the
+sample install (`tests/captures/helpers/demo-dataset.ts`). Parity with the desktop app is therefore a
+property of three things staying in step, and each is enforced rather than remembered.
+
+**It is built from the Rust screens.** The points below were written for the Electron renderer, and what they
+protect holds as it did. Read them with this in mind:
+
+- The page is `crates/port-tools/demo-page`, the root of `crates/app` with no window around it. `demo/build.mts`
+  puts the rest around it. `npm run build:demo -- --original` still builds the Electron renderer with
+  `demo/vite.config.mts`, to compare with.
+- "The renderer" is the crates under `crates/renderer/` and `crates/libraries/`. None of them knows of the demo. What the demo
+  needs of them is a feature that leaves something out or takes a part of the page in place of a window:
+  `element-panes` in `crates/app`, `texts-apart` in `crates/shared/i18n`. No build of the app has either.
+- `demo/core.mts` stands in for the core, over the same mock. A message the mock has no answer for is a console error,
+  so every case of the demo tier that asks for a clean console fails on it.
+- **The new build reads nothing from `src/`.** A small function or a list that the demo needs of the app is a copy in
+  `demo/from-app/`, which a `tests/unit/port-demo-*.test.ts` holds equal to the original.
+- The program is one file of some megabytes. `demo/boot.js` counts a scene's time from when it runs, so a slow line shows no error card.
+- Nothing here puts it on the web. The public demo is the one of 0.74.0, and the workflows named below belong to it.
 
 ## The rule
 
@@ -37,7 +52,7 @@ three things staying in step, and each is enforced rather than remembered.
   `<testId>-cancel` buttons ConfirmDialog derives, which a scene clicks because their labels
   change with the language, and DiffViewer's `data-diff-state`, which says when a diff has
   finished laying out and which the Changes scenes' `ready` waits on. The in-place language
-  switch (`demo/language.ts`) is demo behaviour too: boot.js wraps
+  switch (`installStart` in `demo/core.mts`) is demo behaviour too: boot.js wraps
   `language.setLanguageAndRestart`, and the renderer is not told.
 - **A visitor's browser extensions stay out of the frame, and `demo/boot.js` keeps them out.**
   Every text field carries each vendor's documented opt-out. A sweep hides what an isolated world
@@ -446,7 +461,7 @@ three things staying in step, and each is enforced rather than remembered.
   the frame's own script loads only on that scene and never on a board, and that a frame whose
   script does not load shows the error card naming the session, that `settings-language`'s Restart
   now switches the frame to German in place with no English message left on screen and back again,
-  since a page cannot restart, that a frame draws no focus outline for its own synthesized clicks
+  since a page cannot restart, and that no frame fetches a language before, that a frame draws no focus outline for its own synthesized clicks
   until a visitor's first trusted press or key, that a visitor's own click stops it and lets go of a held pose, that a reduced-motion
   visitor gets the rest held with no pointer, that a still with a pose
   draws no pointer and a still without one fetches no player, that a script's Escape never posts,
@@ -506,17 +521,17 @@ three things staying in step, and each is enforced rather than remembered.
 - **Test (behavior, CI):** `tests/demo/heap-budget.spec.ts` boots one board frame, still and
   looping, on a host page and fails when its JS heap after a forced GC passes a stated budget, the
   number kangentic.com caps its figures by. It reads through `demo/heap.mjs`, the same read
-  `node demo/measure.mjs --heap` reports, and the measured values and their causes are in
-  `demo/README.md` ("JS heap after a forced GC"). `static-demo.spec.ts` holds lucide's whole icon
-  map to a lazy chunk that no board or MCP frame fetches.
+  `node demo/measure.mjs --heap` reports. It also holds what a frame downloads before it is ready, packed as
+  the site's host packs it, and the memory of the program, both read through `demo/weight-read.mjs`. The measured
+  values and their causes are in `demo/README.md` ("What the page ships, and what it costs").
 - **Type system (mechanical, CI):** `npm run typecheck` runs `tsconfig.demo.json`
   (`npm run typecheck:demo`, its own step in CI's `checks` job) over `tests/demo/`,
   `tests/captures/`, and `demo/*.ts`, none of which the root `tsconfig.json` covers. That program
   fails on a spec that calls a bridge method its own window type does not declare. It also fails
   on a rig call Playwright's types refuse, and on a call to a `demo/*.mjs` helper with an option
   the helper's JSDoc does not declare. The same script then runs `tsconfig.demo-build.json` over
-  the web build's Vite config (`demo/vite.config.mts` and the root config it loads), which is an ES
-  module that program's CommonJS settings cannot resolve. `tests/unit/typecheck-demo-program.test.ts`
+  the builds (`demo/build.mts`, `demo/vite.config.mts` and the root config that one loads), which are ES
+  modules that program's CommonJS settings cannot resolve. `tests/unit/typecheck-demo-program.test.ts`
   fails when either program, its scripts, or its CI step drop out.
 - **Review:** `/code-review` flags a `location` check or a demo flag inside `src/renderer`, a
   scene entry that carries code instead of data, and a timeline action that does something main
@@ -549,5 +564,4 @@ three things staying in step, and each is enforced rather than remembered.
 ## Scope
 
 The web build (`demo/`), the mock bridge, the scene registry and dataset under `tests/captures/`,
-and the `demo` tier. The Electron build and the UI test tier are unaffected: the web build is a
-separate Vite invocation and never touches `.vite/build/`.
+and the `demo` tier. No build of the app is affected: the page of the demo is a crate of its own.

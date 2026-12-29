@@ -17,6 +17,11 @@ sources = []
 [lints]
 workspace = true
 
+[features]
+# Leaves the texts of every other language out of the program. A page then hands one over with `give_texts`. The web demo
+# has it, which loads a language when a visitor picks one. Never on in a build of the app.
+texts-apart = []
+
 [dependencies]
 fixed_decimal = { version = "0.7", features = ["ryu"] }
 icu_collator = "2.4"

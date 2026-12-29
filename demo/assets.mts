@@ -41,8 +41,8 @@ export function readAppVersion(): string {
 export interface PlannedAsset { fileName: string; source: string | Uint8Array }
 
 /**
- * The five classic scripts run before first paint on every frame, and Vite never sees them, so
- * they used to ship as written: boot.js and the mock are mostly comments, and the seed is
+ * The classic scripts run before first paint on every frame, and no bundler sees them, so
+ * they would ship as written: boot.js and the mock are mostly comments, and the seed is
  * generated with its applier's indentation and comments intact. Minified they come to about a
  * third of the gzipped bytes for boot.js and the mock and four fifths for the seed (demo/README.md,
  * What the page ships). Each is an IIFE or assigns to `window`, and with no output format set
@@ -129,7 +129,7 @@ function planArtifactPictures(base: string, files: PlannedAsset[], artifacts: Re
 }
 
 /**
- * A content hash in the file name, as Vite gives its own chunks. GitHub Pages caches every file
+ * A content hash in the file name. GitHub Pages caches every file
  * for ten minutes, and a visitor mid-session across a release must never pair a new seed with an
  * old recording: a recording replays only into the grid its seed describes, and a stale one
  * lands two frames' text on one row. index.html and stage.html stay unhashed, as entry points.
@@ -141,10 +141,10 @@ export function hashedName(name: string, source: string | Uint8Array): string {
 }
 
 /**
- * Everything the page fetches besides the renderer itself, planned once so the HTML tags and the
+ * Everything the page fetches besides the app's program and the stand-in for its core, planned once so the HTML tags and the
  * emitted files agree on the hashed names: one JSON file per recording under `recordings/` (the
  * timed stream, the serialized final frame, its last lines, its grid, and how the capture ended),
- * then the four classic scripts in the order they must execute. The recording's frame timeline
+ * then the classic scripts in the order they must execute. The recording's frame timeline
  * stays in the fixture and is not shipped: a terminal on any other grid plays the stream through
  * the page's own emulator (demo/replay-emulator.ts), and the timeline was a third to half of
  * every file. The seed embeds only each

@@ -58,27 +58,41 @@ function countQuestions(): void {
   page.__demoOpenQuestions = () => open;
 }
 
-/** What a window of the app tells its page at the start, and the language switch (`crates/port-tools/demo-page`). */
-function installStart(): void {
+/** What a window of the app tells its page at the start, its fonts, and the language switch (`crates/port-tools/demo-page`). */
+function installStart(languageFiles: Record<string, string>): void {
   interface DemoPage {
-    electronAPI: { platform: string; arch?: string; language: { getBootLocale: () => string } };
+    electronAPI: { platform: string; arch?: string; language: { getBootLocale: () => string }; font: { getAvailable: () => Promise<string[]> } };
+    queryLocalFonts?: () => Promise<Array<{ family: string }>>;
     __demoStart?: { locale: string; computer: string };
-    __demoShowLanguage?: (locale: string) => boolean;
+    __demoShowLanguage?: (locale: string, texts?: string) => boolean;
     __demoLoadLanguage?: () => Promise<{ switchLanguage: (locale: string) => Promise<void> }>;
+    __demoProgramRuns?: () => boolean;
   }
   const page = window as unknown as DemoPage;
   page.__demoStart = {
     locale: page.electronAPI.language.getBootLocale(),
     computer: `${page.electronAPI.platform}-${page.electronAPI.arch ?? 'x64'}`,
   };
+  // The page asks the browser for the fonts of the computer. A visitor would be asked for leave, and a figure has none.
+  page.queryLocalFonts = async () => (await page.electronAPI.font.getAvailable()).map((family) => ({ family }));
+  // The program puts the switch there as it draws for the first time.
+  page.__demoProgramRuns = () => typeof page.__demoShowLanguage === 'function';
   const switchLanguage = async (locale: string): Promise<void> => {
-    if (!page.__demoShowLanguage?.(locale)) throw new Error(`the page cannot show the language ${locale}`);
+    // The program has English alone. Another language is a file, which only a visitor who picks it loads.
+    let texts: string | undefined;
+    if (languageFiles[locale] !== undefined) {
+      const answer = await fetch(languageFiles[locale]);
+      if (!answer.ok) throw new Error(`the texts of ${locale} did not load (${answer.status})`);
+      texts = await answer.text();
+    }
+    if (!page.__demoShowLanguage?.(locale, texts)) throw new Error(`the page cannot show the language ${locale}`);
   };
   page.__demoLoadLanguage = async () => ({ switchLanguage });
 }
 
-export function buildCoreScript(repoRoot: string): string {
+/** `languageFiles` has the address of each language's texts, by its code. */
+export function buildCoreScript(repoRoot: string, languageFiles: Record<string, string>): string {
   const shapes = JSON.parse(readFileSync(path.join(repoRoot, 'demo', 'from-app', 'core-shapes.json'), 'utf8')) as object;
-  const later = [countQuestions, installStart].map((install) => `(${install.toString()})();\n`);
-  return `${installScript(readTable(repoRoot), shapes, noteUnanswered)}\n${later.join('')}`;
+  const later = `(${countQuestions.toString()})();\n(${installStart.toString()})(${JSON.stringify(languageFiles)});\n`;
+  return `${installScript(readTable(repoRoot), shapes, noteUnanswered)}\n${later}`;
 }
