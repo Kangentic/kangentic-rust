@@ -26,19 +26,18 @@ impl Worktrees {
         let is_called_off =
             || signal.is_some_and(CancellationToken::is_cancelled) || self.is_shutting_down();
         let watch = While(|| !is_called_off());
-        let pass = async || {
-            self.delete_tree_without_following_links(folder, &watch)
-                .await
-                .map(|_| ())
+        let pass = || async {
+            let deletion = self.delete_tree_without_following_links(folder, &watch);
+            deletion.await.map(|_| ())
         };
         let removal =
             remove_until_deadline(folder, retry_delays(), FOLDER_REMOVAL_BUDGET, pass, signal);
         match removal.await {
             Err(_) if is_called_off() => Ok(()),
-            Err(WorktreeError::RemovalTimeout(timeout)) => Err(match timeout.cause {
-                Some(cause) => cause.into(),
-                None => timeout.into(),
-            }),
+            Err(WorktreeError::RemovalTimeout(timeout)) => Err(timeout
+                .cause
+                .clone()
+                .map_or(WorktreeError::RemovalTimeout(timeout), WorktreeError::from)),
             result => result,
         }
     }

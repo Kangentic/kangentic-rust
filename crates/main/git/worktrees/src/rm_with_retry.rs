@@ -206,30 +206,32 @@ impl TreeRemoval {
             .collect();
         // The first that fails, as in Node. A later one may be of a kind that is not tried again.
         let failure: Mutex<Option<DiskError>> = Mutex::default();
-        join_all(paths.chunks(CHUNK).map(async |chunk| {
-            let chunk = chunk.to_vec();
-            let firsts = self
-                .run(move |disk, platform| {
-                    let tried = chunk.into_iter().map(|path| {
-                        let step = try_entry(disk, platform, &path);
-                        (path, step)
-                    });
-                    tried.collect::<Vec<_>>()
-                })
-                .await;
-            join_all(firsts.into_iter().map(async |(path, first)| {
-                if let Err(error) = self.settle(path, first).await {
-                    lock(&failure).get_or_insert(error);
-                }
-            }))
-            .await;
-        }))
-        .await;
+        let chunks = paths.chunks(CHUNK);
+        join_all(chunks.map(|chunk| self.remove_chunk(chunk.to_vec(), &failure))).await;
         if let Some(error) = failure.into_inner().unwrap_or_else(PoisonError::into_inner) {
             return Err(error);
         }
         let path = folder.to_owned();
         self.run(move |disk, _| disk.rmdir(&path)).await
+    }
+
+    /// Removes some entries of a folder, and notes the first that fails.
+    async fn remove_chunk(&self, chunk: Vec<String>, failure: &Mutex<Option<DiskError>>) {
+        let firsts = self
+            .run(move |disk, platform| {
+                let tried = chunk.into_iter().map(|path| {
+                    let step = try_entry(disk, platform, &path);
+                    (path, step)
+                });
+                tried.collect::<Vec<_>>()
+            })
+            .await;
+        let settling = firsts.into_iter().map(|(path, first)| async move {
+            if let Err(error) = self.settle(path, first).await {
+                lock(failure).get_or_insert(error);
+            }
+        });
+        join_all(settling).await;
     }
 }
 
@@ -551,6 +553,47 @@ mod tests {
             format!("removeWithRetry gave up on {tree} after 7700ms (budget 8000ms)")
         );
         assert_eq!(within(0).await.1, 1);
+    }
+
+    /// Without delays of the caller's own: at once, and after 0.2, 0.5, 1 and 2 seconds more.
+    #[tokio::test(start_paused = true)]
+    async fn waits_as_long_as_the_original_between_its_passes() {
+        let folder = TempFolder::new();
+        folder.write("tree/held.txt", "a");
+        let disk = FaultyDisk::default();
+        disk.fail_always("unlink", "held.txt", "ENAMETOOLONG");
+        let fake = fake_worktrees(disk.clone());
+        let options = RemoveWithRetryOptions {
+            delays: Vec::new(),
+            ..RemoveWithRetryOptions::default()
+        };
+        let started = Instant::now();
+        let tree = folder.at("tree");
+        let failed = fake.worktrees.remove_with_retry(&tree, &options).await;
+        assert_eq!(code_of(failed), "ENAMETOOLONG");
+        assert_eq!(disk.calls("unlink").len(), 5);
+        assert_eq!(started.elapsed(), Duration::from_millis(3700));
+    }
+
+    /// A pass that takes longer than the time it has is the last one, also when the next would not wait.
+    #[tokio::test(start_paused = true)]
+    async fn no_pass_begins_after_the_end_of_the_budget() {
+        let passes = Cell::new(0);
+        let pass = || {
+            passes.set(passes.get() + 1);
+            async {
+                sleep(SECOND * 2).await;
+                let refusal = crate::test_support::system_error("EBUSY");
+                Err(DiskError::new(&refusal, "unlink", "a"))
+            }
+        };
+        let result = remove_until_deadline("a", &[Duration::ZERO], SECOND, pass, None).await;
+        let Err(WorktreeError::RemovalTimeout(error)) = result else {
+            panic!("it was removed");
+        };
+        assert_eq!((passes.get(), error.elapsed), (1, SECOND * 2));
+        let cause = std::error::Error::source(&*error).unwrap();
+        assert!(cause.to_string().starts_with("EBUSY: "), "{cause}");
     }
 
     #[tokio::test(start_paused = true)]

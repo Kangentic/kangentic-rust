@@ -6,7 +6,7 @@ use std::ops::Deref;
 use std::path::Path;
 use std::process::{Command, Output};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Once};
 use std::time::Duration;
 
 use futures_util::future::BoxFuture;
@@ -14,7 +14,10 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::which::look_up_on_path;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::{EntryKind, FileIdentity, FileStat, Files, SystemFiles};
-use kangentic_agent_common::process::{Processes, SystemProcesses};
+use kangentic_agent_common::process::{
+    Child, ChildEvent, ChildHandle, ExitStatus, NodeError, Processes, Signal, SignalError,
+    SignalTarget, SpawnOptions, SystemProcesses,
+};
 use kangentic_agent_common::shared::child_env::process_environment;
 use kangentic_agent_common::telemetry::{HandledError, Telemetry};
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
@@ -34,6 +37,9 @@ use kangentic_git_core::zombie_reaper::{ReapedProcess, WorktreeHolder};
 use kangentic_git_core::{Git, GitParts};
 use kangentic_shared_types::{PRState, Task};
 use serde_json::Value;
+use tracing::field::{Field, Visit};
+use tracing::span::{Attributes, Id, Record};
+use tracing::{Event, Metadata, Subscriber};
 
 use crate::disk::{DiskError, LinkKind, WorktreeDisk};
 use crate::local_only_commits::PullRequests;
@@ -43,6 +49,99 @@ use crate::worktree_copy::worktree_copy_client::{
 };
 use crate::worktree_removal::WorktreeProcesses;
 use crate::worktrees::{AppFiles, DirectoryMoves, Worktrees, WorktreesParts};
+
+/// The lines this thread writes to the log, each behind its level.
+pub(crate) struct Log {
+    lines: Arc<Mutex<Vec<String>>>,
+    _listening: tracing::subscriber::DefaultGuard,
+}
+
+impl Log {
+    /// Every other thread has a listener too, whose lines nobody reads. Without it, a test that reaches a log line first
+    /// makes `tracing` remember for all threads that nobody listens.
+    pub fn listen() -> Self {
+        static EVERY_THREAD_LISTENS: Once = Once::new();
+        EVERY_THREAD_LISTENS
+            .call_once(|| tracing::subscriber::set_global_default(Lines(None)).unwrap());
+        let lines = Arc::default();
+        Self {
+            _listening: tracing::subscriber::set_default(Lines(Some(Arc::clone(&lines)))),
+            lines,
+        }
+    }
+
+    /// The lines since the last call, with each time that was taken as `0ms`.
+    pub fn take(&self) -> Vec<String> {
+        let lines = std::mem::take(&mut *self.lines.lock().unwrap());
+        lines.iter().map(|line| without_times(line)).collect()
+    }
+
+    /// Whether a line since the last [`Log::take`] is this one.
+    pub fn assert_has(&self, line: &str) {
+        let lines = self.take();
+        assert!(
+            lines.iter().any(|one| one == line),
+            "{line}\nis not in\n{}",
+            lines.join("\n")
+        );
+    }
+}
+
+fn without_times(line: &str) -> String {
+    let mut words = String::new();
+    let mut rest = line;
+    while let Some(start) = rest.find(|character: char| character.is_ascii_digit()) {
+        let digits = rest[start..]
+            .find(|character: char| !character.is_ascii_digit())
+            .unwrap_or(rest.len() - start);
+        let (before, number) = (&rest[..start], &rest[start..start + digits]);
+        rest = &rest[start + digits..];
+        let is_time = rest.starts_with("ms") && before.ends_with([' ', '=']);
+        words.push_str(before);
+        words.push_str(if is_time { "0" } else { number });
+    }
+    words + rest
+}
+
+struct Message(String);
+
+impl Visit for Message {
+    fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
+        if field.name() == "message" {
+            self.0 = format!("{value:?}");
+        }
+    }
+}
+
+/// Keeps every line, or none.
+struct Lines(Option<Arc<Mutex<Vec<String>>>>);
+
+impl Subscriber for Lines {
+    fn enabled(&self, _: &Metadata<'_>) -> bool {
+        true
+    }
+
+    fn new_span(&self, _: &Attributes<'_>) -> Id {
+        Id::from_u64(1)
+    }
+
+    fn record(&self, _: &Id, _: &Record<'_>) {}
+
+    fn record_follows_from(&self, _: &Id, _: &Id) {}
+
+    fn event(&self, event: &Event<'_>) {
+        let mut message = Message(String::new());
+        event.record(&mut message);
+        if let Some(lines) = &self.0 {
+            let line = format!("{} {}", event.metadata().level(), message.0);
+            lines.lock().unwrap().push(line);
+        }
+    }
+
+    fn enter(&self, _: &Id) {}
+
+    fn exit(&self, _: &Id) {}
+}
 
 /// A temp folder by its real path, which goes with it.
 pub(crate) struct TempFolder {
@@ -769,6 +868,64 @@ pub(crate) fn fake_worktrees(disk: FaultyDisk) -> FakeWorktrees {
 
 pub(crate) fn fake_worktrees_on(platform: Platform, disk: FaultyDisk) -> FakeWorktrees {
     fake_worktrees_starting(Arc::new(SystemProcesses), platform, disk)
+}
+
+/// A child that never was a process.
+pub(crate) struct WithoutProcess;
+
+impl ChildHandle for WithoutProcess {
+    fn pid(&self) -> Option<u32> {
+        None
+    }
+
+    fn exit_status(&self) -> ExitStatus {
+        ExitStatus::default()
+    }
+
+    fn write_stdin(&self, _chunk: &[u8]) {}
+
+    fn end_stdin(&self) {}
+
+    fn kill(&self, _signal: Signal) -> bool {
+        false
+    }
+}
+
+type Refuses = dyn Fn(&str) -> bool + Send + Sync;
+
+/// The real programs, but for the commands that a test says are not there. A command is one line.
+pub(crate) struct Programs(Box<Refuses>);
+
+impl Programs {
+    pub fn without(refuses: impl Fn(&str) -> bool + Send + Sync + 'static) -> Arc<Self> {
+        Arc::new(Self(Box::new(refuses)))
+    }
+}
+
+impl Processes for Programs {
+    fn spawn(&self, command: &str, args: &[String], options: &SpawnOptions) -> Child {
+        if !(self.0)(&format!("{command} {}", args.join(" "))) {
+            return SystemProcesses.spawn(command, args, options);
+        }
+        let (tells, events) = tokio::sync::mpsc::unbounded_channel();
+        for event in [
+            ChildEvent::Failed(NodeError {
+                message: "spawn git ENOENT".to_owned(),
+                code: Some("ENOENT".to_owned()),
+            }),
+            ChildEvent::Close(ExitStatus::default()),
+        ] {
+            tells.send(event).unwrap();
+        }
+        Child {
+            handle: Arc::new(WithoutProcess),
+            events,
+        }
+    }
+
+    fn signal(&self, target: SignalTarget, signal: Option<Signal>) -> Result<(), SignalError> {
+        SystemProcesses.signal(target, signal)
+    }
 }
 
 /// The same, where a program is started by these.

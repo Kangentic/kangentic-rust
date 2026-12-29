@@ -24,6 +24,8 @@ use crate::git_worktree_report::GIT_WORKTREE_SOURCE;
 use crate::line_count::line_count_client::{LineCountClient, StartLineCountWorker};
 use crate::remote_git::RemoteGitResolver;
 use crate::spawn_with_abort::ResolveShellLaunch;
+#[cfg(windows)]
+use crate::windows_error_codes::code_of_windows_error;
 
 /// What a [`Git`] is made of.
 pub struct GitParts {
@@ -189,6 +191,9 @@ pub(crate) fn node_error(error: &io::Error, call: &str, path: &str) -> NodeError
     let code = code_of(error);
     let text = match code.as_str() {
         "UNKNOWN" => "unknown error",
+        "ECHARSET" => "invalid Unicode character",
+        "EFTYPE" => "inappropriate file type or format",
+        "EOF" => "end of file",
         code => node_error::text_of(code).unwrap_or(code),
     };
     NodeError {
@@ -197,31 +202,16 @@ pub(crate) fn node_error(error: &io::Error, call: &str, path: &str) -> NodeError
     }
 }
 
-/// `uv_translate_sys_error`, for what the disk answers.
+/// `error.code`
 #[cfg(windows)]
 fn code_of(error: &io::Error) -> String {
-    let code = match error.raw_os_error() {
-        Some(2 | 3 | 15 | 123 | 126 | 161 | 203 | 267 | 4392) => "ENOENT",
-        Some(1) => "EISDIR",
-        Some(4) => "EMFILE",
-        Some(5 | 1314) => "EPERM",
-        Some(740 | 998) => "EACCES",
-        Some(32 | 33 | 231) => "EBUSY",
-        Some(80 | 183) => "EEXIST",
-        Some(145) => "ENOTEMPTY",
-        Some(39 | 82 | 112 | 277 | 1100) => "ENOSPC",
-        Some(19) => "EROFS",
-        Some(17) => "EXDEV",
-        Some(206) => "ENAMETOOLONG",
-        Some(1921) => "ELOOP",
-        Some(13 | 87 | 122 | 1464) => "EINVAL",
-        Some(8 | 14) => "ENOMEM",
-        Some(23 | 1117) => "EIO",
-        Some(_) => "UNKNOWN",
+    match error.raw_os_error() {
+        Some(number) => code_of_windows_error(number)
+            .unwrap_or("UNKNOWN")
+            .to_owned(),
         // No system call made it.
-        None => return node_error::code_of(error),
-    };
-    code.to_owned()
+        None => node_error::code_of(error),
+    }
 }
 
 /// A number the system has no name for here is `Unknown system error -N`.
@@ -238,13 +228,18 @@ mod tests {
     #[test]
     fn words_an_error_of_the_disk_as_node_does() {
         let cases = if cfg!(windows) {
-            [
+            vec![
                 (145, "ENOTEMPTY: directory not empty, open 'a'"),
                 (112, "ENOSPC: no space left on device, open 'a'"),
-                (31, "UNKNOWN: unknown error, open 'a'"),
+                (31, "EIO: i/o error, open 'a'"),
+                (64, "ECONNRESET: connection reset by peer, open 'a'"),
+                (1113, "ECHARSET: invalid Unicode character, open 'a'"),
+                (193, "EFTYPE: inappropriate file type or format, open 'a'"),
+                (109, "EOF: end of file, open 'a'"),
+                (4390, "UNKNOWN: unknown error, open 'a'"),
             ]
         } else {
-            [
+            vec![
                 (17, "EEXIST: file already exists, open 'a'"),
                 (28, "ENOSPC: no space left on device, open 'a'"),
                 (
@@ -257,5 +252,25 @@ mod tests {
             let error = node_error(&io::Error::from_raw_os_error(number), "open", "a");
             assert_eq!(error.message, message);
         }
+        let error = node_error(&io::ErrorKind::NotADirectory.into(), "stat", "a/b");
+        assert_eq!(error.message, "ENOTDIR: not a directory, stat 'a/b'");
+        assert_eq!(error.code.as_deref(), Some("ENOTDIR"));
+    }
+
+    /// A test of this crate that fails inside such work fails with its own words, and does not hang.
+    #[tokio::test]
+    async fn a_panic_goes_on_to_whoever_waits() {
+        let work = blocking(|| -> u8 { panic!("the work failed") });
+        let panic = tokio::spawn(work).await.unwrap_err().into_panic();
+        assert_eq!(panic.downcast_ref::<&str>(), Some(&"the work failed"));
+    }
+
+    /// The runtime ends while somebody waits: neither an answer nor a panic comes of it.
+    #[tokio::test]
+    async fn a_task_that_was_called_off_gives_nothing() {
+        let task = tokio::spawn(std::future::pending::<()>());
+        task.abort();
+        let waited = tokio::time::timeout(Duration::from_millis(50), joined(task)).await;
+        assert!(waited.is_err());
     }
 }
