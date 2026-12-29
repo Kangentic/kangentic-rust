@@ -401,6 +401,8 @@ test('a conversation past the normal cap stays whole, and a settings change keep
     await standInHistoryView(page, sessionId, conversation, 'the agent screen\r\n');
     await enterAlternateScreen(page, sessionId, 'the agent screen\r\n');
     await page.keyboard.press('ControlOrMeta+f');
+    // The terminal takes in 6000 lines a piece at a time. A search before the last one lands on the oldest match and stays there.
+    await expect(terminalRows(page)).toContainText('needle-last');
     await page.keyboard.type('needle-');
     // The oldest line is 6000 lines up, past the 5000 an ordinary terminal keeps.
     await expect(findCount(page)).toHaveText('1 of 2');

@@ -319,9 +319,10 @@ async fn a_window_passes_on_what_the_system_tells() {
         assert_eq!(run()["exit"], Value::Null);
         let _ = window.request(&StopCore {}).await;
     }
-    // By itself, and before the failsafe, which ends a core that waits for ever after 6 s. Beside many tests the first look
-    // of the search index is still at the disk, and `WorkerHere` waits up to 3 s for it. The app does not.
-    let ended = tokio::time::timeout(Duration::from_secs(5), core).await;
+    // By itself. A core that begins to end and then waits for ever is ended by the failsafe after 6 s, and this program with
+    // it. So the limit here is for one that does not begin. Beside many tests the first look of the search index is still at
+    // the disk, and `WorkerHere` waits up to 3 s for it. The app does not.
+    let ended = tokio::time::timeout(Duration::from_secs(10), core).await;
     ended.expect("the core ends by itself").unwrap().unwrap();
     let ended = run();
     let by = if cfg!(windows) { "user" } else { "os" };

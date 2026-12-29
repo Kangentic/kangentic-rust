@@ -357,7 +357,7 @@ describe('the groups of crates', () => {
       member('tool', ['serde'], [target('bin', 'tool'), target('example', 'helper'), target('example', 'bench', { 'required-features': ['bench'] })]),
     ], 'C:\\work');
     expect(screen).toMatchObject({ name: 'board', folder: 'crates/board', drawsScreens: true, hasLibrary: true, examples: ['page'] });
-    expect(tool).toMatchObject({ folder: 'crates/tool', drawsScreens: false, hasLibrary: false, examples: ['helper'] });
+    expect(tool).toMatchObject({ folder: 'crates/tool', drawsScreens: false, hasLibrary: false, examples: ['helper'], otherExamples: ['bench'] });
   });
 
   it('are those of the workflow', () => {
@@ -409,6 +409,9 @@ describe('the commands of a job', () => {
     const asked = twins.map((those) => testSteps(those).map(words).find((text) => text.includes('--example ')));
     expect(asked[0]).toMatch(/ --example a --example b$/);
     expect(asked[1]).toMatch(/ --example a$/);
+    // One of them can ask for a feature that its crate has by itself. Then Cargo builds that one too.
+    const withFeature = [crate('crates/libraries/a', { examples: ['page', 'a'] }), crate('crates/libraries/b', { otherExamples: ['page'] })];
+    expect(testSteps(withFeature).map(words).find((text) => text.includes('--example '))).toMatch(/ --example a$/);
     expect(() => testSteps([])).toThrow();
   });
 
