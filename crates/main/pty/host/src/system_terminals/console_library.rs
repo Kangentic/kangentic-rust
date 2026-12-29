@@ -33,10 +33,13 @@ static NEWER: OnceLock<Newer> = OnceLock::new();
 /// # Errors
 /// When it is not there, or is not one. Then the terminals keep the one built into Windows.
 pub fn use_newer_console(folder: &Path) -> windows::core::Result<()> {
-    if NEWER.get().is_none() {
-        let newer = open(folder)?;
-        // Another thread was first with the same one.
-        let _ = NEWER.set(newer);
+    keep_newer(&NEWER, folder)
+}
+
+fn keep_newer(place: &OnceLock<Newer>, folder: &Path) -> windows::core::Result<()> {
+    if place.get().is_none() {
+        // When it is set by now, another thread was first with the same one.
+        let _ = place.set(open(folder)?);
     }
     Ok(())
 }
@@ -147,9 +150,136 @@ impl Drop for Console {
     }
 }
 
+/// None of these makes a real console, because Windows starts a program for each.
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
+    use std::collections::HashSet;
+    use std::sync::{Mutex, MutexGuard, PoisonError};
+
+    use windows::Win32::Foundation::E_FAIL;
+
     use super::*;
+
+    /// What the made-up console was asked: `create 80x24`, `release`, `close`.
+    static ASKED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+    /// Runs when one is closed.
+    type OnClose = Box<dyn FnOnce() + Send>;
+    static ON_CLOSE: Mutex<Option<OnClose>> = Mutex::new(None);
+    /// What the handle of a made-up console points to. Windows looks there for the handles of a real one.
+    static NO_HANDLES: [usize; 16] = [0; 16];
+
+    fn made_up() -> HPCON {
+        HPCON(NO_HANDLES.as_ptr().expose_provenance().cast_signed())
+    }
+
+    fn note(what: String) {
+        ASKED.lock().unwrap().push(what);
+    }
+
+    fn note_for(console: HPCON, what: &str) {
+        assert_eq!(console, made_up());
+        note(what.to_owned());
+    }
+
+    unsafe extern "system" fn create(
+        size: COORD,
+        _: HANDLE,
+        _: HANDLE,
+        _: u32,
+        handle: *mut HPCON,
+    ) -> HRESULT {
+        note(format!("create {}x{}", size.X, size.Y));
+        if size.X == 0 {
+            return E_FAIL;
+        }
+        // SAFETY: `Console::new` hands in a value that lives through this call.
+        unsafe { *handle = made_up() };
+        HRESULT(0)
+    }
+
+    unsafe extern "system" fn resize(console: HPCON, size: COORD) -> HRESULT {
+        note_for(console, &format!("resize to {}x{}", size.X, size.Y));
+        E_FAIL
+    }
+
+    unsafe extern "system" fn close(console: HPCON) {
+        note_for(console, "close");
+        if let Some(then) = ON_CLOSE.lock().unwrap().take() {
+            then();
+        }
+    }
+
+    unsafe extern "system" fn release(console: HPCON) {
+        note_for(console, "release");
+    }
+
+    /// Consoles that start nothing, for one test at a time.
+    pub struct MadeUp(MutexGuard<'static, ()>);
+
+    impl MadeUp {
+        pub fn consoles() -> Self {
+            static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+            let turn = ONE_AT_A_TIME.lock();
+            let turn = turn.unwrap_or_else(PoisonError::into_inner);
+            NEWER.get_or_init(|| Newer {
+                create,
+                resize,
+                close,
+                release,
+            });
+            ASKED.lock().unwrap().clear();
+            Self(turn)
+        }
+
+        pub fn console(&self) -> Console {
+            let _turn = &self.0;
+            let size = COORD { X: 80, Y: 24 };
+            Console::new(size, HANDLE::default(), HANDLE::default()).unwrap()
+        }
+
+        pub fn when_closed(&self, then: impl FnOnce() + Send + 'static) {
+            *ON_CLOSE.lock().unwrap() = Some(Box::new(then));
+        }
+
+        pub fn asked(&self) -> Vec<String> {
+            std::mem::take(&mut *ASKED.lock().unwrap())
+        }
+    }
+
+    #[test]
+    fn a_newer_console_is_asked_for_everything_and_closed_once() {
+        let made_up = MadeUp::consoles();
+        // There is one already, so no other is looked for.
+        assert!(use_newer_console(Path::new("no such folder")).is_ok());
+        let console = made_up.console();
+        assert!(console.asks_first());
+        console.let_end_with_its_programs();
+        // Nobody hears that it did not take the size.
+        console.resize(COORD { X: 132, Y: 50 });
+        drop(console);
+        assert_eq!(
+            made_up.asked(),
+            ["create 80x24", "release", "resize to 132x50", "close"]
+        );
+    }
+
+    #[test]
+    fn the_one_of_windows_is_tried_when_the_newer_one_does_not_start() {
+        let made_up = MadeUp::consoles();
+        // Windows refuses a size with nothing in it before it starts anything.
+        let none = COORD { X: 0, Y: 0 };
+        assert!(Console::new(none, HANDLE::default(), HANDLE::default()).is_err());
+        // Windows does nothing with no console.
+        let console = Console {
+            handle: HPCON::default(),
+            newer: None,
+        };
+        assert!(!console.asks_first());
+        console.let_end_with_its_programs();
+        console.resize(COORD { X: 80, Y: 24 });
+        drop(console);
+        assert_eq!(made_up.asked(), ["create 0x0"]);
+    }
 
     #[test]
     fn a_folder_without_the_pair_is_refused() {
@@ -160,5 +290,37 @@ mod tests {
             std::fs::write(folder.path().join(file), "none").unwrap();
         }
         assert!(open(folder.path()).is_err());
+        // A library of Windows that has none of the four functions.
+        let windows = std::env::var("SystemRoot").unwrap();
+        let other = Path::new(&windows).join(r"System32\version.dll");
+        std::fs::copy(other, folder.path().join("conpty.dll")).unwrap();
+        assert!(open(folder.path()).is_err());
+        // It was let go of, or Windows would hold the file.
+        std::fs::remove_file(folder.path().join("conpty.dll")).unwrap();
+    }
+
+    /// The pair that ships with the app comes from node-pty's package, which not every checkout has.
+    #[test]
+    fn the_pair_that_ships_has_the_four_functions() {
+        let packages = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../node_modules");
+        let pair = "node-pty/prebuilds/win32-x64/conpty";
+        let folder = Path::new(packages).join(pair).canonicalize();
+        let Ok(folder) = folder else {
+            return;
+        };
+        let place = OnceLock::new();
+        assert!(keep_newer(&place, Path::new("no such folder")).is_err());
+        assert!(place.get().is_none());
+        keep_newer(&place, &folder).unwrap();
+        let newer = place.get().unwrap();
+        let calls = [
+            newer.create as usize,
+            newer.resize as usize,
+            newer.close as usize,
+            newer.release as usize,
+        ];
+        assert_eq!(calls.iter().collect::<HashSet<_>>().len(), 4);
+        // The first one stays.
+        keep_newer(&place, Path::new("no such folder")).unwrap();
     }
 }

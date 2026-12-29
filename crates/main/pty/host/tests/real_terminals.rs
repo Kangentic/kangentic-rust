@@ -1,4 +1,4 @@
-//! Terminals of the real system. Each test starts a shell, so all of them run in the VM only.
+//! Terminals of the real system. Each test starts a shell, so nearly all of them run in the VM only.
 
 use std::rc::Rc;
 use std::time::Duration;
@@ -99,6 +99,85 @@ async fn a_shell_takes_input_and_a_new_size_and_ends_when_it_is_killed() {
             assert_eq!(exit.signal, if cfg!(unix) { Some(1) } else { None });
         })
         .await;
+}
+
+/// What a terminal says after its program has ended by itself.
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_terminal_whose_program_has_ended_takes_no_size_and_a_kill_does_nothing() {
+    LocalSet::new()
+        .run_until(async {
+            let (terminal, mut feed) = start(Some("echo over-here"));
+            assert!(terminal.is_open());
+            read_until(&mut feed, "over-here").await;
+            assert_eq!(exit_of(&mut feed).await.code, 0);
+            assert!(terminal.resize(0, 24).is_err());
+            terminal.kill().unwrap();
+            terminal.release();
+            terminal.kill().unwrap();
+            if cfg!(unix) {
+                // Its output ends once nothing holds the terminal open any more.
+                let rest = async { while feed.output.recv().await.is_some() {} };
+                timeout(LIMIT, rest).await.unwrap();
+                let closed = async {
+                    while terminal.is_open() {
+                        tokio::time::sleep(Duration::from_millis(5)).await;
+                    }
+                };
+                timeout(LIMIT, closed).await.unwrap();
+                let error = terminal.resize(80, 24).unwrap_err().to_string();
+                assert_eq!(error, "ioctl(2) failed, EBADF");
+            }
+            assert!(!terminal.is_open());
+            assert!(terminal.write("late\r").is_err());
+        })
+        .await;
+}
+
+/// With no folder a program starts in the one of the host.
+#[cfg(unix)]
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn no_folder_is_the_one_of_the_host() {
+    LocalSet::new()
+        .run_until(async {
+            let started = start_in("", Some("pwd"));
+            let StartedTerminal { mut feed, .. } = started.map_err(|_| "no start").unwrap();
+            let here = std::env::current_dir().unwrap();
+            read_until(&mut feed, here.to_str().unwrap()).await;
+            assert_eq!(exit_of(&mut feed).await.code, 0);
+        })
+        .await;
+}
+
+/// As in node-pty, a terminal that names no program is one of `cmd.exe`.
+// runs-here: cmd prints its version, and ends by itself.
+#[cfg(windows)]
+#[tokio::test]
+async fn no_program_is_the_one_of_windows() {
+    let folder = std::env::temp_dir();
+    let started = SystemTerminals.start(TerminalStart {
+        file: "",
+        args: &RawArguments::List(vec![
+            "/d".to_owned(),
+            "/c".to_owned(),
+            "ver&exit 4".to_owned(),
+        ]),
+        cwd: folder.to_str().unwrap(),
+        env: &process_environment(),
+        columns: 100,
+        rows: 30,
+        name: "xterm-256color",
+    });
+    let StartedTerminal { terminal, mut feed } = started.map_err(|_| "no start").unwrap();
+    read_until(&mut feed, "Microsoft Windows").await;
+    let exit = exit_of(&mut feed).await;
+    assert_eq!((exit.code, exit.signal), (4, None));
+    assert!(terminal.is_open());
+    let error = terminal.resize(80, 24).unwrap_err().to_string();
+    assert_eq!(error, "Cannot resize a pty that has already exited");
+    terminal.release();
+    assert!(!terminal.is_open());
 }
 
 /// An agent whose shell is gone can still be asked to exit until the input is let go of, and what the shell left

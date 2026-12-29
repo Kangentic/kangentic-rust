@@ -185,14 +185,17 @@ unsafe fn fail(what: &'static std::ffi::CStr) -> ! {
 
 /// How far to look for open descriptors. It is asked before the `fork`.
 fn descriptor_limit() -> RawFd {
-    const MOST: libc::c_long = 65_536;
     // SAFETY: it takes a number and gives one.
-    let limit = unsafe { libc::sysconf(libc::_SC_OPEN_MAX) };
-    // It is -1 when there is none.
-    let limit = if limit < 0 {
+    limit_of(unsafe { libc::sysconf(libc::_SC_OPEN_MAX) })
+}
+
+/// `answer` is -1 when there is no limit.
+fn limit_of(answer: libc::c_long) -> RawFd {
+    const MOST: libc::c_long = 65_536;
+    let limit = if answer < 0 {
         MOST
     } else {
-        limit.clamp(16, MOST)
+        answer.clamp(16, MOST)
     };
     RawFd::try_from(limit).unwrap_or(RawFd::MAX)
 }
@@ -214,10 +217,18 @@ unsafe fn close_inherited_when_it_runs(limit: RawFd) {
         {
             return;
         }
-        // An open one can come after many that are closed, so all are asked.
-        for descriptor in 3..limit {
-            close_on_exec(descriptor).ok();
-        }
+        close_each_on_exec(3..limit);
+    }
+}
+
+/// An open one can come after many that are closed, so all are asked.
+///
+/// # Safety
+/// The program that starts next must need none of them.
+unsafe fn close_each_on_exec(descriptors: std::ops::Range<RawFd>) {
+    for descriptor in descriptors {
+        // SAFETY: the caller promises it.
+        unsafe { close_on_exec(descriptor) }.ok();
     }
 }
 
@@ -340,13 +351,11 @@ fn fork_into_terminal(
 fn set_nonblocking(terminal: &File) -> io::Result<()> {
     let descriptor = terminal.as_raw_fd();
     // SAFETY: the descriptor is open, and both calls take and give numbers.
-    let answer = unsafe {
-        match libc::fcntl(descriptor, libc::F_GETFL) {
-            -1 => -1,
-            flags => libc::fcntl(descriptor, libc::F_SETFL, flags | libc::O_NONBLOCK),
-        }
+    let is_refused = unsafe {
+        let flags = libc::fcntl(descriptor, libc::F_GETFL);
+        flags == -1 || libc::fcntl(descriptor, libc::F_SETFL, flags | libc::O_NONBLOCK) == -1
     };
-    if answer == -1 {
+    if is_refused {
         return Err(io::Error::other("Could not set master fd to nonblocking."));
     }
     Ok(())
@@ -463,14 +472,7 @@ impl Terminal for PosixTerminal {
         if unsafe { libc::ioctl(descriptor, libc::TIOCSWINSZ, &raw const size) } != -1 {
             return Ok(());
         }
-        let name = match errno() {
-            libc::EBADF => ", EBADF",
-            libc::EFAULT => ", EFAULT",
-            libc::EINVAL => ", EINVAL",
-            libc::ENOTTY => ", ENOTTY",
-            _ => "",
-        };
-        Err(io::Error::other(format!("ioctl(2) failed{name}")))
+        Err(resize_error(errno()))
     }
 
     fn kill(&self) -> Result<(), RemoteError> {
@@ -485,6 +487,18 @@ impl Terminal for PosixTerminal {
 
     /// Nothing is left open here: the terminal goes when its last output is read.
     fn release(&self) {}
+}
+
+/// The errors that node-pty names.
+fn resize_error(error: c_int) -> io::Error {
+    let name = match error {
+        libc::EBADF => ", EBADF",
+        libc::EFAULT => ", EFAULT",
+        libc::EINVAL => ", EINVAL",
+        libc::ENOTTY => ", ENOTTY",
+        _ => "",
+    };
+    io::Error::other(format!("ioctl(2) failed{name}"))
 }
 
 fn refused(message: impl Into<String>) -> StartFailure {
@@ -566,4 +580,184 @@ pub fn start_terminal(start: &TerminalStart<'_>) -> Result<StartedTerminal, Star
             input_failed,
         },
     })
+}
+
+/// None of these starts a program. `tests/real_terminals.rs` does.
+#[cfg(test)]
+mod tests {
+    use std::os::unix::net::UnixStream;
+    use std::sync::atomic::AtomicUsize;
+
+    use tokio::task::LocalSet;
+
+    use super::*;
+
+    /// Two ends of a line that stands for a terminal: ours, and the program's.
+    fn line() -> (Shared, UnixStream) {
+        let (ours, theirs) = UnixStream::pair().unwrap();
+        ours.set_nonblocking(true).unwrap();
+        // SAFETY: the file stays inside the `AsyncFd`, with its descriptor open, until that is dropped.
+        let ours = unsafe { AsyncFd::register(File::from(OwnedFd::from(ours))) };
+        (Arc::new(ours.unwrap()), theirs)
+    }
+
+    fn terminal_over(shared: &Shared) -> (PosixTerminal, mpsc::UnboundedReceiver<String>) {
+        let (input, texts) = mpsc::unbounded_channel();
+        let terminal = PosixTerminal {
+            pid: 0,
+            // So a kill asks for nothing.
+            has_exited: Arc::new(AtomicBool::new(true)),
+            terminal: Arc::downgrade(shared),
+            input,
+        };
+        (terminal, texts)
+    }
+
+    // runs-here: it is refused before anything starts.
+    #[test]
+    fn takes_no_line_for_its_arguments() {
+        let env = Environment::default();
+        let failure = start_terminal(&TerminalStart {
+            file: "sh",
+            args: &RawArguments::Line("-c true".to_owned()),
+            cwd: "/",
+            env: &env,
+            columns: 80,
+            rows: 24,
+            name: "xterm",
+        });
+        let words = "args as a string is not supported on unix.";
+        assert_eq!(failure.err(), Some(refused(words)));
+    }
+
+    // runs-here: its terminal is a pair of sockets, and its program has ended.
+    #[tokio::test]
+    async fn a_terminal_that_is_let_go_of_takes_no_size_and_no_input() {
+        let (shared, _theirs) = line();
+        let (terminal, texts) = terminal_over(&shared);
+        assert!(terminal.is_open());
+        terminal.write("ls\r").unwrap();
+        let resized = |columns, rows| terminal.resize(columns, rows).unwrap_err().to_string();
+        assert_eq!(resized(80, 24), "ioctl(2) failed, ENOTTY");
+        assert_eq!(resized(0, 24), check_size(0, 24).unwrap_err().to_string());
+        drop(shared);
+        assert_eq!(resized(80, 24), "ioctl(2) failed, EBADF");
+        drop(texts);
+        assert!(!terminal.is_open());
+        let error = terminal.write("ls\r").unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::BrokenPipe);
+        terminal.kill().unwrap();
+    }
+
+    #[test]
+    fn names_the_errors_of_a_new_size() {
+        let names = [
+            libc::EBADF,
+            libc::EFAULT,
+            libc::EINVAL,
+            libc::ENOTTY,
+            libc::EIO,
+        ];
+        let names = names.map(|error| resize_error(error).to_string());
+        let expected = [", EBADF", ", EFAULT", ", EINVAL", ", ENOTTY", ""];
+        assert_eq!(names, expected.map(|name| format!("ioctl(2) failed{name}")));
+    }
+
+    #[test]
+    fn looks_for_descriptors_up_to_the_limit() {
+        assert_eq!(
+            [-1, 0, 1024, 1 << 20].map(limit_of),
+            [65_536, 16, 1024, 65_536]
+        );
+        assert!((16..=65_536).contains(&descriptor_limit()));
+    }
+
+    #[test]
+    fn a_new_program_gets_none_of_the_descriptors() {
+        let (one, _other) = UnixStream::pair().unwrap();
+        let descriptor = one.as_raw_fd();
+        // SAFETY: the descriptor is open, and the calls take and give numbers.
+        let flags = |set: Option<c_int>| unsafe {
+            match set {
+                Some(flags) => libc::fcntl(descriptor, libc::F_SETFD, flags),
+                None => libc::fcntl(descriptor, libc::F_GETFD),
+            }
+        };
+        assert_eq!(flags(Some(0)), 0);
+        assert_eq!(flags(None), 0);
+        // SAFETY: no program that starts from here needs it.
+        unsafe { close_each_on_exec(descriptor..descriptor + 1) };
+        assert_eq!(flags(None), libc::FD_CLOEXEC);
+        // SAFETY: there is no such descriptor.
+        assert_eq!(unsafe { close_on_exec(-1) }, Err(()));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_file_that_can_only_be_named_does_not_stop_waiting() {
+        use std::os::unix::fs::OpenOptionsExt;
+        let mut named = File::options();
+        let named = named
+            .read(true)
+            .custom_flags(libc::O_PATH)
+            .open("/")
+            .unwrap();
+        let error = set_nonblocking(&named).unwrap_err();
+        assert_eq!(error.to_string(), "Could not set master fd to nonblocking.");
+    }
+
+    /// Counts the lines that are logged.
+    struct Lines(Arc<AtomicUsize>);
+
+    impl tracing::Subscriber for Lines {
+        fn enabled(&self, _: &tracing::Metadata<'_>) -> bool {
+            true
+        }
+
+        fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+            tracing::span::Id::from_u64(1)
+        }
+
+        fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
+
+        fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+
+        fn event(&self, _: &tracing::Event<'_>) {
+            self.0.fetch_add(1, Ordering::SeqCst);
+        }
+
+        fn enter(&self, _: &tracing::span::Id) {}
+
+        fn exit(&self, _: &tracing::span::Id) {}
+    }
+
+    #[tokio::test]
+    async fn a_failed_write_drops_what_waits_and_takes_what_comes_later() {
+        let lines = Arc::new(AtomicUsize::new(0));
+        let _listening = tracing::subscriber::set_default(Lines(Arc::clone(&lines)));
+        let settle = async || {
+            for _ in 0..50 {
+                tokio::task::yield_now().await;
+            }
+            lines.load(Ordering::SeqCst)
+        };
+        let (shared, theirs) = line();
+        let (input, texts) = mpsc::unbounded_channel();
+        let (is_over, over) = oneshot::channel();
+        drop(theirs);
+        for text in ["one", "two", "three"] {
+            input.send(text.to_owned()).unwrap();
+        }
+        let play = async {
+            let writing = tokio::task::spawn_local(write_input(shared, texts, over));
+            assert_eq!(settle().await, 1);
+            input.send("later".to_owned()).unwrap();
+            assert_eq!(settle().await, 2);
+            assert!(!input.is_closed());
+            drop(is_over);
+            writing.await.unwrap();
+            assert!(input.is_closed());
+        };
+        LocalSet::new().run_until(play).await;
+    }
 }

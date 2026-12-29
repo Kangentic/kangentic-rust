@@ -46,6 +46,24 @@ const COMMAND_LINES: [string, string | string[]][] = [
   ['', ['x']],
 ];
 
+/** Draws whole numbers below a limit, the same ones each time. */
+function drawing(state: number): (limit: number) => number {
+  return (limit) => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let mixed = Math.imul(state ^ (state >>> 15), state | 1);
+    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
+    return ((mixed ^ (mixed >>> 14)) >>> 0) % limit;
+  };
+}
+
+/** Programs and arguments put together from what the rules of quoting look at. */
+function randomCommandLines(samples: number): [string, string | string[]][] {
+  const below = drawing(142);
+  const parts = ['"', '"', '\\', '\\', ' ', '\t', 'a', 'b.exe', '\n', '%A%', '^', '\u00e9', '\u{1f600}'];
+  const text = () => Array.from({ length: below(7) }, () => parts[below(parts.length)]).join('');
+  return Array.from({ length: samples }, () => [text(), below(4) ? Array.from({ length: below(4) }, text) : text()]);
+}
+
 const COMMANDS: PtyHostCommand[] = [
   { type: 'write', ptyId: 1, data: 'ls\r' },
   { type: 'enqueueWrite', ptyId: 1, data: 'caf\u00e9 \u{1f600}', origin: 'user' },
@@ -271,6 +289,7 @@ export default {
     call: argsToCommandLine,
     inputs: COMMAND_LINES,
   },
+  'random-command-lines': { call: argsToCommandLine, inputs: randomCommandLines(400) },
   'os-scheduling-sentences': { call: osSchedulingSentences, inputs: each([[11_500, null, 0]]) },
   'parse-recorded-stall': {
     call: parseRecordedStall,

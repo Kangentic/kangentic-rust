@@ -70,3 +70,24 @@ fn check_size(columns: u32, rows: u32) -> std::io::Result<()> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// As the sources of node-pty have it: `cols || 80`, a cast to `unsigned short`, and the words of `resize`.
+    #[test]
+    fn a_size_is_taken_as_node_pty_takes_it() {
+        assert_eq!(size_or_default(0, 0), (80, 24));
+        assert_eq!(size_or_default(132, 0), (132, 24));
+        assert_eq!(size_or_default(0, 50), (80, 50));
+        let cuts = [0, 1, 65_535, 65_536, 65_616, u32::MAX].map(cut_size);
+        assert_eq!(cuts, [0, 1, 65_535, 0, 80, 65_535]);
+        for (columns, rows) in [(0, 24), (80, 0), (0, 0)] {
+            let error = check_size(columns, rows).unwrap_err();
+            let words = "resizing must be done using positive cols and rows";
+            assert_eq!(error.to_string(), words);
+        }
+        assert!(check_size(1, 1).is_ok());
+    }
+}
