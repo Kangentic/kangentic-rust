@@ -16,6 +16,8 @@ sources:
   - resource: scripts/port-preview.mjs
   - resource: crates/app/src/clean.rs
   - resource: crates/main/run-guard/src/lib.rs
+  - resource: crates/libraries/browser-page/src/lib.rs
+  - resource: scripts/port-spec/same-tests.mjs
   - resource: .claude/skills/preview/SKILL.md
 ---
 # Working on the Rust app
@@ -220,16 +222,17 @@ could end your own agents and servers. The one exception is
 
 ### Screen tests and end to end tests
 
-Both are Playwright files. `tests/app/screens/` shows the page with a stand-in core, `mock-electron-api.js`, so nothing
-starts. `tests/app/end-to-end/` has the real core with its terminals, worktrees and restarts, and mock agents.
+Both are played in a browser. The screen tests show the page with a stand-in core, `mock-electron-api.js`, so nothing
+starts. They move to Rust, file by file: a new one is Rust, in `crates/port-tools/screen-tests/`, and those that have not moved yet are
+TypeScript, in `tests/app/screens/`. `tests/app/end-to-end/` has the real core with its terminals, worktrees and restarts, and mock agents.
 
 | It proves | It goes to |
 |---|---|
 | Logic, a parser, a store, the text of a part | a Rust test beside the code |
 | That a part of ours answers as the library it replaces | a recording in the part, and `crates/libraries/<part>/tests/page/<name>.spec.ts` for what only a page shows |
-| Layout, focus, keys, dragging, clipping, a state one can see | `tests/app/screens/<name>.spec.ts` |
+| Layout, focus, keys, dragging, clipping, a state one can see | `tests/screens/<name>.rs` of the crate `kangentic-screen-tests` |
 | A terminal, a restart, a worktree, a program that ends | `tests/app/end-to-end/<name>.spec.ts` |
-| Something that 0.74.0 does not have | the same folders, as `<name>.rust.spec.ts` |
+| Something that 0.74.0 does not have | the same folders, as `<name>_rust_only.rs` or `<name>.rust.spec.ts` |
 | The window itself: its frame, its place, its panes, a second start | a `drive*.mjs` in `crates/app/` |
 | The program as it ships: each screen beside 1, 4 and 20 played agents, with no error in its page | a step of `scripts/port-bench/walk.mjs`, which is run by hand before a release. Its head says how |
 
@@ -244,8 +247,54 @@ How to write one:
 - Never set `retries`. A case that fails once in five runs is mended or goes.
 - Break the app once and see the case fail.
 
+#### A screen test in Rust
+
+A file is a list of cases and their functions. Its name goes into `tests/screens.rs` twice, as a `mod` and as a row of `FILES`.
+
+```rust
+use crate::app::{create_project, launch_page};
+use crate::expect::{expect, poll};
+use crate::locator::{Find, Role};
+use crate::runner::File;
+
+pub const FILE: File = File::free(&[
+    ("the search finds a task by its title", finds_by_title),
+]);
+
+fn finds_by_title() {
+    let page = launch_page();
+    create_project(&page, "search-test");
+    page.get_by_test_id("board-search").fill("one");
+    expect(&page.get_by_role(&Role::named("button", "Task one"))).to_be_visible();
+    poll(|| page.evaluate("() => window.localStorage.length")).to_be(0);
+}
+```
+
+- **All names are those of Playwright,** and so are the answers. `crates/libraries/browser-page` speaks with Chromium by itself, with no Node
+  between them. What Playwright says to 4,956 questions is recorded there, and `playwright_answers_rust_only.rs` asks them in each run.
+- **A case fails by panicking,** and the message names the line of the case. It has 15 seconds, and `set_timeout` gives it more.
+  `port-spec.mjs` keeps a picture of the page and what it logged, in the `failures` folder it names.
+- **`File::free` plays the cases on any worker, and each opens its own page.** That costs no start of a browser, because the worker keeps
+  its own. `File::sharing` is for cases that only read one page: `shared` makes it once for each worker. `File::in_order` plays them one after
+  the other.
+- **What fills the stand-in** is a script in `tests/screens/seeds/<name>.js`, taken with `include_str!` and `launch_seeded`.
+- **A function that runs in the page stays JavaScript,** as a text. Keep it small, and compare in Rust.
+- **What a page cannot do yet is built in `browser-page`,** with a question to Playwright beside it. The clock of a page and the answers in
+  place of a server are missing there. Never look for a way around it in a test.
+
+A file that moves from TypeScript keeps the names of its cases, with the group before them: `The board > opens a card`. Then
+
+```
+node scripts/port-spec/same-tests.mjs <name> --move
+```
+
+plays the old and the new one ten times on the port and on 0.74.0, and then on pages that are broken on purpose, where both have to fail
+the same cases. A case that no break makes fail is named. Look at that one by hand. Only when nothing differs does the old file go, and
+the lists that named it get the new name. Both go into one commit. A difference that does not come from the case itself, such as a clean-up of
+the old file that fails, goes into `EXPLAINED` of the script with its reason.
+
 `node scripts/port-spec.mjs <file> --original` plays the same case on 0.74.0, which is the proof that both do the same. It
-passes over a `.rust.spec.ts`, because 0.74.0 cannot pass it. `npm run test:screens -- --original` does it for all.
+passes over a `.rust.spec.ts` and a `<name>_rust_only.rs`, because 0.74.0 cannot pass it. `npm run test:screens -- --original` does it for all.
 
 What is left in `tests/ui/` and `tests/e2e/` belongs to 0.74.0 alone. For the Rust app a Rust test covers it, or it needs
 none. `tests/app/tests-plan-old-tests.json` says which.

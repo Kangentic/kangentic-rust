@@ -6,7 +6,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { allSpecs, fileOf, leftOutEntry, readGroups, readLeftOut, specsNamed } from '../port-spec/files.mjs';
-import { planShards, weighSpecs } from '../ui-shard-plan.mjs';
+import { casesIn, isRust } from '../port-spec/rust-screens.mjs';
+import { countDeclaredTests, planShards, weighSpecs } from '../ui-shard-plan.mjs';
 
 const SECONDS = path.join('scripts', 'port-ci', 'seconds.json');
 
@@ -50,7 +51,7 @@ export function readSeconds(root) {
 function shardsOf(root, specs, tier, total) {
   const known = readSeconds(root).files;
   const timings = { files: Object.fromEntries(Object.entries(known).filter(([spec]) => spec.startsWith(tier))) };
-  const weighed = weighSpecs(specs, timings, (spec) => fs.readFileSync(path.join(root, fileOf(spec)), 'utf8'));
+  const weighed = weighSpecs(specs, timings, (spec) => fs.readFileSync(path.join(root, fileOf(spec)), 'utf8'), (source, spec) => (isRust(spec) ? casesIn(source).length : countDeclaredTests(source)));
   return planShards(weighed, total);
 }
 

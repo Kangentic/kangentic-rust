@@ -3,13 +3,14 @@
  * `npm run test:end-to-end` play one folder whole.
  *
  *   node scripts/port-spec.mjs check-board            a group of tests/app/checks.json
- *   node scripts/port-spec.mjs toast-behavior         a file of the two folders, or several
+ *   node scripts/port-spec.mjs toast-behavior         a file, or several. The screens have some in TypeScript and some in Rust
  *   node scripts/port-spec.mjs --changed              what looks at the parts this branch changed
  *   node scripts/port-spec.mjs --all              or `screens`, or `end-to-end`, for one folder
  *
- *   --original      plays them against the original, to see that a case passes there. Files named `*.rust.spec.ts` stay out
+ *   --original      plays them against the original, to see that a case passes there. Files named `*.rust.spec.ts` or `*_rust_only.rs` stay out
  *   --webkit        plays them in Playwright's WebKit and not in Chromium, with results of their own. It is another build
- *                   than the one a system brings, so a case that fails only there is looked at in the real window
+ *                   than the one a system brings, so a case that fails only there is looked at in the real window. The files in
+ *                   Rust stay out
  *   --workers <n>   at most 3, which is also the usual number
  *   --again         plays files again that this build of the page already played
  *   --whole         plays every file again, and fails when a chosen case could not be played here
@@ -34,6 +35,7 @@ import { CAUSES, causeOf, drawnIds, withSetupErrors } from './port-spec/causes.m
 import { mayRunHere, mayStartAgents } from './port-spec/end-to-end.mjs';
 import { allSpecs, changedSpecs, fileOf, isRustOnly, leftOutEntry, readGroups, readLeftOut, specsNamed } from './port-spec/files.mjs';
 import { buildKey, listCases, openResults, runKey, takeTurn } from './port-spec/results.mjs';
+import { isRust, playRust, rustProgram } from './port-spec/rust-screens.mjs';
 import { startServer } from './port-spec/serve.mjs';
 import { startViteServer, VITE_SPECS } from './port-spec/vite-server.mjs';
 
@@ -84,13 +86,14 @@ export function readArguments(given) {
 }
 
 export function chosenSpecs(wishes, { specs, groups, changed }) {
-  const mayPlay = (spec) => !(wishes.original && isRustOnly(spec));
+  // What plays the files in Rust speaks with Chromium only.
+  const mayPlay = (spec) => !(wishes.original && isRustOnly(spec)) && !(wishes.webkit && isRust(spec));
   if (wishes.all) return specs.filter(mayPlay);
   const named = wishes.words.flatMap((word) => specsNamed(word, { specs, groups }));
   const all = [...new Set([...named, ...(wishes.changed ? changed() : [])])];
   if (all.length === 0 && !wishes.changed) throw new Error('Name a group or a file, or give --changed or --all');
   const chosen = all.filter(mayPlay);
-  if (chosen.length === 0 && named.length > 0) throw new Error(`Only the port plays ${named.join(', ')}`);
+  if (chosen.length === 0 && named.length > 0) throw new Error(`${wishes.webkit ? 'Only Chromium' : 'Only the port'} plays ${named.join(', ')}`);
   return chosen;
 }
 
@@ -103,7 +106,7 @@ function cargoMetadata() {
 }
 
 /** Plays files of one kind with Playwright. The reporter writes the cases as it goes. */
-async function play({ files, output, workers, environment }) {
+export async function play({ files, output, workers, environment }) {
   fs.mkdirSync(output, { recursive: true });
   const list = path.join(output, `files-${process.pid}.json`);
   fs.writeFileSync(list, JSON.stringify(files.map(fileOf)));
@@ -145,26 +148,28 @@ function unfinished(wishes) {
 }
 
 async function playScreens(files, { wishes, folder, output }) {
+  const inRust = files.filter(isRust);
+  const others = files.filter((file) => !isRust(file));
+  // Before anything plays, so that a file that does not compile is known at once.
+  const program = inRust.length > 0 ? rustProgram(ROOT) : null;
   const viewer = viewerFor(files, wishes.original);
   const server = await startServer({ folder, core: !wishes.original });
   const needVite = wishes.original && files.some((file) => VITE_SPECS.has(file));
   let vite = null;
   try {
     if (needVite) vite = await startViteServer(ROOT);
-    await play({
-      files,
-      output,
-      workers: wishes.workers,
-      environment: {
-        PLAYWRIGHT_VITE_PORT: String(server.port),
-        PORT_SPEC_PROGRAM: wishes.original ? 'original' : 'port',
-        PORT_SPEC_DATE: wishes.date ?? SCREEN_DATE,
-        ...viewer,
-        // The specs of the dev server warm it up first in this mode.
-        ...(vite ? { PLAYWRIGHT_VITE_DEV_PORT: String(vite.port), KANGENTIC_UI_BUNDLE: '1' } : {}),
-        ...unfinished(wishes),
-      },
-    });
+    const environment = {
+      PLAYWRIGHT_VITE_PORT: String(server.port),
+      PORT_SPEC_PROGRAM: wishes.original ? 'original' : 'port',
+      PORT_SPEC_DATE: wishes.date ?? SCREEN_DATE,
+      ...viewer,
+      // The specs of the dev server warm it up first in this mode.
+      ...(vite ? { PLAYWRIGHT_VITE_DEV_PORT: String(vite.port), KANGENTIC_UI_BUNDLE: '1' } : {}),
+      ...unfinished(wishes),
+    };
+    // One kind after the other, because each has as many workers as the run may have.
+    if (program) await playRust({ root: ROOT, program, specs: inRust, fileOf, output, workers: wishes.workers, environment });
+    if (others.length > 0) await play({ files: others, output, workers: wishes.workers, environment });
   } finally {
     await vite?.close();
     await server.close();
@@ -187,9 +192,13 @@ const panicOf = ({ pageErrors = [], console = [] }) => [...pageErrors, ...consol
  */
 const NODE_ENDED = /worker process exited unexpectedly \(code=3221226505,/;
 
+const isEnded = ({ errors }) => errors.length > 0 && errors.every((error) => NODE_ENDED.test(error));
+
+/** Whether Node ended in this file, on a page where cases fail on purpose. */
+export const didNodeEnd = (cases) => (cases ?? []).some(isEnded);
+
 export function isEndedByNode(cases) {
   const all = cases ?? [];
-  const isEnded = ({ errors }) => errors.length > 0 && errors.every((error) => NODE_ENDED.test(error));
   // A case can also fail without a word, as one does that had to fail and passed, or after its page has ended.
   const isFine = (one) => ['skipped', 'not-run'].includes(one.status) ? one.errors.length === 0 : one.status === 'passed' && !panicOf(one);
   return all.some(isEnded) && all.every((one) => isEnded(one) || isFine(one));

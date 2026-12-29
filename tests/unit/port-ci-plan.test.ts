@@ -82,8 +82,24 @@ describe('what a pull request plays', () => {
   });
 
   it('plays the screens when the page is built from it', () => {
-    expect(plan('crates/renderer/board/src/lib.rs').jobs).toEqual(expect.arrayContaining(['build-ui-page', 'build-app-pages', 'ui-tests']));
+    expect(plan('crates/renderer/board/src/lib.rs').jobs).toEqual(expect.arrayContaining(['build-ui-page', 'build-ui-tests', 'build-app-pages', 'ui-tests']));
     expect(plan('crates/shared/types/src/lib.rs').jobs).toEqual(expect.arrayContaining(JOBS));
+  });
+
+  it('plays the screens when only a test of them in Rust changed', () => {
+    const own = [...crates, member('screen-tests', 'crates/tools/screen-tests')];
+    const { jobs } = planOf({ changed: ['crates/tools/screen-tests/tests/screens/toast.rs'], crates: own, reads: readsOutside({ files, crates: own, read: (file: string) => sources[file] ?? '' }) });
+    expect(jobs).toEqual(expect.arrayContaining(['build-ui-page', 'build-ui-tests', 'ui-tests']));
+  });
+
+  it('plays the screens when the engine that plays them changed, and nothing of the app', () => {
+    const own = [...crates, ...cratesOf([
+      member('browser-page', 'crates/libraries/browser-page'),
+      member('screen-tests', 'crates/tools/screen-tests', [on('browser-page', { kind: 'dev' })]),
+    ], '/work')];
+    const { jobs } = planOf({ changed: ['crates/libraries/browser-page/src/page.rs'], crates: own, reads: readsOutside({ files, crates: own, read: (file: string) => sources[file] ?? '' }) });
+    expect(jobs).toEqual(expect.arrayContaining(['build-ui-page', 'build-ui-tests', 'ui-tests']));
+    expect(jobs).not.toContain('e2e-tests');
   });
 
   it('takes in a crate that reads a file of the changed one, and the tests that walk all of them', () => {

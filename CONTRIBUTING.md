@@ -196,7 +196,7 @@ See [docs/contributing/rust-app.md](docs/contributing/rust-app.md#tests) for whe
 
 - **One crate** (its logic, its markup, its recordings of the original): `cargo test -p <crate>`
 - **Lints of one crate:** `cargo clippy --all-targets -p <crate>`
-- **Screens** (`tests/app/screens/`, a browser, a stand-in core): `node scripts/port-spec.mjs <files>` for some of
+- **Screens** (`crates/port-tools/screen-tests/` and `tests/app/screens/`, a browser, a stand-in core): `node scripts/port-spec.mjs <files>` for some of
   them, `npm run test:screens` for all
 - **The whole program** (`tests/app/end-to-end/`, mock agents): `npm run test:end-to-end`, in the test container
 

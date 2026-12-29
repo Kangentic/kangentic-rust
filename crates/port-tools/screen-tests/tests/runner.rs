@@ -1,0 +1,308 @@
+//! Plays the chosen files on a few workers, and writes a line for each file as soon as its last case is over.
+//!
+//! The lines are those of `scripts/port-spec/reporter.mjs`, so `port-spec.mjs` reads both kinds of tests alike.
+use std::any::Any;
+use std::cell::RefCell;
+use std::collections::HashSet;
+use std::fs;
+use std::io::Write;
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
+
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use crate::page::{Said, are_browsers_well, close_browsers, picture_as, take_said};
+use crate::screens::FILES;
+use crate::steps::{Failure, apart, attempt, from_script, keep_failures, set_failing, start_limit};
+
+/// What a case may take, and what may be made for all cases of a file.
+const CASE_TIME: Duration = Duration::from_secs(15);
+
+/// A name and its test. The names of a group stand before it: `The board > opens a card`.
+pub type Case = (&'static str, fn());
+
+enum Order {
+    /// Any case on any worker.
+    Free,
+    /// A worker takes a stretch of the cases, because all it takes share something (see `shared`).
+    Stretches,
+    /// One after the other on one worker.
+    OneByOne,
+}
+
+pub struct File {
+    cases: &'static [Case],
+    order: Order,
+}
+
+impl File {
+    pub const fn free(cases: &'static [Case]) -> Self {
+        Self {
+            cases,
+            order: Order::Free,
+        }
+    }
+
+    pub const fn sharing(cases: &'static [Case]) -> Self {
+        Self {
+            cases,
+            order: Order::Stretches,
+        }
+    }
+
+    pub const fn in_order(cases: &'static [Case]) -> Self {
+        Self {
+            cases,
+            order: Order::OneByOne,
+        }
+    }
+
+    /// How many cases a worker takes at once.
+    fn stretch(&self, workers: usize) -> usize {
+        match self.order {
+            Order::Free => 1,
+            Order::Stretches => self.cases.len().div_ceil(workers).max(1),
+            Order::OneByOne => self.cases.len().max(1),
+        }
+    }
+}
+
+thread_local! {
+    static SHARED: RefCell<Option<Rc<dyn Any>>> = const { RefCell::new(None) };
+}
+
+/// What the cases of a file have in common, such as a page with a project. Each worker makes it once, and again after a case
+/// that failed, because nobody knows how that one left it. A file has one such thing.
+#[track_caller]
+pub fn shared<T: 'static>(make: fn() -> T) -> Rc<T> {
+    if let Some(known) = SHARED.with_borrow(Clone::clone) {
+        return known.downcast().expect("a file shares one kind of thing");
+    }
+    let made = Rc::new(apart(CASE_TIME, make));
+    SHARED.set(Some(Rc::<T>::clone(&made)));
+    made
+}
+
+/// Both kinds of mistake would let a test vanish without a word.
+pub fn check_lists() -> usize {
+    let mut count = 0;
+    for (name, file) in FILES {
+        let names: HashSet<&str> = file.cases.iter().map(|(name, _)| *name).collect();
+        assert_eq!(
+            names.len(),
+            file.cases.len(),
+            "{name} has two cases of one name"
+        );
+        assert!(!names.is_empty(), "{name} has no cases");
+        count += names.len();
+    }
+    count
+}
+
+#[derive(Deserialize)]
+struct Wanted {
+    spec: String,
+    /// What tells later that the file has changed since.
+    text: Value,
+}
+
+pub struct Chosen {
+    wanted: Wanted,
+    file: &'static File,
+}
+
+pub fn chosen() -> Vec<Chosen> {
+    let list = fs::read_to_string(from_script("PORT_SPEC_FILES")).expect("the list is there");
+    let list: Vec<Wanted> = serde_json::from_str(&list).expect("it is a list of files");
+    list.into_iter()
+        .map(|wanted| {
+            let name = wanted
+                .spec
+                .trim_start_matches("ui/")
+                .trim_end_matches(".rs");
+            let known = FILES.iter().find(|(known, _)| *known == name);
+            let (_, file) = known.unwrap_or_else(|| {
+                panic!("{name} has no line in the list of screens.rs, or the program is an old one")
+            });
+            Chosen { wanted, file }
+        })
+        .collect()
+}
+
+pub fn print_names(files: &[Chosen]) {
+    for Chosen { wanted, file } in files {
+        for (name, _) in file.cases {
+            println!("{}", json!({ "spec": wanted.spec, "name": name }));
+        }
+    }
+}
+
+struct Stretch {
+    file: usize,
+    first: usize,
+    count: usize,
+}
+
+struct Run<'a> {
+    files: &'a [Chosen],
+    output: PathBuf,
+    /// The outcomes of each file, by the place of the case.
+    outcomes: Mutex<Vec<Vec<Value>>>,
+    drawn: Mutex<HashSet<String>>,
+    done: AtomicUsize,
+}
+
+/// Says whether all passed.
+pub fn play(files: &[Chosen]) -> bool {
+    let workers = from_script("PORT_SPEC_WORKERS")
+        .parse::<usize>()
+        .unwrap_or(1)
+        .clamp(1, 3);
+    let run = Run {
+        files,
+        output: PathBuf::from(from_script("PORT_SPEC_OUTPUT")),
+        outcomes: Mutex::new(
+            files
+                .iter()
+                .map(|chosen| vec![Value::Null; chosen.file.cases.len()])
+                .collect(),
+        ),
+        drawn: Mutex::default(),
+        done: AtomicUsize::new(0),
+    };
+    // Those of the last run would be taken for those of this one.
+    let _ = fs::remove_dir_all(run.output.join("failures"));
+    let mut stretches = Vec::new();
+    for (file, chosen) in files.iter().enumerate() {
+        let size = chosen.file.stretch(workers);
+        for first in (0..chosen.file.cases.len()).step_by(size) {
+            let count = size.min(chosen.file.cases.len() - first);
+            stretches.push(Stretch { file, first, count });
+        }
+    }
+    keep_failures();
+    let next = AtomicUsize::new(0);
+    std::thread::scope(|scope| {
+        for _ in 0..workers.min(stretches.len()) {
+            scope.spawn(|| {
+                while let Some(stretch) = stretches.get(next.fetch_add(1, Ordering::Relaxed)) {
+                    for place in stretch.first..stretch.first + stretch.count {
+                        run.play_case(stretch.file, place);
+                    }
+                    SHARED.take();
+                }
+                close_browsers();
+            });
+        }
+    });
+    let outcomes = run
+        .outcomes
+        .into_inner()
+        .unwrap_or_else(PoisonError::into_inner);
+    outcomes
+        .iter()
+        .flatten()
+        .all(|outcome| outcome["status"] == "passed")
+}
+
+impl Run<'_> {
+    fn play_case(&self, file: usize, place: usize) {
+        let Chosen {
+            wanted,
+            file: cases,
+        } = &self.files[file];
+        let (name, case) = cases.cases[place];
+        let spec = wanted
+            .spec
+            .trim_start_matches("ui/")
+            .trim_end_matches(".rs");
+        let kept = self
+            .output
+            .join("failures")
+            .join(format!("{spec}-{}", place + 1));
+        if let Some(folder) = kept.parent() {
+            let _ = fs::create_dir_all(folder);
+        }
+        picture_as(kept.display().to_string());
+        // What a page said before belongs to no case.
+        take_said();
+        let start = Instant::now();
+        start_limit(Some(CASE_TIME));
+        let mut ended = attempt(case);
+        start_limit(None);
+        let took = start.elapsed().as_millis();
+        if let Err(failure) = &mut ended {
+            set_failing(true);
+            SHARED.take();
+            set_failing(false);
+            if !are_browsers_well() {
+                failure.message = format!("the browser ended by itself: {}", failure.message);
+            }
+        }
+        let Said {
+            notes,
+            console,
+            page_errors,
+            drawn,
+        } = take_said();
+        self.keep_drawn(drawn);
+        let outcome = json!({
+            "name": name,
+            "status": if ended.is_ok() { "passed" } else { "failed" },
+            "ms": u64::try_from(took).unwrap_or(u64::MAX),
+            "errors": ended.as_ref().err().map(Failure::text).into_iter().collect::<Vec<_>>(),
+            "notes": notes,
+            "console": console,
+            "pageErrors": page_errors,
+        });
+        if ended.is_err() {
+            let words = serde_json::to_string_pretty(&outcome).unwrap_or_default();
+            let _ = fs::write(kept.with_extension("json"), words);
+        }
+        self.keep(file, place, outcome);
+    }
+
+    /// Adds the ids that a page drew to one list for the whole run.
+    fn keep_drawn(&self, ids: Vec<String>) {
+        let mut known = self.drawn.lock().unwrap_or_else(PoisonError::into_inner);
+        let new: Vec<String> = ids
+            .into_iter()
+            .filter(|id| known.insert(id.clone()))
+            .collect();
+        if !new.is_empty() {
+            append(&self.output.join("drawn.txt"), &new.join("\n"));
+        }
+    }
+
+    fn keep(&self, file: usize, place: usize, outcome: Value) {
+        let mut outcomes = self.outcomes.lock().unwrap_or_else(PoisonError::into_inner);
+        let cases = &mut outcomes[file];
+        cases[place] = outcome;
+        if cases.iter().any(Value::is_null) {
+            return;
+        }
+        let Wanted { spec, text } = &self.files[file].wanted;
+        let line = json!({ "spec": spec, "text": text, "cases": cases }).to_string();
+        append(&self.output.join("cases.jsonl"), &line);
+        let passed = cases.iter().filter(|one| one["status"] == "passed").count();
+        let done = self.done.fetch_add(1, Ordering::Relaxed) + 1;
+        println!(
+            "{done}/{} {spec}: {passed} of {} passed",
+            self.files.len(),
+            cases.len()
+        );
+    }
+}
+
+fn append(file: &PathBuf, line: &str) {
+    let mut file = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(file)
+        .expect("the results open");
+    writeln!(file, "{line}").expect("a line is written");
+}

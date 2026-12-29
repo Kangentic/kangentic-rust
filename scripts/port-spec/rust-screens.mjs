@@ -1,0 +1,113 @@
+/**
+ * The tests of the screens that are written in Rust, in `crates/port-tools/screen-tests/`: builds their program, says which
+ * cases a file has, and plays files with it. The program drives Chromium by itself (`crates/libraries/browser-page`). It takes
+ * the one that Playwright brought, so both kinds of files see the same browser.
+ *
+ *   node scripts/port-spec/rust-screens.mjs <file>     builds the program and copies it there, for another computer
+ */
+import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const RUST_PROGRAM = 'crates/port-tools/screen-tests/tests';
+export const RUST_SCREENS = `${RUST_PROGRAM}/screens`;
+
+export const isRust = (spec) => spec.endsWith('.rs');
+
+/** What drives the browser. A change of it can change what any case says. */
+const ENGINE = ['crates/libraries/browser-page/src', 'crates/libraries/browser-page/tests', 'crates/libraries/browser-page/fixtures', 'vendor/rustwright-core/src'];
+
+/** The names in the list at the top of a file. Reading them takes no build, so a script on any computer can. */
+export function casesIn(text) {
+  const list = /^pub const FILE: File = File::\w+\(&\[\n([\s\S]*?)^\]\);/m.exec(text);
+  if (!list) return [];
+  // A comma ends each part of a case, so a name that has brackets or quotes in it does not end one.
+  return [...list[1].matchAll(/\(\s*"((?:[^"\\]|\\.)*)",\s*\w+,?\s*\)/g)].map((match) => JSON.parse(`"${match[1]}"`));
+}
+
+/** What a file is played with beside the page: itself, its seeds, what lies around it in the program, and what drives the browser. */
+export function rustTextKey(root, file) {
+  if (!fs.existsSync(file)) return null;
+  const own = path.basename(file, '.rs');
+  const inFolder = (folder, isWanted) => fs.readdirSync(path.join(root, folder), { withFileTypes: true })
+    .filter((entry) => entry.isFile() && isWanted(entry.name))
+    .map((entry) => path.join(root, folder, entry.name));
+  const seeds = `${RUST_SCREENS}/seeds`;
+  const files = [
+    file,
+    // The list of all files changes with each new one, and no case with it.
+    ...inFolder(RUST_PROGRAM, (name) => name !== 'screens.rs'),
+    ...(fs.existsSync(path.join(root, seeds)) ? inFolder(seeds, (name) => name.startsWith(own)) : []),
+    ...ENGINE.filter((folder) => fs.existsSync(path.join(root, folder))).flatMap((folder) => inFolder(folder, () => true)),
+  ];
+  const hash = createHash('sha256');
+  for (const one of files.sort()) hash.update(path.basename(one)).update(fs.readFileSync(one));
+  return hash.digest('hex').slice(0, 16);
+}
+
+/** Builds the program and gives back where it is. `PORT_SPEC_TESTS` names one that another computer has built. */
+export function rustProgram(root) {
+  if (process.env.PORT_SPEC_TESTS) {
+    const given = path.resolve(process.env.PORT_SPEC_TESTS);
+    // An artifact of GitHub keeps no permissions.
+    if (process.platform !== 'win32') fs.chmodSync(given, 0o755);
+    return given;
+  }
+  const { status, stdout } = spawnSync('cargo', [
+    'test', '-p', 'kangentic-screen-tests', '--test', 'screens', '--no-run', '--message-format', 'json-render-diagnostics',
+  ], { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'] });
+  if (status !== 0) throw new Error('The program of the screen tests did not build');
+  const built = stdout.split('\n').filter((line) => line.includes('"executable":"')).map((line) => JSON.parse(line));
+  const program = built.find(({ target }) => target.name === 'screens')?.executable;
+  if (!program) throw new Error('Cargo did not say where the program of the screen tests is');
+  return program;
+}
+
+/** The Chromium without a window that `npx playwright install` put on this computer. */
+export function chromiumProgram(root) {
+  const { registry } = createRequire(path.join(root, 'package.json'))('playwright-core/lib/coreBundle');
+  const program = registry.registry.findExecutable('chromium-headless-shell')?.executablePath();
+  if (!program || !fs.existsSync(program)) throw new Error('There is no Chromium for the screen tests. Run: npx playwright install chromium');
+  return program;
+}
+
+/** Plays files, as Playwright does with the others. Each file is a line in the results as soon as it is over. */
+export async function playRust({ root, program, specs, fileOf, output, workers, environment }) {
+  fs.mkdirSync(output, { recursive: true });
+  const list = path.join(output, `rust-files-${process.pid}.json`);
+  fs.writeFileSync(list, JSON.stringify(specs.map((spec) => ({ spec, text: rustTextKey(root, path.join(root, fileOf(spec))) }))));
+  const child = spawn(program, [], {
+    cwd: root,
+    stdio: ['ignore', 'inherit', 'inherit'],
+    windowsHide: true,
+    env: {
+      ...process.env,
+      ...environment,
+      PORT_SPEC_ROOT: root,
+      PORT_SPEC_FILES: list,
+      PORT_SPEC_OUTPUT: output,
+      PORT_SPEC_WORKERS: String(workers),
+      PORT_SPEC_DATE_SHIFT: String(new Date(environment.PORT_SPEC_DATE).getTime() - Date.now()),
+      PORT_SPEC_CHROMIUM: chromiumProgram(root),
+      // Our build of the engine has no code that reports its use. These two ask for the same.
+      DO_NOT_TRACK: '1',
+      DISABLE_TELEMETRY: '1',
+    },
+  });
+  const status = await new Promise((resolve, reject) => {
+    child.on('error', reject);
+    child.on('exit', (code, signal) => resolve(signal ?? code));
+  });
+  fs.rmSync(list, { force: true });
+  // 1 says that a case failed, which the lines tell.
+  if (status !== 0 && status !== 1) throw new Error(`The program of the screen tests ended with ${status}`);
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const copy = path.resolve(process.argv[2]);
+  fs.mkdirSync(path.dirname(copy), { recursive: true });
+  fs.copyFileSync(rustProgram(path.resolve(path.dirname(process.argv[1]), '..', '..')), copy);
+}

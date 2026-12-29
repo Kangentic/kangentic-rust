@@ -181,14 +181,14 @@ test.describe('Settings Panel', () => {
     await openSettings();
     await page.getByRole('button', { name: 'Behavior' }).click();
     // The agent cap left Behavior for Performance > Agent queue;
-    // settings-pausing-agents.spec.ts asserts it is gone from here.
+    // settings_pausing_agents.rs asserts it is gone from here.
     // The Queue/Reject overflow choice was removed: Reject was never read, so a
     // request past the cap always queued.
     await expect(page.getByText('When max sessions are reached', { exact: true })).toHaveCount(0);
     await expect(page.locator('text=Auto-Focus Idle Sessions')).toBeVisible();
     await expect(page.locator('text=Auto-Resume Agents on Restart')).toBeVisible();
     // The idle timer left Behavior for Performance > Pausing agents;
-    // settings-pausing-agents.spec.ts asserts it is gone from here.
+    // settings_pausing_agents.rs asserts it is gone from here.
     // Windows section: task-window light-dismiss + app window position restore,
     // merged from the old separate Task Windows / App Window sections.
     await expect(page.locator('text=Close on Outside Click')).toBeVisible();

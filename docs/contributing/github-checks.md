@@ -19,6 +19,7 @@ sources:
   - resource: scripts/port-ci/beside.mjs
   - resource: scripts/port-ci/annotate.mjs
   - resource: scripts/port-ci/screens.mjs
+  - resource: scripts/port-spec/rust-screens.mjs
   - resource: scripts/port-ci/libraries.mjs
   - resource: scripts/port-ci/only-libraries.rs
   - resource: scripts/port-ci/ours.mjs
@@ -53,10 +54,11 @@ The file says where a job runs and what it waits for. What the job does is one c
 | Linux Unit and Windows Unit, three groups in parts | `node scripts/port-ci.mjs tests core 1/5`, or `screens` or `tools` | |
 | macOS Check | `node scripts/port-ci.mjs macos` | |
 | Build UI (for UI tests) | `node scripts/port-ci.mjs page` | |
+| Build Tests (for UI tests) | `node scripts/port-ci.mjs screen-program` | |
 | Build App (for E2E tests) | `node scripts/port-ci.mjs programs`, and `original` when `main` has none | |
 | Build UI (for E2E tests) | `node scripts/port-ci.mjs app-pages`, which is `app-page` and `canvas-page` at once | |
 | Agent Test, in the container, in three parts | `node scripts/port-box.mjs ignored 1/3` | |
-| UI Test, in parts | `node scripts/port-ci.mjs screens 1/12` | the UI test page and the app pages |
+| UI Test, in parts | `node scripts/port-ci.mjs screens 1/12` | the UI test page, the program of the tests in Rust and the app pages |
 | E2E Test, in parts | `node scripts/port-ci.mjs end-to-end 1/8` | the app and the app pages |
 | Rust app | `node scripts/port-ci/gate.mjs` | all |
 
@@ -92,7 +94,7 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
 | Answer | When | What runs |
 |---|---|---|
 | Documents | Only documents changed, and no crate compiles one of them in | The small checks |
-| Crates | Only files of crates changed | Clippy and tests for those crates and for all that is built from them. The screens when the page is built from a changed crate. The container and end to end when the app is |
+| Crates | Only files of crates changed | Clippy and tests for those crates and for all that is built from them. The screens when the page, or the program that plays them, is built from a changed crate. The container and end to end when the app is |
 | Everything | All else: the lockfile, a script, a workflow, a spec. Any doubt and any error too | All jobs |
 
 - **No list is kept by hand.** Cargo says what is built from what. What Cargo does not know, such as a test that reads a file of another
@@ -158,6 +160,14 @@ A part compiles nothing. It loads the image of the container, takes four artifac
   a target folder of its own, because Cargo lets one build at a time into a folder.
 - **The frozen Electron code,** in `.vite/build`, from the job of the programs. The helpers of the tests do not start without it. `main` keeps it
   in a cache, and the job builds it when what it is made of is not the same.
+
+## What the UI parts get ready
+
+A part plays its files in Rust first and then those in TypeScript, each with its own browser. The files in Rust are one program, which one job
+builds and the parts take as an artifact. Each part would otherwise compile it for itself. `PORT_SPEC_TESTS` names it, and
+a part whose program is missing fails. Both kinds take the Chromium that Playwright installs, so there is one version of it. Only the files in
+TypeScript have Node beside it. What drives the browser for the files in Rust can report its use to its makers. Our build has no code for that, and
+the workflow sets `DO_NOT_TRACK` and `DISABLE_TELEMETRY` for every job as well.
 
 ## How the tests are split
 

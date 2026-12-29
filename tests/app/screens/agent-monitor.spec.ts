@@ -1402,7 +1402,7 @@ test.describe('agent monitor', () => {
 
       // The window spawns over the toolbar, which would block the trigger click
       // (Playwright refuses a click the window would swallow). Drag it to the
-      // lower half first - the same title-bar drag window-drag-free-move.spec.ts
+      // lower half first - the same title-bar drag window_drag_free_move.rs
       // uses - after polling the entrance animation settled.
       const titleBar = page.locator(
         '#monitor-detail-layer-root [data-testid^="window-frame-"] [data-testid="task-detail-titlebar"]',

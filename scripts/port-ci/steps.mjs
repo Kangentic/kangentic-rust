@@ -9,6 +9,8 @@ import { REPO_TESTS } from '../port-check-scope.mjs';
 import { parseShardArgument, planShards } from '../ui-shard-plan.mjs';
 
 export const APP = 'kangentic-app';
+/** The program that plays the screens in a browser. */
+export const SCREEN_TESTS = 'kangentic-screen-tests';
 const PAGE = 'wasm32-unknown-unknown';
 const DENY = ['--', '-D', 'warnings'];
 const WITH_TOOLS = ['-p', APP, '--features', 'devtools'];

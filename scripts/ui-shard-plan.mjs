@@ -76,9 +76,10 @@ export function readTimings(repoRoot = REPO_ROOT) {
  * @param {string[]} specFiles
  * @param {{ files: Record<string, { seconds: number, tests: number }> }} timings
  * @param {(specFile: string) => string} readSource
+ * @param {(source: string, specFile: string) => number} countTests
  * @returns {Array<{ file: string, seconds: number, measured: boolean }>}
  */
-export function weighSpecs(specFiles, timings, readSource) {
+export function weighSpecs(specFiles, timings, readSource, countTests = countDeclaredTests) {
   const measured = Object.values(timings.files);
   const measuredSeconds = measured.reduce((total, entry) => total + entry.seconds, 0);
   const measuredTests = measured.reduce((total, entry) => total + entry.tests, 0);
@@ -86,7 +87,7 @@ export function weighSpecs(specFiles, timings, readSource) {
   return specFiles.map((file) => {
     const timing = timings.files[file] ?? timings.files[file.replace('tests/app/screens/', 'tests/ui/')];
     if (timing) return { file, seconds: timing.seconds, measured: true };
-    return { file, seconds: countDeclaredTests(readSource(file)) * secondsPerTest, measured: false };
+    return { file, seconds: countTests(readSource(file), file) * secondsPerTest, measured: false };
   });
 }
 

@@ -72,11 +72,12 @@ The tiers above are those of the frozen Electron app. A test of the Rust app tak
 the reason the bug would. `docs/contributing/rust-app.md` says how to write each.
 
 - **In its crate:** logic, a store, a parser, the markup of a component. Most tests are here.
-- **`tests/app/screens/`:** what only a page in a browser shows: focus, keys, dragging, clipping, what is drawn when.
+- **`crates/port-tools/screen-tests/`:** what only a page in a browser shows: focus, keys, dragging, clipping, what is drawn when.
+  `tests/app/screens/` has those that have not moved to Rust yet. A new one is never TypeScript.
 - **`tests/app/end-to-end/`:** the whole program with a mock agent: a terminal, a restart, a kill, a real work tree.
 - **`crates/app/drive*.mjs`:** the real window: a second start, a window of its own, a Browser pane, the installed program.
 
-The specs there play on both programs. One for what 0.74.0 does not have ends in `.rust.spec.ts`. A file of `tests/ui/` or
+The tests there play on both programs. One for what 0.74.0 does not have ends in `_rust_only.rs` or `.rust.spec.ts`. A file of `tests/ui/` or
 `tests/e2e/` belongs to the Electron app, and `tests/app/tests-plan-old-tests.json` says for each what covers it in the Rust app.
 
 ### The bar for a test

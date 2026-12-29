@@ -1,0 +1,304 @@
+//! Assertions that wait, with the names and the times of Playwright.
+//!
+//! The browser's page decides each one, so spaces, shadow roots, accessible names and what counts as visible are judged where
+//! they are. `crates/libraries/browser-page` holds them against the answers of Playwright.
+use std::fmt::Debug;
+use std::time::{Duration, Instant};
+
+use kangentic_browser_page::{Check, Text};
+use serde::Serialize;
+
+use crate::locator::Locator;
+use crate::steps::{attempt, is_over, left, step_limit};
+
+/// What an assertion waits when nobody says otherwise.
+const USUAL: u64 = 5_000;
+/// The pauses between two looks. The last one stays.
+const PAUSES: &[u64] = &[100, 250, 500, 1_000];
+
+pub fn expect(locator: &Locator) -> Expect<'_> {
+    Expect {
+        locator,
+        is_not: false,
+        limit: USUAL,
+    }
+}
+
+#[must_use]
+pub struct Expect<'a> {
+    locator: &'a Locator,
+    is_not: bool,
+    limit: u64,
+}
+
+impl Expect<'_> {
+    pub fn not(mut self) -> Self {
+        self.is_not = !self.is_not;
+        self
+    }
+
+    pub fn timeout(mut self, milliseconds: u64) -> Self {
+        self.limit = milliseconds;
+        self
+    }
+
+    #[track_caller]
+    fn check(&self, check: &Check) {
+        let not = if self.is_not { "not " } else { "" };
+        let selector = self.locator.selector();
+        let limit = step_limit(Some(self.limit));
+        let engine = self.locator.page().engine();
+        match engine.expect(selector, check, self.is_not, limit) {
+            Ok(Ok(())) => {}
+            Ok(Err(unmet)) => panic!(
+                "expect(locator('{selector}')) {not}{check:?} did not hold in {} ms\n\
+                 waiting for locator('{selector}')\n{unmet}\nit found {}",
+                limit.as_millis(),
+                self.found()
+            ),
+            Err(error) => panic!("expect(locator('{selector}')) {not}{check:?}: {error}"),
+        }
+    }
+
+    /// The elements that are there now.
+    fn found(&self) -> String {
+        if is_over() {
+            return "nothing it could still look at, because the time was over".to_owned();
+        }
+        let elements = attempt(|| {
+            self.locator.evaluate_all(
+                "(all) => ({ count: all.length, first: all.slice(0, 3).map((one) => one.outerHTML.slice(0, 300)) })",
+            )
+        });
+        elements.map_or_else(|failure| failure.message, |elements| elements.to_string())
+    }
+
+    #[track_caller]
+    pub fn to_be_visible(&self) {
+        self.check(&Check::Visible);
+    }
+
+    #[track_caller]
+    pub fn to_be_hidden(&self) {
+        self.check(&Check::Hidden);
+    }
+
+    #[track_caller]
+    pub fn to_be_attached(&self) {
+        self.check(&Check::Attached);
+    }
+
+    #[track_caller]
+    pub fn to_be_enabled(&self) {
+        self.check(&Check::Enabled);
+    }
+
+    #[track_caller]
+    pub fn to_be_disabled(&self) {
+        self.check(&Check::Disabled);
+    }
+
+    #[track_caller]
+    pub fn to_be_focused(&self) {
+        self.check(&Check::Focused);
+    }
+
+    #[track_caller]
+    pub fn to_be_empty(&self) {
+        self.check(&Check::Empty);
+    }
+
+    #[track_caller]
+    pub fn to_be_checked(&self) {
+        self.check(&Check::Checked);
+    }
+
+    /// Any part of it is enough.
+    #[track_caller]
+    pub fn to_be_in_viewport(&self) {
+        self.check(&Check::InViewport(0.0));
+    }
+
+    #[track_caller]
+    pub fn to_have_count(&self, count: usize) {
+        self.check(&Check::Count(count));
+    }
+
+    /// The whole text, with each stretch of spaces taken as one.
+    #[track_caller]
+    pub fn to_have_text(&self, text: impl Into<Text>) {
+        self.check(&Check::Text(text.into()));
+    }
+
+    #[track_caller]
+    pub fn to_contain_text(&self, text: impl Into<Text>) {
+        self.check(&Check::ContainsText(text.into()));
+    }
+
+    /// The text of each element, in their order.
+    #[track_caller]
+    pub fn to_have_texts(&self, texts: &[&str]) {
+        self.check(&Check::Texts(
+            texts.iter().copied().map(Text::from).collect(),
+        ));
+    }
+
+    #[track_caller]
+    pub fn to_have_value(&self, text: impl Into<Text>) {
+        self.check(&Check::Value(text.into()));
+    }
+
+    /// The whole `class`, or a pattern in it.
+    #[track_caller]
+    pub fn to_have_class(&self, text: impl Into<Text>) {
+        self.check(&Check::Class(text.into()));
+    }
+
+    #[track_caller]
+    pub fn to_have_accessible_name(&self, text: impl Into<Text>) {
+        self.check(&Check::AccessibleName(text.into()));
+    }
+
+    #[track_caller]
+    pub fn to_have_accessible_description(&self, text: impl Into<Text>) {
+        self.check(&Check::AccessibleDescription(text.into()));
+    }
+
+    #[track_caller]
+    pub fn to_have_attribute(&self, name: &str, value: impl Into<Text>) {
+        self.check(&Check::Attribute(name.to_owned(), value.into()));
+    }
+
+    /// Whatever its value.
+    #[track_caller]
+    pub fn to_have_some_attribute(&self, name: &str) {
+        self.check(&Check::SomeAttribute(name.to_owned()));
+    }
+
+    #[track_caller]
+    pub fn to_have_css(&self, name: &str, value: impl Into<Text>) {
+        self.check(&Check::Css(name.to_owned(), value.into()));
+    }
+
+    #[track_caller]
+    pub fn to_have_js_property(&self, name: &str, value: impl Serialize) {
+        let value = serde_json::to_value(value).expect("a value that JSON has");
+        self.check(&Check::JsProperty(name.to_owned(), value));
+    }
+}
+
+/// Reads something again and again until it is right. `read` runs at least once.
+pub fn poll<T, F: FnMut() -> T>(read: F) -> Poll<F> {
+    Poll {
+        read,
+        limit: USUAL,
+        pauses: PAUSES,
+    }
+}
+
+#[must_use]
+pub struct Poll<F> {
+    read: F,
+    limit: u64,
+    pauses: &'static [u64],
+}
+
+impl<T: Debug, F: FnMut() -> T> Poll<F> {
+    pub fn timeout(mut self, milliseconds: u64) -> Self {
+        self.limit = milliseconds;
+        self
+    }
+
+    pub fn pauses(mut self, pauses: &'static [u64]) -> Self {
+        self.pauses = pauses;
+        self
+    }
+
+    #[track_caller]
+    pub fn until(mut self, is_right: impl Fn(&T) -> bool) -> T {
+        let end = Instant::now() + Duration::from_millis(self.limit).min(left());
+        for turn in 0.. {
+            let seen = (self.read)();
+            if is_right(&seen) {
+                return seen;
+            }
+            let pause = Duration::from_millis(self.pauses[turn.min(self.pauses.len() - 1)]);
+            let rest = end.saturating_duration_since(Instant::now());
+            assert!(
+                !rest.is_zero(),
+                "expect.poll: still {seen:?} after {} ms",
+                self.limit
+            );
+            std::thread::sleep(pause.min(rest));
+        }
+        unreachable!("the loop has no end of its own")
+    }
+
+    #[track_caller]
+    #[expect(
+        clippy::wrong_self_convention,
+        reason = "the name is Playwright's, and reading again changes what reads"
+    )]
+    pub fn to_be<W: Debug>(&mut self, wanted: W)
+    where
+        T: PartialEq<W>,
+    {
+        let said = format!("{wanted:?}");
+        let limit = self.limit;
+        let mut last = None;
+        let read = &mut self.read;
+        let ended = Poll {
+            read: || {
+                let seen = read();
+                let is_right = seen == wanted;
+                last = Some(format!("{seen:?}"));
+                is_right
+            },
+            limit,
+            pauses: self.pauses,
+        }
+        .settles();
+        let seen = last.unwrap_or_default();
+        assert!(
+            ended,
+            "expect.poll: wanted {said}, and still {seen} after {limit} ms"
+        );
+    }
+}
+
+impl<F: FnMut() -> bool> Poll<F> {
+    /// Whether it became true in its time.
+    fn settles(mut self) -> bool {
+        let end = Instant::now() + Duration::from_millis(self.limit).min(left());
+        for turn in 0.. {
+            if (self.read)() {
+                return true;
+            }
+            let rest = end.saturating_duration_since(Instant::now());
+            if rest.is_zero() {
+                return false;
+            }
+            let pause = Duration::from_millis(self.pauses[turn.min(self.pauses.len() - 1)]);
+            std::thread::sleep(pause.min(rest));
+        }
+        false
+    }
+}
+
+/// Does all of `part` again until none of it fails. The last failure is the one that is told.
+#[track_caller]
+pub fn until_it_passes(limit: u64, mut part: impl FnMut()) {
+    let end = Instant::now() + Duration::from_millis(limit).min(left());
+    for turn in 0.. {
+        let Err(failure) = attempt(&mut part) else {
+            return;
+        };
+        let rest = end.saturating_duration_since(Instant::now());
+        assert!(
+            !rest.is_zero(),
+            "it did not pass in {limit} ms: {}",
+            failure.text()
+        );
+        std::thread::sleep(Duration::from_millis(PAUSES[turn.min(PAUSES.len() - 1)]).min(rest));
+    }
+}
