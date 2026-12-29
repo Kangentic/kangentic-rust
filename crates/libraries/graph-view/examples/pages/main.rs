@@ -9,7 +9,7 @@ use kangentic_graph_view::controls::{Area, Controls, Event};
 use kangentic_graph_view::draw::{Attribute, Blending, Layer, Pass, Shape, Surface};
 use kangentic_graph_view::math::{Sphere, Vector3, vectors};
 use kangentic_graph_view::pick::points_near;
-use kangentic_graph_view::web::{GlSurface, Input, InputListener, SizeListener, is_mac};
+use kangentic_graph_view::web::{Fault, GlSurface, Input, InputListener, SizeListener, is_mac};
 use kangentic_page_counters as _;
 use serde::Deserialize;
 use wasm_bindgen::prelude::*;
@@ -86,6 +86,8 @@ impl Stage {
 #[wasm_bindgen]
 pub struct View {
     stage: Rc<RefCell<Stage>>,
+    /// What the drawing told. It is apart from the stage, which is borrowed while the drawing tells.
+    faults: Rc<RefCell<Vec<&'static str>>>,
     _input: InputListener,
 }
 
@@ -125,7 +127,10 @@ impl View {
                 ],
             },
         ];
-        let surface = GlSurface::new(canvas, &layers)?;
+        let faults: Rc<RefCell<Vec<&'static str>>> = Rc::default();
+        let kept = Rc::clone(&faults);
+        let tell = move |fault: Fault| kept.borrow_mut().push(fault.word());
+        let surface = GlSurface::new(canvas, &layers, tell)?;
         let mut camera = Camera::new(45.0, 1.5, 0.1, 4000.0);
         let mut controls = Controls::new(&mut camera, Area::default());
         controls.min_distance = 1.0;
@@ -152,6 +157,7 @@ impl View {
         };
         Ok(Self {
             stage,
+            faults,
             _input: input,
         })
     }
@@ -208,6 +214,11 @@ impl View {
             .find(|known| *known == name)
             .unwrap_or("none");
         self.stage.borrow_mut().surface.write(layer, name, data);
+    }
+
+    /// The words of the faults so far, with a space between two.
+    pub fn faults(&self) -> String {
+        self.faults.borrow().join(" ")
     }
 
     pub fn lose(&self) {
