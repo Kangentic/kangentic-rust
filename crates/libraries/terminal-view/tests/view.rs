@@ -1,6 +1,6 @@
 //! Keys, the mouse, the selection, scrolling, links and search against what the original terminal did.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 
 use kangentic_port_fixtures::{Case, load};
 use kangentic_terminal_view::input::compose::TextBox;
@@ -8,7 +8,7 @@ use kangentic_terminal_view::input::keys::{Action, Key, press};
 use kangentic_terminal_view::input::mouse::{Wheel, WheelUnit};
 use kangentic_terminal_view::input::touch::Touch;
 use kangentic_terminal_view::input::{Held, Platform};
-use kangentic_terminal_view::links::Link;
+use kangentic_terminal_view::links::{Ask, Link};
 use kangentic_terminal_view::model::{Options, Terminal};
 use kangentic_terminal_view::select::Point;
 use kangentic_terminal_view::view::{Effect, Hit, MouseEvent, Outcome, Timer, View};
@@ -44,6 +44,11 @@ struct Page {
     log: Vec<String>,
     answers: Answers,
     has_moved_lines: bool,
+    /// The page keeps its keys to itself.
+    keeps_keys: bool,
+    /// The finders take their time, and these questions wait.
+    is_slow: bool,
+    waiting: VecDeque<(Ask, Option<Vec<Link>>)>,
 }
 
 /// Enough of the browser's check for the addresses in `fixtures/acts.ts`.
@@ -112,6 +117,9 @@ impl Page {
             log: Vec::new(),
             answers: Answers::new(),
             has_moved_lines: false,
+            keeps_keys: false,
+            is_slow: false,
+            waiting: VecDeque::new(),
         };
         page.follow();
         page.wait(100);
@@ -197,8 +205,12 @@ impl Page {
                             })
                             .collect()
                     });
-                    self.view.answer(&ask, links);
-                    self.follow();
+                    if self.is_slow {
+                        self.waiting.push_back((ask, links));
+                    } else {
+                        self.view.answer(&ask, links);
+                        self.follow();
+                    }
                 }
                 Effect::Enter(hit) => self.log.push(format!("enter {}", hit_text(&hit, true))),
                 Effect::Leave(hit) => self.log.push(format!("leave {}", hit_text(&hit, false))),
@@ -268,13 +280,15 @@ impl Page {
                     held: held(&step["held"]),
                 };
                 if value == "keydown" {
-                    return self.view.key_down(&key, &self.text_box, true);
+                    return self.view.key_down(&key, &self.text_box, !self.keeps_keys);
                 }
-                self.view.key_up(&key, true);
+                self.view.key_up(&key, !self.keeps_keys);
             }
             "press" => {
                 let character = u32::try_from(whole(value)).unwrap();
-                self.view.key_press(character, held(&step["held"]), true);
+                let is_allowed = !self.keeps_keys;
+                self.view
+                    .key_press(character, held(&step["held"]), is_allowed);
             }
             "insert" => {
                 let is_composed = step["composed"].as_bool().unwrap();
@@ -408,6 +422,19 @@ impl Page {
                 _ => self.view.reset(),
             },
             "scroll" => self.view.scroll_lines(whole(value)),
+            "line" => self.view.scroll_to_line(whole(value)),
+            "keeps" => self.keeps_keys = value.as_bool().unwrap(),
+            "slow" => self.is_slow = value.as_bool().unwrap(),
+            "release" => {
+                let next = if value == "first" {
+                    self.waiting.pop_front()
+                } else {
+                    self.waiting.pop_back()
+                };
+                if let Some((ask, links)) = next {
+                    self.view.answer(&ask, links);
+                }
+            }
             "select" => self
                 .view
                 .select(whole(&value[0]), whole(&value[1]), whole(&value[2])),
@@ -495,7 +522,12 @@ impl Page {
     }
 }
 
-fn run(size: [usize; 2], scrollback: usize, platform: Platform, acts: &[Value]) -> Value {
+pub(super) fn run(
+    size: [usize; 2],
+    scrollback: usize,
+    platform: Platform,
+    acts: &[Value],
+) -> Value {
     let mut page = Page::open(size, scrollback, platform);
     let mut last: Vec<(&str, Value)> = Vec::new();
     acts.iter()
@@ -529,7 +561,7 @@ fn run(size: [usize; 2], scrollback: usize, platform: Platform, acts: &[Value]) 
 }
 
 /// Runs every case before it fails, so one look shows how many differ.
-fn compare(cases: &[Case], act: impl Fn(&Case) -> Value + std::panic::RefUnwindSafe) {
+pub(super) fn compare(cases: &[Case], act: impl Fn(&Case) -> Value + std::panic::RefUnwindSafe) {
     let failed = cases
         .iter()
         .filter(|case| std::panic::catch_unwind(|| case.assert_returns(&act(case))).is_err())
@@ -537,7 +569,7 @@ fn compare(cases: &[Case], act: impl Fn(&Case) -> Value + std::panic::RefUnwindS
     assert_eq!(failed, 0, "of {} cases", cases.len());
 }
 
-const SYSTEMS: [(&str, Platform); 3] = [
+pub(super) const SYSTEMS: [(&str, Platform); 3] = [
     ("win32", Platform::Windows),
     ("darwin", Platform::Mac),
     ("linux", Platform::Linux),

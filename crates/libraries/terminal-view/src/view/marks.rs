@@ -123,9 +123,6 @@ impl Marks {
     }
 
     fn remove(&mut self, number: u64) {
-        if !self.added.is_empty() {
-            self.put_in_added();
-        }
         let line = self.line(number);
         let start = self.search(line);
         let same_line = self.order[start.min(self.order.len())..]

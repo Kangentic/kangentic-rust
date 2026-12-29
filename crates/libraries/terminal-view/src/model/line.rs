@@ -436,9 +436,6 @@ impl Line {
             .iter()
             .position(|code| !code.is_ascii())
             .unwrap_or(run.len());
-        if written == 0 {
-            return 0;
-        }
         self.hold(column);
         self.make_room(column + written);
         let printed = |code: &u8| Cell {
@@ -552,5 +549,33 @@ mod tests {
         };
         line.recycle(200, &red, false);
         assert_eq!(line.cells().filter(|cell| cell.bg == red.bg).count(), 200);
+    }
+    #[test]
+    fn a_change_past_the_end_of_a_line_does_nothing() {
+        let plain = Attributes::default();
+        let mut line = Line::new(3, &plain, false);
+        line.set(0, u32::from('a'), 1, &plain);
+        line.add_codepoint(3, '\u{301}', 0);
+        line.copy_cell_from(&line.clone(), 0, 3);
+        line.copy_cell_from(&line.clone(), 3, 1);
+        assert_eq!((line.len(), line.cells().count()), (3, 3));
+        assert_eq!(line.text(false, 0, None), "a  ");
+    }
+
+    #[test]
+    fn a_line_filled_with_a_link_has_it_in_each_cell() {
+        let extended = Extended {
+            link: 7,
+            ..Extended::default()
+        };
+        let linked = Attributes {
+            bg: bg_flag::HAS_EXTENDED,
+            extended,
+            ..Attributes::default()
+        };
+        let mut line = Line::new(3, &Attributes::default(), false);
+        line.fill(&linked, false);
+        assert_eq!(line.links().collect::<Vec<_>>(), [7, 7, 7]);
+        assert!(line.cells().all(|cell| cell.bg == bg_flag::HAS_EXTENDED));
     }
 }

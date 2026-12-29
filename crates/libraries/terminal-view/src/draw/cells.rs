@@ -118,29 +118,21 @@ pub fn resolve(
     bg = cover.current.or(bg);
 
     // From here on a color that was replaced is packed into the cell's own bits.
-    let mut packed_bg = bg.map(|bg| {
+    let packed_bg = bg.map(|bg| {
         let dim = if cover.is_selected { bg_flag::DIM } else { 0 };
         (cell.bg & !color::RGB_MASK & !dim) | bg.packed() | color::RGB
     });
     let mut packed_fg =
         fg.map(|fg| (cell.fg & !color::RGB_MASK & !fg_flag::INVERSE) | fg.packed() | color::RGB);
-    if is_inverse {
-        // Only one of the two was replaced, so the other is swapped here.
-        if packed_bg.is_some() && packed_fg.is_none() {
-            let kept = cell.fg & !(COLOR_MASK | fg_flag::INVERSE);
-            packed_fg = Some(if cell.bg & color::MODE_MASK == 0 {
-                kept | colors.background.packed() | color::RGB
-            } else {
-                kept | (cell.bg & COLOR_MASK)
-            });
-        } else if packed_bg.is_none() && packed_fg.is_some() {
-            let kept = cell.bg & !COLOR_MASK;
-            packed_bg = Some(if cell.fg & color::MODE_MASK == 0 {
-                kept | colors.foreground.packed() | color::RGB
-            } else {
-                kept | (cell.fg & COLOR_MASK)
-            });
-        }
+    // Only the background was replaced, so the letter's color is swapped here. A letter's color is never
+    // replaced alone.
+    if is_inverse && packed_bg.is_some() && packed_fg.is_none() {
+        let kept = cell.fg & !(COLOR_MASK | fg_flag::INVERSE);
+        packed_fg = Some(if cell.bg & color::MODE_MASK == 0 {
+            kept | colors.background.packed() | color::RGB
+        } else {
+            kept | (cell.bg & COLOR_MASK)
+        });
     }
     Paint {
         bg: packed_bg.unwrap_or(cell.bg),

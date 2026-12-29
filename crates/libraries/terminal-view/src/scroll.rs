@@ -126,20 +126,18 @@ impl Bar {
         self.drag.is_some()
     }
 
-    fn update(&mut self) -> Option<Reveal> {
+    /// The bar came to be needed or wanted, or stopped to be.
+    fn update(&mut self) -> Reveal {
         if self.is_needed && self.is_wanted {
-            if self.is_revealed {
-                return None;
-            }
             self.is_revealed = true;
-            return Some(Reveal::Soon);
+            return Reveal::Soon;
         }
         if self.is_revealed {
             self.is_revealed = false;
             self.is_shown = false;
             self.fades = self.is_needed;
         }
-        Some(Reveal::Cancel)
+        Reveal::Cancel
     }
 
     fn set_needed(&mut self) -> Option<Reveal> {
@@ -147,7 +145,7 @@ impl Bar {
             return None;
         }
         self.is_needed = !self.is_needed;
-        self.update()
+        Some(self.update())
     }
 
     /// The view scrolled or changed size. The bar takes the numbers in one at a time, so it can come and
@@ -165,7 +163,7 @@ impl Bar {
             return None;
         }
         self.is_wanted = is_wanted;
-        self.update()
+        Some(self.update())
     }
 
     pub(crate) const fn show(&mut self) {

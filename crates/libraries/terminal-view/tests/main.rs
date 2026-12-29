@@ -6,6 +6,10 @@
 )]
 
 mod color_code;
+mod colors;
 mod draw;
 mod grid;
+mod hostile;
+mod parts;
+mod uses;
 mod view;

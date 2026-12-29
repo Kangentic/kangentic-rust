@@ -326,10 +326,8 @@ impl Path {
     }
 
     fn draw<P: Pen>(&mut self, pen: &mut P, steps: &str) {
-        for step in steps.split(' ') {
-            let Some((name, numbers)) = step.split_at_checked(1) else {
-                continue;
-            };
+        let steps = steps.split(' ');
+        for (name, numbers) in steps.filter_map(|step| step.split_at_checked(1)) {
             if name == "Z" {
                 pen.close();
                 self.was_curve = false;
@@ -384,38 +382,29 @@ impl Path {
                 (self.control, self.now) = (point(2), point(4));
                 pen.cubic_to(first, self.control, self.now);
             }
-            ("A", 7) => {
+            // `A`, the only other one in the table.
+            _ => {
                 let radii = (numbers[0] * self.area.width, numbers[1] * self.area.height);
                 let to = point(5);
-                arc(
-                    pen,
-                    self.now,
-                    radii,
-                    (numbers[3] != 0.0, numbers[4] != 0.0),
-                    to,
-                );
+                arc(pen, self.now, radii, numbers[3] != 0.0, to);
                 self.now = to;
                 // As in xterm, a `T` after it goes by the step before it.
                 return;
             }
-            _ => {}
         }
         self.was_curve = matches!(name, "Q" | "T");
     }
 }
 
-/// An arc as SVG gives it, from one end to the other. None in the table is turned.
+/// An arc as SVG gives it, from one end to the other. Each in the table has a size, is not turned and goes
+/// clockwise.
 fn arc<P: Pen>(
     pen: &mut P,
     from: (f64, f64),
     (mut across, mut down): (f64, f64),
-    (is_large, is_clockwise): (bool, bool),
+    is_large: bool,
     to: (f64, f64),
 ) {
-    if across == 0.0 || down == 0.0 {
-        pen.line_to(to.0, to.1);
-        return;
-    }
     let (x, y) = ((from.0 - to.0) / 2.0, (from.1 - to.1) / 2.0);
     let too_far = x * x / (across * across) + y * y / (down * down);
     if too_far > 1.0 {
@@ -425,7 +414,7 @@ fn arc<P: Pen>(
     let (across_2, down_2) = (across * across, down * down);
     let rest = (across_2 * down_2 - across_2 * (y * y) - down_2 * (x * x))
         / (across_2 * (y * y) + down_2 * (x * x));
-    let side = if is_large == is_clockwise { -1.0 } else { 1.0 };
+    let side = if is_large { -1.0 } else { 1.0 };
     let scale = side * rest.max(0.0).sqrt();
     let (middle_x, middle_y) = (scale * (across * y / down), scale * -(down * x / across));
     let center = (
@@ -433,11 +422,7 @@ fn arc<P: Pen>(
         middle_y + f64::midpoint(from.1, to.1),
     );
     let start = ((y - middle_y) / down).atan2((x - middle_x) / across);
-    let mut turn = ((-y - middle_y) / down).atan2((-x - middle_x) / across) - start;
-    if !is_clockwise && turn > 0.0 {
-        turn -= 2.0 * PI;
-    } else if is_clockwise && turn < 0.0 {
-        turn += 2.0 * PI;
-    }
-    pen.ellipse(center, (across, down), (start, start + turn), !is_clockwise);
+    let turn = ((-y - middle_y) / down).atan2((-x - middle_x) / across) - start;
+    let end = start + turn.rem_euclid(2.0 * PI);
+    pen.ellipse(center, (across, down), (start, end), false);
 }

@@ -91,28 +91,21 @@ pub(crate) struct Hover {
     pub(crate) was_resized: bool,
     pub(crate) row: i32,
     /// Each finder's answer for the line. None stands for a finder that found nothing.
-    answers: Option<BTreeMap<usize, Option<Vec<Link>>>>,
+    answers: BTreeMap<usize, Option<Vec<Link>>>,
 }
 
 impl Hover {
-    pub(crate) const fn has_answers(&self) -> bool {
-        self.answers.is_some()
-    }
-
     pub(crate) fn start_line(&mut self, row: i32) {
-        self.answers = Some(BTreeMap::new());
+        self.answers.clear();
         self.row = row;
     }
 
     pub(crate) fn is_known(&self, finder: usize) -> bool {
-        let answers = self.answers.as_ref();
-        answers.is_some_and(|answers| matches!(answers.get(&finder), Some(Some(_))))
+        matches!(self.answers.get(&finder), Some(Some(_)))
     }
 
     pub(crate) fn add_answer(&mut self, finder: usize, links: Option<Vec<Link>>) {
-        if let Some(answers) = &mut self.answers {
-            answers.insert(finder, links);
-        }
+        self.answers.insert(finder, links);
     }
 
     /// The link to show for a finder's answer. A finder's links wait until every finder before it found
@@ -125,7 +118,7 @@ impl Hover {
         finders: usize,
         columns: i32,
     ) -> Option<Found> {
-        let answers = self.answers.as_ref()?;
+        let answers = &self.answers;
         let link_of = |finder: usize| {
             let links = answers.get(&finder)?.as_ref()?;
             let link = links.iter().find(|link| link.covers(at, columns))?.clone();
@@ -142,15 +135,11 @@ impl Hover {
 
     /// Once every finder answered, drops the links that overlap one from a finder before it.
     pub(crate) fn drop_overlaps(&mut self, finders: usize, columns: i32) {
-        let Some(answers) = self
-            .answers
-            .as_mut()
-            .filter(|answers| answers.len() == finders)
-        else {
+        if self.answers.len() != finders {
             return;
-        };
+        }
         let mut kept: Vec<(i32, i32)> = Vec::new();
-        for links in answers.values_mut().flatten() {
+        for links in self.answers.values_mut().flatten() {
             links.retain(|link| {
                 let (first, last) = (link.first(columns), link.last(columns));
                 if first > last {
@@ -207,15 +196,14 @@ pub(crate) fn written_on(
         if !is_over && column + 1 < length {
             continue;
         }
-        if let Some(link) = content.link(current) {
-            let end = if is_over { column } else { column + 1 };
-            let range = with_wrapped(content, row, (start, end), current, &mut number);
-            if is_web_address(&link.uri) {
-                links.push(Link {
-                    text: link.uri.clone(),
-                    ..range
-                });
-            }
+        let end = if is_over { column } else { column + 1 };
+        let range = with_wrapped(content, row, (start, end), current, &mut number);
+        let link = content.link(current);
+        if let Some(link) = link.filter(|link| is_web_address(&link.uri)) {
+            links.push(Link {
+                text: link.uri.clone(),
+                ..range
+            });
         }
         open = (number != 0).then_some((column, number));
     }

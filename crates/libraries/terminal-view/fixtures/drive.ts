@@ -3,8 +3,8 @@ import { Terminal } from '@xterm/headless';
 import { activateUnicode11 } from '../../../../src/shared/terminal/xterm-unicode11';
 import { TERMINAL_VT_EXTENSIONS, swallowXtversionQuery } from '../../../../src/renderer/utils/terminal-query-replies';
 
-/** Text to write, a new size, lines to scroll the view by, or how much history to keep. */
-export type Step = string | { size: [number, number] } | { scroll: number } | { history: number };
+/** Text to write, a new size, lines to scroll the view by, how much history to keep, or the cursor in the settings. */
+export type Step = string | { size: [number, number] } | { scroll: number } | { history: number } | { cursor: [style: 'block' | 'underline' | 'bar', blink: boolean] };
 
 interface OriginalLine {
   length: number;
@@ -110,6 +110,7 @@ export function drive(size: [number, number], scrollback: number, steps: Step[])
     if (typeof step === 'string') core.writeSync(step);
     else if ('size' in step) terminal.resize(step.size[0], step.size[1]);
     else if ('scroll' in step) core.scrollLines(step.scroll);
+    else if ('cursor' in step) [terminal.options.cursorStyle, terminal.options.cursorBlink] = step.cursor;
     else terminal.options.scrollback = step.history;
   }
   const { buffers } = core._bufferService;

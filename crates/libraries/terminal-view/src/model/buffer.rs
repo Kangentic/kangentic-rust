@@ -128,11 +128,11 @@ impl Buffer {
         }
     }
 
+    /// Gives a buffer without any line its first ones.
     pub fn fill_viewport(&mut self, attributes: &Attributes) {
-        if self.lines.is_empty() {
-            self.lines
-                .extend((0..self.rows).map(|_| Line::new(self.columns, attributes, false)));
-        }
+        let columns = self.columns;
+        self.lines
+            .resize_with(self.rows, || Line::new(columns, attributes, false));
     }
 
     pub fn clear(&mut self) {
@@ -167,14 +167,15 @@ impl Buffer {
             );
             return false;
         }
-        if let Some(mut line) = self.lines.pop_front() {
-            line.recycle(self.columns, attributes, is_wrapped);
-            self.lines.insert(bottom.min(self.lines.len()), line);
-            self.trimmed += 1;
-            self.ring_start += 1;
-            if is_last {
-                self.ring_start %= self.max_len;
-            }
+        // It is full, so it has one.
+        let line = self.lines.pop_front();
+        let mut line = line.unwrap_or_else(|| Line::new(0, attributes, false));
+        line.recycle(self.columns, attributes, is_wrapped);
+        self.lines.insert(bottom.min(self.lines.len()), line);
+        self.trimmed += 1;
+        self.ring_start += 1;
+        if is_last {
+            self.ring_start %= self.max_len;
         }
         true
     }
@@ -259,9 +260,8 @@ impl Buffer {
     fn resize_rows(&mut self, columns: usize, rows: usize) -> i32 {
         let mut added = 0;
         for _ in self.rows..rows {
-            if signed(self.lines.len()) >= signed(rows) + self.base {
-                continue;
-            }
+            // There is never more than the old rows and the history, and each turn adds one row.
+            debug_assert!(signed(self.lines.len()) < signed(rows) + self.base);
             if self.base > 0 && signed(self.lines.len()) <= self.base + self.y + added + 1 {
                 self.base -= 1;
                 added += 1;
@@ -342,9 +342,7 @@ impl Buffer {
         let mut index = kept;
         while index > 0 {
             index -= 1;
-            let Some(line) = self.lines.get(index) else {
-                continue;
-            };
+            let line = &self.lines[index];
             if !line.is_wrapped && line.trimmed_len() <= columns {
                 continue;
             }

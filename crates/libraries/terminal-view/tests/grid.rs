@@ -133,7 +133,7 @@ fn state(terminal: &mut Terminal) -> Value {
     state
 }
 
-fn open([columns, rows]: [usize; 2], scrollback: usize) -> Terminal {
+pub(super) fn open([columns, rows]: [usize; 2], scrollback: usize) -> Terminal {
     Terminal::new(
         columns,
         rows,
@@ -153,6 +153,13 @@ fn run(size: [usize; 2], scrollback: usize, steps: &[Value]) -> Value {
             terminal.scroll_lines(i32::try_from(count).unwrap());
         } else if let Some(count) = step.get("history").and_then(Value::as_u64) {
             terminal.set_scrollback(usize::try_from(count).unwrap());
+        } else if let Some(cursor) = step.get("cursor") {
+            let style = match cursor[0].as_str().unwrap() {
+                "underline" => CursorStyle::Underline,
+                "bar" => CursorStyle::Bar,
+                _ => CursorStyle::Block,
+            };
+            terminal.set_cursor(style, cursor[1].as_bool().unwrap());
         } else {
             let [columns, rows] = serde_json::from_value(step["size"].clone()).unwrap();
             terminal.resize(columns, rows);
@@ -208,7 +215,7 @@ fn reads_broken_output_the_same_way() {
 }
 
 /// Parts of codes, so that a few of them in a row often make a whole one, with a number as large as they get.
-fn output() -> impl Strategy<Value = String> {
+pub(super) fn output() -> impl Strategy<Value = String> {
     let part = prop_oneof![
         3 => select(vec!["\x1b", "\x1b[", "\u{9b}", "\x1b]", "\u{9d}", "\x1bP", "\x1bP$q", "\x1b_", "\x1bX", "\x1b(", "\x1b[?"])
             .prop_map(str::to_owned),

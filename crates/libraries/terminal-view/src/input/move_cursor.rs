@@ -21,9 +21,7 @@ fn rows_into_line(content: &Content, row: i32) -> i32 {
 }
 
 fn text_len(buffer: &Buffer, row: i32, start: i32, end: i32) -> usize {
-    let (Ok(start), Ok(end)) = (usize::try_from(start), usize::try_from(end)) else {
-        return 0;
-    };
+    let (start, end) = (start.max(0) as usize, end.max(0) as usize);
     buffer.line_at(row).map_or(0, |line| {
         line.text(false, start, Some(end)).encode_utf16().count()
     })

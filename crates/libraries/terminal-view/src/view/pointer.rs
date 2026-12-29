@@ -220,9 +220,6 @@ impl View {
     }
 
     fn drag_selection(&mut self, event: &MouseEvent) {
-        if !self.selection.is_started() {
-            return;
-        }
         let at = self.selection_cell_at(event);
         self.drag_scroll = self.drag_scroll_at(event.y);
         if self
@@ -248,12 +245,13 @@ impl View {
     }
 
     pub(super) fn scroll_with_drag(&mut self) {
-        if self.drag_scroll == 0 || !self.selection.is_dragging() {
+        let end = self.selection.dragged_to();
+        let Some(end) = end.filter(|_| self.drag_scroll != 0) else {
             return;
-        }
+        };
         self.scroll_lines(self.drag_scroll);
         self.selection
-            .follow_scroll(self.terminal.content(), self.drag_scroll);
+            .follow_scroll(&end, self.terminal.content(), self.drag_scroll);
         self.redraw_marks();
     }
 

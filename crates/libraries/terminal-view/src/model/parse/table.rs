@@ -454,13 +454,18 @@ mod tests {
     /// The recording is xterm's own table: the action in the upper byte, the next state in the lower one.
     #[test]
     fn is_the_table_of_the_original() {
+        // The compiler works out the constant one, and no count of lines sees that. So it is made here once more.
+        let made: fn() -> Table = std::hint::black_box(build);
+        let made = made();
         for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "parser-table") {
             let state: usize = case.argument(0);
-            let steps: Vec<u16> = TABLE[state]
-                .iter()
-                .map(|step| u16::from(step.action as u8) << 8 | u16::from(step.next as u8))
-                .collect();
-            case.assert_returns(&steps);
+            for table in [&TABLE, &made] {
+                let steps: Vec<u16> = table[state]
+                    .iter()
+                    .map(|step| u16::from(step.action as u8) << 8 | u16::from(step.next as u8))
+                    .collect();
+                case.assert_returns(&steps);
+            }
         }
     }
 }

@@ -1,0 +1,17 @@
+{
+  "sources": ["src/renderer/utils/terminal-query-replies.ts","src/shared/terminal/xterm-unicode11.ts"],
+  "cases": [
+    {"input":[{"letter":[8.4,17],"size":14,"ratio":1,"lineHeight":1,"spacing":0},[12,4],"one two",0,[2,1,5,1],[2,0]],"output":["rect e4e4e7ff 8000,15000,32000,1000"]},
+    {"input":[{"letter":[8.4,17],"size":14,"ratio":1,"lineHeight":1,"spacing":0},[8,4],"xxxxxxxxxxxxxxxxxxxxxxxx",0,[3,1,4,3],[2,1]],"output":["rect e4e4e7ff 16000,15000,48000,1000","rect e4e4e7ff 0,32000,64000,1000","rect e4e4e7ff 0,49000,32000,1000"]},
+    {"input":[{"letter":[8.4,17],"size":14,"ratio":1,"lineHeight":1,"spacing":0},[8,3],"0\r\n1\r\n2\r\n3\r\n4\r\n5\r\n6\r\n7\r\n8",-2,[2,4,5,7],[1,1]],"output":["rect e4e4e7ff 0,15000,64000,1000","rect e4e4e7ff 0,32000,64000,1000","rect e4e4e7ff 0,49000,40000,1000"]},
+    {"input":[{"letter":[8.4,17],"size":14,"ratio":1,"lineHeight":1,"spacing":0},[8,3],"0\r\n1\r\n2\r\n3\r\n4\r\n5\r\n6\r\n7\r\n8",0,[2,5,5,7],[1,0]],"output":["rect e4e4e7ff 0,15000,40000,1000"]},
+    {"input":[{"letter":[8.4,17],"size":14,"ratio":1.25,"lineHeight":1.2,"spacing":3},[12,4],"one two",0,[2,1,5,1],[2,0]],"output":["rect e4e4e7ff 13000,23750,52000,1250"]},
+    {"input":[{"letter":[8.4,17],"size":14,"ratio":1.25,"lineHeight":1.2,"spacing":3},[8,4],"xxxxxxxxxxxxxxxxxxxxxxxx",0,[3,1,4,3],[2,1]],"output":["rect e4e4e7ff 26000,23750,78000,1250","rect e4e4e7ff 0,49750,104000,1250","rect e4e4e7ff 0,75750,52000,1250"]},
+    {"input":[{"letter":[8.4,17],"size":14,"ratio":1.25,"lineHeight":1.2,"spacing":3},[8,3],"0\r\n1\r\n2\r\n3\r\n4\r\n5\r\n6\r\n7\r\n8",-2,[2,4,5,7],[1,1]],"output":["rect e4e4e7ff 0,23750,104000,1250","rect e4e4e7ff 0,49750,104000,1250","rect e4e4e7ff 0,75750,65000,1250"]},
+    {"input":[{"letter":[8.4,17],"size":14,"ratio":1.25,"lineHeight":1.2,"spacing":3},[8,3],"0\r\n1\r\n2\r\n3\r\n4\r\n5\r\n6\r\n7\r\n8",0,[2,5,5,7],[1,0]],"output":["rect e4e4e7ff 0,23750,65000,1250"]},
+    {"input":[{"letter":[7.7,15],"size":13,"ratio":2,"lineHeight":1,"spacing":-1},[12,4],"one two",0,[2,1,5,1],[2,0]],"output":["rect e4e4e7ff 14000,27000,56000,2000"]},
+    {"input":[{"letter":[7.7,15],"size":13,"ratio":2,"lineHeight":1,"spacing":-1},[8,4],"xxxxxxxxxxxxxxxxxxxxxxxx",0,[3,1,4,3],[2,1]],"output":["rect e4e4e7ff 28000,27000,84000,2000","rect e4e4e7ff 0,57000,112000,2000","rect e4e4e7ff 0,87000,56000,2000"]},
+    {"input":[{"letter":[7.7,15],"size":13,"ratio":2,"lineHeight":1,"spacing":-1},[8,3],"0\r\n1\r\n2\r\n3\r\n4\r\n5\r\n6\r\n7\r\n8",-2,[2,4,5,7],[1,1]],"output":["rect e4e4e7ff 0,27000,112000,2000","rect e4e4e7ff 0,57000,112000,2000","rect e4e4e7ff 0,87000,70000,2000"]},
+    {"input":[{"letter":[7.7,15],"size":13,"ratio":2,"lineHeight":1,"spacing":-1},[8,3],"0\r\n1\r\n2\r\n3\r\n4\r\n5\r\n6\r\n7\r\n8",0,[2,5,5,7],[1,0]],"output":["rect e4e4e7ff 0,27000,70000,2000"]}
+  ]
+}

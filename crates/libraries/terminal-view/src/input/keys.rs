@@ -247,11 +247,12 @@ fn with_alt(key: &Key<'_>) -> Option<String> {
     let text = if let Some(symbol) = symbol(key.number, shift) {
         String::from(symbol)
     } else if matches!(key.number, 65..=90) {
-        let text = character(if ctrl {
+        let letter = if ctrl {
             key.number - 64
         } else {
             key.number + 32
-        })?;
+        };
+        let text = String::from(char::from(letter as u8));
         if shift { text.to_uppercase() } else { text }
     } else if key.number == 32 {
         String::from(if ctrl { '\0' } else { ' ' })
