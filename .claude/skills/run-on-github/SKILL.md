@@ -23,7 +23,8 @@ check of a pull request.
 One end to end file takes 17 minutes, because its one computer first builds the app and both pages. The whole check takes 9 to 13, with 46
 computers. So take the part for a file when others need the computers, and the whole check when they do not.
 
-`crates` runs on Linux and Windows. `-f system=linux` or `-f system=windows` takes one of them. `-f lines=true` adds a third job, which fails
+`crates` runs on Linux and Windows. `-f system=linux` or `-f system=windows` takes one of them. More than 10 crates take `-f parts=3`, and more
+than 30 `-f parts=6`: so many Windows computers share them, because one needs 39 minutes for 57. `-f lines=true` adds a third job, which fails
 when no test runs a line that the branch changed.
 
 `node scripts/port-check.mjs main --own` prints this command with the crates of the branch when they are too many for this computer.

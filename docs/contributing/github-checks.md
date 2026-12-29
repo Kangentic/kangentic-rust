@@ -225,7 +225,7 @@ of the screen tests comes beside the npm packages too, with a Playwright of its 
 `/run-on-github` does this from a branch without a pull request, waits for the run and says what failed.
 
 `rust-ci.yml` started by hand plays the whole check. `rust-part.yml` takes `run` (`crates`, `screens`, `container` or `end-to-end`), `names` for the
-crates or files, and for crates `system` and `lines`. `lines` adds a job that fails when no test runs a line that the branch changed since `main`. A word in `id` names the run, and runs of one branch with different words go side by side. `crates` and `screens` need at least one name, and for the others no name means all. The last job of
+crates or files, and for crates `system`, `parts` and `lines`. `parts` cuts many crates by measured seconds over three or six Windows computers. `lines` adds a job that fails when no test runs a line that the branch changed since `main`. A word in `id` names the run, and runs of one branch with different words go side by side. `crates` and `screens` need at least one name, and for the others no name means all. The last job of
 the whole check is called `Result` then, and a part has no such job. So neither can pass for the check of a pull request.
 
 ## Changing it

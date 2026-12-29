@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { appPagesSteps, chosen, chosenCommands, groupSteps, linuxPackages, longestFirst, newLines, play, recordingPart, run, rustVersion } from '../../scripts/port-ci.mjs';
+import { appPagesSteps, chosen, chosenCommands, crateSteps, groupSteps, linuxPackages, longestFirst, newLines, play, recordingPart, run, rustVersion } from '../../scripts/port-ci.mjs';
 import { annotate, annotation } from '../../scripts/port-ci/annotate.mjs';
 import { dropUnused, makeFront } from '../../scripts/port-ci/before-sccache.mjs';
 import { conflictsIn } from '../../scripts/port-ci/desktop.mjs';
@@ -584,7 +584,8 @@ describe('the commands of a job', () => {
 
 describe('what a person asks for', () => {
   it('becomes a command', () => {
-    expect(chosenCommands({ RUN: 'crates', NAMES: ' git-core  app ' })).toEqual([['scripts/port-ci.mjs', 'crates', 'git-core', 'app']]);
+    expect(chosenCommands({ RUN: 'crates', NAMES: ' git-core  app ' })).toEqual([['scripts/port-ci.mjs', 'crates', '1/1', 'git-core', 'app']]);
+    expect(chosenCommands({ RUN: 'crates', NAMES: 'app', PART: '2/3' })).toEqual([['scripts/port-ci.mjs', 'crates', '2/3', 'app']]);
     expect(chosenCommands({ RUN: 'container', NAMES: 'a b' })).toEqual([['scripts/port-box.mjs', 'ignored', 'a'], ['scripts/port-box.mjs', 'ignored', 'b']]);
     expect(chosenCommands({ RUN: 'end-to-end' })).toEqual([['scripts/port-box.mjs', 'specs', 'end-to-end']]);
   });
@@ -612,7 +613,22 @@ describe('what a person asks for', () => {
 
   it.each(['crates', 'screens'])('says of %s that it needs a name', (what) => {
     expect(/description: '(Crates or files.*)'/.exec(partWorkflow)![1]).toContain('Crates and screens need at least one');
-    expect(chosenCommands({ RUN: what })[0]).toHaveLength(2);
+    expect(chosenCommands({ RUN: what })[0]).toHaveLength(what === 'crates' ? 3 : 2);
+  });
+
+  it('plays each named crate in one part, whatever the number of parts', () => {
+    const tested = (part: string): string[] => crateSteps(CRATES, { part, hasRecorderFor: () => false })
+      .filter(({ label }) => label === 'compile').flatMap(({ args }) => args.filter((word) => word.startsWith('kangentic-')));
+    const total = tested('1/1');
+    expect(total.sort()).toEqual(CRATES.map(({ name }) => name).sort());
+    for (const [, list] of partWorkflow.matchAll(/'(\["1\/.*?\])'/g)) expect((JSON.parse(list) as string[]).flatMap(tested).sort(), list).toEqual(total);
+  });
+
+  it('has the parts that the workflow can be asked for', () => {
+    const asked = /parts:[\s\S]*?options: \[(.*)\]/.exec(partWorkflow)![1].split(', ').map((word) => Number(word.replaceAll("'", '')));
+    const ofWindows = [...jobsIn(partWorkflow).find(({ id }) => id === 'windows')!.body.matchAll(/'(\["1\/.*?\])'/g)].map(([, list]) => (JSON.parse(list) as string[]));
+    expect(ofWindows.map((parts) => parts.length).sort()).toEqual(asked);
+    for (const parts of ofWindows) expect(parts).toEqual(parts.map((_, index) => `${index + 1}/${parts.length}`));
   });
 
   it('is offered by the workflow', () => {

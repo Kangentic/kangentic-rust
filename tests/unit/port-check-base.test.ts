@@ -57,6 +57,8 @@ describe('where the crates of a card are played', () => {
     const command = runOnGitHub(new Set(['kangentic-app', 'kangentic-git-core']));
     expect(command).toContain('-f names="app git-core"');
     expect(command).toContain('-f lines=true');
+    const partsOf = (count: number) => / -f parts=(\d) /.exec(runOnGitHub(new Set(Array.from({ length: count }, (_, index) => `kangentic-${index}`))))![1];
+    expect([2, 10, 11, 30, 31, 82].map(partsOf)).toEqual(['1', '1', '3', '3', '6', '6']);
     expect(command).toContain('--repo Kangentic/kangentic-rust');
   });
 });
