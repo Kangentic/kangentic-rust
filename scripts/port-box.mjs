@@ -318,6 +318,7 @@ export async function keptImage(docker, image, { file, make, exists = fs.existsS
     if (docker.hasImage(image)) return 0;
   }
   if (!docker.hasImage(image)) await make();
+  fs.mkdirSync(path.dirname(file), { recursive: true });
   docker.save(image, file);
   console.log(`== the image ${image} is in the file`);
   return 0;
