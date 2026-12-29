@@ -251,6 +251,19 @@ fn windows_opens_a_copy() {
     );
 }
 
+/// The system never gets a blank or a letter of another alphabet in the name of the file.
+#[test]
+fn windows_opens_a_name_of_blanks_and_other_alphabets() {
+    let opening = Opening::new(json!(""));
+    assert_eq!(
+        opening.open(Platform::Windows, "Über uns 報.pdf"),
+        [json!([
+            "open",
+            "C:\\temp\\kangentic-attachments\\a1__ber_uns__.pdf"
+        ])]
+    );
+}
+
 #[derive(Default)]
 struct FakePicture {
     width: f64,

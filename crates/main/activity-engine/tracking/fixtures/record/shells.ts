@@ -307,9 +307,21 @@ const listWithoutTerminal: Step[] = [
 
 const noTerminal: Step[] = [['set', 'roots', { one: 0 }], ['registerSession', 'one'], ['noteBackgroundShellStarted', 'one', 'b1', false], ['advance', 70_000]];
 
+/** The agent runs through a `cmd` shim, which stands above every shell it starts. The shell under it is still
+ *  found, and its end is heard. */
+const behindShim: Step[] = [
+  ...watched([row(10, 1, 'pwsh'), row(11, 10, 'cmd'), row(12, 11, 'node')]),
+  ['set', 'shells', { one: { named: ['shell-1'], unnamed: 0 } }],
+  ['set', 'processes', [row(10, 1, 'pwsh'), row(11, 10, 'cmd'), row(12, 11, 'node'), row(13, 12, 'bash')]],
+  ['noteBackgroundShellStarted', 'one', 'shell-1', false],
+  ...cycles(2),
+  ['set', 'processes', [row(10, 1, 'pwsh'), row(11, 10, 'cmd'), row(12, 11, 'node')]],
+  ...cycles(3),
+];
+
 const ODD_STORIES = [
   fewMissing(false, 'first'), fewMissing(false, 'second'), fewMissing(true, 'first'), fewMissing(true, 'second'),
-  ...['101', '0101', '+101', '101 '].map(namedByNumber), shrinkingFile, listWithoutTerminal, noTerminal,
+  ...['101', '0101', '+101', '101 '].map(namedByNumber), shrinkingFile, listWithoutTerminal, noTerminal, behindShim,
 ].map((told): [Step[]] => [told]);
 
 /** Runs a story. Each step gives the calls the watcher made back, with their times, and how often it listed the processes. */

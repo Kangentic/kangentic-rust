@@ -231,7 +231,7 @@ impl BgShellHost for World {
     }
 }
 
-/// 133 stories. Besides the answers, this proves that every kind of call was made at least once.
+/// 134 stories. Besides the answers, this proves that every kind of call was made at least once.
 #[test]
 fn bg_shell_watcher() {
     let mut kinds: HashMap<String, usize> = HashMap::new();

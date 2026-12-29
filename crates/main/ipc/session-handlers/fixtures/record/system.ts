@@ -270,6 +270,8 @@ const AGENTS: Array<[SystemWorld, Call[]]> = [
   [{ ...OPEN, hosting: true, answers: { 'host-of': { $by: { '/q': 'h' } }, 'list-agents': [], 'list-on-host': [found] } }, [list(), list(true, '/q'), list(null, '/q')]],
   // An empty folder is none, also when the open project is on a host.
   [{ ...OPEN, hosting: true, answers: { 'host-of': 'h', 'list-agents': [], 'list-on-host': [found] } }, [list(null, '')]],
+  // A host with no agent has none, whatever this computer has.
+  [{ ...OPEN, hosting: true, answers: { 'host-of': 'h', 'list-agents': [found], 'list-on-host': [] } }, [list(null, '')]],
   [{ answers: { config: { agent: { executionServers: { remote: SERVER } } }, 'probe-server': { $each: [{ reachable: true, version: '1' }, failed('No route')] } } }, [
     ...['remote', 'remote', 'claude', 'nobody'].map((name) => send('agent:probeExecutionServer', name)),
   ]],

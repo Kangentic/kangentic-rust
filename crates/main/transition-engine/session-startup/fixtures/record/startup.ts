@@ -613,6 +613,8 @@ const resumeCases: Case[] = [
   [oneTask({}, crashed), { cliPaths: { claude: null } }, [RESUME]],
   [oneTask({}, { ...crashed, agent_session_id: null }), { cliPaths: { claude: null } }, [RESUME]],
   [oneTask({ agent_override: 'nobody' }, crashed), {}, [RESUME]],
+  // Of two agents, the program of the first is not found. The second comes back all the same.
+  [board(lane('doing'), task('a', 'doing', { agent_override: 'codex' }), task('b', 'doing', { position: 1 }), record('old-a', 'a', { ...crashed, session_type: 'codex_agent' }), record('old-b', 'b', crashed)), { cliPaths: { claude: '/bin/claude', codex: null } }, [RESUME]],
   [oneTask({}, { ...crashed, last_pty_cols: 120, last_pty_rows: 40, start_head_sha: 'abc', permission_mode: 'acceptEdits' }), {}, [RESUME]],
   [oneTask({}, { ...crashed, open_turn: { agentSessionId: 'talk-old', byteOffset: 12, startedAt: NOW }, account_id: 'acc-1' }), {}, [RESUME]],
   // The columns.

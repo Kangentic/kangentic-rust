@@ -1,6 +1,8 @@
 //! The log of the console and the log of the messages between the app and its windows.
 
 use std::collections::BTreeMap;
+use std::io::Read as _;
+use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 
 use jiff::Timestamp;
@@ -13,7 +15,9 @@ use kangentic_diagnostics::event_loop_lag::LagMonitor;
 use kangentic_diagnostics::ipc_recorder::{
     IpcRecorder, IpcRecorderOptions, SAFE_CHANNELS, SAFE_PUSH_CHANNELS,
 };
-use kangentic_diagnostics::log_mirror::{LogMirror, LogMirrorOptions, format_log_timestamp};
+use kangentic_diagnostics::log_mirror::{
+    LogMirror, LogMirrorOptions, format_log_timestamp, print_to_terminal,
+};
 use kangentic_diagnostics::project_log::{ProjectLogTarget, run_with_project_log};
 use kangentic_shared_types::{IpcLogEntryError, LogEntryLevel, OrUnknown};
 use serde::Deserialize;
@@ -192,6 +196,53 @@ fn an_event_of_the_app_becomes_a_line() {
     ];
     assert_eq!(lines, expected);
     assert_eq!(printed.lock().unwrap()[1], "log: [23:30:05.007] moved");
+}
+
+/// Set in the copy of this program whose error output nobody reads.
+const UNREAD: &str = "KANGENTIC_TEST_UNREAD_OUTPUT";
+
+// runs-here: it starts a copy of this test program, which ends by itself.
+#[test]
+fn a_line_is_kept_when_the_terminal_is_gone() {
+    if std::env::var_os(UNREAD).is_some() {
+        // Goes on once the other end of the error output is closed.
+        std::io::stdin().read_to_end(&mut Vec::new()).unwrap();
+        let disk = Disk::new(&BTreeMap::new());
+        let options = LogMirrorOptions {
+            project_root: Box::new(|| None),
+            persists_info_and_debug: Box::new(|| false),
+            config_directory: "/config/kangentic".to_owned(),
+            time_zone: TimeZone::UTC,
+            echo: Box::new(print_to_terminal),
+        };
+        let monitor = Arc::new(LagMonitor::new(Arc::new(FixedClock)));
+        let queue = disk.queue.clone();
+        let mirror = LogMirror::new(
+            queue,
+            Platform::Linux,
+            Arc::new(FixedClock),
+            monitor,
+            options,
+        );
+        mirror.write(LogEntryLevel::Error, vec!["disk gone".to_owned()]);
+        disk.queue.wait_until_written();
+        let left = disk.files.left();
+        assert!(left["/config/kangentic/logs/2026-11-24.log"].contains("disk gone"));
+        return;
+    }
+    let mut child = Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "logs::a_line_is_kept_when_the_terminal_is_gone"])
+        .env(UNREAD, "1")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    drop(child.stderr.take());
+    drop(child.stdin.take());
+    let ran = child.wait_with_output().unwrap();
+    let said = String::from_utf8_lossy(&ran.stdout);
+    assert!(ran.status.success() && said.contains("1 passed"), "{said}");
 }
 
 fn recorder(disk: &Disk, is_enabled: bool, max_log_file_bytes: Option<u64>) -> IpcRecorder {

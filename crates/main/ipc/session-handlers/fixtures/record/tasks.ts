@@ -235,6 +235,10 @@ const creating: Array<[TaskWorld, Call[]]> = [
     ['send', 'task:list-archived'], ['send', 'task:unarchive', { id: A, targetSwimlaneId: TO_DO }], ['send', 'task:bulk-unarchive', [A], TO_DO],
     ['send', 'task:switchBranch', { taskId: A, newBaseBranch: 'x' }], ['send', 'task:updateFromBase', { taskId: A }],
   ]],
+  // A task that runs on its own settings, with none picked, is stored without any until its first start.
+  [board([`UPDATE swimlanes SET agent_override = 'gemini', model_override = 'flash', effort_override = 'high', permission_mode = 'plan' WHERE id = '${TO_DO}'`]), [
+    create({ swimlane_id: TO_DO, run_mode: 'agent_override' }), ['rows', 'SELECT agent_override, model_override, effort_override, permission_mode, run_mode FROM tasks'],
+  ]],
   // A column without an agent.
   [board([]), [
     create({ swimlane_id: TO_DO }), create({ swimlane_id: TO_DO, title: 'Second' }), ['from', { id: 2 }, 'task:create', { title: 'Third', description: '', swimlane_id: TO_DO }, 'p'],

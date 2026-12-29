@@ -1050,6 +1050,42 @@ test.describe('Column Manager overview reads saved overrides by the column\'s ow
       await expect(modelCell(page, 'Merge').locator('[data-overview-newer]')).toHaveCount(0);
     });
   });
+
+  async function openColumn(page: Page): Promise<Locator> {
+    await page.locator('[data-swimlane-name="Code Review"]').locator('text=Code Review').click();
+    const dialog = page.locator('[data-testid="board-manager-dialog"]');
+    await expect(dialog).toBeVisible({ timeout: 3000 });
+    return dialog;
+  }
+
+  test('a saved model the agent no longer lists stays in its box and through a Save', async () => {
+    await withAliasPage(async (page) => {
+      await seedSavedLaneOverrides(page, { 'Code Review': { agent: null, model: 'claude-retired-1' } });
+      const dialog = await openColumn(page);
+      await expect(dialog.locator('input[data-testid="column-model-override"]')).toHaveValue('claude-retired-1');
+
+      await dialog.locator('[data-testid="board-manager-name"]').fill('Reviewing');
+      await dialog.locator('[data-testid="board-manager-save"]').click();
+      await dialog.waitFor({ state: 'detached', timeout: 3000 });
+
+      await expect.poll(() => page.evaluate(async () => {
+        const columns = await window.electronAPI.swimlanes.list();
+        return columns.find((lane: { name: string }) => lane.name === 'Reviewing')?.model_override;
+      })).toBe('claude-retired-1');
+    });
+  });
+
+  test('a model list that lands after the Column Manager opened shows the saved model, not Default', async () => {
+    await withAliasPage(async (page) => {
+      await setAgentListOverrides(page, CLAUDE_ALIASES_WITHOUT_MODELS);
+      await seedSavedLaneOverrides(page, { 'Code Review': { agent: null, model: 'claude-sonnet-5' } });
+      const dialog = await openColumn(page);
+
+      await setAgentListOverrides(page, CLAUDE_WITH_ALIASES);
+
+      await expect(dialog.locator('input[data-testid="column-model-override"]')).toHaveValue('Sonnet 5');
+    });
+  });
 });
 
 // ---------------------------------------------------------------------------

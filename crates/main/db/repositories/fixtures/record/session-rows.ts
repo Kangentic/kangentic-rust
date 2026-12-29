@@ -107,7 +107,9 @@ export default {
       tasks, ['sql',
         session('x-1', 'a', { status: 'exited', exit_code: 1, agent_session_id: 't', started_at: '1' }), session('x-2', 'a', { status: 'exited', exit_code: 2, agent_session_id: 't', started_at: '2', tool_breakdown: '[]' }),
         session('x-3', 'a', { status: 'exited', exit_code: 1, agent_session_id: 't', started_at: '1', isolated_swimlane_id: PLANNING, tool_breakdown: '[]' }), session('x-4', 'a', { status: 'exited', exit_code: 1, agent_session_id: 't', started_at: '1', session_type: 'codex_agent' }),
-        session('x-5', 'b', { status: 'exited', exit_code: 0, agent_session_id: 't' }), session('x-6', 'c', { status: 'exited', exit_code: 1 }), session('x-7', 'c', { status: 'exited', agent_session_id: 't', started_at: '9' }), session('x-8', 'b', { tool_breakdown: '[]' })],
+        session('x-5', 'b', { status: 'exited', exit_code: 0, agent_session_id: 't' }), session('x-6', 'c', { status: 'exited', exit_code: 1 }), session('x-7', 'c', { status: 'exited', agent_session_id: 't', started_at: '9' }), session('x-8', 'b', { tool_breakdown: '[]' }),
+        // A script that failed is no run that was cut off, whatever id it holds.
+        session('x-9', 'c', { status: 'exited', exit_code: 1, agent_session_id: 't', started_at: '10', session_type: 'run_script' })],
       ...EVERY_LIST,
       ['getLatestForTaskByTypeAndIsolation', 'a', 'claude_agent', null], ['getLatestForTaskByTypeAndIsolation', 'a', 'claude_agent', PLANNING], ['getLatestForTaskByTypeAndIsolation', 'a', 'codex_agent', EXECUTING],
       ['getLatestForTaskByTypeAndIsolation', 'c', 'claude_agent', null], ['sql', "UPDATE sessions SET agent_never_ran_at = 'x', agent_session_id = NULL WHERE id = 'x-7'"], ['getLatestForTaskByTypeAndIsolation', 'c', 'claude_agent', null],

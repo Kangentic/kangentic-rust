@@ -62,7 +62,11 @@ const blank = lane('blank', 2, {
 });
 /** The type of the port has these fields in another order. The core reads each by its name. */
 const byName = (input: object) => Object.fromEntries(Object.entries(input).sort(([left], [right]) => (left < right ? -1 : 1)));
-const drafts = [...board, old, written, blank, { ...written, permission_mode: 'plan' as const, plan_exit_target_id: 'done' }];
+const drafts = [
+  ...board, old, written, blank, { ...written, permission_mode: 'plan' as const, plan_exit_target_id: 'done' },
+  // A strategy the dialog does not offer, as a file may hold it: a save keeps it.
+  lane('kept', 2, { session_spawn_strategy: 'always_spawn_new' }),
+];
 
 export default {
   'column-new-id': { call: isNewDraftId, inputs: [['new:1'], ['work'], ['renew:1'], ['']] },

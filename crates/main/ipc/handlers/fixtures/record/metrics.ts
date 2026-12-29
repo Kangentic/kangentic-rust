@@ -204,6 +204,8 @@ const RESULTS: Array<[World, Call[]]> = [
   [{ sql: TRACK, answers: { ...LIVE, ...results(after(10, { Read: 5 })) } }, [['fill', 's', true], ['fill', 's', false], ['tick', 10], ['tick', 10], RECORDS]],
   // A read that fails is tried again ten seconds later.
   [{ sql: { p: [TRACK.p[0], TRACK.p[3]] }, answers: { ...LIVE, ...results({ $throws: 'The worker is gone' }) } }, [['results', 's']]],
+  // The figures a user waits for do not stand in line behind a read in the background.
+  [{ sql: TRACK, answers: { ...LIVE, index: byMethod(after(100), null, after(10, { Read: 5 })) } }, [['tokens', 's', 's'], ['results', 's'], ['tick', 10], ['tick', 10], RECORDS, ['tick', 80], ['tick', 10]]],
   [{ sql: { p: [TRACK.p[0], TRACK.p[1], TRACK.p[3]] }, answers: { ...LIVE, ...results({ $throws: 'The worker is gone' }) } }, [
     ['fill', 's', false], ['fill', 's', false], ['now', 'index', byMethod(null, null, { Read: 5 })], ['tick', 9999], ['fill', 's', true], ['tick', 1], ['fill', 's', true], RECORDS,
   ]],

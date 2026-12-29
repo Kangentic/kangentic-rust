@@ -812,7 +812,9 @@ test.describe('Completed task view', () => {
   // Unavailable, never "Summary pending" or a prerequisite no click can meet, even with the config
   // carrying everything a supported machine would need (copied from another one).
   test('on an Intel Mac a pending summary reads Unavailable, over a config that would otherwise be ready', async () => {
-    const intelMac = "window.__mockPlatform = 'darwin'; window.__mockArch = 'x64';";
+    // The port's page reads its processor from the window's arguments, which the original ignores.
+    const intelMac = "window.__mockPlatform = 'darwin'; window.__mockArch = 'x64';"
+      + " window.__kangenticWindowArguments = ['--kangentic-computer=darwin-x64'];";
     const { browser, page } = await launchWithState(`${intelMac}\n${makePreConfig({
       withSummary: true,
       knowledgeGraph: { enabled: true, agent: 'claude', model: 'opus' },

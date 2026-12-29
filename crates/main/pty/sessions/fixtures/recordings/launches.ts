@@ -395,6 +395,12 @@ const madeStories: Story[] = [
     ['set', 'a', { agentOutputAt: at(119_999) }], ['line', 'a'], ['usual', 'b'], ['set', 'c', { agentOutputAt: at(120_000) }], ['line', 'c'], ['set', 'c', { agentOutputAt: null }], ['usual', 'c'], ['line', 'c'], ['set', 'd', { agentOutputAt: at(1) }], ['line', 'd'], ['tags', 'd'],
     ['stopped', 'b', 'pause'], ['stopped', 'b', 'kill'], ['stopped', 'd', 'quit'],
   ], {}],
+  // A terminal nobody typed to, with no id by the end of the wait: an agent that makes its conversation at the first
+  // prompt has none to miss, and another agent is reported.
+  ...[true, false].map((atFirstPrompt): Story => [{ a: { ...claude, openingPrompt: 'none', transient: true } }, [
+    ['opened', 'a'], ['set', 'a', { agentOutputAt: at(1_000), agentRanAt: at(2_000) }], ['wait', 30_000], ['window', 'a', { ...everyRead, store: [['present']], atFirstPrompt }],
+    ['wait', 90_000], ['settled', 'a', never(120_000), 'running', { text: texts.answered }],
+  ], {}]),
   // A history view nobody knows.
   [{ a: claude, b: { ...claude, shell: 'wsl -d Ubuntu' }, c: { hostId: 'host-a' }, d: { agentName: 'My Agent', agentCliVersion: 'x' } }, [['history', 'a'], ['history', 'b'], ['history', 'c'], ['history', 'd'], ['history', 'd']], {}],
   // Starts that a quit cut short.

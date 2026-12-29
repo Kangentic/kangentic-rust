@@ -62,6 +62,8 @@ const preConfig = `
       { path: 'assets/font.woff2', status: 'M', insertions: 0, deletions: 0, binary: true, original: '', modified: '', language: 'plaintext' },
       // Owned by the same-file refresh test, which rewrites its text. No other test opens it.
       { path: ${JSON.stringify(REFRESH_FILE_PATH)}, status: 'M', insertions: 2, deletions: 1, original: ${JSON.stringify(REFRESH_ORIGINAL)}, modified: ${JSON.stringify(REFRESH_INITIAL_MODIFIED)}, language: 'typescript' },
+      // The file that the late-blame test switches to. No other test opens it.
+      { path: 'src/switched.ts', status: 'M', insertions: 1, deletions: 1, original: 'uno\\ndos', modified: 'uno\\ndos changed', language: 'typescript' },
     ],
     totalInsertions: 2,
     totalDeletions: 4,
@@ -411,6 +413,91 @@ test.describe('DiffViewer: blame gutter', () => {
         const pageWindow = window as unknown as { __mockBlame: unknown; __mockBlameBeforeRefreshTest?: unknown };
         pageWindow.__mockBlame = pageWindow.__mockBlameBeforeRefreshTest;
         delete pageWindow.__mockBlameBeforeRefreshTest;
+      });
+    }
+
+    await page.locator('[data-testid="changes-toggle"]').click();
+    await page.keyboard.press('Control+Shift+W');
+    await expect(dialog).not.toBeVisible({ timeout: 8000 });
+  });
+
+  // Protects the gutter of the file on screen from the blame of the file before it,
+  // which answers late: nobody may be credited with another file's lines.
+  test('a late blame of the file that was left changes nothing beside the next file', async () => {
+    const card = page.locator('[data-swimlane-name="Code Review"]').locator('text=Blame Gutter Task').first();
+    await card.click();
+
+    const dialog = page.locator('[data-testid="task-detail-dialog"]');
+    await dialog.waitFor({ state: 'visible', timeout: 8000 });
+
+    const fileTree = page.locator('[data-testid="changes-file-tree"]');
+    if (!(await fileTree.isVisible())) {
+      await page.locator('[data-testid="changes-toggle"]').click();
+    }
+
+    // The blame of blamed.ts is held until the test lets it go. Any other file answers at once.
+    await page.evaluate(() => {
+      const held = window as unknown as {
+        electronAPI: { git: { blame: (request: { filePath: string }) => Promise<unknown> } };
+        __blameBefore?: unknown;
+        __releaseLateBlame?: () => void;
+      };
+      const answerFor = (author: string) => ({
+        lines: [1, 2].map((line) => ({
+          line, hash: 'd'.repeat(40), shortHash: 'ddddddd', author, date: new Date().toISOString(),
+        })),
+      });
+      held.__blameBefore = held.electronAPI.git.blame;
+      held.electronAPI.git.blame = (request) => {
+        if (!request.filePath.endsWith('blamed.ts')) return Promise.resolve(answerFor('Fresh'));
+        return new Promise((resolve) => {
+          held.__releaseLateBlame = () => resolve(answerFor('Stale'));
+        });
+      };
+    });
+
+    try {
+      await fileTree.locator('text=blamed.ts').click();
+      await expect.poll(() => readModifiedLineCount(page), { timeout: 15000 }).toBe(4);
+      const blameOfFirst = await openBlameOption(page);
+      await blameOfFirst.click();
+      await expect(blameOfFirst).toHaveAttribute('aria-checked', 'true');
+      await closeViewOptions(page);
+      await expect.poll(() => page.evaluate(() => typeof (window as unknown as { __releaseLateBlame?: unknown }).__releaseLateBlame)).toBe('function');
+
+      await fileTree.locator('text=switched.ts').click();
+      await expect.poll(() => readModifiedLineCount(page), { timeout: 15000 }).toBe(2);
+      await waitForDiffToSettle(page);
+      const blameOfSecond = await openBlameOption(page);
+      await blameOfSecond.click();
+      await expect(blameOfSecond).toHaveAttribute('aria-checked', 'true');
+      await closeViewOptions(page);
+      const annotations = page.locator('.blame-gutter-annotation');
+      await expect(annotations.filter({ hasText: 'Fresh' })).toHaveCount(2, { timeout: 10000 });
+
+      // Let the late answer in, then make the viewer draw once more, so what is
+      // read below was drawn after that answer.
+      await page.evaluate(() => {
+        const released = window as unknown as {
+          __releaseLateBlame: () => void;
+          __mockGitDiff: { files: Array<{ path: string; modified: string }> };
+          __mockFireDiffChanged: () => void;
+        };
+        released.__releaseLateBlame();
+        const entry = released.__mockGitDiff.files.find((file) => file.path === 'src/switched.ts');
+        if (!entry) throw new Error('no fixture entry for src/switched.ts');
+        entry.modified = 'uno\ndos changed\ntres';
+        released.__mockFireDiffChanged();
+      });
+      await expect.poll(() => readModifiedLineCount(page), { timeout: 10000 }).toBe(3);
+      await waitForDiffToSettle(page);
+
+      await expect(annotations.filter({ hasText: 'Fresh' })).toHaveCount(2);
+      await expect(annotations.filter({ hasText: 'Stale' })).toHaveCount(0);
+    } finally {
+      await page.evaluate(() => {
+        const held = window as unknown as { electronAPI: { git: { blame: unknown } }; __blameBefore?: unknown };
+        held.electronAPI.git.blame = held.__blameBefore;
       });
     }
 

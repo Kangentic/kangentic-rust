@@ -698,6 +698,8 @@ const HANDOFFS: Array<[World, Call[]]> = [
   [given(worked(), { agents: { codex: {} } }), [spawn()]],
   [given([...worked(), lane('handoff_context = 0')]), [spawn(), look]],
   [given([card({ agent: 'claude' }), codex]), [spawn(), look]],
+  // The column never had the setting saved: nothing is handed over, and the other agent goes on with its own.
+  [given([card({ agent: 'claude' }), paused(), lane("agent_override = 'codex'"), before]), [spawn(), look]],
   [given([...worked(), says('sent', 'Look at {{title}}')]), [hold(), spawn(), look]],
   [given([...worked(), says('sent', '/review')]), [hold(), spawn(), look, ['outcome', 0, 'failed', { reason: 'It said no.', textReachedAgent: false }], look]],
   [given([...worked(), says('sent', '/review')], { spawns: 'queued' }), [spawn(), look, ['outcome', 0, 'cancelled', { textReachedAgent: false }], look]],
@@ -781,6 +783,8 @@ const AUTOS: Array<[World, Call[]]> = [
   [given([card()], { ensure: after(20, tree) }), [start(), sql(`UPDATE tasks SET swimlane_id = '${PLANNING}'`), ['tick', 20], look]],
   // A model is picked while the worktree is made.
   [given([card()], { ensure: after(20, tree) }), [start(), sql("UPDATE tasks SET model_override = 'opus'"), ['tick', 20], look]],
+  // It is picked while the branch is checked out.
+  [given([card({ base_branch: 'release', use_worktree: 0 })], { ensure: { skipped: true, reason: 'disabled' }, switch: after(20) }), [start(), sql("UPDATE tasks SET model_override = 'opus'"), ['tick', 20], look]],
   // It fails.
   [given([card()], { ensure: throws('git is broken') }), [start({ startPath: 'workflow' }), look]],
   [given([card()], { ensure: after(20, tree) }), [start(), ['abort-resume'], ['tick', 20], look]],

@@ -401,6 +401,22 @@ fn profile(id: &str, columns: &[&str]) -> BoardProfile {
     serde_json::from_value(json!({ "id": id, "name": id, "columns": columns })).unwrap()
 }
 
+/// The form has no control for where a plan goes, so an edit of another field leaves it in the entry.
+#[test]
+fn an_edit_under_a_profile_keeps_the_key_the_form_does_not_show() {
+    let stored: BoardProfile = serde_json::from_value(json!({
+        "id": "p1", "name": "Heavy", "columns": { "plan": { "planExitTarget": "Done" } },
+    }))
+    .unwrap();
+    let mut state = ManagerState::new(Some("plan"), &board(), &[stored], &[]);
+    state.active_profile_id = Some("p1".to_owned());
+    state.update_active(|column| column.model_override = Some("big".to_owned()));
+
+    let entry = &state.profile_drafts[0].columns["plan"];
+    assert_eq!(entry.plan_exit_target.as_deref(), Some("Done"));
+    assert_eq!(entry.model_override, Some(Some("big".to_owned())));
+}
+
 #[test]
 fn a_change_of_the_profiles_alone_is_saved() {
     let queue = Queue::default();
