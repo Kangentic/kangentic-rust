@@ -28,6 +28,8 @@ pub use tool::{
 #[cfg(test)]
 extern crate self as kangentic_mcp_server;
 #[cfg(test)]
+mod comparing;
+#[cfg(test)]
 #[path = "../examples/test_tools/recorded.rs"]
 mod recorded;
 #[cfg(test)]

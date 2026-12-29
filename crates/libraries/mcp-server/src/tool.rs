@@ -461,6 +461,31 @@ mod tests {
         assert_eq!(tools.iter().count(), 1);
     }
 
+    /// `agent-mcp-http` asks both before it gives a tool to the workflow agent.
+    #[test]
+    fn a_tool_says_its_name_and_whether_it_only_reads() {
+        let tool = |definition: Definition| {
+            definition.run(|_| async { Ok(ToolResult::text("never runs")) })
+        };
+        let reads = tool(Definition::new("reads").access(Access::ReadOnly));
+        let changes = tool(Definition::new("changes").access(Access::Mutating));
+        let silent = tool(Definition::new("silent"));
+        let said = [reads, changes, silent].map(|tool| {
+            let definition = tool.definition();
+            (definition.name().to_owned(), definition.is_read_only())
+        });
+        let expected = [("reads", true), ("changes", false), ("silent", false)];
+        assert_eq!(said, expected.map(|(name, reads)| (name.to_owned(), reads)));
+    }
+
+    #[test]
+    fn a_tool_prints_what_it_says_about_itself() {
+        let tool = Definition::new("greet").run(|_| async { Ok(ToolResult::text("Hello")) });
+        let printed = format!("{tool:?}");
+        assert!(printed.starts_with("Tool {"), "{printed}");
+        assert!(printed.contains("\"greet\""), "{printed}");
+    }
+
     /// What `agent-mcp-http` does to a tool of the workflow agent.
     #[tokio::test]
     async fn a_redefined_tool_keeps_its_work() {

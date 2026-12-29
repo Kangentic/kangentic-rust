@@ -15,10 +15,11 @@ import {
   parseMcpRequestPath,
 } from '../../../../src/main/agent/mcp-http-server';
 import { RequestResolver } from '../../../../src/main/agent/mcp-http/project-resolver';
+import { Random, brokenBytes, brokenText, changed, headerFrom, nearValue, randomObject, randomTree } from './random';
 
-type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
-type Check = { check: string; value?: number | string; flags?: string; message?: string };
-type Tree = { description?: string; message?: string } & (
+export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
+export type Check = { check: string; value?: number | string; flags?: string; message?: string };
+export type Tree = { description?: string; message?: string } & (
   | { kind: 'string' | 'number'; checks?: Check[] }
   | { kind: 'boolean' | 'unknown' }
   | { kind: 'enum' | 'literal'; values: Json[] }
@@ -299,7 +300,36 @@ const SCHEMAS: [Tree, Json[]][] = [
   [object({ '1': text(), b: text(), __proto__x: optional(text()) }), [{}, { b: 'x', 1: 'y' }]],
   ...[object({ b: text() }), object({ b: text() }, 'strict'), object({ b: text() }, unknown), record(text(), text())]
     .map((tree): [Tree, Json[]] => [tree, [JSON.parse('{"b":"x","__proto__":"y"}'), JSON.parse('{"b":"x","__proto__":1}')]]),
+  // A list at the root, whose issues begin with a number.
+  [list(text()), [['a'], [1, 'a', {}], 4]],
+  [list(list(text())), [[['a'], [1]]]],
+  // One step more than once, and one below zero.
+  [object({ a: number(is('multipleOf', 2), is('multipleOf', 2), is('multipleOf', -2)) }), [{ a: 4 }, { a: 3 }]],
+  [object({ a: number(is('multipleOf', 2), is('multipleOf', 2), is('multipleOf', 0.5)) }), [{ a: 4 }, { a: 0.7 }]],
+  // Nothing to choose from.
+  [object({ a: choice() }), [{ a: 'x' }, {}]],
+  [object({ a: literal() }), [{ a: 'x' }, {}]],
+  // A list or an object as the only value. No answers, because zod compares them by identity.
+  [object({ a: literal([1]), b: literal({ c: 1 }), c: literal([1], 'x') }), []],
+  // Letters outside of ASCII, in names, values and words.
+  [object({ '\u6f22\u5b57': text(min(2), max(3)), '\u00e9t\u00e9': choice('\u00e4', '\u{1F600}') }, 'strict'), [{ '\u6f22\u5b57': '\u6f22', '\u00e9t\u00e9': 'a', '\u{1F600}"': 1 }, { '\u6f22\u5b57': '\u00e9\u6f22\u{1F600}', '\u00e9t\u00e9': '\u{1F600}' }]],
+  // Very long and very deep.
+  [object({ a: list(text(max(1))) }), [{ a: Array.from({ length: 30 }, () => 'ab') }]],
+  [object({ a: text(max(9)) }), [{ a: '\u00e9'.repeat(5000) }]],
+  [Array.from({ length: 40 }).reduce((inner: Tree, _, index) => (index % 2 ? list(inner) : object({ b: inner })), number()), [Array.from({ length: 40 }).reduce((inner: Json, _, index) => (index % 2 ? [inner] : { b: inner }), 'x')]],
+  // From test/server/mcp.test.ts of the SDK: "should validate tool args", "should accept omitted arguments for
+  // tools with optional args" and "should reject omitted arguments for tools with a required arg".
+  [object({ name: text(), value: number() }), [{ name: 'test', value: 'not a number' }]],
+  [object({ limit: optional(number()), offset: optional(number()) }), [{}]],
+  [object({ limit: number() }), [{}]],
 ];
+
+/** Each with values that nearly fit. A tool's arguments are an object, so most are. */
+const schemaRandom = new Random(20261229);
+const RANDOM_SCHEMAS = Array.from({ length: 110 }, (): [Tree, Json[]] => {
+  const tree = schemaRandom.chance(75) ? randomObject(schemaRandom, 2) : randomTree(schemaRandom, 2);
+  return [tree, Array.from({ length: 5 }, () => nearValue(schemaRandom, tree))];
+});
 
 // The app's own tools.
 
@@ -472,16 +502,30 @@ const EXCHANGES: [Exchange][] = [
   without('host'), without('accept'), without('content-type'),
   post(call('ping'), { origin: 'https://evil.example' }),
   ...['2025-06-18', '2024-10-07', '2026-07-28', '1999-01-01', '', 'x"y', '\u00e9'].map((version) => post(call('ping'), { 'mcp-protocol-version': version })),
+  // From test/server/streamableHttp.test.ts of the SDK: "should handle JSON-RPC batch notification messages with
+  // 202 response", "should return JSON response for batch requests" and "should return 400 error for invalid
+  // JSON-RPC messages".
+  post([{ jsonrpc: '2.0', method: 'someNotification1', params: {} }, { jsonrpc: '2.0', method: 'someNotification2', params: {} }]),
+  post([call('tools/list', {}, 'batch-1'), call('tools/call', { name: 'echo', arguments: { text: 'JSON' } }, 'batch-2')]),
+  post([{ method: 'tools/list', id: 1 }, call('ping')]),
+  post(tool('echo', { text: '\u6f22\u5b57 \u{1F600} \u0000 "\\', count: 5 })), post(call('ping', undefined, '\u{1F600}')), post(call('ping', undefined, 'x'.repeat(5000))),
+  post(call('ping', undefined, 9007199254740991)), post(call('ping', undefined, 9007199254740992)), post(call('ping', undefined, 1e21)),
   post({ jsonrpc: '2.0', method: 'x' }, { 'mcp-protocol-version': '1' }), post({ hello: 1 }, { 'mcp-protocol-version': '1' }), post({ hello: 1 }, { accept: 'x', host: 'evil.example' }), post({ hello: 1 }, { accept: 'x', 'content-type': 'x' }),
 ];
 
 /** Requests one HTTP request takes back, and requests that share an id. Null when no answer ever comes. */
 async function batch(messages: Json[]): Promise<string | null> {
-  let body: string | null = null;
-  void exchange({ headers: JSON_HEADERS, body: JSON.stringify(messages) }).then((answer) => { body = loose<{ body: string }>(answer).body; });
+  return (await outcome(messages))?.body ?? null;
+}
+async function outcome(message: Json): Promise<{ status: number; body: string } | null> {
+  const answers: { status: number; body: string }[] = [];
+  void exchange({ headers: JSON_HEADERS, body: JSON.stringify(message) }).then((sent) => {
+    const { status, body } = loose<{ status: number; body: string }>(sent);
+    answers.push({ status, body });
+  });
   // Nothing here waits for anything but a promise, so an answer that is coming has come by then.
   for (let turn = 0; turn < 5000; turn += 1) await Promise.resolve();
-  return body;
+  return answers[0] ?? null;
 }
 const takeBack = (requestId: Json, more: { [key: string]: Json } = {}): Json => ({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId, ...more } });
 const numbered = (method: string, id: Json): Json => call(method, method === 'tools/call' ? { name: 'bare' } : {}, id);
@@ -493,6 +537,68 @@ const BATCHES: [Json[]][] = [
   [numbered('tools/call', 1), numbered('ping', 1), takeBack(1)], [numbered('ping', 1), numbered('tools/call', 1), takeBack(1)], [numbered('ping', 1), numbered('nope', 1), takeBack(1)],
   [numbered('tools/call', 1), numbered('nope', 1)], [numbered('ping', 1), numbered('nope', 1)], [numbered('tools/call', 1), numbered('ping', 1)], [numbered('ping', 1), numbered('tools/list', 1), numbered('nope', 2)], [numbered('tools/call', 2), numbered('ping', 1), numbered('nope', 1)],
 ].map((messages) => [messages]);
+
+// Requests as they should be, with up to three places changed. Some go out as a batch. Its ids differ, because
+// which of two requests with one id gets the answer depends on how many steps a promise takes. BATCHES has those.
+const messageRandom = new Random(7);
+const GOOD_MESSAGES: Json[] = [
+  call('initialize', hello), call('initialize', { ...hello, capabilities: { experimental: { a: {} }, sampling: { tools: {} }, elicitation: { form: { applyDefaults: true }, url: {} }, roots: { listChanged: true }, tasks: { list: {}, requests: { sampling: { createMessage: {} } } } } }),
+  call('initialize', { ...hello, clientInfo: { name: 'a', version: '1', icons: [{ src: 'a', mimeType: 'b', sizes: ['any'], theme: 'dark' }] } }),
+  call('ping'), call('ping', { _meta: { progressToken: 1 } }), call('tools/list', {}), call('tools/list', { cursor: 'x' }), call('nope/nope', {}),
+  tool('echo', { text: 'a', count: 2, kind: 'b' }), tool('echo', { text: 'a', count: 2, kind: 'b' }), tool('echo', { text: 'a' }), tool('bare', {}), tool('throws', {}), tool('image'), tool('nope'),
+  call('tools/call', { _meta: { progressToken: 'x' }, name: 'echo', arguments: { text: 'a' } }), call('tools/call', { name: 'echo', task: { ttl: 5 }, arguments: { text: 'a' } }),
+  { jsonrpc: '2.0', method: 'notifications/initialized' }, takeBack(1), takeBack('a', { reason: 'x' }), { jsonrpc: '2.0', id: 1, result: {} }, { jsonrpc: '2.0', id: 1, error: { code: 1, message: 'x' } },
+];
+const randomMessage = (): Json => {
+  let message = messageRandom.pick(GOOD_MESSAGES);
+  for (let changes = messageRandom.below(4); changes > 0; changes -= 1) message = changed(messageRandom, message);
+  return message;
+};
+const RANDOM_MESSAGES = Array.from({ length: 240 }, (_, index): [Json] => {
+  if (index % 4) return [randomMessage()];
+  const ids: Json[] = [1, 2, '1', 'a', 0, ''];
+  return [Array.from({ length: 2 + messageRandom.below(4) }, () => {
+    const message = messageRandom.pick(GOOD_MESSAGES.slice(3));
+    return loose<{ id?: Json }>(message).id === undefined ? message : { ...loose<{ [key: string]: Json }>(message), id: ids.splice(messageRandom.below(ids.length), 1)[0] };
+  })];
+});
+
+// Headers put together from parts of good ones, and the status each request gets.
+const headerRandom = new Random(3);
+const TYPE_PARTS = ['application/json', 'application/json', 'Application/JSON', 'text/plain', ';', ';', '; ', ' ', ',', 'charset', '=', 'utf-8', '"', '\\', 'a=b', '\u00e9', '\t'];
+const BEARER_PARTS = ['Bearer ', 'Bearer', 'bearer ', ' ', '\t', '\u00a0', TOKEN, TOKEN, 'x', ','];
+const RANDOM_HEADERS: [string, string][] = [
+  ...Array.from({ length: 160 }, (): [string, string] => ['content-type', headerFrom(headerRandom, 'application/json', TYPE_PARTS)]),
+  ...Array.from({ length: 60 }, (): [string, string] => ['authorization', headerFrom(headerRandom, 'Bearer ', BEARER_PARTS)]),
+];
+/** A body that is no JSON gets the 400 of a request that got past its token. */
+async function headerStatus(name: string, value: string): Promise<unknown> {
+  const sent = name === 'authorization'
+    ? await refusal({ headers: { authorization: value }, body: '{' })
+    : await exchange({ headers: { ...JSON_HEADERS, [name]: value }, body: JSON.stringify(call('ping')) });
+  return loose<{ status: number }>(sent).status;
+}
+
+// Bodies: a text, or its bytes where they are no text.
+const bodyRandom = new Random(11);
+const BODIES: (string | number[])[] = [
+  '', ' ', ' \t\n\r1 ', '\u00a01', '\u000b1', '\uFEFF1', '1 2', 'tru', 'True', 'undefined', '-', '+1', '.5', '5.', '1e', '1e+', '-01', '0x1', '1_0', 'Infinity', "'a'", '[1,]', '{"a":1,}', '{a:1}', '{"a"}', '[', ']', '{"a":1]', '/**/1', '"a', '"\n"', '"\\x"', '"\\u12"',
+  // From test/server/streamableHttp.test.ts of the SDK, the tests about invalid JSON.
+  'This is not valid JSON', '{ invalid json }',
+  '-0', '1E5', '1e-7', '1e-400', '5e-324', '1.7976931348623157e308', '0.1', '0.30000000000000004', '123456789012345678901234567890', '18446744073709551615', '18446744073709551616', '-9223372036854775809', '1e30', '-1e30', '9007199254740993', '4.35', '1.0000000000000002',
+  '"\\u0000\\b\\f\\/\\u00E9\\ud83d\\ude00"', '{"":1," ":2}', '{"a":1,"a":{"b":2},"a":3}', '{"2":1,"1":2,"-1":3,"1.5":4,"01":5}', '{"__proto__":{"a":1},"constructor":2}', `${'['.repeat(120)}${']'.repeat(120)}`, `"${'\u00e9'.repeat(3000)}"`, `[${'1,'.repeat(2000)}1]`,
+  [0x22, 0xff, 0x22], [0x22, 0xe2, 0x82, 0x22], [0x22, 0xf0, 0x9f, 0x98, 0x22], [0x22, 0xed, 0xa0, 0x80, 0x22], [0x22, 0xc0, 0xaf, 0x22], [0x22, 0xf0, 0x80, 0x80, 0x80, 0x22], [0x22, 0xf4, 0x90, 0x80, 0x80, 0x22], [0xef, 0xbb, 0xbf, 0x31], [0xff, 0xfe, 0x31, 0x00],
+  ...Array.from({ length: 220 }, () => brokenText(bodyRandom)),
+  ...Array.from({ length: 60 }, () => brokenBytes(bodyRandom)),
+];
+/** What the app makes of a body, or null where that throws. */
+function bodyValue(body: string | number[]): unknown {
+  try {
+    return { value: JSON.parse(Buffer.from(body as string).toString('utf-8')) as unknown };
+  } catch {
+    return null;
+  }
+}
 
 /** What an agent that connects to one of the app's own servers reads first. */
 async function listing(server: McpServer): Promise<unknown> {
@@ -531,10 +637,14 @@ const REFUSALS: [Exchange][] = [
 
 export default {
   schemas: { call: (tree: Tree, values: Json[]) => { const schema = build(tree); return { schema: jsonSchema(schema), answers: values.map((value) => answer(schema, value, true)) }; }, inputs: SCHEMAS },
+  'random-schemas': { call: (tree: Tree, values: Json[]) => { const schema = build(tree); return { schema: jsonSchema(schema), answers: values.map((value) => answer(schema, value, true)) }; }, inputs: RANDOM_SCHEMAS },
   'tool-schemas': { call: (tree: Tree, values: Json[]) => { const schema = build(tree); return { schema: jsonSchema(schema), answers: values.map((value) => answer(schema, value, false)) }; }, inputs: TOOL_CASES },
   'app-servers': { call: (name: keyof typeof servers) => listing(servers[name]()), inputs: APP_SERVERS },
   exchanges: { call: exchange, inputs: EXCHANGES },
   batches: { call: batch, inputs: BATCHES },
+  'random-messages': { call: outcome, inputs: RANDOM_MESSAGES },
+  'random-headers': { call: headerStatus, inputs: RANDOM_HEADERS },
+  bodies: { call: bodyValue, inputs: BODIES.map((body) => [body]) },
   refusals: { call: refusal, inputs: REFUSALS },
   /** Three fields, one of them taken away and one replaced, as the workflow agent's tools are. */
   'replaced-fields': {

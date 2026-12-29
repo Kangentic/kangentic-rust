@@ -3,6 +3,7 @@
 //! The shapes are those of `@modelcontextprotocol/sdk` 1.32.3, and so are the words. An agent reads the
 //! issues of a malformed request as they are, so the schemas follow the library's key by key.
 
+use std::mem;
 use std::sync::LazyLock;
 
 use serde_json::{Map, Value};
@@ -433,10 +434,10 @@ fn call(mut params: Map<String, Value>, tools: &Tools) -> Step {
         .remove("arguments")
         .unwrap_or_else(|| Value::Object(Map::new()));
     match schema.check(&given) {
-        Ok(Value::Object(arguments)) => Step::Call { name, arguments },
-        Ok(_) => Step::Call {
+        // A tool's schema is an object, and so is what it gives back.
+        Ok(mut checked) => Step::Call {
             name,
-            arguments: Map::new(),
+            arguments: checked.as_object_mut().map(mem::take).unwrap_or_default(),
         },
         Err(issues) => refused(format!(
             "Input validation error: Invalid arguments for tool {name}: {issues}"

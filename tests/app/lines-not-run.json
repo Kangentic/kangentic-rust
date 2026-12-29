@@ -203,6 +203,34 @@
     "reason": "Only a core that runs agents gets here, and that one runs in the container."
   },
   {
+    "file": "crates/libraries/mcp-server/src/server.rs",
+    "function": "bind",
+    "kind": "container",
+    "most": 1,
+    "reason": "Only an IPv6 address comes here, and the one the app listens on is every address. listening_on_every_address_includes_loopback runs it in the container."
+  },
+  {
+    "file": "crates/libraries/mcp-server/src/server.rs",
+    "function": "listen",
+    "kind": "container",
+    "most": 1,
+    "reason": "Listens on every address. Windows covers the screen with a firewall prompt for a program that does, so listening_on_every_address_includes_loopback runs in the container."
+  },
+  {
+    "file": "crates/libraries/mcp-server/src/session.rs",
+    "function": "Batch::send",
+    "kind": "library",
+    "most": 1,
+    "reason": "rmcp sends an answer or an error for a tool call. A message of any other kind has no call to answer, so it is dropped."
+  },
+  {
+    "file": "crates/libraries/mcp-server/src/session.rs",
+    "function": "run_calls",
+    "kind": "library",
+    "most": 1,
+    "reason": "rmcp answers with an error only when its own task was ended from outside or panicked. Nothing here ends it, and a tool's panic is caught before it gets there."
+  },
+  {
     "file": "crates/main/agent/core/src/hook/program.rs",
     "function": "failures",
     "kind": "container",

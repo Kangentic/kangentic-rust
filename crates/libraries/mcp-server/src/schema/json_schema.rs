@@ -24,9 +24,8 @@ fn of(schema: &Schema) -> Map<String, Value> {
         Kind::String => string(schema, &mut json),
         Kind::Number => number(schema, &mut json),
         Kind::Boolean => set(&mut json, "type", "boolean"),
-        Kind::Unknown => {}
-        // No tool's schema has one, because only the protocol's own shapes use them.
-        Kind::AnyObject | Kind::Both(..) => {}
+        // No tool's schema has the last two, because only the protocol's own shapes use them.
+        Kind::Unknown | Kind::AnyObject | Kind::Both(..) => {}
         Kind::Values {
             allowed,
             is_literal,

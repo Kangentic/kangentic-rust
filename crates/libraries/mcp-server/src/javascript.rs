@@ -145,7 +145,9 @@ pub(crate) fn object<const N: usize>(members: [(&str, Value); N]) -> Map<String,
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::comparing;
     use proptest::prelude::*;
+    use serde_json::json;
 
     fn read(text: &str) -> Option<String> {
         parse_json(text.as_bytes()).map(|value| value.to_string())
@@ -187,6 +189,23 @@ mod tests {
             read(r#""\\ud83d\ud83d""#).as_deref(),
             Some("\"\\\\ud83d\u{FFFD}\"")
         );
+    }
+
+    /// What the app makes of the bytes of a body, broken ones and bytes that are no text among them.
+    #[test]
+    fn reads_a_body_as_the_app_does() {
+        let answered: Vec<_> = comparing::cases("bodies")
+            .into_iter()
+            .map(|case| {
+                let body = match case.argument::<Value>(0) {
+                    Value::String(text) => text.into_bytes(),
+                    bytes => serde_json::from_value(bytes).unwrap(),
+                };
+                let value = parse_json(&body).map(|value| json!({ "value": value }));
+                (case, value.unwrap_or_default())
+            })
+            .collect();
+        comparing::assert_all_return(&answered);
     }
 
     proptest! {
