@@ -332,7 +332,8 @@ mod tests {
                     "done" => drop(work.remove(0)),
                     "wait" => {
                         waits.push((settle.when_settled(), false));
-                        elsewhere.push((Box::pin(settle.anywhere().wait()), false));
+                        let anywhere = settle.anywhere();
+                        elsewhere.push((agent_list::BootSettle::when_settled(&anywhere), false));
                     }
                     "dispose" => settle.dispose(),
                     "pass" => {
