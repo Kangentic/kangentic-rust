@@ -1,0 +1,10 @@
+{
+  "sources": ["@lingui/react"],
+  "cases": [
+    {"input":["in <branch/> of <0>it</0>"],"output":["in ",{"element":"branch","children":[]}," of ",{"element":"0","children":["it"]}]},
+    {"input":["<branch>a <0>b</0></branch>"],"output":[{"element":"branch","children":["a ",{"element":"0","children":["b"]}]}]},
+    {"input":["<Branch>a</Branch><branch>a</Branch></branch>"],"output":[{"element":"Branch","children":["a"]},{"element":"branch","children":["a</Branch>"]}]},
+    {"input":["<a.b>x</a.b> <a-b/> <a_b/>"],"output":[{"element":"a.b","children":["x"]}," ",{"element":"a-b","children":[]}," ",{"element":"a_b","children":[]}]},
+    {"input":["<10>a</10><0>b</0>"],"output":[{"element":"10","children":["a"]},{"element":"0","children":["b"]}]}
+  ]
+}

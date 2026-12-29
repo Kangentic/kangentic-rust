@@ -102,9 +102,8 @@ pub fn format_date(locale: Locale, form: DateForm, moment: DateTime) -> String {
             "hh" => write!(written, "{twelve:02}"),
             "mm" => write!(written, "{:02}", moment.minute()),
             "ss" => write!(written, "{:02}", moment.second()),
-            "a" => written.write_str(name(day_periods, moment.hour())),
-            // The tables have no other field.
-            _ => Ok(()),
+            // `a`. The tables have no other field.
+            _ => written.write_str(name(day_periods, moment.hour())),
         };
     }
     written.push_str(rest);

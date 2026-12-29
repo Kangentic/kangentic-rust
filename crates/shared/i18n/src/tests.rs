@@ -2,7 +2,8 @@
 
 use std::borrow::Cow;
 use std::cmp::Ordering;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use kangentic_port_fixtures::{Case, load};
 use proptest::prelude::*;
@@ -12,9 +13,9 @@ use crate::icu_message::{MessageError, Part, parse};
 use crate::numbers::plural_form;
 use crate::text::fill;
 use crate::{
-    DateForm, ListForm, Locale, Message, Piece, RelativeStyle, RelativeUnit, Value, compare_text,
-    format_date, format_decimals, format_number, format_percent, format_relative_time, join_list,
-    language, language_changes, pieces, set_language, uppercase,
+    DateForm, ListForm, Locale, Message, Piece, RelativeStyle, RelativeUnit, Text, Value,
+    compare_text, format_date, format_decimals, format_number, format_percent,
+    format_relative_time, join_list, language, language_changes, pieces, set_language, uppercase,
 };
 
 // A build script runs no tests, so its reader of PO files is tested here.
@@ -116,41 +117,129 @@ fn fills_odd_values_as_lingui_does() {
     }
 }
 
+/// Compares every case and only then fails, so that one run names all that differ.
+fn each_case(name: &str, compare: impl Fn(&Case)) {
+    let cases = recorded(name);
+    let different = cases
+        .iter()
+        .filter(|case| catch_unwind(AssertUnwindSafe(|| compare(case))).is_err())
+        .count();
+    assert_eq!(different, 0, "of {} in {name}, named above", cases.len());
+}
+
+fn assert_filled_as_recorded(case: &Case) {
+    let message: String = case.argument(0);
+    let given: BTreeMap<String, (String, String)> = case.argument(1);
+    let locales: Vec<Locale> = case.argument(2);
+    let values: Vec<(&str, Value)> = given
+        .iter()
+        .map(|(name, (kind, text))| {
+            let value = match kind.as_str() {
+                "number" => text.parse::<f64>().unwrap().into(),
+                _ => text.as_str().into(),
+            };
+            (name.as_str(), value)
+        })
+        .collect();
+    let shown: Vec<String> = locales
+        .iter()
+        .map(|locale| fill(&message, *locale, &values))
+        .collect();
+    case.assert_returns(&shown);
+}
+
+#[test]
+fn fills_messages_of_every_shape_as_lingui_does() {
+    each_case("messages", assert_filled_as_recorded);
+}
+
+/// Whole messages, and some with one character too few, too many or wrong.
+#[test]
+fn fills_random_messages_as_lingui_does() {
+    each_case("random-messages", assert_filled_as_recorded);
+}
+
+/// The pieces as the recordings have them. An element with a name `is_known` refuses leaves what is inside it.
+fn described(pieces: Vec<Piece>, is_known: fn(&str) -> bool) -> Vec<Json> {
+    pieces
+        .into_iter()
+        .flat_map(|piece| match piece {
+            Piece::Text(text) => vec![Json::String(text)],
+            Piece::Element { name, inside } if !is_known(&name) => described(inside, is_known),
+            Piece::Element { name, inside } => {
+                let children = described(inside, is_known);
+                vec![serde_json::json!({ "element": name, "children": children })]
+            }
+        })
+        .collect()
+}
+
+fn assert_split_as_recorded(case: &Case) {
+    let given: Map<String, Json> = case.argument(1);
+    let values: Vec<(&str, Value)> = given
+        .iter()
+        .map(|(name, sample)| (name.as_str(), value(sample)))
+        .collect();
+    let shown = fill(&case.argument::<String>(0), Locale::En, &values);
+    // The recording gave Lingui elements for 0 to 9, so any other name has none.
+    let is_known = |name: &str| name.parse::<u8>().is_ok();
+    case.assert_returns(&described(pieces(&shown), is_known));
+}
+
 #[test]
 fn splits_a_text_at_its_tags() {
-    fn plain(pieces: Vec<Piece>) -> Vec<Json> {
-        pieces
-            .into_iter()
-            .flat_map(|piece| match piece {
-                Piece::Text(text) => vec![Json::String(text)],
-                // The recording gave Lingui elements for 0 to 9, so any other name has none.
-                Piece::Element { name, inside } if name.parse::<u8>().is_err() => plain(inside),
-                Piece::Element { name, inside } => {
-                    vec![serde_json::json!({ "element": name, "children": plain(inside) })]
-                }
-            })
-            .collect()
-    }
     for case in recorded("rich-text") {
-        let given: Map<String, Json> = case.argument(1);
-        let values: Vec<(&str, Value)> = given
-            .iter()
-            .map(|(name, sample)| (name.as_str(), value(sample)))
-            .collect();
-        let shown = fill(&case.argument::<String>(0), Locale::En, &values);
-        case.assert_returns(&plain(pieces(&shown)));
+        assert_split_as_recorded(&case);
     }
+}
+
+#[test]
+fn splits_random_tags_as_lingui_does() {
+    each_case("random-rich-text", assert_split_as_recorded);
+}
+
+/// A screen tells its elements apart by name, such as `<branch/>` from `<0>`.
+#[test]
+fn an_element_keeps_the_name_of_its_tag() {
+    each_case("named-tags", |case| {
+        let found = pieces(&case.argument::<String>(0));
+        case.assert_returns(&described(found, |_| true));
+    });
+}
+
+fn assert_number_as_recorded(case: &Case) {
+    let value: f64 = case.argument::<String>(0).parse().unwrap();
+    let (at_least, at_most) = (case.argument(1), case.argument(2));
+    case.assert_returns(&in_every_language(|locale| {
+        format_decimals(locale, value, at_least, at_most)
+    }));
 }
 
 #[test]
 fn writes_numbers_as_the_browser_does() {
     for case in recorded("numbers") {
-        let value: f64 = case.argument::<String>(0).parse().unwrap();
-        let (at_least, at_most) = (case.argument(1), case.argument(2));
-        case.assert_returns(&in_every_language(|locale| {
-            format_decimals(locale, value, at_least, at_most)
-        }));
+        assert_number_as_recorded(&case);
     }
+}
+
+/// Every other one with two decimals, as an amount of money has.
+#[test]
+fn writes_random_numbers_and_amounts_as_the_browser_does() {
+    each_case("random-numbers", assert_number_as_recorded);
+}
+
+/// `Intl` throws here, so there is nothing to record.
+#[test]
+fn writes_the_decimals_it_needs_at_least_when_that_is_more_than_at_most() {
+    assert_eq!(format_decimals(Locale::En, 1.25, 3, 1), "1.300");
+}
+
+#[test]
+fn writes_random_percentages_as_the_browser_does() {
+    each_case("random-percents", |case| {
+        let value: f64 = case.argument::<String>(0).parse().unwrap();
+        case.assert_returns(&in_every_language(|locale| format_percent(locale, value)));
+    });
 }
 
 #[test]
@@ -173,6 +262,33 @@ fn picks_the_plural_form_the_browser_does() {
             plural_form(locale, count).to_owned()
         }));
     }
+}
+
+#[test]
+fn picks_the_plural_form_of_random_and_huge_counts_as_the_browser_does() {
+    each_case("random-plurals", |case| {
+        let count: f64 = case.argument::<String>(0).parse().unwrap();
+        case.assert_returns(&in_every_language(|locale| {
+            plural_form(locale, count).to_owned()
+        }));
+    });
+}
+
+/// A translator writes a case for each form the browser names. None of the languages has `zero` or `two`.
+#[test]
+fn each_language_uses_exactly_the_plural_forms_the_browser_names() {
+    let counts: Vec<f64> = recorded("plurals")
+        .iter()
+        .map(|case| case.argument(0))
+        .collect();
+    each_case("plural-categories", |case| {
+        let locale: Locale = case.argument(0);
+        let used: BTreeSet<&str> = counts
+            .iter()
+            .map(|count| plural_form(locale, *count))
+            .collect();
+        case.assert_returns(&used);
+    });
 }
 
 #[test]
@@ -213,62 +329,82 @@ fn writes_capitals_as_the_browser_does() {
     }
 }
 
+const DATE_FORMS: [DateForm; 15] = [
+    DateForm::MediumDateTime,
+    DateForm::ShortDateTime,
+    DateForm::MediumDate,
+    DateForm::MediumTime,
+    DateForm::ShortTime,
+    DateForm::NumericDate,
+    DateForm::MonthDay,
+    DateForm::YearMonthDay,
+    DateForm::MonthDayTime,
+    DateForm::YearMonthDayTime,
+    DateForm::WeekdayMonthDay,
+    DateForm::YearMonth,
+    DateForm::Month,
+    DateForm::TwoDigitTime,
+    DateForm::YearMonthDayTwoDigitTime,
+];
+
+fn assert_date_as_recorded(case: &Case) {
+    let name: String = case.argument(0);
+    let form = *DATE_FORMS
+        .iter()
+        .find(|form| format!("{form:?}") == name)
+        .unwrap();
+    let moment = case.argument::<String>(1).parse().unwrap();
+    case.assert_returns(&in_every_language(|locale| {
+        format_date(locale, form, moment)
+    }));
+}
+
 #[test]
 fn writes_dates_as_the_browser_does() {
-    let forms = [
-        DateForm::MediumDateTime,
-        DateForm::ShortDateTime,
-        DateForm::MediumDate,
-        DateForm::MediumTime,
-        DateForm::ShortTime,
-        DateForm::NumericDate,
-        DateForm::MonthDay,
-        DateForm::YearMonthDay,
-        DateForm::MonthDayTime,
-        DateForm::YearMonthDayTime,
-        DateForm::WeekdayMonthDay,
-        DateForm::YearMonth,
-        DateForm::Month,
-        DateForm::TwoDigitTime,
-        DateForm::YearMonthDayTwoDigitTime,
-    ];
-    let mut seen = BTreeSet::new();
+    let mut seen: BTreeSet<String> = BTreeSet::new();
     for case in recorded("dates") {
-        let name: String = case.argument(0);
-        let form = *forms
-            .iter()
-            .find(|form| format!("{form:?}") == name)
-            .unwrap();
-        let moment = case.argument::<String>(1).parse().unwrap();
-        case.assert_returns(&in_every_language(|locale| {
-            format_date(locale, form, moment)
-        }));
-        seen.insert(name);
+        assert_date_as_recorded(&case);
+        seen.insert(case.argument(0));
     }
-    assert_eq!(seen.len(), forms.len());
+    assert_eq!(seen.len(), DATE_FORMS.len());
+}
+
+/// In the years 1 to 9999.
+#[test]
+fn writes_random_dates_as_the_browser_does() {
+    each_case("random-dates", assert_date_as_recorded);
+}
+
+fn assert_relative_time_as_recorded(case: &Case) {
+    let style = match case.argument::<String>(0).as_str() {
+        "long" => RelativeStyle::Long,
+        _ => RelativeStyle::Narrow,
+    };
+    let unit = match case.argument::<String>(1).as_str() {
+        "year" => RelativeUnit::Year,
+        "month" => RelativeUnit::Month,
+        "week" => RelativeUnit::Week,
+        "day" => RelativeUnit::Day,
+        "hour" => RelativeUnit::Hour,
+        "minute" => RelativeUnit::Minute,
+        _ => RelativeUnit::Second,
+    };
+    let count = case.argument(2);
+    case.assert_returns(&in_every_language(|locale| {
+        format_relative_time(locale, style, count, unit)
+    }));
 }
 
 #[test]
 fn writes_relative_times_as_the_browser_does() {
     for case in recorded("relative-times") {
-        let style = match case.argument::<String>(0).as_str() {
-            "long" => RelativeStyle::Long,
-            _ => RelativeStyle::Narrow,
-        };
-        let unit = match case.argument::<String>(1).as_str() {
-            "year" => RelativeUnit::Year,
-            "month" => RelativeUnit::Month,
-            "week" => RelativeUnit::Week,
-            "day" => RelativeUnit::Day,
-            "hour" => RelativeUnit::Hour,
-            "minute" => RelativeUnit::Minute,
-            _ => RelativeUnit::Second,
-        };
-        let count = case.argument(2);
-        case.assert_returns(&in_every_language(|locale| {
-            format_relative_time(locale, style, count, unit)
-        }));
+        assert_relative_time_as_recorded(&case);
     }
+}
+
+#[test]
+fn writes_random_relative_times_as_the_browser_does() {
+    each_case("random-relative-times", assert_relative_time_as_recorded);
 }
 
 /// One test, because the language belongs to the whole process.
@@ -420,6 +556,133 @@ fn a_page_can_hand_over_the_texts_of_a_language() {
 }
 
 #[test]
+fn finds_no_message_for_another_text_or_context() {
+    for (english, context) in [
+        ("", ""),
+        ("Cance", ""),
+        ("Cancell", ""),
+        ("cancel", ""),
+        ("\u{10ffff}", ""),
+        ("Cancel", "no such context"),
+        // This one has a context, so it is not found without.
+        ("Switch to {language}?", ""),
+    ] {
+        assert_eq!(Message::find(english, context), None, "{english} {context}");
+    }
+}
+
+/// The macros ask this in the compiler. Here it runs, with what stops a build.
+#[test]
+fn a_macro_finds_the_message_with_its_context() {
+    let find = |english, context| Message::must_find(english, context, "unknown", "other context");
+    assert_eq!(Some(find("Cancel", "")), Message::find("Cancel", ""));
+    let question = find("Switch to {language}?", "Display language prompt");
+    assert_eq!(question.english(), "Switch to ?");
+}
+
+#[test]
+#[should_panic(expected = "the text is unknown")]
+fn a_text_no_catalog_has_stops_the_build() {
+    let _ = Message::must_find("Cancell", "", "the text is unknown", "another context");
+}
+
+#[test]
+#[should_panic(expected = "the text has another context")]
+fn a_text_with_another_context_stops_the_build() {
+    let _ = Message::must_find(
+        "Switch to {language}?",
+        "",
+        "unknown",
+        "the text has another context",
+    );
+}
+
+#[test]
+fn only_exactly_the_placeholders_of_a_text_are_taken() {
+    let takes = |message: Message, names: &[&str]| {
+        catch_unwind(AssertUnwindSafe(|| message.must_take(names, "problem"))).is_ok()
+    };
+    let two = Message::find("Couldn't reach {failedServer}: {0}.", "").unwrap();
+    assert!(takes(two, &["failedServer", "0"]));
+    assert!(takes(two, &["0", "failedServer"]));
+    for names in [
+        &[][..],
+        &["0"],
+        &["failedServer"],
+        &["0", "failed"],
+        &["0", "failedServers"],
+        &["0", "0"],
+        &["0", "failedServer", "failedServer"],
+        &["0", "failedServer", "more"],
+    ] {
+        assert!(!takes(two, names), "{names:?}");
+    }
+    let none = Message::find("Cancel", "").unwrap();
+    assert!(takes(none, &[]));
+    assert!(!takes(none, &["more"]));
+}
+
+#[test]
+#[should_panic(expected = "give the placeholders")]
+fn a_wrong_placeholder_stops_the_build_with_the_reason() {
+    crate::msg!("Cancel").must_take(&["more"], "give the placeholders");
+}
+
+/// A list of texts can hold plain messages beside those with values.
+#[test]
+fn a_message_becomes_a_text_with_no_values() {
+    let text = Text::from(crate::msg!("Cancel"));
+    assert_eq!(text, crate::text!("Cancel"));
+    assert_eq!(text.in_language(Locale::De), "Abbrechen");
+}
+
+/// A user's own text can hold as many tags as fit, and a value is filled in before the split.
+#[test]
+fn long_texts_are_split_and_read_to_their_end() {
+    let open = "<0>".repeat(2_000);
+    assert_eq!(pieces(&open), [Piece::Text(open.clone())]);
+    assert_eq!(pieces(&"<0>a</0>".repeat(2_000)).len(), 2_000);
+
+    let mut nested = "in".to_owned();
+    for level in 0..50 {
+        nested = format!("<{level}>{nested}</{level}>");
+    }
+    let mut inside = pieces(&nested);
+    for level in (0..50).rev() {
+        let Some(Piece::Element { name, inside: next }) = inside.pop() else {
+            panic!("no element at {level}");
+        };
+        assert_eq!(name, level.to_string());
+        inside = next;
+    }
+    assert_eq!(inside, [Piece::Text("in".to_owned())]);
+
+    // Far deeper than any text of the app, and enough to use up the stack if each level took some of it.
+    let mut deep = "in".to_owned();
+    for level in 0..5_000 {
+        deep = format!("<{level}>{deep}</{level}>");
+    }
+    let mut inside = pieces(&deep);
+    let mut levels = 0;
+    while let [Piece::Element { inside: next, .. }] = inside.as_slice() {
+        inside = next.clone();
+        levels += 1;
+    }
+    assert_eq!(levels, 64);
+    let [Piece::Text(rest)] = inside.as_slice() else {
+        panic!("the rest is no text");
+    };
+    assert!(rest.starts_with("<4935><4934>") && rest.ends_with("</4934></4935>"));
+
+    let unfinished = "{a, select, other {".repeat(50);
+    assert_eq!(parse(&unfinished), Err(MessageError::Unfinished));
+    // A quote that opens and never closes is a letter, and each pair after it is one.
+    let quotes = "''".repeat(2_000);
+    let filled = fill(&format!("'}}{quotes}"), Locale::En, &[]);
+    assert_eq!(filled, format!("'}}{}", "'".repeat(2_000)));
+}
+
+#[test]
 fn finds_a_language_by_its_exact_code() {
     for locale in Locale::ALL {
         assert_eq!(Locale::from_code(locale.code()), Some(locale));
@@ -453,4 +716,114 @@ proptest! {
             let _ = fill(&pattern, locale, &[("a", count.into())]);
         }
     }
+
+    /// The parts of a message in any order. What cannot be read stays as it is, and nothing grows past its values.
+    #[test]
+    fn any_mix_of_the_parts_of_a_message_ends(
+        parts in prop::collection::vec(prop::sample::select(MESSAGE_PARTS), 0..40),
+        locale in prop::sample::select(&Locale::ALL[..]),
+    ) {
+        let message = parts.concat();
+        let filled = fill(&message, locale, &[("a", 1_234_567.891.into()), ("é", "שלום 🚀".into())]);
+        if parse(&message).is_err() {
+            prop_assert_eq!(&filled, &message);
+        }
+        prop_assert!(filled.len() <= message.len() * 20, "{} from {}", filled.len(), message.len());
+    }
+
+    /// A plural may be given text, whatever a user wrote.
+    #[test]
+    fn any_text_can_be_counted(text in "\\PC{0,8}|[+-]?(0[xXoObB])?[0-9a-fA-F.eE_ ]{0,24}") {
+        let filled = fill("{a, plural, other {#}}", Locale::Fr, &[("a", text.as_str().into())]);
+        prop_assert!(!filled.is_empty());
+    }
+
+    #[test]
+    fn any_number_can_be_written(
+        value in any::<f64>(),
+        at_least in any::<u8>(),
+        at_most in any::<u8>(),
+        locale in prop::sample::select(&Locale::ALL[..]),
+    ) {
+        prop_assert!(!format_decimals(locale, value, at_least, at_most).is_empty());
+        prop_assert!(format_percent(locale, value).contains('%'));
+    }
+
+    #[test]
+    fn any_moment_can_be_written(
+        (year, month, day) in (-9999_i16..=9999, 1_i8..=12, 1_i8..=28),
+        (hour, minute, second) in (0_i8..24, 0_i8..60, 0_i8..60),
+        count in any::<i64>(),
+        locale in prop::sample::select(&Locale::ALL[..]),
+    ) {
+        let moment = jiff::civil::datetime(year, month, day, hour, minute, second, 0);
+        for form in DATE_FORMS {
+            let written = format_date(locale, form, moment);
+            prop_assert!(!written.is_empty() && !written.contains(['{', '}']), "{form:?}: {written}");
+        }
+        let ago = format_relative_time(locale, RelativeStyle::Long, count, RelativeUnit::Day);
+        prop_assert!(!ago.is_empty() && !ago.contains(['{', '}']), "{ago}");
+    }
+
+    /// The build stops on a broken file with the line. It never panics.
+    #[test]
+    fn any_file_of_texts_can_be_read(
+        lines in prop::collection::vec(prop::sample::select(PO_PARTS), 0..20),
+        noise in "\\PC{0,10}",
+    ) {
+        let _ = po::parse(&(lines.concat() + &noise));
+    }
 }
+
+const MESSAGE_PARTS: &[&str] = &[
+    "{a}",
+    "{é}",
+    "{b}",
+    "{",
+    "}",
+    "{a, plural, ",
+    "{a, select, ",
+    "{é,select,",
+    "one {",
+    "=1 {",
+    "=1234567.891 {",
+    "other {",
+    "other {",
+    "}}",
+    "offset:1 ",
+    "#",
+    "'",
+    "''",
+    "'{'",
+    "'#'",
+    "<0>",
+    "</0>",
+    "\\",
+    "\\u0041",
+    "\\x4",
+    "é",
+    "e\u{301}",
+    "🚀",
+    "שלום",
+    "\u{a0}",
+    "\n",
+    " ",
+    ",",
+    "=",
+];
+
+const PO_PARTS: &[&str] = &[
+    "msgctxt ",
+    "msgid ",
+    "msgstr ",
+    "msgid \"a\"\n",
+    "msgstr \"b\"\n",
+    "\"",
+    "\"\"",
+    "\\",
+    "\\n",
+    "\n",
+    "\r\n",
+    "# ",
+    "é",
+];

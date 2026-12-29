@@ -70,19 +70,18 @@ fn rounded(value: f64, shift: i16, at_least: u8, at_most: u8) -> Option<Decimal>
 
 /// The plural form a count takes: `one`, `few`, `other`.
 ///
-/// Differs from the browser from 1e21 up, where ICU gives up on the exact value. Nothing the app
-/// counts gets there.
+/// Can differ from the browser above 2^53, where ICU does not read every digit. Nothing the app counts
+/// gets there.
 pub(crate) fn plural_form(locale: Locale, count: f64) -> &'static str {
     let Some(decimal) = rounded(count, 0, 0, 3) else {
         return "other";
     };
     match plural_rules(locale).category_for(&decimal) {
-        PluralCategory::Zero => "zero",
         PluralCategory::One => "one",
-        PluralCategory::Two => "two",
         PluralCategory::Few => "few",
         PluralCategory::Many => "many",
-        PluralCategory::Other => "other",
+        // No language of the app has `zero` or `two`. A test compares the forms of each with the browser's.
+        PluralCategory::Zero | PluralCategory::Two | PluralCategory::Other => "other",
     }
 }
 

@@ -1,0 +1,20 @@
+{
+  "sources": ["Intl.PluralRules"],
+  "cases": [
+    {"input":["en"],"output":["one","other"]},
+    {"input":["zh-CN"],"output":["other"]},
+    {"input":["zh-TW"],"output":["other"]},
+    {"input":["fr"],"output":["many","one","other"]},
+    {"input":["de"],"output":["one","other"]},
+    {"input":["it"],"output":["many","one","other"]},
+    {"input":["es"],"output":["many","one","other"]},
+    {"input":["ja"],"output":["other"]},
+    {"input":["ko"],"output":["other"]},
+    {"input":["ru"],"output":["few","many","one","other"]},
+    {"input":["pt-BR"],"output":["many","one","other"]},
+    {"input":["tr"],"output":["one","other"]},
+    {"input":["pl"],"output":["few","many","one","other"]},
+    {"input":["cs"],"output":["few","many","one","other"]},
+    {"input":["hu"],"output":["one","other"]}
+  ]
+}
