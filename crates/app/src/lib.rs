@@ -7,6 +7,14 @@ mod first_board;
 mod first_link;
 mod menu_click;
 mod messages;
+// The screens call into it. Only the app starts the page's lines and reports, so the rest stands idle here.
+#[allow(
+    dead_code,
+    reason = "this page is not the app, and hears its own errors itself"
+)]
+mod page_log;
+#[allow(dead_code, reason = "only the core takes a window's kind out again")]
+mod page_logged;
 // Not `expect`: on a module it is never met for dead code, although the lint reports the items without it.
 #[allow(
     dead_code,
