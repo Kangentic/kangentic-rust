@@ -51,3 +51,53 @@ fn writes_the_screens_the_original_writes() {
         case.assert_returns(&answer);
     }
 }
+
+/// Hours of work in one terminal, whose window changes its size on the way.
+#[test]
+fn writes_the_same_through_one_long_run() {
+    let recorded_by = concat!(env!("CARGO_MANIFEST_DIR"), "/../output");
+    for case in kangentic_port_fixtures::load(recorded_by, "long-frames") {
+        let every: usize = case.argument(0);
+        let names: Vec<String> = case.argument(1);
+        let mut frame = HeadlessFrame::new(ScreenGrid::new, 80, 24, HISTORY);
+        let play = |name: &String| {
+            let file =
+                format!("{recorded_by}/../../../../tests/captures/fixtures/demo/{name}.json");
+            let session = std::fs::read_to_string(file).unwrap();
+            let session: Value = serde_json::from_str(&session).unwrap();
+            let [columns, rows] = ["cols", "rows"].map(|side| session[side].as_u64().unwrap());
+            let sizes = [(columns, rows), (61, 20), (columns, rows), (200, 50)];
+            let pieces = session["stream"].as_array().unwrap();
+            let quarter = pieces.len().div_ceil(sizes.len());
+            let mut frames = Vec::new();
+            for (index, piece) in pieces.iter().enumerate() {
+                if index % quarter == 0 {
+                    let (columns, rows) = sizes[index / quarter];
+                    frame.resize(columns as usize, rows as usize);
+                }
+                frame.write(piece["data"].as_str().unwrap());
+                if (index + 1) % every == 0 {
+                    frames.push(digest(&frame.serialize(None)));
+                }
+            }
+            frame.write("\x1b[?1049l\x1b[r\x1b[0m\r\n");
+            let whole = frame.serialize(None);
+            json!({
+                "frames": frames.join(" "),
+                "whole": digest(&whole),
+                "length": whole.encode_utf16().count(),
+                "cursorRow": frame.cursor_row(),
+                "screen": digest(&frame.screen_rows().join("\n")),
+            })
+        };
+        case.assert_returns(&names.iter().map(play).collect::<Vec<_>>());
+    }
+}
+
+/// FNV-1a over the UTF-16 units, as `digest` in `fixtures/record/frame.ts`.
+fn digest(text: &str) -> String {
+    let hash = text.encode_utf16().fold(0x811c_9dc5_u32, |hash, unit| {
+        (hash ^ u32::from(unit)).wrapping_mul(0x0100_0193)
+    });
+    format!("{hash:x}")
+}

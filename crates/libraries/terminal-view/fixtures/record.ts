@@ -3,12 +3,16 @@ import { customGlyphDefinitions } from '../../../../node_modules/@xterm/addon-we
 import { evaluateKeyboardEvent } from '../../../../node_modules/@xterm/xterm/src/common/input/Keyboard';
 import { parseColor, toRgbString } from '../../../../node_modules/@xterm/xterm/src/common/input/XParseColor';
 import claude from '../../../../tests/captures/fixtures/demo/contoso-web-claude-terminal.json';
+import claudeLong from '../../../../tests/captures/fixtures/demo/contoso-web-claude-api-client.json';
+import codexLong from '../../../../tests/captures/fixtures/demo/online-boutique-codex-redis-ttl.json';
+import cursorLong from '../../../../tests/captures/fixtures/demo/contoso-web-cursor-integration.json';
+import opencodeLong from '../../../../tests/captures/fixtures/demo/spring-petclinic-opencode-caffeine.json';
 import claudeShort from '../../../../tests/captures/fixtures/demo/redis-claude-pin-expire.json';
 import copilot from '../../../../tests/captures/fixtures/demo/contoso-web-copilot-rate-limit.json';
 import shell from '../../../../tests/captures/fixtures/demo/terminal-proj-contoso-web.json';
 import { KEYS, VIEW_HABITS, randomView } from './acts';
 import { HABITS, randomCase } from './cases';
-import { drive, type Step } from './drive';
+import { drive, driveLong, type Step } from './drive';
 import { DOTTED, type Look, LOOKS, type Packed, SCREEN_HABITS, blinking, glyphs, linkLine, randomGlyphs, randomScreen, screens, sizes } from './draw';
 import { hostileCases } from './hostile';
 import { interact } from './interact';
@@ -22,7 +26,28 @@ const SESSIONS: Record<string, { cols: number; rows: number; stream: { data: str
   'contoso-web-copilot-rate-limit': copilot,
   'terminal-proj-contoso-web': shell,
 };
+const LONG_SESSIONS: typeof SESSIONS = {
+  'contoso-web-claude-api-client': claudeLong,
+  'online-boutique-codex-redis-ttl': codexLong,
+  'contoso-web-cursor-integration': cursorLong,
+  'spring-petclinic-opencode-caffeine': opencodeLong,
+  'contoso-web-copilot-rate-limit': copilot,
+};
 const SESSION_SCROLLBACK = 60;
+
+/** An agent that ended leaves its own screen, its margins and its colors. A recording can stop before that. */
+const SHELL_AGAIN = '\x1b[?1049l\x1b[r\x1b[0m\r\n';
+
+/** A long session of each agent, one after the other in one terminal, whose window can change its size on the way. */
+function longRun(scrollback: number, pieces: number, isResized: boolean, names: string[]): object {
+  return driveLong(scrollback, pieces, names.map((name) => {
+    const { cols, rows, stream } = LONG_SESSIONS[name];
+    const quarter = Math.ceil(stream.length / 4);
+    const sizes: [number, number][] = isResized ? [[cols, rows], [61, 20], [cols, rows], [200, 50]] : Array(4).fill([154, 37]);
+    const output = stream.flatMap(({ data }, index): Step[] => (index % quarter === 0 ? [{ size: sizes[index / quarter] }, data] : [data]));
+    return [...output, SHELL_AGAIN];
+  }));
+}
 
 /** One recorded agent session, then a few sizes the window could take. The test reads the same file. */
 function session(name: string, scrollback: number, sizes: [number, number][]): object {
@@ -119,4 +144,5 @@ export default {
     call: session,
     inputs: Object.keys(SESSIONS).flatMap((name) => [[name, SESSION_SCROLLBACK, []], [name, SESSION_SCROLLBACK, [[61, 20], [140, 33]]]]),
   },
+  'grid-long': { call: longRun, inputs: [[500, 4, true, Object.keys(LONG_SESSIONS)], [1000, 16, false, Object.keys(LONG_SESSIONS)]] },
 };

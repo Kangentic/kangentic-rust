@@ -99,6 +99,12 @@ impl<T> Sparse<T> {
     fn cut(&mut self, columns: usize) {
         self.0.retain(|entry| entry.0 < columns);
     }
+
+    fn give_back_room(&mut self) {
+        if self.0.capacity() > 2 * self.0.len() {
+            self.0.shrink_to_fit();
+        }
+    }
 }
 
 /// Most lines end long before the last column, and a terminal keeps thousands of them. So a line holds its cells only
@@ -417,6 +423,8 @@ impl Line {
         if self.cells.capacity() > 2 * self.cells.len() {
             self.cells.shrink_to_fit();
         }
+        self.combined.give_back_room();
+        self.extended.give_back_room();
         self.columns = columns;
         self.fill(attributes, false);
         self.is_wrapped = is_wrapped;
@@ -577,5 +585,33 @@ mod tests {
         line.fill(&linked, false);
         assert_eq!(line.links().collect::<Vec<_>>(), [7, 7, 7]);
         assert!(line.cells().all(|cell| cell.bg == bg_flag::HAS_EXTENDED));
+    }
+
+    /// A full history writes each new line in the place of its oldest one. A terminal open for days would grow for ever
+    /// if a place kept the room of the most links, underlines and marks that ever stood in it.
+    #[test]
+    fn a_line_gives_back_the_room_of_its_links_and_marks() {
+        let plain = Attributes::default();
+        let mut linked = plain;
+        linked.extended.link = 7;
+        linked.update_extended();
+        let mut line = Line::new(200, &plain, false);
+        line.write_ascii(0, &[b'x'; 150], 200, &linked);
+        for column in 0..100 {
+            line.add_codepoint(column, '\u{301}', 0);
+        }
+        assert_eq!((line.extended.0.len(), line.combined.0.len()), (150, 100));
+
+        line.recycle(200, &plain, false);
+        line.write_ascii(0, &[b'x'; 10], 200, &linked);
+        line.add_codepoint(3, '\u{301}', 0);
+        line.recycle(200, &plain, false);
+        assert!(line.extended.0.capacity() <= 20);
+        assert!(line.combined.0.capacity() <= 2);
+        line.recycle(200, &plain, false);
+        assert_eq!(
+            (line.extended.0.capacity(), line.combined.0.capacity()),
+            (0, 0)
+        );
     }
 }
