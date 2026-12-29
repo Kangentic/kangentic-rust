@@ -746,6 +746,14 @@ async function playMerges(root, app) {
 
   // Somebody is in the middle of something from here on.
   const { page } = app;
+  // A window that is built ahead, out of sight, has a page of its own. The notice is still for the main one.
+  const pagesNow = async () => (await (await fetch(`http://127.0.0.1:${app.debugging}/json`)).json()).filter((one) => one.type === 'page').length;
+  const alone = await pagesNow();
+  await page.evaluate(() => window.__TAURI__.core.invoke('core_request', { name: 'popOut:prewarm', params: '{"kind":"changes-file","wanted":true}' }));
+  for (const end = Date.now() + 60_000; await pagesNow() === alone;) {
+    assert.ok(Date.now() < end, 'a second window is built ahead');
+    await sleep(200);
+  }
   await press(page, '[data-testid="settings-button"]');
   await page.waitFor(() => !!document.querySelector('[data-testid="settings-search"]'), undefined, { what: 'the settings' });
   await sleep(500);
