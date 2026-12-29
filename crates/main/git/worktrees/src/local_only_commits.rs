@@ -75,16 +75,19 @@ fn unless_unavailable(answer: Result<String, GitError>) -> Result<Option<String>
     }
 }
 
+/// The whole id of this commit, or `None` when the repository does not have it.
+async fn existing_commit(git: &GitClient, sha: &str) -> Result<Option<String>, GitError> {
+    let commit = format!("{sha}^{{commit}}");
+    let output = git
+        .raw(&["rev-parse", "--verify", "--quiet", &commit])
+        .await;
+    let full = unless_unavailable(output)?.map(|full| js::trim(&full).to_owned());
+    Ok(full.filter(|full| is_sha_shaped(full)))
+}
+
 async fn existing_commits(git: &GitClient, shas: &[String]) -> Result<IndexSet<String>, GitError> {
     let shaped = shas.iter().filter(|sha| is_sha_shaped(sha));
-    let resolved = try_join_all(shaped.map(async |sha| {
-        let commit = format!("{sha}^{{commit}}");
-        let output = git
-            .raw(&["rev-parse", "--verify", "--quiet", &commit])
-            .await;
-        let full = unless_unavailable(output)?.map(|full| js::trim(&full).to_owned());
-        Ok::<_, GitError>(full.filter(|full| is_sha_shaped(full)))
-    }));
+    let resolved = try_join_all(shaped.map(|sha| existing_commit(git, sha)));
     Ok(resolved.await?.into_iter().flatten().collect())
 }
 

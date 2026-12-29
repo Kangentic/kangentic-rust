@@ -6,13 +6,12 @@
 use super::*;
 use crate::test_support::{
     FakeWorktrees, FaultyDisk, LONG_ENOUGH, Repository, Said, ScriptedRemote, TempFolder,
-    fake_worktrees, fake_worktrees_at_host, fake_worktrees_at_host_on, fake_worktrees_starting,
-    git_in, origin_waits_until, task, waits_until,
+    WithoutProcess, fake_worktrees, fake_worktrees_at_host, fake_worktrees_at_host_on,
+    fake_worktrees_starting, git_in, origin_waits_until, task, waits_until,
 };
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::process::{
-    Child, ChildEvent, ChildHandle, ExitStatus, Processes, Signal, SignalError, SignalTarget,
-    SpawnOptions,
+    Child, ChildEvent, Processes, Signal, SignalError, SignalTarget, SpawnOptions,
 };
 use kangentic_git_core::git_command_error::GitCommandError;
 use std::sync::Mutex;
@@ -1209,26 +1208,6 @@ async fn a_script_that_fails_fails_the_setup_and_says_how_it_ended() {
 /// Programs that start, say nothing and never end. They have no process, so there is none to end either.
 #[derive(Default)]
 struct Endless(Mutex<Vec<UnboundedSender<ChildEvent>>>);
-
-struct WithoutProcess;
-
-impl ChildHandle for WithoutProcess {
-    fn pid(&self) -> Option<u32> {
-        None
-    }
-
-    fn exit_status(&self) -> ExitStatus {
-        ExitStatus::default()
-    }
-
-    fn write_stdin(&self, _chunk: &[u8]) {}
-
-    fn end_stdin(&self) {}
-
-    fn kill(&self, _signal: Signal) -> bool {
-        false
-    }
-}
 
 impl Processes for Endless {
     fn spawn(&self, _command: &str, _args: &[String], _options: &SpawnOptions) -> Child {

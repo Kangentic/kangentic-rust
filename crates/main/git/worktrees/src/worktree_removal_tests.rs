@@ -2,10 +2,11 @@
 //! and the removals of `worktree-links.test.ts`. A reap is always a fake one, so no process is looked for.
 
 use super::*;
-use crate::disk::{LinkKind, WorktreeDisk};
+use crate::disk::{DiskError, LinkKind, WorktreeDisk};
 use crate::test_support::{
-    FakeWorktrees, FaultyDisk, Repository, Said, ScriptedRemote, TempFolder, fake_worktrees,
-    fake_worktrees_at_host_on, git_in, make_link, task,
+    FakeWorktrees, FaultyDisk, Log, Programs, Repository, Said, ScriptedRemote, TempFolder,
+    fake_worktrees, fake_worktrees_at_host_on, fake_worktrees_starting, git_in, make_link,
+    system_error, task,
 };
 use kangentic_git_core::error::PlainError;
 use kangentic_git_core::zombie_reaper::ReapReason;
@@ -253,6 +254,31 @@ fn names_how_long_a_folder_stayed_and_what_would_not_go() {
     assert_eq!(holder_tree_of(&[]), "none");
     assert_eq!(holder_tree_of(&[holder(false)]), "outside");
     assert_eq!(holder_tree_of(&[holder(false), holder(true)]), "kangentic");
+}
+
+/// The words are the ones 0.74.0 counts its failures under.
+#[test]
+fn each_caller_has_its_word() {
+    use WorktreeRemovalCaller as Caller;
+    let words = [
+        (Caller::DoneFallback, "done_fallback"),
+        (Caller::DoneRetryDelayed, "done_retry_delayed"),
+        (Caller::DoneRetryFinal, "done_retry_final"),
+        (Caller::DoneRetryStop, "done_retry_stop"),
+        (Caller::DoneRetryRecheck, "done_retry_recheck"),
+        (Caller::DoneRetryLateReap, "done_retry_late_reap"),
+        (Caller::Cleanup, "cleanup"),
+        (Caller::StaleCleanup, "stale_cleanup"),
+        (Caller::StartupRetry, "startup_retry"),
+        (Caller::McpDelete, "mcp_delete"),
+        (Caller::ProjectDelete, "project_delete"),
+        (Caller::Spare, "spare"),
+        (Caller::CreateClear, "create_clear"),
+        (Caller::default(), "other"),
+    ];
+    for (caller, word) in words {
+        assert_eq!(caller.as_str(), word);
+    }
 }
 
 #[tokio::test]
@@ -992,4 +1018,192 @@ async fn a_busy_folder_inside_is_counted_and_a_busy_file_is_reported() {
             "{call}"
         );
     }
+}
+
+/// What somebody reads who looks for the reason that a folder stayed.
+#[tokio::test(start_paused = true)]
+async fn the_log_has_each_step_and_who_holds_the_folder() {
+    let project = Scripted::new().await;
+    let tree = project.tree();
+    let log = Log::listen();
+    assert!(project.remove(&fast()).await);
+    let lines = log.take();
+    let git_failed =
+        "INFO [WORKTREE] remove step=git-remove failed in 0ms, falling back to manual removal: ";
+    assert_eq!(
+        lines[..2],
+        [
+            format!("INFO [WORKTREE] remove start: {tree} (profile=fast)"),
+            "INFO [WORKTREE] remove step=node-modules done in 0ms".to_owned(),
+        ]
+    );
+    assert!(lines[2].starts_with(git_failed), "{lines:?}");
+    assert_eq!(
+        lines[3..],
+        [
+            "INFO [WORKTREE] remove step=manual-rm done in 0ms".to_owned(),
+            format!("INFO [WORKTREE] remove finished: {tree} removed=true total=0ms"),
+        ]
+    );
+
+    let project = Scripted::new().await;
+    let tree = project.tree();
+    project.hold("EPERM");
+    let long = WorktreeHolder {
+        command_line: format!("node {}", "x".repeat(300)),
+        ..holder(true)
+    };
+    project.fake.processes.reaps(vec![reaped()], || {});
+    project.fake.processes.hold(vec![holder(false), long]);
+    log.take();
+    assert!(!project.remove(&fast()).await);
+    let lines = log.take();
+    let has = |line: &str| assert!(lines.iter().any(|one| one == line), "{line}: {lines:#?}");
+    has("INFO [WORKTREE] remove step=reap done in 0ms (killed=1)");
+    let errno = DiskError::new(&system_error("EPERM"), "rmdir", &tree).errno;
+    has(&format!(
+        "WARN [WorktreeManager] Could not remove worktree after retries: {tree} (code=EPERM errno={errno} \
+         syscall=rmdir path={tree}): EPERM: operation not permitted, rmdir '{tree}'"
+    ));
+    // 200 characters of a command line, "node " among them.
+    has(&format!(
+        "WARN [WORKTREE] remove finished: {tree} removed=false timedOut=false total=0ms holders=2 \
+         pid=42 tree=outside cmd=node server.js | pid=42 tree=kangentic cmd=node {}",
+        "x".repeat(195)
+    ));
+
+    let project = Scripted::new().await;
+    let tree = project.tree();
+    project.hold("EBUSY");
+    log.take();
+    let options = WorktreeRemovalOptions {
+        reap_left_running: true,
+        ..WorktreeRemovalOptions::default()
+    };
+    assert!(!project.remove(&options).await);
+    let lines = log.take();
+    let has = |line: &str| assert!(lines.iter().any(|one| one == line), "{line}: {lines:#?}");
+    has(&format!(
+        "WARN [WORKTREE] remove step=manual-rm timed out after 0ms (budget 0ms): {tree}"
+    ));
+    has(&format!(
+        "WARN [WORKTREE] remove finished: {tree} removed=false timedOut=true total=0ms holders=none"
+    ));
+    has(
+        "INFO [WORKTREE] Counting but not reporting a removal failure (reap_left_running): caller=other errno=EBUSY",
+    );
+}
+
+/// Without git there is no error of the disk, so the report names the program that did not start.
+#[tokio::test]
+async fn a_git_that_is_gone_is_named_as_what_failed() {
+    let project = Scripted::playing(|_| Said::Down("the host is away")).await;
+    let log = Log::listen();
+    assert!(!project.remove(&fast()).await);
+    let lines = log.take();
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.contains("(code=unknown errno=? syscall=? path=?): ")),
+        "{lines:#?}"
+    );
+
+    let real = Real::new().await;
+    // The folder stays too, so the last try to prune is what failed.
+    let programs = Programs::without(|_| true);
+    let nowhere = fake_worktrees_starting(programs, Platform::current(), FaultyDisk::default());
+    let manager = nowhere
+        .worktrees
+        .manager(&real.repository.path())
+        .await
+        .unwrap();
+    assert!(
+        !manager
+            .remove_worktree(&real.tree(), &fast())
+            .await
+            .unwrap()
+    );
+    let report = &nowhere.reports.all()[0];
+    for part in ["errno=ENOENT", "path_class=other", " syscall=other"] {
+        assert!(report.contains(part), "{part} is not in {report}");
+    }
+    let line = format!(
+        "WARN [WorktreeManager] Could not remove worktree after retries: {} (code=ENOENT errno=? \
+         syscall=spawn git path=git): spawn git ENOENT",
+        real.tree()
+    );
+    log.assert_has(&line);
+}
+
+/// The original waits for a listener inside a `try`, so one that throws is only reported.
+#[tokio::test]
+async fn a_listener_that_panics_does_not_stop_the_removal() {
+    let real = Real::new().await;
+    real.fake
+        .worktrees
+        .set_worktree_removing_listener(Some(Arc::new(|_| {
+            Box::pin(async { panic!("the listener is broken") })
+        })));
+    let (tree, options) = (real.tree(), fast());
+    let removed = real.manager.remove_worktree(&tree, &options);
+    assert!(removed.await.unwrap());
+    assert!(!real.repository.exists(TREE));
+    let reports = real.fake.reports.all();
+    assert!(
+        reports.len() == 1 && reports[0].starts_with("stage=removing_listener "),
+        "{reports:?}"
+    );
+}
+
+#[tokio::test]
+async fn what_holds_a_removal_up_is_in_the_log() {
+    let real = Real::new().await;
+    let (tree, worktrees) = (real.tree(), &real.fake.worktrees);
+    let log = Log::listen();
+    let hold = worktrees.try_hold_worktree_creation(&tree).unwrap();
+    assert!(!real.manager.remove_worktree(&tree, &fast()).await.unwrap());
+    assert!(
+        !real
+            .manager
+            .move_worktree_aside(&tree, &fast())
+            .await
+            .unwrap()
+    );
+    assert_eq!(
+        log.take(),
+        ["remove", "move aside"].map(|what| format!(
+            "WARN [WORKTREE] {what} skipped: {tree} (a creation is still setting it up)"
+        ))
+    );
+    let stop = CancellationToken::new();
+    let _setup = worktrees.register_background_setup(&tree, stop.clone());
+    let creation = tokio::spawn(async move {
+        stop.cancelled().await;
+        drop(hold);
+    });
+    let profile = WorktreeRemovalProfile::Fast;
+    worktrees
+        .prepare_worktree_for_removal(&tree, profile, None)
+        .await;
+    creation.await.unwrap();
+    let lines = log.take();
+    assert_eq!(
+        lines[..2],
+        [
+            format!(
+                "INFO [WORKTREE] remove step=setup-stop: stopped the setup script still running in {tree}"
+            ),
+            format!("INFO [WORKTREE] remove step=creation-wait done in 0ms: {tree}"),
+        ]
+    );
+    let options = fast();
+    let moved = real.manager.move_worktree_aside(&tree, &options);
+    assert!(moved.await.unwrap());
+    let copy = real.repository.names_in(".kangentic/removed-worktrees");
+    let copy = real
+        .repository
+        .at(&format!(".kangentic/removed-worktrees/{}", copy[0]));
+    log.assert_has(&format!(
+        "INFO [WORKTREE] moved aside: {tree} -> {copy} in 0ms"
+    ));
 }

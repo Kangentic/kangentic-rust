@@ -305,17 +305,11 @@ impl RunningDrain {
             name,
             waited_ms: AtomicI64::new(0),
         };
-        let checked =
-            assert_removed_worktree_entry(&self.drain.project_path, &entry_path, platform);
-        let outcome = match checked {
-            Ok(()) => {
-                let deletion = self
-                    .worktrees
-                    .delete_tree_without_following_links(&entry_path, &watch);
-                deletion.await.map_err(WorktreeError::from)
-            }
-            Err(error) => Err(error),
-        };
+        let project_path = &self.drain.project_path;
+        let deletion = self
+            .worktrees
+            .delete_removed_worktree(project_path, &entry_path, &watch);
+        let outcome = deletion.await;
         match &outcome {
             Ok(TreeDeletion::Deleted) => tracing::info!(
                 "[REMOVED-WORKTREES] Deleted {name}: {} entries in {}ms (waited {}ms for init scripts)",
@@ -456,6 +450,22 @@ impl Worktrees {
         }
     }
 
+    /// Deletes an entry of a folder. One that is a folder itself stays, and its path comes back.
+    async fn delete_or_give_back(
+        &self,
+        path: String,
+        watch: &dyn DeletionWatch,
+    ) -> DiskResult<Option<String>> {
+        if !self
+            .remove_unless_directory(&path, Position::Inside)
+            .await?
+        {
+            return Ok(Some(path));
+        }
+        watch.on_removed();
+        Ok(None)
+    }
+
     /// `deleteDirectoryContents(directoryPath, deletion)`: false when it was told to stop.
     fn delete_contents<'a>(
         &'a self,
@@ -478,16 +488,8 @@ impl Worktrees {
                     return Ok(false);
                 }
                 // Each one is waited for, so nothing of the batch still runs when this ends with an error.
-                let outcomes = join_all(batch.iter().map(async |name| {
-                    let path = platform.join(&[&folder, name]);
-                    let is_removed = self
-                        .remove_unless_directory(&path, Position::Inside)
-                        .await?;
-                    if is_removed {
-                        watch.on_removed();
-                    }
-                    Ok((!is_removed).then_some(path))
-                }));
+                let entries = batch.iter().map(|name| platform.join(&[&folder, name]));
+                let outcomes = join_all(entries.map(|path| self.delete_or_give_back(path, watch)));
                 let folders: Vec<Option<String>> =
                     outcomes.await.into_iter().collect::<DiskResult<_>>()?;
                 for folder in folders.into_iter().flatten() {
@@ -518,6 +520,18 @@ impl Worktrees {
         self.remove_entry(root, Position::Root, remove_directory)
             .await?;
         Ok(TreeDeletion::Deleted)
+    }
+
+    /// Deletes one folder that was set aside in this project, and refuses any other path.
+    async fn delete_removed_worktree(
+        &self,
+        project_path: &str,
+        entry_path: &str,
+        watch: &dyn DeletionWatch,
+    ) -> Result<TreeDeletion, WorktreeError> {
+        assert_removed_worktree_entry(project_path, entry_path, self.platform())?;
+        let deletion = self.delete_tree_without_following_links(entry_path, watch);
+        Ok(deletion.await?)
     }
 
     /// `scheduleRemovedWorktreeDeletion(projectPath)`: deletes what was set aside in this project, in the
@@ -581,15 +595,9 @@ impl Worktrees {
         let root = removed_worktrees_root_for(project_path, platform);
         for name in self.list_removed_worktrees(&root).await {
             let entry_path = platform.join(&[&root, &name]);
-            let deleted = match assert_removed_worktree_entry(project_path, &entry_path, platform) {
-                Ok(()) => {
-                    let watch = While(|| true);
-                    let deletion = self.delete_tree_without_following_links(&entry_path, &watch);
-                    deletion.await.map_err(WorktreeError::from)
-                }
-                Err(error) => Err(error),
-            };
-            if let Err(error) = deleted {
+            let watch = While(|| true);
+            let deletion = self.delete_removed_worktree(project_path, &entry_path, &watch);
+            if let Err(error) = deletion.await {
                 // Nothing tries this one again.
                 self.report(&error, "removed_delete", ReportLevel::Error);
                 tracing::warn!(
@@ -668,7 +676,7 @@ mod tests {
     use super::*;
     use crate::disk::LinkKind;
     use crate::test_support::{
-        FakeWorktrees, FaultyDisk, TempFolder, fake_worktrees_on, make_link,
+        FakeWorktrees, FaultyDisk, Log, TempFolder, fake_worktrees_on, make_link,
     };
     use kangentic_port_fixtures::load;
 
@@ -785,6 +793,143 @@ mod tests {
                 let refused = assert_removed_worktree_entry(&project, &entry, platform).err();
                 case.assert_returns(&refused.map(|error| error.to_string()));
             }
+        }
+    }
+
+    /// The check stands in front of the delete itself, not only in a function beside it.
+    #[tokio::test]
+    async fn deletes_nothing_outside_the_folder_of_what_was_set_aside() {
+        let project = Project::new(&["a"]);
+        project
+            .folder
+            .write("other/.kangentic/removed-worktrees/a/kept.txt", "kept");
+        let (watch, folder) = (While(|| true), project.folder.path());
+        let delete = |path: String| {
+            let (worktrees, folder, watch) = (&project.fake.worktrees, &folder, &watch);
+            async move {
+                worktrees
+                    .delete_removed_worktree(folder, &path, watch)
+                    .await
+            }
+        };
+        for path in [
+            "live",
+            ".kangentic",
+            ASIDE,
+            ".kangentic/removed-worktrees/a/src",
+            ".kangentic/removed-worktrees/../../live",
+            "other/.kangentic/removed-worktrees/a",
+        ] {
+            let error = delete(project.folder.at(path)).await.unwrap_err();
+            assert!(error.to_string().starts_with("Refusing to "), "{error}");
+            assert_eq!(error.disk_code(), "unknown");
+        }
+        for call in ["unlink", "rmdir", "lstat"] {
+            assert!(project.disk.calls(call).is_empty(), "{call}");
+        }
+        assert!(
+            project
+                .folder
+                .exists("other/.kangentic/removed-worktrees/a/kept.txt")
+        );
+        let entry = project.folder.at(&format!("{ASIDE}/a"));
+        assert_eq!(delete(entry).await.unwrap(), TreeDeletion::Deleted);
+        assert!(!project.has("a"));
+    }
+
+    /// The log says what became of each copy, for nobody sees this work.
+    #[tokio::test]
+    async fn says_what_it_deleted_what_stayed_and_why() {
+        let project = Project::new(&["a", "b"]);
+        let root = project.folder.at(ASIDE);
+        project.disk.fail_always("rmdir", "b", "ENAMETOOLONG");
+        let script = project.fake.worktrees.running_scripts().start();
+        let log = Log::listen();
+        project.schedule();
+        project.waits_for_a_script().await;
+        project.fake.clock.advance(70);
+        drop(script);
+        project.idle().await;
+        let platform = Platform::current();
+        let refusal = format!(
+            "ENAMETOOLONG: name too long, rmdir '{}'",
+            platform.join(&[&root, "b"])
+        );
+        // Ten files, a link and the folder they lie in.
+        let deleted =
+            "INFO [REMOVED-WORKTREES] Deleted a: 12 entries in 0ms (waited 0ms for init scripts)";
+        assert_eq!(
+            log.take(),
+            [
+                "INFO [REMOVED-WORKTREES] Waiting for init scripts to finish before deleting more of a",
+                deleted,
+                &format!(
+                    "WARN [REMOVED-WORKTREES] Could not delete b (code=ENAMETOOLONG), will retry on next project open: {refusal}"
+                ),
+            ]
+        );
+        let folder = project.folder.path();
+        assert!(
+            !project
+                .fake
+                .worktrees
+                .delete_removed_worktrees_now(&folder)
+                .await
+        );
+        assert_eq!(
+            log.take(),
+            [format!(
+                "WARN [REMOVED-WORKTREES] Could not delete b (code=ENAMETOOLONG): {refusal}"
+            )]
+        );
+        project.disk.heal();
+        project
+            .disk
+            .fail_always("scandir", "removed-worktrees", "EACCES");
+        project.schedule();
+        project.idle().await;
+        assert_eq!(
+            log.take(),
+            [format!(
+                "WARN [REMOVED-WORKTREES] Could not list {root} (code=EACCES)"
+            )]
+        );
+        let worktrees = &project.fake.worktrees;
+        project.disk.fail_always("rename", "live", "EBUSY");
+        let live = project.folder.at("live");
+        assert_eq!(
+            worktrees.move_into_removed_worktrees(&folder, &live).await,
+            None
+        );
+        let lines = log.take();
+        let start =
+            format!("WARN [REMOVED-WORKTREES] Could not move {live} aside (code=EBUSY): EBUSY: ");
+        assert!(
+            lines.len() == 1 && lines[0].starts_with(&start),
+            "{lines:?}"
+        );
+    }
+
+    /// A folder inside a copy that goes, or that nobody may read.
+    #[tokio::test]
+    async fn a_folder_inside_that_is_gone_is_deleted_and_one_that_is_shut_stays() {
+        for (code, expected) in [
+            ("ENOENT", Ok(TreeDeletion::Deleted)),
+            ("EACCES", Err("EACCES".to_owned())),
+        ] {
+            let project = Project::new(&["a"]);
+            project
+                .folder
+                .write(&format!("{ASIDE}/a/shut/work.txt"), "work");
+            let shut = project.folder.at(&format!("{ASIDE}/a/shut"));
+            if code == "ENOENT" {
+                project.disk.on("scandir", "shut", move || {
+                    std::fs::remove_dir_all(shut).unwrap();
+                });
+            }
+            project.disk.fail_always("scandir", "shut", code);
+            assert_eq!(project.delete("a").await, expected);
+            assert_eq!(project.has("a/shut/work.txt"), code == "EACCES");
         }
     }
 
@@ -1037,9 +1182,12 @@ mod tests {
             let outside: &dyn SweepOutside = &project.fake.worktrees;
             outside.delete_tree(Path::new(&path)).await.unwrap()
         };
+        let is_closing = || SweepOutside::is_shutting_down(&project.fake.worktrees);
         project.fake.reports.set_shutting_down(true);
+        assert!(is_closing());
         assert_eq!(delete().await, TreeDeletion::Stopped);
         project.fake.reports.set_shutting_down(false);
+        assert!(!is_closing());
         assert_eq!(delete().await, TreeDeletion::Deleted);
         assert!(project.fake.reports.all().is_empty());
     }

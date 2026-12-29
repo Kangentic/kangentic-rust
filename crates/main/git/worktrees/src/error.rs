@@ -206,3 +206,71 @@ pub(crate) fn report(
     };
     reporter.report(&caught(error), details)
 }
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use kangentic_shared_content::error_reporting::handled_error_copy::ErrorCode;
+
+    use super::*;
+    use crate::rm_with_retry::remove_until_deadline;
+    use crate::test_support::system_error;
+
+    fn disk_error(code: &'static str) -> DiskError {
+        DiskError::new(&system_error(code), "rmdir", "a")
+    }
+
+    #[test]
+    fn only_an_error_of_the_disk_has_a_code() {
+        assert_eq!(
+            WorktreeError::from(disk_error("EBUSY")).disk_code(),
+            "EBUSY"
+        );
+        assert_eq!(WorktreeError::plain("no").disk_code(), "unknown");
+    }
+
+    /// The reports tell errors apart by the name the original's class has.
+    #[tokio::test]
+    async fn an_error_is_reported_under_its_own_name() {
+        let refused = || async { Err(disk_error("EBUSY")) };
+        let timeout = remove_until_deadline("a", &[Duration::ZERO], Duration::ZERO, refused, None);
+        let timeout = timeout.await.unwrap_err();
+        let git = GitDirectoryMissingError::default();
+        let cases: Vec<(WorktreeError, &str)> = vec![
+            (git.into(), "GitDirectoryMissingError"),
+            (disk_error("EPERM").into(), "Error"),
+            (AbortError.into(), "AbortError"),
+            (timeout, "WorktreeRemovalTimeoutError"),
+            (ScriptAbortedError.into(), "AbortError"),
+            (WorktreeError::Outside(Arc::new(AbortError)), "AbortError"),
+            (WorktreeError::plain("no"), "Error"),
+            (
+                WorktreeError::caused_by("no", WorktreeError::plain("why")),
+                "Error",
+            ),
+        ];
+        for (error, name) in cases {
+            let caught = caught(&error);
+            assert_eq!(
+                caught.facts().error.name.as_deref(),
+                Some(name),
+                "{error:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_report_has_what_caused_the_error() {
+        let error = WorktreeError::caused_by("no", disk_error("EBUSY").into());
+        assert_eq!(error.to_string(), "no");
+        let cause = error.inner().source().unwrap();
+        assert_eq!(
+            cause.to_string(),
+            "EBUSY: resource busy or locked, rmdir 'a'"
+        );
+        let facts = caught(cause).facts().clone();
+        assert_eq!(facts.error.code, Some(ErrorCode::Text("EBUSY".to_owned())));
+        assert_eq!(facts.error.syscall.as_deref(), Some("rmdir"));
+    }
+}

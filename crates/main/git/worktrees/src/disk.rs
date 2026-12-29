@@ -14,6 +14,8 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::{EntryKind, FileStat, SystemFiles};
 use kangentic_agent_common::process::NodeError;
 use kangentic_agent_launch::disk::Disk;
+#[cfg(windows)]
+use kangentic_git_core::windows_error_codes::code_of_windows_error;
 
 /// An error of the disk's.
 #[derive(Debug, Clone, thiserror::Error)]
@@ -77,23 +79,37 @@ impl DiskError {
 const CODES: &[(&str, i32, &str)] = &[
     ("E2BIG", -4093, "argument list too long"),
     ("EACCES", -4092, "permission denied"),
+    ("EADDRINUSE", -4091, "address already in use"),
+    ("EAGAIN", -4088, "resource temporarily unavailable"),
     ("EBADF", -4083, "bad file descriptor"),
     ("EBUSY", -4082, "resource busy or locked"),
+    ("ECANCELED", -4081, "operation canceled"),
+    ("ECHARSET", -4080, "invalid Unicode character"),
+    ("ECONNABORTED", -4079, "software caused connection abort"),
+    ("ECONNREFUSED", -4078, "connection refused"),
+    ("ECONNRESET", -4077, "connection reset by peer"),
     ("EEXIST", -4075, "file already exists"),
+    ("EFAULT", -4074, "bad address in system call argument"),
+    ("EFTYPE", -4028, "inappropriate file type or format"),
+    ("EHOSTUNREACH", -4073, "host is unreachable"),
     ("EINVAL", -4071, "invalid argument"),
     ("EIO", -4070, "i/o error"),
     ("EISDIR", -4068, "illegal operation on a directory"),
     ("ELOOP", -4067, "too many symbolic links encountered"),
     ("EMFILE", -4066, "too many open files"),
     ("ENAMETOOLONG", -4064, "name too long"),
+    ("ENETUNREACH", -4062, "network is unreachable"),
     ("ENFILE", -4061, "file table overflow"),
     ("ENOENT", -4058, "no such file or directory"),
     ("ENOMEM", -4057, "not enough memory"),
     ("ENOSPC", -4055, "no space left on device"),
+    ("ENOTCONN", -4053, "socket is not connected"),
     ("ENOTDIR", -4052, "not a directory"),
     ("ENOTEMPTY", -4051, "directory not empty"),
     ("ENOTSUP", -4049, "operation not supported on socket"),
+    ("EOF", -4095, "end of file"),
     ("EPERM", -4048, "operation not permitted"),
+    ("EPIPE", -4047, "broken pipe"),
     ("EROFS", -4043, "read-only file system"),
     ("ETIMEDOUT", -4039, "connection timed out"),
     ("ETXTBSY", -4038, "text file is busy"),
@@ -138,32 +154,14 @@ const fn exact(path: &str) -> Cow<'_, str> {
     Cow::Borrowed(path)
 }
 
-/// `uv_translate_sys_error`
+/// `error.code`
 #[cfg(windows)]
 fn code_of(error: &io::Error) -> &'static str {
+    /// Libuv's `readlink` gives it for an ordinary folder.
+    const ERROR_NOT_A_REPARSE_POINT: i32 = 4390;
     match error.raw_os_error() {
-        Some(2 | 3 | 15 | 123 | 126 | 161 | 203 | 267 | 4392) => "ENOENT",
-        Some(1) => "EISDIR",
-        Some(4) => "EMFILE",
-        Some(5 | 1314) => "EPERM",
-        Some(740 | 998 | 1920) => "EACCES",
-        Some(6 | 1004) => "EBADF",
-        Some(32 | 33 | 231) => "EBUSY",
-        Some(80 | 183) => "EEXIST",
-        Some(145) => "ENOTEMPTY",
-        Some(39 | 82 | 112 | 277 | 1100) => "ENOSPC",
-        Some(19) => "EROFS",
-        Some(17) => "EXDEV",
-        Some(206) => "ENAMETOOLONG",
-        Some(208) => "E2BIG",
-        Some(1921) => "ELOOP",
-        // 4390 is "not a reparse point", which `readlink` gives for an ordinary folder.
-        Some(13 | 87 | 122 | 1464 | 4390) => "EINVAL",
-        Some(8 | 14) => "ENOMEM",
-        Some(50) => "ENOTSUP",
-        Some(121) => "ETIMEDOUT",
-        Some(23 | 31 | 110 | 156 | 205 | 1101..=1106 | 1111 | 1117 | 1129 | 1393) => "EIO",
-        Some(_) => "UNKNOWN",
+        Some(ERROR_NOT_A_REPARSE_POINT) => "EINVAL",
+        Some(number) => code_of_windows_error(number).unwrap_or("UNKNOWN"),
         None => code_of_kind(error.kind()),
     }
 }
@@ -565,6 +563,155 @@ mod tests {
         );
     }
 
+    /// Numbers and words are what `util.getSystemErrorMap()` of Node 24 lists on Windows.
+    #[cfg(windows)]
+    #[test]
+    fn words_each_error_as_node_does() {
+        for (system, errno, words) in [
+            (208, -4093, "E2BIG: argument list too long"),
+            (1920, -4092, "EACCES: permission denied"),
+            (1227, -4091, "EADDRINUSE: address already in use"),
+            (232, -4088, "EAGAIN: resource temporarily unavailable"),
+            (6, -4083, "EBADF: bad file descriptor"),
+            (32, -4082, "EBUSY: resource busy or locked"),
+            (995, -4081, "ECANCELED: operation canceled"),
+            (1113, -4080, "ECHARSET: invalid Unicode character"),
+            (
+                1236,
+                -4079,
+                "ECONNABORTED: software caused connection abort",
+            ),
+            (1225, -4078, "ECONNREFUSED: connection refused"),
+            (64, -4077, "ECONNRESET: connection reset by peer"),
+            (183, -4075, "EEXIST: file already exists"),
+            (998, -4074, "EFAULT: bad address in system call argument"),
+            (193, -4028, "EFTYPE: inappropriate file type or format"),
+            (1232, -4073, "EHOSTUNREACH: host is unreachable"),
+            (4390, -4071, "EINVAL: invalid argument"),
+            (31, -4070, "EIO: i/o error"),
+            (1, -4068, "EISDIR: illegal operation on a directory"),
+            (1921, -4067, "ELOOP: too many symbolic links encountered"),
+            (4, -4066, "EMFILE: too many open files"),
+            (206, -4064, "ENAMETOOLONG: name too long"),
+            (1231, -4062, "ENETUNREACH: network is unreachable"),
+            (2, -4058, "ENOENT: no such file or directory"),
+            (8, -4057, "ENOMEM: not enough memory"),
+            (112, -4055, "ENOSPC: no space left on device"),
+            (2250, -4053, "ENOTCONN: socket is not connected"),
+            (145, -4051, "ENOTEMPTY: directory not empty"),
+            (50, -4049, "ENOTSUP: operation not supported on socket"),
+            (109, -4095, "EOF: end of file"),
+            (5, -4048, "EPERM: operation not permitted"),
+            (233, -4047, "EPIPE: broken pipe"),
+            (19, -4043, "EROFS: read-only file system"),
+            (121, -4039, "ETIMEDOUT: connection timed out"),
+            (17, -4037, "EXDEV: cross-device link not permitted"),
+            (1105, -4094, "UNKNOWN: unknown error"),
+        ] {
+            let error = DiskError::new(&io::Error::from_raw_os_error(system), "open", "a");
+            assert_eq!(error.to_string(), format!("{words}, open 'a'"));
+            assert_eq!(error.errno, errno, "{words}");
+        }
+    }
+
+    /// The words are the same on every system, and the number is the system's own below zero.
+    #[cfg(unix)]
+    #[test]
+    fn words_each_error_as_node_does() {
+        for (system, words) in [
+            (libc::E2BIG, "E2BIG: argument list too long"),
+            (libc::EACCES, "EACCES: permission denied"),
+            (libc::EBADF, "EBADF: bad file descriptor"),
+            (libc::EBUSY, "EBUSY: resource busy or locked"),
+            (libc::EEXIST, "EEXIST: file already exists"),
+            (libc::EINVAL, "EINVAL: invalid argument"),
+            (libc::EIO, "EIO: i/o error"),
+            (libc::EISDIR, "EISDIR: illegal operation on a directory"),
+            (libc::ELOOP, "ELOOP: too many symbolic links encountered"),
+            (libc::EMFILE, "EMFILE: too many open files"),
+            (libc::EMLINK, "EMLINK: too many links"),
+            (libc::ENAMETOOLONG, "ENAMETOOLONG: name too long"),
+            (libc::ENFILE, "ENFILE: file table overflow"),
+            (libc::ENOENT, "ENOENT: no such file or directory"),
+            (libc::ENOMEM, "ENOMEM: not enough memory"),
+            (libc::ENOSPC, "ENOSPC: no space left on device"),
+            (libc::ENOTDIR, "ENOTDIR: not a directory"),
+            (libc::ENOTEMPTY, "ENOTEMPTY: directory not empty"),
+            (libc::ENOTSUP, "ENOTSUP: operation not supported on socket"),
+            (libc::EPERM, "EPERM: operation not permitted"),
+            (libc::EROFS, "EROFS: read-only file system"),
+            (libc::ETIMEDOUT, "ETIMEDOUT: connection timed out"),
+            (libc::ETXTBSY, "ETXTBSY: text file is busy"),
+            (libc::EXDEV, "EXDEV: cross-device link not permitted"),
+            (4095, "UNKNOWN: unknown error"),
+        ] {
+            let error = DiskError::new(&io::Error::from_raw_os_error(system), "open", "a");
+            assert_eq!(error.to_string(), format!("{words}, open 'a'"));
+            assert_eq!(error.errno, -system, "{words}");
+        }
+    }
+
+    /// Rust makes some errors itself, and a disk in a test does too.
+    #[test]
+    fn an_error_without_a_number_has_a_code_too() {
+        use io::ErrorKind;
+        for (kind, code) in [
+            (ErrorKind::NotFound, "ENOENT"),
+            (ErrorKind::PermissionDenied, "EACCES"),
+            (ErrorKind::AlreadyExists, "EEXIST"),
+            (ErrorKind::NotADirectory, "ENOTDIR"),
+            (ErrorKind::IsADirectory, "EISDIR"),
+            (ErrorKind::DirectoryNotEmpty, "ENOTEMPTY"),
+            (ErrorKind::ResourceBusy, "EBUSY"),
+            (ErrorKind::CrossesDevices, "EXDEV"),
+            (ErrorKind::WriteZero, "EIO"),
+            (ErrorKind::UnexpectedEof, "EIO"),
+            (ErrorKind::InvalidData, "EINVAL"),
+        ] {
+            assert_eq!(DiskError::new(&kind.into(), "read", "a").code(), code);
+        }
+    }
+
+    /// A copy into a worktree keeps both times, whole milliseconds as a `Date` has them, also from before 1970.
+    #[test]
+    fn a_file_keeps_the_times_it_is_given() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("a.txt").to_str().unwrap().to_owned();
+        disk().write_file(&file, b"a").unwrap();
+        let day = 86_400_000_000_000_i128;
+        for (read, changed) in [(3 * day, 2 * day), (-day, -2 * day), (0, 0)] {
+            disk().utimes(&file, Some(read + 400_000), changed).unwrap();
+            assert_eq!(disk().last_read(&file), Some(read));
+            let seen = std::fs::metadata(&file).unwrap().modified().unwrap();
+            assert_eq!(nanoseconds_at(seen), changed);
+        }
+        // Without the first, that time stays.
+        disk().utimes(&file, Some(5 * day), 0).unwrap();
+        disk().utimes(&file, None, day).unwrap();
+        assert_eq!(disk().last_read(&file), Some(5 * day));
+        let gone = format!("{file}.gone");
+        assert_eq!(disk().last_read(&gone), None);
+        assert_eq!(disk().utimes(&gone, None, 0).unwrap_err().syscall, "utime");
+    }
+
+    /// The removal of a worktree hangs on it, because Windows deletes no file with that mark.
+    #[test]
+    fn a_file_can_be_kept_from_being_written() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("a.txt").to_str().unwrap().to_owned();
+        disk().write_file(&file, b"a").unwrap();
+        assert!(!disk().may_not_be_written(&file).unwrap());
+        disk().chmod(&file, 0o444).unwrap();
+        assert!(disk().may_not_be_written(&file).unwrap());
+        disk().chmod(&file, 0o666).unwrap();
+        assert!(!disk().may_not_be_written(&file).unwrap());
+        let gone = format!("{file}.gone");
+        let error = disk().may_not_be_written(&gone).unwrap_err();
+        assert_eq!((error.code(), error.syscall), ("ENOENT", "lstat"));
+        let error = disk().chmod(&gone, 0o666).unwrap_err();
+        assert_eq!((error.code(), error.syscall), ("ENOENT", "chmod"));
+    }
+
     /// Whether an ordinary folder counts as a link hangs on this code.
     #[test]
     fn a_folder_and_a_file_are_no_links() {
@@ -617,6 +764,10 @@ mod tests {
         }
         assert_eq!(disk().readdir(&root, Platform::Windows).unwrap(), ["foo"]);
         assert_eq!(exact(r"\\server\share\a."), r"\\?\UNC\server\share\a.");
+        // Node changes neither a path that starts nowhere nor one that is for Windows already.
+        for path in ["a.", r"\\?\C:\a.", r"\\.\C:\a."] {
+            assert_eq!(exact(path), path);
+        }
     }
 
     #[test]
