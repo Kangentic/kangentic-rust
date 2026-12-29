@@ -4,6 +4,7 @@
 import os from 'node:os';
 import path from 'node:path';
 import { formatCommands } from '../port-format.mjs';
+import { isOfPage } from '../port-check-features.mjs';
 import { REPO_TESTS } from '../port-check-scope.mjs';
 
 export const APP = 'kangentic-app';
@@ -35,7 +36,7 @@ export function cratesOf(packages, root) {
     name: member.name,
     folder: member.manifest_path.replaceAll('\\', '/').replace(base, '').replace(/\/Cargo\.toml$/, ''),
     drawsScreens: member.dependencies.some(({ name }) => name === 'dioxus' || name === 'kangentic-ui-kit'),
-    runsInPage: member.dependencies.some(({ name }) => name === 'wasm-bindgen'),
+    runsInPage: isOfPage(member),
     hasLibrary: member.targets.some(({ kind }) => kind.includes('lib')),
     examples: member.targets.filter((target) => target.kind.includes('example') && !target['required-features']).map(({ name }) => name),
   }));
@@ -146,6 +147,7 @@ export function checkSteps(crates, unitTests) {
   return [
     node('no test that runs here starts or ends a process', ['scripts/port-safety.mjs']),
     ...formatCommands(crates.map(({ name }) => name), { check: true }).map(({ label, args }) => cargo(label, args)),
+    node('one set of features for each library', ['scripts/port-check-features.mjs']),
     node('licenses', ['scripts/port-licenses.mjs']),
     node('coverage claims', ['scripts/port-coverage.mjs', '--check']),
     node('the pages of docs/ name what is there', ['scripts/port-docs.mjs']),

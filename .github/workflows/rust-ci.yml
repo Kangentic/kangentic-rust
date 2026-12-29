@@ -90,7 +90,7 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             target
-          key: rust-libraries-${{ matrix.os }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', '.cargo/config.toml', 'scripts/port-box/setup.sh', 'scripts/port-ci/steps.mjs', 'scripts/port-ci/libraries.mjs') }}
+          key: rust-libraries-${{ matrix.os }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/port-tools/library-features/Cargo.toml', '.cargo/config.toml', 'scripts/port-box/setup.sh', 'scripts/port-ci/steps.mjs', 'scripts/port-ci/libraries.mjs') }}
           lookup-only: true
       - if: steps.cache.outputs.cache-hit != 'true'
         uses: ./.github/actions/rust-setup

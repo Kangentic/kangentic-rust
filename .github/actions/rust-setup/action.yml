@@ -51,7 +51,7 @@ runs:
           ~/.cargo/registry/index
           ~/.cargo/registry/cache
           target
-        key: rust-libraries-${{ inputs.libraries }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', '.cargo/config.toml', 'scripts/port-box/setup.sh', 'scripts/port-ci/steps.mjs', 'scripts/port-ci/libraries.mjs') }}
+        key: rust-libraries-${{ inputs.libraries }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/port-tools/library-features/Cargo.toml', '.cargo/config.toml', 'scripts/port-box/setup.sh', 'scripts/port-ci/steps.mjs', 'scripts/port-ci/libraries.mjs') }}
         restore-keys: rust-libraries-${{ inputs.libraries }}-
     - name: Tools that build a page
       if: inputs.page-tools == 'true'
