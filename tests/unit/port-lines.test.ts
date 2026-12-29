@@ -168,12 +168,27 @@ describe('what is left open', () => {
     expect(joined.get(file)?.notSeen.map(({ name }: { name: string }) => name)).toEqual(['three']);
   });
 
+  it('leaves out a Debug that lists its fields, as a derived one, and counts one that picks what it shows', () => {
+    const printer = (body: string) => joinRuns(codeOfApp([{ file, text: rust('impl fmt::Debug for Held {', '    fn fmt(&self, f: &mut fmt::Formatter<\'_>) -> fmt::Result {', `        ${body}`, '    }', '}') }]), [saw([], [2, 3, 4])]).get(file)?.open.length;
+    expect(['f.debug_struct("Held").finish_non_exhaustive()', 'f.debug_struct("Held").field("id", &self.id).field("at", &self.row.at).finish()', 'f.write_str("Held")', 'formatter.debug_struct(stringify!($name)).finish_non_exhaustive()'].map(printer)).toEqual([0, 0, 0, 0]);
+    expect(['f.debug_struct("Held").field("ids", &self.names()).finish()', 'let ids = self.names(); f.debug_struct("Held").field("ids", &ids).finish()', 'write!(f, "Held({})", self.id)'].map(printer)).toEqual([3, 3, 3]);
+  });
+
   const entry = { file, function: 'one', most: 1, kind: 'other-system', reason: 'Only macOS gives this answer.' };
 
   it('lets the list explain as many lines as it says, and no more', () => {
     expect(withoutListed(joined, [entry]).left.size).toBe(0);
     const two = joinRuns(code, [saw([1], [2, 3])]);
     expect(rowsOf(file, withoutListed(two, [entry]).left.get(file) ?? [])).toEqual([`${file}: one: 2-3`]);
+  });
+
+  it('takes one entry for a whole file, up to its number of lines', () => {
+    const two = joinRuns(code, [saw([1], [2, 5, 6])]);
+    const whole = (most: number) => withoutListed(two, [{ ...entry, function: '*', most }]);
+    expect(whole(3).problems).toEqual([]);
+    expect(whole(3).left.size).toBe(0);
+    expect(whole(2).left.get(file)).toHaveLength(3);
+    expect(withoutListed(two, [entry, { ...entry, function: '*', most: 2 }]).left.size).toBe(0);
   });
 
   it('says what is wrong with the list', () => {
