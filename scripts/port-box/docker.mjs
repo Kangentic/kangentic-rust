@@ -14,6 +14,8 @@ export const NAME = 'kangentic-port-box';
 export const PLACES = [NAME, `${NAME}-2`];
 /** The sources, what Cargo and npm fetched, and what was compiled. It makes the second run at a place a short one. */
 export const volumeOf = (place) => `${ownName(place)}-work`;
+/** The container of a run that measures and waits. It is never started. Every checkout sees it, and starts nothing before that run. */
+export const WAITING = `${NAME}-waiting`;
 /** What has to be free of the real memory before a second run starts beside another one. */
 const ROOM = 16 * 1024 ** 3;
 /** Ubuntu 24.04. By its digest, so the user's own `ubuntu:24.04` never becomes another one. */
@@ -160,6 +162,8 @@ export function openDocker({
 } = {}) {
   /** The place this run took. It keeps it, because what it fetched is in the volume of that place. */
   let mine;
+  /** Whether `WAITING` is of this run. */
+  let hasAnnounced = false;
   const must = (args) => {
     const { status, stdout, stderr } = run(args);
     if (status !== 0) throw new Error(`port-box: docker ${args[0]} was refused: ${stderr || stdout || 'no answer'}`);
@@ -200,14 +204,31 @@ export function openDocker({
     }
   }
 
+  /** Says to every checkout that this run measures and waits. Docker refuses it while another one does, and then that one goes first. */
+  function announce(image) {
+    if (hasAnnounced) return;
+    const label = `${SCRIPT}=${script}`;
+    hasAnnounced = run(['create', '--name', ownName(WAITING), '--label', label, '--pull', 'never', '--network', 'none', image, 'true']).status === 0;
+  }
+
+  function takeAnnouncementBack() {
+    const found = hasAnnounced ? container(WAITING) : undefined;
+    if (found?.madeBy === script) remove(found);
+    hasAnnounced = false;
+  }
+
   /** Waits until this run can start, and gives back the place for it. */
-  function waitForTurn() {
+  function waitForTurn(image) {
     for (let hasSaid = false; ; hasSaid = true) {
       const others = new Map(PLACES.map((place) => [place, occupant(place)]).filter(([, found]) => found));
       const free = PLACES.find((place) => !others.has(place) && place === (mine ?? place));
       const mustWait = others.size > 0 && (isAlone || [...others.values()].some((other) => other.isAlone) || !hasRoom());
-      if (free && !mustWait) return free;
-      if (!hasSaid) {
+      const first = free && !mustWait && !hasAnnounced ? occupant(WAITING) : undefined;
+      if (free && !mustWait && !first) return free;
+      if (isAlone) announce(image);
+      if (!hasSaid && first) {
+        say(`== waiting: a run that measures goes first (process ${first.madeBy})`);
+      } else if (!hasSaid) {
         const reason = isAlone ? 'this run measures, so it waits for' : free ? 'no second run fits now beside' : 'no place is free beside';
         say(`== waiting: ${reason} the other runs of port-box (process ${[...others.values()].map((other) => other.madeBy).join(', ')})`);
       }
@@ -227,8 +248,16 @@ export function openDocker({
 
   /** Makes the container at a free place. The name is the lock, so two that ask at once cannot both get the same one. */
   function create(options) {
+    try {
+      takePlace(options);
+    } finally {
+      takeAnnouncementBack();
+    }
+  }
+
+  function takePlace(options) {
     for (;;) {
-      const place = waitForTurn();
+      const place = waitForTurn(options.image);
       waitForMemory();
       const { status, stderr } = run(createArguments({ ...options, script, place, isAlone }));
       if (status !== 0) {

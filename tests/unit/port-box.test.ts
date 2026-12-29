@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BASE, INSTALL_BASES, NAME, PLACES, createArguments, isAlive, limits, openDocker, ownName, volumeOf } from '../../scripts/port-box/docker.mjs';
+import { BASE, INSTALL_BASES, NAME, PLACES, WAITING, createArguments, isAlive, limits, openDocker, ownName, volumeOf } from '../../scripts/port-box/docker.mjs';
 import { memoryOf, openMachine } from '../../scripts/port-box/machine.mjs';
 import { builtPages, builtPrograms, containers, freeNeeded, insideCommand, installContainers, isMeasurement, keptImage, readArguments, shell, takeSources } from '../../scripts/port-box.mjs';
 import {
@@ -27,6 +27,8 @@ const NOW = '2026-12-28T10:00:05.5Z';
 interface FakeDocker {
   held?: Held;
   second?: Held;
+  /** A run that measures and waits. */
+  waiting?: Held;
   /** Gets the second place at the moment this run makes its container. */
   rival?: Held;
   alive?: number[];
@@ -38,7 +40,7 @@ interface FakeDocker {
 }
 
 /** A Docker with at most one container at each place, and a list of what it was asked. */
-function fakeDocker({ held, second, rival, alive = [], answers = {}, ends = 0, goesAfter, isAlone = false, hasRoom = true }: FakeDocker = {}) {
+function fakeDocker({ held, second, waiting, rival, alive = [], answers = {}, ends = 0, goesAfter, isAlone = false, hasRoom = true }: FakeDocker = {}) {
   const asked: string[][] = [];
   const lines: string[] = [];
   const stops: string[] = [];
@@ -46,6 +48,7 @@ function fakeDocker({ held, second, rival, alive = [], answers = {}, ends = 0, g
   const places = new Map<string, Held>();
   if (held) places.set(NAME, held);
   if (second) places.set(SECOND, second);
+  if (waiting) places.set(WAITING, waiting);
   let made = 0;
   /** With `goesAfter` another run is taking the held one away, which is done after that many pauses. */
   let pauses = 0;
@@ -283,7 +286,8 @@ describe('openDocker', () => {
 
   const other = { id: 'other', isRunning: true, madeBy: 200, madeAt: '2026-12-28T09:00:00Z' };
   const third = { ...other, id: 'third', madeBy: 300 };
-  const placesOf = (asked: string[][]) => asked.filter(([word]) => word === 'create').map((args) => valueOf(args, '--name'));
+  const createsOf = (asked: string[][]) => asked.filter(([word]) => word === 'create');
+  const placesOf = (asked: string[][]) => createsOf(asked).map((args) => valueOf(args, '--name')).filter((name) => name !== WAITING);
 
   it('goes to the second place beside another run, and all it does names that place', async () => {
     const { docker, asked, lines, places } = fakeDocker({ held: other, alive: [200] });
@@ -321,7 +325,33 @@ describe('openDocker', () => {
       await docker.inContainer({ image: IMAGE, command: ['true'] });
       expect(lines).toHaveLength(1);
       expect(placesOf(asked)).toEqual([NAME]);
-      expect(asked.find(([word]) => word === 'create')!.includes(`${NAME}.alone=true`)).toBe(isAlone);
+      expect(createsOf(asked).at(-1)!.includes(`${NAME}.alone=true`)).toBe(isAlone);
+    }
+  });
+
+  it('announces a run that measures and waits, and starts nothing before it', async () => {
+    const waits = fakeDocker({ held: other, alive: [200], isAlone: true });
+    await waits.docker.inContainer({ image: IMAGE, command: ['true'] });
+    const [announcement] = createsOf(waits.asked);
+    expect(valueOf(announcement, '--name')).toBe(WAITING);
+    // It has no volume, and it goes only once the run has its place.
+    expect(announcement.join(' ')).not.toMatch(/--mount|--volume/);
+    const removals = waits.asked.flatMap((args, index) => (args[0] === 'rm' && args[2] === 'made-1' ? [index] : []));
+    expect(removals).toHaveLength(1);
+    expect(removals[0]).toBeGreaterThan(waits.asked.indexOf(createsOf(waits.asked)[1]));
+    expect(waits.places.size).toBe(0);
+
+    const waiting = { ...third, isRunning: false };
+    for (const isAlone of [false, true]) {
+      // Both places are free. The fake's other run ends at the first pause, so this one goes after that.
+      const comesLater = fakeDocker({ waiting, alive: [300], isAlone });
+      await comesLater.docker.inContainer({ image: IMAGE, command: ['true'] });
+      expect(comesLater.lines).toEqual(['== waiting: a run that measures goes first (process 300)']);
+      expect(comesLater.places.size).toBe(0);
+      const isGone = fakeDocker({ waiting, isAlone });
+      await isGone.docker.inContainer({ image: IMAGE, command: ['true'] });
+      expect(isGone.lines).toEqual([]);
+      expect(placesOf(isGone.asked)).toEqual([NAME]);
     }
   });
 
