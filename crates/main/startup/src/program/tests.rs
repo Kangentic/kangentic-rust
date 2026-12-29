@@ -9,6 +9,7 @@ use kangentic_agent_common::files::SystemFiles;
 use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_analytics::analytics::handled_report::ReportDetails;
 use kangentic_analytics::analytics::run_uptime::{PreviousRun, QuitBy, RecordedExit, RunExit};
+use kangentic_analytics::js::iso_time;
 use kangentic_config::databases::OpenStep;
 use kangentic_database::DatabaseKind;
 use kangentic_devtools::server::app::NativeMenuKind;
@@ -1142,6 +1143,50 @@ fn draws_as_the_original() {
         let mode =
             resolve_graphics_mode(false, &world.config, pending, previous_run(&world).as_ref());
         case.assert_returns(&mode);
+    }
+}
+
+/// The app of the original dies with its browser, and the next start decides. The core goes on, so it decides at once.
+#[tokio::test(start_paused = true)]
+async fn a_browser_that_died_of_the_graphics_card_turns_it_off() {
+    let record = |deaths: usize, before_ms: i64| {
+        let at = iso_time(NOW - before_ms);
+        let death = json!({ "reason": "crashed", "exitCode": -1, "at": at });
+        json!({
+            "reason": "crashed", "exitCode": -1, "count": deaths, "firstAt": at, "lastAt": at,
+            "appVersion": "0.74.0", "deaths": vec![death; deaths],
+        })
+    };
+    let off = json!({ "graphicsAccelerationEnabled": false });
+    for (gpu, config, turns_off) in [
+        (Some(record(3, 1_000)), json!({}), true),
+        (Some(record(2, 1_000)), json!({}), false),
+        (Some(record(3, 600_000)), json!({}), false),
+        (Some(record(3, 1_000)), off, false),
+        (None, json!({}), false),
+    ] {
+        let world = World {
+            gpu,
+            config: config.as_object().unwrap().clone(),
+            ..World::default()
+        };
+        let app = FakeApp::new(world.clone(), Platform::Windows);
+        let runs = Runs::new(app, facts(&world, Platform::Windows));
+        runs.program
+            .graphics
+            .set(resolve_graphics_mode(false, &world.config, || None, None));
+        runs.program.browser_ended();
+        let saved = [
+            json!(["config.save", { "graphicsAccelerationEnabled": false, "graphicsAccelerationOffBy": "app" }]),
+        ];
+        let done = runs.done();
+        assert_eq!(
+            done.iter().any(|note| saved.contains(note)),
+            turns_off,
+            "{world:?} {done:?}"
+        );
+        assert_eq!(runs.program.gpu_notice_waits.get(), turns_off);
+        assert_eq!(runs.program.graphics.get().engaged_now, turns_off);
     }
 }
 

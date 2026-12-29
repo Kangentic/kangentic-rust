@@ -323,6 +323,23 @@ impl Pages {
         }
     }
 
+    /// [`Self::say`], and then `next` once the core has answered or the time is over.
+    #[cfg(windows)]
+    pub fn say_and_then<R: Request + Serialize>(
+        &self,
+        message: &R,
+        limit: Duration,
+        next: impl FnOnce() + Send + 'static,
+    ) {
+        let params = serde_json::to_string(message).unwrap_or_default();
+        let answered = self.main.core.request(R::NAME.to_owned(), params);
+        self.main.runtime.inner().spawn(async move {
+            // Without an answer there is no core that could do anything about it.
+            let _ = tokio::time::timeout(limit, answered).await;
+            next();
+        });
+    }
+
     pub fn say_happened(&self, page: Option<u32>, what: Happened) {
         self.say(&WindowHappened { page, what });
     }

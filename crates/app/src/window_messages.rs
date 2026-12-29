@@ -364,6 +364,8 @@ pub enum BrowserProcess {
     Page,
     /// The one that draws for all pages.
     Graphics,
+    /// The browser itself, with every page. The window's program ends then.
+    Browser,
 }
 
 impl Request for ProcessGone {
