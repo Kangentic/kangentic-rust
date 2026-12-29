@@ -53,17 +53,13 @@ runs:
       uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: 24.15.0
-    # No install script runs: they fetch Electron and compile what only Electron loads, and no job here starts it.
-    - name: npm packages
-      if: inputs.npm == 'true'
+    # Both only fetch, and take a minute one after the other. So they come while the caches do, and a step below waits for each.
+    - name: npm packages and compiler, begun
+      if: inputs.npm == 'true' || inputs.rust == 'true'
       shell: bash
-      run: |
-        # It fetches from outside, and once ended after a second without a word.
-        for try in 1 2 3; do
-          if npm ci --ignore-scripts --no-audit --no-fund; then exit 0; fi
-          echo "npm ci failed, try $try of 3"
-        done
-        exit 1
+      run: node scripts/port-ci/beside.mjs begin $PARTS
+      env:
+        PARTS: ${{ inputs.npm == 'true' && 'npm' || '' }} ${{ inputs.rust == 'true' && 'rust' || '' }}
     # GitHub changes what is on its computers every week or two, and the files fit only the ones they were fetched on.
     - name: The kind of this computer
       id: computer
@@ -80,10 +76,6 @@ runs:
       if: inputs.packages == 'true' && runner.os == 'Linux'
       shell: bash
       run: node scripts/port-ci.mjs install-packages
-    - name: Compiler
-      if: inputs.rust == 'true'
-      shell: bash
-      run: node scripts/port-ci.mjs rust
     # Only a push to main saves it (the job `libraries`). A pull request can read what main saved and nothing of another one.
     # After a change of the lockfile the last one of main still has most libraries.
     - name: Outside libraries of main
@@ -116,6 +108,10 @@ runs:
         path: dist/port-ci/sccache
         key: rust-ours-${{ inputs.ours-too }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/**', '.cargo/config.toml', 'scripts/port-box/setup.sh', 'scripts/port-ci/steps.mjs', 'scripts/port-ci/libraries.mjs', 'scripts/port-ci/*.rs') }}
         restore-keys: rust-ours-${{ inputs.ours-too }}-
+    - name: Compiler
+      if: inputs.rust == 'true'
+      shell: bash
+      run: node scripts/port-ci/beside.mjs end rust
     - name: What keeps them
       if: inputs.ours != ''
       shell: bash
@@ -137,6 +133,10 @@ runs:
       if: inputs.page-tools == 'true'
       shell: bash
       run: node scripts/port-ci.mjs tools
+    - name: npm packages
+      if: inputs.npm == 'true'
+      shell: bash
+      run: node scripts/port-ci/beside.mjs end npm
     - name: Browser
       if: inputs.browser == 'true'
       shell: bash
