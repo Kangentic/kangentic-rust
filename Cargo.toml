@@ -414,8 +414,8 @@ opt-level = 3
 inherits = "release"
 codegen-units = 1
 lto = true
-# With `debug = "line-tables-only"` the stacks of reports would have functions and lines, and the last step of `package` asks for them.
-# It took over 34 GB of memory in place of some 12, so it is out until there is a cheaper way.
+# No debug info, so the stacks of reports have functions and no lines. With `debug = "line-tables-only"` the build took over 34 GB of
+# memory in place of some 12, and with it for our own crates alone over 16.
 
 # The screens a release window holds.
 [profile.wasm-release]

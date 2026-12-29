@@ -5,6 +5,7 @@
 
 pub mod dump;
 pub mod error;
+pub mod linker_map;
 pub mod list;
 pub mod number;
 pub mod page;

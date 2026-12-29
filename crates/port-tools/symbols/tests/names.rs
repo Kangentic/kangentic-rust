@@ -6,11 +6,13 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use kangentic_symbols::error::SymbolsError;
+use kangentic_symbols::linker_map::functions_at;
 use kangentic_symbols::list::{PAGE, Symbols, check};
 use kangentic_symbols::number::number_of;
 use kangentic_symbols::page::{Functions, divide};
 use kangentic_symbols::report::name_all;
 use kangentic_symbols::take::{begin, divide_page, take};
+use kangentic_symbols::whole::names_at;
 use serde_json::json;
 use tempfile::TempDir;
 use wasm_encoder::{
@@ -196,6 +198,90 @@ fn a_build_is_whole_only_with_each_file_and_its_own() {
     // The right number, and no names behind it.
     fs::write(&page, divide(&small_page()).unwrap().shipped).unwrap();
     assert_eq!(build.faults(), ["page.wasm has no names in it"]);
+}
+
+/// A small program without debug info, as a release is, with a function that nobody outside can see.
+#[cfg(not(target_os = "macos"))]
+fn program_without_lines(folder: &Path, name: &str) -> PathBuf {
+    let source = folder.join(format!("{name}.rs"));
+    let code =
+        "#[inline(never)] fn hidden_one(count: usize) -> usize { std::hint::black_box(count * 3) }
+fn main() { println!(\"{}\", hidden_one(std::env::args().count())); }";
+    fs::write(&source, code).unwrap();
+    let program = folder.join(format!("{name}{}", env::consts::EXE_SUFFIX));
+    let to_linker = if cfg!(windows) {
+        format!("/MAP:{}", program.with_extension("map").display())
+    } else {
+        "-Wl,--strip-debug,--build-id".to_owned()
+    };
+    let compiler = env::var_os("RUSTC").unwrap_or_else(|| "rustc".into());
+    let built = Command::new(compiler)
+        .args([
+            "--edition=2024",
+            "-Cdebuginfo=0",
+            "-Cstrip=none",
+            "-Clto=fat",
+        ])
+        .arg(format!("-Clink-arg={to_linker}"))
+        .arg("-o")
+        .args([&program, &source])
+        .status();
+    assert!(built.unwrap().success());
+    program
+}
+
+// runs-here: the compiler makes two small programs, which nobody starts.
+#[cfg(not(target_os = "macos"))]
+#[test]
+fn a_program_without_debug_info_still_names_its_functions() {
+    let build = Build::new();
+    let folder = build.folder.path();
+    let program = program_without_lines(folder, "bare");
+    take(&program, &build.kept(), None).unwrap();
+    let needed = ["bare", PAGE].map(str::to_owned);
+    let list = check(&build.kept(), &needed).unwrap();
+    let entry = list.files.iter().find(|entry| entry.name == "bare");
+    let entry = entry.unwrap();
+    let names = build.kept().join(&entry.names);
+    assert_eq!(number_of(&names).unwrap(), number_of(&program).unwrap());
+
+    // Every place up to the end of a small program, so that the function is among them.
+    let places: Vec<u64> = (0..fs::metadata(&program).unwrap().len()).collect();
+    let named = names_at(&names, &places).unwrap();
+    let functions: Vec<_> = named.iter().flatten().collect();
+    assert!(
+        functions
+            .iter()
+            .any(|one| one.function == "bare::hidden_one")
+    );
+    assert!(functions.iter().all(|one| one.line.is_none()));
+
+    if cfg!(windows) {
+        let other = program_without_lines(folder, "other");
+        fs::copy(program.with_extension("map"), other.with_extension("map")).unwrap();
+        let mut text = fs::read_to_string(other.with_extension("map")).unwrap();
+        text = text.replace("Timestamp is ", "Timestamp is 1");
+        fs::write(other.with_extension("map"), text).unwrap();
+        let refused = take(&other, &build.kept(), None).unwrap_err();
+        assert!(refused.to_string().ends_with("it is of another build"));
+    }
+}
+
+#[test]
+fn a_symbol_file_names_the_function_a_place_is_in() {
+    let file = "MODULE windows x86_64 8B1051EAA8E5449E9451CD6003A53AE9a app.pdb
+PUBLIC 1000 0 _ZN3app5first17h0123456789abcdefE
+PUBLIC m 1080 0 one with spaces
+PUBLIC m 1080 0 same code
+";
+    let found = functions_at(file, &[0xfff, 0x1000, 0x107f, 0x1080, 0x9000]);
+    let found: Vec<_> = found.iter().map(Option::as_deref).collect();
+    let first = Some("_ZN3app5first17h0123456789abcdefE");
+    let same = Some("one with spaces");
+    assert_eq!(found, [None, first, first, same, same]);
+    let number = kangentic_symbols::linker_map::number(file.as_bytes());
+    let expected = "8b1051ea-a8e5-449e-9451-cd6003a53ae9-a";
+    assert_eq!(number.as_deref(), Some(expected));
 }
 
 #[cfg(not(target_os = "macos"))]
