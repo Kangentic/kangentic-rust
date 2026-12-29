@@ -174,6 +174,10 @@ impl AgentAdapter for AntigravityAgent {
         self.adapter.remove_hooks(directory, session_id);
     }
 
+    fn remote_session_files(&self) -> &'static [&'static str] {
+        AntigravityAdapter::REMOTE_SESSION_FILES
+    }
+
     fn detect_first_output(&self, data: &str) -> bool {
         AntigravityAdapter::detect_first_output(data)
     }

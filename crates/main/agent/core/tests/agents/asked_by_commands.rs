@@ -15,7 +15,7 @@ use kangentic_port_fixtures::load;
 use kangentic_retrieval_index::remote_targets::{
     RemoteExecutionAgents, adopt_remote_targets, collect_remote_targets,
 };
-use kangentic_shared_types::ResolvedExecutionTarget;
+use kangentic_shared_types::{ResolvedExecutionTarget, StoredCliTarget};
 use serde_json::{Value, json};
 
 use super::computer::Computer;
@@ -182,4 +182,51 @@ async fn no_account_is_switched_before_the_app_has_a_switcher() {
             current: None,
         }
     );
+}
+
+/// What `remoteSessionFiles()` and `remoteResumeSeed()` of the original answer. Without the files an agent on a host has no
+/// hooks and no tools, and without the seed a resumed Copilot starts empty.
+#[test]
+fn an_agent_names_what_its_session_needs_on_a_host() {
+    let agents = Computer::new().agents;
+    let named: Vec<(&str, Vec<&str>)> = agents
+        .adapters()
+        .map(|agent| (agent.name(), agent.remote_session_files().to_vec()))
+        .filter(|(_, files)| !files.is_empty())
+        .collect();
+    let copilot = vec![
+        "copilot-config/hooks/kangentic.json",
+        "copilot-config/settings.json",
+        "copilot-config/config.json",
+        "copilot-config/mcp-config.json",
+        "copilot-mcp.json",
+    ];
+    for (name, files) in [
+        ("copilot", copilot),
+        ("droid", vec!["droid-settings.json"]),
+        ("antigravity", vec!["antigravity-settings.json"]),
+    ] {
+        assert!(named.contains(&(name, files)), "{name}: {named:?}");
+    }
+    assert_eq!(named.len(), 3, "{named:?}");
+
+    let folder = tempfile::tempdir().expect("a folder");
+    let sessions = folder.path().join(".kangentic").join("sessions");
+    let state = |record: &str| {
+        let home = sessions.join(record).join("copilot-config");
+        home.join("session-state").join("a-conversation")
+    };
+    std::fs::create_dir_all(state("earlier")).expect("a folder");
+    let host: StoredCliTarget = serde_json::from_value(json!({
+        "kind": "ssh", "hostId": "lab", "home": "/home/dev", "shellName": "bash", "localHome": "", "roots": [],
+    }))
+    .expect("a target");
+    let now = sessions.join("now").display().to_string();
+    let seeds: Vec<_> = agents
+        .adapters()
+        .filter_map(|agent| agent.remote_resume_seed("a-conversation", &host, &now))
+        .map(|seed| (seed.source, seed.target))
+        .collect();
+    let path = |record: &str| state(record).display().to_string();
+    assert_eq!(seeds, [(path("earlier"), path("now"))]);
 }
