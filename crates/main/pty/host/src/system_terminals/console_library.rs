@@ -268,7 +268,9 @@ pub(super) mod tests {
         let made_up = MadeUp::consoles();
         // Windows refuses a size with nothing in it before it starts anything.
         let none = COORD { X: 0, Y: 0 };
-        assert!(Console::new(none, HANDLE::default(), HANDLE::default()).is_err());
+        let refusal = Console::new(none, HANDLE::default(), HANDLE::default()).err();
+        // The newer one says `E_FAIL`, so this is the word of Windows.
+        assert!(refusal.is_some_and(|refusal| refusal.code() != E_FAIL));
         // Windows does nothing with no console.
         let console = Console {
             handle: HPCON::default(),

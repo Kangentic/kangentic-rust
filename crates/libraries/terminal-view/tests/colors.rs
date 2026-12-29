@@ -1,4 +1,4 @@
-//! The colors a terminal is drawn with, against the original's theme service.
+//! The colors a terminal is drawn with, against the theme service of xterm.
 
 use kangentic_port_fixtures::load;
 use kangentic_terminal_view::draw::color::{Color, Colors, Theme};
@@ -11,7 +11,7 @@ use super::grid::open;
 
 /// The app reads the colors of the settings this way, and writes them into the page's styles.
 #[test]
-fn reads_and_writes_a_color_of_the_page_as_the_original() {
+fn reads_and_writes_a_color_of_the_page_as_xterm() {
     for case in load(env!("CARGO_MANIFEST_DIR"), "css-color") {
         let color = Color::parse(&case.argument::<String>(0)).unwrap();
         case.assert_returns(&(color.0, color.to_string()));
@@ -71,7 +71,7 @@ fn all(colors: &Colors) -> Vec<String> {
 
 /// With no theme and with the app's, and after a program set, asked for and put back some of them.
 #[test]
-fn has_and_changes_its_colors_as_the_original() {
+fn has_and_changes_its_colors_as_xterm() {
     for case in load(env!("CARGO_MANIFEST_DIR"), "theme-colors") {
         let theme = if case.argument(0) {
             theme()

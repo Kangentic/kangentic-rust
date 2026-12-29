@@ -293,12 +293,10 @@ async fn a_system_without_a_terminal_left_says_so() {
     let failure = start_in("/", Some("true")).err();
     drop(limits.stdin.take());
     assert!(limits.wait().unwrap().success());
-    match failure {
-        Some(StartFailure::Refused(error)) => {
-            assert_eq!(error.to_string(), "forkpty(3) failed.");
-        }
-        other => assert_eq!(other, None, "it started"),
-    }
+    let Some(StartFailure::Refused(error)) = &failure else {
+        panic!("it started, or it was not refused: {failure:?}");
+    };
+    assert_eq!(error.to_string(), "forkpty(3) failed.");
 }
 
 /// `fork` copies the page tables of the whole process, so a host that grew could start terminals slowly. The numbers go

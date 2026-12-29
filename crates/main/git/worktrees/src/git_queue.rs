@@ -369,7 +369,7 @@ impl Worktrees {
                 tokio::select! {
                     biased;
                     tell = &mut work => break tell,
-                    _ = heartbeat.tick() => worktrees.log_running_job(&key, &label, now),
+                    _ = heartbeat.tick() => worktrees.log_running_job(&key, queue_id, &label, now),
                 }
             };
             tracing::info!("[GIT_QUEUE] done {label} in {}ms", worktrees.now_ms() - now);
@@ -379,13 +379,15 @@ impl Worktrees {
         }));
     }
 
-    fn log_running_job(&self, key: &str, label: &str, started_at: i64) {
+    /// Counts those that wait in the job's own queue, which is gone once its project closed.
+    fn log_running_job(&self, key: &str, queue_id: u64, label: &str, started_at: i64) {
         let elapsed = self.now_ms() - started_at;
         let waiting = {
             let queues = lock(&self.git_queues().0);
             queues
                 .projects
                 .get(key)
+                .filter(|queue| queue.id == queue_id)
                 .map_or(0, |queue| queue.waiting.len())
         };
         let seconds = (elapsed + 500) / 1000;
@@ -1034,11 +1036,48 @@ mod tests {
         // Its project closes, and what ran goes on.
         worktrees.clear_git_queue("/dev/one");
         assert!(next.await.is_err());
+        app_log.take();
+        // It opens again, and who waits there does not wait for the old job.
+        for label in ["new", "behind"] {
+            let work = || async { std::future::pending::<Result<(), WorktreeError>>().await };
+            drop(worktrees.with_git_lock("/dev/one", labeled(label), work));
+        }
+        assert_eq!(worktrees.waiting_git_jobs("/dev/one"), 1);
         tokio::time::sleep(Duration::from_millis(15_001)).await;
         app_log.assert_has("WARN [GIT_QUEUE] slow still running (60s, 0 waiting)");
         go.notify_one();
         slow.await.unwrap();
-        app_log.assert_has("INFO [GIT_QUEUE] done slow in 0ms");
+        let lines = app_log.take_with_times();
+        let done = "INFO [GIT_QUEUE] done slow in 60000ms";
+        assert!(lines.iter().any(|line| line == done), "{lines:#?}");
+    }
+
+    /// Else each job that waited would leave a timer that rings for as long as the app runs.
+    #[tokio::test]
+    async fn the_timer_of_a_job_goes_with_its_time_in_line() {
+        let worktrees = real_worktrees();
+        let (log, go) = (Log::default(), Arc::new(Notify::new()));
+        let on_progress: OnWaitProgress = Arc::new(|_| {});
+        let options = || GitLockOptions {
+            on_wait_progress: Some(Arc::clone(&on_progress)),
+            ..GitLockOptions::default()
+        };
+        let lock =
+            |label, options| worktrees.with_git_lock("/dev/one", options, job(&log, label, &go));
+        let first = lock("first", GitLockOptions::default());
+        let (second, third) = (lock("second", options()), lock("third", options()));
+        assert_eq!(Arc::strong_count(&on_progress), 3);
+        settle().await;
+        go.notify_one();
+        first.await.unwrap();
+        settle().await;
+        assert_eq!(Arc::strong_count(&on_progress), 2, "the second runs");
+        worktrees.clear_git_queue("/dev/one");
+        assert!(third.await.is_err());
+        settle().await;
+        assert_eq!(Arc::strong_count(&on_progress), 1, "nobody waits");
+        go.notify_one();
+        second.await.unwrap();
     }
 
     #[tokio::test]

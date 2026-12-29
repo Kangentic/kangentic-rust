@@ -283,8 +283,14 @@ async fn a_call_taken_back_sees_its_signal_and_gets_no_answer() {
     // An answer would be on its way before that of a later request, and before the end of the connection.
     session.is_served().await;
     session.server.close();
-    let answered = timeout(Duration::from_secs(20), answer(&mut connection)).await;
-    assert_eq!(answered.unwrap(), None);
+    // Not even the head of one. How the connection ends does not matter.
+    let mut received = Vec::new();
+    let end = timeout(
+        Duration::from_secs(20),
+        connection.read_to_end(&mut received),
+    );
+    let _ = end.await.unwrap();
+    assert_eq!(String::from_utf8_lossy(&received), "");
 }
 
 /// An agent keeps one connection for all of its calls.

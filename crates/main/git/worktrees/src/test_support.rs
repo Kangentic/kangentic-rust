@@ -6,7 +6,7 @@ use std::ops::Deref;
 use std::path::Path;
 use std::process::{Command, Output};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, Once};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use futures_util::future::BoxFuture;
@@ -57,23 +57,24 @@ pub(crate) struct Log {
 }
 
 impl Log {
-    /// Every other thread has a listener too, whose lines nobody reads. Without it, a test that reaches a log line first
-    /// makes `tracing` remember for all threads that nobody listens.
     pub fn listen() -> Self {
-        static EVERY_THREAD_LISTENS: Once = Once::new();
-        EVERY_THREAD_LISTENS
-            .call_once(|| tracing::subscriber::set_global_default(Lines(None)).unwrap());
+        kangentic_port_fixtures::keep_every_line();
         let lines = Arc::default();
         Self {
-            _listening: tracing::subscriber::set_default(Lines(Some(Arc::clone(&lines)))),
+            _listening: tracing::subscriber::set_default(Lines(Arc::clone(&lines))),
             lines,
         }
     }
 
     /// The lines since the last call, with each time that was taken as `0ms`.
     pub fn take(&self) -> Vec<String> {
-        let lines = std::mem::take(&mut *self.lines.lock().unwrap());
+        let lines = self.take_with_times();
         lines.iter().map(|line| without_times(line)).collect()
+    }
+
+    /// The lines since the last call, for a test whose clock stands still.
+    pub fn take_with_times(&self) -> Vec<String> {
+        std::mem::take(&mut *self.lines.lock().unwrap())
     }
 
     /// Whether a line since the last [`Log::take`] is this one.
@@ -113,8 +114,8 @@ impl Visit for Message {
     }
 }
 
-/// Keeps every line, or none.
-struct Lines(Option<Arc<Mutex<Vec<String>>>>);
+/// Keeps every line.
+struct Lines(Arc<Mutex<Vec<String>>>);
 
 impl Subscriber for Lines {
     fn enabled(&self, _: &Metadata<'_>) -> bool {
@@ -132,10 +133,8 @@ impl Subscriber for Lines {
     fn event(&self, event: &Event<'_>) {
         let mut message = Message(String::new());
         event.record(&mut message);
-        if let Some(lines) = &self.0 {
-            let line = format!("{} {}", event.metadata().level(), message.0);
-            lines.lock().unwrap().push(line);
-        }
+        let line = format!("{} {}", event.metadata().level(), message.0);
+        self.0.lock().unwrap().push(line);
     }
 
     fn enter(&self, _: &Id) {}

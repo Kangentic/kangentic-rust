@@ -424,7 +424,7 @@
     "function": "Planner::add_tree",
     "kind": "other-system",
     "most": 1,
-    "reason": "A folder on Windows has only files, folders and links. In the container a test puts a pipe in one, which is left out."
+    "reason": "A folder on Windows has only files, folders and links. In the container a test puts a socket in one, which is left out."
   },
   {
     "file": "crates/main/pty/host/src/system_terminals/conpty.rs",

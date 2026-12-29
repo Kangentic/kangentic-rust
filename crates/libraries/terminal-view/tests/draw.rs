@@ -955,8 +955,8 @@ fn draws_all_again_when_the_glyphs_move_on_the_way() {
 #[test]
 fn a_glyph_wholly_left_of_a_cell_with_another_background_is_not_drawn() {
     let mut page = open_page(&PLAIN, (4, 1), 0);
-    page.view.write("x\x1b[41my\x1b[42mz\x1b[43mw");
-    let count = |to_left| {
+    let mut count = |line: &str, to_left| {
+        page.view.write(line);
         let mut glyphs = Moving {
             layout: 1,
             left: 0,
@@ -968,8 +968,13 @@ fn a_glyph_wholly_left_of_a_cell_with_another_background_is_not_drawn() {
         scene.push_glyphs(&mut quads);
         quads.as_chunks::<16>().0.len()
     };
-    assert_eq!(count(0), 4);
-    assert!(count(20) <= 1, "only the first cell can be without an edge");
+    let colored = "\rx\x1b[41my\x1b[42mz\x1b[43mw\x1b[m";
+    assert_eq!(count(colored, 0), 4);
+    assert!(
+        count(colored, 20) <= 1,
+        "only the first cell can be without an edge"
+    );
+    assert_eq!(count("\rxyzw", 20), 4, "no edge is between equal cells");
 }
 
 fn large_atlas(marks: &Rc<RefCell<Vec<String>>>, picture: [i64; 5]) -> Atlas<Marks> {

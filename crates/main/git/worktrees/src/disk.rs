@@ -125,6 +125,25 @@ fn errno_of(error: &io::Error, on_windows: i32) -> i32 {
     }
 }
 
+/// `error.errno` of a program that did not start.
+pub(crate) fn errno_of_start(code: &str) -> Option<i32> {
+    #[cfg(unix)]
+    let known = [
+        ("E2BIG", -libc::E2BIG),
+        ("EACCES", -libc::EACCES),
+        ("EAGAIN", -libc::EAGAIN),
+        ("EMFILE", -libc::EMFILE),
+        ("ENOENT", -libc::ENOENT),
+        ("ENOMEM", -libc::ENOMEM),
+    ];
+    #[cfg(windows)]
+    let known = CODES.iter().map(|(code, errno, _)| (*code, *errno));
+    known
+        .into_iter()
+        .find(|(known, _)| *known == code)
+        .map(|(_, errno)| errno)
+}
+
 /// `uv_fs_scandir` tells a file from a folder that is not there. Every other call gives both the same number.
 fn is_file_read_as_a_folder(error: &io::Error, syscall: &str) -> bool {
     const ERROR_DIRECTORY: i32 = 267;
@@ -171,9 +190,15 @@ fn code_of(error: &io::Error) -> &'static str {
     match error.raw_os_error() {
         Some(libc::E2BIG) => "E2BIG",
         Some(libc::EACCES) => "EACCES",
+        Some(libc::EAGAIN) => "EAGAIN",
         Some(libc::EBADF) => "EBADF",
         Some(libc::EBUSY) => "EBUSY",
+        // What a folder of the network or of another program says when its other end is gone.
+        Some(libc::ECONNABORTED) => "ECONNABORTED",
+        Some(libc::ECONNREFUSED) => "ECONNREFUSED",
+        Some(libc::ECONNRESET) => "ECONNRESET",
         Some(libc::EEXIST) => "EEXIST",
+        Some(libc::EHOSTUNREACH) => "EHOSTUNREACH",
         Some(libc::EINVAL) => "EINVAL",
         Some(libc::EIO) => "EIO",
         Some(libc::EISDIR) => "EISDIR",
@@ -181,14 +206,17 @@ fn code_of(error: &io::Error) -> &'static str {
         Some(libc::EMFILE) => "EMFILE",
         Some(libc::EMLINK) => "EMLINK",
         Some(libc::ENAMETOOLONG) => "ENAMETOOLONG",
+        Some(libc::ENETUNREACH) => "ENETUNREACH",
         Some(libc::ENFILE) => "ENFILE",
         Some(libc::ENOENT) => "ENOENT",
         Some(libc::ENOMEM) => "ENOMEM",
         Some(libc::ENOSPC) => "ENOSPC",
+        Some(libc::ENOTCONN) => "ENOTCONN",
         Some(libc::ENOTDIR) => "ENOTDIR",
         Some(libc::ENOTEMPTY) => "ENOTEMPTY",
         Some(libc::ENOTSUP) => "ENOTSUP",
         Some(libc::EPERM) => "EPERM",
+        Some(libc::EPIPE) => "EPIPE",
         Some(libc::EROFS) => "EROFS",
         Some(libc::ETIMEDOUT) => "ETIMEDOUT",
         Some(libc::ETXTBSY) => "ETXTBSY",
@@ -621,9 +649,17 @@ mod tests {
         for (system, words) in [
             (libc::E2BIG, "E2BIG: argument list too long"),
             (libc::EACCES, "EACCES: permission denied"),
+            (libc::EAGAIN, "EAGAIN: resource temporarily unavailable"),
             (libc::EBADF, "EBADF: bad file descriptor"),
             (libc::EBUSY, "EBUSY: resource busy or locked"),
+            (
+                libc::ECONNABORTED,
+                "ECONNABORTED: software caused connection abort",
+            ),
+            (libc::ECONNREFUSED, "ECONNREFUSED: connection refused"),
+            (libc::ECONNRESET, "ECONNRESET: connection reset by peer"),
             (libc::EEXIST, "EEXIST: file already exists"),
+            (libc::EHOSTUNREACH, "EHOSTUNREACH: host is unreachable"),
             (libc::EINVAL, "EINVAL: invalid argument"),
             (libc::EIO, "EIO: i/o error"),
             (libc::EISDIR, "EISDIR: illegal operation on a directory"),
@@ -631,14 +667,17 @@ mod tests {
             (libc::EMFILE, "EMFILE: too many open files"),
             (libc::EMLINK, "EMLINK: too many links"),
             (libc::ENAMETOOLONG, "ENAMETOOLONG: name too long"),
+            (libc::ENETUNREACH, "ENETUNREACH: network is unreachable"),
             (libc::ENFILE, "ENFILE: file table overflow"),
             (libc::ENOENT, "ENOENT: no such file or directory"),
             (libc::ENOMEM, "ENOMEM: not enough memory"),
             (libc::ENOSPC, "ENOSPC: no space left on device"),
+            (libc::ENOTCONN, "ENOTCONN: socket is not connected"),
             (libc::ENOTDIR, "ENOTDIR: not a directory"),
             (libc::ENOTEMPTY, "ENOTEMPTY: directory not empty"),
             (libc::ENOTSUP, "ENOTSUP: operation not supported on socket"),
             (libc::EPERM, "EPERM: operation not permitted"),
+            (libc::EPIPE, "EPIPE: broken pipe"),
             (libc::EROFS, "EROFS: read-only file system"),
             (libc::ETIMEDOUT, "ETIMEDOUT: connection timed out"),
             (libc::ETXTBSY, "ETXTBSY: text file is busy"),

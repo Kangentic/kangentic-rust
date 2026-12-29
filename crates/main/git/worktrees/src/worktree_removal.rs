@@ -23,6 +23,7 @@ use kangentic_shared_types::Task;
 use serde_json::{Map, Value};
 use tokio::time::Instant;
 
+use crate::disk::errno_of_start;
 use crate::error::WorktreeError;
 use crate::git_queue::GIT_REMOVAL_TIMEOUT;
 use crate::remote_worktree::{RemoteWorktreeBackend, RemoteWorktreeRemoval, WorktreeOwner};
@@ -897,14 +898,12 @@ impl WorktreeManager {
             }
             _ => None,
         };
-        // Node names the program that did not start as the path, and `spawn git` as the call.
-        let is_git_missing = spawn_code.is_some();
-        let path = disk_error
-            .map(|error| error.path.as_str())
-            .or(is_git_missing.then_some("git"));
-        let syscall = disk_error
-            .map(|error| error.syscall)
-            .or(is_git_missing.then_some("spawn git"));
+        // Another process starts git, and what it tells of a failed start names neither call nor path.
+        let path = disk_error.map(|error| error.path.as_str());
+        let syscall = disk_error.map(|error| error.syscall);
+        let errno = disk_error
+            .map(|error| error.errno)
+            .or_else(|| errno_of_start(spawn_code.as_deref()?));
         let attempt = GitRemovalAttempt {
             removed: false,
             timed_out,
@@ -924,7 +923,7 @@ impl WorktreeManager {
             "[WorktreeManager] Could not remove worktree after retries: {worktree_path} (code={} errno={} \
              syscall={} path={}): {message}",
             attempt.errno.as_deref().unwrap_or("unknown"),
-            disk_error.map_or_else(|| "?".to_owned(), |error| error.errno.to_string()),
+            errno.map_or_else(|| "?".to_owned(), |errno| errno.to_string()),
             syscall.unwrap_or("?"),
             path.unwrap_or("?")
         );

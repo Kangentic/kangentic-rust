@@ -857,9 +857,9 @@ mod tests {
         );
         // Ten files, a link and the folder they lie in.
         let deleted =
-            "INFO [REMOVED-WORKTREES] Deleted a: 12 entries in 0ms (waited 0ms for init scripts)";
+            "INFO [REMOVED-WORKTREES] Deleted a: 12 entries in 70ms (waited 70ms for init scripts)";
         assert_eq!(
-            log.take(),
+            log.take_with_times(),
             [
                 "INFO [REMOVED-WORKTREES] Waiting for init scripts to finish before deleting more of a",
                 deleted,
@@ -908,6 +908,21 @@ mod tests {
             lines.len() == 1 && lines[0].starts_with(&start),
             "{lines:?}"
         );
+    }
+
+    /// Two that delete in one folder would trip over each other, and the project's own folder goes next.
+    #[tokio::test]
+    async fn a_delete_for_a_project_that_goes_ends_the_one_in_the_background() {
+        let project = Project::new(&["a"]);
+        let worktrees = &project.fake.worktrees;
+        let _script = worktrees.running_scripts().start();
+        project.schedule();
+        project.waits_for_a_script().await;
+        let drain = project.drain().unwrap();
+        let folder = project.folder.path();
+        assert!(!worktrees.delete_removed_worktrees_now(&folder).await);
+        assert!(drain.done.is_cancelled());
+        assert!(project.left().is_empty());
     }
 
     /// A folder inside a copy that goes, or that nobody may read.
