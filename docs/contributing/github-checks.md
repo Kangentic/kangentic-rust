@@ -46,9 +46,9 @@ The file says where a job runs and what it waits for. What the job does is one c
 | Lint, for the programs and for the page | `node scripts/port-ci.mjs clippy programs`, or `page` | |
 | Linux Unit and Windows Unit, three groups in parts | `node scripts/port-ci.mjs tests core 1/5`, or `screens` or `tools` | |
 | Electron Parity, in parts, the longest first | `node scripts/port-ci.mjs recordings 1/3` | |
-| Build (UI test page) | `node scripts/port-ci.mjs page`, then `original` | |
-| Build (app) | `node scripts/port-ci.mjs programs` | |
-| Build (app pages) | `node scripts/port-ci.mjs app-page`, then `canvas-page` | |
+| Build UI (for UI tests) | `node scripts/port-ci.mjs page`, then `original` | |
+| Build App (for E2E tests) | `node scripts/port-ci.mjs programs` | |
+| Build UI (for E2E tests) | `node scripts/port-ci.mjs app-page`, then `canvas-page` | |
 | Agent Test, in the container, in two parts | `node scripts/port-box.mjs ignored 1/2` | |
 | UI Test, in parts | `node scripts/port-ci.mjs screens 1/12` | the UI test page and the app pages |
 | E2E Test, in parts | `node scripts/port-ci.mjs end-to-end 1/8` | all three that build |

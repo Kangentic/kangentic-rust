@@ -239,7 +239,7 @@ jobs:
   # The page of the screen tests, and a build of the frozen Electron code. The helpers of the end to end tests start only with that one
   # there, for the port too. It is built here because this job ends before the other two that build.
   build-ui-page:
-    name: Build (UI test page)
+    name: Build UI (for UI tests)
     needs: [plan]
     if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"build-ui-page"') }}
     runs-on: ubuntu-24.04
@@ -280,7 +280,7 @@ jobs:
   # The programs of the end to end tests. Those play the page from its folder in a browser, and never the one inside the program. So this
   # job builds without a page, and the next one builds that beside it.
   build-app:
-    name: Build (app)
+    name: Build App (for E2E tests)
     needs: [plan]
     if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"build-app"') }}
     runs-on: ubuntu-24.04
@@ -312,7 +312,7 @@ jobs:
 
   # The page of the app, and the one for canvases, which has a file of the screen tests as well.
   build-app-pages:
-    name: Build (app pages)
+    name: Build UI (for E2E tests)
     needs: [plan]
     if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"build-app-pages"') }}
     runs-on: ubuntu-24.04
