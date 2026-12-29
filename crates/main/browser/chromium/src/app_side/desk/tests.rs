@@ -39,6 +39,7 @@ enum Window {
     Destroyed(Host),
     Shown(Host, bool),
     Cut(Host, Vec<Rect>),
+    TakesInput(Host, bool),
 }
 
 struct FakeWindows {
@@ -83,6 +84,10 @@ impl HostWindows for FakeWindows {
     }
     fn show(&self, host: Host, is_shown: bool) {
         self.note(Window::Shown(host, is_shown));
+    }
+    fn take_input(&self, host: Host, takes: bool) -> Result<(), PaneError> {
+        self.note(Window::TakesInput(host, takes));
+        Ok(())
     }
     fn set_parent(&self, _: Host, _: WindowHandle) -> Result<(), PaneError> {
         if self.refuses.load(Ordering::Relaxed) {
@@ -484,6 +489,18 @@ async fn a_cut_stays_where_it_is_on_the_window_when_the_pane_moves() {
     for x in [20, 10] {
         let hole = Rect::new(x, 10, 50, 50);
         assert_eq!(next(&rig.windows), Window::Cut(host, vec![hole]));
+    }
+}
+
+#[tokio::test]
+async fn the_users_mouse_is_held_back_from_the_page_and_given_again() {
+    let rig = rig();
+    let (pane, _helper, page) = opened(&rig, setup(false, None).0).await;
+    let host = Host(page.window);
+    next(&rig.windows);
+    for takes in [false, true] {
+        pane.take_input(takes).await.unwrap();
+        assert_eq!(next(&rig.windows), Window::TakesInput(host, takes));
     }
 }
 

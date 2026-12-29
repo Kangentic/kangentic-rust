@@ -740,6 +740,13 @@ impl Desk {
         });
     }
 
+    pub(super) fn take_input(&mut self, pane: PaneId, takes: bool, to: ReplyTo<()>) {
+        self.with_pane(pane, to, |desk, live, to| {
+            let host = live.host;
+            desk.on_window(move |windows| to.send(windows.take_input(host, takes)));
+        });
+    }
+
     pub(super) fn raise(&mut self, pane: PaneId, to: ReplyTo<()>) {
         self.with_pane(pane, to, |desk, live, to| {
             let host = live.host;

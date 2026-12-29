@@ -13,7 +13,7 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::GetCurrentThreadId;
-use windows::Win32::UI::Input::KeyboardAndMouse::{GetFocus, SetFocus};
+use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, GetFocus, SetFocus};
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, GetParent, GetWindowThreadProcessId, HWND_TOP,
     IsChild, RegisterClassW, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
@@ -185,6 +185,13 @@ impl HostWindows for Win32Windows {
         // The answer is only whether it was shown.
         // SAFETY: `host` is a pane's own window on this thread.
         let _ = unsafe { ShowWindow(handle(host), command) };
+    }
+
+    fn take_input(&self, host: Host, takes: bool) -> Result<(), PaneError> {
+        // Windows looks past a window that is turned off, and gives the mouse to the one under it.
+        // SAFETY: `host` is a pane's own window on this thread. The answer is only whether it was off before.
+        let _ = unsafe { EnableWindow(handle(host), takes) };
+        Ok(())
     }
 
     fn set_parent(&self, host: Host, parent: WindowHandle) -> Result<(), PaneError> {

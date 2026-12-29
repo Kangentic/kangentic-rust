@@ -37,6 +37,8 @@ impl Drop for Gone {
 
 struct Pane {
     is_shown: Cell<bool>,
+    /// Whether the user's mouse reaches the page. Chromium gets an agent's clicks without the view.
+    takes_input: Cell<bool>,
     /// In the view's own points. A click in one goes to what is under the pane.
     holes: RefCell<Vec<Area>>,
     _gone: Gone,
@@ -71,6 +73,7 @@ impl PaneView {
         let own = self.convertPoint_fromView(point, around.as_deref());
         let pane = self.ivars();
         !pane.is_shown.get()
+            || !pane.takes_input.get()
             || pane
                 .holes
                 .borrow()
@@ -210,6 +213,7 @@ impl HostWindows for Views {
         };
         let made = PaneView::alloc(main).set_ivars(Pane {
             is_shown: Cell::new(false),
+            takes_input: Cell::new(true),
             holes: RefCell::default(),
             _gone: Gone(Some(gone)),
         });
@@ -279,6 +283,11 @@ impl HostWindows for Views {
         }
         // `setHidden:` would tell the page that nobody sees it, and it would stop drawing.
         view.setAlphaValue(if is_shown { 1.0 } else { 0.0 });
+    }
+
+    fn take_input(&self, host: Host, takes: bool) -> Result<(), PaneError> {
+        known(host)?.ivars().takes_input.set(takes);
+        Ok(())
     }
 
     fn set_parent(&self, host: Host, parent: WindowHandle) -> Result<(), PaneError> {
