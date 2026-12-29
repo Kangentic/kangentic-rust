@@ -1,9 +1,10 @@
 //! What the canvas answers the page around it, without a page.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use dioxus::prelude::*;
+use kangentic_page::faults::Faults;
 
 use super::super::geometry::{HandleBounds, HandleType, Point, Rect, Side, Size, Viewport};
 use super::super::gestures::{is_port, port_id};
@@ -26,6 +27,25 @@ fn on_a_page(test: fn()) {
 #[should_panic(expected = "it shows")]
 fn a_claim_that_fails_on_a_page_shows() {
     on_a_page(|| panic!("it shows"));
+}
+
+#[test]
+fn a_canvas_that_is_put_nowhere_says_so() {
+    on_a_page(|| {
+        let told = Rc::new(RefCell::new(Vec::new()));
+        let heard = Rc::clone(&told);
+        provide_context(Faults::new(move |part, fault| {
+            heard.borrow_mut().push((part, fault));
+        }));
+        let flow = Flow::<Rc<str>>::new(Vec::new(), 0.0);
+        flow.draw_at(Viewport::default());
+        flow.draw_at(Viewport {
+            x: 4.0,
+            y: 0.0,
+            zoom: f64::NAN,
+        });
+        assert_eq!(*told.borrow(), [("flow_canvas", "place_not_finite")]);
+    });
 }
 
 const SIZE: Size = Size {

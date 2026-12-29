@@ -125,6 +125,7 @@ fn copy_from_field(text: &str) -> Result<(), Error> {
     field.set_value(text);
     field.focus()?;
     field.select();
+    // A browser that refuses leaves the clipboard as it was.
     page.unchecked_ref::<HtmlDocument>()
         .exec_command("copy")
         .ok();

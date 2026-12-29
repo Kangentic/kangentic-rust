@@ -34,7 +34,7 @@ mod tip;
 mod unusual;
 
 pub use app::{LinePlace, Note, SavedView, Spot};
-pub use diff::{DiffEditor, Event, Options, Side};
+pub use diff::{DiffEditor, Event, Fault, Options, Side};
 pub use find::FindMemory;
 pub use hover::Hint;
 

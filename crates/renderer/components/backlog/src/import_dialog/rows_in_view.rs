@@ -4,6 +4,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
+use kangentic_ui_common::faults::Faults;
 use kangentic_ui_common::page::{
     self, ElementRef, Listener, Resized, SizeWatch, Timeout, use_element_ref,
 };
@@ -16,7 +17,7 @@ use crate::keyed_rows::KeyedRows;
 const SCROLL_RESTS_AFTER_MS: i32 = 150;
 
 /// The element a long list scrolls in.
-struct PageScroller(WebElement);
+struct PageScroller(WebElement, Faults);
 
 impl PageScroller {
     fn outer(&self) -> f64 {
@@ -37,6 +38,10 @@ impl Scroller for PageScroller {
         let options = ScrollToOptions::new();
         options.set_top(offset);
         self.0.scroll_to_with_scroll_to_options(&options);
+    }
+
+    fn height_unknown(&self) {
+        self.1.tell("virtual_list", "height_unknown");
     }
 }
 
@@ -66,6 +71,7 @@ pub struct RowsInView {
     scroller: ElementRef,
     watch: Rc<RefCell<Option<(Listener, SizeWatch)>>>,
     redraw: Signal<u32>,
+    faults: Faults,
 }
 
 /// Call [`RowsInView::use_drawn`] after the rows are drawn.
@@ -77,6 +83,7 @@ pub fn use_rows_in_view() -> RowsInView {
         scroller,
         watch: Rc::default(),
         redraw,
+        faults: Faults::here(),
     });
     // What listens has the rows in it, and the rows have what listens. Neither goes by itself.
     use_drop({
@@ -99,9 +106,10 @@ impl RowsInView {
 
     /// Tells the rows about the page, and draws again when that changes them.
     fn tell(&self, news: impl FnOnce(&mut KeyedRows, &PageScroller) -> bool) {
-        let Some(scroller) = self.scroller.get().map(PageScroller) else {
+        let Some(element) = self.scroller.get() else {
             return;
         };
+        let scroller = PageScroller(element, self.faults.clone());
         let is_new = news(&mut self.rows.borrow_mut(), &scroller);
         if is_new {
             let mut redraw = self.redraw;

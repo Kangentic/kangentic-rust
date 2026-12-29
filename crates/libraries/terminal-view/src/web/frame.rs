@@ -18,7 +18,7 @@ use super::flat::{FlatCanvas, new_canvas};
 use super::gl::GlCanvas;
 use super::listen::{Listener, Order};
 use super::terminal::{
-    Clock, Event, Inner, Painter, RESTORE_WAIT, Shown, Surface, Watch, atlas_for, measure,
+    Clock, Event, Fault, Inner, Painter, RESTORE_WAIT, Shown, Surface, Watch, atlas_for, measure,
     size_of_cell, style, window_of,
 };
 use super::timers::timers_of;
@@ -71,6 +71,13 @@ impl Inner {
     }
 
     fn draw(&self, rows: Dirty) {
+        // It is told once nothing of the terminal is borrowed any more, because the owner may call it.
+        if let Some(fault) = self.draw_rows(rows) {
+            self.tell(Event::Fault(fault));
+        }
+    }
+
+    fn draw_rows(&self, rows: Dirty) -> Option<Fault> {
         let view = self.view.borrow();
         let options = self.options.borrow();
         let mut painter = self.painter.borrow_mut();
@@ -83,7 +90,7 @@ impl Inner {
             ..
         } = &mut *painter;
         if !size.is_known() {
-            return;
+            return None;
         }
         let mut atlas = atlas.borrow_mut();
         let setting = Setting {
@@ -97,10 +104,14 @@ impl Inner {
         scene.update(&view, rows, &setting, &mut *atlas);
         let layout = atlas.layout();
         match surface {
-            Surface::Gl(surface) => surface.draw(scene, &setting, atlas.pages(), layout),
-            // It fails only when the browser has no memory left for a canvas. The next frame tries again.
+            Surface::Gl(surface) => {
+                let is_whole = surface.draw(scene, &setting, atlas.pages(), layout);
+                (!is_whole).then_some(Fault::GlyphsRefused)
+            }
+            // The next frame tries again.
             Surface::Flat(surface) => {
-                surface.draw(scene, &setting, atlas.pages(), layout).ok();
+                let drawn = surface.draw(scene, &setting, atlas.pages(), layout);
+                drawn.is_err().then_some(Fault::FrameNotDrawn)
             }
         }
     }
@@ -174,6 +185,14 @@ impl Inner {
         Ok(())
     }
 
+    /// Takes a change in that nobody asked for by a call. Without a window there is nothing to draw, and that
+    /// is no fault.
+    fn restyle_by_itself(&self) {
+        if self.restyle().is_err() && window_of(&self.document).is_ok() {
+            self.tell(Event::Fault(Fault::NotRestyled));
+        }
+    }
+
     pub(super) fn change_colors(&self, requests: &[ColorRequest]) {
         let (replies, changed) = {
             let options = self.options.borrow();
@@ -187,8 +206,7 @@ impl Inner {
         };
         if let Some(colors) = changed {
             self.elements.set_colors(&colors);
-            // It fails only without a window, and then nothing is drawn anyway.
-            self.restyle().ok();
+            self.restyle_by_itself();
         }
         for reply in replies {
             self.tell(Event::Send(reply));
@@ -262,7 +280,9 @@ impl Inner {
 
     pub(super) fn lose_webgl(&self) {
         // A 2D canvas needs only memory. Without it the terminal keeps its last picture.
-        self.use_webgl(false).ok();
+        if self.use_webgl(false).is_err() {
+            self.tell(Event::Fault(Fault::NoCanvasLeft));
+        }
         self.tell(Event::WebglLost);
     }
 
@@ -310,8 +330,8 @@ impl Inner {
 
     fn take_ratio(&self) {
         self.measure();
-        // Both fail only without a window.
-        self.restyle().ok();
+        self.restyle_by_itself();
+        // It fails only without a window.
         self.follow_ratio().ok();
     }
 
@@ -360,6 +380,7 @@ impl Inner {
             let observe = js_sys::Reflect::get(&watch.sized, &"observe".into());
             if let Some(observe) = observe.ok().and_then(|observe| observe.dyn_into().ok()) {
                 let observe: js_sys::Function = observe;
+                // One that cannot be watched keeps the computed size.
                 observe
                     .call2(&watch.sized, painter.surface.canvas(), &options)
                     .ok();
@@ -401,8 +422,7 @@ impl Inner {
         let is_measured = self.painter.borrow().size.is_known();
         if !is_hidden && !is_measured {
             self.measure();
-            // It fails only without a window.
-            self.restyle().ok();
+            self.restyle_by_itself();
         }
         self.act(|view| view.set_hidden(is_hidden));
     }

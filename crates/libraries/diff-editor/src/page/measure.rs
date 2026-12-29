@@ -59,6 +59,8 @@ pub(super) struct Reader<'view> {
     pub range: &'view Range,
     /// Where the range rests, so that it does not stay in the text.
     pub resting: &'view HtmlElement,
+    /// Set when the browser refused to say where a character is.
+    missed: &'view Cell<bool>,
     /// Where the text starts in the window, and how much larger the window shows it.
     frame: Option<(f64, f64)>,
     pub looked: bool,
@@ -81,6 +83,7 @@ impl<'view> Reader<'view> {
         space: f64,
         range: &'view Range,
         resting: &'view HtmlElement,
+        missed: &'view Cell<bool>,
     ) -> Self {
         Self {
             texts,
@@ -89,6 +92,7 @@ impl<'view> Reader<'view> {
             space,
             range,
             resting,
+            missed,
             frame: None,
             looked: false,
         }
@@ -200,6 +204,9 @@ impl<'view> Reader<'view> {
             .range
             .set_start(&start_text, offset(&start_text, start.1))
             .and_then(|()| self.range.set_end(&end_text, offset(&end_text, end.1)));
+        if is_set.is_err() {
+            self.missed.set(true);
+        }
         let rects = is_set.ok().and_then(|()| self.range.get_client_rects());
         // It is only out of the way there, so nothing is lost when it cannot be.
         self.range.select_node_contents(self.resting).ok();

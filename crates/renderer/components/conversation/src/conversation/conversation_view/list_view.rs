@@ -5,6 +5,7 @@ use std::rc::{Rc, Weak};
 use std::sync::Arc;
 
 use dioxus::prelude::MountedEvent;
+use kangentic_ui_common::faults::Faults;
 use kangentic_ui_common::page::{self, ElementRef, Frame, Listener, Resized, SizeWatch, Timeout};
 use kangentic_virtual_list::rows_while_scrolling::{
     NextDrawing, SCROLL_RESTS_AFTER_MS, next_drawing, rows_while_scrolling,
@@ -43,7 +44,7 @@ impl ListRow for DisplayRow {
     }
 }
 
-struct Page(Element);
+struct Page(Element, Faults);
 
 impl Page {
     fn height(&self) -> f64 {
@@ -75,6 +76,10 @@ impl ScrollPage for Page {
             options.set_behavior(ScrollBehavior::Smooth);
         }
         self.0.scroll_to_with_scroll_to_options(&options);
+    }
+
+    fn height_unknown(&self) {
+        self.1.tell("virtual_list", "height_unknown");
     }
 }
 
@@ -125,6 +130,7 @@ struct Attached {
 pub struct ListView {
     itself: Weak<Self>,
     redraw: Arc<dyn Fn() + Send + Sync>,
+    faults: Faults,
     pub container: ElementRef,
     list: RefCell<VirtualList<DisplayRows>>,
     /// As of the last drawing.
@@ -151,10 +157,11 @@ pub struct ListView {
 }
 
 impl ListView {
-    pub fn new(redraw: Arc<dyn Fn() + Send + Sync>) -> Rc<Self> {
+    pub fn new(redraw: Arc<dyn Fn() + Send + Sync>, faults: Faults) -> Rc<Self> {
         Rc::new_cyclic(|itself| Self {
             itself: itself.clone(),
             redraw,
+            faults,
             container: ElementRef::default(),
             list: RefCell::default(),
             rows: RefCell::default(),
@@ -177,7 +184,8 @@ impl ListView {
     }
 
     fn page(&self) -> Option<Page> {
-        self.container.get().map(Page)
+        let element = self.container.get()?;
+        Some(Page(element, self.faults.clone()))
     }
 
     /// Calls `run` with this view as long as it is there.

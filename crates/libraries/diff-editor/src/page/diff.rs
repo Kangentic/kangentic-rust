@@ -116,6 +116,28 @@ pub enum Event {
     Followed(String),
     /// It could not be drawn.
     Failed(Error),
+    /// Something went wrong that should not happen, and the viewer goes on. The same one can come at every change.
+    Fault(Fault),
+}
+
+/// What can go wrong in the viewer while it goes on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fault {
+    /// The browser did not say where a character is, so a cursor or a mark can stand beside it.
+    PlaceNotMeasured,
+    /// The bar between the two texts did not come back.
+    SashNotShown,
+}
+
+impl Fault {
+    /// A fixed word for a report.
+    #[must_use]
+    pub const fn word(self) -> &'static str {
+        match self {
+            Self::PlaceNotMeasured => "place_not_measured",
+            Self::SashNotShown => "sash_not_shown",
+        }
+    }
 }
 
 type Told = Box<dyn Fn(Event)>;
@@ -234,6 +256,10 @@ impl Inner {
                 state.events.push(Event::Failed(error));
             }
             state.follow_sizes();
+            let missed = state.sides.each_ref().map(|side| side.missed.take());
+            if missed.contains(&true) {
+                state.events.push(Event::Fault(Fault::PlaceNotMeasured));
+            }
             let events = std::mem::take(&mut state.events);
             drop(state);
             for event in events {
@@ -744,8 +770,11 @@ impl State {
         if !is_side_by_side {
             self.sash.element.remove();
         } else if !self.sash.element.is_connected() {
-            // It is the last one, over all others. An element this one made can always be added.
-            self.root.element.append_child(&self.sash.element).ok();
+            // It is the last one, over all others.
+            let added = self.root.element.append_child(&self.sash.element);
+            if added.is_err() {
+                self.events.push(Event::Fault(Fault::SashNotShown));
+            }
         }
         self.overview.root.pixels("height", height);
         self.overview.root.pixels("left", width - float(OVERVIEW));

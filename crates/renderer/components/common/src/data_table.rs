@@ -14,6 +14,7 @@ use wasm_bindgen::JsCast;
 use web_sys::{Element as WebElement, HtmlElement, ScrollToOptions};
 
 use crate::Tooltip;
+use crate::faults::Faults;
 use crate::page::{self, ElementRef, Listener, Resized, SizeWatch, Timeout, use_element_ref};
 use crate::virtual_rows::{Scroller, Shown, VirtualRows};
 
@@ -358,7 +359,7 @@ pub fn sort_rows<Row: Clone>(
 }
 
 /// The element a long table scrolls in.
-struct PageScroller(WebElement);
+struct PageScroller(WebElement, Faults);
 
 impl PageScroller {
     fn outer(&self) -> f64 {
@@ -379,6 +380,10 @@ impl Scroller for PageScroller {
         let options = ScrollToOptions::new();
         options.set_top(offset);
         self.0.scroll_to_with_scroll_to_options(&options);
+    }
+
+    fn height_unknown(&self) {
+        self.1.tell("virtual_list", "height_unknown");
     }
 }
 
@@ -408,6 +413,7 @@ struct RowsInView {
     scroller: ElementRef,
     watch: Rc<RefCell<Option<(Listener, SizeWatch)>>>,
     redraw: Signal<u32>,
+    faults: Faults,
 }
 
 fn use_rows_in_view() -> RowsInView {
@@ -418,6 +424,7 @@ fn use_rows_in_view() -> RowsInView {
         scroller,
         watch: Rc::default(),
         redraw,
+        faults: Faults::here(),
     });
     // What listens has the rows in it, and the rows have what listens. Neither goes by itself.
     use_drop({
@@ -430,9 +437,10 @@ fn use_rows_in_view() -> RowsInView {
 impl RowsInView {
     /// Tells the rows about the page, and draws again when that changes them.
     fn tell(&self, news: impl FnOnce(&mut VirtualRows, &PageScroller) -> bool) {
-        let Some(scroller) = self.scroller.get().map(PageScroller) else {
+        let Some(element) = self.scroller.get() else {
             return;
         };
+        let scroller = PageScroller(element, self.faults.clone());
         let is_new = news(&mut self.rows.borrow_mut(), &scroller);
         if is_new {
             let mut redraw = self.redraw;

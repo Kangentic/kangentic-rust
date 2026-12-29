@@ -105,9 +105,11 @@ impl Pen for CanvasPen {
     }
 
     fn cover(&mut self, color: Color) {
+        // The browser knows both modes, here and below.
         self.context.set_global_composite_operation("copy").ok();
         self.set_fill(color);
         self.fill_rect(0.0, 0.0, f64::from(self.width()), f64::from(self.height()));
+        // As above.
         self.context
             .set_global_composite_operation("source-over")
             .ok();
@@ -143,6 +145,7 @@ impl Pen for CanvasPen {
 
     fn set_dash(&mut self, lengths: &[f64]) {
         let lengths: Array = lengths.iter().copied().map(JsValue::from).collect();
+        // Every list is taken. One that makes no sense changes nothing.
         self.context.set_line_dash(&lengths).ok();
     }
 
@@ -195,6 +198,7 @@ impl Pen for CanvasPen {
         angles: (f64, f64),
         is_backwards: bool,
     ) {
+        // It is refused only for a radius below zero, and no shape has one.
         self.context
             .ellipse_with_anticlockwise(
                 center.0,
@@ -233,10 +237,12 @@ impl Pen for CanvasPen {
     }
 
     fn fill_text(&mut self, text: &str, x: f64, y: f64) {
+        // A place that is no number draws nothing.
         self.context.fill_text(text, x, y).ok();
     }
 
     fn stroke_text(&mut self, text: &str, x: f64, y: f64) {
+        // A place that is no number draws nothing.
         self.context.stroke_text(text, x, y).ok();
     }
 

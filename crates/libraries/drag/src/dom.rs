@@ -11,10 +11,11 @@ use web_sys::{
     ScrollBehavior, ScrollIntoViewOptions, ScrollLogicalPosition, ScrollToOptions, Window,
 };
 
+use kangentic_page::faults::Faults;
 use kangentic_page::page_timers;
 
 use super::geometry::{Point, Rect};
-use super::reading::{at_rest, is_outside, moved_by, scrolls};
+use super::reading::{Moved, at_rest, is_outside, moved_by, says_something, scrolls};
 use super::scrolling::Scroller;
 
 #[wasm_bindgen]
@@ -104,17 +105,27 @@ pub(crate) fn drawn_rect(element: &Element) -> Rect {
     }
 }
 
+/// The element's own transform. One that cannot be read is told, and counts as none.
+fn transform_of(style: &CssStyleDeclaration, faults: &Faults) -> Option<Moved> {
+    let text = value(style, "transform");
+    let moved = moved_by(&text);
+    if moved.is_none() && says_something(&text) {
+        faults.tell("drag", "transform_unreadable");
+    }
+    moved
+}
+
 /// How far the element's own transform moves it.
-pub(crate) fn drawn_offset(element: &Element) -> Point {
-    let moved = computed(element).and_then(|style| moved_by(&value(&style, "transform")));
+pub(crate) fn drawn_offset(element: &Element, faults: &Faults) -> Point {
+    let moved = computed(element).and_then(|style| transform_of(&style, faults));
     moved.map_or(Point::default(), |moved| Point::new(moved.x, moved.y))
 }
 
 /// Where the element would be without its own transform.
-pub(crate) fn resting_rect(element: &Element) -> Rect {
+pub(crate) fn resting_rect(element: &Element, faults: &Faults) -> Rect {
     let rect = drawn_rect(element);
     let resting = computed(element).and_then(|style| {
-        let moved = moved_by(&value(&style, "transform"))?;
+        let moved = transform_of(&style, faults)?;
         Some(at_rest(rect, moved, || value(&style, "transform-origin")))
     });
     resting.unwrap_or(rect)
@@ -306,6 +317,7 @@ pub(crate) fn is_at_body(event: &Event) -> bool {
 
 /// Reading a size makes the browser apply what was written before it.
 pub(crate) fn apply_styles(element: &Element) {
+    // Only the reading matters, not the width.
     let _ = element.client_width();
 }
 

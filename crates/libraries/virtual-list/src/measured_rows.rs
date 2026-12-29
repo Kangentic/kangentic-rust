@@ -20,6 +20,8 @@ pub trait Scroller {
     /// `scrollHeight - clientHeight`
     fn max_offset(&self) -> f64;
     fn scroll_to(&self, offset: f64);
+    /// The height of a row is no number, so nobody knows which rows are in view. It can come at every drawing.
+    fn height_unknown(&self) {}
 }
 
 /// The rows of one drawing, and what every list of this kind has.
@@ -326,6 +328,9 @@ impl<List: Rows> MeasuredRows<List> {
 
     /// The rows of the last [`MeasuredRows::draw`] are in the page.
     pub fn drawn(&mut self, scroller: &impl Scroller) -> bool {
+        if self.layout.end().is_some_and(|end| !end.is_finite()) {
+            scroller.height_unknown();
+        }
         if self.retry_clamped(scroller) {
             return false;
         }

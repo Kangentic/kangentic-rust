@@ -11,6 +11,7 @@ use kangentic_shared_domain::js;
 use kangentic_shared_types::{
     TranscriptBlock, TranscriptEntry, TranscriptSource, TranscriptUnavailableReason,
 };
+use kangentic_ui_common::faults::Faults;
 use kangentic_ui_common::page::{Frame, Listener, Timeout, focus, use_element_ref};
 use kangentic_ui_hooks::reactive::use_memo_with;
 use kangentic_ui_hooks::use_keybinding::{KeybindingOptions, use_keybinding};
@@ -215,7 +216,7 @@ pub fn ConversationView(
     search_placeholder: Option<String>,
     paging: Option<ConversationViewPaging>,
 ) -> Element {
-    let view = use_hook(|| ListView::new(schedule_update()));
+    let view = use_hook(|| ListView::new(schedule_update(), Faults::here()));
     let search_input = use_element_ref();
     let mut expanded_keys = use_signal(HashSet::<String>::new);
     let mut highlighted_uuid = use_signal(|| None::<String>);

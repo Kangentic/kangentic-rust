@@ -16,6 +16,7 @@ use kangentic_shared_types::{
 use kangentic_ui_board::card_message_trail::trail_mode_for;
 use kangentic_ui_board::context_menu_placement::Pointer;
 use kangentic_ui_common::count_badge::{CountBadge, CountBadgeSize, CountBadgeVariant};
+use kangentic_ui_common::faults::Faults;
 use kangentic_ui_common::page::{
     self, ElementRef, Listener, Resized, SizeWatch, Timeout, use_element_ref,
 };
@@ -201,6 +202,7 @@ struct UnitsInView {
     scroller: ElementRef,
     watch: Rc<RefCell<Option<(Listener, SizeWatch)>>>,
     redraw: Signal<u32>,
+    faults: Faults,
 }
 
 fn use_units_in_view() -> UnitsInView {
@@ -211,6 +213,7 @@ fn use_units_in_view() -> UnitsInView {
         scroller,
         watch: Rc::default(),
         redraw,
+        faults: Faults::here(),
     });
     // What listens has the lines in it, and the lines have what listens. Neither goes by itself.
     use_drop({
@@ -223,8 +226,12 @@ fn use_units_in_view() -> UnitsInView {
 impl UnitsInView {
     /// Tells the lines about the page, and draws again when that changes them.
     fn tell(&self, news: impl FnOnce(&mut UnitRows, &PageScroller) -> bool) {
-        let Some(scroller) = self.scroller.get().map(PageScroller) else {
+        let Some(element) = self.scroller.get() else {
             return;
+        };
+        let scroller = PageScroller {
+            element,
+            faults: self.faults.clone(),
         };
         let is_new = news(&mut self.rows.borrow_mut(), &scroller);
         if is_new {

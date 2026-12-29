@@ -1,5 +1,6 @@
 //! One of the two texts, as elements. A port of what `view.js` and the parts under `browser/viewParts` draw.
 
+use std::cell::Cell;
 use std::collections::VecDeque;
 
 use wasm_bindgen::JsCast;
@@ -185,6 +186,8 @@ pub(super) struct SideView {
     version: Option<u64>,
     range: PageRange,
     resting: Node,
+    /// Whether a character could not be measured since somebody last asked.
+    pub missed: Cell<bool>,
     reveal: Option<RevealAcross>,
     pub is_focused: bool,
     font: FontStyle,
@@ -413,6 +416,7 @@ impl SideView {
             version: None,
             range: document()?.create_range()?,
             resting: Node::new("div", "")?,
+            missed: Cell::new(false),
             reveal: None,
             is_focused: false,
             font: font.clone(),
@@ -716,6 +720,7 @@ impl SideView {
             self.pane.font().space,
             &self.range,
             &self.resting.element,
+            &self.missed,
         )
     }
 
@@ -746,6 +751,7 @@ impl SideView {
             self.pane.font().space,
             &self.range,
             &self.resting.element,
+            &self.missed,
         );
         let shown: Vec<_> = self.texts.iter().map(|text| &text.row.shown).collect();
         let overlays = self.pane.draw_overlays(view, &shown, marks, &mut reader);

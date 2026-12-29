@@ -24,6 +24,7 @@ use kangentic_ui_app::terminal_page::{
     AgentInterrupts, HearOutput, PageClipboard, SavedPlaces, SessionLine,
 };
 use kangentic_ui_app::{Frame, MainWindow, MainWindowParts, TerminalPage, TerminalPageParts};
+use kangentic_ui_common::faults::Faults;
 use kangentic_ui_common::outside::Outside;
 use kangentic_ui_common::page;
 use kangentic_ui_common::tab_focus::PageTimers;
@@ -441,6 +442,7 @@ impl WalkedApp {
                 drives,
             }),
             failures: Rc::clone(&failures),
+            faults: Faults::default(),
             trace: Rc::clone(&trace),
             probe: ScrollLatencyProbe::new(false, Rc::clone(&timers), Rc::new(BrowserWindow)),
             spawn,
