@@ -87,6 +87,21 @@ function column(page: Page, name: string) {
 }
 
 /**
+ * The column shows, and the app has written its id into the local file. That write comes half a second after the
+ * change was applied. A change by hand in the same moment could be lost, so the next one waits for it.
+ */
+async function expectLocalColumn(page: Page, projectDir: string, name: string): Promise<void> {
+  await expect(column(page, name)).toBeVisible({ timeout: 15_000 });
+  await expect.poll(() => {
+    try {
+      return readBoardFile(localFile(projectDir)).columns?.some((entry) => entry.name === name && Boolean(entry.id)) ?? false;
+    } catch {
+      return false;
+    }
+  }, { timeout: 15_000 }).toBe(true);
+}
+
+/**
  * The app ignores a team file change made just after its own write, so write again under a new name
  * until one of them shows. Returns the name that showed.
  */
@@ -138,7 +153,7 @@ test('a board file changed while the app runs is applied at once, with no questi
 
     await test.step('the local file of the open project', async () => {
       addLocalColumn(openDir, 'Mine only');
-      await expect(column(page, 'Mine only')).toBeVisible({ timeout: 15_000 });
+      await expectLocalColumn(page, openDir, 'Mine only');
       await expect(dialog).toHaveCount(0);
     });
 
@@ -146,7 +161,7 @@ test('a board file changed while the app runs is applied at once, with no questi
       addTeamColumn(otherDir, 'Changed while away');
       // Something later, in the project that is open, proves the watcher had its time.
       addLocalColumn(openDir, 'Later here');
-      await expect(column(page, 'Later here')).toBeVisible({ timeout: 15_000 });
+      await expectLocalColumn(page, openDir, 'Later here');
       await expect(column(page, 'Changed while away')).toHaveCount(0);
       await expect(dialog).toHaveCount(0);
       await switchByRow(page, otherId);
@@ -156,7 +171,7 @@ test('a board file changed while the app runs is applied at once, with no questi
     await test.step('the local file is still read after a switch away and back', async () => {
       await switchByRow(page, openId);
       addLocalColumn(openDir, 'After the switch');
-      await expect(column(page, 'After the switch')).toBeVisible({ timeout: 15_000 });
+      await expectLocalColumn(page, openDir, 'After the switch');
     });
   } finally {
     await closeApp(app);
@@ -200,7 +215,7 @@ test('with Auto-apply off, a team file change asks once and the app never asks a
       await page.evaluate(() => window.electronAPI.swimlanes.create({ name: 'Made here' }));
       await expect.poll(() => fs.readFileSync(teamFile(projectDir), 'utf8').includes('Made here'), { timeout: 15_000 }).toBe(true);
       addLocalColumn(projectDir, 'Sentinel one');
-      await expect(column(page, 'Sentinel one')).toBeVisible({ timeout: 15_000 });
+      await expectLocalColumn(page, projectDir, 'Sentinel one');
       await expect(dialog).toHaveCount(0);
     });
 
@@ -221,7 +236,7 @@ test('with Auto-apply off, a team file change asks once and the app never asks a
       await expect(dialog).toHaveCount(0);
       await expect(column(page, 'Checked out')).toHaveCount(0);
       addLocalColumn(projectDir, 'Sentinel two');
-      await expect(column(page, 'Sentinel two')).toBeVisible({ timeout: 15_000 });
+      await expectLocalColumn(page, projectDir, 'Sentinel two');
       await expect(dialog).toHaveCount(0);
     });
   } finally {
