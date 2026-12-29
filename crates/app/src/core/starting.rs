@@ -161,6 +161,11 @@ fn texts_of(data_folder: &Path) -> PathBuf {
 }
 
 impl Starting {
+    /// Whether SSH hosts and phones are reached. A preview reaches neither.
+    pub fn reaches_others(&self) -> bool {
+        self.may_start.and_then(MayStart::in_test_box).is_some()
+    }
+
     pub fn new(guard: &RunGuard, data_folder: &Path) -> io::Result<Self> {
         let platform = Platform::current();
         let texts = texts_of(data_folder);

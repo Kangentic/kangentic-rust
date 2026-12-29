@@ -1,5 +1,5 @@
-//! What a page asks for by itself, and what is true of a core that has no agents and no hosts:
-//! there are none. Each one goes away with the task that ports its part.
+//! What a page asks for by itself, and what is true of a core that has no agents, no hosts or no phones: there are none.
+//! A preview has agents and none of the other two.
 //!
 //! What a page asks for only after a click is not here. It is answered as not available yet.
 
@@ -37,12 +37,45 @@ fn no_sessions(services: &mut Services) -> Result<(), LinkError> {
     always::<sessions::SetMounted>(services, || ())
 }
 
-/// `has_sessions` is whether a part of the core answers for the sessions.
-pub fn answer(services: &mut Services, has_sessions: bool) -> Result<(), LinkError> {
+/// Whether a part of the core answers for the sessions, and one for the hosts and the phones.
+pub fn answer(
+    services: &mut Services,
+    has_sessions: bool,
+    reaches_others: bool,
+) -> Result<(), LinkError> {
     if !has_sessions {
         no_sessions(services)?;
+    }
+    if !reaches_others {
         always::<ssh::ListHosts>(services, Vec::new)?;
         always::<mobile::GetTerminalStreams>(services, Vec::new)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Answering a message twice is refused, so this says who has an answer here.
+    fn is_answered<R: Request>(services: &mut Services, answer: R::Answer) -> bool
+    where
+        R::Answer: Clone + Sync,
+    {
+        always::<R>(services, move || answer.clone()).is_err()
+    }
+
+    #[test]
+    fn a_preview_says_that_it_has_no_hosts_and_no_phones() {
+        for (has_sessions, reaches_others) in [(false, false), (true, false), (true, true)] {
+            let mut services = Services::new();
+            answer(&mut services, has_sessions, reaches_others).unwrap();
+            let answered = [
+                is_answered::<sessions::List>(&mut services, Vec::new()),
+                is_answered::<ssh::ListHosts>(&mut services, Vec::new()),
+                is_answered::<mobile::GetTerminalStreams>(&mut services, Vec::new()),
+            ];
+            assert_eq!(answered, [!has_sessions, !reaches_others, !reaches_others]);
+        }
+    }
 }
