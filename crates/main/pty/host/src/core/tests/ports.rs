@@ -78,7 +78,7 @@ async fn a_key_from_one_of_two_windows_reaches_the_terminal_once_and_its_echo_bo
         terminal.print("ab");
         flush().await;
         let echo = json!({ "type": "data", "sessionId": "session-1", "data": "ab" });
-        assert_eq!(rig.port.received(), [echo.clone()]);
+        assert_eq!(rig.port.received(), std::slice::from_ref(&echo));
         assert_eq!(other.received(), [echo]);
     })
     .await;
