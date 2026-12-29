@@ -24,7 +24,15 @@ pub(crate) use platform::{ClientStream, Listener, ServerStream};
 /// it when the process ends, however it ends, so a crash leaves nothing to clean up.
 #[derive(Debug)]
 pub(crate) struct Lock {
-    _file: File,
+    file: File,
+}
+
+impl Drop for Lock {
+    /// Closing the file is not enough on Linux and macOS. A process that this one starts just now has a copy of it until it
+    /// runs its program, and the next in this role would find the lock still held. When this fails, closing lets go of it.
+    fn drop(&mut self) {
+        let _ = self.file.unlock();
+    }
 }
 
 /// Become the one process in this role, and start listening.
@@ -54,8 +62,24 @@ fn lock(path: &Path, role: Role) -> Result<Lock, LinkError> {
         .truncate(false)
         .open(path)?;
     match file.try_lock() {
-        Ok(()) => Ok(Lock { _file: file }),
+        Ok(()) => Ok(Lock { file }),
         Err(TryLockError::WouldBlock) => Err(LinkError::AlreadyRunning { role }),
         Err(TryLockError::Error(source)) => Err(source.into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_copy_of_the_file_in_another_process_does_not_keep_the_role() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("core.lock");
+        let first = lock(&path, Role::Core).unwrap();
+        let _copy = first.file.try_clone().unwrap();
+        assert!(lock(&path, Role::Core).is_err());
+        drop(first);
+        lock(&path, Role::Core).unwrap();
     }
 }
