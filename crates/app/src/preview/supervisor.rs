@@ -180,7 +180,6 @@ struct Log {
 }
 
 impl Log {
-    /// A full disk is no reason to end a preview.
     fn say(&self, line: &str) {
         let time = self.from.elapsed().as_secs_f64();
         // A full disk is no reason to end a preview.

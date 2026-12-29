@@ -151,6 +151,7 @@ impl PageFrames {
                 });
                 let answer = self.send(session, "Runtime.callFunctionOn", params).await;
                 let used = json!({ "objectId": document });
+                // One that is not released goes with its page.
                 drop(self.page.send(session, "Runtime.releaseObject", Some(used)));
                 answer?
             }
@@ -197,6 +198,7 @@ impl PageFrames {
             .chain([list.clone()])
         {
             let used = json!({ "objectId": object });
+            // One that is not released goes with its page.
             drop(self.page.send(session, "Runtime.releaseObject", Some(used)));
         }
         Ok(found.into_iter().flatten().collect())

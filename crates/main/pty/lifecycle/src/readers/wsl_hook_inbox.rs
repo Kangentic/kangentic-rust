@@ -412,8 +412,8 @@ impl WslHookInbox {
             if let Some(answer) = this.closed.run_until_cancelled(relayed).await {
                 this.write_response(&name, answer, "mcp").await;
             }
-            // One that was published again under the same name goes too. One that stays is answered once more, which the
-            // hook does not wait for.
+            // The file went when the message was taken, so most often there is none. This one was published again under
+            // the same name, and nobody waits for a second answer.
             let _ = this
                 .main
                 .with_files(move |files| remove(files, &file))

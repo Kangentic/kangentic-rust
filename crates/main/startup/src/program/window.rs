@@ -423,7 +423,6 @@ impl Program {
         if let Some(project) = &opened {
             app.start_retrieval(project)?;
         }
-        // One that is not filled is shown as it is.
         self.tasks.spawn(Box::pin(async move {
             if app.fill_preview_clone(&first).await.is_ok() {
                 // One that is not filled is shown as it is.

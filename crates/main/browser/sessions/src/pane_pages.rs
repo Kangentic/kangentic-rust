@@ -396,15 +396,17 @@ impl Drop for AbortOnDrop {
 /// Has the browser tell of the requests of a page or of one of its frames. A frame that is sandboxed or from
 /// another site speaks for itself, and waits until it is listened to.
 fn listen_in(pane: &dyn Pane, session: Option<&str>) {
-    drop(pane.send(session, "Network.enable", json!({})));
     let attach = json!({
         "autoAttach": true,
         "waitForDebuggerOnStart": true,
         "flatten": true,
         "filter": [{ "type": "iframe" }],
     });
+    // These fail only for a page or a frame that is gone, and nobody waits for what it would have told.
+    drop(pane.send(session, "Network.enable", json!({})));
     drop(pane.send(session, "Target.setAutoAttach", attach));
     if session.is_some() {
+        // It fails only for a frame that is gone.
         drop(pane.send(session, "Runtime.runIfWaitingForDebugger", json!({})));
     }
 }

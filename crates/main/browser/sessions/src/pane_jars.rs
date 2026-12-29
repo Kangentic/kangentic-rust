@@ -185,8 +185,8 @@ impl Jars {
         Use::new(self, helper)
     }
 
-    /// Reads the cookies out of an answer, and keeps the ones with no end. One that could not be put back is not in the
-    /// answer, and is kept too.
+    /// Reads the cookies out of an answer, and keeps the ones with no end. One that could not be put back is kept too,
+    /// until the browser has it again. The site may have given it an end since.
     fn saw(&self, profile: ProfileName, answer: &Value) -> Result<Vec<Cookie>, CookieJarError> {
         let cookies =
             read_cookies(answer).ok_or_else(|| jar_error("the browser sent no cookies"))?;
@@ -195,7 +195,8 @@ impl Jars {
             .filter(|cookie| cookie.expiration_date.is_none());
         let mut of_this_run: Vec<_> = of_this_run.filter_map(as_details).collect();
         if let Some(missing) = lock(&self.missing).get_mut(&profile) {
-            missing.retain(|lost| !of_this_run.iter().any(|other| is_same_cookie(other, lost)));
+            let there: Vec<_> = cookies.iter().filter_map(as_details).collect();
+            missing.retain(|lost| !there.iter().any(|other| is_same_cookie(other, lost)));
             of_this_run.extend(missing.iter().cloned());
         }
         lock(&self.session_cookies).insert(profile, of_this_run);
@@ -252,17 +253,23 @@ impl Jars {
         };
         let there: Vec<_> = read_cookies(&answer).unwrap_or_default();
         let there: Vec<_> = there.iter().filter_map(as_details).collect();
+        // Before the first write, because a write that never ends is given up together with all that follow it.
+        for cookie in &there {
+            self.is_there(profile, cookie);
+        }
+        let is_lost = |cookie: &CookieDetails| {
+            let mut there = there.iter();
+            !there.any(|other| is_same_cookie(other, cookie))
+        };
         let mut refused = 0;
-        for cookie in kept {
-            if !there.iter().any(|other| is_same_cookie(other, &cookie)) {
-                let written = write_cookie(cookie.clone());
-                let put = pane.send(None, "Network.setCookie", written).await;
-                if !put.is_ok_and(|answer| answer["success"] == true) {
-                    refused += 1;
-                    continue;
-                }
+        for cookie in kept.into_iter().filter(is_lost) {
+            let written = write_cookie(cookie.clone());
+            let put = pane.send(None, "Network.setCookie", written).await;
+            if put.is_ok_and(|answer| answer["success"] == true) {
+                self.is_there(profile, &cookie);
+            } else {
+                refused += 1;
             }
-            self.is_there(profile, &cookie);
         }
         if refused > 0 {
             tracing::warn!("[browser] {refused} cookies of this run were not put back");

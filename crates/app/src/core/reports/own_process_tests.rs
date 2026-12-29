@@ -14,7 +14,7 @@ use std::process::Command;
 
 use kangentic_agent_common::telemetry::{HandledError, Telemetry as _};
 use kangentic_analytics::analytics::handled_report::{self, ReportLevel};
-use kangentic_artifact_viewer::bridge::messages::{swimlanes, tasks};
+use kangentic_artifact_viewer::bridge::messages::{mcp_server, swimlanes, tasks};
 use kangentic_artifacts::artifacts::domain_report::MessageReports as _;
 use kangentic_browser_pane::{ProcessFailure, ProcessFailureReason, ProcessKind};
 use kangentic_config::outside::{self as settings, HandledReport, ReportTags};
@@ -22,12 +22,13 @@ use kangentic_crash_reports::{Kind, Record, Spool};
 use kangentic_db_repositories::{FailureLog as _, ProjectRoots as _, SoftAccess};
 use kangentic_ipc_helpers::app::OpenProject as _;
 use kangentic_ipc_helpers::task_write_announce::SenderPage;
-use kangentic_shared_types::SeenByCore;
+use kangentic_shared_types::{McpConnectionCheck, SeenByCore};
 
 use super::super::outside::{FoldersOfReports, Log, SilentTelemetry};
 use super::super::pushes::Pushes;
 use super::super::services::TOOL_SERVER;
 use super::super::thread::DeskThread;
+use super::super::tools::report_start_failure;
 use super::*;
 use stand_in::StandIn;
 
@@ -257,9 +258,10 @@ async fn a_page_or_a_program_that_is_gone_is_reported_and_one_that_closed_is_not
         "versions": { "kangentic": "", "electron": "", "node": "", "chrome": "" },
     });
     let mut record: CrashRecord = serde_json::from_value(record).unwrap();
-    page_reported(&record, Some("stats".to_owned()));
+    page_reported(&record, Some("monitor".to_owned()), true);
+    page_reported(&record, Some("stats".to_owned()), false);
     record.message = "Uncaught Error: write EPIPE".to_owned();
-    page_reported(&record, None);
+    page_reported(&record, None, false);
 
     // The end of a worker is a reason to look at once at what it wrote down.
     played.reports.flush(IN_TIME);
@@ -417,10 +419,10 @@ fn refuse_new_tasks(desk: &Desk) -> super::super::desk::Result<()> {
     Ok(())
 }
 
-// runs-here: it starts only this test program again, which ends by itself, and it listens on no address
+// runs-here: it starts only this test program again, which ends by itself, and its server listens on 127.0.0.1 alone
 #[tokio::test(flavor = "multi_thread")]
-async fn a_message_and_a_service_that_fail_in_a_whole_core_arrive_once_each() {
-    let test = "a_message_and_a_service_that_fail_in_a_whole_core_arrive_once_each";
+async fn a_message_that_fails_in_a_whole_core_arrives_once_and_a_wrong_address_never() {
+    let test = "a_message_that_fails_in_a_whole_core_arrives_once_and_a_wrong_address_never";
     let Some(played) = alone(test) else {
         return;
     };
@@ -454,6 +456,16 @@ async fn a_message_and_a_service_that_fail_in_a_whole_core_arrive_once_each() {
         let sources = arrived.map(|event| event["tags"]["source"].as_str().unwrap().to_owned());
         sources.collect::<Vec<_>>()
     };
+    // It waits for the start, which fails.
+    let checked = desk.answer(page(), mcp_server::CheckConnection { options: None });
+    let checked = checked.await.unwrap();
+    assert!(
+        !matches!(checked, McpConnectionCheck::Connected { .. }),
+        "{checked:?}"
+    );
+    // One that is no setting of the user.
+    let refused = std::io::Error::from(std::io::ErrorKind::PermissionDenied);
+    report_start_failure(Log, &refused);
     let both = async {
         while sources().len() < 2 {
             tokio::time::sleep(Duration::from_millis(50)).await;
@@ -463,6 +475,11 @@ async fn a_message_and_a_service_that_fail_in_a_whole_core_arrive_once_each() {
     assert!(both.is_ok(), "{:?}", sources());
     desk.finish().await;
     assert_eq!(sources(), ["ipc_handler", "mcp_server_start"]);
+    let server_failure = &played.arrived()[1];
+    assert_eq!(
+        server_failure["tags"]["errno"], "EACCES",
+        "{server_failure}"
+    );
 }
 
 // runs-here: it starts only this test program again, which ends by itself

@@ -41,7 +41,6 @@ use kangentic_database::SystemStamps;
 use kangentic_git_core::Git;
 use kangentic_git_core::spawn_with_abort::{SpawnTarget, SpawnWithAbortOptions};
 use kangentic_ipc_handlers::ipc_context::IpcContext;
-use kangentic_ipc_handlers::register_all::messages::caught;
 use kangentic_ipc_helpers::agent_spawn::{
     AgentSpawns, AppStarts, AutoSpawns, ProjectEngines, ProjectVerifiers, StartServices,
 };
@@ -76,6 +75,7 @@ use super::git::{GitSide, NoUsage, Writers};
 use super::live::LiveAgents;
 use super::live_typing::{TokenOf, milliseconds};
 use super::outside::LogUntilQuit;
+use super::reported_starts::ReportedStarts;
 use super::shared::{OnTheDesk, Shared};
 use super::spawn_helper::spawn_helper;
 use super::starting::Starting;
@@ -131,10 +131,14 @@ impl StartSide {
             shared.agents.stop_scripts = Rc::new(Rc::clone(scripts));
         }
         let launches: Rc<dyn LaunchReports> = match from.live {
-            Some(live) => Rc::new(Reported(Rc::clone(&live.side.launches))),
-            None => Rc::new(BeforeAgents::new(Arc::new(LogUntilQuit(Arc::clone(
-                &desk.quitting,
-            ))))),
+            Some(live) => Rc::new(Reported {
+                launches: Rc::clone(&live.side.launches),
+                starts: desk.message_reports.starts.clone(),
+            }),
+            None => Rc::new(BeforeAgents::new(
+                Arc::new(LogUntilQuit(Arc::clone(&desk.quitting))),
+                desk.message_reports.starts.clone(),
+            )),
         };
         let git = task_git(desk, shared, from.git, &launches);
         let live = match from.live.zip(stop_scripts) {
@@ -435,15 +439,18 @@ fn refusal_in(error: &(dyn Error + 'static)) -> Option<AgentStartRefusedError> {
 }
 
 /// `agent-launch-report.ts`, for the starts that end before the session manager is asked.
-struct Reported(Rc<LaunchReporter>);
+struct Reported {
+    launches: Rc<LaunchReporter>,
+    starts: ReportedStarts,
+}
 
 impl LaunchReports for Reported {
     fn preflight(&self, failure: spawn_failure::PreflightFailure<'_>) {
-        self.0.report_preflight_failure(PreflightFailure {
+        self.launches.report_preflight_failure(PreflightFailure {
             cause: failure.cause,
             error: Some(PreflightError {
                 refusal: refusal_in(failure.error),
-                ..caught(failure.error).into()
+                ..self.starts.report(failure.error).into()
             }),
             agent: failure.agent,
             agent_cli_version: None,
@@ -454,12 +461,18 @@ impl LaunchReports for Reported {
 }
 
 /// The same where no agent starts. A task's folder can still fail to be made there.
-struct BeforeAgents(ChokepointReporter);
+struct BeforeAgents {
+    reporter: ChokepointReporter,
+    starts: ReportedStarts,
+}
 
 impl BeforeAgents {
-    fn new(reports: Arc<dyn ErrorReports>) -> Self {
+    fn new(reports: Arc<dyn ErrorReports>, starts: ReportedStarts) -> Self {
         let reporter = ChokepointReporter::new("agent_launch", reports);
-        Self(reporter.only(|error| !is_expected_before_start(error)))
+        Self {
+            reporter: reporter.only(|error| !is_expected_before_start(error)),
+            starts,
+        }
     }
 }
 
@@ -479,7 +492,8 @@ impl LaunchReports for BeforeAgents {
             ),
             ..ChokepointDetails::default()
         };
-        self.0.report(&caught(failure.error), details);
+        let error = self.starts.report(failure.error);
+        self.reporter.report(&error, details);
     }
 }
 
@@ -589,7 +603,7 @@ mod tests {
     #[test]
     fn a_start_that_fails_where_no_agent_runs_is_reported_once_and_a_script_that_said_no_is_not() {
         let kept = Arc::new(Kept::default());
-        let launches = BeforeAgents::new(kept.clone());
+        let launches = BeforeAgents::new(kept.clone(), ReportedStarts::default());
         let fails = |error: &(dyn Error + 'static)| {
             launches.preflight(spawn_failure::PreflightFailure {
                 cause: "worktree",

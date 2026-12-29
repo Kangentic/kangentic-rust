@@ -122,7 +122,7 @@ pub enum Event {
 /// What can go wrong in a terminal without its owner calling it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
-    /// The graphics card did not take the glyphs, so letters are missing.
+    /// The browser threw when the glyphs were sent to the graphics card, so letters are missing.
     GlyphsRefused,
     /// The 2D canvas was not drawn.
     FrameNotDrawn,

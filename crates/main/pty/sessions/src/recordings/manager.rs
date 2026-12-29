@@ -1077,16 +1077,30 @@ fn an_answer_that_comes_late_still_counts() {
 
 #[test]
 fn a_late_answer_that_nobody_can_read_is_reported_once_and_told_to_nobody() {
+    let task = json!({ "id": "00000001-0000-0000-0000-000000000000", "worktreePath": null });
+    let options = json!({ "stop": true, "caller": "done_move" });
+    for asks in [
+        json!(["stops", 4242, "start-4242"]),
+        json!([
+            "call",
+            "stopProcessByCreationTime",
+            4242,
+            1_700_000_000_000_i64
+        ]),
+        json!(["reap", "/project", [task], options]),
+    ] {
+        a_late_answer_is_reported_once(&asks);
+    }
+}
+
+fn a_late_answer_is_reported_once(asks: &Value) {
+    let timeout = json!([{ "fails": "timeout" }]);
+    let late = json!(["late", "zebra-marker"]);
     let story = json!({
         "agent": null,
         "hostPid": 500,
-        "answers": { "stopReportedProcess": [{ "fails": "timeout" }] },
-        "steps": [
-            ["stops", 4242, "start-4242"],
-            ["late", "zebra-marker"],
-            ["stops", 4242, "start-4242"],
-            ["late", "zebra-marker"],
-        ],
+        "answers": { "stopReportedProcess": timeout, "reapTaggedProcesses": timeout },
+        "steps": [asks, late, asks, late],
     });
     let story: Story = serde_json::from_value(story).unwrap();
     let runtime = tokio::runtime::Builder::new_current_thread()
@@ -1108,5 +1122,6 @@ fn a_late_answer_that_nobody_can_read_is_reported_once_and_told_to_nobody() {
     let report = reports[0].to_string();
     assert!(report.contains("session_manager"), "{report}");
     assert!(!report.contains("zebra-marker"), "{report}");
-    assert!(!log.iter().any(|entry| entry[1] == "late outcome"));
+    let is_told = |entry: &Value| entry[1] == "late outcome" || entry[1] == "late entries";
+    assert!(!log.iter().any(is_told), "{log:?}");
 }

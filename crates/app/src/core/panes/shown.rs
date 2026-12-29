@@ -733,6 +733,7 @@ fn is_in_page(now: &str, next: &str) -> bool {
 /// its own, and is not heard.
 fn hear_frames(page: &Arc<PanePage>, app: &Arc<ShownApp>, runtime: &Handle) {
     let events = page.pane().events(&["Page.frameNavigated"]);
+    // It fails only for a page that is gone, and that one tells of no frame.
     drop(page.pane().send(None, "Page.enable", json!({})));
     let app = Arc::downgrade(app);
     runtime.spawn(async move {

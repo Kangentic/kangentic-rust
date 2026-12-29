@@ -1467,7 +1467,6 @@ impl WorktreeManager {
     /// # Errors
     /// When git cannot list them.
     pub async fn list_remote_branches(&self) -> Result<Vec<String>, WorktreeError> {
-        // Offline, the ones known from before do.
         let args = ["fetch", "--prune", "--no-auto-gc"];
         let fetch = || self.git.raw(&args);
         // Offline, the ones known from before do.

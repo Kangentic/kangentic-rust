@@ -21,9 +21,8 @@ pub fn mark(step: &str) {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default();
     let line = format!("{step} {:.3}\n", now.as_secs_f64() * 1000.0);
-    // A step that is missing in the file is missing in the table, which says so.
     if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(file) {
-        // The table says so when a step is missing.
+        // A step that is missing in the file is missing in the table, which says so.
         let _ = file.write_all(line.as_bytes());
     }
 }

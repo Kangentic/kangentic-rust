@@ -193,9 +193,8 @@ pub fn prune_shots(
     let Ok(found) = files.files(folder) else {
         return;
     };
-    // A file that cannot be removed is tried again before the next screenshot.
     let remove = |file: &ShotFile| {
-        // The next screenshot tries again.
+        // A file that cannot be removed is tried again before the next screenshot.
         let _ = files.remove(&folder.join(&file.name));
     };
     let (too_old, mut kept): (Vec<_>, Vec<_>) = found

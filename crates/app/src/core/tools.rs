@@ -6,6 +6,7 @@
 //! It listens on `127.0.0.1` alone, unless the settings name another address.
 
 use std::cell::OnceCell;
+use std::error::Error;
 use std::future::poll_fn;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -55,8 +56,8 @@ use kangentic_pty_lifecycle::readers::wsl_mcp_relay::{McpRelayServer, SystemRela
 use kangentic_retrieval_index::retrieval_service::EmbedEngine as _;
 use kangentic_shared_types::{McpConnectionFailure, ipc};
 use kangentic_startup::program::ToolServerAddress;
-use kangentic_startup::running::outside::{ToolServer as _, caught};
-use kangentic_startup::running::tool_server::{AgentToolServer, Registered};
+use kangentic_startup::running::outside::ToolServer as _;
+use kangentic_startup::running::tool_server::{AgentToolServer, Registered, caught_start_failure};
 use kangentic_workflows::agent_app::McpConnection;
 use serde_json::{Map, Value, json};
 use tokio::sync::watch;
@@ -73,7 +74,7 @@ use super::live::LiveAgents;
 use super::no_task_agents::{
     AgentlessServices, ChangedSettings, GuideForTools, MovesOfAgents, PortsOfTasks, WaitingMessages,
 };
-use super::outside::{FoldersOfReports, Log};
+use super::outside::{FoldersOfReports, Log, LogUntilQuit};
 use super::own_files::{OwnAttachments, OwnFiles};
 use super::owner_words::design_guide;
 use super::parts::Sides;
@@ -161,6 +162,12 @@ impl StartTried {
     }
 }
 
+/// Tells the developers that the server did not start.
+pub fn report_start_failure(reports: impl ErrorReports + 'static, error: &(dyn Error + 'static)) {
+    let reporter = ChokepointReporter::new("mcp_server_start", Arc::new(reports));
+    reporter.report(&caught_start_failure(error), ChokepointDetails::default());
+}
+
 /// The one server, and what starts it.
 #[derive(Clone)]
 pub struct Listening {
@@ -187,8 +194,7 @@ impl Listening {
             if let Err(error) = started.await {
                 tracing::error!("[tools] the server did not start: {error}");
                 server.note_start_failure(&error);
-                ChokepointReporter::new("mcp_server_start", Arc::new(Log))
-                    .report(&caught(&*error), ChokepointDetails::default());
+                report_start_failure(LogUntilQuit(Arc::clone(&desk.quitting)), &*error);
                 tried.set();
                 return;
             }

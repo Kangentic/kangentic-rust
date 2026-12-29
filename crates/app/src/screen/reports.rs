@@ -21,7 +21,7 @@ use crate::messages::PageFailed;
 use crate::page_log::say_window_kind;
 
 /// What a part we wrote ourselves says when something in it went wrong. Each fault is logged and reported once in a
-/// run, because a part may tell the same one at every frame.
+/// run, because a part may tell the same one at every frame. So the window makes this once.
 pub fn faults_of_parts(failures: &Rc<RendererFailures>) -> Faults {
     let (failures, logged) = (Rc::clone(failures), RefCell::new(HashSet::new()));
     Faults::new(move |part, fault| {

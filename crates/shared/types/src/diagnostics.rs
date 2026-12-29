@@ -379,6 +379,9 @@ pub enum SeenByCore {
 }
 
 impl SeenByCore {
+    /// An error of the page that nobody catches carries the mark under this name.
+    pub const MEMBER: &str = "seenByCore";
+
     #[must_use]
     pub fn is_no(&self) -> bool {
         *self == Self::No

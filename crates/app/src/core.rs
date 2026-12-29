@@ -74,6 +74,7 @@ mod pull_requests;
 mod pushes;
 mod quit;
 mod removed_worktrees;
+mod reported_starts;
 mod reports;
 mod repository_config;
 mod search;

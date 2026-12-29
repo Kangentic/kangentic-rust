@@ -267,6 +267,131 @@ async fn a_cookie_that_was_not_put_back_is_not_forgotten() {
     assert!(world.panes.at(4).sent("Network.setCookie").is_empty());
 }
 
+/// Two cookies of this run. The browser has lost both, and refuses to take them back.
+async fn two_lost(world: &PaneWorld) -> PaneCookieJars {
+    answers(world, "Network.getAllCookies", Ok(json!({ "cookies": [] })));
+    answers(world, "Network.setCookie", Ok(json!({ "success": true })));
+    let host = Arc::clone(&world.app) as Arc<dyn HiddenPageHost>;
+    let jars = PaneCookieJars::new(Arc::clone(&world.pages), host);
+    for name in ["sid", "theme"] {
+        jars.jar(JAR).set(named(name)).await.unwrap();
+    }
+    sleep(Duration::from_secs(6)).await;
+    answers(world, "Network.setCookie", Ok(json!({ "success": false })));
+    jars.jar(JAR).cookies().await.unwrap();
+    assert_eq!(tried(world, 1), ["sid", "theme"]);
+    jars
+}
+
+fn named(name: &str) -> CookieDetails {
+    CookieDetails {
+        name: name.to_owned(),
+        ..details()
+    }
+}
+
+/// The cookies that a page was asked to take back.
+fn tried(world: &PaneWorld, page: usize) -> Vec<String> {
+    let sent = world.panes.at(page).sent("Network.setCookie");
+    let names = sent.iter().map(|cookie| cookie["name"].as_str().unwrap());
+    names.map(str::to_owned).collect()
+}
+
+/// What the browser holds, with an end or without one.
+fn held(name: &str, expires: f64) -> Value {
+    json!({ "cookies": [{ "name": name, "value": "2", "domain": "example.com", "path": "/", "expires": expires,
+        "secure": true, "httpOnly": false }] })
+}
+
+/// The site has signed the user in again meanwhile, so the old cookie must not come back over the new one.
+#[tokio::test(start_paused = true)]
+async fn a_lost_cookie_that_its_site_set_again_is_no_longer_missing() {
+    for expires in [-1.0, 1_800_000_000.0] {
+        let world = PaneWorld::new();
+        let jars = two_lost(&world).await;
+        world
+            .panes
+            .at(1)
+            .answer("Network.getAllCookies", Ok(held("sid", expires)));
+        jars.jar(JAR).cookies().await.unwrap();
+        sleep(Duration::from_secs(6)).await;
+        // The browser drops a cookie without an end with its last page, and that one is a cookie of this run again.
+        jars.jar(JAR).cookies().await.unwrap();
+        let expected: &[&str] = if expires < 0.0 {
+            &["sid", "theme"]
+        } else {
+            &["theme"]
+        };
+        assert_eq!(tried(&world, 2), expected, "{expires}");
+        let sent = world.panes.at(2).sent("Network.setCookie");
+        let sid = sent.iter().find(|cookie| cookie["name"] == "sid");
+        assert!(sid.is_none_or(|sid| sid["value"] == "2"), "{sent:?}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_lost_cookie_that_was_written_or_forgotten_is_no_longer_missing() {
+    let world = PaneWorld::new();
+    let jars = two_lost(&world).await;
+    world
+        .panes
+        .at(1)
+        .answer("Network.setCookie", Ok(json!({ "success": true })));
+    let with_end = CookieDetails {
+        expiration_date: Some(1_800_000_000.0),
+        ..named("sid")
+    };
+    jars.jar(JAR).set(with_end).await.unwrap();
+    jars.jar(JAR).cookies().await.unwrap();
+    sleep(Duration::from_secs(6)).await;
+    jars.jar(JAR).cookies().await.unwrap();
+    assert_eq!(tried(&world, 2), ["theme"]);
+
+    jars.forget(JAR);
+    jars.jar(JAR).cookies().await.unwrap();
+    sleep(Duration::from_secs(6)).await;
+    jars.jar(JAR).cookies().await.unwrap();
+    assert!(tried(&world, 3).is_empty());
+}
+
+/// The browser has one of the two when the jar's next page opens, and never answers for the other. What it has and then
+/// takes out stays out.
+#[tokio::test(start_paused = true)]
+async fn a_cookie_that_is_there_is_not_missing_although_another_one_hangs() {
+    let world = PaneWorld::new();
+    let jars = two_lost(&world).await;
+    sleep(Duration::from_secs(6)).await;
+    let page = open_page(&world).await;
+    let pane = world.panes.at(2);
+    pane.answer("Network.getAllCookies", Ok(held("sid", -1.0)));
+    pane.hold("Network.setCookie");
+    jars.put_back(JAR, &page).await;
+    assert_eq!(tried(&world, 2), ["theme"]);
+    pane.answer("Network.getAllCookies", Ok(json!({ "cookies": [] })));
+    jars.jar(JAR).cookies().await.unwrap();
+    page.close();
+    jars.jar(JAR).cookies().await.unwrap();
+    assert_eq!(tried(&world, 3), ["theme"]);
+}
+
+/// A page that cannot say what it holds is asked nothing more, and the next one gets all of them.
+#[tokio::test(start_paused = true)]
+async fn cookies_stay_missing_when_the_page_cannot_be_read() {
+    let world = PaneWorld::new();
+    let jars = two_lost(&world).await;
+    sleep(Duration::from_secs(6)).await;
+    let page = open_page(&world).await;
+    world
+        .panes
+        .at(2)
+        .answer("Network.getAllCookies", Err(PaneError::PageCrashed));
+    jars.put_back(JAR, &page).await;
+    assert!(tried(&world, 2).is_empty());
+    page.close();
+    jars.jar(JAR).cookies().await.unwrap();
+    assert_eq!(tried(&world, 3), ["sid", "theme"]);
+}
+
 /// The page of a task comes a moment after the first question about its jar. No hidden page is opened beside it.
 #[tokio::test(start_paused = true)]
 async fn a_jar_whose_page_is_on_its_way_is_asked_through_that_page() {
