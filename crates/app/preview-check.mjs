@@ -646,8 +646,11 @@ async function checkMerges() {
   try {
     await playMerges(root, app);
   } finally {
-    if (app.pid && isAlive(app.pid)) console.error((await runIn(app.folder, '--stop')).output);
-    await app.ended;
+    // One that is only just starting hears a later question.
+    while (app.ended && app.code === undefined) {
+      console.error((await runIn(app.folder, '--stop')).output);
+      await sleep(1000);
+    }
     used.delete(app.folder);
     for (const folder of [root, app.data].filter(Boolean)) {
       try { removeFolder(folder); } catch (error) { console.error(`${folder} stays: ${error.message}`); }
@@ -660,6 +663,7 @@ async function openLive(app) {
   used.add(app.folder);
   app.debugging = await freePort();
   app.output = '';
+  app.code = undefined;
   const browser = `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=${app.debugging}`;
   const child = spawn(process.execPath, [commandOf(app.folder), '--live', '--unfocused', '--env', browser], { cwd: app.folder });
   for (const stream of [child.stdout, child.stderr]) stream.on('data', (text) => { app.output += text; });
@@ -698,7 +702,11 @@ async function playMerges(root, app) {
   const git = (folder, ...words) => execFileSync('git', ['-C', folder, '-c', 'user.name=dev', '-c', 'user.email=dev@example.com', ...words], { encoding: 'utf8' });
   execFileSync('git', ['clone', '--quiet', '--shared', checkout, work]);
   execFileSync('git', ['clone', '--quiet', '--shared', work, app.folder]);
-  const at = { board: 'crates/renderer/components/board/src/kanban_board.rs', core: 'crates/app/src/core/quit.rs' };
+  const at = {
+    board: 'crates/renderer/components/board/src/kanban_board.rs',
+    settings: 'crates/renderer/components/settings/panel/src/settings/settings_panel_shell.rs',
+    core: 'crates/app/src/core/quit.rs',
+  };
   /** One merge: what is committed elsewhere comes into the checkout that the app runs from. */
   const merge = (what, name, change) => {
     const file = path.join(work, name);
@@ -754,6 +762,17 @@ async function playMerges(root, app) {
   assert.ok(!(await hasNotice(app.page)), 'nothing waits');
   const placed = await placeOf(app, { x: 90, y: 70, width: 1240, height: 810 });
 
+  /** A change of markup goes to the page at once, and is compiled after it, because the page keeps it only then. */
+  const isCompiled = async (what) => {
+    await until(`${what} to be compiled`, () => since().includes('Hot-patching'), 300_000);
+    const settledAgain = await runIn(app.folder, '--status', '--wait', '--within=900');
+    assert.equal(settledAgain.code, 0, settledAgain.output);
+    say(`${what} came as ${since().includes('Hotreloading') ? 'markup, and was compiled then' : 'a patch, because dx saw more than markup in it'}`);
+  };
+  mark();
+  merge('a dialog that is closed', at.settings, (text) => text.replace('class: "flex items-center justify-between px-6 py-4",', 'class: "flex items-center justify-between px-6 py-4 check-closed",'));
+  await isCompiled('the closed dialog');
+
   // Somebody is in the middle of something from here on.
   const { page } = app;
   // A window that is built ahead, out of sight, has a page of its own. The notice is still for the main one.
@@ -766,6 +785,7 @@ async function playMerges(root, app) {
   }
   await press(page, '[data-testid="settings-button"]');
   await page.waitFor(() => !!document.querySelector('[data-testid="settings-search"]'), undefined, { what: 'the settings' });
+  assert.ok(await page.evaluate(() => !!document.querySelector('.check-closed')), 'it opens as it was merged');
   await sleep(500);
   await press(page, '[data-testid="settings-search"]');
   await page.waitFor(() => document.activeElement?.dataset.testid === 'settings-search', undefined, { what: 'the search to have the keyboard' });
@@ -782,11 +802,11 @@ async function playMerges(root, app) {
   await page.waitFor(() => !!document.querySelector('.check-merged'), undefined, { timeoutMs: 900_000, what: 'the merged screen' });
   say(`the merged screen was there after ${took(merged)}`);
   await isUntouched('a screen');
-  const behind = await runIn(app.folder, '--status', '--wait', '--within=900');
-  assert.equal(behind.code, 0, behind.output);
+  await isCompiled('the screen');
+  await isUntouched('its patch');
   assert.ok(!since().includes('Building the program'), 'the program has nothing of this screen');
   assert.ok(!(await hasNotice(page)), 'a screen brings no notice');
-  // The page got it as markup, which a patch for something else takes away again.
+  // A patch for something else takes away what the page has only as markup.
   await page.evaluate(() => {
     window.checkMissed = 0;
     setInterval(() => { window.checkMissed += document.querySelector('.check-merged') ? 0 : 1; }, 50);

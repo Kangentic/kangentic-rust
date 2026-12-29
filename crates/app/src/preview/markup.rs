@@ -1,11 +1,15 @@
 //! Markup that the page shows, and that no build of it has.
 //!
-//! `dx` 0.7.10 sends a change of markup to the page and compiles nothing. The next patch can be for a file of another crate. The
-//! page then drops all markup that it was sent, `dx` forgets it too, and the patch does not have it. So a merged screen would
-//! be gone after the next merge.
+//! `dx` 0.7.10 sends a change of markup to the page and compiles nothing. That holds only for a while, and only for what is on
+//! the screen:
 //!
-//! Here that patch is left out, and `dx` is asked to compile the crates of the markup right after it. A patch has all that
-//! was compiled since the page, so the second one brings both.
+//! - The next patch can be for a file of another crate. The page then drops all markup that it was sent, `dx` forgets it too, and the
+//!   patch does not have it.
+//! - A window that opens gets the last patch together with the markup, and drops the markup.
+//! - A dialog that was not open yet has no place for it, and opens as it was.
+//!
+//! So `dx` is asked to compile the crates of the markup as soon as it was sent. A patch has all that was compiled since the
+//! page. One that was begun without the markup is left out, and the one right after it brings both.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -57,8 +61,11 @@ impl Uncompiled {
     pub fn hears(&mut self, heard: &Heard, files: Vec<String>) -> bool {
         self.files.extend(files);
         match (heard, self.step) {
+            // `dx` may take this in more than one bite, so the build that begins asks once more.
+            (Heard::Markup, Step::Rest) => self.ask_again(),
             (Heard::Building, Step::Rest) if !self.files.is_empty() => {
                 self.step = Step::Asked;
+                self.again = None;
                 self.ask();
             }
             (Heard::Building, Step::Asked) => {
@@ -89,9 +96,10 @@ impl Uncompiled {
         self.again
     }
 
-    /// Nothing is built, so `dx` may take this in more than one bite. The build that begins asks once more.
+    /// Nothing is built that would bring the markup.
     pub fn ask_again(&mut self) {
-        self.rest();
+        self.step = Step::Rest;
+        self.again = Some(Instant::now() + ASKS_AGAIN);
         self.ask();
     }
 
@@ -184,11 +192,21 @@ mod tests {
     fn a_patch_without_the_markup_is_left_out_and_the_next_one_has_it() {
         let (_folder, mut uncompiled, heard, _watcher) = checkout();
         let at = uncompiled.checkout.clone();
-        assert!(uncompiled.hears(&Heard::Markup, vec![BOARD.to_owned()]));
-        assert!(uncompiled.hears(&Heard::Building, Vec::new()));
         let wanted = [at.join("crates/board").join(COMPILES), at.join(BUILDS)];
-        assert_eq!(asked(&at, &heard), wanted);
-        assert!(uncompiled.leaves_out());
+        assert!(uncompiled.hears(&Heard::Markup, vec![BOARD.to_owned()]));
+        assert_eq!(
+            asked(&at, &heard),
+            wanted,
+            "at once, and nobody has to merge more"
+        );
+        assert!(uncompiled.asks_again_at().is_some() && !uncompiled.leaves_out());
+        assert!(uncompiled.hears(&Heard::Building, Vec::new()));
+        assert_eq!(
+            asked(&at, &heard),
+            wanted,
+            "and while it builds, when all counts as one"
+        );
+        assert!(uncompiled.leaves_out() && uncompiled.asks_again_at().is_none());
         assert!(!uncompiled.hears(&Heard::Patch, Vec::new()));
         assert!(uncompiled.asks_again_at().is_some());
         assert!(uncompiled.hears(&Heard::Building, Vec::new()));
@@ -205,6 +223,7 @@ mod tests {
         let (_folder, mut uncompiled, heard, _watcher) = checkout();
         let at = uncompiled.checkout.clone();
         uncompiled.hears(&Heard::Markup, vec![BOARD.to_owned()]);
+        assert_eq!(asked(&at, &heard).len(), 2);
         for fails_in_the_second in [false, true] {
             uncompiled.hears(&Heard::Building, Vec::new());
             assert_eq!(asked(&at, &heard).len(), 2);
@@ -229,8 +248,11 @@ mod tests {
     #[test]
     fn a_whole_page_has_all_markup() {
         let (_folder, mut uncompiled, heard, _watcher) = checkout();
+        let at = uncompiled.checkout.clone();
         uncompiled.hears(&Heard::Markup, vec![BOARD.to_owned()]);
+        assert_eq!(asked(&at, &heard).len(), 2);
         assert!(uncompiled.hears(&Heard::Built, Vec::new()));
+        assert!(uncompiled.asks_again_at().is_none());
         assert!(uncompiled.hears(&Heard::Building, Vec::new()));
         assert!(!uncompiled.leaves_out());
         assert!(heard.recv_timeout(Duration::from_millis(300)).is_err());
