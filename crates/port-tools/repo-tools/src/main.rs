@@ -3,16 +3,37 @@
 use std::env;
 use std::process::ExitCode;
 
-use kangentic_repo_tools::{bash_guard, public_scan};
+use kangentic_repo_tools::error::ToolError;
+use kangentic_repo_tools::{bash_guard, licenses, notices, public_scan};
 
 const HELP: &str = "\
 cargo tools bash-guard                 the hook that stops a chained shell command of an agent
+cargo tools licenses [folder]          fails when a library has a license nobody cleared, or the notices are out of date
+cargo tools notices --repo             writes THIRD_PARTY_NOTICES
+cargo tools notices <file>             writes the license texts of all that is in a package
 cargo tools public-scan <what>         stops a commit or a push that would show something private";
+
+/// Gives what the program ends with, and says what went wrong.
+fn ended(name: &str, result: Result<(), ToolError>) -> u8 {
+    result.map_or_else(
+        |error| {
+            eprintln!("{name}: {error}");
+            1
+        },
+        |()| 0,
+    )
+}
 
 fn main() -> ExitCode {
     let words: Vec<String> = env::args().skip(1).collect();
     let code = match words.split_first() {
         Some((name, _)) if name == "bash-guard" => bash_guard::run(),
+        Some((name, rest)) if name == "licenses" && rest.len() < 2 => {
+            ended(name, licenses::run(rest.first().map(String::as_str)))
+        }
+        Some((name, [file])) if name == "notices" => {
+            ended(name, notices::run((file != "--repo").then_some(file)))
+        }
         Some((name, rest)) if name == "public-scan" => public_scan::run(rest),
         _ => {
             eprintln!("{HELP}");

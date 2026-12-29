@@ -161,7 +161,7 @@ is enforced. The full set lives in [.claude/rules/](.claude/rules/).
 - **Outside access goes behind a trait.** Disk, clock, processes, network, databases and windows. The
   tests pass a fake. (Enforced by review.)
 - **Libraries.** A new one needs a million downloads in 90 days or a thousand stars, a change in the last
-  year, and a license that `node scripts/port-licenses.mjs` accepts. The full bar is in
+  year, and a license that `cargo tools licenses` accepts. The full bar is in
   [rust-port.md](.claude/rules/rust-port.md).
 - **UI conventions.** A screen looks like the original's: the same elements, classes and texts. Icons are
   the constants of `crates/renderer/kit/src/icon.rs`. Hover text is a `Tooltip`. Shown text goes

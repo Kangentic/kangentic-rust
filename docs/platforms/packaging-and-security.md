@@ -33,7 +33,7 @@ The screens, the texts of every language, the sounds and SQLite are inside the p
 | `conpty/`: `conpty.dll` and `OpenConsole.exe` | Windows | Microsoft's newer console, out of `node-pty`. The two are a pair, and a test knows their hashes. Without them the terminals keep the console of Windows. |
 | `spawn-helper` | macOS | Compiled by the command from the original's own source. |
 | `chromium/`: `kangentic-chromium` and Chromium itself | Linux | Built in this workspace, and the Chromium Embedded Framework in the folder that `CEF_PATH` names. On macOS it is a framework inside the app. Windows needs none, because the panes there are WebView2. |
-| `icon.ico`, `icon.png`, `LICENSE`, `THIRD-PARTY-NOTICES.txt` | All | The checkout. `scripts/port-licenses.mjs --notices` writes the last one. |
+| `icon.ico`, `icon.png`, `LICENSE`, `THIRD-PARTY-NOTICES.txt` | All | The checkout. `cargo tools notices` writes the last one. |
 
 The npm packages are taken as files. No JavaScript of them runs, and only the two OpenCode plugins are JavaScript that ships. The models for dictation and search
 are downloaded when a person picks one.

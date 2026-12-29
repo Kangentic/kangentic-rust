@@ -198,7 +198,7 @@ export function checkSteps(crates, unitTests) {
     node('no result is thrown away without a reason', ['scripts/port-dropped.mjs']),
     ...formatCommands(crates.map(({ name }) => name), { check: true }).map(({ label, args }) => cargo(label, args)),
     node('one set of features for each library', ['scripts/port-check-features.mjs']),
-    node('licenses', ['scripts/port-licenses.mjs']),
+    cargo('licenses', ['tools', 'licenses']),
     node('coverage claims', ['scripts/port-coverage.mjs', '--check']),
     node('the pages of docs/ name what is there', ['scripts/port-docs.mjs']),
     // A checkout on GitHub has no branch called main, only the one of the server.

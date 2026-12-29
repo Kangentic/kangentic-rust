@@ -53,7 +53,7 @@ test proves. Porting one piece, step by step, is `.claude/skills/port-module/SKI
   last 12 months, and not archived. For a binding, the library it wraps counts for the stars. Say so in your report when
   the last release is over 12 months old.
   Such a library stays when it is finished (a set of types, a binding), and else we write that part ourselves.
-- A license `scripts/port-licenses.mjs` clears. Take a package as published, never a fork or a patch.
+- A license `cargo tools licenses` clears. Take a package as published, never a fork or a patch.
 - `[workspace.dependencies]` first, and one library per job. A new one goes in the commit body with its numbers.
 - When nothing passes, write the small part you need. Never write a cipher, a hash or a key exchange:
   end on `Needs owner:`.
@@ -127,7 +127,7 @@ The error, unsafe and trait rules follow Microsoft's
   memory is short, Claude Code stops the background commands of a session whose turn has ended. Wait with
   `node scripts/port-wait.mjs <output file> <pattern>`, again after ten minutes. The check goes on after an error and
   names it only at the end. So start this beside every check, in the background too, and mend a failure as soon as it
-  names one, while the rest still runs: `node scripts/port-wait.mjs target/port-check.log '\.\.\. FAILED$|^error(\[|:)|^Rust checks:' 60 --new`. `node scripts/port-licenses.mjs` and `node scripts/port-safety.mjs` are two of its steps.
+  names one, while the rest still runs: `node scripts/port-wait.mjs target/port-check.log '\.\.\. FAILED$|^error(\[|:)|^Rust checks:' 60 --new`. `cargo tools licenses` and `node scripts/port-safety.mjs` are two of its steps.
 - **Script:** `node scripts/port-own-parts.mjs <part>` names each line of a part that none of its own tests runs, in a page too. It is a step
   of `port-check` for a part the branch changed: all lines of the parts in its list `HELD`, and the changed lines of the others.
 - **Gap:** GitHub plays no page test of a part, and `port-check` none of a part that only uses a changed crate. After a change of such a

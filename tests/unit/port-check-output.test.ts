@@ -72,6 +72,6 @@ describe('port-check output', () => {
 
   it('counts the tests of every program that ran', () => {
     expect(testCount('test result: ok. 12 passed; 0 failed; 1 ignored; 0 measured\ntest result: ok. 30 passed; 0 failed; 0 ignored; 0 measured\n')).toBe(', 42 tests passed, 1 ignored');
-    expect(testCount('port-licenses: 748 packages, every license cleared\n')).toBe('');
+    expect(testCount('licenses: 748 packages, every license cleared\n')).toBe('');
   });
 });
