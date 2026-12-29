@@ -661,6 +661,30 @@ fn a_core_that_reports_all_the_time_still_looks_for_records() {
     });
 }
 
+/// A record is a file, and a file can be damaged. One that ends the sender would do so again at each start.
+#[test]
+fn a_damaged_record_ends_nothing() {
+    // Times that no calendar has, at both ends.
+    for time in [i64::MAX, i64::MIN] {
+        let (server, folder) = (StandIn::start(), tempfile::tempdir().unwrap());
+        let run = Run::started(&server, folder.path());
+        let mut damaged = panic_of_a_worker();
+        damaged.at = time;
+        // And an address before the start of its own program.
+        damaged.frames[0].address = 1;
+        run.spool.keep(&damaged).unwrap();
+        run.sender.look_at_records();
+        wait_until("the damaged one is sent", || !run.spool.has_any());
+        let error = Caught::named("Error", "spawn failed");
+        assert!(
+            run.reporting
+                .report_handled_error(&error, ReportDetails::default())
+        );
+        run.settle();
+        assert_eq!(arrived(&server).len(), 2);
+    }
+}
+
 /// The hook writes the panic down before anybody knows what it does to the core.
 #[test]
 fn a_panic_that_ends_the_core_is_not_sent_as_one_it_got_over() {

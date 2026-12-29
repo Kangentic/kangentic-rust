@@ -309,7 +309,7 @@ fn may_still_end_the_core(record: &Record, settles: Duration) -> bool {
             ..
         }
     );
-    let age = Timestamp::now().as_millisecond() - record.at;
+    let age = Timestamp::now().as_millisecond().saturating_sub(record.at);
     is_open
         && record.process_id == std::process::id()
         && u64::try_from(age).is_ok_and(|age| Duration::from_millis(age) < settles)
