@@ -71,7 +71,7 @@ pub struct AttachWebglOptions {
     pub retry_delays_ms: Vec<f64>,
     /// [`WEBGL_ATTACH_BUDGET`] in the app.
     pub attach_budget: usize,
-    /// Hears of every change of renderer. The page's text has wider cells than WebGL's.
+    /// Hears of every change of renderer.
     pub on_renderer_change: Option<Box<dyn Fn(TerminalRendererType)>>,
 }
 
