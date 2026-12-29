@@ -133,7 +133,7 @@ All else, such as an unclear comment, is a line in the report and holds nothing 
 3. Re-read the PR state: `gh pr view <pr> --repo Kangentic/kangentic-rust --json headRefOid,mergeable,mergeStateStatus,statusCheckRollup`.
    **Require EVERY check in the rollup to be green** - the whole set, not the
    branch-protection-required subset. That is the real gate; do not rely on the merge command to
-   enforce it. Green is SUCCESS, or SKIPPED: some jobs of `rust-ci.yml` run on a push to `main` or by hand only, and `Rust app`
+   enforce it. Green is SUCCESS, or SKIPPED: `rust-ci.yml` leaves out the jobs that the change cannot break, and `Rust app`
    is red when one was skipped that should have run. So `Rust app` itself has to read SUCCESS. Record `<testedHead>` = `headRefOid`, which has to equal `git rev-parse HEAD`.
 
    **Never gate on `gh pr checks --required`.** Only `Rust app` is required, and a check beside it can still be

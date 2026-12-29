@@ -29,6 +29,9 @@ export function buildEnvironment(environment = process.env, platform = process.p
 /** The unit tests that read the workflows. port-check.mjs leaves them out, because few branches change one. */
 export const WORKFLOW_TESTS = ['ci-', 'release-workflow-gates', 'scheduled-workflows', 'test-value-budget', 'tested-tree', 'ui-shard-plan'];
 
+/** A condition of Cargo that is false for a page, in the forms our crates use. Another form counts as true. */
+const NOT_IN_PAGE = /^cfg\((?:windows|unix|all\(unix, .*\)|target_os = "\w+"|not\(target_(?:family|arch) = "wasm(?:32)?"\))\)$/;
+
 /** What the jobs have to know of each crate, from what `cargo metadata --no-deps` says. */
 export function cratesOf(packages, root) {
   const base = `${root.replaceAll('\\', '/').replace(/\/$/, '')}/`;
@@ -37,6 +40,8 @@ export function cratesOf(packages, root) {
     folder: member.manifest_path.replaceAll('\\', '/').replace(base, '').replace(/\/Cargo\.toml$/, ''),
     drawsScreens: member.dependencies.some(({ name }) => name === 'dioxus' || name === 'kangentic-ui-kit'),
     runsInPage: isOfPage(member),
+    dependsOn: member.dependencies.filter((one) => one.path).map(({ name }) => name),
+    pageIsBuiltFrom: member.dependencies.filter((one) => one.path && one.kind !== 'dev' && !NOT_IN_PAGE.test(one.target ?? '')).map(({ name }) => name),
     hasLibrary: member.targets.some(({ kind }) => kind.includes('lib')),
     examples: member.targets.filter((target) => target.kind.includes('example') && !target['required-features']).map(({ name }) => name),
   }));
@@ -122,15 +127,17 @@ export function testSteps(those) {
   ];
 }
 
-export function clippySteps(crates) {
-  const screens = crates.filter(({ drawsScreens }) => drawsScreens);
-  const inPage = crates.filter(({ drawsScreens, runsInPage }) => drawsScreens || runsInPage);
+/** `those` are all crates, or the ones a change can break. */
+export function clippySteps(crates, those = crates) {
+  const screens = those.filter(({ drawsScreens }) => drawsScreens);
+  const inPage = those.filter(({ drawsScreens, runsInPage }) => drawsScreens || runsInPage);
+  const hasApp = those.some(({ name }) => name === APP);
   return [
-    cargo('clippy', ['clippy', '--workspace', '--all-targets', '--keep-going', ...DENY]),
-    cargo('clippy for the app with its tools for developers', ['clippy', ...WITH_TOOLS, '--all-targets', ...DENY]),
-    cargo('clippy for the page', ['clippy', ...chosen(inPage), '--target', PAGE, '--keep-going', ...DENY]),
-    cargo('clippy for the example pages', ['clippy', ...chosen(screens), '--target', PAGE, '--examples', '--keep-going', ...DENY]),
-    cargo('clippy for the page with its tools for developers', ['clippy', ...WITH_TOOLS, '--target', PAGE, ...DENY]),
+    cargo('clippy', ['clippy', ...(those === crates ? ['--workspace'] : chosen(those)), '--all-targets', '--keep-going', ...DENY]),
+    ...(hasApp ? [cargo('clippy for the app with its tools for developers', ['clippy', ...WITH_TOOLS, '--all-targets', ...DENY])] : []),
+    ...(inPage.length > 0 ? [cargo('clippy for the page', ['clippy', ...chosen(inPage), '--target', PAGE, '--keep-going', ...DENY])] : []),
+    ...(screens.length > 0 ? [cargo('clippy for the example pages', ['clippy', ...chosen(screens), '--target', PAGE, '--examples', '--keep-going', ...DENY])] : []),
+    ...(hasApp ? [cargo('clippy for the page with its tools for developers', ['clippy', ...WITH_TOOLS, '--target', PAGE, ...DENY])] : []),
   ];
 }
 

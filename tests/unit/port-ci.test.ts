@@ -4,9 +4,10 @@ import path from 'node:path';
 import { chosen, chosenCommands, groupSteps, linuxPackages, play, run, rustVersion } from '../../scripts/port-ci.mjs';
 import { annotate, annotation } from '../../scripts/port-ci/annotate.mjs';
 import { conflictsIn } from '../../scripts/port-ci/desktop.mjs';
-import { judge, main as endGate, ONLY_CHOSEN, ONLY_ON_MAIN } from '../../scripts/port-ci/gate.mjs';
+import { judge, main as endGate, ONLY_CHOSEN, ONLY_ON_MAIN, PLAN } from '../../scripts/port-ci/gate.mjs';
 import { brokenLibraries, librarySteps } from '../../scripts/port-ci/libraries.mjs';
 import { groupMemory, openMeter } from '../../scripts/port-ci/meter.mjs';
+import { JOBS as PLANNED } from '../../scripts/port-ci/plan.mjs';
 import { BUILDS_ITS_PAGE, screenShards, screenSpecs, secondsFrom } from '../../scripts/port-ci/screens.mjs';
 import { buildEnvironment, checkSteps, clippySteps, cratesIn, cratesOf, GROUPS, groupOf, groupsOf, namedCrates, PLAYS_RECORDINGS, recordingSteps, testSteps } from '../../scripts/port-ci/steps.mjs';
 import { DX_VERSION, TAILWIND_VERSION } from '../../scripts/port-ci/tools.mjs';
@@ -43,7 +44,7 @@ function copiesOf({ body }: Job): number {
 const setup = read('scripts/port-box/setup.sh');
 
 const crate = (folder: string, more: Partial<ReturnType<typeof cratesOf>[number]> = {}) => ({
-  name: `kangentic-${folder.split('/').slice(1).join('-')}`, folder, drawsScreens: false, runsInPage: false, hasLibrary: true, examples: [] as string[], ...more,
+  name: `kangentic-${folder.split('/').slice(1).join('-')}`, folder, drawsScreens: false, runsInPage: false, hasLibrary: true, examples: [] as string[], dependsOn: [] as string[], pageIsBuiltFrom: [] as string[], ...more,
 });
 const CRATES = [
   crate('crates/app', { drawsScreens: true, examples: ['page'] }),
@@ -56,7 +57,7 @@ const CRATES = [
 describe('the workflow file', () => {
   it('is read whole', () => {
     expect(jobs.map(({ id }) => id)).toEqual([
-      'tested-tree', 'libraries', 'checks', 'clippy', 'tests', 'page', 'app-page', 'screens', 'container', 'end-to-end', 'chosen-linux', 'chosen-windows', 'gate',
+      'plan', 'libraries', 'checks', 'clippy', 'tests', 'page', 'app-page', 'screens', 'container', 'end-to-end', 'chosen-linux', 'chosen-windows', 'gate',
     ]);
     expect(copiesOf(jobOf('tests'))).toBe(4);
   });
@@ -91,24 +92,33 @@ describe('the workflow file', () => {
   });
 
   it('says in its head how many jobs run at once', () => {
-    const onPullRequest = jobs.filter(({ id }) => ![...ONLY_ON_MAIN, ...ONLY_CHOSEN, 'gate'].includes(id));
+    const onPullRequest = jobs.filter(({ id }) => ![PLAN, ...ONLY_ON_MAIN, ...ONLY_CHOSEN, 'gate'].includes(id));
     const count = (those: Job[]): number => those.reduce((total, job) => total + copiesOf(job), 0);
-    const first = onPullRequest.filter(({ needs }) => needs.every((id) => id === 'tested-tree'));
+    const first = onPullRequest.filter(({ needs }) => needs.every((id) => id === PLAN));
     const [, together, later, account] = /^# Jobs at once: (\d+) start together, and (\d+) more wait .* The account has (\d+) /m.exec(workflow)!.map(Number);
     expect([count(first), count(onPullRequest) - count(first)]).toEqual([together, later]);
     expect(count(onPullRequest) * 3, 'three pull requests at once no longer fit').toBeLessThanOrEqual(account);
   });
 
   it('runs every job after a skipped one all the same', () => {
-    // GitHub skips a job when any before it was skipped, unless its condition asks for a status. On a pull request tested-tree is.
+    // GitHub skips a job when any before it was skipped, unless its condition asks for a status.
     const after = jobs.filter(({ needs }) => needs.length > 0);
     expect(after.length).toBeGreaterThan(7);
     for (const { id, condition, needs } of after) {
       expect(condition, id).toMatch(/!cancelled\(\)|always\(\)/);
       if (id === 'gate') continue;
-      expect(condition, id).toContain("needs.tested-tree.outputs.tested != 'true'");
-      for (const other of needs.filter((name) => name !== 'tested-tree')) expect(condition, id).toContain(`needs.${other}.result == 'success'`);
+      expect(condition, id).toContain(`contains(needs.plan.outputs.jobs, '"${id}"')`);
+      for (const other of needs.filter((name) => name !== PLAN)) expect(condition, id).toContain(`needs.${other}.result == 'success'`);
     }
+  });
+
+  it('has a job for each name that the first one can ask for, and no other', () => {
+    expect([...PLANNED].sort()).toEqual(jobs.map(({ id }) => id).filter((id) => ![PLAN, ...ONLY_ON_MAIN, ...ONLY_CHOSEN, 'gate'].includes(id)).sort());
+  });
+
+  it('hands the chosen crates to the jobs that take them', () => {
+    for (const id of ['clippy', 'tests']) expect(jobOf(id).body, id).toContain('CRATES: ${{ needs.plan.outputs.crates }}');
+    expect(workflow.match(/CRATES: /g)).toHaveLength(2);
   });
 
   it('reads the cache under the name that main saved it with', () => {
@@ -139,7 +149,7 @@ describe('the check that a merge needs', () => {
 
   it('has the name that tested-tree looks for, and another one for a run by hand', () => {
     expect(gate.body).toContain("name: ${{ github.event_name != 'workflow_dispatch' && 'Rust app' || inputs.run == 'everything' && 'Everything, by hand' || 'Chosen part only' }}");
-    expect(/^ {10}required: (.*)$/m.exec(jobOf('tested-tree').body)?.[1]).toBe('Rust app');
+    expect(/^ {10}required: (.*)$/m.exec(jobOf(PLAN).body)?.[1]).toBe('Rust app');
   });
 
   it('knows which jobs do not always run', () => {
@@ -147,49 +157,61 @@ describe('the check that a merge needs', () => {
     for (const id of ONLY_CHOSEN) expect(jobOf(id).condition).toContain("github.event_name == 'workflow_dispatch'");
   });
 
-  const results = (changed: Record<string, string> = {}): Record<string, { result: string }> => Object.fromEntries(gate.needs.map((id) => [
-    id, { result: changed[id] ?? ([...ONLY_ON_MAIN, ...ONLY_CHOSEN].includes(id) ? 'skipped' : 'success') },
-  ]));
+  type Results = Record<string, { result: string; outputs?: { jobs?: string } }>;
+  /** A run that was asked for these jobs, in which each ended as it should but for `changed`. */
+  const results = (changed: Record<string, string> = {}, planned: string[] = PLANNED): Results => ({
+    ...Object.fromEntries(gate.needs.map((id) => [id, { result: changed[id] ?? (planned.includes(id) ? 'success' : 'skipped') }])),
+    [PLAN]: { result: changed[PLAN] ?? 'success', outputs: { jobs: JSON.stringify(planned) } },
+  });
+  const isGreen = (needs: Results, isChosen = false): boolean => judge(needs, { isChosen }).isGreen;
 
   it('is green when all jobs of a pull request are', () => {
-    expect(judge(results(), { isChosen: false, isTested: false }).isGreen).toBe(true);
+    expect(isGreen(results())).toBe(true);
   });
 
   it.each(['failure', 'cancelled', 'skipped'])('is red when a job ended as %s', (result) => {
-    for (const id of gate.needs.filter((name) => ![...ONLY_ON_MAIN, ...ONLY_CHOSEN].includes(name))) {
-      expect(judge(results({ [id]: result }), { isChosen: false, isTested: false }).isGreen, id).toBe(false);
-    }
+    for (const id of [PLAN, ...PLANNED]) expect(isGreen(results({ [id]: result })), id).toBe(false);
+  });
+
+  it('takes a skipped job for a passed one only when the first job left it out', () => {
+    expect(isGreen(results({}, ['checks']))).toBe(true);
+    expect(isGreen(results({}, []))).toBe(true);
+    expect(isGreen(results({ checks: 'skipped' }, ['checks']))).toBe(false);
+    expect(isGreen(results({ clippy: 'failure' }, ['checks']))).toBe(false);
+    expect(isGreen(results({}, ['checks', 'no-such-job']))).toBe(false);
+  });
+
+  it.each([undefined, '', '{}', 'clippy'])('is red when the first job answered %j', (answer) => {
+    expect(isGreen({ ...results(), [PLAN]: { result: 'success', outputs: { jobs: answer } } })).toBe(false);
   });
 
   it('ends on the status that GitHub reads', () => {
     const print = vi.spyOn(console, 'log').mockImplementation(() => undefined);
     try {
-      const skipped = Object.fromEntries(gate.needs.map((id) => [id, 'skipped']));
-      expect(endGate({ NEEDS: JSON.stringify(results()), CHOSEN: 'false', TESTED: 'false' })).toBe(0);
-      expect(endGate({ NEEDS: JSON.stringify(results({ clippy: 'failure' })), CHOSEN: 'false', TESTED: 'false' })).toBe(1);
-      expect(endGate({ NEEDS: JSON.stringify(results(skipped)), CHOSEN: 'false', TESTED: 'true' })).toBe(0);
-      expect(endGate({ NEEDS: JSON.stringify(results(skipped)), CHOSEN: 'true', TESTED: 'false' })).toBe(1);
-      expect(endGate({ NEEDS: JSON.stringify(results({ ...skipped, 'chosen-linux': 'success' })), CHOSEN: 'true', TESTED: 'false' })).toBe(0);
+      const status = (needs: Results, chosenPart = 'false'): number => endGate({ NEEDS: JSON.stringify(needs), CHOSEN: chosenPart });
+      expect(status(results())).toBe(0);
+      expect(status(results({ clippy: 'failure' }))).toBe(1);
+      expect(status(results({}, []), 'true')).toBe(1);
+      expect(status(results({ 'chosen-linux': 'success' }, []), 'true')).toBe(0);
       expect(endGate({})).toBe(1);
     } finally {
       print.mockRestore();
     }
     expect(gate.body).toContain('NEEDS: ${{ toJSON(needs) }}');
     expect(gate.body).toContain("CHOSEN: ${{ github.event_name == 'workflow_dispatch' && inputs.run != 'everything' }}");
-    expect(gate.body).toContain("TESTED: ${{ needs.tested-tree.outputs.tested == 'true' }}");
-  });
-
-  it('takes a skipped job for a passed one only when the same files were tested before', () => {
-    const skipped = Object.fromEntries(gate.needs.map((id) => [id, 'skipped']));
-    expect(judge(results(skipped), { isChosen: false, isTested: true }).isGreen).toBe(true);
-    expect(judge(results({ ...skipped, clippy: 'failure' }), { isChosen: false, isTested: true }).isGreen).toBe(false);
   });
 
   it('judges a run for a part by that part', () => {
-    const skipped = Object.fromEntries(gate.needs.map((id) => [id, 'skipped']));
-    expect(judge(results(skipped), { isChosen: true, isTested: false }).isGreen).toBe(false);
-    expect(judge(results({ ...skipped, 'chosen-linux': 'success' }), { isChosen: true, isTested: false }).isGreen).toBe(true);
-    expect(judge(results({ ...skipped, 'chosen-linux': 'success', 'chosen-windows': 'failure' }), { isChosen: true, isTested: false }).isGreen).toBe(false);
+    expect(isGreen(results({}, []), true)).toBe(false);
+    expect(isGreen(results({ 'chosen-linux': 'success' }, []), true)).toBe(true);
+    expect(isGreen(results({ 'chosen-linux': 'success', 'chosen-windows': 'failure' }, []), true)).toBe(false);
+  });
+
+  it('leaves the name of the commit it was green on, for the next run of the pull request', () => {
+    expect(gate.body).toMatch(/if: github\.event_name == 'pull_request'\n +uses: actions\/upload-artifact@.*\n +with:\n +name: tested-\$\{\{ github\.sha \}\}/);
+    // A step after one that failed does not run, so a red check leaves no name.
+    expect(gate.body.indexOf('run: node scripts/port-ci/gate.mjs')).toBeLessThan(gate.body.indexOf('name: tested-'));
+    expect(gate.body.match(/ if: /g)).toHaveLength(2);
   });
 });
 
@@ -262,6 +284,15 @@ describe('the commands of a job', () => {
     expect(buildEnvironment({ CARGO_BUILD_JOBS: '2' }).CARGO_BUILD_JOBS).toBe('2');
     expect(buildEnvironment({}, 'win32')).toHaveProperty('CARGO_PROFILE_DEV_STRIP', 'debuginfo');
     expect(buildEnvironment({}, 'linux')).not.toHaveProperty('CARGO_PROFILE_DEV_STRIP');
+  });
+
+  it('look with clippy at the chosen crates only, on the page too', () => {
+    expect(clippySteps(CRATES).map(words)[0]).toContain('--workspace');
+    const board = clippySteps(CRATES, [CRATES[1]]).map(words);
+    expect(board).toHaveLength(3);
+    expect(board.every((text) => text.includes('-p kangentic-renderer-board') && !text.includes('--workspace'))).toBe(true);
+    expect(clippySteps(CRATES, [CRATES[2]])).toHaveLength(1);
+    expect(clippySteps(CRATES, [CRATES[0]])).toHaveLength(5);
   });
 
   it('leave out the crates that nobody named, and give a group without any of them nothing to do', () => {

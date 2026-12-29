@@ -120,6 +120,9 @@ The numbers and the other workflows named here are those of the Electron app's C
 - **`--only-changed` and `--changed` never gate a PR.** Playwright documents the first as a heuristic
   to run ahead of a full run. UI specs reach the app through a browser, so its import graph
   cannot see a source change. Vitest's graph cannot see the tests that read source as text.
+- **`rust-ci.yml` leaves out what a change cannot break,** and that is no heuristic. `scripts/port-ci/plan.mjs` follows what Cargo builds from
+  what, reads the paths by which a test reaches into another crate, and plays everything when in doubt. Nobody adds a name or a path
+  to it by hand. `main` gets the whole check each night.
 - **Size the tiers to finish together.** A PR waits for its slowest job, so a slot belongs to the
   tier that is the pole and a tier far under it gives one up. The UI shards are cut by measured
   time (`scripts/ui-shard-plan.mjs` over `tests/ui/shard-timings.json`), never by Playwright's
@@ -152,6 +155,8 @@ The numbers and the other workflows named here are those of the Electron app's C
 - **Test (mechanical, CI):** `tests/unit/port-ci.test.ts` counts the jobs that a pull request starts in `rust-ci.yml` and compares them
   with the numbers in its head. It also fails when the last job does not wait for every other one. `tests/unit/port-workflow-computers.test.ts`
   fails when any workflow runs on something other than a standard computer, which is free in a public repo.
+- **Test (mechanical, CI):** `tests/unit/port-ci-plan.test.ts` holds what each kind of change plays. `port-ci.test.ts` fails when the last job
+  takes a job for passed that was asked for and skipped.
 - **Test (mechanical, CI):** `tests/unit/tested-tree.test.ts` runs the gate's decision through every
   way it must keep running the tests, and fails on a job in a gated workflow that does not answer to
   it. `tests/unit/ci-workflow-hygiene.test.ts` pins `--fail-on-flaky-tests` and the path filters.
