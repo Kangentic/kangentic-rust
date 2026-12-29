@@ -1,6 +1,6 @@
 //! Stands in for the compiler, and refuses a part of our own crates.
 //!
-//! When `PORT_CI_SCCACHE` names a program that keeps what the compiler answers, all goes through that one, and only programs and
+//! When `PORT_CI_KEEPER` names a program that keeps what the compiler answers, all goes through that one, and only programs and
 //! tests are refused, which it cannot keep. Without it:
 //!
 //! Cargo builds with it all outside libraries of a job and nothing of ours, so what is then in `target` is what the cache of
@@ -16,7 +16,7 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     };
     let words: Vec<_> = words.collect();
-    if let Some(keeper) = std::env::var_os("PORT_CI_SCCACHE") {
+    if let Some(keeper) = std::env::var_os("PORT_CI_KEEPER") {
         return keep(&keeper, &compiler, &words);
     }
     // `___` is the name in Cargo's own questions.

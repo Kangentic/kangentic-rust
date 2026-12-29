@@ -1,9 +1,11 @@
 // Runs one job of .github/workflows/rust-ci.yml. The same command plays a failed job again on a computer of a person.
 //
 //   node scripts/port-ci.mjs checks            format, licenses, and the tests of the scripts, rules, docs and workflows
-//   node scripts/port-ci.mjs clippy [names]    for the programs, for the page, and with the tools for developers
-//   node scripts/port-ci.mjs tests <group> [names]
-//                                              the tests of a group of crates: screens or core.
+//   node scripts/port-ci.mjs clippy [part] [names]
+//                                              for the `programs`, for the `page`, or for both when it names neither
+//   node scripts/port-ci.mjs tests <group> [2/3] [names]
+//                                              the tests of a group of crates, screens or core, or a part of them. `tools` are those of
+//                                              the app with its tools for developers.
 //                                              Names of crates leave out the others, and what is none of the group is passed over
 //   node scripts/port-ci.mjs page              builds the page of the screen tests, and puts it in dist/port-ci/page
 //   node scripts/port-ci.mjs screens <2/6>     the second of six parts of the screen tests, on that page
@@ -25,7 +27,7 @@
 //   node scripts/port-ci.mjs rust              installs the compiler that the test container has
 //   node scripts/port-ci.mjs tools             fetches what builds the page, on Linux
 //   node scripts/port-ci.mjs packages          prints the Linux packages that the test container has too
-//   node scripts/port-ci.mjs seconds <files>   writes scripts/port-ci/seconds.json from cases.jsonl files of port-spec.mjs
+//   node scripts/port-ci.mjs seconds <files>   writes scripts/port-ci/seconds.json from cases.jsonl files of port-spec.mjs, and from logs
 //
 // The last job, which waits for all others, is scripts/port-ci/gate.mjs.
 //
@@ -41,13 +43,15 @@ import { fileURLToPath } from 'node:url';
 import { isEntrypoint } from './lib/is-entrypoint.mjs';
 import { testCount, whyItFailed } from './port-check-output.mjs';
 import { annotate } from './port-ci/annotate.mjs';
+import { makeFront } from './port-ci/before-sccache.mjs';
 import { desktopMerge } from './port-ci/desktop.mjs';
 import { brokenLibraries, librarySteps, makeRefuser, ownSteps } from './port-ci/libraries.mjs';
 import { computerLine, meterLine, openMeter } from './port-ci/meter.mjs';
 import { brokenCrates } from './port-ci/ours.mjs';
-import { makePageCompiler } from './port-ci/page-compiler.mjs';
-import { BUILDS_ITS_PAGE, programShards, screenShards, writeSeconds } from './port-ci/screens.mjs';
-import { buildEnvironment, checkSteps, clippyOf, clippySteps, cratesIn, cratesOf, namedCrates, recordingSteps, testSteps } from './port-ci/steps.mjs';
+import { BUILDS_ITS_PAGE, programShards, readSeconds, screenShards, writeSeconds } from './port-ci/screens.mjs';
+import {
+  APP, buildEnvironment, checkSteps, CLIPPY_PARTS, clippyOf, clippySteps, cratesIn, cratesInPart, cratesOf, namedCrates, partOf, recordingSteps, testSteps, TOOLS_GROUP, toolsSteps,
+} from './port-ci/steps.mjs';
 import { fetchSccache, fetchTools } from './port-ci/tools.mjs';
 import { parseShardArgument } from './ui-shard-plan.mjs';
 
@@ -149,20 +153,14 @@ async function specs(words) {
   return failures.length > 0 ? failures : playScreens('screen tests', words);
 }
 
-/** Where `sccache` is in use, `dx` needs something between the two. page-compiler.rs says why. */
-function pageEnvironment() {
-  const keeper = process.env.RUSTC_WRAPPER;
-  return keeper ? { RUSTC_WRAPPER: makePageCompiler(ROOT), PORT_CI_SCCACHE: keeper } : {};
-}
-
 /** The page with the tools for developers, which the terminal files and `npm run test:screens` play. */
-const page = () => play([{ label: 'the page of the screen tests', command: 'node', args: ['scripts/port-ci/page.mjs', 'tests', PAGE], environment: pageEnvironment(), stopsTheRest: true }]);
+const page = () => play([{ label: 'the page of the screen tests', command: 'node', args: ['scripts/port-ci/page.mjs', 'tests', PAGE], stopsTheRest: true }]);
 
 /** The page the program shows, in the folder that port-box.mjs takes it from. */
-const appPage = () => play([{ label: 'the page of the app', command: 'node', args: ['scripts/port-ci/page.mjs', 'app', path.join(APP_PAGE, 'screens')], environment: pageEnvironment() }]);
+const appPage = () => play([{ label: 'the page of the app', command: 'node', args: ['scripts/port-ci/page.mjs', 'app', path.join(APP_PAGE, 'screens')] }]);
 
 /** The page that shows an agent's canvases. It lies beside the other one there, and has a screen file of its own. */
-const canvasPage = () => play([{ label: 'the page for canvases', command: 'cargo', args: ['run', '-p', 'kangentic-artifact-viewer', '--example', 'build-page', '--', CANVAS_PAGE], environment: pageEnvironment() }]);
+const canvasPage = () => play([{ label: 'the page for canvases', command: 'cargo', args: ['run', '-p', 'kangentic-artifact-viewer', '--example', 'build-page', '--', CANVAS_PAGE] }]);
 const canvases = () => play([{
   label: 'the tests of the page for canvases', command: 'node', args: ['scripts/port-spec.mjs', BUILDS_ITS_PAGE, '--whole'],
   // The file plays no other page. port-spec.mjs wants the folder of one all the same.
@@ -181,27 +179,34 @@ function endToEnd(words) {
 const crateSteps = (those) => [...clippyOf(those), ...testSteps(those), ...recordingSteps(those, hasRecorder)];
 
 /** The names are those of a whole change, so a group can hold none of them. Then there is nothing to do, and it says so. */
-export function groupSteps(group, words, all) {
-  const inGroup = cratesIn(group, words.length === 0 ? all : namedCrates(words, all));
-  return inGroup.length === 0 ? [] : testSteps(inGroup);
+export function groupSteps(group, words, all, { part = '1/1', known = {} } = {}) {
+  const asked = new Set((words.length === 0 ? all : namedCrates(words, all)).map(({ name }) => name));
+  if (group === TOOLS_GROUP) return asked.has(APP) ? toolsSteps() : [];
+  const those = cratesInPart(cratesIn(group, all), part, known).filter(({ name }) => asked.has(name));
+  const withTools = new Set(toolsSteps().map(({ label }) => label));
+  return those.length === 0 ? [] : testSteps(those).filter(({ label }) => !withTools.has(label));
 }
 
-/** Every so-manieth recording. They take about the same time. */
-export function recordingPart(part, words, all, hasRecorderFor = hasRecorder, platform = process.platform) {
-  const { shardIndex, shardTotal } = parseShardArgument(part);
-  return recordingSteps(words.length === 0 ? all : namedCrates(words, all), hasRecorderFor, platform).filter((_, index) => index % shardTotal === shardIndex - 1);
+/** All recordings are cut, and then those of the named crates are taken. */
+export function recordingPart(part, words, all, { hasRecorderFor = hasRecorder, platform = process.platform, known = {} } = {}) {
+  const nameOf = ({ label }) => label.replace(/^recordings of /, '');
+  const inPart = new Set(partOf(recordingSteps(all, hasRecorderFor, platform).map(nameOf), part, known));
+  return recordingSteps(words.length === 0 ? all : namedCrates(words, all), hasRecorderFor, platform).filter((step) => inPart.has(nameOf(step)));
 }
 
 function recordings([part, ...words]) {
   if (process.platform !== 'win32') throw new Error('The recordings were made on Windows, and only there they come out the same');
-  const steps = recordingPart(part, words, crates());
+  const steps = recordingPart(part, words, crates(), { known: readSeconds(ROOT).recordings });
   if (steps.length === 0) console.log(`== none of the named crates has a recording in part ${part}`);
   return play(steps);
 }
 
+const isPart = (word) => /^\d+\/\d+$/.test(word ?? '');
+
 function tests([group, ...words]) {
-  const steps = groupSteps(group, words, crates());
-  if (steps.length === 0) console.log(`== none of the named crates has a test in ${group}`);
+  const part = isPart(words[0]) ? words.shift() : '1/1';
+  const steps = groupSteps(group, words, crates(), { part, known: readSeconds(ROOT).crates });
+  if (steps.length === 0) console.log(`== none of the named crates has a test in ${group} ${part}`);
   return play(steps);
 }
 
@@ -222,7 +227,7 @@ const expectingRefusals = (environment, brokenIn) => async (step) => {
 function ours() {
   const keeper = process.env.RUSTC_WRAPPER;
   if (!keeper) throw new Error('Without sccache nothing would be kept. Run: node scripts/port-ci.mjs sccache');
-  return play(ownSteps(crates()), { runStep: expectingRefusals({ RUSTC_WRAPPER: makeRefuser(ROOT), PORT_CI_SCCACHE: keeper }, brokenCrates) });
+  return play(ownSteps(crates()), { runStep: expectingRefusals({ RUSTC_WRAPPER: makeRefuser(ROOT), PORT_CI_KEEPER: keeper }, brokenCrates) });
 }
 
 const CI_FOLDER = path.join(ROOT, 'dist', 'port-ci');
@@ -230,7 +235,7 @@ const CI_FOLDER = path.join(ROOT, 'dist', 'port-ci');
 /** What a compiler answered is kept in a folder, which the cache of GitHub holds as one entry. */
 async function startSccache() {
   const program = await fetchSccache(path.join(CI_FOLDER, 'bin'));
-  const environment = { RUSTC_WRAPPER: program, SCCACHE_DIR: path.join(CI_FOLDER, 'sccache'), SCCACHE_CACHE_SIZE: '2G', SCCACHE_IDLE_TIMEOUT: '0' };
+  const environment = { RUSTC_WRAPPER: makeFront(ROOT), PORT_CI_SCCACHE: program, SCCACHE_DIR: path.join(CI_FOLDER, 'sccache'), SCCACHE_CACHE_SIZE: '2G', SCCACHE_IDLE_TIMEOUT: '0' };
   if (process.env.GITHUB_ENV) fs.appendFileSync(process.env.GITHUB_ENV, Object.entries(environment).map(([name, value]) => `${name}=${value}\n`).join(''));
   // Before any build, because the first one would wait for whatever keeps its output open.
   const { status } = spawnSync(program, ['--start-server'], { stdio: 'ignore', env: { ...process.env, ...environment } });
@@ -274,7 +279,10 @@ const JOBS = {
   checks: () => play(checkSteps(crates(), fs.readdirSync(path.join(ROOT, 'tests', 'unit')))),
   clippy(words) {
     const all = crates();
-    return play(clippySteps(all, words.length === 0 ? all : namedCrates(words, all)));
+    const part = CLIPPY_PARTS.includes(words[0]) ? words.shift() : undefined;
+    const steps = clippySteps(all, words.length === 0 ? all : namedCrates(words, all), part);
+    if (steps.length === 0) console.log(`== none of the named crates has something for clippy in ${part}`);
+    return play(steps);
   },
   tests,
   crates: (words) => play(crateSteps(namedCrates(words, crates()))),

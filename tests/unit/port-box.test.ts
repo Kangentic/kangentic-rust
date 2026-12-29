@@ -5,7 +5,7 @@ import { BASE, INSTALL_BASES, NAME, PLACES, createArguments, isAlive, limits, op
 import { memoryOf, openMachine } from '../../scripts/port-box/machine.mjs';
 import { builtPages, containers, freeNeeded, insideCommand, installContainers, isMeasurement, keptImage, readArguments, shell, takeSources } from '../../scripts/port-box.mjs';
 import {
-  EVERY_TEST, failedTests, gitOf, groupNumbers, ignoredSteps, lastOfEach, LEFT_OUT, mutantArguments, mutantsStatus, passedTests, specsStatus, testSteps, whatBroke, whatFailed,
+  EVERY_TEST, failedTests, gitOf, groupNumbers, hasIgnored, ignoredSteps, lastOfEach, LEFT_OUT, mutantArguments, mutantsStatus, passedTests, specsStatus, testSteps, whatBroke, whatFailed,
 } from '../../scripts/port-box/inside.mjs';
 import { openSshServer, serverSettings } from '../../scripts/port-box/sshd.mjs';
 import { boxEnvironment, isInstallBox, isTestBox } from '../../scripts/port-spec/box.mjs';
@@ -529,6 +529,11 @@ describe('the steps inside', () => {
   });
 
   it('play the ignored tests alone, without the halves that wait for input', () => {
+    // Without a name only the crates that have one are compiled.
+    expect(ignoredSteps(packages, undefined, ({ name }: { name: string }) => name === 'kangentic-core-link').at(-1)!.args.slice(0, 4)).toEqual(['test', '-p', 'kangentic-core-link', '--tests']);
+    expect(() => ignoredSteps(packages, undefined, () => false)).toThrow('No crate has such a test');
+    expect(hasIgnored(path.resolve(__dirname, '../../crates/main/run-guard'))).toBe(true);
+    expect(hasIgnored(path.resolve(__dirname, '../../crates/shared/types'))).toBe(false);
     const steps = ignoredSteps(packages, 'core-link');
     expect(steps.map(({ label }) => label)).toEqual(['compile', 'examples a test may start', 'tests with #[ignore]']);
     expect(steps.at(-1)!.args).toEqual(['test', '-p', 'kangentic-core-link', '--tests', '--no-fail-fast', '--', '--ignored', ...LEFT_OUT.flatMap((name) => ['--skip', name])]);

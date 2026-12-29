@@ -239,6 +239,13 @@ group('the file of library-features', () => {
       ]),
     },
     {
+      target: 'cfg(target_os = "linux")',
+      libraries: new Map([
+        ['serde target', one('serde', '1.0.5', ['derive'])],
+        ['syn host', one('syn', '2.0.1', ['fold'], ['fold', 'full'])],
+      ]),
+    },
+    {
       target: 'cfg(target_family = "wasm")',
       libraries: new Map([
         ['serde target', one('serde', '1.0.5', ['derive'])],
@@ -248,7 +255,7 @@ group('the file of library-features', () => {
   ];
   const inRoot = new Map([['serde', { version: '1', features: ['derive'] }]]);
 
-  it('has the lower version first, what the root says already left out, and one list for build scripts', () => {
+  it('has the lower version first, what the root says already left out, and what builds a page in the list of Windows', () => {
     expect(carrierText(`by hand\n${MARK}\nold\n`, wanted, inRoot)).toBe(`by hand
 ${MARK}
 
@@ -259,6 +266,12 @@ sys-0-101 = { package = "sys", version = "0.101", default-features = false, feat
 
 [target.'cfg(windows)'.build-dependencies]
 syn = { version = "2", default-features = false, features = ["full", "visit"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+serde.workspace = true
+
+[target.'cfg(target_os = "linux")'.build-dependencies]
+syn = { version = "2", default-features = false, features = ["fold"] }
 
 [target.'cfg(target_family = "wasm")'.dependencies]
 serde.workspace = true

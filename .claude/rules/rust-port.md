@@ -120,7 +120,7 @@ The error, unsafe and trait rules follow Microsoft's
   at its top, each row with its reason.
 - **Script:** `node scripts/port-check-features.mjs`, a step of it when a `Cargo.toml`, `Cargo.lock` or that script changed, fails when a library comes to other
   features in one of our crates than in another, and when the lists of `library-features` are out of date. It works out what Cargo would do,
-  for Windows and the page, and builds nothing. Linux and macOS are not looked at.
+  for Windows, Linux and the page, and builds nothing. macOS is not looked at.
 - **Lints:** `[workspace.lints]` in the root `Cargo.toml` denies `unwrap`, `expect`, `panic!`, `todo!`,
   `dbg!` and an unsafe block with no comment.
 - **Review:** the correctness finder in `/code-review` reads the originals a crate names and compares.

@@ -1,9 +1,13 @@
-//! Stands before the compiler while `dx` builds a page, so that `sccache` can keep what the compiler answers.
+//! Stands before `sccache`, so that it recognizes what it was asked before.
 //!
-//! For our own crates Cargo starts `dx` in place of the compiler. `dx` writes down what it was asked, and starts the `rustc` that it
-//! finds first. `sccache` takes `dx` for a compiler that it does not know, and stops. So this program starts `dx` without `sccache`,
-//! and lies in the first folder of `PATH` as `rustc` too, where it puts `sccache` before the real one.
-//! `scripts/port-ci/libraries.mjs` compiles and uses it. `PORT_CI_SCCACHE` is the program that keeps the answers.
+//! `sccache` takes each variable that begins with `CARGO_` for a part of the question. Some say only how Cargo was called: which
+//! crates somebody named, or whether its text has colors. The compiler answers the same with and without them, so they are left out.
+//!
+//! For our own crates of a page Cargo starts `dx` in place of the compiler. `dx` writes down what it was asked, and starts the `rustc`
+//! that it finds first. `sccache` takes `dx` for a compiler that it does not know, and stops. So this program starts `dx` without
+//! `sccache`, and lies in the first folder of `PATH` as `rustc` too, where it puts `sccache` before the real one.
+//!
+//! `scripts/port-ci/before-sccache.mjs` compiles it. `PORT_CI_SCCACHE` is the program that keeps the answers.
 
 use std::ffi::OsString;
 use std::path::Path;
@@ -20,6 +24,11 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     };
     let mut command = Command::new(&keeper);
+    for (name, _) in std::env::vars_os() {
+        if name.to_str().is_some_and(says_only_how_cargo_was_called) {
+            command.env_remove(name);
+        }
+    }
     if is_called(&own_name, "rustc") {
         let Some(compiler) = std::env::var_os(REAL_COMPILER) else {
             eprintln!("error: {REAL_COMPILER} is not set");
@@ -50,6 +59,14 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// What a profile says reaches the compiler as arguments.
+fn says_only_how_cargo_was_called(name: &str) -> bool {
+    ["CARGO_PRIMARY_PACKAGE", "CARGO_INCREMENTAL"].contains(&name)
+        || ["CARGO_TERM_", "CARGO_NET_", "CARGO_PROFILE_"]
+            .iter()
+            .any(|start| name.starts_with(start))
 }
 
 fn is_called(program: &OsString, name: &str) -> bool {

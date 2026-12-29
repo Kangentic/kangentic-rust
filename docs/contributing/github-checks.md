@@ -14,7 +14,7 @@ sources:
   - resource: scripts/port-ci/libraries.mjs
   - resource: scripts/port-ci/only-libraries.rs
   - resource: scripts/port-ci/ours.mjs
-  - resource: scripts/port-ci/page-compiler.rs
+  - resource: scripts/port-ci/before-sccache.rs
   - resource: scripts/port-ci/desktop.mjs
   - resource: scripts/port-ci/meter.mjs
   - resource: scripts/port-ci/watch.mjs
@@ -35,8 +35,8 @@ The file says where a job runs and what it waits for. What the job does is one c
 |---|---|---|
 | What to play | `node scripts/port-ci/plan.mjs` | |
 | Format, licenses, scripts and docs | `node scripts/port-ci.mjs checks`, then `desktop` | |
-| Clippy | `node scripts/port-ci.mjs clippy` | |
-| Tests, two groups on Linux and on Windows | `node scripts/port-ci.mjs tests screens`, or `core` | |
+| Clippy, for the programs and for the page | `node scripts/port-ci.mjs clippy programs`, or `page` | |
+| Tests, three groups in parts, on Linux and on Windows | `node scripts/port-ci.mjs tests core 1/3`, or `screens` or `tools` | |
 | Recordings, in two parts | `node scripts/port-ci.mjs recordings 1/2` | |
 | Page of the screen tests | `node scripts/port-ci.mjs page` | |
 | Page of the app | `node scripts/port-ci.mjs app-page` | |
@@ -83,10 +83,12 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
 ## Which crate is in which group
 
 `GROUPS` in `scripts/port-ci/steps.mjs` names folders. A crate goes to the group with the longest folder that holds it, and to `core`
-when none does, so a new crate needs no entry. Each job compiles its own group: with the outside libraries from the cache that is less
-work than one job that compiles everything and hands gigabytes of test programs to the others.
+when none does, so a new crate needs no entry. The third group, `tools`, is the app once more with its tools for developers. Each job
+compiles what it tests: with the caches that is less work than one job that compiles everything and hands gigabytes of test programs to
+the others. The matrix of the workflow says into how many parts a group is cut. The cut goes by the seconds in
+`scripts/port-ci/seconds.json`, plus a few for linking each program, and Windows gets more parts because it links slower.
 
-## How the screen and end to end tests are split
+## How the tests are split
 
 By seconds and not by number of files, with the cut of `scripts/ui-shard-plan.mjs`. The seconds are in `scripts/port-ci/seconds.json`. They
 come from a computer of a person until there is a run on GitHub. Replace them then, because another computer gets the proportions
@@ -96,6 +98,9 @@ wrong. Each of these jobs keeps its times for a week as
 ```
 node scripts/port-ci.mjs seconds screens-*/cases.jsonl end-to-end-*/cases.jsonl
 ```
+
+The seconds of the crates and of the recordings come from the log of a whole run. Save it with `gh run view <run-id> --log` as a file
+that ends in `.log`, and name that file in the same command.
 
 Do that when one part takes a quarter longer than the others. A file that the list does not know is weighed by its number of cases.
 
@@ -115,8 +120,11 @@ Do that when one part takes a quarter longer than the others. A file that the li
   the rest as `main` compiled it. Programs and tests are never kept, because each is linked and large.
 - **A stand-in for the compiler** (`scripts/port-ci/only-libraries.rs`) refuses our crates when the first cache is made, and our programs
   when the second is. So Cargo builds what lies below them and nothing else.
-- **`dx` calls the compiler by itself,** past the setting that names `sccache`. `scripts/port-ci/page-compiler.rs` stands in the path as
-  `rustc` and asks `sccache`.
+- **`scripts/port-ci/before-sccache.rs` stands before `sccache`,** which takes each variable of Cargo for a part of its question. That
+  program leaves out the ones that say only how Cargo was called, or an answer from one job would not be found in the next.
+- **`dx` calls the compiler by itself,** past the setting that names `sccache`. So the same program stands in the path as `rustc`.
+- **A library has the same features whichever crates are built,** or it would be compiled once for each job.
+  `node scripts/port-check-features.mjs` checks that for Windows, Linux and the page.
 - **All of Linux compiles in `/box/work/source`,** the folder the test container has, because an answer of the compiler can name the folder it
   was made in. That way one cache serves the container and the jobs beside it.
 

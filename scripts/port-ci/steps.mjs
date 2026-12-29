@@ -6,6 +6,7 @@ import path from 'node:path';
 import { formatCommands } from '../port-format.mjs';
 import { isOfPage } from '../port-check-features.mjs';
 import { REPO_TESTS } from '../port-check-scope.mjs';
+import { parseShardArgument, planShards } from '../ui-shard-plan.mjs';
 
 export const APP = 'kangentic-app';
 const PAGE = 'wasm32-unknown-unknown';
@@ -44,15 +45,14 @@ export function cratesOf(packages, root) {
     pageIsBuiltFrom: member.dependencies.filter((one) => one.path && one.kind !== 'dev' && !NOT_IN_PAGE.test(one.target ?? '')).map(({ name }) => name),
     hasLibrary: member.targets.some(({ kind }) => kind.includes('lib')),
     examples: member.targets.filter((target) => target.kind.includes('example') && !target['required-features']).map(({ name }) => name),
+    testPrograms: member.targets.filter(({ kind, test }) => test && !kind.includes('example')).length,
   }));
 }
 
 /**
  * The groups that the test jobs take, each a list of folders. A crate goes to the group with the longest folder that
- * holds it, and one that no folder holds goes to the last group. So a new crate is always in exactly one.
- *
- * Two, because more win little: nearly every crate needs the same ones below it, and each job compiles those anew. By the
- * seconds of the compiler the two are about equal.
+ * holds it, and one that no folder holds goes to the last group. So a new crate is always in exactly one. The workflow says into how
+ * many parts it cuts each of them.
  */
 export const GROUPS = {
   screens: ['crates/app', 'crates/renderer', 'crates/libraries', 'crates/artifact-viewer', 'crates/devtools/screens', 'crates/port-tools'],
@@ -72,11 +72,30 @@ export function cratesIn(group, crates, groups = GROUPS) {
   return crates.filter(({ folder }) => groupOf(folder, groups) === group);
 }
 
-/** Plays the recordings of all crates. The other group has more tests. */
-export const PLAYS_RECORDINGS = 'screens';
-
 /** The crates of each group. */
 export const groupsOf = (crates) => Object.keys(GROUPS).map((group) => cratesIn(group, crates));
+
+/** The tests of the app with its tools for developers. They need another build of the app, so they are a job of their own. */
+export const TOOLS_GROUP = 'tools';
+
+const average = (numbers) => (numbers.length === 0 ? 1 : numbers.reduce((total, one) => total + one, 0) / numbers.length);
+
+/** The entries of one part such as `2/3`, cut by seconds. One that `known` does not have weighs as much as the average. */
+export function partOf(names, part, known = {}, more = () => 0) {
+  const { shardIndex, shardTotal } = parseShardArgument(part);
+  const usual = average(Object.values(known));
+  return planShards(names.map((name) => ({ file: name, seconds: (known[name] ?? usual) + more(name) })), shardTotal)[shardIndex - 1].files;
+}
+
+/** What linking one test program takes on Windows, where it takes longest. */
+const LINK_SECONDS = 4;
+
+/** The crates of one part of a group. The whole group is cut, so a pull request that plays few crates cuts them the same way. */
+export function cratesInPart(crates, part, known) {
+  const programs = new Map(crates.map(({ name, testPrograms }) => [name, testPrograms ?? 0]));
+  const names = new Set(partOf(crates.map(({ name }) => name), part, known, (name) => programs.get(name) * LINK_SECONDS));
+  return crates.filter(({ name }) => names.has(name));
+}
 
 /** The crates a person named: by name, with or without `kangentic-`, or by folder. */
 export function namedCrates(words, crates) {
@@ -126,22 +145,31 @@ export function testSteps(those) {
     ...(examples.length > 0 ? [cargo('examples a test may start', ['build', ...names, ...examples.flatMap((name) => ['--example', name])])] : []),
     cargo('tests', ['test', ...names, '--tests', '--no-fail-fast']),
     ...(those.some(({ hasLibrary }) => hasLibrary) ? [cargo('tests in the docs', ['test', ...names, '--doc', '--no-fail-fast'])] : []),
-    ...(hasApp ? [cargo('tests of the app with its tools for developers', ['test', ...WITH_TOOLS, '--tests', '--no-fail-fast'])] : []),
+    ...(hasApp ? toolsSteps() : []),
   ];
 }
 
-/** `those` are all crates, or the ones a change can break. */
-export function clippySteps(crates, those = crates) {
+export const toolsSteps = () => [cargo('tests of the app with its tools for developers', ['test', ...WITH_TOOLS, '--tests', '--no-fail-fast'])];
+
+/** The two jobs of clippy: the programs, and the page they show. */
+export const CLIPPY_PARTS = ['programs', 'page'];
+
+/** `those` are all crates, or the ones a change can break. Without a part it is both. */
+export function clippySteps(crates, those = crates, part = undefined) {
   const screens = those.filter(({ drawsScreens }) => drawsScreens);
   const inPage = those.filter(({ drawsScreens, runsInPage }) => drawsScreens || runsInPage);
   const hasApp = those.some(({ name }) => name === APP);
-  return [
+  const programs = [
     cargo('clippy', ['clippy', ...(those === crates ? ['--workspace'] : chosen(those)), '--all-targets', '--keep-going', ...DENY]),
     ...(hasApp ? [cargo('clippy for the app with its tools for developers', ['clippy', ...WITH_TOOLS, '--all-targets', ...DENY])] : []),
+  ];
+  const page = [
     ...(inPage.length > 0 ? [cargo('clippy for the page', ['clippy', ...chosen(inPage), '--target', PAGE, '--keep-going', ...DENY])] : []),
     ...(screens.length > 0 ? [cargo('clippy for the example pages', ['clippy', ...chosen(screens), '--target', PAGE, '--examples', '--keep-going', ...DENY])] : []),
     ...(hasApp ? [cargo('clippy for the page with its tools for developers', ['clippy', ...WITH_TOOLS, '--target', PAGE, ...DENY])] : []),
   ];
+  if (part !== undefined && !CLIPPY_PARTS.includes(part)) throw new Error(`Clippy has the parts ${CLIPPY_PARTS.join(' and ')}, and not ${part}`);
+  return [...(part === 'page' ? [] : programs), ...(part === 'programs' ? [] : page)];
 }
 
 /** Clippy for a few crates. The whole of it looks at the page too. */

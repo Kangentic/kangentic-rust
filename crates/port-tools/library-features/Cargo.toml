@@ -1,6 +1,6 @@
 # It has no code. The lowest of our crates depend on it, so whatever is built, Cargo comes to these features and finds
 # each library compiled already. Without it `cargo test -p` of another crate compiled `tokio` and all above it again.
-# Build scripts run on the computer that builds, for a page too, so the list of Windows is the only one with some.
+# Build scripts run on the computer that builds, for a page too, so there is no list of them for the page.
 [package]
 name = "kangentic-library-features"
 version.workspace = true
@@ -182,6 +182,141 @@ windows-sys-0-61 = { package = "windows-sys", version = "0.61", default-features
     "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_Diagnostics_Debug",
     "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_Time", "default",
 ] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+aead = { version = "0.6", default-features = false, features = ["alloc", "getrandom"] }
+bitflags = { version = "2", default-features = false, features = ["serde", "std"] }
+brotli = { version = "9", default-features = false, features = ["default"] }
+bytes = { workspace = true, features = ["serde"] }
+chacha20 = { version = "0.10", default-features = false, features = ["rng", "xchacha"] }
+cipher = { version = "0.5", default-features = false, features = ["alloc", "block-padding", "stream-wrapper"] }
+concurrent-queue = { version = "2", default-features = false, features = ["default"] }
+crossbeam-utils = { version = "0.8", default-features = false, features = ["default"] }
+crypto-common = { version = "0.2", default-features = false, features = ["getrandom"] }
+ctutils = { version = "0.4", default-features = false, features = ["subtle"] }
+digest = { version = "0.11", default-features = false, features = ["alloc", "default", "mac", "oid"] }
+dioxus-html.workspace = true
+either = { version = "1", default-features = false, features = ["default", "use_std"] }
+euclid = { version = "0.22", default-features = false, features = ["default", "serde"] }
+event-listener = { version = "5", default-features = false, features = ["default"] }
+event-listener-strategy = { version = "0.5", default-features = false, features = ["default"] }
+fallible-iterator = { version = "0.3", default-features = false, features = ["default", "std"] }
+futures-channel = { workspace = true, features = ["sink"] }
+futures-core = { version = "0.3", default-features = false, features = ["default"] }
+futures-executor = { version = "0.3", default-features = false, features = ["default"] }
+futures-io = { version = "0.3", default-features = false, features = ["default"] }
+futures-sink = { version = "0.3", default-features = false, features = ["default"] }
+futures-task = { version = "0.3", default-features = false, features = ["std"] }
+futures-util = { workspace = true, features = ["channel", "default", "io"] }
+getrandom-0-3 = { package = "getrandom", version = "0.3", default-features = false, features = ["std"] }
+getrandom-0-4 = { package = "getrandom", version = "0.4", default-features = false, features = [
+    "std", "sys_rng", "wasm_js",
+] }
+hybrid-array = { version = "0.4", default-features = false, features = ["alloc", "subtle", "zeroize"] }
+hyper.workspace = true
+hyper-util.workspace = true
+icu_locale_core = { version = "2", default-features = false, features = ["alloc", "zerovec"] }
+icu_normalizer = { version = "2", default-features = false, features = ["compiled_data", "utf16_iter", "utf8_iter"] }
+icu_properties = { version = "2", default-features = false, features = ["default"] }
+icu_provider = { version = "2", default-features = false, features = ["alloc", "baked", "sync"] }
+indexmap.workspace = true
+inout = { version = "0.2", default-features = false, features = ["block-padding"] }
+js-sys.workspace = true
+keyboard-types = { version = "0.7", default-features = false, features = ["serde"] }
+libc = { workspace = true, features = ["extra_traits"] }
+linux-raw-sys = { version = "0.12", default-features = false, features = [
+    "auxvec", "elf", "errno", "general", "if_ether", "ioctl", "net", "netlink", "no_std", "prctl", "system",
+    "xdp",
+] }
+litemap = { version = "0.8", default-features = false, features = ["alloc"] }
+lock_api = { version = "0.4", default-features = false, features = ["arc_lock", "default"] }
+memchr = { version = "2", default-features = false, features = ["default"] }
+miniz_oxide = { workspace = true, features = ["simd"] }
+mio = { version = "1", default-features = false, features = ["default", "net", "os-ext"] }
+num-traits = { version = "0.2", default-features = false, features = ["default", "i128"] }
+once_cell = { version = "1", default-features = false, features = ["default"] }
+parking_lot.workspace = true
+percent-encoding = { version = "2", default-features = false, features = ["default"] }
+phf = { version = "0.14", default-features = false, features = ["default", "macros"] }
+phf_shared = { version = "0.14", default-features = false, features = ["default"] }
+potential_utf = { version = "0.1", default-features = false, features = ["alloc", "writeable", "zerovec"] }
+proc-macro2 = { version = "1", default-features = false, features = ["default"] }
+rand = { version = "0.10", default-features = false, features = ["default"] }
+regex-automata = { version = "0.4", default-features = false, features = [
+    "dfa", "hybrid", "meta", "nfa", "perf", "std", "unicode",
+] }
+regex-syntax = { version = "0.8", default-features = false, features = ["default"] }
+rustix = { version = "1", default-features = false, features = [
+    "default", "event", "fs", "net", "pipe", "process", "system", "time",
+] }
+semver = { version = "1", default-features = false, features = ["default"] }
+serde = { workspace = true, features = ["alloc"] }
+serde_core = { version = "1", default-features = false, features = ["alloc", "rc", "result", "std"] }
+serde_json.workspace = true
+sha2.workspace = true
+signature = { version = "3", default-features = false, features = ["alloc", "digest", "rand_core"] }
+simd-adler32 = { version = "0.3", default-features = false, features = ["default"] }
+slab = { version = "0.4", default-features = false, features = ["default"] }
+smallvec = { version = "1", default-features = false, features = ["const_new", "union"] }
+stable_deref_trait = { version = "1", default-features = false, features = ["std"] }
+subtle = { version = "2", default-features = false, features = ["const-generics", "i128", "std"] }
+sync_wrapper = { version = "1", default-features = false, features = ["futures"] }
+tinystr = { version = "0.8", default-features = false, features = ["alloc", "zerovec"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws-lc-rs", "tls12"] }
+tokio-util = { workspace = true, features = ["codec"] }
+tracing-subscriber = { workspace = true, features = ["env-filter", "fmt"] }
+typenum = { version = "1", default-features = false, features = ["const-generics"] }
+url = { workspace = true, features = ["serde"] }
+uuid.workspace = true
+wasm-bindgen.workspace = true
+wasmparser = { version = "0.245", default-features = false, features = ["default"] }
+web-sys = { workspace = true, features = [
+    "AbortSignal", "CloseEvent", "FileReader", "FormData", "Headers", "History", "QueuingStrategy",
+    "ReadableByteStreamController", "ReadableStream", "ReadableStreamByobReader",
+    "ReadableStreamByobRequest", "ReadableStreamDefaultController", "ReadableStreamDefaultReader",
+    "ReadableStreamGetReaderOptions", "ReadableStreamReadResult", "ReadableStreamReaderMode",
+    "ReadableStreamType", "ReadableWritablePair", "Request", "ScrollRestoration", "StreamPipeOptions",
+    "TransformStream", "TransformStreamDefaultController", "Transformer", "UnderlyingSink",
+    "UnderlyingSource", "WebSocket", "WritableStream", "WritableStreamDefaultController",
+    "WritableStreamDefaultWriter",
+] }
+winnow = { version = "1", default-features = false, features = ["default"] }
+writeable = { version = "0.6", default-features = false, features = ["alloc"] }
+x11rb = { version = "0.14", default-features = false, features = ["shape", "xtest"] }
+x11rb-protocol = { version = "0.14", default-features = false, features = ["shape", "std", "xtest"] }
+yoke = { version = "0.8", default-features = false, features = ["alloc", "derive", "zerofrom"] }
+zbus = { workspace = true, features = ["default-rt", "service"] }
+zerofrom = { version = "0.1", default-features = false, features = ["alloc", "derive"] }
+zeroize = { version = "1", default-features = false, features = ["default", "derive"] }
+zerotrie = { version = "0.2", default-features = false, features = ["alloc", "yoke", "zerofrom"] }
+zerovec = { version = "0.11", default-features = false, features = ["alloc", "derive", "yoke"] }
+zruntime = { version = "0.2", default-features = false, features = [
+    "broadcast", "default", "helper", "lock", "process", "tcp", "unix",
+] }
+
+[target.'cfg(target_os = "linux")'.build-dependencies]
+cc = { version = "1", default-features = false, features = ["parallel"] }
+foldhash = { version = "0.2", default-features = false, features = ["default"] }
+indexmap.workspace = true
+memchr = { version = "2", default-features = false, features = ["default"] }
+miniz_oxide = { workspace = true, features = ["simd"] }
+proc-macro2 = { version = "1", default-features = false, features = ["default", "span-locations"] }
+semver = { version = "1", default-features = false, features = ["default", "serde"] }
+serde = { workspace = true, features = ["alloc"] }
+serde_core = { version = "1", default-features = false, features = ["alloc", "default"] }
+serde_json.workspace = true
+simd-adler32 = { version = "0.3", default-features = false, features = ["default"] }
+syn-2 = { package = "syn", version = "2", default-features = false, features = [
+    "default", "extra-traits", "full", "visit", "visit-mut",
+] }
+syn-3 = { package = "syn", version = "3", default-features = false, features = [
+    "default", "extra-traits", "fold", "full", "visit", "visit-mut",
+] }
+tauri-utils = { version = "2", default-features = false, features = ["build-2", "compression", "resources"] }
+toml_datetime = { version = "1", default-features = false, features = ["default", "serde"] }
+toml_parser = { version = "1", default-features = false, features = ["default"] }
+uuid.workspace = true
+zbus_macros = { version = "6", default-features = false, features = ["proxy", "service"] }
 
 [target.'cfg(target_family = "wasm")'.dependencies]
 bitflags = { version = "2", default-features = false, features = ["serde"] }
