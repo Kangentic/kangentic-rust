@@ -332,40 +332,8 @@ impl TaskSessions for BoardPage {
 /// Changes one thing: whether the column automations run for a task.
 fn automations_edit(task_id: &str, disabled: bool) -> TaskUpdateInput {
     TaskUpdateInput {
-        id: task_id.to_owned(),
         automations_disabled: Some(disabled),
-        agent_override: None,
-        model_override: None,
-        effort_override: None,
-        permission_mode: None,
-        title: None,
-        description: None,
-        swimlane_id: None,
-        position: None,
-        agent: None,
-        session_id: None,
-        worktree_path: None,
-        branch_name: None,
-        pr_number: None,
-        pr_url: None,
-        pr_state: None,
-        pr_merge_readiness: None,
-        pr_head_sha: None,
-        pr_head_branch: None,
-        pr_head_repository: None,
-        pr_maintainer_can_push: None,
-        pr_head_local_sha: None,
-        head_sha: None,
-        pushed_branch: None,
-        base_branch: None,
-        resolved_base_branch: None,
-        use_worktree: None,
-        labels: None,
-        priority: None,
-        profile_id: None,
-        run_mode: None,
-        artifact_changes: None,
-        issue_link_changes: None,
+        ..TaskUpdateInput::no_change(task_id)
     }
 }
 

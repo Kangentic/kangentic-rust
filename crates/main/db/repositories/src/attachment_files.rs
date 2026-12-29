@@ -3,14 +3,13 @@
 use std::io;
 
 use base64::Engine;
-use base64::alphabet;
-use base64::engine::DecodePaddingMode;
-use base64::engine::general_purpose::{GeneralPurpose, GeneralPurposeConfig, STANDARD};
+use base64::engine::general_purpose::STANDARD;
 use kangentic_shared_types::Number;
 use serde::Serialize;
 
 use crate::error::{Result, refused};
 use crate::paths::{base_name, name_on_any_system};
+pub(crate) use kangentic_shared_domain::js::from_base64;
 use kangentic_shared_domain::js::round;
 
 /// The disk attachments are kept on.
@@ -201,33 +200,6 @@ pub(crate) fn to_base64(bytes: &[u8]) -> String {
     STANDARD.encode(bytes)
 }
 
-/// `Buffer.from(text, 'base64')`: takes both alphabets, passes over any other character, and ends at the
-/// first `=`. It never fails.
-pub(crate) fn from_base64(text: &str) -> Vec<u8> {
-    const LENIENT: GeneralPurpose = GeneralPurpose::new(
-        &alphabet::STANDARD,
-        GeneralPurposeConfig::new()
-            .with_decode_allow_trailing_bits(true)
-            .with_decode_padding_mode(DecodePaddingMode::RequireNone),
-    );
-    let mut characters: Vec<u8> = text
-        .bytes()
-        .take_while(|byte| *byte != b'=')
-        .filter_map(|byte| match byte {
-            b'-' => Some(b'+'),
-            b'_' => Some(b'/'),
-            b'+' | b'/' => Some(byte),
-            _ => byte.is_ascii_alphanumeric().then_some(byte),
-        })
-        .collect();
-    if characters.len() % 4 == 1 {
-        // Six bits, which make no byte.
-        characters.pop();
-    }
-    // Only characters of the alphabet are left, in a length that decodes.
-    LENIENT.decode(characters).unwrap_or_default()
-}
-
 /// The longest name NTFS, APFS and ext4 all take.
 const MAX_DISK_NAME_LENGTH: usize = 255;
 
@@ -292,13 +264,6 @@ mod tests {
         for case in load(CRATE, "attachment-disk-name") {
             let (id, filename): (String, String) = (case.argument(0), case.argument(1));
             case.assert_returns(&attachment_disk_name(&id, &filename));
-        }
-    }
-
-    #[test]
-    fn decodes_what_node_decodes() {
-        for case in load(CRATE, "from-base64") {
-            case.assert_returns(&from_base64(&case.argument::<String>(0)));
         }
     }
 

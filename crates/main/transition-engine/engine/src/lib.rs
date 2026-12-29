@@ -34,7 +34,6 @@ pub mod session_paths;
 pub mod spawn_intent;
 pub mod spawn_preamble;
 pub mod spawn_progress;
-mod task_update;
 pub mod terminal_submit_scheduler;
 pub mod transition_engine;
 pub mod turn_completion;

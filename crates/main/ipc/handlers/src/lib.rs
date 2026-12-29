@@ -33,7 +33,6 @@ pub mod strategy_propagation;
 pub mod task_detail_ownership;
 pub mod task_lifecycle_lock;
 pub mod task_runtime_override;
-mod task_update;
 
 // The tests share stand-ins with this crate, which look for its modules here.
 #[cfg(test)]

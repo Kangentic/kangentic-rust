@@ -20,7 +20,6 @@ use crate::app::{Failure, KeptRepos as _};
 use crate::called_off::is_abort;
 use crate::detached::detach;
 use crate::send_to_renderer::send_to_renderer;
-use crate::task_update::no_change;
 
 /// What a promote has done so far. It counts also when the rest of it fails.
 #[derive(Default)]
@@ -232,7 +231,7 @@ impl BacklogMessages {
         detach(&*self.background, self.ends.end_sessions(task_id));
         let change = TaskUpdateInput {
             session_id: Some(None),
-            ..no_change(task_id)
+            ..TaskUpdateInput::no_change(task_id)
         };
         self.repos.kept(&project.id)?.tasks().update(change)?;
         Ok(())

@@ -8,7 +8,7 @@ use kangentic_shared_types::Number;
 use serde_json::{Map, Value};
 
 pub use kangentic_shared_domain::js::{
-    in_property_order, is_space, last_units, stringify, stringify_pretty, trim, trim_end,
+    in_property_order, is_space, is_truthy, last_units, stringify, stringify_pretty, trim, trim_end,
 };
 
 /// `JSON.parse(text)`, or `None` where it throws.
@@ -90,16 +90,6 @@ pub fn entries_of(value: &Value) -> Vec<(String, Value)> {
             )
         }
         _ => Vec::new(),
-    }
-}
-
-/// Whether JavaScript takes a value for true.
-pub fn is_truthy(value: &Value) -> bool {
-    match value {
-        Value::Null | Value::Bool(false) => false,
-        Value::String(text) => !text.is_empty(),
-        Value::Number(number) => number.as_f64() != Some(0.0),
-        _ => true,
     }
 }
 

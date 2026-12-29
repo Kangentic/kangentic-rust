@@ -2,21 +2,11 @@
 //! can be anywhere in them. `None` is a missing one, which is `undefined` there.
 
 use kangentic_shared_domain::js::in_property_order;
+pub(crate) use kangentic_shared_domain::js::is_truthy_if_any as is_truthy;
 use kangentic_shared_types::Number;
 use serde_json::Value;
 
 use crate::config::Values;
-
-/// What `if (value)` asks.
-pub(crate) fn is_truthy(value: Option<&Value>) -> bool {
-    match value {
-        None | Some(Value::Null) => false,
-        Some(Value::Bool(on)) => *on,
-        Some(Value::Number(number)) => number.as_f64().is_some_and(|number| number != 0.0),
-        Some(Value::String(text)) => !text.is_empty(),
-        Some(Value::Array(_) | Value::Object(_)) => true,
-    }
-}
 
 /// `value === undefined || value === null`
 pub(super) fn is_nothing(value: Option<&Value>) -> bool {

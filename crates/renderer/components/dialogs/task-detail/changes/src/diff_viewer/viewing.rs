@@ -10,6 +10,7 @@ use dioxus::prelude::*;
 use kangentic_diff_editor::page::{DiffEditor, Event, FindMemory, Hint, Note, Options, Side};
 use kangentic_diff_editor::ranges::{LineRange, Position};
 use kangentic_diff_editor::tokens::LanguageId;
+use kangentic_shared_domain::js::cut_to_string;
 use kangentic_shared_types::GitBlameLine;
 use kangentic_ui_common::faults::Faults;
 use kangentic_ui_common::messages::OpenExternal;
@@ -143,11 +144,6 @@ fn whole(value: f64) -> i64 {
     #[expect(clippy::cast_possible_truncation, reason = "it came from whole pixels")]
     let value = value.round() as i64;
     value
-}
-
-fn first_units(text: &str, count: usize) -> String {
-    let units: Vec<u16> = text.encode_utf16().take(count).collect();
-    String::from_utf16_lossy(&units)
 }
 
 fn scroll_of(editor: &DiffEditor) -> DiffScrollPosition {
@@ -438,7 +434,7 @@ impl Viewing {
             let (hash, author) = (&line.short_hash, &line.author);
             (1..=last).contains(&number).then(|| Note {
                 line: number,
-                text: first_units(&format!("{hash}  {author}"), BLAME_LENGTH),
+                text: cut_to_string(&format!("{hash}  {author}"), BLAME_LENGTH),
                 class: "blame-gutter-annotation",
                 hint: Some(Hint {
                     code: hash.clone(),

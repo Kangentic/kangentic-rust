@@ -6840,7 +6840,6 @@ dependencies = [
 name = "kangentic-pty-lifecycle"
 version = "0.74.0"
 dependencies = [
- "base64 0.23.1",
  "futures-util",
  "indexmap",
  "jiff",
@@ -7170,6 +7169,7 @@ dependencies = [
 name = "kangentic-shared-domain"
 version = "0.74.0"
 dependencies = [
+ "base64 0.23.1",
  "indexmap",
  "jiff",
  "kangentic-i18n",

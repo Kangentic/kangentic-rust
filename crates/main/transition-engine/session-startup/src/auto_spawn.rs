@@ -23,7 +23,6 @@ use super::outside::{
     PreflightCause, PreflightFailure, Recap, StartupParts, StartupProject, SuspendedPlaceholder,
 };
 use super::prepare::{PrepareInput, PrepareRefusal, PreparedSpawn, prepare_agent_spawn, short};
-use super::task_update::no_change;
 use super::timing::StartupTimer;
 use kangentic_accounts::identity::filled;
 
@@ -541,7 +540,7 @@ impl Pass<'_> {
             TaskRepository::new(connection, stamps).update(TaskUpdateInput {
                 session_id: Some(Some(started.id.clone())),
                 agent: Some(Some(prepared.agent.clone())),
-                ..no_change(task_id)
+                ..TaskUpdateInput::no_change(task_id)
             })?;
             let sessions = SessionRepository::new(connection, stamps);
             sessions.insert(prepared.row(&started, task_id, track, now))?;
@@ -628,7 +627,7 @@ impl Pass<'_> {
             );
             tasks.update(TaskUpdateInput {
                 session_id: Some(None),
-                ..no_change(task_id)
+                ..TaskUpdateInput::no_change(task_id)
             })?;
             Ok(())
         })?;

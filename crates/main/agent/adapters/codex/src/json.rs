@@ -1,6 +1,7 @@
 //! `JSON.parse`, and the checks the original makes on what it gives.
 
 use kangentic_agent_common::agent::cli_print::parse_json_line;
+pub(crate) use kangentic_shared_domain::js::is_truthy_if_any as is_truthy;
 use serde_json::{Map, Value};
 
 pub(crate) type Record = Map<String, Value>;
@@ -21,17 +22,6 @@ pub(crate) fn parse_record(text: &str) -> Option<Record> {
     match parse(text)? {
         Value::Object(record) => Some(record),
         _ => None,
-    }
-}
-
-/// `value` as a condition of JavaScript.
-pub(crate) fn is_truthy(value: Option<&Value>) -> bool {
-    match value {
-        None | Some(Value::Null) => false,
-        Some(Value::Bool(value)) => *value,
-        Some(Value::Number(value)) => value.as_f64() != Some(0.0),
-        Some(Value::String(value)) => !value.is_empty(),
-        Some(Value::Array(_) | Value::Object(_)) => true,
     }
 }
 

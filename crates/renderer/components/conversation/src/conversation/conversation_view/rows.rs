@@ -11,7 +11,7 @@ use kangentic_shared_domain::conversation::{
     DiffLineType, FileEdit, compute_line_diff, diff_stats, parse_file_edit_tool,
     plan_approval_message, presented_plan, render_assistant_blocks_markdown,
 };
-use kangentic_shared_domain::js;
+use kangentic_shared_domain::js::{self, cut_to_string as first_units};
 use kangentic_shared_domain::terminal::strip_ansi_escapes;
 use kangentic_shared_types::{
     OrUnknown, TaskReportColumn, TranscriptBlock, TranscriptEntry, TranscriptSystemSubtype,
@@ -643,17 +643,6 @@ fn OrphanToolResultRow(
                 }
             }
         }
-    }
-}
-
-/// `text.slice(0, units)`. Half an emoji at the cut shows as U+FFFD, as it does in the original's page.
-fn first_units(text: &str, units: usize) -> String {
-    let kept = js::first_units(text, units);
-    let is_cut = js::length(kept) < units && kept.len() < text.len();
-    if is_cut {
-        format!("{kept}\u{FFFD}")
-    } else {
-        kept.to_owned()
     }
 }
 

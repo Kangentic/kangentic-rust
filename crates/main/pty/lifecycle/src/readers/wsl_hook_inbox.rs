@@ -14,9 +14,6 @@ use std::rc::{Rc, Weak};
 use std::sync::Arc;
 use std::time::Duration;
 
-use base64::Engine;
-use base64::alphabet;
-use base64::engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig};
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::wsl_hook_transport::{
@@ -561,7 +558,7 @@ fn remove(files: &dyn SessionFiles, path: &str) -> io::Result<()> {
 /// `fixedReplyOf`: the reply a hook's own spec holds, or an empty text for a spec without one.
 #[must_use]
 pub fn fixed_reply_of(encoded_spec: &str) -> String {
-    let decoded = decode_base64(encoded_spec);
+    let decoded = js::from_base64(encoded_spec);
     let Ok(spec) = parse_json(&String::from_utf8_lossy(&decoded)) else {
         return String::new();
     };
@@ -569,32 +566,6 @@ pub fn fixed_reply_of(encoded_spec: &str) -> String {
         Some(reply @ (Value::Object(_) | Value::Array(_))) => js::stringify(reply),
         _ => String::new(),
     }
-}
-
-/// `Buffer.from(text, 'base64')`: takes both alphabets, passes over any other character, and ends at the
-/// first `=`. It never fails.
-fn decode_base64(text: &str) -> Vec<u8> {
-    const LENIENT: GeneralPurpose = GeneralPurpose::new(
-        &alphabet::STANDARD,
-        GeneralPurposeConfig::new()
-            .with_decode_allow_trailing_bits(true)
-            .with_decode_padding_mode(DecodePaddingMode::RequireNone),
-    );
-    let mut characters: Vec<u8> = text
-        .bytes()
-        .take_while(|byte| *byte != b'=')
-        .filter_map(|byte| match byte {
-            b'-' => Some(b'+'),
-            b'_' => Some(b'/'),
-            b'+' | b'/' => Some(byte),
-            _ => byte.is_ascii_alphanumeric().then_some(byte),
-        })
-        .collect();
-    if characters.len() % 4 == 1 {
-        // Six bits, which make no byte.
-        characters.pop();
-    }
-    LENIENT.decode(characters).unwrap_or_default()
 }
 
 #[cfg(test)]

@@ -1,9 +1,14 @@
 //! What JavaScript does and Rust does not, where an answer depends on it.
 
+use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::fmt::Write as _;
 use std::sync::LazyLock;
 
+use base64::Engine as _;
+use base64::alphabet;
+use base64::engine::DecodePaddingMode;
+use base64::engine::general_purpose::{GeneralPurpose, GeneralPurposeConfig};
 use jiff::civil::DateTime;
 use jiff::tz::{AmbiguousOffset, TimeZone};
 use jiff::{Timestamp, ToSpan};
@@ -100,6 +105,23 @@ pub fn first_units(text: &str, units: usize) -> &str {
     end.map_or(text, |(index, _)| &text[..start + index])
 }
 
+/// `text.slice(0, units)` as it is sent, written or shown, where half an emoji at the cut becomes U+FFFD. It is one unit
+/// long too, so a length counted later stays the original's.
+#[must_use]
+pub fn cut(text: &str, units: usize) -> Cow<'_, str> {
+    let kept = first_units(text, units);
+    if kept.len() < text.len() && length(kept) < units {
+        return Cow::Owned(format!("{kept}\u{FFFD}"));
+    }
+    Cow::Borrowed(kept)
+}
+
+/// [`cut`] as a text of its own.
+#[must_use]
+pub fn cut_to_string(text: &str, units: usize) -> String {
+    cut(text, units).into_owned()
+}
+
 /// `text.slice(text.length - units)`, without the half an emoji a cut can leave at the start.
 #[must_use]
 pub fn last_units(text: &str, units: usize) -> &str {
@@ -170,6 +192,103 @@ pub fn round(value: f64) -> f64 {
     } else {
         floor
     }
+}
+
+/// `Boolean(value)`
+#[must_use]
+pub fn is_truthy(value: &Value) -> bool {
+    match value {
+        Value::Null => false,
+        Value::Bool(value) => *value,
+        Value::Number(number) => number.as_f64() != Some(0.0),
+        Value::String(text) => !text.is_empty(),
+        Value::Array(_) | Value::Object(_) => true,
+    }
+}
+
+/// [`is_truthy`] for a value that can be missing, which is `undefined`.
+#[must_use]
+pub fn is_truthy_if_any(value: Option<&Value>) -> bool {
+    value.is_some_and(is_truthy)
+}
+
+/// `Number(text)`. `None` for `NaN`.
+#[must_use]
+pub fn to_number(text: &str) -> Option<f64> {
+    let text = trim(text);
+    if text.is_empty() {
+        return Some(0.0);
+    }
+    for (prefixes, radix) in [(["0x", "0X"], 16), (["0o", "0O"], 8), (["0b", "0B"], 2)] {
+        if let Some(digits) = prefixes.iter().find_map(|prefix| text.strip_prefix(prefix)) {
+            if digits.is_empty() {
+                return None;
+            }
+            return digits.chars().try_fold(0.0, |number, digit| {
+                Some(number * f64::from(radix) + f64::from(digit.to_digit(radix)?))
+            });
+        }
+    }
+    match text {
+        "Infinity" | "+Infinity" => Some(f64::INFINITY),
+        "-Infinity" => Some(f64::NEG_INFINITY),
+        // Rust also reads "inf" and "nan", which JavaScript does not.
+        _ if text.bytes().all(|byte| {
+            byte.is_ascii_digit() || matches!(byte, b'.' | b'+' | b'-' | b'e' | b'E')
+        }) =>
+        {
+            text.parse().ok()
+        }
+        _ => None,
+    }
+}
+
+/// `Math.max(left, right)`, which is `NaN` when either is. Rust's `f64::max` takes the other one.
+#[must_use]
+pub const fn max(left: f64, right: f64) -> f64 {
+    if left.is_nan() || right.is_nan() {
+        f64::NAN
+    } else {
+        left.max(right)
+    }
+}
+
+/// `Math.min(left, right)`, which is `NaN` when either is.
+#[must_use]
+pub const fn min(left: f64, right: f64) -> f64 {
+    if left.is_nan() || right.is_nan() {
+        f64::NAN
+    } else {
+        left.min(right)
+    }
+}
+
+/// `Buffer.from(text, 'base64')`: takes both alphabets, passes over any other character, and ends at the first `=`.
+/// It never fails.
+#[must_use]
+pub fn from_base64(text: &str) -> Vec<u8> {
+    const LENIENT: GeneralPurpose = GeneralPurpose::new(
+        &alphabet::STANDARD,
+        GeneralPurposeConfig::new()
+            .with_decode_allow_trailing_bits(true)
+            .with_decode_padding_mode(DecodePaddingMode::RequireNone),
+    );
+    let mut characters: Vec<u8> = text
+        .bytes()
+        .take_while(|byte| *byte != b'=')
+        .filter_map(|byte| match byte {
+            b'-' => Some(b'+'),
+            b'_' => Some(b'/'),
+            b'+' | b'/' => Some(byte),
+            _ => byte.is_ascii_alphanumeric().then_some(byte),
+        })
+        .collect();
+    if characters.len() % 4 == 1 {
+        // Six bits, which make no byte.
+        characters.pop();
+    }
+    // Only characters of the alphabet are left, in a length that decodes.
+    LENIENT.decode(characters).unwrap_or_default()
 }
 
 /// `value.toFixed(digits)`, for a value below 10^21. A half goes away from zero, where Rust takes the even

@@ -12,7 +12,6 @@ use kangentic_transition_engine::project_rows::ProjectRows;
 
 use super::error::StartupError;
 use super::outside::{StartupParts, StartupProject};
-use super::task_update::no_change;
 
 /// The worktrees, as far as a start asks for them.
 pub trait StartupWorktrees {
@@ -69,7 +68,7 @@ pub async fn demote_missing_worktree(
         branch_name: Some(None),
         resolved_base_branch: Some(None),
         head_sha: sha.filter(|sha| !sha.is_empty()).map(Some),
-        ..no_change(&task.id)
+        ..TaskUpdateInput::no_change(&task.id)
     };
     rows.read(|connection, stamps| {
         let tasks = TaskRepository::new(connection, stamps);

@@ -417,6 +417,40 @@ pub struct SwimlaneUpdateInput {
     pub max_agents: Option<Option<Number>>,
 }
 
+impl SwimlaneUpdateInput {
+    /// The change of a column that changes nothing, to fill in with `..`.
+    #[must_use]
+    pub fn no_change(id: &str) -> Self {
+        Self {
+            id: id.to_owned(),
+            plan_exit_target_id: None,
+            name: None,
+            description: None,
+            color: None,
+            icon: None,
+            position: None,
+            is_archived: None,
+            is_ghost: None,
+            permission_mode: None,
+            auto_spawn: None,
+            auto_command: None,
+            auto_command_mode: None,
+            first_message_enabled: None,
+            first_message: None,
+            first_message_filter: None,
+            first_message_condition: None,
+            plan_approval: None,
+            agent_override: None,
+            model_override: None,
+            effort_override: None,
+            handoff_context: None,
+            session_target: None,
+            session_spawn_strategy: None,
+            max_agents: None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ActionCreateInput {
     pub name: String,

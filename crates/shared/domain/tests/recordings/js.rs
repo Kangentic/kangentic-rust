@@ -50,6 +50,48 @@ fn cuts_by_utf16_units() {
     assert_eq!(js::first_units("a", 0), "");
 }
 
+/// Half an emoji at the cut is what the original writes and sends for it.
+#[test]
+fn keeps_half_an_emoji_at_a_cut_as_one_unit() {
+    each_case("cut-text", |case| {
+        let (text, units): (String, usize) = (case.argument(0), case.argument(1));
+        case.assert_returns(&js::cut(&text, units));
+        case.assert_returns(&js::cut_to_string(&text, units));
+    });
+}
+
+#[test]
+fn reads_numbers_as_javascript_does() {
+    each_case("number-of-text", |case| {
+        let number = js::to_number(&case.argument::<String>(0)).unwrap_or(f64::NAN);
+        case.assert_returns(&kangentic_shared_types::Number::new(number).to_string());
+    });
+}
+
+#[test]
+fn takes_the_same_values_for_true() {
+    each_case("is-truthy", |case| {
+        let value: Value = case.argument(0);
+        case.assert_returns(&js::is_truthy(&value));
+        case.assert_returns(&js::is_truthy_if_any(Some(&value)));
+    });
+    assert!(!js::is_truthy_if_any(None));
+}
+
+#[test]
+fn a_number_that_is_none_wins_over_the_other() {
+    assert!(js::max(f64::NAN, 1.0).is_nan() && js::max(1.0, f64::NAN).is_nan());
+    assert!(js::min(f64::NAN, 1.0).is_nan() && js::min(1.0, f64::NAN).is_nan());
+    assert_eq!((js::max(-1.0, 2.0), js::min(-1.0, 2.0)), (2.0, -1.0));
+}
+
+#[test]
+fn decodes_what_node_decodes() {
+    each_case("from-base64", |case| {
+        case.assert_returns(&js::from_base64(&case.argument::<String>(0)));
+    });
+}
+
 /// The expected texts are what Node writes for the same objects.
 #[test]
 fn writes_json_as_javascript_does() {

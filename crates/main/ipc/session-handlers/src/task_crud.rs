@@ -124,17 +124,6 @@ fn links_pull_request(input: &TaskUpdateInput) -> bool {
         || number.is_some_and(|number| number.get().is_finite())
 }
 
-/// Whether JavaScript takes a value for true.
-fn is_truthy(value: &Value) -> bool {
-    match value {
-        Value::Null => false,
-        Value::Bool(value) => *value,
-        Value::Number(number) => number.as_f64() != Some(0.0),
-        Value::String(text) => !text.is_empty(),
-        Value::Array(_) | Value::Object(_) => true,
-    }
-}
-
 /// The tasks of one call that are deleted, as far as they are.
 struct Deleting {
     total: usize,
@@ -471,7 +460,9 @@ impl TaskCrudMessages {
         let Some(database) = self.repos.databases.existing(&project_id)? else {
             return Ok(());
         };
-        let state = state.filter(|state| is_truthy(state)).map(js::stringify);
+        let state = state
+            .filter(|state| js::is_truthy(state))
+            .map(js::stringify);
         TaskRepository::new(&database, &*self.repos.stamps)
             .set_detail_view_state(task_id, state.as_deref())?;
         Ok(())

@@ -12,7 +12,7 @@ use kangentic_agent_launch::launch::{
 };
 use kangentic_boards_shared::outside::{Fetched, Http, HttpRequest, fetch};
 use kangentic_i18n::t;
-use kangentic_shared_domain::js::encode_uri_component;
+use kangentic_shared_domain::js::{encode_uri_component, is_truthy};
 use kangentic_shared_types::{
     AgentExecutionServer, AgentExecutionServerAuth, Is, RemoteServerStatus, ResolvedExecutionTarget,
 };
@@ -132,17 +132,6 @@ pub(crate) const fn reachable(version: Option<String>) -> RemoteServerStatus {
         reachable: Is,
         version,
         latency_ms: None,
-    }
-}
-
-/// Whether JavaScript takes a value for true.
-fn is_truthy(value: &Value) -> bool {
-    match value {
-        Value::Null => false,
-        Value::Bool(value) => *value,
-        Value::Number(number) => number.as_f64() != Some(0.0),
-        Value::String(text) => !text.is_empty(),
-        Value::Array(_) | Value::Object(_) => true,
     }
 }
 

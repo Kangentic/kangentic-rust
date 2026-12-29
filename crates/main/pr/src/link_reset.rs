@@ -5,7 +5,6 @@ use kangentic_shared_types::{Task, TaskUpdateInput, ipc::TASK_PR_LINK_CHANGED};
 
 use crate::identity::holds_pr_identity;
 use crate::linking::{PrLinks, filled, short};
-use crate::task_patch::unchanged;
 
 impl PrLinks {
     /// `forgetPRLinkOnTodoReset(context, tasks, snapshot, projectId)`: whether there was something to forget.
@@ -47,7 +46,7 @@ impl PrLinks {
             pr_head_local_sha: Some(None),
             pushed_branch: Some(None),
             head_sha: Some(None),
-            ..unchanged(&snapshot.id)
+            ..TaskUpdateInput::no_change(&snapshot.id)
         })?;
         self.cancel_verdict_repolls_for_task(&snapshot.id);
         if current.pr_url.is_some()

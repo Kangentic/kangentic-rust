@@ -6,7 +6,6 @@ mod missing_worktree;
 mod outside;
 mod prepare;
 mod resume_suspended;
-mod task_update;
 pub mod timing;
 mod turns;
 mod workflows;

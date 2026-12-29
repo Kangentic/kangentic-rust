@@ -50,7 +50,6 @@ open = []
 workspace = true
 
 [dependencies]
-base64.workspace = true
 futures-util.workspace = true
 indexmap.workspace = true
 jiff.workspace = true

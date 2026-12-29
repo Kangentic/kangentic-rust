@@ -3,6 +3,8 @@
 use std::cmp::Ordering;
 
 use kangentic_shared_domain::js;
+pub(crate) use kangentic_shared_domain::js::is_truthy_if_any as is_truthy;
+use kangentic_shared_domain::json_view::without_lone_halves;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
@@ -13,43 +15,6 @@ pub(crate) fn parse_json<T: DeserializeOwned>(text: &str) -> serde_json::Result<
         Some(whole) => serde_json::from_str(&whole),
         None => Err(error),
     })
-}
-
-/// The text with `\ufffd` for each `\uXXXX` that is half a pair. `None` when it has none.
-fn without_lone_halves(text: &str) -> Option<String> {
-    let unit_at = |at: usize| {
-        let digits = text.get(at..at + 6)?.strip_prefix("\\u")?;
-        u16::from_str_radix(digits, 16).ok()
-    };
-    let mut whole = String::new();
-    let mut copied = 0;
-    let mut at = 0;
-    while let Some(found) = text.get(at..).and_then(|rest| rest.find('\\')) {
-        at += found;
-        at += match (unit_at(at), unit_at(at + 6)) {
-            (Some(0xd800..=0xdbff), Some(0xdc00..=0xdfff)) => 12,
-            (Some(0xd800..=0xdfff), _) => {
-                whole.push_str(&text[copied..at]);
-                whole.push_str("\\ufffd");
-                copied = at + 6;
-                6
-            }
-            // Any other escape. What follows the `\` can be a `\` too.
-            _ => 2,
-        };
-    }
-    (copied > 0).then(|| whole + &text[copied..])
-}
-
-/// What `if (value)` asks.
-pub(crate) fn is_truthy(value: Option<&Value>) -> bool {
-    match value {
-        None | Some(Value::Null) => false,
-        Some(Value::Bool(value)) => *value,
-        Some(Value::Number(number)) => number.as_f64() != Some(0.0),
-        Some(Value::String(text)) => !text.is_empty(),
-        Some(Value::Array(_) | Value::Object(_)) => true,
-    }
 }
 
 /// `String(value)`

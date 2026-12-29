@@ -142,19 +142,12 @@ pub(crate) fn report_step(
     });
 }
 
-/// The first units of a text. Half of a character at its end is shown as `U+FFFD`.
-fn cut(text: &str, units: usize) -> String {
-    let start = js::first_units(text, units);
-    let is_half = js::length(start) < units.min(js::length(text));
-    format!("{start}{}", if is_half { "\u{FFFD}" } else { "" })
-}
-
 /// `shortenForNotice`: at most `limit` characters, to the end of a sentence if it can be.
 pub(crate) fn shorten_for_notice(text: &str, limit: usize) -> String {
     if js::length(text) <= limit {
         return text.to_owned();
     }
-    let hard_cut = cut(text, limit);
+    let hard_cut = js::cut_to_string(text, limit);
     let sentence_end = [". ", "? ", "! "]
         .iter()
         .filter_map(|end| hard_cut.rfind(end))

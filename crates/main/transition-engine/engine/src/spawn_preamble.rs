@@ -6,7 +6,6 @@ use kangentic_shared_types::{
 use serde::Deserialize;
 
 use crate::agent_resolver::{AgentResolution, AgentResolutionInput, resolve_target_agent};
-use crate::task_update::no_change;
 use crate::{StoredMode, short};
 
 /// A project's own agent settings.
@@ -79,7 +78,7 @@ pub fn lock_advanced_overrides_on_first_spawn<UpdateError>(
         model_override: Some(locked.model.clone()),
         effort_override: Some(locked.effort.clone()),
         permission_mode: Some(Some(locked.permission.clone())),
-        ..no_change(&task.id)
+        ..TaskUpdateInput::no_change(&task.id)
     };
     update(change)?;
     tracing::info!(

@@ -35,16 +35,6 @@ struct Fragment<'entry> {
     uuid: &'entry str,
 }
 
-/// `text.slice(0, units)`
-fn first_units(text: &str, units: usize) -> String {
-    // No text has more units than bytes.
-    if text.len() <= units {
-        return text.to_owned();
-    }
-    let kept: Vec<u16> = text.encode_utf16().take(units).collect();
-    String::from_utf16_lossy(&kept)
-}
-
 fn summarize_tool_input(input: &Value) -> String {
     let raw = match input {
         Value::String(text) => text.clone(),
@@ -60,7 +50,7 @@ fn summarize_tool_input(input: &Value) -> String {
     if js::length(&collapsed) > TOOL_INPUT_SUMMARY_UNITS {
         format!(
             "{}\u{2026}",
-            first_units(&collapsed, TOOL_INPUT_SUMMARY_UNITS)
+            js::cut_to_string(&collapsed, TOOL_INPUT_SUMMARY_UNITS)
         )
     } else {
         collapsed
@@ -120,7 +110,7 @@ fn render_entry(entry: &TranscriptEntry) -> Vec<Fragment<'_>> {
             };
             push(
                 label,
-                &first_units(content, TOOL_RESULT_UNITS),
+                &js::cut_to_string(content, TOOL_RESULT_UNITS),
                 "tool_result",
                 *ts,
                 uuid,
@@ -214,7 +204,7 @@ fn split_oversize_text(text: String) -> Vec<String> {
         }
     }
     if pieces.is_empty() {
-        pieces.push(first_units(&text, MAX_UNITS));
+        pieces.push(js::cut_to_string(&text, MAX_UNITS));
     }
     pieces
 }

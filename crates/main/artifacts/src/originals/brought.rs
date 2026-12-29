@@ -2,9 +2,6 @@
 
 use std::sync::Arc;
 
-use base64::alphabet;
-use base64::engine::general_purpose::{GeneralPurpose, GeneralPurposeConfig};
-use base64::engine::{DecodePaddingMode, Engine};
 use kangentic_agent_common::files::EntryKind;
 use kangentic_browser_sessions::lanes::DEFAULT_LANE_WIDTH;
 use kangentic_remote_hosts::disk::Disk;
@@ -23,6 +20,7 @@ use crate::canvas_manifest_file::{allowed_board_width, canvas_manifest_file};
 use crate::error::{Result, failed, refused};
 use crate::files::{ArtifactCopySource, CopyProgress, CopyStop};
 use crate::js::cut;
+pub(crate) use crate::js::from_base64;
 use crate::source_files::LocalFile;
 use crate::store::ArtifactFileInput;
 
@@ -150,32 +148,6 @@ pub async fn original_from_path(
         name_of_file(conversions, shown_name),
         converted,
     ))
-}
-
-/// `Buffer.from(text, 'base64')`: takes both alphabets, passes over any other character, and ends at the first
-/// `=`.
-pub(crate) fn from_base64(text: &str) -> Vec<u8> {
-    const LENIENT: GeneralPurpose = GeneralPurpose::new(
-        &alphabet::STANDARD,
-        GeneralPurposeConfig::new()
-            .with_decode_allow_trailing_bits(true)
-            .with_decode_padding_mode(DecodePaddingMode::RequireNone),
-    );
-    let characters = text.bytes().take_while(|byte| *byte != b'=');
-    let mut characters: Vec<u8> = characters
-        .filter_map(|byte| match byte {
-            b'-' => Some(b'+'),
-            b'_' => Some(b'/'),
-            b'+' | b'/' => Some(byte),
-            _ => byte.is_ascii_alphanumeric().then_some(byte),
-        })
-        .collect();
-    if characters.len() % 4 == 1 {
-        // Six bits, which make no byte.
-        characters.pop();
-    }
-    // Only characters of the alphabet are left, in a length that decodes.
-    LENIENT.decode(characters).unwrap_or_default()
 }
 
 /// `originalFromFile(fileName, dataBase64)`: a file that came as its bytes.

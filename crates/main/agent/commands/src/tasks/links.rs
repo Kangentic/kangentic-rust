@@ -12,10 +12,11 @@ use kangentic_shared_domain::issue_links::{
 use kangentic_shared_domain::js::{first_units, trim};
 use kangentic_shared_types::{
     OrUnknown, PRLinkStatus, ResolveIssueLinkResult, Task, TaskIssueLink, TaskIssueLinkChanges,
+    TaskUpdateInput,
 };
 use serde_json::{Value, json};
 
-use super::{forget_pull_request, no_change, task_named, unlink_issues};
+use super::{forget_pull_request, task_named, unlink_issues};
 use crate::app::PullRequestLookup;
 use crate::context::CommandContext;
 use crate::error::{Result, decline};
@@ -91,7 +92,7 @@ async fn write_link(
         .filter(|link| is_same_pull_request(&link.url, Some(pr_url), &servers, parse_artifact_url))
         .map(|link| link.url.clone());
     let same_links: Vec<String> = same_links.collect();
-    let mut update = no_change(&task.id);
+    let mut update = TaskUpdateInput::no_change(&task.id);
     update.pr_url = Some(Some(pr_url.to_owned()));
     update.pr_number = Some(Some(number));
     forget_pull_request(&mut update);
@@ -116,7 +117,7 @@ pub(crate) async fn link_pr(
         .into_iter()
         .any(|known| known.as_deref() == Some(branch));
     if !branch.is_empty() && !is_known {
-        let mut update = no_change(&task.id);
+        let mut update = TaskUpdateInput::no_change(&task.id);
         update.pushed_branch = Some(Some(branch.to_owned()));
         let database = context.database()?;
         task = context.tasks(&database).update(update)?;
@@ -278,7 +279,7 @@ pub(crate) async fn link_issue(
                 issues_of(&current),
             ));
         }
-        let mut update = no_change(&current.id);
+        let mut update = TaskUpdateInput::no_change(&current.id);
         update.issue_link_changes = Some(TaskIssueLinkChanges {
             add: Some(vec![link.clone()]),
             remove: None,
@@ -357,7 +358,7 @@ async fn unlink_issue(
     let parsed = parse_issue_or_pull_request_link(issue, &servers, parse_artifact_url);
     let canonical_url = parsed.map(|link| link.url);
     let target = link_to_remove(issue, canonical_url.as_deref(), task)?;
-    let mut update = no_change(&task.id);
+    let mut update = TaskUpdateInput::no_change(&task.id);
     update.issue_link_changes = Some(unlink_issues(vec![target.url.clone()]));
     let updated = {
         let database = context.database()?;

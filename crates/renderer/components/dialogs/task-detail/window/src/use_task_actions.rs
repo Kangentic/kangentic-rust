@@ -796,7 +796,7 @@ impl Save {
             priority: Some(form.priority),
             artifact_changes: artifacts.filter(|changes| has_artifact_changes(Some(changes))),
             issue_link_changes: Some(issue_links).filter(has_issue_link_changes),
-            ..no_change(&self.by.task().id)
+            ..TaskUpdateInput::no_change(&self.by.task().id)
         };
         let pr_url = js::trim(&form.pr_url);
         if pr_url != self.by.task().pr_url.as_deref().unwrap_or_default() {
@@ -901,44 +901,5 @@ impl Save {
         tracing::error!("updateTask failed: {}", error.message);
         by.warn(t!("Couldn't save task"), &error);
         false
-    }
-}
-
-fn no_change(task_id: &str) -> TaskUpdateInput {
-    TaskUpdateInput {
-        id: task_id.to_owned(),
-        agent_override: None,
-        model_override: None,
-        effort_override: None,
-        permission_mode: None,
-        title: None,
-        description: None,
-        swimlane_id: None,
-        position: None,
-        agent: None,
-        session_id: None,
-        worktree_path: None,
-        branch_name: None,
-        pr_number: None,
-        pr_url: None,
-        pr_state: None,
-        pr_merge_readiness: None,
-        pr_head_sha: None,
-        pr_head_branch: None,
-        pr_head_repository: None,
-        pr_maintainer_can_push: None,
-        pr_head_local_sha: None,
-        head_sha: None,
-        pushed_branch: None,
-        base_branch: None,
-        resolved_base_branch: None,
-        use_worktree: None,
-        labels: None,
-        priority: None,
-        profile_id: None,
-        run_mode: None,
-        automations_disabled: None,
-        artifact_changes: None,
-        issue_link_changes: None,
     }
 }

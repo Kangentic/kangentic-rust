@@ -2,7 +2,7 @@
 
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::shared::paths::quote_multiline_arg;
-use kangentic_shared_domain::js;
+pub use kangentic_shared_domain::js::cut_to_string as first_units;
 use kangentic_shared_domain::utils::is_unix_like_shell;
 
 /// `text.split(/\r?\n/)`
@@ -28,15 +28,6 @@ pub fn filled(text: Option<&str>) -> Option<&str> {
 /// Whether the path starts with a drive: `/^[A-Za-z]:[\\/]/`.
 pub fn has_drive(path: &str) -> bool {
     matches!(path.as_bytes(), [drive, b':', b'/' | b'\\', ..] if drive.is_ascii_alphabetic())
-}
-
-/// `text.slice(0, units)`. Half an emoji at the cut becomes U+FFFD, which is as long, because Rust's text cannot
-/// hold half of one.
-pub fn first_units(text: &str, units: usize) -> String {
-    let kept = js::first_units(text, units);
-    let has_half = kept.len() < text.len() && js::length(kept) < units;
-    let half = if has_half { "\u{fffd}" } else { "" };
-    format!("{kept}{half}")
 }
 
 /// A prompt as one argument. A shell of Windows cannot be trusted with a double quote inside one.

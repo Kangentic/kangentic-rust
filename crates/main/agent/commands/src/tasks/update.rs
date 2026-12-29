@@ -16,7 +16,7 @@ use kangentic_workflows::TaskOnBoard;
 use serde_json::{Value, json};
 
 use super::description::{edits_of, updated_description};
-use super::{automations_disabled, forget_pull_request, no_change, resolve_link_state, task_named};
+use super::{automations_disabled, forget_pull_request, resolve_link_state, task_named};
 use crate::app::MovedSettings;
 use crate::artifact_params::{
     ArtifactRename, already_linked_notes, check_artifact_room, format_artifact_lines,
@@ -219,7 +219,7 @@ pub(crate) async fn update_task(
         ))?),
     };
 
-    let mut update = no_change(&task.id);
+    let mut update = TaskUpdateInput::no_change(&task.id);
     update.title = title.map(|title| cut_text(Some(title), TITLE_MAX_LENGTH));
     if let Some(replacement) = &new_description {
         if let Some(refusal) = task_description_refusal(replacement, Some(&task.description)) {
@@ -277,7 +277,7 @@ pub(crate) async fn update_task(
         Some(plan_approval) => Some(set_plan_approval(context, &task, plan_approval)?),
     };
     let plan_approval_changed = approved.is_some();
-    let changes_row = clears_run_mode || update != no_change(&task.id);
+    let changes_row = clears_run_mode || update != TaskUpdateInput::no_change(&task.id);
     let changed = [
         ("title", update.title.is_some()),
         ("description", description_changed),
