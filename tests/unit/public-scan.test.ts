@@ -143,7 +143,8 @@ describe('where a push may go', () => {
   });
 });
 
-describe('the script', () => {
+// Each test starts git and node many times, which takes seconds while other builds run. The hook has a limit of its own.
+describe('the script', { timeout: 60_000 }, () => {
   let root = '';
   const git = (...rest: string[]): string => execFileSync('git', ['-C', root, '-c', 'user.name=Dev', '-c', 'user.email=dev@example.com', '-c', 'core.hooksPath=none', '-c', 'core.autocrlf=false', ...rest], { encoding: 'utf8' });
   const scan = (...options: string[]): { status: number | null; stdout: string; stderr: string } => spawnSync(process.execPath, [path.resolve(__dirname, '../../scripts/public-scan.mjs'), ...options], { cwd: root, encoding: 'utf8' });
@@ -154,7 +155,7 @@ describe('the script', () => {
     fs.writeFileSync(path.join(root, '.git', 'list.json'), JSON.stringify(list));
     git('config', 'kangentic.publicScanList', path.join(root, '.git', 'list.json'));
     git('commit', '-q', '--allow-empty', '-m', 'first');
-  });
+  }, 60_000);
   afterAll(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
 
   it('stops a commit before it is made, and does not repeat what it found', () => {

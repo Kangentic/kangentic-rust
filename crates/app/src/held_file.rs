@@ -34,6 +34,14 @@ impl HeldFile {
     }
 }
 
+impl Drop for HeldFile {
+    /// Closing the file is not enough on Linux and macOS. A process that this one starts just now has a copy of it until it
+    /// runs its program, and the next who asks would find it still held. When this fails, closing lets go of it.
+    fn drop(&mut self) {
+        let _ = self.file.unlock();
+    }
+}
+
 fn file_at(path: &Path) -> io::Result<File> {
     let mut options = OpenOptions::new();
     options.write(true).create(true).truncate(false).open(path)
@@ -54,6 +62,17 @@ mod tests {
                 .unwrap()
                 .is_some()
         );
+        drop(first);
+        assert!(HeldFile::if_free(&path).unwrap().is_some());
+    }
+
+    #[test]
+    fn a_copy_of_the_file_in_another_process_does_not_keep_it_held() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("held");
+        let first = HeldFile::when_free(&path).unwrap();
+        let _copy = first.file.try_clone().unwrap();
+        assert!(HeldFile::if_free(&path).unwrap().is_none());
         drop(first);
         assert!(HeldFile::if_free(&path).unwrap().is_some());
     }

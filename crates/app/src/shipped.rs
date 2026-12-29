@@ -362,7 +362,8 @@ mod tests {
             let mut places = checkout
                 .ancestors()
                 .map(|above| above.join("node_modules").join(file));
-            let place = places.find(|place| place.is_file()).unwrap();
+            let place = places.find(|place| place.is_file());
+            let place = place.expect("the npm packages are not installed: run npm install");
             let found = Sha256::digest(std::fs::read(place).unwrap());
             let found: String = found.iter().map(|byte| format!("{byte:02x}")).collect();
             assert_eq!(found, expected, "{processor} {name}");
