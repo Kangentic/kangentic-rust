@@ -77,7 +77,7 @@ Run these on the commits as they will go up. A failure stops the push. Mend it, 
 
    ```
    npx vitest run tests/unit/rules-index-parity.test.ts tests/unit/writing-style-characters.test.ts tests/unit/board-turn-end-contracts.test.ts tests/unit/port-actions.test.ts tests/unit/port-pull-request-skills.test.ts --testTimeout=60000
-   node scripts/port-docs.mjs
+   cargo tools docs
    ```
 
    **Everything else:** `node scripts/port-ci.mjs checks`, the small job of GitHub, a few minutes. When a file under `crates/` or a

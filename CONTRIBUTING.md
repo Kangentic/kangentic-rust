@@ -175,7 +175,7 @@ is enforced. The full set lives in [.claude/rules/](.claude/rules/).
 - **Reuse before reimplement (DRY).** Search for an existing utility before adding a new one, and
   extract duplicated logic into a shared module instead of copying it. (Enforced by review.)
 - **Docs stay in sync.** When a change makes a page under `docs/` wrong, update that page.
-  (`node scripts/port-docs.mjs` finds a page that names something that is gone.)
+  (`cargo tools docs` finds a page that names something that is gone.)
 
 ### What never goes into a commit
 

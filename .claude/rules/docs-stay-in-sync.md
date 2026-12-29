@@ -19,7 +19,7 @@ a page wrong that nobody has open, and a list in a page can miss the item you ad
 
 ## Enforcement (self-maintaining)
 
-- **Script:** `node scripts/port-docs.mjs`, a step of `node scripts/port-check.mjs`, fails on a page that names a file, setting,
+- **Script:** `cargo tools docs`, a step of `node scripts/port-check.mjs`, fails on a page that names a file, setting,
   message, tool, table or command that is not there. It cannot tell whether a sentence is true.
 - **Test:** `tests/unit/okf-docs-conformance.test.ts` fails on a `sources:` path that is gone, and on an index whose line no longer
   matches its page.

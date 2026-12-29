@@ -108,7 +108,7 @@ Nothing puts it on the web from this repo. The public demo is the one of 0.74.0.
   `cargo tools api <crate>` shows its public names, and with names behind it their definitions without the source around them.
   `cargo tools review-pack <base>` writes one file with every change of a branch, for the finders of a code review.
   `cargo tools notices --repo` writes `THIRD_PARTY_NOTICES` again, after a change of what is ported or of its list in `src/notices/lists.rs`.
-- `node scripts/port-docs.mjs` checks that these pages name files, commands, settings, messages and tools that exist. It is a step of the check.
+- `cargo tools docs` checks that these pages name files, commands, settings, messages and tools that exist. It is a step of the check.
 - `node scripts/port-host-asset.mjs` packs the program for an SSH host. See [SSH remote](../platforms/ssh-remote.md).
 - `npm run cursor:rules` writes the Cursor copies of `.claude/rules/` and `.claude/agents/`. `npm install` runs it too. See
   [Agent instructions](agent-instructions.md).
@@ -400,7 +400,7 @@ npm run i18n:translate-readme     # Translate the README for shipped languages (
 
 ## Documentation maintenance
 
-The docs describe what the code does today. `node scripts/docs-bundle.mjs sources <file>` lists the pages that name a source file, and `node scripts/port-docs.mjs` finds a page that names something that is gone. `/sync-docs` goes
+The docs describe what the code does today. `node scripts/docs-bundle.mjs sources <file>` lists the pages that name a source file, and `cargo tools docs` finds a page that names something that is gone. `/sync-docs` goes
 through the pages of a change. Nothing runs it by itself.
 
 ## Packaging
