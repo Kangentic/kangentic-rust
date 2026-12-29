@@ -8,6 +8,7 @@ use kangentic_artifact_viewer::bridge::messages::{
 };
 
 use super::*;
+use crate::core::log::Records;
 use crate::window_messages::{Standing, WindowAnswer, WindowAsks, WindowCall, WindowStands};
 
 struct Shown {
@@ -268,4 +269,34 @@ async fn each_sign_in_opens_the_page_of_its_service_in_the_browser() {
         )
         .await;
     assert_eq!(ended, cancelled_code);
+}
+
+// runs-here: the core is a task of this test, and the window only says how it stands
+#[tokio::test(flavor = "multi_thread")]
+async fn a_report_knows_since_when_the_app_is_in_the_background() {
+    let folder = tempfile::tempdir().unwrap();
+    let guard = RunGuard::new(folder.path()).unwrap();
+    let claim = claim(&guard, Role::Core).unwrap();
+    let records = Records::new(&guard, Handle::current());
+    let desk = DeskThread::start_with(&guard, Handle::current(), &records).unwrap();
+    tokio::spawn(async move { serve(claim, &desk, "this build".to_owned()).await });
+    let program = Window::connect(&guard, Role::Core).await.unwrap();
+    let focus = &records.reports.run_state.focus;
+    for focused in [true, false] {
+        assert_eq!(focus.last_blur_at(), None);
+        let now = Standing {
+            focused,
+            ..Standing::default()
+        };
+        let stands = WindowStands { page: None, now };
+        program.request(&stands).await.unwrap();
+    }
+    let blurred = async {
+        while focus.last_blur_at().is_none() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(10), blurred)
+        .await
+        .unwrap();
 }

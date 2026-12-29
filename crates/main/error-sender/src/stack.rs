@@ -122,10 +122,9 @@ mod tests {
 
     #[test]
     fn a_file_of_the_user_is_not_named() {
-        let stack =
-            "Error\n    at go (/home/dev/title/title.js:4:9)\n    at file:///C:/title.js:1:2";
+        let stack = "Error\n    at go (/home/dev/title/title.js:4:9)\n    at file:///C:/title.js:1:2\n    at map (<anonymous>)";
         let frames = frames_of_text(stack).unwrap().frames;
-        assert_eq!(frames.len(), 2);
+        assert_eq!(frames.len(), 3);
         for frame in frames {
             assert_eq!(frame.filename.as_deref(), Some("elsewhere"));
         }

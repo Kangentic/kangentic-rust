@@ -4,6 +4,8 @@
 //! it. It starts with the service of the program, after the board. What the core caught before that waits here, and what a
 //! program wrote down in an earlier run is sent at once, on a thread of its own (`failures.rs`).
 
+#[cfg(test)]
+mod own_process_tests;
 mod panic_words;
 
 use std::path::Path;
@@ -33,7 +35,7 @@ use kangentic_config::config::atomic_write_json;
 use kangentic_config::databases::SoftDatabase;
 use kangentic_config::disk::LocalDisk;
 use kangentic_config::outside::ShutdownState;
-use kangentic_crash_reports::{OWN_FOLDER, Place, ProgramName, is_crash};
+use kangentic_crash_reports::{OWN_FOLDER, Place, ProgramName, Spool, is_crash};
 use kangentic_diagnostics::descriptor_table::{DescriptorTable, SystemDescriptors};
 use kangentic_diagnostics::sqlite_busy::{
     PtyHostHeld, RetrievalWriteHolds, SQLITE_BUSY_LOOKBACK_MS, SQLITE_BUSY_REPORT_DELAY_MS,
@@ -56,6 +58,7 @@ use super::desk::Desk;
 use super::window_link::WindowLink;
 use crate::failures;
 use crate::messages::PageFailed;
+use crate::window_messages::Standing;
 
 /// The name of the app in a report, which the release starts with.
 const APP_NAME: &str = "Kangentic";
@@ -283,16 +286,20 @@ impl ShutdownState for Around {
 impl RunStateSource for Around {
     fn main_window(&self) -> Result<Option<WindowReading>, Unreadable> {
         let standing = self.window.get().and_then(|window| window.standing(None));
-        Ok(standing.map(|standing| WindowReading {
-            is_destroyed: false,
-            is_minimized: standing.minimized,
-            // A window that waits for the next start does not say how it stands.
-            is_visible: !standing.minimized,
-        }))
+        Ok(standing.map(reading_of))
     }
 
     fn app_focused(&self) -> Result<bool, Unreadable> {
         Ok(self.window.get().is_some_and(WindowLink::is_any_focused))
+    }
+}
+
+fn reading_of(standing: Standing) -> WindowReading {
+    WindowReading {
+        is_destroyed: false,
+        is_minimized: standing.minimized,
+        // A window that waits for the next start does not say how it stands.
+        is_visible: !standing.minimized,
     }
 }
 
@@ -427,6 +434,10 @@ fn run_state_of(uptime: &Arc<RunUptime>, wake: &Arc<WakeClock>) -> Arc<RunState>
 
 fn sender(guard: &RunGuard) -> Option<Sender> {
     let (address, spool) = failures::address().zip(failures::spool(guard))?;
+    sender_to(address, spool)
+}
+
+fn sender_to(address: String, spool: Spool) -> Option<Sender> {
     let facts = facts();
     let sender = Sender::new(Setup {
         address,
@@ -451,7 +462,10 @@ fn replaces(folder: &str, case_insensitive: bool) -> Option<ReplaceFolder> {
 impl Reports {
     /// Makes them. Nothing starts, and only a build that can send reads anything.
     pub fn new(guard: &RunGuard, runtime: Handle) -> Arc<Self> {
-        let sender = sender(guard);
+        Self::of(sender(guard), guard, runtime)
+    }
+
+    fn of(sender: Option<Sender>, guard: &RunGuard, runtime: Handle) -> Arc<Self> {
         let descriptors = Arc::new(DescriptorTable::new(Arc::new(SystemDescriptors::default())));
         let around = Arc::new(Around {
             quitting: OnceLock::new(),
@@ -535,11 +549,20 @@ impl Reports {
 
     /// `setSqliteBusySource`: a report of a busy database says whether the terminals held it.
     pub fn follow_host(self: &Arc<Self>, host: &Arc<UtilityHostTransport>) {
-        let (this, host) = (Arc::downgrade(self), Arc::clone(host));
+        let host = Arc::clone(host);
+        self.follow_terminals(move |look_back| host.host_held_within(look_back));
+    }
+
+    /// `held` says whether the terminals' program stood still within that time.
+    fn follow_terminals(
+        self: &Arc<Self>,
+        held: impl Fn(Duration) -> SchedulingGap + Send + Sync + 'static,
+    ) {
+        let this = Arc::downgrade(self);
         let look_back = Duration::from_millis(SQLITE_BUSY_LOOKBACK_MS.unsigned_abs());
         self.reporting
             .set_sqlite_busy_source(Some(Arc::new(move || {
-                let held = match host.host_held_within(look_back) {
+                let held = match held(look_back) {
                     SchedulingGap::Yes => PtyHostHeld::Yes,
                     SchedulingGap::No => PtyHostHeld::No,
                     SchedulingGap::Unknown => PtyHostHeld::Unknown,
@@ -550,6 +573,15 @@ impl Reports {
                     .map(|this| this.write_holds.busy_context(held, now))
                     .unwrap_or_default())
             })));
+    }
+
+    /// For whoever watches how many files the core has open.
+    pub fn on_table_high(&self) -> impl Fn(&Tags) + use<> {
+        let reporting = self.reporting.clone();
+        move |tags| {
+            tracing::error!("[descriptors] the table is nearly full: {tags:?}");
+            reporting.report_descriptor_table_high(tags.clone());
+        }
     }
 
     /// Whether this build and its switches let reports out, also while they have not started.
@@ -611,7 +643,7 @@ impl Reports {
     /// Sends what an earlier run wrote down, when there is anything. A core that failed twice within a minute may fail again
     /// before its service of the reports begins, so then this waits a little until they are out.
     pub async fn send_earlier_failures(self: &Arc<Self>) {
-        let waiting = match failures::spool(&self.guard).filter(|_| self.may_send()) {
+        let waiting = match self.sender.as_ref().map(Sender::spool) {
             Some(spool) if spool.has_any() => spool.waiting(),
             _ => return,
         };

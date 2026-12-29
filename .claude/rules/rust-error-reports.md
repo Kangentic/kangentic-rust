@@ -64,7 +64,8 @@ also fails when a program names the home folder of its builder, so a new compile
   `crash-reports/src/dump_tests.rs` does so with a dump that has the user's texts in every place.
 - **Test (container):** `crates/app/tests/running_agent/failures.rs` crashes the core and the terminals of a running app, and plays a
   day of failures in which every title, path, branch and host holds a marker that may not arrive.
-  `node scripts/port-box.mjs ignored kangentic-app --devtools` plays it.
+  `node scripts/port-box.mjs ignored kangentic-app --devtools` plays it. GitHub plays only the crashes, because its build has no tools for
+  developers. So a change of what a report holds runs this command before its pull request.
 - **Script:** `node scripts/port-symbols.mjs check` runs at the end of `package`. `tests/unit/port-symbols.test.ts` holds what it refuses.
 - **Gap:** no test sees a part that is given a sink of its own, or a tag that holds free text. `/code-review` reads for both.
 

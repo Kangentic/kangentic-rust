@@ -9,17 +9,19 @@ use std::time::Duration;
 use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_analytics::analytics::crash_notice::CrashNoticeHolder;
 use kangentic_analytics::analytics::error_reporting::{
-    ErrorReporting, ReportSurroundings, ReportedApp,
+    Capture, CaptureLevel, Captured, DialResult, ErrorReporting, ErrorSink as _, RelayDialOutcome,
+    ReportSurroundings, ReportedApp, SDK_OPTIONS,
 };
 use kangentic_analytics::analytics::focus_clock::FocusClock;
 use kangentic_analytics::analytics::handled_report::{
-    ChokepointDetails, ChokepointReporter, ErrorReports, ReportDetails,
+    ChokepointDetails, ChokepointReporter, ErrorReports, ReportDetails, ReportLevel,
 };
 use kangentic_analytics::analytics::run_state::{MachineReadings, RunState, Tags};
 use kangentic_analytics::analytics::run_uptime::{QuitBy, RunUptime};
 use kangentic_analytics::outside::{Platform, SystemClock, SystemFiles};
 use kangentic_crash_reports::{Build, Frame, Kind, Module, Place, ProgramName, Record, Spool};
 use kangentic_error_sender::{GonePage, PageError, PageFailure, Seen, Sender, Setup, System};
+use kangentic_shared_content::error_reporting::breadcrumbs::Breadcrumb;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use sentry::Envelope;
 use sentry::protocol::{Attachment, EnvelopeItem, Event, Level};
@@ -81,9 +83,14 @@ fn build(version: &str) -> Build {
 
 impl Run {
     fn new(server: &StandIn, folder: &Path) -> Self {
+        Self::with(server, folder, |_| {})
+    }
+
+    /// `change` is what is another in this build.
+    fn with(server: &StandIn, folder: &Path, change: impl FnOnce(&mut Setup)) -> Self {
         let runtime = Runtime::new().unwrap();
         let spool = Spool::in_data_folder(folder);
-        let sender = Sender::new(Setup {
+        let mut setup = Setup {
             address: server.address(),
             app_name: "Kangentic".to_owned(),
             build: build("0.75.0"),
@@ -96,8 +103,9 @@ impl Run {
             started_at: Record::new(ProgramName::Core, build("0.75.0"), Kind::TooMany).at,
             spool: spool.clone(),
             page: Some(PAGE.to_owned()),
-        })
-        .unwrap();
+        };
+        change(&mut setup);
+        let sender = Sender::new(setup).unwrap();
         let app = ReportedApp {
             platform: Platform::Windows,
             executable_path: "app/program/kangentic.exe".to_owned(),
@@ -134,7 +142,11 @@ impl Run {
     }
 
     fn started(server: &StandIn, folder: &Path) -> Self {
-        let run = Self::new(server, folder);
+        Self::new(server, folder).begin()
+    }
+
+    fn begin(self) -> Self {
+        let run = self;
         run.reporting.init(None, None, None);
         run.reporting.set_user("client-1");
         run.settle();
@@ -516,6 +528,8 @@ fn a_report_waits_on_the_disk_until_the_server_takes_it() {
         server.answer(answer);
         let run = Run::started(&server, folder.path());
         run.spool.keep(&panic_of_a_worker()).unwrap();
+        // The second look finds it on its way.
+        run.sender.look_at_records();
         run.sender.look_at_records();
         let error = Caught::named("Error", "spawn failed");
         run.reporting
@@ -531,6 +545,264 @@ fn a_report_waits_on_the_disk_until_the_server_takes_it() {
             "{answer}"
         );
     }
+}
+
+#[test]
+fn a_report_waits_on_the_disk_while_no_server_is_there() {
+    let folder = tempfile::tempdir().unwrap();
+    let server = StandIn::start();
+    // Nobody listens on a port that was free a moment ago.
+    let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = free.local_addr().unwrap().port();
+    drop(free);
+    let nowhere = format!("http://0123456789abcdef@127.0.0.1:{port}/42");
+    let run = Run::with(&server, folder.path(), |setup| setup.address = nowhere).begin();
+    // More of them than the disk keeps. Each is of another kind.
+    for number in 0..40 {
+        let error = Caught::named(&format!("Error{number}"), "spawn failed");
+        run.reporting
+            .report_handled_error(&error, ReportDetails::default());
+    }
+    run.settle();
+    assert_eq!(files_in(folder.path()), 30);
+    Run::started(&server, folder.path());
+    assert_eq!(
+        (server.requests().len(), files_in(folder.path())),
+        (30, 0),
+        "the next start brings them to a server that is there"
+    );
+}
+
+#[test]
+fn a_record_that_came_again_in_one_run_is_counted_and_forgotten() {
+    let (server, folder) = (StandIn::start(), tempfile::tempdir().unwrap());
+    let run = Run::started(&server, folder.path());
+    for _ in 0..3 {
+        let record = Record::new(
+            ProgramName::Terminals,
+            build("0.75.0"),
+            Kind::Exit { code: 3 },
+        );
+        run.spool.keep(&record).unwrap();
+        run.sender.look_at_records();
+        run.settle();
+    }
+    let all = arrived(&server);
+    assert_eq!(
+        (all.len(), files_in(folder.path())),
+        (1, 1),
+        "the records are gone, and the count waits"
+    );
+    let expected = format!(
+        "The program {} ended with code 3",
+        ProgramName::Terminals.name()
+    );
+    assert_eq!(all[0].0.message, Some(expected));
+    run.sender.end();
+    Run::started(&server, folder.path());
+    let count = &arrived(&server)[1].0;
+    assert_eq!(tag(count, "repeated"), Some("2"));
+}
+
+#[test]
+fn each_kind_of_record_says_what_is_known() {
+    let (server, folder) = (StandIn::start(), tempfile::tempdir().unwrap());
+    let run = Run::started(&server, folder.path());
+    let unknown_place = Kind::Panic {
+        place: None,
+        ended_program: true,
+    };
+    let no_dump = Kind::Native {
+        code: 11,
+        has_dump: false,
+    };
+    let mut expected = Vec::new();
+    for (program, kind, words, level) in [
+        (
+            ProgramName::Core,
+            unknown_place,
+            "Panicked at an unknown place".to_owned(),
+            Level::Fatal,
+        ),
+        (
+            ProgramName::Terminals,
+            no_dump,
+            "The program terminals crashed with code 11".to_owned(),
+            Level::Fatal,
+        ),
+        (
+            ProgramName::SearchWorker,
+            Kind::TooMany,
+            "The program search-worker failed in more ways than are reported in one run".to_owned(),
+            Level::Warning,
+        ),
+    ] {
+        run.spool
+            .keep(&Record::new(program, build("0.75.0"), kind))
+            .unwrap();
+        run.sender.look_at_records();
+        run.settle();
+        expected.push((program.name().to_owned(), words, level));
+    }
+    let found = arrived(&server).into_iter().map(|(event, _)| {
+        let thrown = event.exception.values.first();
+        let words = thrown.and_then(|thrown| thrown.value.clone());
+        let words = words.or_else(|| event.message.clone()).unwrap();
+        (
+            tag(&event, "program").unwrap().to_owned(),
+            words,
+            event.level,
+        )
+    });
+    assert_eq!(found.collect::<Vec<_>>(), expected);
+}
+
+/// The program that failed had time to count, and the core of the next start sends that.
+#[test]
+fn a_count_of_an_earlier_run_says_how_often() {
+    let (server, folder) = (StandIn::start(), tempfile::tempdir().unwrap());
+    let mut count = panic_of_a_worker();
+    count.count = 12;
+    let spool = Spool::in_data_folder(folder.path());
+    spool.keep_count(&count).unwrap();
+    Run::started(&server, folder.path());
+    let (event, _) = arrived(&server).remove(0);
+    assert_eq!(tag(&event, "repeated"), Some("12"));
+}
+
+#[test]
+fn a_report_has_what_goes_with_it_and_the_errors_below_it() {
+    let (server, folder) = (StandIn::start(), tempfile::tempdir().unwrap());
+    let run = Run::with(&server, folder.path(), |setup| setup.is_packaged = false).begin();
+    let dial = RelayDialOutcome {
+        dial_id: "0123456789abcdef".to_owned(),
+        stack: "node",
+        outcome: DialResult::Opened,
+    };
+    run.reporting.add_relay_dial_breadcrumb(&dial);
+    // One that says nothing of where it comes from is no step.
+    run.sender.add_breadcrumb(Breadcrumb::default());
+    run.sender.set_context(
+        "host_memory",
+        [("freeMb".to_owned(), 512.into())].into_iter().collect(),
+    );
+    let facts = Facts {
+        error: CaughtError {
+            name: Some("SpawnError".to_owned()),
+            message: format!("no {MARKER}"),
+            ..Facts::default().error
+        },
+        ..Facts::default()
+    };
+    let error = Caught::new(facts, Some(Caught::named("IoError", MARKER)));
+    let group = [("attempts".to_owned(), 3.into())];
+    let details = ReportDetails {
+        contexts: [("spawn".to_owned(), group.into_iter().collect())]
+            .into_iter()
+            .collect(),
+        fingerprint: Some(vec!["spawn".to_owned(), "EACCES".to_owned()]),
+        level: ReportLevel::Warning,
+        ..ReportDetails::default()
+    };
+    assert!(run.reporting.report_handled_error(&error, details));
+    let is_sent = run.reporting.report_message(
+        "Host memory census at low commit",
+        Tags::new(),
+        None,
+        ReportDetails::default().contexts,
+    );
+    assert!(is_sent);
+    run.settle();
+    let all = arrived(&server);
+    let (event, message) = (&all[0].0, &all[1].0);
+    assert_eq!(event.environment.as_deref(), Some("development"));
+    assert_eq!(event.level, Level::Warning);
+    assert_eq!(*event.fingerprint, ["spawn", "EACCES"]);
+    let fields = |name: &str| match event.contexts.get(name) {
+        Some(Context::Other(fields)) => fields.clone(),
+        other => panic!("{name}: {other:?}"),
+    };
+    assert_eq!(fields("spawn")["attempts"], 3);
+    assert_eq!(fields("host_memory")["freeMb"], 512);
+    assert_eq!(event.breadcrumbs.len(), 1);
+    let crumb = event.breadcrumbs.first().unwrap();
+    assert_eq!(crumb.level, Level::Info);
+    assert_eq!(crumb.data["relay_dial_id"], "0123456789abcdef");
+    let classes: Vec<_> = event.exception.iter().map(|error| &*error.ty).collect();
+    assert_eq!(classes, ["IoError", "SpawnError"], "the outer one is last");
+    assert_eq!(
+        event.exception[0].value, None,
+        "nobody knows whose words it has"
+    );
+    assert_eq!(message.level, Level::Info);
+    assert_eq!(
+        message.message.as_deref(),
+        Some("Host memory census at low commit")
+    );
+    for request in server.requests() {
+        assert!(!String::from_utf8_lossy(&request.body).contains(MARKER));
+    }
+}
+
+/// A build whose page has no number still sends, without what ties the page to its names.
+#[test]
+fn the_page_of_the_app_that_crashed_says_when() {
+    let (server, folder) = (StandIn::start(), tempfile::tempdir().unwrap());
+    let run = Run::with(&server, folder.path(), |setup| setup.page = None).begin();
+    run.sender.report(Seen::GonePage(GonePage {
+        process: "renderer",
+        reason: "crashed",
+        code: None,
+    }));
+    run.sender.report(Seen::PageError(Box::new(PageError {
+        error: CaughtError {
+            name: Some("Error".to_owned()),
+            stack: Some(
+                "Error\n    at http://127.0.0.1:81/a.wasm:wasm-function[7]:0x1f2".to_owned(),
+            ),
+            ..Facts::default().error
+        },
+        how: PageFailure::Uncaught,
+        tags: Tags::new(),
+        contexts: ReportDetails::default().contexts,
+        fingerprint: None,
+    })));
+    run.settle();
+    let all = arrived(&server);
+    let gone = &all[0].0;
+    assert_eq!(gone.message.as_deref(), Some("'renderer' process crashed"));
+    let Some(Context::Other(crash)) = gone.contexts.get("native_crash") else {
+        panic!("{:?}", gone.contexts);
+    };
+    assert!(crash["crash_time"].as_str().unwrap().ends_with('Z'));
+    assert!(all[1].0.debug_meta.images.is_empty());
+}
+
+#[test]
+fn before_its_start_a_sender_takes_nothing_and_it_starts_once() {
+    let (server, folder) = (StandIn::start(), tempfile::tempdir().unwrap());
+    let run = Run::new(&server, folder.path());
+    let message = || Capture {
+        what: Captured::Message("Host memory census at low commit".to_owned()),
+        level: CaptureLevel::Error,
+        tags: Tags::new(),
+        contexts: ReportDetails::default().contexts,
+        fingerprint: None,
+    };
+    run.sender.set_user("too early");
+    run.sender.set_context("early", serde_json::Map::new());
+    run.sender.add_breadcrumb(Breadcrumb::default());
+    assert!(run.sender.capture(message()).is_err());
+    let run = run.begin();
+    run.sender.start(&SDK_OPTIONS).unwrap();
+    run.sender.capture(message()).unwrap();
+    run.settle();
+    let all = arrived(&server);
+    assert_eq!(all.len(), 1);
+    let event = &all[0].0;
+    assert_eq!(event.user.as_ref().unwrap().id.as_deref(), Some("client-1"));
+    assert!(!event.contexts.contains_key("early"));
+    assert!(event.breadcrumbs.is_empty());
 }
 
 #[test]

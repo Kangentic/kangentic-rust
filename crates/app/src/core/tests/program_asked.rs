@@ -8,6 +8,7 @@ use kangentic_artifact_viewer::bridge::messages::{
 use kangentic_shared_types::{CrashRecordKind, UpdatePhase};
 
 use super::*;
+use crate::messages::PageFailed;
 use crate::page_logged::PageLogged;
 use crate::window_messages::{
     BrowserProcess, ProcessGone, SecondStart, Standing, SystemEvent, SystemTold, WindowAct,
@@ -229,6 +230,10 @@ async fn a_page_that_crashed_is_written_down_and_loads_again() {
     });
     let report: CrashReport = message(json!({ "record": record }));
     window.request(&report).await.unwrap();
+    // One that the page got over leaves no line, and gets its answer.
+    let failed = json!({ "error": { "message": "it broke" }, "tags": {}, "contexts": {}, "fingerprint": null });
+    let failed: PageFailed = message(failed);
+    window.request(&failed).await.unwrap();
     for level in ["error", "info"] {
         let (level, text) = (level.to_owned(), format!("an {level} of the page"));
         window.request(&PageLogged { level, text }).await.unwrap();

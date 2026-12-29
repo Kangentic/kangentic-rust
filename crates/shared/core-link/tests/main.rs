@@ -7,6 +7,7 @@
 )]
 
 mod common;
+mod ending;
 mod one_core;
 mod real_terminal;
 mod rejoin;

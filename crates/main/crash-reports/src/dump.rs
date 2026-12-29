@@ -344,15 +344,11 @@ fn clean_modules(raw: Raw<'_>, modules: &[usize], written: &mut Written) -> Resu
     let mut list = number(modules.len())?.to_le_bytes().to_vec();
     let mut own_folder = None;
     for module in modules {
-        let mut record = raw
-            .bytes(
-                Part {
-                    size: MODULE,
-                    at: *module,
-                },
-                "a module",
-            )?
-            .to_vec();
+        let whole = Part {
+            size: MODULE,
+            at: *module,
+        };
+        let mut record = raw.bytes(whole, "a module")?.to_vec();
         let name = raw.part(module + 16, "a module")?.at;
         let length = raw.size(name, "the name of a module")?;
         if length > LONGEST_NAME {
@@ -432,31 +428,14 @@ impl Clean<'_> {
         let mut memory = list.clone();
         for thread in threads {
             let mut record = vec![0; THREAD];
-            put(
-                &mut record,
-                0,
-                self.raw.bytes(
-                    Part {
-                        size: 4,
-                        at: *thread,
-                    },
-                    WHAT,
-                )?,
-            );
-            let start = self.raw.bytes(
-                Part {
-                    size: 8,
-                    at: thread + 24,
-                },
-                WHAT,
-            )?;
-            put(&mut record, 24, start);
+            let id = self.raw.u32(*thread, WHAT)?;
+            put(&mut record, 0, &id.to_le_bytes());
+            let start = self.raw.u64(thread + 24, WHAT)?;
+            put(&mut record, 24, &start.to_le_bytes());
             let stack = self
                 .raw
                 .bytes(self.raw.part(thread + 32, WHAT)?, "a stack")?;
-            let stack = self
-                .addresses
-                .clean(self.raw.u64(thread + 24, WHAT)?, stack);
+            let stack = self.addresses.clean(start, stack);
             let stack = written.add(&stack);
             put(&mut record, 32, &placed(stack)?);
             let registers = self.registers(self.raw.part(thread + 40, WHAT)?, written)?;

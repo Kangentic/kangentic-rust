@@ -1,5 +1,124 @@
 [
   {
+    "file": "crates/app/src/core/app_program.rs",
+    "function": "CoreApp::begin",
+    "kind": "container",
+    "most": 19,
+    "reason": "Only a core that runs agents, or that runs for longer than a test, gets here. How many of these lines a run of the tests reaches depends on its time."
+  },
+  {
+    "file": "crates/app/src/core/app_program.rs",
+    "function": "CoreApp::keep_client_id",
+    "kind": "container",
+    "most": 1,
+    "reason": "Only a core that runs agents gets here, and that one runs in the container."
+  },
+  {
+    "file": "crates/app/src/core/app_program.rs",
+    "function": "CoreApp::keep_memory_context",
+    "kind": "container",
+    "most": 3,
+    "reason": "A core of the tests often ends before the first look at the memory of the computer. The app in the container runs for longer."
+  },
+  {
+    "file": "crates/app/src/core/app_program.rs",
+    "function": "CoreApp::resolve_client_id",
+    "kind": "container",
+    "most": 12,
+    "reason": "Only a core that runs agents gets here, and that one runs in the container."
+  },
+  {
+    "file": "crates/app/src/core/app_program.rs",
+    "function": "CoreApp::run",
+    "kind": "container",
+    "most": 15,
+    "reason": "Only a core that runs agents, or that runs for longer than a test, gets here. How many of these lines a run of the tests reaches depends on its time."
+  },
+  {
+    "file": "crates/app/src/core/app_program.rs",
+    "function": "CoreApp::take_census",
+    "kind": "container",
+    "most": 12,
+    "reason": "Only a core that runs agents gets here, and that one runs in the container."
+  },
+  {
+    "file": "crates/app/src/core/awake.rs",
+    "function": "Awake::check_app_nap",
+    "kind": "container",
+    "most": 29,
+    "reason": "Only a core that runs agents gets here, and that one runs in the container. What it notes has a test: core/reports/own_process_tests.rs."
+  },
+  {
+    "file": "crates/app/src/core/awake.rs",
+    "function": "Awake::new",
+    "kind": "container",
+    "most": 3,
+    "reason": "Only a process whose core has published its reports. The running app in the container does."
+  },
+  {
+    "file": "crates/app/src/core/issue_links.rs",
+    "function": "(no function)",
+    "kind": "container",
+    "most": 1,
+    "reason": "Only a tracker that does not answer gets here, and the tests here reach none. What is told is report_to, which has a test."
+  },
+  {
+    "file": "crates/app/src/core/issue_links.rs",
+    "function": "IssueHost::report",
+    "kind": "container",
+    "most": 3,
+    "reason": "Only a tracker that does not answer gets here, and the tests here reach none. What is told is report_to, which has a test."
+  },
+  {
+    "file": "crates/app/src/core/log.rs",
+    "function": "Records::hear",
+    "kind": "container",
+    "most": 11,
+    "reason": "It takes the log and the panics of the whole process, which the program of the tests keeps for itself. tests/running_agent/failures.rs reads what arrives."
+  },
+  {
+    "file": "crates/app/src/core/memory_census.rs",
+    "function": "census",
+    "kind": "container",
+    "most": 29,
+    "reason": "Only a core that runs agents gets here, and that one runs in the container."
+  },
+  {
+    "file": "crates/app/src/core/memory_census.rs",
+    "function": "requester",
+    "kind": "container",
+    "most": 9,
+    "reason": "Only a core that runs agents gets here, and that one runs in the container."
+  },
+  {
+    "file": "crates/app/src/core/outside.rs",
+    "function": "Log::degraded",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "The end of a block that has returned one line above, and the line where a macro begins."
+  },
+  {
+    "file": "crates/app/src/core/panes/outside.rs",
+    "function": "HiddenInMain::page_failed",
+    "kind": "library",
+    "most": 4,
+    "reason": "Only a real browser calls it, when a page of it has crashed. What it hands on is Pushes::page_failed, which has a test."
+  },
+  {
+    "file": "crates/app/src/core/panes/popups.rs",
+    "function": "Popups::event",
+    "kind": "library",
+    "most": 11,
+    "reason": "Only a window with a real browser hears these. What a crash of its page tells is Pushes::page_failed, which has a test."
+  },
+  {
+    "file": "crates/app/src/core/phones/outside.rs",
+    "function": "PhonesOutside::link",
+    "kind": "container",
+    "most": 74,
+    "reason": "The core makes the side of the phones only when it runs agents."
+  },
+  {
     "file": "crates/app/src/core/phones/outside.rs",
     "function": "PhonesOutside::pushes",
     "kind": "container",
@@ -7,10 +126,248 @@
     "reason": "The core makes the phones' side only when it runs agents. scripts/port-tools/checks/phone.mjs sets the address in the container and reads the message that arrives. What the address decides is pushes_to, which has a test here."
   },
   {
+    "file": "crates/app/src/core/reports.rs",
+    "function": "Machine::cpu_speed_limit_bucket",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "Each bucket is written as a text."
+  },
+  {
+    "file": "crates/app/src/core/reports.rs",
+    "function": "Reports::begin",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "The system gives the program no more thread."
+  },
+  {
+    "file": "crates/app/src/core/reports.rs",
+    "function": "Reports::follow_host",
+    "kind": "container",
+    "most": 4,
+    "reason": "Only a core that runs agents gets here, and that one runs in the container. What it hands on has a test: follow_terminals."
+  },
+  {
+    "file": "crates/app/src/core/reports.rs",
+    "function": "browser_of_panes_gone",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "On Windows the window writes the end of the browser down, because it is the one of the panes too."
+  },
+  {
+    "file": "crates/app/src/core/reports.rs",
+    "function": "reported_program",
+    "kind": "other-system",
+    "most": 1,
+    "reason": "The folder of the program in an app of macOS."
+  },
+  {
+    "file": "crates/app/src/core/reports.rs",
+    "function": "sender",
+    "kind": "container",
+    "most": 1,
+    "reason": "Only a build that was given an address, or one in the container, gets past this line. What follows is sender_to, which has a test."
+  },
+  {
+    "file": "crates/app/src/core/search.rs",
+    "function": "AroundTheWorker::note_app_nap_failure",
+    "kind": "container",
+    "most": 3,
+    "reason": "Only the search worker of a running app calls it. What it notes has a test: core/reports/own_process_tests.rs."
+  },
+  {
+    "file": "crates/app/src/core/search.rs",
+    "function": "AroundTheWorker::record_write_hold",
+    "kind": "container",
+    "most": 5,
+    "reason": "Only the search worker of a running app calls it."
+  },
+  {
+    "file": "crates/app/src/core/session_side.rs",
+    "function": "SessionSide::new",
+    "kind": "container",
+    "most": 201,
+    "reason": "Only a core that runs agents gets here, and that one runs in the container."
+  },
+  {
+    "file": "crates/app/src/core/session_side.rs",
+    "function": "start_host",
+    "kind": "container",
+    "most": 10,
+    "reason": "Only a core that runs agents gets here, and that one runs in the container."
+  },
+  {
+    "file": "crates/app/src/core/start.rs",
+    "function": "CoreProgram::start",
+    "kind": "container",
+    "most": 3,
+    "reason": "It starts the core as a process of its own."
+  },
+  {
+    "file": "crates/app/src/core/thread.rs",
+    "function": "make",
+    "kind": "container",
+    "most": 39,
+    "reason": "Only a core that runs agents gets here, and that one runs in the container."
+  },
+  {
+    "file": "crates/main/agent/core/src/hook/program.rs",
+    "function": "failures",
+    "kind": "container",
+    "most": 6,
+    "reason": "Only the hook of an agent calls it, as a process of its own. Its test plays in the container."
+  },
+  {
+    "file": "crates/main/agent/core/src/hook/program.rs",
+    "function": "on_panic",
+    "kind": "container",
+    "most": 8,
+    "reason": "It ends the hook that an agent started. tests of the hook play it in the container."
+  },
+  {
+    "file": "crates/main/browser/chromium/src/app_side/process.rs",
+    "function": "exit_code",
+    "kind": "container",
+    "most": 4,
+    "reason": "It waits for the end of a real Chromium."
+  },
+  {
     "file": "crates/main/browser/pane/src/windows/events.rs",
     "function": "certificate_requested",
     "kind": "library",
     "most": 15,
     "reason": "Only WebView2 calls it, for a live page whose server asks for a client certificate, and the certificate has to be in the Windows store, so a person plays it by hand. What it decides is certificate_answer, which has a test."
+  },
+  {
+    "file": "crates/main/crash-reports/src/modules.rs",
+    "function": "numbers_of",
+    "kind": "other-system",
+    "most": 9,
+    "reason": "The number of a program of macOS or Linux. The tests in the container read the one of Linux."
+  },
+  {
+    "file": "crates/main/crash-reports/src/modules.rs",
+    "function": "stack_here",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "An address that lies behind the end of its file but in its memory. No program built here has one."
+  },
+  {
+    "file": "crates/main/crash-reports/src/native.rs",
+    "function": "Catcher::start",
+    "kind": "container",
+    "most": 26,
+    "reason": "It works on a program that has crashed. tests/crashes.rs crashes one in the container, and on Windows by hand in a preview."
+  },
+  {
+    "file": "crates/main/crash-reports/src/native.rs",
+    "function": "Crashed::read",
+    "kind": "container",
+    "most": 17,
+    "reason": "It works on a program that has crashed. tests/crashes.rs crashes one in the container, and on Windows by hand in a preview."
+  },
+  {
+    "file": "crates/main/crash-reports/src/native.rs",
+    "function": "Helper::command",
+    "kind": "container",
+    "most": 9,
+    "reason": "It works on a program that has crashed. tests/crashes.rs crashes one in the container, and on Windows by hand in a preview."
+  },
+  {
+    "file": "crates/main/crash-reports/src/native.rs",
+    "function": "become_helper",
+    "kind": "container",
+    "most": 31,
+    "reason": "It works on a program that has crashed. tests/crashes.rs crashes one in the container, and on Windows by hand in a preview."
+  },
+  {
+    "file": "crates/main/crash-reports/src/native.rs",
+    "function": "number",
+    "kind": "container",
+    "most": 3,
+    "reason": "It works on a program that has crashed. tests/crashes.rs crashes one in the container, and on Windows by hand in a preview."
+  },
+  {
+    "file": "crates/main/crash-reports/src/native/waiting.rs",
+    "function": "wait_for_a_crash",
+    "kind": "container",
+    "most": 38,
+    "reason": "It works on a program that has crashed. tests/crashes.rs crashes one in the container, and on Windows by hand in a preview."
+  },
+  {
+    "file": "crates/main/crash-reports/src/native/windows.rs",
+    "function": "is_abort",
+    "kind": "container",
+    "most": 3,
+    "reason": "Only the crash of a program on Windows calls it. A preview showed it: a crash of the core, the terminals and the window arrived with a dump."
+  },
+  {
+    "file": "crates/main/crash-reports/src/native/windows.rs",
+    "function": "prepare",
+    "kind": "container",
+    "most": 22,
+    "reason": "Only the crash of a program on Windows calls it. A preview showed it: a crash of the core, the terminals and the window arrived with a dump."
+  },
+  {
+    "file": "crates/main/crash-reports/src/native/windows.rs",
+    "function": "read_crashed",
+    "kind": "container",
+    "most": 18,
+    "reason": "Only the crash of a program on Windows calls it. A preview showed it: a crash of the core, the terminals and the window arrived with a dump."
+  },
+  {
+    "file": "crates/main/crash-reports/src/native/windows.rs",
+    "function": "write",
+    "kind": "container",
+    "most": 17,
+    "reason": "Only the crash of a program on Windows calls it. A preview showed it: a crash of the core, the terminals and the window arrived with a dump."
+  },
+  {
+    "file": "crates/main/crash-reports/src/panics.rs",
+    "function": "Hook::panicked",
+    "kind": "container",
+    "most": 1,
+    "reason": "A panic that cannot unwind ends the program at once, so no test here can have one."
+  },
+  {
+    "file": "crates/main/crash-reports/src/release.rs",
+    "function": "Hook::of_small_program",
+    "kind": "container",
+    "most": 1,
+    "reason": "Only a build that was given an address, or one in the container, gets past this line."
+  },
+  {
+    "file": "crates/main/crash-reports/src/release.rs",
+    "function": "address",
+    "kind": "container",
+    "most": 1,
+    "reason": "Only a build that was given an address, or one in the container, gets past this line."
+  },
+  {
+    "file": "crates/main/error-sender/src/courier.rs",
+    "function": "Courier::checked",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "An event of the library is always written as an object."
+  },
+  {
+    "file": "crates/main/error-sender/src/courier.rs",
+    "function": "Courier::envelope",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "The library makes an envelope of one event and its files. It makes others only for what is switched off here."
+  },
+  {
+    "file": "crates/main/error-sender/src/courier.rs",
+    "function": "Courier::look_at_records",
+    "kind": "cannot-happen",
+    "most": 2,
+    "reason": "The courier begins once the sender has started, and the library leaves out no event without a reason of ours."
+  },
+  {
+    "file": "crates/main/error-sender/src/courier.rs",
+    "function": "Courier::send_new",
+    "kind": "cannot-happen",
+    "most": 1,
+    "reason": "An event of the library is always written as an object."
   }
 ]
