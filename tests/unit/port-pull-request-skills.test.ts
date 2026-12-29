@@ -39,7 +39,7 @@ function forbidden(text: string): string[] {
 
 describe('the skills that talk to GitHub', () => {
   it('are there', () => {
-    expect(NAMES).toEqual(expect.arrayContaining(['pull-request', 'merge-pull-request']));
+    expect(NAMES).toEqual(['pull-request', 'merge-pull-request', 'run-on-github']);
   });
 
   it.each(NAMES)('%s names our repository in every gh command', (name) => {
@@ -82,7 +82,8 @@ describe('the skills that talk to GitHub', () => {
     expect(merge).toContain('**Require EVERY check in the rollup to be green**');
     expect(merge).toContain('Green is SUCCESS, or SKIPPED');
     expect(merge).toContain('`Rust app` itself has to read SUCCESS');
-    expect(readSkill('pull-request')).toContain('`Rust app` reads `pass`, every other row `pass` or `skipping`');
+    // tests/unit/port-ci-watch.test.ts holds the same for the script that `/pull-request` waits with.
+    expect(readSkill('pull-request')).toContain('node scripts/port-ci/watch.mjs pr <pr>');
   });
 
   it('gives no branch a name that the settings refuse', () => {

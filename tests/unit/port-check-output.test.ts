@@ -38,6 +38,13 @@ error: test failed, to rerun pass \`-p kangentic-ui-kit --test recorded\`
 const why = (failures: { label: string; text: string }[], most?: number): string => whyItFailed(failures, { most, log: 'target/port-check.log' }).join('\n');
 
 describe('port-check output', () => {
+  it('takes out the colours, and the dots of passed tests under them', () => {
+    const escape = String.fromCharCode(27);
+    const green = (text: string): string => `${escape}[32m${text}${escape}[39m`;
+    const text = why([{ label: 'unit tests', text: `${green('·')}${green('·')}\n${escape}[31mAssertionError${escape}[39m: no\n` }]);
+    expect(text).toBe('\n== why it failed: unit tests\nAssertionError: no');
+  });
+
   it('gives the reason and leaves out what was built and what passed', () => {
     const text = why([{ label: 'tests', text: FAILED_TEST }]);
     expect(text).toContain('== why it failed: tests');
