@@ -11,12 +11,13 @@
  * It runs on a new data folder of its own. Windows only, because it asks Windows whose window is in front.
  */
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Hand } from '../../scripts/port-trials/board-both/hand.mjs';
+import { stopAtTheEnd } from '../../scripts/port-bench/app-window.mjs';
 import { attachToPage, freePort, sleep } from '../../scripts/port-bench/cdp.mjs';
 import { removeFolder } from '../../scripts/port-bench/folders.mjs';
 import { foregroundPid } from '../../scripts/port-bench/system.mjs';
@@ -166,7 +167,7 @@ try {
 } finally {
   clearInterval(watching);
   if (app.exitCode === null) app.kill();
-  say(execFileSync(program, ['stop'], { env, encoding: 'utf8' }).trim());
+  say(stopAtTheEnd(program, env));
   // The core runs from a copy of the program, of some 200 MB. The rest is of use only after a failure.
   // What Windows still holds must not hide why the drive failed.
   try { removeFolder(passed ? home : path.join(env.KANGENTIC_DATA_DIR, 'core')); } catch (error) { say(`a part of ${home} stays: ${error.message}`); }
