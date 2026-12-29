@@ -938,7 +938,8 @@ pub(super) fn kits_taken_in_turn() -> [bool; 2] {
             let context = app.context();
             let tools = &app.app.artifacts;
             let artifacts = &tools.actions.artifacts;
-            let place = artifacts.place_with(context.project_path(), app.app.paths.clone());
+            let place =
+                artifacts.place_with(&context.app.paths.shell_folder, app.app.paths.clone());
             let kit = artifacts.design_kit(&place).unwrap();
             let mut asked =
                 tokio::task::spawn_local(

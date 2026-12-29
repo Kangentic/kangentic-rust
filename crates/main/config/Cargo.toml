@@ -55,6 +55,10 @@ workspace = true
 name = "all"
 path = "tests/main.rs"
 
+[[test]]
+name = "language"
+path = "tests/language.rs"
+
 [dependencies]
 indexmap.workspace = true
 # Only the words both say of App Nap and of a report. App-core connects its reporter to `ErrorReports`.

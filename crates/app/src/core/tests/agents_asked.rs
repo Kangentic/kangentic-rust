@@ -116,7 +116,7 @@ async fn the_report_of_a_task_has_its_changed_files_once_the_index_answers() {
     git(&checkout, &["add", "lid.txt"]);
     git(&checkout, &["commit", "-q", "-m", "a lid"]);
 
-    // The commits come from the index, which is made after the start.
+    // The index is made after the start, and there is no count before it answers.
     let reported = async {
         loop {
             let asked = json!({ "taskId": task.id });
@@ -129,7 +129,7 @@ async fn the_report_of_a_task_has_its_changed_files_once_the_index_answers() {
         }
     };
     let waited = tokio::time::timeout(Duration::from_secs(60), reported).await;
-    assert!(waited.is_ok(), "the report never has the commits");
+    assert!(waited.is_ok(), "the index never answers");
     let report = waited.unwrap();
     assert_eq!(report["taskId"], json!(task.id));
     // Only a commit on the default branch counts, and this one is on the branch of the task.
