@@ -18,6 +18,7 @@
 //   node scripts/port-ci.mjs recordings <1/2> [names]
 //                                              the first of two parts of the recordings. On Windows only
 //   node scripts/port-ci.mjs macos [names]     compiles all crates, or some, on a Mac and builds no program
+//   node scripts/port-ci.mjs lines             counts the lines that the tests run on Windows, for scripts/port-lines.mjs. The container counts Linux
 //   node scripts/port-ci.mjs desktop           says whether the desktop repo's main still merges. It never fails
 //
 //   node scripts/port-ci.mjs crates <names>    clippy and the tests of a few crates
@@ -277,6 +278,16 @@ function recordings([part, ...words]) {
   return play(steps);
 }
 
+/** Every crate with counters in it. It takes long, so a night does it. */
+async function lines() {
+  if (process.platform !== 'win32') throw new Error('Linux is counted in the test container: node scripts/port-box.mjs lines');
+  await fetchLineCounter(path.join(toolsFolder(), 'bin'));
+  return play([
+    { label: 'the tools that read the counters', command: 'rustup', args: ['component', 'add', 'llvm-tools'], stopsTheRest: true },
+    { label: 'the tests with counters', command: 'node', args: ['scripts/port-lines.mjs', 'run'] },
+  ]);
+}
+
 const isPart = (word) => /^\d+\/\d+$/.test(word ?? '');
 
 function tests([group, ...words]) {
@@ -386,6 +397,7 @@ const JOBS = {
   screens,
   specs,
   recordings,
+  lines,
   libraries,
   ours,
 };

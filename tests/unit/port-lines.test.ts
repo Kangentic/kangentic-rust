@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { asRanges, changedLines, codeOfApp, fromRanges, functionAt, functionsIn, joinRuns, readLcov, testParts, withoutListed } from '../../scripts/port-lines-code.mjs';
-import { answerForChanged, cratesToCount, filesAt, isHeld, joinKept, markOf, notSeenAmongChanged, openAmongChanged, programsOf, readEnvironment, rowsOf, stillTrue, testsMarkOf, toKeep } from '../../scripts/port-lines.mjs';
+import { answerForChanged, answerForLimit, cratesToCount, filesAt, isHeld, joinKept, markOf, notSeenAmongChanged, openAmongChanged, programsOf, readEnvironment, rowsOf, stillTrue, testsMarkOf, toKeep } from '../../scripts/port-lines.mjs';
 
 const rust = (...lines: string[]): string => `${lines.join('\n')}\n`;
 
@@ -197,6 +197,19 @@ describe('what is left open', () => {
     expect(notSeenAmongChanged({ joined, changed: new Map([[file, new Set([9])]]) })).toEqual([`${file}: three: 8-10`]);
     expect(notSeenAmongChanged({ joined, changed: new Map([[file, new Set([3])]]) })).toEqual([]);
     expect(notSeenAmongChanged({ joined, changed: new Map([[file, new Set([9])]]), isMine: () => false })).toEqual([]);
+  });
+
+  it('holds the share of lines that are run, and takes no number from another commit or one system alone', () => {
+    const commit = 'a'.repeat(40);
+    const runs = [{ name: 'linux', commit }, { name: 'win32', commit }];
+    const ask = (more = {}) => answerForLimit({ joined, left: withoutListed(joined, []).left, runs, commit, least: 80, ...more });
+    // Four lines are run and one is open.
+    expect(ask()).toEqual({ isGood: true, says: '80.0% of 5 lines are run by a test or in the list, and 80% is the least' });
+    expect(ask({ least: 81 })).toMatchObject({ isGood: false });
+    expect(ask({ least: 90, left: withoutListed(joined, [entry]).left })).toEqual({ isGood: true, says: expect.stringContaining('Raise LEAST_SHARE in scripts/port-lines.mjs to 100') });
+    expect(ask({ runs: runs.slice(1) })).toEqual({ isGood: false, says: expect.stringContaining('no count of linux at') });
+    expect(ask({ runs: [runs[0], { name: 'win32', commit: 'b'.repeat(40) }] })).toEqual({ isGood: false, says: expect.stringContaining('no count of win32 at') });
+    expect(ask({ joined: new Map(), left: new Map() })).toMatchObject({ isGood: false });
   });
 
   it('is good only when nothing is open, all is counted and each excuse has its reason', () => {
