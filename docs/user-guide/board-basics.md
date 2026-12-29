@@ -29,7 +29,7 @@ When you first open Kangentic with no existing projects, a welcome screen greets
 
 The welcome screen also detects Git and your installed agent CLIs, showing each one's version, or an install link when it is missing and a login command when it is found but unauthenticated. Setup counts as ready once Git and one agent that is not signed out are found. The setup panel then starts collapsed and names what it found. An agent that is installed but signed out does not block a working setup: it is listed after the ready agents with a **Copy login** link. The panel opens and asks you to sign in only when no agent can run. Two links in the footer open in your browser: **Read the setup guide** and **Pair a phone**, the latter covering the mobile companion app (see [Mobile bridge overview](../integrations/mobile-bridge/overview.md)).
 
-On later launches, Kangentic reopens the project you last had open. 0.74.0 also opens a path given with `--cwd`. The app takes no path yet.
+On later launches, Kangentic reopens the project you last had open. A start with `--cwd=<folder>` opens the project of that folder instead, and makes one where there is none.
 
 Closing the window does not end your agents. They go on working, and the next start opens a window on them.
 
@@ -200,7 +200,7 @@ npx kangentic /path/to   # Open a specific project path
 npx kangentic            # No path: reopen your last project
 ```
 
-The app takes no path and no `--cwd` yet. It reopens the project you last had open, or shows the welcome screen on a first run.
+The app itself takes the folder as `--cwd=/path/to/project`. Without it the app reopens the project you last had open, or shows the welcome screen on a first run. While its window is open, a second start only brings that window to the front, as in 0.74.0.
 
 ## Status Bar
 

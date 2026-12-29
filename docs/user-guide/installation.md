@@ -141,4 +141,4 @@ Until this app replaces 0.74.0 it keeps out of that folder and uses one of its o
 ([Data, and what the app refuses](../contributing/rust-app.md#data-and-what-the-app-refuses)).
 
 To use another location, set the `KANGENTIC_DATA_DIR` environment variable before you start the app.
-0.74.0 also takes `--data-dir`. This app does not take it yet.
+For one start only, give the app `--data-dir=<folder>`. The variable goes before it.

@@ -9,6 +9,7 @@ use std::{fs, io};
 #[cfg(windows)]
 use std::{thread, time::Duration};
 
+use kangentic_artifact_viewer::bridge::messages::projects::OpenByPath;
 use kangentic_artifact_viewer::bridge::messages::window::FlashFrame;
 use kangentic_artifact_viewer::bridge::window_start::ERROR_REPORTING_ARGUMENT;
 #[cfg(windows)]
@@ -33,6 +34,7 @@ use tauri::{
 use tokio::sync::watch;
 
 use crate::bridge::{Bridge, Heard, TRIES};
+use crate::command::Named;
 use crate::core::{CoreProgram, build_of, find_core, is_test, stop_core};
 #[cfg(target_os = "linux")]
 use crate::displays::DrawnBy;
@@ -74,6 +76,9 @@ mod waiting;
 
 /// `productName` in `tauri.conf.json` has no space, because it names the installed app's folder.
 pub const TITLE: &str = "Kangentic Port";
+
+/// How long the window waits for the folder that its start names, before it shows the project that was open last.
+const OPENS_WITHIN: std::time::Duration = std::time::Duration::from_secs(15);
 
 /// The board is there long before, and the core's own services start as late when no page says so.
 #[cfg(windows)]
@@ -321,6 +326,7 @@ pub fn open(
     shows: &Shows,
     (unfocused, minimized): (bool, bool),
     like_a_person: bool,
+    named: Named,
 ) -> Result<ExitCode, AppError> {
     start_threads().map_err(AppError::io("the window cannot start its threads"))?;
     // A script that names the data folder shares the screen with a person at the keyboard.
@@ -331,12 +337,17 @@ pub fn open(
         && !is_test();
     // Live updates change the page and the program while one would wait. One that waited is never minimized.
     let keeps_one_ready = cfg!(windows) && is_alone && !minimized && matches!(shows, Shows::Inside);
-    let waiting = keeps_one_ready.then(|| {
+    let names_folder = names_data_dir(&named);
+    // The one that waits opens with the project that was open last.
+    let waiting = (keeps_one_ready && named.project.is_none()).then(|| {
         original_program()
             .and_then(|program| build_of(&program))
             .map(|build| OpenWaiting {
                 build,
-                kind: kind_of(unfocused),
+                kind: OpenKind {
+                    unfocused,
+                    names_folder,
+                },
             })
     });
     // Without its build it opens a window of its own.
@@ -359,9 +370,10 @@ pub fn open(
         is_preview: false,
         has_supervisor: false,
         keeps_one_ready,
+        names_folder,
         waits: false,
     };
-    open_and_stay(guard, shows, how, None)
+    open_and_stay(guard, shows, how, None, named.project)
 }
 
 /// Makes the window and its page, and shows nothing until the core says so. It ends when the core does.
@@ -374,9 +386,10 @@ pub fn wait_to_open(guard: &RunGuard, unfocused: bool) -> Result<ExitCode, AppEr
         is_preview: false,
         has_supervisor: false,
         keeps_one_ready: true,
+        names_folder: names_data_dir(&Named::default()),
         waits: true,
     };
-    open_and_stay(guard, &Shows::Inside, how, None)
+    open_and_stay(guard, &Shows::Inside, how, None, None)
 }
 
 /// The core never starts one there.
@@ -397,6 +410,8 @@ struct How {
     has_supervisor: bool,
     /// The core has the next one ready, once this one is closed.
     keeps_one_ready: bool,
+    /// The start named its data folder, and the next one has to get the same.
+    names_folder: bool,
     /// It opens when the core says so.
     waits: bool,
 }
@@ -404,11 +419,25 @@ struct How {
 /// Lets a window do what the core asks, and say how it stands. The second time it changes nothing.
 type AnswersTheCore = Arc<dyn Fn(&WebviewWindow) + Send + Sync>;
 
-fn kind_of(unfocused: bool) -> OpenKind {
-    OpenKind {
-        unfocused,
-        names_folder: named_data_dir().is_some(),
-    }
+fn names_data_dir(named: &Named) -> bool {
+    named.data_dir.is_some() || named_data_dir().is_some()
+}
+
+/// `openProjectByPath` for the folder that the start names. It is done before the page asks for its first board, so that
+/// the page shows this project at once. The core may have run for long, so this is no argument of its start.
+pub async fn open_project(core: &kangentic_core_link::Window, path: String) {
+    let asked = OpenByPath {
+        path,
+        overrides: None,
+    };
+    let opened = core.request(&asked);
+    let why = match tokio::time::timeout(OPENS_WITHIN, opened).await {
+        Ok(Ok(_)) => return,
+        Ok(Err(error)) => error.to_string(),
+        Err(_) => "it takes too long".to_owned(),
+    };
+    // The project that was open last is shown.
+    eprintln!("kangentic-app: the folder was not opened: {why}");
 }
 
 /// The same for a preview, and for the app that somebody works in while it is updated. Its core ends with the window, because
@@ -441,9 +470,10 @@ pub fn open_preview(guard: &RunGuard, preview: &PreviewWindow) -> Result<ExitCod
         is_preview: !is_live,
         has_supervisor: true,
         keeps_one_ready: false,
+        names_folder: true,
         waits: false,
     };
-    let closed = open_and_stay(guard, &shows, how, Some(preview));
+    let closed = open_and_stay(guard, &shows, how, Some(preview), None);
     // How the window ended is what counts. The supervisor asks a core that still runs once more.
     if let Err(error) = tauri::async_runtime::block_on(stop_core(guard)) {
         eprintln!("kangentic-app: the core may still run: {error}");
@@ -456,6 +486,7 @@ fn open_and_stay(
     shows: &Shows,
     how: How,
     preview: Option<&PreviewWindow>,
+    project: Option<String>,
 ) -> Result<ExitCode, AppError> {
     // First, so that nothing after it can keep a window behind whose core has gone.
     #[cfg(windows)]
@@ -483,6 +514,11 @@ fn open_and_stay(
         }
     };
     let core = Arc::new(core);
+    // The core has another folder to start from. Only the first core is asked, and never again after a live update.
+    let project = project.and_then(|named| std::path::absolute(named).ok());
+    let project = Arc::new(Mutex::new(
+        project.map(|path| path.to_string_lossy().into_owned()),
+    ));
     let runtime = tauri::async_runtime::handle();
     let look_in = guard.clone();
     // A window that waits has no way to the core, so for the core none is open.
@@ -490,6 +526,7 @@ fn open_and_stay(
     // The window opens while the core starts.
     let find = move |replace| {
         let (guard, core, mut is_open) = (look_in.clone(), Arc::clone(&core), is_open.clone());
+        let project = Arc::clone(&project);
         async move {
             if is_open.wait_for(|is_open| *is_open).await.is_err() {
                 // The program ends, and must not start a core once more.
@@ -506,6 +543,13 @@ fn open_and_stay(
             let found = find_core(&guard, &program.await??, replace).await?;
             if let Some(core) = &*core {
                 core.has_run.store(true, Ordering::Relaxed);
+            }
+            let named = project
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .take();
+            if let Some(path) = named {
+                open_project(&found, path).await;
             }
             Ok(found)
         }
@@ -714,7 +758,7 @@ fn show(
         }
     };
     app.add_capability(may_ask)?;
-    let app_id = if Place::find()?.checkout.is_some() {
+    let app_id = if Place::of_checkout()?.checkout.is_some() {
         DEV_PROCESS_APP_ID
     } else {
         APP_ID
@@ -777,7 +821,10 @@ fn show(
     let answers = Arc::new(Once::new());
     let (once, of_core) = (Arc::clone(&answers), Arc::clone(pages));
     let next = how.keeps_one_ready.then(|| KeepOneReady {
-        kind: kind_of(unfocused),
+        kind: OpenKind {
+            unfocused,
+            names_folder: how.names_folder,
+        },
     });
     let answer: AnswersTheCore = Arc::new(move |window| {
         once.call_once(|| answer_the_core(window, &of_core, app_id, next.clone()));

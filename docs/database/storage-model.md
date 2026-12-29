@@ -46,7 +46,8 @@ That is 0.74.0's folder. Until this app replaces 0.74.0 it uses one of its own
 ([Data, and what the app refuses](../contributing/rust-app.md#data-and-what-the-app-refuses)).
 
 The `KANGENTIC_DATA_DIR` environment variable names another folder, and all database files are then stored
-under it. 0.74.0 also takes a `--data-dir` option, which this app refuses today.
+under it. The option `--data-dir=<folder>`, or `--data-dir <folder>`, does the same for one start. The
+variable goes before it.
 
 ## Configuration
 

@@ -18,7 +18,7 @@ use std::time::{Duration, UNIX_EPOCH};
 use kangentic_run_guard::RunGuard;
 use sha2::{Digest, Sha256};
 
-use crate::command::Screens;
+use crate::command::{Named, Screens};
 use crate::compiler;
 use crate::dev::IS_DEV;
 use crate::error::AppError;
@@ -306,7 +306,7 @@ fn show(
     if !wait_for(address, server) {
         return Err(AppError::ToolFailed { program: "dx" });
     }
-    let closed = window::open(guard, shows, (unfocused, false), false)?;
+    let closed = window::open(guard, shows, (unfocused, false), false, Named::default())?;
     println!("The window is closed. Press Ctrl+C to stop the server too.");
     let ended = server.wait().map_err(AppError::io("cannot wait for dx"))?;
     Ok(if ended.success() {

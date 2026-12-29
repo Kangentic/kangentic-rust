@@ -36,12 +36,16 @@ pub struct Place {
 }
 
 impl Place {
-    pub fn find() -> Result<Self, AppError> {
-        let mut place = Self::of_checkout()?;
-        if let Some(named) = named_data_dir() {
-            place.data_dir = named;
+    /// `flag` is what the start itself names. The variable goes before it.
+    pub fn find(flag: Option<&str>) -> Result<Self, AppError> {
+        Ok(Self::of_checkout()?.with(named_data_dir(), flag))
+    }
+
+    fn with(mut self, variable: Option<PathBuf>, flag: Option<&str>) -> Self {
+        if let Some(named) = variable.or_else(|| flag.map(PathBuf::from)) {
+            self.data_dir = named;
         }
-        Ok(place)
+        self
     }
 
     /// With the folders of the checkout, whatever data folder is named. An app hands that name down to the shells in its
@@ -218,6 +222,22 @@ mod tests {
         let place = Place::of(None, &root());
         assert!(place.data_dir.ends_with("kangentic-port/app"));
         assert!(matches!(place.checkout(), Err(AppError::NoCheckout)));
+    }
+
+    #[test]
+    fn the_variable_goes_before_the_flag_of_the_start() {
+        let own = Place::of(None, &root());
+        let folder = |variable: Option<&str>, flag| {
+            let place = own.clone().with(variable.map(PathBuf::from), flag);
+            assert_eq!(place.tools_dir, own.tools_dir);
+            place.data_dir
+        };
+        assert_eq!(folder(None, None), own.data_dir);
+        assert_eq!(folder(None, Some("flag")), PathBuf::from("flag"));
+        assert_eq!(
+            folder(Some("variable"), Some("flag")),
+            PathBuf::from("variable")
+        );
     }
 
     #[test]
