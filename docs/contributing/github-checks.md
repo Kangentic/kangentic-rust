@@ -36,13 +36,13 @@ The file says where a job runs and what it waits for. What the job does is one c
 | What to play | `node scripts/port-ci/plan.mjs` | |
 | Format, licenses, scripts and docs | `node scripts/port-ci.mjs checks`, then `desktop` | |
 | Clippy, for the programs and for the page | `node scripts/port-ci.mjs clippy programs`, or `page` | |
-| Tests, three groups in parts, on Linux and on Windows | `node scripts/port-ci.mjs tests core 1/3`, or `screens` or `tools` | |
-| Recordings, in two parts | `node scripts/port-ci.mjs recordings 1/2` | |
+| Tests, three groups in parts, on Linux and on Windows | `node scripts/port-ci.mjs tests core 1/5`, or `screens` or `tools` | |
+| Recordings, in parts, the longest first | `node scripts/port-ci.mjs recordings 1/3` | |
 | Page of the screen tests | `node scripts/port-ci.mjs page` | |
 | Page of the app | `node scripts/port-ci.mjs app-page` | |
 | Page for canvases, and its tests | `node scripts/port-ci.mjs canvas-page`, then `canvases` | |
 | Container, tests that start agents | `node scripts/port-box.mjs ignored` | |
-| Screens, in parts | `node scripts/port-ci.mjs screens 1/6` | the page |
+| Screens, in parts | `node scripts/port-ci.mjs screens 1/10` | the page |
 | End to end, in parts | `node scripts/port-ci.mjs end-to-end 1/5` | the page of the app and the one for canvases |
 | Rust app | `node scripts/port-ci/gate.mjs` | all |
 

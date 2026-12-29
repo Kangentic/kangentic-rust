@@ -125,4 +125,12 @@ runs:
     - name: Browser
       if: inputs.browser == 'true'
       shell: bash
-      run: npx playwright install --with-deps chromium
+      run: |
+        # It fetches Linux packages too, from a server that can be slow. It takes half a minute.
+        for try in 1 2 3; do
+          if timeout -k 5 120 npx playwright install --with-deps chromium; then exit 0; fi
+          echo "The browser failed or took over two minutes, try $try of 3"
+          # A package can be half installed, and apt does nothing before that is finished.
+          sudo dpkg --configure -a
+        done
+        exit 1

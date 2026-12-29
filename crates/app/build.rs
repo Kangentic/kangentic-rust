@@ -126,9 +126,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "page_panicked",
     ]);
     // Without a pattern Tauri has Cargo watch this folder. There is none, and Cargo takes what is missing for changed: every
-    // command compiled the whole app again.
+    // command compiled the whole app again. The same for the permissions, which Tauri writes itself while this script runs: they
+    // are newer than its start, so the second command in a new checkout compiled the app again.
     let attributes = tauri_build::Attributes::new()
-        .app_manifest(commands)
+        .app_manifest(commands.permissions_path_pattern("./permissions/**/*"))
         .windows_attributes(tauri_build::WindowsAttributes::new().app_manifest(MANIFEST))
         .capabilities_path_pattern("./capabilities/**/*");
     tauri_build::try_build(attributes)?;
