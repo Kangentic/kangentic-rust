@@ -7,7 +7,7 @@ import { BASE, INSTALL_BASES, NAME, PLACES, createArguments, isAlive, limits, op
 import { memoryOf, openMachine } from '../../scripts/port-box/machine.mjs';
 import { builtPages, builtPrograms, containers, freeNeeded, insideCommand, installContainers, isMeasurement, keptImage, readArguments, shell, takeSources } from '../../scripts/port-box.mjs';
 import {
-  EVERY_TEST, failedTests, gitOf, groupNumbers, hasIgnored, ignoredSteps, lastOfEach, LEFT_OUT, listedTests, mutantArguments, mutantsStatus, notPlayed, passedTests, specsStatus, takePrograms, testSteps, testsOfPart, whatBroke, whatFailed,
+  EVERY_TEST, failedTests, gitOf, groupNumbers, hasIgnored, ignoredSteps, lastOfEach, LEFT_OUT, listedTests, mutantArguments, mutantsStatus, noticedBy, notPlayed, passedTests, specsStatus, takePrograms, testSteps, testsOfPart, whatBroke, whatFailed,
 } from '../../scripts/port-box/inside.mjs';
 import { openSshServer, serverSettings } from '../../scripts/port-box/sshd.mjs';
 import { boxEnvironment, isInstallBox, isTestBox } from '../../scripts/port-spec/box.mjs';
@@ -439,12 +439,13 @@ describe('port-box.mjs', () => {
     expect(readArguments(['test', 'git-core', '--oldest-git']).inside).toEqual(['git-core', '--oldest-git']);
     expect(readArguments(['lines'])).toEqual({ what: 'lines', inside: [] });
     expect(readArguments(['mutants', 'run-guard', 'crates/main/run-guard/src/fence.rs'])).toEqual({ what: 'mutants', inside: ['run-guard', 'crates/main/run-guard/src/fence.rs'] });
+    expect(readArguments(['mutants', 'git-core', '--shard=3/20', '--re=replace a::b']).inside).toEqual(['git-core', '--shard=3/20', '--re=replace a::b']);
     expect(() => readArguments(['shell', '--devtools'])).toThrow('port-box: ');
     expect(() => readArguments(['ignored', 'pty-host', '--devtools'])).toThrow('is for the app');
     expect(readArguments(['window'])).toEqual({ what: 'window', inside: [], hasOldestWebKit: false });
     expect(readArguments(['window', 'drive', '--oldest-webkit'])).toEqual({ what: 'window', inside: ['drive'], hasOldestWebKit: true });
     expect(readArguments(['window', 'system', 'speed'])).toEqual({ what: 'window', inside: ['system', 'speed'], hasOldestWebKit: false });
-    for (const wrong of [['mutants'], ['mutants', 'run-guard', '/etc/passwd'], ['lines', 'a', 'b'], ['specs', '--oldest-git'], ['install', 'dmg'], ['package', 'deb'], ['window', 'no-such-part'], ['specs', '--oldest-webkit'], [], ['ignored', 'a', 'b'], ['ignored', '1/2', 'a'], ['test', '1/2'], ['ignored', '--original'], ['tests'], ['test', '--ignored'], ['test', 'a', '--include-ignored'], ['test', 'a', 'b'], ['test', '--original'], ['specs', '--vm'], ['bench', 'many'], ['bench', '8', '20'], ['bench', '--devtools'], ['bench', '--rounds=0'], ['specs', '--rounds=3'], ['tools', '--original'], ['specs', '--screens', '--small']]) {
+    for (const wrong of [['mutants'], ['mutants', 'git-core', '--shard=20/20'], ['mutants', 'git-core', '--shard=1'], ['mutants', 'git-core', '--re='], ['mutants', '--shard=0/2'], ['test', '--re=a'], ['mutants', 'run-guard', '/etc/passwd'], ['lines', 'a', 'b'], ['specs', '--oldest-git'], ['install', 'dmg'], ['package', 'deb'], ['window', 'no-such-part'], ['specs', '--oldest-webkit'], [], ['ignored', 'a', 'b'], ['ignored', '1/2', 'a'], ['test', '1/2'], ['ignored', '--original'], ['tests'], ['test', '--ignored'], ['test', 'a', '--include-ignored'], ['test', 'a', 'b'], ['test', '--original'], ['specs', '--vm'], ['bench', 'many'], ['bench', '8', '20'], ['bench', '--devtools'], ['bench', '--rounds=0'], ['specs', '--rounds=3'], ['tools', '--original'], ['specs', '--screens', '--small']]) {
       expect(() => readArguments(wrong)).toThrow('port-box: ');
     }
   });
@@ -647,6 +648,20 @@ describe('the steps inside', () => {
     expect(words).toEqual(expect.arrayContaining(['--in-place', 'kangentic-run-guard', 'crates/main/run-guard/src/fence.rs', '--cargo-arg=--offline']));
     expect(words.slice(-EVERY_TEST.length)).toEqual(EVERY_TEST);
     expect(EVERY_TEST.filter((word) => word === '--skip')).toHaveLength(LEFT_OUT.length);
+  });
+
+  it('take a sample of the breaks from all files, or the ones that are named', () => {
+    const words = mutantArguments('git-core', ['--shard=3/20', '--re=replace a::b'], '/out');
+    expect(words.slice(0, words.indexOf('--cargo-arg=--offline'))).toEqual(expect.arrayContaining(['--shard=3/20', '--sharding', 'round-robin', '--re=replace a::b']));
+    expect(words).not.toContain('--file');
+    expect(mutantArguments('git-core', ['crates/a.rs'], '/out')).not.toContain('--sharding');
+  });
+
+  it('say which test noticed the breaks, so that one which always fails shows', () => {
+    const logs = ['test a ... FAILED\ntest b ... ok\n', 'test a ... FAILED\ntest b ... FAILED\n', 'memory allocation of 8 bytes failed\n'];
+    expect(noticedBy(logs)).toEqual(['2 of 3 noticed by a', '1 of 3 noticed by b', '1 of 3 noticed, and no failed test is named: the program ended before it could']);
+    expect(noticedBy(logs, 1)[0]).toBe('2 of 3 noticed by a');
+    expect(noticedBy([])).toEqual([]);
   });
 
   it('fail on a break nobody noticed, also when another one never ended', () => {
