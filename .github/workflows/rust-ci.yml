@@ -111,6 +111,8 @@ jobs:
             ~/.cargo/registry/cache
             /box/work/cargo/registry/index
             /box/work/cargo/registry/cache
+            ~/.cargo/registry/src/*/aws-lc-sys-*
+            /box/work/cargo/registry/src/*/aws-lc-sys-*
             target
           key: rust-libraries-${{ matrix.os }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/port-tools/library-features/Cargo.toml', '.cargo/config.toml', 'scripts/port-box/setup.sh', 'scripts/port-ci/steps.mjs', 'scripts/port-ci/libraries.mjs') }}
           lookup-only: true
@@ -141,6 +143,8 @@ jobs:
             ~/.cargo/registry/cache
             /box/work/cargo/registry/index
             /box/work/cargo/registry/cache
+            ~/.cargo/registry/src/*/aws-lc-sys-*
+            /box/work/cargo/registry/src/*/aws-lc-sys-*
             target
           key: ${{ steps.cache.outputs.cache-primary-key }}
       - name: Compile our crates

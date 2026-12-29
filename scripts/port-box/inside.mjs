@@ -22,7 +22,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { testCount, whyItFailed } from '../port-check-output.mjs';
 import { isTestBox } from '../port-spec/box.mjs';
-import { PROGRAMS } from '../port-ci/steps.mjs';
+import { APP, PROGRAMS } from '../port-ci/steps.mjs';
 import { measure } from '../port-lines.mjs';
 import { openSshServer, trustServer } from './sshd.mjs';
 
@@ -73,12 +73,15 @@ export function hasIgnored(folder) {
   });
 }
 
+/** The app starts it beside itself, as the hook of an agent. It is of another crate, so Cargo does not build it for the app's tests. */
+const HOOK_PROGRAM = { label: 'the hook program of the app', args: ['build', '-p', 'kangentic-agent-core', '--bins'] };
+
 /** The same for the tests with #[ignore]. Without a name it takes the crates that have one, because most have none. */
 export function ignoredSteps(packages, crate, hasOne = ({ manifest_path: manifest }) => hasIgnored(path.dirname(manifest))) {
   const steps = testSteps(packages, crate, crate ? undefined : hasOne);
   const at = steps.findIndex(({ label }) => label === 'tests');
   const args = [...steps[at].args, '--', '--ignored', ...LEFT_OUT.flatMap((name) => ['--skip', name])];
-  return [...steps.slice(0, at), { label: 'tests with #[ignore]', args }];
+  return [...steps.slice(0, at), ...(args.includes(APP) ? [HOOK_PROGRAM] : []), { label: 'tests with #[ignore]', args }];
 }
 
 /** All tests, those with #[ignore] too, for the runs that ask what tests see together. */
