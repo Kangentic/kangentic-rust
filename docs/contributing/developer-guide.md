@@ -65,7 +65,7 @@ That opens the window with live updates. In a worktree below `.kangentic/worktre
 | `crates/artifact-viewer` | The table of all messages, and the page that shows a saved artifact |
 | `crates/devtools` | The inspection server and its tools, in development builds only |
 | `crates/port-tools` | What compares and measures. None of it ships |
-| `src/` | The Electron app of 0.74.0, unchanged. `src/locales/` is used by both |
+| `src/` | The Electron app of 0.74.0, unchanged |
 
 ## Build system
 
@@ -323,8 +323,8 @@ npm run build:demo
 npm run test:demo
 ```
 
-- **Runner:** Playwright with headless Chromium, one worker locally and three on CI (the project is
-  `fullyParallel`), against `dist/demo/` served by `demo/static-server.mjs` from `beforeAll`
+- **Runner:** Playwright with headless Chromium and the settings in `demo/playwright.config.ts`, one worker
+  locally and three on CI (the project is `fullyParallel`), against `dist/demo/` served by `demo/static-server.mjs` from `beforeAll`
   (deliberately not a `webServer` entry, which would start for every project filter and break the
   UI tier whenever the build is absent)
 - **What it asserts:** every scene in the registry reaches its `ready` element (the loop
@@ -350,8 +350,8 @@ npm run test:demo
   `npm run typecheck` chains `npm run typecheck:src` (the root program) and
   `npm run typecheck:demo`, a second program (`tsconfig.demo.json`)
   over `tests/demo/`, `tests/captures/`, and `demo/*.ts`, then a third (`tsconfig.demo-build.json`)
-  over the web build's Vite config, an ES module the second program's CommonJS settings cannot
-  resolve. CI runs `typecheck:src` and `typecheck:demo` as separate steps. The
+  over the web build (`demo/build.mts` and what it loads, and the Vite config of `--original`), ES modules
+  that the second program's CommonJS settings cannot resolve. CI runs `typecheck:src` and `typecheck:demo` as separate steps. The
   rest of `tests/` is typechecked only where those files import it (`tests/ui/helpers.ts`), so
   `tests/unit/` and the UI specs are not.
 

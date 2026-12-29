@@ -3,7 +3,7 @@
  * terminal session loaded from tests/captures/fixtures/demo/. Returns a script string for
  * page.addInitScript() that calls window.__mockPreConfigure() after the mock has loaded.
  *
- * The web build (demo/vite.config.mts) seeds the same dataset, so a capture and the live frame
+ * The web build (demo/assets.mts) seeds the same dataset, so a capture and the live frame
  * show the same install. See demo/README.md for the projects and where the recordings come from.
  */
 import { MESSAGE_TRAIL_MAX_ENTRIES } from '../../../demo/from-app/message-trail-limit';

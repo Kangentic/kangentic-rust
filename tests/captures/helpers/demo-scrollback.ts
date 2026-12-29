@@ -6,7 +6,7 @@
  * plus the raw byte count), keyed by the session id the dataset replays it into. A missing
  * recording is simply absent here; buildDemoPreConfig refuses to seed a session without one.
  *
- * Used by the capture rig (marketing-fixture.ts) and by demo/vite.config.mts at build time. Kept
+ * Used by the capture rig (marketing-fixture.ts) and by demo/assets.mts at build time. Kept
  * apart from demo-dataset.ts, which must stay free of Node imports.
  */
 import fs from 'node:fs';

@@ -26,7 +26,8 @@ sources:
 # Translations
 
 Kangentic's UI text lives in Lingui PO catalogs, one file per area per locale
-(`src/locales/<locale>/<area>.po`). [Display language and i18n](../architecture/i18n.md) covers the
+(`crates/shared/i18n/locales/<locale>/<area>.po`). The app is built from these. They are the same, byte for
+byte, as those of 0.74.0 in `src/locales/`, which the harness reads and writes. [Display language and i18n](../architecture/i18n.md) covers the
 layout and the runtime. This guide covers how the translations in those files get written, and how
 the translated READMEs are made.
 
@@ -54,7 +55,7 @@ An entry with a translation and no flag counts as reviewed. The harness never ch
 
 ## Refining a translation
 
-1. Open the locale's PO file for the area, say `src/locales/de/settings.po`. Each entry names the
+1. Open the locale's PO file for the area, say `crates/shared/i18n/locales/de/settings.po`. Each entry names the
    source file of 0.74.0 it was extracted from.
 2. Edit the `msgstr`. Keep every `{placeholder}`, every `<0>...</0>` tag and the ICU plural
    syntax. A plural needs a case for each category the language uses (Polish and Russian need
@@ -64,8 +65,9 @@ An entry with a translation and no flag counts as reviewed. The harness never ch
 5. Make the same change in every other area of the locale that holds the message. The app
    keeps one translation per message, so its build stops while two copies differ
    (`crates/shared/i18n/build/main.rs`).
-6. Run `npm run i18n:check`, then commit the PO files. Every language is compiled into the app, so the
-   correction shows after the next build.
+6. Commit the PO files. Every language is compiled into the app, so the correction shows after the next
+   build. `tests/unit/port-locales.test.ts` fails while a file differs from the one of 0.74.0, and that one is
+   frozen. So no correction can land before the maintainers let the two differ.
 
 A reviewed entry stays reviewed until its English changes. Rewording a string gives it a new ID,
 so every language gets a fresh draft, and the old translation goes along as a hint (below).

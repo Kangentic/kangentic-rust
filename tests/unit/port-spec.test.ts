@@ -802,6 +802,28 @@ describe('port-spec', () => {
     expect(turnsOn).toEqual([]);
   });
 
+  it('shares no feature of the pages in a browser with a build of the app', () => {
+    const { stdout } = spawnSync('cargo', ['metadata', '--no-deps', '--offline', '--format-version', '1'], {
+      cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, windowsHide: true,
+    });
+    const { packages } = JSON.parse(stdout) as {
+      packages: Array<{ name: string; dependencies: Array<{ name: string; features: string[] }>; features: Record<string, string[]> }>;
+    };
+    // `element-panes` draws a Browser pane in the page, and `texts-apart` leaves the languages out of the program.
+    for (const [feature, owner, pages] of [
+      ['element-panes', 'kangentic-app', ['kangentic-demo-page', 'kangentic-spec-page']],
+      ['texts-apart', 'kangentic-i18n', ['kangentic-demo-page']],
+    ] as const) {
+      expect(packages.find(({ name }) => name === owner)?.features[feature]).toBeDefined();
+      const asks = packages.filter(({ dependencies }) => dependencies.some(({ features }) => features.includes(feature)));
+      expect(asks.map(({ name }) => name).sort()).toEqual(pages);
+      const turnsOn = packages.flatMap(({ name, features }) => Object.entries(features)
+        .filter(([, others]) => others.some((other) => other === feature || other.endsWith(`/${feature}`)))
+        .map(([other]) => `${name}/${other}`));
+      expect(turnsOn).toEqual([]);
+    }
+  });
+
   it('is built again when the last build had other settings, as a development page has', () => {
     const [page, builtWith] = [path.join(folder, 'index.html'), path.join(folder, 'built-with.txt')];
     for (const name of ['Cargo.lock', 'Cargo.toml']) fs.writeFileSync(path.join(folder, name), '');

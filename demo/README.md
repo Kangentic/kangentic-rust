@@ -52,7 +52,8 @@ npm run demo:poster-gate              # compares every scene of dist/demo/ with 
 ```
 
 `test:demo`, `demo:posters` and `demo:poster-gate` take a build in another folder through
-`KANGENTIC_DEMO_DIST`, such as `dist/demo-original`. The measuring commands take it through `--dist`.
+`KANGENTIC_DEMO_DIST`, such as `dist/demo-original`, and keep that build's posters beside it. The measuring
+commands take it through `--dist`. A build itself goes where `--outDir` says, and to `dist/demo` without one.
 
 `demo:serve` prints a board URL. The one to open for a look is `stage.html`, the fixed-size host a
 direct visit lands on; `?view=` picks the scene and the rest of the URL contract is below.
@@ -66,8 +67,8 @@ http://127.0.0.1:<port>/demo/?view=board&still=1&stage=0      no clock, what a c
 This is NOT `/preview`. That opens the desktop app in a window of its own against a scratch board and
 serves none of this; the web build is a separate artifact and needs a static server.
 
-**A dataset change is not finished until the captures are re-run.** The release workflow builds the
-web demo again (`deploy-demo.yml`), and not the marketing PNGs: no workflow runs `npm run capture`.
+**A dataset change is not finished until the captures are re-run.** The desktop repo's release workflow
+builds the web demo again (`deploy-demo.yml`), and not the marketing PNGs: no workflow runs `npm run capture`.
 The one set a workflow does shoot is the poster set (`npm run demo:posters`, driving only
 `scenes.capture.ts` and `hero.capture.ts`; see "The poster set" below), which `release.yml` attaches to a release, so
 a docs figure's poster is as fresh as the release it names and never fresher. The scene stills are
@@ -78,8 +79,8 @@ PNG someone copied into the site stays as old as the day it was shot. The hover 
 `marketing-fixture.ts` (the walkthrough builds its own state), and
 `tests/unit/demo-dataset-consumer-parity.test.ts` keeps that seed and the build's in step; retire
 the video and that fixture has no consumer left. The video and the walkthrough open the original's
-page on Vite's dev server (port 5173, or `PLAYWRIGHT_VITE_PORT`), which `demo/playwright.config.ts`
-does not start. Nothing can know when a PNG was last shot.
+page on Vite's dev server. The `playwright.config.ts` at the top of the repo starts it, which is why
+`npm run capture` takes that one and not `demo/playwright.config.ts`. Nothing can know when a PNG was last shot.
 
 ## How the page is built
 
@@ -278,7 +279,8 @@ asked for and every terminal's grid has held still for 250 ms, each for at most 
 
 The app's program arrives after the page itself, and on a slow line that takes a while. So the boot
 first waits for the fonts and then for the program to run (`waitForProgram` in `demo/boot.js`), for up to
-three minutes (`PROGRAM_TIMEOUT_MS`). A program that fails to load shows the error card at once. The
+three minutes (`PROGRAM_TIMEOUT_MS`). A program that fails to load shows the error card at once, and so does
+its script. A scene in another language than English then loads that language's texts and switches. The
 scene's own time begins only when the program runs: it has 20 seconds (`BOOT_TIMEOUT_MS`) before the
 error card, because a Changes scene on a slow machine can need more than 10. A host that gives up on a
 frame after a time of its own has to allow for the download too.
@@ -2350,7 +2352,7 @@ is the recipe every 2x poster is shot with, and it is the only one that is.
 ## What the page ships, and what it costs
 
 A frame downloads 10.9 MB before it is ready, where the original's downloaded 1.6 MB. Nearly all of it is the
-app's program. Over a line of 20 Mbit/s that is 8.3 seconds against 1.6. The browser keeps the program, so a second
+app's program. Over a line of 20 Mbit/s that is 5.3 seconds against 1.6. The browser keeps the program, so a second
 frame downloads nothing and is ready about as soon as the original's. The first frame holds 40 MB more memory than the
 original's, and each further one 7 MB less.
 
@@ -2364,7 +2366,7 @@ frame of another site that is out of view, so the eight frames of that case are 
 |---|---|---|---|
 | Download before the first picture, gzip | 1,648 KB | 13,316 KB | 10,936 KB |
 | First frame ready | 555 ms | 659 ms | 709 ms |
-| First frame ready over 20 Mbit/s | 1,588 ms | 9,901 ms | 8,263 ms |
+| First frame ready over 20 Mbit/s, median of 5 | 1,575 ms | 6,292 ms | 5,287 ms |
 | First frame of another page ready | 460 ms | 496 ms | 500 ms |
 | Eight frames ready | 1,517 ms | 2,313 ms | 2,212 ms |
 | Memory of the first frame | 95 MB | 143 MB | 135 MB |

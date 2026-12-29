@@ -24,18 +24,25 @@ interface DemoWindow {
   __demoShowLanguage?: (locale: string, texts?: string) => boolean;
   queryLocalFonts: () => Promise<Array<{ family: string }>>;
   __demoLoadLanguage: () => Promise<{ switchLanguage: (locale: string) => Promise<void> }>;
+  __demoShowStartLanguage: () => Promise<void>;
 }
 
-function openPage(loadFile: (address: string) => Promise<Response> = async () => { throw new Error('nothing loads here'); }) {
+interface OpenOptions {
+  bootLocale?: string;
+  clipboard?: { readText: () => Promise<string>; writeText: (text: string) => Promise<void> };
+}
+
+function openPage(loadFile: (address: string) => Promise<Response> = async () => { throw new Error('nothing loads here'); }, { bootLocale = 'en', clipboard }: OpenOptions = {}) {
   let exit: (sessionId: string) => void = () => { throw new Error('nobody hears an exit'); };
   const frames: Array<() => void> = [];
   let printOutput: (sessionId: string, data: string) => void = () => { throw new Error('nobody hears the output'); };
   const acknowledged: Array<[string, number]> = [];
   const page = {
+    navigator: { clipboard },
     electronAPI: {
       platform: 'win32',
       arch: 'x64',
-      language: { getBootLocale: () => 'de' },
+      language: { getBootLocale: () => bootLocale },
       font: { getAvailable: async () => ['Consolas'] },
       projects: { list: async () => [] },
       boardConfig: { onChanged: () => undefined },
@@ -82,7 +89,49 @@ describe('the core under the web demo', () => {
   }, 60_000);
 
   it('tells the page its computer and its language', () => {
-    expect(openPage().demo.__demoStart).toEqual({ locale: 'de', computer: expect.any(String) });
+    expect(openPage().demo.__demoStart).toEqual({ locale: 'en', computer: 'win32-x64' });
+  });
+
+  it('starts a frame of another language in English, and then shows its language', async () => {
+    const loadFile = vi.fn(async () => new Response('Abbrechen\0'));
+    const { demo } = openPage(loadFile, { bootLocale: 'de' });
+    expect(demo.__demoStart.locale).toBe('en');
+    const showLanguage = vi.fn(() => true);
+    demo.__demoShowLanguage = showLanguage;
+    await demo.__demoShowStartLanguage();
+    expect(showLanguage.mock.calls).toEqual([['de', 'Abbrechen\0']]);
+
+    const english = openPage(loadFile);
+    english.demo.__demoShowLanguage = showLanguage;
+    await english.demo.__demoShowStartLanguage();
+    expect(showLanguage).toHaveBeenCalledTimes(1);
+    expect(loadFile).toHaveBeenCalledTimes(1);
+  });
+
+  it('copies and pastes with the clipboard of the browser, where the page asks its window for it', async () => {
+    let onComputer = 'from another program';
+    const clipboard = { readText: async () => onComputer, writeText: async (text: string) => { onComputer = text; } };
+    const { invoke } = openPage(undefined, { clipboard }).demo.__TAURI__.core;
+    // The page puts functions of its own there, which ask the window. So these must not be asked again.
+    clipboard.readText = async () => { throw new Error('asks itself'); };
+    clipboard.writeText = clipboard.readText as unknown as typeof clipboard.writeText;
+    expect(await invoke('clipboard_read')).toBe('from another program');
+    expect(await invoke('clipboard_write', { text: 'copied' })).toBeNull();
+    expect(onComputer).toBe('copied');
+  });
+
+  it('tells a refusal of the browser as text, and keeps the copied text itself where there is no clipboard', async () => {
+    const refused = async () => { throw new Error('not allowed'); };
+    const { invoke } = openPage(undefined, { clipboard: { readText: refused, writeText: refused } }).demo.__TAURI__.core;
+    await expect(invoke('clipboard_read')).rejects.toBe('not allowed');
+    await expect(invoke('clipboard_write', { text: 'copied' })).rejects.toBe('not allowed');
+    const alone = openPage().demo.__TAURI__.core;
+    await alone.invoke('clipboard_write', { text: 'copied' });
+    expect(await alone.invoke('clipboard_read')).toBe('copied');
+  });
+
+  it('answers a page that asks its window for the fonts', async () => {
+    expect(await openPage().demo.__TAURI__.core.invoke('font_families')).toEqual(['Consolas']);
   });
 
   it('names the fonts of the sample install, so that no visitor is asked for the ones of their computer', async () => {

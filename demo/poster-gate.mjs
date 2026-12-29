@@ -23,7 +23,7 @@ import { resolvePlaywrightCli } from '../scripts/lib/playwright-cli.mjs';
 const demoDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(demoDir, '..');
 const distDir = demoDistDir(repoRoot);
-const setDir = path.resolve(process.env.POSTER_GATE_SET ?? path.join(repoRoot, 'dist', 'demo-posters'));
+const setDir = path.resolve(process.env.POSTER_GATE_SET ?? `${distDir}-posters`);
 const outputDir = path.join(repoRoot, 'dist', 'poster-gate');
 /** Forward slashes on purpose: Playwright reads a file argument as a regular expression (demo/posters.mjs). */
 const GATE_RIG = 'tests/captures/features/poster-gate.capture.ts';

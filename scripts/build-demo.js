@@ -110,10 +110,11 @@ async function buildDemo() {
     logLevel: 'warning',
     plugins: [ownFolders()],
   });
-  const { buildDemo: run } = require(bundle);
+  // A folder that was given is one of the caller's place. The bundle finds the repo by the place it is loaded in.
+  const outDir = options.outDir ? path.resolve(options.outDir) : path.join(projectDir, 'dist', 'demo');
   process.chdir(projectDir);
-  const { demoDistDir } = await import('../demo/dist-dir.mjs');
-  await run({ ...options, outDir: options.outDir ? path.resolve(options.outDir) : demoDistDir(projectDir) });
+  const { buildDemo: run } = require(bundle);
+  await run({ ...options, outDir });
 }
 
 /** A file in the bundle keeps its own `__dirname`, by which some of the demo's helpers find their recordings. */
