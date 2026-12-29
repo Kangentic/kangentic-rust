@@ -392,7 +392,7 @@ rather than a manual poll loop (no `sleep` - the single-command rule forbids it)
 2. Run `gh pr checks <branch> --repo Kangentic/kangentic-rust --watch --fail-fast --interval 30` with the Bash tool `timeout` set to
    its MAXIMUM of `600000` ms (10 minutes). Do NOT pass a larger value: the Bash tool clamps/rejects
    anything over 600000, so the old "40 minutes" figure is not actually achievable in one call.
-   `--watch` returns when the checks settle. `--fail-fast` returns as soon as one fails, so you know its name. Its log comes with the end of the run.
+   `--watch` returns when the checks settle. `--fail-fast` returns as soon as one fails, so you know its name. `gh run view <run-id> --repo Kangentic/kangentic-rust` then says why under ANNOTATIONS. The whole log comes with the end of the run.
    Nothing is pushed yet (Step 7 item 2). The check that a merge needs is `Rust app`: it is green only when all jobs of
    `rust-ci.yml` are. Wait for every row and not for that one alone.
 
@@ -426,8 +426,9 @@ it has, and push once. A push while it still runs ends it, and what it had not s
 
 For each round:
 
-1. Pull the failure detail: `gh run view <run-id> --repo Kangentic/kangentic-rust --log-failed`. It answers
-   only when the whole run has ended, also for one job. Until then `gh run view <run-id> --repo Kangentic/kangentic-rust` names the jobs that failed. Each job says near its end why it
+1. Pull the failure detail: `gh run view <run-id> --repo Kangentic/kangentic-rust`. It names the jobs that failed, and under ANNOTATIONS each
+   of them says why, as soon as it has ended. So begin to mend while the rest still runs. The whole text is in the same command with `--log-failed`,
+   which answers only when the whole run has ended, also for one job. Each job says near its end why it
    failed, with the names of the tests, and then the memory, disk and minutes it used. Then play the job again here, or
    only the test that failed. "How to play a failed job again" below has the commands.
 2. **Wait for the rest of the run:** Step 6's watch without `--fail-fast`, again while a check is pending. Then read every

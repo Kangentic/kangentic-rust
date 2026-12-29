@@ -43,7 +43,8 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
 
 - **`Rust app` is the one check a merge needs.** It asks each job how it ended. A job that should have run and was skipped is red,
   because GitHub itself counts a skipped job as passed. Keep the name: the skills and `scripts/tested-tree.mjs` look for it.
-- **A step that fails does not hide the next one.** Each job ends on the names of the tests that failed. Each job
+- **A step that fails does not hide the next one.** Each job ends on the names of the tests that failed, and says
+  why in an annotation. `gh run view <run-id>` prints those as soon as the job has ended, and the log only once the whole run has. Each job
   then says the memory, disk and minutes it used. A computer of GitHub has 4 processors, 16 GB of memory and at least 80 GB of free disk.
 - **Tests that start agents or end processes run in the container only,** on GitHub as anywhere else. No command of `port-ci.mjs`
   passes `--ignored` on.

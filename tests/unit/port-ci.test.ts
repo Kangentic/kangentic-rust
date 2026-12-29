@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { chosen, chosenCommands, groupSteps, linuxPackages, play, run, rustVersion } from '../../scripts/port-ci.mjs';
+import { annotate, annotation } from '../../scripts/port-ci/annotate.mjs';
 import { conflictsIn } from '../../scripts/port-ci/desktop.mjs';
 import { judge, main as endGate, ONLY_CHOSEN, ONLY_ON_MAIN } from '../../scripts/port-ci/gate.mjs';
 import { brokenLibraries, librarySteps } from '../../scripts/port-ci/libraries.mjs';
@@ -428,6 +429,25 @@ describe('a job', () => {
     const files: Record<string, string> = { '/sys/fs/cgroup/memory.max': '1\n', '/sys/fs/cgroup/memory.stat': 'anon 70\nfile 900\nshmem 5\nanon_thp 3\n' };
     expect(groupMemory((file: string) => files[file])).toBe(75);
     expect(groupMemory(() => { throw new Error('ENOENT'); })).toBeUndefined();
+  });
+});
+
+describe('why a job failed', () => {
+  it('is one line for GitHub, and says so when the middle is left out', () => {
+    expect(annotation('tests core: a, b', 'one 5%\r\ntwo\n')).toBe('::error title=tests core%3A a%2C b::one 5%25%0D%0Atwo');
+    const long = annotation('x', `first ${'.'.repeat(20_000)} last`);
+    expect(long.length).toBeLessThan(6_200);
+    expect(long).toMatch(/::first .*the middle is in the log.* last$/);
+  });
+
+  it('is said on GitHub only, and only when there is something to say', () => {
+    const said: string[] = [];
+    const say = (line: string): void => { said.push(line); };
+    annotate('x', 'why', { environment: {}, say });
+    annotate('x', ' \n', { environment: { GITHUB_ACTIONS: 'true' }, say });
+    expect(said).toEqual([]);
+    annotate('x', 'why', { environment: { GITHUB_ACTIONS: 'true' }, say });
+    expect(said).toEqual(['::error title=x::why']);
   });
 });
 
