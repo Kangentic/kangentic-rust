@@ -7,7 +7,7 @@ import { BASE, INSTALL_BASES, NAME, PLACES, WAITING, createArguments, isAlive, l
 import { memoryOf, openMachine } from '../../scripts/port-box/machine.mjs';
 import { builtPages, builtPrograms, containers, freeNeeded, insideCommand, installContainers, isMeasurement, keptImage, readArguments, shell, takeSources } from '../../scripts/port-box.mjs';
 import {
-  EVERY_TEST, failedTests, gitOf, groupNumbers, hasIgnored, ignoredSteps, lastOfEach, LEFT_OUT, listedTests, mutantArguments, mutantsStatus, noticedBy, notPlayed, passedTests, specsStatus, takePrograms, testSteps, testsOfPart, whatBroke, whatFailed,
+  EVERY_TEST, failedTests, featuresOfStep, gitOf, groupNumbers, hasIgnored, ignoredSteps, lastOfEach, LEFT_OUT, listedTests, mutantArguments, mutantsStatus, noticedBy, notPlayed, passedTests, specsStatus, takePrograms, testSteps, testsOfPart, whatBroke, whatFailed,
 } from '../../scripts/port-box/inside.mjs';
 import { openSshServer, serverSettings } from '../../scripts/port-box/sshd.mjs';
 import { boxEnvironment, isInstallBox, isTestBox } from '../../scripts/port-spec/box.mjs';
@@ -641,6 +641,11 @@ describe('the steps inside', () => {
     // The app's tests start agents with the hook program, which is of another crate.
     const app = { ...packages[0], name: 'kangentic-app', manifest_path: '/box/work/source/crates/app/Cargo.toml' };
     expect(ignoredSteps([...packages, app], 'app').at(-2)!.args).toEqual(['build', '-p', 'kangentic-agent-core', '--bins']);
+    // Cargo refuses the app's feature there, so only the steps that build the app get it.
+    const withTools = (steps: { args: string[] }[]) => steps.map(({ args }) => featuresOfStep(['--devtools'], args).length > 0);
+    expect(withTools(ignoredSteps([...packages, app], 'app').slice(-3))).toEqual([true, false, true]);
+    expect(withTools(testSteps(packages, undefined))).toEqual([true, true, true, true]);
+    expect(featuresOfStep([], ['build', '--workspace'])).toEqual([]);
   });
 
   describe('of one part of the ignored tests', () => {
