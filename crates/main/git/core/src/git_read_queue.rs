@@ -59,6 +59,10 @@ impl GitReadQueue {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "The queue keeps every sender until it uses it."
+    )]
     async fn slot(&self, priority: GitReadPriority) -> Slot {
         let turn = {
             let mut waiting = self.lock();
@@ -73,11 +77,7 @@ impl GitReadQueue {
             }
             turn
         };
-        match turn.await {
-            Ok(slot) => slot,
-            // The queue keeps every sender until it uses it.
-            Err(_) => std::future::pending().await,
-        }
+        turn.await.expect("the turn comes")
     }
 }
 

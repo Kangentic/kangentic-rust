@@ -7,7 +7,6 @@
 
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
-use std::convert::Infallible;
 use std::sync::LazyLock;
 
 use futures_util::stream::{self, StreamExt};
@@ -140,11 +139,8 @@ async fn is_on_base(git: &GitClient, sha: &str, base_refs: &BaseRefs) -> bool {
 
 /// `resolveBaseRefs(git, baseBranch)`
 async fn resolve_base_refs(git: &GitClient, base_branch: &str) -> BaseRefs {
-    let peel = |reference: String| async move {
-        Ok::<_, Infallible>(resolve_commit(git, &reference).await)
-    };
-    let Ok(base) = classify_base_ref_with(peel, base_branch).await;
-    let (local_sha, remote_sha) = match base {
+    let peel = |reference: String| async move { resolve_commit(git, &reference).await };
+    let (local_sha, remote_sha) = match classify_base_ref_with(peel, base_branch).await {
         BaseRef::Tag { reference, .. } => return BaseRefs::only(reference),
         BaseRef::Commit { sha } => return BaseRefs::only(sha),
         BaseRef::Unresolved => return BaseRefs::default(),
@@ -160,9 +156,9 @@ async fn resolve_base_refs(git: &GitClient, base_branch: &str) -> BaseRefs {
     let local = local_sha.as_ref().map(|_| format!("refs/heads/{name}"));
     let all = [&remote, &local].into_iter().flatten().cloned().collect();
     let asked = |ancestor: String, descendant: String| async move {
-        Ok::<_, Infallible>(is_ancestor(git, &ancestor, &descendant).await)
+        is_ancestor(git, &ancestor, &descendant).await
     };
-    let Ok(form) = choose_branch_form(local_sha.as_deref(), remote_sha.as_deref(), asked).await;
+    let form = choose_branch_form(local_sha.as_deref(), remote_sha.as_deref(), asked).await;
     let primary = match form {
         Some(BranchForm::Local) => local,
         _ => remote,

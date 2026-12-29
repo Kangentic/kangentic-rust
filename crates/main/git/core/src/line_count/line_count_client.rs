@@ -351,7 +351,7 @@ mod tests {
 
     struct FakeWorker {
         asked: Mutex<Vec<String>>,
-        events: UnboundedSender<LineCountEvent>,
+        events: Mutex<Option<UnboundedSender<LineCountEvent>>>,
     }
 
     impl LineCountChild for FakeWorker {
@@ -368,8 +368,7 @@ mod tests {
     impl FakeWorker {
         async fn says(&self, message: Value) {
             let reply = serde_json::from_value(message).unwrap();
-            self.events.send(LineCountEvent::Message(reply)).unwrap();
-            settle().await;
+            self.tells(LineCountEvent::Message(reply)).await;
         }
 
         async fn answers(&self, id: u64, insertions: u64) {
@@ -379,7 +378,12 @@ mod tests {
         }
 
         async fn exits(&self, code: Option<i64>) {
-            self.events.send(LineCountEvent::Exit(code)).unwrap();
+            self.tells(LineCountEvent::Exit(code)).await;
+        }
+
+        async fn tells(&self, event: LineCountEvent) {
+            let events = self.events.lock().unwrap().clone();
+            events.unwrap().send(event).unwrap();
             settle().await;
         }
 
@@ -417,7 +421,7 @@ mod tests {
                 let (events, receiver) = mpsc::unbounded_channel();
                 let worker = Arc::new(FakeWorker {
                     asked: Mutex::default(),
-                    events,
+                    events: Mutex::new(Some(events)),
                 });
                 workers.lock().unwrap().push(Arc::clone(&worker));
                 Ok(StartedLineCountWorker {
@@ -727,5 +731,25 @@ mod tests {
             setup.worker().answers(1, 0).await;
             assert_eq!(answer.await.unwrap(), lines(0));
         }
+    }
+
+    /// Its end was never told, so whoever asked waits only as long as for a worker that hangs.
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_that_falls_silent_holds_nobody_for_ever() {
+        let setup = setup();
+        let answer = setup.count("a.txt").await;
+        setup.worker().events.lock().unwrap().take();
+        assert_eq!(answer.await.unwrap(), None);
+        let answer = setup.count("b.txt").await;
+        assert_eq!(setup.started(), 2);
+        setup.worker().answers(2, 1).await;
+        assert_eq!(answer.await.unwrap(), lines(1));
+    }
+
+    #[test]
+    fn sets_no_timer_when_the_app_has_ended_its_threads() {
+        let setup = setup();
+        setup.client.arm_idle_shutdown();
+        assert!(setup.client.state().idle_timer.is_none());
     }
 }

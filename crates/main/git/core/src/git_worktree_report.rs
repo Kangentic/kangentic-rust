@@ -205,10 +205,13 @@ fn syscall_in(message: &str) -> Option<&str> {
 mod tests {
     use super::*;
     use crate::error::{Cause, GitError, PlainError};
-    use crate::test_support::fake_git;
+    use crate::git_spawn::GitSpawnOptions;
+    use crate::test_support::{FakeChild, fake_git};
     use crate::worktree_errors::ScriptEnd;
+    use kangentic_agent_common::process::{ChildEvent, ExitStatus, NodeError};
     use kangentic_agent_common::shared::abort_utils::AbortError;
     use std::sync::Arc;
+    use std::time::Duration;
 
     /// What is sent for one error, or nothing.
     fn sent(error: &(dyn Error + 'static)) -> Vec<String> {
@@ -316,16 +319,57 @@ mod tests {
             exit_code: Some(3),
             ..ScriptEnd::default()
         };
-        let expected: [Box<dyn Error>; 6] = [
+        let expected: [Box<dyn Error>; 7] = [
             Box::new(timeout),
             Box::new(GitError::from(AbortError)),
             Box::new(ExecError::HostExited("gone".to_owned())),
             Box::new(RemoteGitUnavailableError::new("down", None)),
+            Box::new(GitError::from(RemoteGitUnavailableError::new("down", None))),
             Box::new(ProjectFolderMissingError::new(None)),
             Box::new(WorktreeSetupScriptError::new("no", script_end, None)),
         ];
         for error in &expected {
             assert!(sent(&**error).is_empty(), "{error}");
         }
+    }
+
+    /// Why `git fetch` did not work, when its child does this.
+    async fn watched(play: impl Fn(&FakeChild)) -> SpawnFailure {
+        let fake = fake_git();
+        let options = GitSpawnOptions::within(Duration::from_secs(15));
+        let run = fake.git.run_git_with_timeout("/p", &["fetch"], options);
+        let (failure, ()) = tokio::join!(run, async { play(&fake.processes.last()) });
+        as_a::<SpawnFailure>(&failure.unwrap_err()).unwrap().clone()
+    }
+
+    #[tokio::test]
+    async fn says_how_a_run_that_was_watched_ended() {
+        let refused = watched(|child| child.exits(128)).await;
+        assert_eq!(code_of_error(&refused), None);
+        let refused = facts_of(&GitError::from(refused));
+        assert_eq!(refused.exit_code, Some(Number::from(128)));
+        assert_eq!((refused.timed_out, refused.error.code), (Some(false), None));
+
+        let killed = watched(|child| {
+            child.tell(ChildEvent::Close(ExitStatus {
+                code: None,
+                signal: Some("SIGKILL".to_owned()),
+            }));
+        });
+        assert_eq!(facts_of(&killed.await).signal.as_deref(), Some("SIGKILL"));
+
+        let missing = watched(|child| {
+            child.tell(ChildEvent::Failed(NodeError {
+                message: "spawn git ENOENT".to_owned(),
+                code: Some("ENOENT".to_owned()),
+            }));
+        });
+        assert_eq!(code_of_error(&missing.await).as_deref(), Some("ENOENT"));
+
+        // A number is no code of the system's.
+        assert_eq!(code_of_error(&failure(None, Some(1), None)), None);
+        let plain = GitError::from(PlainError::new("no"));
+        assert_eq!(facts_of(&plain).error.message, "no");
+        assert_eq!(code_of_error(&plain), None);
     }
 }

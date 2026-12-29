@@ -353,6 +353,13 @@ mod tests {
             resolve(&clone, Some("feature"), "main").await,
             unresolvable(&["feature"], true, &["trunk"])
         );
+        // One that brings it as a branch of its own is.
+        let mirrored = "+refs/heads/feature:refs/heads/feature";
+        clone.git(&["config", "remote.origin.fetch", mirrored]);
+        assert_eq!(
+            resolve(&clone, Some("feature"), "main").await,
+            cut("feature", "refs/heads/feature")
+        );
     }
 
     // runs-here: it starts only git, in a repository of its own that has no origin.

@@ -11,7 +11,7 @@ use crate::remote_git::{
     RemoteAnswer, RemoteGitResult, RemoteGitUnavailableError, RemoteLineCount,
 };
 use crate::test_support::{
-    FakeClock, FakeGit, Repository, ScriptedFiles, fake_git_over, printed, real_git_at,
+    FakeClock, FakeGit, Log, Repository, ScriptedFiles, fake_git_over, printed, real_git_at,
 };
 use kangentic_port_fixtures::load;
 use serde::Deserialize;
@@ -807,4 +807,30 @@ async fn fails_without_the_folder() {
     assert!(matches!(content, Err(GitError::DirectoryMissing(_))));
     let image = service.get_image_content(&input(&json!({}))).await;
     assert!(matches!(image, Err(GitError::DirectoryMissing(_))));
+}
+
+/// A folder with no repository around it, or a file that somebody holds, is a side nobody can show.
+// runs-here: it starts only git, in a folder of its own.
+#[tokio::test]
+async fn a_picture_that_cannot_be_read_is_said_to_be_so() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().to_str().unwrap();
+    let service = DiffService::new(real_git_at(Arc::default()), path);
+    let given = json!({ "filePath": "a.png", "scope": "working", "status": "D" });
+    let log = Log::listen();
+    let image = service.get_image_content(&input(&given)).await.unwrap();
+    assert_eq!(image.original, Some(GitImageSide::Unreadable));
+    let refused = "git cat-file exited with 128 before it answered: fatal";
+    log.assert_has(&format!(
+        "WARN [DIFF] Could not read an image side: {refused}"
+    ));
+
+    let held = ScriptedFiles::holding(4, b"\x89PNG").failing("a.png", ScriptedFiles::busy());
+    let fake = local(held, no_worker());
+    let service = DiffService::new(fake.git.clone(), FOLDER);
+    let given = json!({ "filePath": "a.png", "scope": "working", "status": "A" });
+    let image = service.get_image_content(&input(&given)).await.unwrap();
+    assert_eq!(image.modified, Some(GitImageSide::Unreadable));
+    let held = "EBUSY: resource busy or locked, open ";
+    log.assert_has(&format!("WARN [DIFF] Could not read an image side: {held}"));
 }
