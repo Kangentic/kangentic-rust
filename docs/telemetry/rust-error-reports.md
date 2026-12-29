@@ -24,10 +24,13 @@ sources:
   - resource: crates/app/src/page_recovery.rs
   - resource: crates/app/src/window_crashes.rs
   - resource: crates/app/src/core/reports.rs
+  - resource: crates/app/src/core/message_failures.rs
   - resource: crates/app/src/screen/reports.rs
+  - resource: crates/libraries/page/src/faults.rs
   - resource: crates/app/src/package/names.rs
   - resource: crates/port-tools/symbols/src/main.rs
   - resource: scripts/port-symbols.mjs
+  - resource: scripts/port-dropped.mjs
 ---
 # Error reports of the Rust app
 
@@ -69,6 +72,7 @@ core that never lives long enough to send.
 | That process ended in another way | `'renderer' process exited with '<reason>'` | fatal, and warning for `abnormal-exit` | `exit.reason` |
 | A page of a Browser pane crashed | `A Browser pane page crashed` | warning | `exit.reason` |
 | A failure that the code handled | `Handled <source> failure: <Name>` | as in 0.74.0 | as in 0.74.0 |
+| A fault of a part that stands in for a library | `Handled <part>_<fault> failure: Error` | error | `area` = the part, `op` = the fault |
 
 `part` is the crate that the place lies in. A panic is grouped by its place. In 0.74.0 the parts of the app that are a crate here were
 one bundle, so a report could not name one.
@@ -79,6 +83,34 @@ macOS too. When that browser ends while no pane is open, nobody hears of it, and
 **After a panic the page is dead,** because WebAssembly cannot go on. The window loads itself again and opens where it was: the same project, view and
 windows (`screen/place_again.rs`). When it fails twice in a minute it stays as it is, and a dialog of the system says to restart the app. Text that was typed
 and not saved is lost. In 0.74.0 React kept the rest of the window alive.
+
+**A question of the page that the core could not answer is reported by the core,** with the source `ipc_handler`, as 0.74.0 does. The answer
+says so to the page (`SeenByCore`), which then sends no second report. The error has no stack of the place it was made at, so such a report is
+grouped by the name of its message. A message that only this app has is not among them, and the page reports its failure.
+
+## The parts that stand in for a library
+
+The terminal, the diff viewer, the charts, the graph, the canvas of a workflow, the dragging and the long lists are code of this repo, where 0.74.0 has a
+library. Each says when something in it went wrong that should not happen, such as letters that the graphics card refused, and goes on. It
+knows nothing of the app. It hands the name of the part and one fixed word to `Faults` (`crates/libraries/page`) or to whoever uses it, and the window makes a
+report of it, once for each word in a run.
+
+| Part | Words |
+|---|---|
+| `terminal_view` | `glyphs_refused`, `frame_not_drawn`, `no_canvas_left`, `not_restyled` |
+| `diff_editor` | `place_not_measured`, `sash_not_shown` |
+| `graph_view` | `shader_refused`, `not_rebuilt`, `numbers_refused` |
+| `charts` | `text_not_measured`, `bar_not_finite` |
+| `flow_canvas` | `card_without_name`, `place_not_finite` |
+| `drag` | `transform_unreadable` |
+| `virtual_list` | `height_unknown` |
+
+The server for the agents' tools is the eighth. A request with an address that nobody can read arrives as `mcp_request`, as in 0.74.0.
+
+## A failure that is passed over
+
+Where the code goes on after a failure and reports nothing, a comment beside it says why. `node scripts/port-dropped.mjs` finds each such place, and fails
+on one without a comment. A few kinds need none, such as a message to a listener that has left. `--count` shows how many there are of each kind.
 
 ## What no program can catch in itself
 
