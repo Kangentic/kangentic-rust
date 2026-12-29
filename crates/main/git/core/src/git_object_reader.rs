@@ -257,9 +257,8 @@ fn ended_early(code: Option<i64>, stderr: &str) -> PlainError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{Asked, FakeChild, Repository, fake_git, real_git};
+    use crate::test_support::{Asked, FakeChild, Repository, fake_git, load_all, real_git};
     use kangentic_agent_common::process::{NodeError, Signal};
-    use kangentic_port_fixtures::load;
     use serde_json::{Value, json};
     use std::sync::Arc;
 
@@ -267,7 +266,7 @@ mod tests {
 
     #[test]
     fn reads_headers() {
-        for case in load(env!("CARGO_MANIFEST_DIR"), "object-header") {
+        for case in load_all(&["object-header", "random-object-header"]) {
             let answer = match parse_object_header(&case.argument::<String>(0)) {
                 None => Value::Null,
                 Some(GitObjectHeader::Missing) => json!({ "kind": "missing" }),

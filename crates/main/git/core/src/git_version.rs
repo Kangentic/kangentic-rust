@@ -75,13 +75,13 @@ impl Git {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{fake_git, printed};
+    use crate::test_support::{fake_git, load_all, printed};
     use kangentic_agent_common::utility_process::off_main_exec::ExecError;
     use kangentic_port_fixtures::load;
 
     #[test]
     fn reads_and_compares_versions() {
-        for case in load(env!("CARGO_MANIFEST_DIR"), "git-version") {
+        for case in load_all(&["git-version", "random-git-version"]) {
             case.assert_returns(&parse_git_version(&case.argument::<String>(0)));
         }
         for case in load(env!("CARGO_MANIFEST_DIR"), "version-at-least") {

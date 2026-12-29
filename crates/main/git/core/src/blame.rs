@@ -113,13 +113,12 @@ impl Git {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{Repository, real_git};
+    use crate::test_support::{Repository, load_all, real_git};
     use kangentic_agent_common::js_regex::JsRegex;
-    use kangentic_port_fixtures::load;
 
     #[test]
     fn reads_what_blame_prints() {
-        for case in load(env!("CARGO_MANIFEST_DIR"), "blame") {
+        for case in load_all(&["blame", "random-blame"]) {
             case.assert_returns(&parse_blame_porcelain(&case.argument::<String>(0)));
         }
         let header = format!("{} 1 1 1\nauthor-time 1e300\n\tx", "a".repeat(40));

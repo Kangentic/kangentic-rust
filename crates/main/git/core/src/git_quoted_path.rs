@@ -105,14 +105,14 @@ pub fn unquote_git_stat_path(stat_path: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kangentic_port_fixtures::load;
+    use crate::test_support::load_all;
 
     #[test]
     fn reads_quoted_paths() {
-        for case in load(env!("CARGO_MANIFEST_DIR"), "unquote-path") {
+        for case in load_all(&["unquote-path", "random-quoted-path"]) {
             case.assert_returns(&unquote_git_path(&case.argument::<String>(0)));
         }
-        for case in load(env!("CARGO_MANIFEST_DIR"), "unquote-stat-path") {
+        for case in load_all(&["unquote-stat-path", "random-quoted-stat-path"]) {
             case.assert_returns(&unquote_git_stat_path(&case.argument::<String>(0)));
         }
     }
