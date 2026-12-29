@@ -434,6 +434,20 @@
     "reason": "It ends the terminal of a live shell."
   },
   {
+    "file": "crates/app/src/core/spawns.rs",
+    "function": "Reported::preflight",
+    "kind": "container",
+    "most": 13,
+    "reason": "Only a core that runs agents gets here, and that one runs in the container. What it hands on is ReportedStarts::report, which has a test."
+  },
+  {
+    "file": "crates/app/src/core/spawns.rs",
+    "function": "StartSide::new",
+    "kind": "container",
+    "most": 16,
+    "reason": "Only a core that runs agents gets here, and that one runs in the container."
+  },
+  {
     "file": "crates/app/src/core/start.rs",
     "function": "CoreProgram::start",
     "kind": "container",
