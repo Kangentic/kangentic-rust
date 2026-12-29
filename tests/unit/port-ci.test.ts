@@ -13,8 +13,8 @@ import { brokenCrates } from '../../scripts/port-ci/ours.mjs';
 import { groupMemory, openMeter } from '../../scripts/port-ci/meter.mjs';
 import { installPackages, keepPackages } from '../../scripts/port-ci/packages.mjs';
 import { JOBS as PLANNED } from '../../scripts/port-ci/plan.mjs';
-import { BUILD, keepPrograms, programFiles, putPageInside } from '../../scripts/port-ci/programs.mjs';
-import { BUILDS_ITS_PAGE, isLeftOutCaseByCase, programShards, programSpecs, screenShards, screenSpecs, secondsFrom, secondsFromLog } from '../../scripts/port-ci/screens.mjs';
+import { BUILD, keepPrograms, programFiles } from '../../scripts/port-ci/programs.mjs';
+import { CANVAS_FILE, isLeftOutCaseByCase, programShards, programSpecs, screenShards, screenSpecs, secondsFrom, secondsFromLog } from '../../scripts/port-ci/screens.mjs';
 import { buildEnvironment, checkSteps, clippySteps, cratesIn, cratesInPart, cratesOf, GROUPS, groupOf, groupsOf, namedCrates, partOf, PROGRAMS, recordingSteps, testSteps, TOOLS_GROUP } from '../../scripts/port-ci/steps.mjs';
 import { DX_VERSION, SCCACHE, TAILWIND_VERSION } from '../../scripts/port-ci/tools.mjs';
 import { hasIgnored, LEFT_OUT, testsOfPart } from '../../scripts/port-box/inside.mjs';
@@ -138,20 +138,24 @@ describe('the Linux packages', () => {
   it('come from the cache, and then nothing is fetched', () => withFolder(['xvfb.deb', 'notes.txt'], (folder) => {
     const { asked, run: answer } = answering(() => false);
     expect(installPackages(['xvfb'], folder, answer)).toBe('1 from the cache');
-    expect(asked).toHaveLength(1);
+    expect(asked).toHaveLength(2);
+    expect(asked[0]).toBe('rm -f /var/lib/man-db/auto-update');
     // It reaches no server and has a limit, because one job stood there for half an hour.
-    expect(asked[0]).toMatch(/^timeout -k 5 \d+ apt-get install .*Acquire::http::Proxy=http:\/\/127\.0\.0\.1:9 .*xvfb\.deb$/);
-    // With this word apt refuses the files too. Every job then fetched them once more, and only its log said so.
-    expect(asked[0]).not.toContain('--no-download');
+    expect(asked[1]).toMatch(/^timeout -k 5 \d+ apt-get install .*Acquire::http::Proxy=http:\/\/127\.0\.0\.1:9 .*xvfb\.deb$/);
+    // With this word apt refuses the files too.
+    expect(asked[1]).not.toContain('--no-download');
+    // With the lists of the computer apt asked a server for most of them, and every job fetched all once more. Only its log said so.
+    const lists = / Dir::State::Lists=(\S+) /.exec(asked[1])![1];
+    expect(fs.readdirSync(lists)).toEqual([]);
   }));
 
   it('are tried once more when they took too long, and what was cut off is finished first', () => withFolder(['xvfb.deb'], (folder) => {
     let tries = 0;
     const { asked, run: answer } = answering((text) => text.startsWith('timeout ') && ++tries === 1);
     expect(installPackages(['xvfb'], folder, answer)).toBe('1 from the cache');
-    expect(asked[1]).toBe('dpkg --configure -a');
-    expect(asked[2]).toBe(asked[0]);
-    expect(asked).toHaveLength(3);
+    expect(asked[2]).toBe('dpkg --configure -a');
+    expect(asked[3]).toBe(asked[1]);
+    expect(asked).toHaveLength(4);
   }));
 
   it('are fetched when none is kept or the kept ones do not fit, and leave out a server that is slow', () => withFolder(['old.deb'], (folder) => {
@@ -182,9 +186,9 @@ describe('the Linux packages', () => {
 describe('the workflow file', () => {
   it('is read whole', () => {
     expect(jobs.map(({ id }) => id)).toEqual([
-      'plan', 'checks', 'lint', 'unit-tests', 'recordings', 'build-ui-page', 'build-app', 'build-canvas-page', 'canvas-tests', 'ui-tests', 'agent-tests', 'e2e-tests', 'rust-app',
+      'plan', 'checks', 'lint', 'unit-tests-linux', 'unit-tests-windows', 'electron-parity', 'build-ui-page', 'build-app', 'build-app-page', 'build-canvas-page', 'ui-tests', 'agent-tests', 'e2e-tests', 'rust-app',
     ]);
-    expect(copiesOf(jobOf('unit-tests'))).toBe(13);
+    expect([copiesOf(jobOf('unit-tests-linux')), copiesOf(jobOf('unit-tests-windows'))]).toEqual([5, 8]);
     expect(copiesOf(jobOf('lint'))).toBe(2);
     expect(cacheJobs.map(({ id }) => id)).toEqual(['compiled', 'compiled-pages', 'image']);
     expect(jobsIn(partWorkflow).map(({ id }) => id)).toEqual(['linux', 'windows']);
@@ -256,12 +260,13 @@ describe('the workflow file', () => {
   });
 
   it('hands the chosen crates to the jobs that take them', () => {
-    for (const id of ['lint', 'unit-tests', 'recordings']) expect(jobOf(id).body, id).toContain('CRATES: ${{ needs.plan.outputs.crates }}');
-    expect(workflow.match(/CRATES: /g)).toHaveLength(3);
+    for (const id of ['lint', 'unit-tests-linux', 'unit-tests-windows']) expect(jobOf(id).body, id).toContain('CRATES: ${{ needs.plan.outputs.crates }}');
+    expect(jobOf('electron-parity').body).toContain('CRATES: ${{ needs.plan.outputs.recorded }}');
+    expect(workflow.match(/CRATES: /g)).toHaveLength(4);
   });
 
   it('reads the cache under the name that main saved it with', () => {
-    for (const [kind, times, taken] of [['rust-libraries', 1, 1], ['rust-ours', 2, 2], ['port-box-image', 1, 1]] as const) {
+    for (const [kind, times, taken] of [['rust-libraries', 1, 1], ['rust-ours', 2, 1], ['port-box-image', 1, 1]] as const) {
       const files = (text: string): string[] => [...text.matchAll(new RegExp(`^ *key: ${kind}-.*?(hashFiles\\(.*\\))`, 'gm'))].map((match) => match[1]);
       expect(files(cacheWorkflow), kind).toHaveLength(times);
       expect(files(workflow), kind).toHaveLength(0);
@@ -274,13 +279,13 @@ describe('the workflow file', () => {
     expect(folders).toHaveLength(3);
     expect(new Set(folders).size).toBe(1);
     const ofOurs = [...`${cacheWorkflow}\n${setupAction}`.matchAll(/^ *path: (\S+)\n *key: (?:rust-ours|\$\{\{ steps\.ours)/gm)].map((match) => match[1]);
-    expect(ofOurs).toHaveLength(6);
+    expect(ofOurs).toHaveLength(5);
     expect(new Set(ofOurs).size).toBe(1);
   });
 
   it('takes under each name only what a job of main keeps under it', () => {
     const kept = ['ubuntu-24.04', 'windows-2025', 'pages', '$' + '{{ matrix.os }}'];
-    const taken = [...workflows.join('\n').matchAll(/^ {10}(?:ours|ours-too|libraries): (.*)$/gm)].map((match) => match[1]).filter((name) => !name.includes('steps.cache') && !name.includes('inputs.'));
+    const taken = [...workflows.join('\n').matchAll(/^ {10}(?:ours|libraries): (.*)$/gm)].map((match) => match[1]).filter((name) => !name.includes('steps.cache') && !name.includes('inputs.'));
     expect(taken.length).toBeGreaterThan(8);
     expect(taken.filter((name) => !kept.includes(name))).toEqual([]);
   });
@@ -308,7 +313,7 @@ describe('the check that a merge needs', () => {
   });
 
   it('has the name that tested-tree looks for, and another one for a run by hand', () => {
-    expect(gate.body).toContain("name: ${{ github.event_name == 'workflow_dispatch' && 'Everything, by hand' || 'Rust app' }}");
+    expect(gate.body).toContain("name: ${{ github.event_name == 'workflow_dispatch' && 'Rust app (manual run)' || 'Rust app' }}");
     // No job of the other two may have it either.
     for (const { body } of [...cacheJobs, ...jobsIn(partWorkflow)]) expect(body).not.toMatch(/^ {4}name: Rust app$/m);
     expect(/^ {10}required: (.*)$/m.exec(jobOf(PLAN).body)?.[1]).toBe('Rust app');
@@ -385,14 +390,17 @@ describe('the groups of crates', () => {
   });
 
   it('are those of the workflow', () => {
-    const played = [...jobOf('unit-tests').body.matchAll(/^ {10}- os: (\S+)\n {12}system: \w+\n {12}group: (\w+)\n {12}part: (\d+)\/(\d+)$/gm)].map((match) => match.slice(1));
-    expect(played).toHaveLength(copiesOf(jobOf('unit-tests')));
-    for (const system of ['ubuntu-24.04', 'windows-2025']) {
+    for (const [id, system] of [['unit-tests-linux', 'ubuntu-24.04'], ['unit-tests-windows', 'windows-2025']]) {
+      const { body } = jobOf(id);
+      expect(body).toContain(`runs-on: ${system}\n`);
+      expect(body).toContain(`libraries: ${system}\n          ours: ${system}\n`);
+      const played = [...body.matchAll(/^ {10}- group: (\w+)\n {12}part: (\d+)\/(\d+)$/gm)].map((match) => match.slice(1));
+      expect(played).toHaveLength(copiesOf(jobOf(id)));
       for (const group of [...Object.keys(GROUPS), TOOLS_GROUP]) {
         // Each part once, and all of them. A part that no job plays is a crate that nobody tests.
-        const parts = played.filter(([os, name]) => os === system && name === group);
-        expect(parts.map(([, , index]) => Number(index)), `${system} ${group}`).toEqual(Array.from({ length: Number(parts[0]?.[3] ?? 1) }, (_, index) => index + 1));
-        expect(new Set(parts.map((one) => one[3])).size).toBe(1);
+        const parts = played.filter(([name]) => name === group);
+        expect(parts.map(([, index]) => Number(index)), `${system} ${group}`).toEqual(Array.from({ length: Number(parts[0]?.[2] ?? 1) }, (_, index) => index + 1));
+        expect(new Set(parts.map((one) => one[2])).size).toBe(1);
       }
     }
     expect(() => cratesIn('app', CRATES)).toThrow(/There are screens, core/);
@@ -454,7 +462,7 @@ describe('the commands of a job', () => {
     expect([...both].sort()).toEqual(recordingSteps(CRATES, () => true, 'win32').map(words).sort());
     expect(new Set(both).size).toBe(CRATES.length);
     expect([...part('1/2', ['app']), ...part('2/2', ['app'])]).toEqual([expect.stringContaining('crates/app/fixtures/record.ts')]);
-    expect(jobOf('recordings').body).toMatch(/part: \[1, 2, 3\][\s\S]*matrix\.part \}\}\/3\n/);
+    expect(jobOf('electron-parity').body).toMatch(/part: \[1, 2, 3\][\s\S]*matrix\.part \}\}\/3\n/);
   });
 
   it('begin with the longest recording, and with one that nobody has timed', () => {
@@ -632,17 +640,6 @@ describe('the programs of the end to end tests', () => {
     expect(() => programFiles(packages.slice(1))).toThrow(`${PROGRAMS[0]} has no program`);
   });
 
-  it('get the new page alone, beside the empty stylesheet that main compiled with', () => inFolder((root) => {
-    written(path.join(root, 'crates/app/screens/old.js'), 'old');
-    const stylesheet = written(path.join(root, 'crates/renderer/kit/styles/built.css'), '.of-the-page {}');
-    written(path.join(root, 'page/assets/new.js'), 'new');
-    putPageInside(root, path.join(root, 'page'));
-    expect(fs.readdirSync(path.join(root, 'crates/app/screens'), { recursive: true }).map(String).sort()).toEqual(['assets', path.join('assets', 'new.js')]);
-    expect(fs.readFileSync(stylesheet, 'utf8')).toBe('');
-    // What stands there when no page was built, so both are the same for the compiler.
-    expect(read('crates/renderer/kit/build.rs')).toContain('fs::write(built, "")?;');
-  }));
-
   it('are handed over whole or not at all, without what an earlier build left', () => inFolder((folder) => {
     written(path.join(folder, 'debug/app'), 'x'.repeat(2 * 1024 ** 2));
     written(path.join(folder, 'debug/app.d'), 'not a program');
@@ -656,11 +653,9 @@ describe('the programs of the end to end tests', () => {
     const { body } = jobOf('e2e-tests');
     const variable = (name: string): string => new RegExp(`^ {6}${name}: (.*)$`, 'm').exec(body)![1];
     const downloads = Object.fromEntries([...body.matchAll(/download-artifact@.*\n {8}with:\n {10}name: (\S+)\n {10}path: (\S+)/g)].map((match) => [match[1], match[2]]));
-    // GitHub takes the folder that all paths of an artifact share off their names.
-    const uploaded = /name: programs\n {10}path: \|\n((?: {12}.*\n)+)/.exec(jobOf('build-app').body)![1].trim().split(/\s+/);
-    expect(uploaded).toEqual([variable('PORT_BOX_PROGRAMS'), `${variable('PORT_BOX_PAGES')}/screens`]);
-    expect(uploaded.every((name) => path.posix.dirname(name).startsWith(downloads.programs))).toBe(true);
-    expect(path.posix.dirname(uploaded[0])).toBe(downloads.programs);
+    const uploaded = (id: string, name: string): string => new RegExp(`name: ${name}\\n {10}path: (\\S+)`).exec(jobOf(id).body)![1];
+    expect([uploaded('build-app', 'programs'), downloads.programs]).toEqual(Array(2).fill(variable('PORT_BOX_PROGRAMS')));
+    expect([uploaded('build-app-page', 'app-page'), downloads['app-page']]).toEqual(Array(2).fill(`${variable('PORT_BOX_PAGES')}/screens`));
     expect(downloads['canvas-page']).toBe(`${variable('PORT_BOX_PAGES')}/viewer`);
     expect(jobOf('build-canvas-page').body).toMatch(/path: \.vite\/build\n {10}include-hidden-files: true/);
     expect(downloads.original).toBe('.vite/build');
@@ -730,7 +725,13 @@ describe('the parts of the screen tests', () => {
     const files = screenShards(ROOT, total).flatMap((shard: { files: string[] }) => shard.files);
     expect(files.length).toBeGreaterThan(10);
     expect([...files].sort()).toEqual([...screenSpecs(ROOT)].sort());
-    expect(files).not.toContain(BUILDS_ITS_PAGE);
+    expect(files).toContain(CANVAS_FILE);
+  });
+
+  it('find the page for canvases where its own job builds it', () => {
+    const { body } = jobOf('ui-tests');
+    const place = /name: canvas-page\n {10}path: (\S+)/;
+    expect(place.exec(body)![1]).toBe(place.exec(jobOf('build-canvas-page').body)![1]);
   });
 
   it('are as many as the job says', () => {

@@ -1,9 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { JOBS, lastGreen, planOf, readsOutside } from '../../scripts/port-ci/plan.mjs';
+import { JOBS as ALL_JOBS, lastGreen, planOf, readsOutside } from '../../scripts/port-ci/plan.mjs';
 import { cratesOf } from '../../scripts/port-ci/steps.mjs';
 import { closest } from '../../scripts/port-check-base.mjs';
 
 // Which jobs of rust-ci.yml a pull request plays. A mistake here lets an untested change reach `main`. Tier: Unit.
+
+/** What a change of code plays. The frozen Electron code answers again only when a recording changed. */
+const JOBS = ALL_JOBS.filter((job) => job !== 'electron-parity');
 
 interface Dependency { name: string; path?: string; kind?: string; target?: string }
 const on = (name: string, more: Partial<Dependency> = {}): Dependency => ({ name: `kangentic-${name}`, path: '/x', ...more });
@@ -70,11 +73,11 @@ describe('what a pull request plays', () => {
   it('is the changed crate and all that is built from it', () => {
     const git = plan('crates/main/git/src/lib.rs', 'docs/index.md');
     expect(names(git.affected)).toEqual(['app', 'git', 'page']);
-    expect(git.jobs).toEqual(['checks', 'lint', 'unit-tests', 'recordings', 'build-app', 'build-canvas-page', 'canvas-tests', 'agent-tests', 'e2e-tests']);
+    expect(git.jobs).toEqual(['checks', 'lint', 'unit-tests-linux', 'unit-tests-windows', 'build-app', 'build-app-page', 'build-canvas-page', 'agent-tests', 'e2e-tests']);
   });
 
   it('plays the screens when the page is built from it', () => {
-    expect(plan('crates/renderer/board/src/lib.rs').jobs).toEqual(expect.arrayContaining(['build-ui-page', 'ui-tests']));
+    expect(plan('crates/renderer/board/src/lib.rs').jobs).toEqual(expect.arrayContaining(['build-ui-page', 'build-canvas-page', 'ui-tests']));
     expect(plan('crates/shared/types/src/lib.rs').jobs).toEqual(expect.arrayContaining(JOBS));
   });
 
@@ -86,6 +89,18 @@ describe('what a pull request plays', () => {
   it('plays all levels for a crate that a script starts, because Cargo does not say which', () => {
     expect(plan('crates/main/host/src/main.rs').jobs).toEqual(expect.arrayContaining(JOBS));
     expect(plan('crates/tools/page/src/main.rs').jobs).toEqual(expect.arrayContaining(JOBS));
+  });
+
+  it('asks the frozen Electron code again only for the recordings that changed', () => {
+    const of = (...changed: string[]) => ({ asks: plan(...changed).jobs.includes('electron-parity'), recorded: names(new Set(plan(...changed).recorded)) });
+    expect(of('crates/main/git/src/lib.rs')).toEqual({ asks: false, recorded: [] });
+    expect(of('Cargo.lock')).toEqual({ asks: false, recorded: [] });
+    expect(of('crates/main/registry/fixtures/answers.json')).toEqual({ asks: true, recorded: ['registry'] });
+    expect(of('Cargo.lock', 'crates/main/registry/fixtures/answers.json')).toEqual({ asks: true, recorded: ['registry'] });
+    // The recorder of git takes a file of this one.
+    expect(of('crates/main/jira/fixtures/answers.ts').recorded).toEqual(expect.arrayContaining(['git', 'jira']));
+    // No name means all of them.
+    for (const file of ['src/main/index.ts', 'package-lock.json', 'scripts/port-record.mjs']) expect(of(file), file).toEqual({ asks: true, recorded: [] });
   });
 
   it('names at least one crate, because no name means all of them', () => {

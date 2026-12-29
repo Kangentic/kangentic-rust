@@ -453,9 +453,9 @@ the one test first.
 | --- | --- | --- |
 | Format, Licenses, Docs | `node scripts/port-ci.mjs checks` | `npx vitest run tests/unit/<file>.test.ts` |
 | Lint (Clippy, part) | `node scripts/port-ci.mjs clippy` | `cargo clippy -p <crate> --all-targets -- -D warnings` |
-| Unit Test (group, system part) | `node scripts/port-ci.mjs tests <group>` | `cargo test -p <crate> <name>` |
+| Linux Unit, Windows Unit (group part) | `node scripts/port-ci.mjs tests <group>` | `cargo test -p <crate> <name>` |
 | Build (UI test page) | `node scripts/port-spec.mjs <file>` builds it | |
-| Build (app), Build (canvas page) | `cargo run -p kangentic-app -- screens` | |
+| Build (app), Build (app page), Build (canvas page) | `cargo run -p kangentic-app -- screens` | |
 | UI Test (n/m) | `node scripts/port-spec.mjs <files> --devtools --again` | `node scripts/port-spec.mjs <file> --devtools --again` |
 | Agent Test (n/m), E2E Test (n/m) | `node scripts/port-box.mjs ignored`, or `specs` | the same with a crate or a file |
 

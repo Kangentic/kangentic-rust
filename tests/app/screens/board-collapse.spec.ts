@@ -109,6 +109,7 @@ test.describe('Board columns: shrink and collapse', () => {
 
     await expect(wrapper('To Do')).toHaveAttribute('data-lane-shape', 'shared');
     await expect(wrapper('Planning')).toHaveAttribute('data-lane-shape', 'shrunk');
+    await widthsSettled();
     expect(await widthOf(wrapper('Planning'))).toBeLessThan(await widthOf(wrapper('To Do')));
 
     // As wide as its header: the name is not cut short.
@@ -134,6 +135,8 @@ test.describe('Board columns: shrink and collapse', () => {
 
   test('Collapse folds a column to a strip, and the strip expands it', async () => {
     await expand('To Do');
+    await createTask(page, `Folds ${runId}`);
+    await widthsSettled();
     const openWidth = await widthOf(wrapper('To Do'));
 
     await collapseFromMenu(page, lane('To Do'));

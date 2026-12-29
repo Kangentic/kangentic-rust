@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { begin, end, PARTS, runPart } from '../../scripts/port-ci/beside.mjs';
+import { browserCommand } from '../../scripts/port-ci/browser.mjs';
 
 // What a job fetches while its caches come down. A failure there has to fail the job, and at the step that needs the thing. Tier: Unit.
 
@@ -82,6 +83,14 @@ describe('what comes beside the caches', () => {
     expect(setup).toContain(version);
   });
 
+  it('brings the browser of the very Playwright that the repo has', () => {
+    const lockfile = fs.readFileSync(path.join(ROOT, 'package-lock.json'), 'utf8');
+    const { packages } = JSON.parse(lockfile) as { packages: Record<string, { version: string }> };
+    // The one that plays the tests looks for exactly its own browser.
+    expect(browserCommand(lockfile)).toContain(`playwright@${packages['node_modules/@playwright/test'].version}`);
+    expect(() => browserCommand('{"packages":{}}')).toThrow('no playwright');
+  });
+
   it('is waited for before the first step that needs it', () => {
     const at = (text: string): number => {
       expect(action.split(text), text).toHaveLength(2);
@@ -92,13 +101,14 @@ describe('what comes beside the caches', () => {
     const packages = at('beside.mjs begin packages');
     expect(packages).toBeGreaterThan(at('name: Linux packages of main'));
     expect(packages).toBeLessThan(at('name: Outside libraries of main'));
-    // Two of apt at once shut each other out, and the browser asks it too.
-    expect(at('beside.mjs end packages')).toBeLessThan(at('npx playwright install'));
+    // Two of apt at once shut each other out, and the browser asks it too. So it is not begun beside the packages, and comes after them.
+    const browser = at('beside.mjs "$WORD" browser');
+    expect(at("inputs.browser == 'true' && inputs.packages != 'true' && 'browser'")).toBeGreaterThan(begun);
+    expect(at("WORD: ${{ inputs.packages == 'true' && 'run' || 'end' }}")).toBeGreaterThan(browser);
+    expect(at('beside.mjs end packages')).toBeLessThan(browser);
     expect(begun).toBeLessThan(at('name: Outside libraries of main'));
     // It compiles what stands before sccache.
     expect(at('beside.mjs end rust')).toBeLessThan(at('port-ci.mjs sccache'));
     expect(begun).toBeLessThan(at('beside.mjs end rust'));
-    // Playwright is one of the packages.
-    expect(at('beside.mjs end "$PART"')).toBeLessThan(at('npx playwright install'));
   });
 });

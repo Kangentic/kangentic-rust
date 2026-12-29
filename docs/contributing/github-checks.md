@@ -44,15 +44,15 @@ The file says where a job runs and what it waits for. What the job does is one c
 | Plan | `node scripts/port-ci/plan.mjs` | |
 | Format, Licenses, Docs | `node scripts/port-ci.mjs checks`, then `desktop` | |
 | Lint, for the programs and for the page | `node scripts/port-ci.mjs clippy programs`, or `page` | |
-| Unit Test, three groups in parts, on Linux and on Windows | `node scripts/port-ci.mjs tests core 1/5`, or `screens` or `tools` | |
-| Recordings, in parts, the longest first | `node scripts/port-ci.mjs recordings 1/3` | |
+| Linux Unit and Windows Unit, three groups in parts | `node scripts/port-ci.mjs tests core 1/5`, or `screens` or `tools` | |
+| Electron Parity, in parts, the longest first | `node scripts/port-ci.mjs recordings 1/3` | |
 | Build (UI test page) | `node scripts/port-ci.mjs page` | |
 | Build (app) | `node scripts/port-ci.mjs programs` | |
+| Build (app page) | `node scripts/port-ci.mjs app-page` | |
 | Build (canvas page) | `node scripts/port-ci.mjs canvas-page`, then `original` | |
-| UI Test (canvas page) | `node scripts/port-ci.mjs canvases` | the canvas page |
 | Agent Test, in the container, in two parts | `node scripts/port-box.mjs ignored 1/2` | |
-| UI Test, in parts | `node scripts/port-ci.mjs screens 1/12` | the UI test page |
-| E2E Test, in parts | `node scripts/port-ci.mjs end-to-end 1/8` | the app and the canvas page |
+| UI Test, in parts | `node scripts/port-ci.mjs screens 1/12` | the UI test page and the canvas page |
+| E2E Test, in parts | `node scripts/port-ci.mjs end-to-end 1/8` | the app, its page and the canvas page |
 | Rust app | `node scripts/port-ci/gate.mjs` | all |
 
 `page`, `app-page`, `programs` and `canvas-page` need Linux, because their tools are fetched for Linux. On another system `node scripts/port-spec.mjs <file>`
@@ -65,8 +65,10 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
   then says the memory, disk and minutes it used. A computer of GitHub has 4 processors, 16 GB of memory and at least 80 GB of free disk.
 - **Tests that start agents or end processes run in the container only,** on GitHub as anywhere else. No command of `port-ci.mjs`
   passes `--ignored` on.
-- **The recordings of the original are played again on Windows only.** They were made there, and the original answers some questions
-  differently on Linux. The tests of the crates compare with the recordings on both. These jobs compile nothing.
+- **`Electron Parity` asks the frozen Electron code once more for the recordings,** and fails when a saved answer is another one now. The
+  unit tests compare the Rust code with the saved answers on both systems, and need no Electron for it. The Electron code never changes. So a pull
+  request plays this only for the recordings it touched, and the night plays all. It runs on Windows, where the recordings were made,
+  because the original answers some questions differently on Linux.
 - **The merge with the desktop repo never fails.** It warns with the names of the files in conflict.
 - **No test gets a second try.**
 - **`node scripts/port-ci/watch.mjs pr <number>` waits for the checks,** and `run <run-id>` for one run. It says each result once and ends on
@@ -99,13 +101,14 @@ the others. The matrix of the workflow says into how many parts a group is cut. 
 
 ## What the end to end parts get ready
 
-A part compiles nothing. It loads the image of the container, takes three artifacts of the same run, and plays its files.
+A part compiles nothing. It loads the image of the container, takes four artifacts of the same run, and plays its files.
 
-- **The programs, with the page of the app inside.** The page is compiled into the app, so one job builds first the page and then the
-  programs. It stands where the container does and gives the compiler the same words. `PORT_BOX_PROGRAMS` names the folder
-  for `port-box.mjs specs`, which puts the programs where a build would have left them. Without that variable the container compiles
-  them itself, as it does on your computer, and in a run by hand.
-- **The page for canvases,** which only lies beside the programs. It has tests of its own, and no part waits for those.
+- **The programs.** They stand where the container does while they are built, and the compiler gets the same words. `PORT_BOX_PROGRAMS` names
+  the folder for `port-box.mjs specs`, which puts the programs where a build would have left them. Without that variable the container
+  compiles them itself, as it does on your computer, and in a run by hand.
+- **The page of the app,** from a job of its own. The tests play it from its folder, in Chromium beside the real core, and never open the
+  window of the program. So these programs have no page inside, and both are built at the same time.
+- **The page for canvases,** which lies beside the programs. The screen tests have a file for it, and take the same artifact.
 - **The frozen Electron code,** built into `.vite/build`. The helpers of the tests do not start without it. Nothing in it changes, and
   each part took a minute to build it.
 
@@ -139,7 +142,8 @@ with their seconds, and any other counts as three. The longest takes a minute, a
 `.github/actions/rust-setup` puts on it what the job asks for, and nothing else. The npm packages and the compiler are fetched while the caches
 come down, because each of them waits for the network and not for the others. `scripts/port-ci/beside.mjs` begins them, and a later step waits for
 each and prints what it said. One that failed is tried three times, and then the job is red. The Linux packages are installed the same way, as
-soon as their files came out of the cache. A job that plays the test container fetches its npm packages and its browser while the image loads.
+soon as their files came out of the cache. apt gets no list of packages then, because with one it asks a server for files it was given. The browser
+of the screen tests comes beside the npm packages too, with a Playwright of its own. A job that plays the test container fetches its npm packages and its browser while the image loads.
 
 ## The caches
 
@@ -156,8 +160,6 @@ soon as their files came out of the cache. A job that plays the test container f
 - **A job takes the newest one of `main` when the very one is not there,** and compiles what differs.
 - **All of them together are about 6 GB, and each landing adds 3.** Above 10 GB GitHub throws out what was read longest ago, and once that was
   the image. So `port-ci.mjs drop-unused` takes out each answer that a job did not use before the folder is saved.
-- **The job that builds the app's page and its programs takes two of these caches,** `rust-ours-pages` and `rust-ours-ubuntu-24.04`, into one
-  folder. It builds the programs beside an empty `built.css`, as `main` did, or the answers for the crates that draw would not fit.
 - **`sccache` asks its folder before it asks the compiler.** So a pull request compiles the crates it changed and those above them, and takes
   the rest as `main` compiled it. Programs and tests are never kept, because each is linked and large.
 - **A stand-in for the compiler** (`scripts/port-ci/only-libraries.rs`) refuses our crates when the first cache is made, and our programs
@@ -178,7 +180,7 @@ soon as their files came out of the cache. A job that plays the test container f
 
 `rust-ci.yml` started by hand plays the whole check. `rust-part.yml` takes `run` (`crates`, `screens`, `container` or `end-to-end`), `names` for the
 crates or files, and `system` for crates. A word in `id` names the run, and runs of one branch with different words go side by side. `crates` and `screens` need at least one name, and for the others no name means all. The last job of
-the whole check is called `Everything, by hand` then, and a part has no such job. So neither can pass for the check of a pull request.
+the whole check is called `Rust app (manual run)` then, and a part has no such job. So neither can pass for the check of a pull request.
 
 ## Changing it
 
