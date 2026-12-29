@@ -1233,7 +1233,9 @@ list (the same email and, when both report one, the same organization) adds no r
 names the existing account, or that account takes the new folder when its own is not signed in. A sign-in that did not finish removes the row it made, and so does one
 whose terminal could not start. The folder stays. The dialog opens on the click, with the
 terminal's box empty, because the core may first have to find the CLI. Closing it before the core answers
-cancels the sign-in that then starts.
+cancels the sign-in that then starts. What the CLI printed before the terminal was there comes as one answer, the backlog, and what it
+prints from then on as pushes. Either can arrive first, so the core sends an empty output where it read the backlog. The
+page writes what came after that mark behind the backlog, and drops what came before it.
 
 Add account also finds the login the agent's own home holds while account #1 names no email yet.
 The service finds it in the home's state file, then asks the CLI. Only a login the CLI confirms

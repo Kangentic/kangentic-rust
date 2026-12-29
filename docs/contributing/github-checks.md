@@ -134,7 +134,8 @@ Write the seconds anew when one part takes a quarter longer than the others. A f
 The tests that start agents are cut by name. Each part compiles all of them, asks the test programs which tests with `#[ignore]` they have, and
 cuts that answer. So a new test is in exactly one part, and nobody adds it to a list. A part fails when it has no test, and when one of its
 tests did not run. It compares names and not numbers, because a test can start its own program once more. The few tests that take more than ten seconds are in `LONG_TESTS` of `scripts/port-box/inside.mjs`
-with their seconds, and any other counts as three. The longest takes a minute, and no part can be faster than that. Without a part
+with their seconds, and any other counts as three. The longest takes a minute, and no part can be faster than that. Tests begin in the order of their names, so a long one belongs in a module
+whose name comes early. One that begins last is waited for alone. Without a part
 `node scripts/port-box.mjs ignored` plays all.
 
 ## How a computer is set up
