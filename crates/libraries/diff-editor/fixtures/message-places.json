@@ -13,6 +13,7 @@
     {"input":[{"width":1200,"height":700},{"left":100,"top":50,"width":500,"height":400},{"left":900,"top":90,"height":18},0,62,{"width":190,"height":34},"above"],"output":{"left":"600px","top":"106px","isBelow":false}},
     {"input":[{"width":400,"height":60},{"left":100,"top":10,"width":500,"height":400},{"left":4,"top":0,"height":18},0,62,{"width":190,"height":34},"above"],"output":{"left":"166px","top":"22px","isBelow":false}},
     {"input":[{"width":1200,"height":700},{"left":100,"top":50,"width":500,"height":400},{"left":0,"top":90,"height":18},0,62,{"width":190,"height":34},"below"],"output":{"left":"162px","top":"158px","isBelow":true}},
-    {"input":[{"width":1200,"height":700},{"left":100,"top":300,"width":500,"height":400},{"left":0,"top":330,"height":18},0,62,{"width":190,"height":34},"below"],"output":{"left":"162px","top":"596px","isBelow":false}}
+    {"input":[{"width":1200,"height":700},{"left":100,"top":300,"width":500,"height":400},{"left":0,"top":330,"height":18},0,62,{"width":190,"height":34},"below"],"output":{"left":"162px","top":"596px","isBelow":false}},
+    {"input":[{"width":1200,"height":700},{"left":400,"top":50,"width":500,"height":400},{"left":0,"top":90,"height":18},300,62,{"width":190,"height":34},"above"],"output":{"left":"210px","top":"106px","isBelow":false}}
   ]
 }

@@ -518,6 +518,17 @@ fn a_matrix_and_one_that_has_no_inverse() {
     }
 }
 
+/// Also by a matrix that no camera makes, whose last row has more than a depth in it.
+#[test]
+fn a_place_goes_through_any_matrix() {
+    let cases = load(CRATE, "transformed");
+    for (index, (case, expected)) in cases.iter().zip(answers("transformed")).enumerate() {
+        let place = vector(case.argument(0)).transformed(&Matrix4(case.argument(1)));
+        let place = serde_json::json!([place.x, place.y, place.z]);
+        assert_close(&expected, &place, &format!("case {index}"));
+    }
+}
+
 #[test]
 fn pick() {
     pick_all("pick");

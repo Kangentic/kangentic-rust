@@ -36,6 +36,14 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_scroll_falls_short_when_the_library_says_so() {
+        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "clamped-by") {
+            let fell_short = Clamped::by(case.argument(0), case.argument(1)).is_some();
+            case.assert_returns(&fell_short);
+        }
+    }
+
+    #[test]
     fn two_places_are_as_near_as_the_library_takes_them() {
         for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "is-about") {
             case.assert_returns(&is_about(case.argument(0), case.argument(1)));

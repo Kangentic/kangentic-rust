@@ -11,7 +11,7 @@ use kangentic_diff_editor::view::keys::Toggle;
 use kangentic_diff_editor::view::line::SpaceSigns;
 use kangentic_diff_editor::view::overlays::RulerColor;
 use kangentic_diff_editor::view::pane::{Font, Pane, PaneOptions};
-use kangentic_diff_editor::view::search::{Finder, Pattern};
+use kangentic_diff_editor::view::search::{Finder, MOST_MATCHES, Pattern, Search, goes_over_lines};
 use kangentic_diff_editor::view::text::Text;
 use kangentic_port_fixtures::load;
 use serde::Deserialize;
@@ -383,4 +383,85 @@ fn finds_as_monaco_does() {
         }
     }
     say(&wrong);
+}
+
+/// Also a range that starts or ends inside of a match.
+#[test]
+fn finds_in_a_range_what_monaco_finds() {
+    for case in load(FOLDER, "matches-in-ranges") {
+        let text = Text::new(&case.argument::<String>(0));
+        let [line, column, end_line, end_column]: [usize; 4] = case.argument(1);
+        let range = Range::new(
+            Position::new(line, column),
+            Position::new(end_line, end_column),
+        );
+        let searched: String = case.argument(2);
+        let [is_pattern, in_case, whole_words] =
+            [3, 4, 5].map(|index| case.argument::<bool>(index));
+        let search = if is_pattern {
+            compile(&searched, in_case, goes_over_lines(&searched))
+                .map(|pattern| Search::by_pattern(&searched, pattern, whole_words))
+        } else {
+            Search::new(&searched, in_case, whole_words)
+        };
+        let found = search.map(|search| search.within(&text, range, MOST_MATCHES));
+        let found: Vec<_> = found.unwrap_or_default().into_iter().map(numbers).collect();
+        case.assert_returns(&found);
+    }
+}
+
+/// The marks of a search with more matches than the ruler takes one by one, in a selection.
+#[test]
+fn marks_what_it_found_as_monaco_does() {
+    let mut pane = Pane::new(
+        Text::new(&"a\n".repeat(1200)),
+        coloring(),
+        FONT,
+        PaneOptions::default(),
+    );
+    pane.set_size(600, 400);
+    let mut find = Find::new(Flags::default(), compile);
+    find.open(&pane, Seed::Line);
+    pane.select(Selection {
+        anchor: Position::new(1, 1),
+        cursor: Position::new(1100, 2),
+    });
+    find.toggle_scope(&pane);
+    let change = Change {
+        text: Some("a".to_owned()),
+        ..Change::default()
+    };
+    find.change(&pane, change, true);
+    for _ in 0..2 {
+        let found = find.go_by_key(&pane, Way::Next);
+        pane.select(selection_of(found.unwrap()));
+    }
+    let marks = find.marks(&pane);
+    for case in load(FOLDER, "find-looks") {
+        let name: String = case.argument(0);
+        let shown = |class: &str, in_ruler: Option<bool>| {
+            let mut looks = marks.iter().map(|mark| &mark.look);
+            looks.find(|look| {
+                look.class.as_deref().unwrap_or_default() == class
+                    && in_ruler.is_none_or(|in_ruler| look.ruler.is_some() == in_ruler)
+            })
+        };
+        let look = match name.as_str() {
+            "_FIND_MATCH_DECORATION" => shown("findMatch", Some(true)),
+            "_CURRENT_FIND_MATCH_DECORATION" => shown("currentFindMatch", None),
+            "_FIND_MATCH_NO_OVERVIEW_DECORATION" => shown("findMatch", Some(false)),
+            "_RANGE_HIGHLIGHT_DECORATION" => shown("rangeHighlight", None),
+            "_FIND_SCOPE_DECORATION" => shown("findScope", None),
+            _ => shown("", None),
+        };
+        let look = look.unwrap_or_else(|| panic!("no mark for {name}"));
+        case.assert_returns(&json!({
+            "class": look.class.as_deref(),
+            "inlineClass": look.inline_class.as_deref(),
+            "isWholeLine": look.is_whole_line,
+            "showsEmpty": look.shows_empty,
+            "order": look.order,
+            "isInRuler": look.ruler.is_some(),
+        }));
+    }
 }

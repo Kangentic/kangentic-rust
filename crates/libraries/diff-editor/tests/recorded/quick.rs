@@ -88,6 +88,8 @@ impl Page {
                 "Next" => Step::Next,
                 "Previous" => Step::Previous,
                 "NextPage" => Step::NextPage,
+                "NextSeparator" => Step::NextGroup,
+                "PreviousSeparator" => Step::PreviousGroup,
                 _ => Step::PreviousPage,
             }),
             "press" | "pressRight" => quick.press(row(), false, text),
@@ -205,6 +207,19 @@ impl Page {
                 ])
             })
             .collect();
+        // The page marks the list by it.
+        let focused = rows
+            .iter()
+            .find(|row| row.contains("monaco-list-row focused"));
+        let index = focused.map(|row| row.split("data-index=\"").nth(1).unwrap());
+        let index = index.map(|rest| rest.split('"').next().unwrap().parse().unwrap());
+        assert!(index.is_none() || quick.focused() == index);
+        assert_eq!(
+            quick.focused().is_some(),
+            quick
+                .markup(self.frame, self.system)
+                .contains(" element-focused")
+        );
         let mut said = json!({
             "isOpen": quick.is_open(),
             "value": quick.value(),
@@ -314,4 +329,23 @@ fn reads_what_was_typed_as_monaco_does() {
             asked.label
         ]));
     }
+}
+
+/// Another text is in the editor then. How places are counted is a choice of the user, and stays.
+#[test]
+fn forgets_all_but_how_places_are_counted() {
+    let text = Text::new("one\ntwo");
+    let mut quick = QuickBox::default();
+    quick.ask_for_line(&text);
+    quick.see_typed("::1", &text);
+    let before = quick.button();
+    quick.switch_start(&text);
+    assert_ne!(quick.button(), before);
+    quick.forget();
+    assert!(!quick.is_open());
+    assert!(quick.take_tasks().is_empty());
+    assert_eq!(quick.value(), "");
+    quick.ask_for_line(&text);
+    quick.see_typed("::1", &text);
+    assert_ne!(quick.button(), before);
 }

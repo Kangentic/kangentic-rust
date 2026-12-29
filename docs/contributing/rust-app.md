@@ -159,6 +159,8 @@ checks are in `crates/main/run-guard`. Neither has a switch.
 | `node scripts/port-check.mjs main` | The same, and each crate that uses a changed one. GitHub does that for a pull request. |
 | `node scripts/port-tests-plan.mjs find <words>` | The rows of `tests/app/tests-plan.json`: each behavior, the ways it can fail, and the tests that prove it. |
 | `node scripts/port-lines.mjs run <crate>` | Counts the lines the tests of a crate run. `--missing <folder>` then lists the others. |
+| `node scripts/port-own-parts.mjs <part>` | All tests of a part in `crates/libraries/`, native and in a page. It names each line that none of them runs. |
+| `node scripts/port-page-tests.mjs <part>` | The page tests of a part alone. `--record` writes down what the page of the library shows. |
 | `npm run test:screens` | Every screen test in a browser, on the Rust page with a stand-in core. |
 | `npm run test:end-to-end` | Every test of the whole program, in the test container. |
 | `node scripts/port-spec.mjs <files>` | Some of the screen tests. `--changed` picks those that look at what you changed. |
@@ -181,6 +183,7 @@ starts. `tests/app/end-to-end/` has the real core with its terminals, worktrees 
 | It proves | It goes to |
 |---|---|
 | Logic, a parser, a store, the text of a part | a Rust test beside the code |
+| That a part of ours answers as the library it replaces | a recording in the part, and `crates/libraries/<part>/tests/page/<name>.spec.ts` for what only a page shows |
 | Layout, focus, keys, dragging, clipping, a state one can see | `tests/app/screens/<name>.spec.ts` |
 | A terminal, a restart, a worktree, a program that ends | `tests/app/end-to-end/<name>.spec.ts` |
 | Something that 0.74.0 does not have | the same folders, as `<name>.rust.spec.ts` |

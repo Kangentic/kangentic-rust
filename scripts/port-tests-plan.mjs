@@ -25,7 +25,8 @@
 //              purpose, says "rust-app", and its behavior says what that is
 //   covers     names from the lists in the code, such as "tool:kangentic_move_task"
 //   found      one of FOUND: what told us of it
-//   tests      the tests that prove it: crates/<place>/<file>.rs#<name>, tests/app/<file>.spec.ts#<title>, or
+//   tests      the tests that prove it: crates/<place>/<file>.rs#<name>, tests/app/<file>.spec.ts#<title>,
+//              crates/libraries/<part>/tests/page/<file>.spec.ts#<title> for the page of one of our own parts, or
 //              <file>#<sentence> for what a program that checks the real window or browser says
 //   open       [{ kind, why }]: failures none of its tests shows, and what is missing. Never on a row that does harm
 //   untested   why no test can show it at all. Never on a row that does harm

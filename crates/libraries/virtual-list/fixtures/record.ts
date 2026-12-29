@@ -13,8 +13,9 @@ import { _resetIOSDetectionForTests, isWebKit } from '../../../../node_modules/@
 import { classifyScrollEvent, externalRetiresCommand } from '../../../../node_modules/@tanstack/virtual-core/dist/esm/scroll-classifier.js';
 import { measured } from './measured-rows';
 
-/** What a list shows: `count` rows from row `first` on, without the ones in `gone`. With `turns` the wheel turns meanwhile. */
-interface Listed { turns?: boolean; first: number; count: number; gone?: number[]; top?: boolean; bottom?: boolean; paged: boolean }
+/** What a list shows: `count` rows from row `first` on, without the ones in `gone`. With `turns` the wheel turns meanwhile,
+ * and the page tells of a scroll by `scrolls`. */
+interface Listed { turns?: boolean; scrolls?: number; first: number; count: number; gone?: number[]; top?: boolean; bottom?: boolean; paged: boolean }
 type Step = ['list', Listed] | ['user' | 'push' | 'wheel' | 'bounce', number] | ['frames', number] | ['end', boolean] | ['grow', number, number] | ['outer', number] | ['at', number] | ['replace' | 'away' | 'back'] | ['guess', number, number];
 interface World {
   estimates: number[];
@@ -139,6 +140,12 @@ function virtualList({ estimates: startEstimates, heights: startHeights, outer, 
       listed.turns = false;
       for (const run of wheelListeners) run();
     }
+    if (listed.scrolls) {
+      moveTo(element.scrollTop + listed.scrolls);
+      listed.scrolls = 0;
+      hasScrolled = false;
+      for (const run of listeners) run();
+    }
     list._willUpdate();
   };
   const drawAll = () => { for (let turn = 0; turn < 20 && mustDraw; turn += 1) draw(); };
@@ -234,7 +241,7 @@ function virtualList({ estimates: startEstimates, heights: startHeights, outer, 
       const item = list.getVirtualItemForOffset(values[0] as number);
       lines.push(['item', item ? [item.index, item.start, item.size] : null]);
     }
-    answers.push([element.scrollTop, list.scrollOffset, lines]);
+    answers.push([element.scrollTop, list.scrollOffset, list.isScrolling, lines]);
     lines = [];
   }
   return answers;
@@ -524,9 +531,22 @@ function told(seed: number): Told {
   };
 }
 
+/** Whether a scroll to `target` went less far than it was meant to, in an element that scrolls as far as `max`. The method is private. */
+function clampedBy(target: number, max: number): boolean {
+  const list = new Virtualizer<Element, Element>({ count: 0, getScrollElement: () => null, estimateSize: () => 1, scrollToFn: () => {}, observeElementRect: () => {}, observeElementOffset: () => {} });
+  const inside = list as unknown as { _elementMaxScrollOffset: () => number; _clampedBy: (target: number) => unknown };
+  inside._elementMaxScrollOffset = () => max;
+  return inside._clampedBy(target) !== null;
+}
+
 export default {
+  'clamped-by': { call: clampedBy, inputs: [-1, 0, 0.25, 0.5, 0.75, 1, 300].flatMap((beyond) => [[beyond, 0], [640 + beyond, 640]]) },
   'is-about': { call: approxEqual, inputs: [0, 1, 1.01, 1.02, 40].flatMap((by) => [[by, 0], [0, by], [500 - by, 500]]) },
-  'what-scrolled': { call: whatScrolled, inputs: Array.from({ length: 400 * TIMES }, (_, seed) => [told(seed + 1)]) },
+  'what-scrolled': { call: whatScrolled, inputs: [
+    ...Array.from({ length: 400 * TIMES }, (_, seed) => [told(seed + 1)]),
+    // Meant to go beyond the end by a little less than half a pixel, by half a pixel, and by a little more.
+    ...[0.25, 0.5, 0.75].map((beyond) => [{ offset: 98.75, isScrolling: true, max: 100, hold: 0, before: 0, write: { target: 100 + beyond, smooth: false, lowMaxes: [] }, clampedMax: null, ownWriteAt: null, way: null } satisfies Told]),
+  ] },
   'measured-rows': measured,
   'virtual-list': {
     call: virtualList,
@@ -535,6 +555,8 @@ export default {
       [flat, [['list', { first: 0, count: 0, paged: true }], ['at', 0], ['frames', 2], ['list', { first: 0, count: 1, paged: true }], ['at', 5], ['frames', 2]]],
       [flat, [['list', { first: 0, count: 3, paged: false }], ['frames', 2], ['end', true], ['frames', 3], ['grow', 1, 500], ['frames', 3], ['end', false], ['frames', 3], ['grow', 1, 20], ['frames', 12]]],
       [flat, [['list', { first: 40, count: 30, top: true, paged: true }], ['frames', 1], ['user', 500], ['frames', 12], ['list', { first: 20, count: 50, top: true, paged: true }], ['frames', 2], ['list', { first: 0, count: 70, paged: true }], ['frames', 2], ['list', { first: 60, count: 2, paged: true }], ['frames', 12]]],
+      // The page tells of a scroll while rows have come above the reader, and the list did not say so to the page yet.
+      ...[-7, 5, 300].map((scrolls): [World, Step[]] => [flat, [['list', { first: 20, count: 40, paged: true }], ['frames', 2], ['user', 500], ['frames', 12], ['list', { first: 10, count: 50, paged: true, scrolls }], ['frames', 12]]]),
       // A turn that grows for longer than the way to the end may take, and one that a scroll leaves.
       ...[4].map((step): [World, Step[]] => [flat, [['list', { first: 0, count: 60, paged: false }], ['frames', 2], ['end', false], ...Array.from({ length: 330 }, (_, index): Step[] => [['grow', 59, 64 + (index + 1) * step], ['frames', 1]]).flat(), ['push', -300], ['frames', 12]]]),
       ...[-2, -40, 3].map((push): [World, Step[]] => [flat, [['list', { first: 0, count: 60, paged: false }], ['frames', 2], ['end', false], ['frames', 1], ['push', push], ['frames', 1], ['push', push], ['grow', 58, 90], ['frames', 12], ['grow', 58, 20], ['frames', 1], ['end', false], ['grow', 59, 300], ['frames', 12]]]),

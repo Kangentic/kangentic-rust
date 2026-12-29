@@ -831,3 +831,17 @@ const fn clip(diagonal: i64, count: i64, base: i64, diagonals: i64) -> i64 {
         diagonals - 2
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::clip;
+
+    #[test]
+    fn a_diagonal_stays_in_the_table_as_in_monaco() {
+        for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "clipped-diagonals") {
+            let [diagonal, count, base, diagonals] =
+                [0, 1, 2, 3].map(|index| case.argument::<i64>(index));
+            case.assert_returns(&clip(diagonal, count, base, diagonals));
+        }
+    }
+}

@@ -809,7 +809,7 @@ fn cleaned(written: &str) -> String {
         Some((_, rest)) => rest.is_empty(),
         None => true,
     };
-    let asks = written[..end].len() < written.len() && written[end..].starts_with('?');
+    let asks = written[end..].starts_with('?');
     let has_question = asks && !has_nothing_after('?');
     if !has_question && has_nothing_after('#') {
         return written.to_owned();

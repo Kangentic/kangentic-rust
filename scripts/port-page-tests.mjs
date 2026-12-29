@@ -6,13 +6,13 @@
 //
 // A part has its tests in tests/page/*.spec.ts, our page in examples/pages (or examples/page.rs) and the library's page in
 // examples/original. `same(name, value)` of scripts/port-page/test.ts compares with what the library answered. Its answers are in
-// tests/page/recorded/, and nobody edits them by hand. All of it runs in the headless Chromium of Playwright, at most three at a time.
+// tests/page/recorded/, and nobody edits them by hand. All of it runs in the headless Chromium of Playwright, at most six at a time.
 //
 // port-lines.mjs sees nothing that runs in a page, because the compiler's counters need its runtime there. The crate `minicov` brings
 // that runtime. It is C, so this needs a clang that compiles for wasm: the one PORT_CLANG names, else `clang` in the port's folder for
 // tools, else the one on the path. The one of LLVM 21.1.8 for Windows (clang+llvm-21.1.8-x86_64-pc-windows-msvc.tar.xz of its releases,
 // sha256 749d22f565fcd5718dbed06512572d0e5353b502c03fe1f7f17ee8b8aca21a47) needs only bin/clang.exe, bin/llvm-ar.exe and lib/clang.
-// RUSTC_BOOTSTRAP is set for this build alone: leaving the runtime out is an unstable option of the stable compiler, and with the
+// RUSTC_BOOTSTRAP is set for this build alone: leaving the runtime out and flags for one crate are unstable options, and with the
 // nightly one the lines would not be the ones that port-lines.mjs counts.
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -28,7 +28,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BUILD = path.join(ROOT, 'target', 'page-lines');
 const LIBRARIES = path.join(ROOT, 'crates', 'libraries');
 const KEPT = path.join(ROOT, 'dist', 'port-lines');
-const FLAGS = '-Cinstrument-coverage -Zno-profiler-runtime -Clink-args=--no-gc-sections --cfg=wasm_bindgen_unstable_test_coverage';
+// Counters are on the part alone (`counted` below). On all libraries they made a page of 36 MB, and each test loads it anew.
+const FLAGS = '-Zno-profiler-runtime -Clink-args=--no-gc-sections --cfg=wasm_bindgen_unstable_test_coverage';
+/** Cargo's settings that put counters into one crate and leave them out of all it uses. */
+const counted = (crate) => ['-Zprofile-rustflags', '--config', `profile.dev.package.${crate}.rustflags=["-Cinstrument-coverage"]`];
 const executable = (name) => (process.platform === 'win32' ? `${name}.exe` : name);
 
 /** The parts that have such tests, by the names of their folders. */
@@ -147,7 +150,7 @@ export async function alone(name, work, { folder = path.join(ROOT, 'target'), pa
 /** Builds the page of a part with counters in it, and gives the program that llvm-cov reads. */
 function build(part, clang) {
   const example = exampleOf(part);
-  run('cargo', ['build', '-p', `kangentic-${part}`, '--example', example, '--features', 'kangentic-page-counters/counters', '--target', 'wasm32-unknown-unknown', '--target-dir', BUILD], {
+  run('cargo', ['build', ...counted(`kangentic-${part}`), '-p', `kangentic-${part}`, '--example', example, '--features', 'kangentic-page-counters/counters', '--target', 'wasm32-unknown-unknown', '--target-dir', BUILD], {
     RUSTC_BOOTSTRAP: '1', CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS: FLAGS, ...clang,
   });
   // Two parts call their example the same, so each program is kept under the name of its part.
@@ -156,7 +159,7 @@ function build(part, clang) {
   fs.copyFileSync(path.join(BUILD, 'wasm32-unknown-unknown', 'debug', 'examples', `${example}.wasm`), program);
   const pages = path.join(BUILD, 'pages', part);
   fs.rmSync(pages, { recursive: true, force: true });
-  run(bindgenTool(), ['--target', 'web', '--no-typescript', '--out-name', 'part', '--out-dir', pages, program]);
+  run(bindgenTool(), ['--target', 'web', '--no-typescript', '--remove-name-section', '--out-name', 'part', '--out-dir', pages, program]);
   return program;
 }
 

@@ -1,0 +1,11 @@
+{
+  "sources": [],
+  "cases": [
+    {"input":["_FIND_MATCH_DECORATION"],"output":{"class":"findMatch","inlineClass":"findMatchInline","isWholeLine":false,"showsEmpty":true,"order":10,"isInRuler":true}},
+    {"input":["_CURRENT_FIND_MATCH_DECORATION"],"output":{"class":"currentFindMatch","inlineClass":"currentFindMatchInline","isWholeLine":false,"showsEmpty":true,"order":13,"isInRuler":true}},
+    {"input":["_FIND_MATCH_NO_OVERVIEW_DECORATION"],"output":{"class":"findMatch","inlineClass":null,"isWholeLine":false,"showsEmpty":true,"order":0,"isInRuler":false}},
+    {"input":["_RANGE_HIGHLIGHT_DECORATION"],"output":{"class":"rangeHighlight","inlineClass":null,"isWholeLine":true,"showsEmpty":false,"order":0,"isInRuler":false}},
+    {"input":["_FIND_SCOPE_DECORATION"],"output":{"class":"findScope","inlineClass":null,"isWholeLine":true,"showsEmpty":false,"order":0,"isInRuler":false}},
+    {"input":["_FIND_MATCH_ONLY_OVERVIEW_DECORATION"],"output":{"class":null,"inlineClass":null,"isWholeLine":false,"showsEmpty":false,"order":0,"isInRuler":true}}
+  ]
+}

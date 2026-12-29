@@ -45,6 +45,25 @@ interface PartFixtures {
   expected: RegExp[];
 }
 
+declare global { interface Window { shortTimers?: { waiting: Set<number>; isThere: () => boolean } } }
+
+/**
+ * Keeps count of the timers of up to 250 ms that our page still waits for, so that a test can go on as soon as none is left. `isThere` is
+ * false once a test has set a clock of its own.
+ */
+function countShortTimers() {
+  const waiting = new Set<number>();
+  const [start, stop] = [window.setTimeout, window.clearTimeout];
+  const counted = ((work: () => void, wait = 0, ...rest: unknown[]) => {
+    const timer: number = start.call(window, () => { waiting.delete(timer); work.call(window, ...(rest as [])); }, wait);
+    if (wait <= 250) waiting.add(timer);
+    return timer;
+  }) as unknown as typeof window.setTimeout;
+  window.setTimeout = counted;
+  window.clearTimeout = (timer) => { waiting.delete(timer as number); stop.call(window, timer); };
+  window.shortTimers = { waiting, isThere: () => window.setTimeout === counted };
+}
+
 /** Sends which lines ran in the page until now. The library has no counters. */
 async function sendCounters(page: Page, part: string) {
   if (records) return;
@@ -62,6 +81,7 @@ export const test = plain.extend<PartFixtures>({
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
     const address = process.env.PORT_PAGE_ADDRESS;
+    if (!records) await page.addInitScript(countShortTimers);
     await page.goto(records ? `${address}/crates/libraries/${part}/examples/original/index.html` : `${address}/${part}/`);
     await page.locator('html[data-started=yes]').waitFor({ state: 'attached' });
     await use(page);

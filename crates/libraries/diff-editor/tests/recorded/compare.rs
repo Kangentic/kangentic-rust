@@ -1,7 +1,7 @@
 //! The line comparisons against recordings of monaco's own.
 
 use kangentic_diff_editor::compare::{
-    Algorithm, CompareOptions, Pace, compare_lines, compare_texts,
+    Algorithm, CompareOptions, Pace, compare_lines, compare_texts, normalized,
 };
 use kangentic_diff_editor::ranges::{LinesDiff, Range};
 use kangentic_diff_editor::view::text::Text;
@@ -79,6 +79,28 @@ fn looks_at_no_line_beside_an_empty_text() {
         ));
         case.assert_returns(&plain(&diff));
     }
+}
+
+/// The recording of the hidden lines has what this step answers.
+#[test]
+fn a_change_of_whole_lines_ends_where_the_next_line_starts() {
+    let [original, modified] = ["a\nb\nc", "x\ny\nc"].map(Text::new);
+    let options = CompareOptions {
+        algorithm: Algorithm::Advanced,
+        ignore_trim_whitespace: false,
+        max_computation_time: 0.0,
+    };
+    let pace = Ticking::default();
+    let lines = finish(compare_lines(
+        original.lines(),
+        modified.lines(),
+        options,
+        &pace,
+    ))
+    .changes;
+    let texts = finish(compare_texts(&original, &modified, options, &pace)).changes;
+    assert_ne!(texts, lines);
+    assert_eq!(texts, normalized(lines, &original, &modified));
 }
 
 #[test]

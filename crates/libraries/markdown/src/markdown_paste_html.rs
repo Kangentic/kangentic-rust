@@ -462,7 +462,6 @@ impl Page {
             "th" | "td" => self.cell(id, &content),
             "del" | "s" | "strike" => format!("~{content}~"),
             "div" => self.highlighted_code(id).unwrap_or_else(|| apart(&content)),
-            "p" => apart(&content),
             "br" => "  \n".to_owned(),
             heading @ ("h1" | "h2" | "h3" | "h4" | "h5" | "h6") => {
                 let level = usize::from(heading.as_bytes()[1] - b'0');

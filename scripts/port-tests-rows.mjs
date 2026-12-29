@@ -1,8 +1,8 @@
 // Links the rows of tests/app/tests-plan.json with the tests that prove them, for port-tests-plan.mjs.
 //
 // A test in a row is `crates/<place>/<file>.rs#<name of the function>`, or `tests/app/<file>.spec.ts#<title>` for one that drives the
-// app. A program that checks the real window or browser is `<file>#<the sentence it says>`. All are read as text, so nothing has to
-// be built.
+// app, or `crates/libraries/<part>/tests/page/<file>.spec.ts#<title>` for the page of one of our own parts. A program that checks the
+// real window or browser is `<file>#<the sentence it says>`. All are read as text, so nothing has to be built.
 import path from 'node:path';
 import { blank } from './port-safety.mjs';
 
@@ -98,7 +98,7 @@ export function problemsOfTests(rows, tests, { titles = () => undefined, textOf 
     if (new Set(named).size < named.length) say('names a test twice');
     for (const test of named) {
       const [file, name] = [test.slice(0, test.indexOf('#')), test.slice(test.indexOf('#') + 1)];
-      if (/^tests\/app\/.+\.spec\.ts#./.test(test)) {
+      if (/^(tests\/app|crates\/libraries\/[^/]+\/tests\/page)\/.+\.spec\.ts#./.test(test)) {
         if (!titles(file)?.includes(name)) say(`there is no test ${test}`);
       } else if (CHECKED_BY_PROGRAMS.includes(row.level) && /^(crates|scripts|port)\/[^#]+\.((mjs|sh)#\S|rs#\S+\s)/.test(test)) {
         if (!says(textOf(file) ?? '', name)) say(`no check says ${test}`);

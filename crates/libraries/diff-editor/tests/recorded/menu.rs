@@ -150,6 +150,15 @@ fn offers_deleted_lines_as_monaco_does() {
             let [y, x, ..] = anchor_below(bottom, 33.0);
             let anchor = json!({ "x": whole(x), "y": whole(y) });
             answers.push(page.said(&sign, &anchor, handled, &written));
+            // The page puts the focus where the line looks focused.
+            if let Some(menu) = &page.menu {
+                let looks = (0..menu.count()).map(|index| menu.look(index).class);
+                let focused = looks.map(|class| class.split(' ').any(|name| name == "focused"));
+                assert_eq!(
+                    menu.holder(),
+                    focused.collect::<Vec<_>>().iter().position(|is| *is)
+                );
+            }
         }
         case.assert_returns(&answers);
     }

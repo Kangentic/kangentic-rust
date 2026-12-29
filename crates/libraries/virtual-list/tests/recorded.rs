@@ -41,6 +41,8 @@ struct Listed {
     paged: bool,
     /// The wheel turns while the page takes the rows.
     turns: bool,
+    /// So far the page scrolls meanwhile.
+    scrolls: Option<f64>,
 }
 
 struct Row {
@@ -288,6 +290,12 @@ impl Host {
         }
         if std::mem::take(&mut self.listed.turns) && self.hears_wheel {
             self.list.wheel_turned(&self.page);
+        }
+        if let Some(by) = self.listed.scrolls.take() {
+            self.page.move_to(self.page.top.get() + by);
+            self.page.has_scrolled.set(false);
+            self.rests_at = Some(self.now + RESTS_AFTER_MS);
+            self.list.scrolled(self.page.top.get(), true, &self.page);
         }
         self.list.after_draw(&self.page);
         self.follow();
@@ -559,6 +567,7 @@ fn plays(name: &str) {
             json!([
                 number(host.page.top.get()),
                 number(host.list.offset()),
+                host.list.is_scrolling(),
                 host.page.lines.take()
             ])
         });

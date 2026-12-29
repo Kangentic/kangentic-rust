@@ -400,6 +400,9 @@
     {"input":[{"offset":141.25,"isScrolling":true,"max":100,"hold":40,"before":140,"write":{"target":141.25,"smooth":false,"lowMaxes":[142.25,139.5]},"clampedMax":141.75,"ownWriteAt":null,"way":{"phase":"smoothLanded","lastTarget":138.5}}],"output":["readBack",false]},
     {"input":[{"offset":-1.5,"isScrolling":true,"max":0,"hold":0,"before":-1.5,"write":null,"clampedMax":null,"ownWriteAt":null,"way":{"phase":"instant","lastTarget":-3.5}}],"output":["spurious",false]},
     {"input":[{"offset":38,"isScrolling":true,"max":100,"hold":-60,"before":100.5,"write":null,"clampedMax":98,"ownWriteAt":-262,"way":{"phase":"smoothFinishing","lastTarget":-262}}],"output":["external",false]},
-    {"input":[{"offset":0.75,"isScrolling":true,"max":0,"hold":0,"before":0.75,"write":null,"clampedMax":0.75,"ownWriteAt":-1.25,"way":{"phase":"smoothFinishing","lastTarget":-0.25}}],"output":["spurious",false]}
+    {"input":[{"offset":0.75,"isScrolling":true,"max":0,"hold":0,"before":0.75,"write":null,"clampedMax":0.75,"ownWriteAt":-1.25,"way":{"phase":"smoothFinishing","lastTarget":-0.25}}],"output":["spurious",false]},
+    {"input":[{"offset":98.75,"isScrolling":true,"max":100,"hold":0,"before":0,"write":{"target":100.25,"smooth":false,"lowMaxes":[]},"clampedMax":null,"ownWriteAt":null,"way":null}],"output":["external",false]},
+    {"input":[{"offset":98.75,"isScrolling":true,"max":100,"hold":0,"before":0,"write":{"target":100.5,"smooth":false,"lowMaxes":[]},"clampedMax":null,"ownWriteAt":null,"way":null}],"output":["external",false]},
+    {"input":[{"offset":98.75,"isScrolling":true,"max":100,"hold":0,"before":0,"write":{"target":100.75,"smooth":false,"lowMaxes":[]},"clampedMax":null,"ownWriteAt":null,"way":null}],"output":["clampedReadBack",false]}
   ]
 }

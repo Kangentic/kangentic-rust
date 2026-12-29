@@ -79,11 +79,14 @@ const MANY = Array.from({ length: 300 }, (_, index) => `a { color: #${String(ind
 /** Hues between those of the other texts, grays, and calls of Less that lack their brackets. */
 const HUES = [0, 30, 90, 150, 200, 210, 230, 270, 330].flatMap((hue) => [[60, 40], [60, 70], [0, 40], [0, 70]].map(([saturation, lightness]) => `a { color: hsl(${hue}, ${saturation}%, ${lightness}%) }`)).join('\n');
 const CALLS = '.a { .b; #c; .d(red); #e(tan); word red; .f }\n.g;';
+/** A color right after a comment, names that only look like one, and a semicolon within brackets. */
+const CLOSE = 'a { color: /* a long comment */red; background: /*x*/#abc } a { font: .red; width: .tan x } b:red, a:not(#abc), c:tan { color: linen }';
+const CLOSE_IN_LESS = '.a { #abc(tan); .tan(#fff); .b(1; red); .c(url(a); red); .d(url(a), 2; tan; 3) } @m: { color: red };';
 const languages = ['css', 'scss', 'less', 'html', 'typescript', 'markdown'];
 const inputs = [
   [PLAIN, 'typescript'], [STYLES, 'css'], [SCSS, 'scss'], [LESS, 'less'], ['', 'css'],
   [RULES, 'css'], [RULES, 'scss'], [RULES, 'less'], [MODULES, 'scss'], [MANY, 'css'], [MANY.replaceAll('red', '#f00'), 'typescript'], [MANY.replaceAll('\n', ' ').replaceAll('red', '#f00'), 'typescript'], ['\u8272rgb(1, 2, 3) \u8272#fff \u8272 #fff', 'typescript'],
-  [HUES, 'css'], [HUES, 'typescript'], [CALLS, 'less'],
+  [CLOSE, 'css'], [CLOSE, 'less'], [CLOSE_IN_LESS, 'less'], [HUES, 'css'], [HUES, 'typescript'], [CALLS, 'less'],
   ...UNFINISHED.map((text) => [text, 'css']), ['@use "a" with', 'scss'], ['@use "a" with (', 'scss'],
   ...languages.flatMap((id) => samplesFor(id, null).slice(0, 1).map((lines) => [lines.join('\n'), id])),
 ] as [string, string][];

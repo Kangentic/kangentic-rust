@@ -1,0 +1,19 @@
+{
+  "sources": [],
+  "cases": [
+    {"input":[-1,0],"output":false},
+    {"input":[639,640],"output":false},
+    {"input":[0,0],"output":false},
+    {"input":[640,640],"output":false},
+    {"input":[0.25,0],"output":false},
+    {"input":[640.25,640],"output":false},
+    {"input":[0.5,0],"output":false},
+    {"input":[640.5,640],"output":false},
+    {"input":[0.75,0],"output":true},
+    {"input":[640.75,640],"output":true},
+    {"input":[1,0],"output":true},
+    {"input":[641,640],"output":true},
+    {"input":[300,0],"output":true},
+    {"input":[940,640],"output":true}
+  ]
+}

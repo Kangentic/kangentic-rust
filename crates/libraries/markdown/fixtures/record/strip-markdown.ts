@@ -5,8 +5,8 @@ const link = '<https://a.example/a_b_c>';
 /** More with `PORT_SAMPLES=5000` in the environment. Record again without it before a commit. */
 const samples = Number(process.env.PORT_SAMPLES ?? 250);
 const written = [
-  '', 'plain', '# Title #', '#', '# \n- a', '   ## a ## b ##\nnext', '#######x', '\n# a', '#\ta', '# a\u2028b', 'a # b\n#c', '# #', '# ##\nnext', '# # a', '#  #  ', '# a #', '#\n# #\nb',
-  '**bold** and *it* and __b__ and _i_', 'snake_case_name _x_y _a_ b_', '***x***', '*a*b*c*', '* a *b*', '**', '****', '_____', '**a*',
+  '', 'plain', '# Title #', '#', '# \n- a', '   ## a ## b ##\nnext', '#######x', '\n# a', '#\ta', '# a\u2028b', 'a # b\n#c', '# #', '# ##\nnext', '# # a', '#  #  ', '# a #', '# a#', '# abc##\n## d#', '#\n# a\n#\n\n# b', '#\n# #\nb',
+  '**bold** and *it* and __b__ and _i_', 'snake_case_name _x_y _a_ b_', '***x***', '___x', 'a ____b c', '_a__ _b_', '*a*b*c*', '* a *b*', '**', '****', '_____', '**a*',
   '- a\n+ b\n* c\n12. d\n  - e', '-\n\n- a', '1.a', '- [ ] open\n- [x] done', '---', '- - -\n\n\na', ' ***\na', 'a\n===\nb\n---',
   '===', '--  ', '~~gone~~ ~x~', '~~~\ncode\n~~~', '~~~js\nx', '```js\n const a = 1; \n```\nafter', '```\nopen', '```a``` `b` ``c``', '```````',
   '![alt](a.png)', '![a](b)![c][d]', '![open', '![a\nb](c)', '[text](https://a.example)', '[a][b]', '[a] (b)', '[a\nb](c)', '[open', '[a](b [c](d)',
