@@ -71,7 +71,7 @@ impl DevelopmentParts {
         });
     }
 
-    /// `runProjectionPass` with a `dutyCycle` of 1: it does not rest in between. None when the project's database
+    /// `runProjectionPass` with a `dutyCycle` of 1: it does not rest in between, and waits for no turn to write. None when the project's database
     /// cannot be opened.
     ///
     /// The pass stays on the worker's thread. Only the wait for it can be sent to another.
@@ -116,6 +116,7 @@ impl DevelopmentParts {
                 .unwrap_or(0),
             duty_cycle: 1.0,
             scan_batch: SCAN_BATCH,
+            waits_to_write: false,
             clock: &*self.clock,
             timer: &self.timer,
             stamps: &*self.stamps,

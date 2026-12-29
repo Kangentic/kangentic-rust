@@ -102,6 +102,10 @@ impl TurnLedger for Ledger {
     }
 }
 
+/// As many that a wait of 50 ms before each, which a map built in the background takes, is over `TOO_LONG_MS`.
+const DOCUMENTS: usize = 60;
+const TOO_LONG_MS: f64 = 2000.0;
+
 fn developer_tools(parts: DevelopmentParts) -> Rc<dyn DevelopmentMethods> {
     let changes = parts.clone();
     Rc::new(DeveloperTools(DevIndexMethods::new(DevIndexParts {
@@ -126,7 +130,13 @@ async fn a_development_build_seeds_the_index_and_builds_its_map() {
         development: Some(Box::new(developer_tools)),
         ..setup(folder.path())
     };
-    let document = |id: &str, vector: [f32; 2]| {
+    let document = |number: usize| {
+        let id = format!("document {number}");
+        let vector = if number.is_multiple_of(2) {
+            [1.0, 0.0]
+        } else {
+            [0.0, 1.0]
+        };
         json!({
             "ref": {
                 "corpus": "conversation", "docId": id, "sessionId": null, "taskId": null, "agentSessionId": id,
@@ -143,13 +153,14 @@ async fn a_development_build_seeds_the_index_and_builds_its_map() {
         "turnUuid": "t", "ts": 1, "model": "m",
         "usage": { "inputTokens": 1, "outputTokens": 2, "cacheCreationInputTokens": 0, "cacheReadInputTokens": 0 },
     });
+    let documents: Vec<Value> = (0..DOCUMENTS).map(document).collect();
     let asked = [
         ("dev.buildGraphNow", json!({ "projectId": "p" })),
         (
             "dev.writeDocuments",
             json!({
                 "projectId": "p", "dimensions": 2, "modelTag": "m@2",
-                "documents": [document("a", [1.0, 0.0]), document("b", [0.0, 1.0])],
+                "documents": documents,
             }),
         ),
         ("dev.buildGraphNow", json!({ "projectId": "p" })),
@@ -170,6 +181,9 @@ async fn a_development_build_seeds_the_index_and_builds_its_map() {
         assert_eq!(next(&mut received).await["type"], "ready");
         let mut answers = Vec::new();
         for (id, (method, params)) in (1..).zip(asked) {
+            // The app writes the same file meanwhile, and what works in the background then rests longer.
+            let write = "CREATE TABLE IF NOT EXISTS board (at); INSERT INTO board VALUES (1)";
+            app.project("p").unwrap().execute_batch(write).unwrap();
             to_worker.send(request(id, method, params)).unwrap();
             loop {
                 let message = next(&mut received).await;
@@ -204,17 +218,20 @@ async fn a_development_build_seeds_the_index_and_builds_its_map() {
     );
     assert_eq!(
         written["result"],
-        json!({ "chunks": 2, "pendingChunks": 0 })
+        json!({ "chunks": DOCUMENTS, "pendingChunks": 0 })
     );
     assert_eq!(
         (&changed["event"], &changed["projectId"]),
         (&json!("graph-changed"), &json!("p"))
     );
-    assert_eq!(built["result"]["nodes"], 2);
+    assert_eq!(built["result"]["nodes"], DOCUMENTS);
+    // Whoever pressed the button looks at an empty graph until then.
+    let elapsed = built["result"]["elapsedMs"].as_f64().unwrap();
+    assert!(elapsed < TOO_LONG_MS, "{elapsed} ms");
     assert_eq!(recorded["ok"], true);
     assert!(work["result"]["method:dev.writeDocuments"].is_object());
     assert_eq!(unknown["error"], "Unknown retrieval method: dev.no-such");
-    assert_eq!(summaries["result"][0]["conversations"], 2);
+    assert_eq!(summaries["result"][0]["conversations"], DOCUMENTS);
 
     let project = app.project("p").unwrap();
     let turns = "SELECT session_id, turn_uuid FROM conversation_turn_usage";

@@ -191,6 +191,7 @@ impl World {
                 dimensions: options.dimensions.unwrap_or(8),
                 duty_cycle: options.duty_cycle.unwrap_or(DUTY_CYCLE),
                 scan_batch: options.scan_batch.unwrap_or(SCAN_BATCH),
+                waits_to_write: true,
                 clock: &clock,
                 timer: &clock.timer(),
                 stamps: &RecordedStamps,

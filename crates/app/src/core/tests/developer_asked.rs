@@ -49,10 +49,11 @@ mod with_the_tools {
     use std::collections::BTreeSet;
 
     use kangentic_devtools_screens::messages::{
-        CreateEphemeralProject, SeedGitChanges, SeedLargeConversation, SeedUsageData,
-        SimulateLowMemory,
+        CreateEphemeralProject, SeedGitChanges, SeedKnowledgeGraph, SeedLargeConversation,
+        SeedUsageData, SimulateLowMemory,
     };
 
+    use kangentic_artifact_viewer::bridge::messages::knowledge_graph;
     use tokio::net::TcpStream;
 
     use super::super::git_messages::fill_repository;
@@ -236,5 +237,24 @@ mod with_the_tools {
             .seeds::<SimulateLowMemory>(json!({ "on": true }))
             .await
             .unwrap();
+    }
+
+    // runs-here: the only process is git, in temp folders
+    #[tokio::test]
+    async fn the_first_seed_of_the_graph_draws_its_map() {
+        let desktop = start();
+        let _ = desktop.project_path().await;
+        let few = json!({ "options": { "documentCount": 12, "embeddingBacklog": 0 } });
+        let seeded = desktop.seeds::<SeedKnowledgeGraph>(few).await.unwrap();
+        assert_eq!(seeded.documents, Number::new(12.0));
+        let nothing_known = json!({ "projectId": null, "knownProjectionKey": null });
+        let map = desktop
+            .send::<knowledge_graph::GraphSnapshot>(nothing_known)
+            .await
+            .unwrap();
+        let map = serde_json::to_value(map).unwrap();
+        assert_eq!(map["coverage"]["indexed"]["documents"], 12, "{map}");
+        let drawn: Value = serde_json::from_str(map["projectionJson"].as_str().unwrap()).unwrap();
+        assert_eq!(drawn["nodes"].as_array().unwrap().len(), 12);
     }
 }
