@@ -6,6 +6,8 @@
 )]
 
 mod bash_guard;
+mod licenses;
+mod notices;
 mod public_scan;
 
 use std::io::Write;

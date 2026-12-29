@@ -104,11 +104,9 @@ pub fn run(
     } else {
         live::build_viewer(checkout, &made.join(VIEWER_FOLDER))?;
     }
-    let mut notices = plain(Path::new("node"), checkout);
-    notices
-        .args(["scripts/port-licenses.mjs", "--notices"])
-        .arg(made.join(NOTICES));
-    finish(notices, "port-licenses")?;
+    let mut notices = cargo(checkout);
+    notices.args(["tools", "notices"]).arg(made.join(NOTICES));
+    finish(notices, "cargo tools notices")?;
     if cfg!(target_os = "macos") {
         finish(
             spawn_helper(checkout, &made.join(SPAWN_HELPER)),

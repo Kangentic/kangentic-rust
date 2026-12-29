@@ -105,6 +105,7 @@ Nothing puts it on the web from this repo. The public demo is the one of 0.74.0.
   the pull request.
 - `cargo tools` lists the commands of this repo that are written in Rust (`crates/port-tools/repo-tools`). They compile into `target/tools` the first time, which takes some 10
   seconds, and a start takes half a second more than the program itself. `cargo tools public-scan <from>..<to>` says what those commits would show to everybody.
+  `cargo tools notices --repo` writes `THIRD_PARTY_NOTICES` again, after a change of what is ported or of its list in `src/notices/lists.rs`.
 - `node scripts/port-docs.mjs` checks that these pages name files, commands, settings, messages and tools that exist. It is a step of the check.
 - `node scripts/port-host-asset.mjs` packs the program for an SSH host. See [SSH remote](../platforms/ssh-remote.md).
 - `npm run cursor:rules` writes the Cursor copies of `.claude/rules/` and `.claude/agents/`. `npm install` runs it too. See
@@ -164,7 +165,7 @@ A store is a `GlobalSignal` with a plain struct in it, and its logic is methods 
 - **No failure is dropped without a reason.** `let _ =`, `.ok();`, a dropped `.send(..)` and an empty `Err` arm need a comment that says why nobody has to hear of it, or what happens instead. A few kinds need none. `node scripts/port-dropped.mjs`, a step of the check, fails on the others.
 - **No lock is held across an `.await`.** Work that blocks goes to `spawn_blocking` or a thread.
 - **A module has the file of its name,** never a mod.rs in a folder.
-- **A library** needs a million downloads in 90 days or a thousand stars, a change in the last year, and a license that `node scripts/port-licenses.mjs` accepts. The full bar is in `.claude/rules/rust-port.md`.
+- **A library** needs a million downloads in 90 days or a thousand stars, a change in the last year, and a license that `cargo tools licenses` accepts. The full bar is in `.claude/rules/rust-port.md`.
 - **Message names** are in `crates/shared/types/src/ipc.rs` and nowhere else.
 - **`allowScripts`** at the bottom of `package.json` is live npm 12 configuration. npm runs a package's install script only when it is named there, so without the block `npm ci` ends well and leaves packages unbuilt.
 - **`package-lock.json`** is never made again over a filled `node_modules`. npm then writes entries without `resolved` and `integrity`, and nobody checks those packages any more. `node scripts/repair-lockfile-integrity.js` mends it.

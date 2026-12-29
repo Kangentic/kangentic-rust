@@ -265,7 +265,7 @@ if (failures.length > failedBefore) {
   verdict('failed');
 }
 const others = () => {
-  step('licenses', process.execPath, ['scripts/port-licenses.mjs'], { runsAgain: true });
+  step('licenses', 'cargo', ['tools', 'licenses'], { runsAgain: true });
   step('coverage claims', process.execPath, ['scripts/port-coverage.mjs', '--check'], { runsAgain: true });
 };
 if (cratesOnGitHub) {

@@ -1,7 +1,7 @@
 This repository holds code, data, marks and fonts of others. Each part names them and where they are, and then
 their license. Libraries that cargo and npm fetch are not in it.
 
-Written by `node scripts/port-notices.mjs --repo`. Do not edit.
+Written by `cargo tools notices --repo`. Do not edit.
 
 ================================================================================
 @dnd-kit/core 6.3.1 (MIT)
