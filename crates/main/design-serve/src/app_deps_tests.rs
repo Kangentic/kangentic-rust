@@ -416,7 +416,15 @@ async fn finds_a_server_on_either_loopback_address() {
         assert_eq!(deps.is_listening(PROJECT, port).await.unwrap(), listening);
     }
     drop(listener);
-    assert!(!deps.is_listening(PROJECT, port).await.unwrap());
+    // On Linux a program that another test starts just now holds a copy of the socket until it runs.
+    let closed = async {
+        while deps.is_listening(PROJECT, port).await.unwrap() {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(30), closed)
+        .await
+        .unwrap();
 
     // A computer may have no IPv6.
     if let Ok(listener) = TcpListener::bind((Ipv6Addr::LOCALHOST, 0)).await {

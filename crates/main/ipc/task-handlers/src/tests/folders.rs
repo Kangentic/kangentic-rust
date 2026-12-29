@@ -186,7 +186,6 @@ impl Files for FaultyDisk {
         "stat" fn identity(path: &str) -> FileIdentity;
         "read" fn read(path: &str) -> Vec<u8>;
         "read" fn read_start(path: &str, length: usize) -> Vec<u8>;
-        "scandir" fn names_in(directory: &str) -> Vec<String>;
         "write" fn write(path: &str, contents: &[u8]) -> ();
         "copyfile" fn copy(from: &str, to: &str) -> ();
         "rename" fn rename(from: &str, to: &str) -> ();
@@ -199,6 +198,14 @@ impl Files for FaultyDisk {
         "mkdtemp" fn create_temp_directory(prefix: &str) -> String;
     }
 
+    /// In the order of the alphabet. Each Linux disk has one of its own, and it decides what is copied before a fault.
+    fn names_in(&self, directory: &str) -> io::Result<Vec<String>> {
+        self.check("scandir", directory)?;
+        let mut names = SystemFiles.names_in(directory)?;
+        names.sort_unstable();
+        Ok(names)
+    }
+
     fn is_executable(&self, path: &str) -> bool {
         SystemFiles.is_executable(path)
     }
@@ -206,9 +213,16 @@ impl Files for FaultyDisk {
 
 impl Disk for FaultyDisk {
     on_the_real_disk! {
-        "scandir" fn entries_in(folder: &str) -> Vec<(String, EntryKind)>;
         "append" fn append(path: &str, contents: &[u8]) -> ();
         "open" fn open(path: &str) -> Box<dyn OpenFile>;
+    }
+
+    /// In the order of the alphabet, as `names_in`.
+    fn entries_in(&self, folder: &str) -> io::Result<Vec<(String, EntryKind)>> {
+        self.check("scandir", folder)?;
+        let mut entries = SystemFiles.entries_in(folder)?;
+        entries.sort_unstable_by(|(one, _), (other, _)| one.cmp(other));
+        Ok(entries)
     }
 }
 
