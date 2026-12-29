@@ -321,11 +321,7 @@ struct Answers {
 
 fn answer_of<T: serde::de::DeserializeOwned>(answer: Option<Value>) -> Result<T, Failure> {
     match answer {
-        Some(Value::String(message)) => Err(Failure {
-            name: "Error".to_owned(),
-            message,
-            code: None,
-        }),
+        Some(Value::String(message)) => Err(Failure::new("Error", message)),
         Some(mut answer) => {
             // The recording has the bytes as a list, and a message has them as base64.
             for side in ["original", "modified"] {
@@ -334,17 +330,9 @@ fn answer_of<T: serde::de::DeserializeOwned>(answer: Option<Value>) -> Result<T,
                     *bytes = json!(kangentic_shared_types::Bytes(list));
                 }
             }
-            serde_json::from_value(answer).map_err(|error| Failure {
-                name: "Error".to_owned(),
-                message: error.to_string(),
-                code: None,
-            })
+            serde_json::from_value(answer).map_err(|error| Failure::new("Error", error.to_string()))
         }
-        None => Err(Failure {
-            name: "Error".to_owned(),
-            message: "nothing was to be asked".to_owned(),
-            code: None,
-        }),
+        None => Err(Failure::new("Error", "nothing was to be asked")),
     }
 }
 
