@@ -22,7 +22,9 @@ use kangentic_pty_lifecycle::spawn::shell_resolver::ShellResolver;
 use tokio::task::LocalSet;
 use tokio::time::timeout;
 
-const LIMIT: Duration = Duration::from_secs(30);
+/// Far more than a shell needs, which is 3 seconds at the most for the first one of a computer. Once on Windows that one
+/// gave no prompt for 30 seconds.
+const LIMIT: Duration = Duration::from_secs(150);
 
 fn folder_of_aliases() -> Option<PathBuf> {
     let local = std::env::var_os("LOCALAPPDATA")?;
@@ -110,7 +112,7 @@ async fn powershell_of_the_store_is_the_default_and_opens_as_version_7() {
                 }
             };
             let read = timeout(LIMIT, reading).await;
-            assert!(read.is_ok(), "{shell} said {printed}");
+            assert!(read.is_ok(), "{shell} said in {LIMIT:?} only {printed}");
             assert!(printed.contains("version-7."), "{shell} said {printed}");
             timeout(LIMIT, &mut feed.exited).await.unwrap().unwrap();
             terminal.release();
