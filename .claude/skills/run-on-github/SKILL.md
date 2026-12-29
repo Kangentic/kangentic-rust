@@ -53,7 +53,8 @@ The command prints the address of the run, with its number. When it prints none:
 `gh run list --repo Kangentic/kangentic-rust --branch trial/<word> --limit 3 --json databaseId,displayTitle,status`
 
 The account runs 60 jobs at once for all its repositories, and the head of `rust-ci.yml` says how many the whole check takes. So start no second whole check while others
-wait for theirs.
+wait for theirs. Start a part only for the system you need, one part of your branch at a time, and none while the whole check of your own pull request
+runs. With two whole checks and nine parts on, a check took 17 minutes in place of 9.
 
 ## Step 3 - Wait
 
