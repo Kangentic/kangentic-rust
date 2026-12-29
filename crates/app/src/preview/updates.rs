@@ -432,6 +432,19 @@ impl<P: Pages> Updates<P> {
         self.core.is_at_work() || self.is_settling()
     }
 
+    /// Whether a restart may be offered for these, when it was offered for `said` before. A merge can change the page and the
+    /// program, which are ready minutes apart, and a click in between would bring half of it. Of one that does not build, neither
+    /// is offered.
+    pub fn may_offer(&self, names: &[&str], said: &[&str]) -> bool {
+        let is_whole = || {
+            !self.is_building_program()
+                && self.built.is_none()
+                && !self.core.has_failed()
+                && self.screen.is_page_built()
+        };
+        names.iter().all(|name| said.contains(name)) || is_whole()
+    }
+
     fn is_settling(&self) -> bool {
         self.saves.as_ref().is_some_and(Saves::is_settling)
     }
@@ -785,6 +798,40 @@ mod tests {
         assert!(!app.updates.waits_for_program);
         app.opens();
         assert_eq!(app.state(), State::UpToDate);
+    }
+
+    /// The page of a merge is ready long before its program, or after it.
+    #[test]
+    fn a_restart_is_offered_for_the_whole_merge() {
+        let mut app = Preview::up_to_date();
+        app.updates.waits_for_restart = true;
+        let offers = |app: &Preview| app.updates.may_offer(&["page"], &[]);
+        assert!(offers(&app));
+        app.saved(&["crates/renderer/components/board/Cargo.toml", CORE]);
+        app.updates.pages.heard = vec![(Heard::Built, SystemTime::now())];
+        app.look();
+        app.look();
+        assert!(!offers(&app), "the program is still built");
+        assert!(app.updates.may_offer(&["page"], &["main", "page"]));
+        assert!(app.updates.may_offer(&[], &["page"]), "the window is new");
+        assert_eq!(app.ends(Some("second")), Next::Ready);
+        assert!(!offers(&app), "nobody knows yet what the program brings");
+        app.updates.built = None;
+        assert!(offers(&app));
+        // The program is ready, and the page does not build before it is mended.
+        app.updates.pages.heard = vec![(Heard::Building, SystemTime::now())];
+        app.look();
+        assert!(!offers(&app), "the page is still built");
+        app.updates.pages.heard = vec![(Heard::Failed, SystemTime::now())];
+        app.look();
+        assert!(!offers(&app), "the page does not build");
+        app.updates.pages.heard = vec![(Heard::Built, SystemTime::now())];
+        app.look();
+        assert!(offers(&app));
+        app.saved(&[CORE]);
+        app.look();
+        app.ends(None);
+        assert!(!offers(&app), "the program does not build");
     }
 
     /// The window opens with an earlier program, and is no newer because it opens.

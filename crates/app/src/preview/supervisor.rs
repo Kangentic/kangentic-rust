@@ -665,7 +665,8 @@ impl<'a> Preview<'a> {
             }
         }
         let (names, why) = waiting.stale.list(updates.pages.waits_for_the_restart());
-        if names == waiting.said {
+        let may_offer = waiting.looks.is_none() && updates.may_offer(&names, &waiting.said);
+        if names == waiting.said || !may_offer {
             return;
         }
         match why {
