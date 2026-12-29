@@ -392,7 +392,7 @@ rather than a manual poll loop (no `sleep` - the single-command rule forbids it)
 2. Run `gh pr checks <branch> --repo Kangentic/kangentic-rust --watch --fail-fast --interval 30` with the Bash tool `timeout` set to
    its MAXIMUM of `600000` ms (10 minutes). Do NOT pass a larger value: the Bash tool clamps/rejects
    anything over 600000, so the old "40 minutes" figure is not actually achievable in one call.
-   `--watch` returns when the checks settle. `--fail-fast` returns as soon as one fails, so you can start to look at it.
+   `--watch` returns when the checks settle. `--fail-fast` returns as soon as one fails, so you know its name. Its log comes with the end of the run.
    Nothing is pushed yet (Step 7 item 2). The check that a merge needs is `Rust app`: it is green only when all jobs of
    `rust-ci.yml` are. Wait for every row and not for that one alone.
 
@@ -421,14 +421,14 @@ test passed at its first try.
 
 ## Step 7 - Auto-fix loop (max 3 rounds, fully automatic)
 
-Do NOT pause to ask. A round is one run: look at the first failure at once, wait until the run is over, mend every failure
+Do NOT pause to ask. A round is one run: wait until the run is over, mend every failure
 it has, and push once. A push while it still runs ends it, and what it had not shown yet turns up in the next one. Hard cap: 3 rounds. After the 3rd unsuccessful round, go to Step 8b.
 
 For each round:
 
-1. Pull the failure detail: `gh run view <run-id> --repo Kangentic/kangentic-rust --log-failed`. While the run still goes on, that
-   works for one job that has ended: `gh run view --repo Kangentic/kangentic-rust --job <job-id> --log-failed`. Each job says near its end why it
-   failed, with the names of the tests, and all but the two container jobs then the memory, disk and minutes they used. Then play the job again here, or
+1. Pull the failure detail: `gh run view <run-id> --repo Kangentic/kangentic-rust --log-failed`. It answers
+   only when the whole run has ended, also for one job. Until then `gh run view <run-id> --repo Kangentic/kangentic-rust` names the jobs that failed. Each job says near its end why it
+   failed, with the names of the tests, and then the memory, disk and minutes it used. Then play the job again here, or
    only the test that failed. "How to play a failed job again" below has the commands.
 2. **Wait for the rest of the run:** Step 6's watch without `--fail-fast`, again while a check is pending. Then read every
    failure, not only the first.
