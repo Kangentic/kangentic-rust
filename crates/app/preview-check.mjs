@@ -720,8 +720,18 @@ async function playMerges(root, app) {
   await app.page.waitFor(() => !!window.__TAURI__?.core, undefined, { timeoutMs: FIRST_PAGE_MS, what: 'the page' });
   await app.page.evaluate((params) => window.__TAURI__.core.invoke('core_request', { name: 'project:openByPath', params }), JSON.stringify({ path: project }));
   // The builds of a new checkout, and the new page and program, if there are any. A restart takes them.
-  const settled = await runIn(app.folder, '--status', '--wait', '--within=2400');
+  let settled = await runIn(app.folder, '--status', '--wait', '--within=2400');
   assert.ok([0, 3].includes(settled.code), settled.output);
+  if (settled.output.includes('holds the preview together')) {
+    say('it was opened by an earlier program, so it starts once more with the one of this commit');
+    await until('the program to be kept', () => logOf(app).includes('The program is kept'), FIRST_PAGE_MS);
+    app.page.close();
+    await runIn(app.folder, '--stop');
+    await app.ended;
+    await openLive(app);
+    settled = await runIn(app.folder, '--status', '--wait', '--within=2400');
+  }
+  assert.ok(!settled.output.includes('holds the preview together'), settled.output);
   let from = 0;
   const since = () => logOf(app).slice(from);
   const mark = () => { from = logOf(app).length; };
