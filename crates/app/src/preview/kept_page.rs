@@ -16,6 +16,7 @@ use std::time::SystemTime;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use super::code::code_of;
 use super::front::Page;
 use crate::core::copy_with_time;
 use crate::page_step;
@@ -61,6 +62,9 @@ pub struct MadeFrom {
     tools: String,
     /// Each file by its path in the checkout, with what is in it. `None` for one that is not there.
     files: BTreeMap<String, Option<String>>,
+    /// The same for the code of each Rust file alone. Empty where nobody asked for it, as in what was kept before there was this.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    code: BTreeMap<String, Option<String>>,
 }
 
 impl MadeFrom {
@@ -94,7 +98,30 @@ impl MadeFrom {
         Self {
             tools: tools.to_owned(),
             files: contents.of_all(names),
+            code: BTreeMap::new(),
         }
+    }
+
+    /// Reads the code of its files too, for [`Self::other_code`].
+    pub fn with_code(mut self, checkout: &Path) -> Self {
+        let names = self.files.keys().filter(|name| name.ends_with(".rs"));
+        let digest = |file: &Path| Ok(hex(&Sha256::digest(code_of(&fs::read(file)?))));
+        self.code = read_all(checkout, names.cloned().collect(), &digest);
+        self
+    }
+
+    pub fn knows_code(&self) -> bool {
+        !self.code.is_empty()
+    }
+
+    /// What differs for a compiler. A file whose code nobody knows counts as another one.
+    pub fn other_code(&self, other: &Self) -> Vec<String> {
+        let mut others = self.others(other);
+        others.retain(|name| {
+            let of = |made_from: &Self| made_from.code.get(name).cloned().flatten();
+            of(self).is_none_or(|code| Some(code) != of(other))
+        });
+        others
     }
 
     /// The same files as they are now, and the ones that have come since.
@@ -188,6 +215,14 @@ impl<'a> Contents<'a> {
 }
 
 pub fn read_contents(checkout: &Path, names: BTreeSet<String>) -> BTreeMap<String, Option<String>> {
+    read_all(checkout, names, &digest_of)
+}
+
+fn read_all(
+    checkout: &Path,
+    names: BTreeSet<String>,
+    digest: &(impl Fn(&Path) -> io::Result<String> + Sync),
+) -> BTreeMap<String, Option<String>> {
     let names: Vec<String> = names.into_iter().collect();
     // Reading them is most of the work, and a disk reads many at once.
     let part = names.len().div_ceil(16).max(1);
@@ -196,7 +231,7 @@ pub fn read_contents(checkout: &Path, names: BTreeSet<String>) -> BTreeMap<Strin
             .chunks(part)
             .map(|names| {
                 threads.spawn(move || {
-                    let read = |name: &String| (name.clone(), digest_of(&checkout.join(name)).ok());
+                    let read = |name: &String| (name.clone(), digest(&checkout.join(name)).ok());
                     names.iter().map(read).collect::<Vec<_>>()
                 })
             })

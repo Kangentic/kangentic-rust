@@ -198,7 +198,7 @@ const EMPTY_PAGE: &str = "<!doctype html><title>Kangentic Port</title><p>Empty</
 pub fn run(
     place: &Place,
     guard: &RunGuard,
-    pages: Option<&str>,
+    pages: &str,
     unfocused: bool,
 ) -> Result<ExitCode, AppError> {
     let checkout = place.checkout()?;
@@ -207,10 +207,7 @@ pub fn run(
     let address = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
     let folder = guard.data_dir().join(FOLDER);
     let log = folder.join("page.log");
-    let server = page_server(&tools, checkout, &folder, &log, port, pages)?;
-    if pages.is_none() {
-        finish(beside_build(checkout), "cargo")?;
-    }
+    let server = page_server(&tools, checkout, &folder, &log, port, Some(pages))?;
     // Before the server starts, so the first page has its styles.
     finish(tools.tailwind(checkout, Styles::Once), "tailwindcss")?;
 
@@ -224,11 +221,7 @@ pub fn run(
     let mut styles = start(tools.tailwind(checkout, Styles::Always), "tailwindcss");
     let shown = match &styles {
         Ok(_) => {
-            let shows = if pages.is_some() {
-                Shows::Pages(address)
-            } else {
-                Shows::Server(address)
-            };
+            let shows = Shows::Pages(address);
             show(guard, address, &shows, unfocused, &mut server)
         }
         Err(_) => Ok(ExitCode::FAILURE),

@@ -1,7 +1,8 @@
 //! The app's window, and the root of the screens in it.
 //!
 //! - `cargo run -p kangentic-app` opens the window with the screens that are inside the program.
-//! - `cargo run -p kangentic-app -- live` opens it with live updates: save a screen and it changes.
+//! - `node scripts/port-preview.mjs --live` opens it with live updates, for somebody who works in it: save a screen and it
+//!   changes, and a restart is offered for the rest.
 //! - `cargo run -p kangentic-app -- live --pages <crate>` shows the example pages of one screen crate.
 //! - `node scripts/port-preview.mjs` opens it in the background with live updates, on data that goes when it
 //!   ends. `preview --stop` ends it. See `preview.rs`.
@@ -184,7 +185,7 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
         unsafe { window::choose_how_to_draw(&guard) };
     }
     // The window of a preview does it once it is let in.
-    if !matches!(command, Command::PreviewWindow(_)) {
+    if !matches!(&command, Command::PreviewWindow(preview) if !preview.is_live()) {
         kangentic_run_guard::Fence::enter(&guard);
     }
     if let Some(program) = failures::program_of(&command) {
@@ -223,11 +224,7 @@ fn carry_out(
             window::open(guard, &window::Shows::Nothing, (true, false), false)
         }
         Command::Preview(asked) => preview::run(asked),
-        Command::PreviewServer {
-            port,
-            fresh,
-            agents,
-        } => preview::supervise(port, fresh, agents),
+        Command::PreviewServer { port, kind } => preview::supervise(port, kind),
         Command::PreviewSweep => preview::sweep(),
         Command::PreviewWindow(preview) => window::open_preview(guard, &preview),
         Command::Core { build } => {
@@ -254,7 +251,20 @@ fn carry_out(
             );
             Ok(std::process::ExitCode::SUCCESS)
         }
-        Command::Live { pages, unfocused } => live::run(place, guard, pages.as_deref(), unfocused),
+        Command::Live {
+            pages: Some(pages),
+            unfocused,
+        } => live::run(place, guard, &pages, unfocused),
+        // The app itself, which the preview's parts hold together.
+        Command::Live {
+            pages: None,
+            unfocused,
+        } => preview::run(preview::Asked::Open(preview::Open {
+            kind: preview::Kind::Live {
+                in_background: unfocused,
+            },
+            ..preview::Open::default()
+        })),
         Command::Screens(how) => live::build_pages(place, how),
         Command::Package {
             without_runtime,

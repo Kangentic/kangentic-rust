@@ -11,7 +11,7 @@ use std::sync::mpsc::{Receiver, channel};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime};
 
-use super::children::Builder;
+use super::children::{Builder, Pace};
 use super::core_updates::named_in;
 use super::front::{Front, Heard, Page};
 use super::kept_page::{Contents, MadeFrom, built_page, is_code, name_code, parts_of};
@@ -53,6 +53,10 @@ pub trait Pages {
     fn is_on_screen(&self) -> bool;
     /// `None` when the page is that of the last save.
     fn why_earlier(&self) -> Option<&str>;
+    /// Whether a new page is ready, and nobody wants to lose what the window shows.
+    fn waits_for_the_restart(&self) -> bool;
+    /// The next window opens with the newest page that is there.
+    fn window_is_gone(&mut self);
 }
 
 /// What it takes to start `dx`, for a thread of its own.
@@ -64,6 +68,7 @@ struct How {
     /// The tools and what they are told, as the key of a page names them.
     words: String,
     log: PathBuf,
+    pace: Pace,
 }
 
 impl How {
@@ -78,7 +83,7 @@ impl How {
             .map_err(AppError::io("cannot write the log of the preview"))?;
         // Before the server, so the page has its styles.
         let styles = self.tools.tailwind(&self.checkout, Styles::Once);
-        finish_quietly(Builder::start(styles, &log).map_err(failed("tailwindcss"))?)?;
+        finish_quietly(Builder::start(styles, &log, self.pace).map_err(failed("tailwindcss"))?)?;
         // Held until `dx` takes it, so no other program gets it in between.
         let reserved = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
             .map_err(AppError::io("cannot find a free port"))?;
@@ -102,11 +107,11 @@ impl How {
         };
         server.command.env(page_step::KEPT, kept_for.text());
         drop(reserved);
-        let builder = Builder::start(server.command, &log).map_err(failed("dx"))?;
+        let builder = Builder::start(server.command, &log, self.pace).map_err(failed("dx"))?;
         let styles = self.tools.tailwind(&self.checkout, Styles::Always);
         Ok(Running {
             builder,
-            _styles: Builder::start(styles, &log).map_err(failed("tailwindcss"))?,
+            _styles: Builder::start(styles, &log, self.pace).map_err(failed("tailwindcss"))?,
             address,
             public: server.public,
             sources: server.sources,
@@ -140,6 +145,10 @@ pub struct PageBuilder {
     /// What differs, while the window shows no page yet or one of an earlier build.
     why_earlier: Option<String>,
     takes_updates: bool,
+    /// A new page waits until the window opens again, because somebody works in the one that it shows.
+    waits: bool,
+    /// The page that waits, and where its builder is.
+    held: Option<(Page, SocketAddr)>,
     /// How long the log was when the last build began. What the compiler says comes after it.
     said_before: u64,
 }
@@ -152,6 +161,7 @@ impl PageBuilder {
         (folder, shelf): (&Path, Shelf),
         tools: Tools,
         log: &Path,
+        (pace, waits): (Pace, bool),
     ) -> Result<Self, AppError> {
         let words = tools_of_page(checkout)?;
         let (tell, heard) = channel();
@@ -178,6 +188,7 @@ impl PageBuilder {
                 tools,
                 words,
                 log: log.to_owned(),
+                pace,
             }),
             front,
             heard,
@@ -188,6 +199,8 @@ impl PageBuilder {
             made_from,
             why_earlier,
             takes_updates: false,
+            waits,
+            held: None,
             said_before: 0,
         })
     }
@@ -227,16 +240,25 @@ impl PageBuilder {
         let is_shown = self.front.shows().is_some_and(|shown| shown.id == id);
         // Without the list of the compiler nobody could tell later whether it is an old one.
         let is_whole = !sources.is_empty() && !made_from.changed_since(&self.how.checkout, since);
+        let is_held = self.waits && !is_shown && self.is_on_screen();
         // From the folder of `dx`, because the patches and the new styles come there.
-        if is_shown {
+        if is_held {
+            say("The new page is built. The window gets it when the app starts again.");
+        } else if is_shown {
             say("The page of the window is the newest one, and takes live updates now.");
         } else if self.has_page() {
             say("The new page is built, and the window loads it.");
         } else {
             say("The page is built.");
         }
-        self.front.show(built.clone());
-        self.front.join(address, id);
+        if is_held {
+            self.front.part();
+            self.held = Some((built.clone(), address));
+        } else {
+            self.held = None;
+            self.front.show(built.clone());
+            self.front.join(address, id);
+        }
         // The one that was shown already came from there.
         if is_whole && !is_shown {
             let kept = parts_of(&built.folder, is_code)
@@ -248,9 +270,14 @@ impl PageBuilder {
             }
         }
         self.made_from = Some(made_from);
-        self.why_earlier = None;
-        self.takes_updates = true;
+        self.why_earlier = is_held.then(|| "the new one waits for a restart".to_owned());
+        self.takes_updates = !is_held;
         true
+    }
+
+    /// Tells the window what it would get from a restart.
+    pub fn say_stale(&self, names: &[&str]) {
+        self.front.say_stale(names);
     }
 
     fn log_length(&self) -> u64 {
@@ -297,6 +324,20 @@ impl Pages for PageBuilder {
 
     fn why_earlier(&self) -> Option<&str> {
         self.why_earlier.as_deref()
+    }
+
+    fn waits_for_the_restart(&self) -> bool {
+        self.held.is_some()
+    }
+
+    fn window_is_gone(&mut self) {
+        if let Some((page, address)) = self.held.take() {
+            let id = page.id.clone();
+            self.front.show(page);
+            self.front.join(address, id);
+            self.why_earlier = None;
+            self.takes_updates = true;
+        }
     }
 
     fn start(&mut self) {
@@ -351,6 +392,13 @@ impl Pages for PageBuilder {
                     screen.began(at);
                 }
                 Heard::Built if !self.take_built(screen, say) => continue,
+                // They are for the page that waits, and the window that opens with it gets them then.
+                Heard::Markup | Heard::Styles | Heard::Patch | Heard::PatchAgain
+                    if self.held.is_some() =>
+                {
+                    screen.heard(&Heard::Built, Instant::now(), String::new);
+                    continue;
+                }
                 // Nobody has got it. A window that opens gets it then, and it is heard once more.
                 Heard::Markup | Heard::Styles if !self.is_on_screen() => continue,
                 Heard::Markup | Heard::Styles => screen.went_out(&heard, at),

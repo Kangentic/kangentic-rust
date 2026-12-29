@@ -9,6 +9,7 @@ use kangentic_startup::program::LaunchArguments;
 use kangentic_startup::relaunch::DEV_RESTART_FILE_FLAG;
 use kangentic_startup::start::BACKGROUND_LAUNCH_ARG;
 
+use super::agents::PreviewAgents;
 use super::ask::{PATIENCE, Question};
 use crate::core::CARRIES_ON;
 use crate::error::AppError;
@@ -18,7 +19,14 @@ use crate::place::{COPIED_FROM, DATA_DIR};
 pub const NO_ACTIVITY_HOLD: &str = "--kangentic-no-activity-hold";
 
 /// Picks the real agent in place of the mock one.
-pub const REAL_AGENTS: &str = "--real-agents";
+const REAL_AGENTS: &str = "--real-agents";
+
+const FRESH: &str = "--fresh";
+/// The app that a person works in, in place of a preview.
+const LIVE: &str = "--live";
+/// A preview that takes a change as the app somebody works in does. So its agents show what a restart there does to them.
+const AS_LIVE: &str = "--as-live";
+const UNFOCUSED: &str = "--unfocused";
 
 const FOLDER: &str = "--cwd=";
 const EPHEMERAL: &str = "--ephemeral";
@@ -58,12 +66,125 @@ pub enum Asked {
     Question(Question),
 }
 
+/// What runs with live updates.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    /// On data of its own that goes when it ends. An agent looks at its work in it.
+    Preview {
+        /// The first start of a new user, with no project and none of the seeds.
+        fresh: bool,
+        /// Real ones cost the owner tokens.
+        agents: PreviewAgents,
+        as_live: bool,
+    },
+    /// The app that a person works in, on the lasting data of the checkout.
+    Live {
+        /// For a script, which must not take the screen from whoever works there.
+        in_background: bool,
+    },
+}
+
+impl Default for Kind {
+    fn default() -> Self {
+        Self::Preview {
+            fresh: false,
+            agents: PreviewAgents::Mock,
+            as_live: false,
+        }
+    }
+}
+
+impl Kind {
+    pub fn is_live(self) -> bool {
+        matches!(self, Self::Live { .. })
+    }
+
+    pub fn is_fresh(self) -> bool {
+        matches!(self, Self::Preview { fresh: true, .. })
+    }
+
+    /// Whether what cannot be patched waits until somebody starts the app again. Else it is there at once.
+    pub fn waits_for_the_restart(self) -> bool {
+        matches!(
+            self,
+            Self::Live { .. } | Self::Preview { as_live: true, .. }
+        )
+    }
+
+    /// Whether the first window opens in the background.
+    pub fn opens_in_background(self) -> bool {
+        match self {
+            Self::Preview { .. } => true,
+            Self::Live { in_background } => in_background,
+        }
+    }
+
+    /// For the supervisor.
+    pub fn arguments(self) -> Vec<&'static str> {
+        let named = match self {
+            Self::Preview {
+                fresh,
+                agents,
+                as_live,
+            } => vec![
+                (fresh, FRESH),
+                (agents == PreviewAgents::Real, REAL_AGENTS),
+                (as_live, AS_LIVE),
+            ],
+            Self::Live { in_background } => vec![(true, LIVE), (in_background, UNFOCUSED)],
+        };
+        let given = named.into_iter().filter(|(is_given, _)| *is_given);
+        given.map(|(_, argument)| argument).collect()
+    }
+}
+
+/// Hears the arguments of a kind, one by one.
+#[derive(Debug, Default)]
+pub struct KindArguments(Vec<&'static str>);
+
+impl KindArguments {
+    /// Whether it is one of them.
+    pub fn take(&mut self, argument: &str) -> bool {
+        let known = [FRESH, REAL_AGENTS, AS_LIVE, LIVE, UNFOCUSED];
+        let named = known.into_iter().find(|known| *known == argument);
+        self.0.extend(named);
+        named.is_some()
+    }
+
+    pub fn kind(&self) -> Result<Kind, AppError> {
+        let has = |argument| self.0.contains(&argument);
+        let is_live = has(LIVE);
+        // A preview always opens in the background.
+        let of_the_other = if is_live {
+            &[FRESH, REAL_AGENTS, AS_LIVE][..]
+        } else {
+            &[UNFOCUSED]
+        };
+        if let Some(wrong) = of_the_other.iter().find(|argument| has(argument)) {
+            return Err(AppError::UnknownArgument {
+                argument: (*wrong).to_owned(),
+            });
+        }
+        if is_live {
+            return Ok(Kind::Live {
+                in_background: has(UNFOCUSED),
+            });
+        }
+        Ok(Kind::Preview {
+            fresh: has(FRESH),
+            agents: if has(REAL_AGENTS) {
+                PreviewAgents::Real
+            } else {
+                PreviewAgents::Mock
+            },
+            as_live: has(AS_LIVE),
+        })
+    }
+}
+
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Open {
-    /// The first start of a new user, with no project and none of the seeds.
-    pub fresh: bool,
-    /// Its agents are real ones, and cost the owner tokens.
-    pub real_agents: bool,
+    pub kind: Kind,
     pub env: Vec<(String, String)>,
     /// Nobody is going to watch it, so the command for that is not printed.
     pub without_watcher: bool,
@@ -73,10 +194,9 @@ impl Asked {
     pub fn parse(mut arguments: impl Iterator<Item = String>) -> Result<Self, AppError> {
         let (mut open, mut stop, mut wait, mut port) = (Open::default(), false, false, None);
         let (mut status, mut restarts, mut patience) = (false, false, PATIENCE);
+        let mut kind = KindArguments::default();
         while let Some(argument) = arguments.next() {
             match argument.as_str() {
-                "--fresh" => open.fresh = true,
-                REAL_AGENTS => open.real_agents = true,
                 "--stop" => stop = true,
                 "--wait" => wait = true,
                 "--status" => status = true,
@@ -86,6 +206,7 @@ impl Asked {
                 "--env" => open
                     .env
                     .push(variable(&arguments.next().unwrap_or_default())?),
+                other if kind.take(other) => {}
                 other => {
                     if let Some(assignment) = other.strip_prefix("--env=") {
                         open.env.push(variable(assignment)?);
@@ -102,6 +223,7 @@ impl Asked {
                 }
             }
         }
+        open.kind = kind.kind()?;
         if (status || restarts) && !stop {
             return Ok(Self::Question(Question {
                 port,
@@ -184,10 +306,11 @@ pub struct PreviewWindow {
 }
 
 impl PreviewWindow {
+    /// `folder` is the project of a preview. The app somebody works in opens the one that was open last.
     pub fn new(
         server: SocketAddr,
         program: &Path,
-        folder: Option<&str>,
+        (is_live, folder): (bool, Option<&str>),
         restart_file: &str,
         in_background: bool,
     ) -> Self {
@@ -195,7 +318,7 @@ impl PreviewWindow {
         let restart = format!("{DEV_RESTART_FILE_FLAG}{restart_file}");
         let background = in_background.then(|| BACKGROUND_LAUNCH_ARG.to_owned());
         let launch = [
-            Some(EPHEMERAL.to_owned()),
+            (!is_live).then(|| EPHEMERAL.to_owned()),
             Some(restart),
             folder,
             background,
@@ -246,6 +369,11 @@ impl PreviewWindow {
     pub fn opens_in_background(&self) -> bool {
         LaunchArguments::parse(&self.launch).in_background
     }
+
+    /// Whether it is the app that somebody works in, on lasting data.
+    pub fn is_live(&self) -> bool {
+        !LaunchArguments::parse(&self.launch).is_ephemeral
+    }
 }
 
 #[cfg(test)]
@@ -260,8 +388,11 @@ mod tests {
     fn knows_what_the_original_launcher_knows() {
         assert_eq!(parse("").unwrap(), Asked::Open(Open::default()));
         let open = Open {
-            fresh: true,
-            real_agents: true,
+            kind: Kind::Preview {
+                fresh: true,
+                agents: PreviewAgents::Real,
+                as_live: false,
+            },
             env: vec![
                 ("ONE".to_owned(), "a=b".to_owned()),
                 ("_two".to_owned(), String::new()),
@@ -300,6 +431,42 @@ mod tests {
     }
 
     #[test]
+    fn a_kind_reaches_the_supervisor_as_it_was_asked_for() {
+        let preview = |fresh, agents, as_live| Kind::Preview {
+            fresh,
+            agents,
+            as_live,
+        };
+        let live = |in_background| Kind::Live { in_background };
+        let (mock, real) = (PreviewAgents::Mock, PreviewAgents::Real);
+        // Whether a change waits, and whether the window opens in the background.
+        for (line, kind, waits, in_background) in [
+            ("", preview(false, mock, false), false, true),
+            ("--fresh", preview(true, mock, false), false, true),
+            ("--real-agents", preview(false, real, false), false, true),
+            ("--as-live", preview(false, mock, true), true, true),
+            ("--live", live(false), true, false),
+            ("--live --unfocused", live(true), true, true),
+        ] {
+            let Asked::Open(open) = parse(line).unwrap() else {
+                panic!("{line}");
+            };
+            assert_eq!(open.kind, kind, "{line}");
+            assert_eq!(kind.arguments().join(" "), line);
+            assert_eq!(kind.waits_for_the_restart(), waits, "{line}");
+            assert_eq!(kind.opens_in_background(), in_background, "{line}");
+        }
+        for line in [
+            "--unfocused",
+            "--live --fresh",
+            "--live --as-live",
+            "--live --real-agents",
+        ] {
+            assert!(parse(line).is_err(), "{line}");
+        }
+    }
+
+    #[test]
     fn a_variable_that_would_get_lost_is_refused() {
         for line in [
             "--env",
@@ -331,10 +498,11 @@ mod tests {
         let window = PreviewWindow::new(
             server,
             program,
-            Some("C:/repo/a b"),
+            (false, Some("C:/repo/a b")),
             "C:/repo/dev-5174.restart",
             true,
         );
+        assert!(!window.is_live());
         assert_eq!(window.program, program);
         assert_eq!(
             PreviewWindow::parse(window.arguments().into_iter()).unwrap(),
@@ -347,9 +515,12 @@ mod tests {
             launch.dev_restart_file.as_deref(),
             Some("C:/repo/dev-5174.restart")
         );
-        let fresh = PreviewWindow::new(server, program, None, "file", false);
+        let fresh = PreviewWindow::new(server, program, (false, None), "file", false);
         assert!(!fresh.opens_in_background());
         assert_eq!(LaunchArguments::parse(&fresh.launch).folder, None);
+        let live = PreviewWindow::new(server, program, (true, None), "file", false);
+        assert!(live.is_live());
+        assert_eq!(live.launch, ["--dev-restart-file=file"]);
     }
 
     #[test]

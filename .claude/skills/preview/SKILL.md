@@ -91,7 +91,11 @@ A program that does not build leaves the running one alone. Do it only for the p
 
 ## Notes
 
-- **Only in a worktree** below `.kangentic/worktrees/`. The command says so elsewhere. `cargo run -p kangentic-app -- live` is for any checkout.
+- **Only in a worktree** below `.kangentic/worktrees/`. The command says so elsewhere. `node scripts/port-preview.mjs --live` is for any checkout. It is the app
+  that somebody works in: its data stays, it stays in the terminal, and a new core waits for a click on Restart. Never start, restart or stop that one
+  for a task. A preview shows your edits.
+- **`--as-live`** makes a preview take changes as that app does: a new core and a whole new page wait, and the window offers a restart once they are built. Use it only for a
+  change of that.
 - **One preview for each worktree.** A second launch is refused while one runs, and waits for one that is still ending. Report the
   error and do not stop the running one yourself. Previews of different worktrees run side by side, each on its own port from 5174 on.
 - **It has data of its own,** beside the checkout's own data folder, and deletes it at the end. What a crash leaves goes with the next

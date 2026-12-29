@@ -153,7 +153,7 @@ Building from source needs Rust 1.93 or later, and Node.js 22.14 or later, or 24
 git clone https://github.com/Kangentic/kangentic-rust.git
 cd kangentic-rust
 npm install
-cargo run -p kangentic-app -- live
+node scripts/port-preview.mjs --live
 ```
 
 ## Contributing

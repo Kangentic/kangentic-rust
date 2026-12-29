@@ -14,7 +14,9 @@ use notify::{Config, Event, EventKindMask, RecommendedWatcher, RecursiveMode, Wa
 use super::kept_page::{MADE_BY_A_TOOL, OF_ALL, add_all_in, name_in, read_contents};
 
 /// An editor writes a file in more than one step, and an agent writes more than one file.
-const SETTLES: Duration = Duration::from_millis(300);
+pub const SETTLES: Duration = Duration::from_millis(300);
+/// `DEBOUNCE_MS` of the original. Git writes the files of a merge one after the other.
+pub const MERGE_SETTLES: Duration = Duration::from_secs(2);
 
 /// The system can tell of a save this long after it. It takes some milliseconds.
 pub(super) const TOLD_LATE: Duration = Duration::from_secs(1);
@@ -45,13 +47,14 @@ pub struct Saves {
     misses_early: bool,
     misses_some: bool,
     settled: Option<Instant>,
+    settles: Duration,
     /// The last look had one file that was written, and no other one that somebody wrote as it was.
     is_alone: bool,
 }
 
 impl Saves {
     /// Hears every save from now on. [`Self::begin`] comes before the first look.
-    pub fn watch(checkout: &Path) -> io::Result<Self> {
+    pub fn watch(checkout: &Path, settles: Duration) -> io::Result<Self> {
         let from = SystemTime::now();
         // As the system names it when it tells of a file in it.
         let checkout = crate::core::plain_path(&checkout.canonicalize()?);
@@ -94,6 +97,7 @@ impl Saves {
             misses_early: false,
             misses_some: false,
             settled: None,
+            settles,
             is_alone: false,
         })
     }
@@ -128,7 +132,7 @@ impl Saves {
                     self.misses_some = true;
                 }
             }
-            self.settled = Some(Instant::now() + SETTLES);
+            self.settled = Some(Instant::now() + self.settles);
         }
         if self.settled.is_none_or(|settled| settled > Instant::now()) {
             return Vec::new();
@@ -221,7 +225,7 @@ mod tests {
 
     /// All that is saved from now on is heard after what is there was read.
     fn watched(checkout: &Path) -> Saves {
-        let mut saves = Saves::watch(checkout).unwrap();
+        let mut saves = Saves::watch(checkout, SETTLES).unwrap();
         saves.begin(Saves::contents_of(checkout));
         saves.early_until = Instant::now();
         saves
@@ -302,6 +306,25 @@ mod tests {
         assert_eq!(next(&mut saves), ["crates/screen/src/lane.rs"]);
     }
 
+    /// Git writes them one after the other, and the merge is told once it is whole.
+    #[test]
+    fn the_files_of_a_merge_come_together() {
+        let (folder, write) = checkout();
+        let mut saves = watched(folder.path());
+        saves.settles = SETTLES * 3;
+        let files = ["a", "b", "c"].map(|name| format!("crates/screen/src/{name}.rs"));
+        for name in &files {
+            write(name, "new");
+            // Longer than an editor is given.
+            let end = Instant::now() + SETTLES * 3 / 2;
+            while Instant::now() < end {
+                assert!(saves.look().is_empty(), "it is half there");
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        }
+        assert_eq!(next(&mut saves), files);
+    }
+
     #[test]
     fn watches_what_the_app_is_built_from_wherever_a_crate_lies() {
         for name in [
@@ -330,7 +353,7 @@ mod tests {
     #[test]
     fn a_save_while_the_sources_are_read_counts() {
         let (folder, write) = checkout();
-        let mut saves = Saves::watch(folder.path()).unwrap();
+        let mut saves = Saves::watch(folder.path(), SETTLES).unwrap();
         write("crates/screen/src/card.rs", "two");
         fs::remove_file(folder.path().join("crates/screen/src/lane.rs")).unwrap();
         saves.begin(Saves::contents_of(folder.path()));

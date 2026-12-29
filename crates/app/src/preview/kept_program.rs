@@ -39,7 +39,8 @@ pub fn shelf_of(
     needs: &'static str,
 ) -> Result<Shelf, AppError> {
     let failed = || AppError::io("cannot use the folder that the previews share");
-    let port = place.data_dir.parent().ok_or(AppError::NoCheckout)?;
+    // Beside the tools, which every checkout has in common, because the data can be in a folder that somebody named.
+    let port = place.tools_dir.parent().ok_or(AppError::NoCheckout)?;
     let shared = folder_in(&RunGuard::new(&port.join(SHARED))?, kind).map_err(failed())?;
     Ok(Shelf::new(own, shared, needs))
 }
@@ -56,15 +57,15 @@ pub fn best(place: &Place) -> Result<Option<Found>, AppError> {
     Ok(shelf(place)?.best(checkout, &tools_of_program(checkout)?))
 }
 
-/// Keeps the program that Cargo has written, by a build that began at `since` and wrote `newest`. False when a source was saved
-/// after that, or another command has written the program. The page that shows an artifact comes with it, when there is a finished
+/// Keeps the program that Cargo has written, by a build that began at `since` and wrote `newest`, and says what it is made from.
+/// `None` when a source was saved after that, or another command has written the program. The page that shows an artifact comes with it, when there is a finished
 /// one and that was begun at `viewer`.
 pub fn keep_built(
     place: &Place,
     newest: &str,
     since: SystemTime,
     viewer: Option<SystemTime>,
-) -> Result<bool, AppError> {
+) -> Result<Option<MadeFrom>, AppError> {
     let failed = || AppError::io("cannot keep the program for the next preview");
     let checkout = place.checkout()?;
     let app = original_program().map_err(failed())?;
@@ -74,7 +75,7 @@ pub fn keep_built(
         .flat_map(|program| named_in(&program.with_extension("d")))
         .collect();
     if sources.is_empty() {
-        return Ok(false);
+        return Ok(None);
     }
     let mut contents = Contents::of(checkout);
     let of_viewer = sources_of_viewer(&app);
@@ -88,13 +89,14 @@ pub fn keep_built(
         &mut Contents::of(checkout),
         &sources,
         &tools_of_program(checkout)?,
-    );
+    )
+    .with_code(checkout);
     if made_from.changed_since(checkout, since) {
-        return Ok(false);
+        return Ok(None);
     }
     // Another command can have built it with other features.
     if build_of(&app).map_err(failed())? != newest {
-        return Ok(false);
+        return Ok(None);
     }
     let mut parts: Vec<Part> = programs
         .iter()
@@ -121,7 +123,7 @@ pub fn keep_built(
     if !is_whole {
         shelf.forget(newest);
     }
-    Ok(is_whole)
+    Ok(is_whole.then_some(made_from))
 }
 
 /// Without what the build itself wrote beside the programs.

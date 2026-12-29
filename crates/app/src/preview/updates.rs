@@ -32,6 +32,8 @@ pub enum Next {
     Nothing,
     /// The program is another one, and the core has to be too.
     NewCore,
+    /// The program is another one, and is started when the app starts again.
+    Ready,
     /// Somebody asked for a restart, and the program is built.
     Restart,
 }
@@ -70,6 +72,8 @@ pub struct Updates<P = PageBuilder> {
     has_window: bool,
     /// The window is closed, and the next one opens once the program is built. So that does not wait for the page.
     waits_for_program: bool,
+    /// Somebody works in the window, so nothing takes a new core or a whole new page before they start the app again.
+    waits_for_restart: bool,
     /// Nobody knows what the program was built from that the preview was opened with.
     is_unknown: bool,
     /// Was saved while nobody knew what the page is made from, and whether the program has it.
@@ -108,6 +112,7 @@ impl<P: Pages> Updates<P> {
         core: CoreUpdates,
         pages: P,
         saves: Option<Saves>,
+        waits_for_restart: bool,
     ) -> Self {
         let mut screen = Screen::new(true);
         if let Some(why) = pages.why_earlier() {
@@ -126,6 +131,7 @@ impl<P: Pages> Updates<P> {
             screen,
             has_window: false,
             waits_for_program: false,
+            waits_for_restart,
             is_unknown: false,
             not_sorted: BTreeMap::new(),
             page_first: false,
@@ -344,7 +350,11 @@ impl<P: Pages> Updates<P> {
             }
             Ok(Found::NewProgram) => {
                 self.built = self.building_since.take();
-                self.screen.core_starts();
+                if self.waits_for_restart {
+                    self.screen.program_shown();
+                } else {
+                    self.screen.core_starts();
+                }
                 if std::mem::take(&mut self.is_unknown) {
                     let program = "the program that the preview was opened with";
                     self.screen.is_old(RunBy::Window, program);
@@ -352,6 +362,9 @@ impl<P: Pages> Updates<P> {
                 if self.has_window && self.is_time_for_restart() {
                     self.restart = Some(Restart::Closing(Instant::now()));
                     return Next::Restart;
+                }
+                if self.waits_for_restart {
+                    return Next::Ready;
                 }
                 if let State::RestartNeeded { file, .. } = self.screen.state() {
                     (ways.say)(&format!(
@@ -469,7 +482,8 @@ impl<P: Pages> Updates<P> {
     /// It has closed for a restart, and the next one opens with what is built.
     pub fn window_is_gone(&mut self) {
         self.has_window = false;
-        self.waits_for_program = true;
+        self.waits_for_program = !self.waits_for_restart;
+        self.pages.window_is_gone();
         if matches!(self.restart, Some(Restart::Closing(_))) {
             self.restart = Some(Restart::Opening);
         }
@@ -528,12 +542,13 @@ mod tests {
     use super::*;
     use crate::core::build_of;
     use crate::preview::front::Heard;
-    use crate::preview::saves::TOLD_LATE;
+    use crate::preview::saves::{SETTLES, TOLD_LATE};
 
     /// A page and its builder, as a test says they are.
     #[derive(Default)]
     struct FakePages {
         starts: usize,
+        windows_gone: usize,
         has_page: bool,
         is_on_screen: bool,
         /// None while nobody knows what the page is made from.
@@ -579,6 +594,14 @@ mod tests {
 
         fn why_earlier(&self) -> Option<&str> {
             self.why_earlier
+        }
+
+        fn waits_for_the_restart(&self) -> bool {
+            false
+        }
+
+        fn window_is_gone(&mut self) {
+            self.windows_gone += 1;
         }
     }
 
@@ -647,7 +670,7 @@ mod tests {
             files.make_folders().unwrap();
             let core =
                 CoreUpdates::new(program.clone(), build_of(&program).unwrap(), sources.into());
-            let mut saves = Saves::watch(checkout.path()).unwrap();
+            let mut saves = Saves::watch(checkout.path(), SETTLES).unwrap();
             saves.begin(Saves::contents_of(checkout.path()));
             // Windows tells late of the folders that were made just now. macOS tells of the files in them too, and what is told
             // that early counts as a save.
@@ -663,7 +686,7 @@ mod tests {
                 std::thread::sleep(Duration::from_millis(10));
             }
             Self {
-                updates: Updates::new(checkout.path(), &files, core, pages, Some(saves)),
+                updates: Updates::new(checkout.path(), &files, core, pages, Some(saves), false),
                 checkout,
                 ended: Rc::default(),
                 said: RefCell::default(),
@@ -731,6 +754,37 @@ mod tests {
 
     fn builds(state: &State) -> bool {
         matches!(state, State::Building { .. })
+    }
+
+    /// The app that somebody works in is told that a new program is ready, and never gets it by itself.
+    #[test]
+    fn a_merge_beside_somebody_who_works_waits_for_the_restart() {
+        let mut app = Preview::up_to_date();
+        app.updates.waits_for_restart = true;
+        app.saved(&[CORE]);
+        assert_eq!(app.look(), Next::Nothing);
+        // The next merge comes before the first is built, and only the newest counts.
+        app.saved(&[WINDOW]);
+        assert_eq!(app.ends(Some("second")), Next::Nothing);
+        assert_eq!(app.look(), Next::Nothing, "it is built once more");
+        assert_eq!(app.ends(Some("the third")), Next::Ready);
+        assert!(!builds(&app.state()));
+        assert_eq!(app.look(), Next::Nothing, "once");
+        // One that does not build changes nothing, and the next one is tried.
+        app.saved(&[CORE]);
+        app.look();
+        assert_eq!(app.ends(None), Next::Nothing);
+        assert!(matches!(app.state(), State::Failed { .. }));
+        app.saved(&[CORE]);
+        app.look();
+        assert_eq!(app.ends(Some("the fourth one")), Next::Ready);
+        // The start again takes the page that waited too, and the builds go on beside it.
+        assert_eq!(app.updates.pages.windows_gone, 0);
+        app.updates.window_is_gone();
+        assert_eq!(app.updates.pages.windows_gone, 1);
+        assert!(!app.updates.waits_for_program);
+        app.opens();
+        assert_eq!(app.state(), State::UpToDate);
     }
 
     /// The window opens with an earlier program, and is no newer because it opens.
@@ -1008,7 +1062,7 @@ mod tests {
             ..FakePages::default()
         };
         let files = preview.updates.files.clone();
-        preview.updates = Updates::new(preview.checkout.path(), &files, core, pages, None);
+        preview.updates = Updates::new(preview.checkout.path(), &files, core, pages, None, false);
         preview.opens();
         assert!(matches!(preview.state(), State::RestartNeeded { .. }));
     }

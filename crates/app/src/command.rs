@@ -2,7 +2,7 @@
 
 use crate::dev::IS_DEV;
 use crate::error::AppError;
-use crate::preview::{self, PreviewAgents, PreviewWindow, is_launch_argument};
+use crate::preview::{self, Kind, KindArguments, PreviewWindow, is_launch_argument};
 
 /// The words the core starts its workers with.
 pub const SEARCH_WORKER: &str = "search-worker";
@@ -29,14 +29,10 @@ pub enum Command {
         pages: Option<String>,
         unfocused: bool,
     },
-    /// Opens a preview of this worktree, stops it, or watches it.
+    /// Opens a preview of this worktree or the app that somebody works in, stops it, or watches it.
     Preview(preview::Asked),
     /// The process that holds a preview together. `preview` starts it.
-    PreviewServer {
-        port: u16,
-        fresh: bool,
-        agents: PreviewAgents,
-    },
+    PreviewServer { port: u16, kind: Kind },
     /// Deletes the data that previews left. A preview that ends starts it.
     PreviewSweep,
     /// The window of a preview. The server starts it.
@@ -177,12 +173,11 @@ fn core(mut arguments: impl Iterator<Item = String>) -> Result<Command, AppError
 }
 
 fn supervisor(arguments: impl Iterator<Item = String>) -> Result<Command, AppError> {
-    let (mut port, mut fresh, mut agents) = (None, false, PreviewAgents::Mock);
+    let (mut port, mut kind) = (None, KindArguments::default());
     for argument in arguments {
         match argument.as_str() {
-            "--fresh" => fresh = true,
-            preview::REAL_AGENTS => agents = PreviewAgents::Real,
             preview::NO_ACTIVITY_HOLD => {}
+            other if kind.take(other) => {}
             other => {
                 port = preview::port_of(other);
                 if port.is_none() {
@@ -196,14 +191,14 @@ fn supervisor(arguments: impl Iterator<Item = String>) -> Result<Command, AppErr
     })?;
     Ok(Command::PreviewServer {
         port,
-        fresh,
-        agents,
+        kind: kind.kind()?,
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::preview::PreviewAgents;
 
     fn parse(line: &str) -> Result<Command, AppError> {
         Command::parse(line.split_whitespace().map(str::to_owned))
@@ -275,17 +270,31 @@ mod tests {
         let server = "preview-server --port=5174 --fresh --kangentic-no-activity-hold";
         let expected = Command::PreviewServer {
             port: 5174,
-            fresh: true,
-            agents: PreviewAgents::Mock,
+            kind: Kind::Preview {
+                fresh: true,
+                agents: PreviewAgents::Mock,
+                as_live: false,
+            },
         };
         assert_eq!(parse(server).ok(), IS_DEV.then_some(expected));
         let real = Command::PreviewServer {
             port: 5174,
-            fresh: false,
-            agents: PreviewAgents::Real,
+            kind: Kind::Preview {
+                fresh: false,
+                agents: PreviewAgents::Real,
+                as_live: false,
+            },
         };
         let server = "preview-server --port=5174 --real-agents";
         assert_eq!(parse(server).ok(), IS_DEV.then_some(real));
+        let live = Command::PreviewServer {
+            port: 5174,
+            kind: Kind::Live {
+                in_background: false,
+            },
+        };
+        let server = "preview-server --port=5174 --live";
+        assert_eq!(parse(server).ok(), IS_DEV.then_some(live));
         let stop = Command::Preview(preview::Asked::Stop { port: None });
         assert_eq!(parse("preview --stop").unwrap(), stop);
         let window = parse("preview-window --server=127.0.0.1:5174 --program=app --ephemeral");
@@ -323,6 +332,7 @@ mod tests {
             "preview --unfocused",
             "preview-server",
             "preview-server --port=x",
+            "preview-server --port=5174 --live --fresh",
             "preview-window --ephemeral",
         ] {
             let refused = parse(line);

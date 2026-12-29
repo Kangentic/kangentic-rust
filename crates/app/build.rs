@@ -8,7 +8,7 @@ use std::{env, fs, io};
 /// What a window without screens shows. A clean checkout has to compile before any screen is built.
 const NO_SCREENS: &str = "<!doctype html><html lang=\"en\"><body style=\"font:14px sans-serif;padding:24px\">
 This program was built without screens. Run <code>cargo run -p kangentic-app -- screens</code> and build it again, or
-<code>cargo run -p kangentic-app -- live</code> for live updates.</body></html>
+<code>node scripts/port-preview.mjs --live</code> for live updates.</body></html>
 ";
 
 /// `src/live.rs` puts it among screens that have the tools for developers.

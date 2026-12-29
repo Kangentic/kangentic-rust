@@ -1,7 +1,7 @@
 ---
 type: Guide
 title: Working on the Rust app
-description: How to build, run, preview, inspect and test the Rust app from a clean checkout, what live updates keep and what they do not, where its data goes and what it refuses to open, what a preview may start, what runs in the test container only, and how to get the disk back from old builds.
+description: How to build, run, preview, inspect and test the Rust app from a clean checkout, how to work in it all day while merges come in, what live updates keep and what they do not, where its data goes and what it refuses to open, what a preview may start, what runs in the test container only, and how to get the disk back from old builds.
 tags: [contributing, rust, preview, testing]
 sources:
   - resource: crates/app/src/command.rs
@@ -9,6 +9,8 @@ sources:
   - resource: crates/app/src/place.rs
   - resource: crates/app/src/live.rs
   - resource: crates/app/src/preview.rs
+  - resource: crates/app/src/preview/updates.rs
+  - resource: scripts/port-preview.mjs
   - resource: crates/app/src/clean.rs
   - resource: crates/main/run-guard/src/lib.rs
   - resource: .claude/skills/preview/SKILL.md
@@ -24,7 +26,7 @@ variables. This page is about running the app and trying a change.
 1. Install Rust 1.93 or newer with `rustup`, then the target of the page: `rustup target add wasm32-unknown-unknown`.
 2. On Windows install the C++ build tools of Visual Studio. The WebView2 runtime is part of Windows 11.
 3. Run `node scripts/port-preview.mjs` in a worktree below `.kangentic/worktrees/`, or
-   `cargo run -p kangentic-app -- live` in any checkout.
+   `node scripts/port-preview.mjs --live` in any checkout.
 4. The first time it stops and names a tool that is missing: `dx`, which does the live updates, and then Tailwind. It prints
    how to get each into the port's own tools folder. Do that, and run it again. All worktrees share that folder.
 
@@ -41,7 +43,7 @@ Each is `cargo run -p kangentic-app -- <command>`.
 |---|---|
 | (none) | The window with the screens that are built into the program. |
 | `screens [--small]` | Builds those screens. Run it before a program without live updates. |
-| `live [--pages kangentic-<crate>]` | The window with live updates, or the example pages of one screen crate. |
+| `live [--pages kangentic-<crate>]` | The app that keeps up with its checkout, or the example pages of one screen crate. Start the first with `node scripts/port-preview.mjs --live`. See below. |
 | `preview` | A window of this worktree with data of its own, in the background. Start it with `node scripts/port-preview.mjs`. See below. |
 | `clean [--dry-run] [--here]` | Gives back the disk that old builds take, in all worktrees or only in this one. |
 | `package` | Builds the installer of this system. It signs nothing and installs nothing. |
@@ -52,8 +54,32 @@ inspection server, the `kangentic_devtools_*` tools, the test buttons and four m
 none of them, so a build without the feature is the one to compare. Cargo keeps both builds, and each takes its own
 minutes the first time. `.claude/rules/rust-dev-tools.md` has the rest.
 
-Add `--unfocused` to the window, `live` included, when somebody else is using the computer. A preview never takes
-the keyboard and needs no flag for it.
+Add `--unfocused` to the window, `live` included, when somebody else is using the computer. The app that keeps up with its checkout opens
+minimized then. A preview never takes the keyboard and needs no flag for it.
+
+## The app you work in
+
+`node scripts/port-preview.mjs --live` is to the Rust app what `npm start` is to the original. It works in any checkout, the main one
+included, and keeps the app up to date while you work in it. The app opens at once with the program and the page that were built last. What is newer
+is built behind the window. The command stays in the terminal and prints the log. Ctrl+C, a closed terminal and a closed window all end it, and the
+agents are paused first. A second Ctrl+C does not wait for that. `--stop` and `--status` work as for a preview, and a second start shows the window that is open.
+
+`cargo run -p kangentic-app --features devtools -- live` starts the same app and returns, because Windows lets Cargo write no program that runs.
+
+What a merge into the checkout does:
+
+- **It is one change.** The builds begin once no file was written for two seconds. When the next merge comes meanwhile, only the newest is built after it.
+- **A screen shows by itself,** as in "Live updates" below. An open dialog and what is typed in it stay.
+- **The rest waits for you.** The new program is built in the background. When it is ready, the window says "Main process changed" and offers
+  a restart. A change of comments, of tests or of a screen alone brings no such notice.
+- **The page never loads again by itself.** A page that has to be built whole, as with a new crate, waits for the restart too.
+- **The click only restarts.** All is built by then. Agents are paused and go on in the same conversation, the window comes back where it was, and
+  minimized when it was. While an agent works, the app asks first.
+- **A merge that does not build changes nothing.** The log has the words of the compiler, and the next merge is tried.
+
+The builds take a quarter of the processors and run at a lower priority. The data is the checkout's own and stays from one start to the next. After a day of merged
+screens the next start opens with the page that was last built whole. The newer one is built behind it, and the notice says when it is there.
+This app has no job of Windows around it, so for now it starts no agent and no terminal: see "Agents and terminals in a preview".
 
 ## Previews
 
@@ -100,7 +126,8 @@ On Windows a preview opens terminals and starts agents, and it can end only what
   ends it through the same handle. What is outside is refused and logged. A test in `crates/app/tests/rules.rs` finds code that ends a
   program in another way.
 - **`MayStart` in `crates/app/src/core/may_start.rs` is the guard.** It asks for that job, or for the test container. A build for
-  users, `live`, the tests and the benches have neither, so they start nothing.
+  users, `live`, the tests and the benches have neither, so they start nothing. `node scripts/port-preview.mjs --as-live` opens a preview that takes changes as
+  `live` does, to see what a restart does to agents.
 - **`core/preview_programs.rs` is the list of what starts:** Git, shells, and the mock agent or the real one. Each command line of a real one is
   checked before its terminal opens: model, effort, and a permission mode that asks no larger model (`cheap_start.rs` of `agent-claude`). What the app types or pastes into it
   later is checked too (`core/live_typing.rs`). WSL and SSH stay off, because what they start is outside the job.
@@ -131,7 +158,7 @@ In a preview a change of the core arrives too. The preview builds the program wh
 new core behind the open window, 20 to 50 seconds after the save. The program has one build at a time, so it takes longer while an earlier edit is still built. An open dialog and what is typed in it stay, and the lists load again. Windows that were popped
 out and Browser panes close. A core that does not build changes nothing, and the log has the words of the compiler. Neither does a
 `cargo build` of yours: only the preview's own build counts. A core that builds and does not start leaves the page waiting for the
-next save. `live` does not do this: open it again for a new core.
+next save. `live` does not do this: it says that a restart brings the new core.
 
 What the window itself does (`window*.rs`, `pages.rs`) needs a restart: `--restart`, or `Ctrl+Shift+F5` inside the app. The preview says so in its
 status and its log. It builds first, and a program that does not build leaves the last one. After a change of a `Cargo.toml` a preview starts the

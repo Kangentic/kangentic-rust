@@ -34,10 +34,10 @@ code: where things are, how they are built, and what to follow when you add to t
 ## Quick start
 
 ```bash
-cargo run -p kangentic-app -- live
+node scripts/port-preview.mjs --live
 ```
 
-That opens the window with live updates. In a worktree below `.kangentic/worktrees/`, `preview` opens it on copies of the worktree's repository.
+That opens the window with live updates, and stays in the terminal until you close it. In a worktree below `.kangentic/worktrees/`, `preview` opens it on copies of the worktree's repository.
 
 ## Project structure
 

@@ -43,6 +43,9 @@ use tokio_util::io::ReaderStream;
 const UPDATES: &str = "/_dioxus";
 /// Where the page says that a patch is in (`screen/developer.rs`).
 pub const SHOWN: &str = "/_kangentic/shown";
+/// Where the page asks what a restart would bring (`screen/developer.rs`): `kangentic:main-stale-query` and `kangentic:main-stale` of
+/// `scripts/dev.js`. It names the list that it knows after the `?`, and the answer comes once there is another one.
+pub const STALE: &str = "/_kangentic/stale";
 
 /// Which page a window has loaded. Every window gets it with the page itself.
 const COOKIE_NAME: &str = "kangentic-page";
@@ -95,6 +98,10 @@ struct Shared {
     tell: Sender<(Heard, SystemTime)>,
     /// How many windows run each page.
     windows: Mutex<HashMap<String, usize>>,
+    /// What waits for the restart, by the names in the original's message.
+    stale: watch::Sender<Vec<String>>,
+    /// How often somebody has asked for that. One window does, so only its last question waits for an answer.
+    asked_stale: watch::Sender<u64>,
 }
 
 impl Shared {
@@ -124,6 +131,8 @@ impl Front {
             builder: watch::Sender::new(None),
             tell,
             windows: Mutex::default(),
+            stale: watch::Sender::default(),
+            asked_stale: watch::Sender::default(),
         });
         let serving = Arc::clone(&shared);
         tauri::async_runtime::spawn(async move {
@@ -178,6 +187,21 @@ impl Front {
             .send_replace(Some(Builder { address, page }));
     }
 
+    /// The builder has another page than the windows, and goes on. They get nothing from it.
+    pub fn part(&self) {
+        self.shared.builder.send_replace(None);
+    }
+
+    /// Tells every page that asks.
+    pub fn say_stale(&self, names: &[&str]) {
+        let names: Vec<String> = names.iter().map(|name| (*name).to_owned()).collect();
+        self.shared.stale.send_if_modified(|said| {
+            let is_other = *said != names;
+            *said = names;
+            is_other
+        });
+    }
+
     /// The builder ends. The windows stay as they are.
     pub fn leave(&mut self) {
         self.shared.builder.send_replace(None);
@@ -225,6 +249,10 @@ async fn answer(
         shared.tell(Heard::Shown);
         return empty(StatusCode::NO_CONTENT);
     }
+    if path == STALE {
+        let known = request.uri().query().map(str::to_owned);
+        return stale_answer(&shared, known.as_deref()).await;
+    }
     if path.trim_end_matches('/') == UPDATES {
         let Some(key) = request.headers().get(SEC_WEBSOCKET_KEY) else {
             return empty(StatusCode::BAD_REQUEST);
@@ -257,6 +285,34 @@ async fn answer(
             .is_ok_and(|accepted| accepted.contains("text/html"))
     });
     file_answer(&page, &path, wants_page).await
+}
+
+/// The list, once it is another one than the page knows. A page that knows none gets it at once.
+async fn stale_answer(
+    shared: &Shared,
+    known: Option<&str>,
+) -> Result<Response<Body>, hyper::http::Error> {
+    // A page that asks again after live updates would hold one connection after the other, and a browser has six.
+    shared.asked_stale.send_modify(|asked| *asked += 1);
+    let (mut said, mut later) = (shared.stale.subscribe(), shared.asked_stale.subscribe());
+    let names = tokio::select! {
+        names = said.wait_for(|names| known != Some(names.join(",").as_str())) => {
+            names.map(|names| names.clone())
+        }
+        _ = later.changed() => return empty(StatusCode::CONFLICT),
+    };
+    let Ok(names) = names else {
+        return empty(StatusCode::SERVICE_UNAVAILABLE);
+    };
+    let text = serde_json::json!({ "bundles": names }).to_string();
+    Response::builder()
+        .header(CONTENT_TYPE, "application/json")
+        .header(CACHE_CONTROL, "no-store")
+        .body(
+            Full::new(Bytes::from(text))
+                .map_err(|never| match never {})
+                .boxed(),
+        )
 }
 
 /// A file of the page. An address of a screen has none, and gets the page itself.
@@ -689,6 +745,33 @@ mod tests {
             let (again, _say) = dx("\"again\"");
             front.join(again, "one".to_owned());
             assert_eq!(next(&mut window).await.as_deref(), Some("\"again\""));
+        });
+    }
+
+    /// The first question gets the list as it is, also when it is empty, and each later one the next list.
+    #[test]
+    fn a_page_hears_what_waits_for_the_restart() {
+        play_out(async {
+            let (front, address, _heard) = started();
+            let ask = |path: &'static str| tokio::spawn(get(address, path, "*/*"));
+            assert!(ask(STALE).await.unwrap().ends_with(r#"{"bundles":[]}"#));
+            let waits = ask("/_kangentic/stale?");
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            assert!(!waits.is_finished());
+            front.say_stale(&["main"]);
+            assert!(waits.await.unwrap().ends_with(r#"{"bundles":["main"]}"#));
+            // One that asks late hears it too, and one that knows it waits.
+            assert!(ask(STALE).await.unwrap().contains("main"));
+            let waits = ask("/_kangentic/stale?main");
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            front.say_stale(&["main"]);
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            assert!(!waits.is_finished(), "it knows that");
+            // The page asks again, and nobody reads the answer to what it asked before.
+            let last = ask("/_kangentic/stale?main");
+            assert!(waits.await.unwrap().contains("409"));
+            front.say_stale(&[]);
+            assert!(last.await.unwrap().ends_with(r#"{"bundles":[]}"#));
         });
     }
 
