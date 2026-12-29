@@ -73,20 +73,6 @@ pub fn prompt_template_vars_for_task(
     Ok(resolve_task_template_vars(&input, host))
 }
 
-/// The text of a saved prompt for the agent of this task.
-///
-/// # Errors
-/// When the project or the task's attachments cannot be read.
-pub fn interpolate_prompt_for_task(
-    host: &impl PromptVarsHost,
-    project_id: &str,
-    task: &Task,
-    body: &str,
-) -> Result<String, VarsFailure> {
-    let vars = prompt_template_vars_for_task(host, project_id, task)?;
-    Ok(interpolate_task_template(body, &vars))
-}
-
 /// The text of a saved prompt for a Command Terminal, which has no task. Every variable goes.
 #[must_use]
 pub fn interpolate_prompt_without_task(body: &str) -> String {

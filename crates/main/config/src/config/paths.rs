@@ -218,21 +218,10 @@ impl AppPaths {
         self.config_dir().join("remote-homes").join(host_id)
     }
 
-    /// The announcements this app has seen, and which of them were read.
-    #[must_use]
-    pub fn announcements_archive_file(&self) -> PathBuf {
-        self.config_dir().join("announcements-archive.json")
-    }
-
     /// Downloaded models. The same folder for every data folder, so that none is downloaded twice.
     #[must_use]
     pub fn models_dir(&self) -> &Path {
         &self.models.folder
-    }
-
-    #[must_use]
-    pub fn models_dir_origin(&self) -> DataFolderOrigin {
-        self.models.origin
     }
 
     #[must_use]

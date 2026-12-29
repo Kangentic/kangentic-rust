@@ -132,12 +132,6 @@ impl AgentToolServer {
         }
     }
 
-    #[cfg(test)]
-    pub(super) fn that_never_starts() -> Rc<Self> {
-        let start: Start = Box::new(|_| Box::pin(std::future::pending()));
-        Rc::new(Self::with_start(start, Arc::default()))
-    }
-
     fn running(&self) -> Option<Rc<dyn Listening>> {
         self.running.borrow().clone()
     }

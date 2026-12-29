@@ -206,12 +206,6 @@ impl IconRegistry {
         })
     }
 
-    /// The icons that are always there (`CORE_ICONS`).
-    #[must_use]
-    pub const fn core_icons(&self) -> &IconCatalog {
-        &self.core
-    }
-
     /// The icon of a stored name. `None` for no name, for an unknown one, and for one that is not loaded yet.
     #[must_use]
     pub fn resolve(&self, name: Option<&str>) -> Option<Rc<CatalogIcon>> {

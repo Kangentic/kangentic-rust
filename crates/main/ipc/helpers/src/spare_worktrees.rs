@@ -56,20 +56,6 @@ pub(crate) fn is_unplaced(task: &Task) -> bool {
         .all(|name| name.as_deref().is_none_or(str::is_empty))
 }
 
-/// `isSpareEligible`: whether the task can take a spare for its worktree.
-pub async fn is_spare_eligible(
-    worktrees: &Worktrees,
-    task: &Task,
-    project_path: &str,
-    worktrees_enabled: bool,
-) -> bool {
-    is_unplaced(task)
-        && worktrees
-            .worktree_skip_before_base(task, project_path, worktrees_enabled)
-            .await
-            .is_none()
-}
-
 /// `worktreeFoldersOf`: the folders that the tasks name.
 #[must_use]
 pub fn worktree_folders_of(tasks: &[Task]) -> HashSet<String> {
