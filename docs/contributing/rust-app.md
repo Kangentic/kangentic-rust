@@ -72,13 +72,15 @@ What a merge into the checkout does:
 - **A screen shows by itself,** as in "Live updates" below. An open dialog and what is typed in it stay.
 - **The rest waits for you.** The new program is built in the background. When it is ready, the window says "Main process changed" and offers
   a restart. A change of comments, of tests or of a screen alone brings no such notice.
-- **The page never loads again by itself.** A page that has to be built whole, as with a new crate, waits for the restart too.
+- **The page never loads again by itself.** A page that has to be built whole, as with a new crate, waits for the restart too. The notice comes
+  once the page and the program of the merge are both ready.
 - **The click only restarts.** All is built by then. Agents are paused and go on in the same conversation, the window comes back where it was, and
   minimized when it was. While an agent works, the app asks first.
 - **A merge that does not build changes nothing.** The log has the words of the compiler, and the next merge is tried.
 
 The builds take a quarter of the processors and run at a lower priority. The data is the checkout's own and stays from one start to the next. After a day of merged
 screens the next start opens with the page that was last built whole. The newer one is built behind it, and the notice says when it is there.
+A change of what holds the app together (`crates/app/src/preview/`) comes with the next start of the command, and not with a click. `--status` says so.
 This app has no job of Windows around it, so for now it starts no agent and no terminal: see "Agents and terminals in a preview".
 
 ## Previews

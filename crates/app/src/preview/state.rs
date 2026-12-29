@@ -147,6 +147,8 @@ pub struct Screen {
     /// When the builder began with what nobody here knew of. It looks at a save at once, and here one counts only when the files are
     /// quiet.
     unexplained: Option<SystemTime>,
+    /// The last build of the page did not work. A page that never took its patch was built all the same.
+    is_broken: bool,
     program: Program,
     /// When the last markup went out to the page, and the last styles.
     markup: Option<SystemTime>,
@@ -166,6 +168,7 @@ impl Screen {
             },
             next: None,
             unexplained: None,
+            is_broken: false,
             program: Program::Shown,
             markup: None,
             styles: None,
@@ -263,11 +266,17 @@ impl Screen {
     /// The page's builder could not be started.
     pub fn page_failed(&mut self, words: String) {
         self.next = None;
+        self.is_broken = true;
         self.page = Page::Failed(("the page".to_owned(), words));
     }
 
     /// `words` finds what the compiler said.
     pub fn heard(&mut self, heard: &Heard, now: Instant, words: impl FnOnce() -> String) {
+        match heard {
+            Heard::Failed => self.is_broken = true,
+            Heard::Patch | Heard::Built => self.is_broken = false,
+            _ => {}
+        }
         match heard {
             Heard::Building => {
                 let work = match std::mem::replace(&mut self.page, Page::Shown) {
@@ -341,6 +350,11 @@ impl Screen {
             until,
             failure,
         });
+    }
+
+    /// Whether the page of all that was saved is built.
+    pub fn is_page_built(&self) -> bool {
+        !self.is_broken && !self.is_page_behind()
     }
 
     pub fn is_page_behind(&self) -> bool {
