@@ -5,39 +5,38 @@
 //! looking, and shows the same.
 
 use std::collections::HashMap;
+use std::ops::Range;
 
 use comrak::nodes::{AstNode, NodeValue, Sourcepos};
 
-/// The text with those backslashes. `None` when comrak has read it right, as it has nearly always.
-pub(crate) fn with_unclosed_escaped<'a>(
-    root: &'a AstNode<'a>,
-    text: &str,
-    lines: &[&str],
-) -> Option<String> {
+/// The places of these backticks in the text, in order. None when comrak has read it right, as it has nearly always.
+pub(crate) fn unclosed_ticks<'a>(root: &'a AstNode<'a>, text: &str, lines: &[&str]) -> Vec<usize> {
     let mut ticks = Vec::new();
     let mut starts = None;
     for node in root.descendants().filter(|node| shows_ticks(node)) {
         let starts = starts.get_or_insert_with(|| line_starts(lines));
-        let part = part_of(text, starts, node.data().sourcepos).into_iter();
-        ticks.extend(part.flat_map(|(start, part)| {
-            let ticks = unclosed(part).into_iter();
-            ticks.map(move |tick| start + tick)
-        }));
-    }
-    if ticks.is_empty() {
-        return None;
+        ticks.extend(unclosed_in(node, text, starts).unwrap_or_default());
     }
     ticks.sort_unstable();
     ticks.dedup();
-    let mut escaped = String::with_capacity(text.len() + ticks.len());
-    let mut copied = 0;
-    for tick in ticks {
-        escaped.push_str(&text[copied..tick]);
-        escaped.push('\\');
-        copied = tick;
+    ticks
+}
+
+/// Those of one paragraph, heading or cell. None when comrak names a place that the text does not have.
+fn unclosed_in<'a>(node: &'a AstNode<'a>, text: &str, starts: &[usize]) -> Option<Vec<usize>> {
+    let place = place_of(starts, node.data().sourcepos)?;
+    let mut part = text.get(place.clone())?.as_bytes().to_vec();
+    let others = node
+        .descendants()
+        .filter_map(|node| other_ticks(node, starts));
+    for other in others {
+        let inside = other.start.saturating_sub(place.start)..other.end.saturating_sub(place.start);
+        if let Some(bytes) = part.get_mut(inside) {
+            bytes.fill(b' ');
+        }
     }
-    escaped.push_str(&text[copied..]);
-    Some(escaped)
+    let ticks = unclosed(&part).into_iter();
+    Some(ticks.map(|tick| place.start + tick).collect())
 }
 
 /// Whether text with a backtick stands in a paragraph, a heading or a cell.
@@ -60,17 +59,29 @@ fn line_starts(lines: &[&str]) -> Vec<usize> {
     lines.iter().map(start).collect()
 }
 
-/// A block in the text, and where it starts.
-fn part_of<'a>(text: &'a str, starts: &[usize], place: Sourcepos) -> Option<(usize, &'a str)> {
+/// Where a node is in the text.
+fn place_of(starts: &[usize], place: Sourcepos) -> Option<Range<usize>> {
     let start =
         starts.get(place.start.line.checked_sub(1)?)? + place.start.column.checked_sub(1)?;
     let end = starts.get(place.end.line.checked_sub(1)?)? + place.end.column;
-    Some((start, text.get(start..end)?))
+    Some(start..end)
 }
 
-/// The backticks of `part` that nothing closes, when two code spans come after them.
-fn unclosed(part: &str) -> Vec<usize> {
-    let bytes = part.as_bytes();
+/// Where backticks belong to something else than code: in a tag, and in the address of a link or picture.
+fn other_ticks<'a>(node: &'a AstNode<'a>, starts: &[usize]) -> Option<Range<usize>> {
+    let place = place_of(starts, node.data().sourcepos)?;
+    match &node.data().value {
+        NodeValue::HtmlInline(_) => Some(place),
+        NodeValue::Link(_) | NodeValue::Image(_) => {
+            let shown = node.last_child()?.data().sourcepos;
+            Some(place_of(starts, shown)?.end..place.end)
+        }
+        _ => None,
+    }
+}
+
+/// The backticks that nothing closes, when two code spans come after them.
+fn unclosed(bytes: &[u8]) -> Vec<usize> {
     let run_at = |at: usize| bytes[at..].iter().take_while(|&&byte| byte == b'`').count();
     let mut runs: HashMap<usize, Vec<usize>> = HashMap::new();
     let mut at = 0;
@@ -112,7 +123,9 @@ fn unclosed(part: &str) -> Vec<usize> {
 
 #[cfg(test)]
 mod tests {
-    use super::unclosed;
+    fn unclosed(text: &str) -> Vec<usize> {
+        super::unclosed(text.as_bytes())
+    }
 
     #[test]
     fn only_what_hides_a_later_span_is_named() {

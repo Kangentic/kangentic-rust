@@ -69,9 +69,7 @@ test('too many that cannot be seen, and a text without them', async ({ page, sam
 test('in one column the left text has none', async ({ page, same }) => {
   await open(page, { original: alike, modified: alike, options: { sideBySide: false } });
   await shows(page, 1);
-  // In one column Monaco's link is 16 pixels further right. Where the parts are is not compared here.
-  const shown = await look(page);
-  same('inline', { ...shown, bars: shown.bars.map((each) => ({ ...each, parts: each.parts.length })) });
+  same('inline', await look(page));
 });
 
 test('the left text loses it when the two become one', async ({ page, same }) => {

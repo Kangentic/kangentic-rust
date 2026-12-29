@@ -8,7 +8,7 @@ use dioxus::core::NoOpMutations;
 use dioxus::prelude::*;
 use futures_util::FutureExt;
 
-use crate::effects::{Subscription, use_effect_after_children, use_effect_on};
+use crate::effects::{Subscription, use_effect_after_children, use_effect_on, use_is_gone};
 use crate::page::{self, ElementRef, Frame, SizeWatch, Timeout};
 
 #[test]
@@ -162,4 +162,145 @@ fn a_component_that_is_gone_before_its_effect_runs() {
     let told = told.borrow();
     assert!(!told.contains(&"starts 1".to_owned()), "{told:?}");
     assert_eq!(told.last().map(String::as_str), Some("starts 12"));
+}
+
+#[derive(Clone, PartialEq, Props)]
+struct PartProps {
+    count: i32,
+}
+
+type Part = fn(PartProps) -> Element;
+
+/// What `part` tells for 0 and then for each number, once its effects had their turn. Below zero it is gone.
+fn told_by(part: Part, counts: &[i32]) -> Vec<Vec<String>> {
+    let told = Told::default();
+    let app = |part: Part| {
+        let count = use_context_provider(|| Signal::new(0));
+        #[expect(non_snake_case, reason = "rsx! takes only such a name for a component")]
+        let Drawn = part;
+        rsx! {
+            if count() >= 0 {
+                Drawn { count: count() }
+            }
+        }
+    };
+    let mut dom = VirtualDom::new_with_props(app, part).with_root_context(Rc::clone(&told));
+    let settle = |dom: &mut VirtualDom| {
+        while dom.wait_for_work().now_or_never().is_some() {
+            dom.render_immediate(&mut NoOpMutations);
+        }
+        told.take()
+    };
+    dom.rebuild_in_place();
+    let mut answers = vec![settle(&mut dom)];
+    for count in counts {
+        dom.in_scope(ScopeId::APP, || {
+            let mut shown: Signal<i32> = consume_context();
+            shown.set(*count);
+        });
+        answers.push(settle(&mut dom));
+    }
+    answers
+}
+
+/// What an effect ends with may start a task, which takes a component, before the next run and at the end.
+#[test]
+fn an_effect_ends_in_its_component() {
+    fn part(PartProps { count }: PartProps) -> Element {
+        let told: Told = use_context();
+        let own = dioxus::core::current_scope_id();
+        use_effect_on(count, move |&count| {
+            Subscription::new(move || {
+                let is_own = dioxus::core::current_scope_id() == own;
+                told.borrow_mut().push(format!("ends {count} {is_own}"));
+            })
+        });
+        VNode::empty()
+    }
+    assert_eq!(
+        told_by(part, &[1, -1]),
+        [vec![], vec!["ends 0 true"], vec!["ends 1 true"]]
+    );
+}
+
+/// The effects of Dioxus count too, such as one that places a menu before another fits it in.
+#[test]
+fn after_children_is_after_every_other_effect() {
+    #[component]
+    fn Child(count: i32) -> Element {
+        let told: Told = use_context();
+        use_effect(use_reactive!(|count| {
+            told.borrow_mut().push(format!("child {count}"));
+        }));
+        VNode::empty()
+    }
+    fn part(PartProps { count }: PartProps) -> Element {
+        let told: Told = use_context();
+        let (first, last) = (Rc::clone(&told), Rc::clone(&told));
+        use_effect_on(count, move |count| {
+            first.borrow_mut().push(format!("first {count}"));
+        });
+        use_effect_after_children(count, move |count| {
+            last.borrow_mut().push(format!("last {count}"));
+        });
+        use_effect(use_reactive!(|count| {
+            told.borrow_mut().push(format!("own {count}"));
+        }));
+        rsx! {
+            Child { count }
+        }
+    }
+    for (count, told) in told_by(part, &[1]).iter().enumerate() {
+        assert_eq!(told.len(), 4, "{told:?}");
+        assert_eq!(told.last(), Some(&format!("last {count}")), "{told:?}");
+    }
+}
+
+/// Also when the component has another effect after it.
+#[test]
+fn an_effect_that_ends_knows_whether_its_component_is_gone() {
+    fn part(PartProps { count }: PartProps) -> Element {
+        let told: Told = use_context();
+        let is_gone = use_is_gone();
+        use_effect_on(count, move |_| {
+            Subscription::new(move || told.borrow_mut().push(format!("gone {}", is_gone.get())))
+        });
+        use_effect_on((), |()| ());
+        VNode::empty()
+    }
+    assert_eq!(
+        told_by(part, &[1, -1]),
+        [vec![], vec!["gone false"], vec!["gone true"]]
+    );
+}
+
+/// Nothing keeps what an effect holds when its component is gone before the effect had its turn.
+#[test]
+fn an_effect_that_never_ran_is_let_go() {
+    #[component]
+    fn Holding() -> Element {
+        let held: Told = use_context();
+        use_effect_on((), move |()| held.borrow_mut().push("ran".to_owned()));
+        VNode::empty()
+    }
+    let held = Told::default();
+    let mut dom = VirtualDom::new(|| {
+        let is_shown = use_context_provider(|| Signal::new(true));
+        rsx! {
+            if is_shown() {
+                Holding {}
+            }
+        }
+    })
+    .with_root_context(Rc::clone(&held));
+    let without = Rc::strong_count(&held);
+    dom.rebuild_in_place();
+    assert!(Rc::strong_count(&held) > without);
+    dom.in_scope(ScopeId::APP, || {
+        let mut is_shown: Signal<bool> = consume_context();
+        is_shown.set(false);
+    });
+    dom.render_immediate(&mut NoOpMutations);
+    assert_eq!(Rc::strong_count(&held), without);
+    assert!(held.borrow().is_empty());
 }

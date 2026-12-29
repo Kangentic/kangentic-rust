@@ -16,7 +16,7 @@
  "a hint below its button, at the edge of the window, and what takes it": {
   "at the edge": {
    "says": "Close (Escape)",
-   "box": "822 31 88 47",
+   "box": "825 25 85 47",
    "hover": "compact fade-in monaco-hover with-pointer workbench-hover",
    "arrow": "top workbench-hover-pointer",
    "view": "bottom context-view left monaco-component"
@@ -24,7 +24,7 @@
   "the window loses the focus": null,
   "a toggle": {
    "says": "Match Case (Alt+C)",
-   "box": "592 30 120 28",
+   "box": "604 30 120 28",
    "hover": "compact fade-in monaco-hover with-pointer workbench-hover",
    "arrow": "top workbench-hover-pointer",
    "view": "bottom context-view left monaco-component"
@@ -32,14 +32,14 @@
   "a click without a press": null,
   "past the right edge": {
    "says": "Close (Escape)",
-   "box": "817 31 93 47",
+   "box": "817 25 93 47",
    "hover": "compact fade-in monaco-hover right-aligned with-pointer workbench-hover",
    "arrow": "top workbench-hover-pointer",
    "view": "bottom context-view left monaco-component"
   },
   "at the left edge": {
    "says": "Close (Escape)",
-   "box": "858 31 61 47",
+   "box": "864 25 61 47",
    "hover": "compact fade-in monaco-hover with-pointer workbench-hover",
    "arrow": "top workbench-hover-pointer",
    "view": "bottom context-view left monaco-component"

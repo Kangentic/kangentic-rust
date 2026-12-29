@@ -28,7 +28,7 @@ const written = [
   // A form feed is a space for the parser and none for turndown, so it stays between the cells.
   '<table><thead><tr><th>a</th>\f<th>b</th></tr></thead></table>', '<table><tr><td><style>a<b</style><xmp>&amp;</xmp></td></tr></table>',
   '<table><tr><td><svg><a xlink:href="x" xml:lang="y">s</a></svg></td></tr></table>', '<b>x <img src="i"></b> y', '<b>x\u00a0 <img src="i"></b> y', 'x <img src="i"> <b> <img src="j">z</b>',
-  '<div>a <input></div> ', '<p>a</p> <b> </b> ', '<strong><video></video></strong>x', '<table><colgroup><col></colgroup><tr><th>a</th></tr></table>', '<table><thead><tr><td>x</td></tr></thead><tbody><tr><th>a</th></tr></tbody></table>', 'a <b>b</b><img src="i"> ', '<pre>a </pre><b> b </b><pre> c</pre>',
+  '<div>a <input></div> ', '<p>a</p> <b> </b> ', '<strong><video></video></strong>x', '<table><colgroup><col></colgroup><tr><th>a</th></tr></table>', '<table><thead><tr><td>x</td></tr></thead><tbody><tr><th>a</th></tr></tbody></table>', 'a <b>b</b><img src="i"> ', '<pre>a </pre><b> b </b><pre> c</pre>', '<pre>a </pre><b><img src="i"> x <img src="i"></b><pre> c</pre>',
 ];
 const tags = ['a', 'b', 'i', 'em', 'strong', 'code', 'p', 'div', 'span', 'h1', 'h3', 'ul', 'ol', 'li', 'li', 'blockquote', 'pre', 'del', 's', 'table', 'thead', 'tbody', 'tr', 'tr', 'td', 'td', 'th', 'th', 'dl', 'dt', 'dd', 'section'];
 const open = ['<a href="x y" title="t">', '<a href="u">', '<ol start="3">', '<br>', '<hr>', '<img src="i" alt="a">', '<input type="checkbox">', '<input type="checkbox" checked>', '<div class="highlight-source-js">',
@@ -44,8 +44,8 @@ function piece(random: Random): string {
 /** `null` where it fails. The app then pastes the plain text, whatever the error says. */
 const convert = (html: string) => convertHtmlToMarkdown(html).catch(() => null);
 
-/** A browser hands out the rows of a head first, wherever it stands. The parser used here does not, so ours differs there. */
-const lateHead = /<(?:t[bdhr]|tfoot)[^]*<thead/;
+/** A browser hands out the rows of a head first, wherever it stands in its table. The parser used here does not, so ours differs there. */
+const lateHead = /<(?:t[bdr]|th\b|tfoot)(?:(?!<\/?table)[^])*<thead/;
 
 export default {
   'convert-html-to-markdown': { call: convert, inputs: written.map((html) => [html]) },

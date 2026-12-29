@@ -24,6 +24,8 @@ It differs from the library in these, on purpose:
   forgets a listener then, which drops the next item at once.
 - A row that rests still (`MoveStyle::RestsStill`) always has `transition: transform 0ms linear`. The library's rows have it only
   after their list was drawn.
+- When many items change size in one moment, all of them are measured again. The library loses some, and which ones depends on how
+  fast the computer is.
 - After a canceled drag the items lose their transition once the slide is over. The library leaves it until the next drawing.
 
 The screens reach it as `kangentic_ui_kit::drag`.

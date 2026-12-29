@@ -888,7 +888,7 @@
  "the arrows and pages go along the list": {
   "a short room": {
    "box": {
-    "box": "541 0 282 96",
+    "box": "541 0 282 89",
     "title": "",
     "value": "",
     "selected": [
@@ -898,7 +898,7 @@
     "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
     "named": "0",
     "list": {
-     "box": "541 39 282 57",
+     "box": "541 39 282 50",
      "is": "aria-label=Type to narrow down results. 0 true"
     },
     "rows": [
@@ -914,13 +914,6 @@
       "focused": false,
       "says": ":, Go to Line/Column...",
       "shows": ":Go to Line/Column...Ctrl+G",
-      "bold": []
-     },
-     {
-      "box": "547 83 270 22",
-      "focused": false,
-      "says": "::, Go to Offset...",
-      "shows": "::Go to Offset...",
       "bold": []
      }
     ],
@@ -943,7 +936,7 @@
   },
   "1 ArrowDown": {
    "box": {
-    "box": "541 0 282 96",
+    "box": "541 0 282 89",
     "title": "",
     "value": "",
     "selected": [
@@ -953,29 +946,22 @@
     "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
     "named": "1",
     "list": {
-     "box": "541 39 282 57",
+     "box": "541 39 282 50",
      "is": "aria-label=Type to narrow down results. 1 true"
     },
     "rows": [
      {
-      "box": "547 39 270 22",
+      "box": "547 38 270 22",
       "focused": false,
       "says": "…, Show all Quick Access Providers",
       "shows": "…Show all Quick Access Providers",
       "bold": []
      },
      {
-      "box": "547 61 270 22",
+      "box": "547 60 270 22",
       "focused": true,
       "says": ":, Go to Line/Column...",
       "shows": ":Go to Line/Column...Ctrl+G",
-      "bold": []
-     },
-     {
-      "box": "547 83 270 22",
-      "focused": false,
-      "says": "::, Go to Offset...",
-      "shows": "::Go to Offset...",
       "bold": []
      }
     ],
@@ -998,7 +984,7 @@
   },
   "2 ArrowDown": {
    "box": {
-    "box": "541 0 282 96",
+    "box": "541 0 282 89",
     "title": "",
     "value": "",
     "selected": [
@@ -1008,26 +994,19 @@
     "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
     "named": "2",
     "list": {
-     "box": "541 39 282 57",
+     "box": "541 39 282 50",
      "is": "aria-label=Type to narrow down results. 2 true"
     },
     "rows": [
      {
-      "box": "547 23 270 22",
-      "focused": false,
-      "says": "…, Show all Quick Access Providers",
-      "shows": "…Show all Quick Access Providers",
-      "bold": []
-     },
-     {
-      "box": "547 45 270 22",
+      "box": "547 38 270 22",
       "focused": false,
       "says": ":, Go to Line/Column...",
       "shows": ":Go to Line/Column...Ctrl+G",
       "bold": []
      },
      {
-      "box": "547 67 270 22",
+      "box": "547 60 270 22",
       "focused": true,
       "says": "::, Go to Offset...",
       "shows": "::Go to Offset...",
@@ -1053,7 +1032,7 @@
   },
   "3 ArrowUp": {
    "box": {
-    "box": "541 0 282 96",
+    "box": "541 0 282 89",
     "title": "",
     "value": "",
     "selected": [
@@ -1063,26 +1042,19 @@
     "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
     "named": "1",
     "list": {
-     "box": "541 39 282 57",
+     "box": "541 39 282 50",
      "is": "aria-label=Type to narrow down results. 1 true"
     },
     "rows": [
      {
-      "box": "547 23 270 22",
-      "focused": false,
-      "says": "…, Show all Quick Access Providers",
-      "shows": "…Show all Quick Access Providers",
-      "bold": []
-     },
-     {
-      "box": "547 45 270 22",
+      "box": "547 39 270 22",
       "focused": true,
       "says": ":, Go to Line/Column...",
       "shows": ":Go to Line/Column...Ctrl+G",
       "bold": []
      },
      {
-      "box": "547 67 270 22",
+      "box": "547 61 270 22",
       "focused": false,
       "says": "::, Go to Offset...",
       "shows": "::Go to Offset...",
@@ -1108,7 +1080,7 @@
   },
   "4 ArrowUp": {
    "box": {
-    "box": "541 0 282 96",
+    "box": "541 0 282 89",
     "title": "",
     "value": "",
     "selected": [
@@ -1118,7 +1090,7 @@
     "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
     "named": "0",
     "list": {
-     "box": "541 39 282 57",
+     "box": "541 39 282 50",
      "is": "aria-label=Type to narrow down results. 0 true"
     },
     "rows": [
@@ -1134,13 +1106,6 @@
       "focused": false,
       "says": ":, Go to Line/Column...",
       "shows": ":Go to Line/Column...Ctrl+G",
-      "bold": []
-     },
-     {
-      "box": "547 83 270 22",
-      "focused": false,
-      "says": "::, Go to Offset...",
-      "shows": "::Go to Offset...",
       "bold": []
      }
     ],
@@ -1163,7 +1128,7 @@
   },
   "5 ArrowUp": {
    "box": {
-    "box": "541 0 282 96",
+    "box": "541 0 282 89",
     "title": "",
     "value": "",
     "selected": [
@@ -1173,26 +1138,19 @@
     "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
     "named": "5",
     "list": {
-     "box": "541 39 282 57",
+     "box": "541 39 282 50",
      "is": "aria-label=Type to narrow down results. 5 true"
     },
     "rows": [
      {
-      "box": "547 23 270 22",
-      "focused": false,
-      "says": "@, Go to Symbol...",
-      "shows": "@Go to Symbol...Ctrl+Shift+O",
-      "bold": []
-     },
-     {
-      "box": "547 45 270 22",
+      "box": "547 38 270 22",
       "focused": false,
       "says": "@:, Go to Symbol by Category...",
       "shows": "@:Go to Symbol by Category...",
       "bold": []
      },
      {
-      "box": "547 67 270 22",
+      "box": "547 60 270 22",
       "focused": true,
       "says": ">, Show And Run Commands",
       "shows": ">Show And Run CommandsF1",
@@ -1218,7 +1176,7 @@
   },
   "6 PageDown": {
    "box": {
-    "box": "541 0 282 96",
+    "box": "541 0 282 89",
     "title": "",
     "value": "",
     "selected": [
@@ -1228,26 +1186,19 @@
     "field": "aria-label=Type to narrow down results. aria-haspopup=- aria-autocomplete=- placeholder=",
     "named": "-",
     "list": {
-     "box": "541 39 282 57",
+     "box": "541 39 282 50",
      "is": "aria-label=Type to narrow down results. 5 true"
     },
     "rows": [
      {
-      "box": "547 23 270 22",
-      "focused": false,
-      "says": "@, Go to Symbol...",
-      "shows": "@Go to Symbol...Ctrl+Shift+O",
-      "bold": []
-     },
-     {
-      "box": "547 45 270 22",
+      "box": "547 38 270 22",
       "focused": false,
       "says": "@:, Go to Symbol by Category...",
       "shows": "@:Go to Symbol by Category...",
       "bold": []
      },
      {
-      "box": "547 67 270 22",
+      "box": "547 60 270 22",
       "focused": true,
       "says": ">, Show And Run Commands",
       "shows": ">Show And Run CommandsF1",
@@ -1273,7 +1224,7 @@
   },
   "7 PageDown": {
    "box": {
-    "box": "541 0 282 96",
+    "box": "541 0 282 89",
     "title": "",
     "value": "",
     "selected": [
@@ -1283,26 +1234,19 @@
     "field": "aria-label=Type to narrow down results. aria-haspopup=- aria-autocomplete=- placeholder=",
     "named": "-",
     "list": {
-     "box": "541 39 282 57",
+     "box": "541 39 282 50",
      "is": "aria-label=Type to narrow down results. 5 true"
     },
     "rows": [
      {
-      "box": "547 23 270 22",
-      "focused": false,
-      "says": "@, Go to Symbol...",
-      "shows": "@Go to Symbol...Ctrl+Shift+O",
-      "bold": []
-     },
-     {
-      "box": "547 45 270 22",
+      "box": "547 38 270 22",
       "focused": false,
       "says": "@:, Go to Symbol by Category...",
       "shows": "@:Go to Symbol by Category...",
       "bold": []
      },
      {
-      "box": "547 67 270 22",
+      "box": "547 60 270 22",
       "focused": true,
       "says": ">, Show And Run Commands",
       "shows": ">Show And Run CommandsF1",
@@ -1328,7 +1272,7 @@
   },
   "8 PageUp": {
    "box": {
-    "box": "541 0 282 96",
+    "box": "541 0 282 89",
     "title": "",
     "value": "",
     "selected": [
@@ -1336,31 +1280,31 @@
      0
     ],
     "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
-    "named": "4",
+    "named": "3",
     "list": {
-     "box": "541 39 282 57",
-     "is": "aria-label=Type to narrow down results. 4 true"
+     "box": "541 39 282 50",
+     "is": "aria-label=Type to narrow down results. 3 true"
     },
     "rows": [
      {
-      "box": "547 23 270 22",
+      "box": "547 37 270 22",
       "focused": false,
+      "says": "::, Go to Offset...",
+      "shows": "::Go to Offset...",
+      "bold": []
+     },
+     {
+      "box": "547 59 270 22",
+      "focused": true,
       "says": "@, Go to Symbol...",
       "shows": "@Go to Symbol...Ctrl+Shift+O",
       "bold": []
      },
      {
-      "box": "547 45 270 22",
-      "focused": true,
+      "box": "547 81 270 22",
+      "focused": false,
       "says": "@:, Go to Symbol by Category...",
       "shows": "@:Go to Symbol by Category...",
-      "bold": []
-     },
-     {
-      "box": "547 67 270 22",
-      "focused": false,
-      "says": ">, Show And Run Commands",
-      "shows": ">Show And Run CommandsF1",
       "bold": []
      }
     ],
@@ -1383,7 +1327,7 @@
   },
   "9 Control+End": {
    "box": {
-    "box": "541 0 282 96",
+    "box": "541 0 282 89",
     "title": "",
     "value": "",
     "selected": [
@@ -1393,26 +1337,19 @@
     "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
     "named": "5",
     "list": {
-     "box": "541 39 282 57",
+     "box": "541 39 282 50",
      "is": "aria-label=Type to narrow down results. 5 true"
     },
     "rows": [
      {
-      "box": "547 23 270 22",
-      "focused": false,
-      "says": "@, Go to Symbol...",
-      "shows": "@Go to Symbol...Ctrl+Shift+O",
-      "bold": []
-     },
-     {
-      "box": "547 45 270 22",
+      "box": "547 38 270 22",
       "focused": false,
       "says": "@:, Go to Symbol by Category...",
       "shows": "@:Go to Symbol by Category...",
       "bold": []
      },
      {
-      "box": "547 67 270 22",
+      "box": "547 60 270 22",
       "focused": true,
       "says": ">, Show And Run Commands",
       "shows": ">Show And Run CommandsF1",
@@ -1438,7 +1375,7 @@
   },
   "10 Control+Home": {
    "box": {
-    "box": "541 0 282 96",
+    "box": "541 0 282 89",
     "title": "",
     "value": "",
     "selected": [
@@ -1448,7 +1385,7 @@
     "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
     "named": "0",
     "list": {
-     "box": "541 39 282 57",
+     "box": "541 39 282 50",
      "is": "aria-label=Type to narrow down results. 0 true"
     },
     "rows": [
@@ -1464,13 +1401,6 @@
       "focused": false,
       "says": ":, Go to Line/Column...",
       "shows": ":Go to Line/Column...Ctrl+G",
-      "bold": []
-     },
-     {
-      "box": "547 83 270 22",
-      "focused": false,
-      "says": "::, Go to Offset...",
-      "shows": "::Go to Offset...",
       "bold": []
      }
     ],
@@ -1493,7 +1423,7 @@
   },
   "11 End": {
    "box": {
-    "box": "541 0 282 96",
+    "box": "541 0 282 89",
     "title": "",
     "value": "",
     "selected": [
@@ -1503,7 +1433,7 @@
     "field": "aria-label=Type to narrow down results. aria-haspopup=- aria-autocomplete=- placeholder=",
     "named": "-",
     "list": {
-     "box": "541 39 282 57",
+     "box": "541 39 282 50",
      "is": "aria-label=Type to narrow down results. 0 true"
     },
     "rows": [
@@ -1519,13 +1449,6 @@
       "focused": false,
       "says": ":, Go to Line/Column...",
       "shows": ":Go to Line/Column...Ctrl+G",
-      "bold": []
-     },
-     {
-      "box": "547 83 270 22",
-      "focused": false,
-      "says": "::, Go to Offset...",
-      "shows": "::Go to Offset...",
       "bold": []
      }
     ],
@@ -1548,7 +1471,7 @@
   },
   "12 Home": {
    "box": {
-    "box": "541 0 282 96",
+    "box": "541 0 282 89",
     "title": "",
     "value": "",
     "selected": [
@@ -1558,7 +1481,7 @@
     "field": "aria-label=Type to narrow down results. aria-haspopup=- aria-autocomplete=- placeholder=",
     "named": "-",
     "list": {
-     "box": "541 39 282 57",
+     "box": "541 39 282 50",
      "is": "aria-label=Type to narrow down results. 0 true"
     },
     "rows": [
@@ -1574,13 +1497,6 @@
       "focused": false,
       "says": ":, Go to Line/Column...",
       "shows": ":Go to Line/Column...Ctrl+G",
-      "bold": []
-     },
-     {
-      "box": "547 83 270 22",
-      "focused": false,
-      "says": "::, Go to Offset...",
-      "shows": "::Go to Offset...",
       "bold": []
      }
     ],
@@ -2031,7 +1947,7 @@
  "the list scrolls with the wheel, and a row is pressed": {
   "down": {
    "box": {
-    "box": "541 0 282 96",
+    "box": "541 0 282 89",
     "title": "",
     "value": "",
     "selected": [
@@ -2041,7 +1957,7 @@
     "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
     "named": "0",
     "list": {
-     "box": "541 39 282 57",
+     "box": "541 39 282 50",
      "is": "aria-label=Type to narrow down results. - true"
     },
     "rows": [
@@ -2086,7 +2002,7 @@
   },
   "up": {
    "box": {
-    "box": "541 0 282 96",
+    "box": "541 0 282 89",
     "title": "",
     "value": "",
     "selected": [
@@ -2096,7 +2012,7 @@
     "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
     "named": "0",
     "list": {
-     "box": "541 39 282 57",
+     "box": "541 39 282 50",
      "is": "aria-label=Type to narrow down results. 0 true"
     },
     "rows": [
@@ -2112,13 +2028,6 @@
       "focused": false,
       "says": ":, Go to Line/Column...",
       "shows": ":Go to Line/Column...Ctrl+G",
-      "bold": []
-     },
-     {
-      "box": "547 83 270 22",
-      "focused": false,
-      "says": "::, Go to Offset...",
-      "shows": "::Go to Offset...",
       "bold": []
      }
     ],
@@ -2141,7 +2050,7 @@
   },
   "to the top": {
    "box": {
-    "box": "541 0 282 96",
+    "box": "541 0 282 89",
     "title": "",
     "value": "",
     "selected": [
@@ -2151,7 +2060,7 @@
     "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
     "named": "0",
     "list": {
-     "box": "541 39 282 57",
+     "box": "541 39 282 50",
      "is": "aria-label=Type to narrow down results. 0 true"
     },
     "rows": [
@@ -2167,13 +2076,6 @@
       "focused": false,
       "says": ":, Go to Line/Column...",
       "shows": ":Go to Line/Column...Ctrl+G",
-      "bold": []
-     },
-     {
-      "box": "547 83 270 22",
-      "focused": false,
-      "says": "::, Go to Offset...",
-      "shows": "::Go to Offset...",
       "bold": []
      }
     ],
@@ -2196,7 +2098,7 @@
   },
   "beside the list the text scrolls": {
    "box": {
-    "box": "541 0 282 96",
+    "box": "541 0 282 89",
     "title": "",
     "value": "",
     "selected": [
@@ -2206,7 +2108,7 @@
     "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
     "named": "0",
     "list": {
-     "box": "541 39 282 57",
+     "box": "541 39 282 50",
      "is": "aria-label=Type to narrow down results. 0 true"
     },
     "rows": [
@@ -2222,13 +2124,6 @@
       "focused": false,
       "says": ":, Go to Line/Column...",
       "shows": ":Go to Line/Column...Ctrl+G",
-      "bold": []
-     },
-     {
-      "box": "547 83 270 22",
-      "focused": false,
-      "says": "::, Go to Offset...",
-      "shows": "::Go to Offset...",
       "bold": []
      }
     ],
@@ -2304,11 +2199,12 @@
     0,
     50
    ],
-   "marked": []
+   "marked": [],
+   "hasNoMenu": true
   },
   "a row": {
    "box": {
-    "box": "541 0 282 96",
+    "box": "541 0 282 89",
     "title": "",
     "value": "",
     "selected": [
@@ -2318,7 +2214,7 @@
     "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
     "named": "0",
     "list": {
-     "box": "541 39 282 57",
+     "box": "541 39 282 50",
      "is": "aria-label=Type to narrow down results. 0 true"
     },
     "rows": [
@@ -2334,13 +2230,6 @@
       "focused": false,
       "says": ":, Go to Line/Column...",
       "shows": ":Go to Line/Column...Ctrl+G",
-      "bold": []
-     },
-     {
-      "box": "547 83 270 22",
-      "focused": false,
-      "says": "::, Go to Offset...",
-      "shows": "::Go to Offset...",
       "bold": []
      }
     ],
@@ -2363,7 +2252,7 @@
   },
   "a press on the box itself": {
    "box": {
-    "box": "541 0 282 96",
+    "box": "541 0 282 89",
     "title": "",
     "value": "",
     "selected": [
@@ -2373,7 +2262,7 @@
     "field": "aria-label=Type to narrow down results. aria-haspopup=listbox aria-autocomplete=list placeholder=",
     "named": "0",
     "list": {
-     "box": "541 39 282 57",
+     "box": "541 39 282 50",
      "is": "aria-label=Type to narrow down results. 0 true"
     },
     "rows": [
@@ -2389,13 +2278,6 @@
       "focused": false,
       "says": ":, Go to Line/Column...",
       "shows": ":Go to Line/Column...Ctrl+G",
-      "bold": []
-     },
-     {
-      "box": "547 83 270 22",
-      "focused": false,
-      "says": "::, Go to Offset...",
-      "shows": "::Go to Offset...",
       "bold": []
      }
     ],

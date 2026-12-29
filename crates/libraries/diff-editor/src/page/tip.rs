@@ -21,19 +21,37 @@ const BORDERS: f64 = 2.0;
 /// How far to the right of the mouse one without an arrow stands.
 const BESIDE_MOUSE: f64 = 10.0;
 
+/// Hints that belong together. After one of them the next comes at once, without fading in.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Group {
+    /// The ways to search, in the field.
+    Ways,
+    /// The same ways in the small widget.
+    SmallWays,
+    /// The buttons beside the field.
+    Buttons,
+}
+
 pub(super) struct Tip {
+    side: Side,
     target: Element,
     text: String,
-    /// Whether it is one of a button of the widget. After one of those the next comes without fading in.
-    is_of_button: bool,
-    view: HtmlElement,
+    /// None for one beside the mouse, which has no arrow.
+    group: Option<Group>,
+    /// Where the mouse came in.
+    across: f64,
+    /// None until it is shown.
+    view: Option<HtmlElement>,
+    coming: Option<Timer>,
     leaving: Option<Timer>,
-    _listeners: Vec<Listener>,
+    _listeners: [Listener; 3],
 }
 
 impl Drop for Tip {
     fn drop(&mut self) {
-        self.view.remove();
+        if let Some(view) = &self.view {
+            view.remove();
+        }
     }
 }
 
@@ -58,27 +76,26 @@ pub(super) fn on_pixels(place: f64, end: Option<f64>) -> Result<f64, Error> {
 }
 
 impl State {
-    /// Listens for the mouse on an element for as long as the listeners are kept, and shows its hint. One `at_mouse` has
-    /// no arrow.
+    /// Listens for the mouse on an element for as long as the listeners are kept, and shows its hint. One without a
+    /// group stands beside the mouse and has no arrow.
     pub(super) fn listen_for_tip(
         &self,
         side: Side,
         target: &Element,
-        at_mouse: bool,
+        group: Option<Group>,
         text: impl Fn(&Element) -> String + 'static,
-    ) -> Result<[Listener; 2], Error> {
+    ) -> [Listener; 2] {
         let own = target.clone();
-        let over = self.listener(
+        let over = self.listener_on(
             target,
             "mouseover",
             Order::Usual,
             move |state, event: &MouseEvent| {
-                let across = at_mouse.then(|| f64::from(event.client_x()));
-                state.show_tip(side, &own, text(&own), across)
+                state.see_tip_target(side, &own, text(&own), group, f64::from(event.client_x()))
             },
         );
         let own = target.clone();
-        let left = self.listener(
+        let left = self.listener_on(
             target,
             "mouseleave",
             Order::Usual,
@@ -95,15 +112,18 @@ impl State {
                 Ok(())
             },
         );
-        Ok([over?, left?])
+        [over, left]
     }
 
-    fn show_tip(
+    /// Brings the hint of what the mouse is on: at once after one of its group, and else when the page has done the rest.
+    /// Until then a press reaches the button, also where the hint will cover it.
+    fn see_tip_target(
         &mut self,
         side: Side,
         target: &Element,
         text: String,
-        across: Option<f64>,
+        group: Option<Group>,
+        across: f64,
     ) -> Result<(), Error> {
         if let Some(tip) = self.tip.as_mut().filter(|tip| tip.text == text) {
             if tip.target == *target {
@@ -111,10 +131,36 @@ impl State {
             }
             return Ok(());
         }
-        let is_of_button = across.is_none();
-        let follows_other = self.tip.as_ref().is_some_and(|tip| tip.is_of_button) && is_of_button;
-        let fades = if follows_other { "" } else { " fade-in" };
+        let shown = self.tip.as_ref().filter(|tip| tip.view.is_some());
+        let follows_other = group.is_some() && shown.is_some_and(|tip| tip.group == group);
         self.tip = None;
+        self.tip = Some(Tip {
+            side,
+            target: target.clone(),
+            text,
+            group,
+            across,
+            view: None,
+            coming: None,
+            leaving: None,
+            _listeners: self.listen_for_tip_end(target)?,
+        });
+        if follows_other {
+            return self.show_tip("");
+        }
+        let itself = Weak::clone(&self.itself);
+        let coming = Timer::after(0, move || act(&itself, |state| state.show_tip(" fade-in")))?;
+        if let Some(tip) = &mut self.tip {
+            tip.coming = Some(coming);
+        }
+        Ok(())
+    }
+
+    fn show_tip(&mut self, fades: &str) -> Result<(), Error> {
+        // Its timer goes with it, so there is one whenever this is called.
+        let tip = self.tip.as_mut().ok_or(Error::Missing("hint"))?;
+        let target = &tip.target;
+        let across = tip.group.is_none().then_some(tip.across);
         let mut view = context_view("top left", "2576")?;
         let mut frame = Node::new("div", "workbench-hover-container")?;
         let arrow = across
@@ -133,7 +179,7 @@ impl State {
         content.style("overflow", "hidden");
         let row = Node::new("div", "hover-row markdown-hover")?;
         let mut words = Node::new("div", "hover-contents")?;
-        words.element.set_text_content(Some(&text));
+        words.element.set_text_content(Some(&tip.text));
         words.style("white-space", "pre-wrap");
         row.add(&words)?;
         content.add(&row)?;
@@ -144,7 +190,7 @@ impl State {
         }
         frame.add(&hover)?;
         view.add(&frame)?;
-        let outer = &self.sides[at(side)].outer;
+        let outer = &self.sides[at(tip.side)].outer;
         outer.add(&view)?;
 
         let page_width = document()?
@@ -207,54 +253,45 @@ impl State {
         let own = outer.element.get_bounding_client_rect();
         view.pixels("top", top - own.top());
         view.pixels("left", on_pixels(left, None)? - own.left());
-        let listeners = self.listen_for_tip_end(target, &hover.element)?;
-        self.tip = Some(Tip {
-            target: target.clone(),
-            text,
-            is_of_button,
-            view: view.element,
-            leaving: None,
-            _listeners: listeners,
-        });
+        tip.view = Some(view.element);
         Ok(())
     }
 
-    fn listen_for_tip_end(
-        &self,
-        target: &Element,
-        hover: &HtmlElement,
-    ) -> Result<Vec<Listener>, Error> {
+    fn listen_for_tip_end(&self, target: &Element) -> Result<[Listener; 3], Error> {
         let end = || {
             let itself = Weak::clone(&self.itself);
-            move || {
+            move |pressed: Option<Element>| {
                 act(&itself, |state| {
-                    state.tip = None;
+                    let view = state.tip.as_ref().and_then(|tip| tip.view.as_ref());
+                    let is_in_it =
+                        pressed.is_some_and(|on| view.is_some_and(|view| view.contains(Some(&on))));
+                    if !is_in_it {
+                        state.tip = None;
+                    }
                     Ok(())
                 });
             }
         };
         let (pressed, clicked, left) = (end(), end(), end());
-        let hover = hover.clone();
         let (page, window) = (document()?, window()?);
-        Ok(vec![
+        Ok([
             Listener::on(
                 &page,
                 "mousedown",
                 Order::Usual,
                 move |event: &MouseEvent| {
-                    let target = event
-                        .target()
-                        .and_then(|target| target.dyn_into::<Element>().ok());
-                    if !hover.contains(target.as_deref()) {
-                        pressed();
-                    }
+                    pressed(
+                        event
+                            .target()
+                            .and_then(|target| target.dyn_into::<Element>().ok()),
+                    );
                 },
             ),
             Listener::on(target, "click", Order::Usual, move |_: &MouseEvent| {
-                clicked()
+                clicked(None)
             }),
             Listener::on(&window, "blur", Order::Usual, move |_: &web_sys::Event| {
-                left()
+                left(None)
             }),
         ])
     }

@@ -380,7 +380,7 @@ test('what the menu of deleted lines seldom hears', async ({ page, same }) => {
 
 test('a line is copied in a page that has no clipboard', async ({ page, same, expected }) => {
   // Monaco reports an error there, and then copies through a field.
-  expected.push(/reading 'writeText'/);
+  if (process.env.PORT_PAGE_RECORDS) expected.push(/reading 'writeText'/);
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await open(page, { original: lines.join('\n'), modified, options: { sideBySide: false } });
   await click(page, await pointAt(page, 'modified', 2, 3));

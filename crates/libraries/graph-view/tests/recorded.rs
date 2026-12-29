@@ -61,14 +61,12 @@ fn assert_close(expected: &Value, actual: &Value, at: &str) {
                 assert_close(expected, actual, &format!("{at}[{index}]"));
             }
         }
-        (Value::Object(expected), Value::Object(actual)) if expected.get("$js").is_none() => {
+        (Value::Object(expected), Value::Object(actual)) => {
             assert!(expected.keys().eq(actual.keys()), "{at}");
             for (key, expected) in expected {
                 assert_close(expected, &actual[key], &format!("{at}.{key}"));
             }
         }
-        // No number, or one without an end.
-        (Value::Object(_), actual) => assert!(actual.is_null(), "{at}: {actual} is not {expected}"),
         _ => assert_eq!(expected, actual, "{at}"),
     }
 }

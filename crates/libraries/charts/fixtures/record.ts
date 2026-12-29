@@ -271,7 +271,8 @@ function barChart(width: number, height: number, series: number, rows: number[][
   );
   return {
     ticks: chart.ticks('yAxis'), buckets: chart.ticks('xAxis').map(([, at]) => at), pointed: chart.pointed(points),
-    bars: list(series, (part) => (selectBarRectangles(chart.state, `item-${part}`, false, undefined) ?? []).filter((bar) => bar != null).map(({ x, y, width: wide, height: high }) => [x, y, wide, high])),
+    // The axes and the margin take 60 by 36. The store has bars for a plot without room too, and `tests/drawn.rs` shows that Recharts draws none.
+    bars: width <= 60 || height <= 36 ? [] : list(series, (part) => (selectBarRectangles(chart.state, `item-${part}`, false, undefined) ?? []).filter((bar) => bar != null).map(({ x, y, width: wide, height: high }) => [x, y, wide, high])),
   };
 }
 

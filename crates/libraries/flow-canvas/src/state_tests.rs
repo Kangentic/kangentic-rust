@@ -225,6 +225,17 @@ fn a_card_out_of_sight_comes_into_the_middle() {
     });
 }
 
+#[test]
+fn nothing_of_a_canvas_that_went_away_is_kept() {
+    on_a_page(|| {
+        let flow = sized(vec![card("one", 0.0), card("far", 5000.0)]);
+        let place = Point { x: 1.0, y: 2.0 };
+        flow.last_places.borrow_mut().insert(Rc::from("one"), place);
+        flow.end();
+        assert!(flow.last_places.borrow().is_empty());
+    });
+}
+
 fn moved_text(direction: &str, x: f64, y: f64) -> String {
     format!("{direction} {x} {y}")
 }
@@ -254,6 +265,10 @@ fn the_arrow_keys_move_the_chosen_card() {
             assert_eq!(flow.position_of("one"), Some(Point { x, y }));
             assert_eq!(*flow.announcement.peek(), said);
         }
+        flow.change_node("one", |node| node.dragging = true);
+        assert!(step("ArrowUp", false));
+        // It loses the look that a drag with a second finger left it.
+        assert_eq!(flow.with_node("one", |node| node.dragging), Some(false));
         flow.change_node("one", |node| node.position = Point { x: -5.5, y: 0.0 });
         assert!(step("ArrowRight", false));
         assert_eq!(

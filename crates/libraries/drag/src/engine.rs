@@ -8,7 +8,7 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use indexmap::IndexMap;
+use indexmap::{IndexMap, IndexSet};
 use wasm_bindgen::JsCast;
 use web_sys::{Element, HtmlElement, Node};
 
@@ -221,6 +221,8 @@ pub(crate) struct Run {
     applied: Point,
     /// The dragged item, or its overlay, where it was picked up.
     pub dragged: Rect,
+    /// Whether the screen has been drawn for the drag.
+    is_drawn: bool,
     source: Source,
     source_watch: Option<PlaceWatch>,
     /// Only a modifier asks for it.
@@ -430,6 +432,12 @@ impl Engine {
         node.is_connected().then_some(node)
     }
 
+    /// True the first time it is asked in a drag.
+    pub fn is_first_drawing(&mut self) -> bool {
+        let run = self.run.as_mut();
+        run.is_some_and(|run| !std::mem::replace(&mut run.is_drawn, true))
+    }
+
     /// Reads where the held item itself is, once the screen is drawn for the drag.
     ///
     /// When the start of the drag moved it in the page, its first scroller goes along once, also with [`AutoScroll::off`].
@@ -532,23 +540,31 @@ impl Engine {
         order
     }
 
-    /// Reads where the target with this element is, and those after it in its list. The others stay as they were read before.
-    pub fn measure_from(&mut self, element: &Element) {
-        let mut items = self.items.iter();
-        let found = items.find(|(_, item)| item.node.as_ref() == Some(element));
-        let (Some((id, item)), Some(run)) = (found, self.run.as_mut()) else {
-            return;
-        };
-        let list = item.list.and_then(|list| self.lists.get(&list));
-        let place = list.and_then(|list| Some((list, list.position(id)?)));
-        let ids = place.map_or(std::slice::from_ref(id), |(list, index)| {
-            list.items.get(index..).unwrap_or_default()
-        });
+    /// Reads where the targets with these elements are, and those after them in their lists, each one once. The others stay
+    /// as they were read before.
+    pub fn measure_from(&mut self, elements: &[Element]) {
+        let changed = js_sys::Set::new(&wasm_bindgen::JsValue::UNDEFINED);
+        for element in elements {
+            changed.add(element);
+        }
+        let has_changed = |node: &Element| changed.has(node);
+        let items = self.items.iter();
+        let items: Vec<(&DragId, &Item)> = items
+            .filter(|(_, item)| item.node.as_ref().is_some_and(has_changed))
+            .collect();
+        let mut ids: IndexSet<&DragId> = items.iter().map(|(id, _)| *id).collect();
+        let lists: HashSet<usize> = items.iter().filter_map(|(_, item)| item.list).collect();
+        for list in lists.iter().filter_map(|list| self.lists.get(list)) {
+            let first = list.items.iter().position(|id| ids.contains(id));
+            ids.extend(list.items.iter().skip(first.unwrap_or(list.items.len())));
+        }
         // Groups of their own, because the lists may have scrolled since the others were read.
-        let since = run.scrolled.len();
+        let since = self.run.as_ref().map_or(0, |run| run.scrolled.len());
         for id in ids {
             let node = self.items.get(id).and_then(|item| item.node.as_ref());
-            if let (Some(measured), Some(node)) = (run.measured.get_mut(id), node) {
+            if let (Some(run), Some(node)) = (self.run.as_mut(), node)
+                && let Some(measured) = run.measured.get_mut(id)
+            {
                 *measured = read_place(&mut run.scrolled, since, node);
             }
         }
@@ -964,10 +980,7 @@ impl Engine {
     }
 
     /// Lets go. The lists are put right by [`Engine::settle`], once the screen has drawn the result.
-    ///
-    /// After a drop the transforms go before the screen moves the elements, as in React. A browser scrolls a list by what it
-    /// has in view when an element with the keyboard moves in it, and with the transforms still there it would not.
-    pub fn finish(&mut self, cancelled: bool) -> Option<Run> {
+    pub fn finish(&mut self) -> Option<Run> {
         let ids: Vec<usize> = self.lists.keys().copied().collect();
         let lists = ids
             .into_iter()
@@ -992,23 +1005,23 @@ impl Engine {
             lists,
             transforms: Vec::new(),
         });
-        if !cancelled {
-            let transforms = self.take_transforms();
-            if let Some(ended) = self.ended.as_mut() {
-                ended.transforms = transforms;
-            }
-        }
         Some(run)
     }
 
-    /// Draws every item where its list has it, without a slide, and answers where each one was.
-    fn take_transforms(&mut self) -> Vec<(DragId, String)> {
+    /// Draws every item where its list has it, without a slide, and keeps where each one was for [`Engine::settle`].
+    ///
+    /// After a drop the transforms go before the screen moves the elements, as in React. A browser scrolls a list by what it
+    /// has in view when an element with the keyboard moves in it, and with the transforms still there it would not. They go
+    /// after the screen heard of the drop: when it reads the page then, the browser sees the items at rest, and none slides back.
+    pub fn take_transforms(&mut self) {
         let written = |(id, item): (&DragId, &Item)| Some((id.clone(), item.written.clone()?));
         let transforms: Vec<(DragId, String)> = self.items.iter().filter_map(written).collect();
         for (id, _) in &transforms {
             self.put_to(id, None, false);
         }
-        transforms
+        if let Some(ended) = self.ended.as_mut() {
+            ended.transforms = transforms;
+        }
     }
 
     fn put_to(&mut self, id: &DragId, text: Option<String>, slides: bool) {
@@ -1141,6 +1154,7 @@ impl Run {
             adjusted: Point::default(),
             applied: Point::default(),
             dragged,
+            is_drawn: false,
             source: Source::new(dragged),
             source_watch: None,
             around: None,

@@ -161,8 +161,10 @@ test('the list scrolls with the wheel, and a row is pressed', async ({ page, sam
   await page.locator('.editor.modified [role="listbox"] .monaco-list-row').nth(1).click({ button: 'middle' });
   same('a row with the middle button', await asked(page));
   await openAgain(page);
+  // Whether the browser shows its own menu.
+  await page.evaluate(() => window.addEventListener('contextmenu', (event) => Object.assign(window, { asked: event }), { capture: true, once: true }));
   await page.locator('.editor.modified [role="listbox"] .monaco-list-row').first().click({ button: 'right' });
-  same('a row with the right button', await asked(page));
+  same('a row with the right button', { ...await asked(page), hasNoMenu: await page.evaluate(() => (window as unknown as { asked?: Event }).asked?.defaultPrevented) });
   await openAgain(page);
   await page.locator('.editor.modified [role="listbox"] .monaco-list-row').first().click();
   same('a row', await asked(page));

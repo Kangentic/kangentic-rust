@@ -243,7 +243,7 @@ impl<Data: Clone + PartialEq + 'static> Flow<Data> {
 
         let port = closest(&target, ".react-flow__handle.connectablestart");
         let port = port.filter(|_| button == 0)?;
-        self.hold_link(event, &port.get_attribute("data-nodeid")?)
+        self.hold_link(event, &port)
     }
 
     // The canvas.
@@ -476,8 +476,7 @@ impl<Data: Clone + PartialEq + 'static> Flow<Data> {
         if let Some((lifted, is_outside)) = lifted.flatten() {
             let ended = lifted.is_over.then(|| self.take_card(key));
             keep(event);
-            // The library takes a card that was fixed meanwhile for one the pointer is not on.
-            if lifted.has_moved || lifted.is_loose || is_outside {
+            if lifted.takes_click(is_outside) {
                 self.swallow_next_click();
             }
             self.put_card(key, lifted.place);
@@ -486,8 +485,8 @@ impl<Data: Clone + PartialEq + 'static> Flow<Data> {
                 self.change_node(key, |node| node.dragging = false);
                 self.tell(|events| events.on_drag_stop.call((node.id, place)));
             }
-            let ended = ended.flatten().filter(|_| !lifted.is_loose);
-            if let Some((_, Some(place))) = ended.map(|hold| hold.drag.into_parts()) {
+            let ended = ended.flatten().and_then(|hold| hold.drag.rests_at());
+            if let Some(place) = ended {
                 self.last_places.borrow_mut().insert(key.into(), place);
             }
         }
@@ -517,7 +516,10 @@ impl<Data: Clone + PartialEq + 'static> Flow<Data> {
             x: node.position.x + x * step,
             y: node.position.y + y * step,
         };
-        self.change_node(id, |node| node.position = position);
+        self.change_node(id, |node| {
+            node.position = position;
+            node.dragging = false;
+        });
         // Without its fraction, and never as minus zero.
         let whole = |value: f64| value.trunc() + 0.0;
         let mut announcement = self.announcement;
@@ -527,9 +529,11 @@ impl<Data: Clone + PartialEq + 'static> Flow<Data> {
 
     // A link.
 
-    fn hold_link(&self, event: &web_sys::Event, key: &str) -> Option<()> {
-        let (root, node, document) = (self.root.get()?, self.peek_node(key)?, page::document()?);
-        let handle = node.handle(HandleType::Source, None)?.clone();
+    fn hold_link(&self, event: &web_sys::Event, port: &WebElement) -> Option<()> {
+        let node = self.peek_node(&port.get_attribute("data-nodeid")?)?;
+        let (root, document) = (self.root.get()?, page::document()?);
+        let id = port.get_attribute("data-handleid");
+        let handle = node.handle(HandleType::Source, id.as_deref())?.clone();
         let client = first_pointer(event)?;
         let hear = |name: &'static str, does: fn(&Self, &web_sys::Event)| {
             let this = self.clone();

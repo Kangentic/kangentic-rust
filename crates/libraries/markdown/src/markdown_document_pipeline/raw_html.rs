@@ -371,7 +371,9 @@ impl Builder {
         let parts = &open[table.map_or(0, |table| table + 1)..];
         let is_open = |part: &str| parts.iter().any(|name| &**name == part);
         if tag.kind == EndTag && is_section {
-            let in_row = parts.last() == Some(&local_name!("tr"));
+            // An element that stands before the table, such as a `<b>` between two cells, may be open too.
+            let is_part = |name: &&LocalName| matches!(&***name, "tr" | "td" | "th" | "caption");
+            let in_row = parts.iter().rfind(is_part) == Some(&local_name!("tr"));
             return (in_row && !is_open(&tag.name)).then_some(local_name!("tr"));
         }
         let in_loose_head = !in_table && is_open("thead") && !is_open("tbody") && !is_open("tfoot");

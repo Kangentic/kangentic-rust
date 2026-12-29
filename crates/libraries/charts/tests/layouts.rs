@@ -76,11 +76,6 @@ fn stacked_bars_stand_in_the_same_places() {
                 .map(|area| (area.x, area.y, area.width, area.height))
                 .collect()
         };
-        // The store has bars for a plot without room too, and `drawn.rs` shows that Recharts draws none of them.
-        if !layout.field.plot.has_room() {
-            assert_eq!(layout.bars, []);
-            continue;
-        }
         let bars = layout.bars.iter().map(|bars| places(&bars.0));
         case.assert_returns(&json!({
             "ticks": ticks_of(&layout.y_axis.ticks),

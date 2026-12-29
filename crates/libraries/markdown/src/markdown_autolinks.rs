@@ -1,5 +1,8 @@
 //! The addresses in a text that the reader of Markdown left as text: `transformGfmAutolinkLiterals` of
 //! `mdast-util-gfm-autolink-literal`. It links more than the reader does, such as `"https://a.example"`.
+//!
+//! One pass in front is not from there. The reader of the original links a host with no full stop, and comrak leaves some
+//! of these, such as `HTTPS://BOX/a` and `http://localhost_`.
 
 use std::sync::LazyLock;
 
@@ -16,6 +19,8 @@ pub(crate) enum Piece {
 /// linked the mail address behind `mailto:` and `xmpp:` by itself, before this looks for them with their protocol.
 type Replace = fn(text: &str, found: &Captures<'_>, in_bracket: bool) -> Option<Vec<Piece>>;
 
+static PLAIN_HOST: LazyLock<Regex> =
+    LazyLock::new(|| pattern(r"([hH][tT][tT][pP][sS]?://)([^\t\n\r <]+)"));
 static URL: LazyLock<Regex> = LazyLock::new(|| {
     pattern(
         r"([hH][tT][tT][pP][sS]?://|[wW][wW][wW])([0-9A-Za-z_-]*\.[0-9A-Za-z_.-]*)([^\t\n\r ]*)",
@@ -38,17 +43,18 @@ fn pattern(source: &str) -> Regex {
     Regex::new(source).expect("a pattern in the source is valid")
 }
 
-/// The text in pieces, with each address in it as a link.
-pub(crate) fn link_addresses(text: &str) -> Vec<Piece> {
+/// The text in pieces, with each address in it as a link. `open_brackets` are open before the text.
+pub(crate) fn link_addresses(text: &str, open_brackets: usize) -> Vec<Piece> {
     let mut pieces = vec![Piece::Text(text.to_owned())];
-    let passes: [(&Regex, Replace); 4] = [
+    let passes: [(&Regex, Replace); 5] = [
+        (&PLAIN_HOST, find_plain_host),
         (&URL, find_url),
         (&XMPP, find_xmpp),
         (&MAILTO, find_mailto),
         (&EMAIL, find_email),
     ];
     for (regex, replace) in passes {
-        let mut open = 0;
+        let mut open = open_brackets;
         let split = |piece| {
             let brackets_before = open;
             let (Piece::Text(shown) | Piece::Link { shown, .. }) = &piece;
@@ -124,6 +130,39 @@ fn group<'text>(found: &Captures<'text>, index: usize) -> &'text str {
 /// The text before what was found.
 fn before<'text>(text: &'text str, found: &Captures<'_>) -> &'text str {
     &text[..found.get(0).map_or(0, |whole| whole.start())]
+}
+
+/// `tokenizeProtocolAutolink` of `micromark-extension-gfm-autolink-literal`, for a host without a full stop.
+fn find_plain_host(text: &str, found: &Captures<'_>, in_bracket: bool) -> Option<Vec<Piece>> {
+    let (protocol, rest) = (group(found, 1), group(found, 2));
+    let mut address = rest;
+    loop {
+        let (shorter, _) = split_url(address.trim_end_matches(['*', '_', '~']));
+        if shorter.len() == address.len() {
+            break;
+        }
+        address = &rest[..shorter.len()];
+    }
+    let after_host = address.trim_start_matches(|character| {
+        character == '-' || !(is_space(character) || is_punctuation(character))
+    });
+    let is_host = !address.starts_with('-')
+        && after_host.len() < address.len()
+        && !after_host.starts_with(['.', '_']);
+    let follows_letter =
+        before(text, found).ends_with(|previous: char| previous.is_ascii_alphabetic());
+    if !is_host || in_bracket || follows_letter {
+        return None;
+    }
+    let shown = format!("{protocol}{address}");
+    let trail = rest[address.len()..].to_owned();
+    Some(vec![
+        Piece::Link {
+            url: shown.clone(),
+            shown,
+        },
+        Piece::Text(trail),
+    ])
 }
 
 fn find_url(text: &str, found: &Captures<'_>, _in_bracket: bool) -> Option<Vec<Piece>> {

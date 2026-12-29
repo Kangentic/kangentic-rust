@@ -36,11 +36,10 @@ fn Row(id: String, can_drag: bool, move_style: MoveStyle) -> Element {
     options.can_drag = can_drag;
     options.move_style = move_style;
     let row = use_drag_item(options);
-    assert!(!row.is_dragging() && !row.is_over());
     rsx! {
         div { ..row.whole(), "{id}" }
         p { ..row.node(),
-            b { ..row.handle() }
+            b { ..row.handle(), "{row.is_dragging()} {row.is_over()}" }
         }
     }
 }
@@ -87,7 +86,7 @@ fn with_no_area_the_items_are_plain_elements() {
     assert_eq!(
         drawn(list),
         format!(
-            r#"<div {first} style="transform:{RESTS};">a</div><p style="transform:{RESTS};"><b {first}></b></p><div {second} style="{still}">b</div><p style="{still}"><b {second}></b></p><div></div>"#
+            r#"<div {first} style="transform:{RESTS};">a</div><p style="transform:{RESTS};"><b {first}>false false</b></p><div {second} style="{still}">b</div><p style="{still}"><b {second}>false false</b></p><div></div>"#
         )
     );
 }

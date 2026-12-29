@@ -1,7 +1,7 @@
 //! A card under the mouse or under fingers.
 
 use super::geometry::{Point, Viewport, auto_pan};
-use super::pointers::{Area, Finger, Pointer, has, squared_distance};
+use super::pointers::{Area, Finger, Pointer, has};
 
 /// What of the card counts while it is held.
 #[derive(Debug, Clone, Copy)]
@@ -42,6 +42,14 @@ pub struct Lifted {
     pub is_loose: bool,
     /// Where the card goes now. Its place may have been read again while it was held.
     pub place: Option<Point>,
+}
+
+impl Lifted {
+    /// Whether the click that follows belongs to the drag. The library takes a card that was fixed meanwhile for one
+    /// the pointer is not on.
+    pub const fn takes_click(&self, is_outside: bool) -> bool {
+        self.has_moved || self.is_loose || is_outside
+    }
 }
 
 #[derive(Debug)]
@@ -97,6 +105,11 @@ impl Dragging {
         (self.by, self.place)
     }
 
+    /// Where it left the card, for the next drag. The library forgets it for a card that was fixed meanwhile.
+    pub fn rests_at(self) -> Option<Point> {
+        self.place.filter(|_| !self.is_loose)
+    }
+
     pub fn is_held_by(&self, pointers: &[Pointer]) -> bool {
         self.by.iter().any(|by| has(pointers, *by))
     }
@@ -122,8 +135,9 @@ impl Dragging {
         let starts_auto_pan = self.is_moving && !self.is_auto_panning;
         let along = starts_auto_pan.then(|| self.pull(viewport.zoom));
         self.is_auto_panning = self.is_moving;
-        let starts =
-            !self.is_moving && squared_distance(self.start, pointer) > threshold_px * threshold_px;
+        // The library asks for the length here, and for its square elsewhere. They round differently.
+        let way = (pointer.x - self.start.x).hypot(pointer.y - self.start.y);
+        let starts = !self.is_moving && way > threshold_px;
         if starts {
             // The library looks for what it drags only now, and finds no card that has become fixed.
             if !card.draggable {

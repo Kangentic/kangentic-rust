@@ -15,7 +15,7 @@ use comrak::{Arena, Options, parse_document};
 use crate::markdown_autolinks::{Piece, link_addresses, still_open};
 use crate::markdown_document_pipeline::{Element, ListItem, Node, Properties, PropertyValue};
 use crate::markdown_marks::Marked;
-use crate::markdown_ticks::with_unclosed_escaped;
+use crate::markdown_ticks::unclosed_ticks;
 
 /// How deep the text is read. What lies deeper is one text. A page draws fewer levels than this, and a list has
 /// two elements for each, so a document stays below the 500 elements at which `document_nodes` gives up. The
@@ -30,8 +30,9 @@ pub fn markdown_nodes(markdown: &str, id_prefix: &str) -> Vec<Node> {
     let markdown = markdown.replace('\0', "\u{fffd}");
     let mut marked = Marked::new(&markdown);
     let mut root = parse_document(&arena, &marked.text, &options());
-    if let Some(escaped) = with_unclosed_escaped(root, &marked.text, &lines(&marked.text)) {
-        marked.text = escaped.into();
+    let ticks = unclosed_ticks(root, &marked.text, &lines(&marked.text));
+    if !ticks.is_empty() {
+        marked.escape_ticks(&ticks);
         root = parse_document(&arena, &marked.text, &options());
     }
     let mut reader = Reader {
@@ -42,6 +43,7 @@ pub fn markdown_nodes(markdown: &str, id_prefix: &str) -> Vec<Node> {
         depth: 0,
         lines: lines(&marked.text),
         marked: &marked,
+        open_brackets: 0,
         is_in_link: false,
     };
     for node in root.descendants() {
@@ -84,6 +86,8 @@ struct Reader<'nodes> {
     /// The lines of the text, each with what ends it.
     lines: Vec<&'nodes str>,
     marked: &'nodes Marked<'nodes>,
+    /// How many are open in the paragraph, heading or cell, up to here.
+    open_brackets: usize,
     is_in_link: bool,
 }
 
@@ -94,6 +98,12 @@ impl<'nodes> Reader<'nodes> {
             return vec![Node::text(plain_text(parent))];
         }
         self.depth += 1;
+        if matches!(
+            parent.data().value,
+            NodeValue::Paragraph | NodeValue::Heading(_) | NodeValue::TableCell
+        ) {
+            self.open_brackets = 0;
+        }
         let mut nodes = Vec::new();
         // comrak has a node for each line and each piece of a text, and remark one for all of them.
         let mut text = String::new();
@@ -138,16 +148,18 @@ impl<'nodes> Reader<'nodes> {
     }
 
     /// The text up to here as nodes, without the spaces around its line breaks.
-    fn push_text(&self, nodes: &mut Vec<Node>, text: &mut String, follows_break: &mut bool) {
+    fn push_text(&mut self, nodes: &mut Vec<Node>, text: &mut String, follows_break: &mut bool) {
         if text.is_empty() {
             return;
         }
         let mut text = std::mem::take(text);
         self.marked.clean(&mut text);
+        let open_brackets = self.open_brackets;
+        self.open_brackets = still_open(open_brackets, &text);
         let pieces = if self.is_in_link {
             vec![Piece::Text(text)]
         } else {
-            link_addresses(&text)
+            link_addresses(&text, open_brackets)
         };
         for piece in pieces {
             let follows_break = std::mem::take(follows_break);
@@ -206,7 +218,7 @@ impl<'nodes> Reader<'nodes> {
         });
         if let Some((protocol, address)) = mail {
             // comrak counts a bracket that closes none against this one, and the reader of the original links nothing in it.
-            if still_open(0, text_before) > 0 {
+            if still_open(self.open_brackets, text_before) > 0 {
                 return Some((shown, None, String::new()));
             }
             let (email, after) = address.split_at(address.find('/').unwrap_or(address.len()));
@@ -630,8 +642,7 @@ fn plain_text<'nodes>(parent: &'nodes AstNode<'nodes>) -> String {
     plain
 }
 
-/// Kept short of the original: an empty title (`[a](b "")`) is none here, because comrak does not tell the two
-/// apart. The original then writes an empty attribute, which shows nothing.
+/// The address of a link or picture, and its title when that is not empty.
 fn address(property: &str, link: &NodeLink) -> Properties {
     let mut properties =
         Properties::from_iter([(property.to_owned(), text(normalize_uri(&link.url)))]);

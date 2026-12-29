@@ -317,11 +317,10 @@ impl State {
         let Some((zone, change, lines, margin, element)) = parts else {
             return Ok(());
         };
-        let known = self.sign.as_ref().filter(|sign| sign.zone == zone);
-        let rows = known.map_or_else(
-            || self.measure_deleted(lines).rows,
-            |sign| sign.rows.clone(),
-        );
+        let is_known = self.sign.as_ref().is_some_and(|sign| sign.zone == zone);
+        let measured = (!is_known).then(|| self.measure_deleted(lines).rows);
+        let known = self.sign.take().map(|sign| sign.rows);
+        let rows = measured.or(known).unwrap_or_default();
         let down = f64::from(event.client_y()) - margin.element.get_bounding_client_rect().top();
         let (top, index) = sign_place(down, &rows);
         self.sign = Some(Sign {

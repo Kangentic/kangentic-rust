@@ -57,7 +57,7 @@ const text = (): string => Array.from({ length: below(10) }, () => pick([...'012
 const COLORS = [
   '#000000', '#ffffff', '#808080', '#010101', '#fefefe', '#ff0000', '#ffff00', '#00ff00', '#00ffff', '#0000ff', '#ff00ff', '#ff0001', '#ff8000',
   '#80ff00', '#00ff80', '#0080ff', '#8000ff', '#ff0080', '#3b82f6', '#EF4444', 'ef4444', '#abc', 'abc', '#abcd', '#12345678', '#1234567', '#12345',
-  '000', '#', '', '#ab', 'red', '#gggggg', '#12zz34', '# 1 2 3', '#-1-2-3', '#+1+2+3', '#0x0x0x', '#0X1', '##ff0000', '😀😀😀', '#é00000',
+  '000', '#', '', '#ab', 'red', '#gggggg', '#12zz34', '# 1 2 3', '#-1-2-3', '#+1+2+3', '#0x0x0x', '#0X1', '##ff0000', '😀😀😀', '#é00000', 'abcd😀', 'ab😀',
 ];
 
 /** A long run: PORT_SAMPLES=50000 node scripts/port-record.mjs crates/libraries/color-picker/fixtures/record.ts, then the tests, then without it. */

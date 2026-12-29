@@ -103,6 +103,16 @@ export const hint = (page: Page) => page.evaluate(() => {
   };
 });
 
+/** Reads a hint that covers what it is of. Such a one goes and comes again as long as the mouse stays there, in Monaco too. */
+export async function blinkingHint(page: Page, says: RegExp) {
+  let seen = await hint(page);
+  await expect.poll(async () => {
+    seen = await hint(page);
+    return seen?.says ?? '';
+  }).toMatch(says);
+  return seen;
+}
+
 /** Waits until a hint is there, or until it is gone. */
 export async function hintSays(page: Page, says: RegExp | null) {
   if (says) await expect.poll(async () => (await hint(page))?.says ?? '').toMatch(says);

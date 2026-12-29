@@ -7,8 +7,6 @@ use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::Closure;
 use web_sys::{AddEventListenerOptions, EventTarget};
 
-use super::Error;
-
 /// When a listener runs.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) enum Order {
@@ -28,16 +26,6 @@ pub(super) struct Listener {
 }
 
 impl Listener {
-    /// The same as [`Listener::on`], for a caller that hands errors on.
-    pub(super) fn new<E: JsCast>(
-        target: &EventTarget,
-        name: &'static str,
-        order: Order,
-        run: impl FnMut(&E) + 'static,
-    ) -> Result<Self, Error> {
-        Ok(Self::on(target, name, order, run))
-    }
-
     pub(super) fn on<E: JsCast>(
         target: &EventTarget,
         name: &'static str,

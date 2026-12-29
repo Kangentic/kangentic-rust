@@ -110,13 +110,23 @@ const addresses = [
   // In brackets the protocol is part of the link.
   '[xmpp:a@b.example]', '[xmpp:a@b.example/c.d. xmpp:a@b.example/1 xmpp:a@b.example/x@ xmpp:a@b.c1 xmpp:a@b.example/x]', '[mailto:a@b.example]', '[mailto:a@b.c1 mailto:a@b.example a@b.example xmailto:a@b.example @mailto:a@b.example]',
   'www.a.examplemailto:b@c.example',
+  // An address that ends in a line.
+  'a@b.c-', 'a@b.c_ x', '[mailto:a@b.c-]', '[xmpp:a@b.c_]',
+  // A bracket that opened before other markup, and one that closed there.
+  '[*a* mailto:x@y.example', '[*a* xmpp:x@y.example/b', '[a *b* c] mailto:x@y.example', '*[a* mailto:x@y.example\n\nmailto:x@y.example', '[*a* http://localhost', '[`a` "mailto:x@y.example"',
+  // A host with no full stop that ends in marks, or has a protocol in capitals.
+  'HTTPS://BOX/a', 'Http://localhost:3000', '__http://localhost__', 'http://localhost_', '*HTTP://BOX*',
+  // Backticks that nothing closes, in an address and in HTML.
+  'https://a.example/x``` `a` `b`', '<b title="```">x ``` `a` `b`', '[a](b```c) ``` `a` `b`', '![`a`](```) [b](<```> "```")\n<i title="\n```"> ``` `a` `b`', 'http://box``` `a` `b` \\`',
+  // Characters beside those that ours sets in, and what the text may have in their place.
+  '![Done.*\u{1f389}*](a.png) Done.*\u{1f389}*', 'http://localhost %EE%80%80 &#xE002; &#57347; [a](b/%EE%80%80.%ee%80%81)', 'http://localhost/\ue000 .\ue001',
 ];
 
 export const markdownInputs = [...texts, ...addresses].flatMap((text): [string, boolean][] => (text.includes('[^') ? [[text, false], [text, true]] : [[text, false]]));
 
 /** Read in another way by ours. The README has the reasons. The second argument is what the original reads. */
 const differs = [
-  'HTTPS://BOX/a', 'http://localhost_', '    code\n\n3) a', 'a\n- - \n\n', '[n]: <b>', '    a\n      \n', 'https://a.example/b"[c][d]**e**', '- [ ]&#32;', 'www.a.b@c.example*d',
+  '\\[a mailto:x@y.example', '    code\n\n3) a', 'a\n- - \n\n', 'a\n> - \n', '[n]: <b>', '    a\n      \n', 'https://a.example/b"[c][d]**e**', '- [ ]&#32;', 'www.a.b@c.example*d',
 ];
 
 const words = ['a', 'word', 'x_y', '\u4e2d', '\u{1f600}', '1', '-', '#', '+', '(', ')', '[', ']', '!', '|', '\\', '&amp;', '&lt', '"', ':', '.', ',', '~', '_', '*', '/'];
@@ -133,9 +143,9 @@ function line(random: Random): string {
 }
 /**
  * Where ours is known to differ, as the README says: a list right behind indented code, a list that begins inside the
- * first line of another one, and a mail address behind an open bracket. Texts at random are full of them.
+ * first line of another one, and a mail address behind a bracket with a backslash. Texts at random are full of them.
  */
-const corners = [/^[>\s]*(?: {4}|\t).*\n(?:[>\s]*\n)*[>\s]*(?:[-+*]|\d+[.)])(?:\s|$)/m, /(?:[-+*]|\d[.)]) +(?:[-+*]|\d[.)])(?:\s|$)/, /\[[^]*mailto:/];
+const corners = [/^[>\s]*(?: {4}|\t).*\n(?:[>\s]*\n)*[>\s]*(?:[-+*]|\d+[.)])(?:\s|$)/m, /(?:[-+*]|\d[.)]) +(?:[-+*]|\d[.)])(?:\s|$)/, /\\[[\]][^]*mailto:/];
 const samples = Number(process.env.PORT_SAMPLES ?? 200);
 
 /** What React writes on the tag of an element, by the names a browser knows them by. */

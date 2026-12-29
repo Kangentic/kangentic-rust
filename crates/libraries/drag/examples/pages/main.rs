@@ -111,6 +111,14 @@ impl DragHelp for Help {
     }
 }
 
+/// The browser works out where everything is, for the styles of this moment.
+fn read_page() {
+    let body = web_sys::window().and_then(|window| window.document()?.body());
+    if let Some(body) = body {
+        body.get_bounding_client_rect();
+    }
+}
+
 fn collision(scene: &Scene, input: &CollisionInput) -> Vec<Collision> {
     match scene.collision.as_deref() {
         Some("corners") => closest_corners(input),
@@ -369,7 +377,11 @@ fn Stage(scene: Rc<Scene>) -> Element {
         div { class: "frame", style: "{frame}",
             div { height: "{above}px" }
             DragArea {
-                collision: move |input| collision(&for_collision, &input),
+                collision: move |input| {
+                    // As a screen that reads its own state to decide.
+                    let _ = state.read();
+                    collision(&for_collision, &input)
+                },
                 press_distance: scene.distance.unwrap_or(5.0),
                 by_keyboard: !scene.mouse_only,
                 modifier: scene.modifier.is_some().then_some(modifier),
@@ -389,8 +401,10 @@ fn Stage(scene: Rc<Scene>) -> Element {
                     if let Some(over) = event.over.filter(|_| !for_end.stays) {
                         state.write().dropped(&event.active.id, &over.id);
                     }
-                    if let Some(line) = &for_end.on_end {
-                        state.write().change(line);
+                    match for_end.on_end.as_deref() {
+                        Some("read") => read_page(),
+                        Some(line) => state.write().change(line),
+                        None => {}
                     }
                 },
                 if scene.columns.is_some() {

@@ -160,11 +160,14 @@ checks are in `crates/main/run-guard`. Neither has a switch.
 | `node scripts/port-tests-plan.mjs find <words>` | The rows of `tests/app/tests-plan.json`: each behavior, the ways it can fail, and the tests that prove it. |
 | `node scripts/port-lines.mjs run <crate>` | Counts the lines the tests of a crate run. `--missing <folder>` then lists the others. |
 | `node scripts/port-own-parts.mjs <part>` | All tests of a part in `crates/libraries/`, native and in a page. It names each line that none of them runs. |
-| `node scripts/port-page-tests.mjs <part>` | The page tests of a part alone. `--record` writes down what the page of the library shows. |
+| `node scripts/port-page-tests.mjs <part>` | The page tests of a part alone. `--record` writes down what the page of the library shows. Without `--only` it also drops the answers of tests that are gone. |
 | `npm run test:screens` | Every screen test in a browser, on the Rust page with a stand-in core. |
 | `npm run test:end-to-end` | Every test of the whole program, in the test container. |
 | `node scripts/port-spec.mjs <files>` | Some of the screen tests. `--changed` picks those that look at what you changed. |
 | `node scripts/port-box.mjs ignored <crate>` | The tests that start an agent or end a process, in the test container. |
+
+GitHub does not play the page tests of the parts. `port-check.mjs` does it here, for each part the branch changed. After a change of a
+crate that parts use, such as `crates/libraries/page`, play those parts by hand with `port-page-tests.mjs`.
 
 The tests of a crate are one program, because each program is linked by itself. A new test file gets its `mod` line in the crate's
 `tests/main.rs`. `port-check.mjs` fails on a file without one, on a new behavior without a test, and on a new line that no test runs.

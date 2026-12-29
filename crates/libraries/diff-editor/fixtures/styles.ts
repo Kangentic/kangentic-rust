@@ -133,7 +133,7 @@ const OF_ELEMENTS = [
 const SIGNS = ['diff-insert', 'diff-remove', 'fold', 'unfold', 'light-bulb', 'copy', 'chevron-right', 'chevron-down', 'arrow-up', 'arrow-down', 'close', 'selection', 'case-sensitive', 'whole-word', 'regex', 'widget-close', 'find-selection', 'find-previous-match', 'find-next-match', 'extensions-warning-message', 'index-zero'];
 
 /** What the bar above a text and its cross never have. */
-const LEFT_OUT_OF_BARS = /vertical|separator|disabled|select-container|dropdown|secondary|keybinding|custom-icon|monaco-button|\.icon\b| p$/;
+const LEFT_OUT_OF_BARS = /vertical|separator|disabled|select-container|dropdown|secondary|keybinding|custom-icon|monaco-button|\.icon(?![\w-])| p$/;
 
 /** What the box over a text never has: a tree, boxes to check, groups, buttons of its rows, what is dragged, and motion. */
 const LEFT_OUT_OF_BOX = /quick-input-tree|monaco-tree|checkbox|separator|hidden-input|modern-ui|quick-input-widget-|hover-host|drag|drop-|sticky|tl-(?:indent|twistie)|type-filter|pane-view|monaco-table|horizontal-scrolling|\.scrolling|entry-action|quick-input-(?:description|count|action|message|list-icon)|action-bar(?!.*custom-toggle)|hc-black|hc-light|context-menu|\.selected|\.long|\.active|discrete|infinite|@keyframes|iconpath|colored-icon|suffix|decoration-badge|icon-label::after|\.(?:bold|italic|nowrap|deprecated|strikethrough|disabled)\b/;

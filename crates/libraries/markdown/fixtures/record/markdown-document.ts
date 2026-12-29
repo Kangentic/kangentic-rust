@@ -68,7 +68,7 @@ const written = [
   // One in an SVG is no such list, also where a real one came before.
   '<svg><select><tr><td>a</td></tr><input></select></svg>b', '<select><option>a</select><svg><select><tr><td>b</td></tr><input></select></svg>c',
   // Parts of a table that end each other, in a table and in none.
-  '<tr></thead>a', '<tr></tbody>a', '<thead></table>a', '<tbody></table>a', '<table><tr></thead>a<td>b</table>', '<table><tr><td>a</thead>b<td>c</table>', '<table><thead><tr><td>a<caption>b</table>', '<svg><a xmlns="x" xml:lang="y">a</a></svg>', '<table><thead><tr></tfoot>a</thead><tr><td>b</table>', '<thead><tr><td>a<tbody>b</td>c</tbody>d',
+  '<tr></thead>a', '<tr></tbody>a', '<thead></table>a', '<tbody></table>a', '<table><tr></thead>a<td>b</table>', '<table><tr><td>a</thead>b<td>c</table>', '<table><thead><tr><td>a<caption>b</table>', '<svg><a xmlns="x" xml:lang="y">a</a></svg>', '<table><thead><tr></tfoot>a</thead><tr><td>b</table>', '<thead><tr><td>a<tbody>b</td>c</tbody>d', '<table><tr><td>x</td><b></thead><td>c</table>', '<table><tr><td>x</td><b></tbody><tr><td>c</table>',
   '<thead><caption>a</caption>b', '<thead><col>a<tr>b</tr>', '<table><thead><caption>a</caption><tr><td>b</table>', '<thead><tr><tfoot>a</tfoot>b', '<tr>a<thead>b',
   '<div><p..a>two dots</p..a><p.#a>both</p.#a><.a>none</.a><p.>one</p.></div>', '> <!-- c --> [!NOTE]\n> x', '<blockquote>\n<!-- c -->\n<p>[!NOTE]\nx</p></blockquote>',
   '<svg><path stroke-dasharray="1, 2 3"/></svg>', '<p datafoo-bar="1" dataFoo="2" data-1a="3" data-a-1-b="4" data-="5" data-é="6">x</p>',

@@ -172,7 +172,9 @@ fn several_pieces_have_to_fit_across() {
         pane.across().position()
     };
     assert_eq!(moved(1, (10.0, 20.0), false), 0);
-    assert!(moved(1, (10.0, 2000.0), false) > 0 || moved(1, (1500.0, 2000.0), false) > 0);
+    // One that is wider than the view is shown from 30 pixels before its start.
+    assert_eq!(moved(1, (10.0, 2000.0), false), 0);
+    assert_eq!(moved(1, (1500.0, 2000.0), false), 1470);
     assert_eq!(moved(2, (10.0, 2000.0), false), 0);
     let several = moved(2, (1900.0, 2000.0), false);
     assert!(several > 1600, "{several}");

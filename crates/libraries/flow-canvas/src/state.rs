@@ -294,6 +294,7 @@ impl<Data: Clone + PartialEq + 'static> Flow<Data> {
         let holds = (self.mouse_on_canvas.take(), self.card_holds.take());
         let link = (self.link.take(), self.fit_to_come.take());
         let click = self.swallowed_click.take();
+        self.last_places.take();
         drop((holds, link, click));
     }
 

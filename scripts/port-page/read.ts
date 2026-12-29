@@ -30,6 +30,11 @@ export async function told(page: Page): Promise<string[]> {
 /** An element with all in it: tags, attributes, styles and texts. The order of the attributes and of the styles does not count. */
 export async function markupOf(page: Page, selector: string) {
   await settle(page);
+  return markupNow(page, selector);
+}
+
+/** The same without a wait for the next frame, for a page whose time stands still. */
+export function markupNow(page: Page, selector: string) {
   return page.evaluate((wanted) => {
     const read = (element: Element): unknown => ({
       tag: element.tagName,

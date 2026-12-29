@@ -142,10 +142,8 @@ test('the wheel', async ({ page, same }) => {
   const kept = await page.evaluate(() => {
     const row = document.querySelector('#stage .editor.modified .view-line');
     const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 100 });
-    event.preventDefault();
-    const other = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 100 });
     window.addEventListener('wheel', (heard) => heard.preventDefault(), { capture: true, once: true });
-    row?.dispatchEvent(other);
+    row?.dispatchEvent(event);
     return event.defaultPrevented;
   });
   expect(kept).toBe(true);

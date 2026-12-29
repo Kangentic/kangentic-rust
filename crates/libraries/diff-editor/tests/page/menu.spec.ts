@@ -194,16 +194,18 @@ test('what the browser selects in deleted lines is copied as it is in the text',
   same('three rows', await page.evaluate(() => navigator.clipboard.readText()));
   await page.evaluate(() => navigator.clipboard.writeText('nothing'));
   await page.keyboard.press('Control+x');
+  await still(page);
   same('a cut copies nothing', await page.evaluate(() => navigator.clipboard.readText()));
   await page.mouse.click(three.x, three.y);
   await page.keyboard.press('Control+c');
+  await still(page);
   same('nothing selected', await page.evaluate(() => navigator.clipboard.readText()));
   same('selected', await page.evaluate(() => window.getSelection()?.toString()));
 });
 
 test('a browser that will not write the clipboard copies through a field', async ({ page, same, expected }) => {
   // Monaco reports that it could not, and then copies the other way.
-  expected.push(/not allowed/);
+  if (process.env.PORT_PAGE_RECORDS) expected.push(/not allowed/);
   await openInOne(page);
   await page.evaluate(() => {
     navigator.clipboard.writeText = () => Promise.reject(new Error('not allowed'));

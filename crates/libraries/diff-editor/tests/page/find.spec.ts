@@ -2,7 +2,7 @@
 import type { Page } from 'playwright/test';
 import { test } from '../../../../../scripts/port-page/test';
 import { click, open, pointAt, replace, size } from './helpers';
-import { findWidget, found, hint, hintSays, still } from './widgets';
+import { blinkingHint, findWidget, found, hint, hintSays, still } from './widgets';
 
 const lines = Array.from({ length: 120 }, (_, index) => `fn item_${index}(count: usize) -> Item { Item(count) }`);
 lines[3] = 'let größe = "Ünï ünï ÜNÏ"; // שלום עולם שלום';
@@ -53,9 +53,23 @@ test('it opens with the word at the cursor, goes on and back, and closes', async
   await page.keyboard.press('Escape');
   await page.keyboard.press('Control+f');
   same('open again', await found(page));
-  await button(page, /^Close/).click();
-  // Monaco is left 9 pixels further down after this one. Nothing about where it is compared.
-  await still(page);
+  // Its hint takes two lines and covers it, in Monaco too, so a mouse would be a matter of luck.
+  await button(page, /^Close/).dispatchEvent('click');
+  same('closed by its button', await found(page));
+});
+
+test('a search for nothing that opens with some lines selected', async ({ page, same }) => {
+  await open(page, { original, modified });
+  await into(page, 'modified', 1, 1);
+  await page.keyboard.press('Shift+ArrowDown');
+  for (const time of ['first', 'second']) {
+    await page.keyboard.press('Control+f');
+    await still(page);
+    same(`the ${time} time`, await found(page));
+    await page.keyboard.press('Escape');
+    await still(page);
+    same(`closed the ${time} time`, await found(page));
+  }
 });
 
 test('what is typed is looked for, and nothing is found', async ({ page, same }) => {
@@ -157,9 +171,11 @@ test('the toggles show over the text while it is closed', async ({ page, same })
   const at = await whole.boundingBox();
   if (!at) throw new Error('no toggle');
   await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
-  await hintSays(page, /Whole Word/);
-  same('the hint of a toggle at the top', await hint(page));
-  await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+  same('the hint of a toggle at the top', await blinkingHint(page, /Whole Word/));
+  await page.mouse.move(options.x + 1, options.y + 10);
+  // A press gives it the focus first.
+  await whole.focus();
+  await whole.dispatchEvent('click');
   same('a toggle of it', await found(page));
   await page.mouse.move(700, 500);
   await page.clock.fastForward(5000);
@@ -552,11 +568,24 @@ test('the buttons say what they are', async ({ page, same }) => {
   await toggle(page, /^Match Whole Word/).hover();
   await hintSays(page, /Whole Word/);
   same('the next one', await hint(page));
-  await button(page, /^Close/).hover();
-  await hintSays(page, /Close/);
-  // Monaco puts this one 9 pixels further down, which is not explained yet. All but that is compared.
-  const end = await hint(page);
-  same('at the right end', { ...end, box: end?.box.split(' ').filter((_, index) => index !== 1) });
+  await button(page, /^Next Match/).hover();
+  await hintSays(page, /Next/);
+  same('one of another group', await hint(page));
+  await button(page, /^Previous Match/).hover();
+  await hintSays(page, /Previous/);
+  same('the next one of that', await hint(page));
+  // In one go, because the hint waits only a moment for the mouse to come back.
+  await button(page, /^Previous Match/).evaluate((element) => {
+    element.dispatchEvent(new MouseEvent('mouseleave'));
+    element.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+  });
+  await page.waitForTimeout(500);
+  same('the mouse left it and came back', await hint(page));
+  const cross = await button(page, /^Close/).boundingBox();
+  if (!cross) throw new Error('no cross');
+  await page.mouse.move(cross.x + 8, cross.y + 8);
+  // The first one comes without fading in, and those after it with that.
+  same('at the right end', { ...await blinkingHint(page, /Close/), hover: null });
   await page.mouse.move(700, 500);
   await hintSays(page, null);
   same('gone', await hint(page));

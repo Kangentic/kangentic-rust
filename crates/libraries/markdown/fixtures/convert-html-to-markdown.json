@@ -109,6 +109,7 @@
     {"input":["<table><colgroup><col></colgroup><tr><th>a</th></tr></table>"],"output":"<table><colgroup><col></colgroup><tbody><tr><th>a</th></tr></tbody></table>"},
     {"input":["<table><thead><tr><td>x</td></tr></thead><tbody><tr><th>a</th></tr></tbody></table>"],"output":"| x |\n| --- |\n| a |"},
     {"input":["a <b>b</b><img src=\"i\"> "],"output":"a **b**![](i)"},
-    {"input":["<pre>a </pre><b> b </b><pre> c</pre>"],"output":"a \n\n**b**\n\n c"}
+    {"input":["<pre>a </pre><b> b </b><pre> c</pre>"],"output":"a \n\n**b**\n\n c"},
+    {"input":["<pre>a </pre><b><img src=\"i\"> x <img src=\"i\"></b><pre> c</pre>"],"output":"a \n\n **![](i) x ![](i)** \n\n c"}
   ]
 }

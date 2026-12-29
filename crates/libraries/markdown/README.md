@@ -22,8 +22,8 @@ cargo test -p kangentic-markdown --test recorded
 node scripts/port-record.mjs crates/libraries/markdown/fixtures/record.ts
 ```
 
-The last command puts the small sample back. With 10,000, 49 of 7,537 texts of random Markdown are read differently, and
-the test names them. They are the differences below, and mixes of them. Of 20,000 random documents one is, and of the
+The last command puts the small sample back. With 10,000, 52 of 8,358 texts of random Markdown are read differently, and
+the test names them. Most are the differences below, and mixes of them. Of 20,000 random documents one is, and of the
 pasted HTML and
 the plain texts none.
 
@@ -35,13 +35,13 @@ the plain texts none.
 
 - A list right behind indented code: `3)` begins one here only when it is not the first number.
 - A list that begins inside the first line of an item, such as `- - -` with nothing in it.
+- An empty item that begins a quote right behind a paragraph: `a`, and `> -` in the next line.
 - A definition whose address is empty or HTML: `[n]: <b>`.
 - Indented code whose last line is only spaces.
 - A web address with a mail address or a bracket inside: `www.a.b@c.example`, `www.a]www.b`, `mailto:a@b@c`.
-- `HTTPS://BOX/a` and `http://localhost_`, where the host has no full stop.
+- A mail address with its protocol behind a bracket that has a backslash: `\[a mailto:b@c.example`.
 - An entity for a space right behind an empty box: `- [ ]&#32;`.
 - A line of `===` below an item whose text holds a second box or an open bracket.
-- An empty title, `[a](b "")`, is no title here.
 
 `markdown-nodes-differ` holds one text for most of these. When one of them agrees, its test fails, and it leaves the list.
 

@@ -442,9 +442,9 @@ impl Drag {
 
     fn size_watch(&self) -> Option<SizeWatch> {
         let drag = self.clone();
-        SizeWatch::new(move |element| {
+        SizeWatch::new(move |elements| {
             drag.enter(|drag| {
-                drag.engine.borrow_mut().measure_from(element);
+                drag.engine.borrow_mut().measure_from(elements);
                 drag.refresh();
             });
         })
@@ -452,10 +452,10 @@ impl Drag {
 
     fn overlay_watch(&self) -> Option<Resizes> {
         let drag = self.clone();
-        Resizes::new(move |content| {
+        Resizes::new(move |contents| {
             drag.enter(|drag| {
-                let changed = drag.engine.borrow_mut().resize_dragged(&content);
-                if changed {
+                let resize = |content| drag.engine.borrow_mut().resize_dragged(content);
+                if contents.last().is_some_and(resize) {
                     drag.refresh();
                 }
             });
@@ -573,7 +573,7 @@ impl Drag {
             return;
         }
         let event = self.engine.borrow().event();
-        let ended = self.engine.borrow_mut().finish(cancelled);
+        let ended = self.engine.borrow_mut().finish();
         let (Some(event), Some(run)) = (event, ended) else {
             return;
         };
@@ -594,6 +594,9 @@ impl Drag {
         };
         if let Some(handler) = handler {
             handler.call(event);
+        }
+        if !cancelled {
+            self.engine.borrow_mut().take_transforms();
         }
         self.engine
             .borrow()
@@ -735,7 +738,8 @@ pub fn DragArea(
     use_effect({
         let drag = drag.clone();
         move || {
-            if drag.active.read().is_some() {
+            // What the screen's own functions read below starts this again, and a drag begins only once.
+            if drag.active.read().is_some() && drag.engine.borrow_mut().is_first_drawing() {
                 {
                     let mut engine = drag.engine.borrow_mut();
                     engine.source_drawn();

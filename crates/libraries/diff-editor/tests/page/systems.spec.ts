@@ -42,8 +42,7 @@ test.describe('a Mac', () => {
     same('copied', await copied(page));
     await page.keyboard.press('Meta+f');
     await still(page);
-    // With all of the text selected Monaco scrolls 33 pixels down as the widget opens, and we do not. Why is not known.
-    same('finding', { ...await found(page), scrolls: [] });
+    same('finding', await found(page));
     await page.keyboard.press('Escape');
     await still(page);
 

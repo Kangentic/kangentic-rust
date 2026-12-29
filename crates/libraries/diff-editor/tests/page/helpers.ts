@@ -18,8 +18,9 @@ export const FONT_WITHOUT_ARROW = 'StageFontWithoutArrow';
 const ROOT = path.resolve(__dirname, '../../../../..');
 const fontFile = (name: string) => `url(data:font/woff2;base64,${fs.readFileSync(path.join(ROOT, name)).toString('base64')})`;
 
-/** What the app's own style sheet says of the marks it hands in, with plain colors. */
+/** What the app's own style sheet says of all boxes, and of the marks it hands in, with plain colors. */
 const STYLES = `
+@layer base { *, ::before, ::after, ::backdrop { box-sizing: border-box; } }
 .blame-gutter-annotation { color: #888; opacity: 0.85; margin-right: 12px; font-size: 11px; font-family: ${FONT}, monospace; white-space: pre; user-select: none; }
 .line-pick-line { background: rgba(80, 140, 250, 0.3); }
 .monaco-editor .line-numbers.line-pick-number { color: #9bf; font-weight: 700; }`;
@@ -197,8 +198,10 @@ export async function drag(page: Page, from: Point, to: Point, lets = true) {
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(to.x, to.y, { steps: 6 });
-  if (lets) await page.mouse.up();
-  await drawn(page);
+  if (!lets) return drawn(page);
+  await page.mouse.up();
+  // The brackets around the cursor change only a moment later.
+  await settled(page);
 }
 
 /**
@@ -244,6 +247,12 @@ export const seen = (page: Page) => page.evaluate(() => {
     /** Each piece of a row in its color, so that a color with another name is no difference. */
     const pieces = (row: Element) => [...row.querySelectorAll(':scope > span > span')]
       .map((piece) => `${piece.textContent}{${getComputedStyle(piece).color.replaceAll(' ', '')}}`).join('');
+    /** A mark with the colors it is drawn in. */
+    const marked = (mark: Element) => {
+      const { backgroundColor, borderTopWidth, borderTopStyle, borderTopColor } = getComputedStyle(mark);
+      const border = borderTopStyle === 'none' || borderTopWidth === '0px' ? '' : `${borderTopWidth} ${borderTopStyle} ${borderTopColor}`;
+      return `${classes(mark)}{${[backgroundColor, border].filter((look) => look && look !== 'rgba(0, 0, 0, 0)').join(' ').replaceAll(', ', ',')}}`;
+    };
     const rows = all('.view-lines > .view-line', pieces);
     if (rows.length === 0 && window.stage.text(side) !== '' && room.width > 100) throw new Error(`no row of the ${side} text was found`);
     return {
@@ -251,7 +260,7 @@ export const seen = (page: Page) => page.evaluate(() => {
       sizes: window.stage.sizes(side),
       rows,
       numbers: all('.margin-view-overlays .line-numbers', (number) => `${number.textContent} ${classes(number)}`),
-      marks: all('.view-overlays > div > *, .margin-view-overlays > div > :not(.line-numbers)', classes),
+      marks: all('.view-overlays > div > *, .margin-view-overlays > div > :not(.line-numbers)', marked),
       between: all('.view-zones > *, .margin-view-zones > *', (zone) => `${classes(zone)} ${zone.textContent}`),
       cursors: all('.cursors-layer > .cursor', () => 'cursor'),
       is: classes(editor),

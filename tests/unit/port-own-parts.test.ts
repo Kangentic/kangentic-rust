@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { markOf } from '../../scripts/port-lines.mjs';
 import { resultOf, splitAt } from '../../scripts/port-own-parts.mjs';
-import { alone, partsWithPages, readArguments, serve } from '../../scripts/port-page-tests.mjs';
+import { alone, partsWithPages, readArguments, serve, withoutAnswers } from '../../scripts/port-page-tests.mjs';
 
 const folders: string[] = [];
 const newFolder = () => {
@@ -63,6 +63,19 @@ describe('the page tests of the parts', () => {
     }
     fs.mkdirSync(path.join(libraries, 'charts'));
     expect(partsWithPages(libraries)).toEqual(['drag']);
+  });
+
+  it('forget the answers of a test that is gone, and keep them all when a test fails', () => {
+    const libraries = newFolder();
+    const file = path.join(libraries, 'drag', 'tests', 'page', 'recorded', 'area.json');
+    const write = (answers: object) => fs.writeFileSync(file, JSON.stringify(answers));
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    write({ 'a test that is gone': 1, 'one that stays': 1 });
+    const putBack = withoutAnswers(['drag', 'charts'], libraries);
+    expect(fs.existsSync(file)).toBe(false);
+    write({ 'one that stays': 2 });
+    putBack();
+    expect(fs.readFileSync(file, 'utf8')).toBe('{\n "a test that is gone": 1,\n "one that stays": 2\n}\n');
   });
 
   it('serves a page and nothing outside its folder, and keeps the counters of each test', async () => {

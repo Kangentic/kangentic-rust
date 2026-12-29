@@ -114,6 +114,21 @@ test('the wheel at the end of the zoom while a glide waits', async ({ page, same
   await page.keyboard.up('Control');
   await pass(page, 20);
   await toTheEnd();
+  await press(page, 'glide');
+  // A finger does not say that the key is held, and it still is.
+  await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch' })));
+  await page.mouse.wheel(0, 5000);
+  same('with the key, after a finger', await frames(page, 4));
+  await page.keyboard.up('Control');
+  await pass(page, 20);
+  await toTheEnd();
+  await press(page, 'glide');
+  await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse' })));
+  await page.mouse.wheel(0, 5000);
+  same('with the key, after a mouse that says it is up', await frames(page, 4));
+  await page.keyboard.up('Control');
+  await pass(page, 20);
+  await toTheEnd();
   await page.keyboard.up('Control');
   await press(page, 'glide');
   // A touchpad says Ctrl and no key was pressed.
@@ -130,6 +145,8 @@ test('a glide that began before the canvas went away', async ({ page, same }) =>
   await press(page, 'away');
   await pass(page, 4);
   same('gone', await page.locator('.react-flow').count());
+  await press(page, 'away');
+  same('back', await frames(page, 4));
 });
 
 test('a card at the edge takes the canvas along', async ({ page, same }) => {

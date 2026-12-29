@@ -45,7 +45,11 @@ impl Told {
                 return;
             }
             Event::Followed(address) => format!("followed {address}"),
-            Event::Failed(error) => format!("failed {error}"),
+            Event::Failed(error) => {
+                // A test fails on an error it did not expect.
+                web_sys::console::error_1(&format!("failed {error}").into());
+                format!("failed {error}")
+            }
         };
         self.words.borrow_mut().push(word);
     }

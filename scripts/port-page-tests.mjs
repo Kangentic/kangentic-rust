@@ -147,6 +147,24 @@ export async function alone(name, work, { folder = path.join(ROOT, 'target'), pa
   }
 }
 
+/**
+ * Takes the recorded answers of the parts away, so that none of a test that is gone or has another name stays. What it gives puts back
+ * those that were not recorded again, for a run in which a test failed.
+ */
+export function withoutAnswers(parts, libraries = LIBRARIES) {
+  const folders = parts.map((part) => path.join(libraries, part, 'tests', 'page', 'recorded')).filter((folder) => fs.existsSync(folder));
+  const files = folders.flatMap((folder) => fs.readdirSync(folder).filter((name) => name.endsWith('.json')).map((name) => path.join(folder, name)));
+  const read = (file) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {});
+  const known = files.map((file) => [file, read(file)]);
+  for (const file of files) fs.rmSync(file);
+  return () => {
+    for (const [file, answers] of known) {
+      const all = Object.entries({ ...answers, ...read(file) }).sort(([one], [other]) => (one < other ? -1 : 1));
+      fs.writeFileSync(file, `${JSON.stringify(Object.fromEntries(all), null, 1)}\n`);
+    }
+  };
+}
+
 /** Builds the page of a part with counters in it, and gives the program that llvm-cov reads. */
 function build(part, clang) {
   const example = exampleOf(part);
@@ -215,6 +233,11 @@ export async function pageTests({ parts: asked = [], records = false, only } = {
   if (unknown.length > 0) throw new Error(`port-page-tests: these have no tests/page/*.spec.ts: ${unknown.join(' ')}`);
   const parts = asked.length > 0 ? asked : all;
   if (parts.length === 0) return true;
+  // Until the last page is played, because another run would build other pages over these.
+  return alone(records ? 'page-records' : 'page-lines', () => playAll(parts, records, only));
+}
+
+async function playAll(parts, records, only) {
   const started = Date.now();
   const own = path.join(BUILD, 'runs', `${process.pid}`);
   const profiles = path.join(own, 'profiles');
@@ -223,15 +246,17 @@ export async function pageTests({ parts: asked = [], records = false, only } = {
   if (!records) {
     memoryGate()();
     const clang = withClang();
-    await alone('page-lines', () => { for (const part of parts) programs.set(part, build(part, clang)); });
+    for (const part of parts) programs.set(part, build(part, clang));
   }
   const built = Date.now();
   const server = records ? await serveOriginals() : await serve(path.join(BUILD, 'pages'), profiles);
-  let hasPassed;
+  const putBack = records && !only ? withoutAnswers(parts) : undefined;
+  let hasPassed = false;
   try {
     hasPassed = await play(parts, { address: server.address, records, only, output: path.join(own, 'output') });
   } finally {
     server.end();
+    if (!hasPassed) putBack?.();
   }
   if (!records && !only) for (const [part, program] of programs) keep(part, program, profiles);
   if (hasPassed) fs.rmSync(own, { recursive: true, force: true });
