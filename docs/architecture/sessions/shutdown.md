@@ -15,6 +15,7 @@ sources:
   - resource: crates/app/src/core/quit.rs
   - resource: crates/app/src/core/thread.rs
   - resource: crates/app/src/core/system_events.rs
+  - resource: crates/app/src/window_closes.rs
   - resource: crates/main/pty/sessions/src/manager/ending.rs
   - resource: crates/main/pty/host/src/shutdown_wait.rs
   - resource: crates/main/startup/src/relaunch.rs
@@ -40,7 +41,7 @@ These end the core, and the agents on this computer with it:
 | Linux shuts down | The core hears logind and holds the shutdown until it has ended |
 | macOS shuts down | The window hears it and tells the core. macOS does not wait for the core |
 
-Cmd+Q on macOS ends only the window's program.
+Cmd+Q on macOS ends only the window's program. On Windows another program closes only the window too, for example `taskkill` without `/F`. Its close message can go to a hidden window. That of the window library passes it on to the app's window (`crates/app/src/window_closes.rs`), and the core's own ignores it.
 
 Every route ends in `Program::before_quit()` or `Program::signal()` (`crates/main/startup/src/program/end.rs`). Both call `perform_shutdown()`, which does its work once: it sets the `ShutdownFlag`, starts the failsafe, records the exit, and runs `clean_up()`. That is one call that waits for nothing, apart from up to 2 s for the last change of a board's files. The records are written before a terminal ends. A row written after its terminal ended would say `exited`, and the next start would not take that agent back.
 

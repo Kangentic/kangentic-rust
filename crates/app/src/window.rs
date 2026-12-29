@@ -831,42 +831,57 @@ fn show(
     });
     #[cfg(windows)]
     let answer_later = Arc::clone(&answer);
-    let of_loads = Arc::clone(pages);
-    let window = opening
-        .window(app, MAIN, &arguments)
-        .map_err(|error| AppError::io("cannot open the window")(io::Error::other(error)))?
-        .title(TITLE)
-        .background_color(color(first_color))
-        .on_page_load(move |window, page| match page.event() {
-            PageLoadEvent::Started => {
-                of_loads.main.forget_page();
-                // The first page is no news.
-                if answers.is_completed() {
-                    of_loads.say_happened(None, Happened::StartedLoading);
+    let make = || -> Result<WebviewWindow, AppError> {
+        let of_loads = Arc::clone(pages);
+        let (answers, answer) = (Arc::clone(&answers), Arc::clone(&answer));
+        let is_open = is_open.clone();
+        let window = opening
+            .window(app, MAIN, &arguments)
+            .map_err(|error| AppError::io("cannot open the window")(io::Error::other(error)))?
+            .title(TITLE)
+            .background_color(color(first_color))
+            .on_page_load(move |window, page| match page.event() {
+                PageLoadEvent::Started => {
+                    of_loads.main.forget_page();
+                    // The first page is no news.
+                    if answers.is_completed() {
+                        of_loads.say_happened(None, Happened::StartedLoading);
+                    }
                 }
-            }
-            // The core can ask before that too, and is answered now. So the page starts with nothing beside it.
-            PageLoadEvent::Finished if has_core && *is_open.borrow() => {
-                if how.waits {
-                    // It opened while the page was loading, or the page is loaded again. It fails only for a window that
-                    // is closing.
-                    let _ = window.eval(OPEN_PAGE);
+                // The core can ask before that too, and is answered now. So the page starts with nothing beside it.
+                PageLoadEvent::Finished if has_core && *is_open.borrow() => {
+                    if how.waits {
+                        // It opened while the page was loading, or the page is loaded again. It fails only for a window that
+                        // is closing.
+                        let _ = window.eval(OPEN_PAGE);
+                    }
+                    answer(&window);
                 }
-                answer(&window);
-            }
-            PageLoadEvent::Finished => {}
-        })
-        .min_inner_size(964.0, 600.0)
-        .focused(!unfocused && !how.waits)
-        .maximized(maximize && is_in_place)
-        .visible(is_in_place && !minimized);
-    let window = match &at_once {
-        Some(AtOnce { corner, size }) => window
-            .position(corner.0, corner.1)
-            .inner_size(size.0, size.1),
-        None => window.inner_size(1400.0, 900.0),
+                PageLoadEvent::Finished => {}
+            })
+            .min_inner_size(964.0, 600.0)
+            .focused(!unfocused && !how.waits)
+            .maximized(maximize && is_in_place)
+            .visible(is_in_place && !minimized);
+        let window = match &at_once {
+            Some(AtOnce { corner, size }) => window
+                .position(corner.0, corner.1)
+                .inner_size(size.0, size.1),
+            None => window.inner_size(1400.0, 900.0),
+        };
+        Ok(window.build()?)
     };
-    let window = window.build()?;
+    let window = make();
+    #[cfg(windows)]
+    let window = window.or_else(|error| {
+        // Held until the window has its page, so that the browser does not end in between.
+        let Ok(_runs) = opening.app_browser.wait_for_the_last_one() else {
+            return Err(error);
+        };
+        eprintln!("kangentic-app: the browser of the last start was still there: {error}");
+        make()
+    });
+    let window = window?;
     let its_color = if window.theme()? == Theme::Light {
         light
     } else {
@@ -927,6 +942,17 @@ fn show(
         }
     });
     wait_for_last_word(&window);
+    #[cfg(windows)]
+    {
+        let own = window.clone();
+        let passed_on = crate::window_closes::pass_on(move || {
+            // It fails only when the program ends.
+            let _ = own.close();
+        });
+        if let Err(error) = passed_on {
+            eprintln!("kangentic-app: another program may not be able to close it: {error}");
+        }
+    }
     if has_core {
         pages.handles.keep(None, &window);
         // There is one main window, so this is the first time.

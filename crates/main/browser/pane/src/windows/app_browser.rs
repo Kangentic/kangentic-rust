@@ -6,16 +6,24 @@
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, mpsc};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
-use webview2_com::{CoreWebView2EnvironmentOptions, CreateCoreWebView2EnvironmentCompletedHandler};
+use webview2_com::{
+    CoreWebView2EnvironmentOptions, CreateCoreWebView2ControllerCompletedHandler,
+    CreateCoreWebView2EnvironmentCompletedHandler,
+};
+use windows::Win32::Foundation::{E_POINTER, ERROR_BUSY, ERROR_INVALID_STATE, HWND};
 use windows::Win32::Globalization::{
     GetUserDefaultUILanguage, LCIDToLocaleName, LOCALE_ALLOW_NEUTRAL_NAMES, MAX_LOCALE_NAME,
 };
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
-use windows::core::{HSTRING, Interface as _, PCWSTR};
+use windows::Win32::UI::WindowsAndMessaging::DestroyWindow;
+use windows::core::{HRESULT, HSTRING, Interface as _, PCWSTR};
 
 use super::browser::privacy;
+use super::window::create_offscreen;
 use super::{Home, LIVE, WindowsPanes, plain_path};
 use crate::{PaneError, PaneSystem, WindowThread, deleted};
 
@@ -24,6 +32,31 @@ use crate::{PaneError, PaneSystem, WindowThread, deleted};
 #[derive(Debug, Clone)]
 pub struct AppBrowser {
     data_dir: PathBuf,
+}
+
+/// How long the browser of an earlier start gets to end. It took under a second on a busy computer.
+const LAST_ONE_ENDS_WITHIN: Duration = Duration::from_secs(10);
+
+/// Between two looks whether it has.
+const LOOK_AGAIN: Duration = Duration::from_millis(100);
+
+/// Keeps the browser running until it is dropped, with a page that nobody sees.
+#[derive(Debug)]
+pub struct KeptRunning {
+    host: HWND,
+    page: Option<ICoreWebView2Controller>,
+}
+
+impl Drop for KeptRunning {
+    fn drop(&mut self) {
+        // SAFETY: both belong to this thread, since neither can be sent to another. A failure means that it is gone.
+        unsafe {
+            if let Some(page) = &self.page {
+                let _ = page.Close();
+            }
+            let _ = DestroyWindow(self.host);
+        }
+    }
 }
 
 /// An environment on its way from the thread of the windows into a window that is made there.
@@ -46,6 +79,35 @@ impl AppBrowser {
         let environment = make(&data_dir, arguments)?.cast()?;
         LIVE.with(|live| live.app.replace(Some(environment)));
         Ok(Self { data_dir })
+    }
+
+    /// After a window could not be made. The browser of an earlier start can still be ending, and when that one had other
+    /// options, WebView2 refuses this one until it is gone. This waits for that, on the thread of the windows. A window
+    /// can be made again while what it gives is held.
+    ///
+    /// # Errors
+    /// When that is not the reason, or the other one does not end.
+    pub fn wait_for_the_last_one(&self) -> Result<KeptRunning, PaneError> {
+        let environment = LIVE
+            .with(|live| live.app.borrow().clone())
+            .ok_or(PaneError::Closed)?;
+        let mut kept = KeptRunning {
+            host: create_offscreen()?,
+            page: None,
+        };
+        let until = Instant::now() + LAST_ONE_ENDS_WITHIN;
+        let page = once_free(
+            || hidden_page(&environment, kept.host),
+            || {
+                let waits = Instant::now() < until;
+                if waits {
+                    thread::sleep(LOOK_AGAIN);
+                }
+                waits
+            },
+        )?;
+        kept.page = Some(page);
+        Ok(kept)
     }
 
     /// What a window of the app is made with. Tauri takes it as it is.
@@ -95,6 +157,49 @@ impl AppBrowser {
     }
 }
 
+/// Whether another browser has the folder. WebView2 names the second one in its documents, and gave the first one here.
+fn is_taken(error: &windows::core::Error) -> bool {
+    [ERROR_BUSY, ERROR_INVALID_STATE]
+        .map(|code| HRESULT::from_win32(code.0))
+        .contains(&error.code())
+}
+
+/// Makes it again for as long as another browser has the folder and `waits` says to go on.
+fn once_free<T>(
+    mut make: impl FnMut() -> windows::core::Result<T>,
+    mut waits: impl FnMut() -> bool,
+) -> windows::core::Result<T> {
+    loop {
+        match make() {
+            Err(error) if is_taken(&error) && waits() => {}
+            made => return made,
+        }
+    }
+}
+
+fn hidden_page(
+    environment: &ICoreWebView2Environment10,
+    host: HWND,
+) -> windows::core::Result<ICoreWebView2Controller> {
+    let (sender, made) = mpsc::channel();
+    let handler =
+        CreateCoreWebView2ControllerCompletedHandler::create(Box::new(move |code, page| {
+            let page = code.and_then(|()| page.ok_or_else(|| E_POINTER.into()));
+            // Nobody waits any more when this fails.
+            let _ = sender.send(page);
+            Ok(())
+        }));
+    // SAFETY: this is the environment's thread, `host` is a live window of it, and WebView2 keeps its own reference to the
+    // handler, which runs here too.
+    unsafe { environment.CreateCoreWebView2Controller(host, &handler) }?;
+    match webview2_com::wait_with_pump(made) {
+        Ok(page) => page,
+        Err(webview2_com::Error::WindowsError(error)) => Err(error),
+        // The program ends.
+        Err(_) => Err(E_POINTER.into()),
+    }
+}
+
 /// The language of Windows, which `wry` gives a browser too. Without one a page could hear of another.
 fn language() -> String {
     let mut name = [0; MAX_LOCALE_NAME as usize];
@@ -141,5 +246,86 @@ fn make(data_dir: &Path, arguments: &str) -> Result<ICoreWebView2Environment, Pa
         Ok(()) => made.recv().ok().flatten().ok_or(PaneError::Unavailable),
         Err(webview2_com::Error::WindowsError(error)) => Err(error.into()),
         Err(_) => Err(PaneError::Closed),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use windows::Win32::Foundation::E_ACCESSDENIED;
+
+    use super::*;
+
+    fn refused(code: u32) -> windows::core::Error {
+        HRESULT::from_win32(code).into()
+    }
+
+    #[test]
+    fn a_folder_that_another_browser_has_is_asked_for_again() {
+        assert_eq!(refused(ERROR_BUSY.0).code().0.cast_unsigned(), 0x8007_00AA);
+        let mut answers = vec![
+            Ok("a page"),
+            Err(refused(ERROR_INVALID_STATE.0)),
+            Err(refused(ERROR_BUSY.0)),
+        ];
+        let mut waited = 0;
+        let made = once_free(
+            || answers.pop().unwrap(),
+            || {
+                waited += 1;
+                true
+            },
+        );
+        assert_eq!((made.unwrap(), waited), ("a page", 2));
+    }
+
+    #[test]
+    fn it_ends_when_the_time_is_over_and_at_any_other_refusal() {
+        let never = once_free(|| Err::<(), _>(refused(ERROR_BUSY.0)), || false);
+        assert!(is_taken(&never.unwrap_err()));
+        let denied = once_free(
+            || Err::<(), _>(E_ACCESSDENIED.into()),
+            || panic!("nothing to wait for"),
+        );
+        assert_eq!(denied.unwrap_err().code(), E_ACCESSDENIED);
+    }
+
+    // runs-here: a browser that nobody sees, in a temp folder, and it ends by itself
+    #[test]
+    fn a_browser_with_other_options_starts_once_the_last_one_is_gone() {
+        let folder = tempfile::tempdir().unwrap();
+        let last = make(folder.path(), "--disable-gpu")
+            .unwrap()
+            .cast()
+            .unwrap();
+        let host = create_offscreen().unwrap();
+        let page = hidden_page(&last, host).unwrap();
+        let mut last = Some((
+            KeptRunning {
+                host,
+                page: Some(page),
+            },
+            last,
+        ));
+
+        let next = make(folder.path(), "--disable-gpu --mute-audio")
+            .unwrap()
+            .cast()
+            .unwrap();
+        let host = create_offscreen().unwrap();
+        let mut refusals = 0;
+        let page = once_free(
+            || hidden_page(&next, host),
+            || {
+                refusals += 1;
+                last = None;
+                thread::sleep(LOOK_AGAIN);
+                refusals < 100
+            },
+        );
+        let _next = KeptRunning {
+            host,
+            page: Some(page.unwrap()),
+        };
+        assert!(refusals > 0, "WebView2 let two browsers have one folder");
     }
 }
