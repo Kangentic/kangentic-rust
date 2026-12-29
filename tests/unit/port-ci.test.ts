@@ -186,7 +186,7 @@ describe('the Linux packages', () => {
 describe('the workflow file', () => {
   it('is read whole', () => {
     expect(jobs.map(({ id }) => id)).toEqual([
-      'plan', 'checks', 'lint', 'unit-tests-linux', 'unit-tests-windows', 'electron-parity', 'build-ui-page', 'build-app', 'build-app-page', 'build-canvas-page', 'ui-tests', 'agent-tests', 'e2e-tests', 'rust-app',
+      'plan', 'checks', 'lint', 'unit-tests-linux', 'unit-tests-windows', 'electron-parity', 'build-ui-page', 'build-app', 'build-app-pages', 'ui-tests', 'agent-tests', 'e2e-tests', 'rust-app',
     ]);
     expect([copiesOf(jobOf('unit-tests-linux')), copiesOf(jobOf('unit-tests-windows'))]).toEqual([5, 8]);
     expect(copiesOf(jobOf('lint'))).toBe(2);
@@ -313,7 +313,7 @@ describe('the check that a merge needs', () => {
   });
 
   it('has the name that tested-tree looks for, and another one for a run by hand', () => {
-    expect(gate.body).toContain("name: ${{ github.event_name == 'workflow_dispatch' && 'Rust app (manual run)' || 'Rust app' }}");
+    expect(gate.body).toContain("name: ${{ github.event_name == 'workflow_dispatch' && 'Result' || 'Rust app' }}");
     // No job of the other two may have it either.
     for (const { body } of [...cacheJobs, ...jobsIn(partWorkflow)]) expect(body).not.toMatch(/^ {4}name: Rust app$/m);
     expect(/^ {10}required: (.*)$/m.exec(jobOf(PLAN).body)?.[1]).toBe('Rust app');
@@ -655,9 +655,9 @@ describe('the programs of the end to end tests', () => {
     const downloads = Object.fromEntries([...body.matchAll(/download-artifact@.*\n {8}with:\n {10}name: (\S+)\n {10}path: (\S+)/g)].map((match) => [match[1], match[2]]));
     const uploaded = (id: string, name: string): string => new RegExp(`name: ${name}\\n {10}path: (\\S+)`).exec(jobOf(id).body)![1];
     expect([uploaded('build-app', 'programs'), downloads.programs]).toEqual(Array(2).fill(variable('PORT_BOX_PROGRAMS')));
-    expect([uploaded('build-app-page', 'app-page'), downloads['app-page']]).toEqual(Array(2).fill(`${variable('PORT_BOX_PAGES')}/screens`));
+    expect([uploaded('build-app-pages', 'app-page'), downloads['app-page']]).toEqual(Array(2).fill(`${variable('PORT_BOX_PAGES')}/screens`));
     expect(downloads['canvas-page']).toBe(`${variable('PORT_BOX_PAGES')}/viewer`);
-    expect(jobOf('build-canvas-page').body).toMatch(/path: \.vite\/build\n {10}include-hidden-files: true/);
+    expect(jobOf('build-ui-page').body).toMatch(/path: \.vite\/build\n {10}include-hidden-files: true/);
     expect(downloads.original).toBe('.vite/build');
   });
 });
@@ -731,7 +731,7 @@ describe('the parts of the screen tests', () => {
   it('find the page for canvases where its own job builds it', () => {
     const { body } = jobOf('ui-tests');
     const place = /name: canvas-page\n {10}path: (\S+)/;
-    expect(place.exec(body)![1]).toBe(place.exec(jobOf('build-canvas-page').body)![1]);
+    expect(place.exec(body)![1]).toBe(place.exec(jobOf('build-app-pages').body)![1]);
   });
 
   it('are as many as the job says', () => {

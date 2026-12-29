@@ -12,7 +12,7 @@ run-name: ${{ inputs.id && format('Rust app ({0})', inputs.id) || '' }}
 # scripts/tested-tree.mjs looks for it to spare `main` a second run of the same files.
 #
 # One short job says which of the others a pull request needs (scripts/port-ci/plan.mjs). These are the numbers when it needs all.
-# Jobs at once: 25 start together, and 20 more wait for the four that build. The account has 60 for all its repositories, so the
+# Jobs at once: 24 start together, and 20 more wait for the three that build. The account has 60 for all its repositories, so the
 # first jobs of two pull requests run side by side. This is the one place with these numbers, and tests/unit/port-ci.test.ts counts them.
 #
 # Standard computers only, by their plain names: those cost nothing in a public repo, and a larger one is billed there too.
@@ -236,6 +236,8 @@ jobs:
         env:
           CRATES: ${{ needs.plan.outputs.recorded }}
 
+  # The page of the screen tests, and a build of the frozen Electron code. The helpers of the end to end tests start only with that one
+  # there, for the port too. It is built here because this job ends before the other two that build.
   build-ui-page:
     name: Build (UI test page)
     needs: [plan]
@@ -251,7 +253,7 @@ jobs:
           rust: 'true'
           ours: pages
           page-tools: 'true'
-      - name: Build
+      - name: Build the page
         run: node scripts/port-ci.mjs page
       - name: Keep the page
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -261,6 +263,18 @@ jobs:
           retention-days: 1
           if-no-files-found: error
           # A job that is played again finds the files of its first try under this name.
+          overwrite: true
+      - name: Build the frozen Electron code
+        run: node scripts/port-ci.mjs original
+      - name: Keep the frozen Electron code
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: original
+          path: .vite/build
+          # The folder begins with a dot, and so does one in it.
+          include-hidden-files: true
+          retention-days: 1
+          if-no-files-found: error
           overwrite: true
 
   # The programs of the end to end tests. Those play the page from its folder in a browser, and never the one inside the program. So this
@@ -296,10 +310,11 @@ jobs:
           # A job that is played again finds the files of its first try under this name.
           overwrite: true
 
-  build-app-page:
-    name: Build (app page)
+  # The page of the app, and the one for canvases, which has a file of the screen tests as well.
+  build-app-pages:
+    name: Build (app pages)
     needs: [plan]
-    if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"build-app-page"') }}
+    if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"build-app-pages"') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -311,7 +326,7 @@ jobs:
           rust: 'true'
           ours: pages
           page-tools: 'true'
-      - name: Build
+      - name: Build the app page
         run: node scripts/port-ci.mjs app-page
       - name: Keep the app page
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -322,24 +337,7 @@ jobs:
           if-no-files-found: error
           # A job that is played again finds the files of its first try under this name.
           overwrite: true
-
-  # What end to end needs too: the page for canvases, which has a file of the screen tests as well, and a build of the frozen Electron code. The helpers of the tests
-  # start only with that one there, for the port too.
-  build-canvas-page:
-    name: Build (canvas page)
-    needs: [plan]
-    if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"build-canvas-page"') }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Set up
-        uses: ./.github/actions/rust-setup
-        with:
-          rust: 'true'
-          ours: pages
-      - name: Build
+      - name: Build the canvas page
         run: node scripts/port-ci.mjs canvas-page
       - name: Keep the canvas page
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -350,23 +348,11 @@ jobs:
           if-no-files-found: error
           # A job that is played again finds the files of its first try under this name.
           overwrite: true
-      - name: Build the frozen Electron code
-        run: node scripts/port-ci.mjs original
-      - name: Keep the frozen Electron code
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: original
-          path: .vite/build
-          # The folder begins with a dot, and so does one in it.
-          include-hidden-files: true
-          retention-days: 1
-          if-no-files-found: error
-          overwrite: true
 
   ui-tests:
     name: UI Test (${{ matrix.shardIndex }}/12)
-    needs: [plan, build-ui-page, build-canvas-page]
-    if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"ui-tests"') && needs.build-ui-page.result == 'success' && needs.build-canvas-page.result == 'success' }}
+    needs: [plan, build-ui-page, build-app-pages]
+    if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"ui-tests"') && needs.build-ui-page.result == 'success' && needs.build-app-pages.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
@@ -439,8 +425,8 @@ jobs:
   # Each part gets the programs ready, so it compiles nothing and takes no cache but the image. The container's checkout is this one.
   e2e-tests:
     name: E2E Test (${{ matrix.part }}/8)
-    needs: [plan, build-app, build-app-page, build-canvas-page]
-    if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"e2e-tests"') && needs.build-app.result == 'success' && needs.build-app-page.result == 'success' && needs.build-canvas-page.result == 'success' }}
+    needs: [plan, build-ui-page, build-app, build-app-pages]
+    if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"e2e-tests"') && needs.build-ui-page.result == 'success' && needs.build-app.result == 'success' && needs.build-app-pages.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -500,8 +486,8 @@ jobs:
   # check of the pull request, and a run by hand leaves out what the commits show to everybody. It always runs: GitHub takes a
   # skipped check for a passed one.
   rust-app:
-    name: ${{ github.event_name == 'workflow_dispatch' && 'Rust app (manual run)' || 'Rust app' }}
-    needs: [plan, checks, lint, unit-tests-linux, unit-tests-windows, electron-parity, build-ui-page, build-app, build-app-page, build-canvas-page, ui-tests, agent-tests, e2e-tests]
+    name: ${{ github.event_name == 'workflow_dispatch' && 'Result' || 'Rust app' }}
+    needs: [plan, checks, lint, unit-tests-linux, unit-tests-windows, electron-parity, build-ui-page, build-app, build-app-pages, ui-tests, agent-tests, e2e-tests]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5

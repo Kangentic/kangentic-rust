@@ -27,9 +27,9 @@ const SERVERS = '/etc/apt/apt-mirrors.txt';
 const shown = (words) => spawnSync('sudo', words, { stdio: 'inherit' }).status;
 
 /** apt does nothing before what was cut off between two packages is finished. */
-export const finishInstalls = (run = shown) => run(['dpkg', '--configure', '-a']);
+const finishInstalls = (run) => run(['dpkg', '--configure', '-a']);
 /** Each install else ends with an index of all manuals, which takes six seconds. */
-export const leaveOutManuals = (run = shown) => run(['rm', '-f', '/var/lib/man-db/auto-update']);
+const leaveOutManuals = (run) => run(['rm', '-f', '/var/lib/man-db/auto-update']);
 
 const debsIn = (folder) => (fs.existsSync(folder) ? fs.readdirSync(folder) : []).filter((name) => name.endsWith('.deb')).map((name) => path.posix.join(folder, name));
 
