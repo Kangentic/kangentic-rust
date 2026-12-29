@@ -10,6 +10,7 @@ sources:
   - resource: scripts/port-ci/steps.mjs
   - resource: scripts/port-ci/gate.mjs
   - resource: scripts/port-ci/plan.mjs
+  - resource: scripts/port-ci/programs.mjs
   - resource: scripts/port-ci/screens.mjs
   - resource: scripts/port-ci/libraries.mjs
   - resource: scripts/port-ci/only-libraries.rs
@@ -41,14 +42,15 @@ The file says where a job runs and what it waits for. What the job does is one c
 | Tests, three groups in parts, on Linux and on Windows | `node scripts/port-ci.mjs tests core 1/5`, or `screens` or `tools` | |
 | Recordings, in parts, the longest first | `node scripts/port-ci.mjs recordings 1/3` | |
 | Page of the screen tests | `node scripts/port-ci.mjs page` | |
-| Page of the app | `node scripts/port-ci.mjs app-page` | |
-| Page for canvases, and its tests | `node scripts/port-ci.mjs canvas-page`, then `canvases` | |
+| Page and programs of the app | `node scripts/port-ci.mjs programs` | |
+| Page for canvases and frozen code | `node scripts/port-ci.mjs canvas-page`, then `original` | |
+| Tests of the page for canvases | `node scripts/port-ci.mjs canvases` | the page for canvases |
 | Container, tests that start agents, in two parts | `node scripts/port-box.mjs ignored 1/2` | |
 | Screens, in parts | `node scripts/port-ci.mjs screens 1/10` | the page |
-| End to end, in parts | `node scripts/port-ci.mjs end-to-end 1/5` | the page of the app and the one for canvases |
+| End to end, in parts | `node scripts/port-ci.mjs end-to-end 1/10` | the programs, the page for canvases and the frozen code |
 | Rust app | `node scripts/port-ci/gate.mjs` | all |
 
-`page`, `app-page` and `canvas-page` need Linux, because their tools are fetched for Linux. On another system `node scripts/port-spec.mjs <file>`
+`page`, `app-page`, `programs` and `canvas-page` need Linux, because their tools are fetched for Linux. On another system `node scripts/port-spec.mjs <file>`
 and `cargo run -p kangentic-app -- screens` build the same pages.
 
 - **`Rust app` is the one check a merge needs.** It asks each job how it ended. A job that `What to play` asked for and that was skipped
@@ -90,11 +92,23 @@ compiles what it tests: with the caches that is less work than one job that comp
 the others. The matrix of the workflow says into how many parts a group is cut. The cut goes by the seconds in
 `scripts/port-ci/seconds.json`, plus a few for linking each program, and Windows gets more parts because it links slower.
 
+## What the end to end parts get ready
+
+A part compiles nothing. It loads the image of the container, takes three artifacts of the same run, and plays its files.
+
+- **The programs, with the page of the app inside.** The page is compiled into the app, so one job builds first the page and then the
+  programs. It stands where the container does and gives the compiler the same words. `PORT_BOX_PROGRAMS` names the folder
+  for `port-box.mjs specs`, which puts the programs where a build would have left them. Without that variable the container compiles
+  them itself, as it does on your computer, and in a run by hand.
+- **The page for canvases,** which only lies beside the programs. It has tests of its own, and no part waits for those.
+- **The frozen Electron code,** built into `.vite/build`. The helpers of the tests do not start without it. Nothing in it changes, and
+  each part took a minute to build it.
+
 ## How the tests are split
 
-By seconds and not by number of files, with the cut of `scripts/ui-shard-plan.mjs`. The seconds are in `scripts/port-ci/seconds.json`. They
-come from a computer of a person until there is a run on GitHub. Replace them then, because another computer gets the proportions
-wrong. Each of these jobs keeps its times for a week as
+By seconds and not by number of files, with the cut of `scripts/ui-shard-plan.mjs`. The seconds are in `scripts/port-ci/seconds.json`,
+from runs on GitHub, because another computer gets the proportions wrong. An end to end file is in no part when `tests/app/specs-left-out.json`
+has each of its cases, since none of them can fail a run. Each of these jobs keeps its times for a week as
 `screens-<n>` or `end-to-end-<n>`. Get all their `cases.jsonl` files and write the list anew, in a shell that fills in the `*`, such as Bash:
 
 ```
@@ -104,7 +118,9 @@ node scripts/port-ci.mjs seconds screens-*/cases.jsonl end-to-end-*/cases.jsonl
 The seconds of the crates and of the recordings come from the log of a whole run. Save it with `gh run view <run-id> --log` as a file
 that ends in `.log`, and name that file in the same command.
 
-Do that when one part takes a quarter longer than the others. A file that the list does not know is weighed by its number of cases.
+The longest file is the least that any part can take, so past ten parts end to end needs a shorter file and not another part.
+
+Write the seconds anew when one part takes a quarter longer than the others. A file that the list does not know is weighed by its number of cases.
 
 The tests that start agents are cut by name. Each part compiles all of them, asks the test programs which tests with `#[ignore]` they have, and
 cuts that answer. So a new test is in exactly one part, and nobody adds it to a list. A part fails when it has no test, and when the number of
@@ -127,6 +143,8 @@ with their seconds, and any other counts as three. The longest takes a minute, a
 - **A job takes the newest one of `main` when the very one is not there,** and compiles what differs.
 - **All of them together are about 6 GB, and each landing adds 3.** Above 10 GB GitHub throws out what was read longest ago, and once that was
   the image. So `port-ci.mjs drop-unused` takes out each answer that a job did not use before the folder is saved.
+- **The job that builds the app's page and its programs takes two of these caches,** `rust-ours-pages` and `rust-ours-ubuntu-24.04`, into one
+  folder. It builds the programs beside an empty `built.css`, as `main` did, or the answers for the crates that draw would not fit.
 - **`sccache` asks its folder before it asks the compiler.** So a pull request compiles the crates it changed and those above them, and takes
   the rest as `main` compiled it. Programs and tests are never kept, because each is linked and large.
 - **A stand-in for the compiler** (`scripts/port-ci/only-libraries.rs`) refuses our crates when the first cache is made, and our programs

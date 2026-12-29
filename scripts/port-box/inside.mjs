@@ -1,7 +1,8 @@
 // What port-box.mjs runs inside its container, from the checkout in there.
 //
-//   packages         fetches what Cargo and npm need. The only one that has a network. With --tests-only it leaves out the browsers and the
-//                    program for SSH hosts, which no test with #[ignore] starts
+//   packages         fetches what Cargo and npm need. The only one that has a network. With `tests-only` it leaves out the browsers and the
+//                    program for SSH hosts, which no test with #[ignore] starts. With `played` it fetches only what plays the end to end
+//                    files, for a run whose programs come from outside
 //   test [crate]     compiles, and runs the tests that carry no #[ignore]
 //   ignored [crate]  runs the tests that carry #[ignore]: they start agents, listen on every address or end processes
 //   ignored <1/2>    runs the first of two parts of them. The programs say themselves which tests they have, and that list is cut
@@ -279,10 +280,12 @@ const BUNDLER = ['install', 'tauri-cli', '--version', '2.13.1', '--locked', '--r
 
 async function packages(extra) {
   const works = async (program, ...args) => (await shown(program, args)).status === 0;
+  const npm = () => whenChanged('node-modules', 'package-lock.json', () => works('npm', 'ci', '--no-audit', '--no-fund'));
+  if (extra === 'played') return await npm() && await works('npx', 'playwright', 'install', 'chromium') ? 0 : 1;
   // Its lock file is made again on every fetch, so nothing is saved by asking first.
   if (!await works('cargo', 'fetch', '--locked')) return 1;
-  if (!await whenChanged('node-modules', 'package-lock.json', () => works('npm', 'ci', '--no-audit', '--no-fund'))) return 1;
-  if (extra === '--tests-only') return 0;
+  if (!await npm()) return 1;
+  if (extra === 'tests-only') return 0;
   // It passes over a browser that is there, so a new name in this list needs no new lock file.
   if (!await works('npx', 'playwright', 'install', 'chromium', 'webkit')) return 1;
   // What the app puts on an SSH host. It comes from src/, which never changes, and from Node's own server.
@@ -438,6 +441,25 @@ async function bench(...words) {
   return status ?? 2;
 }
 
+/** The programs that another computer built. It gives false when there are none. What came through GitHub has lost the right to run. */
+export function takePrograms(from = '/box/in/programs', target = path.join(ROOT, 'target', 'debug')) {
+  if (!fs.existsSync(from)) return false;
+  fs.mkdirSync(target, { recursive: true });
+  for (const name of fs.readdirSync(from)) {
+    fs.copyFileSync(path.join(from, name), path.join(target, name));
+    fs.chmodSync(path.join(target, name), 0o755);
+  }
+  return true;
+}
+
+/** The port as the end to end files start it. */
+async function portForSpecs(words) {
+  if (!takePrograms()) return buildPort(words);
+  takeScreens();
+  console.log('== the programs of the port came from outside, so nothing is compiled');
+  return true;
+}
+
 /** The port with the page that was built outside. */
 async function buildPort(words, extra = []) {
   takeScreens();
@@ -504,7 +526,7 @@ async function specs(...words) {
   const files = [...new Set((named.length > 0 ? named : [tier]).flatMap((word) => specsNamed(word, known)))]
     .filter((spec) => spec.startsWith(`${tier}/`) && !(isOriginal && isRustOnly(spec)));
   if (files.length === 0) throw new Error(`That names no file of ${tier} to play`);
-  if (!isOriginal && !hasScreens && !await buildPort(words)) return 2;
+  if (!isOriginal && !hasScreens && !await portForSpecs(words)) return 2;
   const output = path.join(ROOT, 'dist', 'port-spec', resultsFolder({ original: isOriginal, webkit: words.includes('--webkit') }));
   // The volume keeps what an earlier commit gave, and these results are said to be of this one.
   fs.rmSync(output, { recursive: true, force: true });

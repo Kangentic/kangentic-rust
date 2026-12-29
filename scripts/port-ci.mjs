@@ -10,9 +10,11 @@
 //   node scripts/port-ci.mjs page              builds the page of the screen tests, and puts it in dist/port-ci/page
 //   node scripts/port-ci.mjs screens <2/6>     the second of six parts of the screen tests, on that page
 //   node scripts/port-ci.mjs app-page          builds the page that the program shows into dist/port-ci/app-page, for the end to end tests
-//   node scripts/port-ci.mjs canvas-page       the same for the page that shows canvases
+//   node scripts/port-ci.mjs programs          the same, and then the programs with that page inside, into dist/port-ci/programs. On Linux only
+//   node scripts/port-ci.mjs canvas-page       builds the page that shows canvases into dist/port-ci/app-page
 //   node scripts/port-ci.mjs canvases          plays the screen file of that page
-//   node scripts/port-ci.mjs end-to-end <2/5>  the second of five parts of the end to end tests, in the test container
+//   node scripts/port-ci.mjs original          builds the frozen Electron code into .vite/build, where the end to end tests look for it
+//   node scripts/port-ci.mjs end-to-end <2/10> the second of ten parts of the end to end tests, in the test container
 //   node scripts/port-ci.mjs recordings <1/2> [names]
 //                                              the first of two parts of the recordings. On Windows only
 //   node scripts/port-ci.mjs desktop           says whether the desktop repo's main still merges. It never fails
@@ -52,6 +54,7 @@ import { brokenLibraries, librarySteps, makeRefuser, ownSteps } from './port-ci/
 import { computerLine, meterLine, openMeter } from './port-ci/meter.mjs';
 import { brokenCrates } from './port-ci/ours.mjs';
 import { installPackages, keepPackages } from './port-ci/packages.mjs';
+import { BUILD, keepPrograms, programFiles, putPageInside } from './port-ci/programs.mjs';
 import { BUILDS_ITS_PAGE, programShards, readSeconds, screenShards, writeSeconds } from './port-ci/screens.mjs';
 import {
   APP, buildEnvironment, checkSteps, CLIPPY_PARTS, clippyOf, clippySteps, cratesIn, cratesInPart, cratesOf, namedCrates, partOf, recordingSteps, testSteps, TOOLS_GROUP, toolsSteps,
@@ -83,10 +86,8 @@ export function rustVersion(setup) {
 const readSetup = () => fs.readFileSync(path.join(ROOT, 'scripts', 'port-box', 'setup.sh'), 'utf8');
 const hasRecorder = (file) => fs.existsSync(path.join(ROOT, file));
 
-function crates() {
-  const metadata = execFileSync('cargo', ['metadata', '--no-deps', '--format-version', '1'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-  return cratesOf(JSON.parse(metadata).packages, ROOT);
-}
+const metadata = () => JSON.parse(execFileSync('cargo', ['metadata', '--no-deps', '--format-version', '1'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }));
+const crates = () => cratesOf(metadata().packages, ROOT);
 
 /** Runs a program and gives back its status and what it printed. `isQuiet` keeps that for the end. */
 export function run({ command, args, environment = {} }, isQuiet) {
@@ -162,6 +163,23 @@ const page = () => play([{ label: 'the page of the screen tests', command: 'node
 
 /** The page the program shows, in the folder that port-box.mjs takes it from. */
 const appPage = () => play([{ label: 'the page of the app', command: 'node', args: ['scripts/port-ci/page.mjs', 'app', path.join(APP_PAGE, 'screens')] }]);
+
+/** One after the other, because the page is compiled into the app. */
+async function programs() {
+  if (process.platform !== 'linux') throw new Error('The programs are for the test container, so only Linux builds them');
+  const withoutPage = await appPage();
+  if (withoutPage.length > 0) return withoutPage;
+  putPageInside(ROOT, path.join(APP_PAGE, 'screens'));
+  const failures = await play([{ label: 'the programs of the end to end tests', command: 'cargo', args: BUILD }]);
+  if (failures.length > 0) return failures;
+  const { packages, target_directory: target } = metadata();
+  const files = programFiles(packages);
+  console.log(`== ${files.join(', ')}: ${keepPrograms(files, path.join(target, 'debug'), path.join(CI_FOLDER, 'programs'))} MB`);
+  return failures;
+}
+
+/** It never changes, and each part of the end to end tests would build it anew. */
+const original = () => play([{ label: 'the frozen Electron code', command: 'node', args: ['scripts/build.js'] }]);
 
 /** The page that shows an agent's canvases. It lies beside the other one there, and has a screen file of its own. */
 const canvasPage = () => play([{ label: 'the page for canvases', command: 'cargo', args: ['run', '-p', 'kangentic-artifact-viewer', '--example', 'build-page', '--', CANVAS_PAGE] }]);
@@ -244,10 +262,13 @@ function ours() {
 const CI_FOLDER = path.join(ROOT, 'dist', 'port-ci');
 const KEPT_PACKAGES = path.join(CI_FOLDER, 'packages');
 
-/** What a compiler answered is kept in a folder, which the cache of GitHub holds as one entry. */
+/**
+ * What a compiler answered is kept in a folder, which the cache of GitHub holds as one entry. A job that takes two entries has both in
+ * it, and sccache throws out what is above its size.
+ */
 async function startSccache() {
   const program = await fetchSccache(path.join(CI_FOLDER, 'bin'));
-  const environment = { RUSTC_WRAPPER: makeFront(ROOT), PORT_CI_SCCACHE: program, SCCACHE_DIR: path.join(CI_FOLDER, 'sccache'), SCCACHE_CACHE_SIZE: '2G', SCCACHE_IDLE_TIMEOUT: '0', PORT_CI_SINCE: String(Date.now()) };
+  const environment = { RUSTC_WRAPPER: makeFront(ROOT), PORT_CI_SCCACHE: program, SCCACHE_DIR: path.join(CI_FOLDER, 'sccache'), SCCACHE_CACHE_SIZE: '4G', SCCACHE_IDLE_TIMEOUT: '0', PORT_CI_SINCE: String(Date.now()) };
   if (process.env.GITHUB_ENV) fs.appendFileSync(process.env.GITHUB_ENV, Object.entries(environment).map(([name, value]) => `${name}=${value}\n`).join(''));
   // Before any build, because the first one would wait for whatever keeps its output open.
   const { status } = spawnSync(program, ['--start-server'], { stdio: 'ignore', env: { ...process.env, ...environment } });
@@ -306,8 +327,10 @@ const JOBS = {
   crates: (words) => play(crateSteps(namedCrates(words, crates()))),
   page,
   'app-page': appPage,
+  programs,
   'canvas-page': canvasPage,
   canvases,
+  original,
   screens,
   specs,
   recordings,

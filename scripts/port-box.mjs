@@ -42,6 +42,8 @@
 //   PORT_BOX_JOBS       how many compilers run at once, where that is not three
 //   PORT_BOX_WORK       /box/work, when that folder of the computer itself is the one of the container. On GitHub only
 //   PORT_BOX_PAGES      a folder with the pages of `cargo run -p kangentic-app -- screens`, built elsewhere
+//   PORT_BOX_PROGRAMS   a folder with the port's programs, built elsewhere with that page inside. `specs` then compiles nothing and
+//                       fetches only what plays the files
 //
 // After every run, and every few minutes of one, it lets Docker's machine give its file cache back to Windows:
 // scripts/port-box/machine.mjs.
@@ -118,8 +120,11 @@ export function readArguments([what, ...rest]) {
   throw new Error(USAGE);
 }
 
-/** Puts the commit into the checkout of the volume. Files that stay the same keep their times, so Cargo builds little. */
-export function takeSources(commit) {
+/**
+ * Puts the commit into the checkout of the volume. Files that stay the same keep their times, so Cargo builds little. Without a bundle
+ * the checkout has the commit already.
+ */
+export function takeSources(commit, hasBundle = true) {
   if (!/^[0-9a-f]{40}$/.test(commit)) throw new Error(`port-box: ${commit} is not a commit`);
   return [
     'set -e',
@@ -130,7 +135,7 @@ export function takeSources(commit) {
     // Such a run also leaves its turn in port-spec. Its process number can belong to another program in this container.
     'rm -f dist/port-spec/running.txt',
     'git init --quiet',
-    `git fetch --quiet /box/in/source.bundle HEAD`,
+    ...(hasBundle ? ['git fetch --quiet /box/in/source.bundle HEAD'] : []),
     `git checkout --quiet --force --detach ${commit}`,
     'git clean --quiet --force -d',
   ].join('\n');
@@ -143,23 +148,25 @@ export function insideCommand(words, before = 'cd /box/work/source') {
 }
 
 /** What the step that fetches packages is told beside its name. */
-const PACKAGES_FOR = { package: ['bundler'], ignored: ['--tests-only'] };
+const PACKAGES_FOR = { package: ['bundler'], ignored: ['tests-only'] };
 
 /** What each container of a run is asked for. `files` are on this computer. Only the first two have a network. */
 export function containers({ image, commit, wishes, files }) {
-  const sources = [files.bundle, '/box/in/source.bundle'];
+  const sources = files.bundle ? [[files.bundle, '/box/in/source.bundle']] : [];
+  const checkout = takeSources(commit, sources.length > 0);
+  const extra = files.programs ? ['played'] : PACKAGES_FOR[wishes.what] ?? [];
   return {
     setup: { image: BASE, isSetup: true, hasNetwork: true, command: ['bash', '/setup.sh', ...(wishes.hasOldestWebKit ? ['oldest'] : [])], takes: [[files.setup, '/setup.sh']], saveAs: image },
-    packages: { image, hasNetwork: true, command: insideCommand(['packages', ...(PACKAGES_FOR[wishes.what] ?? [])], takeSources(commit)), takes: [sources] },
+    packages: { image, hasNetwork: true, command: insideCommand(['packages', ...extra], checkout), takes: sources },
     // Both take the sources once more, because another run can have put its own there since the packages came.
     play: {
       image,
-      command: insideCommand([wishes.what, ...wishes.inside], `${takeSources(commit)}\ncp /box/in/results.txt /box/out/results.txt`),
-      takes: [[files.head, '/box/in/results.txt'], sources, ...(files.screens ? [[files.screens, '/box/in/screens'], [files.viewer, '/box/in/viewer']] : []), ...(files.specPage ? [[files.specPage, '/box/in/spec-page']] : [])],
+      command: insideCommand([wishes.what, ...wishes.inside], `${checkout}\ncp /box/in/results.txt /box/out/results.txt`),
+      takes: [[files.head, '/box/in/results.txt'], ...sources, ...(files.programs ? [[files.programs, '/box/in/programs']] : []), ...(files.screens ? [[files.screens, '/box/in/screens'], [files.viewer, '/box/in/viewer']] : []), ...(files.specPage ? [[files.specPage, '/box/in/spec-page']] : [])],
       gives: [['/box/out/results.txt', files.found], ...(files.pictures ? [['/box/out/window', files.pictures]] : []), ...(files.packages ? [['/box/out/packages', files.packages]] : []), ...(files.lines ? [['/box/out/lines.json', files.lines]] : [])],
     },
     // It waits while a person is in it.
-    shell: { image, command: ['bash', '-lc', `${takeSources(commit)}\ntouch ${READY}\nexec sleep infinity`], takes: [sources] },
+    shell: { image, command: ['bash', '-lc', `${checkout}\ntouch ${READY}\nexec sleep infinity`], takes: sources },
   };
 }
 
@@ -197,6 +204,18 @@ export function builtPages(environment = process.env, exists = fs.existsSync) {
   const pages = { screens: path.resolve(folder, 'screens'), viewer: path.resolve(folder, 'viewer') };
   for (const page of Object.values(pages)) if (!exists(page)) throw new Error(`port-box: PORT_BOX_PAGES has no ${path.basename(page)}`);
   return pages;
+}
+
+/** What asks for other programs than the usual ones, for the original, or for a browser that is fetched only with all the rest. */
+const NOT_WITH_BUILT_PROGRAMS = ['--original', TOOLS, SCREENS, '--webkit'];
+
+/** The folder of programs that another computer built, and nothing when the container has to compile them. */
+export function builtPrograms({ what, inside, isSmall }, environment = process.env, exists = fs.existsSync) {
+  const { PORT_BOX_PROGRAMS: folder, PORT_BOX_PAGES: pages } = environment;
+  if (!folder || what !== 'specs' || isSmall || inside.some((word) => NOT_WITH_BUILT_PROGRAMS.includes(word))) return undefined;
+  if (!pages) throw new Error('port-box: PORT_BOX_PROGRAMS needs PORT_BOX_PAGES, the pages that belong to these programs');
+  if (!exists(path.resolve(folder, 'kangentic-app'))) throw new Error('port-box: PORT_BOX_PROGRAMS has no kangentic-app');
+  return path.resolve(folder);
 }
 
 /** Says that a container for a person has its sources. */
@@ -269,11 +288,14 @@ async function main() {
       Object.assign(files, pages ?? buildScreens(waitForMemory, kind, wishes.inside.includes(TOOLS)));
       if (!isClean() || git('rev-parse', 'HEAD') !== commit) throw new Error('port-box: the files changed while the page was built. Start again');
     }
+    files.programs = builtPrograms(wishes);
+    // On GitHub the checkout of the container is this very one. A run that compiles nothing takes it as it is.
+    if (files.programs && process.env.PORT_BOX_WORK) delete files.bundle;
     const asked = containers({ image, commit, wishes, files });
     if (!docker.hasImage(image)) await makeImage(asked.setup);
 
     console.log(`== playing commit ${commit}`);
-    git('bundle', 'create', '--quiet', files.bundle, 'HEAD');
+    if (files.bundle) git('bundle', 'create', '--quiet', files.bundle, 'HEAD');
     const fetched = await docker.inContainer(asked.packages);
     if (fetched !== 0) throw new Error('port-box: the packages could not be fetched. The reason is above');
 
