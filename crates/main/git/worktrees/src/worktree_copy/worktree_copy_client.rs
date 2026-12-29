@@ -613,4 +613,42 @@ mod tests {
         signal.cancel();
         assert_eq!(copying.await.unwrap().unwrap(), RESULT);
     }
+
+    /// The start was dropped, and with it the copy. Its worker would write into a worktree that goes.
+    #[tokio::test(start_paused = true)]
+    async fn a_copy_nobody_waits_for_ends_its_worker() {
+        let setup = setup();
+        let copying = setup.copy(None).await;
+        assert_eq!(setup.worker().kills(), 0);
+        copying.abort();
+        assert!(copying.await.unwrap_err().is_cancelled());
+        assert_eq!(setup.worker().kills(), 1);
+        assert!(lock(&setup.client.state).children.is_empty());
+    }
+
+    // runs-here: its worker is made up, and `kill` only counts.
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_that_is_gone_without_a_word_counts_as_ended() {
+        let setup = setup();
+        let kills: Arc<Mutex<usize>> = Arc::default();
+        struct Silent(Arc<Mutex<usize>>);
+        impl WorktreeCopyChild for Silent {
+            fn post(&self, _message: WorktreeCopyMessage) {}
+            fn kill(&self) {
+                *self.0.lock().unwrap() += 1;
+            }
+        }
+        let counted = Arc::clone(&kills);
+        let client = client_starting(Arc::new(move || {
+            Ok(StartedWorktreeCopyWorker {
+                child: Arc::new(Silent(Arc::clone(&counted))),
+                events: mpsc::unbounded_channel().1,
+                stderr: None,
+            })
+        }));
+        let copied = client.copy(setup.request(), None).await.unwrap();
+        assert_eq!(copied.copied, 1);
+        assert!(setup.copied_here());
+        assert_eq!(*kills.lock().unwrap(), 0, "there is nothing left to end");
+    }
 }

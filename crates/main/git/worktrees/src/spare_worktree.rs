@@ -28,7 +28,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::disk::{DiskError, WorktreeDisk};
 use crate::error::{WorktreeError, throw_if_aborted};
-use crate::git_queue::GitLockOptions;
+use crate::git_queue::{GitLockOptions, GitQueueClearedError};
 use crate::worktree_creation_registry::{CreationHold, path_key};
 use crate::worktree_manager::{
     CreationOptions, WorktreeCreateResult, WorktreeManager, WorktreeSetup, auto_branch_name,
@@ -299,9 +299,14 @@ impl Worktrees {
         spares
     }
 
-    async fn new_spare_folder_name(&self, project_path: &str) -> String {
+    /// The first of `names` that no spare has or had.
+    async fn free_spare_folder_name(
+        &self,
+        project_path: &str,
+        mut names: impl FnMut() -> String + Send,
+    ) -> String {
         loop {
-            let folder = format!("{SPARE_FOLDER_PREFIX}{}", random_hex(8));
+            let folder = names();
             let is_taken = self.exists(&self.spare_path(project_path, &folder)).await
                 || self
                     .exists(&self.spare_record_path(project_path, &folder))
@@ -446,14 +451,6 @@ impl SpareWorktreePool {
 
     fn report(&self, error: &WorktreeError, stage: &'static str) {
         self.worktrees.report(error, stage, ReportLevel::Error);
-    }
-
-    /// A discard that failed. One that still waited when its project closed is no failure, because the next
-    /// open discards the spare.
-    fn report_discard(&self, error: &WorktreeError) {
-        if !matches!(error, WorktreeError::QueueCleared(_)) {
-            self.report(error, "spare_discard");
-        }
     }
 
     /// `claim(input)`: takes the newest ready spare for a task. `None` when there is none to take, or when that
@@ -759,22 +756,20 @@ impl SpareWorktreePool {
             .queue_discard(&manager, options, spare_path, &folder)
             .await
         {
-            self.report_discard(&error);
-            tracing::warn!(
-                "[SPARE] Could not discard {spare_path}: {}",
-                first_line_of(&error)
-            );
+            tracing::warn!("[SPARE] Could not discard {spare_path}: {error}");
         }
         Ok(())
     }
 
+    /// Reports itself what goes wrong. It fails only when it still waited as its project closed. That is no failure to
+    /// report, because the next open discards the spare.
     async fn queue_discard(
         &self,
         manager: &WorktreeManager,
         options: GitLockOptions,
         spare_path: &str,
         folder: &str,
-    ) -> Result<(), WorktreeError> {
+    ) -> Result<(), GitQueueClearedError> {
         let (pool, in_queue) = (self.clone(), manager.clone());
         let (spare_path, folder) = (spare_path.to_owned(), folder.to_owned());
         manager
@@ -892,7 +887,11 @@ impl SpareWorktreePool {
         inputs: &SpareInputs,
         signal: &CancellationToken,
     ) -> Result<bool, WorktreeError> {
-        let folder = self.worktrees.new_spare_folder_name(project_path).await;
+        let names = || format!("{SPARE_FOLDER_PREFIX}{}", random_hex(8));
+        let folder = self
+            .worktrees
+            .free_spare_folder_name(project_path, names)
+            .await;
         let spare_path = self.worktrees.spare_path(project_path, &folder);
         let Some(_hold) = self.worktrees.try_hold_worktree_creation(&spare_path) else {
             return Ok(false);
@@ -916,11 +915,7 @@ impl SpareWorktreePool {
                 .queue_discard(&manager, options, &spare_path, &folder)
                 .await;
             if let Err(error) = discarded {
-                self.report_discard(&error);
-                tracing::warn!(
-                    "[SPARE] Could not discard {folder}: {}",
-                    first_line_of(&error)
-                );
+                tracing::warn!("[SPARE] Could not discard {folder}: {error}");
             }
         }
         if is_aborted {
@@ -1056,10 +1051,10 @@ impl SpareWorktreePool {
                 }
                 state.wanted = false;
             }
-            if self.no_script_runs(stop).await.is_err() || self.worktrees.is_shutting_down() {
-                return;
-            }
-            let Some(hooks) = lock(spares).hooks.clone() else {
+            let goes_on =
+                self.no_script_runs(stop).await.is_ok() && !self.worktrees.is_shutting_down();
+            let hooks = lock(spares).hooks.clone();
+            let Some(hooks) = hooks.filter(|_| goes_on) else {
                 return;
             };
             let inputs = match self.inputs_to_build(project_path, hooks).await {
@@ -1278,11 +1273,7 @@ impl SpareWorktreePool {
                 (None, _) => "no ready record",
             };
             if let Err(error) = self.sweep_spare(&manager, &path, &folder, reason).await {
-                self.report_discard(&error);
-                tracing::warn!(
-                    "[SPARE] startup pass could not discard {folder}: {}",
-                    first_line_of(&error)
-                );
+                tracing::warn!("[SPARE] startup pass could not discard {folder}: {error}");
             }
         }
         self.sweep_records(project_path, referenced_folders).await
@@ -1294,7 +1285,7 @@ impl SpareWorktreePool {
         path: &str,
         folder: &str,
         reason: &'static str,
-    ) -> Result<(), WorktreeError> {
+    ) -> Result<(), GitQueueClearedError> {
         let (pool, in_queue) = (self.clone(), manager.clone());
         let (path, name) = (path.to_owned(), folder.to_owned());
         let options = GitLockOptions::background(format!("sweep-spare:{folder}"));

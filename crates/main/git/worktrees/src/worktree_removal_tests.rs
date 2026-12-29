@@ -4,12 +4,13 @@
 use super::*;
 use crate::disk::{DiskError, LinkKind, WorktreeDisk};
 use crate::test_support::{
-    FakeWorktrees, FaultyDisk, Log, Programs, Repository, Said, ScriptedRemote, TempFolder,
+    FakeWorktrees, FaultyDisk, Log, Played, Programs, Repository, Said, ScriptedRemote, TempFolder,
     fake_worktrees, fake_worktrees_at_host_on, fake_worktrees_starting, git_in, make_link,
     system_error, task,
 };
 use kangentic_git_core::error::PlainError;
-use kangentic_git_core::zombie_reaper::ReapReason;
+use kangentic_git_core::zombie_reaper::{ReapReason, StopTarget};
+use kangentic_shared_types::LeftoverStopOutcome;
 use std::sync::Mutex;
 use tokio_util::sync::CancellationToken;
 
@@ -1206,4 +1207,65 @@ async fn what_holds_a_removal_up_is_in_the_log() {
     log.assert_has(&format!(
         "INFO [WORKTREE] moved aside: {tree} -> {copy} in 0ms"
     ));
+}
+
+/// The reaper of the app, over a list of processes that are none. No program is started, and none is ended.
+#[tokio::test]
+async fn the_apps_reaper_finds_and_ends_what_is_in_the_worktree_and_nothing_beside_it() {
+    let row = |pid: u32, command: &str| {
+        serde_json::json!({
+            "ProcessId": pid,
+            "ParentProcessId": 1,
+            "CommandLine": command,
+            "CreationDate": "/Date(1700000000000)/",
+        })
+    };
+    let rows = serde_json::json!([
+        row(4_000_001, r"node C:\work\.kangentic\worktrees\5\server.js"),
+        row(4_000_002, r"node C:\work\.kangentic\worktrees\55\server.js"),
+        row(4_000_003, r"node C:\work\server.js"),
+    ]);
+    let programs = Programs::playing(move |command| {
+        assert!(command.starts_with("powershell "), "{command}");
+        Some(Played::Prints(rows.to_string()))
+    });
+    let fake = fake_worktrees_starting(programs, Platform::Windows, FaultyDisk::default());
+    let reaper = ZombieReaper::new(fake.worktrees.git(), 1);
+    let stopped = Arc::new(Mutex::new(Vec::new()));
+    let stops = Arc::clone(&stopped);
+    reaper.set_identity_tree_stop(Some(Arc::new(move |target: StopTarget| {
+        stops
+            .lock()
+            .unwrap()
+            .push((target.pid, target.started_at_ms));
+        Box::pin(async { Ok(LeftoverStopOutcome::Stopped) })
+    })));
+    let processes: &dyn WorktreeProcesses = &reaper;
+    let tree = r"C:\work\.kangentic\worktrees\5";
+    let timeout = Duration::from_secs(5);
+
+    let holders = processes.holders(tree, timeout).await;
+    let pids: Vec<u32> = holders.iter().map(|holder| holder.pid).collect();
+    assert_eq!(pids, [4_000_001]);
+    assert!(stopped.lock().unwrap().is_empty(), "looking ends nothing");
+
+    let reaped = processes.reap(tree, timeout).await;
+    let pids: Vec<u32> = reaped.iter().map(|process| process.pid).collect();
+    assert_eq!(pids, [4_000_001]);
+    assert_eq!(*stopped.lock().unwrap(), [(4_000_001, 1_700_000_000_000)]);
+}
+
+/// Nobody sets it up and it is gone already, so there is nothing to stop, to wait for or to clear.
+#[tokio::test]
+async fn getting_a_folder_ready_that_is_gone_does_nothing() {
+    let real = Real::new().await;
+    let gone = real.repository.at(".kangentic/worktrees/gone");
+    let log = Log::listen();
+    let worktrees = &real.fake.worktrees;
+    worktrees
+        .prepare_worktree_for_removal(&gone, WorktreeRemovalProfile::Thorough, None)
+        .await;
+    assert_eq!(log.take(), [""; 0]);
+    assert!(real.repository.exists(TREE));
+    real.assert_project_is_whole();
 }

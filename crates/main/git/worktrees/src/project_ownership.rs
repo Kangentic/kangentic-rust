@@ -871,4 +871,13 @@ mod tests {
         assert_eq!(database.token().unwrap().as_deref(), Some("second"));
         assert!(database.tasks().unwrap().is_empty() && database.session_ids().unwrap().is_empty());
     }
+
+    /// What deletes a folder's uploads takes the same proof.
+    #[test]
+    fn the_proof_names_the_folder_to_every_sweep() {
+        let proof = grant_ownership("a folder/of mine");
+        let path = sweep::VerifiedOwnership::project_path(&proof);
+        assert_eq!(path, Path::new("a folder/of mine"));
+        assert_eq!(proof.project_path(), "a folder/of mine");
+    }
 }

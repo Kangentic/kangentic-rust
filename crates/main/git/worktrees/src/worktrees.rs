@@ -231,3 +231,32 @@ pub(crate) async fn blocking<Answer: Send + 'static>(
         Err(failure) => std::panic::resume_unwind(failure.into_panic()),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use futures_util::FutureExt;
+
+    #[tokio::test]
+    async fn a_panic_on_the_other_thread_goes_on_here() {
+        let task = tokio::spawn(blocking(|| panic!("the disk is on fire")));
+        let panic = task.await.unwrap_err().into_panic();
+        assert_eq!(panic.downcast_ref(), Some(&"the disk is on fire"));
+    }
+
+    /// The app has ended its threads. The work never runs, and nobody gets an answer.
+    #[test]
+    fn work_that_never_began_answers_nobody() {
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let handle = runtime.handle().clone();
+        runtime.shutdown_background();
+        let _guard = handle.enter();
+        let work = Arc::new(());
+        let held = Arc::clone(&work);
+        let mut waiting = Box::pin(blocking(move || drop(held)));
+        for _ in 0..3 {
+            assert!((&mut waiting).now_or_never().is_none());
+        }
+        assert_eq!(Arc::strong_count(&work), 1, "the work was given up");
+    }
+}

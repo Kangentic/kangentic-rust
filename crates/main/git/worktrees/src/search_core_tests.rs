@@ -577,3 +577,37 @@ async fn a_file_that_fails_partway_keeps_what_was_found_and_ends_its_project() {
     let found = fixture.search("needle", &[&alpha]).await;
     assert_eq!(snippets(&found), ["Bash: needle first"]);
 }
+
+/// What has no room left is not even asked for: these projects have no database that could answer.
+#[tokio::test]
+async fn a_project_without_room_is_not_read() {
+    let fixture = Fixture::new();
+    for number in 0..PER_KIND_CAP.task {
+        let number = i64::try_from(number).unwrap();
+        fixture.add_task("alpha", &format!("t{number}"), number, "needle", "", None);
+    }
+    let alpha = project("alpha", "alpha", &fixture.folder.at("alpha"), None);
+    let beta = fixture.add_project_with_events("beta", &event("needle"));
+    fixture.add_task("beta", "t2", 2, "needle", "", None);
+    let found = fixture.search("needle", &[&alpha, &beta]).await;
+    let tasks = found
+        .iter()
+        .filter(|hit| matches!(hit, SearchHit::Task { .. }));
+    assert_eq!(tasks.count(), PER_KIND_CAP.task);
+
+    let is_read = |session_event: usize| {
+        let found = Mutex::new(Found {
+            hits: Vec::new(),
+            budget: Budget {
+                session_event,
+                ..PER_KIND_CAP
+            },
+        });
+        let scanned = fixture
+            .parts
+            .push_session_event_hits(&beta, "needle", &found);
+        scanned.unwrap();
+        lock(&found).hits.len()
+    };
+    assert_eq!((is_read(1), is_read(0)), (1, 0));
+}

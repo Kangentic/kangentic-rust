@@ -165,8 +165,7 @@ async fn resolve_base_refs(git: &GitClient, base_branch: &str) -> BaseRefs {
     let Ok(form) = choose_branch_form(local_sha.as_deref(), remote_sha.as_deref(), asked).await;
     let primary = match form {
         Some(BranchForm::Local) => local,
-        Some(BranchForm::Remote) => remote,
-        None => None,
+        _ => remote,
     };
     BaseRefs { primary, all }
 }
@@ -1129,5 +1128,123 @@ mod tests {
             "{asked:?}"
         );
         assert!(fake.reports.all().is_empty());
+    }
+
+    /// Its base was moved back, so git finds an older commit in common than the one it was cut at.
+    #[tokio::test]
+    async fn a_branch_without_work_of_its_own_has_nothing_though_its_base_was_rewritten() {
+        let fixture = Fixture::new();
+        let cut_at = fixture.commit("src/first.ts", "1\n");
+        fixture.run(&["branch", "task-branch"]);
+        fixture.run(&["reset", "-q", "--hard", &fixture.root]);
+        fixture.commit("src/rewritten.ts", "r\n");
+        let changes = fixture.resolve(|input| {
+            input.branch_name = Some("task-branch".to_owned());
+            input.fork_point_sha = Some(cut_at.clone());
+        });
+        let changes = changes.await;
+        assert_eq!((changes.range, changes.commits.len()), (None, 0));
+        assert_eq!(
+            changes.empty_reason,
+            Some(GitTaskChangesEmptyReason::NoCommits)
+        );
+    }
+
+    #[tokio::test]
+    async fn commits_without_a_base_are_the_sum_of_their_files() {
+        let fixture = Fixture::new();
+        let first = fixture.commit("src/first.ts", "1\n");
+        let changes = fixture.resolve(|input| {
+            input.base_branch = "no-such-base".to_owned();
+            input.linked_commit_shas = Some(vec![first.clone()]);
+        });
+        let changes = changes.await;
+        assert_eq!((&changes.range, hashes(&changes)), (&None, vec![&*first]));
+        assert_eq!(paths(&changes), ["src/first.ts"]);
+    }
+
+    /// Git on another computer, which finds the commits and then will not put them in order.
+    #[tokio::test]
+    async fn commits_git_will_not_order_keep_the_order_they_came_in() {
+        let shas = missing(2);
+        let log: String = shas
+            .iter()
+            .map(|sha| {
+                format!(
+                    "{sha}\u{1f}ddddddd\u{1f}{}\u{1f}Dev\u{1f}2026-10-31T12:00:00Z\u{1f}x\n",
+                    "c".repeat(40)
+                )
+            })
+            .collect();
+        for is_ordered in [false, true] {
+            let (log, order) = (log.clone(), format!("{}\n{}\n", shas[1], shas[0]));
+            let host = ScriptedRemote::playing(move |line| {
+                if line.starts_with("log --no-walk") {
+                    Said::Prints(log.clone())
+                } else if line.starts_with("merge-base --octopus") {
+                    Said::Prints("c".repeat(40))
+                } else if line.starts_with("rev-list --topo-order") && is_ordered {
+                    Said::Prints(order.clone())
+                } else if line.contains("diff") {
+                    Said::Prints(String::new())
+                } else {
+                    Said::Refuses
+                }
+            });
+            let fake = fake_worktrees_at_host(&host);
+            let input = TaskChangesResolveInput {
+                repo_path: fake.host_folder("repo"),
+                base_branch: "main".to_owned(),
+                branch_name: None,
+                head_sha: None,
+                fork_point_sha: None,
+                linked_commit_shas: Some(shas.clone()),
+            };
+            let changes = fake.worktrees.resolve_task_changes(&input).await.unwrap();
+            let mut expected: Vec<&str> = shas.iter().map(String::as_str).collect();
+            if is_ordered {
+                expected.reverse();
+            }
+            assert_eq!(hashes(&changes), expected);
+        }
+    }
+
+    /// Git on another computer, which names a start and then lists no commit after it.
+    #[tokio::test]
+    async fn a_range_without_a_commit_is_nothing() {
+        let host = ScriptedRemote::playing(|line| {
+            if line.contains("refs/heads/task-branch^") {
+                Said::Prints("a".repeat(40))
+            } else if line.contains("refs/heads/main^") {
+                Said::Prints("b".repeat(40))
+            } else if line.starts_with("merge-base") && !line.contains("--is-ancestor") {
+                Said::Prints("c".repeat(40))
+            } else if line.starts_with("log --first-parent") {
+                Said::Prints(String::new())
+            } else {
+                Said::Refuses
+            }
+        });
+        let fake = fake_worktrees_at_host(&host);
+        let input = TaskChangesResolveInput {
+            repo_path: fake.host_folder("repo"),
+            base_branch: "main".to_owned(),
+            branch_name: Some("task-branch".to_owned()),
+            head_sha: None,
+            fork_point_sha: None,
+            linked_commit_shas: None,
+        };
+        let changes = fake.worktrees.resolve_task_changes(&input).await.unwrap();
+        let asked = host.asked();
+        assert!(
+            asked
+                .iter()
+                .any(|line| line.starts_with("log --first-parent"))
+        );
+        assert_eq!((changes.range, changes.commits.len()), (None, 0));
+        assert_eq!(
+            changes.empty_reason,
+            Some(GitTaskChangesEmptyReason::IndexingOff)
+        );
     }
 }

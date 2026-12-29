@@ -104,8 +104,11 @@ impl Worktrees {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{TempFolder, real_worktrees};
+    use crate::test_support::{
+        FaultyDisk, Programs, TempFolder, fake_worktrees_starting, real_worktrees,
+    };
     use futures_util::FutureExt;
+    use kangentic_agent_common::Platform;
 
     #[tokio::test]
     async fn counts_the_scripts_that_run() {
@@ -175,5 +178,38 @@ mod tests {
             .await;
         assert!(refused.is_err() && !folder.exists("no.txt"));
         assert!(!worktrees.is_any_init_script_running());
+    }
+
+    /// The app has ended its threads, so the script never starts and nobody hears of it.
+    #[test]
+    fn a_script_after_the_end_of_the_app_answers_nobody() {
+        let folder = TempFolder::new();
+        let worktrees = real_worktrees();
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let handle = runtime.handle().clone();
+        runtime.shutdown_background();
+        let _guard = handle.enter();
+        let cwd = folder.path();
+        let limit = Duration::from_secs(60);
+        let mut run = Box::pin(worktrees.run_init_script("echo ran> ran.txt", &cwd, limit, None));
+        for _ in 0..3 {
+            assert!((&mut run).now_or_never().is_none());
+        }
+        assert!(!worktrees.is_any_init_script_running());
+        assert!(!folder.exists("ran.txt"));
+    }
+
+    #[tokio::test]
+    async fn a_panic_reaches_the_caller_and_the_script_no_longer_counts() {
+        let programs = Programs::playing(|_| panic!("no program"));
+        let fake = fake_worktrees_starting(programs, Platform::current(), FaultyDisk::default());
+        let folder = TempFolder::new();
+        let cwd = folder.path();
+        let limit = Duration::from_secs(60);
+        let run = fake.worktrees.run_init_script("echo", &cwd, limit, None);
+        let ended = std::panic::AssertUnwindSafe(run).catch_unwind().await;
+        let panic = ended.err().unwrap();
+        assert_eq!(panic.downcast_ref::<&str>(), Some(&"no program"));
+        assert!(!fake.worktrees.is_any_init_script_running());
     }
 }

@@ -5,7 +5,6 @@
 
 use kangentic_agent_common::shared::map_with_concurrency::map_with_concurrency;
 use kangentic_agent_common::shared::paths::is_same_path;
-use kangentic_db_repositories::{ProjectRepository, RepositoryError};
 use kangentic_git_core::git_client::GitClient;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
@@ -66,20 +65,6 @@ struct MappedWorktree {
     /// Where git runs for it. `None` when that is nowhere under the project.
     git_directory: Option<String>,
     local_path: Option<String>,
-}
-
-/// The projects to list: this one, or each a person can pick.
-///
-/// # Errors
-/// When the database cannot be read.
-pub fn projects_to_list(
-    repository: &ProjectRepository<'_>,
-    project_id: Option<&str>,
-) -> Result<Vec<Project>, RepositoryError> {
-    match project_id.filter(|id| !id.is_empty()) {
-        Some(id) => Ok(repository.get_by_id(id)?.into_iter().collect()),
-        None => repository.list(),
-    }
 }
 
 /// `isHostMainCheckout(entryPath, index, entries, paths)`: git lists it first, unless one has the very name.
@@ -148,7 +133,7 @@ async fn count_left_right(git: &GitClient, reference: &str) -> Option<(f64, f64)
 }
 
 impl Worktrees {
-    /// `enumerateWorktrees(options)`, for the projects of [`projects_to_list`].
+    /// `enumerateWorktrees(options)`: those of these projects.
     pub async fn enumerate_worktrees(
         &self,
         projects: &[Project],
@@ -680,5 +665,19 @@ mod tests {
             ("/other/tree", None, false, false),
         ];
         assert_eq!(summary, expected);
+    }
+
+    #[tokio::test]
+    async fn a_host_that_spells_the_folder_as_the_project_does_keeps_its_paths() {
+        let listed: &[&str] = &["/srv/repo", "/srv/repo/task"];
+        let fixture = Fixture::new(Some("/srv/repo"), listed, counting("origin/develop"));
+        let listed = fixture.list(None).await;
+        let shell = fixture.project.path.clone();
+        let local: Vec<_> = listed
+            .worktrees
+            .iter()
+            .map(|record| record.local_path.clone().unwrap())
+            .collect();
+        assert_eq!(local, [shell.clone(), format!("{shell}/task")]);
     }
 }

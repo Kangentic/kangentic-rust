@@ -5,7 +5,7 @@
 
 use super::*;
 use crate::test_support::{
-    FakeWorktrees, FaultyDisk, LONG_ENOUGH, Repository, Said, ScriptedRemote, TempFolder,
+    FakeWorktrees, FaultyDisk, LONG_ENOUGH, Log, Repository, Said, ScriptedRemote, TempFolder,
     WithoutProcess, fake_worktrees, fake_worktrees_at_host, fake_worktrees_at_host_on,
     fake_worktrees_starting, git_in, origin_waits_until, task, waits_until,
 };
@@ -888,7 +888,14 @@ async fn says_what_keeps_a_folder_that_is_in_the_way() {
         from_kangentic: false,
     }]);
     husk.disk.fail_always("scandir", "5", "EPERM");
+    let log = Log::listen();
     let error = husk.create().await.unwrap_err().to_string();
+    log.assert_has(&format!(
+        "WARN [WorktreeManager] Could not inspect stale worktree dir: {} (code=EPERM errno=-{} syscall=scandir): {}",
+        husk.manager_tree(),
+        if Platform::current().is_windows() { 4048 } else { 1 },
+        format_args!("EPERM: operation not permitted, scandir '{}'", husk.manager_tree())
+    ));
     assert_eq!(
         error,
         format!(
@@ -1081,6 +1088,13 @@ async fn a_spare_has_no_branch_until_a_task_takes_it() {
         .git(&["config", "extensions.worktreeConfig", "true"]);
     git_in(&spare, &["config", "--worktree", "checkout.workers", "3"]);
     assert!(manager.workers_config_at(&spare).await.is_empty());
+    git_in(
+        &spare,
+        &["config", "--worktree", "--unset", "checkout.workers"],
+    );
+    assert_eq!(manager.workers_config_at(&spare).await.len(), 2);
+    let gone = project.repository.at("no such folder");
+    assert!(manager.workers_config_at(&gone).await.is_empty());
     let refs = manager.worktrees.git().ref_reader(&manager.project_path);
     manager
         .switch_spare_to_new_branch(&spare, "mine", "main", &refs, &[])
@@ -1716,4 +1730,131 @@ async fn tells_every_half_minute_that_the_script_runs_until_it_is_called_off() {
             std::fs::remove_file(project.repository.at(&ran_file)).unwrap();
         }
     }
+}
+
+/// The one line that starts with this.
+fn line_of(log: &Log, start: &str) -> String {
+    let lines = log.take();
+    let found: Vec<&String> = lines
+        .iter()
+        .filter(|line| line.starts_with(start))
+        .collect();
+    assert_eq!(found.len(), 1, "{lines:#?}");
+    found[0].clone()
+}
+
+#[tokio::test]
+async fn a_branch_that_cannot_be_moved_stays_where_it_is() {
+    let project = Project::new().await;
+    let (manager, repository) = (&project.manager, &project.repository);
+    repository.git(&["branch", "mine"]);
+    let before = repository.git(&["rev-parse", "mine"]);
+    repository.commit_file("second");
+    let refs = manager.worktrees.git().ref_reader(&manager.project_path);
+    let tip = || repository.git(&["rev-parse", "mine"]);
+
+    manager.point_branch_at("mine", "nowhere", &refs).await;
+    assert_eq!(tip(), before, "there is no such start");
+
+    repository.write(".git/refs/heads/mine.lock", "");
+    let log = Log::listen();
+    manager.point_branch_at("mine", "main", &refs).await;
+    line_of(&log, "WARN [WORKTREE] could not move mine to main: ");
+    assert_eq!(tip(), before, "another git holds the branch");
+
+    std::fs::remove_file(repository.at(".git/refs/heads/mine.lock")).unwrap();
+    manager.point_branch_at("mine", "main", &refs).await;
+    assert_eq!(tip(), repository.git(&["rev-parse", "main"]));
+}
+
+#[tokio::test]
+async fn a_worktree_that_cannot_leave_its_branch_is_only_noted() {
+    let project = Project::new().await;
+    let tree = project.create(&task(5)).await.worktree_path;
+    let branch = || {
+        git_in(&tree, &["branch", "--show-current"])
+            .trim()
+            .to_owned()
+    };
+    project.manager.take_off_branch(&tree, "another").await;
+    assert_eq!(
+        branch(),
+        BRANCH,
+        "it is on another branch than the one to go"
+    );
+
+    project.repository.write(".git/worktrees/5/HEAD.lock", "");
+    let log = Log::listen();
+    project.manager.take_off_branch(&tree, BRANCH).await;
+    let start = format!("WARN [WORKTREE] could not take {tree} off {BRANCH}: ");
+    line_of(&log, &start);
+    assert_eq!(branch(), BRANCH);
+
+    std::fs::remove_file(project.repository.at(".git/worktrees/5/HEAD.lock")).unwrap();
+    project.manager.take_off_branch(&tree, BRANCH).await;
+    assert_eq!(branch(), "");
+}
+
+/// The branch is on origin alone, and came there after the last fetch.
+#[tokio::test]
+async fn a_base_nobody_here_knew_comes_with_the_fetch() {
+    let origin = Repository::new();
+    origin.commit_file("first");
+    let clone = origin.clone_here();
+    origin.git(&["switch", "-q", "-c", "late"]);
+    let tip = origin.commit_file("on late");
+    let project = Project::of(clone).await;
+    let start = project
+        .manager
+        .resolve_creation_start_point("late", CreationOptions::default())
+        .await
+        .unwrap();
+    assert_eq!(start, "origin/late");
+    let here = project.repository.git(&["rev-parse", "origin/late"]);
+    assert_eq!(here.trim(), tip);
+}
+
+/// A task that needs no worktree hears that at once, unless a job before it may switch the project's branch.
+#[tokio::test]
+async fn a_start_without_a_worktree_waits_only_for_a_switch_of_the_branch() {
+    let project = Project::new().await;
+    let (manager, first_task) = (&project.manager, task(5));
+    assert_eq!(manager.skip_out_of_turn(&first_task, true).await, None);
+    let skip = manager.skip_out_of_turn(&first_task, false).await;
+    assert_eq!(
+        skip,
+        Some(WorktreeSkip::Because(WorktreeSkipReason::Disabled))
+    );
+
+    let (go, waits) = tokio::sync::oneshot::channel::<()>();
+    let options = GitLockOptions::labeled("checkout-branch:1");
+    let switching = manager.with_lock(options, || async {
+        let _ = waits.await;
+        Ok::<_, WorktreeError>(())
+    });
+    assert_eq!(manager.skip_out_of_turn(&first_task, false).await, None);
+    go.send(()).unwrap();
+    switching.await.unwrap();
+    let skip = manager.skip_out_of_turn(&first_task, false).await;
+    assert_eq!(
+        skip,
+        Some(WorktreeSkip::Because(WorktreeSkipReason::Disabled))
+    );
+
+    // One that has its worktree already takes its turn, because its folder may be gone by then.
+    let tree = project.create(&first_task).await.worktree_path;
+    let mut placed = task(5);
+    placed.worktree_path = Some(tree);
+    assert_eq!(manager.skip_out_of_turn(&placed, true).await, None);
+}
+
+/// Only the start of a program has an end to tell of.
+#[tokio::test]
+async fn an_answer_of_git_is_no_end_of_a_script() {
+    let project = Project::new().await;
+    let git = &project.manager.git;
+    let error = git.raw(&["switch", "nowhere"]).await.unwrap_err();
+    let end = script_end_of(&error);
+    assert!(end.code.is_none() && end.exit_code.is_none() && end.signal.is_none());
+    assert_eq!(end.timed_out, None);
 }
