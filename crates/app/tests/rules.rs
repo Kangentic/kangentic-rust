@@ -733,6 +733,7 @@ fn every_program_hears_its_own_panics() {
 }
 
 /// The window refuses a command that `build.rs` does not name or its page has no permission for. Only a log line says so.
+// runs-here: it reads the text of two files.
 #[test]
 fn the_page_may_use_every_command_of_its_window() {
     let window = code_of(&read("app/src/window.rs"));
