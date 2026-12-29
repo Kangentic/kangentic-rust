@@ -1,8 +1,10 @@
 // What port-box.mjs runs inside its container, from the checkout in there.
 //
-//   packages         fetches what Cargo and npm need. The only one that has a network
+//   packages         fetches what Cargo and npm need. The only one that has a network. With --tests-only it leaves out the browsers and the
+//                    program for SSH hosts, which no test with #[ignore] starts
 //   test [crate]     compiles, and runs the tests that carry no #[ignore]
 //   ignored [crate]  runs the tests that carry #[ignore]: they start agents, listen on every address or end processes
+//   ignored <1/2>    runs the first of two parts of them. The programs say themselves which tests they have, and that list is cut
 //   Both take --devtools: the app with its tools for developers. And --oldest-git or --newest-git.
 //   lines [crate]    runs both with counters, for scripts/port-lines.mjs
 //   mutants <crate> [files]   breaks the code in one place after the other (cargo-mutants), and runs both each time
@@ -24,6 +26,7 @@ import { testCount, whyItFailed } from '../port-check-output.mjs';
 import { isTestBox } from '../port-spec/box.mjs';
 import { APP, examplesToBuild, PROGRAMS } from '../port-ci/steps.mjs';
 import { measure } from '../port-lines.mjs';
+import { parseShardArgument, planShards } from '../ui-shard-plan.mjs';
 import { openSshServer, trustServer } from './sshd.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -75,12 +78,77 @@ export function hasIgnored(folder) {
 /** The app starts it beside itself, as the hook of an agent. It is of another crate, so Cargo does not build it for the app's tests. */
 const HOOK_PROGRAM = { label: 'the hook program of the app', args: ['build', '-p', 'kangentic-agent-core', '--bins'] };
 
-/** The same for the tests with #[ignore]. Without a name it takes the crates that have one, because most have none. */
-export function ignoredSteps(packages, crate, hasOne = ({ manifest_path: manifest }) => hasIgnored(path.dirname(manifest))) {
+/**
+ * About how long a test with #[ignore] takes, in seconds, for those that take more than ten. The test programs do not say it, so these
+ * are from the times in a log of GitHub. A name that is gone or new costs balance and leaves out nothing.
+ */
+const LONG_TESTS = {
+  'running_agent::by_itself::the_chosen_agent_names_a_task_checks_a_condition_and_sums_a_finished_task_up': 61,
+  'running_agent::agents::a_minute_after_the_start_the_trust_of_folders_that_are_gone_is_taken_away': 61,
+  'running_agent::agents::an_agent_that_waits_is_paused_unless_its_task_is_open_in_a_window': 60,
+  'running_agent::a_finished_task_tells_of_its_route_and_of_what_its_agent_did': 46,
+  'running_agent::the_monitor_hears_of_an_agent_that_gets_a_prompt_and_its_usage_is_written_while_it_runs': 45,
+  'running_agent::between_agents::a_conversation_goes_on_under_the_account_that_the_owner_or_its_agent_picks': 26,
+  'running_agent::between_agents::a_question_of_search_is_answered_by_the_agent_that_was_chosen': 25,
+  'running_agent::by_itself::a_workflow_runs_waits_for_a_reopened_task_and_tells_when_it_is_complete': 21,
+  'running_agent::by_itself::a_worktree_is_made_ahead_of_time_and_the_next_task_takes_it': 16,
+  'running_agent::by_itself::the_agent_of_a_workflow_opens_pauses_and_goes_on': 14,
+  'running_agent::columns::an_agent_starts_from_the_backlog_and_in_a_column_that_begins_to_and_moves_with_its_project': 13,
+  'running_agent::each_agent::ollama_runs_whole': 12,
+  'running_agent::tools::a_message_reaches_an_agent_at_work_at_once_or_when_its_turn_ends': 11,
+};
+/** What any other one takes. */
+const USUAL_SECONDS = 3;
+
+const isPart = (word) => /^\d+\/\d+$/.test(word);
+
+/** The tests that the programs name for `--list`. Each program also says how many it has, so no line of it is lost unseen. */
+export function listedTests(printed) {
+  const names = [...printed.matchAll(/^(\S+): test$/gm)].map((match) => match[1]);
+  const said = [...printed.matchAll(/^(\d+) tests?, \d+ benchmarks?$/gm)].reduce((total, match) => total + Number(match[1]), 0);
+  if (names.length === 0 || names.length !== said) throw new Error(`The programs say that they have ${said} tests, and ${names.length} of them have a name`);
+  return names;
+}
+
+/** The names of one part such as `1/2`. A name that two programs have is one entry, because the part is played in all of them. */
+export function testsOfPart(listed, part) {
+  const { shardIndex, shardTotal } = parseShardArgument(part);
+  const weighed = [...new Set(listed)].map((name) => ({ file: name, seconds: LONG_TESTS[name] ?? USUAL_SECONDS }));
+  const names = planShards(weighed, shardTotal)[shardIndex - 1].files;
+  if (names.length === 0) throw new Error(`Part ${part} has no test, and a run with nothing in it would pass.`);
+  return names;
+}
+
+/** The step before the tests that asks for their names, and makes of the answer the step that plays one part. */
+function cutStep({ label, args }, part) {
+  return {
+    label: 'which tests there are',
+    args: [...args, '--list'],
+    next(printed) {
+      const listed = listedTests(printed);
+      const names = testsOfPart(listed, part);
+      return {
+        label: `${label}, part ${part}`,
+        args: [...args.slice(0, args.indexOf('--')), '--', '--ignored', '--exact', ...names],
+        count: listed.filter((name) => names.includes(name)).length,
+      };
+    },
+  };
+}
+
+/** How many tests ran, whether they passed or not. */
+export const playedTests = (printed) => [...printed.matchAll(/^test result: \w+\. (\d+) passed; (\d+) failed;/gm)].reduce((total, [, passed, failed]) => total + Number(passed) + Number(failed), 0);
+
+/**
+ * The same for the tests with #[ignore]. Without a name it takes the crates that have one, because most have none. A part has the same
+ * crates and compiles the same, so Cargo builds nothing anew for it.
+ */
+export function ignoredSteps(packages, crate, hasOne = ({ manifest_path: manifest }) => hasIgnored(path.dirname(manifest)), part = undefined) {
   const steps = testSteps(packages, crate, crate ? undefined : hasOne);
   const at = steps.findIndex(({ label }) => label === 'tests');
   const args = [...steps[at].args, '--', '--ignored', ...LEFT_OUT.flatMap((name) => ['--skip', name])];
-  return [...steps.slice(0, at), ...(args.includes(APP) ? [HOOK_PROGRAM] : []), { label: 'tests with #[ignore]', args }];
+  const all = { label: 'tests with #[ignore]', args };
+  return [...steps.slice(0, at), ...(args.includes(APP) ? [HOOK_PROGRAM] : []), part === undefined ? all : cutStep(all, part)];
 }
 
 /** All tests, those with #[ignore] too, for the runs that ask what tests see together. */
@@ -120,17 +188,19 @@ function keptAnswers(folder) {
 /** The settings of the image ask for three compilers, for the computer of a person. GitHub has nobody to leave room for. */
 const JOBS = process.env.PORT_BOX_JOBS ? { CARGO_BUILD_JOBS: process.env.PORT_BOX_JOBS } : {};
 
-/** Runs a program, shows what it prints and gives it back. */
+/** Runs a program, shows what it prints and gives it back. `printed` has no errors and warnings between its lines. */
 function shown(program, args, environment = {}) {
   return new Promise((resolve) => {
     const child = spawn(program, args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...JOBS, ...environment } });
     let text = '';
+    let printed = '';
     for (const [stream, out] of [[child.stdout, process.stdout], [child.stderr, process.stderr]]) {
       stream.setEncoding('utf8');
       stream.on('data', (piece) => { text += piece; out.write(piece); });
     }
-    child.on('error', (error) => resolve({ status: null, text: `${text}${error.message}\n` }));
-    child.on('close', (status) => resolve({ status, text }));
+    child.stdout.on('data', (piece) => { printed += piece; });
+    child.on('error', (error) => resolve({ status: null, text: `${text}${error.message}\n`, printed }));
+    child.on('close', (status) => resolve({ status, text, printed }));
   });
 }
 
@@ -212,6 +282,7 @@ async function packages(extra) {
   // Its lock file is made again on every fetch, so nothing is saved by asking first.
   if (!await works('cargo', 'fetch', '--locked')) return 1;
   if (!await whenChanged('node-modules', 'package-lock.json', () => works('npm', 'ci', '--no-audit', '--no-fund'))) return 1;
+  if (extra === '--tests-only') return 0;
   // It passes over a browser that is there, so a new name in this list needs no new lock file.
   if (!await works('npx', 'playwright', 'install', 'chromium', 'webkit')) return 1;
   // What the app puts on an SSH host. It comes from src/, which never changes, and from Node's own server.
@@ -267,7 +338,11 @@ async function withEveryTest(what, work) {
   }
 }
 
-const ignored = (...words) => withEveryTest('ignored', (environment) => play('Linux tests with #[ignore]', ignoredSteps, words, { namesPassed: true, environment }));
+function ignored(...words) {
+  const part = words.find(isPart);
+  const stepsOf = (members, crate) => ignoredSteps(members, crate, undefined, part);
+  return withEveryTest('ignored', (environment) => play('Linux tests with #[ignore]', stepsOf, words.filter((word) => word !== part), { namesPassed: true, environment }));
+}
 
 const lines = (...crates) => withEveryTest('lines', async (environment) => {
   const { passed, file } = await measure({ crates, name: 'linux', forTests: EVERY_TEST, environment, offline: true });
@@ -293,9 +368,21 @@ async function play(title, stepsOf, words, { namesPassed = false, environment } 
   const features = featuresOf(words);
   const metadata = execFileSync('cargo', ['metadata', '--no-deps', '--format-version', '1', '--offline'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   const failures = [];
-  for (const { label, args } of stepsOf(JSON.parse(metadata).packages, crate)) {
+  const steps = stepsOf(JSON.parse(metadata).packages, crate);
+  while (steps.length > 0) {
+    const { label, args, next, count } = steps.shift();
     const started = Date.now();
-    const { status, text } = await shown('cargo', [args[0], '--offline', '--locked', ...features, ...args.slice(1)], { ...environment, ...gitOf(words) });
+    const ended = await shown('cargo', [args[0], '--offline', '--locked', ...features, ...args.slice(1)], { ...environment, ...gitOf(words) });
+    let { status, text } = ended;
+    if (status === 0) {
+      try {
+        if (next) steps.unshift(next(ended.printed));
+        const played = playedTests(ended.printed);
+        if (count !== undefined && played !== count) throw new Error(`${played} tests ran, and this part has ${count}`);
+      } catch (error) {
+        [status, text] = [1, `${text}\n${error.message}\n`];
+      }
+    }
     const line = `== ${label}: ${status === 0 ? 'passed' : 'FAILED'} in ${Math.round((Date.now() - started) / 1000)} s${testCount(text)}`;
     console.log(line);
     write([line, ...(namesPassed ? passedTests(text).map((name) => `passed  ${name}`) : []), ...failedTests(text).map((name) => `failed  ${name}`)]);

@@ -10,7 +10,7 @@ run-name: ${{ inputs.id && format('Rust app, {0} ({1})', inputs.run, inputs.id) 
 # scripts/tested-tree.mjs looks for it to spare `main` a second run of the same files.
 #
 # One short job says which of the others a pull request needs (scripts/port-ci/plan.mjs). These are the numbers when it needs all.
-# Jobs at once: 25 start together, and 15 more wait for the three that build pages. The account has 60 for all its repositories, so the
+# Jobs at once: 26 start together, and 15 more wait for the three that build pages. The account has 60 for all its repositories, so the
 # first jobs of two pull requests run side by side. This is the one place with these numbers, and tests/unit/port-ci.test.ts counts them.
 #
 # Standard computers only, by their plain names: those cost nothing in a public repo, and a larger one is billed there too.
@@ -486,11 +486,15 @@ jobs:
 
   # What starts agents or ends processes. The guards of the app let that happen in this container only, on GitHub as anywhere else.
   container:
-    name: Container, tests that start agents
+    name: Container, tests that start agents (${{ matrix.part }}/2)
     needs: [plan]
     if: ${{ !cancelled() && contains(needs.plan.outputs.jobs, '"container"') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
     env:
       PORT_BOX_PROCESSORS: 4
       PORT_BOX_MEMORY: 12g
@@ -508,7 +512,9 @@ jobs:
           libraries: ubuntu-24.04
           ours: ubuntu-24.04
           image: 'true'
-      - run: node scripts/port-box.mjs ignored
+          # port-box.mjs loads none for these tests, and the container fetches its own.
+          npm: 'false'
+      - run: node scripts/port-box.mjs ignored ${{ matrix.part }}/2
 
   end-to-end:
     name: End to end (${{ matrix.part }}/5)

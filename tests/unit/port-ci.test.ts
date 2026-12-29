@@ -16,6 +16,7 @@ import { JOBS as PLANNED } from '../../scripts/port-ci/plan.mjs';
 import { BUILDS_ITS_PAGE, programShards, programSpecs, screenShards, screenSpecs, secondsFrom, secondsFromLog } from '../../scripts/port-ci/screens.mjs';
 import { buildEnvironment, checkSteps, clippySteps, cratesIn, cratesInPart, cratesOf, GROUPS, groupOf, groupsOf, namedCrates, partOf, PROGRAMS, recordingSteps, testSteps, TOOLS_GROUP } from '../../scripts/port-ci/steps.mjs';
 import { DX_VERSION, SCCACHE, TAILWIND_VERSION } from '../../scripts/port-ci/tools.mjs';
+import { hasIgnored, LEFT_OUT, testsOfPart } from '../../scripts/port-box/inside.mjs';
 import { EMPTY_PAGE } from '../../scripts/port-spec/build-page.mjs';
 import { readWorkflow } from './helpers/read-workflow';
 
@@ -609,6 +610,27 @@ describe('the parts of the end to end tests', () => {
   });
 });
 
+describe('the parts of the tests that start agents', () => {
+  const total = Number(/part: \[(.*)\]/.exec(jobOf('container').body)![1].split(', ').length);
+  const parts = Array.from({ length: total }, (_, index) => `${index + 1}/${total}`);
+  /** The names in the source. In the container the test programs say them, with their modules. */
+  const names = fs.globSync('crates/**/*.rs', { cwd: ROOT }).map((file) => read(file)).filter((text) => /^\s*#\[ignore\b/m.test(text))
+    .flatMap((text) => [...text.matchAll(/^\s*#\[ignore\b.*\n(?:\s*(?:#\[|\/\/).*\n)*\s*(?:pub )?(?:async )?fn (\w+)/gm)].map((match) => match[1]))
+    .filter((name) => !LEFT_OUT.includes(name));
+  const cut = (those: string[]): string[] => parts.flatMap((part) => testsOfPart(those, part));
+
+  it('hold each test once, and are as many as the job says', () => {
+    expect(hasIgnored(path.join(ROOT, 'crates/app'))).toBe(true);
+    expect(names.length).toBeGreaterThan(80);
+    expect(cut(names).sort()).toEqual([...new Set(names)].sort());
+    expect(jobOf('container').body).toContain(`ignored ${'$'}{{ matrix.part }}/${total}\n`);
+  });
+
+  it('take a new test into exactly one of them, wherever it is in the list', () => {
+    for (const added of ['a_new_one', 'zz::the_last_one']) expect(cut([...names, added]).filter((name) => name === added)).toEqual([added]);
+  });
+});
+
 describe('the parts of the screen tests', () => {
   const total = Number(/shardIndex: \[(.*)\]/.exec(jobOf('screens').body)![1].split(', ').length);
 
@@ -634,7 +656,7 @@ describe('the parts of the screen tests', () => {
     const line = (job: string, text: string): string => `${job}\tUNKNOWN STEP\t${at} ${text}`;
     const linux = 'Tests (core 1/2, ubuntu-24.04)';
     const windows = 'Tests (core 1/3, windows-2025)';
-    const container = 'Container, tests that start agents';
+    const container = 'Container, tests that start agents (1/2)';
     const log = [
       line(linux, '     Running unittests src/lib.rs (target/debug/deps/kangentic_git_core-0123456789abcdef)'),
       line(linux, 'test result: ok. 3 passed; 0 failed; finished in 1.50s'),
