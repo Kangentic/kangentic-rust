@@ -159,6 +159,7 @@ A store is a `GlobalSignal` with a plain struct in it, and its logic is methods 
 - **No `unwrap`, `expect`, `panic!`, `todo!` or `dbg!` outside tests.** Clippy denies them. A true invariant says why with `#[expect(clippy::expect_used, reason = "...")]`.
 - **`unsafe` only to call the system or a C library,** in a small module with a `// SAFETY:` comment on each block.
 - **What reaches outside the process is behind a trait:** disk, clock, processes, network, databases, windows. The tests pass a fake.
+- **No failure is dropped without a reason.** `let _ =`, `.ok();`, a dropped `.send(..)` and an empty `Err` arm need a comment that says why nobody has to hear of it, or what happens instead. A few kinds need none. `node scripts/port-dropped.mjs`, a step of the check, fails on the others.
 - **No lock is held across an `.await`.** Work that blocks goes to `spawn_blocking` or a thread.
 - **A module has the file of its name,** never a mod.rs in a folder.
 - **A library** needs a million downloads in 90 days or a thousand stars, a change in the last year, and a license that `node scripts/port-licenses.mjs` accepts. The full bar is in `.claude/rules/rust-port.md`.

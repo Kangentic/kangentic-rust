@@ -327,7 +327,7 @@ Decision 1 keeps two dev servers from overwriting each other's `localhost` sessi
 **In.** Before a pane or a lane loads its first page, the identity jar's cookies are copied into the task's jar, so a task opens signed in to whatever the project last signed in to. **Out.** `crates/main/browser/sessions/src/jar_seeder.rs` looks at an open page's jar after each load and every two seconds, and copies what is new to the identity jar, so a sign-in in one task reaches the others and survives a restart. A sign-in is lost to the others only when the app quits within those two seconds.
 
 A cookie with no end lasts as long as the app in 0.74.0. Here the browser drops it soon after the jar's last page closes. So
-`crates/main/browser/sessions/src/pane_jars.rs` keeps those it last saw in memory and puts them back when the jar opens again.
+`crates/main/browser/sessions/src/pane_jars.rs` keeps those it last saw in memory and puts them back when the jar opens again. One that the browser does not take back stays remembered, and the jar's next page tries again.
 
 It only ADDS. A sign-out is not passed on, and Clear browser data is the way to wipe all jars. So Google's constant change of tokens arrives as new values and removes nothing.
 
