@@ -659,6 +659,20 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_write_that_fails_leaves_no_half_file_and_the_next_one_works() {
+        let files = Arc::new(MemoryFiles::default());
+        let store = store_over(&files);
+        files.refuse_next_write(&format!("{STORE}.{}.tmp", std::process::id()));
+        store.record_probe(a_probe("1.0"));
+        store.flush().await;
+        assert_eq!(files.left(), BTreeMap::new());
+        store.record_probe(a_probe("2.0"));
+        store.flush().await;
+        let remembered = store_over(&files).remembered_probe(&probe_key("cli")).await;
+        assert_eq!(remembered, Some(a_probe("2.0")));
+    }
+
+    #[tokio::test]
     async fn keeps_what_was_recorded_before_the_file_was_read() {
         let files = Arc::new(MemoryFiles::default());
         let store = store_over(&files);

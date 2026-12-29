@@ -526,6 +526,20 @@ mod tests {
     }
 
     #[test]
+    fn a_console_that_ends_inside_its_question_shows_what_was_held_back() {
+        let (chunk, mut chunks) = mpsc::channel(READS_AHEAD);
+        let (text, texts) = std_mpsc::channel();
+        let asking = Asking {
+            question: FirstQuestion::default(),
+            input: text,
+        };
+        read_output(&b"PS> \x1b["[..], &chunk, Some(asking));
+        assert_eq!(chunks.try_recv().unwrap(), b"PS> ");
+        assert_eq!(chunks.try_recv().unwrap(), b"\x1b[");
+        assert_eq!(texts.into_iter().count(), 0, "it never asked");
+    }
+
+    #[test]
     fn an_environment_ends_with_two_zeros() {
         let env = [("A", "1"), ("B", "")].map(|(name, value)| (name.to_owned(), value.to_owned()));
         let units: Vec<u16> = "A=1\0B=\0\0".encode_utf16().collect();

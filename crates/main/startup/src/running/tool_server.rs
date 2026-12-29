@@ -277,6 +277,7 @@ mod tests {
             (of_system(11001), Some("ENOTFOUND"), true),
             (lookup, Some("ENOTFOUND"), true),
             (of_system(8), None, false),
+            (getrandom::Error::UNSUPPORTED.into(), None, false),
         ] {
             let caught = caught_start_failure(&error);
             let expected = code.map(|code| ErrorCode::Text(code.to_owned()));
