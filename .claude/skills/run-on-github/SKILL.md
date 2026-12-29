@@ -56,6 +56,9 @@ wait for theirs.
 A job that failed says why as soon as it has ended, while the others still run: `gh run view <run-id> --repo Kangentic/kangentic-rust` prints it under
 ANNOTATIONS. The whole text comes only when the whole run is over: `gh run view <run-id> --repo Kangentic/kangentic-rust --log-failed`.
 
+When it says that the code does not compile, stop your run: `gh run cancel <run-id> --repo Kangentic/kangentic-rust`. Nearly every other job would fail for
+the same reason. Any other red job stops nothing, because one run is to show every fault. Never stop a run that you did not start.
+
 ## Step 4 - Say what came out
 
 - The address of the run, what it played, and green or red.

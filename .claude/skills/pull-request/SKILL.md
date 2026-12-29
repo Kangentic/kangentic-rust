@@ -420,6 +420,11 @@ For each round:
    only the test that failed. "How to play a failed job again" below has the commands.
 2. **Wait for the rest of the run:** Step 6's script with `--to-the-end`, again while a check is pending. Then read every
    failure, not only the first.
+
+   **The one exception is code that does not compile.** The annotation then has an error of the compiler, such as `error[E0308]`, and nearly
+   every other job fails for the same reason. Stop the run, so that its computers are free for others:
+   `gh run cancel <run-id> --repo Kangentic/kangentic-rust`. The jobs that it ends read as red and are none. Mend the error, and go on with item 4.
+   A lint of Clippy, a red test and a job whose computer failed never stop a run.
 3. Classify each problem and act automatically:
    - **Real regression** (the code is wrong): fix the code with `Edit`.
    - **Broken or wrong test** (the code is right, the assertion is stale): fix the test. Delegate
