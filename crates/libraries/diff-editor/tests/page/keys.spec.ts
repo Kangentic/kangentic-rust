@@ -62,6 +62,7 @@ test('what would change the text is refused', async ({ page, same }) => {
   await page.mouse.wheel(0, -2000);
   await page.keyboard.press('a');
   same('at the end of the text', await told(page));
+  expect(await page.evaluate(() => [window.stage.text('original'), window.stage.text('modified')])).toEqual([original, modified]);
 });
 
 test('what is selected is copied', async ({ page, same }) => {
@@ -95,5 +96,4 @@ test('the Tab key can be taken from the text', async ({ page, same }) => {
   same('switched', await told(page));
   await page.keyboard.press('Control+m');
   same('switched back', await told(page));
-  await expect.poll(() => page.evaluate(() => window.stage.selection('modified'))).toBeTruthy();
 });

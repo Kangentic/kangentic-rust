@@ -22,7 +22,7 @@ const watchSlides = (page: Page) => page.evaluate(() => {
 });
 const slides = (page: Page) => page.evaluate(() => (window as unknown as { slides: unknown }).slides);
 
-for (const scene of ['rows', 'stays', 'is refused', 'is refused, one is added', 'goes elsewhere', 'goes with the drop']) {
+for (const scene of ['rows', 'stays', 'is refused', 'is refused, and the page is read', 'is refused, one is added', 'goes elsewhere', 'goes with the drop']) {
   test(`"${scene}": what slides after a drop`, async ({ page, same }) => {
     await open(page, scene, true);
     await grab(page, 'a');
@@ -108,12 +108,23 @@ test('an item changes its height just before the drop', async ({ page, same }) =
   await grab(page, 'b');
   await pull(page, 0, 60);
   await page.evaluate(async () => {
+    const item = document.querySelector<HTMLElement>('.frame [data-id="d"]');
+    if (!item) throw new Error('no item');
+    const { offsetHeight } = item;
+    // It hears of the new height right after the lists do, which read it only 25 ms later.
+    const changed = new Promise<void>((resolve) => {
+      const watch = new ResizeObserver(() => {
+        if (item.offsetHeight === offsetHeight) return;
+        watch.disconnect();
+        document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, isPrimary: true, pointerId: 1 }));
+        resolve();
+      });
+      watch.observe(item);
+    });
     const input = document.getElementById('tell') as HTMLInputElement;
     input.value = 'size d 20';
     input.dispatchEvent(new Event('input', { bubbles: true }));
-    // Two frames are less than the 25 ms after which a new height is read.
-    for (let frame = 0; frame < 2; frame += 1) await new Promise(requestAnimationFrame);
-    document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, isPrimary: true, pointerId: 1 }));
+    await changed;
   });
   await settled(page);
   same('dropped', [await seen(page), await heard(page)]);

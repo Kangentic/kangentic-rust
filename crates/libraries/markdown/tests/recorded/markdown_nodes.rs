@@ -121,15 +121,23 @@ fn innermost(markdown: &str) -> String {
 /// comrak calls itself for each address in a line, and 1 MB is what a page has.
 #[test]
 fn a_line_of_very_many_mail_addresses_fits_the_stack_of_a_page() {
-    let read = || markdown_nodes(&"a@b.example ".repeat(20_000), "");
-    let thread = std::thread::Builder::new().stack_size(1024 * 1024);
-    let nodes = thread.spawn(read).expect("a thread").join();
-    let nodes = nodes.expect("the text fits");
-    let [Node::Element(paragraph)] = nodes.as_slice() else {
-        panic!("one paragraph, not {}", nodes.len());
-    };
-    let is_link = |node: &&Node| matches!(node, Node::Element(link) if link.tag_name == "a");
-    assert_eq!(paragraph.children.iter().filter(is_link).count(), 20_000);
+    for address in [
+        "a@b.example ",
+        "<a@b.example ",
+        "a&#64;b.example ",
+        "a&commat;b.example ",
+    ] {
+        let read = || markdown_nodes(&address.repeat(20_000), "");
+        let thread = std::thread::Builder::new().stack_size(1024 * 1024);
+        let nodes = thread.spawn(read).expect("a thread").join();
+        let nodes = nodes.expect("the text fits");
+        let [Node::Element(paragraph)] = nodes.as_slice() else {
+            panic!("one paragraph, not {}", nodes.len());
+        };
+        let is_link = |node: &&Node| matches!(node, Node::Element(link) if link.tag_name == "a");
+        let links = paragraph.children.iter().filter(is_link).count();
+        assert_eq!(links, 20_000, "{address}");
+    }
 }
 
 #[test]

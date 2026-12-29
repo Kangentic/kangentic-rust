@@ -6,7 +6,10 @@
      "box": "30 0 880 26",
      "says": "This document contains many ambiguous unicode characters",
      "shows": "This document contains many ambiguous unicode charactersDisable Ambiguous Highlight",
-     "parts": 2
+     "parts": [
+      "371 3 150 20 null 0",
+      "884 5 16 16 Close Banner -1"
+     ]
     }
    ],
    "told": {
@@ -56,8 +59,8 @@
      "says": "This document contains many ambiguous unicode characters",
      "shows": "This document contains many ambiguous unicode charactersDisable Ambiguous Highlight",
      "parts": [
-      "263 3 150 20 null 0",
-      "423 2 22 22 Close Banner -1"
+      "269 3 150 20 null 0",
+      "429 5 16 16 Close Banner -1"
      ]
     }
    ],
@@ -148,8 +151,8 @@
      "says": "This document contains many invisible unicode characters",
      "shows": "This document contains many invisible unicode charactersDisable Invisible Highlight",
      "parts": [
-      "731 3 137 20 null 0",
-      "878 2 22 22 Close Banner -1"
+      "737 3 137 20 null 0",
+      "884 5 16 16 Close Banner -1"
      ]
     }
    ],
@@ -240,8 +243,8 @@
      "says": "This document contains many ambiguous unicode characters",
      "shows": "This document contains many ambiguous unicode charactersDisable Ambiguous Highlight",
      "parts": [
-      "263 3 150 20 null 0",
-      "423 2 22 22 Close Banner -1"
+      "269 3 150 20 null 0",
+      "429 5 16 16 Close Banner -1"
      ]
     },
     {
@@ -249,8 +252,8 @@
      "says": "This document contains many ambiguous unicode characters",
      "shows": "This document contains many ambiguous unicode charactersDisable Ambiguous Highlight",
      "parts": [
-      "718 3 150 20 null 0",
-      "878 2 22 22 Close Banner -1"
+      "724 3 150 20 null 0",
+      "884 5 16 16 Close Banner -1"
      ]
     }
    ],
@@ -299,8 +302,8 @@
      "says": "This document contains many ambiguous unicode characters",
      "shows": "This document contains many ambiguous unicode charactersDisable Ambiguous Highlight",
      "parts": [
-      "263 3 150 20 null 0",
-      "423 2 22 22 Close Banner -1"
+      "269 3 150 20 null 0",
+      "429 5 16 16 Close Banner -1"
      ]
     },
     {
@@ -308,8 +311,8 @@
      "says": "This document contains many ambiguous unicode characters",
      "shows": "This document contains many ambiguous unicode charactersDisable Ambiguous Highlight",
      "parts": [
-      "718 3 150 20 null 0",
-      "878 2 22 22 Close Banner -1"
+      "724 3 150 20 null 0",
+      "884 5 16 16 Close Banner -1"
      ]
     }
    ],
@@ -358,8 +361,8 @@
      "says": "This document contains many ambiguous unicode characters",
      "shows": "This document contains many ambiguous unicode charactersDisable Ambiguous Highlight",
      "parts": [
-      "263 3 150 20 null 0",
-      "423 2 22 22 Close Banner -1"
+      "269 3 150 20 null 0",
+      "429 5 16 16 Close Banner -1"
      ]
     },
     {
@@ -367,8 +370,8 @@
      "says": "This document contains many ambiguous unicode characters",
      "shows": "This document contains many ambiguous unicode charactersDisable Ambiguous Highlight",
      "parts": [
-      "718 3 150 20 null 0",
-      "878 2 22 22 Close Banner -1"
+      "724 3 150 20 null 0",
+      "884 5 16 16 Close Banner -1"
      ]
     }
    ],
@@ -418,8 +421,8 @@
      "says": "This document contains many ambiguous unicode characters",
      "shows": "This document contains many ambiguous unicode charactersDisable Ambiguous Highlight",
      "parts": [
-      "263 3 150 20 null 0",
-      "423 2 22 22 Close Banner -1"
+      "269 3 150 20 null 0",
+      "429 5 16 16 Close Banner -1"
      ]
     }
    ],
@@ -468,8 +471,8 @@
      "says": "This document contains many ambiguous unicode characters",
      "shows": "This document contains many ambiguous unicode charactersDisable Ambiguous Highlight",
      "parts": [
-      "263 3 150 20 null 0",
-      "423 2 22 22 Close Banner -1"
+      "269 3 150 20 null 0",
+      "429 5 16 16 Close Banner -1"
      ]
     }
    ],

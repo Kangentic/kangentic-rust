@@ -196,6 +196,8 @@ pub struct Chart {
     finger: Waiting,
     /// A finger tapped the chart. Its tooltip stays until something outside is touched.
     tap: Rc<RefCell<Vec<Listener>>>,
+    /// What can be pointed at, as the chart is drawn now.
+    spots: Rc<RefCell<Option<Rc<Spots>>>>,
 }
 
 impl PartialEq for Chart {
@@ -215,6 +217,7 @@ pub fn use_chart() -> Chart {
         mouse: use_hook(Rc::default),
         finger: use_hook(Rc::default),
         tap: use_hook(Rc::default),
+        spots: use_hook(Rc::default),
     }
 }
 
@@ -235,7 +238,8 @@ impl Chart {
     }
 
     /// Runs `call` before the next frame, in place of the one that waits there.
-    fn at_next_frame(&self, place: &Waiting, call: impl FnOnce(&Self) + 'static) {
+    /// It gets what the chart has by then, which can be drawn anew in between.
+    fn at_next_frame(&self, place: &Waiting, call: impl FnOnce(&Self, &Spots) + 'static) {
         call_off(place);
         let waiting = Rc::downgrade(place);
         // The frame is kept by the chart, so what it keeps of the chart must keep no frame.
@@ -248,7 +252,10 @@ impl Chart {
             if let Some(waiting) = waiting.upgrade() {
                 call_off(&waiting);
             }
-            call(&chart);
+            let spots = chart.spots.borrow().clone();
+            if let Some(spots) = spots {
+                call(&chart, &spots);
+            }
         });
         *place.borrow_mut() = frame;
     }
@@ -450,30 +457,29 @@ impl<Tip: Clone + PartialEq + 'static> Stage<Tip> {
         let (width, height) = (text(size.width), text(size.height));
         let around = is_ring.then_some("50%");
         let spots = Rc::new(spots);
+        chart.spots.replace(Some(Rc::clone(&spots)));
 
         let hover = {
-            let (chart, spots) = (chart.clone(), Rc::clone(&spots));
+            let chart = chart.clone();
             move |event: MouseEvent| {
                 let at = event.client_coordinates();
                 let point = chart.point_in(at.x, at.y).filter(|_| !is_ring);
                 if let Some(point) = point {
-                    let spots = Rc::clone(&spots);
-                    chart.at_next_frame(&chart.mouse, move |chart| {
+                    chart.at_next_frame(&chart.mouse, move |chart, spots| {
                         chart.point(|pointing| pointing.moved_to(spots.at(point)));
                     });
                 }
             }
         };
         let touch = {
-            let (chart, spots) = (chart.clone(), Rc::clone(&spots));
+            let chart = chart.clone();
             move |event: TouchEvent| {
                 let touches = event.touches();
                 let at = touches.first().map(|touch| touch.client_coordinates());
                 let place = at.and_then(|at| Some((at, chart.point_in(at.x, at.y)?)));
                 if let Some((at, point)) = place {
-                    let spots = Rc::clone(&spots);
-                    chart.at_next_frame(&chart.finger, move |chart| {
-                        let spot = match &*spots {
+                    chart.at_next_frame(&chart.finger, move |chart, spots| {
+                        let spot = match spots {
                             Spots::Buckets(field) => field.at(point),
                             Spots::Parts(parts) => part_under(at.x, at.y).and_then(|index| {
                                 let at = *parts.get(index)?;

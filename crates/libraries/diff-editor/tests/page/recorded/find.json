@@ -92,7 +92,7 @@
    "options": null,
    "message": {
     "says": "Invalid regular expression: /item(/gu: Unterminated group",
-    "box": "496 31 211 46"
+    "box": "496 31 223 46"
    },
    "marks": [
     "699 105 30 18 cdr selectionHighlight",
@@ -176,7 +176,7 @@
    "options": null,
    "message": {
     "says": "Invalid regular expression: /item([/gu: Unterminated character class",
-    "box": "496 31 211 46"
+    "box": "496 31 223 46"
    },
    "marks": [],
    "said": [
@@ -232,7 +232,7 @@
    "options": null,
    "message": {
     "says": "Invalid regular expression: /item([/gu: Unterminated character class",
-    "box": "496 31 211 46"
+    "box": "496 31 223 46"
    },
    "marks": [],
    "said": [
@@ -341,7 +341,7 @@
    "options": null,
    "message": {
     "says": "Invalid regular expression: /item([/gu: Unterminated character class",
-    "box": "496 31 211 46"
+    "box": "496 31 223 46"
    },
    "marks": [],
    "said": [
@@ -508,7 +508,7 @@
    "options": null,
    "message": {
     "says": "Invalid regular expression: /item(a/gu: Unterminated group",
-    "box": "496 31 211 46"
+    "box": "496 31 223 46"
    },
    "marks": [],
    "said": [
@@ -727,6 +727,220 @@
     0,
     33,
     2223
+   ]
+  }
+ },
+ "a search for nothing that opens with some lines selected": {
+  "the first time": {
+   "widget": {
+    "classes": "editor-widget find-widget visible",
+    "hidden": "false",
+    "box": "470 4 412 33",
+    "value": "",
+    "selected": [
+     0,
+     0
+    ],
+    "placeholder": "Find",
+    "invalid": null,
+    "disabled": false,
+    "height": 23,
+    "field": "empty input",
+    "frame": "idle monaco-inputbox synthetic-focus",
+    "lit": "monaco-findInput",
+    "count": "No results",
+    "title": "",
+    "toggles": [
+     "Match Case (Alt+C) false 0 codicon codicon-case-sensitive monaco-custom-toggle",
+     "Match Whole Word (Alt+W) false 0 codicon codicon-whole-word monaco-custom-toggle",
+     "Use Regular Expression (Alt+R) false 0 codicon codicon-regex monaco-custom-toggle",
+     "Find in Selection (Alt+L) false 0 codicon codicon-find-selection monaco-custom-toggle"
+    ],
+    "buttons": [
+     "Previous Match (Shift+Enter) true -1 button codicon codicon-find-previous-match disabled",
+     "Next Match (Enter) true -1 button codicon codicon-find-next-match disabled",
+     "Close (Escape) false 0 button codicon codicon-widget-close"
+    ]
+   },
+   "options": null,
+   "message": null,
+   "marks": [],
+   "said": [
+    "No results found"
+   ],
+   "focus": "modified textarea.empty.input Find",
+   "selection": {
+    "places": [
+     1,
+     1,
+     2,
+     1
+    ],
+    "text": "fn item_0(count: usize) -> Item { Item(count) }\n"
+   },
+   "scrolls": [
+    0,
+    33,
+    2223
+   ]
+  },
+  "closed the first time": {
+   "widget": {
+    "classes": "editor-widget find-widget",
+    "hidden": "true",
+    "box": "470 -39 412 33",
+    "value": "",
+    "selected": [
+     0,
+     0
+    ],
+    "placeholder": "Find",
+    "invalid": null,
+    "disabled": true,
+    "height": 23,
+    "field": "empty input",
+    "frame": "idle monaco-inputbox",
+    "lit": "disabled monaco-findInput",
+    "count": "No results",
+    "title": "",
+    "toggles": [
+     "Match Case (Alt+C) false -1 codicon codicon-case-sensitive disabled monaco-custom-toggle",
+     "Match Whole Word (Alt+W) false -1 codicon codicon-whole-word disabled monaco-custom-toggle",
+     "Use Regular Expression (Alt+R) false -1 codicon codicon-regex disabled monaco-custom-toggle",
+     "Find in Selection (Alt+L) false -1 codicon codicon-find-selection disabled monaco-custom-toggle"
+    ],
+    "buttons": [
+     "Previous Match (Shift+Enter) true -1 button codicon codicon-find-previous-match disabled",
+     "Next Match (Enter) true -1 button codicon codicon-find-next-match disabled",
+     "Close (Escape) true -1 button codicon codicon-widget-close disabled"
+    ]
+   },
+   "options": null,
+   "message": null,
+   "marks": [],
+   "said": [
+    "No results found"
+   ],
+   "focus": "modified div.native-edit-context",
+   "selection": {
+    "places": [
+     1,
+     1,
+     2,
+     1
+    ],
+    "text": "fn item_0(count: usize) -> Item { Item(count) }\n"
+   },
+   "scrolls": [
+    0,
+    0,
+    2190
+   ]
+  },
+  "the second time": {
+   "widget": {
+    "classes": "editor-widget find-widget visible",
+    "hidden": "false",
+    "box": "470 4 412 33",
+    "value": "",
+    "selected": [
+     0,
+     0
+    ],
+    "placeholder": "Find",
+    "invalid": null,
+    "disabled": false,
+    "height": 23,
+    "field": "empty input",
+    "frame": "idle monaco-inputbox synthetic-focus",
+    "lit": "monaco-findInput",
+    "count": "No results",
+    "title": "",
+    "toggles": [
+     "Match Case (Alt+C) false -1 codicon codicon-case-sensitive monaco-custom-toggle",
+     "Match Whole Word (Alt+W) false -1 codicon codicon-whole-word monaco-custom-toggle",
+     "Use Regular Expression (Alt+R) false -1 codicon codicon-regex monaco-custom-toggle",
+     "Find in Selection (Alt+L) false -1 codicon codicon-find-selection monaco-custom-toggle"
+    ],
+    "buttons": [
+     "Previous Match (Shift+Enter) true -1 button codicon codicon-find-previous-match disabled",
+     "Next Match (Enter) true -1 button codicon codicon-find-next-match disabled",
+     "Close (Escape) false -1 button codicon codicon-widget-close"
+    ]
+   },
+   "options": null,
+   "message": null,
+   "marks": [],
+   "said": [
+    "No results found"
+   ],
+   "focus": "modified textarea.empty.input Find",
+   "selection": {
+    "places": [
+     1,
+     1,
+     2,
+     1
+    ],
+    "text": "fn item_0(count: usize) -> Item { Item(count) }\n"
+   },
+   "scrolls": [
+    0,
+    33,
+    2223
+   ]
+  },
+  "closed the second time": {
+   "widget": {
+    "classes": "editor-widget find-widget",
+    "hidden": "true",
+    "box": "470 -39 412 33",
+    "value": "",
+    "selected": [
+     0,
+     0
+    ],
+    "placeholder": "Find",
+    "invalid": null,
+    "disabled": true,
+    "height": 23,
+    "field": "empty input",
+    "frame": "idle monaco-inputbox",
+    "lit": "disabled monaco-findInput",
+    "count": "No results",
+    "title": "",
+    "toggles": [
+     "Match Case (Alt+C) false -1 codicon codicon-case-sensitive disabled monaco-custom-toggle",
+     "Match Whole Word (Alt+W) false -1 codicon codicon-whole-word disabled monaco-custom-toggle",
+     "Use Regular Expression (Alt+R) false -1 codicon codicon-regex disabled monaco-custom-toggle",
+     "Find in Selection (Alt+L) false -1 codicon codicon-find-selection disabled monaco-custom-toggle"
+    ],
+    "buttons": [
+     "Previous Match (Shift+Enter) true -1 button codicon codicon-find-previous-match disabled",
+     "Next Match (Enter) true -1 button codicon codicon-find-next-match disabled",
+     "Close (Escape) true -1 button codicon codicon-widget-close disabled"
+    ]
+   },
+   "options": null,
+   "message": null,
+   "marks": [],
+   "said": [
+    "No results found"
+   ],
+   "focus": "modified div.native-edit-context",
+   "selection": {
+    "places": [
+     1,
+     1,
+     2,
+     1
+    ],
+    "text": "fn item_0(count: usize) -> Item { Item(count) }\n"
+   },
+   "scrolls": [
+    0,
+    0,
+    2190
    ]
   }
  },
@@ -7292,6 +7506,150 @@
     33,
     2223
    ]
+  },
+  "closed by its button": {
+   "widget": {
+    "classes": "editor-widget find-widget",
+    "hidden": "true",
+    "box": "470 -39 412 33",
+    "value": "item",
+    "selected": [
+     0,
+     4
+    ],
+    "placeholder": "Find",
+    "invalid": null,
+    "disabled": true,
+    "height": 23,
+    "field": "input",
+    "frame": "idle monaco-inputbox",
+    "lit": "disabled monaco-findInput",
+    "count": "17 of 356",
+    "title": "",
+    "toggles": [
+     "Match Case (Alt+C) false -1 codicon codicon-case-sensitive disabled monaco-custom-toggle",
+     "Match Whole Word (Alt+W) false -1 codicon codicon-whole-word disabled monaco-custom-toggle",
+     "Use Regular Expression (Alt+R) false -1 codicon codicon-regex disabled monaco-custom-toggle",
+     "Find in Selection (Alt+L) false -1 codicon codicon-find-selection disabled monaco-custom-toggle"
+    ],
+    "buttons": [
+     "Previous Match (Shift+Enter) true -1 button codicon codicon-find-previous-match disabled",
+     "Next Match (Enter) true -1 button codicon codicon-find-next-match disabled",
+     "Close (Escape) true -1 button codicon codicon-widget-close disabled"
+    ]
+   },
+   "options": null,
+   "message": null,
+   "marks": [
+    "495 126 24 18 cdr selectionHighlight",
+    "513 0 24 18 cdr selectionHighlight",
+    "513 108 24 18 cdr selectionHighlight",
+    "513 144 24 18 cdr selectionHighlight",
+    "513 162 24 18 cdr selectionHighlight",
+    "513 18 24 18 cdr selectionHighlight",
+    "513 180 24 18 cdr selectionHighlight",
+    "513 198 24 18 cdr selectionHighlight",
+    "513 216 24 18 cdr selectionHighlight",
+    "513 234 24 18 cdr selectionHighlight",
+    "513 252 24 18 cdr selectionHighlight",
+    "513 270 24 18 cdr selectionHighlight",
+    "513 288 24 18 cdr selectionHighlight",
+    "513 306 24 18 cdr selectionHighlight",
+    "513 324 24 18 cdr selectionHighlight",
+    "513 342 24 18 cdr selectionHighlight",
+    "513 36 24 18 cdr selectionHighlight",
+    "513 360 24 18 cdr selectionHighlight",
+    "513 378 24 18 cdr selectionHighlight",
+    "513 396 24 18 cdr selectionHighlight",
+    "513 414 24 18 cdr selectionHighlight",
+    "513 432 24 18 cdr selectionHighlight",
+    "513 450 24 18 cdr selectionHighlight",
+    "513 468 24 18 cdr selectionHighlight",
+    "513 486 24 18 cdr selectionHighlight",
+    "513 504 24 18 cdr selectionHighlight",
+    "513 522 24 18 cdr selectionHighlight",
+    "513 540 24 18 cdr selectionHighlight",
+    "513 558 24 18 cdr selectionHighlight",
+    "513 72 24 18 cdr selectionHighlight",
+    "555 126 24 18 cdr selectionHighlight",
+    "585 126 24 18 cdr selectionHighlight",
+    "657 0 24 18 cdr selectionHighlight",
+    "657 108 24 18 cdr selectionHighlight",
+    "657 144 24 18 cdr selectionHighlight",
+    "657 162 24 18 cdr selectionHighlight",
+    "657 18 24 18 cdr selectionHighlight",
+    "657 36 24 18 cdr selectionHighlight",
+    "657 72 24 18 cdr selectionHighlight",
+    "663 180 24 18 cdr selectionHighlight",
+    "663 198 24 18 cdr selectionHighlight",
+    "663 216 24 18 cdr selectionHighlight",
+    "663 234 24 18 cdr selectionHighlight",
+    "663 252 24 18 cdr selectionHighlight",
+    "663 270 24 18 cdr selectionHighlight",
+    "663 288 24 18 cdr selectionHighlight",
+    "663 306 24 18 cdr selectionHighlight",
+    "663 324 24 18 cdr selectionHighlight",
+    "663 342 24 18 cdr selectionHighlight",
+    "663 360 24 18 cdr selectionHighlight",
+    "663 378 24 18 cdr selectionHighlight",
+    "663 396 24 18 cdr selectionHighlight",
+    "663 414 24 18 cdr selectionHighlight",
+    "663 432 24 18 cdr selectionHighlight",
+    "663 450 24 18 cdr selectionHighlight",
+    "663 468 24 18 cdr selectionHighlight",
+    "663 486 24 18 cdr selectionHighlight",
+    "663 504 24 18 cdr selectionHighlight",
+    "663 522 24 18 cdr selectionHighlight",
+    "663 540 24 18 cdr selectionHighlight",
+    "663 558 24 18 cdr selectionHighlight",
+    "699 0 24 18 cdr selectionHighlight",
+    "699 108 24 18 cdr selectionHighlight",
+    "699 144 24 18 cdr selectionHighlight",
+    "699 162 24 18 cdr selectionHighlight",
+    "699 18 24 18 cdr selectionHighlight",
+    "699 36 24 18 cdr selectionHighlight",
+    "699 72 24 18 cdr selectionHighlight",
+    "705 180 24 18 cdr selectionHighlight",
+    "705 198 24 18 cdr selectionHighlight",
+    "705 216 24 18 cdr selectionHighlight",
+    "705 234 24 18 cdr selectionHighlight",
+    "705 252 24 18 cdr selectionHighlight",
+    "705 270 24 18 cdr selectionHighlight",
+    "705 288 24 18 cdr selectionHighlight",
+    "705 306 24 18 cdr selectionHighlight",
+    "705 324 24 18 cdr selectionHighlight",
+    "705 342 24 18 cdr selectionHighlight",
+    "705 360 24 18 cdr selectionHighlight",
+    "705 378 24 18 cdr selectionHighlight",
+    "705 396 24 18 cdr selectionHighlight",
+    "705 414 24 18 cdr selectionHighlight",
+    "705 432 24 18 cdr selectionHighlight",
+    "705 450 24 18 cdr selectionHighlight",
+    "705 468 24 18 cdr selectionHighlight",
+    "705 486 24 18 cdr selectionHighlight",
+    "705 504 24 18 cdr selectionHighlight",
+    "705 522 24 18 cdr selectionHighlight",
+    "705 540 24 18 cdr selectionHighlight",
+    "705 558 24 18 cdr selectionHighlight"
+   ],
+   "said": [
+    "Item item ITEM items, 17 of 356 found for 'item', at 8:6"
+   ],
+   "focus": "modified div.native-edit-context",
+   "selection": {
+    "places": [
+     8,
+     6,
+     8,
+     10
+    ],
+    "text": "item"
+   },
+   "scrolls": [
+    0,
+    0,
+    2190
+   ]
   }
  },
  "keys of the field and of the buttons": {
@@ -8768,26 +9126,43 @@
  "the buttons say what they are": {
   "a toggle": {
    "says": "Match Case (Alt+C)",
-   "box": "592 -18 120 28",
+   "box": "604 -18 120 28",
    "hover": "compact fade-in monaco-hover with-pointer workbench-hover",
    "arrow": "bottom workbench-hover-pointer",
    "view": "context-view left monaco-component top"
   },
   "the next one": {
    "says": "Match Whole Word (Alt+W)",
-   "box": "591 -18 166 28",
+   "box": "603 -18 166 28",
+   "hover": "compact monaco-hover with-pointer workbench-hover",
+   "arrow": "bottom workbench-hover-pointer",
+   "view": "context-view left monaco-component top"
+  },
+  "one of another group": {
+   "says": "Next Match (Enter)",
+   "box": "764 -16 117 28",
+   "hover": "compact fade-in monaco-hover with-pointer workbench-hover",
+   "arrow": "bottom workbench-hover-pointer",
+   "view": "context-view left monaco-component top"
+  },
+  "the next one of that": {
+   "says": "Previous Match (Shift+Enter)",
+   "box": "719 -16 169 28",
+   "hover": "compact monaco-hover with-pointer workbench-hover",
+   "arrow": "bottom workbench-hover-pointer",
+   "view": "context-view left monaco-component top"
+  },
+  "the mouse left it and came back": {
+   "says": "Previous Match (Shift+Enter)",
+   "box": "719 -16 169 28",
    "hover": "compact monaco-hover with-pointer workbench-hover",
    "arrow": "bottom workbench-hover-pointer",
    "view": "context-view left monaco-component top"
   },
   "at the right end": {
    "says": "Close (Escape)",
-   "box": [
-    "822",
-    "88",
-    "47"
-   ],
-   "hover": "compact fade-in monaco-hover with-pointer workbench-hover",
+   "box": "825 -19 85 47",
+   "hover": null,
    "arrow": "bottom workbench-hover-pointer",
    "view": "context-view left monaco-component top"
   },
@@ -8795,7 +9170,7 @@
   "a press takes it away": null,
   "the field": {
    "says": "Find",
-   "box": "578 -17 41 25",
+   "box": "584 -17 41 25",
    "hover": "compact fade-in monaco-hover workbench-hover",
    "arrow": null,
    "view": "context-view left monaco-component top"
@@ -10690,7 +11065,7 @@
     "title": "",
     "toggles": [
      "Match Case (Alt+C) true -1 checked codicon codicon-case-sensitive disabled monaco-custom-toggle",
-     "Match Whole Word (Alt+W) false -1 codicon codicon-whole-word disabled monaco-custom-toggle",
+     "Match Whole Word (Alt+W) true -1 checked codicon codicon-whole-word disabled monaco-custom-toggle",
      "Use Regular Expression (Alt+R) false -1 codicon codicon-regex disabled monaco-custom-toggle",
      "Find in Selection (Alt+L) false -1 codicon codicon-find-selection disabled monaco-custom-toggle"
     ],
@@ -10704,7 +11079,7 @@
     "box": "816 0 66 20",
     "toggles": [
      "Match Case (Alt+C) true 0 checked codicon codicon-case-sensitive monaco-custom-toggle",
-     "Match Whole Word (Alt+W) false 0 codicon codicon-whole-word monaco-custom-toggle",
+     "Match Whole Word (Alt+W) true 0 checked codicon codicon-whole-word monaco-custom-toggle",
      "Use Regular Expression (Alt+R) false 0 codicon codicon-regex monaco-custom-toggle"
     ]
    },
@@ -10773,7 +11148,7 @@
     "No results found for 'Item'",
     "Cursor added: line 8 column 5"
    ],
-   "focus": "the page",
+   "focus": "modified div.checked.codicon.codicon-whole-word.monaco-custom-toggle Match Whole Word (Alt+W)",
    "selection": {
     "places": [
      8,
@@ -10810,7 +11185,7 @@
     "title": "",
     "toggles": [
      "Match Case (Alt+C) true -1 checked codicon codicon-case-sensitive disabled monaco-custom-toggle",
-     "Match Whole Word (Alt+W) false -1 codicon codicon-whole-word disabled monaco-custom-toggle",
+     "Match Whole Word (Alt+W) true -1 checked codicon codicon-whole-word disabled monaco-custom-toggle",
      "Use Regular Expression (Alt+R) false -1 codicon codicon-regex disabled monaco-custom-toggle",
      "Find in Selection (Alt+L) false -1 codicon codicon-find-selection disabled monaco-custom-toggle"
     ],
@@ -10908,7 +11283,7 @@
     "title": "",
     "toggles": [
      "Match Case (Alt+C) true -1 checked codicon codicon-case-sensitive disabled monaco-custom-toggle",
-     "Match Whole Word (Alt+W) false -1 codicon codicon-whole-word disabled monaco-custom-toggle",
+     "Match Whole Word (Alt+W) true -1 checked codicon codicon-whole-word disabled monaco-custom-toggle",
      "Use Regular Expression (Alt+R) false -1 codicon codicon-regex disabled monaco-custom-toggle",
      "Find in Selection (Alt+L) false -1 codicon codicon-find-selection disabled monaco-custom-toggle"
     ],

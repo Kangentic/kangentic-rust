@@ -2148,6 +2148,547 @@
    ]
   ]
  },
+ "\"shifts, and never scrolls\": a page that changes when the drag begins": {
+  "held": [
+   {
+    "items": [
+     {
+      "id": "a",
+      "left": 38,
+      "top": 58,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "b",
+      "left": 38,
+      "top": 106,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "0.4",
+      "isOver": "true",
+      "isPressed": true
+     },
+     {
+      "id": "c",
+      "left": 38,
+      "top": 154,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "d",
+      "left": 38,
+      "top": 202,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "e",
+      "left": 38,
+      "top": 250,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "f",
+      "left": 38,
+      "top": 298,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "g",
+      "left": 38,
+      "top": 346,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "h",
+      "left": 38,
+      "top": 394,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     }
+    ],
+    "lists": [
+     {
+      "id": "rows",
+      "isOver": null,
+      "left": 0,
+      "top": 0
+     }
+    ],
+    "copies": [],
+    "frame": {
+     "left": 0,
+     "top": 40
+    },
+    "page": {
+     "left": 0,
+     "top": 0
+    },
+    "keyboard": {
+     "is": "DIV",
+     "on": "b"
+    },
+    "said": "Moved at 2 of 8."
+   },
+   [
+    {
+     "news": "start",
+     "id": "b",
+     "kind": "item"
+    },
+    {
+     "news": "over",
+     "id": "b",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 106,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 38,
+      "top": 106,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "b",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 106,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 1,
+       "total": 8
+      }
+     },
+     "collisions": [
+      "b",
+      "a",
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "h"
+     ],
+     "by": {
+      "x": 0,
+      "y": 0
+     }
+    }
+   ]
+  ],
+  "moved": [
+   {
+    "items": [
+     {
+      "id": "a",
+      "left": 38,
+      "top": 58,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "b",
+      "left": 44,
+      "top": 156,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(6px, 50px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "0.4",
+      "isOver": "false",
+      "isPressed": true
+     },
+     {
+      "id": "c",
+      "left": 38,
+      "top": 106,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, -48px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "true",
+      "isPressed": false
+     },
+     {
+      "id": "d",
+      "left": 38,
+      "top": 202,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "e",
+      "left": 38,
+      "top": 250,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "f",
+      "left": 38,
+      "top": 298,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "g",
+      "left": 38,
+      "top": 346,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "h",
+      "left": 38,
+      "top": 394,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     }
+    ],
+    "lists": [
+     {
+      "id": "rows",
+      "isOver": null,
+      "left": 0,
+      "top": 0
+     }
+    ],
+    "copies": [],
+    "frame": {
+     "left": 0,
+     "top": 40
+    },
+    "page": {
+     "left": 0,
+     "top": 0
+    },
+    "keyboard": {
+     "is": "DIV",
+     "on": "b"
+    },
+    "said": "Moved at 3 of 8."
+   },
+   [
+    {
+     "news": "move",
+     "id": "b",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 106,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 44,
+      "top": 156,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "b",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 106,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 1,
+       "total": 8
+      }
+     },
+     "collisions": [
+      "c",
+      "d",
+      "b",
+      "e",
+      "a",
+      "f",
+      "g",
+      "h"
+     ],
+     "by": {
+      "x": 6,
+      "y": 50
+     }
+    },
+    {
+     "news": "over",
+     "id": "b",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 106,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 44,
+      "top": 156,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "c",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 154,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 2,
+       "total": 8
+      }
+     },
+     "collisions": [
+      "c",
+      "d",
+      "b",
+      "e",
+      "a",
+      "f",
+      "g",
+      "h"
+     ],
+     "by": {
+      "x": 6,
+      "y": 50
+     }
+    }
+   ]
+  ],
+  "dropped": [
+   {
+    "items": [
+     {
+      "id": "a",
+      "left": 38,
+      "top": 58,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "c",
+      "left": 38,
+      "top": 106,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "b",
+      "left": 38,
+      "top": 154,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "d",
+      "left": 38,
+      "top": 202,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "e",
+      "left": 38,
+      "top": 250,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "f",
+      "left": 38,
+      "top": 298,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "g",
+      "left": 38,
+      "top": 346,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "h",
+      "left": 38,
+      "top": 394,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     }
+    ],
+    "lists": [
+     {
+      "id": "rows",
+      "isOver": null,
+      "left": 0,
+      "top": 0
+     }
+    ],
+    "copies": [],
+    "frame": {
+     "left": 0,
+     "top": 40
+    },
+    "page": {
+     "left": 0,
+     "top": 0
+    },
+    "keyboard": {
+     "is": "DIV",
+     "on": "b"
+    },
+    "said": "Dropped at 3 of 8."
+   },
+   [
+    {
+     "news": "end",
+     "id": "b",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 106,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 44,
+      "top": 156,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "c",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 154,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 2,
+       "total": 8
+      }
+     },
+     "collisions": [
+      "c",
+      "d",
+      "b",
+      "e",
+      "a",
+      "f",
+      "g",
+      "h"
+     ],
+     "by": {
+      "x": 6,
+      "y": 50
+     }
+    }
+   ]
+  ]
+ },
  "a key lets go of an item before the screen has drawn once": {
   "settled": {
    "items": [
@@ -12239,6 +12780,923 @@
      "by": {
       "x": 6,
       "y": 112
+     }
+    }
+   ]
+  ]
+ },
+ "two items of a list get another height in one moment": {
+  "taller": [
+   {
+    "items": [
+     {
+      "id": "column:todo",
+      "left": 30,
+      "top": 30,
+      "width": 180,
+      "height": 242,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "a",
+      "left": 38,
+      "top": 146,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 78px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "0.4",
+      "isOver": "false",
+      "isPressed": true
+     },
+     {
+      "id": "b",
+      "left": 38,
+      "top": 68,
+      "width": 164,
+      "height": 70,
+      "transform": "translate3d(0px, -48px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "true",
+      "isPressed": false
+     },
+     {
+      "id": "c",
+      "left": 38,
+      "top": 194,
+      "width": 164,
+      "height": 70,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "column:doing",
+      "left": 226,
+      "top": 30,
+      "width": 180,
+      "height": 134,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "d",
+      "left": 234,
+      "top": 68,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "e",
+      "left": 234,
+      "top": 116,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "column:done",
+      "left": 422,
+      "top": 30,
+      "width": 180,
+      "height": 90,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     }
+    ],
+    "lists": [
+     {
+      "id": "todo",
+      "isOver": "false",
+      "left": 0,
+      "top": 0
+     },
+     {
+      "id": "doing",
+      "isOver": "false",
+      "left": 0,
+      "top": 0
+     },
+     {
+      "id": "done",
+      "isOver": "false",
+      "left": 0,
+      "top": 0
+     }
+    ],
+    "copies": [
+     {
+      "left": 44,
+      "top": 118,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(6px, 50px, 0px) scaleX(1) scaleY(1)",
+      "inside": [
+       {
+        "is": "DIV",
+        "text": "a",
+        "left": 44,
+        "top": 118,
+        "width": 164,
+        "height": 40
+       }
+      ]
+     }
+    ],
+    "frame": {
+     "left": 0,
+     "top": 0
+    },
+    "page": {
+     "left": 0,
+     "top": 0
+    },
+    "keyboard": {
+     "is": "DIV",
+     "on": "a"
+    },
+    "said": "Moved at 2 of 3."
+   },
+   [
+    {
+     "news": "start",
+     "id": "a",
+     "kind": "item"
+    },
+    {
+     "news": "over",
+     "id": "a",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 68,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 38,
+      "top": 68,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "a",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 68,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 0,
+       "total": 3
+      }
+     },
+     "collisions": [
+      "a",
+      "b",
+      "todo",
+      "column:todo",
+      "c",
+      "d",
+      "doing",
+      "column:doing",
+      "e",
+      "done",
+      "column:done"
+     ],
+     "by": {
+      "x": 0,
+      "y": 0
+     }
+    },
+    {
+     "news": "move",
+     "id": "a",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 68,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 44,
+      "top": 118,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "a",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 68,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 0,
+       "total": 3
+      }
+     },
+     "collisions": [
+      "b",
+      "a",
+      "c",
+      "todo",
+      "column:todo",
+      "e",
+      "doing",
+      "d",
+      "column:doing",
+      "done",
+      "column:done"
+     ],
+     "by": {
+      "x": 6,
+      "y": 50
+     }
+    },
+    {
+     "news": "over",
+     "id": "a",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 68,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 44,
+      "top": 118,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "b",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 116,
+       "width": 164,
+       "height": 60
+      },
+      "place": {
+       "index": 1,
+       "total": 3
+      }
+     },
+     "collisions": [
+      "b",
+      "a",
+      "c",
+      "todo",
+      "column:todo",
+      "e",
+      "doing",
+      "d",
+      "column:doing",
+      "done",
+      "column:done"
+     ],
+     "by": {
+      "x": 6,
+      "y": 50
+     }
+    }
+   ]
+  ],
+  "moved": [
+   {
+    "items": [
+     {
+      "id": "column:todo",
+      "left": 30,
+      "top": 30,
+      "width": 180,
+      "height": 242,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "a",
+      "left": 38,
+      "top": 146,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 78px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "0.4",
+      "isOver": "false",
+      "isPressed": true
+     },
+     {
+      "id": "b",
+      "left": 38,
+      "top": 68,
+      "width": 164,
+      "height": 70,
+      "transform": "translate3d(0px, -48px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "true",
+      "isPressed": false
+     },
+     {
+      "id": "c",
+      "left": 38,
+      "top": 194,
+      "width": 164,
+      "height": 70,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "column:doing",
+      "left": 226,
+      "top": 30,
+      "width": 180,
+      "height": 134,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "d",
+      "left": 234,
+      "top": 68,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "e",
+      "left": 234,
+      "top": 116,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "column:done",
+      "left": 422,
+      "top": 30,
+      "width": 180,
+      "height": 90,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     }
+    ],
+    "lists": [
+     {
+      "id": "todo",
+      "isOver": "false",
+      "left": 0,
+      "top": 0
+     },
+     {
+      "id": "doing",
+      "isOver": "false",
+      "left": 0,
+      "top": 0
+     },
+     {
+      "id": "done",
+      "isOver": "false",
+      "left": 0,
+      "top": 0
+     }
+    ],
+    "copies": [
+     {
+      "left": 44,
+      "top": 148,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(6px, 80px, 0px) scaleX(1) scaleY(1)",
+      "inside": [
+       {
+        "is": "DIV",
+        "text": "a",
+        "left": 44,
+        "top": 148,
+        "width": 164,
+        "height": 40
+       }
+      ]
+     }
+    ],
+    "frame": {
+     "left": 0,
+     "top": 0
+    },
+    "page": {
+     "left": 0,
+     "top": 0
+    },
+    "keyboard": {
+     "is": "DIV",
+     "on": "a"
+    },
+    "said": "Moved at 2 of 3."
+   },
+   [
+    {
+     "news": "move",
+     "id": "a",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 68,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 44,
+      "top": 148,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "b",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 116,
+       "width": 164,
+       "height": 60
+      },
+      "place": {
+       "index": 1,
+       "total": 3
+      }
+     },
+     "collisions": [
+      "b",
+      "c",
+      "a",
+      "todo",
+      "column:todo",
+      "e",
+      "doing",
+      "d",
+      "column:doing",
+      "done",
+      "column:done"
+     ],
+     "by": {
+      "x": 6,
+      "y": 80
+     }
+    }
+   ]
+  ],
+  "over the other list": [
+   {
+    "items": [
+     {
+      "id": "column:todo",
+      "left": 30,
+      "top": 30,
+      "width": 180,
+      "height": 242,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "a",
+      "left": 38,
+      "top": 68,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "0.4",
+      "isOver": "false",
+      "isPressed": true
+     },
+     {
+      "id": "b",
+      "left": 38,
+      "top": 116,
+      "width": 164,
+      "height": 70,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "c",
+      "left": 38,
+      "top": 194,
+      "width": 164,
+      "height": 70,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "column:doing",
+      "left": 226,
+      "top": 30,
+      "width": 180,
+      "height": 134,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "d",
+      "left": 234,
+      "top": 68,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "e",
+      "left": 234,
+      "top": 116,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "true",
+      "isPressed": false
+     },
+     {
+      "id": "column:done",
+      "left": 422,
+      "top": 30,
+      "width": 180,
+      "height": 90,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     }
+    ],
+    "lists": [
+     {
+      "id": "todo",
+      "isOver": "false",
+      "left": 0,
+      "top": 0
+     },
+     {
+      "id": "doing",
+      "isOver": "false",
+      "left": 0,
+      "top": 0
+     },
+     {
+      "id": "done",
+      "isOver": "false",
+      "left": 0,
+      "top": 0
+     }
+    ],
+    "copies": [
+     {
+      "left": 244,
+      "top": 148,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(206px, 80px, 0px) scaleX(1) scaleY(1)",
+      "inside": [
+       {
+        "is": "DIV",
+        "text": "a",
+        "left": 244,
+        "top": 148,
+        "width": 164,
+        "height": 40
+       }
+      ]
+     }
+    ],
+    "frame": {
+     "left": 0,
+     "top": 0
+    },
+    "page": {
+     "left": 0,
+     "top": 0
+    },
+    "keyboard": {
+     "is": "DIV",
+     "on": "a"
+    },
+    "said": "Moved at 2 of 2."
+   },
+   [
+    {
+     "news": "move",
+     "id": "a",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 68,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 244,
+      "top": 148,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "b",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 116,
+       "width": 164,
+       "height": 60
+      },
+      "place": {
+       "index": 1,
+       "total": 3
+      }
+     },
+     "collisions": [
+      "e",
+      "doing",
+      "column:doing",
+      "d",
+      "done",
+      "b",
+      "column:done",
+      "c",
+      "a",
+      "todo",
+      "column:todo"
+     ],
+     "by": {
+      "x": 206,
+      "y": 80
+     }
+    },
+    {
+     "news": "over",
+     "id": "a",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 68,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 244,
+      "top": 148,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "e",
+      "kind": "item",
+      "rect": {
+       "left": 234,
+       "top": 116,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 1,
+       "total": 2
+      }
+     },
+     "collisions": [
+      "e",
+      "doing",
+      "column:doing",
+      "d",
+      "done",
+      "b",
+      "column:done",
+      "c",
+      "a",
+      "todo",
+      "column:todo"
+     ],
+     "by": {
+      "x": 206,
+      "y": 80
+     }
+    }
+   ]
+  ],
+  "dropped": [
+   {
+    "items": [
+     {
+      "id": "column:todo",
+      "left": 30,
+      "top": 30,
+      "width": 180,
+      "height": 194,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "b",
+      "left": 38,
+      "top": 68,
+      "width": 164,
+      "height": 70,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "c",
+      "left": 38,
+      "top": 146,
+      "width": 164,
+      "height": 70,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "column:doing",
+      "left": 226,
+      "top": 30,
+      "width": 180,
+      "height": 182,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "d",
+      "left": 234,
+      "top": 68,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "a",
+      "left": 234,
+      "top": 116,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "e",
+      "left": 234,
+      "top": 164,
+      "width": 164,
+      "height": 40,
+      "transform": "translate3d(0px, 0px, 0px) scaleX(1) scaleY(1)",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "column:done",
+      "left": 422,
+      "top": 30,
+      "width": 180,
+      "height": 90,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     }
+    ],
+    "lists": [
+     {
+      "id": "todo",
+      "isOver": "false",
+      "left": 0,
+      "top": 0
+     },
+     {
+      "id": "doing",
+      "isOver": "false",
+      "left": 0,
+      "top": 0
+     },
+     {
+      "id": "done",
+      "isOver": "false",
+      "left": 0,
+      "top": 0
+     }
+    ],
+    "copies": [],
+    "frame": {
+     "left": 0,
+     "top": 0
+    },
+    "page": {
+     "left": 0,
+     "top": 0
+    },
+    "keyboard": {
+     "is": "BODY",
+     "on": null
+    },
+    "said": "Dropped at 2 of 2."
+   },
+   [
+    {
+     "news": "end",
+     "id": "a",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 68,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 244,
+      "top": 148,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "e",
+      "kind": "item",
+      "rect": {
+       "left": 234,
+       "top": 116,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 1,
+       "total": 2
+      }
+     },
+     "collisions": [
+      "e",
+      "doing",
+      "column:doing",
+      "d",
+      "done",
+      "b",
+      "column:done",
+      "c",
+      "a",
+      "todo",
+      "column:todo"
+     ],
+     "by": {
+      "x": 206,
+      "y": 80
      }
     }
    ]

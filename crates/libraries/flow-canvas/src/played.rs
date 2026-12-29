@@ -248,18 +248,17 @@ impl Card {
     fn lift(&mut self, gone: &[Pointer], is_inside: bool) {
         let lifted = self.drag.as_mut().and_then(|drag| drag.lift(gone));
         let Some(lifted) = lifted else { return };
-        self.is_click_taken = lifted.has_moved || lifted.is_loose || !is_inside;
+        self.is_click_taken = lifted.takes_click(!is_inside);
         self.put(lifted.place);
         if let Some(place) = lifted.dropped_at.filter(|_| self.is_there) {
             self.looks_dragged = false;
             let [x, y] = [place.x, place.y].map(rounded);
             self.told.push(format!("stop {x} {y}"));
         }
-        if lifted.is_over {
-            let ended = self.drag.take().filter(|_| !lifted.is_loose);
-            if let Some((_, Some(place))) = ended.map(Dragging::into_parts) {
-                self.last_place = Some(place);
-            }
+        if lifted.is_over
+            && let Some(place) = self.drag.take().and_then(Dragging::rests_at)
+        {
+            self.last_place = Some(place);
         }
     }
 

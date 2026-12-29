@@ -248,7 +248,7 @@ impl State {
         view.editor.add(&node)?;
         let listeners = [("mouseenter", true), ("mouseleave", false)].map(|(name, is_there)| {
             let itself = Weak::clone(&self.itself);
-            Listener::new(&node.element, name, Order::First, move |_: &MouseEvent| {
+            Listener::on(&node.element, name, Order::First, move |_: &MouseEvent| {
                 act(&itself, move |state| {
                     if let Some(shown) = &mut state.telling[at(side)].shown {
                         shown.is_under_mouse = is_there;
@@ -263,7 +263,7 @@ impl State {
             bounds: Bounds::new(place.line),
             size: None,
             is_under_mouse: false,
-            _listeners: listeners.into_iter().collect::<Result<_, _>>()?,
+            _listeners: listeners.into(),
         });
         self.wants_frame = true;
         Ok(())

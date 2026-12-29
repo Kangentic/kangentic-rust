@@ -714,6 +714,250 @@
    ]
   ]
  },
+ "\"is refused, and the page is read\": what slides after a drop": {
+  "slid": {
+   "a": [
+    [
+     "translate3d(6px, 60px, 0px) scaleX(1) scaleY(1.5)",
+     "none"
+    ]
+   ],
+   "b": [
+    [
+     "translate3d(0px, -48px, 0px) scaleX(1) scaleY(1)",
+     "none"
+    ]
+   ]
+  },
+  "dropped": [
+   {
+    "items": [
+     {
+      "id": "a",
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "b",
+      "left": 38,
+      "top": 86,
+      "width": 164,
+      "height": 60,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     },
+     {
+      "id": "c",
+      "left": 38,
+      "top": 154,
+      "width": 164,
+      "height": 40,
+      "transform": "",
+      "opacity": "1",
+      "isOver": "false",
+      "isPressed": false
+     }
+    ],
+    "lists": [
+     {
+      "id": "rows",
+      "isOver": null,
+      "left": 0,
+      "top": 0
+     }
+    ],
+    "copies": [],
+    "frame": {
+     "left": 0,
+     "top": 0
+    },
+    "page": {
+     "left": 0,
+     "top": 0
+    },
+    "keyboard": {
+     "is": "DIV",
+     "on": "a"
+    },
+    "said": "Dropped at 2 of 3."
+   },
+   [
+    {
+     "news": "start",
+     "id": "a",
+     "kind": "item"
+    },
+    {
+     "news": "over",
+     "id": "a",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "a",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 38,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 0,
+       "total": 3
+      }
+     },
+     "collisions": [
+      "a",
+      "b",
+      "c"
+     ],
+     "by": {
+      "x": 0,
+      "y": 0
+     }
+    },
+    {
+     "news": "move",
+     "id": "a",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 44,
+      "top": 98,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "a",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 38,
+       "width": 164,
+       "height": 40
+      },
+      "place": {
+       "index": 0,
+       "total": 3
+      }
+     },
+     "collisions": [
+      "b",
+      "c",
+      "a"
+     ],
+     "by": {
+      "x": 6,
+      "y": 60
+     }
+    },
+    {
+     "news": "over",
+     "id": "a",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 44,
+      "top": 98,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "b",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 86,
+       "width": 164,
+       "height": 60
+      },
+      "place": {
+       "index": 1,
+       "total": 3
+      }
+     },
+     "collisions": [
+      "b",
+      "c",
+      "a"
+     ],
+     "by": {
+      "x": 6,
+      "y": 60
+     }
+    },
+    {
+     "news": "end",
+     "id": "a",
+     "kind": "item",
+     "pickedUp": {
+      "left": 38,
+      "top": 38,
+      "width": 164,
+      "height": 40
+     },
+     "now": {
+      "left": 44,
+      "top": 98,
+      "width": 164,
+      "height": 40
+     },
+     "over": {
+      "id": "b",
+      "kind": "item",
+      "rect": {
+       "left": 38,
+       "top": 86,
+       "width": 164,
+       "height": 60
+      },
+      "place": {
+       "index": 1,
+       "total": 3
+      }
+     },
+     "collisions": [
+      "b",
+      "c",
+      "a"
+     ],
+     "by": {
+      "x": 6,
+      "y": 60
+     }
+    }
+   ]
+  ]
+ },
  "\"is refused, one is added\": what slides after a drop": {
   "slid": {
    "a": [

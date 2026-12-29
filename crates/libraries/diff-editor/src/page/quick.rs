@@ -25,7 +25,7 @@ use crate::view::font::Platform;
 use crate::view::keys::{Command, Place, QuickKey, command_of};
 use crate::view::overlays::{Decoration, Look, RulerColor};
 use crate::view::pane::Owner;
-use crate::view::quick::{Closing, Frame, QuickBox, Task, Topic};
+use crate::view::quick::{BELOW_ROWS, Closing, Frame, QuickBox, Task, Topic};
 use crate::view::scroll::{Reveal, Room};
 use crate::view::unusual::{Character, SETTINGS};
 use crate::view::wrap::Side as BreakSide;
@@ -135,7 +135,8 @@ impl QuickView {
     ) -> Result<(), Error> {
         self.place(frame);
         // The highest it can be has the free room below the rows in it.
-        quick.set_room(quick.rows_height().min(frame.list_height).max(0));
+        let highest = frame.list_height - BELOW_ROWS;
+        quick.set_room(quick.rows_height().min(highest).max(0));
         if self.field.value() != quick.value() {
             self.field.set_value(quick.value());
         }
@@ -583,6 +584,9 @@ impl State {
         let row = target.closest(ROW)?;
         let row = row.and_then(|row| row.get_attribute("data-index")?.parse().ok());
         if let Some(row) = row {
+            if name == "contextmenu" {
+                event.prevent_default();
+            }
             let quick = &mut self.quick[at(side)].quick;
             quick.press(row, is_middle, self.sides[at(side)].pane.text());
             self.follow_quick(side)?;

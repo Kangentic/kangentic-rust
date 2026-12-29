@@ -1,5 +1,6 @@
 /** What the tests of the canvas do and ask, on the library's page and on ours. */
 import type { Page } from 'playwright/test';
+import { markupNow } from '../../../../../scripts/port-page/read';
 
 /** Two frames, so that all of what was asked for is drawn. While the time is held there are none, and a moment is enough. */
 export async function settle(page: Page) {
@@ -33,7 +34,11 @@ export async function pass(page: Page, frames = 1) {
 export async function press(page: Page, ...names: string[]) {
   await settle(page);
   for (const name of names) {
-    await page.evaluate((id) => document.getElementById(id)?.click(), name);
+    await page.evaluate((id) => {
+      const button = document.getElementById(id);
+      if (!button) throw new Error(`the page has no button ${id}`);
+      button.click();
+    }, name);
     await settle(page);
   }
 }
@@ -77,18 +82,8 @@ export const drawn = (page: Page) => page.evaluate(() => {
   };
 });
 
-/** All elements of the canvas with their attributes and texts. The order of the attributes does not count, nor does that of the styles. */
-export const markup = (page: Page) => page.evaluate(() => {
-  const read = (element: Element): unknown => ({
-    tag: element.tagName,
-    ...Object.fromEntries([...element.attributes].filter(({ name }) => name !== 'data-dioxus-id').map(({ name, value }): [string, unknown] => [name, name === 'style'
-      ? Object.fromEntries([...(element as HTMLElement).style].map((property) => [property, (element as HTMLElement).style.getPropertyValue(property)]).sort())
-      : name === 'class' ? value.split(/\s+/).filter(Boolean).join(' ') : value]).sort(([one], [other]) => (one < other ? -1 : 1))),
-    inside: [...element.childNodes].filter((node) => node.nodeType === 1 || (node.nodeType === 3 && node.textContent)).map((node) => (node.nodeType === 1 ? read(node as Element) : node.textContent)),
-  });
-  const canvas = document.querySelector('.react-flow');
-  return canvas && read(canvas);
-});
+/** All elements of the canvas with their attributes and texts. */
+export const markup = async (page: Page) => (await markupNow(page, '.react-flow'))[0] ?? null;
 
 export async function placeOf(page: Page, selector: string, [right, down]: [number, number] = [0.5, 0.5]) {
   const box = await page.locator(selector).first().boundingBox();

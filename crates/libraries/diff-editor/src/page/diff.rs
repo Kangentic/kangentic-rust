@@ -507,31 +507,8 @@ impl State {
         self.listeners.push(listener);
     }
 
-    /// The same as [`State::hear`], for a caller that hands errors on.
-    pub(super) fn listen<E: JsCast + Clone + 'static>(
-        &mut self,
-        target: &EventTarget,
-        name: &'static str,
-        order: Order,
-        run: impl Fn(&mut Self, &E) -> Result<(), Error> + 'static,
-    ) -> Result<(), Error> {
-        self.hear(target, name, order, run);
-        Ok(())
-    }
-
-    /// The same as [`State::listener_on`], for a caller that hands errors on.
-    pub(super) fn listener<E: JsCast + Clone + 'static>(
-        &self,
-        target: &EventTarget,
-        name: &'static str,
-        order: Order,
-        run: impl Fn(&mut Self, &E) -> Result<(), Error> + 'static,
-    ) -> Result<Listener, Error> {
-        Ok(self.listener_on(target, name, order, run))
-    }
-
     /// One that works on the state for as long as what this gives is kept.
-    fn listener_on<E: JsCast + Clone + 'static>(
+    pub(super) fn listener_on<E: JsCast + Clone + 'static>(
         &self,
         target: &EventTarget,
         name: &'static str,
@@ -1301,8 +1278,8 @@ impl State {
                 self.fill_zones(side)?;
                 let drawn = self.sides[at(side)].draw(&self.colors)?;
                 widths_are_open |= drawn.widths_are_open;
+                self.wants_overview |= drawn.has_new_height;
                 if drawn.has_new_size {
-                    self.wants_overview = true;
                     self.show_bars(side)?;
                     self.bring_find_zone_later(side)?;
                 }

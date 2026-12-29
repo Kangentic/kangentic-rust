@@ -610,22 +610,26 @@ fn match_sections(
 mod tests {
     use super::*;
 
-    /// Node matches without regard to case on Windows and macOS, where the recordings are made.
+    /// Node matches without regard to case on Windows and macOS, where the recordings are made. The one with case is of
+    /// minimatch with what Node gives it on Linux.
     #[test]
     fn answers_as_node_does() {
-        for case in ["matches-glob", "random-globs"]
-            .iter()
-            .flat_map(|name| kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), name))
-        {
-            let (glob, paths): (String, Vec<String>) = (case.argument(0), case.argument(1));
-            let matched: Vec<String> = match Glob::new(&glob, true) {
-                Ok(glob) => {
-                    let matched = paths.into_iter().filter(|path| glob.matches(path));
-                    matched.collect()
-                }
-                Err(error) => vec![error.to_string()],
-            };
-            case.assert_returns(&matched);
+        for (name, ignore_case) in [
+            ("matches-glob", true),
+            ("random-globs", true),
+            ("matches-glob-with-case", false),
+        ] {
+            for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), name) {
+                let (glob, paths): (String, Vec<String>) = (case.argument(0), case.argument(1));
+                let matched: Vec<String> = match Glob::new(&glob, ignore_case) {
+                    Ok(glob) => {
+                        let matched = paths.into_iter().filter(|path| glob.matches(path));
+                        matched.collect()
+                    }
+                    Err(error) => vec![error.to_string()],
+                };
+                case.assert_returns(&matched);
+            }
         }
     }
 

@@ -34,7 +34,11 @@ fn parse_hex(text: impl Iterator<Item = char>) -> f64 {
 }
 
 fn hex_to_rgba(hex: &str) -> Rgba {
-    let digits: Vec<char> = hex.strip_prefix('#').unwrap_or(hex).chars().collect();
+    // The library counts and cuts in units of UTF-16. Half of a letter is no digit.
+    let units = hex.strip_prefix('#').unwrap_or(hex).encode_utf16();
+    let digits: Vec<char> = units
+        .map(|unit| char::from_u32(u32::from(unit)).unwrap_or(char::REPLACEMENT_CHARACTER))
+        .collect();
     let is_short = digits.len() < 6;
     let part = |index: usize| {
         if is_short {

@@ -439,11 +439,15 @@ pub(crate) struct Resizes {
 }
 
 impl Resizes {
-    pub(crate) fn new(mut call: impl FnMut(Element) + 'static) -> Option<Self> {
+    /// `call` gets all that the browser reports together.
+    pub(crate) fn new(mut call: impl FnMut(Vec<Element>) + 'static) -> Option<Self> {
         let hear = Closure::<dyn FnMut(js_sys::Array)>::new(move |entries: js_sys::Array| {
-            for entry in entries.iter() {
-                call(entry.unchecked_ref::<ResizeObserverEntry>().target());
-            }
+            let entries = entries.iter();
+            call(
+                entries
+                    .map(|entry| entry.unchecked_ref::<ResizeObserverEntry>().target())
+                    .collect(),
+            );
         });
         let observer = ResizeObserver::new(hear.as_ref().unchecked_ref()).ok()?;
         Some(Self {
@@ -525,7 +529,8 @@ impl PlaceWatch {
     }
 }
 
-/// Tells which element changed size, 25 ms after its last change, until it is dropped.
+/// Tells which elements changed size, 25 ms after the last change of each, until it is dropped. Those that changed together
+/// are told together, because each telling reads the page.
 pub(crate) struct SizeWatch {
     resizes: Resizes,
     /// The place of each element in `changes`.
@@ -537,24 +542,33 @@ pub(crate) struct SizeWatch {
 type Changes = Rc<RefCell<Vec<usize>>>;
 
 impl SizeWatch {
-    pub(crate) fn new(call: impl Fn(&Element) + 'static) -> Option<Self> {
+    pub(crate) fn new(call: impl Fn(&[Element]) + 'static) -> Option<Self> {
         let call = Rc::new(call);
         let (places, changes) = (js_sys::Map::new(), Changes::default());
         let known = (places.clone(), changes.clone());
-        let resizes = Resizes::new(move |element| {
+        let resizes = Resizes::new(move |elements| {
             let (places, changes) = &known;
-            let place = place_in(places, &element);
-            let known = place.map(|place| (place, count(&mut changes.borrow_mut(), place)));
-            let (call, changes) = (call.clone(), changes.clone());
-            // The first report is no change.
-            if let Some((place, reported)) = known.filter(|(_, reported)| *reported > 1) {
-                after(25, move || {
-                    let is_last = changes.borrow().get(place) == Some(&reported);
-                    if is_last {
-                        call(&element);
-                    }
-                });
+            let counted = |element: Element| {
+                let place = place_in(places, &element)?;
+                let reported = count(&mut changes.borrow_mut(), place);
+                // The first report is no change.
+                (reported > 1).then_some((element, place, reported))
+            };
+            let changed: Vec<(Element, usize, usize)> =
+                elements.into_iter().filter_map(counted).collect();
+            if changed.is_empty() {
+                return;
             }
+            let (call, changes) = (call.clone(), changes.clone());
+            after(25, move || {
+                let is_last = |(element, place, reported)| {
+                    (changes.borrow().get(place) == Some(&reported)).then_some(element)
+                };
+                let rested: Vec<Element> = changed.into_iter().filter_map(is_last).collect();
+                if !rested.is_empty() {
+                    call(&rested);
+                }
+            });
         })?;
         Some(Self {
             resizes,

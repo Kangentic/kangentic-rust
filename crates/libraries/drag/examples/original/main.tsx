@@ -269,7 +269,8 @@ function Stage({ scene }: { scene: Scene }) {
             const over = event.over?.id;
             if (over !== undefined && !scene.stays) setState((known) => dropped(known, String(event.active.id), String(over)));
             const line = scene.onEnd;
-            if (line) setState((known) => changed(known, line));
+            if (line === 'read') document.body.getBoundingClientRect();
+            else if (line) setState((known) => changed(known, line));
           }}
         >
           {lists}

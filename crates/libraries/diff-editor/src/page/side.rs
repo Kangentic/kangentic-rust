@@ -206,6 +206,8 @@ pub(super) struct Drawn {
     pub widths_are_open: bool,
     /// There is more or less to scroll than before.
     pub has_new_size: bool,
+    /// The marks beside the texts are drawn by it.
+    pub has_new_height: bool,
 }
 
 /// How far to the right of a place that is scrolled to there is still room. The side with the changes has more.
@@ -635,10 +637,13 @@ impl SideView {
         let size = |axis: Axis| (axis.size(), axis.content());
         let scrolls = Some([size(self.pane.across()), size(self.pane.down())]);
         let has_new_size = self.scrolls != scrolls;
+        let height = |of: Option<[(i64, i64); 2]>| of.map(|[_, down]| down);
+        let has_new_height = height(self.scrolls) != height(scrolls);
         self.scrolls = scrolls;
         Ok(Drawn {
             widths_are_open,
             has_new_size,
+            has_new_height,
         })
     }
 

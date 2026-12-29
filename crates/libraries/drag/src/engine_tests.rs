@@ -216,7 +216,7 @@ fn with_nothing_held_there_is_nothing_to_do() {
     assert!(engine.ask_modifier(down(5.0)).is_none() && engine.ask_collision(down(5.0)).is_none());
     assert!(engine.take(found("a")).is_none() && engine.overlay_place().is_none());
     assert!(engine.take_focus().is_none() && engine.scrollers().is_empty());
-    assert!(engine.finish(false).is_none() && engine.settle().is_none());
+    assert!(engine.finish().is_none() && engine.settle().is_none());
     assert!(engine.slide_home(&"a".into()).is_none());
     // One without an element is not picked up either.
     assert!(engine.begin(&"a".into(), down(0.0), false).is_none());
@@ -539,8 +539,11 @@ fn after_a_refused_drop_the_items_slide_back() {
     let mut engine = holding(&["a", "b", "c"], 0, false);
     drag_over(&mut engine, down(50.0), "b");
     assert!(written(&engine).iter().all(Option::is_some));
-    let run = engine.finish(false).unwrap();
+    let run = engine.finish().unwrap();
     assert_eq!(&*run.id, "a");
+    // The screen hears of the drop while they are still there.
+    assert!(written(&engine).iter().all(Option::is_some));
+    engine.take_transforms();
     assert_eq!(written(&engine), [None; 3]);
     let ended = engine.settle().unwrap();
     assert_eq!(&*ended.id, "a");
@@ -555,7 +558,8 @@ fn after_a_refused_drop_the_items_slide_back() {
 fn after_a_drop_that_the_screen_took_nothing_slides() {
     let mut engine = holding(&["a", "b", "c"], 0, false);
     drag_over(&mut engine, down(50.0), "b");
-    engine.finish(false).unwrap();
+    engine.finish().unwrap();
+    engine.take_transforms();
     set_list(&mut engine, ids(&["b", "a", "c"]), Direction::Vertical);
     engine.settle().unwrap();
     assert_eq!(written(&engine), [None; 3]);
@@ -567,7 +571,7 @@ fn after_a_drop_that_the_screen_took_nothing_slides() {
 fn after_a_cancel_the_items_slide_back() {
     let mut engine = holding(&["a", "b", "c"], 2, false);
     drag_over(&mut engine, down(-50.0), "b");
-    engine.finish(true).unwrap();
+    engine.finish().unwrap();
     assert!(written(&engine).iter().all(Option::is_some));
     engine.settle().unwrap();
     assert_eq!(written(&engine), [None; 3]);
@@ -579,14 +583,16 @@ fn after_a_cancel_the_items_slide_back() {
 fn after_a_drop_elsewhere_only_the_items_that_are_elsewhere_slide() {
     let mut engine = holding(&["a", "b", "c", "d"], 0, false);
     drag_over(&mut engine, down(50.0), "b");
-    engine.finish(false).unwrap();
+    engine.finish().unwrap();
+    engine.take_transforms();
     set_list(&mut engine, ids(&["b", "c", "a", "d"]), Direction::Vertical);
     engine.settle().unwrap();
     assert_eq!(sliding(&engine), [true, false, true, false]);
 
     let mut engine = holding(&["a", "b"], 0, false);
     drag_over(&mut engine, down(50.0), "b");
-    engine.finish(false).unwrap();
+    engine.finish().unwrap();
+    engine.take_transforms();
     engine.lists.clear();
     engine.settle().unwrap();
     assert_eq!(

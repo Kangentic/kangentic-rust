@@ -18,6 +18,7 @@ use super::node::Node;
 use super::pattern::compile;
 use super::side::{Maker, ViewZone};
 use super::timer::Timer;
+use super::tip::Group;
 use super::{Error, window};
 use crate::ranges::Range;
 use crate::tokens::{Known, LanguageId};
@@ -526,7 +527,7 @@ impl State {
         }
         if old.is_open != now.is_open {
             if now.is_open {
-                self.reveal_find(side)?;
+                self.reveal_find(side, is_first_open && now.text.is_empty())?;
             } else {
                 self.hide_find(side)?;
             }
@@ -588,7 +589,9 @@ impl State {
         }
     }
 
-    fn reveal_find(&mut self, side: Side) -> Result<(), Error> {
+    /// The original first measures an empty field while a new widget opens. That alone makes the room and scrolls by it,
+    /// whatever is selected.
+    fn reveal_find(&mut self, side: Side, is_new_and_empty: bool) -> Result<(), Error> {
         let pane = self.pane(side);
         let selection = pane.selection().range();
         let top = self.top_of(side, selection.start) - pane.down().position();
@@ -614,6 +617,9 @@ impl State {
         view.is_visible = true;
         view.scope.turn(false)?;
         self.fit_find(side)?;
+        if is_new_and_empty {
+            self.show_find_zone(side, true)?;
+        }
         let finding = &mut self.finding[at(side)];
         let is_covered = finding.zone_height.is_some_and(|height| top < height);
         let view = finding.view.as_mut().ok_or(Error::Missing("find widget"))?;
@@ -807,9 +813,9 @@ impl State {
                 state.see_field_focus(side)
             });
         }
-        let hints = self.listen_for_tip(side, &field, true, |field| {
+        let hints = self.listen_for_tip(side, &field, None, |field| {
             field.get_attribute("placeholder").unwrap_or_default()
-        })?;
+        });
         self.keep_listeners(hints);
         for root in &roots {
             self.hear(
@@ -852,7 +858,12 @@ impl State {
                         state.press_toggle(side, index, is_small, true)
                     },
                 );
-                self.listen_for_label(side, &toggle)?;
+                let group = if is_small {
+                    Group::SmallWays
+                } else {
+                    Group::Ways
+                };
+                self.listen_for_label(side, &toggle, group);
             }
         }
         self.hear(
@@ -865,7 +876,7 @@ impl State {
             },
         );
         for button in [previous, next, scope, close] {
-            self.listen_for_label(side, &button)?;
+            self.listen_for_label(side, &button, Group::Buttons);
             self.hear(&button, "click", Order::Usual, {
                 let button = button.clone();
                 move |state, event: &MouseEvent| {
@@ -877,12 +888,11 @@ impl State {
         self.listen_to_find_sash(side)
     }
 
-    fn listen_for_label(&mut self, side: Side, target: &HtmlElement) -> Result<(), Error> {
-        let hints = self.listen_for_tip(side, target, false, |target| {
+    fn listen_for_label(&mut self, side: Side, target: &HtmlElement, group: Group) {
+        let hints = self.listen_for_tip(side, target, Some(group), |target| {
             target.get_attribute("aria-label").unwrap_or_default()
-        })?;
+        });
         self.keep_listeners(hints);
-        Ok(())
     }
 
     fn see_field_focus(&mut self, side: Side) -> Result<(), Error> {
@@ -1102,7 +1112,7 @@ impl State {
             },
         );
         let own = sash.clone();
-        self.listen(
+        self.hear(
             &sash,
             "mouseleave",
             Order::Usual,
@@ -1110,7 +1120,8 @@ impl State {
                 state.finding(side).lighting = None;
                 Ok(own.class_list().remove_1("hover")?)
             },
-        )
+        );
+        Ok(())
     }
 
     fn start_widening(&mut self, side: Side, event: &MouseEvent) -> Result<(), Error> {

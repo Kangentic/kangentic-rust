@@ -374,7 +374,7 @@ test('a window that is hidden', async ({ page, same }) => {
 
 test.describe('closed by what it does itself', () => {
   // Monaco goes on with a text that is gone. Ours says nothing.
-  test.use({ expected: [/Model is disposed!/] });
+  test.use({ expected: process.env.PORT_PAGE_RECORDS ? [/Model is disposed!/] : [] });
 
   test('by the focus, and by a press', async ({ page, same }) => {
     await open(page, { original, modified });
@@ -425,6 +425,7 @@ test.describe('on a Mac', () => {
 test.describe('in a page that is broken', () => {
   // Only ours says so. Monaco throws where nobody hears it.
   test.skip(Boolean(process.env.PORT_PAGE_RECORDS), 'monaco tells nobody');
+  test.use({ expected: [/^failed the browser refused/] });
 
   test('it says so, and goes on once the page is whole again', async ({ page }) => {
     await open(page, { original, modified });

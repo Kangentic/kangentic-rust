@@ -24,6 +24,9 @@ On purpose:
 - `fit_when_measured` shows a new card as soon as it has a size.
 - In the middle of a glide the pattern of the dots can differ in the 13th digit.
 - `bounds_of` of no card is `None`. The library gives an empty box.
+- A wheel zoom holds the place under the pointer as it is at each turn. The library keeps the one it began with until the wheel
+  has rested for 150 ms, which shows only when something else moves the canvas in between.
+- One line is drawn at a time. In the library a second finger on a port draws a second one.
 - The names of the modifier keys count only as a browser writes them. The library takes `shift` for `Shift` too.
 
 As in the library, although it looks wrong:

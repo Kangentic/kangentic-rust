@@ -190,6 +190,17 @@ test('a tooltip that changes its size stands where it does with Recharts', async
   }
 });
 
+test('a chart that gets other values before the next frame', async ({ page, same }) => {
+  await press(page, 'it does not move');
+  await press(page, 'bars that come and go');
+  const [x, y] = await place(page, 240, 60);
+  await wrapper(page).evaluate((chart, [clientX, clientY]) => {
+    chart.dispatchEvent(new MouseEvent('mousemove', { clientX, clientY, bubbles: true }));
+    [...document.querySelectorAll<HTMLElement>('#tools button')].find((button) => button.textContent === 'next values')?.click();
+  }, [x, y]);
+  same('what shows', await look(page));
+});
+
 test('a mouse that leaves before the next frame shows nothing', async ({ page, same }) => {
   await press(page, 'bars of 7 days in 3 parts');
   const [x, y] = await place(page, 240, 60);
@@ -360,6 +371,15 @@ test.describe('in motion', () => {
       await choose(page, 'next values');
       await page.clock.runFor(wait + 100);
       await drawn(page);
+      same('halfway', outlines(await markup(page)));
+      await choose(page, 'next values');
+      same('another change halfway', outlines(await markup(page)));
+      await page.clock.runFor(wait);
+      for (let at = 0; at < 4; at += 1) {
+        await page.clock.runFor(48);
+        await drawn(page);
+        same(`picture ${at + 1} from halfway`, outlines(await markup(page)));
+      }
       await page.clock.runFor(1000);
       await drawn(page);
       same('the end', outlines(await markup(page)));

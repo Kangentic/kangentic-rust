@@ -100,6 +100,7 @@ export const test = plain.extend<PartFixtures>({
       if (!Object.hasOwn(known, name)) throw new Error(`the library's answer to ${name} is not recorded: node scripts/port-page-tests.mjs --record`);
       expect(answers[name], name).toEqual(known[name]);
     });
+    if (!records && info.status === info.expectedStatus) expect(Object.keys(answers).sort(), 'every recorded answer is compared').toEqual(Object.keys(known).sort());
     // A test that failed before its last answer keeps the old ones.
     if (!records || info.status !== info.expectedStatus) return;
     const all = { ...read(file), [title]: answers };

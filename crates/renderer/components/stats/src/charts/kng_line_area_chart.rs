@@ -175,10 +175,12 @@ pub(super) fn line_parts(
 ) -> Layers {
     let id = format!("recharts-area-{}", chart.number);
     let plot = layout.field.plot;
-    let alone = points.first().copied().filter(|_| points.len() == 1);
+    // A plot with no room has no line, however many points there are.
+    let shown = layout.line.points.len();
+    let alone = points.first().copied().filter(|_| shown == 1);
     let line = layout.line.clone();
     Layers {
-        shape: (!points.is_empty()).then(|| {
+        shape: (shown > 0).then(|| {
             rsx! {
                 LineShape { id: "{id}", line: line.clone(), plot, look: look.clone(), animate }
             }

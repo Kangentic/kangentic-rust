@@ -19,11 +19,13 @@ export default defineConfig({
   outputDir: fromScript('PORT_PAGE_OUTPUT'),
   tsconfig: path.join(root, 'scripts', 'port-spec', 'tsconfig.json'),
   retries: 0,
+  forbidOnly: true,
   // A file with long drags held up all others. A recording is played one by one, because each test writes into the file of its answers.
   fullyParallel: !process.env.PORT_PAGE_RECORDS,
   // A quarter of the processors, so the owner can work meanwhile. The page server of the library builds a page while it answers.
   workers: process.env.PORT_PAGE_RECORDS ? 1 : Math.min(6, Math.max(2, Math.floor(os.availableParallelism() / 4))),
   timeout: process.env.PORT_PAGE_RECORDS ? 60_000 : 20_000,
   reporter: [['line']],
-  use: { browserName: 'chromium', headless: true, viewport: { width: 1000, height: 700 }, deviceScaleFactor: 1, locale: 'en-US', timezoneId: 'UTC', colorScheme: 'dark' },
+  // A part asks the browser which system it is on, and takes its keys from that. The library answered as on Windows.
+  use: { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36', browserName: 'chromium', headless: true, viewport: { width: 1000, height: 700 }, deviceScaleFactor: 1, locale: 'en-US', timezoneId: 'UTC', colorScheme: 'dark' },
 });

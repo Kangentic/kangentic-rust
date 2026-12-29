@@ -12,6 +12,12 @@ const matching = (glob: string, paths: string[]): string[] => {
   }
 };
 
+/** The same where letters have to be as large, as Node does on Linux. The options are those Node hands to minimatch. */
+const matchingWithCase = (glob: string, paths: string[]): string[] => {
+  const made = new Minimatch(glob, { nocase: false, nonegate: true, nocomment: true, optimizationLevel: 2, platform: 'linux', nocaseMagicOnly: true });
+  return paths.filter((candidate) => made.match(candidate));
+};
+
 /** The parts of each pattern a glob becomes. Two patterns that stay apart match as one that covers both, so the matches do not tell. */
 const patternsOf = (glob: string): string[][] =>
   new Minimatch(glob, { nocase: true, nonegate: true, nocomment: true, optimizationLevel: 2, platform: 'linux' }).globParts;
@@ -126,9 +132,15 @@ const randomPath = (): string => Array.from({ length: 1 + below(5) }, () => pick
  */
 const SAMPLES = Number(process.env.PORT_SAMPLES ?? 300);
 
+/** Without the empty glob and those that are refused. */
+const TAKEN = [...GLOBS, ...MORE_GLOBS].filter((glob) => glob !== '' && !matching(glob, ['a'])[0]?.startsWith('Invalid'));
+
 export default {
-  // Without the empty glob and those that are refused.
-  patterns: { call: patternsOf, inputs: [...GLOBS, ...MORE_GLOBS].filter((glob) => glob !== '' && !matching(glob, ['a'])[0]?.startsWith('Invalid')).map((glob) => [glob]) },
+  patterns: { call: patternsOf, inputs: TAKEN.map((glob) => [glob]) },
+  'matches-glob-with-case': {
+    call: matchingWithCase,
+    inputs: [...TAKEN.map((glob) => [glob, PATHS]), ...SAME_LETTERS.flatMap((letter) => [[`${letter}*`, SAME_LETTERS], [`[${letter}]`, SAME_LETTERS]])],
+  },
   'random-globs': {
     call: matching,
     inputs: Array.from({ length: SAMPLES }, (_, index) => [index % 2 === 0 ? randomGlob() : madeGlob(2), Array.from({ length: 12 }, randomPath)]),

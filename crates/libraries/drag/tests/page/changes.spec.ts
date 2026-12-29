@@ -88,7 +88,7 @@ test('something moves a held item that has a new element in another list', async
   same('dropped', [await seen(page), await heard(page)]);
 });
 
-for (const scene of ['shifts at start', 'shifts in a scroller', 'grows at start']) {
+for (const scene of ['shifts at start', 'shifts in a scroller', 'shifts, and never scrolls', 'grows at start']) {
   test(`"${scene}": a page that changes when the drag begins`, async ({ page, same }) => {
     await open(page, scene);
     await grab(page, 'b');
@@ -99,6 +99,24 @@ for (const scene of ['shifts at start', 'shifts in a scroller', 'grows at start'
     same('dropped', [await seen(page), await heard(page)]);
   });
 }
+
+// Of one list alone. When two lists grow at once, the library forgets some of them, and which ones depends on the computer's speed.
+test('two items of a list get another height in one moment', async ({ page, same }) => {
+  await open(page, 'board');
+  await grab(page, 'a');
+  await pull(page, 0, 50);
+  await page.evaluate(() => {
+    for (const id of ['c', 'b']) document.querySelector<HTMLElement>(`.frame [data-id="${id}"]`)?.style.setProperty('height', '70px');
+  });
+  await settled(page);
+  same('taller', [await seen(page), await heard(page)]);
+  await pull(page, 0, 30);
+  same('moved', [await seen(page), await heard(page)]);
+  await pull(page, 200, 0);
+  same('over the other list', [await seen(page), await heard(page)]);
+  await drop(page);
+  same('dropped', [await seen(page), await heard(page)]);
+});
 
 test('the page closes the lists while one is held', async ({ page, same }) => {
   await open(page, 'copy');

@@ -352,7 +352,13 @@ fn Page() -> Element {
             }
             "dots" => has_dots.toggle(),
             "connectable" => is_connectable.toggle(),
-            "away" => is_shown.toggle(),
+            "away" => {
+                is_shown.toggle();
+                // Who shows a canvas asks for this each time, as at the start.
+                if *is_shown.peek() {
+                    flow.fit_when_measured();
+                }
+            }
             "whole" => stage.set(""),
             "small" => stage.set("small"),
             "flat" => stage.set("flat"),
