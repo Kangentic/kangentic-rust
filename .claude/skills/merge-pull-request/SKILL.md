@@ -13,7 +13,8 @@ flake-free.
 
 It verifies the CI checks are green and merges the way GitHub allows: `main` needs the check `Rust app` and a
 branch that is up to date, and no review. It never uses `--admin`, which would also waive a red check, and
-`.claude/settings.json` refuses it.
+`.claude/settings.json` refuses it. The rule on `main` lets an admin past, so this skill reads both by itself and does not count on
+GitHub to refuse.
 
 **Every `gh` command names the repository:** `--repo Kangentic/kangentic-rust`. Without it `gh` can pick the desktop repo,
 which this skill never touches. `tests/unit/port-pull-request-skills.test.ts` holds that. What an outside
@@ -163,7 +164,9 @@ All else, such as an unclear comment, is a line in the report and holds nothing 
 
 ## Step 3 - Merge the PR
 
-Only after Step 2 confirmed that every check is green and the branch is up to date.
+Only after Step 2 confirmed that every check is green and the branch is up to date. Look at the second once more, right before the
+merge: `git fetch origin <sourceBranch>`, then `git merge-base --is-ancestor origin/<sourceBranch> <testedHead>`. When it exits with
+1, `<sourceBranch>` moved, so go back to Step 2.
 
 Run: `gh pr merge <pr> --repo Kangentic/kangentic-rust --rebase --delete-branch --match-head-commit <testedHead>`
 

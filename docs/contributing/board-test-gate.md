@@ -7,6 +7,7 @@ sources:
   - resource: .claude/skills/code-review/SKILL.md
   - resource: .claude/skills/pull-request/SKILL.md
   - resource: .claude/skills/merge-pull-request/SKILL.md
+  - resource: .claude/skills/merge-back/SKILL.md
   - resource: scripts/review-verdict.mjs
 ---
 # Board test gate
@@ -19,6 +20,10 @@ then fast-forwards local `main`. `/test` is for **manual local runs** only and i
 
 What the checks are, and how to run one of them here, is in [Checks on GitHub](github-checks.md). `main` needs the check `Rust app` and a
 branch that is up to date. So the tree that lands is the tree that was tested, and the push to `main` does not test it again.
+
+One way goes past that. `/merge-back` pushes a small change straight to `main`, such as the board file or a document, and only when a
+maintainer asks for it. It needs an admin of the repository, whom the rule on `main` lets past. A forced push and the deletion of `main`
+stay closed to admins too. A push of documents, skills and board settings alone carries `[skip ci]`. Any other starts the whole check on `main`.
 
 Each push starts a whole run, so there are few. The documents get their second look before the first push, one push mends every failure of
 a run, and a branch catches up with `main` once, in Merge.
@@ -34,8 +39,8 @@ Each run ends on a line the board reads. `PR: ready to merge` moves the task to 
 it is, with the `agent-stopped` mark and a notice.
 
 Merge runs one agent at a time (`maxAgents: 1`), because each landing moves `main`, and a second one would have to rebase and wait for
-its checks again. Testing runs two, since GitHub does the work. It can be more once two pull requests side by side were green and no job waited long
-for a computer.
+its checks again. No other column has a limit. In Testing GitHub does the work, and with more than three runs at once some jobs wait there for
+a computer.
 
 When a check goes red after the rebase in Merge, `/merge-pull-request` ends on `PR: checks red`, the Merge column's "Back
 to Testing" row moves the task, and `/pull-request` fixes it there. The back-route runs at most twice on
