@@ -65,6 +65,7 @@ mod tests {
         always::<R>(services, move || answer.clone()).is_err()
     }
 
+    // runs-here: it only looks which messages have an answer, and asks none of them.
     #[test]
     fn a_preview_says_that_it_has_no_hosts_and_no_phones() {
         for (has_sessions, reaches_others) in [(false, false), (true, false), (true, true)] {
