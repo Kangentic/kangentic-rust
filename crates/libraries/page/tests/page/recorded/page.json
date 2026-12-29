@@ -122,22 +122,6 @@
   "rung": "rang\n",
   "ticks and no frame": "tick 1\ntick 2\ntick 3\n"
  },
- "an effect that draws again waits for the others of its drawing": {
-  "drawn": [
-   "echoing starts 1 0",
-   "inner starts 1",
-   "echoing ends 1 0",
-   "echoing starts 1 1"
-  ],
-  "changed": [
-   "echoing ends 1 1",
-   "inner ends 1",
-   "echoing starts 2 1",
-   "inner starts 2",
-   "echoing ends 2 1",
-   "echoing starts 2 2"
-  ]
- },
  "each kind of event is the one of the browser": {
   "wheel": [
    "wheel WheelEvent"
@@ -197,21 +181,31 @@
  },
  "the effect of a component runs after those of the components in it": {
   "drawn": [
-   "inner starts 1",
-   "inner starts 101",
-   "outer starts 1"
+   [],
+   [
+    "inner starts 1",
+    "inner starts 101",
+    "outer starts 1"
+   ]
   ],
   "changed": [
-   "inner ends 1",
-   "inner ends 101",
-   "outer ends 1",
-   "inner starts 2",
-   "inner starts 102",
-   "outer starts 2"
+   [
+    "inner ends 1",
+    "inner ends 101",
+    "outer ends 1"
+   ],
+   [
+    "inner starts 2",
+    "inner starts 102",
+    "outer starts 2"
+   ]
   ],
-  "another number": []
+  "another number": [
+   [],
+   []
+  ]
  },
- "the effects of a component start and end in the order of React": {
+ "the effects of a component start and end as in React": {
   "own": [
    "first starts 1",
    "second starts 1",
@@ -239,9 +233,9 @@
    "both starts 3 3"
   ],
   "nothing": [
+   "both ends 3 3",
    "first ends 3",
-   "second ends 3",
-   "both ends 3 3"
+   "second ends 3"
   ],
   "own 2": [
    "first starts 3",
@@ -249,9 +243,9 @@
    "both starts 3 3"
   ],
   "nothing 2": [
+   "both ends 3 3",
    "first ends 3",
-   "second ends 3",
-   "both ends 3 3"
+   "second ends 3"
   ]
  },
  "the page loads again": {

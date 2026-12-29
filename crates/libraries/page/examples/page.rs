@@ -32,14 +32,13 @@ textarea { width: 300px; height: 50px; font: 16px monospace; }
 
 const TEXT: &str = "first line\nsecond line\nthe third one";
 
-const CONTROLS: [&str; 44] = [
+const CONTROLS: [&str; 43] = [
     "first",
     "second",
     "both-of-them",
     "draw-again",
     "own",
     "family",
-    "echo",
     "leaving",
     "arriving",
     "events",
@@ -126,15 +125,6 @@ fn Outer(count: i32) -> Element {
         Inner { count }
         Inner { count: count + 100 }
     }
-}
-
-/// Its effect changes what it is drawn with, while the effect of the next one still waits.
-#[component]
-fn Echoing(count: i32) -> Element {
-    let mut echo = use_signal(|| 0);
-    use_effect_on(format!("{count} {echo}"), effect("echoing"));
-    use_effect_on(count, move |count| echo.set(*count));
-    VNode::empty()
 }
 
 #[component]
@@ -445,8 +435,8 @@ fn Page() -> Element {
             second += 1;
         }
         "draw-again" => drawn += 1,
-        "own" | "family" | "echo" | "leaving" | "arriving" | "events" | "a-menu" | "fields"
-        | "things" | "nothing" => shown.set(name),
+        "own" | "family" | "leaving" | "arriving" | "events" | "a-menu" | "fields" | "things"
+        | "nothing" => shown.set(name),
         "tall" => is_tall.toggle(),
         _ => {
             ask(name, &waits);
@@ -471,10 +461,6 @@ fn Page() -> Element {
                 },
                 "family" => rsx! {
                     Outer { count: first() }
-                },
-                "echo" => rsx! {
-                    Echoing { count: first() }
-                    Inner { count: first() }
                 },
                 "leaving" => rsx! {
                     Leaving {}

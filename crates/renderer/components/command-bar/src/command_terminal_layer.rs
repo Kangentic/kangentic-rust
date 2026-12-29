@@ -534,16 +534,6 @@ pub fn use_command_bridges(
         }
     });
     use_adopt_late_terminals(page);
-    // Before the branch, so that the layout is saved before the branch is let go.
-    use_effect_on((), {
-        let page = page.clone();
-        move |()| {
-            let arranges = arrange_on_population_change(&page);
-            let persists = persist_command_workspace(&page);
-            let empties = follow_emptied(&page, Screens::here(), onemptied);
-            Subscription::new(move || drop((arranges, persists, empties)))
-        }
-    });
     let project = use_store(page.projects.store(), |state| {
         let project = state.current_project.as_ref()?;
         Some((project.id.clone(), project.path.clone()))
@@ -553,6 +543,16 @@ pub fn use_command_bridges(
         move |project| {
             let project = project.clone().filter(|(_, path)| !path.is_empty());
             project.map(|(id, path)| track_head_branch(&page, id, &path))
+        }
+    });
+    // A component ends its last effect first, and the layout is saved before the branch is let go.
+    use_effect_on((), {
+        let page = page.clone();
+        move |()| {
+            let arranges = arrange_on_population_change(&page);
+            let persists = persist_command_workspace(&page);
+            let empties = follow_emptied(&page, Screens::here(), onemptied);
+            Subscription::new(move || drop((arranges, persists, empties)))
         }
     });
     let screens = use_hook(Screens::here);

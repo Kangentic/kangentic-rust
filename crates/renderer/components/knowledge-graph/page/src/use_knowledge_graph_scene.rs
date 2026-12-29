@@ -9,7 +9,7 @@ use kangentic_graph_view::web::{GlSurface, InputListener, SizeListener, is_mac};
 use kangentic_shared_types::{KnowledgeGraphGranularity, KnowledgeGraphProjection};
 use kangentic_ui_common::page::{self, ElementRef, Frame, Listener};
 use kangentic_ui_stores::Shared;
-use kangentic_ui_stores_board::screen::{Screens, use_effect_on, use_is_gone};
+use kangentic_ui_stores_board::screen::{Screens, use_effect_on};
 use kangentic_ui_utils_text::registration::Registration;
 use web_sys::wasm_bindgen::JsCast;
 use web_sys::{Element as WebElement, HtmlCanvasElement, KeyboardEvent};
@@ -206,7 +206,7 @@ pub fn use_knowledge_graph_scene(options: GraphSceneOptions) -> KnowledgeGraphSc
         })
     });
     let mut build = use_signal(Build::default);
-    let is_gone = use_is_gone();
+    let is_gone = use_hook(|| Rc::new(Cell::new(false)));
 
     here.host.borrow_mut().set_inputs(inputs);
     here.on_frame.replace(on_frame);
@@ -220,6 +220,7 @@ pub fn use_knowledge_graph_scene(options: GraphSceneOptions) -> KnowledgeGraphSc
 
     {
         let (here, canvas, edge_color) = (Rc::clone(&here), canvas.clone(), edge_color.clone());
+        let is_gone = Rc::clone(&is_gone);
         use_effect_on(projection.signature.clone(), move |signature| {
             let canvas: HtmlCanvasElement = canvas.get()?.dyn_into().ok()?;
             let container = here.container.get()?;
@@ -298,6 +299,9 @@ pub fn use_knowledge_graph_scene(options: GraphSceneOptions) -> KnowledgeGraphSc
             canvas.get().map(|canvas| listen_to_keys(&here, &canvas))
         });
     }
+
+    // After the effects: a component's hooks are dropped last one first, and the effects have to know it when they end.
+    use_drop(move || is_gone.set(true));
 
     let Build { count, has_scene } = build();
     KnowledgeGraphSceneHandle {

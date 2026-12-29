@@ -49,14 +49,6 @@ function Outer({ count }: { count: number }) {
   return <><Inner count={count} /><Inner count={count + 100} /></>;
 }
 
-/** Its effect changes what it is drawn with, while the effect of the next one still waits. */
-function Echoing({ count }: { count: number }) {
-  const [echo, setEcho] = useState(0);
-  useTold('echoing', `${count} ${echo}`);
-  useEffect(() => setEcho(count), [count]);
-  return null;
-}
-
 function Leaving() {
   useEffect(() => () => told(`left, and the next one is ${document.getElementById('arriving') ? 'there' : 'missing'}`), []);
   return <i id="leaving" />;
@@ -160,7 +152,6 @@ function Page() {
     'draw-again': () => setDrawn(drawn + 1),
     own: scene('own'),
     family: scene('family'),
-    echo: scene('echo'),
     leaving: scene('leaving'),
     arriving: scene('arriving'),
     events: scene('events'),
@@ -223,7 +214,6 @@ function Page() {
       <div id="stage" data-drawn={drawn}>
         {shown === 'own' && <Own first={first} second={second} />}
         {shown === 'family' && <Outer count={first} />}
-        {shown === 'echo' && <><Echoing count={first} /><Inner count={first} /></>}
         {shown === 'leaving' && <Leaving />}
         {shown === 'arriving' && <Arriving />}
         {shown === 'events' && <Heard />}

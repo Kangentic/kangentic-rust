@@ -1,10 +1,9 @@
 //! Opening and closing the Command Terminal panel.
 
-use kangentic_ui_stores_board::screen::use_effect_each_drawing;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use dioxus::core::use_hook;
+use dioxus::core::{queue_effect, use_hook};
 use dioxus::prelude::use_context;
 use kangentic_i18n::t;
 use kangentic_shared_domain::command_terminal::MAX_COMMAND_TERMINALS;
@@ -381,7 +380,7 @@ pub fn use_command_bar() -> CommandBar {
         hide_nonce: sessions.command_bar_hide_nonce,
     });
     let draws = bar.clone();
-    use_effect_each_drawing(move || draws.after_draw(&drawn));
+    queue_effect(move || draws.after_draw(&drawn));
     let toggles = bar.clone();
     use_keybinding(
         "commandBar.toggle",

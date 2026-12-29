@@ -3,7 +3,6 @@
 //! A drag of the panel writes to its element, and saves the place when it ends. No component is drawn again before
 //! that.
 
-use kangentic_ui_stores_board::screen::use_effect_each_drawing;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -749,7 +748,7 @@ pub fn CommandTerminalPanel(
     });
     let shown = use_hook(|| Rc::new(RefCell::new(None::<ShownPlace>)));
     // After each drawing, once the page has it: a `useLayoutEffect` with no list.
-    use_effect_each_drawing({
+    dioxus::core::queue_effect({
         let panel = Rc::clone(&panel);
         move || {
             let previous = panel.drawn.replace(Some(drawn));
