@@ -209,7 +209,10 @@ function installRust() {
 
 const JOBS = {
   checks: () => play(checkSteps(crates(), fs.readdirSync(path.join(ROOT, 'tests', 'unit')))),
-  clippy: (words) => play(words.length === 0 ? clippySteps(crates()) : clippyOf(namedCrates(words, crates()))),
+  clippy(words) {
+    const all = crates();
+    return play(clippySteps(all, words.length === 0 ? all : namedCrates(words, all)));
+  },
   tests,
   crates: (words) => play(crateSteps(namedCrates(words, crates()))),
   page,
@@ -218,6 +221,8 @@ const JOBS = {
   specs,
   libraries,
 };
+
+const TAKES_CRATES = new Set(['clippy', 'tests']);
 
 async function main() {
   const [job, ...words] = process.argv.slice(2);
@@ -245,7 +250,9 @@ async function main() {
   if (!Object.hasOwn(JOBS, job)) throw new Error(`port-ci: use ${[...Object.keys(JOBS), 'desktop', 'chosen', 'rust', 'tools', 'packages', 'seconds'].join(', ')}`);
   console.log(`== ${computerLine(ROOT)}`);
   const meter = openMeter(ROOT);
-  const failures = await JOBS[job](words);
+  // What the first job of the workflow chose. Nothing there is all of them.
+  const chosenCrates = TAKES_CRATES.has(job) ? (process.env.CRATES ?? '').split(' ').filter(Boolean) : [];
+  const failures = await JOBS[job]([...words, ...chosenCrates]);
   console.log(whyItFailed(failures, { most: 400, log: 'the output above' }).join('\n'));
   annotate([job, ...words].join(' '), whyItFailed(failures, { log: 'the log' }).join('\n'));
   console.log(`\n== ${[job, ...words].join(' ')}: ${meterLine(meter.end())}`);

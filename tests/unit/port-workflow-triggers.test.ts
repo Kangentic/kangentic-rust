@@ -27,8 +27,9 @@ const NEVER_BY_ITSELF = ['workflow_dispatch', 'workflow_call'];
  */
 const MAY_START_BY_ITSELF: Record<string, { triggers: string[]; reason: string }> = {
   'rust-ci.yml': {
-    triggers: ['pull_request', 'push'],
-    reason: 'The check that a merge needs. It reads and never writes, has no secret, and on a push to main it fills the cache.',
+    triggers: ['pull_request', 'push', 'schedule'],
+    reason: 'The check that a merge needs. It reads and never writes, has no secret, and on a push to main it fills the cache. '
+      + 'Each night it plays everything on main, because a pull request plays only what it can break.',
   },
 };
 

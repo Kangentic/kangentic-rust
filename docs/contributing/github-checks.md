@@ -1,7 +1,7 @@
 ---
 type: Guide
 title: Checks on GitHub
-description: How the workflow that checks the Rust app on GitHub is built, what each of its jobs runs and how to run the same job on your own computer, how the screen tests are split by measured seconds, what the caches hold and who may write them, how to start only a part by hand, and what to keep when you change it.
+description: How the workflow that checks the Rust app on GitHub is built, how it chooses the jobs and crates that a pull request needs, what each of its jobs runs and how to run the same job on your own computer, how the screen tests are split by measured seconds, what the caches hold and who may write them, how to start only a part by hand, and what to keep when you change it.
 tags: [contributing, testing, github, ci]
 sources:
   - resource: .github/workflows/rust-ci.yml
@@ -9,6 +9,7 @@ sources:
   - resource: scripts/port-ci.mjs
   - resource: scripts/port-ci/steps.mjs
   - resource: scripts/port-ci/gate.mjs
+  - resource: scripts/port-ci/plan.mjs
   - resource: scripts/port-ci/screens.mjs
   - resource: scripts/port-ci/libraries.mjs
   - resource: scripts/port-ci/only-libraries.rs
@@ -17,8 +18,8 @@ sources:
 ---
 # Checks on GitHub
 
-`.github/workflows/rust-ci.yml` checks the whole Rust app for each pull request. On a push to `main` it fills the
-caches, and it tests again only when no pull request tested the same files. The [board test gate](board-test-gate.md) says who opens the
+`.github/workflows/rust-ci.yml` checks each pull request for all that its change can break, and the whole Rust app each night. On a push to
+`main` it fills the caches, and it tests again only when no pull request tested the same files. The [board test gate](board-test-gate.md) says who opens the
 pull request and who merges it.
 
 The file says where a job runs and what it waits for. What the job does is one command of `scripts/port-ci.mjs` or
@@ -28,6 +29,7 @@ The file says where a job runs and what it waits for. What the job does is one c
 
 | Job | Command | Waits for |
 |---|---|---|
+| What to play | `node scripts/port-ci/plan.mjs` | |
 | Format, licenses, scripts and docs | `node scripts/port-ci.mjs checks`, then `desktop` | |
 | Clippy | `node scripts/port-ci.mjs clippy` | |
 | Tests, two groups on Linux and on Windows | `node scripts/port-ci.mjs tests screens`, or `core` | |
@@ -41,8 +43,8 @@ The file says where a job runs and what it waits for. What the job does is one c
 `page` and `app-page` need Linux, because their tools are fetched for Linux. On another system `node scripts/port-spec.mjs <file>`
 and `cargo run -p kangentic-app -- screens` build the same pages.
 
-- **`Rust app` is the one check a merge needs.** It asks each job how it ended. A job that should have run and was skipped is red,
-  because GitHub itself counts a skipped job as passed. Keep the name: the skills and `scripts/tested-tree.mjs` look for it.
+- **`Rust app` is the one check a merge needs.** It asks each job how it ended. A job that `What to play` asked for and that was skipped
+  is red, because GitHub itself counts a skipped job as passed. Keep the name: the skills and `scripts/tested-tree.mjs` look for it.
 - **A step that fails does not hide the next one.** Each job ends on the names of the tests that failed, and says
   why in an annotation. `gh run view <run-id>` prints those as soon as the job has ended, and the log only once the whole run has. Each job
   then says the memory, disk and minutes it used. A computer of GitHub has 4 processors, 16 GB of memory and at least 80 GB of free disk.
@@ -52,6 +54,23 @@ and `cargo run -p kangentic-app -- screens` build the same pages.
   original answers some questions differently on Linux. The tests of the crates compare with the recordings on both.
 - **The merge with the desktop repo never fails.** It warns with the names of the files in conflict.
 - **No test gets a second try.**
+
+## What a pull request plays
+
+`What to play` reads the changed files and gives one of three answers. Its log says which one, and why.
+
+| Answer | When | What runs |
+|---|---|---|
+| Documents | Only documents changed, and no crate compiles one of them in | The small checks |
+| Crates | Only files of crates changed | Clippy and tests for those crates and for all that is built from them. The screens when the page is built from a changed crate. The container and end to end when the app is |
+| Everything | All else: the lockfile, a script, a workflow, a spec. Any doubt and any error too | All jobs |
+
+- **No list is kept by hand.** Cargo says what is built from what. What Cargo does not know, such as a test that reads a file of another
+  crate, is read from the paths in the source. A crate that no other is built from is started by some script, so it plays all levels.
+- **Two states count as good:** `main`, and the pull request at its last green check. The one that leaves less to play decides. So a pull
+  request that only caught up plays what `main` brought. `Rust app` keeps the name of the commit it was green on as the name of an
+  artifact, `tested-<commit>`, and the next run reads it.
+- **The whole check runs on `main` each night.** When it finds what a pull request let through, mend the choice in the same change.
 
 ## Which crate is in which group
 

@@ -404,7 +404,7 @@ rather than a manual poll loop (no `sleep` - the single-command rule forbids it)
    straight to the `--watch` form, which exits 0 once every row reads `pass` or `skipping`.
 3. Interpret the result:
    - **All checks passed** (`Rust app` reads `pass`, every other row `pass` or `skipping`; the watch exited 0): go to Step 8.
-     Some jobs run on a push to `main` or by hand only, so they are always skipped here. A green check cannot
+     A job is skipped when the change cannot break what it plays (`docs/contributing/github-checks.md`), and `Rust app` is red when one was skipped that had to run. A green check cannot
      hide a flaky test (Step 6b says why).
    - **A check failed** (a `fail`/`failure` row, or `--fail-fast` returned on a failure): go to
      Step 7 (auto-fix).
