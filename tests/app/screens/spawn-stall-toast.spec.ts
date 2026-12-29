@@ -22,7 +22,7 @@
 import { test, expect } from '@playwright/test';
 import { chromium, type Browser, type Page } from '@playwright/test';
 import path from 'node:path';
-import { waitForViteReady, toastCountRightNow, gotoVite } from './helpers';
+import { waitForViteReady, toastCountRightNow, gotoVite, waitForSessions } from './helpers';
 
 // Each describe is isolated per worker (separate process; per-test page launch / goto reset),
 // so the file's tests can fan out across the UI workers safely.
@@ -100,6 +100,7 @@ async function launchWithState(useClock: boolean): Promise<{ browser: Browser; p
   await gotoVite(page, VITE_URL);
   await page.waitForLoadState('load');
   await page.waitForSelector('text=Kangentic', { timeout: 15000 });
+  await waitForSessions(page);
 
   return { browser, page };
 }

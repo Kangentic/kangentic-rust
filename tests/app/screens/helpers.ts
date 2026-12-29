@@ -1322,6 +1322,19 @@ export async function waitForBoard(page: Page): Promise<void> {
     .waitFor({ state: 'visible', timeout: 5000 });
 }
 
+/**
+ * Waits until the page has taken over the sessions of the core. The core's answer decides which tasks are on their way to an agent,
+ * so a `spawnProgress` that a test writes before it is cleared again. The board can be there first, because it is a question of its own.
+ */
+export async function waitForSessions(page: Page): Promise<void> {
+  await page.waitForFunction(() => {
+    const stores = (window as unknown as {
+      __zustandStores?: { session?: { getState: () => { sessionsHydrated: boolean } } };
+    }).__zustandStores;
+    return stores?.session?.getState().sessionsHydrated === true;
+  }, undefined, { timeout: 15000 });
+}
+
 // Click Add project at the foot of the project panel. The project panel must be open.
 // Returns once the click is done (the folder picker mock takes over).
 export async function clickAddProject(page: Page): Promise<void> {
