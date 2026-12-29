@@ -39,7 +39,8 @@ const FOREIGN_URL = /https?:\/\/(?!github\.com\/kangentic\/kangentic\/)[^\s)\]'"
 const GIT_OBJECT_SPEC = /\b[0-9a-f]{7,40}:docs\/[\w./-]*?\.md(?![\w])/g;
 
 function scannedFiles(): string[] {
-  return execFileSync('git', ['-C', ROOT, 'ls-files', '-co', '--exclude-standard'], { encoding: 'utf-8' })
+  // The list of all files is longer than the 1 MiB that Node keeps by default.
+  return execFileSync('git', ['-C', ROOT, 'ls-files', '-co', '--exclude-standard'], { encoding: 'utf-8', maxBuffer: 64 * 1024 * 1024 })
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean)
