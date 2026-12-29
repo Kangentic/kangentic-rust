@@ -58,8 +58,8 @@ pub const OWN_WORK: &[(&str, usize, &str)] = &[
     ),
     (
         "core/app_program.rs",
-        12,
-        "what the program does after its start, which `SERVICES` starts: its own work, the memory it measures, how long it runs, a signal, what Windows or systemd tells every program, a wake, a shutdown, and a restart",
+        13,
+        "what the program does after its start, which `SERVICES` starts: its own work, the memory it measures, how long it runs, the notice of a crash, a signal, what Windows or systemd tells every program, a wake, a shutdown, and a restart",
     ),
     (
         "core/artifacts.rs",
