@@ -1,0 +1,443 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: fr\n"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "{cachedTokenText} cached (system) · {conversationTokenText} conversation"
+msgstr "{cachedTokenText} en cache (système) · {conversationTokenText} conversation"
+
+#: src/renderer/components/terminal/ContextBarPopover.tsx
+#, fuzzy
+msgid "{contextLabel} context window"
+msgstr "Fenêtre de contexte de {contextLabel}"
+
+#: src/renderer/components/terminal/ContextBarOverflow.tsx
+#, fuzzy
+msgid "{count, plural, one {Show # more} other {Show # more}}"
+msgstr "{count, plural, one {Afficher # de plus} many {Afficher # de plus} other {Afficher # de plus}}"
+
+#: src/renderer/components/terminal/rate-limit-meter.tsx
+#, fuzzy
+msgid "{days}d"
+msgstr "{days} j"
+
+#: src/renderer/components/terminal/rate-limit-meter.tsx
+#, fuzzy
+msgid "{days}d {hours}h"
+msgstr "{days} j {hours} h"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "{limit}+"
+msgstr "{limit}+"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "{limit}+ on screen"
+msgstr "{limit}+ à l'écran"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "{lineCount, plural, one {No matches in the last # line} other {No matches in the last # lines}}"
+msgstr "{lineCount, plural, one {Aucune correspondance sur # ligne récente} many {Aucune correspondance sur # lignes récentes} other {Aucune correspondance sur # lignes récentes}}"
+
+#: src/renderer/components/terminal/rate-limit-meter.tsx
+#, fuzzy
+msgid "{minutes}m"
+msgstr "{minutes} min"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "{pct}% context"
+msgstr "{pct} % de contexte"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "{position} of {total}"
+msgstr "{position} sur {total}"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "{position} of {total} on screen"
+msgstr "{position} sur {total} à l'écran"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "{remainingPercent}% remaining"
+msgstr "{remainingPercent} % restant"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "{toolName} interrupted"
+msgstr "{toolName} interrompu"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "{total} on screen"
+msgstr "{total} à l'écran"
+
+#: src/renderer/components/terminal/ContextBarOverflow.tsx
+#, fuzzy
+msgid "+{count}"
+msgstr "+{count}"
+
+#: src/renderer/components/terminal/TerminalPanel.tsx
+#, fuzzy
+msgid "Activity"
+msgstr "Activité"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "Agent active time"
+msgstr "Temps d'activité de l'agent"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "All"
+msgstr "Tout"
+
+#: src/renderer/components/terminal/ProfilePicker.tsx
+#, fuzzy
+msgid "Board Profile - the per-column agent, model, and effort this task follows"
+msgstr "Profil du tableau - l'agent, le modèle et l'effort par colonne que suit cette tâche"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "Close find"
+msgstr "Fermer la recherche"
+
+#: src/renderer/components/terminal/TerminalPanel.tsx
+#, fuzzy
+msgid "Collapse terminal panel"
+msgstr "Réduire le panneau du terminal"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Compacting context..."
+msgstr "Compactage du contexte..."
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Config changed"
+msgstr "Configuration modifiée"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "Context tokens used / total window size"
+msgstr "Jetons de contexte utilisés / taille totale de la fenêtre"
+
+#: src/renderer/components/terminal/ProfilePicker.tsx
+#, fuzzy
+msgid "Custom"
+msgstr "Personnalisé"
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+#: src/renderer/components/terminal/ProfilePicker.tsx
+#, fuzzy
+msgctxt "Default value"
+msgid "Default"
+msgstr "Par défaut"
+
+#: src/renderer/components/terminal/FileDropOverlay.tsx
+#, fuzzy
+msgid "Drop files to insert path"
+msgstr "Déposez des fichiers pour insérer leur chemin"
+
+#: src/renderer/components/terminal/ProfilePicker.tsx
+#, fuzzy
+msgid "Each column's own settings"
+msgstr "Paramètres propres à chaque colonne"
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+#, fuzzy
+msgid "Effort"
+msgstr "Effort"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "Elapsed session time"
+msgstr "Durée écoulée de la session"
+
+#: src/renderer/components/terminal/TerminalPanel.tsx
+#, fuzzy
+msgid "Expand terminal panel"
+msgstr "Développer le panneau du terminal"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgctxt "terminal find field"
+msgid "Find"
+msgstr "Rechercher"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "Find in terminal"
+msgstr "Rechercher dans le terminal"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "Find on screen"
+msgstr "Rechercher à l'écran"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Idle (no activity detected)"
+msgstr "Inactif (aucune activité détectée)"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Idle (waiting for input)"
+msgstr "Inactif (en attente de saisie)"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "Input / output tokens"
+msgstr "Jetons d'entrée / de sortie"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "Loading conversation"
+msgstr "Chargement de la conversation"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+#, fuzzy
+msgid "Model"
+msgstr "Modèle"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Model done"
+msgstr "Modèle terminé"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "Newer match"
+msgstr "Correspondance plus récente"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "No activity yet for {filteredLabel}..."
+msgstr "Aucune activité pour {filteredLabel} pour l'instant..."
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "No matches on screen"
+msgstr "Aucune correspondance à l'écran"
+
+#: src/renderer/components/terminal/ToolBreakdownPopover.tsx
+#, fuzzy
+msgid "No tool calls yet"
+msgstr "Aucun appel d'outil pour l'instant"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Notice"
+msgstr "Avis"
+
+#: src/renderer/components/terminal/rate-limit-meter.tsx
+#, fuzzy
+msgctxt "when a usage window resets"
+msgid "now"
+msgstr "maintenant"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "Older match"
+msgstr "Correspondance plus ancienne"
+
+#: src/renderer/components/terminal/QueuedContextBar.tsx
+#, fuzzy
+msgid "Pause this task to change it"
+msgstr "Suspendez cette tâche pour la modifier"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Plan approved automatically"
+msgstr "Plan approuvé automatiquement"
+
+#: src/renderer/components/terminal/ProfilePicker.tsx
+#, fuzzy
+msgid "Profile - applies from the next column"
+msgstr "Profil - s'applique à partir de la colonne suivante"
+
+#: src/renderer/components/terminal/ProfilePicker.tsx
+#, fuzzy
+msgid "Profile unavailable"
+msgstr "Profil indisponible"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "Rate limits"
+msgstr "Limites de débit"
+
+#: src/renderer/components/terminal/rate-limit-meter.tsx
+#, fuzzy
+msgid "Resets {resetMoment}"
+msgstr "Réinitialisation {resetMoment}"
+
+#: src/renderer/components/terminal/rate-limit-meter.tsx
+#, fuzzy
+msgid "Resets in {duration}"
+msgstr "Réinitialisation dans {duration}"
+
+#: src/renderer/components/terminal/rate-limit-meter.tsx
+#, fuzzy
+msgid "Resets now"
+msgstr "Réinitialisation imminente"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "Resuming agent..."
+msgstr "Reprise de l'agent..."
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Retrying"
+msgstr "Nouvelle tentative"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Selecting tool..."
+msgstr "Sélection de l'outil..."
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Service error"
+msgstr "Erreur de service"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "Session API cost"
+msgstr "Coût API de la session"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Session ended"
+msgstr "Session terminée"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Session started"
+msgstr "Session démarrée"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "Starting agent..."
+msgstr "Démarrage de l'agent..."
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Subagent"
+msgstr "Sous-agent"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Subagent done"
+msgstr "Sous-agent terminé"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Task done"
+msgstr "Tâche terminée"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Teammate idle"
+msgstr "Coéquipier inactif"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Thinking..."
+msgstr "Réflexion..."
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+#, fuzzy
+msgid "This agent does not support changing the effort level from Kangentic"
+msgstr "Cet agent ne permet pas de modifier le niveau d'effort depuis Kangentic"
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+#, fuzzy
+msgid "This agent does not support changing the model from Kangentic"
+msgstr "Cet agent ne permet pas de modifier le modèle depuis Kangentic"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Tool"
+msgstr "Outil"
+
+#: src/renderer/components/terminal/ToolBreakdownPopover.tsx
+#, fuzzy
+msgid "Tool calls"
+msgstr "Appels d'outils"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "Tool calls across every run of this session"
+msgstr "Appels d'outils sur toutes les exécutions de cette session"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "Tool calls: {toolCallCountText}"
+msgstr "Appels d'outils : {toolCallCountText}"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "Updated {timeAgo}"
+msgstr "Mis à jour {timeAgo}"
+
+#: src/renderer/components/terminal/ContextBarPopover.tsx
+#, fuzzy
+msgid "Use column default <0>({swimlaneDefaultText})</0>"
+msgstr "Utiliser la valeur par défaut de la colonne <0>({swimlaneDefaultText})</0>"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "v{taskAgentVersionNumber}"
+msgstr "v{taskAgentVersionNumber}"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Waiting for agent activity..."
+msgstr "En attente de l'activité de l'agent..."
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Waiting for input"
+msgstr "En attente de saisie"
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+#, fuzzy
+msgid "Waiting for the agent to report. Showing the model this session was started with. Click to change."
+msgstr "En attente du rapport de l'agent. Affichage du modèle utilisé au démarrage de cette session. Cliquez pour modifier."
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+#, fuzzy
+msgid "Waiting for the agent to report. Showing the model this session was started with. This agent does not support changing it from Kangentic."
+msgstr "En attente du rapport de l'agent. Affichage du modèle utilisé au démarrage de cette session. Cet agent ne permet pas de le modifier depuis Kangentic."
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+#, fuzzy
+msgid "Waiting for the agent to report. Showing your configured default. Click to change."
+msgstr "En attente du rapport de l'agent. Affichage de votre valeur par défaut configurée. Cliquez pour modifier."
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+#, fuzzy
+msgid "Waiting for the agent to report. Showing your configured default. This agent does not support changing it from Kangentic."
+msgstr "En attente du rapport de l'agent. Affichage de votre valeur par défaut configurée. Cet agent ne permet pas de la modifier depuis Kangentic."
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Worktree"
+msgstr "Arborescence de travail"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Worktree removed"
+msgstr "Arborescence de travail supprimée"

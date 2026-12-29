@@ -1,0 +1,505 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: cs\n"
+
+#: src/renderer/components/layout/TitleBar.tsx
+#, fuzzy
+msgid "(dev)"
+msgstr "(vývoj)"
+
+#: src/renderer/components/layout/TitleBar.tsx
+#, fuzzy
+msgid "(worktree)"
+msgstr "(pracovní strom)"
+
+#: src/renderer/components/layout/StatusBar.tsx
+#, fuzzy
+msgid "{activeSessions, plural, one {# agent} other {# agents}}"
+msgstr "{activeSessions, plural, one {# agent} few {# agenti} many {# agenta} other {# agentů}}"
+
+#: src/renderer/components/layout/StatusBar.tsx
+#, fuzzy
+msgid "{activeTasks, plural, one {{activeTasksText} task} other {{activeTasksText} tasks}}"
+msgstr "{activeTasks, plural, one {{activeTasksText} úloha} few {{activeTasksText} úlohy} many {{activeTasksText} úlohy} other {{activeTasksText} úloh}}"
+
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "{agentCount, plural, one {Show all # agent} other {Show all # agents}}"
+msgstr "{agentCount, plural, one {Zobrazit # agenta} few {Zobrazit všechny # agenty} many {Zobrazit všech # agenta} other {Zobrazit všech # agentů}}"
+
+#: src/renderer/components/layout/StatusBar.tsx
+#, fuzzy
+msgid "{agentName} not found"
+msgstr "{agentName} nenalezen"
+
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "{foundAgentCount, plural, one {# agent} other {# agents}}"
+msgstr "{foundAgentCount, plural, one {# agent} few {# agenti} many {# agenta} other {# agentů}}"
+
+#: src/renderer/components/layout/StatusBar.tsx
+#, fuzzy
+msgid "{queued, plural, one {# queued} other {# queued}}"
+msgstr "{queued, plural, one {# ve frontě} few {# ve frontě} many {# ve frontě} other {# ve frontě}}"
+
+#: src/renderer/components/layout/AppRail.tsx
+#, fuzzy
+msgid "{unreadAnnouncements, plural, one {# unread} other {# unread}}"
+msgstr "{unreadAnnouncements, plural, one {# nepřečtené} few {# nepřečtené} many {# nepřečtené} other {# nepřečtených}}"
+
+#: src/renderer/components/layout/DevRestartController.tsx
+#, fuzzy
+msgid "{workingAgentCount, plural, one {# agent is working. It pauses for the restart and resumes after, but its current turn stops.} other {# agents are working. They pause for the restart and resume after, but their current turns stop.}}"
+msgstr "{workingAgentCount, plural, one {# agent pracuje. Během restartu se pozastaví a poté bude pokračovat, ale jeho aktuální krok se přeruší.} few {# agenti pracují. Během restartu se pozastaví a poté budou pokračovat, ale jejich aktuální kroky se přeruší.} many {# agenta pracuje. Během restartu se pozastaví a poté budou pokračovat, ale jejich aktuální kroky se přeruší.} other {# agentů pracuje. Během restartu se pozastaví a poté budou pokračovat, ale jejich aktuální kroky se přeruší.}}"
+
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "<0>Found</0><1>{gitFact}</1><2>and</2><3><4>{agentFact}</4></3>"
+msgstr "<0>Nalezeno</0><1>{gitFact}</1><2>a</2><3><4>{agentFact}</4></3>"
+
+#: src/renderer/components/layout/AppRail.tsx
+#, fuzzy
+msgid "Agent Monitor"
+msgstr "Monitor agentů"
+
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "Agents"
+msgstr "Agenti"
+
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "Agents run inside your repo, so they pick up the instructions and config already there"
+msgstr "Agenti běží uvnitř vašeho úložiště, takže převezmou instrukce a konfiguraci, které tam už jsou"
+
+#: src/renderer/components/layout/AppRail.tsx
+#, fuzzy
+msgid "Announcements"
+msgstr "Oznámení"
+
+#: src/renderer/components/layout/AppRail.tsx
+#, fuzzy
+msgid "App features"
+msgstr "Funkce aplikace"
+
+#: src/renderer/components/layout/AppRail.tsx
+#, fuzzy
+msgid "Back to the board"
+msgstr "Zpět na nástěnku"
+
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "Check again for git and agent CLIs"
+msgstr "Znovu zkontrolovat git a CLI agentů"
+
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "Checking your setup"
+msgstr "Kontrola nastavení"
+
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "Checking..."
+msgstr "Probíhá kontrola..."
+
+#: src/renderer/components/layout/TitleBar.tsx
+#, fuzzy
+msgid "Close"
+msgstr "Zavřít"
+
+#: src/renderer/components/layout/AppRail.tsx
+#, fuzzy
+msgid "Close settings"
+msgstr "Zavřít nastavení"
+
+#: src/renderer/components/layout/AppRail.tsx
+#, fuzzy
+msgid "Command Terminal"
+msgstr "Příkazový terminál"
+
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "Copied!"
+msgstr "Zkopírováno!"
+
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "Copy \"{loginCommand}\" to clipboard"
+msgstr "Kopírovat „{loginCommand}“ do schránky"
+
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "Copy <0>{loginCommand}</0>"
+msgstr "Zkopírovat <0>{loginCommand}</0>"
+
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "Copy login"
+msgstr "Kopírovat login"
+
+#: src/renderer/components/layout/ToastItem.tsx
+#, fuzzy
+msgid "Copy message"
+msgstr "Kopírovat zprávu"
+
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "Core"
+msgstr "Základ"
+
+#: src/renderer/components/layout/ToastItem.tsx
+#, fuzzy
+msgid "Dismiss"
+msgstr "Zavřít"
+
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "Each task runs on its own branch, so two agents never edit the same files"
+msgstr "Každá úloha běží ve vlastní větvi, takže dva agenti nikdy neupravují stejné soubory"
+
+#: src/renderer/components/layout/SurfaceBoundary.tsx
+#, fuzzy
+msgid "Failed to load search"
+msgstr "Nepodařilo se načíst vyhledávání"
+
+#: src/renderer/components/layout/SurfaceBoundary.tsx
+#, fuzzy
+msgid "Failed to load settings"
+msgstr "Nepodařilo se načíst nastavení"
+
+#: src/renderer/components/layout/SurfaceBoundary.tsx
+#, fuzzy
+msgid "Failed to load the app rail"
+msgstr "Nepodařilo se načíst lištu aplikace"
+
+#: src/renderer/components/layout/SurfaceBoundary.tsx
+#, fuzzy
+msgid "Failed to load the backlog"
+msgstr "Nepodařilo se načíst backlog"
+
+#: src/renderer/components/layout/SurfaceBoundary.tsx
+#, fuzzy
+msgid "Failed to load the board"
+msgstr "Nepodařilo se načíst nástěnku"
+
+#: src/renderer/components/layout/SurfaceBoundary.tsx
+#, fuzzy
+msgid "Failed to load the Command Terminal panel"
+msgstr "Nepodařilo se načíst panel Příkazový terminál"
+
+#: src/renderer/components/layout/SurfaceBoundary.tsx
+#, fuzzy
+msgid "Failed to load the sidebar"
+msgstr "Nepodařilo se načíst postranní panel"
+
+#: src/renderer/components/layout/SurfaceBoundary.tsx
+#, fuzzy
+msgid "Failed to load the status bar"
+msgstr "Nepodařilo se načíst stavový řádek"
+
+#: src/renderer/components/layout/SurfaceBoundary.tsx
+#, fuzzy
+msgid "Failed to load the terminal panel"
+msgstr "Nepodařilo se načíst panel terminálu"
+
+#: src/renderer/components/layout/SurfaceBoundary.tsx
+#, fuzzy
+msgid "Failed to load the title bar"
+msgstr "Nepodařilo se načíst záhlaví okna"
+
+#: src/renderer/components/layout/AppRail.tsx
+#, fuzzy
+msgctxt "app rail item: one word, at most 9 letters or 5 CJK characters"
+msgid "Find"
+msgstr "Hledat"
+
+#: src/renderer/components/layout/AppRail.tsx
+#, fuzzy
+msgid "Focus agent monitor window"
+msgstr "Přepnout na okno monitoru agentů"
+
+#: src/renderer/components/layout/AppRail.tsx
+#, fuzzy
+msgid "Focus Knowledge Graph window"
+msgstr "Přepnout na okno grafu znalostí"
+
+#: src/renderer/components/layout/AppRail.tsx
+#, fuzzy
+msgid "Focus usage stats window"
+msgstr "Přepnout na okno statistik využití"
+
+#: src/renderer/components/layout/AppRail.tsx
+#, fuzzy
+msgid "Focus workflows window"
+msgstr "Přepnout na okno pracovních postupů"
+
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "Git {gitVersion} is older than the recommended {minimumGitVersion} - worktrees may not work."
+msgstr "Git {gitVersion} je starší než doporučená verze {minimumGitVersion} – pracovní stromy nemusí fungovat."
+
+#: src/renderer/components/layout/AppRail.tsx
+#, fuzzy
+msgctxt "app rail item: one word, at most 9 letters or 5 CJK characters"
+msgid "Graph"
+msgstr "Graf"
+
+#: src/renderer/components/layout/AppRail.tsx
+#, fuzzy
+msgid "Hide projects"
+msgstr "Skrýt projekty"
+
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "Hide setup"
+msgstr "Skrýt nastavení"
+
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "Install"
+msgstr "Nainstalovat"
+
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "Install git and one agent CLI to run tasks."
+msgstr "Pro spouštění úloh nainstalujte git a jedno CLI agenta."
+
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "Install git to run tasks."
+msgstr "Pro spouštění úloh nainstalujte git."
+
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "Install one agent CLI to run tasks."
+msgstr "Pro spouštění úloh nainstalujte jedno CLI agenta."
+
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "Installed"
+msgstr "Nainstalováno"
+
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "Isolates every task"
+msgstr "Izoluje každou úlohu"
+
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "Kanban for AI coding agents"
+msgstr "Kanban pro AI agenty pro kódování"
+
+#: src/renderer/components/layout/AppRail.tsx
+#, fuzzy
+msgid "Knowledge Graph"
+msgstr "Graf znalostí"
+
+#: src/renderer/components/layout/TitleBar.tsx
+#, fuzzy
+msgid "Maximize"
+msgstr "Maximalizovat"
+
+#: src/renderer/components/layout/ToastItem.tsx
+#, fuzzy
+msgid "Message copied"
+msgstr "Zpráva zkopírována"
+
+#: src/renderer/components/layout/TitleBar.tsx
+#, fuzzy
+msgid "Minimize"
+msgstr "Minimalizovat"
+
+#: src/renderer/components/layout/AppRail.tsx
+#, fuzzy
+msgctxt "app rail item: one word, at most 9 letters or 5 CJK characters"
+msgid "Monitor"
+msgstr "Monitor"
+
+#: src/renderer/components/layout/AppRail.tsx
+#, fuzzy
+msgctxt "app rail item: one word, at most 9 letters or 5 CJK characters"
+msgid "News"
+msgstr "Novinky"
+
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "Not installed"
+msgstr "Nenainstalováno"
+
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "Not signed in"
+msgstr "Nepřihlášeno"
+
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "Open a project"
+msgstr "Otevřít projekt"
+
+#: src/renderer/components/layout/AppRail.tsx
+#, fuzzy
+msgid "Open settings"
+msgstr "Otevřít nastavení"
+
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "Pair a phone"
+msgstr "Spárovat telefon"
+
+#: src/renderer/components/layout/AppRail.tsx
+#, fuzzy
+msgid "Projects"
+msgstr "Projekty"
+
+#: src/renderer/components/layout/AppRail.tsx
+#, fuzzy
+msgctxt "app rail item: one word, at most 9 letters or 5 CJK characters"
+msgid "Projects"
+msgstr "Projekty"
+
+#: src/renderer/components/layout/AppRail.tsx
+#, fuzzy
+msgid "Quick Find"
+msgstr "Rychlé hledání"
+
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "Read the setup guide"
+msgstr "Přečíst průvodce nastavením"
+
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "Reads your project's setup"
+msgstr "Načte nastavení projektu"
+
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "Refresh"
+msgstr "Obnovit"
+
+#: src/renderer/components/layout/StatusBar.tsx
+#, fuzzy
+msgid "Release notes for v{appVersion}"
+msgstr "Poznámky k vydání verze {appVersion}"
+
+#: src/renderer/components/layout/DevRestartController.tsx
+#, fuzzy
+msgctxt "Action"
+msgid "Restart"
+msgstr "Restartovat"
+
+#: src/renderer/components/layout/DevRestartController.tsx
+#, fuzzy
+msgid "Restart Kangentic?"
+msgstr "Restartovat Kangentic?"
+
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "Runs real terminals"
+msgstr "Spouští skutečné terminály"
+
+#: src/renderer/components/layout/AppLayout.tsx
+#, fuzzy
+msgid "Select a project from the sidebar"
+msgstr "Vyberte projekt na postranním panelu"
+
+#: src/renderer/components/layout/AppRail.tsx
+#, fuzzy
+msgid "Settings"
+msgstr "Nastavení"
+
+#: src/renderer/components/layout/AppRail.tsx
+#, fuzzy
+msgctxt "app rail item: one word, at most 9 letters or 5 CJK characters"
+msgid "Settings"
+msgstr "Nastavení"
+
+#: src/renderer/components/layout/AppRail.tsx
+#, fuzzy
+msgid "Show projects"
+msgstr "Zobrazit projekty"
+
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "Show setup"
+msgstr "Zobrazit nastavení"
+
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "Sign in to {signedOutAgentName} to run tasks."
+msgstr "Pro spouštění úloh se přihlaste do {signedOutAgentName}."
+
+#: src/renderer/components/layout/AppRail.tsx
+#, fuzzy
+msgctxt "app rail item: one word, at most 9 letters or 5 CJK characters"
+msgid "Terminal"
+msgstr "Terminál"
+
+#: src/renderer/components/layout/ToastItem.tsx
+#, fuzzy
+msgid "This issue has been automatically reported to Kangentic"
+msgstr "Tento problém byl automaticky nahlášen společnosti Kangentic"
+
+#: src/renderer/components/layout/AppRail.tsx
+#, fuzzy
+msgctxt "app rail item: one word, at most 9 letters or 5 CJK characters"
+msgid "Update"
+msgstr "Aktualiz."
+
+#: src/renderer/components/layout/AppRail.tsx
+#, fuzzy
+msgid "Updates"
+msgstr "Aktualizace"
+
+#: src/renderer/components/layout/AppRail.tsx
+#, fuzzy
+msgctxt "app rail item: one word, at most 9 letters or 5 CJK characters"
+msgid "Usage"
+msgstr "Využití"
+
+#: src/renderer/components/layout/AppRail.tsx
+#, fuzzy
+msgid "Usage Stats"
+msgstr "Statistiky využití"
+
+#: src/renderer/components/layout/StatusBar.tsx
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "v{appVersion}"
+msgstr "v{appVersion}"
+
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "v{version}"
+msgstr "v{version}"
+
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "Watch an agent work and type back to steer it"
+msgstr "Sledujte práci agenta a odpovídejte mu, abyste ho usměrnili"
+
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "When you open a project"
+msgstr "Když otevřete projekt"
+
+#: src/renderer/components/layout/AppRail.tsx
+#, fuzzy
+msgid "Workflows"
+msgstr "Pracovní postupy"
+
+#: src/renderer/components/layout/AppRail.tsx
+#, fuzzy
+msgctxt "app rail item: one word, at most 9 letters or 5 CJK characters"
+msgid "Workflows"
+msgstr "Postupy"
+
+#: src/renderer/components/layout/WelcomeScreen.tsx
+#, fuzzy
+msgid "You can look around now and install an agent later."
+msgstr "Můžete se zatím rozhlédnout a agenta nainstalovat později."

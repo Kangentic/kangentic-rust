@@ -463,7 +463,7 @@ describe('release.yml job graph', () => {
     // Read as text because the script runs its gate on import.
     const gateScript = fs.readFileSync(path.join(REPO_ROOT, 'demo', 'poster-gate.mjs'), 'utf8');
     expect(gateScript).toContain("const FAIL_ON_FLAKY = '--fail-on-flaky-tests';");
-    expect(gateScript).toMatch(/\[playwrightCli, 'test', '--project=captures', FAIL_ON_FLAKY, GATE_RIG, \.\.\.extraArguments\]/);
+    expect(gateScript).toMatch(/\[playwrightCli, 'test', '--config=demo\/playwright\.config\.ts', '--project=captures', FAIL_ON_FLAKY, GATE_RIG, \.\.\.extraArguments\]/);
   });
 
   // electron-updater skips an update only when latest-mac.yml carries minimumSystemVersion, and

@@ -1,0 +1,73 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: ja\n"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "{waitedCalls, plural, one {How long each tool ran. Leaves out the # call that waited for your answer or approval.} other {How long each tool ran. Leaves out the # calls that waited for your answer or approval.}}"
+msgstr "{waitedCalls, plural, other {各ツールの実行時間。回答または承認を待機した # 件の呼び出しは除きます。}}"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Average run time of the calls Time counts."
+msgstr "「時間」に含まれる呼び出しの平均実行時間。"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Avg"
+msgstr "平均"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Calls"
+msgstr "呼び出し"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Cost"
+msgstr "コスト"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Estimated tokens this tool's output added to the main conversation. Not billed tokens; subagent calls are not counted."
+msgstr "このツールの出力がメインの会話に追加した推定トークン数。課金トークンではなく、サブエージェントの呼び出しは含みません。"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Failed"
+msgstr "失敗"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "How long each tool ran."
+msgstr "各ツールの実行時間。"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "In"
+msgstr "入力"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Out"
+msgstr "出力"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Time"
+msgstr "時間"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Tokens"
+msgstr "トークン"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Tool"
+msgstr "ツール"

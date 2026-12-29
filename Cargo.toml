@@ -426,6 +426,11 @@ opt-level = "s"
 # It keeps the names of the functions. `screens --small` takes them out as its last step, and keeps the page with them.
 strip = "debuginfo"
 
+# The page of the web demo, which a visitor downloads. Size counts there, and an app on a disk is better off with "s".
+[profile.wasm-demo]
+inherits = "wasm-release"
+opt-level = "z"
+
 # The same screens for a look or a test. It leaves out the linker's optimizer, which goes through every crate again on
 # one thread and took 355 of 634 seconds.
 [profile.wasm-check]

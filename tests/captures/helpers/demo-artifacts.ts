@@ -22,9 +22,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import type { LocalArtifact } from '../../../src/shared/types';
-import { ORIGINAL_FOLDER, versionRevision, versionUrlSegment } from '../../../src/shared/artifacts/local-artifacts';
-import { beforeBodyEnd, boardHeightReporter } from '../../../src/artifact-viewer/board-height-reporter';
+import { beforeBodyEnd, boardHeightReporter } from '../../../demo/from-app/board-height-reporter';
+import { ORIGINAL_FOLDER, versionRevision, versionUrlSegment, type LocalArtifact } from '../../../demo/from-app/local-artifacts';
 import { DEMO_FIXTURES_DIR } from './demo-scrollback';
 
 export const DEMO_ARTIFACTS_DIR = path.join(DEMO_FIXTURES_DIR, 'artifacts');
@@ -203,5 +202,5 @@ export function bakeBoardHtml(html: string, faceStyle: string): string {
   const headEnd = cleaned.search(/<\/head>/i);
   const withFaces = headEnd === -1 ? `${faceStyle}${cleaned}` : `${cleaned.slice(0, headEnd)}${faceStyle}${cleaned.slice(headEnd)}`;
   // The demo's origin is the visitor's, which no build knows; the viewer checks the frame, not the origin.
-  return beforeBodyEnd(withFaces, boardHeightReporter('*'));
+  return beforeBodyEnd(withFaces, boardHeightReporter());
 }

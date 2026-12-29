@@ -1,0 +1,45 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: it\n"
+
+#: src/renderer/components/announcements/AnnouncementsPage.tsx
+#, fuzzy
+msgid "Announcements"
+msgstr "Annunci"
+
+#: src/renderer/components/announcements/AnnouncementsPage.tsx
+#, fuzzy
+msgctxt "announcements heading"
+msgid "Earlier"
+msgstr "Precedenti"
+
+#: src/renderer/components/announcements/AnnouncementsPage.tsx
+#, fuzzy
+msgctxt "announcements heading"
+msgid "Latest"
+msgstr "Più recenti"
+
+#: src/renderer/components/announcements/AnnouncementsPage.tsx
+#, fuzzy
+msgid "New"
+msgstr "Nuovo"
+
+#: src/renderer/components/announcements/AnnouncementsPage.tsx
+#, fuzzy
+msgid "No announcements yet. Product news shows up here as it is published."
+msgstr "Ancora nessun annuncio. Le novità sul prodotto verranno mostrate qui appena pubblicate."
+
+#: src/renderer/components/announcements/AnnouncementContent.tsx
+#, fuzzy
+msgid "QR code: {linkLabel}"
+msgstr "Codice QR: {linkLabel}"
+
+#: src/renderer/components/announcements/AnnouncementsPage.tsx
+#, fuzzy
+msgid "Read"
+msgstr "Letto"

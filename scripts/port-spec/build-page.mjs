@@ -1,5 +1,6 @@
 /**
  * Builds the pages the screen specs play against: `crates/port-tools/spec-page` for the port, and the original's own bundle.
+ * `scripts/build-demo.js` builds the page of the web demo with it too.
  *
  * The tools are the ones of `crates/app/src/live.rs`, at the same place and in the same versions.
  */
@@ -63,8 +64,11 @@ export function isFresh(root, page, builtWith, settings) {
       .every(isOlder);
 }
 
+/** The specs check behavior and not speed, so their pages take the quick profile. `Dioxus.toml` leaves out `wasm-opt`. */
+const QUICK = ['--release', '--profile', 'wasm-check', '--debug-symbols', 'false'];
+
 /** Builds the page of a package with `dx`, and gives back its folder. */
-function buildWithDx(root, targetFolder, name, features) {
+function buildWithDx(root, targetFolder, name, wanted) {
   const built = path.join(targetFolder, 'dx', name, 'release', 'web', 'public');
   const end = process.platform === 'win32' ? '.exe' : '';
   const tools = toolsFolder();
@@ -77,9 +81,7 @@ function buildWithDx(root, targetFolder, name, features) {
   run(tailwind, ['-i', path.join(styles, 'app.css'), '-o', path.join(styles, 'built.css')], root);
   // `dx` leaves the files of earlier builds there.
   fs.rmSync(built, { recursive: true, force: true });
-  // The specs check behavior and not speed, so the page takes the quick profile. `Dioxus.toml` leaves out `wasm-opt`.
-  const profile = ['--release', '--profile', 'wasm-check', '--debug-symbols', 'false'];
-  run(dx, ['build', '--web', '--package', name, ...features, ...profile], root);
+  run(dx, ['build', '--web', '--package', name, ...wanted], root);
   if (!fs.existsSync(path.join(built, 'index.html'))) throw new Error(`dx left no page in ${built}`);
   return built;
 }
@@ -89,7 +91,7 @@ function buildWithDx(root, targetFolder, name, features) {
  * first, which takes GitHub longer than half of the page.
  */
 export function buildAppPage(root, targetFolder, folder) {
-  const built = buildWithDx(root, targetFolder, APP, []);
+  const built = buildWithDx(root, targetFolder, APP, QUICK);
   fs.rmSync(folder, { recursive: true, force: true });
   fs.cpSync(built, folder, { recursive: true });
   fs.writeFileSync(path.join(folder, 'empty.html'), EMPTY_PAGE);
@@ -100,14 +102,27 @@ export const EMPTY_PAGE = '<!doctype html><title>Kangentic Port</title><p>Empty<
 
 /** Builds the port's page when it is not up to date, and gives back its folder. */
 export function buildPortPage(root, targetFolder) {
-  const made = path.join(targetFolder, 'dx', PACKAGE);
+  return buildPage(root, targetFolder, { packageName: PACKAGE, profile: 'wasm-check', extra: buildFeatures() });
+}
+
+/**
+ * Builds the page of one crate when it is not up to date, and gives back its folder.
+ *
+ * @param {string} root
+ * @param {string} targetFolder
+ * @param {{ packageName: string; profile: string; extra?: string[] }} page
+ * @returns {string}
+ */
+export function buildPage(root, targetFolder, { packageName, profile, extra = [] }) {
+  const made = path.join(targetFolder, 'dx', packageName);
   const built = path.join(made, 'release', 'web', 'public');
   // Beside the page and not in it, because the results of a page are kept by what is in its files.
   const builtWith = path.join(made, 'built-with.txt');
-  const settings = buildSettings();
+  const wanted = [...extra, '--release', '--profile', profile, '--debug-symbols', 'false'];
+  const settings = `${buildSettings()}${wanted.join(' ')}\n`;
   if (isFresh(root, path.join(built, 'index.html'), builtWith, settings)) return built;
   const began = new Date();
-  const page = path.join(buildWithDx(root, targetFolder, PACKAGE, buildFeatures()), 'index.html');
+  const page = path.join(buildWithDx(root, targetFolder, packageName, wanted), 'index.html');
   // A file saved while the build ran may not be in it, so `isFresh` has to find it younger than the page.
   fs.utimesSync(page, began, began);
   fs.writeFileSync(builtWith, settings);

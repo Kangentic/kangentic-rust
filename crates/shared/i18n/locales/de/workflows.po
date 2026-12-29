@@ -1,0 +1,931 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: de\n"
+
+#: src/renderer/components/workflows/WorkflowCardMenu.tsx
+#, fuzzy
+msgid "\"{taskTitle}\" is now in {targetName}."
+msgstr "„{taskTitle}“ befindet sich jetzt in {targetName}."
+
+#: src/renderer/components/workflows/WorkflowCardMenu.tsx
+#: src/renderer/components/workflows/WorkflowsView.tsx
+#, fuzzy
+msgid "\"{taskTitle}\": {reason}"
+msgstr "„{taskTitle}“: {reason}"
+
+#. placeholder {0}: tipSubject.count
+#: src/renderer/components/workflows/WorkflowHeader.tsx
+#, fuzzy
+msgid "{0, plural, one {# task is paused. Resume starts it again.} other {# tasks are paused. Resume starts them again.}}"
+msgstr "{0, plural, one {# Task ist pausiert. „Fortsetzen“ startet ihn erneut.} other {# Tasks sind pausiert. „Fortsetzen“ startet sie erneut.}}"
+
+#: src/renderer/components/workflows/workflow-text.ts
+#, fuzzy
+msgid "{blockedCount} blocked"
+msgstr "{blockedCount} blockiert"
+
+#: src/renderer/components/workflows/WorkflowCanvas.tsx
+#, fuzzy
+msgid "{blockedLabel} waits for {blockerLabel}"
+msgstr "{blockedLabel} wartet auf {blockerLabel}"
+
+#: src/renderer/components/workflows/WorkflowsListBody.tsx
+#, fuzzy
+msgid "{count, plural, one {# task running} other {# tasks running}}"
+msgstr "{count, plural, one {# Aufgabe wird ausgeführt} other {# Aufgaben werden ausgeführt}}"
+
+#: src/renderer/components/workflows/WorkflowsListBody.tsx
+#, fuzzy
+msgid "{count, plural, one {# workflow} other {# workflows}}"
+msgstr "{count, plural, one {# Workflow} other {# Workflows}}"
+
+#: src/renderer/components/workflows/WorkflowProgressPill.tsx
+#, fuzzy
+msgid "{doneCount} of {taskCount, plural, one {# task} other {# tasks}} done, {workingCount} working"
+msgstr "{taskCount, plural, one {{doneCount} von # Aufgabe erledigt, {workingCount} in Arbeit} other {{doneCount} von # Aufgaben erledigt, {workingCount} in Arbeit}}"
+
+#: src/renderer/components/workflows/WorkflowProgressPill.tsx
+#, fuzzy
+msgid "{doneCount} of {taskCount, plural, one {# task} other {# tasks}} done, {workingCount} working, {needsYouCount} waiting on you"
+msgstr "{taskCount, plural, one {{doneCount} von # Aufgabe erledigt, {workingCount} in Arbeit, {needsYouCount} wartend auf Sie} other {{doneCount} von # Aufgaben erledigt, {workingCount} in Arbeit, {needsYouCount} wartend auf Sie}}"
+
+#: src/renderer/components/workflows/workflow-text.ts
+#, fuzzy
+msgid "{doneCount} of {taskCount} done"
+msgstr "{doneCount} von {taskCount} erledigt"
+
+#: src/renderer/components/workflows/workflow-text.ts
+#, fuzzy
+msgid "{inProgressCount} in progress"
+msgstr "{inProgressCount} in Bearbeitung"
+
+#: src/renderer/components/workflows/WorkflowHeader.tsx
+#, fuzzy
+msgid "{name}, workflow actions"
+msgstr "{name}, Workflow-Aktionen"
+
+#: src/renderer/components/workflows/WorkflowDialogs.tsx
+#, fuzzy
+msgid "{neverStarted, plural, one {Also delete its # task that never started} other {Also delete its # tasks that never started}}"
+msgstr "{neverStarted, plural, one {Auch seine # nie gestartete Aufgabe löschen} other {Auch seine # nie gestarteten Aufgaben löschen}}"
+
+#: src/renderer/components/workflows/workflow-text.ts
+#, fuzzy
+msgid "{progress}."
+msgstr "{progress}."
+
+#: src/renderer/components/workflows/workflow-text.ts
+#, fuzzy
+msgid "{progress}. {counts}."
+msgstr "{progress}. {counts}."
+
+#: src/renderer/components/workflows/workflow-text.ts
+#, fuzzy
+msgid "{queuedCount} queued"
+msgstr "{queuedCount} in Warteschlange"
+
+#: src/renderer/components/workflows/WorkflowDialogs.tsx
+#, fuzzy
+msgid "{resetCount, plural, one {Resets # running task. Any progress will be lost.} other {Resets # running tasks. Any progress will be lost.}}"
+msgstr "{resetCount, plural, one {Setzt # laufende Aufgabe zurück. Jeglicher Fortschritt geht verloren.} other {Setzt # laufende Aufgaben zurück. Jeglicher Fortschritt geht verloren.}}"
+
+#: src/renderer/components/workflows/WorkflowStrip.tsx
+#, fuzzy
+msgid "{stopName}: done"
+msgstr "{stopName}: erledigt"
+
+#: src/renderer/components/workflows/WorkflowStrip.tsx
+#, fuzzy
+msgid "{stopName}: next"
+msgstr "{stopName}: als Nächstes"
+
+#: src/renderer/components/workflows/WorkflowStrip.tsx
+#, fuzzy
+msgid "{stopName}: now"
+msgstr "{stopName}: aktuell"
+
+#: src/renderer/components/workflows/workflow-text.ts
+#, fuzzy
+msgid "{taskCount, plural, one {# task} other {# tasks}}"
+msgstr "{taskCount, plural, one {# Aufgabe} other {# Aufgaben}}"
+
+#: src/renderer/components/workflows/WorkflowDialogs.tsx
+#, fuzzy
+msgid "{taskCount, plural, one {Creates # task. It starts automatically.} other {Creates # tasks. They start automatically in the order this workflow sets.}}"
+msgstr "{taskCount, plural, one {Erstellt # Aufgabe. Sie startet automatisch.} other {Erstellt # Aufgaben. Sie starten automatisch in der von diesem Workflow festgelegten Reihenfolge.}}"
+
+#: src/renderer/components/workflows/WorkflowDialogs.tsx
+#, fuzzy
+msgid "{taskCount, plural, one {Deletes its # planned task and the agent conversation. Nothing else changes.} other {Deletes its # planned tasks and the agent conversation. Nothing else changes.}}"
+msgstr "{taskCount, plural, one {Löscht seine # geplante Aufgabe und die Agent-Unterhaltung. Sonst ändert sich nichts.} other {Löscht seine # geplanten Aufgaben und die Agent-Unterhaltung. Sonst ändert sich nichts.}}"
+
+#: src/renderer/components/workflows/WorkflowDialogs.tsx
+#, fuzzy
+msgid "{unfinished, plural, =0 {Its tasks are done and stay where they are. The agent conversation is deleted.} one {Its # unfinished task stays where it is, as an ordinary task. The agent conversation is deleted.} other {Its # unfinished tasks stay where they are, as ordinary tasks. The agent conversation is deleted.}}"
+msgstr "{unfinished, plural, =0 {Seine Aufgaben sind erledigt und bleiben, wo sie sind. Die Agent-Unterhaltung wird gelöscht.} one {Seine # unerledigte Aufgabe bleibt als normale Aufgabe, wo sie ist. Die Agent-Unterhaltung wird gelöscht.} other {Seine # unerledigten Aufgaben bleiben als normale Aufgaben, wo sie sind. Die Agent-Unterhaltung wird gelöscht.}}"
+
+#: src/renderer/components/workflows/WorkflowDialogs.tsx
+#, fuzzy
+msgid "{unfinished, plural, =0 {The agent conversation is deleted.} one {Its # other unfinished task stays where it is, as an ordinary task. The agent conversation is deleted.} other {Its # other unfinished tasks stay where they are, as ordinary tasks. The agent conversation is deleted.}}"
+msgstr "{unfinished, plural, =0 {Die Agent-Unterhaltung wird gelöscht.} one {Seine # andere unerledigte Aufgabe bleibt als normale Aufgabe, wo sie ist. Die Agent-Unterhaltung wird gelöscht.} other {Seine # anderen unerledigten Aufgaben bleiben als normale Aufgaben, wo sie sind. Die Agent-Unterhaltung wird gelöscht.}}"
+
+#: src/renderer/components/workflows/WorkflowDialogs.tsx
+#, fuzzy
+msgid "{unfinished, plural, one {It stays paused until you resume it.} other {They stay paused until you resume them.}}"
+msgstr "{unfinished, plural, one {Sie bleibt pausiert, bis Sie sie fortsetzen.} other {Sie bleiben pausiert, bis Sie sie fortsetzen.}}"
+
+#: src/renderer/components/workflows/WorkflowInspector.tsx
+#, fuzzy
+msgid "{workflowTitle} is complete."
+msgstr "{workflowTitle} ist abgeschlossen."
+
+#: src/renderer/components/workflows/WorkflowHeader.tsx
+#, fuzzy
+msgid "#{displayId} paused while idle in {columnName}. Resume wakes it."
+msgstr "#{displayId} wurde im Leerlauf in {columnName} pausiert. „Fortsetzen“ weckt ihn auf."
+
+#: src/renderer/components/workflows/NewWorkflowMenu.tsx
+#, fuzzy
+msgid "About the project"
+msgstr "Über das Projekt"
+
+#: src/renderer/components/workflows/WorkflowInspector.tsx
+#, fuzzy
+msgctxt "task activity"
+msgid "Active"
+msgstr "Aktiv"
+
+#: src/renderer/components/workflows/WorkflowsListBody.tsx
+#, fuzzy
+msgctxt "activity column"
+msgid "Activity"
+msgstr "Aktivität"
+
+#: src/renderer/components/workflows/WorkflowCanvas.tsx
+#, fuzzy
+msgid "Add a task to this workflow"
+msgstr "Diesem Workflow eine Aufgabe hinzufügen"
+
+#: src/renderer/components/workflows/WorkflowInspector.tsx
+#, fuzzy
+msgid "Add blocker"
+msgstr "Blocker hinzufügen"
+
+#: src/renderer/components/workflows/WorkflowCanvas.tsx
+#, fuzzy
+msgid "Add task"
+msgstr "Aufgabe hinzufügen"
+
+#: src/renderer/components/workflows/WorkflowBreadcrumb.tsx
+#, fuzzy
+msgid "Agent Monitor"
+msgstr "Agent-Monitor"
+
+#: src/renderer/components/workflows/WorkflowCanvas.tsx
+#, fuzzy
+msgid "Another project"
+msgstr "Anderes Projekt"
+
+#: src/renderer/components/workflows/WorkflowAgentPane.tsx
+#, fuzzy
+msgid "Ask for changes"
+msgstr "Änderungen anfordern"
+
+#: src/renderer/components/workflows/WorkflowCanvas.tsx
+#, fuzzy
+msgid "Auto layout"
+msgstr "Automatisches Layout"
+
+#: src/renderer/components/workflows/WorkflowInspector.tsx
+#, fuzzy
+msgctxt "workflow section"
+msgid "Blocked by"
+msgstr "Blockiert durch"
+
+#: src/renderer/components/workflows/WorkflowInspector.tsx
+#, fuzzy
+msgctxt "workflow section"
+msgid "Blocking"
+msgstr "Blockiert"
+
+#: src/renderer/components/workflows/WorkflowBreadcrumb.tsx
+#, fuzzy
+msgid "Breadcrumb"
+msgstr "Breadcrumb"
+
+#: src/renderer/components/workflows/WorkflowDialogs.tsx
+#, fuzzy
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: src/renderer/components/workflows/WorkflowAgentPane.tsx
+#, fuzzy
+msgid "Choose a workflow agent"
+msgstr "Workflow-Agent auswählen"
+
+#: src/renderer/components/workflows/WorkflowHeader.tsx
+#, fuzzy
+msgid "Clear"
+msgstr "Löschen"
+
+#: src/renderer/components/workflows/TaskWorkflowPanel.tsx
+#, fuzzy
+msgid "Close workflow panel"
+msgstr "Workflow-Bereich schließen"
+
+#: src/renderer/components/workflows/WorkflowAgentPane.tsx
+#, fuzzy
+msgid "Collapse agent"
+msgstr "Agent einklappen"
+
+#: src/renderer/components/workflows/WorkflowCardMenu.tsx
+#, fuzzy
+msgctxt "stand-in for a column name"
+msgid "column"
+msgstr "Spalte"
+
+#: src/renderer/components/workflows/WorkflowInspector.tsx
+#, fuzzy
+msgid "Columns on its board"
+msgstr "Spalten auf dem zugehörigen Board"
+
+#: src/renderer/components/workflows/WorkflowInspector.tsx
+#, fuzzy
+msgid "Columns on the {boardName} board"
+msgstr "Spalten auf dem Board {boardName}"
+
+#: src/renderer/components/workflows/WorkflowsView.tsx
+#, fuzzy
+msgid "Couldn't delete task"
+msgstr "Aufgabe konnte nicht gelöscht werden"
+
+#: src/renderer/components/workflows/WorkflowCardMenu.tsx
+#, fuzzy
+msgid "Couldn't move task"
+msgstr "Aufgabe konnte nicht verschoben werden"
+
+#: src/renderer/components/workflows/NewWorkflowMenu.tsx
+#, fuzzy
+msgid "Create your first workflow"
+msgstr "Ersten Workflow erstellen"
+
+#: src/renderer/components/workflows/WorkflowsListBody.tsx
+#, fuzzy
+msgid "Created"
+msgstr "Erstellt"
+
+#: src/renderer/components/workflows/WorkflowDialogs.tsx
+#, fuzzy
+msgid "Delete"
+msgstr "Löschen"
+
+#: src/renderer/components/workflows/WorkflowDialogs.tsx
+#, fuzzy
+msgid "Delete {workflowTitle}?"
+msgstr "{workflowTitle} löschen?"
+
+#: src/renderer/components/workflows/WorkflowHeader.tsx
+#, fuzzy
+msgid "Delete workflow"
+msgstr "Workflow löschen"
+
+#: src/renderer/components/workflows/WorkflowDialogs.tsx
+#, fuzzy
+msgid "Deletes the agent conversation. Nothing else changes."
+msgstr "Löscht die Agent-Unterhaltung. Sonst ändert sich nichts."
+
+#: src/renderer/components/workflows/WorkflowAgentPane.tsx
+#, fuzzy
+msgid "Dismiss"
+msgstr "Schließen"
+
+#: src/renderer/components/workflows/WorkflowInspector.tsx
+#, fuzzy
+msgctxt "column role"
+msgid "Done"
+msgstr "Erledigt"
+
+#: src/renderer/components/workflows/WorkflowsListBody.tsx
+#, fuzzy
+msgctxt "workflow list section"
+msgid "Draft"
+msgstr "Entwurf"
+
+#: src/renderer/components/workflows/WorkflowStateChip.tsx
+#, fuzzy
+msgctxt "workflow state"
+msgid "Draft"
+msgstr "Entwurf"
+
+#: src/renderer/components/workflows/WorkflowAgentPane.tsx
+#, fuzzy
+msgid "Drag to resize"
+msgstr "Zum Ändern der Größe ziehen"
+
+#: src/renderer/components/workflows/WorkflowsListBody.tsx
+#, fuzzy
+msgctxt "workflow list column"
+msgid "Duration"
+msgstr "Dauer"
+
+#: src/renderer/components/workflows/WorkflowsView.tsx
+#, fuzzy
+msgid "Edit Task"
+msgstr "Aufgabe bearbeiten"
+
+#: src/renderer/components/workflows/WorkflowInspector.tsx
+#, fuzzy
+msgid "Every route ends in {name}"
+msgstr "Jede Route endet in {name}"
+
+#: src/renderer/components/workflows/WorkflowInspector.tsx
+#, fuzzy
+msgid "Every route starts in {name}"
+msgstr "Jede Route beginnt in {name}"
+
+#: src/renderer/components/workflows/LazyWorkflowsView.tsx
+#: src/renderer/components/workflows/WorkflowsListBody.tsx
+#, fuzzy
+msgid "Failed to load the workflows"
+msgstr "Workflows konnten nicht geladen werden"
+
+#: src/renderer/components/workflows/WorkflowHeader.tsx
+#: src/renderer/components/workflows/WorkflowInspector.tsx
+#, fuzzy
+msgid "Find a task"
+msgstr "Aufgabe suchen"
+
+#: src/renderer/components/workflows/WorkflowAgentPane.tsx
+#, fuzzy
+msgid "Find in terminal"
+msgstr "Im Terminal suchen"
+
+#: src/renderer/components/workflows/WorkflowsListBody.tsx
+#, fuzzy
+msgctxt "workflow list section"
+msgid "Finished"
+msgstr "Abgeschlossen"
+
+#: src/renderer/components/workflows/WorkflowStateChip.tsx
+#, fuzzy
+msgctxt "workflow state"
+msgid "Finished"
+msgstr "Abgeschlossen"
+
+#: src/renderer/components/workflows/WorkflowCanvas.tsx
+#, fuzzy
+msgid "Fit every card in view"
+msgstr "Alle Karten in die Ansicht einpassen"
+
+#: src/renderer/components/workflows/WorkflowCanvas.tsx
+#, fuzzy
+msgid "Fit view"
+msgstr "Ansicht anpassen"
+
+#: src/renderer/components/workflows/workflow-aria-labels.ts
+#, fuzzy
+msgctxt "canvas link port"
+msgid "Handle"
+msgstr "Anschluss"
+
+#: src/renderer/components/workflows/WorkflowInspector.tsx
+#, fuzzy
+msgctxt "task activity"
+msgid "Idle"
+msgstr "Inaktiv"
+
+#: src/renderer/components/workflows/WorkflowInspector.tsx
+#, fuzzy
+msgid "Include {stepName}"
+msgstr "{stepName} einbeziehen"
+
+#: src/renderer/components/workflows/WorkflowDialogs.tsx
+#, fuzzy
+msgid "It exists only in this workflow, so it is gone for good."
+msgstr "Sie existiert nur in diesem Workflow und ist daher endgültig verloren."
+
+#: src/renderer/components/workflows/WorkflowAgentPane.tsx
+#, fuzzy
+msgid "It plans your workflows, and starts when you ask for changes."
+msgstr "Er plant Ihre Workflows und startet, wenn Sie Änderungen anfordern."
+
+#: src/renderer/components/workflows/WorkflowAgentPane.tsx
+#, fuzzy
+msgid "It plans your workflows, and starts when you close Settings."
+msgstr "Er plant Ihre Workflows und startet, wenn Sie die Einstellungen schließen."
+
+#: src/renderer/components/workflows/WorkflowAgentPane.tsx
+#, fuzzy
+msgid "It starts when you close Settings."
+msgstr "Er startet, wenn Sie die Einstellungen schließen."
+
+#: src/renderer/components/workflows/WorkflowDialogs.tsx
+#, fuzzy
+msgid "It stays where it is, as an ordinary task."
+msgstr "Sie bleibt als normale Aufgabe, wo sie ist."
+
+#: src/renderer/components/workflows/WorkflowInspector.tsx
+#, fuzzy
+msgctxt "stand-in for a project name"
+msgid "its board"
+msgstr "dem zugehörigen Board"
+
+#. Stands in for a column name inside "has reached ..."
+#: src/renderer/components/workflows/workflow-graph.ts
+#, fuzzy
+msgid "its column"
+msgstr "ihre Spalte"
+
+#: src/renderer/components/workflows/WorkflowsListBody.tsx
+#, fuzzy
+msgid "Linked tasks that run through your board on their own."
+msgstr "Verknüpfte Aufgaben, die selbstständig Ihr Board durchlaufen."
+
+#: src/renderer/components/workflows/TaskWorkflowPanel.tsx
+#, fuzzy
+msgid "Loading..."
+msgstr "Wird geladen..."
+
+#: src/renderer/components/workflows/WorkflowInspector.tsx
+#, fuzzy
+msgid "Make this task wait for another"
+msgstr "Diese Aufgabe auf eine andere warten lassen"
+
+#: src/renderer/components/workflows/workflow-aria-labels.ts
+#, fuzzy
+msgid "Moved selected node {direction, select, left {left} right {right} up {up} down {down} other {}}. New position, x: {x}, y: {y}"
+msgstr "{direction, select, left {Ausgewählten Knoten nach links verschoben. Neue Position, x: {x}, y: {y}} right {Ausgewählten Knoten nach rechts verschoben. Neue Position, x: {x}, y: {y}} up {Ausgewählten Knoten nach oben verschoben. Neue Position, x: {x}, y: {y}} down {Ausgewählten Knoten nach unten verschoben. Neue Position, x: {x}, y: {y}} other {Ausgewählten Knoten verschoben. Neue Position, x: {x}, y: {y}}}"
+
+#: src/renderer/components/workflows/WorkflowsListBody.tsx
+#, fuzzy
+msgid "Name"
+msgstr "Name"
+
+#: src/renderer/components/workflows/NewWorkflowMenu.tsx
+#, fuzzy
+msgid "New workflow"
+msgstr "Neuer Workflow"
+
+#: src/renderer/components/workflows/WorkflowCanvas.tsx
+#, fuzzy
+msgid "No card has been moved"
+msgstr "Es wurde keine Karte verschoben"
+
+#: src/renderer/components/workflows/WorkflowAgentPane.tsx
+#, fuzzy
+msgid "No conversation yet"
+msgstr "Noch keine Unterhaltung"
+
+#: src/renderer/components/workflows/WorkflowInspector.tsx
+#, fuzzy
+msgid "No task matches the search."
+msgstr "Keine Aufgabe entspricht der Suche."
+
+#: src/renderer/components/workflows/WorkflowInspector.tsx
+#, fuzzy
+msgid "No task matches."
+msgstr "Keine passende Aufgabe."
+
+#: src/renderer/components/workflows/WorkflowInspector.tsx
+#, fuzzy
+msgid "No tasks yet."
+msgstr "Noch keine Aufgaben."
+
+#: src/renderer/components/workflows/WorkflowsListBody.tsx
+#, fuzzy
+msgid "No workflows"
+msgstr "Keine Workflows"
+
+#: src/renderer/components/workflows/WorkflowsView.tsx
+#, fuzzy
+msgid "Nothing planned yet"
+msgstr "Noch nichts geplant"
+
+#: src/renderer/components/workflows/WorkflowInspector.tsx
+#, fuzzy
+msgid "Off skips this column."
+msgstr "Bei „Aus“ wird diese Spalte übersprungen."
+
+#: src/renderer/components/workflows/WorkflowInspector.tsx
+#, fuzzy
+msgid "Open on {otherBoardName}"
+msgstr "Auf {otherBoardName} öffnen"
+
+#: src/renderer/components/workflows/WorkflowCardMenu.tsx
+#, fuzzy
+msgid "Open on board"
+msgstr "Auf Board öffnen"
+
+#: src/renderer/components/workflows/WorkflowAgentPane.tsx
+#, fuzzy
+msgid "Open Settings"
+msgstr "Einstellungen öffnen"
+
+#: src/renderer/components/workflows/WorkflowInspector.tsx
+#, fuzzy
+msgid "Open task"
+msgstr "Aufgabe öffnen"
+
+#: src/renderer/components/workflows/WorkflowInspector.tsx
+#, fuzzy
+msgid "Open the main window to see the workflow."
+msgstr "Öffnen Sie das Hauptfenster, um den Workflow anzuzeigen."
+
+#: src/renderer/components/workflows/WorkflowInspector.tsx
+#, fuzzy
+msgid "Open workflow"
+msgstr "Workflow öffnen"
+
+#: src/renderer/components/workflows/WorkflowsListBody.tsx
+#, fuzzy
+msgid "Or right-click a task and choose New workflow."
+msgstr "Oder klicken Sie mit der rechten Maustaste auf eine Aufgabe und wählen Sie „Neuer Workflow“."
+
+#: src/renderer/components/workflows/WorkflowAgentPane.tsx
+#, fuzzy
+msgid "Pause session"
+msgstr "Sitzung pausieren"
+
+#: src/renderer/components/workflows/WorkflowsListBody.tsx
+#, fuzzy
+msgctxt "workflow list section"
+msgid "Paused"
+msgstr "Pausiert"
+
+#: src/renderer/components/workflows/WorkflowStateChip.tsx
+#, fuzzy
+msgctxt "workflow state"
+msgid "Paused"
+msgstr "Pausiert"
+
+#: src/renderer/components/workflows/NewWorkflowMenu.tsx
+#, fuzzy
+msgid "Pick a project"
+msgstr "Projekt auswählen"
+
+#: src/renderer/components/workflows/workflow-aria-labels.ts
+#, fuzzy
+msgid "Press enter or space to select a node. Press escape to cancel."
+msgstr "Drücken Sie die Eingabe- oder Leertaste, um einen Knoten auszuwählen. Drücken Sie Esc zum Abbrechen."
+
+#: src/renderer/components/workflows/workflow-aria-labels.ts
+#, fuzzy
+msgid "Press enter or space to select a node. You can then use the arrow keys to move the node around. Press escape to cancel."
+msgstr "Drücken Sie die Eingabe- oder Leertaste, um einen Knoten auszuwählen. Anschließend können Sie den Knoten mit den Pfeiltasten verschieben. Drücken Sie Esc zum Abbrechen."
+
+#: src/renderer/components/workflows/WorkflowsView.tsx
+#, fuzzy
+msgid "Press Start and the tasks run automatically in order until complete."
+msgstr "Klicken Sie auf „Starten“, und die Aufgaben laufen automatisch der Reihe nach bis zum Abschluss."
+
+#: src/renderer/components/workflows/WorkflowsListBody.tsx
+#, fuzzy
+msgid "Progress"
+msgstr "Fortschritt"
+
+#: src/renderer/components/workflows/WorkflowsListBody.tsx
+#, fuzzy
+msgid "Projects"
+msgstr "Projekte"
+
+#: src/renderer/components/workflows/WorkflowCanvas.tsx
+#, fuzzy
+msgid "Put moved cards back in the automatic layout"
+msgstr "Verschobene Karten wieder ins automatische Layout übernehmen"
+
+#: src/renderer/components/workflows/WorkflowCanvas.tsx
+#, fuzzy
+msgid "Release on a task to make it wait for {blockerLabel}"
+msgstr "Auf einer Aufgabe loslassen, damit sie auf {blockerLabel} wartet"
+
+#: src/renderer/components/workflows/WorkflowTaskNode.tsx
+#, fuzzy
+msgid "Release to make {blockedLabel} wait for {blockerLabel}"
+msgstr "Loslassen, damit {blockedLabel} auf {blockerLabel} wartet"
+
+#: src/renderer/components/workflows/WorkflowDialogs.tsx
+#: src/renderer/components/workflows/WorkflowInspector.tsx
+#, fuzzy
+msgid "Remove"
+msgstr "Entfernen"
+
+#: src/renderer/components/workflows/WorkflowDialogs.tsx
+#, fuzzy
+msgid "Remove {label} from {workflowTitle}?"
+msgstr "{label} aus {workflowTitle} entfernen?"
+
+#: src/renderer/components/workflows/WorkflowCardMenu.tsx
+#, fuzzy
+msgid "Remove #{displayId} from its workflow first."
+msgstr "Entfernen Sie #{displayId} zuerst aus seinem Workflow."
+
+#: src/renderer/components/workflows/WorkflowInspector.tsx
+#, fuzzy
+msgid "Remove link"
+msgstr "Verknüpfung entfernen"
+
+#: src/renderer/components/workflows/WorkflowDialogs.tsx
+#: src/renderer/components/workflows/WorkflowHeader.tsx
+#, fuzzy
+msgid "Rename"
+msgstr "Umbenennen"
+
+#: src/renderer/components/workflows/WorkflowDialogs.tsx
+#, fuzzy
+msgid "Rename workflow"
+msgstr "Workflow umbenennen"
+
+#: src/renderer/components/workflows/WorkflowAgentPane.tsx
+#, fuzzy
+msgid "Resize the workflow agent"
+msgstr "Größe des Workflow-Agenten ändern"
+
+#: src/renderer/components/workflows/WorkflowHeader.tsx
+#, fuzzy
+msgctxt "workflow action"
+msgid "Resume"
+msgstr "Fortsetzen"
+
+#: src/renderer/components/workflows/WorkflowAgentPane.tsx
+#, fuzzy
+msgid "Resume session"
+msgstr "Sitzung fortsetzen"
+
+#: src/renderer/components/workflows/WorkflowAgentPane.tsx
+#, fuzzy
+msgid "Resuming agent..."
+msgstr "Agent wird fortgesetzt..."
+
+#: src/renderer/components/workflows/WorkflowsListBody.tsx
+#, fuzzy
+msgctxt "Action"
+msgid "Retry"
+msgstr "Erneut versuchen"
+
+#: src/renderer/components/workflows/WorkflowsView.tsx
+#, fuzzy
+msgid "Review the plan, and click a task to change its route or blockers."
+msgstr "Prüfen Sie den Plan und klicken Sie auf eine Aufgabe, um ihre Route oder Blocker zu ändern."
+
+#: src/renderer/components/workflows/WorkflowInspector.tsx
+#, fuzzy
+msgctxt "workflow section"
+msgid "Route"
+msgstr "Route"
+
+#: src/renderer/components/workflows/TaskWorkflowPanel.tsx
+#: src/renderer/components/workflows/WorkflowsView.tsx
+#, fuzzy
+msgid "Route step refused"
+msgstr "Weiterleitungsschritt abgelehnt"
+
+#: src/renderer/components/workflows/WorkflowInspector.tsx
+#, fuzzy
+msgctxt "workflow route column"
+msgid "Run"
+msgstr "Ausführen"
+
+#: src/renderer/components/workflows/WorkflowInspector.tsx
+#, fuzzy
+msgid "Run order"
+msgstr "Ausführungsreihenfolge"
+
+#: src/renderer/components/workflows/WorkflowsListBody.tsx
+#, fuzzy
+msgctxt "workflow list section"
+msgid "Running"
+msgstr "Wird ausgeführt"
+
+#: src/renderer/components/workflows/WorkflowHeader.tsx
+#: src/renderer/components/workflows/WorkflowStateChip.tsx
+#, fuzzy
+msgctxt "workflow state"
+msgid "Running"
+msgstr "Läuft"
+
+#: src/renderer/components/workflows/WorkflowHeader.tsx
+#, fuzzy
+msgid "Running. Pause workflow"
+msgstr "Läuft. Workflow pausieren"
+
+#: src/renderer/components/workflows/WorkflowsView.tsx
+#, fuzzy
+msgid "Save"
+msgstr "Speichern"
+
+#: src/renderer/components/workflows/WorkflowsListBody.tsx
+#, fuzzy
+msgid "Search workflows"
+msgstr "Workflows durchsuchen"
+
+#: src/renderer/components/workflows/WorkflowAgentPane.tsx
+#, fuzzy
+msgid "Show the workflow agent"
+msgstr "Workflow-Agent anzeigen"
+
+#: src/renderer/components/workflows/WorkflowInspector.tsx
+#, fuzzy
+msgid "Skip {stepName}"
+msgstr "{stepName} überspringen"
+
+#: src/renderer/components/workflows/WorkflowHeader.tsx
+#, fuzzy
+msgctxt "workflow action"
+msgid "Start"
+msgstr "Starten"
+
+#: src/renderer/components/workflows/WorkflowDialogs.tsx
+#, fuzzy
+msgid "Start {workflowTitle}?"
+msgstr "{workflowTitle} starten?"
+
+#: src/renderer/components/workflows/WorkflowDialogs.tsx
+#, fuzzy
+msgid "Start workflow"
+msgstr "Workflow starten"
+
+#: src/renderer/components/workflows/WorkflowAgentPane.tsx
+#, fuzzy
+msgid "Starting agent..."
+msgstr "Agent wird gestartet..."
+
+#: src/renderer/components/workflows/WorkflowAgentPane.tsx
+#, fuzzy
+msgid "Starting the workflow agent..."
+msgstr "Workflow-Agent wird gestartet..."
+
+#: src/renderer/components/workflows/WorkflowsListBody.tsx
+#, fuzzy
+msgctxt "workflow list column"
+msgid "State"
+msgstr "Status"
+
+#: src/renderer/components/workflows/WorkflowInspector.tsx
+#, fuzzy
+msgid "Take this task out of the workflow"
+msgstr "Diese Aufgabe aus dem Workflow entfernen"
+
+#: src/renderer/components/workflows/useWorkflowsDetailOwnership.ts
+#, fuzzy
+msgid "Task"
+msgstr "Aufgabe"
+
+#: src/renderer/components/workflows/WorkflowDialogs.tsx
+#, fuzzy
+msgid "Task {sourceTaskLabel} moves to Done."
+msgstr "Aufgabe {sourceTaskLabel} wird nach „Erledigt“ verschoben."
+
+#: src/renderer/components/workflows/WorkflowDialogs.tsx
+#, fuzzy
+msgid "Task #{displayId}"
+msgstr "Aufgabe #{displayId}"
+
+#: src/renderer/components/workflows/WorkflowCardMenu.tsx
+#, fuzzy
+msgid "Task moved"
+msgstr "Aufgabe verschoben"
+
+#: src/renderer/components/workflows/WorkflowsView.tsx
+#, fuzzy
+msgid "Tell the workflow agent what to build, and it plans the tasks."
+msgstr "Sagen Sie dem Workflow-Agent, was erstellt werden soll, und er plant die Aufgaben."
+
+#: src/renderer/components/workflows/workflow-graph.ts
+#, fuzzy
+msgid "That task is no longer in this workflow."
+msgstr "Diese Aufgabe ist nicht mehr in diesem Workflow."
+
+#: src/renderer/components/workflows/WorkflowAgentPane.tsx
+#, fuzzy
+msgid "The earlier conversation could not be resumed, so the agent started a new one."
+msgstr "Die vorherige Unterhaltung konnte nicht fortgesetzt werden, daher hat der Agent eine neue begonnen."
+
+#: src/renderer/components/workflows/WorkflowAgentPane.tsx
+#, fuzzy
+msgid "The workflow agent has not seen this plan"
+msgstr "Der Workflow-Agent kennt diesen Plan noch nicht"
+
+#: src/renderer/components/workflows/NewWorkflowMenu.tsx
+#, fuzzy
+msgid "The workflow agent starts in this project. Tasks it creates can span multiple projects."
+msgstr "Der Workflow-Agent startet in diesem Projekt. Die von ihm erstellten Aufgaben können mehrere Projekte umfassen."
+
+#: src/renderer/components/workflows/TaskWorkflowPanel.tsx
+#, fuzzy
+msgid "The workflow this task is in could not be loaded."
+msgstr "Der Workflow dieser Aufgabe konnte nicht geladen werden."
+
+#: src/renderer/components/workflows/TaskWorkflowPanel.tsx
+#, fuzzy
+msgid "The workflow this task was in no longer exists."
+msgstr "Der Workflow, in dem sich diese Aufgabe befand, existiert nicht mehr."
+
+#: src/renderer/components/workflows/TaskWorkflowPanel.tsx
+#, fuzzy
+msgid "This task is no longer in {workflowTitle}."
+msgstr "Diese Aufgabe ist nicht mehr in {workflowTitle}."
+
+#: src/renderer/components/workflows/TaskWorkflowPanel.tsx
+#, fuzzy
+msgid "This task is not in a workflow."
+msgstr "Diese Aufgabe ist in keinem Workflow."
+
+#: src/renderer/components/workflows/WorkflowHeader.tsx
+#, fuzzy
+msgid "This workflow has no tasks yet."
+msgstr "Dieser Workflow hat noch keine Tasks."
+
+#: src/renderer/components/workflows/WorkflowInspector.tsx
+#, fuzzy
+msgctxt "column role"
+msgid "To Do"
+msgstr "Offen"
+
+#: src/renderer/components/workflows/WorkflowAgentPane.tsx
+#, fuzzy
+msgid "View conversation"
+msgstr "Unterhaltung anzeigen"
+
+#: src/renderer/components/workflows/WorkflowInspector.tsx
+#, fuzzy
+msgctxt "workflow route column"
+msgid "Wait"
+msgstr "Warten"
+
+#: src/renderer/components/workflows/WorkflowInspector.tsx
+#, fuzzy
+msgid "Wait in {columnName}"
+msgstr "In {columnName} warten"
+
+#: src/renderer/components/workflows/WorkflowAgentPane.tsx
+#, fuzzy
+msgid "Waiting for a free agent slot..."
+msgstr "Warten auf freien Agent-Slot..."
+
+#: src/renderer/components/workflows/WorkflowInspector.tsx
+#, fuzzy
+msgid "Waiting for you"
+msgstr "Wartet auf Sie"
+
+#: src/renderer/components/workflows/WorkflowInspector.tsx
+#, fuzzy
+msgid "When its agent is done, the card waits for you."
+msgstr "Wenn ihr Agent fertig ist, wartet die Karte auf Sie."
+
+#: src/renderer/components/workflows/TaskWorkflowPanel.tsx
+#, fuzzy
+msgid "Workflow"
+msgstr "Workflow"
+
+#: src/renderer/components/workflows/WorkflowHeader.tsx
+#, fuzzy
+msgid "Workflow actions"
+msgstr "Workflow-Aktionen"
+
+#: src/renderer/components/workflows/WorkflowAgentPane.tsx
+#, fuzzy
+msgid "Workflow agent"
+msgstr "Workflow-Agent"
+
+#: src/renderer/components/workflows/WorkflowAgentPane.tsx
+#, fuzzy
+msgid "Workflow agent chosen"
+msgstr "Workflow-Agent ausgewählt"
+
+#: src/renderer/components/workflows/WorkflowAgentPane.tsx
+#, fuzzy
+msgid "Workflow agent is waiting for you"
+msgstr "Workflow-Agent wartet auf Sie"
+
+#: src/renderer/components/workflows/WorkflowAgentPane.tsx
+#: src/renderer/components/workflows/WorkflowsView.tsx
+#, fuzzy
+msgid "Workflow agent is working"
+msgstr "Workflow-Agent arbeitet"
+
+#: src/renderer/components/workflows/WorkflowDialogs.tsx
+#, fuzzy
+msgid "Workflow name"
+msgstr "Workflow-Name"
+
+#: src/renderer/components/workflows/WorkflowBreadcrumb.tsx
+#: src/renderer/components/workflows/WorkflowsListBody.tsx
+#, fuzzy
+msgid "Workflows"
+msgstr "Workflows"
+
+#: src/renderer/components/workflows/WorkflowAgentPane.tsx
+#, fuzzy
+msgctxt "agent pane state"
+msgid "Working"
+msgstr "Arbeitet"
+
+#: src/renderer/components/workflows/WorkflowHeader.tsx
+#, fuzzy
+msgid "You paused #{displayId}. Resume starts it again."
+msgstr "Sie haben #{displayId} pausiert. „Fortsetzen“ startet ihn erneut."

@@ -1,0 +1,89 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: fr\n"
+
+#: src/renderer/components/asana/AsanaSetupDialog.tsx
+#, fuzzy
+msgid "Cancel"
+msgstr "Annuler"
+
+#: src/renderer/components/asana/AsanaSetupDialog.tsx
+#, fuzzy
+msgid "Connect"
+msgstr "Connecter"
+
+#: src/renderer/components/asana/AsanaSetupDialog.tsx
+#, fuzzy
+msgid "Connect Asana"
+msgstr "Connecter Asana"
+
+#: src/renderer/components/asana/AsanaSetupDialog.tsx
+#, fuzzy
+msgid "Could not save the token."
+msgstr "Impossible d'enregistrer le jeton."
+
+#: src/renderer/components/asana/AsanaSetupDialog.tsx
+#, fuzzy
+msgid "Create a Personal Access Token"
+msgstr "Créer un jeton d'accès personnel"
+
+#: src/renderer/components/asana/AsanaSetupDialog.tsx
+#, fuzzy
+msgid "Hide token"
+msgstr "Masquer le jeton"
+
+#: src/renderer/components/asana/AsanaSetupDialog.tsx
+#, fuzzy
+msgid "Kangentic connects to Asana with a Personal Access Token. The whole setup takes about 30 seconds."
+msgstr "Kangentic se connecte à Asana avec un jeton d'accès personnel. La configuration complète prend environ 30 secondes."
+
+#: src/renderer/components/asana/AsanaSetupDialog.tsx
+#, fuzzy
+msgid "Open app.asana.com/0/my-apps"
+msgstr "Ouvrir app.asana.com/0/my-apps"
+
+#: src/renderer/components/asana/AsanaSetupDialog.tsx
+#, fuzzy
+msgid "Open Asana developer settings"
+msgstr "Ouvrir les paramètres développeur d'Asana"
+
+#. The two highlighted phrases are labels in Asana's own English interface. Keep them as written.
+#: src/renderer/components/asana/AsanaSetupDialog.tsx
+#, fuzzy
+msgid "Open the <0>Personal access tokens</0> tab and click <1>Create new token</1>. Name it \"Kangentic\", accept the API terms, then copy the token Asana shows you (it is only displayed once)."
+msgstr "Ouvrez l'onglet <0>Personal access tokens</0> et cliquez sur <1>Create new token</1>. Nommez-le « Kangentic », acceptez les conditions de l'API, puis copiez le jeton qu'Asana affiche (il n'est affiché qu'une seule fois)."
+
+#: src/renderer/components/asana/AsanaSetupDialog.tsx
+#, fuzzy
+msgid "Paste it here"
+msgstr "Collez-le ici"
+
+#: src/renderer/components/asana/AsanaSetupDialog.tsx
+#, fuzzy
+msgid "Paste your Personal Access Token to continue."
+msgstr "Collez votre jeton d'accès personnel pour continuer."
+
+#: src/renderer/components/asana/AsanaSetupDialog.tsx
+#, fuzzy
+msgid "Paste your token"
+msgstr "Collez votre jeton"
+
+#: src/renderer/components/asana/AsanaSetupDialog.tsx
+#, fuzzy
+msgid "Personal Access Token"
+msgstr "Jeton d'accès personnel"
+
+#: src/renderer/components/asana/AsanaSetupDialog.tsx
+#, fuzzy
+msgid "Show token"
+msgstr "Afficher le jeton"
+
+#: src/renderer/components/asana/AsanaSetupDialog.tsx
+#, fuzzy
+msgid "Your token is stored locally and encrypted with your operating system's keychain. Kangentic never sends it anywhere except Asana."
+msgstr "Votre jeton est stocké localement et chiffré avec le trousseau de votre système d'exploitation. Kangentic ne l'envoie nulle part ailleurs qu'à Asana."

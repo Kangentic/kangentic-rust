@@ -1,0 +1,936 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: pt-BR\n"
+
+#: src/renderer/components/stats/useStatsData.ts
+#, fuzzy
+msgid "(default)"
+msgstr "(padrão)"
+
+#: src/renderer/components/stats/useStatsData.ts
+#, fuzzy
+msgid "(unknown)"
+msgstr "(desconhecido)"
+
+#. placeholder {0}: totals.toolCallCount
+#: src/renderer/components/stats/DesignAgentsCard.tsx
+#, fuzzy
+msgid "{0, plural, one {# tool call} other {# tool calls}}"
+msgstr "{0, plural, one {# chamada de ferramenta} many {# de chamadas de ferramenta} other {# chamadas de ferramenta}}"
+
+#: src/renderer/components/stats/background-display.ts
+#, fuzzy
+msgid "{agentName} default"
+msgstr "Padrão do {agentName}"
+
+#: src/renderer/components/stats/background-display.ts
+#, fuzzy
+msgid "{agents} reported no usage for these calls, so their tokens and cost are not known."
+msgstr "{agents} não informou o uso dessas chamadas, então os tokens e o custo são desconhecidos."
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "{avgWaitingText} waiting"
+msgstr "espera {avgWaitingText}"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "{blindAgentCount, plural, one {{blindLabel} does not report subagent usage, so fan-outs in this range cannot be counted.} other {{blindLabel} do not report subagent usage, so fan-outs in this range cannot be counted.}}"
+msgstr "{blindAgentCount, plural, one {{blindLabel} não informa o uso de subagentes, então os fan-outs neste período não podem ser contados.} many {{blindLabel} não informam o uso de subagentes, então os fan-outs neste período não podem ser contados.} other {{blindLabel} não informam o uso de subagentes, então os fan-outs neste período não podem ser contados.}}"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "{blindAgentCount, plural, one {Excludes {blindLabel}, which does not report subagent usage.} other {Excludes {blindLabel}, which do not report subagent usage.}}"
+msgstr "{blindAgentCount, plural, one {Exclui {blindLabel}, que não informa o uso de subagentes.} many {Exclui {blindLabel}, que não informam o uso de subagentes.} other {Exclui {blindLabel}, que não informam o uso de subagentes.}}"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "{cacheReadText} read"
+msgstr "{cacheReadText} lidos"
+
+#: src/renderer/components/stats/background-display.ts
+#, fuzzy
+msgid "{calls, plural, one {{callCount} call, {failedCount} failed or timed out (still paid for).} other {{callCount} calls, {failedCount} failed or timed out (still paid for).}}"
+msgstr "{calls, plural, one {{callCount} chamada, {failedCount} com falha ou tempo esgotado (cobradas mesmo assim).} many {{callCount} chamadas, {failedCount} com falha ou tempo esgotado (cobradas mesmo assim).} other {{callCount} chamadas, {failedCount} com falha ou tempo esgotado (cobradas mesmo assim).}}"
+
+#: src/renderer/components/stats/background-display.ts
+#, fuzzy
+msgid "{calls, plural, one {{callCount} call.} other {{callCount} calls.}}"
+msgstr "{calls, plural, one {{callCount} chamada.} many {{callCount} chamadas.} other {{callCount} chamadas.}}"
+
+#: src/renderer/components/stats/background-display.ts
+#, fuzzy
+msgid "{calls, plural, one {{callCount} call} other {{callCount} calls}}"
+msgstr "{calls, plural, one {{callCount} chamada} many {{callCount} chamadas} other {{callCount} chamadas}}"
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "{costBucketUnit, select, hour {Cost per hour by model} day {Cost per day by model} week {Cost per week by model} other {Cost per {costBucketMinutes} minutes by model}}"
+msgstr "{costBucketUnit, select, hour {Custo por hora por modelo} day {Custo por dia por modelo} week {Custo por semana por modelo} other {Custo a cada {costBucketMinutes} minutos por modelo}}"
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "{costBucketUnit, select, hour {cost per hour, stacked by model} day {cost per day, stacked by model} week {cost per week, stacked by model} other {cost per {costBucketMinutes} minutes, stacked by model}}"
+msgstr "{costBucketUnit, select, hour {custo por hora, empilhado por modelo} day {custo por dia, empilhado por modelo} week {custo por semana, empilhado por modelo} other {custo a cada {costBucketMinutes} minutos, empilhado por modelo}}"
+
+#: src/renderer/components/stats/background-display.ts
+#, fuzzy
+msgid "{freshInput} fresh input, {output} output, {cacheWrite} cache write, {cacheRead} cache read."
+msgstr "{freshInput} de entrada nova, {output} de saída, {cacheWrite} de gravação em cache, {cacheRead} de leitura em cache."
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "{freshInputText} in / {outputText} out"
+msgstr "{freshInputText} entrada / {outputText} saída"
+
+#: src/renderer/components/stats/background-display.ts
+#, fuzzy
+msgid "{jobName}, {modelLine}."
+msgstr "{jobName}, {modelLine}."
+
+#: src/renderer/components/stats/background-display.ts
+#, fuzzy
+msgid "{jobName}."
+msgstr "{jobName}."
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "{liveSessionCount} active now"
+msgstr "{liveSessionCount} ativas agora"
+
+#: src/renderer/components/stats/DesignAgentsCard.tsx
+#, fuzzy
+msgid "{name}: {costText}, {toolCalls}, {tokens} tokens"
+msgstr "{name}: {costText}, {toolCalls}, {tokens} tokens"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "{nestedCount, plural, one {{nestedCountText} of {subagentTotalText} was spawned by another subagent.} other {{nestedCountText} of {subagentTotalText} were spawned by another subagent.}}"
+msgstr "{nestedCount, plural, one {{nestedCountText} de {subagentTotalText} foi gerado por outro subagente.} many {{nestedCountText} de {subagentTotalText} foram gerados por outro subagente.} other {{nestedCountText} de {subagentTotalText} foram gerados por outro subagente.}}"
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "{skippedCount, plural, one {Skipped # project with an unreadable database: {skippedNames}} other {Skipped # projects with unreadable databases: {skippedNames}}}"
+msgstr "{skippedCount, plural, one {Ignorado # projeto com banco de dados ilegível: {skippedNames}} many {Ignorados # de projetos com bancos de dados ilegíveis: {skippedNames}} other {Ignorados # projetos com bancos de dados ilegíveis: {skippedNames}}}"
+
+#: src/renderer/components/stats/BreakdownCard.tsx
+#, fuzzy
+msgid "{sliceLabel}: {cost}, {tokenCount} tokens"
+msgstr "{sliceLabel}: {cost}, {tokenCount} tokens"
+
+#: src/renderer/components/stats/BreakdownCard.tsx
+#, fuzzy
+msgid "{sliceLabel}: {tokenCount} tokens"
+msgstr "{sliceLabel}: {tokenCount} tokens"
+
+#: src/renderer/components/stats/BreakdownCard.tsx
+#, fuzzy
+msgid "{sliceLabel}: {tokenCount} tokens, {cost}"
+msgstr "{sliceLabel}: {tokenCount} tokens, {cost}"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "{subagentCacheReadText} cache read."
+msgstr "{subagentCacheReadText} de leitura em cache."
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "{subagentCount, plural, one {{subagentCountText} subagent} other {{subagentCountText} subagents}}"
+msgstr "{subagentCount, plural, one {{subagentCountText} subagente} many {{subagentCountText} subagentes} other {{subagentCountText} subagentes}}"
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "{tokenBucketUnit, select, hour {Cache hit rate per hour over the selected range} day {Cache hit rate per day over the selected range} week {Cache hit rate per week over the selected range} other {Cache hit rate per {tokenBucketMinutes} minutes over the selected range}}"
+msgstr "{tokenBucketUnit, select, hour {Taxa de acertos do cache por hora no intervalo selecionado} day {Taxa de acertos do cache por dia no intervalo selecionado} week {Taxa de acertos do cache por semana no intervalo selecionado} other {Taxa de acertos do cache a cada {tokenBucketMinutes} minutos no intervalo selecionado}}"
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "{tokenBucketUnit, select, hour {Cache hit rate per hour} day {Cache hit rate per day} week {Cache hit rate per week} other {Cache hit rate per {tokenBucketMinutes} minutes}}"
+msgstr "{tokenBucketUnit, select, hour {Taxa de acertos do cache por hora} day {Taxa de acertos do cache por dia} week {Taxa de acertos do cache por semana} other {Taxa de acertos do cache a cada {tokenBucketMinutes} minutos}}"
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "{tokenBucketUnit, select, hour {Tokens per hour by model} day {Tokens per day by model} week {Tokens per week by model} other {Tokens per {tokenBucketMinutes} minutes by model}}"
+msgstr "{tokenBucketUnit, select, hour {Tokens por hora por modelo} day {Tokens por dia por modelo} week {Tokens por semana por modelo} other {Tokens a cada {tokenBucketMinutes} minutos por modelo}}"
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "{tokenBucketUnit, select, hour {tokens per hour, stacked by model} day {tokens per day, stacked by model} week {tokens per week, stacked by model} other {tokens per {tokenBucketMinutes} minutes, stacked by model}}"
+msgstr "{tokenBucketUnit, select, hour {tokens por hora, empilhados por modelo} day {tokens por dia, empilhados por modelo} week {tokens por semana, empilhados por modelo} other {tokens a cada {tokenBucketMinutes} minutos, empilhados por modelo}}"
+
+#: src/renderer/components/stats/BackgroundCard.tsx
+#, fuzzy
+msgid "{tokenCount} tokens"
+msgstr "{tokenCount} tokens"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "{tokensPerHourText} tokens/hr"
+msgstr "{tokensPerHourText} tokens/h"
+
+#: src/renderer/components/stats/DesignAgentsCard.tsx
+#, fuzzy
+msgid "{toolCallCount, plural, one {# tool call} other {# tool calls}}"
+msgstr "{toolCallCount, plural, one {# chamada de ferramenta} many {# de chamadas de ferramenta} other {# chamadas de ferramenta}}"
+
+#: src/renderer/components/stats/DesignAgentsCard.tsx
+#, fuzzy
+msgid "{totalTokensText} tokens"
+msgstr "{totalTokensText} tokens"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "{usdPerHourText}/hr"
+msgstr "{usdPerHourText}/h"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgctxt "per hour, after a cost"
+msgid "/hr"
+msgstr "/h"
+
+#: src/renderer/components/stats/BackgroundCard.tsx
+#, fuzzy
+msgid "About background calls"
+msgstr "Sobre chamadas em segundo plano"
+
+#: src/renderer/components/stats/DesignAgentsCard.tsx
+#, fuzzy
+msgid "About Designers"
+msgstr "Sobre os designers"
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "About these numbers"
+msgstr "Sobre estes números"
+
+#: src/renderer/components/stats/PerProjectTable.tsx
+#, fuzzy
+msgid "Agent with the most tokens in this project over the range"
+msgstr "Agente com mais tokens neste projeto no período"
+
+#: src/renderer/components/stats/StatsScopePicker.tsx
+#, fuzzy
+msgid "All Projects"
+msgstr "Todos os projetos"
+
+#: src/renderer/components/stats/period-options.ts
+#, fuzzy
+msgid "All Time"
+msgstr "Todo o período"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "API-equivalent"
+msgstr "Equivalente à API"
+
+#: src/renderer/components/stats/BackgroundHistoryCard.tsx
+#, fuzzy
+msgid "API-equivalent cost as each agent reported it"
+msgstr "Custo equivalente à API conforme informado por cada agente"
+
+#: src/renderer/components/stats/PerProjectTable.tsx
+#, fuzzy
+msgid "API-equivalent cost as reported by agents (subscription sessions may report $0)"
+msgstr "Custo equivalente na API conforme informado pelos agentes (sessões por assinatura podem informar $0)"
+
+#: src/renderer/components/stats/StatsCustomRangePicker.tsx
+#, fuzzy
+msgid "Apply"
+msgstr "Aplicar"
+
+#: src/renderer/components/stats/background-display.ts
+#, fuzzy
+msgid "Average {averageTime} per call."
+msgstr "Média de {averageTime} por chamada."
+
+#: src/renderer/components/stats/PerProjectTable.tsx
+#, fuzzy
+msgid "Average time the agent waited on you per session. Covers only sessions with activity tracking."
+msgstr "Tempo médio em que o agente esperou por você por sessão. Inclui apenas sessões com rastreamento de atividade."
+
+#: src/renderer/components/stats/PerProjectTable.tsx
+#, fuzzy
+msgid "Average time the agent was working per session, excluding idle. Covers only sessions with activity tracking, which is fewer than the Sessions column counts."
+msgstr "Tempo médio em que o agente trabalhou por sessão, sem contar a inatividade. Inclui apenas sessões com rastreamento de atividade, que são menos do que as contadas na coluna Sessões."
+
+#: src/renderer/components/stats/BackgroundHistoryCard.tsx
+#, fuzzy
+msgid "Average wall time per call"
+msgstr "Tempo real médio por chamada"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#: src/renderer/components/stats/PerProjectTable.tsx
+#, fuzzy
+msgid "Avg Active"
+msgstr "Média ativa"
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "Avg Active is time the agent was working, over the sessions with activity tracking, which is fewer than the Sessions count."
+msgstr "Média ativa é o tempo em que o agente esteve trabalhando, nas sessões com rastreamento de atividade, que são menos que a contagem de Sessões."
+
+#: src/renderer/components/stats/BackgroundHistoryCard.tsx
+#, fuzzy
+msgid "Avg time"
+msgstr "Tempo médio"
+
+#: src/renderer/components/stats/PerProjectTable.tsx
+#, fuzzy
+msgid "Avg Waiting"
+msgstr "Média em espera"
+
+#: src/renderer/components/stats/StatsFilterRow.tsx
+#, fuzzy
+msgid "Back to the full range"
+msgstr "Voltar ao período completo"
+
+#: src/renderer/components/stats/BackgroundCard.tsx
+#, fuzzy
+msgid "Background"
+msgstr "Segundo plano"
+
+#: src/renderer/components/stats/BackgroundCard.tsx
+#, fuzzy
+msgid "Background calls"
+msgstr "Chamadas em segundo plano"
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "Background calls are headless agent calls Kangentic makes for you, such as Condition checks and task titles. None is a session, so none is in the session figures."
+msgstr "Chamadas em segundo plano são chamadas de agente headless que o Kangentic faz por você, como verificações de condição e títulos de tarefas. Nenhuma é uma sessão, então nenhuma entra nos números de sessões."
+
+#: src/renderer/components/stats/BackgroundHistoryCard.tsx
+#, fuzzy
+msgid "Background calls by day"
+msgstr "Chamadas em segundo plano por dia"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "Burn Rate"
+msgstr "Taxa de consumo"
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "Burn rate (cost/hr)"
+msgstr "Taxa de consumo (custo/h)"
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "Burn rate (tokens/hr)"
+msgstr "Taxa de consumo (tokens/h)"
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "Burn rate over time in cost per hour"
+msgstr "Taxa de consumo ao longo do tempo em custo por hora"
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "Burn rate over time in tokens per hour"
+msgstr "Taxa de consumo ao longo do tempo em tokens por hora"
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "By agent"
+msgstr "Por agente"
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "By effort"
+msgstr "Por esforço"
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "By model"
+msgstr "Por modelo"
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "By subagent"
+msgstr "Por subagente"
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "cache hit rate"
+msgstr "taxa de acertos do cache"
+
+#: src/renderer/components/stats/BackgroundHistoryCard.tsx
+#: src/renderer/components/stats/useStatsData.ts
+#, fuzzy
+msgid "Cache read"
+msgstr "Leitura de cache"
+
+#: src/renderer/components/stats/PerProjectTable.tsx
+#, fuzzy
+msgid "Cache Read"
+msgstr "Leitura de cache"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "Cache read as a share of all input: {cacheReadText} read against {cacheWriteText} written and {freshInputText} fresh."
+msgstr "Leitura de cache como parcela de toda a entrada: {cacheReadText} lidos contra {cacheWriteText} gravados e {freshInputText} novos."
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "Cache read over all input"
+msgstr "Leitura do cache sobre toda a entrada"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "Cache Reads"
+msgstr "Cache lido"
+
+#: src/renderer/components/stats/BackgroundHistoryCard.tsx
+#: src/renderer/components/stats/useStatsData.ts
+#, fuzzy
+msgid "Cache write"
+msgstr "Gravação de cache"
+
+#: src/renderer/components/stats/BackgroundHistoryCard.tsx
+#, fuzzy
+msgid "Calls"
+msgstr "Chamadas"
+
+#: src/renderer/components/stats/BackgroundHistoryCard.tsx
+#, fuzzy
+msgid "Calls that errored or timed out. They still cost what the agent reported."
+msgstr "Chamadas com erro ou tempo esgotado. Elas ainda custam o que o agente informou."
+
+#: src/renderer/components/stats/StatsMetricToggle.tsx
+#, fuzzy
+msgid "Chart metric"
+msgstr "Métrica do gráfico"
+
+#: src/renderer/components/stats/StatsCustomRangePicker.tsx
+#, fuzzy
+msgid "Clear custom range"
+msgstr "Limpar intervalo personalizado"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "CLI invocations, counting each resume of a conversation separately"
+msgstr "Invocações da CLI, contando cada retomada de conversa separadamente"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "Compactions"
+msgstr "Compactações"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "Context compactions across the range"
+msgstr "Compactações de contexto no período"
+
+#: src/renderer/components/stats/BreakdownCard.tsx
+#, fuzzy
+msgid "cost"
+msgstr "custo"
+
+#: src/renderer/components/stats/BackgroundHistoryCard.tsx
+#: src/renderer/components/stats/KpiTiles.tsx
+#: src/renderer/components/stats/PerProjectTable.tsx
+#: src/renderer/components/stats/StatsMetricToggle.tsx
+#, fuzzy
+msgid "Cost"
+msgstr "Custo"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "Cost and main-thread tokens averaged over the whole selected range, idle time included. Both lines use the same hours, so each one times the range reproduces the tile above it."
+msgstr "Custo e tokens da thread principal em média ao longo de todo o período selecionado, incluindo o tempo ocioso. As duas linhas usam as mesmas horas, então cada uma multiplicada pelo período reproduz o bloco acima dela."
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "Cost covers finalized sessions plus any currently running, refreshed live as they progress."
+msgstr "O custo abrange sessões finalizadas e as em execução, atualizado ao vivo conforme avançam."
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "Cost is API-equivalent list price for the tokens each agent reported, not what a subscription was billed; subscription sessions may report $0."
+msgstr "O custo é o preço de tabela equivalente da API para os tokens informados por cada agente, não o valor cobrado por uma assinatura; sessões de assinatura podem informar $0."
+
+#: src/renderer/components/stats/PerProjectTable.tsx
+#, fuzzy
+msgid "Cost Share"
+msgstr "Parcela do custo"
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "cost/hr"
+msgstr "custo/h"
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "cumulative cost"
+msgstr "custo acumulado"
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "Cumulative cost over the selected range"
+msgstr "Custo acumulado no intervalo selecionado"
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "Cumulative spend"
+msgstr "Gasto acumulado"
+
+#: src/renderer/components/stats/StatsCustomRangePicker.tsx
+#, fuzzy
+msgctxt "Date range"
+msgid "Custom"
+msgstr "Personalizado"
+
+#: src/renderer/components/stats/BackgroundHistoryCard.tsx
+#, fuzzy
+msgid "Day"
+msgstr "Dia"
+
+#: src/renderer/components/stats/DesignAgentsCard.tsx
+#, fuzzy
+msgctxt "agent effort level"
+msgid "default"
+msgstr "padrão"
+
+#: src/renderer/components/stats/DesignAgentsCard.tsx
+#, fuzzy
+msgid "Designers"
+msgstr "Designers"
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "Designers draw each task's designs. They are sessions, so their spend is in every figure above, outside Live."
+msgstr "Os designers criam os designs de cada tarefa. Eles são sessões, então seus gastos entram em todos os números acima, exceto em Ao vivo."
+
+#: src/renderer/components/stats/BackgroundHistoryCard.tsx
+#, fuzzy
+msgid "Failed"
+msgstr "Com falha"
+
+#: src/renderer/components/stats/LazyStatsDashboard.tsx
+#, fuzzy
+msgid "Failed to load the usage dashboard"
+msgstr "Falha ao carregar o painel de uso"
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "Failed to load usage stats: {error}"
+msgstr "Falha ao carregar as estatísticas de uso: {error}"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#: src/renderer/components/stats/PerProjectTable.tsx
+#, fuzzy
+msgid "Files"
+msgstr "Arquivos"
+
+#: src/renderer/components/stats/PerProjectTable.tsx
+#, fuzzy
+msgid "Files changed by agent sessions (git diff vs the base branch)"
+msgstr "Arquivos alterados pelas sessões de agente (git diff em relação ao branch base)"
+
+#: src/renderer/components/stats/PerProjectTable.tsx
+#, fuzzy
+msgid "Finalized sessions in the range"
+msgstr "Sessões finalizadas no período"
+
+#: src/renderer/components/stats/BackgroundHistoryCard.tsx
+#, fuzzy
+msgid "Fresh in"
+msgstr "Entrada nova"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "Fresh input and output from {subagentTurnCountText} subagent turn(s). The Tokens tile is main-thread only, so these are on top of it; the session's reported Cost already covers them."
+msgstr "Entrada e saída novas de {subagentTurnCountText} turno(s) de subagente. O bloco Tokens considera só a thread principal, então estes se somam a ele; o Custo informado da sessão já os inclui."
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "Fresh input and output on the main thread. {cacheWriteText} cache write and {cacheReadText} cache read are counted separately and priced differently."
+msgstr "Entrada e saída novas na thread principal. {cacheWriteText} de gravação em cache e {cacheReadText} de leitura em cache são contados separadamente e têm preços diferentes."
+
+#: src/renderer/components/stats/PerProjectTable.tsx
+#, fuzzy
+msgid "Fresh input tokens across the turns in this range (cache reads counted separately)"
+msgstr "Tokens de entrada novos nos turnos deste período (leituras de cache contadas à parte)"
+
+#: src/renderer/components/stats/StatsCustomRangePicker.tsx
+#, fuzzy
+msgid "From"
+msgstr "De"
+
+#: src/renderer/components/stats/BackgroundCard.tsx
+#, fuzzy
+msgid "Headless agent calls Kangentic makes for you, kept out of the totals above"
+msgstr "Chamadas de agente headless que o Kangentic faz por você, excluídas dos totais acima"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "incl. {designAgentCostText} Designers"
+msgstr "incl. {designAgentCostText} de Designers"
+
+#: src/renderer/components/stats/useStatsData.ts
+#, fuzzy
+msgctxt "Usage statistics"
+msgid "Input"
+msgstr "Entrada"
+
+#: src/renderer/components/stats/BackgroundHistoryCard.tsx
+#, fuzzy
+msgid "Job"
+msgstr "Tarefa"
+
+#: src/renderer/components/stats/PerProjectTable.tsx
+#, fuzzy
+msgid "Last Active"
+msgstr "Última atividade"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#: src/renderer/components/stats/PerProjectTable.tsx
+#, fuzzy
+msgid "Lines"
+msgstr "Linhas"
+
+#: src/renderer/components/stats/PerProjectTable.tsx
+#, fuzzy
+msgid "Lines added / removed by agent sessions (git diff vs the base branch)"
+msgstr "Linhas adicionadas / removidas pelas sessões de agente (git diff em relação ao branch base)"
+
+#: src/renderer/components/stats/period-options.ts
+#, fuzzy
+msgctxt "Usage statistics"
+msgid "Live"
+msgstr "Ao vivo"
+
+#: src/renderer/components/stats/BackgroundHistoryCard.tsx
+#, fuzzy
+msgid "Model"
+msgstr "Modelo"
+
+#: src/renderer/components/stats/PerProjectTable.tsx
+#, fuzzy
+msgid "Most recent session start in the range"
+msgstr "Início de sessão mais recente no período"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "No activity tracking recorded in this range"
+msgstr "Nenhum rastreamento de atividade registrado neste período"
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "No agent turns recorded in the last 2 hours"
+msgstr "Nenhum turno de agente registrado nas últimas 2 horas"
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "No agent turns recorded in this range"
+msgstr "Nenhum turno de agente registrado neste intervalo"
+
+#: src/renderer/components/stats/BackgroundCard.tsx
+#: src/renderer/components/stats/BackgroundHistoryCard.tsx
+#, fuzzy
+msgid "No background calls in this range"
+msgstr "Nenhuma chamada em segundo plano neste período"
+
+#: src/renderer/components/stats/background-display.ts
+#, fuzzy
+msgid "No calls in this range"
+msgstr "Nenhuma chamada neste período"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "No cost reported by agents in this range"
+msgstr "Nenhum custo informado pelos agentes neste período"
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "No input recorded in the last 2 hours"
+msgstr "Nenhuma entrada registrada nas últimas 2 horas"
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "No input recorded in this range"
+msgstr "Nenhuma entrada registrada neste intervalo"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "No per-turn token data recorded in this range"
+msgstr "Nenhum dado de tokens por turno registrado neste período"
+
+#: src/renderer/components/stats/PerProjectTable.tsx
+#, fuzzy
+msgid "No project usage recorded yet"
+msgstr "Nenhum uso de projeto registrado ainda"
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "No spend recorded in the last 2 hours"
+msgstr "Nenhum gasto registrado nas últimas 2 horas"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "No subagent turns recorded in this range"
+msgstr "Nenhum turno de subagente registrado neste período"
+
+#: src/renderer/components/stats/ChartCard.tsx
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "No usage recorded yet"
+msgstr "Nenhum uso registrado ainda"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "None reported by these agents in this range"
+msgstr "Nenhuma informada por estes agentes neste período"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "Not reported by these agents in this range"
+msgstr "Não informado por estes agentes neste período"
+
+#: src/renderer/components/stats/useStatsData.ts
+#, fuzzy
+msgctxt "Usage statistics"
+msgid "Other"
+msgstr "Outros"
+
+#: src/renderer/components/stats/useStatsData.ts
+#, fuzzy
+msgid "Other ({foldedCount})"
+msgstr "Outros ({foldedCount})"
+
+#: src/renderer/components/stats/BackgroundHistoryCard.tsx
+#: src/renderer/components/stats/useStatsData.ts
+#, fuzzy
+msgctxt "Usage statistics"
+msgid "Output"
+msgstr "Saída"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "over {coveredSessionsCompact} sessions"
+msgstr "em {coveredSessionsCompact} sessões"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "Per-turn capture starts {captureStart}, so this covers less of the range than Cost does."
+msgstr "A captura por turno começa em {captureStart}, então abrange menos do período do que o Custo."
+
+#: src/renderer/components/stats/StatsCustomRangePicker.tsx
+#, fuzzy
+msgid "Pick a custom month range"
+msgstr "Escolha um intervalo de meses personalizado"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "Priced at API list rates from the tokens each agent reported. Not what a subscription was billed."
+msgstr "Calculado pelos preços de tabela da API a partir dos tokens informados por cada agente. Não é o valor cobrado por uma assinatura."
+
+#: src/renderer/components/stats/PerProjectTable.tsx
+#: src/renderer/components/stats/StatsScopePicker.tsx
+#, fuzzy
+msgid "Project"
+msgstr "Projeto"
+
+#: src/renderer/components/stats/StatsScopePicker.tsx
+#, fuzzy
+msgid "Project scope"
+msgstr "Escopo do projeto"
+
+#: src/renderer/components/stats/PerProjectTable.tsx
+#, fuzzy
+msgid "Registered project - click a row to view that project in the dashboard"
+msgstr "Projeto registrado - clique em uma linha para ver esse projeto no painel"
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgctxt "Action"
+msgid "Retry"
+msgstr "Tentar novamente"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#: src/renderer/components/stats/PerProjectTable.tsx
+#, fuzzy
+msgid "Sessions"
+msgstr "Sessões"
+
+#: src/renderer/components/stats/PerProjectTable.tsx
+#, fuzzy
+msgid "Share of fresh input plus output across all projects in the range"
+msgstr "Parcela de entrada nova mais saída entre todos os projetos no período"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "Subagents"
+msgstr "Subagentes"
+
+#: src/renderer/components/stats/background-display.ts
+#, fuzzy
+msgid "The agent reported no usage for these calls, so their tokens and cost are not known."
+msgstr "O agente não informou o uso dessas chamadas, então os tokens e o custo são desconhecidos."
+
+#: src/renderer/components/stats/DesignAgentsCard.tsx
+#, fuzzy
+msgid "The agents that draw each task's designs, already counted in the totals above"
+msgstr "Os agentes que desenham os designs de cada tarefa, já incluídos nos totais acima"
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "The Knowledge Graph index is restarting. The figures refresh when it is back."
+msgstr "O índice do Grafo de conhecimento está reiniciando. Os números serão atualizados quando ele voltar."
+
+#: src/renderer/components/stats/period-options.ts
+#, fuzzy
+msgid "This Month"
+msgstr "Este mês"
+
+#: src/renderer/components/stats/PerProjectTable.tsx
+#, fuzzy
+msgid "This project's share of the total cost across all projects in the range"
+msgstr "Parcela deste projeto no custo total de todos os projetos no período"
+
+#: src/renderer/components/stats/period-options.ts
+#, fuzzy
+msgid "This Week"
+msgstr "Esta semana"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "Time the agent was working per session, and under it the time it waited on you. Covers the {coveredSessionsText} session(s) with activity tracking in this range, which is fewer than the Sessions tile counts."
+msgstr "Tempo em que o agente trabalhou por sessão e, abaixo, o tempo em que aguardou você. Abrange as {coveredSessionsText} sessões com rastreamento de atividade neste período, menos do que o bloco Sessões contabiliza."
+
+#: src/renderer/components/stats/StatsCustomRangePicker.tsx
+#, fuzzy
+msgid "To"
+msgstr "Até"
+
+#: src/renderer/components/stats/period-options.ts
+#, fuzzy
+msgid "Today"
+msgstr "Hoje"
+
+#: src/renderer/components/stats/PerProjectTable.tsx
+#, fuzzy
+msgid "Token Share"
+msgstr "Parcela de tokens"
+
+#: src/renderer/components/stats/BreakdownCard.tsx
+#: src/renderer/components/stats/charts/KngDonut.tsx
+#, fuzzy
+msgid "tokens"
+msgstr "tokens"
+
+#: src/renderer/components/stats/BackgroundHistoryCard.tsx
+#: src/renderer/components/stats/KpiTiles.tsx
+#: src/renderer/components/stats/StatsMetricToggle.tsx
+#, fuzzy
+msgid "Tokens"
+msgstr "Tokens"
+
+#: src/renderer/components/stats/BackgroundHistoryCard.tsx
+#, fuzzy
+msgid "Tokens and cost as each agent reported them"
+msgstr "Tokens e custo conforme informados por cada agente"
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "Tokens are counted per turn and kept apart by type, because cache reads are far larger and far cheaper than fresh input. Per-turn counting started later than cost, so a long range covers less of it."
+msgstr "Os tokens são contados por turno e separados por tipo, porque as leituras de cache são muito maiores e muito mais baratas que a entrada nova. A contagem por turno começou depois da de custo, então um intervalo longo cobre menos dela."
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "Tokens by type"
+msgstr "Tokens por tipo"
+
+#: src/renderer/components/stats/PerProjectTable.tsx
+#, fuzzy
+msgid "Tokens In"
+msgstr "Tokens de entrada"
+
+#: src/renderer/components/stats/PerProjectTable.tsx
+#, fuzzy
+msgid "Tokens Out"
+msgstr "Tokens de saída"
+
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "tokens per 5 minutes, stacked by token type"
+msgstr "tokens a cada 5 minutos, empilhados por tipo de token"
+
+#: src/renderer/components/stats/PerProjectTable.tsx
+#, fuzzy
+msgid "Tokens served from the prompt cache, counted apart from Tokens In"
+msgstr "Tokens servidos do cache de prompt, contados à parte de Tokens de entrada"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#: src/renderer/components/stats/StatsDashboardBody.tsx
+#, fuzzy
+msgid "tokens/hr"
+msgstr "tokens/h"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#: src/renderer/components/stats/PerProjectTable.tsx
+#, fuzzy
+msgid "Tool Calls"
+msgstr "Ferramentas"
+
+#: src/renderer/components/stats/PerProjectTable.tsx
+#, fuzzy
+msgid "Top Agent"
+msgstr "Agente principal"
+
+#: src/renderer/components/stats/BackgroundCard.tsx
+#: src/renderer/components/stats/DesignAgentsCard.tsx
+#, fuzzy
+msgid "Total"
+msgstr "Total"
+
+#: src/renderer/components/stats/DesignAgentsCard.tsx
+#, fuzzy
+msgid "Unknown model"
+msgstr "Modelo desconhecido"
+
+#: src/renderer/components/stats/StatsPage.tsx
+#, fuzzy
+msgid "Usage"
+msgstr "Uso"
+
+#: src/renderer/components/stats/background-display.ts
+#, fuzzy
+msgid "Usage reported for {reportedCount} of them."
+msgstr "Uso informado para {reportedCount} delas."
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "vs last month"
+msgstr "vs. mês passado"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "vs last week"
+msgstr "vs. semana passada"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "vs preceding window"
+msgstr "vs. janela anterior"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "vs prior 2h"
+msgstr "vs. 2h anteriores"
+
+#: src/renderer/components/stats/KpiTiles.tsx
+#, fuzzy
+msgid "vs yesterday"
+msgstr "vs. ontem"
+
+#: src/renderer/components/stats/BackgroundHistoryCard.tsx
+#, fuzzy
+msgid "What the CLI reported answering with; with no report, the model Kangentic asked for, or the agent default"
+msgstr "Modelo com que a CLI informou ter respondido; sem essa informação, o modelo solicitado pelo Kangentic ou o padrão do agente"

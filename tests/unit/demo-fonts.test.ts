@@ -72,7 +72,7 @@ describe('the faces the demo ships', () => {
     const boot = fs.readFileSync(path.join(REPO_ROOT, 'demo', 'boot.js'), 'utf8');
     expect(boot).toContain('fontFamily: demoFonts ? demoFonts.stacks.mono');
     expect(boot).toContain('lineHeight: demoFonts ? demoFonts.terminalLineHeight');
-    const config = fs.readFileSync(path.join(REPO_ROOT, 'demo', 'vite.config.mts'), 'utf8');
+    const config = fs.readFileSync(path.join(REPO_ROOT, 'demo', 'assets.mts'), 'utf8');
     expect(config).toContain('stacks: DEMO_FONT_STACKS, terminalLineHeight: DEMO_TERMINAL_LINE_HEIGHT');
     expect(DEMO_TERMINAL_LINE_HEIGHT).toBe(1.17);
   });
@@ -98,7 +98,7 @@ describe('the faces the demo ships', () => {
 
   it('hands the overrides to every FontFace boot.js makes, the guest page\'s included', () => {
     // boot.js is a classic script that cannot import the plan; the build hands it each face's metrics.
-    const config = fs.readFileSync(path.join(REPO_ROOT, 'demo', 'vite.config.mts'), 'utf8');
+    const config = fs.readFileSync(path.join(REPO_ROOT, 'demo', 'assets.mts'), 'utf8');
     expect(config).toContain('awaited: face.awaited, metrics: face.metrics }');
     const boot = fs.readFileSync(path.join(REPO_ROOT, 'demo', 'boot.js'), 'utf8');
     expect(boot).toContain('ascentOverride: spec.metrics.ascentOverride,');

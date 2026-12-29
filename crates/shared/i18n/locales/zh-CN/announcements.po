@@ -1,0 +1,42 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: zh-CN\n"
+
+#: src/renderer/components/announcements/AnnouncementsPage.tsx
+msgid "Announcements"
+msgstr "公告"
+
+#: src/renderer/components/announcements/AnnouncementsPage.tsx
+#, fuzzy
+msgctxt "announcements heading"
+msgid "Earlier"
+msgstr "更早"
+
+#: src/renderer/components/announcements/AnnouncementsPage.tsx
+#, fuzzy
+msgctxt "announcements heading"
+msgid "Latest"
+msgstr "最新"
+
+#: src/renderer/components/announcements/AnnouncementsPage.tsx
+#, fuzzy
+msgid "New"
+msgstr "新"
+
+#: src/renderer/components/announcements/AnnouncementsPage.tsx
+msgid "No announcements yet. Product news shows up here as it is published."
+msgstr "暂无公告。产品新闻发布后会显示在这里。"
+
+#: src/renderer/components/announcements/AnnouncementContent.tsx
+msgid "QR code: {linkLabel}"
+msgstr "二维码：{linkLabel}"
+
+#: src/renderer/components/announcements/AnnouncementsPage.tsx
+#, fuzzy
+msgid "Read"
+msgstr "已读"

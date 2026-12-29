@@ -151,7 +151,7 @@ describe('demo recordings carry the agent message trail a board card renders', (
     expect(dataset).toContain('setMessageTrail');
     const loader = fs.readFileSync(path.resolve(__dirname, '..', 'captures', 'helpers', 'demo-scrollback.ts'), 'utf-8');
     expect(loader).toContain('loadDemoMessageTrails');
-    const config = fs.readFileSync(path.resolve(__dirname, '..', '..', 'demo', 'vite.config.mts'), 'utf-8');
+    const config = fs.readFileSync(path.resolve(__dirname, '..', '..', 'demo', 'assets.mts'), 'utf-8');
     expect(config).toContain('loadDemoMessageTrails()');
   });
 

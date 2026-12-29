@@ -29,6 +29,7 @@
 import { test } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
+import { demoDistDir } from '../../../demo/dist-dir.mjs';
 import { startDemoServer } from '../../../demo/static-server.mjs';
 import { SCENES } from '../scenes';
 import { hideDevOnlyChrome, launchCaptureBrowser } from '../helpers/capture-page';
@@ -37,7 +38,7 @@ import { measureFrame } from '../helpers/frame-measure';
 import { frame, hero, inline, thumbnail, type Resolution } from '../helpers/resolutions';
 import { getOutputDir } from '../helpers/output-dir';
 
-const DIST_DIR = path.resolve(__dirname, '..', '..', '..', 'dist', 'demo');
+const DIST_DIR = demoDistDir(path.resolve(__dirname, '..', '..', '..'));
 const OUTPUT_DIR = getOutputDir('scenes');
 
 const RESOLUTIONS_BY_NAME: Record<string, Resolution> = { frame, hero, inline, thumbnail };

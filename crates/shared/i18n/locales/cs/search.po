@@ -1,0 +1,138 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: cs\n"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "{matchCount, plural, one {# match} other {# matches}}"
+msgstr "{matchCount, plural, one {# shoda} few {# shody} many {# shody} other {# shod}}"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "All projects"
+msgstr "Všechny projekty"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "archived"
+msgstr "archivováno"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Ask the Knowledge Graph: <0>\"{question}\"</0>"
+msgstr "Zeptat se grafu znalostí: <0>„{question}“</0>"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Backlog"
+msgstr "Backlog"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Close search"
+msgstr "Zavřít hledání"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Conversations"
+msgstr "Konverzace"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "History"
+msgstr "Historie"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Matched by meaning"
+msgstr "Shoda podle významu"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "No keyword matches in any project."
+msgstr "V žádném projektu nejsou shody s klíčovými slovy."
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "No keyword matches in this project."
+msgstr "V tomto projektu nejsou shody s klíčovými slovy."
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Opens the active terminal"
+msgstr "Otevře aktivní terminál"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Opens the conversation history"
+msgstr "Otevře historii konverzace"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Projects"
+msgstr "Projekty"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Search across tasks, backlog, conversations, session events, and projects."
+msgstr "Hledejte v úkolech, backlogu, konverzacích, událostech relací a projektech."
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Search failed"
+msgstr "Hledání selhalo"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Search tasks, backlog, conversations, session events, projects..."
+msgstr "Hledat úkoly, backlog, konverzace, události relací, projekty..."
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Searching..."
+msgstr "Hledání..."
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Session events"
+msgstr "Události relací"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "System"
+msgstr "Systém"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Tasks"
+msgstr "Úkoly"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Terminal"
+msgstr "Terminál"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "This project"
+msgstr "Tento projekt"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Tool"
+msgstr "Nástroj"
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "Type to find by title, description, or tool call."
+msgstr "Začněte psát a hledejte podle názvu, popisu nebo volání nástroje."
+
+#: src/renderer/components/search/SearchPalette.tsx
+#, fuzzy
+msgid "You"
+msgstr "Vy"

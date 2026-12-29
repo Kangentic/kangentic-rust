@@ -1,0 +1,2472 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 12:13-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: ja\n"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{automationName}\" failed against the task's current state."
+msgstr "「{automationName}」はタスクの現在の状態に対して失敗しました。"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{automationName}\" is still running against the task's current state."
+msgstr "「{automationName}」はタスクの現在の状態に対してまだ実行中です。"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{automationName}\" succeeded against the task's current state."
+msgstr "「{automationName}」はタスクの現在の状態に対して成功しました。"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{automationName}\" was interrupted against the task's current state."
+msgstr "「{automationName}」はタスクの現在の状態に対して中断されました。"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{automationName}\" was skipped against the task's current state."
+msgstr "「{automationName}」はタスクの現在の状態に対してスキップされました。"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "\"{projectName}\" is now at {projectPath}."
+msgstr "「{projectName}」は {projectPath} に移動しました。"
+
+#: src/renderer/hooks/useAgentDrivenInvalidation.ts
+#, fuzzy
+msgid "\"{swimlaneName}\""
+msgstr "「{swimlaneName}」"
+
+#: src/renderer/hooks/useAgentDrivenInvalidation.ts
+#, fuzzy
+msgid "\"{taskTitle}\""
+msgstr "「{taskTitle}」"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "\"{taskTitle}\" continues on {accountName}."
+msgstr "「{taskTitle}」は {accountName} で続行します。"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{taskTitle}\" did not run {command}."
+msgstr "「{taskTitle}」は{command}を実行しませんでした。"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{taskTitle}\" exited with code {exitCode}."
+msgstr "「{taskTitle}」はコード {exitCode} で終了しました。"
+
+#: src/renderer/hooks/useAgentDrivenInvalidation.ts
+#, fuzzy
+msgid "\"{taskTitle}\" in {columnName}."
+msgstr "{columnName} の「{taskTitle}」。"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{taskTitle}\" is {phase}."
+msgstr "「{taskTitle}」は{phase}です。"
+
+#: src/renderer/stores/board-store/task-completion-slice.ts
+#, fuzzy
+msgid "\"{taskTitle}\" is archived."
+msgstr "「{taskTitle}」をアーカイブしました。"
+
+#: src/renderer/utils/idle-toast.ts
+#, fuzzy
+msgid "\"{taskTitle}\" is asking you a question."
+msgstr "「{taskTitle}」があなたに質問しています。"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#, fuzzy
+msgid "\"{taskTitle}\" is back in {columnName}."
+msgstr "「{taskTitle}」を{columnName}に戻しました。"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#, fuzzy
+msgid "\"{taskTitle}\" is back on the board."
+msgstr "「{taskTitle}」をボードに戻しました。"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#: src/renderer/stores/board-store/task-slice.ts
+#, fuzzy
+msgid "\"{taskTitle}\" is running."
+msgstr "「{taskTitle}」を実行中です。"
+
+#: src/renderer/utils/idle-toast.ts
+#, fuzzy
+msgid "\"{taskTitle}\" is waiting for your approval."
+msgstr "「{taskTitle}」があなたの承認を待っています。"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{taskTitle}\" is waiting on the git queue."
+msgstr "「{taskTitle}」は git キューで待機中です。"
+
+#: src/renderer/utils/idle-toast.ts
+#, fuzzy
+msgid "\"{taskTitle}\" is waiting on you."
+msgstr "「{taskTitle}」があなたの応答を待っています。"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{taskTitle}\" ran {command} and cleared your unsent text."
+msgstr "「{taskTitle}」が{command}を実行し、未送信のテキストを消去しました。"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{taskTitle}\" ran {command} and interrupted the agent mid-task."
+msgstr "「{taskTitle}」が{command}を実行し、作業中のエージェントを中断しました。"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{taskTitle}\" ran {command} and restarted the session to deliver it."
+msgstr "「{taskTitle}」が{command}を実行し、反映のためセッションを再起動しました。"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{taskTitle}\" ran {command}, cleared your unsent text and restarted the session to deliver it."
+msgstr "「{taskTitle}」が{command}を実行し、未送信のテキストを消去して、反映のためセッションを再起動しました。"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{taskTitle}\" ran {command}, interrupted the agent mid-task and restarted the session to deliver it."
+msgstr "「{taskTitle}」が{command}を実行し、作業中のエージェントを中断して、反映のためセッションを再起動しました。"
+
+#: src/renderer/lib/auto-name-scheduler.ts
+#, fuzzy
+msgid "\"{taskTitle}\" replaces the placeholder title."
+msgstr "仮のタイトルを「{taskTitle}」に置き換えました。"
+
+#: src/renderer/lib/conversation-expired.ts
+#, fuzzy
+msgid "\"{taskTitle}\" started fresh because its conversation from {lastActive} expired."
+msgstr "{lastActive} の会話の有効期限が切れたため、「{taskTitle}」は新しい会話で開始されました。"
+
+#: src/renderer/lib/conversation-expired.ts
+#, fuzzy
+msgid "\"{taskTitle}\" started fresh because its last conversation expired."
+msgstr "前回の会話の有効期限が切れたため、「{taskTitle}」は新しい会話で開始されました。"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "\"{taskTitle}\" waits until an account can take it."
+msgstr "「{taskTitle}」は、受け入れ可能なアカウントが空くまで待機します。"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{taskTitle}\" was idle for {timeoutMinutes, plural, one {# minute} other {# minutes}}."
+msgstr "{timeoutMinutes, plural, other {「{taskTitle}」は#分間アイドル状態でした。}}"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "\"{taskTitle}\": \"{automationName}\" failed on {columnName}."
+msgstr "「{taskTitle}」: 「{automationName}」は {columnName} で失敗しました。"
+
+#: src/renderer/lib/stop-script-toast.ts
+#, fuzzy
+msgid "\"{taskTitle}\": {detail}"
+msgstr "「{taskTitle}」: {detail}"
+
+#: src/renderer/lib/stop-script-toast.ts
+#, fuzzy
+msgid "\"{taskTitle}\": exited with code {exitCode}."
+msgstr "「{taskTitle}」: コード {exitCode} で終了しました。"
+
+#: src/renderer/lib/stop-script-toast.ts
+#, fuzzy
+msgid "\"{taskTitle}\": timed out after {minutes, plural, one {# minute} other {# minutes}}."
+msgstr "{minutes, plural, other {「{taskTitle}」: # 分後にタイムアウトしました。}}"
+
+#: src/renderer/lib/stop-script-toast.ts
+#, fuzzy
+msgid "\"{taskTitle}\": timed out after {seconds, plural, one {# second} other {# seconds}}."
+msgstr "{seconds, plural, other {「{taskTitle}」: # 秒後にタイムアウトしました。}}"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "{agentName} sessions continue {resetMoment}, when the first account resets."
+msgstr "{agentName} のセッションは、最初のアカウントがリセットされる {resetMoment} に続行します。"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "{agentName} sessions continue in {duration}, when the first account resets."
+msgstr "{agentName} のセッションは、最初のアカウントがリセットされる {duration} 後に続行します。"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "{agentName} sessions continue when the first account resets."
+msgstr "{agentName} のセッションは、最初のアカウントがリセットされると続行します。"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "{agentName} still refuses {accountName}."
+msgstr "{agentName} は引き続き {accountName} を拒否しています。"
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "{basePill} will be checked out in the project folder"
+msgstr "{basePill} をプロジェクトフォルダーにチェックアウトします"
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "{branchPill} exists and will be checked out in a new worktree"
+msgstr "{branchPill} は既に存在するため、新しいワークツリーにチェックアウトします"
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "{branchPill} exists and will be checked out in the project folder"
+msgstr "{branchPill} は既に存在するため、プロジェクトフォルダーにチェックアウトします"
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "{branchPill} will be created from {basePill} in a new worktree"
+msgstr "{basePill} から {branchPill} を新しいワークツリーに作成します"
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "{branchPill} will be created from {basePill} in the project folder"
+msgstr "{basePill} から {branchPill} をプロジェクトフォルダーに作成します"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "{count, plural, one {Couldn't pause # agent} other {Couldn't pause # agents}}"
+msgstr "{count, plural, other {# 件のエージェントを一時停止できませんでした}}"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "{count, plural, one {Counted # task as finished} other {Counted # tasks as finished}}"
+msgstr "{count, plural, other {# 件のタスクを完了として集計しました}}"
+
+#: src/renderer/components/TemplateTextField.tsx
+#, fuzzy
+msgid "{count, plural, one {Unknown variable: {variableNames}. It will be sent as written.} other {Unknown variables: {variableNames}. They will be sent as written.}}"
+msgstr "{count, plural, other {不明な変数: {variableNames}。記述どおりに送信されます。}}"
+
+#: src/renderer/utils/rate-limit-window.ts
+#, fuzzy
+msgid "{count}h session"
+msgstr "{count}時間セッション"
+
+#: src/renderer/utils/rate-limit-window.ts
+#, fuzzy
+msgid "{count}m session"
+msgstr "{count}分セッション"
+
+#: src/renderer/utils/format-session.ts
+#: src/renderer/utils/rate-limit-window.ts
+#, fuzzy
+msgid "{days}d"
+msgstr "{days}日"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "{failed, plural, one {# running session could not move.} other {# running sessions could not move.}}"
+msgstr "{failed, plural, other {実行中のセッション # 件を移動できませんでした。}}"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "{failedCount, plural, one {Couldn't stop # process from \"{taskTitle}\", and {keptCount, plural, one {# more is still running.} other {# more are still running.}}} other {Couldn't stop # processes from \"{taskTitle}\", and {keptCount, plural, one {# more is still running.} other {# more are still running.}}}}"
+msgstr "{failedCount, plural, other {「{taskTitle}」の # 個のプロセスを停止できませんでした。{keptCount, plural, other {さらに # 個がまだ実行中です。}}}}"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "{failedCount, plural, one {Couldn't stop # process from \"{taskTitle}\".} other {Couldn't stop # processes from \"{taskTitle}\".}}"
+msgstr "{failedCount, plural, other {「{taskTitle}」の # 個のプロセスを停止できませんでした。}}"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "{failedCount, plural, one {Couldn't stop # process from {taskCount, plural, other {# tasks}}, and {keptCount, plural, one {# more is still running.} other {# more are still running.}}} other {Couldn't stop # processes from {taskCount, plural, other {# tasks}}, and {keptCount, plural, one {# more is still running.} other {# more are still running.}}}}"
+msgstr "{failedCount, plural, other {{taskCount, plural, other {# 個のタスク}}の # 個のプロセスを停止できませんでした。{keptCount, plural, other {さらに # 個がまだ実行中です。}}}}"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "{failedCount, plural, one {Couldn't stop # process from {taskCount, plural, other {# tasks}}.} other {Couldn't stop # processes from {taskCount, plural, other {# tasks}}.}}"
+msgstr "{failedCount, plural, other {{taskCount, plural, other {# 個のタスク}}の # 個のプロセスを停止できませんでした。}}"
+
+#: src/renderer/utils/project-folder-toast.ts
+#, fuzzy
+msgid "{folderPath} is still on disk."
+msgstr "{folderPath} はまだディスクに残っています。"
+
+#: src/renderer/utils/format-session.ts
+#, fuzzy
+msgid "{hours}h"
+msgstr "{hours}時間"
+
+#: src/renderer/utils/format-session.ts
+#, fuzzy
+msgid "{hours}h {minutes}m"
+msgstr "{hours}時間{minutes}分"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "{interruptedCount, plural, one {# automation didn't finish before Kangentic closed.} other {# automations didn't finish before Kangentic closed.}}"
+msgstr "{interruptedCount, plural, other {Kangentic の終了前に # 件のオートメーションが完了しませんでした。}}"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "{interruptedCount, plural, one {Automation interrupted} other {Automations interrupted}}"
+msgstr "{interruptedCount, plural, other {オートメーションが中断されました}}"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "{keptCount, plural, one {# process from \"{taskTitle}\" is still running.} other {# processes from \"{taskTitle}\" are still running.}}"
+msgstr "{keptCount, plural, other {「{taskTitle}」の # 個のプロセスがまだ実行中です。}}"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "{keptCount, plural, one {# process from {taskCount, plural, other {# tasks}} is still running.} other {# processes from {taskCount, plural, other {# tasks}} are still running.}}"
+msgstr "{keptCount, plural, other {{taskCount, plural, other {# 個のタスク}}の # 個のプロセスがまだ実行中です。}}"
+
+#: src/renderer/utils/format-session.ts
+#, fuzzy
+msgid "{minutes}m"
+msgstr "{minutes}分"
+
+#: src/renderer/utils/format-session.ts
+#, fuzzy
+msgid "{minutes}m {seconds}s"
+msgstr "{minutes}分{seconds}秒"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "{moved, plural, one {# running session} other {# running sessions}} moved to {accountName}."
+msgstr "{moved, plural, other {実行中のセッション # 件を {accountName} に移動しました。}}"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "{moved, plural, one {# session moved} other {# sessions moved}} to {accountName}, {pending} more at the next pause."
+msgstr "{moved, plural, other {# 件のセッションを {accountName} に移動しました。残り {pending} 件は次の一時停止時に移動します。}}"
+
+#: src/renderer/components/MarkdownRenderer.tsx
+#, fuzzy
+msgid "{path} has no changes in this view"
+msgstr "{path} はこのビューに変更がありません"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "{pending, plural, one {# working session moves} other {# working sessions move}} to {accountName} at the next pause."
+msgstr "{pending, plural, other {作業中のセッション # 件は、次の一時停止時に {accountName} に移動します。}}"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "{processCount, plural, one {\"{taskTitle}\" left # process running.} other {\"{taskTitle}\" left # processes running.}}"
+msgstr "{processCount, plural, other {「{taskTitle}」の # 個のプロセスが実行中のまま残っています。}}"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "{processCount, plural, one {{taskCount, plural, other {# tasks}} left # process running.} other {{taskCount, plural, other {# tasks}} left # processes running.}}"
+msgstr "{processCount, plural, other {{taskCount, plural, other {# 個のタスク}}の # 個のプロセスが実行中のまま残っています。}}"
+
+#: src/renderer/utils/format-session.ts
+#, fuzzy
+msgid "{seconds}s"
+msgstr "{seconds}秒"
+
+#: src/renderer/components/ProjectsPicker.tsx
+#, fuzzy
+msgid "{selectedCount, plural, one {# project} other {# projects}}"
+msgstr "{selectedCount, plural, other {# 件のプロジェクト}}"
+
+#: src/renderer/components/ProjectsPicker.tsx
+#, fuzzy
+msgid "{selectedCount} of {selectableCount}"
+msgstr "{selectedCount} / {selectableCount}"
+
+#: src/renderer/components/ProjectsPicker.tsx
+#, fuzzy
+msgid "{selectedCount} of {selectableCount} shown"
+msgstr "{selectableCount} 件中 {selectedCount} 件を表示"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "{sessionIdShort} exited with code {exitCode}."
+msgstr "{sessionIdShort} はコード {exitCode} で終了しました。"
+
+#: src/renderer/utils/idle-toast.ts
+#, fuzzy
+msgid "{sessionIdShort} is asking you a question."
+msgstr "{sessionIdShort} があなたに質問しています。"
+
+#: src/renderer/utils/idle-toast.ts
+#, fuzzy
+msgid "{sessionIdShort} is waiting for your approval."
+msgstr "{sessionIdShort} があなたの承認を待っています。"
+
+#: src/renderer/utils/idle-toast.ts
+#, fuzzy
+msgid "{sessionIdShort} is waiting on you."
+msgstr "{sessionIdShort} があなたの応答を待っています。"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "{sessionIdShort} was idle for {timeoutMinutes, plural, one {# minute} other {# minutes}}."
+msgstr "{timeoutMinutes, plural, other {{sessionIdShort} は#分間アイドル状態でした。}}"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "{stoppedCount, plural, one {Stopped # leftover process from \"{taskTitle}\".} other {Stopped # leftover processes from \"{taskTitle}\".}}"
+msgstr "{stoppedCount, plural, other {「{taskTitle}」の残存プロセスを # 個停止しました。}}"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "{stoppedCount, plural, one {Stopped # leftover process from {taskCount, plural, other {# tasks}}.} other {Stopped # leftover processes from {taskCount, plural, other {# tasks}}.}}"
+msgstr "{stoppedCount, plural, other {{taskCount, plural, other {# 個のタスク}}の残存プロセスを # 個停止しました。}}"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#, fuzzy
+msgid "{taskCount, plural, one {# task is back in {columnName}.} other {# tasks are back in {columnName}.}}"
+msgstr "{taskCount, plural, other {# 件のタスクを{columnName}に戻しました。}}"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#, fuzzy
+msgid "{taskCount, plural, one {# task is back on the board.} other {# tasks are back on the board.}}"
+msgstr "{taskCount, plural, other {# 件のタスクをボードに戻しました。}}"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "{taskCount, plural, one {It resumes automatically when Task {taskLabels} is moved to Done.} other {It resumes automatically when Tasks {taskLabels} are moved to Done.}}"
+msgstr "{taskCount, plural, other {タスク {taskLabels} が完了に移動されると自動的に再開されます。}}"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "{taskCount, plural, one {Task {taskLabels} was moved to Done.} other {Tasks {taskLabels} were moved to Done.}}"
+msgstr "{taskCount, plural, other {タスク {taskLabels} が完了に移動されました。}}"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "{taskCount, plural, one {The task of \"{workflowTitle}\" is in Done.} other {All # tasks of \"{workflowTitle}\" are in Done.}}"
+msgstr "{taskCount, plural, other {「{workflowTitle}」の全 # 件のタスクが完了にあります。}}"
+
+#: src/renderer/components/ColumnPicker.tsx
+#, fuzzy
+msgid "{value} (not on this board)"
+msgstr "{value} (このボードにはありません)"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#, fuzzy
+msgid "{worktreeCount, plural, one {{failedCount} of # worktree could not be cleaned up.} other {{failedCount} of # worktrees could not be cleaned up.}}"
+msgstr "{worktreeCount, plural, other {# 件中 {failedCount} 件のワークツリーをクリーンアップできませんでした。}}"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "#{displayId} stays in To Do. {reason}"
+msgstr "#{displayId} は To Do のままです。{reason}"
+
+#: src/renderer/components/ProjectsPicker.tsx
+#, fuzzy
+msgid "1 project"
+msgstr "1 件のプロジェクト"
+
+#: src/renderer/utils/rate-limit-window.ts
+#, fuzzy
+msgid "7d weekly"
+msgstr "7日間 (週間)"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "A check or build failed as of the last PR refresh"
+msgstr "前回の PR 更新時点で、チェックまたはビルドが失敗しています"
+
+#: src/renderer/hooks/useUpdateToasts.ts
+#, fuzzy
+msgid "A new update to Kangentic is available"
+msgstr "Kangentic の新しいアップデートがあります"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "A new window opens without your unsaved edits to this task."
+msgstr "新しいウィンドウは、このタスクへの未保存の編集が反映されない状態で開きます。"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "A project"
+msgstr "プロジェクト"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "A session continues on {accountName}."
+msgstr "セッションは {accountName} で続行します。"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "A session waits until an account can take it."
+msgstr "セッションは、受け入れ可能なアカウントが空くまで待機します。"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "A tmux server. Stopping it ends all your tmux sessions."
+msgstr "tmux サーバーです。停止するとすべての tmux セッションが終了します。"
+
+#: src/renderer/components/KebabMenu.tsx
+#, fuzzy
+msgid "Actions"
+msgstr "アクション"
+
+#: src/renderer/utils/agent-display-name.ts
+#, fuzzy
+msgid "Agent"
+msgstr "エージェント"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Agent didn't start"
+msgstr "エージェントが起動しませんでした"
+
+#: src/renderer/utils/idle-toast.ts
+#, fuzzy
+msgid "Agent finished"
+msgstr "エージェントが完了しました"
+
+#: src/renderer/utils/idle-toast.ts
+#, fuzzy
+msgid "Agent has a question"
+msgstr "エージェントからの質問があります"
+
+#: src/renderer/utils/idle-toast.ts
+#, fuzzy
+msgid "Agent needs your approval"
+msgstr "エージェントが承認を求めています"
+
+#: src/renderer/utils/idle-toast.ts
+#, fuzzy
+msgid "Agent needs your input"
+msgstr "エージェントが入力を求めています"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Agent paused"
+msgstr "エージェント一時停止中"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#: src/renderer/stores/board-store/task-slice.ts
+#, fuzzy
+msgid "Agent resumed"
+msgstr "エージェントを再開しました"
+
+#: src/renderer/stores/board-store/task-slice.ts
+#, fuzzy
+msgid "Agent started"
+msgstr "エージェントを開始しました"
+
+#: src/renderer/utils/dev-restart.ts
+#, fuzzy
+msgid "Agents pause during a restart and resume after."
+msgstr "再起動中はエージェントが一時停止し、再起動後に再開します。"
+
+#: src/renderer/components/ProjectsPicker.tsx
+#, fuzzy
+msgid "All"
+msgstr "すべて"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "All accounts at their limit"
+msgstr "すべてのアカウントが上限に達しました"
+
+#: src/renderer/components/ProjectsPicker.tsx
+#, fuzzy
+msgid "All projects"
+msgstr "すべてのプロジェクト"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Already in Done: {tasks}."
+msgstr "すでに Done にあります: {tasks}。"
+
+#: src/renderer/components/ErrorBoundary.tsx
+#, fuzzy
+msgid "An unexpected error occurred."
+msgstr "予期しないエラーが発生しました。"
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "Auto-generated branch will be created from {basePill} in a new worktree"
+msgstr "{basePill} から自動生成ブランチを新しいワークツリーに作成します"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Automation failed"
+msgstr "オートメーションが失敗しました"
+
+#: src/renderer/utils/keybindings.ts
+#, fuzzy
+msgid "Back Click"
+msgstr "戻るボタン クリック"
+
+#: src/renderer/components/DescriptionEditor.tsx
+#, fuzzy
+msgid "Back to writing markdown"
+msgstr "Markdown の編集に戻る"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Base branch not refreshed"
+msgstr "ベースブランチが更新されていません"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "blocked"
+msgstr "ブロック中"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgctxt "PR state on a board card"
+msgid "Blocked"
+msgstr "ブロック中"
+
+#: src/renderer/hooks/useBoardDragDrop.ts
+#, fuzzy
+msgid "Can't move To Do"
+msgstr "To Do は移動できません"
+
+#: src/renderer/components/MarkdownRenderer.tsx
+#, fuzzy
+msgctxt "markdown alert"
+msgid "Caution"
+msgstr "注意"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Change not saved to disk"
+msgstr "変更がディスクに保存されていません"
+
+#: src/renderer/utils/board-prompt-start.ts
+#, fuzzy
+msgid "Check the terminal to see if the opening message arrived."
+msgstr "最初のメッセージが届いたかどうかをターミナルで確認してください。"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgctxt "PR state on a board card"
+msgid "Checks"
+msgstr "チェック"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "checks failing"
+msgstr "チェック失敗"
+
+#: src/renderer/hooks/useAddProject.ts
+#, fuzzy
+msgid "Choose a project folder"
+msgstr "プロジェクトフォルダーを選択"
+
+#: src/renderer/hooks/useAddProject.ts
+#, fuzzy
+msgid "Choose folder"
+msgstr "フォルダーを選択"
+
+#: src/renderer/components/MultiSelectDropdown.tsx
+#, fuzzy
+msgctxt "Action"
+msgid "Clear"
+msgstr "クリア"
+
+#: src/renderer/components/FilterPopover.tsx
+#, fuzzy
+msgid "Clear all filters"
+msgstr "すべてのフィルターをクリア"
+
+#: src/renderer/components/ToolbarSearchFilter.tsx
+#, fuzzy
+msgid "Clear search"
+msgstr "検索をクリア"
+
+#: src/renderer/utils/keybindings.ts
+#, fuzzy
+msgctxt "mouse button, drawn as a key chip after Ctrl or Cmd"
+msgid "Click"
+msgstr "クリック"
+
+#: src/renderer/pop-out/PopOutWindowControls.tsx
+#, fuzzy
+msgid "Close"
+msgstr "閉じる"
+
+#: src/renderer/components/PanelErrorBoundary.tsx
+#, fuzzy
+msgctxt "Action"
+msgid "Close"
+msgstr "閉じる"
+
+#: src/renderer/window-manager/components/ConversationWindow.tsx
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#: src/renderer/window-manager/components/WindowTitleBar.tsx
+#, fuzzy
+msgid "Close window"
+msgstr "ウィンドウを閉じる"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "closed"
+msgstr "クローズ"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgctxt "PR state on a board card"
+msgid "Closed"
+msgstr "クローズ"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Closing now will discard your unsaved edits to this task."
+msgstr "今閉じると、このタスクへの未保存の編集は破棄されます。"
+
+#: src/renderer/hooks/useAgentDrivenInvalidation.ts
+#, fuzzy
+msgid "Column changed by agent"
+msgstr "エージェントが列を変更しました"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Command didn't run"
+msgstr "コマンドが実行されませんでした"
+
+#: src/renderer/utils/shell-display-name.ts
+#, fuzzy
+msgid "Command Prompt"
+msgstr "コマンド プロンプト"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Command ran"
+msgstr "コマンドを実行しました"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "Command terminal"
+msgstr "コマンドターミナル"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "conflicts"
+msgstr "競合"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgctxt "PR state on a board card"
+msgid "Conflicts"
+msgstr "競合"
+
+#: src/renderer/components/PrLink.tsx
+#, fuzzy
+msgid "Connect {hostName} in Backlog > Import Tasks"
+msgstr "バックログ > タスクのインポートで {hostName} を接続してください"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Conversation moved"
+msgstr "会話が移動しました"
+
+#: src/renderer/window-manager/components/ConversationWindow.tsx
+#, fuzzy
+msgid "Copy conversation"
+msgstr "会話をコピー"
+
+#: src/renderer/window-manager/components/ConversationWindow.tsx
+#, fuzzy
+msgid "Copy conversation as Markdown"
+msgstr "会話を Markdown としてコピー"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Copy task ID"
+msgstr "タスク ID をコピー"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "Copying <0>{copiedEntries}</0> of <1>{totalEntries}</1>..."
+msgstr "<1>{totalEntries}</1> 件中 <0>{copiedEntries}</0> 件をコピー中..."
+
+#: src/renderer/hooks/useAddProject.ts
+#, fuzzy
+msgid "Couldn't add project"
+msgstr "プロジェクトを追加できませんでした"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't add the task"
+msgstr "タスクを追加できませんでした"
+
+#: src/renderer/stores/board-store/board-config-slice.ts
+#, fuzzy
+msgid "Couldn't apply kangentic.json"
+msgstr "kangentic.json を適用できませんでした"
+
+#: src/renderer/stores/board-store/task-slice.ts
+#: src/renderer/stores/session-store/transient-session-slice.ts
+#, fuzzy
+msgid "Couldn't apply model or effort"
+msgstr "モデルまたは推論レベルを適用できませんでした"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't change plan approval"
+msgstr "プラン承認を変更できませんでした"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't change the route"
+msgstr "ルートを変更できませんでした"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't change where the task waits"
+msgstr "タスクの待機場所を変更できませんでした"
+
+#: src/renderer/stores/accounts-store.ts
+#, fuzzy
+msgid "Couldn't check account"
+msgstr "アカウントを確認できませんでした"
+
+#: src/renderer/utils/board-prompt-start.ts
+msgid "Couldn't check out branch"
+msgstr "ブランチをチェックアウトできませんでした"
+
+#: src/renderer/stores/board-store/task-completion-slice.ts
+#, fuzzy
+msgid "Couldn't complete task"
+msgstr "タスクを完了できませんでした"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't create the workflow"
+msgstr "ワークフローを作成できませんでした"
+
+#: src/renderer/utils/project-folder-toast.ts
+#, fuzzy
+msgid "Couldn't delete project folder"
+msgstr "プロジェクトフォルダーを削除できませんでした"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#: src/renderer/stores/board-store/task-slice.ts
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't delete task"
+msgstr "タスクを削除できませんでした"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#, fuzzy
+msgid "Couldn't delete tasks"
+msgstr "タスクを削除できませんでした"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't delete the workflow"
+msgstr "ワークフローを削除できませんでした"
+
+#: src/renderer/components/NameFromPromptButton.tsx
+#, fuzzy
+msgid "Couldn't generate title"
+msgstr "タイトルを生成できませんでした"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't link the tasks"
+msgstr "タスクをリンクできませんでした"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't list the board's tasks"
+msgstr "ボードのタスクを一覧表示できませんでした"
+
+#: src/renderer/pop-out/roots/PopOutCommandTerminalRoot.tsx
+#, fuzzy
+msgid "Couldn't load the terminals for this window."
+msgstr "このウィンドウのターミナルを読み込めませんでした。"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "Couldn't move every session"
+msgstr "一部のセッションを移動できませんでした"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#: src/renderer/stores/project-store.ts
+#, fuzzy
+msgid "Couldn't move project"
+msgstr "プロジェクトを移動できませんでした"
+
+#: src/renderer/stores/board-store/task-slice.ts
+#, fuzzy
+msgid "Couldn't move task"
+msgstr "タスクを移動できませんでした"
+
+#: src/renderer/stores/project-store.ts
+#, fuzzy
+msgid "Couldn't open project"
+msgstr "プロジェクトを開けませんでした"
+
+#: src/renderer/hooks/useAddProject.ts
+#, fuzzy
+msgid "Couldn't open that folder"
+msgstr "フォルダーを開けませんでした"
+
+#: src/renderer/utils/task-automations.ts
+#, fuzzy
+msgid "Couldn't pause automations"
+msgstr "自動化を一時停止できませんでした"
+
+#: src/renderer/utils/session-toggle.ts
+#, fuzzy
+msgid "Couldn't pause session"
+msgstr "セッションを一時停止できませんでした"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't pause the workflow"
+msgstr "ワークフローを一時停止できませんでした"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't pause the workflow agent"
+msgstr "ワークフロー エージェントを一時停止できませんでした"
+
+#: src/renderer/stores/backlog-store.ts
+#, fuzzy
+msgid "Couldn't promote tasks"
+msgstr "タスクを昇格できませんでした"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Couldn't reach the MCP server"
+msgstr "MCP サーバーに接続できませんでした"
+
+#: src/renderer/hooks/useAddProject.ts
+#, fuzzy
+msgid "Couldn't read that folder"
+msgstr "フォルダーを読み取れませんでした"
+
+#: src/renderer/stores/accounts-store.ts
+#, fuzzy
+msgid "Couldn't remove account"
+msgstr "アカウントを削除できませんでした"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't remove the link"
+msgstr "リンクを削除できませんでした"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't remove the task"
+msgstr "タスクを削除できませんでした"
+
+#: src/renderer/stores/project-store.ts
+#, fuzzy
+msgid "Couldn't rename project"
+msgstr "プロジェクト名を変更できませんでした"
+
+#: src/renderer/lib/auto-name-scheduler.ts
+#, fuzzy
+msgid "Couldn't rename task"
+msgstr "タスク名を変更できませんでした"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't rename the workflow"
+msgstr "ワークフローの名前を変更できませんでした"
+
+#: src/renderer/stores/board-store/swimlane-slice.ts
+#, fuzzy
+msgid "Couldn't reorder columns"
+msgstr "列を並べ替えできませんでした"
+
+#: src/renderer/stores/project-store.ts
+#, fuzzy
+msgid "Couldn't reorder groups"
+msgstr "グループを並べ替えできませんでした"
+
+#: src/renderer/stores/project-store.ts
+#, fuzzy
+msgid "Couldn't reorder projects"
+msgstr "プロジェクトを並べ替えできませんでした"
+
+#: src/renderer/stores/board-store/task-slice.ts
+#, fuzzy
+msgid "Couldn't reorder task"
+msgstr "タスクを並べ替えできませんでした"
+
+#: src/renderer/utils/dev-restart.ts
+#, fuzzy
+msgid "Couldn't restart Kangentic"
+msgstr "Kangentic を再起動できませんでした"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#, fuzzy
+msgid "Couldn't restore task"
+msgstr "タスクを復元できませんでした"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#, fuzzy
+msgid "Couldn't restore tasks"
+msgstr "タスクを復元できませんでした"
+
+#: src/renderer/utils/task-automations.ts
+#, fuzzy
+msgid "Couldn't resume automations"
+msgstr "自動化を再開できませんでした"
+
+#: src/renderer/utils/session-toggle.ts
+#, fuzzy
+msgid "Couldn't resume session"
+msgstr "セッションを再開できませんでした"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't resume the workflow"
+msgstr "ワークフローを再開できませんでした"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't resume the workflow agent"
+msgstr "ワークフロー エージェントを再開できませんでした"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Couldn't run again"
+msgstr "再実行できませんでした"
+
+#: src/renderer/utils/board-prompt-start.ts
+#, fuzzy
+msgid "Couldn't run the prompt"
+msgstr "プロンプトを実行できませんでした"
+
+#: src/renderer/stores/board-store/swimlane-slice.ts
+#, fuzzy
+msgid "Couldn't save profiles"
+msgstr "プロファイルを保存できませんでした"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't save the layout"
+msgstr "レイアウトを保存できませんでした"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't save the task"
+msgstr "タスクを保存できませんでした"
+
+#: src/renderer/utils/terminal-file-place.ts
+#, fuzzy
+msgid "Couldn't send the file to the host"
+msgstr "ファイルをホストに送信できませんでした"
+
+#: src/renderer/hooks/usePromptSender.ts
+#, fuzzy
+msgid "Couldn't send the prompt"
+msgstr "プロンプトを送信できませんでした"
+
+#: src/renderer/utils/terminal-links/register-terminal-links.ts
+#, fuzzy
+msgid "Couldn't show file"
+msgstr "ファイルを表示できませんでした"
+
+#: src/renderer/stores/session-store/shell-pane-slice.ts
+#, fuzzy
+msgid "Couldn't start shell"
+msgstr "シェルを起動できませんでした"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't start the workflow"
+msgstr "ワークフローを開始できませんでした"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Couldn't start the workflow agent"
+msgstr "ワークフロー エージェントを開始できませんでした"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Couldn't stop it. Try again, or close it yourself."
+msgstr "停止できませんでした。再試行するか、手動で終了してください。"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Couldn't stop processes"
+msgstr "プロセスを停止できませんでした"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "Couldn't switch account"
+msgstr "アカウントを切り替えられませんでした"
+
+#: src/renderer/stores/project-store.ts
+#, fuzzy
+msgid "Couldn't update group"
+msgstr "グループを更新できませんでした"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Delete"
+msgstr "削除"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Delete task"
+msgstr "タスクを削除"
+
+#: src/renderer/components/DescriptionEditor.tsx
+#, fuzzy
+msgid "Describe the task for the agent..."
+msgstr "エージェントへのタスクの説明を入力..."
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "Designer"
+msgstr "デザイナー"
+
+#: src/renderer/hooks/useDictation.ts
+#, fuzzy
+msgid "Dictation could not start: {reason}"
+msgstr "音声入力を開始できませんでした: {reason}"
+
+#: src/renderer/hooks/useDictation.ts
+#, fuzzy
+msgid "Dictation could not start."
+msgstr "音声入力を開始できませんでした。"
+
+#: src/renderer/hooks/useDictation.ts
+#, fuzzy
+msgid "Dictation failed to start"
+msgstr "音声入力の開始に失敗しました"
+
+#: src/renderer/hooks/useDictation.ts
+#, fuzzy
+msgid "Dictation failed: {reason}"
+msgstr "音声入力に失敗しました: {reason}"
+
+#: src/renderer/hooks/useDictation.ts
+#, fuzzy
+msgid "Dictation failed."
+msgstr "音声入力に失敗しました。"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Discard"
+msgstr "破棄"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Discard unsaved changes?"
+msgstr "未保存の変更を破棄しますか?"
+
+#: src/renderer/window-manager/bridge/useBrowserDownloadToast.ts
+#, fuzzy
+msgid "Download didn't finish"
+msgstr "ダウンロードが完了しませんでした"
+
+#: src/renderer/window-manager/bridge/useBrowserDownloadToast.ts
+#, fuzzy
+msgid "Downloaded"
+msgstr "ダウンロード完了"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "draft"
+msgstr "ドラフト"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgctxt "PR state on a board card"
+msgid "Draft"
+msgstr "ドラフト"
+
+#: src/renderer/hooks/useBoardDragDrop.ts
+#, fuzzy
+msgid "Drag failed"
+msgstr "ドラッグに失敗しました"
+
+#: src/renderer/components/DataTable.tsx
+#, fuzzy
+msgid "Drag to reorder"
+msgstr "ドラッグして並べ替え"
+
+#: src/renderer/utils/dnd-accessibility.ts
+#, fuzzy
+msgid "Draggable item is no longer over a drop area."
+msgstr "ドラッグ可能な項目がドロップ領域の外に出ました。"
+
+#: src/renderer/utils/dnd-accessibility.ts
+#, fuzzy
+msgid "Draggable item was dropped at position {position} of {total}."
+msgstr "ドラッグ可能な項目を {total} 件中 {position} 番目の位置にドロップしました。"
+
+#: src/renderer/utils/dnd-accessibility.ts
+#, fuzzy
+msgid "Draggable item was dropped."
+msgstr "ドラッグ可能な項目をドロップしました。"
+
+#: src/renderer/utils/dnd-accessibility.ts
+#, fuzzy
+msgid "Draggable item was moved over a drop area."
+msgstr "ドラッグ可能な項目をドロップ領域の上に移動しました。"
+
+#: src/renderer/utils/dnd-accessibility.ts
+#, fuzzy
+msgid "Draggable item was moved to position {position} of {total}."
+msgstr "ドラッグ可能な項目を {total} 件中 {position} 番目の位置に移動しました。"
+
+#: src/renderer/utils/dnd-accessibility.ts
+#, fuzzy
+msgid "Dragging was cancelled. Draggable item was dropped."
+msgstr "ドラッグをキャンセルしました。ドラッグ可能な項目をドロップしました。"
+
+#: src/renderer/hooks/useTerminalFileDrop.ts
+#, fuzzy
+msgid "Drop it again once the agent's current tool call ends."
+msgstr "エージェントの現在のツール呼び出しが終了したら、もう一度ドロップしてください。"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Edit Task"
+msgstr "タスクを編集"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Enable"
+msgstr "有効にする"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Enable worktree?"
+msgstr "ワークツリーを有効にしますか?"
+
+#: src/renderer/components/PanelErrorBoundary.tsx
+#, fuzzy
+msgid "Failed to load the {panelLabel}"
+msgstr "{panelLabel}を読み込めませんでした"
+
+#: src/renderer/pop-out/roots/PopOutChangesRoot.tsx
+#, fuzzy
+msgid "Failed to load the Changes panel"
+msgstr "変更パネルを読み込めませんでした"
+
+#: src/renderer/window-manager/components/WindowContent.tsx
+#, fuzzy
+msgid "Failed to load the Command Terminal"
+msgstr "コマンドターミナルを読み込めませんでした"
+
+#: src/renderer/window-manager/components/WindowContent.tsx
+#, fuzzy
+msgid "Failed to load the Conversation"
+msgstr "会話を読み込めませんでした"
+
+#: src/renderer/pop-out/roots/PopOutChangesFileRoot.tsx
+#, fuzzy
+msgid "Failed to load the File diff"
+msgstr "ファイルの差分を読み込めませんでした"
+
+#: src/renderer/components/PanelErrorBoundary.tsx
+#, fuzzy
+msgid "Failed to load the panel"
+msgstr "パネルを読み込めませんでした"
+
+#: src/renderer/window-manager/components/WindowContent.tsx
+#, fuzzy
+msgid "Failed to load this task"
+msgstr "このタスクを読み込めませんでした"
+
+#: src/renderer/components/NumberStepper.tsx
+#, fuzzy
+msgid "Fewer: {ariaLabel}"
+msgstr "減らす: {ariaLabel}"
+
+#: src/renderer/hooks/useTerminalFileDrop.ts
+#, fuzzy
+msgid "File not sent"
+msgstr "ファイルは送信されませんでした"
+
+#: src/renderer/hooks/useDescriptionMentions.ts
+#, fuzzy
+msgid "File search unavailable."
+msgstr "ファイル検索は利用できません。"
+
+#: src/renderer/components/ToolbarSearchFilter.tsx
+#, fuzzy
+msgid "Filter"
+msgstr "フィルター"
+
+#: src/renderer/components/ProjectsPicker.tsx
+#, fuzzy
+msgid "Find a project"
+msgstr "プロジェクトを検索"
+
+#: src/renderer/window-manager/components/ConversationWindow.tsx
+#, fuzzy
+msgid "Float this window out of the tiled layout"
+msgstr "このウィンドウをタイル レイアウトから切り離す"
+
+#: src/renderer/pop-out/PopOutButton.tsx
+#, fuzzy
+msgid "Focus detached window"
+msgstr "切り離したウィンドウにフォーカス"
+
+#: src/renderer/utils/keybindings.ts
+#, fuzzy
+msgid "Forward Click"
+msgstr "進むボタン クリック"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "From:"
+msgstr "移動元:"
+
+#: src/renderer/components/NameFromPromptButton.tsx
+#, fuzzy
+msgid "Generate a title from the description"
+msgstr "説明からタイトルを生成"
+
+#: src/renderer/components/NameFromPromptButton.tsx
+#, fuzzy
+msgid "Generating a title"
+msgstr "タイトルを生成中"
+
+#: src/renderer/hooks/useAddProject.ts
+#, fuzzy
+msgid "Git setup failed"
+msgstr "Git のセットアップに失敗しました"
+
+#: src/renderer/utils/gpu-notice.ts
+#, fuzzy
+msgid "Graphics acceleration off"
+msgstr "グラフィックアクセラレーションはオフです"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Has an open window."
+msgstr "開いているウィンドウがあります。"
+
+#: src/renderer/hooks/usePromptSender.ts
+#, fuzzy
+msgid "Held for the next agent"
+msgstr "次のエージェントに引き継ぎます"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Hide workflow"
+msgstr "ワークフローを非表示"
+
+#: src/renderer/components/MarkdownRenderer.tsx
+#, fuzzy
+msgctxt "markdown alert"
+msgid "Important"
+msgstr "重要"
+
+#: src/renderer/stores/board-store/task-slice.ts
+#, fuzzy
+msgid "Initializing..."
+msgstr "初期化しています..."
+
+#: src/renderer/hooks/useBranchSettings.ts
+#, fuzzy
+msgid "Invalid git branch name"
+msgstr "無効な Git ブランチ名です"
+
+#: src/renderer/components/IsolatedBadge.tsx
+#, fuzzy
+msgid "Isolated"
+msgstr "分離"
+
+#: src/renderer/components/IsolatedBadge.tsx
+#, fuzzy
+msgid "Isolated session"
+msgstr "分離されたセッション"
+
+#: src/renderer/hooks/useAddProject.ts
+#, fuzzy
+msgid "It may have been moved or renamed."
+msgstr "移動されたか、名前が変更された可能性があります。"
+
+#: src/renderer/components/IsolatedBadge.tsx
+#, fuzzy
+msgid "Its own context, separate from the main conversation"
+msgstr "メインの会話とは別の独自のコンテキスト"
+
+#: src/renderer/stores/project-store.ts
+#, fuzzy
+msgid "Its record could not be found after refreshing the project list."
+msgstr "プロジェクト一覧を更新しましたが、このプロジェクトのレコードが見つかりませんでした。"
+
+#: src/renderer/window-manager/components/ConversationWindow.tsx
+#, fuzzy
+msgid "Jump to start"
+msgstr "先頭へ移動"
+
+#: src/renderer/lib/datetime.ts
+#, fuzzy
+msgid "just now"
+msgstr "たった今"
+
+#: src/renderer/components/ProjectsPicker.tsx
+#, fuzzy
+msgid "Just the open project"
+msgstr "開いているプロジェクトのみ"
+
+#: src/renderer/hooks/useAddProject.ts
+#, fuzzy
+msgid "Kangentic can't write to that folder."
+msgstr "Kangentic はこのフォルダーに書き込めません。"
+
+#: src/renderer/utils/crash-notice.ts
+#, fuzzy
+msgid "Kangentic crashed"
+msgstr "Kangentic がクラッシュしました"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "Kangentic will move the folder on disk. All tasks, history, and worktrees move with it."
+msgstr "Kangentic がディスク上のフォルダーを移動します。すべてのタスク、履歴、ワークツリーも一緒に移動します。"
+
+#: src/renderer/stores/board-store/board-config-slice.ts
+#, fuzzy
+msgid "kangentic.json warning"
+msgstr "kangentic.json の警告"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Keep editing"
+msgstr "編集を続ける"
+
+#: src/renderer/components/FilterPopover.tsx
+#, fuzzy
+msgid "Labels"
+msgstr "ラベル"
+
+#: src/renderer/utils/format-tokens.ts
+#, fuzzy
+msgid "Latest"
+msgstr "最新"
+
+#: src/renderer/utils/format-tokens.ts
+#, fuzzy
+msgid "Latest {modelFamily}"
+msgstr "最新の {modelFamily}"
+
+#: src/renderer/utils/format-tokens.ts
+#, fuzzy
+msgid "Latest {modelFamily}, currently {currentModel}"
+msgstr "最新の {modelFamily} (現在は {currentModel})"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Leftover processes"
+msgstr "残存プロセス"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Leftover processes stopped"
+msgstr "残存プロセスを停止しました"
+
+#: src/renderer/utils/dev-restart.ts
+#, fuzzy
+msgid "Main process changed"
+msgstr "メイン プロセスが変更されました"
+
+#: src/renderer/hooks/useAddProject.ts
+#, fuzzy
+msgid "Make a first commit so each task gets its own worktree."
+msgstr "最初のコミットを作成すると、タスクごとに専用のワークツリーが使われます。"
+
+#: src/renderer/pop-out/PopOutWindowControls.tsx
+#, fuzzy
+msgid "Maximize"
+msgstr "最大化"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "Merge blocked by reviews or branch rules as of the last PR refresh"
+msgstr "前回の PR 更新時点で、レビューまたはブランチ ルールによりマージがブロックされています"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "Merge conflicts with the base branch as of the last PR refresh"
+msgstr "前回の PR 更新時点で、ベース ブランチとのマージ競合があります"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "merged"
+msgstr "マージ済み"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgctxt "PR state on a board card"
+msgid "Merged"
+msgstr "マージ済み"
+
+#: src/renderer/hooks/useDictation.ts
+#, fuzzy
+msgid "Microphone access was denied. Enable it in your OS settings."
+msgstr "マイクへのアクセスが拒否されました。OS の設定で許可してください。"
+
+#: src/renderer/utils/keybindings.ts
+#, fuzzy
+msgid "Middle Click"
+msgstr "中クリック"
+
+#: src/renderer/pop-out/PopOutWindowControls.tsx
+#, fuzzy
+msgid "Minimize"
+msgstr "最小化"
+
+#: src/renderer/stores/board-store/task-slice.ts
+#, fuzzy
+msgid "Model change saved"
+msgstr "モデルの変更を保存しました"
+
+#: src/renderer/components/NumberStepper.tsx
+#, fuzzy
+msgid "More: {ariaLabel}"
+msgstr "増やす: {ariaLabel}"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "Move <0>\"{pendingProjectName}\"</0> to a new folder?"
+msgstr "<0>「{pendingProjectName}」</0>を新しいフォルダーに移動しますか?"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "Move Folder"
+msgstr "フォルダーを移動"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "Move Project Folder"
+msgstr "プロジェクトフォルダーを移動"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Moved \"{taskTitle}\" to {columnName}."
+msgstr "「{taskTitle}」を {columnName} に移動しました。"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Moved \"{taskTitle}\" to the next column."
+msgstr "「{taskTitle}」を次の列に移動しました。"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "Moving project folder..."
+msgstr "プロジェクトフォルダーを移動中..."
+
+#: src/renderer/hooks/useBranchSettings.ts
+#, fuzzy
+msgid "Name a branch to start from a commit in the project folder"
+msgstr "プロジェクトフォルダー内のコミットから開始するにはブランチ名を指定してください"
+
+#: src/renderer/hooks/useBranchSettings.ts
+#, fuzzy
+msgid "Name a branch to start from a tag in the project folder"
+msgstr "プロジェクトフォルダー内のタグから開始するにはブランチ名を指定してください"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "New {agentName} sessions start on {accountName}."
+msgstr "新しい {agentName} セッションは {accountName} で開始されます。"
+
+#: src/renderer/lib/conversation-expired-toast.ts
+#, fuzzy
+msgid "New conversation"
+msgstr "新しい会話"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "No active agent sessions."
+msgstr "アクティブなエージェントセッションはありません。"
+
+#: src/renderer/pop-out/roots/PopOutBrowserRoot.tsx
+#, fuzzy
+msgid "No active session for this task"
+msgstr "このタスクにアクティブなセッションはありません"
+
+#: src/renderer/pop-out/roots/PopOutChangesFileRoot.tsx
+#, fuzzy
+msgid "No changes for this file"
+msgstr "このファイルに変更はありません"
+
+#: src/renderer/pop-out/roots/PopOutChangesRoot.tsx
+#, fuzzy
+msgid "No changes on this branch"
+msgstr "このブランチに変更はありません"
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "No commits yet"
+msgstr "コミットがまだありません"
+
+#: src/renderer/components/DataTable.tsx
+#, fuzzy
+msgid "No data"
+msgstr "データがありません"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "No longer running."
+msgstr "実行されていません。"
+
+#: src/renderer/hooks/useDescriptionMentions.ts
+#, fuzzy
+msgid "No matching files or folders."
+msgstr "一致するファイルまたはフォルダーはありません。"
+
+#: src/renderer/hooks/useDictation.ts
+#, fuzzy
+msgid "No microphone is available."
+msgstr "使用できるマイクがありません。"
+
+#: src/renderer/stores/session-store/transient-session-slice.ts
+#, fuzzy
+msgid "No project is currently open"
+msgstr "現在開いているプロジェクトはありません"
+
+#: src/renderer/components/ProjectsPicker.tsx
+#, fuzzy
+msgid "No project matches that."
+msgstr "一致するプロジェクトはありません。"
+
+#: src/renderer/hooks/useCommandBar.ts
+#, fuzzy
+msgid "No project open"
+msgstr "開いているプロジェクトがありません"
+
+#: src/renderer/lib/ipc-error.ts
+#, fuzzy
+msgid "No reason was given."
+msgstr "理由が示されていません。"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgctxt "an account with no plan the agent can use"
+msgid "No subscription"
+msgstr "サブスクリプションなし"
+
+#: src/renderer/components/ProjectsPicker.tsx
+#, fuzzy
+msgid "None"
+msgstr "なし"
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "Not a git repository"
+msgstr "git リポジトリではありません"
+
+#: src/renderer/components/MarkdownRenderer.tsx
+#, fuzzy
+msgctxt "markdown alert"
+msgid "Note"
+msgstr "メモ"
+
+#: src/renderer/components/DescriptionEditor.tsx
+#, fuzzy
+msgid "Nothing to preview"
+msgstr "プレビューする内容がありません"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "Old folder not removed"
+msgstr "古いフォルダーは削除されませんでした"
+
+#: src/renderer/utils/format-tokens.ts
+#, fuzzy
+msgid "Older versions"
+msgstr "旧バージョン"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "open"
+msgstr "オープン"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgctxt "PR state on a board card"
+msgid "Open"
+msgstr "オープン"
+
+#: src/renderer/hooks/useCommandBar.ts
+#, fuzzy
+msgid "Open a project first."
+msgstr "先にプロジェクトを開いてください。"
+
+#: src/renderer/utils/link-open.ts
+#, fuzzy
+msgid "Open in default browser"
+msgstr "既定のブラウザーで開く"
+
+#: src/renderer/utils/link-open.ts
+#, fuzzy
+msgid "Open in Kangentic browser"
+msgstr "Kangentic ブラウザーで開く"
+
+#: src/renderer/pop-out/PopOutButton.tsx
+#, fuzzy
+msgid "Open in new window"
+msgstr "新しいウィンドウで開く"
+
+#: src/renderer/components/PrLink.tsx
+#, fuzzy
+msgid "Open pull request"
+msgstr "pull request を開く"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Open settings"
+msgstr "設定を開く"
+
+#: src/renderer/window-manager/components/ConversationWindow.tsx
+#, fuzzy
+msgid "Open task"
+msgstr "タスクを開く"
+
+#: src/renderer/components/OptionalTag.tsx
+#, fuzzy
+msgid "Optional"
+msgstr "任意"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Other work uses it too. Stopping it can break that work."
+msgstr "他の作業でも使用されています。停止するとその作業に影響する可能性があります。"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Part of it runs outside this task's folders. Stopping it stops that too."
+msgstr "一部がこのタスクのフォルダー外で実行されています。停止するとその部分も停止します。"
+
+#: src/renderer/components/DescriptionEditor.tsx
+#, fuzzy
+msgid "Paste or drop files here"
+msgstr "ここにファイルを貼り付けまたはドロップ"
+
+#: src/renderer/hooks/useAddProject.ts
+#, fuzzy
+msgid "Pick the folder that holds your code."
+msgstr "コードがあるフォルダーを選択してください。"
+
+#: src/renderer/utils/dnd-accessibility.ts
+#, fuzzy
+msgid "Picked up draggable item."
+msgstr "ドラッグ可能な項目をつかみました。"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Plan complete"
+msgstr "プラン完了"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Plan complete: {taskTitle}"
+msgstr "プラン完了: {taskTitle}"
+
+#: src/renderer/utils/rate-limit-window.ts
+#, fuzzy
+msgid "Plan credits"
+msgstr "プランのクレジット"
+
+#: src/renderer/window-manager/components/ConversationWindow.tsx
+#, fuzzy
+msgid "Pop out"
+msgstr "ポップアウト"
+
+#: src/renderer/components/PrLink.tsx
+#, fuzzy
+msgid "PR"
+msgstr "PR"
+
+#: src/renderer/components/PrLink.tsx
+#, fuzzy
+msgid "PR #{prNumber}"
+msgstr "PR #{prNumber}"
+
+#: src/renderer/components/DescriptionEditor.tsx
+#, fuzzy
+msgid "Preview"
+msgstr "プレビュー"
+
+#: src/renderer/components/DescriptionEditor.tsx
+#, fuzzy
+msgid "Preview rendered markdown"
+msgstr "レンダリングされた Markdown をプレビュー"
+
+#: src/renderer/components/FilterPopover.tsx
+#, fuzzy
+msgid "Priority"
+msgstr "優先度"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Processes from \"{taskTitle}\""
+msgstr "「{taskTitle}」のプロセス"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Processes from {taskCount, plural, other {# tasks}}"
+msgstr "{taskCount, plural, other {# 個のタスクのプロセス}}"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Processes still running"
+msgstr "実行中のプロセス"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "Project moved"
+msgstr "プロジェクトを移動しました"
+
+#: src/renderer/stores/project-store.ts
+#, fuzzy
+msgid "Project not available"
+msgstr "プロジェクトを利用できません"
+
+#: src/renderer/components/ProjectsPicker.tsx
+#, fuzzy
+msgid "Projects"
+msgstr "プロジェクト"
+
+#: src/renderer/utils/board-prompt-start.ts
+#, fuzzy
+msgid "Prompt delivery uncertain"
+msgstr "プロンプトの送信を確認できません"
+
+#: src/renderer/components/PrLink.tsx
+#, fuzzy
+msgid "Pull request"
+msgstr "pull request"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "queued"
+msgstr "キュー待ち"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgctxt "PR state on a board card"
+msgid "Queued"
+msgstr "キュー待ち"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Ran again"
+msgstr "再実行しました"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Ran in the project folder."
+msgstr "プロジェクトフォルダーで実行されていました。"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Ran in the worktree."
+msgstr "ワークツリーで実行されていました。"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "ready"
+msgstr "準備完了"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgctxt "PR state on a board card"
+msgid "Ready"
+msgstr "準備完了"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "Ready to merge as of the last PR refresh"
+msgstr "前回の PR 更新時点で、マージ可能です"
+
+#: src/renderer/utils/session-toggle.ts
+#, fuzzy
+msgid "Reconnected"
+msgstr "再接続しました"
+
+#: src/renderer/components/ErrorBoundary.tsx
+#: src/renderer/components/PanelErrorBoundary.tsx
+#, fuzzy
+msgctxt "Action"
+msgid "Reload"
+msgstr "再読み込み"
+
+#: src/renderer/components/LabelInput.tsx
+#, fuzzy
+msgid "Remove {text}"
+msgstr "{text} を削除"
+
+#: src/renderer/utils/gpu-notice.ts
+#, fuzzy
+msgid "Repeated failures shut down your last run."
+msgstr "前回の実行は、エラーが繰り返し発生したため終了しました。"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "Required checks or policies are queued as of the last PR refresh"
+msgstr "前回の PR 更新時点で、必須のチェックまたはポリシーがキューで待機中です"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "Required checks or policies are running as of the last PR refresh"
+msgstr "前回の PR 更新時点で、必須のチェックまたはポリシーが実行中です"
+
+#: src/renderer/components/ErrorBoundary.tsx
+#: src/renderer/utils/dev-restart.ts
+#, fuzzy
+msgctxt "Action"
+msgid "Restart"
+msgstr "再起動"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Resume now follows the agent's new conversation."
+msgstr "再開は今後、エージェントの新しい会話を引き継ぎます。"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#: src/renderer/utils/task-progress.ts
+#, fuzzy
+msgid "Resuming agent..."
+msgstr "エージェントを再開しています..."
+
+#: src/renderer/components/PanelErrorBoundary.tsx
+#, fuzzy
+msgctxt "Action"
+msgid "Retry"
+msgstr "再試行"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Review"
+msgstr "確認"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Run again"
+msgstr "再実行"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgid "running"
+msgstr "実行中"
+
+#: src/renderer/lib/pr-state.ts
+#, fuzzy
+msgctxt "PR state on a board card"
+msgid "Running"
+msgstr "実行中"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "Running {agentName} sessions move to {accountName}."
+msgstr "実行中の {agentName} セッションを {accountName} に移動します。"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Running agents are resuming."
+msgstr "実行中のエージェントを再開しています。"
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "Runs in the project folder"
+msgstr "プロジェクトフォルダーで実行"
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "Runs in the project folder on {branchPill}"
+msgstr "プロジェクトフォルダーの {branchPill} で実行"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Runs in the project folder."
+msgstr "プロジェクトフォルダーで実行されます。"
+
+#: src/renderer/lib/leftover-processes.ts
+#, fuzzy
+msgid "Runs in the worktree."
+msgstr "ワークツリーで実行されます。"
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "Runs on the remote server"
+msgstr "リモートサーバーで実行"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Save"
+msgstr "保存"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Save changes before closing?"
+msgstr "閉じる前に変更を保存しますか?"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Save changes first?"
+msgstr "先に変更を保存しますか?"
+
+#: src/renderer/hooks/useDescriptionMentions.ts
+#, fuzzy
+msgid "Searching files and folders..."
+msgstr "ファイルとフォルダーを検索しています..."
+
+#: src/renderer/hooks/useUpdateToasts.ts
+#, fuzzy
+msgid "See update"
+msgstr "アップデートを表示"
+
+#: src/renderer/window-manager/components/ConversationWindow.tsx
+#, fuzzy
+msgid "Session"
+msgstr "セッション"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Session ended"
+msgstr "セッション終了"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Settings"
+msgstr "設定"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Setup script failed"
+msgstr "セットアップスクリプトが失敗しました"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+msgid "Shell"
+msgstr "シェル"
+
+#: src/renderer/components/DataTable.tsx
+#, fuzzy
+msgid "Shift+Click adds a secondary sort"
+msgstr "Shift+クリックで第 2 の並べ替えを追加"
+
+#: src/renderer/utils/terminal-links/link-tip.ts
+#, fuzzy
+msgid "Show in folder"
+msgstr "フォルダーで表示"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Show workflow"
+msgstr "ワークフローを表示"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#, fuzzy
+msgid "Some worktrees remain"
+msgstr "一部のワークツリーが残っています"
+
+#: src/renderer/components/ErrorBoundary.tsx
+#, fuzzy
+msgid "Something went wrong"
+msgstr "問題が発生しました"
+
+#: src/renderer/utils/dnd-accessibility.ts
+#, fuzzy
+msgctxt "screen reader: an item that can be dragged into a new order"
+msgid "sortable"
+msgstr "並べ替え可能"
+
+#: src/renderer/utils/format-tokens.ts
+#, fuzzy
+msgid "Specific versions"
+msgstr "特定のバージョン"
+
+#: src/renderer/hooks/useAddProject.ts
+#, fuzzy
+msgid "Started a git repo"
+msgstr "Git リポジトリを作成しました"
+
+#: src/renderer/utils/task-progress.ts
+#, fuzzy
+msgid "Starting agent..."
+msgstr "エージェントを起動しています..."
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "Still no subscription"
+msgstr "サブスクリプションがまだありません"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Still preparing"
+msgstr "準備中"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Still preparing: {taskTitle}"
+msgstr "準備中: {taskTitle}"
+
+#: src/renderer/stores/workflow-store.ts
+#, fuzzy
+msgid "Still running: {tasks}."
+msgstr "実行中: {tasks}。"
+
+#: src/renderer/utils/board-prompt-start.ts
+#, fuzzy
+msgid "Stop a terminal first."
+msgstr "先にターミナルを 1 つ停止してください。"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Stop script failed"
+msgstr "停止スクリプトが失敗しました"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "Switched account"
+msgstr "アカウントを切り替えました"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "Switching account"
+msgstr "アカウントを切り替えています"
+
+#: src/renderer/pop-out/useTaskPopOutOwnership.ts
+#, fuzzy
+msgid "Task"
+msgstr "タスク"
+
+#: src/renderer/stores/board-store/task-completion-slice.ts
+#, fuzzy
+msgid "Task completed"
+msgstr "タスクが完了しました"
+
+#: src/renderer/hooks/useAgentDrivenInvalidation.ts
+#, fuzzy
+msgid "Task created by agent"
+msgstr "エージェントがタスクを作成しました"
+
+#: src/renderer/hooks/useAgentDrivenInvalidation.ts
+#, fuzzy
+msgid "Task deleted by agent"
+msgstr "エージェントがタスクを削除しました"
+
+#: src/renderer/lib/auto-name-scheduler.ts
+#, fuzzy
+msgid "Task renamed"
+msgstr "タスク名を変更しました"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#, fuzzy
+msgid "Task restored"
+msgstr "タスクを復元しました"
+
+#: src/renderer/hooks/useAgentDrivenInvalidation.ts
+#, fuzzy
+msgid "Task updated by agent"
+msgstr "エージェントがタスクを更新しました"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#, fuzzy
+msgid "Tasks restored"
+msgstr "タスクを復元しました"
+
+#: src/renderer/hooks/useAddProject.ts
+#, fuzzy
+msgid "Tasks will share one working tree in this folder."
+msgstr "タスクはこのフォルダー内の 1 つの作業ツリーを共有します。"
+
+#: src/renderer/components/TemplateVariablePicker.tsx
+#, fuzzy
+msgid "Template variable"
+msgstr "テンプレート変数"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Terminals restarted"
+msgstr "ターミナルを再起動しました"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "That account can't take a session now."
+msgstr "このアカウントは現在セッションを受け入れられません。"
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "The agent runs on a remote server"
+msgstr "エージェントはリモートサーバーで実行されます"
+
+#: src/renderer/lib/account-toasts.ts
+#, fuzzy
+msgid "The agent still refuses this account."
+msgstr "エージェントは引き続きこのアカウントを拒否しています。"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "The automation did not start."
+msgstr "オートメーションは開始されませんでした。"
+
+#: src/renderer/i18n/host-status-copy.ts
+#, fuzzy
+msgid "The connection has not come up."
+msgstr "接続がまだ確立されていません。"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "The description is too long to start an agent with."
+msgstr "説明が長すぎるため、エージェントを開始できません。"
+
+#: src/renderer/utils/template-vars.ts
+#, fuzzy
+msgid "The folder the shortcut runs in: the task's worktree, else the project."
+msgstr "ショートカットを実行するフォルダー。タスクのワークツリー、ない場合はプロジェクトのフォルダー。"
+
+#: src/renderer/utils/crash-notice.ts
+#, fuzzy
+msgid "The last run ended in a crash at {crashedAt}."
+msgstr "前回の実行は {crashedAt} にクラッシュで終了しました。"
+
+#: src/renderer/utils/crash-notice.ts
+#, fuzzy
+msgid "The last run ended in a crash."
+msgstr "前回の実行はクラッシュで終了しました。"
+
+#: src/renderer/stores/project-store.ts
+#, fuzzy
+msgid "The list has been refreshed."
+msgstr "一覧を更新しました。"
+
+#: src/renderer/lib/knowledge-graph-support.ts
+#, fuzzy
+msgid "The local model does not run on {platformName}."
+msgstr "ローカルモデルは {platformName} では動作しません。"
+
+#: src/renderer/lib/auto-name-scheduler.ts
+#, fuzzy
+msgid "The new title was not saved."
+msgstr "新しいタイトルは保存されませんでした。"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "The original copy remains at {originalPath}."
+msgstr "元のコピーは {originalPath} に残っています。"
+
+#: src/renderer/utils/worktree-placement.tsx
+#, fuzzy
+msgid "The project folder is itself a git worktree"
+msgstr "プロジェクトフォルダー自体が git ワークツリーです"
+
+#: src/renderer/stores/project-store.ts
+#, fuzzy
+msgid "The project list may be out of sync. Try again."
+msgstr "プロジェクト一覧が同期されていない可能性があります。もう一度お試しください。"
+
+#: src/renderer/utils/template-vars.ts
+#, fuzzy
+msgid "The project's folder."
+msgstr "プロジェクトのフォルダー。"
+
+#: src/renderer/stores/board-store/task-slice.ts
+#, fuzzy
+msgid "The running agent picks it up the next time it resumes."
+msgstr "実行中のエージェントには、次回の再開時に反映されます。"
+
+#: src/renderer/utils/session-toggle.ts
+#, fuzzy
+msgid "The session was already running."
+msgstr "セッションはすでに実行中でした。"
+
+#: src/renderer/pop-out/roots/PopOutShellRoot.tsx
+#, fuzzy
+msgid "The shell could not be read"
+msgstr "シェルを読み取れませんでした"
+
+#: src/renderer/pop-out/roots/PopOutShellRoot.tsx
+#, fuzzy
+msgid "The shell has ended"
+msgstr "シェルは終了しました"
+
+#: src/renderer/utils/template-vars.ts
+#, fuzzy
+msgid "The task's branch, or the terminals' branch in a Command Terminal."
+msgstr "タスクのブランチ。コマンドターミナルではターミナルのブランチ。"
+
+#: src/renderer/pop-out/roots/PopOutChangesRoot.tsx
+#, fuzzy
+msgid "The task's changes could not be read"
+msgstr "タスクの変更を読み取れませんでした"
+
+#: src/renderer/utils/template-vars.ts
+#, fuzzy
+msgid "The task's title. Empty in a Command Terminal."
+msgstr "タスクのタイトル。コマンドターミナルでは空。"
+
+#: src/renderer/utils/crash-notice.ts
+#, fuzzy
+msgid "The window crashed and reloaded"
+msgstr "ウィンドウがクラッシュし、再読み込みされました"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "These active agent sessions will be stopped and resumed automatically at the new location:"
+msgstr "以下のアクティブなエージェントセッションは停止され、新しい場所で自動的に再開されます:"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "This action cannot be undone."
+msgstr "この操作は元に戻せません。"
+
+#: src/renderer/i18n/host-status-copy.ts
+#, fuzzy
+msgid "This host is in use by another Kangentic installation ({ownerName})."
+msgstr "このホストは別の Kangentic インストール ({ownerName}) が使用中です。"
+
+#: src/renderer/pop-out/roots/PopOutCommandTerminalRoot.tsx
+#, fuzzy
+msgid "This project is no longer in Kangentic."
+msgstr "このプロジェクトは Kangentic に存在しません。"
+
+#: src/renderer/stores/board-store/archived-tasks-slice.ts
+#: src/renderer/window-manager/components/WindowContent.tsx
+#, fuzzy
+msgid "This task is no longer available."
+msgstr "このタスクは利用できなくなりました。"
+
+#: src/renderer/pop-out/roots/PopOutTaskDetailRoot.tsx
+#, fuzzy
+msgid "This task is no longer on the board"
+msgstr "このタスクはボード上に存在しません"
+
+#: src/renderer/hooks/usePromptSender.ts
+#, fuzzy
+msgid "This task's next agent gets the prompt first."
+msgstr "このタスクの次のエージェントに、このプロンプトが最初に渡されます。"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "This will create an isolated worktree for this task. Your session history will be preserved and the agent will continue from where it left off in the new worktree."
+msgstr "このタスク用に分離されたワークツリーを作成します。セッション履歴は保持され、エージェントは新しいワークツリーで中断したところから作業を続行します。"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "This will permanently delete the task, its session history, and any associated worktree."
+msgstr "タスク、そのセッション履歴、および関連するワークツリーが完全に削除されます。"
+
+#: src/renderer/components/MarkdownRenderer.tsx
+#, fuzzy
+msgctxt "markdown alert"
+msgid "Tip"
+msgstr "ヒント"
+
+#: src/renderer/hooks/useBoardDragDrop.ts
+#, fuzzy
+msgid "To Do must stay the first column."
+msgstr "To Do は先頭の列から移動できません。"
+
+#: src/renderer/utils/dnd-accessibility.ts
+#, fuzzy
+msgid "To pick up a draggable item, press the space bar. While dragging, use the arrow keys to move the item. Press space again to drop the item in its new position, or press escape to cancel."
+msgstr "ドラッグ可能な項目をつかむには、Space キーを押します。ドラッグ中は、矢印キーで項目を移動します。もう一度 Space キーを押すと新しい位置に項目をドロップし、Esc キーを押すとキャンセルします。"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "To:"
+msgstr "移動先:"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Toggle workflow"
+msgstr "ワークフローの表示を切り替え"
+
+#: src/renderer/components/ErrorBoundary.tsx
+#, fuzzy
+msgid "Try again"
+msgstr "再試行"
+
+#: src/renderer/components/LabelInput.tsx
+#, fuzzy
+msgid "Type to add..."
+msgstr "入力して追加..."
+
+#: src/renderer/hooks/useDescriptionMentions.ts
+#, fuzzy
+msgid "Type to search files and folders."
+msgstr "入力してファイルとフォルダーを検索します。"
+
+#: src/renderer/lib/knowledge-graph-support.ts
+#, fuzzy
+msgid "Unavailable"
+msgstr "利用不可"
+
+#: src/renderer/utils/shell-display-name.ts
+#, fuzzy
+msgid "Unknown"
+msgstr "不明"
+
+#: src/renderer/lib/ipc-error.ts
+#, fuzzy
+msgid "Unknown error"
+msgstr "不明なエラー"
+
+#: src/renderer/utils/rate-limit-window.ts
+#, fuzzy
+msgid "Usage"
+msgstr "使用状況"
+
+#: src/renderer/hooks/useUpdateToasts.ts
+#, fuzzy
+msgid "Version {version} is ready to install."
+msgstr "バージョン {version} をインストールする準備ができました。"
+
+#: src/renderer/components/MarkdownRenderer.tsx
+#, fuzzy
+msgctxt "markdown alert"
+msgid "Warning"
+msgstr "警告"
+
+#: src/renderer/hooks/useProjectRelocation.tsx
+#, fuzzy
+msgid "Workflow agent"
+msgstr "ワークフロー エージェント"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Workflow complete"
+msgstr "ワークフロー完了"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Workflow complete: {workflowTitle}"
+msgstr "ワークフロー完了: {workflowTitle}"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Workflow paused"
+msgstr "ワークフローが一時停止しました"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Workflow resumed"
+msgstr "ワークフローが再開されました"
+
+#: src/renderer/utils/workflow-refusal.ts
+#, fuzzy
+msgid "Workflow running"
+msgstr "ワークフロー実行中"
+
+#: src/renderer/App.tsx
+#, fuzzy
+msgid "Workflow stalled"
+msgstr "ワークフローが停止しました"
+
+#: src/renderer/components/DescriptionEditor.tsx
+#, fuzzy
+msgid "Write"
+msgstr "編集"
+
+#: src/renderer/utils/crash-notice.ts
+#, fuzzy
+msgid "Your agents kept running."
+msgstr "エージェントは実行を継続しています。"
+
+#: src/renderer/window-manager/components/TaskDetailWindow.tsx
+#, fuzzy
+msgid "Your edits to this task are not saved."
+msgstr "このタスクへの編集は保存されていません。"

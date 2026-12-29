@@ -6,7 +6,7 @@
  * The web build (demo/vite.config.mts) seeds the same dataset, so a capture and the live frame
  * show the same install. See demo/README.md for the projects and where the recordings come from.
  */
-import { MESSAGE_TRAIL_MAX_ENTRIES } from '../../../src/main/agent/message-trail-tracker';
+import { MESSAGE_TRAIL_MAX_ENTRIES } from '../../../demo/from-app/message-trail-limit';
 import { buildDemoPreConfig } from './demo-dataset';
 import { buildCellWidthTable, loadDemoChanges, loadDemoEnds, loadDemoHistory, loadDemoMessageTrails, loadDemoOpenFrames, loadDemoPeeks, loadDemoScrollback, loadDemoSendFrames, readAppVersion, readLiveTailMs } from './demo-scrollback';
 

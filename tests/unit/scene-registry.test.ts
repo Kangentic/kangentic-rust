@@ -31,7 +31,7 @@ import { DEMO_FONT_STACKS, DEMO_TERMINAL_LINE_HEIGHT } from '../../scripts/lib/d
 const REPO_ROOT = path.resolve(__dirname, '../..');
 const DEMO_BOOT_PATH = path.join(REPO_ROOT, 'demo/boot.js');
 const AGENT_ADAPTERS_ROOT = path.join(REPO_ROOT, 'src/main/agent/adapters');
-const DEMO_VITE_CONFIG_PATH = path.join(REPO_ROOT, 'demo/vite.config.mts');
+const DEMO_ASSETS_PATH = path.join(REPO_ROOT, 'demo/assets.mts');
 const SHARED_TYPES_PATH = path.join(REPO_ROOT, 'src/shared/types.ts');
 /** Where the capture writes the plan each recorded workflow agent saved (demo-mcp-capture.mjs). */
 const WORKFLOW_PLANS_DIRECTORY = path.join(REPO_ROOT, 'tests/captures/fixtures/demo/workflow-plans');
@@ -1121,8 +1121,8 @@ describe('scene registry', () => {
     expect(boot).toContain('scene.focus');
     // The nested-block shape the build emits, and the guard that reads it. boot.js is a classic
     // script and cannot import AppConfig, so the two halves only agree by name.
-    const viteConfig = fs.readFileSync(DEMO_VITE_CONFIG_PATH, 'utf-8');
-    expect(viteConfig, 'the build emits the nested config shape').toContain('window.__demoConfigShape =');
+    const demoAssets = fs.readFileSync(DEMO_ASSETS_PATH, 'utf-8');
+    expect(demoAssets, 'the build emits the nested config shape').toContain('window.__demoConfigShape =');
     expect(boot, 'boot.js validates a state= blob against it').toContain('window.__demoConfigShape');
   });
 
@@ -1195,11 +1195,11 @@ describe('scene registry', () => {
   });
 
   it('is emitted into the demo build as scenes.json', () => {
-    const viteConfig = fs.readFileSync(DEMO_VITE_CONFIG_PATH, 'utf-8');
-    expect(viteConfig).toContain("fileName: 'scenes.json'");
+    const demoAssets = fs.readFileSync(DEMO_ASSETS_PATH, 'utf-8');
+    expect(fs.readFileSync(path.join(REPO_ROOT, 'demo/build.mts'), 'utf-8')).toContain("fileName: 'scenes.json', source: buildScenesManifest(version)");
     // The manifest carries what the site needs and reads it off the same entries the page boots.
     for (const field of ['name', 'reach', 'alt', 'description']) {
-      expect(viteConfig, `scenes.json carries ${field}`).toMatch(new RegExp(`${field}: scene\\.${field}`));
+      expect(demoAssets, `scenes.json carries ${field}`).toMatch(new RegExp(`${field}: scene\\.${field}`));
     }
   });
 });

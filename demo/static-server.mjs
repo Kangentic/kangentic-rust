@@ -16,6 +16,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -38,6 +39,32 @@ const MIME_TYPES = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
+/** What the site's host packs before it sends it. The others are packed already. */
+const PACKED_TYPES = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg', '.wasm', '.map', '.txt', '.ttf']);
+
+/**
+ * Sends `body` as a line of that speed does: a piece at a time, and all answers share the line.
+ *
+ * @param {{ megabitsPerSecond: number; latencyMs: number }} line
+ */
+function slowLine({ megabitsPerSecond, latencyMs }) {
+  const bytesPerMs = (megabitsPerSecond * 1e6) / 8 / 1000;
+  const pieceBytes = Math.max(1024, Math.round(bytesPerMs * 20));
+  let freeAt = 0;
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  return async (response, body) => {
+    await wait(latencyMs);
+    for (let offset = 0; offset < body.length && !response.destroyed; offset += pieceBytes) {
+      const piece = body.subarray(offset, offset + pieceBytes);
+      const start = Math.max(freeAt, performance.now());
+      freeAt = start + piece.length / bytesPerMs;
+      await wait(freeAt - performance.now());
+      response.write(piece);
+    }
+    response.end();
+  };
+}
+
 /** Reads the base path the build was made for out of its index.html. */
 export function readBuildBase(distDir) {
   const indexPath = path.join(distDir, 'index.html');
@@ -58,8 +85,34 @@ export function readBuildBase(distDir) {
  * @param {number} [options.port] 0, the default, binds an ephemeral port.
  * @param {string} [options.host]
  * @param {Record<string, { body: string; contentType?: string }>} [options.extraRoutes]
+ * @param {{ megabitsPerSecond?: number; latencyMs?: number }} [options.asHost] Sends the files as the site's host does:
+ *   packed with gzip, a .wasm file too, and kept by the browser for ten minutes. With a speed, as slowly as such a line.
  */
-export function startDemoServer({ distDir, port = 0, host = '127.0.0.1', extraRoutes = {} }) {
+export function startDemoServer({ distDir, port = 0, host = '127.0.0.1', extraRoutes = {}, asHost }) {
+  /** @type {Map<string, Buffer>} */
+  const packed = new Map();
+  /** What was sent since the caller last emptied it: each file with the bytes it took on the line. */
+  const sent = [];
+  const sendSlowly = asHost?.megabitsPerSecond
+    ? slowLine({ megabitsPerSecond: asHost.megabitsPerSecond, latencyMs: asHost.latencyMs ?? 0 })
+    : null;
+  const sendAsHost = (response, filePath, extension) => {
+    const isPacked = PACKED_TYPES.has(extension);
+    if (!packed.has(filePath)) {
+      const file = fs.readFileSync(filePath);
+      packed.set(filePath, isPacked ? zlib.gzipSync(file, { level: 9 }) : file);
+    }
+    const body = packed.get(filePath);
+    sent.push({ file: path.relative(path.resolve(distDir), filePath).split(path.sep).join('/'), bytes: body.length });
+    response.writeHead(200, {
+      'content-type': MIME_TYPES[extension] ?? 'application/octet-stream',
+      'content-length': body.length,
+      'cache-control': 'max-age=600',
+      ...(isPacked ? { 'content-encoding': 'gzip' } : {}),
+    });
+    if (sendSlowly) void sendSlowly(response, body);
+    else response.end(body);
+  };
   const absoluteDist = path.resolve(distDir);
   const base = readBuildBase(absoluteDist);
   const server = http.createServer((request, response) => {
@@ -85,6 +138,10 @@ export function startDemoServer({ distDir, port = 0, host = '127.0.0.1', extraRo
       return;
     }
     const extension = path.extname(filePath).toLowerCase();
+    if (asHost) {
+      sendAsHost(response, filePath, extension);
+      return;
+    }
     response.writeHead(200, {
       'content-type': MIME_TYPES[extension] ?? 'application/octet-stream',
       'content-length': fs.statSync(filePath).size,
@@ -104,6 +161,8 @@ export function startDemoServer({ distDir, port = 0, host = '127.0.0.1', extraRo
         url: `http://${host}:${boundPort}${base}`,
         /** Extra routes can be added after start: `server.routes['/bench.html'] = { body }`. */
         routes: extraRoutes,
+        /** With `asHost`: what went out, in order. Set its length to 0 to begin again. */
+        sent,
         close: () => new Promise((done) => server.close(() => done())),
       });
     });

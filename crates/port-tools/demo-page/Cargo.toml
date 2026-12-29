@@ -1,0 +1,24 @@
+[package]
+name = "kangentic-demo-page"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+description = "The app's own page for the web demo, which plays it in a plain browser. No release of the app has it"
+
+[package.metadata.port]
+sources = []
+
+[lints]
+workspace = true
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+dioxus = { workspace = true, features = ["launch", "web"] }
+js-sys.workspace = true
+kangentic-app = { workspace = true, features = ["element-panes"] }
+kangentic-i18n.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-ui-kit.workspace = true
+kangentic-ui-sidebar.workspace = true
+wasm-bindgen.workspace = true
+web-sys = { workspace = true, features = ["Document", "Element", "Window"] }

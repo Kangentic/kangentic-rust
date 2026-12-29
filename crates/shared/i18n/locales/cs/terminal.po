@@ -1,0 +1,443 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: cs\n"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "{cachedTokenText} cached (system) · {conversationTokenText} conversation"
+msgstr "{cachedTokenText} v mezipaměti (systém) · {conversationTokenText} konverzace"
+
+#: src/renderer/components/terminal/ContextBarPopover.tsx
+#, fuzzy
+msgid "{contextLabel} context window"
+msgstr "Kontextové okno {contextLabel}"
+
+#: src/renderer/components/terminal/ContextBarOverflow.tsx
+#, fuzzy
+msgid "{count, plural, one {Show # more} other {Show # more}}"
+msgstr "{count, plural, one {Zobrazit # další} few {Zobrazit # další} many {Zobrazit # dalšího} other {Zobrazit # dalších}}"
+
+#: src/renderer/components/terminal/rate-limit-meter.tsx
+#, fuzzy
+msgid "{days}d"
+msgstr "{days} d"
+
+#: src/renderer/components/terminal/rate-limit-meter.tsx
+#, fuzzy
+msgid "{days}d {hours}h"
+msgstr "{days} d {hours} h"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "{limit}+"
+msgstr "{limit}+"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "{limit}+ on screen"
+msgstr "{limit}+ na obrazovce"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "{lineCount, plural, one {No matches in the last # line} other {No matches in the last # lines}}"
+msgstr "{lineCount, plural, one {Žádné shody v posledním # řádku} few {Žádné shody v posledních # řádcích} many {Žádné shody v posledních # řádku} other {Žádné shody v posledních # řádcích}}"
+
+#: src/renderer/components/terminal/rate-limit-meter.tsx
+#, fuzzy
+msgid "{minutes}m"
+msgstr "{minutes} min"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "{pct}% context"
+msgstr "{pct} % kontextu"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "{position} of {total}"
+msgstr "{position} z {total}"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "{position} of {total} on screen"
+msgstr "{position} z {total} na obrazovce"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "{remainingPercent}% remaining"
+msgstr "Zbývá {remainingPercent} %"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "{toolName} interrupted"
+msgstr "{toolName} přerušen"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "{total} on screen"
+msgstr "{total} na obrazovce"
+
+#: src/renderer/components/terminal/ContextBarOverflow.tsx
+#, fuzzy
+msgid "+{count}"
+msgstr "+{count}"
+
+#: src/renderer/components/terminal/TerminalPanel.tsx
+#, fuzzy
+msgid "Activity"
+msgstr "Aktivita"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "Agent active time"
+msgstr "Doba aktivity agenta"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "All"
+msgstr "Vše"
+
+#: src/renderer/components/terminal/ProfilePicker.tsx
+#, fuzzy
+msgid "Board Profile - the per-column agent, model, and effort this task follows"
+msgstr "Profil nástěnky – agent, model a úsilí pro jednotlivé sloupce, kterými se tato úloha řídí"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "Close find"
+msgstr "Zavřít hledání"
+
+#: src/renderer/components/terminal/TerminalPanel.tsx
+#, fuzzy
+msgid "Collapse terminal panel"
+msgstr "Sbalit panel terminálu"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Compacting context..."
+msgstr "Zhušťování kontextu..."
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Config changed"
+msgstr "Konfigurace změněna"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "Context tokens used / total window size"
+msgstr "Použité tokeny kontextu / celková velikost okna"
+
+#: src/renderer/components/terminal/ProfilePicker.tsx
+#, fuzzy
+msgid "Custom"
+msgstr "Vlastní"
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+#: src/renderer/components/terminal/ProfilePicker.tsx
+#, fuzzy
+msgctxt "Default value"
+msgid "Default"
+msgstr "Výchozí"
+
+#: src/renderer/components/terminal/FileDropOverlay.tsx
+#, fuzzy
+msgid "Drop files to insert path"
+msgstr "Přetažením souborů vložíte cestu"
+
+#: src/renderer/components/terminal/ProfilePicker.tsx
+#, fuzzy
+msgid "Each column's own settings"
+msgstr "Vlastní nastavení každého sloupce"
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+#, fuzzy
+msgid "Effort"
+msgstr "Úsilí"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "Elapsed session time"
+msgstr "Uplynulý čas relace"
+
+#: src/renderer/components/terminal/TerminalPanel.tsx
+#, fuzzy
+msgid "Expand terminal panel"
+msgstr "Rozbalit panel terminálu"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgctxt "terminal find field"
+msgid "Find"
+msgstr "Hledat"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "Find in terminal"
+msgstr "Hledat v terminálu"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "Find on screen"
+msgstr "Hledat na obrazovce"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Idle (no activity detected)"
+msgstr "Nečinný (nezjištěna žádná aktivita)"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Idle (waiting for input)"
+msgstr "Nečinný (čeká na vstup)"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "Input / output tokens"
+msgstr "Vstupní / výstupní tokeny"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "Loading conversation"
+msgstr "Načítání konverzace"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+#, fuzzy
+msgid "Model"
+msgstr "Model"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Model done"
+msgstr "Model dokončen"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "Newer match"
+msgstr "Novější shoda"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "No activity yet for {filteredLabel}..."
+msgstr "Pro {filteredLabel} zatím žádná aktivita..."
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "No matches on screen"
+msgstr "Žádné shody na obrazovce"
+
+#: src/renderer/components/terminal/ToolBreakdownPopover.tsx
+#, fuzzy
+msgid "No tool calls yet"
+msgstr "Zatím žádná volání nástrojů"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Notice"
+msgstr "Oznámení"
+
+#: src/renderer/components/terminal/rate-limit-meter.tsx
+#, fuzzy
+msgctxt "when a usage window resets"
+msgid "now"
+msgstr "nyní"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+#, fuzzy
+msgid "Older match"
+msgstr "Starší shoda"
+
+#: src/renderer/components/terminal/QueuedContextBar.tsx
+#, fuzzy
+msgid "Pause this task to change it"
+msgstr "Chcete-li tuto úlohu změnit, pozastavte ji"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Plan approved automatically"
+msgstr "Plán automaticky schválen"
+
+#: src/renderer/components/terminal/ProfilePicker.tsx
+#, fuzzy
+msgid "Profile - applies from the next column"
+msgstr "Profil – platí od dalšího sloupce"
+
+#: src/renderer/components/terminal/ProfilePicker.tsx
+#, fuzzy
+msgid "Profile unavailable"
+msgstr "Profil není k dispozici"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "Rate limits"
+msgstr "Limity četnosti"
+
+#: src/renderer/components/terminal/rate-limit-meter.tsx
+#, fuzzy
+msgid "Resets {resetMoment}"
+msgstr "Obnoví se {resetMoment}"
+
+#: src/renderer/components/terminal/rate-limit-meter.tsx
+#, fuzzy
+msgid "Resets in {duration}"
+msgstr "Obnoví se za {duration}"
+
+#: src/renderer/components/terminal/rate-limit-meter.tsx
+#, fuzzy
+msgid "Resets now"
+msgstr "Obnoví se nyní"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "Resuming agent..."
+msgstr "Obnovování agenta..."
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Retrying"
+msgstr "Opakování"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Selecting tool..."
+msgstr "Výběr nástroje..."
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Service error"
+msgstr "Chyba služby"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "Session API cost"
+msgstr "Náklady API relace"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Session ended"
+msgstr "Relace ukončena"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Session started"
+msgstr "Relace zahájena"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "Starting agent..."
+msgstr "Spouštění agenta..."
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Subagent"
+msgstr "Podagent"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Subagent done"
+msgstr "Podagent dokončen"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Task done"
+msgstr "Úloha dokončena"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Teammate idle"
+msgstr "Spolupracovník nečinný"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Thinking..."
+msgstr "Přemýšlení..."
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+#, fuzzy
+msgid "This agent does not support changing the effort level from Kangentic"
+msgstr "Tento agent nepodporuje změnu úrovně úsilí z Kangentic"
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+#, fuzzy
+msgid "This agent does not support changing the model from Kangentic"
+msgstr "Tento agent nepodporuje změnu modelu z Kangentic"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Tool"
+msgstr "Nástroj"
+
+#: src/renderer/components/terminal/ToolBreakdownPopover.tsx
+#, fuzzy
+msgid "Tool calls"
+msgstr "Volání nástrojů"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "Tool calls across every run of this session"
+msgstr "Volání nástrojů napříč všemi běhy této relace"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "Tool calls: {toolCallCountText}"
+msgstr "Volání nástrojů: {toolCallCountText}"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "Updated {timeAgo}"
+msgstr "Aktualizováno {timeAgo}"
+
+#: src/renderer/components/terminal/ContextBarPopover.tsx
+#, fuzzy
+msgid "Use column default <0>({swimlaneDefaultText})</0>"
+msgstr "Použít výchozí nastavení sloupce <0>({swimlaneDefaultText})</0>"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+#, fuzzy
+msgid "v{taskAgentVersionNumber}"
+msgstr "v{taskAgentVersionNumber}"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Waiting for agent activity..."
+msgstr "Čekání na aktivitu agenta..."
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Waiting for input"
+msgstr "Čekání na vstup"
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+#, fuzzy
+msgid "Waiting for the agent to report. Showing the model this session was started with. Click to change."
+msgstr "Čeká se na hlášení agenta. Zobrazuje se model, se kterým byla relace spuštěna. Kliknutím změníte."
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+#, fuzzy
+msgid "Waiting for the agent to report. Showing the model this session was started with. This agent does not support changing it from Kangentic."
+msgstr "Čeká se na hlášení agenta. Zobrazuje se model, se kterým byla relace spuštěna. Tento agent nepodporuje jeho změnu z Kangentic."
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+#, fuzzy
+msgid "Waiting for the agent to report. Showing your configured default. Click to change."
+msgstr "Čeká se na hlášení agenta. Zobrazuje se vaše nakonfigurovaná výchozí hodnota. Kliknutím změníte."
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+#, fuzzy
+msgid "Waiting for the agent to report. Showing your configured default. This agent does not support changing it from Kangentic."
+msgstr "Čeká se na hlášení agenta. Zobrazuje se vaše nakonfigurovaná výchozí hodnota. Tento agent nepodporuje její změnu z Kangentic."
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Worktree"
+msgstr "Pracovní strom"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#, fuzzy
+msgid "Worktree removed"
+msgstr "Pracovní strom odebrán"

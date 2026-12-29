@@ -1,0 +1,466 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: it\n"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "\"{query}\""
+msgstr "\"{query}\""
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "{name} (needs you)"
+msgstr "{name} (richiede intervento)"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "{name} (resting)"
+msgstr "{name} (inattivo)"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "{name} (starting)"
+msgstr "{name} (in avvio)"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "{name} (working)"
+msgstr "{name} (al lavoro)"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "A terminal has this conversation open."
+msgstr "Questa conversazione è aperta in un terminale."
+
+#: src/renderer/components/command-bar/NewTerminalButton.tsx
+#, fuzzy
+msgid "Add terminal"
+msgstr "Aggiungi terminale"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Agent is driving"
+msgstr "L'agente ha il controllo"
+
+#: src/renderer/components/command-bar/useCommandTerminalRename.ts
+#, fuzzy
+msgid "Available once the terminal starts"
+msgstr "Disponibile all'avvio del terminale"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Browser running for the agent. Close it from the terminal's menu to free memory."
+msgstr "Browser in esecuzione per l'agente. Chiudilo dal menu del terminale per liberare memoria."
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Clear search"
+msgstr "Cancella ricerca"
+
+#: src/renderer/components/command-bar/StartConversationTarget.tsx
+#, fuzzy
+msgid "Click here or press Enter to start"
+msgstr "Fai clic qui o premi Invio per iniziare"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#, fuzzy
+msgid "Close browser"
+msgstr "Chiudi browser"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#, fuzzy
+msgid "Close find"
+msgstr "Chiudi ricerca"
+
+#: src/renderer/components/command-bar/CommandTerminalPanel.tsx
+#, fuzzy
+msgid "Command Terminal"
+msgstr "Terminale comandi"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Command Terminals"
+msgstr "Terminali dei comandi"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#, fuzzy
+msgid "Commands"
+msgstr "Comandi"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Couldn't check out branch"
+msgstr "Impossibile eseguire il checkout del ramo"
+
+#: src/renderer/components/command-bar/CommandTerminalLayer.tsx
+#, fuzzy
+msgid "Couldn't open the window"
+msgstr "Impossibile aprire la finestra"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Couldn't remove conversation"
+msgstr "Impossibile rimuovere la conversazione"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Couldn't rename conversation"
+msgstr "Impossibile rinominare la conversazione"
+
+#: src/renderer/components/command-bar/useCommandTerminalRename.ts
+#, fuzzy
+msgid "Couldn't rename terminal"
+msgstr "Impossibile rinominare il terminale"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Couldn't resume conversation"
+msgstr "Impossibile riprendere la conversazione"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Couldn't start Command Terminal"
+msgstr "Impossibile avviare il Terminale comandi"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Couldn't stop the old terminal"
+msgstr "Impossibile arrestare il terminale precedente"
+
+#: src/renderer/components/command-bar/stop-command-terminal.ts
+#, fuzzy
+msgid "Couldn't stop the terminal"
+msgstr "Impossibile arrestare il terminale"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Couldn't switch branch"
+msgstr "Impossibile cambiare ramo"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Drag to resize"
+msgstr "Trascina per ridimensionare"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Earlier"
+msgstr "Precedenti"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Ends the terminal, and Earlier keeps its conversation if it was used"
+msgstr "Chiude il terminale e, se è stata usata, la conversazione resta in Precedenti"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Expand terminal"
+msgstr "Espandi terminale"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Failed to load the Changes panel"
+msgstr "Impossibile caricare il pannello Modifiche"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Find in terminal"
+msgstr "Trova nel terminale"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Go to {name}"
+msgstr "Vai a {name}"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgctxt "Command Terminal rail fold button"
+msgid "Hide"
+msgstr "Nascondi"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Hide browser"
+msgstr "Nascondi browser"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Hide changes"
+msgstr "Nascondi modifiche"
+
+#: src/renderer/components/command-bar/CommandTerminalPanel.tsx
+#: src/renderer/components/command-bar/useCommandTerminalControl.tsx
+#, fuzzy
+msgid "Hide Command Terminal"
+msgstr "Nascondi terminale dei comandi"
+
+#: src/renderer/components/command-bar/CommandTerminalPanel.tsx
+#, fuzzy
+msgid "Hide panel"
+msgstr "Nascondi pannello"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Hide rail"
+msgstr "Nascondi barra"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Hide shell"
+msgstr "Nascondi shell"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "In conversations"
+msgstr "Nelle conversazioni"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Indexing is off, so conversation text was not searched"
+msgstr "L'indicizzazione è disattivata, quindi il testo delle conversazioni non è stato cercato"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "It leaves Earlier and can no longer be searched. The agent keeps its transcript."
+msgstr "Verrà rimossa da Precedenti e non sarà più ricercabile. L'agente conserva la trascrizione."
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#: src/renderer/components/command-bar/stop-command-terminal.ts
+#, fuzzy
+msgid "Its process may still be running."
+msgstr "Il processo potrebbe essere ancora in esecuzione."
+
+#: src/renderer/components/command-bar/CommandTerminalPanel.tsx
+#, fuzzy
+msgid "Maximize panel"
+msgstr "Ingrandisci pannello"
+
+#: src/renderer/components/command-bar/CommandTerminalPanel.tsx
+#, fuzzy
+msgid "Move to its own window"
+msgstr "Sposta in una finestra separata"
+
+#: src/renderer/components/command-bar/StartConversationTarget.tsx
+#, fuzzy
+msgid "New conversation"
+msgstr "Nuova conversazione"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "No conversations match"
+msgstr "Nessuna conversazione corrispondente"
+
+#: src/renderer/components/command-bar/useCommandTerminalControl.tsx
+#, fuzzy
+msgid "No terminals running"
+msgstr "Nessun terminale in esecuzione"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#, fuzzy
+msgid "Open folder"
+msgstr "Apri cartella"
+
+#: src/renderer/components/command-bar/CommandTerminalPanel.tsx
+#, fuzzy
+msgid "Open in new window"
+msgstr "Apri in una nuova finestra"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Open project folder"
+msgstr "Apri cartella del progetto"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Page crashed"
+msgstr "Arresto anomalo della pagina"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Page kept"
+msgstr "Pagina mantenuta"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Page ran out of memory"
+msgstr "Memoria esaurita nella pagina"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Rail width"
+msgstr "Larghezza barra"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Remove"
+msgstr "Rimuovi"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Remove this conversation?"
+msgstr "Rimuovere questa conversazione?"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Rename"
+msgstr "Rinomina"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Rename terminal"
+msgstr "Rinomina terminale"
+
+#: src/renderer/components/command-bar/CommandTerminalPanel.tsx
+#, fuzzy
+msgid "Restore panel"
+msgstr "Ripristina pannello"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Restore the grid"
+msgstr "Ripristina la griglia"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Resume"
+msgstr "Riprendi"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Resume {name}"
+msgstr "Riprendi {name}"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Resuming conversation..."
+msgstr "Ripresa della conversazione..."
+
+#: src/renderer/components/command-bar/useCommandTerminalControl.tsx
+#, fuzzy
+msgid "Resuming terminals..."
+msgstr "Ripresa dei terminali..."
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgctxt "Agent status"
+msgid "Running"
+msgstr "In esecuzione"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Search conversations"
+msgstr "Cerca conversazioni"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Search conversations..."
+msgstr "Cerca conversazioni..."
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Searching conversations..."
+msgstr "Ricerca conversazioni..."
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Show browser"
+msgstr "Mostra browser"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Show changes"
+msgstr "Mostra modifiche"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Show rail"
+msgstr "Mostra barra"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Show shell"
+msgstr "Mostra shell"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Starting Command Terminal..."
+msgstr "Avvio del Terminale comandi..."
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Stop {name}"
+msgstr "Arresta {name}"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Stop one of the four to add another"
+msgstr "Arrestane uno dei quattro per aggiungerne un altro"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Stop terminal"
+msgstr "Arresta terminale"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Stopping terminal"
+msgstr "Arresto del terminale"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#, fuzzy
+msgid "Stopping..."
+msgstr "Arresto..."
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#, fuzzy
+msgid "Switch branch"
+msgstr "Cambia ramo"
+
+#: src/renderer/components/command-bar/CommandTerminalNameField.tsx
+#, fuzzy
+msgid "Terminal name"
+msgstr "Nome del terminale"
+
+#: src/renderer/components/command-bar/CommandTerminalLayer.tsx
+#, fuzzy
+msgid "The terminals are back in the panel."
+msgstr "I terminali sono tornati nel pannello."
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Toggle browser"
+msgstr "Attiva/disattiva browser"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Toggle changes"
+msgstr "Attiva/disattiva modifiche"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Toggle shell"
+msgstr "Attiva/disattiva shell"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Untitled conversation"
+msgstr "Conversazione senza titolo"
+
+#: src/renderer/components/command-bar/CommandTerminalLayer.tsx
+#, fuzzy
+msgid "Wait for the terminals to start."
+msgstr "Attendi l'avvio dei terminali."

@@ -1,0 +1,1033 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: zh-CN\n"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "\"{fileName}\" could not be read."
+msgstr "无法读取「{fileName}」。"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+msgid "\"{fileName}\" is over the 10 MB limit."
+msgstr "「{fileName}」超过 10 MB 的大小限制。"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+msgid "{duplicateCount} already in the backlog"
+msgstr "{duplicateCount} 项已在待办列表中"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "{failedServer} is not a Bitbucket server."
+msgstr "{failedServer} 不是 Bitbucket 服务器。"
+
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "{failedServer} is not a GitLab instance."
+msgstr "{failedServer} 不是 GitLab 实例。"
+
+#: src/renderer/components/backlog/view/BacklogLabels.tsx
+#, fuzzy
+msgid "{hiddenCount, plural, one {# more label} other {# more labels}}"
+msgstr "{hiddenCount, plural, other {另外 # 个标签}}"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+msgid "{importedCount} imported"
+msgstr "已导入 {importedCount} 项"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+msgid "{loadedCount, plural, one {# item loaded} other {# items loaded}}"
+msgstr "{loadedCount, plural, other {已加载 # 项}}"
+
+#: src/renderer/components/backlog/manage-labels/PrioritiesPopover.tsx
+msgid "{maxPriorityLevels, plural, one {Up to # level} other {Up to # levels}}"
+msgstr "{maxPriorityLevels, plural, other {最多 # 级}}"
+
+#: src/renderer/components/backlog/manage-labels/PrioritiesPopover.tsx
+msgid "{pendingDeletePriorityCount, plural, one {# item} other {# items}} with this priority will be reset to \"{fallbackPriorityLabel}\"."
+msgstr "{pendingDeletePriorityCount, plural, other {具有此优先级的 # 项将重置为「{fallbackPriorityLabel}」。}}"
+
+#: src/renderer/components/backlog/import-providers.tsx
+msgctxt "import source"
+msgid "{provider} {sourceType}"
+msgstr "{provider} {sourceType}"
+
+#: src/renderer/components/backlog/BacklogDialogs.tsx
+msgid "{selectedCount, plural, one {This will permanently delete # backlog task.} other {This will permanently delete # backlog tasks.}}"
+msgstr "{selectedCount, plural, other {这将永久删除 # 个待办任务。}}"
+
+#: src/renderer/components/backlog/BacklogBulkToolbar.tsx
+#: src/renderer/components/backlog/ImportDialog.tsx
+msgid "{selectedCount} selected"
+msgstr "已选择 {selectedCount} 项"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+msgid "{shownCount} of {loadedCount, plural, one {# item} other {# items}}"
+msgstr "{loadedCount, plural, other {显示 {shownCount} / 共 # 项}}"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+msgid "{skippedAttachmentCount, plural, one {# attachment skipped} other {# attachments skipped}}"
+msgstr "{skippedAttachmentCount, plural, other {已跳过 # 个附件}}"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source"
+msgid "{sourceLabel} on {host}"
+msgstr "{host} 上的 {sourceLabel}"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+msgid "{summary}."
+msgstr "{summary}。"
+
+#: src/renderer/components/backlog/import-providers.tsx
+msgctxt "import source type"
+msgid "A command that prints JSON tasks"
+msgstr "一条会打印 JSON 任务的命令"
+
+#: src/renderer/components/backlog/ImportSourceForm.tsx
+msgid "About {about}"
+msgstr "关于 {about}"
+
+#: src/renderer/components/backlog/manage-labels/LabelsPopover.tsx
+msgid "Add Label"
+msgstr "添加标签"
+
+#: src/renderer/components/backlog/manage-labels/LabelsPopover.tsx
+msgid "Add labels when creating tasks"
+msgstr "在创建任务时添加标签"
+
+#: src/renderer/components/backlog/manage-labels/PrioritiesPopover.tsx
+msgid "Add Priority"
+msgstr "添加优先级"
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+msgid "Add Source"
+msgstr "添加来源"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+msgctxt "import state filter"
+msgid "All"
+msgstr "全部"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+msgid "All items have been imported"
+msgstr "所有条目均已导入"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "API token"
+msgstr "API 令牌"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Approve Kangentic in your browser"
+msgstr "在浏览器中授权 Kangentic"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+msgctxt "import filter"
+msgid "Assignee"
+msgstr "经办人"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Atlassian account email"
+msgstr "Atlassian 账户邮箱"
+
+#: src/renderer/components/backlog/connect/ConnectParts.tsx
+#: src/renderer/components/backlog/ImportSubmenu.tsx
+msgctxt "button"
+msgid "Back"
+msgstr "返回"
+
+#: src/renderer/components/backlog/BacklogView.tsx
+msgid "Backlog is empty"
+msgstr "待办列表为空"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Bitbucket rejected this token."
+msgstr "Bitbucket 拒绝了此令牌。"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Bitbucket sign-in did not finish."
+msgstr "Bitbucket 登录未完成。"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Board"
+msgstr "看板"
+
+#: src/renderer/components/backlog/connect/ConnectParts.tsx
+#: src/renderer/components/backlog/ImportDialog.tsx
+msgctxt "button"
+msgid "Cancel"
+msgstr "取消"
+
+#: src/renderer/components/backlog/manage-labels/LabelsPopover.tsx
+#: src/renderer/components/backlog/manage-labels/PrioritiesPopover.tsx
+msgid "Change color"
+msgstr "更改颜色"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Check the server address."
+msgstr "请检查服务器地址。"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Checklist items"
+msgstr "清单项"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import folder dialog"
+msgid "Choose a folder in your Obsidian vault"
+msgstr "选择 Obsidian 仓库中的文件夹"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgctxt "import error banner"
+msgid "Choose folder"
+msgstr "选择文件夹"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+msgid "Clear filters"
+msgstr "清除筛选"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+msgid "CLI check failed"
+msgstr "CLI 检查失败"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+msgid "CLI not available"
+msgstr "CLI 不可用"
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+msgid "CLI not available or not authenticated"
+msgstr "CLI 不可用或未通过身份验证"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+msgctxt "import state filter"
+msgid "Closed"
+msgstr "已关闭"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+msgid "Closing now will discard this new backlog task and its unsaved changes."
+msgstr "现在关闭将丢弃此新待办任务及其未保存的更改。"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+msgid "Closing now will discard your unsaved edits to this backlog task."
+msgstr "现在关闭将丢弃你对此待办任务未保存的编辑。"
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+msgid "Coming soon"
+msgstr "即将推出"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+msgid "comments unavailable for {detailUnavailableCount, plural, one {# item} other {# items}}"
+msgstr "{detailUnavailableCount, plural, other {# 项的评论不可用}}"
+
+#: src/renderer/components/backlog/connect/ConnectParts.tsx
+#: src/renderer/components/backlog/ImportSourceForm.tsx
+msgid "Connect"
+msgstr "连接"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#, fuzzy
+msgctxt "import error banner"
+msgid "Connect {sourceTypeLabel}"
+msgstr "连接 {sourceTypeLabel}"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Connect Bitbucket"
+msgstr "连接 Bitbucket"
+
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Connect GitLab"
+msgstr "连接 GitLab"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#, fuzzy
+msgid "Couldn't attach file"
+msgstr "无法附加文件"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+msgid "Couldn't delete backlog task"
+msgstr "无法删除待办任务"
+
+#. placeholder {0}: result.detail
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Couldn't reach {failedServer}: {0}."
+msgstr "无法连接到 {failedServer}：{0}。"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Couldn't reach {failedServer}."
+msgstr "无法连接到 {failedServer}。"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+msgid "Couldn't remove attachment"
+msgstr "无法移除附件"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+msgid "Couldn't save backlog task"
+msgstr "无法保存待办任务"
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+msgid "Couldn't save the source"
+msgstr "无法保存来源"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+msgctxt "button"
+msgid "Create"
+msgstr "创建"
+
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+msgid "Create a personal access token"
+msgstr "创建个人访问令牌"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Create an API token with scopes"
+msgstr "创建带作用域的 API 令牌"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Create an HTTP access token"
+msgstr "创建 HTTP 访问令牌"
+
+#: src/renderer/components/backlog/BacklogView.tsx
+msgid "Create or import items to stage work before promoting to the board"
+msgstr "创建或导入条目以暂存工作，之后再提升到看板"
+
+#: src/renderer/components/backlog/BacklogView.tsx
+msgid "Create your first task"
+msgstr "创建第一个任务"
+
+#: src/renderer/components/backlog/view/useBacklogColumns.tsx
+#, fuzzy
+msgid "Created {created}"
+msgstr "创建于 {created}"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+msgid "Created {createdAgo}, updated {updatedAgo}"
+msgstr "创建于 {createdAgo}，更新于 {updatedAgo}"
+
+#: src/renderer/components/backlog/manage-labels/ColorPickerPopover.tsx
+msgid "Custom color"
+msgstr "自定义颜色"
+
+#: src/renderer/components/backlog/BacklogBulkToolbar.tsx
+#: src/renderer/components/backlog/BacklogContextMenu.tsx
+#: src/renderer/components/backlog/BacklogDialogs.tsx
+#: src/renderer/components/backlog/manage-labels/LabelsPopover.tsx
+#: src/renderer/components/backlog/manage-labels/PrioritiesPopover.tsx
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+msgctxt "button"
+msgid "Delete"
+msgstr "删除"
+
+#: src/renderer/components/backlog/BacklogDialogs.tsx
+msgid "Delete {selectedCount, plural, one {# backlog task} other {# backlog tasks}}"
+msgstr "{selectedCount, plural, other {删除 # 个待办任务}}"
+
+#: src/renderer/components/backlog/BacklogContextMenu.tsx
+#: src/renderer/components/backlog/BacklogDialogs.tsx
+msgid "Delete {selectedCount, plural, one {# item} other {# items}}"
+msgstr "{selectedCount, plural, other {删除 # 项}}"
+
+#: src/renderer/components/backlog/BacklogDialogs.tsx
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+msgid "Delete backlog task"
+msgstr "删除待办任务"
+
+#: src/renderer/components/backlog/manage-labels/LabelsPopover.tsx
+msgid "Delete label"
+msgstr "删除标签"
+
+#: src/renderer/components/backlog/manage-labels/LabelsPopover.tsx
+msgid "Delete label \"{pendingDeleteLabelName}\""
+msgstr "删除标签「{pendingDeleteLabelName}」"
+
+#: src/renderer/components/backlog/manage-labels/PrioritiesPopover.tsx
+msgid "Delete priority"
+msgstr "删除优先级"
+
+#: src/renderer/components/backlog/manage-labels/PrioritiesPopover.tsx
+msgid "Delete priority \"{pendingDeletePriorityLabel}\""
+msgstr "删除优先级「{pendingDeletePriorityLabel}」"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+msgid "Discard"
+msgstr "丢弃"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+msgid "Discard unsaved changes?"
+msgstr "丢弃未保存的更改？"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+msgid "Drop files here"
+msgstr "将文件拖放到此处"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Each - [ ] line becomes a task"
+msgstr "每个 - [ ] 行成为一个任务"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Each note becomes a task"
+msgstr "每条笔记成为一个任务"
+
+#: src/renderer/components/backlog/BacklogContextMenu.tsx
+msgctxt "button"
+msgid "Edit"
+msgstr "编辑"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+msgid "Edit Backlog Task"
+msgstr "编辑待办任务"
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+msgid "Edit source"
+msgstr "编辑来源"
+
+#: src/renderer/components/backlog/view/BacklogRowActions.tsx
+#, fuzzy
+msgid "Edit, move or delete"
+msgstr "编辑、移动或删除"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Enter your Atlassian account email."
+msgstr "请输入你的 Atlassian 账户邮箱。"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+#: src/renderer/components/backlog/ImportPopover.tsx
+msgid "Failed to add source"
+msgstr "添加来源失败"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+msgid "Failed to sync issues"
+msgstr "同步议题失败"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+msgid "File too large"
+msgstr "文件过大"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+msgid "Filter by ID, title, label, or assignee..."
+msgstr "按 ID、标题、标签或经办人筛选..."
+
+#: src/renderer/components/backlog/ImportSourceForm.tsx
+msgid "From the folder name. Put on every task it imports."
+msgstr "取自文件夹名，加到它导入的每个任务上。"
+
+#: src/renderer/components/backlog/ImportSourceForm.tsx
+msgid "From the link. Put on every task it imports."
+msgstr "取自链接，加到它导入的每个任务上。"
+
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "GitLab rejected this token."
+msgstr "GitLab 拒绝了此令牌。"
+
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "GitLab sign-in did not finish."
+msgstr "GitLab 登录未完成。"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Give it Repository write permission, then copy it."
+msgstr "为其授予仓库写入权限，然后复制。"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Group"
+msgstr "群组"
+
+#: src/renderer/components/backlog/connect/ConnectParts.tsx
+#, fuzzy
+msgid "Hide"
+msgstr "隐藏"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+msgid "Hide imported items"
+msgstr "隐藏已导入条目"
+
+#: src/renderer/components/backlog/priority-labels.ts
+msgctxt "priority"
+msgid "High"
+msgstr "高"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "HTTP access token"
+msgstr "HTTP 访问令牌"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+msgctxt "button"
+msgid "Import"
+msgstr "导入"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+msgid "Import ({selectedCount})"
+msgstr "导入 ({selectedCount})"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Import cards from a Trello board"
+msgstr "从 Trello 看板导入卡片"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+msgid "Import failed"
+msgstr "导入失败"
+
+#: src/renderer/components/backlog/import-providers.tsx
+msgctxt "import source type"
+msgid "Import from a GitHub Project board"
+msgstr "从 GitHub Project 看板导入"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Import from a GitLab project, group or board"
+msgstr "从 GitLab 项目、群组或看板导入"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Import from a Jira board, project, filter or search"
+msgstr "从 Jira 看板、项目、筛选器或搜索导入"
+
+#: src/renderer/components/backlog/import-providers.tsx
+msgctxt "import source type"
+msgid "Import from a repository issue tracker"
+msgstr "从仓库议题跟踪器导入"
+
+#: src/renderer/components/backlog/import-providers.tsx
+msgctxt "import source type"
+msgid "Import from Azure DevOps boards"
+msgstr "从 Azure DevOps 看板导入"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Import issues from a Linear team"
+msgstr "从 Linear 团队导入议题"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Import open pull requests from a Bitbucket repository"
+msgstr "从 Bitbucket 仓库导入打开的拉取请求"
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+msgid "Import Sources"
+msgstr "导入来源"
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+msgid "Import Tasks"
+msgstr "导入任务"
+
+#: src/renderer/components/backlog/import-providers.tsx
+msgctxt "import source type"
+msgid "Import tasks from an Asana project"
+msgstr "从 Asana 项目导入任务"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+msgctxt "import row badge"
+msgid "imported"
+msgstr "已导入"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+msgctxt "import filter"
+msgid "Imported"
+msgstr "已导入"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+msgid "Importing..."
+msgstr "正在导入..."
+
+#: src/renderer/components/backlog/import-providers.tsx
+msgctxt "import source type"
+msgid "Issues"
+msgstr "议题"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+msgid "Issues imported"
+msgstr "议题已导入"
+
+#: src/renderer/components/backlog/view/BacklogRowActions.tsx
+#, fuzzy
+msgid "Item actions"
+msgstr "项操作"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+msgid "Keep editing"
+msgstr "继续编辑"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+msgctxt "import filter"
+msgid "Label"
+msgstr "标签"
+
+#: src/renderer/components/backlog/ImportSourceForm.tsx
+msgctxt "import source field"
+msgid "Label"
+msgstr "标签"
+
+#: src/renderer/components/backlog/manage-labels/LabelsPopover.tsx
+msgid "Label name"
+msgstr "标签名称"
+
+#: src/renderer/components/backlog/view/useBacklogColumns.tsx
+msgctxt "column header"
+msgid "Labels"
+msgstr "标签"
+
+#: src/renderer/components/backlog/manage-labels/LabelsPopover.tsx
+msgctxt "toolbar button"
+msgid "Labels"
+msgstr "标签"
+
+#: src/renderer/components/backlog/priority-labels.ts
+msgctxt "priority"
+msgid "Low"
+msgstr "低"
+
+#: src/renderer/components/backlog/priority-labels.ts
+msgctxt "priority"
+msgid "Medium"
+msgstr "中"
+
+#: src/renderer/components/backlog/BacklogContextMenu.tsx
+#, fuzzy
+msgid "Move {selectedCount, plural, one {# item} other {# items}} to"
+msgstr "{selectedCount, plural, other {将 # 项移动到}}"
+
+#: src/renderer/components/backlog/PromotePopover.tsx
+msgid "Move to"
+msgstr "移至"
+
+#: src/renderer/components/backlog/BacklogContextMenu.tsx
+#, fuzzy
+msgctxt "menu header"
+msgid "Move to"
+msgstr "移动到"
+
+#: src/renderer/components/backlog/BacklogBulkToolbar.tsx
+msgid "Move to Board"
+msgstr "移至看板"
+
+#: src/renderer/components/backlog/ImportSourceForm.tsx
+msgctxt "import source field"
+msgid "Name"
+msgstr "名称"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+msgid "New Backlog Task"
+msgstr "新建待办任务"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+msgid "No items found"
+msgstr "未找到任何条目"
+
+#: src/renderer/components/backlog/BacklogView.tsx
+#: src/renderer/components/backlog/ImportDialog.tsx
+msgid "No items match your filters"
+msgstr "没有与筛选条件匹配的条目"
+
+#: src/renderer/components/backlog/manage-labels/LabelsPopover.tsx
+msgid "No labels yet"
+msgstr "暂无标签"
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+msgid "No sources configured. Add one to start."
+msgstr "尚未配置来源。添加一个即可开始。"
+
+#: src/renderer/components/backlog/priority-labels.ts
+msgctxt "priority"
+msgid "None"
+msgstr "无"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Notes"
+msgstr "笔记"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+msgctxt "import state filter"
+msgid "Open"
+msgstr "打开"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Open access tokens on {shownServer}"
+msgstr "打开 {shownServer} 上的访问令牌"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Open API tokens"
+msgstr "打开 API 令牌"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#: src/renderer/components/backlog/view/useBacklogColumns.tsx
+#, fuzzy
+msgid "Open file"
+msgstr "打开文件"
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+#: src/renderer/components/backlog/view/useBacklogColumns.tsx
+msgid "Open in {sourceName}"
+msgstr "在 {sourceName} 中打开"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#: src/renderer/components/backlog/connect/ConnectParts.tsx
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Open the page again"
+msgstr "重新打开页面"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Open your Atlassian API tokens"
+msgstr "打开你的 Atlassian API 令牌"
+
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Open your GitLab access tokens"
+msgstr "打开你的 GitLab 访问令牌"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Open your HTTP access tokens"
+msgstr "打开你的 HTTP 访问令牌"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Paste a Bitbucket Cloud or Data Center repository link."
+msgstr "粘贴 Bitbucket Cloud 或 Data Center 仓库链接。"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Paste a GitLab project, group or board link."
+msgstr "粘贴 GitLab 项目、群组或看板链接。"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Paste a Jira link, or type JQL."
+msgstr "粘贴 Jira 链接，或输入 JQL。"
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+#, fuzzy
+msgid "Paste a search link so the site is known."
+msgstr "请粘贴搜索链接，以便识别所属站点。"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Paste a token from your Atlassian account"
+msgstr "粘贴来自你的 Atlassian 账户的令牌"
+
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Paste a token from your GitLab settings"
+msgstr "粘贴 GitLab 设置中的令牌"
+
+#: src/renderer/components/backlog/import-providers.tsx
+msgctxt "import source type"
+msgid "Paste any Asana project URL (list, board, or calendar view)."
+msgstr "粘贴任意 Asana 项目 URL（列表、看板或日历视图）。"
+
+#: src/renderer/components/backlog/import-providers.tsx
+msgctxt "import source type"
+msgid "Paste any Azure DevOps project URL (boards, sprints, backlogs, etc.)"
+msgstr "粘贴任意 Azure DevOps 项目 URL（看板、冲刺、待办列表等）"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Paste it here"
+msgstr "粘贴到此处"
+
+#: src/renderer/components/backlog/import-providers.tsx
+msgctxt "import source type"
+msgid "Paste the full URL to your GitHub Project"
+msgstr "粘贴 GitHub Project 的完整 URL"
+
+#: src/renderer/components/backlog/import-providers.tsx
+msgctxt "import source type"
+msgid "Paste the full URL to your GitHub repository"
+msgstr "粘贴 GitHub 仓库的完整 URL"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Paste the URL of a Trello board."
+msgstr "粘贴 Trello 看板的 URL。"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Paste the URL of any page in your Linear team."
+msgstr "粘贴 Linear 团队中任意页面的 URL。"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Paste your token"
+msgstr "粘贴你的令牌"
+
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+msgid "Personal access token"
+msgstr "个人访问令牌"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Pick Bitbucket, read on user, repos, pipelines and PRs, and write on PRs."
+msgstr "选择 Bitbucket，授予用户、仓库、流水线和 PR 的读取权限，以及 PR 的写入权限。"
+
+#: src/renderer/components/backlog/manage-labels/PrioritiesPopover.tsx
+msgctxt "toolbar button"
+msgid "Priorities"
+msgstr "优先级"
+
+#: src/renderer/components/backlog/view/useBacklogColumns.tsx
+msgctxt "column header"
+msgid "Priority"
+msgstr "优先级"
+
+#: src/renderer/components/backlog/priority-labels.ts
+msgctxt "priority"
+msgid "Priority {number}"
+msgstr "优先级 {number}"
+
+#: src/renderer/components/backlog/PriorityBadge.tsx
+#, fuzzy
+msgid "Priority: {label}"
+msgstr "优先级：{label}"
+
+#: src/renderer/components/backlog/import-providers.tsx
+msgctxt "import source type"
+msgid "Project"
+msgstr "项目"
+
+#: src/renderer/components/backlog/import-providers.tsx
+msgctxt "import source type"
+msgid "Projects"
+msgstr "项目"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Pull requests"
+msgstr "拉取请求"
+
+#: src/renderer/components/backlog/ImportSourceForm.tsx
+msgid "Put on every task it imports."
+msgstr "加到它导入的每张任务上。"
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+#, fuzzy
+msgid "Reconnect {providerName}"
+msgstr "重新连接 {providerName}"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+msgid "Refresh to check for new items"
+msgstr "刷新以检查是否有新条目"
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+msgctxt "import source menu"
+msgid "Remove"
+msgstr "移除"
+
+#: src/renderer/components/backlog/manage-labels/LabelsPopover.tsx
+#: src/renderer/components/backlog/manage-labels/PrioritiesPopover.tsx
+msgctxt "button"
+msgid "Rename"
+msgstr "重命名"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+msgid "Retry"
+msgstr "重试"
+
+#: src/renderer/components/backlog/import-providers.tsx
+msgctxt "import source type"
+msgid "Runs in the project folder with your terminal's shell and prints a JSON array of items with id and title."
+msgstr "在项目文件夹中用终端的 shell 运行，并打印含 id 和 title 的 JSON 数组。"
+
+#: src/renderer/components/backlog/ImportSourceForm.tsx
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+msgctxt "button"
+msgid "Save"
+msgstr "保存"
+
+#: src/renderer/components/backlog/import-providers.tsx
+msgctxt "import provider"
+msgid "Script"
+msgstr "脚本"
+
+#: src/renderer/components/backlog/import-providers.tsx
+msgctxt "import source field"
+msgid "Script"
+msgstr "脚本"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+msgid "Select all"
+msgstr "全选"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Server"
+msgstr "服务器"
+
+#: src/renderer/components/backlog/connect/ConnectParts.tsx
+#, fuzzy
+msgid "Show"
+msgstr "显示"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+msgid "Show imported items"
+msgstr "显示已导入条目"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Sign in with Bitbucket"
+msgstr "使用 Bitbucket 登录"
+
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Sign in with GitLab"
+msgstr "使用 GitLab 登录"
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+msgid "Source actions"
+msgstr "来源操作"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+msgctxt "import filter"
+msgid "Status"
+msgstr "状态"
+
+#: src/renderer/components/backlog/connect/ConnectParts.tsx
+#, fuzzy
+msgid "Stored encrypted in your OS keychain."
+msgstr "已加密存储在系统钥匙串中。"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+msgid "Syncing..."
+msgstr "正在同步..."
+
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+msgid "Task title"
+msgstr "任务标题"
+
+#: src/renderer/components/backlog/import-providers.tsx
+#, fuzzy
+msgctxt "import source type"
+msgid "Team"
+msgstr "团队"
+
+#. api is GitLab's own name for the scope. Keep it as written.
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "The name and <0>api</0> scope are filled in. Create it, then copy it."
+msgstr "名称和 <0>api</0> 范围已填好。创建令牌后将其复制。"
+
+#: src/renderer/components/backlog/BacklogDialogs.tsx
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+msgid "This action cannot be undone."
+msgstr "此操作无法撤销。"
+
+#: src/renderer/components/backlog/manage-labels/LabelsPopover.tsx
+msgid "This label is not assigned to any items."
+msgstr "此标签未分配给任何条目。"
+
+#: src/renderer/components/backlog/ImportPopover.tsx
+#, fuzzy
+msgid "This sign-in can only read. Connect again to create merge requests."
+msgstr "此登录仅有读取权限。请重新连接以创建合并请求。"
+
+#: src/renderer/components/backlog/BacklogDialogs.tsx
+#: src/renderer/components/backlog/NewBacklogTaskDialog.tsx
+msgid "This will permanently delete the backlog task."
+msgstr "这将永久删除该待办任务。"
+
+#: src/renderer/components/backlog/manage-labels/LabelsPopover.tsx
+msgid "This will remove the label from {pendingDeleteLabelCount, plural, one {# item} other {# items}}."
+msgstr "{pendingDeleteLabelCount, plural, other {这将从 # 项中移除此标签。}}"
+
+#: src/renderer/components/backlog/view/useBacklogColumns.tsx
+msgctxt "column header"
+msgid "Title"
+msgstr "标题"
+
+#: src/renderer/components/backlog/ImportDialog.tsx
+msgctxt "import filter"
+msgid "Type"
+msgstr "类型"
+
+#: src/renderer/components/backlog/view/useBacklogColumns.tsx
+#, fuzzy
+msgctxt "column header"
+msgid "Updated"
+msgstr "更新时间"
+
+#: src/renderer/components/backlog/priority-labels.ts
+msgctxt "priority"
+msgid "Urgent"
+msgstr "紧急"
+
+#: src/renderer/components/backlog/ImportSourceForm.tsx
+msgctxt "import source field"
+msgid "URL"
+msgstr "URL"
+
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+msgid "Use a personal access token"
+msgstr "使用个人访问令牌"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Use an API token"
+msgstr "使用 API 令牌"
+
+#: src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx
+#, fuzzy
+msgid "Waiting for Bitbucket in your browser"
+msgstr "正在等待浏览器中的 Bitbucket"
+
+#: src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx
+#, fuzzy
+msgid "Waiting for GitLab in your browser"
+msgstr "正在浏览器中等待 GitLab"
+
+#: src/renderer/components/backlog/import-providers.tsx
+msgctxt "import source type"
+msgid "Work Items"
+msgstr "工作项"

@@ -1,0 +1,265 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: de\n"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "\"{name}\""
+msgstr "„{name}“"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "\"{search}\""
+msgstr "„{search}“"
+
+#: src/renderer/components/sidebar/project-sidebar/command-terminal-summary-label.tsx
+#, fuzzy
+msgid "{count, plural, one {# Command Terminal running (needs you)} other {# Command Terminals running (needs you)}}"
+msgstr "{count, plural, one {# Befehlsterminal läuft (benötigt Aufmerksamkeit)} other {# Befehlsterminals laufen (benötigen Aufmerksamkeit)}}"
+
+#: src/renderer/components/sidebar/project-sidebar/command-terminal-summary-label.tsx
+#, fuzzy
+msgid "{count, plural, one {# Command Terminal running (resting)} other {# Command Terminals running (resting)}}"
+msgstr "{count, plural, one {# Befehlsterminal läuft (im Leerlauf)} other {# Befehlsterminals laufen (im Leerlauf)}}"
+
+#: src/renderer/components/sidebar/project-sidebar/command-terminal-summary-label.tsx
+#, fuzzy
+msgid "{count, plural, one {# Command Terminal running (working)} other {# Command Terminals running (working)}}"
+msgstr "{count, plural, one {# Befehlsterminal läuft (aktiv)} other {# Befehlsterminals laufen (aktiv)}}"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarPausedCount.tsx
+#, fuzzy
+msgid "{count, plural, one {# paused task} other {# paused tasks}}"
+msgstr "{count, plural, one {# pausierte Aufgabe} other {# pausierte Aufgaben}}"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "{groupProjectCount, plural, one {Its # project will become ungrouped.} other {Its # projects will become ungrouped.}}"
+msgstr "{groupProjectCount, plural, one {Das zugehörige Projekt (#) wird aus der Gruppe entfernt.} other {Die zugehörigen # Projekte werden aus der Gruppe entfernt.}}"
+
+#: src/renderer/components/sidebar/project-sidebar/HostChip.tsx
+#, fuzzy
+msgid "{hostName}: {stateLabel}"
+msgstr "{hostName}: {stateLabel}"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarActivityCounts.tsx
+#, fuzzy
+msgid "{idleCount} idle"
+msgstr "{idleCount} inaktiv"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarActivityCounts.tsx
+#, fuzzy
+msgid "{idleCount} idle, {thinkingCount} thinking"
+msgstr "{idleCount} inaktiv, {thinkingCount} denken nach"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarPausedCount.tsx
+#, fuzzy
+msgid "{moreCount, plural, one {and # more} other {and # more}}"
+msgstr "{moreCount, plural, one {und # weitere} other {und # weitere}}"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarCommandTerminalIndicator.tsx
+#, fuzzy
+msgid "{projectName}: {label}"
+msgstr "{projectName}: {label}"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarActivityCounts.tsx
+#, fuzzy
+msgid "{thinkingCount} thinking"
+msgstr "{thinkingCount} denken nach"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarBackgroundMenu.tsx
+#: src/renderer/components/sidebar/project-sidebar/SidebarFooterActions.tsx
+#, fuzzy
+msgid "Add project"
+msgstr "Projekt hinzufügen"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Are you sure you want to delete <0>\"{projectName}\"</0>?"
+msgstr "Möchten Sie <0>„{projectName}“</0> wirklich löschen?"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Clear search"
+msgstr "Suche löschen"
+
+#: src/renderer/components/sidebar/project-sidebar/HostChip.tsx
+#, fuzzy
+msgid "Connected"
+msgstr "Verbunden"
+
+#: src/renderer/components/sidebar/project-sidebar/HostChip.tsx
+#, fuzzy
+msgid "Connecting…"
+msgstr "Verbindung wird hergestellt…"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Couldn't delete project"
+msgstr "Projekt konnte nicht gelöscht werden"
+
+#: src/renderer/components/sidebar/project-sidebar/GroupContextMenu.tsx
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Delete"
+msgstr "Löschen"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Delete Group"
+msgstr "Gruppe löschen"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Delete group <0>\"{groupName}\"</0>?"
+msgstr "Gruppe <0>„{groupName}“</0> löschen?"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Delete Project"
+msgstr "Projekt löschen"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Group name"
+msgstr "Gruppenname"
+
+#: src/renderer/components/sidebar/project-sidebar/GroupHeader.tsx
+#, fuzzy
+msgid "Group options (or right-click)"
+msgstr "Gruppenoptionen (oder Rechtsklick)"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Hide projects"
+msgstr "Projekte ausblenden"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectListItem.tsx
+#, fuzzy
+msgid "More options"
+msgstr "Weitere Optionen"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarFooterActions.tsx
+#, fuzzy
+msgid "More project actions"
+msgstr "Weitere Projektaktionen"
+
+#: src/renderer/components/sidebar/project-sidebar/GroupContextMenu.tsx
+#, fuzzy
+msgid "Move down"
+msgstr "Nach unten verschieben"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
+msgid "Move to"
+msgstr "Verschieben nach"
+
+#: src/renderer/components/sidebar/project-sidebar/GroupContextMenu.tsx
+#, fuzzy
+msgid "Move up"
+msgstr "Nach oben verschieben"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarBackgroundMenu.tsx
+#: src/renderer/components/sidebar/project-sidebar/SidebarFooterActions.tsx
+#, fuzzy
+msgid "New group"
+msgstr "Neue Gruppe"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "No projects match"
+msgstr "Keine passenden Projekte"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "No projects yet"
+msgstr "Noch keine Projekte"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
+msgid "Open in Explorer"
+msgstr "Im Explorer öffnen"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectListItem.tsx
+#, fuzzy
+msgid "Open menu for {projectName}"
+msgstr "Menü für {projectName} öffnen"
+
+#: src/renderer/components/sidebar/project-sidebar/GroupHeader.tsx
+#, fuzzy
+msgid "Open menu for group {groupName}"
+msgstr "Menü für Gruppe {groupName} öffnen"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarPausedCount.tsx
+#, fuzzy
+msgctxt "Agent status"
+msgid "Paused"
+msgstr "Pausiert"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarPausedCount.tsx
+#, fuzzy
+msgctxt "Agent status"
+msgid "Paused while idle"
+msgstr "Bei Inaktivität pausiert"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Project deleted"
+msgstr "Projekt gelöscht"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
+msgid "Project Settings"
+msgstr "Projekteinstellungen"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Projects"
+msgstr "Projekte"
+
+#: src/renderer/components/sidebar/project-sidebar/HostChip.tsx
+#, fuzzy
+msgid "Reconnecting…"
+msgstr "Verbindung wird wiederhergestellt…"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
+msgid "Remove from group"
+msgstr "Aus Gruppe entfernen"
+
+#: src/renderer/components/sidebar/project-sidebar/GroupContextMenu.tsx
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
+msgid "Rename"
+msgstr "Umbenennen"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Search projects..."
+msgstr "Projekte durchsuchen..."
+
+#: src/renderer/components/sidebar/project-sidebar/HostChip.tsx
+#, fuzzy
+msgid "Stopped"
+msgstr "Gestoppt"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "This will remove the project from Kangentic but won't delete any files on disk."
+msgstr "Das Projekt wird aus Kangentic entfernt, Dateien auf dem Datenträger werden jedoch nicht gelöscht."
+
+#: src/renderer/components/sidebar/project-sidebar/HostChip.tsx
+#, fuzzy
+msgid "Unreachable"
+msgstr "Nicht erreichbar"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Use Add project below to open a folder"
+msgstr "Ordner unten über „Projekt hinzufügen“ öffnen"

@@ -25,7 +25,10 @@ name = "memory_pools"
 path = "tests/memory_pools.rs"
 
 [features]
-# Lets `crates/port-tools/spec-page` draw the root, for the original's tests. Never on in a build of the app.
+# The root of the screens as a library, for a page with no window of the app around it: `crates/port-tools/spec-page` and
+# `crates/port-tools/demo-page`. A Browser pane is an element of such a page. Never on in a build of the app.
+element-panes = []
+# What `crates/port-tools/spec-page` reads of that root besides, for the original's tests. Never on in a build of the app.
 spec-page = []
 # The tools for developers: the inspection server, its tools for agents, and what they need in the page. The original has
 # them behind `__KANGENTIC_DEV__`, which its package leaves out, and so does this one's. `cargo run -p kangentic-app

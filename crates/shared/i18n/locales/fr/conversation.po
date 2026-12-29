@@ -1,0 +1,235 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: fr\n"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "[command] {commandText}"
+msgstr "[commande] {commandText}"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "{archivedAgentName} deleted the original file. Showing Kangentic's saved copy."
+msgstr "{archivedAgentName} a supprimé le fichier d'origine. Affichage de la copie enregistrée par Kangentic."
+
+#: src/renderer/components/conversation/ConversationScrollbar.tsx
+#: src/renderer/components/conversation/ConversationSearchBar.tsx
+#, fuzzy
+msgid "{position} of {total}"
+msgstr "{position} sur {total}"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "{resultLength, plural, one {Show all (# char)} other {Show all (# chars)}}"
+msgstr "{resultLength, plural, one {Tout afficher (# caractère)} many {Tout afficher (# de caractères)} other {Tout afficher (# caractères)}}"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Agent"
+msgstr "Agent"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Aider chat started at {aiderStartTime}"
+msgstr "Conversation Aider démarrée : {aiderStartTime}"
+
+#: src/renderer/components/conversation/ConversationBody.tsx
+#, fuzzy
+msgid "All"
+msgstr "Tout"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Command output"
+msgstr "Sortie de la commande"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Conversation compacted"
+msgstr "Conversation compactée"
+
+#: src/renderer/components/conversation/ConversationBody.tsx
+#, fuzzy
+msgid "Conversation sections"
+msgstr "Sections de la conversation"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Copy message"
+msgstr "Copier le message"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Couldn't load earlier messages"
+msgstr "Impossible de charger les messages précédents"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Couldn't load later messages"
+msgstr "Impossible de charger les messages suivants"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "error"
+msgstr "erreur"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Error"
+msgstr "Erreur"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Input"
+msgstr "Entrée"
+
+#: src/renderer/components/conversation/ConversationScrollbar.tsx
+#, fuzzy
+msgid "Jump to latest"
+msgstr "Aller au plus récent"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Jump to start"
+msgstr "Aller au début"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Loading earlier messages"
+msgstr "Chargement des messages précédents"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Loading later messages"
+msgstr "Chargement des messages suivants"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "New session"
+msgstr "Nouvelle session"
+
+#: src/renderer/components/conversation/ConversationSearchBar.tsx
+#, fuzzy
+msgid "Next match"
+msgstr "Correspondance suivante"
+
+#: src/renderer/components/conversation/ConversationBody.tsx
+#, fuzzy
+msgid "No conversation in {columnName}"
+msgstr "Aucune conversation dans {columnName}"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "No conversation is available for this session."
+msgstr "Aucune conversation disponible pour cette session."
+
+#: src/renderer/components/conversation/ConversationSearchBar.tsx
+#, fuzzy
+msgid "No results"
+msgstr "Aucun résultat"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Original transcript file is gone - showing indexed text."
+msgstr "Le fichier de transcription d'origine a disparu - affichage du texte indexé."
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Plan"
+msgstr "Plan"
+
+#: src/renderer/components/conversation/ConversationSearchBar.tsx
+#, fuzzy
+msgid "Previous match"
+msgstr "Correspondance précédente"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Result"
+msgstr "Résultat"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Resumed session"
+msgstr "Session reprise"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgctxt "Action"
+msgid "Retry"
+msgstr "Réessayer"
+
+#: src/renderer/components/conversation/use-conversation-state.ts
+#, fuzzy
+msgid "Search {columnName}"
+msgstr "Rechercher dans {columnName}"
+
+#: src/renderer/components/conversation/use-conversation-state.ts
+#, fuzzy
+msgid "Search loaded {columnName} messages"
+msgstr "Rechercher dans les messages chargés de {columnName}"
+
+#: src/renderer/components/conversation/use-conversation-state.ts
+#, fuzzy
+msgid "Search loaded messages"
+msgstr "Rechercher dans les messages chargés"
+
+#: src/renderer/components/conversation/ConversationSearchBar.tsx
+#, fuzzy
+msgid "Search this conversation"
+msgstr "Rechercher dans cette conversation"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Session resumed"
+msgstr "La session a repris"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Show less"
+msgstr "Afficher moins"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Structured transcripts aren't available for this agent."
+msgstr "Les transcriptions structurées ne sont pas disponibles pour cet agent."
+
+#: src/renderer/components/conversation/ConversationBody.tsx
+#, fuzzy
+msgid "The agent did not run while the task was in {columnName}."
+msgstr "L'agent ne s'est pas exécuté pendant que la tâche était dans {columnName}."
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "The transcript file no longer exists."
+msgstr "Le fichier de transcription n'existe plus."
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Thinking"
+msgstr "Réflexion"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "This conversation has no messages yet."
+msgstr "Cette conversation ne contient encore aucun message."
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "This session's history hasn't been written yet."
+msgstr "L'historique de cette session n'a pas encore été écrit."
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Tool result"
+msgstr "Résultat de l'outil"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "You"
+msgstr "Vous"

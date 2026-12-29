@@ -1,0 +1,265 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: ja\n"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "\"{name}\""
+msgstr "「{name}」"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "\"{search}\""
+msgstr "「{search}」"
+
+#: src/renderer/components/sidebar/project-sidebar/command-terminal-summary-label.tsx
+#, fuzzy
+msgid "{count, plural, one {# Command Terminal running (needs you)} other {# Command Terminals running (needs you)}}"
+msgstr "{count, plural, other {# 個のコマンドターミナルが実行中 (対応が必要)}}"
+
+#: src/renderer/components/sidebar/project-sidebar/command-terminal-summary-label.tsx
+#, fuzzy
+msgid "{count, plural, one {# Command Terminal running (resting)} other {# Command Terminals running (resting)}}"
+msgstr "{count, plural, other {# 個のコマンドターミナルが実行中 (待機中)}}"
+
+#: src/renderer/components/sidebar/project-sidebar/command-terminal-summary-label.tsx
+#, fuzzy
+msgid "{count, plural, one {# Command Terminal running (working)} other {# Command Terminals running (working)}}"
+msgstr "{count, plural, other {# 個のコマンドターミナルが実行中 (作業中)}}"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarPausedCount.tsx
+#, fuzzy
+msgid "{count, plural, one {# paused task} other {# paused tasks}}"
+msgstr "{count, plural, other {一時停止中のタスク # 件}}"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "{groupProjectCount, plural, one {Its # project will become ungrouped.} other {Its # projects will become ungrouped.}}"
+msgstr "{groupProjectCount, plural, other {このグループの # 件のプロジェクトはグループ解除されます。}}"
+
+#: src/renderer/components/sidebar/project-sidebar/HostChip.tsx
+#, fuzzy
+msgid "{hostName}: {stateLabel}"
+msgstr "{hostName}: {stateLabel}"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarActivityCounts.tsx
+#, fuzzy
+msgid "{idleCount} idle"
+msgstr "アイドル {idleCount}"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarActivityCounts.tsx
+#, fuzzy
+msgid "{idleCount} idle, {thinkingCount} thinking"
+msgstr "アイドル {idleCount}、思考中 {thinkingCount}"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarPausedCount.tsx
+#, fuzzy
+msgid "{moreCount, plural, one {and # more} other {and # more}}"
+msgstr "{moreCount, plural, other {他 # 件}}"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarCommandTerminalIndicator.tsx
+#, fuzzy
+msgid "{projectName}: {label}"
+msgstr "{projectName}: {label}"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarActivityCounts.tsx
+#, fuzzy
+msgid "{thinkingCount} thinking"
+msgstr "思考中 {thinkingCount}"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarBackgroundMenu.tsx
+#: src/renderer/components/sidebar/project-sidebar/SidebarFooterActions.tsx
+#, fuzzy
+msgid "Add project"
+msgstr "プロジェクトを追加"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Are you sure you want to delete <0>\"{projectName}\"</0>?"
+msgstr "<0>「{projectName}」</0>を削除してもよろしいですか?"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Clear search"
+msgstr "検索をクリア"
+
+#: src/renderer/components/sidebar/project-sidebar/HostChip.tsx
+#, fuzzy
+msgid "Connected"
+msgstr "接続済み"
+
+#: src/renderer/components/sidebar/project-sidebar/HostChip.tsx
+#, fuzzy
+msgid "Connecting…"
+msgstr "接続中…"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Couldn't delete project"
+msgstr "プロジェクトを削除できませんでした"
+
+#: src/renderer/components/sidebar/project-sidebar/GroupContextMenu.tsx
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Delete"
+msgstr "削除"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Delete Group"
+msgstr "グループを削除"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Delete group <0>\"{groupName}\"</0>?"
+msgstr "グループ<0>「{groupName}」</0>を削除しますか?"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Delete Project"
+msgstr "プロジェクトを削除"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Group name"
+msgstr "グループ名"
+
+#: src/renderer/components/sidebar/project-sidebar/GroupHeader.tsx
+#, fuzzy
+msgid "Group options (or right-click)"
+msgstr "グループのオプション (または右クリック)"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Hide projects"
+msgstr "プロジェクトを非表示"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectListItem.tsx
+#, fuzzy
+msgid "More options"
+msgstr "その他のオプション"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarFooterActions.tsx
+#, fuzzy
+msgid "More project actions"
+msgstr "その他のプロジェクト操作"
+
+#: src/renderer/components/sidebar/project-sidebar/GroupContextMenu.tsx
+#, fuzzy
+msgid "Move down"
+msgstr "下へ移動"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
+msgid "Move to"
+msgstr "移動先"
+
+#: src/renderer/components/sidebar/project-sidebar/GroupContextMenu.tsx
+#, fuzzy
+msgid "Move up"
+msgstr "上へ移動"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarBackgroundMenu.tsx
+#: src/renderer/components/sidebar/project-sidebar/SidebarFooterActions.tsx
+#, fuzzy
+msgid "New group"
+msgstr "新しいグループ"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "No projects match"
+msgstr "一致するプロジェクトはありません"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "No projects yet"
+msgstr "プロジェクトはまだありません"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
+msgid "Open in Explorer"
+msgstr "エクスプローラーで開く"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectListItem.tsx
+#, fuzzy
+msgid "Open menu for {projectName}"
+msgstr "{projectName} のメニューを開く"
+
+#: src/renderer/components/sidebar/project-sidebar/GroupHeader.tsx
+#, fuzzy
+msgid "Open menu for group {groupName}"
+msgstr "グループ {groupName} のメニューを開く"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarPausedCount.tsx
+#, fuzzy
+msgctxt "Agent status"
+msgid "Paused"
+msgstr "一時停止中"
+
+#: src/renderer/components/sidebar/project-sidebar/SidebarPausedCount.tsx
+#, fuzzy
+msgctxt "Agent status"
+msgid "Paused while idle"
+msgstr "アイドル中のため一時停止"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Project deleted"
+msgstr "プロジェクトを削除しました"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
+msgid "Project Settings"
+msgstr "プロジェクト設定"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Projects"
+msgstr "プロジェクト"
+
+#: src/renderer/components/sidebar/project-sidebar/HostChip.tsx
+#, fuzzy
+msgid "Reconnecting…"
+msgstr "再接続中…"
+
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
+msgid "Remove from group"
+msgstr "グループから削除"
+
+#: src/renderer/components/sidebar/project-sidebar/GroupContextMenu.tsx
+#: src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx
+#, fuzzy
+msgid "Rename"
+msgstr "名前の変更"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Search projects..."
+msgstr "プロジェクトを検索..."
+
+#: src/renderer/components/sidebar/project-sidebar/HostChip.tsx
+#, fuzzy
+msgid "Stopped"
+msgstr "停止中"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "This will remove the project from Kangentic but won't delete any files on disk."
+msgstr "プロジェクトを Kangentic から削除しますが、ディスク上のファイルは削除されません。"
+
+#: src/renderer/components/sidebar/project-sidebar/HostChip.tsx
+#, fuzzy
+msgid "Unreachable"
+msgstr "接続不可"
+
+#: src/renderer/components/sidebar/ProjectSidebar.tsx
+#, fuzzy
+msgid "Use Add project below to open a folder"
+msgstr "下の [プロジェクトを追加] でフォルダーを開きます"

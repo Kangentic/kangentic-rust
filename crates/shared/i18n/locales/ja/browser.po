@@ -1,0 +1,386 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: ja\n"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "{strokeCount, plural, one {Drawing, # stroke} other {Drawing, # strokes}}"
+msgstr "{strokeCount, plural, other {描画、# ストローク}}"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "{viewportWidth} x {viewportHeight}"
+msgstr "{viewportWidth} x {viewportHeight}"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "20 annotations is the most one send carries. Send these, then start again."
+msgstr "1 回の送信で送れる注釈は最大 20 件です。これらを送信してから、もう一度始めてください。"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "Add a note or a mark to send"
+msgstr "送信するメモかマークを追加してください"
+
+#. reason is the agent's own words, in English, written to follow 'Agent is'
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Agent is {driveReason}"
+msgstr "エージェント: {driveReason}"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Agent is driving"
+msgstr "エージェントが操作中"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Already at the largest zoom"
+msgstr "すでに最大ズームです"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Already at the smallest zoom"
+msgstr "すでに最小ズームです"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "An agent set this page to render at {viewportWidth} x {viewportHeight} CSS pixels. Reset to use the pane's own size again."
+msgstr "エージェントがこのページの表示サイズを {viewportWidth} x {viewportHeight} CSS ピクセルに設定しました。リセットするとペイン本来のサイズに戻ります。"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "Annotation {number}"
+msgstr "注釈 {number}"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "Annotations"
+msgstr "注釈"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "at {zoomPercent}%"
+msgstr "{zoomPercent}%"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Back"
+msgstr "戻る"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgctxt "Action"
+msgid "Clear"
+msgstr "クリア"
+
+#: src/renderer/components/browser/annotations/AnnotationBar.tsx
+#, fuzzy
+msgid "Click an element or drag to draw"
+msgstr "要素をクリックするか、ドラッグして描画"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Close browser"
+msgstr "ブラウザーを閉じる"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Close the browser and free its memory. Show reopens the page."
+msgstr "ブラウザーを閉じてメモリを解放します。表示するとページが再度開きます。"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Couldn't save URL"
+msgstr "URL を保存できませんでした"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Couldn't send to agent"
+msgstr "エージェントに送信できませんでした"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Default URL saved"
+msgstr "既定の URL を保存しました"
+
+#: src/renderer/components/browser/BrowserEmptyState.tsx
+#, fuzzy
+msgid "Enter a valid http:// or https:// URL."
+msgstr "有効な http:// または https:// の URL を入力してください。"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Enter in the note also sends"
+msgstr "メモで Enter を押しても送信されます"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Failed to load: {finalUrl}"
+msgstr "読み込みに失敗しました: {finalUrl}"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Failed to load: {url}"
+msgstr "読み込みに失敗しました: {url}"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Forward"
+msgstr "進む"
+
+#: src/renderer/components/browser/BrowserEmptyState.tsx
+#, fuzzy
+msgid "https://example.com or localhost:5173"
+msgstr "https://example.com または localhost:5173"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Inspect failed"
+msgstr "検査に失敗しました"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Invalid URL: {target}"
+msgstr "無効な URL: {target}"
+
+#: src/renderer/components/browser/BrowserCrashedState.tsx
+#, fuzzy
+msgid "It crashed."
+msgstr "クラッシュしました。"
+
+#: src/renderer/components/browser/BrowserCrashedState.tsx
+#, fuzzy
+msgid "It ran out of memory."
+msgstr "メモリが不足しました。"
+
+#: src/renderer/components/browser/BrowserEmptyState.tsx
+#, fuzzy
+msgid "Local dev server, staging, production, or any http(s) page. This task remembers where you were; other tasks keep their own."
+msgstr "ローカル開発サーバー、ステージング、本番環境など、任意の http(s) ページを開けます。このタスクは表示中の場所を記憶し、他のタスクはそれぞれの場所を保持します。"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "Made on {madeOn}. Still sent, with the capture taken there."
+msgstr "{madeOn} で作成。そこで取得したキャプチャと共に送信されます。"
+
+#: src/renderer/components/browser/annotations/AnnotationBar.tsx
+#, fuzzy
+msgctxt "Browser pane tool that picks elements and draws on the page"
+msgid "Mark"
+msgstr "マーク"
+
+#: src/renderer/components/browser/annotations/AnnotationBar.tsx
+#, fuzzy
+msgid "Move the annotation bar"
+msgstr "注釈バーを移動"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "New annotation"
+msgstr "新しい注釈"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "No earlier page"
+msgstr "前のページはありません"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "No forward page"
+msgstr "次のページはありません"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "Not on page"
+msgstr "ページ上にありません"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "Note for annotation {number}"
+msgstr "注釈 {number} のメモ"
+
+#: src/renderer/components/browser/annotations/AnnotationBar.tsx
+#, fuzzy
+msgid "Nothing marked yet"
+msgstr "まだマークがありません"
+
+#: src/renderer/components/browser/BrowserEmptyState.tsx
+#, fuzzy
+msgid "On Windows: if your dev server runs in WSL and `localhost` does not connect, run <0>{WSL_HOSTNAME_COMMAND}</0> and use that IP instead."
+msgstr "Windows の場合: 開発サーバーが WSL で動作していて `localhost` に接続できない場合は、<0>{WSL_HOSTNAME_COMMAND}</0> を実行し、代わりにその IP を使用してください。"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Only http:// and https:// URLs are allowed."
+msgstr "http:// と https:// の URL のみ使用できます。"
+
+#: src/renderer/components/browser/BrowserEmptyState.tsx
+#, fuzzy
+msgctxt "Action"
+msgid "Open"
+msgstr "開く"
+
+#: src/renderer/components/browser/BrowserEmptyState.tsx
+#, fuzzy
+msgid "Open a URL to preview"
+msgstr "プレビューする URL を開く"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Open in new window"
+msgstr "新しいウィンドウで開く"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Or Ctrl+scroll wheel"
+msgstr "または Ctrl+マウスホイール"
+
+#: src/renderer/components/browser/BrowserEmptyState.tsx
+#, fuzzy
+msgid "Quick picks"
+msgstr "クイック選択"
+
+#: src/renderer/components/browser/BrowserCrashedState.tsx
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgctxt "Action"
+msgid "Reload"
+msgstr "再読み込み"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "Remove {itemLabel}"
+msgstr "{itemLabel} を削除"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "Remove annotation {number}"
+msgstr "注釈 {number} を削除"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "Remove this annotation"
+msgstr "この注釈を削除"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgctxt "Action"
+msgid "Reset"
+msgstr "リセット"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Reset this page to the pane's own size"
+msgstr "このページをペイン本来のサイズに戻す"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Reset viewport"
+msgstr "ビューポートをリセット"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Reset zoom (current {zoomPercent}%)"
+msgstr "ズームをリセット (現在 {zoomPercent}%)"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Reset zoom to 100%"
+msgstr "ズームを 100% にリセット"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Save as project default"
+msgstr "プロジェクトの既定として保存"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Save as project default for all tasks"
+msgstr "全タスク共通のプロジェクトの既定として保存"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Send"
+msgstr "送信"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "Send every annotation"
+msgstr "すべての注釈を送信"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Send to agent"
+msgstr "エージェントに送信"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "Start the next annotation. Enter in a note does the same."
+msgstr "次の注釈を開始します。メモ内で Enter キーを押しても同じです。"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "The Kangentic browser opens it for this project."
+msgstr "このプロジェクトでは Kangentic ブラウザーで開きます。"
+
+#: src/renderer/components/browser/captureComposite.ts
+#, fuzzy
+msgid "The page gave no screenshot"
+msgstr "ページからスクリーンショットを取得できませんでした"
+
+#: src/renderer/components/browser/BrowserCrashedState.tsx
+#, fuzzy
+msgid "This page stopped"
+msgstr "このページは停止しました"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "This URL is the project default"
+msgstr "この URL はプロジェクトの既定です"
+
+#: src/renderer/components/browser/annotations/AnnotationBar.tsx
+#, fuzzy
+msgid "Undo"
+msgstr "元に戻す"
+
+#: src/renderer/components/browser/annotations/AnnotationBar.tsx
+#, fuzzy
+msgid "Undo the last mark"
+msgstr "最後のマークを元に戻す"
+
+#: src/renderer/components/browser/BrowserEmptyState.tsx
+#, fuzzy
+msgid "Webpack, generic"
+msgstr "Webpack、汎用"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "What annotation {number} holds"
+msgstr "注釈 {number} の内容"
+
+#: src/renderer/components/browser/annotations/AnnotationComposer.tsx
+#, fuzzy
+msgid "What should change here?"
+msgstr "ここで何を変更しますか?"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "What should the agent do with this?"
+msgstr "エージェントにこれをどうしてほしいですか?"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Zoom in"
+msgstr "拡大"
+
+#: src/renderer/components/browser/BrowserPane.tsx
+#, fuzzy
+msgid "Zoom out"
+msgstr "縮小"

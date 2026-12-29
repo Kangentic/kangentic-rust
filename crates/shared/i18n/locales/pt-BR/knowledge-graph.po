@@ -1,0 +1,894 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: pt-BR\n"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphChat.tsx
+#, fuzzy
+msgid "{agentName} didn't answer. {reason}"
+msgstr "{agentName} não respondeu. {reason}"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "{agentName}, {modelName}"
+msgstr "{agentName}, {modelName}"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "{chunkCount, plural, other {# chunks}}"
+msgstr "{chunkCount, plural, one {# trecho} many {# de trechos} other {# trechos}}"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphProjectsPicker.tsx
+#, fuzzy
+msgid "{conversationCount} conversations, {taskRecordCount} task records"
+msgstr "{conversationCount} conversas, {taskRecordCount} registros de tarefas"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "{cost} ({tokenText} tokens)"
+msgstr "{cost} ({tokenText} tokens)"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "{days}d"
+msgstr "{days}d"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "{days}d {remainingHours}h"
+msgstr "{days}d {remainingHours}h"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "{doneCount} of {totalCount}"
+msgstr "{doneCount} de {totalCount}"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "{earliestDate} to {latestDate}"
+msgstr "{earliestDate} a {latestDate}"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphChat.tsx
+#, fuzzy
+msgid "{handedCount, plural, one {Read # related task} other {Read # related tasks}}"
+msgstr "{handedCount, plural, one {Leu # tarefa relacionada} many {Leu # tarefas relacionadas} other {Leu # tarefas relacionadas}}"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphChat.tsx
+#, fuzzy
+msgid "{handedCount, plural, one {Reading # related task} other {Reading # related tasks}}"
+msgstr "{handedCount, plural, one {Lendo # tarefa relacionada} many {Lendo # tarefas relacionadas} other {Lendo # tarefas relacionadas}}"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "{hours}h"
+msgstr "{hours}h"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "{hours}h {minutes}m"
+msgstr "{hours}h {minutes}min"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "{minutes}m"
+msgstr "{minutes}min"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphBody.tsx
+#, fuzzy
+msgid "{scopedProjectCount, plural, one {Ask across # project} other {Ask across # projects}}"
+msgstr "{scopedProjectCount, plural, one {Perguntar em # projeto} many {Perguntar em # de projetos} other {Perguntar em # projetos}}"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "{shownRegionCount} of {regionCount} shown"
+msgstr "{shownRegionCount} de {regionCount} exibidas"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphSourceRows.tsx
+#, fuzzy
+msgid "{taskCount, plural, one {Show # task} other {Show # tasks}}"
+msgstr "{taskCount, plural, one {Mostrar # tarefa} many {Mostrar # tarefas} other {Mostrar # tarefas}}"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "{tokenText} tokens"
+msgstr "{tokenText} tokens"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "30 days"
+msgstr "30 dias"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "90 days"
+msgstr "90 dias"
+
+#: src/renderer/components/knowledge-graph/PanelRow.tsx
+#, fuzzy
+msgid "About {about}"
+msgstr "Sobre {about}"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgctxt "Date range"
+msgid "Active"
+msgstr "Ativo"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "Agent"
+msgstr "Agente"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "All"
+msgstr "Todos"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Any"
+msgstr "Qualquer"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Any status"
+msgstr "Qualquer status"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Any time"
+msgstr "Qualquer período"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphBody.tsx
+#, fuzzy
+msgid "Around \"{exploredTitle}\""
+msgstr "Em torno de \"{exploredTitle}\""
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphBody.tsx
+#, fuzzy
+msgid "Around \"Untitled conversation\""
+msgstr "Em torno de \"Conversa sem título\""
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphBody.tsx
+#, fuzzy
+msgid "Ask {askAgentName}"
+msgstr "Perguntar ao {askAgentName}"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphChat.tsx
+#, fuzzy
+msgid "Ask a follow-up"
+msgstr "Faça outra pergunta"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphBody.tsx
+#, fuzzy
+msgid "Ask about your tasks and conversations"
+msgstr "Pergunte sobre suas tarefas e conversas"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphBody.tsx
+#, fuzzy
+msgid "Ask about your tasks, conversations and code"
+msgstr "Pergunte sobre suas tarefas, conversas e código"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphBody.tsx
+#, fuzzy
+msgid "Ask the agent"
+msgstr "Perguntar ao agente"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "Back to {title}"
+msgstr "Voltar para {title}"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "Back to the chat"
+msgstr "Voltar ao chat"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "Back to the previous conversation"
+msgstr "Voltar à conversa anterior"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "Back to where you were"
+msgstr "Voltar para onde você estava"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Balanced"
+msgstr "Equilibrado"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphProjectsPicker.tsx
+#, fuzzy
+msgid "Building"
+msgstr "Gerando"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNoMap.tsx
+#, fuzzy
+msgid "Building the map"
+msgstr "Criando o mapa"
+
+#: src/renderer/components/knowledge-graph/panel-card.tsx
+#, fuzzy
+msgid "Change the sources, the model and the agent, or rebuild the index, in Settings > Knowledge Graph"
+msgstr "Altere as fontes, o modelo e o agente, ou recrie o índice, em Configurações > Grafo de conhecimento"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphChat.tsx
+#, fuzzy
+msgid "Chat"
+msgstr "Chat"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphBody.tsx
+#, fuzzy
+msgid "Choose an agent and model in Settings > Knowledge Graph, in the main window."
+msgstr "Escolha um agente e um modelo em Configurações > Grafo de conhecimento, na janela principal."
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphBody.tsx
+#, fuzzy
+msgid "Choose an agent and model in Settings > Knowledge Graph."
+msgstr "Escolha um agente e um modelo em Configurações > Grafo de conhecimento."
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Clear region filter"
+msgstr "Limpar filtro de região"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "Closest conversations"
+msgstr "Conversas mais próximas"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Coarse"
+msgstr "Grosso"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Color by"
+msgstr "Colorir por"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Color by the region of the map each conversation sits in"
+msgstr "Colorir pela região do mapa em que cada conversa está"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Color conversations by"
+msgstr "Colorir conversas por"
+
+#: src/renderer/components/knowledge-graph/index-panel-lines.ts
+#, fuzzy
+msgid "Commits"
+msgstr "Commits"
+
+#: src/renderer/components/knowledge-graph/index-panel-lines.ts
+#, fuzzy
+msgid "Commits indexed"
+msgstr "Commits indexados"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "Controls"
+msgstr "Controles"
+
+#: src/renderer/components/knowledge-graph/open-knowledge-graph-conversation.ts
+#, fuzzy
+msgid "Conversation"
+msgstr "Conversa"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Conversation titles"
+msgstr "Títulos das conversas"
+
+#: src/renderer/components/knowledge-graph/index-panel-lines.ts
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "Conversations"
+msgstr "Conversas"
+
+#: src/renderer/components/knowledge-graph/index-panel-lines.ts
+#, fuzzy
+msgid "Conversations embedded"
+msgstr "Conversas incorporadas"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "Cosine similarity {similarity}"
+msgstr "Similaridade de cosseno {similarity}"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Cost"
+msgstr "Custo"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Detail"
+msgstr "Detalhe"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Display"
+msgstr "Exibição"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "Drag"
+msgstr "Arrastar"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Duration"
+msgstr "Duração"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "Effort"
+msgstr "Esforço"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphChat.tsx
+#, fuzzy
+msgid "End the chat"
+msgstr "Encerrar o chat"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Every task on this map is done"
+msgstr "Todas as tarefas deste mapa estão concluídas"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Every task on this map is open"
+msgstr "Todas as tarefas deste mapa estão abertas"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "Explore from here"
+msgstr "Explorar a partir daqui"
+
+#: src/renderer/components/knowledge-graph/index-panel-lines.ts
+#, fuzzy
+msgid "Failed to index"
+msgstr "Falha ao indexar"
+
+#: src/renderer/components/knowledge-graph/LazyKnowledgeGraph.tsx
+#, fuzzy
+msgid "Failed to load the Knowledge Graph"
+msgstr "Falha ao carregar o Grafo de Conhecimento"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Fewer, broader regions"
+msgstr "Menos regiões, mais amplas"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNoMap.tsx
+#, fuzzy
+msgid "Filter"
+msgstr "Filtrar"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Filter by the task's status"
+msgstr "Filtrar pelo status da tarefa"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Filter by when the conversation was last active"
+msgstr "Filtrar pela última atividade da conversa"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Find a region"
+msgstr "Encontrar uma região"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphChat.tsx
+#, fuzzy
+msgid "Finding related work"
+msgstr "Buscando trabalhos relacionados"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Fine"
+msgstr "Fino"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "Fly Forward and Sideways"
+msgstr "Voar para frente e para os lados"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "Fly Up and Down"
+msgstr "Voar para cima e para baixo"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Green is done, amber is still open on the board, grey has no task"
+msgstr "Verde está concluída, âmbar ainda está aberta no quadro, cinza não tem tarefa"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Hidden"
+msgstr "Oculto"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Hide {label}"
+msgstr "Ocultar {label}"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphSourceRows.tsx
+#, fuzzy
+msgid "Hide tasks"
+msgstr "Ocultar tarefas"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "How finely the map is cut into regions. Each one is computed with the map, so switching is instant. No measurement can pick this for you: every way of scoring a clustering prefers the fewest regions on a cloud this continuous, so it is a question of how much detail you want to read."
+msgstr "Quão finamente o mapa é dividido em regiões. Cada opção é calculada junto com o mapa, então a troca é instantânea. Nenhuma métrica pode escolher isso por você: toda forma de avaliar um agrupamento prefere o menor número de regiões em uma nuvem tão contínua, então é uma questão de quanto detalhe você quer ler."
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "How long the conversation ran for in wall time: warm and bright is slow, deep indigo is quick. A brief conversation can still be a slow one"
+msgstr "Quanto tempo real a conversa durou: quente e brilhante é lenta, índigo profundo é rápida. Uma conversa breve ainda pode ser lenta"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "How much transcript the conversation holds: warm and bright is long, deep indigo is short. This is text, not time or money - a long conversation is often a cheap one"
+msgstr "Quanto de transcrição a conversa contém: quente e claro é longa, índigo escuro é curta. Isto é texto, não tempo nem dinheiro - uma conversa longa costuma ser barata"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphIndexCard.tsx
+#, fuzzy
+msgid "Index"
+msgstr "Índice"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "Indexed"
+msgstr "Indexado"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphPage.tsx
+#, fuzzy
+msgid "Knowledge Graph"
+msgstr "Grafo de conhecimento"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Last 30 days"
+msgstr "Últimos 30 dias"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Last 90 days"
+msgstr "Últimos 90 dias"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "Last active"
+msgstr "Última atividade"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Length"
+msgstr "Tamanho"
+
+#: src/renderer/components/knowledge-graph/index-panel-lines.ts
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Links"
+msgstr "Vínculos"
+
+#: src/renderer/components/knowledge-graph/index-panel-lines.ts
+#, fuzzy
+msgid "Links are computed in full embedding dimensionality and are exact. Position is an approximate reduction, so nearby is a hint, not a guarantee."
+msgstr "Os vínculos são calculados na dimensionalidade completa dos embeddings e são exatos. A posição é uma redução aproximada, então a proximidade é uma indicação, não uma garantia."
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphReadingNotice.tsx
+#, fuzzy
+msgid "Loading what this project has indexed."
+msgstr "Carregando o que este projeto indexou."
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNoMap.tsx
+#, fuzzy
+msgid "Map built"
+msgstr "Mapa criado"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "Model"
+msgstr "Modelo"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "More, narrower regions"
+msgstr "Mais regiões, mais estreitas"
+
+#: src/renderer/components/knowledge-graph/index-panel-lines.ts
+#, fuzzy
+msgid "Naming regions"
+msgstr "Nomeando regiões"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "Narrow the map to this conversation and everything it links to"
+msgstr "Restringir o mapa a esta conversa e a tudo o que ela vincula"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "No done tasks on this map"
+msgstr "Nenhuma tarefa concluída neste mapa"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNoMap.tsx
+#, fuzzy
+msgid "No map yet"
+msgstr "Nenhum mapa ainda"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "No open tasks on this map"
+msgstr "Nenhuma tarefa aberta neste mapa"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphBody.tsx
+#, fuzzy
+msgid "No project open"
+msgstr "Nenhum projeto aberto"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphSourceRows.tsx
+#, fuzzy
+msgid "No recorded conversation to open here"
+msgstr "Nenhuma conversa gravada para abrir aqui"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "No region matches that."
+msgstr "Nenhuma região corresponde."
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "No session record for this conversation"
+msgstr "Nenhum registro de sessão para esta conversa"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "No session to open"
+msgstr "Nenhuma sessão para abrir"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "None"
+msgstr "Nenhum"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphProjectsPicker.tsx
+#, fuzzy
+msgid "Not indexed"
+msgstr "Não indexado"
+
+#: src/renderer/components/knowledge-graph/index-panel-lines.ts
+#, fuzzy
+msgid "Not yet indexed"
+msgstr "Ainda não indexado"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNoMap.tsx
+#, fuzzy
+msgid "Nothing has been indexed for this project yet."
+msgstr "Nada foi indexado para este projeto ainda."
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphProjectsPicker.tsx
+#, fuzzy
+msgid "Nothing indexed yet, so there is no map to draw"
+msgstr "Nada indexado ainda, então não há mapa para desenhar"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Nothing on this map is older than {days} days"
+msgstr "Nada neste mapa tem mais de {days} dias"
+
+#: src/renderer/components/knowledge-graph/index-panel-lines.ts
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNoMap.tsx
+#, fuzzy
+msgid "Off"
+msgstr "Desativado"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNoMap.tsx
+#, fuzzy
+msgid "Once per project, in the background. Later updates take moments."
+msgstr "Uma vez por projeto, em segundo plano. Atualizações posteriores levam instantes."
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphBody.tsx
+#, fuzzy
+msgid "Open a project to see what its conversation index has learned."
+msgstr "Abra um projeto para ver o que o índice de conversas dele aprendeu."
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "Open conversation"
+msgstr "Abrir conversa"
+
+#: src/renderer/components/knowledge-graph/panel-card.tsx
+#, fuzzy
+msgid "Open Settings"
+msgstr "Abrir Configurações"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "Open the full transcript"
+msgstr "Abrir a transcrição completa"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "Orbit the Map"
+msgstr "Orbitar o mapa"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "Pan the View"
+msgstr "Mover a visualização"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "Passages this conversation was split into for search. Longer conversations produce more."
+msgstr "Trechos em que esta conversa foi dividida para a pesquisa. Conversas mais longas geram mais."
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNoMap.tsx
+#, fuzzy
+msgid "Places conversations by meaning, with a local model."
+msgstr "Posiciona as conversas por significado, com um modelo local."
+
+#: src/renderer/components/knowledge-graph/index-panel-lines.ts
+#, fuzzy
+msgid "Placing conversations"
+msgstr "Posicionando conversas"
+
+#: src/renderer/components/knowledge-graph/use-graph-view.ts
+#, fuzzy
+msgid "Project"
+msgstr "Projeto"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNoMap.tsx
+#, fuzzy
+msgid "Projects"
+msgstr "Projetos"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "Ran for"
+msgstr "Executado por"
+
+#: src/renderer/components/knowledge-graph/index-panel-lines.ts
+#, fuzzy
+msgid "Reading conversations"
+msgstr "Lendo conversas"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphReadingNotice.tsx
+#, fuzzy
+msgid "Reading the index"
+msgstr "Lendo o índice"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Recency"
+msgstr "Recência"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "Region"
+msgstr "Região"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Region detail"
+msgstr "Detalhe das regiões"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Region labels"
+msgstr "Rótulos das regiões"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "Region of the map"
+msgstr "Região do mapa"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Regions"
+msgstr "Regiões"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "Reset view"
+msgstr "Redefinir visualização"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "Right Drag"
+msgstr "Arrastar com botão direito"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "Scroll"
+msgstr "Rolar"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphChat.tsx
+#, fuzzy
+msgid "Searching \"{query}\""
+msgstr "Pesquisando \"{query}\""
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphChat.tsx
+#, fuzzy
+msgid "Send"
+msgstr "Enviar"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Show"
+msgstr "Mostrar"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Show {label}"
+msgstr "Mostrar {label}"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphSourceRows.tsx
+#, fuzzy
+msgid "Show all {rowCount}"
+msgstr "Mostrar todos os {rowCount}"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphSourceRows.tsx
+#, fuzzy
+msgid "Show fewer"
+msgstr "Mostrar menos"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "Show the camera keys"
+msgstr "Mostrar teclas da câmera"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Similarity links"
+msgstr "Links de similaridade"
+
+#: src/renderer/components/knowledge-graph/index-panel-lines.ts
+#, fuzzy
+msgid "Size on disk"
+msgstr "Tamanho em disco"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Status"
+msgstr "Status"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphBody.tsx
+#, fuzzy
+msgid "Stop exploring this neighbourhood"
+msgstr "Parar de explorar esta vizinhança"
+
+#: src/renderer/components/knowledge-graph/index-panel-lines.ts
+#, fuzzy
+msgid "Tasks"
+msgstr "Tarefas"
+
+#: src/renderer/components/knowledge-graph/index-panel-lines.ts
+#, fuzzy
+msgid "Tasks embedded"
+msgstr "Tarefas incorporadas"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphChat.tsx
+#, fuzzy
+msgid "The agent didn't answer. {reason}"
+msgstr "O agente não respondeu. {reason}"
+
+#: src/renderer/components/knowledge-graph/index-panel-lines.ts
+#, fuzzy
+msgid "The agent's transcript file is gone, but the indexed text and its embeddings are still here and still searchable."
+msgstr "O arquivo de transcrição do agente não existe mais, mas o texto indexado e seus embeddings continuam aqui e pesquisáveis."
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "The area of the map this conversation sits in, named by the terms that set its conversations apart from the rest of the index."
+msgstr "A área do mapa em que esta conversa está, nomeada pelos termos que distinguem suas conversas do restante do índice."
+
+#: src/renderer/components/knowledge-graph/index-panel-lines.ts
+#, fuzzy
+msgid "The background sweep has not reached these conversations yet."
+msgstr "A varredura em segundo plano ainda não chegou a estas conversas."
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "The default: regions of roughly 10 to 26 conversations"
+msgstr "O padrão: regiões de cerca de 10 a 26 conversas"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "The map needs a GPU"
+msgstr "O mapa precisa de uma GPU"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "This conversation has no session record."
+msgstr "Esta conversa não tem registro de sessão."
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "This conversation links to nothing else in the index"
+msgstr "Esta conversa não se vincula a nada mais no índice"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "This machine could not provide a 3D drawing context, so the map cannot be drawn. Coverage and search still work."
+msgstr "Esta máquina não conseguiu fornecer um contexto de desenho 3D, então o mapa não pode ser desenhado. A cobertura e a pesquisa continuam funcionando."
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "Time spent"
+msgstr "Tempo gasto"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Titles"
+msgstr "Títulos"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Topic"
+msgstr "Tópico"
+
+#: src/renderer/components/knowledge-graph/index-panel-lines.ts
+#, fuzzy
+msgid "Transcript gone"
+msgstr "Transcrição removida"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphChat.tsx
+#, fuzzy
+msgid "Try again"
+msgstr "Tentar novamente"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNoMap.tsx
+#, fuzzy
+msgid "Turn it on in Settings > Knowledge Graph, in the main window."
+msgstr "Ative em Configurações > Grafo de conhecimento, na janela principal."
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "under a minute"
+msgstr "menos de um minuto"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx
+#, fuzzy
+msgid "Untitled conversation"
+msgstr "Conversa sem título"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "Warm is recent, cool is old - shows where your attention has moved"
+msgstr "Quente é recente, frio é antigo - mostra para onde sua atenção se moveu"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#, fuzzy
+msgid "What the conversation cost to run: warm and bright is expensive, deep indigo is cheap. Conversations with no recorded cost draw at the cheap end"
+msgstr "Quanto a conversa custou para rodar: quente e claro é caro, índigo escuro é barato. Conversas sem custo registrado aparecem no lado barato"
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx
+#: src/renderer/components/knowledge-graph/KnowledgeGraphNoMap.tsx
+#, fuzzy
+msgid "Which projects the map shows and a question is asked across. Starts on the open project."
+msgstr "Quais projetos o mapa mostra e em quais uma pergunta é feita. Começa no projeto aberto."
+
+#: src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx
+#, fuzzy
+msgid "Zoom In and Out"
+msgstr "Aumentar e diminuir zoom"

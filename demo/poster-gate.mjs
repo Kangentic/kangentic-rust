@@ -17,11 +17,12 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { HERO_SHOTS_DIR, readBuildScenes, verifyHeroStills, verifyPosterSet } from '../scripts/lib/demo-posters.mjs';
+import { demoDistDir } from './dist-dir.mjs';
 import { resolvePlaywrightCli } from '../scripts/lib/playwright-cli.mjs';
 
 const demoDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(demoDir, '..');
-const distDir = path.join(repoRoot, 'dist', 'demo');
+const distDir = demoDistDir(repoRoot);
 const setDir = path.resolve(process.env.POSTER_GATE_SET ?? path.join(repoRoot, 'dist', 'demo-posters'));
 const outputDir = path.join(repoRoot, 'dist', 'poster-gate');
 /** Forward slashes on purpose: Playwright reads a file argument as a regular expression (demo/posters.mjs). */
@@ -54,7 +55,7 @@ function main() {
   log(`build ${scenesJson.version}, ${scenesJson.scenes.length} scenes, set ${setDir}, on ${process.platform}${extraArguments.length > 0 ? ` (${extraArguments.join(' ')})` : ''}`);
   const env = { ...process.env, POSTER_GATE_SET: setDir, POSTER_GATE_OUTPUT: outputDir };
   delete env.CAPTURE_SCENES;
-  const rig = spawnSync(process.execPath, [playwrightCli, 'test', '--project=captures', FAIL_ON_FLAKY, GATE_RIG, ...extraArguments], {
+  const rig = spawnSync(process.execPath, [playwrightCli, 'test', '--config=demo/playwright.config.ts', '--project=captures', FAIL_ON_FLAKY, GATE_RIG, ...extraArguments], {
     cwd: repoRoot,
     stdio: 'inherit',
     env,

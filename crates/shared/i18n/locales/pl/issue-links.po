@@ -1,0 +1,93 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-12-03 22:57-0500\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: pl\n"
+
+#: src/renderer/components/issue-links/IssueChip.tsx
+#, fuzzy
+msgid "{count, plural, one {# issue} other {# issues}}"
+msgstr "{count, plural, one {# zgłoszenie} few {# zgłoszenia} many {# zgłoszeń} other {# zgłoszenia}}"
+
+#. placeholder {0}: describeIpcError(error)
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Couldn't look up the issue. {0}"
+msgstr "Nie udało się wyszukać zgłoszenia. {0}"
+
+#: src/renderer/components/issue-links/IssueChip.tsx
+#, fuzzy
+msgid "Edit issues"
+msgstr "Edytuj zgłoszenia"
+
+#: src/renderer/components/issue-links/IssueChip.tsx
+#: src/renderer/components/issue-links/IssueKebabItems.tsx
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Issues"
+msgstr "Zgłoszenia"
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Link an issue"
+msgstr "Połącz zgłoszenie"
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Link issue"
+msgstr "Połącz zgłoszenie"
+
+#: src/renderer/components/issue-links/IssueKebabItems.tsx
+#, fuzzy
+msgid "Link issue..."
+msgstr "Połącz zgłoszenie..."
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Not an issue or pull request link from GitHub, GitLab, Bitbucket, Azure DevOps, Jira, Linear or Trello."
+msgstr "To nie jest link do zgłoszenia ani pull requesta z GitHub, GitLab, Bitbucket, Azure DevOps, Jira, Linear lub Trello."
+
+#: src/renderer/components/issue-links/IssueChip.tsx
+#: src/renderer/components/issue-links/IssueKebabItems.tsx
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Open issue {displayId}"
+msgstr "Otwórz zgłoszenie {displayId}"
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Paste an issue link, or type #n"
+msgstr "Wklej link do zgłoszenia lub wpisz #n"
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Paste an issue's link, or type #n for an issue in this repository."
+msgstr "Wklej link do zgłoszenia lub wpisz #n, aby wskazać zgłoszenie w tym repozytorium."
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Remove issue"
+msgstr "Usuń zgłoszenie"
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "That is this task's own pull request. It is on the card already."
+msgstr "To pull request tego zadania. Jest już na karcie."
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "That issue was not found."
+msgstr "Nie znaleziono tego zgłoszenia."
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "This project has no GitHub or Azure DevOps remote to find #n in. Paste the issue's link."
+msgstr "Ten projekt nie ma zdalnego repozytorium GitHub ani Azure DevOps, w którym można znaleźć #n. Wklej link do zgłoszenia."
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Title not looked up yet"
+msgstr "Tytułu jeszcze nie wyszukano"

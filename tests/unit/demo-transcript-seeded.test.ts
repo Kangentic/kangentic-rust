@@ -74,7 +74,7 @@ describe('demo transcripts behind the conversation viewer', () => {
   });
 
   it('is read by the build and served by the seed', () => {
-    const config = fs.readFileSync(path.join(REPO_ROOT, 'demo', 'vite.config.mts'), 'utf-8');
+    const config = fs.readFileSync(path.join(REPO_ROOT, 'demo', 'assets.mts'), 'utf-8');
     expect(config).toContain('loadDemoTranscripts()');
     const dataset = fs.readFileSync(path.join(REPO_ROOT, 'tests', 'captures', 'helpers', 'demo-dataset.ts'), 'utf-8');
     expect(dataset).toContain('window.electronAPI.transcripts.get = function');

@@ -11,7 +11,7 @@ mod changes;
 mod command;
 mod developer;
 mod dictation;
-#[cfg(feature = "spec-page")]
+#[cfg(feature = "element-panes")]
 mod element_panes;
 mod file_paths;
 mod focus_mark;
@@ -29,7 +29,7 @@ mod others;
 mod outside;
 mod page_clipboard;
 mod page_motion;
-#[cfg(not(feature = "spec-page"))]
+#[cfg(not(feature = "element-panes"))]
 mod page_panes;
 mod pieces;
 #[cfg_attr(

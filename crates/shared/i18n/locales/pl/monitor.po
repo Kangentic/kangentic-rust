@@ -1,0 +1,364 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: pl\n"
+
+#: src/renderer/components/monitor/MonitorRowContextMenu.tsx
+#, fuzzy
+msgid "\"{taskTitle}\": {reason}"
+msgstr "„{taskTitle}”: {reason}"
+
+#: src/renderer/components/monitor/MonitorSummaryCards.tsx
+#, fuzzy
+msgid "{finishedCount, plural, one {# recently finished} other {# recently finished}}"
+msgstr "{finishedCount, plural, one {ostatnio zakończone: #} few {ostatnio zakończone: #} many {ostatnio zakończone: #} other {ostatnio zakończone: #}}"
+
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+#, fuzzy
+msgid "{projectOptionCount, plural, one {{representableSelectionCount} of # project} other {{representableSelectionCount} of # projects}}"
+msgstr "{projectOptionCount, plural, one {{representableSelectionCount} z # projektu} few {{representableSelectionCount} z # projektów} many {{representableSelectionCount} z # projektów} other {{representableSelectionCount} z # projektu}}"
+
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+#, fuzzy
+msgid "{totalSessionCount, plural, one {Filters are hiding {hiddenSessionCount} of # session} other {Filters are hiding {hiddenSessionCount} of # sessions}}"
+msgstr "{totalSessionCount, plural, one {Filtry ukrywają {hiddenSessionCount} z # sesji} few {Filtry ukrywają {hiddenSessionCount} z # sesji} many {Filtry ukrywają {hiddenSessionCount} z # sesji} other {Filtry ukrywają {hiddenSessionCount} z # sesji}}"
+
+#: src/renderer/components/monitor/MonitorSummaryCards.tsx
+#, fuzzy
+msgid "{workingProjectCount, plural, one {across # project} other {across # projects}}"
+msgstr "{workingProjectCount, plural, one {w # projekcie} few {w # projektach} many {w # projektach} other {w # projektu}}"
+
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+#, fuzzy
+msgid "<0>{visibleCount}</0>of<1>{totalSessionCount}</1>"
+msgstr "<0>{visibleCount}</0>z<1>{totalSessionCount}</1>"
+
+#: src/renderer/components/monitor/monitor-view-model.ts
+#: src/renderer/components/monitor/MonitorSummaryCards.tsx
+#, fuzzy
+msgctxt "Agent status"
+msgid "Active"
+msgstr "Aktywny"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+#, fuzzy
+msgctxt "activity column"
+msgid "Activity"
+msgstr "Aktywność"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+#, fuzzy
+msgid "Agent"
+msgstr "Agent"
+
+#: src/renderer/components/monitor/MonitorPage.tsx
+#, fuzzy
+msgid "Agent Monitor"
+msgstr "Monitor agenta"
+
+#: src/renderer/components/monitor/MonitorSummaryCards.tsx
+#, fuzzy
+msgid "Agents actively running right now, across every project in view"
+msgstr "Agenci aktywnie działający teraz we wszystkich widocznych projektach"
+
+#: src/renderer/components/monitor/MonitorSummaryCards.tsx
+#, fuzzy
+msgid "Agents waiting on a response from you, across every project in view"
+msgstr "Agenci czekający na Twoją odpowiedź we wszystkich widocznych projektach"
+
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+#, fuzzy
+msgid "All projects"
+msgstr "Wszystkie projekty"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+#, fuzzy
+msgid "Automations"
+msgstr "Automatyzacje"
+
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+#, fuzzy
+msgid "Cards"
+msgstr "Karty"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+#, fuzzy
+msgid "Column"
+msgstr "Kolumna"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+#, fuzzy
+msgid "Context"
+msgstr "Kontekst"
+
+#: src/renderer/components/monitor/MonitorRowContextMenu.tsx
+#, fuzzy
+msgid "Couldn't archive task"
+msgstr "Nie można zarchiwizować zadania"
+
+#: src/renderer/components/monitor/MonitorRowContextMenu.tsx
+#: src/renderer/components/monitor/MonitorTaskDetailHost.tsx
+#, fuzzy
+msgid "Couldn't delete task"
+msgstr "Nie udało się usunąć zadania"
+
+#: src/renderer/components/monitor/MonitorRowContextMenu.tsx
+#, fuzzy
+msgid "Couldn't move task"
+msgstr "Nie udało się przenieść zadania"
+
+#: src/renderer/components/monitor/MonitorRowContextMenu.tsx
+#, fuzzy
+msgid "Couldn't send task to backlog"
+msgstr "Nie można przenieść zadania do backlogu"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+#, fuzzy
+msgctxt "Default value"
+msgid "Default"
+msgstr "Domyślny"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+#, fuzzy
+msgid "Effort"
+msgstr "Wysiłek"
+
+#: src/renderer/components/monitor/LazyMonitor.tsx
+#, fuzzy
+msgid "Failed to load the agent monitor"
+msgstr "Nie udało się załadować monitora agentów"
+
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+#, fuzzy
+msgid "Filter sessions"
+msgstr "Filtruj sesje"
+
+#: src/renderer/components/monitor/MonitorCard.tsx
+#, fuzzy
+msgid "Finished"
+msgstr "Zakończony"
+
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+#, fuzzy
+msgid "Group"
+msgstr "Grupuj"
+
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+#, fuzzy
+msgid "Group sessions by"
+msgstr "Grupuj sesje według"
+
+#: src/renderer/components/monitor/monitor-view-model.ts
+#: src/renderer/components/monitor/MonitorSummaryCards.tsx
+#, fuzzy
+msgctxt "Agent status"
+msgid "Idle"
+msgstr "Bezczynny"
+
+#: src/renderer/components/monitor/MonitorSummaryCards.tsx
+#, fuzzy
+msgid "last active {when}"
+msgstr "ostatnia aktywność {when}"
+
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+#, fuzzy
+msgid "Layout"
+msgstr "Układ"
+
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+#, fuzzy
+msgid "List"
+msgstr "Lista"
+
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+#, fuzzy
+msgid "Live only"
+msgstr "Tylko aktywne"
+
+#: src/renderer/components/monitor/MonitorSummaryCards.tsx
+#, fuzzy
+msgid "longest since {when}"
+msgstr "najdłużej od {when}"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+#, fuzzy
+msgid "Model"
+msgstr "Model"
+
+#: src/renderer/components/monitor/MonitorCard.tsx
+#, fuzzy
+msgid "Needs you"
+msgstr "Wymaga uwagi"
+
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+#, fuzzy
+msgid "Newest"
+msgstr "Najnowsze"
+
+#: src/renderer/components/monitor/MonitorBody.tsx
+#, fuzzy
+msgid "No agents running"
+msgstr "Brak uruchomionych agentów"
+
+#: src/renderer/components/monitor/MonitorBody.tsx
+#: src/renderer/components/monitor/MonitorTable.tsx
+#, fuzzy
+msgid "No sessions match the current filters."
+msgstr "Żadne sesje nie pasują do bieżących filtrów."
+
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+#, fuzzy
+msgid "Oldest"
+msgstr "Najstarsze"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+#, fuzzy
+msgctxt "automations state"
+msgid "On"
+msgstr "Włączone"
+
+#: src/renderer/components/monitor/MonitorRowContextMenu.tsx
+#, fuzzy
+msgid "Open on board"
+msgstr "Otwórz na tablicy"
+
+#: src/renderer/components/monitor/monitor-view-model.ts
+#: src/renderer/components/monitor/MonitorCard.tsx
+#: src/renderer/components/monitor/MonitorSummaryCards.tsx
+#, fuzzy
+msgctxt "Agent status"
+msgid "Paused"
+msgstr "Wstrzymany"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+#, fuzzy
+msgctxt "automations state"
+msgid "Paused"
+msgstr "Wstrzymane"
+
+#: src/renderer/components/monitor/MonitorSummaryCards.tsx
+#, fuzzy
+msgid "paused or waiting to start"
+msgstr "wstrzymane lub oczekujące na start"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+#, fuzzy
+msgid "Permission"
+msgstr "Uprawnienia"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+#, fuzzy
+msgid "Permission mode the session was spawned under"
+msgstr "Tryb uprawnień, w którym uruchomiono sesję"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+#, fuzzy
+msgid "Project"
+msgstr "Projekt"
+
+#: src/renderer/components/monitor/MonitorSummaryCards.tsx
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+#, fuzzy
+msgid "Projects"
+msgstr "Projekty"
+
+#: src/renderer/components/monitor/MonitorSummaryCards.tsx
+#, fuzzy
+msgid "Projects in view with at least one live session"
+msgstr "Widoczne projekty z co najmniej jedną aktywną sesją"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+#, fuzzy
+msgid "Reasoning effort the session is running with"
+msgstr "Poziom rozumowania używany przez sesję"
+
+#: src/renderer/components/monitor/monitor-view-model.ts
+#, fuzzy
+msgid "Recently finished"
+msgstr "Niedawno zakończony"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+#, fuzzy
+msgid "Runtime"
+msgstr "Czas działania"
+
+#: src/renderer/components/monitor/MonitorBody.tsx
+#, fuzzy
+msgid "Sessions from every project appear here as soon as an agent starts."
+msgstr "Sesje ze wszystkich projektów pojawią się tutaj, gdy tylko agent zostanie uruchomiony."
+
+#: src/renderer/components/monitor/MonitorSummaryCards.tsx
+#, fuzzy
+msgid "Sessions you paused, plus any queued waiting for a free slot"
+msgstr "Sesje wstrzymane przez Ciebie oraz sesje w kolejce czekające na wolne miejsce"
+
+#: src/renderer/components/monitor/MonitorRowContextMenu.tsx
+#, fuzzy
+msgid "Show in project"
+msgstr "Pokaż w projekcie"
+
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+#, fuzzy
+msgid "Show only sessions with a live agent, hiding paused and recently finished"
+msgstr "Pokaż tylko sesje z aktywnym agentem, ukrywając wstrzymane i niedawno zakończone"
+
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+#, fuzzy
+msgid "Sort"
+msgstr "Sortuj"
+
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+#, fuzzy
+msgid "Sort sessions by"
+msgstr "Sortuj sesje według"
+
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+#, fuzzy
+msgid "Status"
+msgstr "Status"
+
+#: src/renderer/components/monitor/MonitorToolbar.tsx
+#, fuzzy
+msgid "Table"
+msgstr "Tabela"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+#: src/renderer/components/monitor/useMonitorDetailOwnership.ts
+#, fuzzy
+msgid "Task"
+msgstr "Zadanie"
+
+#: src/renderer/components/monitor/MonitorCard.tsx
+#, fuzzy
+msgid "Waiting to start"
+msgstr "Oczekuje na start"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+#, fuzzy
+msgid "What the agent is doing, or how long it has waited on you"
+msgstr "Co robi agent lub jak długo na Ciebie czeka"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+#, fuzzy
+msgid "Whether the column's automations run for the task"
+msgstr "Czy automatyzacje kolumny działają dla zadania"
+
+#: src/renderer/components/monitor/MonitorSummaryCards.tsx
+#, fuzzy
+msgid "with a live session"
+msgstr "z aktywną sesją"
+
+#: src/renderer/components/monitor/MonitorTable.tsx
+#, fuzzy
+msgid "Workflow"
+msgstr "Przepływ pracy"
+
+#: src/renderer/components/monitor/MonitorCard.tsx
+#, fuzzy
+msgid "Working"
+msgstr "W toku"

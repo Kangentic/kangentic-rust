@@ -28,12 +28,13 @@ mod menu_click;
 mod messages;
 mod opened_later;
 mod page_logged;
-// As in `lib.rs`. The app is never built with the feature, but a check of it together with `crates/port-tools/spec-page` turns it on.
+// As in `lib.rs`. The app is never built with the feature, but a check of it together with a page of `crates/port-tools` turns
+// it on.
 #[cfg_attr(
-    feature = "spec-page",
+    feature = "element-panes",
     allow(
         dead_code,
-        reason = "the original's tests give the page its panes, so nothing asks a core for one"
+        reason = "the panes are elements of the page, so nothing asks a core for one"
     )
 )]
 mod pane_messages;

@@ -13,11 +13,12 @@
 import { test, expect, type Page } from '@playwright/test';
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
+import { demoDistDir } from '../../demo/dist-dir.mjs';
 import { startDemoServer } from '../../demo/static-server.mjs';
 import DEMO_MANIFEST from '../captures/fixtures/demo/manifest.json';
 import { DEMO_SESSIONS, SESSION_MIDDLEWARE } from '../captures/helpers/demo-dataset';
 
-const DIST_DIR = path.resolve(__dirname, '..', '..', 'dist', 'demo');
+const DIST_DIR = demoDistDir(path.resolve(__dirname, '..', '..'));
 const FIXTURE_DIR = path.resolve(__dirname, '..', 'captures', 'fixtures', 'demo');
 /** Past demo/boot.js's own 20s budget, with the cold module load on top. */
 const READY_TIMEOUT_MS = 25_000;

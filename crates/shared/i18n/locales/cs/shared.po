@@ -1,0 +1,73 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: cs\n"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "{waitedCalls, plural, one {How long each tool ran. Leaves out the # call that waited for your answer or approval.} other {How long each tool ran. Leaves out the # calls that waited for your answer or approval.}}"
+msgstr "{waitedCalls, plural, one {Jak dlouho běžel každý nástroj. Nezahrnuje # volání, které čekalo na vaši odpověď nebo schválení.} few {Jak dlouho běžel každý nástroj. Nezahrnuje # volání, která čekala na vaši odpověď nebo schválení.} many {Jak dlouho běžel každý nástroj. Nezahrnuje # volání, která čekala na vaši odpověď nebo schválení.} other {Jak dlouho běžel každý nástroj. Nezahrnuje # volání, která čekala na vaši odpověď nebo schválení.}}"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Average run time of the calls Time counts."
+msgstr "Průměrná doba běhu volání započítaných ve sloupci Čas."
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Avg"
+msgstr "Prům."
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Calls"
+msgstr "Volání"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Cost"
+msgstr "Cena"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Estimated tokens this tool's output added to the main conversation. Not billed tokens; subagent calls are not counted."
+msgstr "Odhadovaný počet tokenů, které výstup tohoto nástroje přidal do hlavní konverzace. Nejde o účtované tokeny; volání subagentů se nezapočítávají."
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Failed"
+msgstr "Selhalo"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "How long each tool ran."
+msgstr "Jak dlouho běžel každý nástroj."
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "In"
+msgstr "Vstup"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Out"
+msgstr "Výstup"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Time"
+msgstr "Čas"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Tokens"
+msgstr "Tokeny"
+
+#: src/renderer/components/shared/ByToolTable.tsx
+#, fuzzy
+msgid "Tool"
+msgstr "Nástroj"

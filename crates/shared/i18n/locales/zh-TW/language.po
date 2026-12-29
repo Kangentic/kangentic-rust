@@ -1,0 +1,46 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 12:10-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: zh-TW\n"
+
+#: src/renderer/components/language/language-messages.ts
+msgctxt "Display language prompt"
+msgid "Cancel"
+msgstr "取消"
+
+#: src/renderer/components/language/language-messages.ts
+msgctxt "Display language prompt"
+msgid "Change and restart"
+msgstr "變更並重新啟動"
+
+#: src/renderer/components/language/language-messages.ts
+msgctxt "Display language prompt"
+msgid "Change the display language to {language}?"
+msgstr "要將顯示語言變更為 {language} 嗎？"
+
+#: src/renderer/components/language/useLanguageRestart.ts
+msgid "Couldn't restart"
+msgstr "無法重新啟動"
+
+#: src/renderer/components/language/language-messages.ts
+msgctxt "Display language prompt"
+msgid "Kangentic restarts to change the language."
+msgstr "Kangentic 將重新啟動以變更語言。"
+
+#: src/renderer/components/language/useLanguageRestart.ts
+msgid "Restart Kangentic to apply the change."
+msgstr "重新啟動 Kangentic 以套用變更。"
+
+#: src/renderer/components/language/language-messages.ts
+msgctxt "Display language prompt"
+msgid "Restart now"
+msgstr "立即重新啟動"
+
+#: src/renderer/components/language/language-messages.ts
+msgctxt "Display language prompt"
+msgid "Switch to {language}?"
+msgstr "要切換為 {language} 嗎？"

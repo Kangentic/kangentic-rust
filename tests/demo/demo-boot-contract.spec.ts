@@ -28,12 +28,13 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import path from 'node:path';
+import { demoDistDir } from '../../demo/dist-dir.mjs';
 import { startDemoServer } from '../../demo/static-server.mjs';
-import { isBenignRendererError } from '../ui/helpers';
+import { isBenignRendererError } from '../../demo/from-app/benign-page-errors';
 import { SCENES } from '../captures/scenes';
 import { DEMO_SCENE_TASKS, SESSION_VALIDATE, SESSION_WEBSOCKET, TASK_MIDDLEWARE, TASK_VALIDATE, SESSION_MIDDLEWARE } from '../captures/helpers/demo-dataset';
 
-const DIST_DIR = path.resolve(__dirname, '..', '..', 'dist', 'demo');
+const DIST_DIR = demoDistDir(path.resolve(__dirname, '..', '..'));
 
 /** demo/boot.js gives itself 20s to reach the reveal; the cold module load rides on top of that. */
 const READY_TIMEOUT_MS = 25_000;

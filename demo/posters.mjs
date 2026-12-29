@@ -34,13 +34,14 @@ import {
   verifyHeroStills,
   verifyPosterSet,
 } from '../scripts/lib/demo-posters.mjs';
+import { demoDistDir } from './dist-dir.mjs';
 import { resolvePlaywrightCli } from '../scripts/lib/playwright-cli.mjs';
 
 const demoDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(demoDir, '..');
-const distDir = path.join(repoRoot, 'dist', 'demo');
-/** Beside dist/demo, never inside it: build:demo empties its own directory and nothing else. */
-const stagingDir = path.join(repoRoot, 'dist', 'demo-posters');
+const distDir = demoDistDir(repoRoot);
+/** Beside the build, never inside it: build:demo empties its own directory and nothing else. */
+const stagingDir = `${distDir}-posters`;
 /** getOutputDir('scenes') in tests/captures/helpers/output-dir.ts, under CAPTURE_OUTPUT_ROOT. */
 const shotsDir = path.join(stagingDir, 'scenes');
 /**
@@ -85,7 +86,7 @@ function main() {
     CAPTURE_OUTPUT_ROOT: stagingDir,
   };
   delete env.CAPTURE_SCENES;
-  const rig = spawnSync(process.execPath, [playwrightCli, 'test', '--project=captures', SCENE_RIG, HERO_RIG], {
+  const rig = spawnSync(process.execPath, [playwrightCli, 'test', '--config=demo/playwright.config.ts', '--project=captures', SCENE_RIG, HERO_RIG], {
     cwd: repoRoot,
     stdio: 'inherit',
     env,
@@ -100,7 +101,7 @@ function main() {
     fail(`${problems.length} problem(s) with the shots in ${stagingDir}; refusing to pack a partial set.`);
   }
 
-  const zipPath = path.join(repoRoot, 'dist', posterZipName(scenesJson.version));
+  const zipPath = path.join(path.dirname(distDir), posterZipName(scenesJson.version).replace(/^demo/, path.basename(distDir)));
   const focus = readPosterFocus(scenesJson, shotsDir);
   fs.writeFileSync(zipPath, packPosterSet(scenesJson, shotsDir, focus, heroDir));
   const megabytes = (fs.statSync(zipPath).size / (1024 * 1024)).toFixed(1);

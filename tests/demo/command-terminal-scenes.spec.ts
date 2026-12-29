@@ -12,10 +12,11 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import path from 'node:path';
+import { demoDistDir } from '../../demo/dist-dir.mjs';
 import { startDemoServer } from '../../demo/static-server.mjs';
 import { SCENES } from '../captures/scenes';
 
-const DIST_DIR = path.resolve(__dirname, '..', '..', 'dist', 'demo');
+const DIST_DIR = demoDistDir(path.resolve(__dirname, '..', '..'));
 /** Past demo/boot.js's own 20s budget, with the cold module load on top. */
 const READY_TIMEOUT_MS = 25_000;
 /** boot.js's pacing divisor, set before any script runs, so a cycle fits the test's timeout. */

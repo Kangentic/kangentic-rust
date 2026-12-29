@@ -1,0 +1,466 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: hu\n"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "\"{query}\""
+msgstr "„{query}”"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "{name} (needs you)"
+msgstr "{name} (önre vár)"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "{name} (resting)"
+msgstr "{name} (pihen)"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "{name} (starting)"
+msgstr "{name} (indul)"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "{name} (working)"
+msgstr "{name} (dolgozik)"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "A terminal has this conversation open."
+msgstr "Ez a beszélgetés meg van nyitva egy terminálban."
+
+#: src/renderer/components/command-bar/NewTerminalButton.tsx
+#, fuzzy
+msgid "Add terminal"
+msgstr "Terminál hozzáadása"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Agent is driving"
+msgstr "Az ügynök vezérel"
+
+#: src/renderer/components/command-bar/useCommandTerminalRename.ts
+#, fuzzy
+msgid "Available once the terminal starts"
+msgstr "A terminál elindulása után érhető el"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Browser running for the agent. Close it from the terminal's menu to free memory."
+msgstr "Böngésző fut az ügynök számára. A memória felszabadításához zárja be a terminál menüjéből."
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Clear search"
+msgstr "Keresés törlése"
+
+#: src/renderer/components/command-bar/StartConversationTarget.tsx
+#, fuzzy
+msgid "Click here or press Enter to start"
+msgstr "Kattints ide vagy nyomj Entert a kezdéshez"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#, fuzzy
+msgid "Close browser"
+msgstr "Böngésző bezárása"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#, fuzzy
+msgid "Close find"
+msgstr "Keresés bezárása"
+
+#: src/renderer/components/command-bar/CommandTerminalPanel.tsx
+#, fuzzy
+msgid "Command Terminal"
+msgstr "Parancsterminál"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Command Terminals"
+msgstr "Parancsterminálok"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#, fuzzy
+msgid "Commands"
+msgstr "Parancsok"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Couldn't check out branch"
+msgstr "Nem sikerült kivenni az ágat"
+
+#: src/renderer/components/command-bar/CommandTerminalLayer.tsx
+#, fuzzy
+msgid "Couldn't open the window"
+msgstr "Nem sikerült megnyitni az ablakot"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Couldn't remove conversation"
+msgstr "Nem sikerült eltávolítani a beszélgetést"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Couldn't rename conversation"
+msgstr "Nem sikerült átnevezni a beszélgetést"
+
+#: src/renderer/components/command-bar/useCommandTerminalRename.ts
+#, fuzzy
+msgid "Couldn't rename terminal"
+msgstr "Nem sikerült átnevezni a terminált"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Couldn't resume conversation"
+msgstr "Nem sikerült folytatni a beszélgetést"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Couldn't start Command Terminal"
+msgstr "Nem sikerült elindítani a parancsterminált"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Couldn't stop the old terminal"
+msgstr "Nem sikerült leállítani a régi terminált"
+
+#: src/renderer/components/command-bar/stop-command-terminal.ts
+#, fuzzy
+msgid "Couldn't stop the terminal"
+msgstr "Nem sikerült leállítani a terminált"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Couldn't switch branch"
+msgstr "Nem sikerült ágat váltani"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Drag to resize"
+msgstr "Húzza az átméretezéshez"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Earlier"
+msgstr "Korábbiak"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Ends the terminal, and Earlier keeps its conversation if it was used"
+msgstr "Bezárja a terminált; ha használták, a beszélgetése a Korábbiak között megmarad"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Expand terminal"
+msgstr "Terminál kibontása"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Failed to load the Changes panel"
+msgstr "Nem sikerült betölteni a Módosítások panelt"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Find in terminal"
+msgstr "Keresés a terminálban"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Go to {name}"
+msgstr "Ugrás ide: {name}"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgctxt "Command Terminal rail fold button"
+msgid "Hide"
+msgstr "Elrejtés"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Hide browser"
+msgstr "Böngésző elrejtése"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Hide changes"
+msgstr "Változások elrejtése"
+
+#: src/renderer/components/command-bar/CommandTerminalPanel.tsx
+#: src/renderer/components/command-bar/useCommandTerminalControl.tsx
+#, fuzzy
+msgid "Hide Command Terminal"
+msgstr "Parancsterminál elrejtése"
+
+#: src/renderer/components/command-bar/CommandTerminalPanel.tsx
+#, fuzzy
+msgid "Hide panel"
+msgstr "Panel elrejtése"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Hide rail"
+msgstr "Sáv elrejtése"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Hide shell"
+msgstr "Shell elrejtése"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "In conversations"
+msgstr "A beszélgetésekben"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Indexing is off, so conversation text was not searched"
+msgstr "Az indexelés ki van kapcsolva, így a beszélgetések szövegében nem történt keresés"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "It leaves Earlier and can no longer be searched. The agent keeps its transcript."
+msgstr "Kikerül a Korábbiak közül, és többé nem kereshető. Az ügynök megőrzi az átiratát."
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#: src/renderer/components/command-bar/stop-command-terminal.ts
+#, fuzzy
+msgid "Its process may still be running."
+msgstr "Lehet, hogy a folyamata még fut."
+
+#: src/renderer/components/command-bar/CommandTerminalPanel.tsx
+#, fuzzy
+msgid "Maximize panel"
+msgstr "Panel teljes méretre"
+
+#: src/renderer/components/command-bar/CommandTerminalPanel.tsx
+#, fuzzy
+msgid "Move to its own window"
+msgstr "Áthelyezés külön ablakba"
+
+#: src/renderer/components/command-bar/StartConversationTarget.tsx
+#, fuzzy
+msgid "New conversation"
+msgstr "Új beszélgetés"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "No conversations match"
+msgstr "Nincs egyező beszélgetés"
+
+#: src/renderer/components/command-bar/useCommandTerminalControl.tsx
+#, fuzzy
+msgid "No terminals running"
+msgstr "Nincs futó terminál"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#, fuzzy
+msgid "Open folder"
+msgstr "Mappa megnyitása"
+
+#: src/renderer/components/command-bar/CommandTerminalPanel.tsx
+#, fuzzy
+msgid "Open in new window"
+msgstr "Megnyitás új ablakban"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Open project folder"
+msgstr "Projektmappa megnyitása"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Page crashed"
+msgstr "Az oldal összeomlott"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Page kept"
+msgstr "Oldal megtartva"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Page ran out of memory"
+msgstr "Az oldalnak elfogyott a memóriája"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Rail width"
+msgstr "Sáv szélessége"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Remove"
+msgstr "Eltávolítás"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Remove this conversation?"
+msgstr "Eltávolítja ezt a beszélgetést?"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Rename"
+msgstr "Átnevezés"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Rename terminal"
+msgstr "Terminál átnevezése"
+
+#: src/renderer/components/command-bar/CommandTerminalPanel.tsx
+#, fuzzy
+msgid "Restore panel"
+msgstr "Panel visszaállítása"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Restore the grid"
+msgstr "Rács visszaállítása"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Resume"
+msgstr "Folytatás"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Resume {name}"
+msgstr "{name} folytatása"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Resuming conversation..."
+msgstr "Beszélgetés folytatása..."
+
+#: src/renderer/components/command-bar/useCommandTerminalControl.tsx
+#, fuzzy
+msgid "Resuming terminals..."
+msgstr "Terminálok folytatása..."
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgctxt "Agent status"
+msgid "Running"
+msgstr "Fut"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Search conversations"
+msgstr "Beszélgetések keresése"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Search conversations..."
+msgstr "Beszélgetések keresése..."
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Searching conversations..."
+msgstr "Keresés a beszélgetésekben..."
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Show browser"
+msgstr "Böngésző megjelenítése"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Show changes"
+msgstr "Módosítások megjelenítése"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Show rail"
+msgstr "Sáv megjelenítése"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Show shell"
+msgstr "Shell megjelenítése"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Starting Command Terminal..."
+msgstr "Parancsterminál indítása..."
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Stop {name}"
+msgstr "{name} leállítása"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Stop one of the four to add another"
+msgstr "Állítson le egyet a négyből egy újabb hozzáadásához"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Stop terminal"
+msgstr "Terminál leállítása"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Stopping terminal"
+msgstr "Terminál leállítása folyamatban"
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#, fuzzy
+msgid "Stopping..."
+msgstr "Leállítás..."
+
+#: src/renderer/components/command-bar/CommandTerminalMenuItems.tsx
+#, fuzzy
+msgid "Switch branch"
+msgstr "Ágváltás"
+
+#: src/renderer/components/command-bar/CommandTerminalNameField.tsx
+#, fuzzy
+msgid "Terminal name"
+msgstr "Terminál neve"
+
+#: src/renderer/components/command-bar/CommandTerminalLayer.tsx
+#, fuzzy
+msgid "The terminals are back in the panel."
+msgstr "A terminálok visszakerültek a panelre."
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Toggle browser"
+msgstr "Böngésző be/ki"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Toggle changes"
+msgstr "Módosítások be/ki"
+
+#: src/renderer/components/command-bar/CommandTerminalWindow.tsx
+#, fuzzy
+msgid "Toggle shell"
+msgstr "Shell be/ki"
+
+#: src/renderer/components/command-bar/CommandTerminalRail.tsx
+#, fuzzy
+msgid "Untitled conversation"
+msgstr "Névtelen beszélgetés"
+
+#: src/renderer/components/command-bar/CommandTerminalLayer.tsx
+#, fuzzy
+msgid "Wait for the terminals to start."
+msgstr "Várja meg, amíg a terminálok elindulnak."

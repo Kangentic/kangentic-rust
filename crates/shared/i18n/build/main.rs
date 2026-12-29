@@ -1,4 +1,4 @@
-//! Reads the PO files under `src/locales/` and writes the tables `src/catalog.rs` includes.
+//! Reads the PO files under `locales/` and writes the tables `src/catalog.rs` includes.
 //!
 //! Every message is parsed here, so a text the running app could not show stops the build.
 
@@ -36,7 +36,7 @@ const ROW_END: char = '\0';
 const SMALLEST: u8 = 10;
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let locales = Path::new(&env::var("CARGO_MANIFEST_DIR")?).join("../../../src/locales");
+    let locales = Path::new(&env::var("CARGO_MANIFEST_DIR")?).join("locales");
     println!("cargo::rerun-if-changed={}", locales.display());
     println!("cargo::rerun-if-changed=build");
     println!("cargo::rerun-if-changed=src/icu_message.rs");

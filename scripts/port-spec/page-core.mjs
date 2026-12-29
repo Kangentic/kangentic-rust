@@ -4,53 +4,44 @@
  * `crates/renderer/kit/src/link/window.rs` calls).
  *
  * JavaScript, because the mock it answers from is, and because it stands where Tauri's own script stands.
- * The page loads it as text, so `installCore` uses nothing from outside itself.
+ * The page loads it as text, so `installCore` uses nothing from outside itself. The web demo has the same core
+ * (`demo/assets.mts`), over the same mock. What only the tests need is `installRig`.
  */
 
 import { makeFill } from './page-fill.mjs';
 
-/** The text of the script a page runs before its own. */
+/**
+ * The text of the script that puts the core in a page, ahead of the page's own.
+ *
+ * @param {object} table `readTable`
+ * @param {object} shapes `readShapes`
+ * @param {(kind: string, about: string) => void} note Hears what the mock lacks. The page runs its text.
+ * @param {string} [after] Statements that run behind it, and see `shapes` and `filled`.
+ */
+export function installScript(table, shapes, note, after = '') {
+  return `(() => {
+  // A spec that needs no core, or a page that is not the app's.
+  if (window.__TAURI__) return;
+  const shapes = ${JSON.stringify(shapes)};
+  const note = ${note.toString()};
+  const filled = (${makeFill.toString()})(shapes, note);
+  (${installCore.toString()})(${JSON.stringify(table)}, shapes, filled, note);
+  ${after}
+})();`;
+}
+
+/** The text of the script a page of the tests runs before its own. */
 export function coreScript(table, shapes) {
-  return `(${installCore.toString()})(${JSON.stringify(table)}, ${JSON.stringify(shapes)}, ${makeFill.toString()});`;
+  return installScript(table, shapes, noteToConsole, `(${installRig.toString()})(shapes, filled);`);
+}
+
+/** Heard by `playwright-shim.ts`, which puts it with the test that runs. */
+function noteToConsole(kind, about) {
+  console.debug(`[port-rig] ${JSON.stringify({ kind, about: String(about).slice(0, 400) })}`);
 }
 
 /* global window, document, console, CanvasRenderingContext2D, setTimeout, btoa, atob, Element, EventTarget, MessageEvent, MouseEvent, MutationObserver, TextEncoder */
-function installCore(table, shapes, makeFill) {
-  // A spec that needs no core, or a page that is not the app's.
-  if (window.__TAURI__) return;
-
-  const NOTE = '[port-rig] ';
-  /** Heard by `playwright-shim.ts`, which puts it with the test that runs. */
-  function note(kind, about) {
-    console.debug(NOTE + JSON.stringify({ kind, about: String(about).slice(0, 400) }));
-  }
-
-  // Every `data-testid` the page draws, told once each. `causes.mjs` tells by them whether a screen is in the app.
-  const drawn = new Set();
-  let untold = [];
-  function look(element) {
-    const id = element.getAttribute('data-testid');
-    if (!id || drawn.has(id)) return;
-    drawn.add(id);
-    if (untold.length === 0) {
-      setTimeout(() => {
-        console.debug(`[port-rig-drawn] ${JSON.stringify(untold)}`);
-        untold = [];
-      }, 100);
-    }
-    untold.push(id);
-  }
-  new MutationObserver((changes) => {
-    for (const { type, target, addedNodes } of changes) {
-      if (type === 'attributes') look(target);
-      for (const node of addedNodes) {
-        if (node.nodeType !== 1) continue;
-        look(node);
-        for (const inner of node.querySelectorAll('[data-testid]')) look(inner);
-      }
-    }
-  }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-testid'] });
-
+function installCore(table, shapes, filled, note) {
   /** A spec replaces methods while it runs, so each is looked up when it is called. */
   function groupAndMethod(method) {
     const path = method.split('.');
@@ -58,14 +49,6 @@ function installCore(table, shapes, makeFill) {
     const api = path.reduce((group, part) => group && group[part], window.electronAPI);
     return { api, name, there: Boolean(api) && typeof api[name] === 'function' };
   }
-
-  const filled = makeFill(shapes, note);
-
-  /** For what a spec writes into a store, or gives one of its actions. `crates/port-tools/spec-page` asks for it. */
-  window.__portSpecFill = {
-    field: (store, name, value) => filled(value, shapes.stores[store]?.fields[name]),
-    argument: (store, action, place, value) => filled(value, shapes.stores[store]?.actions[action]?.[place]),
-  };
 
   function failureText(error) {
     const isError = error !== null && typeof error === 'object';
@@ -141,10 +124,17 @@ function installCore(table, shapes, makeFill) {
     // Nothing is read ahead, so the page asks the mock for each part itself, as it is when the spec has changed it.
     'firstApp.firstBoard': () => ({ pushes: 0, answers: [] }),
     'firstApp.boardCanBeUsed': () => null,
+    // The window makes a browser ready for a pane that may open soon. The page's own element needs none.
+    'pane.expect': () => null,
     // What a session printed, and where its terminal goes on. The mock has no offsets, so every place is 0.
     'pty-host:snapshot': async ({ sessionId }) => {
       const reply = await window.electronAPI.sessions.getScrollback(sessionId);
       const data = typeof reply === 'string' ? reply : '';
+      hearData();
+      // One that nobody joined. The mock sends no more before it hears that the last was taken.
+      const forgotten = waiting.get(sessionId) ?? '';
+      if (forgotten !== '') window.electronAPI.sessions.ackData?.(sessionId, forgotten.length);
+      waiting.set(sessionId, '');
       return { data, place: { terminal: terminalOf(sessionId), offset: 0 } };
     },
   };
@@ -152,6 +142,8 @@ function installCore(table, shapes, makeFill) {
   let lastNumber = 0;
   const followers = new Map();
   const joined = new Map();
+  /** What a session printed after its snapshot and before a terminal joined. The real core goes on from the snapshot's place. */
+  const waiting = new Map();
   const encoder = new TextEncoder();
   const hears = { pushes: false, data: false };
 
@@ -255,6 +247,10 @@ function installCore(table, shapes, makeFill) {
     window.electronAPI.sessions.onData((sessionId, data) => {
       const drawing = [...joined.values()].filter((terminal) => terminal.sessionId === sessionId);
       for (const terminal of drawing) sendOutput(terminal, data);
+      if (waiting.has(sessionId)) {
+        waiting.set(sessionId, waiting.get(sessionId) + data);
+        return;
+      }
       // The port's core sends output only to a page that draws it, and waits for no other. So it counts as taken.
       if (drawing.length === 0) window.electronAPI.sessions.ackData?.(sessionId, data.length);
     });
@@ -266,7 +262,10 @@ function installCore(table, shapes, makeFill) {
     hearData();
     lastNumber += 1;
     const number = lastNumber;
-    joined.set(number, { sessionId, channel, undrawn: 0 });
+    const joining = { sessionId, channel, undrawn: 0 };
+    joined.set(number, joining);
+    sendOutput(joining, waiting.get(sessionId) ?? '');
+    waiting.delete(sessionId);
     return number;
   }
 
@@ -302,6 +301,9 @@ function installCore(table, shapes, makeFill) {
       copied = text;
       return null;
     },
+    // A plain browser shows no menu of the system, and has no title bar that moves the window.
+    system_menu: () => null,
+    window_drag: () => null,
     window_close: () => {
       window.electronAPI.window.close();
       return null;
@@ -326,6 +328,53 @@ function installCore(table, shapes, makeFill) {
   }
 
   window.__TAURI__ = { core: { invoke, Channel } };
+
+  // Where a dropped file is. The port's page asks the browser around it (`window_files.rs` of `crates/app`), and
+  // hears the answer a moment later. The original asks its preload.
+  const view = new EventTarget();
+  view.postMessageWithAdditionalObjects = (message, files) => {
+    const paths = files.map((file) => window.electronAPI.webUtils.getPathForFile(file));
+    setTimeout(() => {
+      view.dispatchEvent(new MessageEvent('message', { data: { pathsFor: message.pathsFor, paths } }));
+    }, 0);
+  };
+  window.chrome = window.chrome ?? {};
+  window.chrome.webview = view;
+}
+
+/** What only the tests need besides. */
+function installRig(shapes, filled) {
+  // Every `data-testid` the page draws, told once each. `causes.mjs` tells by them whether a screen is in the app.
+  const drawn = new Set();
+  let untold = [];
+  function look(element) {
+    const id = element.getAttribute('data-testid');
+    if (!id || drawn.has(id)) return;
+    drawn.add(id);
+    if (untold.length === 0) {
+      setTimeout(() => {
+        console.debug(`[port-rig-drawn] ${JSON.stringify(untold)}`);
+        untold = [];
+      }, 100);
+    }
+    untold.push(id);
+  }
+  new MutationObserver((changes) => {
+    for (const { type, target, addedNodes } of changes) {
+      if (type === 'attributes') look(target);
+      for (const node of addedNodes) {
+        if (node.nodeType !== 1) continue;
+        look(node);
+        for (const inner of node.querySelectorAll('[data-testid]')) look(inner);
+      }
+    }
+  }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-testid'] });
+
+  /** For what a spec writes into a store, or gives one of its actions. `crates/port-tools/spec-page` asks for it. */
+  window.__portSpecFill = {
+    field: (store, name, value) => filled(value, shapes.stores[store]?.fields[name]),
+    argument: (store, action, place, value) => filled(value, shapes.stores[store]?.actions[action]?.[place]),
+  };
 
   // A spec that starts its browser without WebGL does it to read a terminal's text from the page: the original then draws
   // each row as an element. The port draws on a canvas either way, so its own reader of the rows, which only a
@@ -382,18 +431,6 @@ function installCore(table, shapes, makeFill) {
       return /^32px "?[^",]+"?, (?:sans-)?serif$/.test(this.font) ? { width: words.length * 16 } : measureText.call(this, words);
     };
   }
-
-  // Where a dropped file is. The port's page asks the browser around it (`window_files.rs` of `crates/app`), and
-  // hears the answer a moment later. The original asks its preload.
-  const view = new EventTarget();
-  view.postMessageWithAdditionalObjects = (message, files) => {
-    const paths = files.map((file) => window.electronAPI.webUtils.getPathForFile(file));
-    setTimeout(() => {
-      view.dispatchEvent(new MessageEvent('message', { data: { pathsFor: message.pathsFor, paths } }));
-    }, 0);
-  };
-  window.chrome = window.chrome ?? {};
-  window.chrome.webview = view;
 
   // React makes `onMouseEnter` out of `mouseover`, and a spec sends that one. The port hears the browser's own
   // `mouseenter`, which the browser sends beside it for a real pointer.

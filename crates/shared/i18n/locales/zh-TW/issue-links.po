@@ -1,0 +1,93 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-12-03 22:57-0500\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: zh-TW\n"
+
+#: src/renderer/components/issue-links/IssueChip.tsx
+#, fuzzy
+msgid "{count, plural, one {# issue} other {# issues}}"
+msgstr "{count, plural, other {# 個議題}}"
+
+#. placeholder {0}: describeIpcError(error)
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Couldn't look up the issue. {0}"
+msgstr "無法查詢議題。{0}"
+
+#: src/renderer/components/issue-links/IssueChip.tsx
+#, fuzzy
+msgid "Edit issues"
+msgstr "編輯議題"
+
+#: src/renderer/components/issue-links/IssueChip.tsx
+#: src/renderer/components/issue-links/IssueKebabItems.tsx
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Issues"
+msgstr "議題"
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Link an issue"
+msgstr "連結議題"
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Link issue"
+msgstr "連結議題"
+
+#: src/renderer/components/issue-links/IssueKebabItems.tsx
+#, fuzzy
+msgid "Link issue..."
+msgstr "連結議題..."
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Not an issue or pull request link from GitHub, GitLab, Bitbucket, Azure DevOps, Jira, Linear or Trello."
+msgstr "這不是 GitHub、GitLab、Bitbucket、Azure DevOps、Jira、Linear 或 Trello 的議題或提取要求連結。"
+
+#: src/renderer/components/issue-links/IssueChip.tsx
+#: src/renderer/components/issue-links/IssueKebabItems.tsx
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Open issue {displayId}"
+msgstr "開啟議題 {displayId}"
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Paste an issue link, or type #n"
+msgstr "貼上議題連結，或輸入 #n"
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Paste an issue's link, or type #n for an issue in this repository."
+msgstr "貼上議題的連結，或輸入 #n 以指定此存放庫中的議題。"
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Remove issue"
+msgstr "移除議題"
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "That is this task's own pull request. It is on the card already."
+msgstr "這是此任務本身的提取要求，已顯示在卡片上。"
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "That issue was not found."
+msgstr "找不到該議題。"
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "This project has no GitHub or Azure DevOps remote to find #n in. Paste the issue's link."
+msgstr "此專案沒有可供尋找 #n 的 GitHub 或 Azure DevOps 遠端。請貼上議題的連結。"
+
+#: src/renderer/components/issue-links/IssuesField.tsx
+#, fuzzy
+msgid "Title not looked up yet"
+msgstr "尚未查詢標題"

@@ -268,11 +268,11 @@ function easeInOut(progress: number): number {
 
 /** Wait, frame by frame, for a selector to match; a frame loop arms no timer, so a still can use it. */
 async function waitForElement(selector: string, timeoutMs = STEP_TIMEOUT_MS): Promise<Element> {
-  const deadline = Date.now() + timeoutMs;
+  const deadline = performance.now() + timeoutMs;
   for (;;) {
     const element = document.querySelector(selector);
     if (element) return element;
-    if (Date.now() > deadline) throw new Error(`the choreography waited ${timeoutMs / 1000}s for ${selector}`);
+    if (performance.now() > deadline) throw new Error(`the choreography waited ${timeoutMs / 1000}s for ${selector}`);
     await nextFrame();
   }
 }
@@ -371,11 +371,11 @@ function elementOnPath(path: string[]): Element | null {
 }
 
 async function waitForElementOnPath(path: string[], timeoutMs = STEP_TIMEOUT_MS): Promise<Element> {
-  const deadline = Date.now() + timeoutMs;
+  const deadline = performance.now() + timeoutMs;
   for (;;) {
     const element = elementOnPath(path);
     if (element) return element;
-    if (Date.now() > deadline) throw new Error(`the choreography waited ${timeoutMs / 1000}s for ${path.join(' >> ')}`);
+    if (performance.now() > deadline) throw new Error(`the choreography waited ${timeoutMs / 1000}s for ${path.join(' >> ')}`);
     await nextFrame();
   }
 }

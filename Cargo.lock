@@ -5776,6 +5776,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-demo-page"
+version = "0.74.0"
+dependencies = [
+ "dioxus",
+ "js-sys",
+ "kangentic-app",
+ "kangentic-i18n",
+ "kangentic-shared-domain",
+ "kangentic-ui-kit",
+ "kangentic-ui-sidebar",
+ "wasm-bindgen",
+ "web-sys",
+]
+
+[[package]]
 name = "kangentic-design-serve"
 version = "0.74.0"
 dependencies = [

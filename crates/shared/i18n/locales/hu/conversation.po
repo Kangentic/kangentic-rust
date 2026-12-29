@@ -1,0 +1,235 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: hu\n"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "[command] {commandText}"
+msgstr "[parancs] {commandText}"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "{archivedAgentName} deleted the original file. Showing Kangentic's saved copy."
+msgstr "{archivedAgentName} törölte az eredeti fájlt. A Kangentic mentett másolata látható."
+
+#: src/renderer/components/conversation/ConversationScrollbar.tsx
+#: src/renderer/components/conversation/ConversationSearchBar.tsx
+#, fuzzy
+msgid "{position} of {total}"
+msgstr "{position}/{total}"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "{resultLength, plural, one {Show all (# char)} other {Show all (# chars)}}"
+msgstr "{resultLength, plural, one {Összes megjelenítése (# karakter)} other {Összes megjelenítése (# karakter)}}"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Agent"
+msgstr "Ügynök"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Aider chat started at {aiderStartTime}"
+msgstr "Aider-csevegés kezdete: {aiderStartTime}"
+
+#: src/renderer/components/conversation/ConversationBody.tsx
+#, fuzzy
+msgid "All"
+msgstr "Összes"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Command output"
+msgstr "Parancs kimenete"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Conversation compacted"
+msgstr "Beszélgetés tömörítve"
+
+#: src/renderer/components/conversation/ConversationBody.tsx
+#, fuzzy
+msgid "Conversation sections"
+msgstr "Beszélgetés szakaszai"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Copy message"
+msgstr "Üzenet másolása"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Couldn't load earlier messages"
+msgstr "Nem sikerült betölteni a korábbi üzeneteket"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Couldn't load later messages"
+msgstr "Nem sikerült betölteni a későbbi üzeneteket"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "error"
+msgstr "hiba"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Error"
+msgstr "Hiba"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Input"
+msgstr "Bemenet"
+
+#: src/renderer/components/conversation/ConversationScrollbar.tsx
+#, fuzzy
+msgid "Jump to latest"
+msgstr "Ugrás a legújabbra"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Jump to start"
+msgstr "Ugrás az elejére"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Loading earlier messages"
+msgstr "Korábbi üzenetek betöltése"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Loading later messages"
+msgstr "Későbbi üzenetek betöltése"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "New session"
+msgstr "Új munkamenet"
+
+#: src/renderer/components/conversation/ConversationSearchBar.tsx
+#, fuzzy
+msgid "Next match"
+msgstr "Következő találat"
+
+#: src/renderer/components/conversation/ConversationBody.tsx
+#, fuzzy
+msgid "No conversation in {columnName}"
+msgstr "Nincs beszélgetés itt: {columnName}"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "No conversation is available for this session."
+msgstr "Ehhez a munkamenethez nem érhető el beszélgetés."
+
+#: src/renderer/components/conversation/ConversationSearchBar.tsx
+#, fuzzy
+msgid "No results"
+msgstr "Nincs találat"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Original transcript file is gone - showing indexed text."
+msgstr "Az eredeti átiratfájl már nem létezik – az indexelt szöveg látható."
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Plan"
+msgstr "Terv"
+
+#: src/renderer/components/conversation/ConversationSearchBar.tsx
+#, fuzzy
+msgid "Previous match"
+msgstr "Előző találat"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Result"
+msgstr "Eredmény"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Resumed session"
+msgstr "Folytatott munkamenet"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgctxt "Action"
+msgid "Retry"
+msgstr "Újra"
+
+#: src/renderer/components/conversation/use-conversation-state.ts
+#, fuzzy
+msgid "Search {columnName}"
+msgstr "Keresés: {columnName}"
+
+#: src/renderer/components/conversation/use-conversation-state.ts
+#, fuzzy
+msgid "Search loaded {columnName} messages"
+msgstr "Keresés a betöltött {columnName} üzenetek között"
+
+#: src/renderer/components/conversation/use-conversation-state.ts
+#, fuzzy
+msgid "Search loaded messages"
+msgstr "Keresés a betöltött üzenetek között"
+
+#: src/renderer/components/conversation/ConversationSearchBar.tsx
+#, fuzzy
+msgid "Search this conversation"
+msgstr "Keresés ebben a beszélgetésben"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Session resumed"
+msgstr "Munkamenet folytatva"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Show less"
+msgstr "Kevesebb megjelenítése"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Structured transcripts aren't available for this agent."
+msgstr "Ehhez az ügynökhöz nem érhetők el strukturált átiratok."
+
+#: src/renderer/components/conversation/ConversationBody.tsx
+#, fuzzy
+msgid "The agent did not run while the task was in {columnName}."
+msgstr "Az ügynök nem futott, amíg a feladat ebben az oszlopban volt: {columnName}."
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "The transcript file no longer exists."
+msgstr "Az átiratfájl már nem létezik."
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Thinking"
+msgstr "Gondolkodás"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "This conversation has no messages yet."
+msgstr "Ebben a beszélgetésben még nincsenek üzenetek."
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "This session's history hasn't been written yet."
+msgstr "A munkamenet előzményei még nincsenek kiírva."
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "Tool result"
+msgstr "Eszköz eredménye"
+
+#: src/renderer/components/conversation/ConversationView.tsx
+#, fuzzy
+msgid "You"
+msgstr "Ön"

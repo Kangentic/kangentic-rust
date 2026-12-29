@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-// scripts/build-demo.js spawns `vite build` for the web demo. Nothing else reads or runs it, and
+// With --original, scripts/build-demo.js spawns `vite build` for the original's demo. Nothing else runs that, and
 // three of the things it does hold up the build without ever failing a run if they are dropped:
 //
 //  - `--configLoader bundle` ahead of `--config`. demo/vite.config.mts imports extensionless
@@ -126,7 +126,7 @@ describe('scripts/build-demo.js', { timeout: 30_000 }, () => {
     const childEnv: NodeJS.ProcessEnv = { ...process.env, NODE_ENV: 'development', [CAPTURE_FILE_ENV]: captureFile };
     delete childEnv.VITE_CONFIG_NATIVE_IGNORE_WARNING;
 
-    const result = spawnSync(process.execPath, ['--require', preloadPath, scriptPath, ...forwardedArgs], {
+    const result = spawnSync(process.execPath, ['--require', preloadPath, scriptPath, '--original', ...forwardedArgs], {
       env: childEnv,
       encoding: 'utf8',
       // If the recorder ever failed to take, the script would start a real `vite build`.

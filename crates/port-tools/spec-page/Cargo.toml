@@ -36,7 +36,7 @@ base64.workspace = true
 dioxus.workspace = true
 indexmap.workspace = true
 js-sys.workspace = true
-kangentic-app = { workspace = true, features = ["spec-page"] }
+kangentic-app = { workspace = true, features = ["element-panes", "spec-page"] }
 kangentic-artifact-viewer.workspace = true
 kangentic-diff-editor.workspace = true
 kangentic-ui-app.workspace = true

@@ -1,0 +1,4086 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: zh-CN\n"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "{accountToRemoveName} will be removed from the account list."
+msgstr "{accountToRemoveName} 将从账户列表中移除。"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "{agentName} does not take a key file."
+msgstr "{agentName} 不使用密钥文件。"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "{agentName} runs in WSL here, where it keeps the one login it has."
+msgstr "此处 {agentName} 在 WSL 中运行，仅保留其唯一的登录。"
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+#, fuzzy
+msgid "{agentName} sign-in"
+msgstr "{agentName} 登录"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "{agentName} uses this variable, set where Kangentic started, ahead of any account here."
+msgstr "{agentName} 会优先使用此变量（在 Kangentic 启动环境中设置），而非此处的任何账户。"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "{allowedCount} of {totalCount} permissions allowed"
+msgstr "已允许 {allowedCount} 项权限（共 {totalCount} 项）"
+
+#: src/renderer/components/settings/tabs/McpServerTab.tsx
+msgid "{blurb}. Opens the docs page."
+msgstr "{blurb}。打开文档页面。"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "{clearCount, plural, one {Stop the running agents of this project and delete its boards, tasks and history for good? Its files on the host stay.} other {Stop the running agents of these # projects and delete their boards, tasks and history for good? Their files on the host stay.}}"
+msgstr "{clearCount, plural, other {停止这 # 个项目正在运行的智能体，并永久删除其看板、任务和历史？主机上的文件会保留。}}"
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+msgid "{comboName} is already in use by your OS or another app. Pick another."
+msgstr "{comboName} 已被操作系统或其他应用占用，请另选一个。"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "{conflictComboCount, plural, one {Conflict detected} other {Conflicts detected}}"
+msgstr "{conflictComboCount, plural, other {检测到冲突}}"
+
+#: src/renderer/components/settings/tabs/DesignGuideCard.tsx
+#, fuzzy
+msgid "{count, plural, one {# change} other {# changes}}"
+msgstr "{count, plural, other {# 项更改}}"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "{count, plural, one {# file} other {# files}}"
+msgstr "{count, plural, other {# 个文件}}"
+
+#: src/renderer/components/settings/tabs/DesignGuideCard.tsx
+#, fuzzy
+msgid "{count, plural, one {This removes your change to it.} other {This removes your # changes to it.}}"
+msgstr "{count, plural, other {这将移除您的 # 项更改。}}"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "{count} of {finished}"
+msgstr "{count}/{finished}"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "{count} of {finished}, {skipped} skipped"
+msgstr "{count}/{finished}，已跳过 {skipped} 个"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "{displayName} - {accuracyLabel} ({sizeMb} MB)"
+msgstr "{displayName} - {accuracyLabel}（{sizeMb} MB）"
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+msgid "{displayName} execution"
+msgstr "{displayName} 执行方式"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "{displayName} not found - click to re-detect"
+msgstr "未找到 {displayName} - 点击重新检测"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "{displayName} path"
+msgstr "{displayName} 路径"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "{displayName}, {approxSizeMb} MB"
+msgstr "{displayName}，{approxSizeMb} MB"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "{displayName}, {approxSizeMb} MB, {activeBackend}"
+msgstr "{displayName}，{approxSizeMb} MB，{activeBackend}"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "{displayName}, {percent}%"
+msgstr "{displayName}，{percent}%"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "{displayName}, {sizeMb} MB"
+msgstr "{displayName}，{sizeMb} MB"
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+#, fuzzy
+msgid "{duplicateEmail} is already in the list."
+msgstr "{duplicateEmail} 已在列表中。"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "{elapsed}% of the window has passed."
+msgstr "该时段已过去 {elapsed}%。"
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgid "{eventName} desktop notification"
+msgstr "{eventName}桌面通知"
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgid "{eventName} sound: {valueName}"
+msgstr "{eventName}提示音：{valueName}"
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgid "{eventName} toast"
+msgstr "{eventName}提示"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "{hostname} now presents a different key."
+msgstr "{hostname} 现在出示了不同的密钥。"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "{hours, plural, one {# hr left} other {# hr left}}"
+msgstr "{hours, plural, other {剩余 # 小时}}"
+
+#: src/renderer/components/settings/settings-card.tsx
+msgid "{label}, always on"
+msgstr "{label}，始终开启"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "{liveSessions, plural, one {# terminal running} other {# terminals running}}"
+msgstr "{liveSessions, plural, other {# 个终端运行中}}"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "{minutes, plural, one {# min left} other {# min left}}"
+msgstr "{minutes, plural, other {剩余 # 分钟}}"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "{minutes, plural, one {Checks each open PR about every # minute; off, it checks only when you open the project.} other {Checks each open PR about every # minutes; off, it checks only when you open the project.}}"
+msgstr "{minutes, plural, other {约每 # 分钟检查所有打开的 PR；关闭后仅在打开项目时检查。}}"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "{minutes, plural, one {Fetches every # minute so behind counts stay current; creating a worktree always fetches first.} other {Fetches every # minutes so behind counts stay current; creating a worktree always fetches first.}}"
+msgstr "{minutes, plural, other {每 # 分钟获取一次以保持落后计数最新；创建工作树前必先获取。}}"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "{minutes, plural, one {retrying in # min} other {retrying in # min}}"
+msgstr "{minutes, plural, other {# 分钟后重试}}"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "{percent}%, {displayName}"
+msgstr "{percent}%，{displayName}"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "{percent}%, {timeLeft}"
+msgstr "{percent}%，{timeLeft}"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "{projectCount, plural, one {# project} other {# projects}}"
+msgstr "{projectCount, plural, other {# 个项目}}"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "{releaseBufferMs} ms"
+msgstr "{releaseBufferMs} 毫秒"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "{toWrite, plural, one {# task} other {# tasks}}"
+msgstr "{toWrite, plural, other {# 个任务}}"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "<0>{variable}</0> overrides these accounts."
+msgstr "<0>{variable}</0> 会覆盖这些账户。"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "A browser in task windows for you and your agents."
+msgstr "任务窗口中供你和智能体使用的浏览器。"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "A call failed"
+msgstr "调用失败"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "A column with no tasks shrinks to the width of its name and opens again when a task arrives."
+msgstr "无任务的列收成列名宽，有任务时再展开。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "A floating panel of each session's activity state and last transitions, also written to .kangentic/debug."
+msgstr "浮动面板显示每个会话的活动状态和最近转换，同时写入 .kangentic/debug。"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "A key with a passphrase must be in your SSH agent."
+msgstr "带口令的密钥必须已在 SSH agent 中。"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "A name from your SSH config works too, which is how a jump host or a port is set."
+msgstr "也可以使用 SSH 配置中的名称，跳板机或端口就是通过这种方式设置的。"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "A preset picks the live and refinement models for you. Custom lets you pick them."
+msgstr "预设会为你选择实时模型和优化模型。自定义可让你自行选择。"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "A private key file; Kangentic keeps a copy in its own folder"
+msgstr "私钥文件；Kangentic 会在自己的文件夹中保留一份副本"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "A random id for each mobile relay connection attempt, which the relay's own log also keeps for about a week"
+msgstr "每次移动端中继连接尝试的随机 id，中继自身日志也会保留约一周"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "A relay you run"
+msgstr "自行运行的中继"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "A sentence or two per Done task, so questions find it."
+msgstr "每个已完成任务一两句话，便于提问时找到它。"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "A sentence or two per Done task, written in the background from its title, description, files and commits."
+msgstr "后台根据标题、描述、文件和提交，为已完成任务各写一两句摘要。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "A small model answers as well and faster, but invents more details in task summaries."
+msgstr "小模型回答同样好且更快，但在任务摘要中会编造更多细节。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "A small, fast model is usually enough to read one reply and answer yes or no."
+msgstr "读取一条回复并回答是或否，通常一个小而快的模型就够了。"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "A toast with a button stays until you close it."
+msgstr "带按钮的提示会一直显示，直到你将其关闭。"
+
+#: src/renderer/components/settings/settings-card.tsx
+msgid "About {label}"
+msgstr "关于 {label}"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Account {folderNumber}"
+msgstr "账户 {folderNumber}"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Account options"
+msgstr "账户选项"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Account switching"
+msgstr "账户切换"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Accounts"
+msgstr "账户"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Act on agents, tasks and this computer"
+msgstr "操作智能体、任务和这台计算机"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgctxt "the account new sessions start on"
+msgid "Active"
+msgstr "当前"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Activity engine debug overlay"
+msgstr "活动引擎调试浮层"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Add account"
+msgstr "添加账户"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Add host"
+msgstr "添加主机"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#, fuzzy
+msgid "Add prompt"
+msgstr "添加提示词"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+msgid "Add shortcut"
+msgstr "添加快捷方式"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Added by the mobile dev rig from a dev build."
+msgstr "由移动端开发测试环境通过开发版本添加。"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Address"
+msgstr "地址"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Address of the running server (e.g. http://10.0.0.5:4096)"
+msgstr "运行中服务器的地址（例如 http://10.0.0.5:4096）"
+
+#: src/renderer/components/settings/settings-tabs.ts
+msgctxt "settings group"
+msgid "Advanced"
+msgstr "高级"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Agent"
+msgstr "智能体"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Agent active"
+msgstr "智能体活动中"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Agent active time"
+msgstr "智能体活动时间"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "Agent CLI"
+msgstr "智能体 CLI"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Agent CLI version"
+msgstr "智能体 CLI 版本"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Agent crash"
+msgstr "智能体崩溃"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+#: src/renderer/components/settings/tabs/answer-agent-rows.tsx
+msgid "Agent default"
+msgstr "智能体默认值"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Agent idle"
+msgstr "智能体空闲"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Agent output"
+msgstr "智能体输出"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Agent queue"
+msgstr "智能体队列"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "Agent session starts, exit codes, and duration"
+msgstr "智能体会话启动、退出代码和持续时间"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+msgctxt "close on outside click"
+msgid "All"
+msgstr "全部"
+
+#: src/renderer/components/settings/tabs/EditPhoneDialog.tsx
+#, fuzzy
+msgid "All {groupName} permissions"
+msgstr "所有{groupName}权限"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Allow eval"
+msgstr "允许 eval"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Allow interaction"
+msgstr "允许交互"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Allow navigation"
+msgstr "允许导航"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Allow or deny what an agent asks to run"
+msgstr "允许或拒绝智能体的运行请求"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Allow unsafe operations"
+msgstr "允许不安全操作"
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+msgid "Already default"
+msgstr "已是默认值"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Also saves info, debug and log output to .kangentic/logs, beside the errors and warnings always kept."
+msgstr "除始终保留的错误和警告外，还将 info、debug 和 log 输出保存到 .kangentic/logs。"
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+msgid "Alt+F4 closes the window and is reserved by your OS."
+msgstr "Alt+F4 用于关闭窗口，已被操作系统保留。"
+
+#: src/renderer/components/settings/settings-card.tsx
+msgid "Always on while the index is on"
+msgstr "索引开启期间始终开启"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Amount of detail shown on task cards"
+msgstr "任务卡片上显示的详细程度"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "an unbound key"
+msgstr "未绑定的按键"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "Analytics"
+msgstr "分析"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Analytics and data collection policy"
+msgstr "分析和数据收集政策"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Analytics ID"
+msgstr "分析 ID"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgctxt "between agent names"
+msgid "and"
+msgstr "和"
+
+#: src/renderer/components/settings/settings-card.tsx
+msgctxt "between two links"
+msgid "and"
+msgstr "和"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Animations"
+msgstr "动画"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#, fuzzy
+msgid "Another prompt already has this name."
+msgstr "已有其他提示词使用此名称。"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "API key (optional)"
+msgstr "API 密钥（可选）"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "App crashes and errors (stack traces with machine-specific paths removed from app code)"
+msgstr "应用崩溃和错误（堆栈跟踪已移除应用代码中的机器路径）"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "App icon badge"
+msgstr "应用图标徽章"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "App launches, operating system and version, architecture, and app language"
+msgstr "应用启动次数、操作系统及版本、架构和应用语言"
+
+#: src/renderer/components/settings/tabs/ThemeTab.tsx
+msgid "Appearance"
+msgstr "外观"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Applies after a restart, and does not change agent output or terminal text."
+msgstr "重启后生效，不会改变智能体输出或终端文本。"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Applies to agents that report usage: {agentNames}."
+msgstr "适用于报告用量的智能体：{agentNames}。"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Applies to agents that report usage."
+msgstr "适用于报告用量的智能体。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Apply a detected kangentic.json change immediately instead of asking to confirm."
+msgstr "检测到 kangentic.json 更改时立即应用，不再询问确认。"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/ArtifactsTab.tsx
+#, fuzzy
+msgid "Artifact versions"
+msgstr "产物版本"
+
+#: src/renderer/components/settings/mcp-tool-manifest.ts
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+msgid "Artifacts"
+msgstr "产物"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "Ask us anything about what Kangentic collects."
+msgstr "关于 Kangentic 收集的内容，欢迎随时提问。"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Attach a photo or file to a task or agent"
+msgstr "为任务或智能体附加照片或文件"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Authentication"
+msgstr "身份验证"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgctxt "acceleration"
+msgid "Auto"
+msgstr "自动"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Auto-apply changes"
+msgstr "自动应用更改"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Auto-cleanup"
+msgstr "自动清理"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+msgid "Auto-detect"
+msgstr "自动检测"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Auto-fetch remote"
+msgstr "自动获取远程"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Auto-focus idle sessions"
+msgstr "自动聚焦空闲会话"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Auto-refresh PRs"
+msgstr "自动刷新拉取请求"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Auto-resume agents on restart"
+msgstr "重启时自动恢复智能体"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Auto-submit"
+msgstr "自动提交"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Automatic"
+msgstr "自动"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Automatic updates"
+msgstr "自动更新"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Automatically switch accounts at the usage limit"
+msgstr "达到用量上限时自动切换账户"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Automatically switch the bottom panel to idle sessions. Idle tabs stay highlighted either way."
+msgstr "自动将底部面板切换到空闲会话。空闲选项卡仍会保持高亮。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Automation agent"
+msgstr "自动化智能体"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+msgid "Background"
+msgstr "后台"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+msgctxt "cursor style"
+msgid "Bar"
+msgstr "竖线"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Basic accuracy"
+msgstr "基本准确度"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Before"
+msgstr "之前"
+
+#: src/renderer/components/settings/settings-tabs.ts
+msgid "Behavior"
+msgstr "行为"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Best accuracy"
+msgstr "最佳准确度"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+msgctxt "cursor style"
+msgid "Block"
+msgstr "方块"
+
+#: src/renderer/components/settings/mcp-tool-manifest.ts
+#: src/renderer/components/settings/settings-tabs.ts
+msgid "Board"
+msgstr "看板"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+msgid "Board layout"
+msgstr "看板布局"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Boards"
+msgstr "看板"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+msgctxt "diff scope"
+msgid "Branch"
+msgstr "分支"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+msgid "Branches"
+msgstr "分支"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "Browser"
+msgstr "浏览器"
+
+#: src/renderer/components/settings/mcp-tool-manifest.ts
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+msgid "Browser automation"
+msgstr "浏览器自动化"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+msgid "Browser data"
+msgstr "浏览器数据"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+msgid "Browser data cleared"
+msgstr "浏览器数据已清除"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Build server"
+msgstr "构建服务器"
+
+#: src/renderer/components/settings/saved-list.tsx
+#, fuzzy
+msgctxt "saved item scope"
+msgid "Built in"
+msgstr "内置"
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Cancel"
+msgstr "取消"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Card density"
+msgstr "卡片密度"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Card preview"
+msgstr "卡片预览"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+msgid "Cards"
+msgstr "卡片"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+msgid "Change background"
+msgstr "更改背景"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+msgid "Change cursor"
+msgstr "更改光标"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+msgid "Change foreground"
+msgstr "更改前景"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/DesignGuideDialog.tsx
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgid "Changes"
+msgstr "更改"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Checking"
+msgstr "正在检查"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgctxt "a check turn on an account is running"
+msgid "Checking"
+msgstr "正在检查"
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+#: src/renderer/components/settings/tabs/answer-agent-rows.tsx
+msgid "Checking..."
+msgstr "正在检查…"
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgctxt "notification sound"
+msgid "Chime"
+msgstr "钟声"
+
+#: src/renderer/components/settings/tabs/answer-agent-rows.tsx
+msgid "Choose a model"
+msgstr "选择模型"
+
+#: src/renderer/components/settings/tabs/answer-agent-rows.tsx
+msgid "Choose an agent"
+msgstr "选择智能体"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Choose each permission"
+msgstr "逐项选择权限"
+
+#: src/renderer/components/settings/saved-list.tsx
+msgid "Choose icon"
+msgstr "选择图标"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Choose…"
+msgstr "选择…"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Claude 5h / weekly quota bars"
+msgstr "Claude 5 小时和每周配额条"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Clear browser data"
+msgstr "清除浏览器数据"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+msgid "Clear browser data?"
+msgstr "清除浏览器数据？"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Clear data"
+msgstr "清除数据"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+msgid "Clearing..."
+msgstr "正在清除…"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "CLI path"
+msgstr "CLI 路径"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Click empty space outside a task window to close it. Controls, task cards, and running terminals still act on the first click. The agent keeps running and reattaches when you reopen the task."
+msgstr "点击任务窗口外的空白处即可关闭。控件、任务卡片和运行中的终端仍响应首次点击。智能体继续运行，重新打开任务时会重新连接。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Click opens links in"
+msgstr "单击打开链接于"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Click, type and drag, or read-only when off."
+msgstr "单击、输入和拖动；关闭后为只读。"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+msgid "Clicking outside never closes a task window"
+msgstr "点击外部时不会关闭任务窗口"
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+#, fuzzy
+msgid "Close"
+msgstr "关闭"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Close on outside click"
+msgstr "点击外部时关闭"
+
+#: src/renderer/components/settings/shared.tsx
+msgid "Close settings"
+msgstr "关闭设置"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+msgid "Closes a task window only when it is the only one open"
+msgstr "仅在只有一个任务窗口打开时关闭它"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+msgid "Closes every open task window"
+msgstr "关闭所有打开的任务窗口"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+msgid "Closes the focused task window"
+msgstr "关闭当前聚焦的任务窗口"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Closes unused browsers after 30 minutes."
+msgstr "30 分钟后关闭未使用的浏览器。"
+
+#: src/renderer/components/settings/tabs/DesignGuideDialog.tsx
+#, fuzzy
+msgid "Closing now will discard your edits to the design guide."
+msgstr "现在关闭将放弃你对设计指南所做的编辑。"
+
+#: src/renderer/components/settings/tabs/WorkflowsTab.tsx
+msgid "Closing now will discard your edits to the workflow agent prompt."
+msgstr "现在关闭将放弃你对工作流智能体提示词的编辑。"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Cloud endpoint"
+msgstr "云端端点"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Cloud transcription API key"
+msgstr "云端转录 API 密钥"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Cloud transcription endpoint"
+msgstr "云端转录端点"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Cloud transcription model"
+msgstr "云端转录模型"
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+msgid "Cmd+Q quits the app and is reserved by macOS."
+msgstr "Cmd+Q 用于退出应用，已被 macOS 保留。"
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+msgid "Cmd+W is reserved by macOS for closing windows."
+msgstr "Cmd+W 已被 macOS 保留，用于关闭窗口。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Collapse unchanged regions"
+msgstr "折叠未更改区域"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Colors"
+msgstr "颜色"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Column width"
+msgstr "列宽"
+
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+msgid "Column width and which panels show around the board."
+msgstr "列宽以及看板周围显示哪些面板。"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+msgctxt "card density"
+msgid "Comfortable"
+msgstr "宽松"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+msgctxt "noun"
+msgid "Command"
+msgstr "命令"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgid "Command Terminals"
+msgstr "命令终端"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Commits"
+msgstr "提交"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Commits indexed"
+msgstr "已索引的提交"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+msgctxt "card density"
+msgid "Compact"
+msgstr "紧凑"
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+msgctxt "hotkey state"
+msgid "Conflict"
+msgstr "冲突"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Connect a phone over an end-to-end encrypted relay."
+msgstr "通过端到端加密中继连接手机。"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Connected"
+msgstr "已连接"
+
+#: src/renderer/components/settings/tabs/McpServerTab.tsx
+msgctxt "connection state"
+msgid "Connected"
+msgstr "已连接"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Connecting…"
+msgstr "正在连接…"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+msgid "Context bar"
+msgstr "上下文栏"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Context window"
+msgstr "上下文窗口"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Continue"
+msgstr "继续"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgctxt "phone permission group"
+msgid "Control"
+msgstr "控制"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Conversations"
+msgstr "对话"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Conversations embedded"
+msgstr "已嵌入的对话"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Conversations, tasks, commits, summaries and source code are all rebuilt, in every project. {rebuildAsk, plural, one {The # summary written with an earlier model is rewritten} other {The # summaries written with an earlier model are rewritten}}, about {rewriteCalls, plural, one {# call} other {# calls}} in the background."
+msgstr "所有项目中的对话、任务、提交、摘要和源代码都会重建。{rebuildAsk, plural, other {用较早模型撰写的 # 条摘要将被重写}}，后台约需 {rewriteCalls, plural, other {# 次调用}}。"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#, fuzzy
+msgid "Cookies and storage the Kangentic browser keeps."
+msgstr "Kangentic 浏览器保留的 Cookie 和存储数据。"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Copied"
+msgstr "已复制"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "Copied!"
+msgstr "已复制"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#, fuzzy
+msgctxt "duplicated prompt name"
+msgid "copy"
+msgstr "副本"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgctxt "duplicated shortcut name"
+msgid "copy"
+msgstr "副本"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgctxt "verb"
+msgid "Copy"
+msgstr "复制"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "Copy \"{loginCommand}\" to clipboard"
+msgstr "将「{loginCommand}」复制到剪贴板"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Copy analytics ID"
+msgstr "复制分析 ID"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Copy files"
+msgstr "复制文件"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Copy pairing link"
+msgstr "复制配对链接"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Copy, paste, interrupt and open links in a terminal."
+msgstr "在终端中复制、粘贴、中断和打开链接。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Cost"
+msgstr "费用"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Could not start pairing."
+msgstr "无法开始配对。"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Couldn't add account"
+msgstr "无法添加账户"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Couldn't change permissions"
+msgstr "无法更改权限"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+msgid "Couldn't clear browser data"
+msgstr "无法清除浏览器数据"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+#, fuzzy
+msgid "Couldn't rebuild the index"
+msgstr "无法重建索引"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+msgid "Couldn't restart"
+msgstr "无法重启"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+msgid "Couldn't save base branch"
+msgstr "无法保存基础分支"
+
+#: src/renderer/components/settings/tabs/EditPhoneDialog.tsx
+#, fuzzy
+msgid "Couldn't save phone"
+msgstr "无法保存手机"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+msgid "Couldn't save shortcuts"
+msgstr "无法保存快捷方式"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "Couldn't save Stop script"
+msgstr "无法保存停止脚本"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Couldn't start sign-in"
+msgstr "无法开始登录"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Count merge bypass as ready"
+msgstr "将合并绕过视为就绪"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Counts agents across every project on this computer; a shell pane takes no slot."
+msgstr "统计此计算机上所有项目的智能体；Shell 窗格不占用名额。"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "Crash and error reports go to Sentry so bugs can be diagnosed and fixed. Stack traces are recorded with machine-specific paths removed from app code; no task content, code, or personal data is attached."
+msgstr "崩溃和错误报告会发送至 Sentry，以便诊断和修复错误。堆栈跟踪已移除应用代码中的机器特定路径；不附带任何任务内容、代码或个人数据。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Crash reports"
+msgstr "崩溃报告"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Create, edit and delete tasks; pause workflows"
+msgstr "创建、编辑和删除任务；暂停工作流"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "CSS font-family for the terminal"
+msgstr "终端的 CSS font-family"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Cumulative tool invocations"
+msgstr "累计工具调用次数"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+msgid "Cursor"
+msgstr "光标"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Cursor style"
+msgstr "光标样式"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgctxt "dictation mode"
+msgid "Custom"
+msgstr "自定义"
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+msgctxt "hotkey state"
+msgid "Custom"
+msgstr "自定义"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgctxt "phone permissions"
+msgid "Custom"
+msgstr "自定义"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgctxt "relay"
+msgid "Custom"
+msgstr "自定义"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Custom commands accessible from the task detail dialog"
+msgstr "可从任务详情对话框使用的自定义命令"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+msgid "Custom commands in the task window's header and menu."
+msgstr "任务窗口标题栏和菜单中的自定义命令。"
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgid "Custom file..."
+msgstr "自定义文件..."
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Custom relay address"
+msgstr "自定义中继地址"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Customize the terminal background, foreground, and cursor color"
+msgstr "自定义终端背景色、前景色和光标颜色"
+
+#: src/renderer/components/settings/tabs/ThemeTab.tsx
+msgctxt "theme base"
+msgid "Dark"
+msgstr "深色"
+
+#: src/renderer/components/settings/tabs/ThemeTab.tsx
+msgid "Dark, when the system is dark"
+msgstr "深色，系统为深色时"
+
+#: src/renderer/components/settings/tabs/DeveloperTab.tsx
+msgid "Debug overlays and logs for diagnosing sessions."
+msgstr "用于诊断会话的调试浮层和日志。"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "Debug tools in development builds."
+msgstr "开发版本中的调试工具。"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+msgctxt "card density"
+msgid "Default"
+msgstr "默认"
+
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+msgctxt "column width"
+msgid "Default"
+msgstr "默认"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Default base branch"
+msgstr "默认基础分支"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+msgctxt "click opens links in"
+msgid "Default browser"
+msgstr "默认浏览器"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Default diff scope"
+msgstr "默认差异范围"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#, fuzzy
+msgid "Default Kangentic browser URL"
+msgstr "Kangentic 浏览器默认 URL"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Default layout for Git file diffs in the Changes panel: split (side by side) or inline (unified)."
+msgstr "更改面板中 Git 文件差异的默认布局：拆分（并排）或内联（统一）。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Default URL"
+msgstr "默认 URL"
+
+#: src/renderer/components/settings/tabs/ArtifactsTab.tsx
+#, fuzzy
+msgctxt "artifacts on done"
+msgid "Delete"
+msgstr "删除"
+
+#: src/renderer/components/settings/tabs/ArtifactsTab.tsx
+#, fuzzy
+msgid "Deletes the task's artifacts when it reaches Done"
+msgstr "任务进入“已完成”时删除其产物"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+msgctxt "card preview"
+msgid "Description"
+msgstr "描述"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/DesignGuideDialog.tsx
+#, fuzzy
+msgid "Design guide"
+msgstr "设计指南"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Designer"
+msgstr "设计师"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Designs from the Artifacts view's notes in the background, and unset leaves that to the task's own agent."
+msgstr "在后台根据“产物”视图的备注进行设计；未设置时由任务自身的智能体处理。"
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+msgctxt "notification table column"
+msgid "Desktop"
+msgstr "桌面"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "Detected"
+msgstr "已检测到"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Detected shell name"
+msgstr "检测到的 Shell 名称"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Dev"
+msgstr "开发"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Dev inspection bridge"
+msgstr "开发检查桥接"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Dev triggers"
+msgstr "开发触发器"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "Developer"
+msgstr "开发者"
+
+#: src/renderer/components/settings/mcp-tool-manifest.ts
+#: src/renderer/components/settings/tabs/DeveloperTab.tsx
+msgid "Diagnostics"
+msgstr "诊断"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "Dictation"
+msgstr "听写"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Dictation stopped after repeated crashes ({workerError}). Restart Kangentic to try again."
+msgstr "听写因反复崩溃已停止（{workerError}）。请重启 Kangentic 后重试。"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Dictation stopped after repeated crashes. Restart Kangentic to try again."
+msgstr "听写因反复崩溃已停止。请重启 Kangentic 后重试。"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+msgid "Diff view"
+msgstr "差异视图"
+
+#: src/renderer/components/settings/SettingsEditorDialog.tsx
+msgid "Discard"
+msgstr "丢弃"
+
+#: src/renderer/components/settings/SettingsEditorDialog.tsx
+msgid "Discard unsaved changes?"
+msgstr "丢弃未保存的更改？"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Disconnected"
+msgstr "已断开连接"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/LanguageTab.tsx
+msgid "Display language"
+msgstr "显示语言"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Download failed"
+msgstr "下载失败"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Downloading"
+msgstr "正在下载"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Drag to reorder"
+msgstr "拖动以重新排序"
+
+#: src/renderer/components/settings/saved-list.tsx
+#, fuzzy
+msgid "Duplicate"
+msgstr "复制"
+
+#: src/renderer/components/settings/tabs/McpServerTab.tsx
+msgid "Each agent session gets a local MCP server and discovers these tools on its own. Tasks an agent creates appear on the board with a toast."
+msgstr "每个智能体会话会获得一个本地 MCP 服务器，并自行发现工具。智能体创建的任务会显示在看板上，并弹出提示。"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgctxt "host row action"
+msgid "Edit"
+msgstr "编辑"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Edit name and permissions"
+msgstr "编辑名称和权限"
+
+#: src/renderer/components/settings/tabs/EditPhoneDialog.tsx
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#, fuzzy
+msgid "Edit phone"
+msgstr "编辑手机"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Effort"
+msgstr "推理强度"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Elapsed time"
+msgstr "已用时间"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgid "Enter a label and a command."
+msgstr "请输入标签和命令。"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#, fuzzy
+msgid "Enter a name and a plain-text message."
+msgstr "请输入名称和纯文本消息。"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "Enter path manually"
+msgstr "手动输入路径"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "Environment variables that turn telemetry off."
+msgstr "用于关闭遥测的环境变量。"
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgctxt "notification table column"
+msgid "Event"
+msgstr "事件"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+msgid "Events"
+msgstr "事件"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Every crash writes a record with its source-mapped stack to .kangentic/logs/crashes; it is always on."
+msgstr "每次崩溃都会把带源映射堆栈的记录写入 .kangentic/logs/crashes，始终开启。"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "Every hotkey is at its default"
+msgstr "所有快捷键均为默认值"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Everything, including what later updates add"
+msgstr "所有权限，包括后续更新新增的权限"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Execution"
+msgstr "执行方式"
+
+#: src/renderer/components/settings/tabs/PromptSettingField.tsx
+msgid "Expand"
+msgstr "展开"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+msgctxt "sort files by"
+msgid "Extension"
+msgstr "扩展名"
+
+#: src/renderer/components/settings/tabs/McpServerTab.tsx
+msgctxt "connection state"
+msgid "Failed"
+msgstr "失败"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Fair accuracy"
+msgstr "一般准确度"
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgctxt "notification sound"
+msgid "Fall"
+msgstr "下降"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+msgid "File list"
+msgstr "文件列表"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "File not found"
+msgstr "未找到文件"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "File paths, project names, or code"
+msgstr "文件路径、项目名称或代码"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "File sort"
+msgstr "文件排序"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "File uploads"
+msgstr "文件上传"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+msgid "Files to copy into a worktree"
+msgstr "要复制到工作树的文件"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Files, folders and glob patterns copied into each new worktree before its agent starts."
+msgstr "在智能体启动前复制到每个新工作树中的文件、文件夹和 glob 模式。"
+
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+msgctxt "column width"
+msgid "Fill"
+msgstr "铺满"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Finds your work by meaning and answers questions."
+msgstr "按语义查找你的工作并回答问题。"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Fingerprint"
+msgstr "指纹"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Flat file list"
+msgstr "平铺文件列表"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+msgctxt "close on outside click"
+msgid "Focused"
+msgstr "聚焦"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Fold away large unchanged spans so a big file shows only the changed hunks with a little context."
+msgstr "折叠大段未更改内容，大文件只显示更改的代码块及少量上下文。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Folder on disk this project points at. Move it to a new location; all tasks, history, and worktrees move with it."
+msgstr "此项目对应的磁盘文件夹。移到新位置后，任务、历史和工作树会随之迁移。"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "Folders to link into a worktree"
+msgstr "要链接到工作树的文件夹"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Follow system appearance"
+msgstr "跟随系统外观"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Font family"
+msgstr "字体"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Font size"
+msgstr "字号"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For a crash while the app was closing, whether you, an update or the system closed it"
+msgstr "应用关闭过程中发生崩溃时，关闭应用的是您、更新还是系统"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For a deleted project's folder that could not be removed, a range for how long the app tried, whether a process was left running there and whether what held it was the app's own (never which program)"
+msgstr "已删除项目的文件夹无法移除时，应用尝试的时长范围、其中是否仍有进程在运行，以及占用它的是否为应用自身（绝不包含具体程序）"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For a failed automation, its trigger and, for a pasted message, fixed codes for what the paste saw and a size range for the output after it (never the output)"
+msgstr "失败的自动化的触发方式；对于粘贴的消息，还包括描述粘贴所见情况的固定代码，以及之后输出的大小范围（绝不包含输出内容）"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For a failed git step, fixed codes for which git command failed, its exit code, what git refused, the reason the system gave, the kind of git file found and whether a task folder was left (never git's own text or its path)"
+msgstr "git 步骤失败时，表示哪个 git 命令失败、其退出代码、git 拒绝了什么、系统所给原因、找到的 git 文件类型以及是否留下任务文件夹的固定代码（绝不包含 git 原文或其路径）"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "For a handled error, its type, a fixed failure code and, for an interface crash, the names of the components it was in (never the error's own text)"
+msgstr "已处理错误的类型、固定失败码；界面崩溃时还会有所在组件名（从不包含错误原文）"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For a page screenshot that timed out, whether the page was still loading, whether it answered the app, and whether it loaded again meanwhile (never which page)"
+msgstr "页面截图超时时，页面是否仍在加载、是否响应了应用，以及期间是否重新加载（绝不包含具体页面）"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For a pull request read whose output could not be read, a fixed code for its shape, a size range, what asked for it and a range for how long it ran (never the output)"
+msgstr "无法读取输出的拉取请求读取操作，其输出形态的固定代码、大小范围、发起请求的来源以及运行时长范围（绝不包含输出内容）"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For a task folder that could not be removed, whether the app had just stopped a process there and whether what held it was the app's own (never which program)"
+msgstr "任务文件夹无法移除时，应用是否刚在其中停止过进程，以及占用它的是否为应用自身（绝不包含具体程序）"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For an agent account whose sign-in could not be read, a fixed code for the shape of the answer and a size range (never the answer)"
+msgstr "无法读取登录状态的智能体账户，其响应形态的固定代码和大小范围（绝不包含响应内容）"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For an agent that failed to start on an SSH host, whether a dropped connection lost the host's answer and whether the host had the request (never which host)"
+msgstr "智能体在 SSH 主机上启动失败时，连接中断是否导致主机的答复丢失，以及主机是否已收到请求（绝不包含具体主机）"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For an agent that failed to start, fixed codes for a command its shell's own startup could not run and for what the shell showed last (never the text)"
+msgstr "智能体启动失败时，表示 shell 自身启动时无法运行的命令以及 shell 最后显示内容形式的固定代码（绝不包含文本）"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For an agent that failed to start, fixed codes for its last status and screen, how its previous run ended, and what became of the retry (never the text)"
+msgstr "智能体启动失败时，表示其最后状态和屏幕、上次运行如何结束以及重试结果的固定代码（绝不包含文本）"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For an agent that failed to start, where its hooks found Node.js, the file type of its command, and a fixed code for a program the shell could not start (never its name)"
+msgstr "智能体启动失败时，其钩子在何处找到 Node.js、其命令的文件类型，以及表示 shell 无法启动的程序的固定代码（绝不包含程序名称）"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For an agent that failed to start, whether the computer was online and could look up names (never which network)"
+msgstr "智能体启动失败时，计算机是否联网以及能否解析名称（绝不包含具体网络）"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For an agent whose start failed or ran late, whether its CLI trusted Kangentic's hooks"
+msgstr "智能体启动失败或延迟时，其 CLI 是否信任 Kangentic 的钩子"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For an agent whose start failed or ran late, whether Kangentic marked its folder trusted for its CLI (never which folder)"
+msgstr "智能体启动失败或延迟时，Kangentic 是否已为其 CLI 将其文件夹标记为受信任（绝不包含是哪个文件夹）"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "For dictation that did not finish in time, the engine and model type, a range for how long the hold lasted, and how the dictation process answered (never what was said)"
+msgstr "听写未及时完成时，引擎和模型类型、按住时长的范围，以及听写进程的响应方式（绝不包含所说内容）"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+msgid "Foreground"
+msgstr "前景"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Forwards encrypted traffic and never holds your keys."
+msgstr "转发加密流量，从不保存你的密钥。"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Full control"
+msgstr "完全控制"
+
+#: src/renderer/components/settings/tabs/DesignGuideDialog.tsx
+#, fuzzy
+msgid "Full text"
+msgstr "全文"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "General"
+msgstr "常规"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Get a push when an agent needs you"
+msgstr "智能体需要你时接收推送"
+
+#: src/renderer/components/settings/settings-tabs.ts
+msgid "Git"
+msgstr "Git"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "Git changes"
+msgstr "Git 更改"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Git-ignored folders each worktree shares through a link, so a change reaches the project and every task."
+msgstr "各工作树通过链接共享的 Git 忽略文件夹，更改会同步到项目和所有任务。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Give agents tools to work with your board."
+msgstr "为智能体提供操作看板的工具。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Gives tasks the option to run in their own git worktree."
+msgstr "让任务可选择在各自的 git 工作树中运行。"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Good accuracy"
+msgstr "良好准确度"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Graphics acceleration"
+msgstr "图形加速"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+msgid "Hardware rendering and motion across the whole app."
+msgstr "整个应用的硬件渲染和动画。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Hardware rendering for the app window and terminals."
+msgstr "应用窗口和终端的硬件渲染。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Hide whitespace-only changes in the diff to filter reformatting noise."
+msgstr "在差异中隐藏仅空白的更改，滤除重新格式化的干扰。"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "High accuracy"
+msgstr "高准确度"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Higher effort answers slower and can help counts across many tasks; summaries always use the agent's default."
+msgstr "推理强度越高回答越慢，有助于跨任务计数；摘要始终使用智能体的默认值。"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "History not shared"
+msgstr "不共享历史记录"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Hold prompt for script"
+msgstr "脚本完成前暂缓提示词"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Hold push-to-talk to speak into a terminal or text field."
+msgstr "按住即说键，向终端或文本框口述内容。"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Hold to record; release to insert the transcription. Rebind it in Hotkeys."
+msgstr "按住录音，松开即插入转录文本。可在快捷键中重新绑定。"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Hosts"
+msgstr "主机"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "Hotkeys"
+msgstr "快捷键"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "Hotkeys that work anywhere in the app."
+msgstr "整个应用中随处可用的快捷键。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Hover a tile to try it on the whole app, click to keep it."
+msgstr "悬停在色块上可预览整个应用，单击即可保留。"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "How every agent lays out and draws what it saves."
+msgstr "所有智能体如何布局和绘制其保存的内容。"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "How it works"
+msgstr "工作原理"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "How Kangentic signs in"
+msgstr "Kangentic 的登录方式"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+msgid "How linked PRs are kept up to date."
+msgstr "关联的拉取请求如何保持最新。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "How long an agent waits on you before the idle timer pauses it."
+msgstr "智能体等待你多久后会被空闲计时器暂停。"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgid "How long toasts appear, in seconds"
+msgstr "提示显示时长（秒）"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "How many agents run at once before the rest wait in line."
+msgstr "可同时运行的智能体数量，超出的将排队等待。"
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgid "How many show at once, and for how long."
+msgstr "同时显示的数量及显示时长。"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+msgid "How much each task card shows on the board."
+msgstr "每张任务卡片在看板上显示的内容量。"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+msgid "How task windows close and where they reopen."
+msgstr "任务窗口的关闭方式及重新打开的位置。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "How the agent handles tool approvals"
+msgstr "智能体如何处理工具审批"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+msgid "How the changed files are sorted and grouped."
+msgstr "已更改文件的排序和分组方式。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "How the Changes panel orders files: by name, by status (added / modified / deleted), by size (most changes first), or by extension."
+msgstr "更改面板的文件排列方式：按名称、状态（添加/修改/删除）、大小（更改最多优先）或扩展名。"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+msgid "How the Changes panel shows a file's diff."
+msgstr "更改面板显示文件差异的方式。"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "How the relay works"
+msgstr "中继的工作原理"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "How this project stops what a task leaves running."
+msgstr "此项目如何停止任务遗留运行的内容。"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "How to install and pair"
+msgstr "如何安装和配对"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "How wide a column with tasks is, or Fill to share the window's width between the columns."
+msgstr "有任务的列宽。选「铺满」则各列均分窗口。"
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgid "How you hear about each event."
+msgstr "每个事件的通知方式。"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Idle browsers"
+msgstr "空闲浏览器"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Ignore whitespace"
+msgstr "忽略空白"
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+msgid "In use by another app"
+msgstr "已被其他应用占用"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Index"
+msgstr "索引"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "Indexing and the local model that finds by meaning live in the <0>Knowledge Graph</0> tab, and run on your device with no API key. When you ask a question, the agent you choose there receives it with the board's task list, the conversation passages and code found for it, and the chat so far. To write a task summary, it receives that task's title, description, commits, changed files and closing messages."
+msgstr "索引和按语义查找的本地模型位于<0>知识图谱</0>选项卡中，在你的设备上运行，无需 API 密钥。当你提问时，你在该处选择的智能体会收到问题，以及看板的任务列表、为其找到的对话片段和代码，以及目前的聊天内容。为编写任务摘要，智能体会收到该任务的标题、描述、提交、已更改的文件和结束消息。"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+msgctxt "diff view mode"
+msgid "Inline"
+msgstr "内联"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Inline when narrow"
+msgstr "窄屏时内联显示"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Input / output totals"
+msgstr "输入/输出总量"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Inspection bridge"
+msgstr "检查桥接"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Install an agent that signs in, and its accounts show here."
+msgstr "安装需要登录的智能体后，其账户将显示在此处。"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Install new versions on their own while no agent is working."
+msgstr "无智能体工作时自动安装新版本。"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Installing the app, pairing a phone, and push notifications."
+msgstr "安装应用、配对手机和推送通知。"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Issues"
+msgstr "议题"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Judges conditions and steps, names tasks, drafts commits."
+msgstr "判断条件和步骤、命名任务、起草提交。"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Kangentic browser"
+msgstr "Kangentic 浏览器"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+msgctxt "click opens links in"
+msgid "Kangentic browser"
+msgstr "Kangentic 浏览器"
+
+#: src/renderer/components/settings/AppSettingsPanel.tsx
+msgid "Kangentic could not write its settings file."
+msgstr "Kangentic 无法写入其设置文件。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Kangentic Mobile"
+msgstr "Kangentic 移动版"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+msgid "Kangentic restarts to apply this. Running agents are suspended and resume after the restart."
+msgstr "Kangentic 将重启以应用此设置。运行中的智能体会被挂起，重启后恢复。"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "Kangentic runs {wslAgentList} from WSL."
+msgstr "Kangentic 从 WSL 运行 {wslAgentList}。"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+msgid "Kangentic turned this off after repeated failures."
+msgstr "因多次失败，Kangentic 已关闭此功能。"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Kangentic uses your SSH config, agent and keys, the way a terminal does."
+msgstr "Kangentic 使用你的 SSH 配置、代理和密钥，方式与终端相同。"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Kangentic-operated relay"
+msgstr "Kangentic 运营的中继"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+msgid "kangentic.json"
+msgstr "kangentic.json"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Keep"
+msgstr "保留"
+
+#: src/renderer/components/settings/tabs/ArtifactsTab.tsx
+#, fuzzy
+msgctxt "artifacts on done"
+msgid "Keep"
+msgstr "保留"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Keep capturing briefly after release so the last word is not clipped."
+msgstr "松开后再短暂采集，避免最后一个词被截断。"
+
+#: src/renderer/components/settings/SettingsEditorDialog.tsx
+msgid "Keep editing"
+msgstr "继续编辑"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Keep signing in the way the host does now"
+msgstr "继续用主机现在的方式登录"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+#, fuzzy
+msgid "Keeps your computer awake while any agent is running."
+msgstr "有智能体运行时，保持电脑不休眠。"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Key file"
+msgstr "密钥文件"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "Keys for an open task window."
+msgstr "已打开任务窗口的快捷键。"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "Keys for the Changes panel and its diff."
+msgstr "更改面板及其差异视图的快捷键。"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Keys for the Kangentic browser."
+msgstr "Kangentic 浏览器的快捷键。"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "Knowledge Graph"
+msgstr "知识图谱"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+msgctxt "noun"
+msgid "Label"
+msgstr "标签"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Labels"
+msgstr "标签"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+msgid "Language"
+msgstr "语言"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+msgctxt "card preview"
+msgid "Latest"
+msgstr "最新"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Launch options"
+msgstr "启动选项"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Layout"
+msgstr "布局"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Leave blank if the server does not require credentials"
+msgstr "服务器不需要凭据时留空"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "Leftover processes"
+msgstr "残留进程"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Let agents drive the Kangentic browser."
+msgstr "允许智能体操控 Kangentic 浏览器。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Lets the devtools tools run JavaScript in the renderer, inject activity events and send raw terminal input."
+msgstr "允许 devtools 工具在渲染进程运行 JavaScript、注入活动事件并发送原始终端输入。"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "License"
+msgstr "许可证"
+
+#: src/renderer/components/settings/tabs/ThemeTab.tsx
+msgctxt "theme base"
+msgid "Light"
+msgstr "浅色"
+
+#: src/renderer/components/settings/tabs/ThemeTab.tsx
+msgid "Light, when the system is light"
+msgstr "浅色，系统为浅色时"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgctxt "an account with no usage left"
+msgid "Limit reached"
+msgstr "已达上限"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Link folders"
+msgstr "链接文件夹"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Link node_modules"
+msgstr "链接 node_modules"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+msgctxt "settings card"
+msgid "Links"
+msgstr "链接"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Linux machines Kangentic runs agents on over SSH."
+msgstr "Kangentic 通过 SSH 运行智能体的 Linux 机器。"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Live model"
+msgstr "实时模型"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Live model downloaded"
+msgstr "实时模型已下载"
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+msgctxt "execution mode"
+msgid "Local"
+msgstr "本地"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgctxt "relay"
+msgid "Local"
+msgstr "本地"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Local model"
+msgstr "本地模型"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Logs each IPC call to .kangentic/logs with mutating channels redacted; on by default only in /preview."
+msgstr "把每次 IPC 调用记入 .kangentic/logs，并隐去变更类通道；仅在 /preview 默认开启。"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Looking for ssh…"
+msgstr "正在查找 ssh…"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Manual"
+msgstr "手动"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Max concurrent sessions"
+msgstr "最大并发会话数"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgid "Maximum toasts on screen"
+msgstr "屏幕上最多显示的提示数"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "MCP connection"
+msgstr "MCP 连接"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "MCP server"
+msgstr "MCP 服务器"
+
+#: src/renderer/components/settings/settings-tabs.ts
+msgid "MCP Server"
+msgstr "MCP 服务器"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+msgid "Message"
+msgstr "消息"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Messages"
+msgstr "消息"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Minutes idle"
+msgstr "空闲分钟数"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Mobile bridge"
+msgstr "移动端桥接"
+
+#: src/renderer/components/settings/settings-tabs.ts
+msgid "Mobile Devices"
+msgstr "移动设备"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Mode"
+msgstr "模式"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Model"
+msgstr "模型"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Model (optional, e.g. whisper-1)"
+msgstr "模型（可选，例如 whisper-1）"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Model acceleration"
+msgstr "模型加速"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Model used for new sessions when no column or task override is set"
+msgstr "未设置列或任务覆盖时，新会话使用的模型"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "More agents"
+msgstr "更多智能体"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Move a task to another column"
+msgstr "将任务移至其他列"
+
+#: src/renderer/components/settings/tabs/GeneralTab.tsx
+msgid "Move..."
+msgstr "移动..."
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "Moving between task windows and arranging them."
+msgstr "在任务窗口之间切换并排列窗口。"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Moving tasks"
+msgstr "移动任务"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Mute notifications"
+msgstr "静音通知"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "My SSH config"
+msgstr "我的 SSH 配置"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#: src/renderer/components/settings/tabs/EditPhoneDialog.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Name"
+msgstr "名称"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+msgctxt "sort files by"
+msgid "Name"
+msgstr "名称"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Names the heaviest functions of each main-process stall in the event-loop report."
+msgstr "在事件循环报告中列出每次主进程停滞中开销最大的函数。"
+
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+msgctxt "column width"
+msgid "Narrow"
+msgstr "窄"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "Needs a model"
+msgstr "需要模型"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Needs a supported agent"
+msgstr "需要受支持的智能体"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "Needs an agent"
+msgstr "需要智能体"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Needs indexing"
+msgstr "需要索引"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "Needs the Knowledge Graph"
+msgstr "需要知识图谱"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "New account"
+msgstr "新账户"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "New host key"
+msgstr "新主机密钥"
+
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+#, fuzzy
+msgid "New shortcut"
+msgstr "新建快捷方式"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "No agents with accounts"
+msgstr "没有带账户的智能体"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "No camera? Copy the link and paste it into the app."
+msgstr "没有摄像头？复制链接并粘贴到应用中。"
+
+#: src/renderer/components/settings/tabs/DesignGuideCard.tsx
+#, fuzzy
+msgid "No changes"
+msgstr "无更改"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "No devices paired yet."
+msgstr "尚未配对任何设备。"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "No Done tasks yet"
+msgstr "暂无已完成任务"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "No hosts yet."
+msgstr "暂无主机。"
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+msgid "No key detected. It may be reserved by your OS or another app."
+msgstr "未检测到按键。该按键可能已被操作系统或其他应用占用。"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "No response"
+msgstr "无响应"
+
+#: src/renderer/components/settings/shared.tsx
+msgid "No settings found for “{query}”"
+msgstr "未找到与「{query}」匹配的设置"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "No subscription"
+msgstr "无订阅"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "No usage left until {freesAtMoment}"
+msgstr "{freesAtMoment} 前无剩余用量"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "No WSL support"
+msgstr "不支持 WSL"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgctxt "no dictation model"
+msgid "None"
+msgstr "无"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "Not checked"
+msgstr "未检查"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "Not found"
+msgstr "未找到"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "Not on hosts yet"
+msgstr "尚未在主机上"
+
+#: src/renderer/components/settings/keybindings/KeyCombo.tsx
+#, fuzzy
+msgctxt "hotkey"
+msgid "Not set"
+msgstr "未设置"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "Not signed in"
+msgstr "未登录"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgctxt "a usage window the account has not opened"
+msgid "Not started"
+msgstr "未开始"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "Not yet indexed"
+msgstr "尚未索引"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "Nothing committed yet"
+msgstr "暂无提交"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+msgid "Notifications"
+msgstr "通知"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Now"
+msgstr "现在"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+msgctxt "close on outside click"
+msgid "Off"
+msgstr "关闭"
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+msgctxt "notification sound"
+msgid "Off"
+msgstr "关闭"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgctxt "release buffer"
+msgid "Off"
+msgstr "关闭"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Offline"
+msgstr "离线"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Only localhost"
+msgstr "仅限 localhost"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Only localhost and private hosts, never public sites."
+msgstr "仅限 localhost 和私有主机，绝不访问公共站点。"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Only the final clip is sent. The live preview stays on this machine."
+msgstr "仅发送最终音频片段。实时预览在本机进行。"
+
+#: src/renderer/components/settings/saved-list.tsx
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+msgid "Only yours, in kangentic.local.json"
+msgstr "仅你自己可用，保存在 kangentic.local.json 中"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Open other URLs, or stay on the page you loaded when off."
+msgstr "打开其他 URL；关闭后停留在你加载的页面。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Open the surfaces a dev session cannot reach on its own."
+msgstr "打开开发会话自身无法访问的界面。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "OpenAI-compatible /v1/audio/transcriptions endpoint for the final text, used when Refinement model is Cloud endpoint. Only the final clip is sent; the live preview stays on this machine."
+msgstr "用于生成最终文本的 OpenAI 兼容 /v1/audio/transcriptions 端点，当精修模型设为云端端点时使用。仅发送最终音频片段。实时预览在本机进行。"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "Opting out"
+msgstr "选择退出"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Optional startup features this agent CLI can turn off"
+msgstr "此智能体 CLI 可关闭的可选启动功能"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Order"
+msgstr "顺序"
+
+#: src/renderer/components/settings/settings-tabs.ts
+msgctxt "settings group"
+msgid "Other"
+msgstr "其他"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Own prompt history"
+msgstr "独立的提示历史记录"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Own sign-in"
+msgstr "独立登录"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Pair a device"
+msgstr "配对设备"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Paired {pairedDate}"
+msgstr "配对于 {pairedDate}"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Paired: {confirmedDeviceName}"
+msgstr "已配对：{confirmedDeviceName}"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Pairing QR code"
+msgstr "配对二维码"
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Password"
+msgstr "密码"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Password for the host"
+msgstr "主机密码"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Past this, the oldest timed toast makes way for a new one."
+msgstr "超出此数量时，最早的定时提示会让位给新提示。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Path on the server for this project's tasks. Leave blank to use the server's own default directory"
+msgstr "服务器上此项目任务的路径。留空则使用服务器默认目录"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Path to the private key"
+msgstr "私钥路径"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Pause a task's agent, keeping its conversation"
+msgstr "暂停任务的智能体，并保留其对话"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Pause an agent waiting on you this long, unless its task is open."
+msgstr "智能体等待你达到此时长后将其暂停，除非其任务已打开。"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+msgid "Pausing agents"
+msgstr "暂停智能体"
+
+#: src/renderer/components/settings/settings-tabs.ts
+msgid "Performance"
+msgstr "性能"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Permission prompts"
+msgstr "权限提示"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/EditPhoneDialog.tsx
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Permissions"
+msgstr "权限"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Persistent console logs"
+msgstr "持久化控制台日志"
+
+#: src/renderer/components/settings/saved-list.tsx
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+msgctxt "saved item scope"
+msgid "Personal"
+msgstr "个人"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Phones"
+msgstr "手机"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Phones paired to this desktop, identified by key fingerprint."
+msgstr "已与此桌面配对的手机，按密钥指纹识别。"
+
+#: src/renderer/components/settings/tabs/ThemeTab.tsx
+msgid "Pick a theme, or follow the system with a light and dark pair."
+msgstr "选择主题，或用一组浅色和深色主题跟随系统。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Plan complete"
+msgstr "计划完成"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Plans each workflow, and nothing starts until one is chosen."
+msgstr "规划各工作流；选择智能体之前不会启动任何工作流。"
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgid "Play {name}"
+msgstr "播放{name}"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Post-worktree script"
+msgstr "工作树创建后脚本"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+msgid "Presets"
+msgstr "预设"
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+msgid "Press a hotkey"
+msgstr "按下快捷键"
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+msgid "Press a hotkey, or hold one or more mouse buttons (middle / side) together, then release. Esc to cancel."
+msgstr "按下快捷键，或同时按住一个或多个鼠标键（中键/侧键）后松开。按 Esc 取消。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Press Enter after inserting, or leave the text for you to review and send."
+msgstr "插入后按 Enter，或保留文本供你检查后发送。"
+
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+msgid "Press the new hotkey or mouse button. Escape to cancel."
+msgstr "按下新的快捷键或鼠标键。按 Esc 取消。"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Preview while you speak: streaming is instant, chunked is accurate."
+msgstr "说话时预览：流式即时，分块准确。"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Priority"
+msgstr "优先级"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+msgid "Privacy"
+msgstr "隐私"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Private key"
+msgstr "私钥"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Program {version}"
+msgstr "程序 {version}"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Program {version} (this app is {appVersion})"
+msgstr "程序 {version}（本应用为 {appVersion}）"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Program version unknown"
+msgstr "程序版本未知"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Progress bar"
+msgstr "进度条"
+
+#: src/renderer/components/settings/tabs/GeneralTab.tsx
+msgid "Project"
+msgstr "项目"
+
+#: src/renderer/components/settings/shared.tsx
+msgctxt "settings tab group"
+msgid "Project"
+msgstr "项目"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Project default URL when a task has no per-task override. Auto-saved when you first navigate the Kangentic browser."
+msgstr "任务未单独设置时使用的项目默认 URL。首次在 Kangentic 浏览器中导航时自动保存。"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "Project defaults"
+msgstr "项目默认值"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Project location"
+msgstr "项目位置"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "Prompts"
+msgstr "提示词"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/GitTab.tsx
+msgid "Pull requests"
+msgstr "拉取请求"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Push-to-talk"
+msgstr "按住说话"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "Push-to-talk and the other dictation keys."
+msgstr "按住说话及其他听写快捷键。"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "Questions"
+msgstr "疑问"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Quote it to ask us to delete your data."
+msgstr "如需删除你的数据，请在请求中提供此 ID。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Rate limits"
+msgstr "速率限制"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "Re-detect agent"
+msgstr "重新检测智能体"
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Reachable"
+msgstr "可连接"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Reachable, {relayLatencyMs} ms"
+msgstr "可连接，{relayLatencyMs} ms"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Read a task's diff"
+msgstr "查看任务的差异"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Reading usage"
+msgstr "正在读取用量"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Reads every source again, in every project."
+msgstr "重新读取所有项目中的每个来源。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Reasoning effort used for new sessions when no column or task override is set"
+msgstr "未设置列或任务覆盖时，新会话使用的推理强度"
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+#: src/renderer/components/settings/keybindings/KeyCaptureInput.tsx
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Rebind"
+msgstr "重新绑定"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#, fuzzy
+msgid "Rebind any hotkey, with conflicts and taken combos flagged."
+msgstr "重新绑定任意快捷键，并标出冲突和已被占用的组合键。"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Rebind in the Hotkeys settings"
+msgstr "在快捷键设置中重新绑定"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Rebind keyboard hotkeys"
+msgstr "重新绑定键盘快捷键"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Rebuild"
+msgstr "重建"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Rebuild didn't start"
+msgstr "重建未启动"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Rebuild everything?"
+msgstr "全部重建？"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Rebuild the index"
+msgstr "重建索引"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Rebuilding..."
+msgstr "正在重建…"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+msgctxt "card preview"
+msgid "Recent"
+msgstr "最近"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Reconnect"
+msgstr "重新连接"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Reconnecting…"
+msgstr "正在重新连接…"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Record IPC traffic"
+msgstr "记录 IPC 流量"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Refinement model"
+msgstr "精修模型"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Refinement model downloaded"
+msgstr "精修模型已下载"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Refines the live draft into the accurate result on release. None keeps the live text as-is."
+msgstr "松开时将实时草稿精修为准确结果。选「无」则按原样保留实时文本。"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Relay"
+msgstr "中继"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Relay address"
+msgstr "中继地址"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Relay address, the Kangentic-operated relay"
+msgstr "中继地址，由 Kangentic 运营的中继"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Relay v{relayVersion}"
+msgstr "中继 v{relayVersion}"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Release buffer"
+msgstr "松开后缓冲"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#, fuzzy
+msgid "Reload the Kangentic browser to apply."
+msgstr "重新加载 Kangentic 浏览器以应用更改。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Remember window size and position between launches"
+msgstr "记住每次启动时的窗口大小和位置"
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+msgctxt "execution mode"
+msgid "Remote"
+msgstr "远程"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#: src/renderer/components/settings/saved-list.tsx
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Remove"
+msgstr "移除"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#, fuzzy
+msgid "Remove {deleteTargetName}? This can't be undone."
+msgstr "要移除 {deleteTargetName} 吗？此操作无法撤销。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Remove a task's worktree when the task completes."
+msgstr "任务完成时删除其工作树。"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Remove account?"
+msgstr "移除账户？"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Remove host"
+msgstr "移除主机"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#, fuzzy
+msgid "Remove prompt"
+msgstr "移除提示词"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Removing \"{removeName}\" forgets the connection, and nothing is deleted."
+msgstr "移除「{removeName}」只会忘掉这条连接，不会删除任何内容。"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Removing \"{removeName}\" hides its projects and suspends their agents until it is added again, and nothing is deleted."
+msgstr "移除「{removeName}」会隐藏其项目并暂停智能体，直到再次添加；不会删除任何内容。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Render a narrow diff pane inline (unified) even when Side by side is selected, instead of squeezing two columns."
+msgstr "即使选择了并排，也将较窄的差异窗格以内联（统一）方式显示，而不是挤成两列。"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+msgid "Rendering"
+msgstr "渲染"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Reorder"
+msgstr "重新排序"
+
+#: src/renderer/components/settings/saved-list.tsx
+#, fuzzy
+msgid "Reorder {name}"
+msgstr "调整 {name} 的顺序"
+
+#: src/renderer/components/settings/tabs/DesignGuideCard.tsx
+msgid "Reset"
+msgstr "重置"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "Reset all"
+msgstr "全部重置"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "Reset all hotkeys?"
+msgstr "重置全部快捷键？"
+
+#: src/renderer/components/settings/tabs/DesignGuideCard.tsx
+#, fuzzy
+msgid "Reset the design guide?"
+msgstr "重置设计指南？"
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#: src/renderer/components/settings/tabs/PromptSettingField.tsx
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+msgid "Reset to default"
+msgstr "重置为默认值"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+msgid "Restart Kangentic to apply the change."
+msgstr "重启 Kangentic 以应用更改。"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+msgid "Restart now"
+msgstr "立即重启"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+msgid "Restart with graphics acceleration?"
+msgstr "启用图形加速并重启？"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+msgid "Restart without graphics acceleration?"
+msgstr "关闭图形加速并重启？"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "Restore every hotkey to its default"
+msgstr "将全部快捷键恢复为默认值"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Restore window position"
+msgstr "恢复窗口位置"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Resume agent sessions that were running when the project last closed. Turn off if resuming many at once slows your machine."
+msgstr "恢复项目上次关闭时正在运行的智能体会话。若同时恢复大量会话拖慢机器，请关闭此项。"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Revoke"
+msgstr "撤销"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Revoke \"{revokeTargetName}\" ({revokeTargetFingerprint})? It loses access immediately and must be paired again to reconnect."
+msgstr "撤销「{revokeTargetName}」（{revokeTargetFingerprint}）？该设备将立即失去访问权限，需要重新配对才能连接。"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Revoke device"
+msgstr "撤销设备"
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgctxt "notification sound"
+msgid "Rise"
+msgstr "上升"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "Run <0>{loginCommand}</0> in your terminal to authenticate."
+msgstr "在终端中运行 <0>{loginCommand}</0> 以完成身份验证。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Run any JavaScript in the page, with its cookies."
+msgstr "在页面中运行任意 JavaScript，可使用其 Cookie。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Run this agent locally, or attach to a server you run elsewhere"
+msgstr "在本地运行此智能体，或连接到你在别处运行的服务器"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Running sessions move here too"
+msgstr "正在运行的会话也会移至此处"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Running sessions stay on their account"
+msgstr "正在运行的会话保留在原账户"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Runs after a worktree is created. Runs through cmd.exe on Windows, so POSIX-only syntax will not carry over."
+msgstr "创建工作树后运行。Windows 上经 cmd.exe 运行，POSIX 专有语法无法沿用。"
+
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Runs on this machine unless you choose a cloud refinement."
+msgstr "除非选择云端精修，否则在本机运行。"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Runs one short turn to see if {agentName} takes this account again"
+msgstr "运行一个简短轮次，检查 {agentName} 是否重新接受此账户"
+
+#: src/renderer/components/settings/SettingsEditorDialog.tsx
+#: src/renderer/components/settings/tabs/EditPhoneDialog.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Save"
+msgstr "保存"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+msgid "Saved URLs (per-task overrides and the project default) are kept."
+msgstr "已保存的 URL（按任务覆盖和项目默认值）会保留。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Scan a QR code with the Kangentic mobile app to pair a new phone."
+msgstr "用 Kangentic 手机应用扫描二维码，配对新手机。"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Scan this code with the Kangentic app on your phone."
+msgstr "用手机上的 Kangentic 应用扫描此二维码。"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+msgid "Scope"
+msgstr "范围"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Search and read tasks, workflows and stats"
+msgstr "搜索和查看任务、工作流和统计信息"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Search model downloaded"
+msgstr "搜索模型已下载"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Search quality"
+msgstr "搜索质量"
+
+#: src/renderer/components/settings/shared.tsx
+msgid "Search settings..."
+msgstr "搜索设置…"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Secure storage is unavailable on this system, so a device identity cannot be created."
+msgstr "此系统没有可用的安全存储，无法创建设备身份。"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "See columns, tasks and the backlog"
+msgstr "查看列、任务和待办列表"
+
+#: src/renderer/components/settings/tabs/LanguageTab.tsx
+msgid "Select display language"
+msgstr "选择显示语言"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Send a saved prompt to a new terminal or a running agent."
+msgstr "将已保存的提示词发送到新终端或运行中的智能体。"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Send an agent a message"
+msgstr "向智能体发送消息"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Server URL"
+msgstr "服务器 URL"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+msgid "Server working directory"
+msgstr "服务器工作目录"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Serves screenshots, input, DOM and state queries to the devtools MCP tools, on a localhost port with no auth."
+msgstr "在无鉴权的 localhost 端口上，向 devtools MCP 工具提供截图、输入、DOM 和状态查询。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Session API cost"
+msgstr "会话 API 费用"
+
+#: src/renderer/components/settings/mcp-tool-manifest.ts
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+msgid "Sessions"
+msgstr "会话"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Sessions at 100% continue on the next account in the list."
+msgstr "用量达 100% 的会话将在列表中的下一个账户上继续。"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Set <0>KANGENTIC_TELEMETRY=0</0> as an environment variable to disable all telemetry (analytics and error reporting). Set <1>KANGENTIC_ERROR_REPORTING=0</1> to disable only error reporting while keeping usage analytics."
+msgstr "将环境变量 <0>KANGENTIC_TELEMETRY=0</0> 设置后可禁用所有遥测（分析和错误报告）。设置 <1>KANGENTIC_ERROR_REPORTING=0</1> 则仅禁用错误报告，同时保留使用情况分析。"
+
+#: src/renderer/components/settings/AppSettingsPanel.tsx
+msgid "Setting not saved"
+msgstr "设置未保存"
+
+#: src/renderer/components/settings/shared.tsx
+msgid "Settings"
+msgstr "设置"
+
+#: src/renderer/components/settings/saved-list.tsx
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+msgid "Shared with the team in kangentic.json"
+msgstr "在 kangentic.json 中与团队共享"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Shell"
+msgstr "Shell"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Shell name"
+msgstr "Shell 名称"
+
+#: src/renderer/components/settings/saved-list.tsx
+#, fuzzy
+msgid "Ships with Kangentic. Edit it to save your own copy."
+msgstr "Kangentic 自带。编辑即可另存为你自己的副本。"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+msgid "Shortcuts"
+msgstr "快捷命令"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Show changed files as a flat list of full paths instead of a nested directory tree."
+msgstr "以完整路径的平铺列表显示已更改文件，而不是嵌套目录树。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Show each task's #N number on its card"
+msgstr "在卡片上显示每个任务的 #N 编号"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Show each task's artifact links on its card"
+msgstr "在卡片上显示每个任务的产物链接"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Show each task's labels on its card"
+msgstr "在卡片上显示每个任务的标签"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Show each task's linked issues on its card"
+msgstr "在卡片上显示每个任务关联的议题"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Show each task's priority meter on its card"
+msgstr "在卡片上显示每个任务的优先级条"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Show each task's pull request on its card"
+msgstr "在卡片上显示每个任务的拉取请求"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Show the status bar at the bottom of the window"
+msgstr "在窗口底部显示状态栏"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Show the terminal panel below the board"
+msgstr "在看板下方显示终端面板"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Shows a PR as ready when you can bypass its required review, never past a failing check."
+msgstr "可绕过必需审查合并 PR 时标为就绪，检查失败时不会。"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Shows how many agents need you, on the taskbar or dock."
+msgstr "在任务栏或程序坞上显示需要你处理的智能体数量。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Shrink empty columns"
+msgstr "收起空列"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+msgid "Side by side"
+msgstr "并排"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Sign in"
+msgstr "登录"
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+#, fuzzy
+msgid "Sign in here, then exit {agentName} to finish."
+msgstr "请在此处登录，然后退出 {agentName} 以完成。"
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+#, fuzzy
+msgid "Sign in to {agentName}"
+msgstr "登录 {agentName}"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Sign in to more than one account per agent and choose the order they run in."
+msgstr "为每个智能体登录多个账户，并选择它们的运行顺序。"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Signed in on this machine"
+msgstr "已在此计算机上登录"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Silences all notifications on this machine until turned off."
+msgstr "在此设备上静音所有通知，直到关闭此选项。"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Since {refusedSince}."
+msgstr "自 {refusedSince} 起。"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "since {since}"
+msgstr "自 {since} 起"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "since {sinceTime}"
+msgstr "自 {sinceTime} 起"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+msgctxt "close on outside click"
+msgid "Single"
+msgstr "单个"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+msgctxt "sort files by"
+msgid "Size"
+msgstr "大小"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Soft-wrap long lines onto the next row instead of scrolling the diff horizontally."
+msgstr "长行软换行到下一行，而不是水平滚动差异视图。"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Soonest reset first, full accounts last"
+msgstr "最早重置的优先，已满账户最后"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Soonest reset first, full accounts last."
+msgstr "最快重置的排在前面，已满账户排在最后。"
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+#, fuzzy
+msgctxt "notification table column"
+msgid "Sound"
+msgstr "声音"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Source code"
+msgstr "源代码"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "Source code embedded"
+msgstr "源代码已嵌入"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Spawn stalled"
+msgstr "启动停滞"
+
+#: src/renderer/components/settings/settings-tabs.ts
+#, fuzzy
+msgid "SSH"
+msgstr "SSH"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "SSH client"
+msgstr "SSH 客户端"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "ssh found"
+msgstr "已找到 ssh"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "ssh not found"
+msgstr "未找到 ssh"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Stall profiler"
+msgstr "停滞分析器"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Start and stop a project's Command Terminal"
+msgstr "启动和停止项目的命令终端"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Start or resume a task's agent"
+msgstr "启动或恢复任务的智能体"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Starting agents"
+msgstr "启动智能体"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+msgctxt "sort files by"
+msgid "Status"
+msgstr "状态"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Status bar"
+msgstr "状态栏"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Stay awake"
+msgstr "保持唤醒"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Stop leftover processes"
+msgstr "停止残留进程"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/GitTab.tsx
+#, fuzzy
+msgid "Stop script"
+msgstr "停止脚本"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Stop what an agent left running in its folder when its task is done, back in To Do, or deleted, or its Command Terminal ends."
+msgstr "任务完成、退回待办或被删除，或命令终端结束时，停止该智能体在其文件夹中遗留的进程。"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Stopped"
+msgstr "已停止"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Stops idle sleep while any agent is running, but a closed lid or the Sleep command still sleeps."
+msgstr "有智能体运行时阻止空闲睡眠，但合上盖子或使用睡眠命令仍会进入睡眠。"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Stops what a task left running after an idle pause or before it finishes, saved in kangentic.json."
+msgstr "在任务空闲暂停后或完成前，停止其遗留的运行内容，保存在 kangentic.json 中。"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "Summaries rewritten"
+msgstr "摘要已重写"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "Summaries written"
+msgstr "摘要已写入"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Switch to"
+msgstr "切换到"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Symlink the root node_modules into each worktree to skip a fresh install; workspace repos should turn it off."
+msgstr "把根目录 node_modules 链接进每个工作树以跳过全新安装；工作区仓库应关闭。"
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgctxt "notification sound"
+msgid "System"
+msgstr "系统"
+
+#: src/renderer/components/settings/shared.tsx
+msgctxt "settings tab group"
+msgid "System"
+msgstr "系统"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Takes the Artifacts view's notes instead of the task's agent."
+msgstr "代替任务的智能体接收“产物”视图的备注。"
+
+#: src/renderer/components/settings/settings-tabs.ts
+msgid "Task"
+msgstr "任务"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "Task and project creation counts"
+msgstr "任务和项目创建次数"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "Task detail"
+msgstr "任务详情"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Task details"
+msgstr "任务详情"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Task edits"
+msgstr "任务编辑"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Task summaries"
+msgstr "任务摘要"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "Task titles, descriptions, or any user-generated content"
+msgstr "任务标题、描述或任何用户生成的内容"
+
+#: src/renderer/components/settings/tabs/ArtifactsTab.tsx
+#, fuzzy
+msgid "Task's agent"
+msgstr "任务的智能体"
+
+#: src/renderer/components/settings/mcp-tool-manifest.ts
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Tasks"
+msgstr "任务"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Tasks embedded"
+msgstr "已嵌入的任务"
+
+#: src/renderer/components/settings/saved-list.tsx
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#: src/renderer/components/settings/tabs/ShortcutsTab.tsx
+msgctxt "saved item scope"
+msgid "Team"
+msgstr "团队"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+msgid "Terminal"
+msgstr "终端"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Terminal cursor appearance"
+msgstr "终端光标外观"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Terminal input"
+msgstr "终端输入"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Terminal links, the PR pill and a task's artifacts open here, and Ctrl or Cmd click opens the other browser."
+msgstr "终端链接、PR 徽章和产物在此打开。Ctrl 或 Cmd 点击打开另一浏览器。"
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+msgid "Terminal may intercept"
+msgstr "可能被终端拦截"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Terminal panel"
+msgstr "终端面板"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Terminal shell used for agent sessions"
+msgstr "智能体会话使用的终端 Shell"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Terminal text size in pixels"
+msgstr "终端文字大小（像素）"
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+#: src/renderer/components/settings/tabs/McpServerTab.tsx
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Test connection"
+msgstr "测试连接"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "That file is already in the list."
+msgstr "该文件已在列表中。"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "The {agentName} sign-in did not start."
+msgstr "{agentName} 登录未能启动。"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "The agent gets its first prompt once the script succeeds, not at once while the script still runs."
+msgstr "脚本成功后智能体才收到首个提示词，而不是在脚本运行期间立即收到。"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "The agent, model and permissions new sessions start with."
+msgstr "新会话启动时使用的智能体、模型和权限。"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+msgid "The agent's newest message"
+msgstr "智能体的最新消息"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+msgid "The agent's recent messages, one line each"
+msgstr "智能体的近期消息，每条一行"
+
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+msgid "The board your team shares: columns, automations and shortcuts."
+msgstr "团队共享的看板：列、自动化和快捷方式。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "The branch new worktrees start from."
+msgstr "新工作树的起始分支。"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+msgid "The browser beside the task's terminal"
+msgstr "任务终端旁的浏览器"
+
+#: src/renderer/components/settings/AppSettingsPanel.tsx
+msgid "The change was not written."
+msgstr "更改未写入。"
+
+#: src/renderer/components/settings/tabs/index-sources.ts
+msgid "The default branch's source and docs, kept current; tests, data files and files over 256 KB are skipped."
+msgstr "默认分支的代码和文档，保持最新；跳过测试、数据文件和 256 KB 以上的文件。"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "The domain of an artifact link we do not recognise, once (never the rest of the link)"
+msgstr "无法识别的产物链接域名，各记一次（从不包含链接其余部分）"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "The file could not be read."
+msgstr "无法读取该文件。"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "The file sets none of the keys {agentName} reads."
+msgstr "该文件未设置 {agentName} 读取的任何密钥。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "The first message it gets for a new workflow."
+msgstr "新工作流开始时它收到的第一条消息。"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "The Kangentic relay"
+msgstr "Kangentic 中继"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "The key Kangentic made was added to the old address, so choose how to sign in to the new one."
+msgstr "Kangentic 生成的密钥已加到旧地址，请选择如何登录新地址。"
+
+#: src/renderer/components/settings/tabs/LanguageTab.tsx
+msgid "The language of menus, settings and dialogs."
+msgstr "菜单、设置和对话框使用的语言。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "The language you speak. The models adapt to your choice."
+msgstr "你使用的语言。模型会跟随你的选择调整。"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "The local model could not load on this computer - showing keyword matches until Kangentic restarts."
+msgstr "本机模型无法在此电脑加载，重启 Kangentic 前只显示关键词匹配。"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "The local model could not load on this computer - showing keyword matches until Kangentic restarts. ({workerError})"
+msgstr "本机模型无法在此电脑加载，重启 Kangentic 前只显示关键词匹配。({workerError})"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "The local model is unavailable - showing keyword matches."
+msgstr "本地模型不可用，正在显示关键字匹配。"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "The local model is unavailable - showing keyword matches. ({workerError})"
+msgstr "本地模型不可用，正在显示关键字匹配。({workerError})"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "The local model that finds by meaning and draws the map; changing it re-indexes in the background."
+msgstr "按语义检索并绘制图谱的本地模型；更改后会在后台重新索引。"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "The model it designs with. Unset runs Opus on Claude, else the agent's own default."
+msgstr "用于设计的模型。未设置时，Claude 使用 Opus，其他智能体使用各自的默认模型。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "The model it plans with. Required when the agent takes one."
+msgstr "规划所用的模型。智能体支持指定模型时必填。"
+
+#: src/renderer/components/settings/tabs/ArtifactsTab.tsx
+#, fuzzy
+msgid "The original and every saved version of a task's artifacts."
+msgstr "任务产物的原始版本和每个已保存的版本。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "The phone companion app for checking on agents, answering prompts, and reviewing diffs. Links out to its docs, where the install instructions live."
+msgstr "手机配套应用，用于查看智能体、回复提示词、审查差异。链接到文档，安装说明见文档。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "The project's code and docs, so answers can explain it."
+msgstr "项目的代码和文档，供回答时解释项目。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "The self-hosted relay to dial when Relay is set to Custom."
+msgstr "中继设为自定义时连接的自托管中继。"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+msgid "The shell, font, cursor and colors every terminal uses."
+msgstr "所有终端使用的 Shell、字体、光标和配色。"
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+#, fuzzy
+msgid "The sign-in did not finish."
+msgstr "登录未完成。"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "The ssh program on this computer that Kangentic connects with."
+msgstr "此计算机上 Kangentic 用于连接的 ssh 程序。"
+
+#: src/renderer/components/settings/tabs/ArtifactsTab.tsx
+#, fuzzy
+msgid "The task's artifacts stay after it is done"
+msgstr "任务完成后保留其产物"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+msgid "The task's description"
+msgstr "任务的描述"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/settings-tabs.ts
+#: src/renderer/components/settings/tabs/ThemeTab.tsx
+msgid "Theme"
+msgstr "主题"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "These use their own sign-in."
+msgstr "这些智能体使用各自的登录。"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "This account will be removed from the account list."
+msgstr "此账户将从账户列表中移除。"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "This account's folder is on another drive, so its prompt history stays its own."
+msgstr "此账户的文件夹位于其他驱动器上，因此其提示历史记录保持独立。"
+
+#: src/renderer/components/settings/keybindings/HotkeyRow.tsx
+msgid "This hotkey is fixed and cannot be rebound"
+msgstr "此快捷键固定，无法重新绑定"
+
+#. placeholder {0}: editProbe.hostname
+#. placeholder {0}: probe.hostname
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "This is the key {0} presents."
+msgstr "这是 {0} 出示的密钥。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "This project's path to the agent CLI (auto-detected if empty)"
+msgstr "此项目的智能体 CLI 路径（留空则自动检测）"
+
+#: src/renderer/components/settings/tabs/BoardPromptsTab.tsx
+#, fuzzy
+msgid "This prompt changed elsewhere. Open it again to edit it."
+msgstr "此提示词已在别处更改。请重新打开后再编辑。"
+
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgid "This restores every hotkey to its default. Your custom bindings will be removed."
+msgstr "此操作会将所有快捷键恢复默认值，你的自定义绑定将被移除。"
+
+#: src/renderer/components/settings/tabs/BrowserTab.tsx
+#, fuzzy
+msgid "This wipes cookies, localStorage, IndexedDB, service workers, and HTTP/auth caches for the Kangentic browser across all tasks and projects. You will be signed out of any sites."
+msgstr "此操作将清除 Kangentic 浏览器在所有任务和项目中的 Cookie、localStorage、IndexedDB、Service Worker 以及 HTTP/身份验证缓存。你将退出所有网站的登录。"
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgctxt "notification sound"
+msgid "Tick"
+msgstr "滴答"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Ticket numbers"
+msgstr "工单编号"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Ticking session duration"
+msgstr "实时计时的会话时长"
+
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+msgctxt "notification table column"
+msgid "Toast"
+msgstr "提示"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/NotificationsTab.tsx
+msgid "Toasts"
+msgstr "提示"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Token counts"
+msgstr "token 计数"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Tool calls"
+msgstr "工具调用"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/DictationTab.tsx
+msgid "Transcription"
+msgstr "转录"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Transition and motion effects."
+msgstr "过渡与动效。"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Trust it only if it matches the host. Kangentic records it once, and refuses the host if its key ever changes."
+msgstr "仅在与主机一致时信任。Kangentic 会记录一次，密钥若再变就会拒绝该主机。"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Trust it only if you know the host was rebuilt or reinstalled. Kangentic records it once and connects."
+msgstr "仅在你确认主机已重建或重装时信任。Kangentic 会记录一次并连接。"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Trust new key"
+msgstr "信任新密钥"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Trust this key"
+msgstr "信任此密钥"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Trust this key and save"
+msgstr "信任此密钥并保存"
+
+#: src/renderer/components/settings/shared.tsx
+msgid "Try a different search term"
+msgstr "请尝试其他搜索词"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgctxt "check whether the provider takes an account again"
+msgid "Try again"
+msgstr "重试"
+
+#: src/renderer/components/settings/tabs/NotificationSoundPicker.tsx
+#, fuzzy
+msgid "Turn on Toast or Desktop to hear a sound"
+msgstr "开启 Toast 或桌面通知以播放提示音"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Type"
+msgstr "类型"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Type keys into an agent's terminal"
+msgstr "在智能体的终端中键入内容"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+msgctxt "cursor style"
+msgid "Underline"
+msgstr "下划线"
+
+#: src/renderer/components/settings/tabs/DesignGuideDialog.tsx
+msgid "Undo"
+msgstr "撤销"
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+#: src/renderer/components/settings/tabs/SshTab.tsx
+msgid "Unreachable"
+msgstr "无法连接"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Unset runs at the agent's own level."
+msgstr "未设置时使用智能体自身的级别。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Unset runs at the agent's recommended level."
+msgstr "未设置时使用智能体推荐的级别。"
+
+#: src/renderer/components/settings/accounts/AccountRow.tsx
+#, fuzzy
+msgid "Usage"
+msgstr "使用情况"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Usage analytics go to Kangentic's own server, which runs Umami, an open-source analytics platform. No cookies. Your IP address gives a country and region, and is never stored. An analytics ID, not linked to your name, email or account, is sent with each event."
+msgstr "使用情况分析会发送至 Kangentic 自己的服务器，该服务器运行开源分析平台 Umami。不使用 Cookie。你的 IP 地址用于确定国家和地区，且绝不会被存储。每个事件都会附带一个分析 ID，该 ID 不与你的姓名、电子邮件或账户关联。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Usage bar and percentage"
+msgstr "用量条和百分比"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Usage counts with an analytics ID, never your content."
+msgstr "附带分析 ID 的使用次数统计，绝不包含你的内容。"
+
+#: src/renderer/components/settings/tabs/TerminalTab.tsx
+msgid "Use {TERMINAL_FONT_SIZE_MIN} to {TERMINAL_FONT_SIZE_MAX}."
+msgstr "请使用 {TERMINAL_FONT_SIZE_MIN} 到 {TERMINAL_FONT_SIZE_MAX}。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Use one theme when the system is light and another when it is dark."
+msgstr "系统为浅色时用一个主题，深色时用另一个。"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Use the password once to add a key Kangentic makes. It is never stored"
+msgstr "使用一次密码以添加 Kangentic 生成的密钥。密码绝不会被存储"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Use your own ssh setup: its config, agent and keys, as a terminal does"
+msgstr "使用你自己的 ssh 设置：其配置、代理和密钥，与终端相同"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Used / total tokens"
+msgstr "已用 / 总 token 数"
+
+#: src/renderer/components/settings/tabs/SshTab.tsx
+#, fuzzy
+msgid "Used once to add a key Kangentic makes for this host. It is never stored."
+msgstr "仅使用一次，用于添加 Kangentic 为此主机生成的密钥。绝不会被存储。"
+
+#: src/renderer/components/settings/tabs/agent-execution-fields.tsx
+msgid "Username"
+msgstr "用户名"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "Usernames, emails, or account names"
+msgstr "用户名、电子邮件或账户名"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Vector search is unavailable - showing keyword matches. ({vecError})"
+msgstr "向量搜索不可用，正在显示关键字匹配。({vecError})"
+
+#: src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx
+msgid "Vector search is unavailable on this platform - showing keyword matches."
+msgstr "向量搜索在此平台不可用，正在显示关键字匹配。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Version"
+msgstr "版本"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgctxt "phone permission group"
+msgid "View"
+msgstr "查看"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "View only"
+msgstr "仅查看"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Voice dictation"
+msgstr "语音听写"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Waiting for your phone…"
+msgstr "正在等待你的手机…"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Watch a task's conversation and terminal live"
+msgstr "实时查看任务的对话和终端"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Watch agents and get notifications, nothing more"
+msgstr "仅查看智能体和接收通知"
+
+#: src/renderer/components/settings/tabs/mobile-permission-labels.ts
+#, fuzzy
+msgid "Watch agents, boards and changes"
+msgstr "查看智能体、看板和更改"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "What each card shows under its title: the agent's latest message, its recent messages, or the task description."
+msgstr "各卡片标题下显示的内容：智能体的最新消息、近期消息或任务描述。"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgid "What happens to sessions when idle, on restart and when done."
+msgstr "会话在空闲、重启和完成时的处理方式。"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "What happens to the task's artifacts."
+msgstr "如何处理任务的产物。"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "What it may do without asking; under Bypass, the default, it rarely stops to ask in the Artifacts view's drawer."
+msgstr "无需询问即可执行的操作；在默认的 Bypass 模式下，它很少会在“产物”视图的抽屉中停下来询问。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "What Quick Find and the Knowledge Graph search."
+msgstr "快速查找和知识图谱搜索的内容。"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "What runs on this device, and what goes to the agent you choose."
+msgstr "哪些在本设备运行，哪些发送给你选择的智能体。"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "What we collect"
+msgstr "我们收集的内容"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "What we don't collect"
+msgstr "我们不收集的内容"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "When a cleanup of leftover task folders stops itself, how many folders and tasks it counted and a range for the newest folder's age (never their names)"
+msgstr "清理残留的任务文件夹自行停止时，其统计到的文件夹和任务数量，以及最新文件夹存在时长的范围（绝不包含名称）"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "When a database write had to wait, a range for how long a background write held the database"
+msgstr "数据库写入需要等待时，后台写入占用数据库时长的范围"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "When a Designer publish gets no link or a resume is turned down, the agent and a fixed reason (never the link or the conversation)"
+msgstr "当设计师发布后未获得链接或恢复会话被拒绝时，记录所用智能体和一个固定原因（绝不含链接或对话内容）"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "When a plan finishes and the task auto-moves"
+msgstr "计划完成且任务自动移动时"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "When a running workflow cannot move a task on by itself"
+msgstr "运行中的工作流无法自行推进任务时"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "When a task spawn waits too long on the git queue while preparing"
+msgstr "任务在准备阶段等待 git 队列过久时"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "When an agent finishes its turn, has a question, or needs your approval"
+msgstr "智能体完成轮次、有疑问或需要你批准时"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "When an agent session ends unexpectedly. Desktop alerts on error exits only; toasts cover clean exits too."
+msgstr "智能体会话意外结束时。桌面通知仅限出错退出，提示也覆盖正常退出。"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "When an artifact or its picture does not draw, or a copied claude.ai page is laid out in a new way, a fixed reason (never the artifact or its link)"
+msgstr "当产物或其图片无法绘制，或复制的 claude.ai 页面采用新布局时，记录一个固定原因（绝不含产物或其链接）"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "When every task in a workflow reaches Done"
+msgstr "工作流中的所有任务都进入已完成时"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "When idle"
+msgstr "空闲时"
+
+#: src/renderer/components/settings/tabs/PerformanceTab.tsx
+msgid "When Kangentic pauses agents that are waiting on you."
+msgstr "Kangentic 何时暂停等待你操作的智能体。"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "When moved to Done"
+msgstr "移至“已完成”时"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "When no agent account could run a start, how many accounts had each sign-in status (never which accounts)"
+msgstr "没有任何智能体账户能够执行启动时，处于各登录状态的账户数量（绝不包含是哪些账户）"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "When the app holds many file handles, ranges for how many it held, of which kinds, and how long it had been running"
+msgstr "应用持有大量文件句柄时，其持有句柄的数量和类型的范围及已运行时长"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "When the app's search file is missing, a range for how many of the app's packages are missing"
+msgstr "应用的搜索文件缺失时，应用缺失的软件包数量的范围"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "When the computer runs low on memory, ranges for how much the app, its agents and other programs were using"
+msgstr "计算机内存不足时，应用、其智能体和其他程序各自占用内存的范围"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+msgid "Where new work starts, and how current it stays."
+msgstr "新工作的起点，以及它如何保持最新。"
+
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "Where the agent's command-line tool runs, and how it starts."
+msgstr "智能体命令行工具的运行位置和启动方式。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Where the local model runs. Auto uses the GPU when there is one."
+msgstr "本地模型在哪里运行。设为自动时，有 GPU 就用 GPU。"
+
+#: src/renderer/components/settings/tabs/GeneralTab.tsx
+msgid "Where this project lives on disk."
+msgstr "此项目在磁盘上的位置。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Whether agents can reach the MCP server, here and from any WSL distro a CLI path points into."
+msgstr "智能体能否访问 MCP 服务器，包括本机和 CLI 路径指向的任何 WSL 发行版。"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Which agent answers Conditions, names tasks and Command Terminals, and drafts commit messages; nothing runs until one is chosen."
+msgstr "由哪个智能体判断条件、命名任务和命令终端并起草提交消息；选择之前不会运行任何内容。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Which agent answers your questions and writes the task summaries."
+msgstr "由哪个智能体回答你的问题并撰写任务摘要。"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Which agent CLI to use for new sessions"
+msgstr "新会话使用的智能体 CLI"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Which agent plans each workflow, in the Workflows page's left pane. No workflow agent starts until one is chosen."
+msgstr "由哪个智能体规划各工作流，位于工作流页面的左侧窗格。选择之前不会启动任何工作流智能体。"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgid "Which browser a click opens, with Cmd+Click for the other."
+msgstr "点击时使用的浏览器，Cmd+点击则使用另一个。"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#, fuzzy
+msgid "Which browser a click opens, with Ctrl+Click for the other."
+msgstr "点击时使用的浏览器，Ctrl+点击则使用另一个。"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Which changes a freshly opened Changes panel shows: working (staged and uncommitted edits) or the full branch vs its base."
+msgstr "新打开的更改面板显示哪些更改：工作区（已暂存和未提交的编辑）或整个分支与其基准的对比。"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "Which features get used, as daily counts (never their content)"
+msgstr "哪些功能被使用，按每日计数统计（绝不含内容）"
+
+#: src/renderer/components/settings/tabs/TaskTab.tsx
+msgid "Which stats show in the bar under a task's terminal."
+msgstr "任务终端下方的上下文栏显示哪些统计。"
+
+#: src/renderer/components/settings/tabs/BoardTab.tsx
+msgctxt "column width"
+msgid "Wide"
+msgstr "宽"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Windows"
+msgstr "Windows"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+#: src/renderer/components/settings/tabs/HotkeysTab.tsx
+msgctxt "task windows"
+msgid "Windows"
+msgstr "窗口"
+
+#: src/renderer/components/settings/settings-registry.ts
+#, fuzzy
+msgid "Wipe cookies, localStorage, IndexedDB, service workers, and HTTP/auth caches for the Kangentic browser. Saved URLs are kept."
+msgstr "清除 Kangentic 浏览器的 Cookie、localStorage、IndexedDB、Service Worker 及 HTTP/身份验证缓存。已保存的 URL 会保留。"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "With an error on a Mac, whether App Nap was held off and how hot the computer ran"
+msgstr "在 Mac 上出错时，App Nap 是否被阻止以及计算机的发热程度"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+#, fuzzy
+msgid "With an error, the app's state as fixed ranges: time running, time since the computer woke, which window it came from, whether the window was showing or focused, how long since it was last focused, and whether the processor was slowed"
+msgstr "出错时以固定范围表示的应用状态：运行时长、距计算机唤醒的时长、来自哪个窗口、窗口是否显示或获得焦点、距上次获得焦点的时长，以及处理器是否降频"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Workflow agent"
+msgstr "工作流智能体"
+
+#: src/renderer/components/settings/settings-registry.ts
+#: src/renderer/components/settings/tabs/WorkflowsTab.tsx
+msgid "Workflow agent prompt"
+msgstr "工作流智能体提示词"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Workflow complete"
+msgstr "工作流已完成"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Workflow stalled"
+msgstr "工作流已停滞"
+
+#: src/renderer/components/settings/mcp-tool-manifest.ts
+#: src/renderer/components/settings/settings-tabs.ts
+msgid "Workflows"
+msgstr "工作流"
+
+#: src/renderer/components/settings/tabs/ChangesTab.tsx
+msgctxt "diff scope"
+msgid "Working"
+msgstr "工作区"
+
+#: src/renderer/components/settings/tabs/GitTab.tsx
+msgid "Worktree init script"
+msgstr "工作树初始化脚本"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Worktrees"
+msgstr "工作树"
+
+#: src/renderer/components/settings/settings-registry.ts
+msgid "Wrap long lines"
+msgstr "长行自动换行"
+
+#: src/renderer/components/settings/tabs/PrivacyTab.tsx
+msgid "Write to <0>{PRIVACY_CONTACT_EMAIL}</0>."
+msgstr "请发送邮件至 <0>{PRIVACY_CONTACT_EMAIL}</0>。"
+
+#. placeholder {0}: agent.cliTarget.distro
+#: src/renderer/components/settings/tabs/AgentTab.tsx
+msgid "WSL: {0}"
+msgstr "WSL: {0}"
+
+#: src/renderer/components/settings/accounts/AccountLoginDialog.tsx
+#, fuzzy
+msgid "Your browser signs in the account it already has open, so use its Switch account to add a different one."
+msgstr "浏览器会登录其当前已打开的账户，如需添加其他账户，请使用浏览器的“切换账户”功能。"
+
+#: src/renderer/components/settings/tabs/AccountsTab.tsx
+#, fuzzy
+msgid "Your order"
+msgstr "自定义顺序"
+
+#: src/renderer/components/settings/keybindings/OsHotkeyBanner.tsx
+msgid "Your OS and other apps can claim a hotkey first. If one does nothing here, try another combination."
+msgstr "操作系统和其他应用可能先占用快捷键。如果有快捷键在这里无效，请换一个组合。"
+
+#: src/renderer/components/settings/tabs/MobileDevicesTab.tsx
+msgid "Your phone shows this code too. Confirm there to finish pairing."
+msgstr "手机上也会显示此代码。请在手机上确认以完成配对。"
+
+#: src/renderer/components/settings/tabs/BehaviorTab.tsx
+msgid "Your system's default browser"
+msgstr "系统默认浏览器"

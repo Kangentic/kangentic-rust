@@ -1,0 +1,4466 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: tr\n"
+
+#: src/renderer/components/dialogs/board-manager/TextMatchPatternsTip.tsx
+#, fuzzy
+msgid ", then "
+msgstr ", ardından "
+
+#: src/renderer/components/dialogs/board-manager/TextMatchPatternsTip.tsx
+#, fuzzy
+msgid "! at the very start: not. The row runs only when the last line does not match."
+msgstr "En başta !: değil. Kural yalnızca son satır eşleşmediğinde çalışır."
+
+#: src/renderer/components/dialogs/NewTaskDialog.tsx
+#: src/renderer/components/dialogs/task-detail/useAttachments.ts
+#, fuzzy
+msgid "\"{fileName}\" could not be read."
+msgstr "\"{fileName}\" okunamadı."
+
+#: src/renderer/components/dialogs/task-detail/useAttachments.ts
+#, fuzzy
+msgid "\"{fileName}\" is over the 10 MB limit."
+msgstr "\"{fileName}\" 10 MB sınırını aşıyor."
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "\"{name}\" will be removed when you save."
+msgstr "\"{name}\" kaydettiğinizde kaldırılacak."
+
+#: src/renderer/components/dialogs/NewTaskDialog.tsx
+#, fuzzy
+msgid "\"{oversizedFileName}\" is over the 10 MB limit."
+msgstr "\"{oversizedFileName}\" 10 MB sınırını aşıyor."
+
+#: src/renderer/components/dialogs/ProjectPathMissingDialog.tsx
+#, fuzzy
+msgid "\"{relocatedName}\" now points at {relocatedPath}."
+msgstr "\"{relocatedName}\" artık {relocatedPath} konumunu gösteriyor."
+
+#: src/renderer/components/dialogs/NewTaskDialog.tsx
+#, fuzzy
+msgid "\"{taskTitle}\" is in {openBoardLaneName}."
+msgstr "\"{taskTitle}\", {openBoardLaneName} sütununda."
+
+#: src/renderer/components/dialogs/task-detail/useTaskActions.ts
+#, fuzzy
+msgid "\"{taskTitle}\" is now in {columnName}."
+msgstr "\"{taskTitle}\" artık şurada: {columnName}."
+
+#: src/renderer/components/dialogs/NewTaskDialog.tsx
+#, fuzzy
+msgid "\"{taskTitle}\" is on the board."
+msgstr "\"{taskTitle}\" panoya eklendi."
+
+#: src/renderer/components/dialogs/CompletedTasksDialog.tsx
+#, fuzzy
+msgid "({deleteFailureCount} failed)"
+msgstr "({deleteFailureCount} başarısız)"
+
+#. placeholder {0}: probe.path
+#. placeholder {1}: host?.host.name ?? ''
+#: src/renderer/components/dialogs/AddProjectDialogs.tsx
+msgid "{0} does not exist on {1}."
+msgstr "{0}, {1} üzerinde mevcut değil."
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedHeaderStrip.tsx
+#, fuzzy
+msgid "{activeText} working, out of {runningText} with an agent running"
+msgstr "Aktif çalışma: {activeText}, ajanın çalıştığı {runningText} içinde"
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedHeaderStrip.tsx
+msgctxt "completed task cost by agent"
+msgid "{agentName} {agentCost}"
+msgstr ""
+
+#: src/renderer/components/dialogs/task-detail/QueuedPlaceholder.tsx
+#, fuzzy
+msgid "{ahead, plural, one {# task ahead} other {# tasks ahead}}"
+msgstr "{ahead, plural, one {Önünde # görev var} other {Önünde # görev var}}"
+
+#: src/renderer/components/dialogs/task-detail/changes/BranchContextParts.tsx
+#, fuzzy
+msgid "{ahead} ahead, {behind} behind base branch"
+msgstr "Temel dalın {ahead} önünde, {behind} gerisinde"
+
+#: src/renderer/components/dialogs/board-manager/ColumnRail.tsx
+#, fuzzy
+msgid "{automationCount, plural, one {# automation runs here} other {# automations run here}}"
+msgstr "{automationCount, plural, one {Burada # otomasyon çalışır} other {Burada # otomasyon çalışır}}"
+
+#: src/renderer/components/dialogs/task-detail/changes/BranchContextParts.tsx
+#, fuzzy
+msgid "{behind} behind base branch"
+msgstr "Temel dalın {behind} gerisinde"
+
+#: src/renderer/components/dialogs/git/useGitActions.tsx
+#, fuzzy
+msgid "{blockedBy} does not allow edits by maintainers"
+msgstr "{blockedBy}, bakımcıların düzenleme yapmasına izin vermiyor"
+
+#: src/renderer/components/dialogs/git/useGitActions.tsx
+#, fuzzy
+msgid "{blockProvider} sign-in is read-only"
+msgstr "{blockProvider} oturumu salt okunur"
+
+#: src/renderer/components/dialogs/task-detail/changes/ImageDiffView.tsx
+#, fuzzy
+msgid "{changedCount} of {totalPixels, plural, one {# pixel differs} other {# pixels differ}}"
+msgstr "{totalPixels, plural, one {# pikselden {changedCount} tanesi farklı} other {# pikselden {changedCount} tanesi farklı}}"
+
+#: src/renderer/components/dialogs/task-detail/QueuedPlaceholder.tsx
+#, fuzzy
+msgid "{columnName} runs {maxAgents, plural, one {one agent} other {# agents}} at a time"
+msgstr "{maxAgents, plural, one {{columnName} aynı anda bir aracı çalıştırır} other {{columnName} aynı anda # aracı çalıştırır}}"
+
+#: src/renderer/components/dialogs/task-detail/completed/RouteTimeline.tsx
+#, fuzzy
+msgid "{columnName}, {timeText}: active, {lengthText}"
+msgstr "{columnName}, {timeText}: etkin, {lengthText}"
+
+#: src/renderer/components/dialogs/task-detail/completed/RouteTimeline.tsx
+#, fuzzy
+msgid "{columnName}, {timeText}: no agent, {lengthText}"
+msgstr "{columnName}, {timeText}: ajan yok, {lengthText}"
+
+#: src/renderer/components/dialogs/task-detail/completed/RouteTimeline.tsx
+#, fuzzy
+msgid "{columnName}, {timeText}: waiting on an approval, {lengthText}"
+msgstr "{columnName}, {timeText}: onay bekleniyor, {lengthText}"
+
+#: src/renderer/components/dialogs/task-detail/completed/RouteTimeline.tsx
+#, fuzzy
+msgid "{columnName}, {timeText}: waiting on you, {lengthText}"
+msgstr "{columnName}, {timeText}: sizi bekliyor, {lengthText}"
+
+#: src/renderer/components/dialogs/board-manager/AddAutomationPicker.tsx
+#, fuzzy
+msgid "{columnName}, {triggerPhrase}"
+msgstr "{columnName}, {triggerPhrase}"
+
+#: src/renderer/components/dialogs/board-manager/automation-drafts.ts
+#, fuzzy
+msgid "{columnName}: added {addedCount, plural, one {# automation} other {# automations}}"
+msgstr "{addedCount, plural, one {{columnName}: # otomasyon eklendi} other {{columnName}: # otomasyon eklendi}}"
+
+#: src/renderer/components/dialogs/board-manager/automation-drafts.ts
+#, fuzzy
+msgid "{columnName}: edited automations"
+msgstr "{columnName}: otomasyonlar düzenlendi"
+
+#: src/renderer/components/dialogs/board-manager/automation-drafts.ts
+#, fuzzy
+msgid "{columnName}: removed {removedCount, plural, one {# automation} other {# automations}}"
+msgstr "{removedCount, plural, one {{columnName}: # otomasyon kaldırıldı} other {{columnName}: # otomasyon kaldırıldı}}"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesHistorySection.tsx
+#, fuzzy
+msgid "{commitCount, plural, one {# commit for this task} other {# commits for this task}}"
+msgstr "{commitCount, plural, one {Bu görev için # commit} other {Bu görev için # commit}}"
+
+#: src/renderer/components/dialogs/git/git-badge.tsx
+#, fuzzy
+msgid "{commitCount, plural, one {# commit not pushed} other {# commits not pushed}}"
+msgstr "{commitCount, plural, one {# commit gönderilmedi} other {# commit gönderilmedi}}"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesHistorySection.tsx
+#, fuzzy
+msgid "{commitCount, plural, one {# commit on this branch} other {# commits on this branch}}"
+msgstr "{commitCount, plural, one {Bu dalda # commit} other {Bu dalda # commit}}"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesNextStep.tsx
+#, fuzzy
+msgid "{commitCount, plural, one {# local commit} other {# local commits}}"
+msgstr "{commitCount, plural, one {# yerel commit} other {# yerel commit}}"
+
+#: src/renderer/components/dialogs/ModelCombobox.tsx
+#, fuzzy
+msgid "{contextLabel} context window"
+msgstr "{contextLabel} bağlam penceresi"
+
+#: src/renderer/components/dialogs/task-detail/completed/report-parts.tsx
+#, fuzzy
+msgid "{count, plural, one {# tool call, by tool} other {# tool calls, by tool}}"
+msgstr "{count, plural, one {# araç çağrısı, araca göre} other {# araç çağrısı, araca göre}}"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesNextStep.tsx
+#, fuzzy
+msgid "{count, plural, one {Stage # file} other {Stage # files}}"
+msgstr "{count, plural, one {# dosyayı hazırla} other {# dosyayı hazırla}}"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesNextStep.tsx
+#, fuzzy
+msgid "{count, plural, one {Unstage # file} other {Unstage # files}}"
+msgstr "{count, plural, one {# dosyayı hazırlıktan çıkar} other {# dosyayı hazırlıktan çıkar}}"
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedHeaderStrip.tsx
+#, fuzzy
+msgid "{elapsedText}, {startedText} to {endedText}"
+msgstr "{elapsedText}, {startedText} ile {endedText} arası"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesNextStep.tsx
+#, fuzzy
+msgid "{fileCount, plural, one {# changed file} other {# changed files}}"
+msgstr "{fileCount, plural, one {# değişen dosya} other {# değişen dosya}}"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "{fileCount, plural, one {# file} other {# files}}"
+msgstr "{fileCount, plural, one {# dosya} other {# dosya}}"
+
+#: src/renderer/components/dialogs/git/CommitDialog.tsx
+#, fuzzy
+msgid "{fileCount, plural, one {# file} other {# files}} on {branch}"
+msgstr "{fileCount, plural, one {{branch} üzerinde # dosya} other {{branch} üzerinde # dosya}}"
+
+#: src/renderer/components/dialogs/git/git-badge.tsx
+#, fuzzy
+msgid "{fileCount, plural, one {# uncommitted file} other {# uncommitted files}}"
+msgstr "{fileCount, plural, one {Commit edilmemiş # dosya} other {Commit edilmemiş # dosya}}"
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedHeaderStrip.tsx
+#, fuzzy
+msgid "{filesChanged, plural, one {# file changed} other {# files changed}}"
+msgstr "{filesChanged, plural, one {# dosya değişti} other {# dosya değişti}}"
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedHeaderStrip.tsx
+#, fuzzy
+msgid "{filesChanged, plural, one {# file} other {# files}}"
+msgstr "{filesChanged, plural, one {# dosya} other {# dosya}}"
+
+#: src/renderer/components/dialogs/CompletedTasksDialog.tsx
+#, fuzzy
+msgid "{filteredCount, plural, one {# task} other {# tasks}}"
+msgstr "{filteredCount, plural, one {# görev} other {# görev}}"
+
+#: src/renderer/components/dialogs/CompletedTasksDialog.tsx
+#, fuzzy
+msgid "{filteredCount} of {archivedTotalCount, plural, one {# task} other {# tasks}}"
+msgstr "{archivedTotalCount, plural, one {{filteredCount} / # görev} other {{filteredCount} / # görev}}"
+
+#: src/renderer/components/dialogs/task-detail/completed/SummaryTab.tsx
+#, fuzzy
+msgid "{lead}. Active {activeText}, waiting {waitingText}"
+msgstr "{lead}. Etkin {activeText}, bekleme {waitingText}"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "{leadingParts} and {lastPart}"
+msgstr "{leadingParts} ve {lastPart}"
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedHeaderStrip.tsx
+#, fuzzy
+msgid "{linesAdded, plural, one {# line added} other {# lines added}}"
+msgstr "{linesAdded, plural, one {# satır eklendi} other {# satır eklendi}}"
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedHeaderStrip.tsx
+#, fuzzy
+msgid "{linesRemoved, plural, one {# line removed} other {# lines removed}}"
+msgstr "{linesRemoved, plural, one {# satır silindi} other {# satır silindi}}"
+
+#: src/renderer/components/dialogs/task-detail/changes/open-file-window.ts
+#, fuzzy
+msgid "{maxInstances, plural, one {# file diff window is open. Close it to open another.} other {# file diff windows are open. Close one to open another.}}"
+msgstr "{maxInstances, plural, one {# dosya fark penceresi açık. Başka bir tane açmak için bunu kapatın.} other {# dosya fark penceresi açık. Başka bir tane açmak için birini kapatın.}}"
+
+#: src/renderer/components/dialogs/board-manager/AutomationsPane.tsx
+#, fuzzy
+msgid "{name} enabled"
+msgstr "{name} etkin"
+
+#: src/renderer/components/dialogs/board-manager/ConditionList.tsx
+#, fuzzy
+msgctxt "condition mode"
+msgid "{name} match"
+msgstr "{name} eşleşmesi"
+
+#: src/renderer/components/dialogs/board-manager/ColumnsOverview.tsx
+#, fuzzy
+msgid "{newer} available"
+msgstr "{newer} mevcut"
+
+#: src/renderer/components/dialogs/ModelCombobox.tsx
+#, fuzzy
+msgid "{newerModelLabel} available"
+msgstr "{newerModelLabel} kullanılabilir"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx
+#, fuzzy
+msgid "{nextFileCombo} - next changed file"
+msgstr "{nextFileCombo} - sonraki değişen dosya"
+
+#: src/renderer/components/dialogs/task-detail/completed/SummaryTab.tsx
+#, fuzzy
+msgid "{oldPath} to {newPath}"
+msgstr "{oldPath} → {newPath}"
+
+#: src/renderer/components/dialogs/DescriptionLimitNote.tsx
+#, fuzzy
+msgid "{overage, plural, one {# character over the limit} other {# characters over the limit}}"
+msgstr "{overage, plural, one {Sınır # karakter aşıldı} other {Sınır # karakter aşıldı}}"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPullRequestSection.tsx
+#, fuzzy
+msgid "{passedCount} passed"
+msgstr "{passedCount} başarılı"
+
+#: src/renderer/components/dialogs/board-manager/TextMatchPatternsTip.tsx
+#, fuzzy
+msgid "{patterns}: {rule}."
+msgstr "{patterns}: {rule}."
+
+#: src/renderer/components/dialogs/git/useStagingActions.tsx
+#, fuzzy
+msgid "{pendingName} goes back to its staged version. This can't be undone."
+msgstr "{pendingName} hazırlanmış sürümüne geri döner. Bu işlem geri alınamaz."
+
+#: src/renderer/components/dialogs/git/useStagingActions.tsx
+#, fuzzy
+msgid "{pendingName} goes back to the last commit. This can't be undone."
+msgstr "{pendingName} son commit'teki hâline geri döner. Bu işlem geri alınamaz."
+
+#: src/renderer/components/dialogs/git/useStagingActions.tsx
+#, fuzzy
+msgid "{pendingName} is a new file, so it is deleted. This can't be undone."
+msgstr "{pendingName} yeni bir dosya olduğundan silinir. Bu işlem geri alınamaz."
+
+#: src/renderer/components/dialogs/task-detail/changes/ImageDiffView.tsx
+#, fuzzy
+msgid "{percent}% of pixels changed"
+msgstr "Piksellerin %{percent} kadarı değişti"
+
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgid "{pillLabel}: {reason}"
+msgstr "{pillLabel}: {reason}"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#: src/renderer/components/dialogs/task-detail/QueuedPlaceholder.tsx
+#, fuzzy
+msgid "{position} of {total}"
+msgstr "{position} / {total}"
+
+#: src/renderer/components/dialogs/git/git-badge.tsx
+#, fuzzy
+msgid "{prFixCount, plural, one {# problem on the PR} other {# problems on the PR}}"
+msgstr "{prFixCount, plural, one {PR'da # sorun} other {PR'da # sorun}}"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPullRequestSection.tsx
+#, fuzzy
+msgid "{prFixes, plural, one {# problem on the PR} other {# problems on the PR}}"
+msgstr "{prFixes, plural, one {PR'da # sorun} other {PR'da # sorun}}"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "{reason} Saved {savedBeforeFailing} before failing."
+msgstr "{reason} Hata öncesinde kaydedilenler: {savedBeforeFailing}."
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "{savedTotal, plural, one {# column} other {# columns}}"
+msgstr "{savedTotal, plural, one {# sütun} other {# sütun}}"
+
+#: src/renderer/components/dialogs/CompletedTasksDialog.tsx
+#, fuzzy
+msgid "{selectedCount, plural, one {Delete # completed task} other {Delete # completed tasks}}"
+msgstr "{selectedCount, plural, one {# tamamlanan görevi sil} other {# tamamlanan görevi sil}}"
+
+#: src/renderer/components/dialogs/CompletedTasksDialog.tsx
+#, fuzzy
+msgid "{selectedCount, plural, one {Delete # task} other {Delete # tasks}}"
+msgstr "{selectedCount, plural, one {# görevi sil} other {# görevi sil}}"
+
+#: src/renderer/components/dialogs/CompletedTasksDialog.tsx
+#, fuzzy
+msgid "{selectedCount, plural, one {This will permanently delete # task, its session history, and any associated worktrees.} other {This will permanently delete # tasks, their session history, and any associated worktrees.}}"
+msgstr "{selectedCount, plural, one {Bu işlem # görevi, oturum geçmişini ve ilişkili tüm çalışma ağaçlarını kalıcı olarak silecek.} other {Bu işlem # görevi, oturum geçmişlerini ve ilişkili tüm çalışma ağaçlarını kalıcı olarak silecek.}}"
+
+#: src/renderer/components/dialogs/completed-tasks/BulkToolbar.tsx
+#, fuzzy
+msgid "{selectedCount} selected"
+msgstr "{selectedCount} seçildi"
+
+#. The Board saved toast: the saved changes as one clause, ended as a sentence.
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "{sentence}."
+msgstr "{sentence}."
+
+#: src/renderer/components/dialogs/task-detail/completed/SummaryTab.tsx
+#, fuzzy
+msgid "{shownCount} of {totalCount}"
+msgstr "{shownCount} / {totalCount}"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesNextStep.tsx
+#, fuzzy
+msgid "{stagedCount} of {changedCount, plural, one {# file staged} other {# files staged}}"
+msgstr "{changedCount, plural, one {# dosyadan {stagedCount} tanesi hazırlandı} other {# dosyadan {stagedCount} tanesi hazırlandı}}"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "{statusLabel}: {filePath}"
+msgstr "{statusLabel}: {filePath}"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "{targetCount, plural, one {Stage # file} other {Stage # files}}"
+msgstr "{targetCount, plural, one {# dosyayı hazırla} other {# dosyayı hazırla}}"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "{targetCount, plural, one {Unstage # file} other {Unstage # files}}"
+msgstr "{targetCount, plural, one {# dosyayı hazırlıktan çıkar} other {# dosyayı hazırlıktan çıkar}}"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "{taskCount, plural, one {Move or delete its task first.} other {Move or delete all # tasks first.}}"
+msgstr "{taskCount, plural, one {Önce görevini taşıyın veya silin.} other {Önce # görevin tümünü taşıyın veya silin.}}"
+
+#: src/renderer/components/dialogs/task-detail/completed/RouteTimeline.tsx
+#, fuzzy
+msgid "{timeText}: active, {lengthText}"
+msgstr "{timeText}: etkin, {lengthText}"
+
+#: src/renderer/components/dialogs/task-detail/completed/RouteTimeline.tsx
+#, fuzzy
+msgid "{timeText}: no agent, {lengthText}"
+msgstr "{timeText}: ajan yok, {lengthText}"
+
+#: src/renderer/components/dialogs/task-detail/completed/RouteTimeline.tsx
+#, fuzzy
+msgid "{timeText}: waiting on an approval, {lengthText}"
+msgstr "{timeText}: onay bekleniyor, {lengthText}"
+
+#: src/renderer/components/dialogs/task-detail/completed/RouteTimeline.tsx
+#, fuzzy
+msgid "{timeText}: waiting on you, {lengthText}"
+msgstr "{timeText}: sizi bekliyor, {lengthText}"
+
+#: src/renderer/components/dialogs/CompletedTasksDialog.tsx
+#, fuzzy
+msgid "{tokenCountText} tokens"
+msgstr "{tokenCountText} token"
+
+#: src/renderer/components/dialogs/completed-tasks/tooltip.ts
+#, fuzzy
+msgid "{toolCallCount, plural, one {# tool call} other {# tool calls}}"
+msgstr "{toolCallCount, plural, one {# araç çağrısı} other {# araç çağrısı}}"
+
+#: src/renderer/components/dialogs/CompletedTasksDialog.tsx
+#, fuzzy
+msgid "{totalCostText} total cost"
+msgstr "Toplam maliyet: {totalCostText}"
+
+#: src/renderer/components/dialogs/CompletedTasksDialog.tsx
+#, fuzzy
+msgid "{totalFilesChanged, plural, one {# file changed} other {# files changed}}"
+msgstr "{totalFilesChanged, plural, one {# dosya değişti} other {# dosya değişti}}"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx
+#, fuzzy
+msgid "{viewedCount} of {fileCount, plural, one {# file marked viewed} other {# files marked viewed}}"
+msgstr "{fileCount, plural, one {{viewedCount}/# dosya görüldü olarak işaretlendi} other {{viewedCount}/# dosya görüldü olarak işaretlendi}}"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "{viewedCount} of {fileCount, plural, one {# file viewed} other {# files viewed}}"
+msgstr "{fileCount, plural, one {{viewedCount}/# dosya görüntülendi} other {{viewedCount}/# dosya görüntülendi}}"
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedHeaderStrip.tsx
+#, fuzzy
+msgid "{waitingText} waiting on you"
+msgstr "Sizi beklerken geçen süre: {waitingText}"
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedHeaderStrip.tsx
+#, fuzzy
+msgid "{waitingText} waiting on you, {approvalText} of it on an approval"
+msgstr "Sizi beklerken geçen süre: {waitingText}, bunun {approvalText} kadarı onay bekleyerek"
+
+#: src/renderer/components/dialogs/board-manager/TextMatchPatternsTip.tsx
+#, fuzzy
+msgid "*: any text. Use it anywhere. Without one, a pattern must match the whole line."
+msgstr "*: herhangi bir metin. Her yerde kullanılabilir. Yoksa desen tüm satırla eşleşmelidir."
+
+#: src/renderer/components/dialogs/git/useGitActions.tsx
+#, fuzzy
+msgid "#{number} is open on its host."
+msgstr "#{number}, ana bilgisayarında açık."
+
+#: src/renderer/components/dialogs/git/CreatePullRequestDialog.tsx
+#, fuzzy
+msgid "<0>{headBranch}</0> into <1/>"
+msgstr "<0>{headBranch}</0> dalından <1/> dalına"
+
+#: src/renderer/components/dialogs/board-manager/TextMatchPatternsTip.tsx
+#, fuzzy
+msgid "<0>Any case.</0> Punctuation is ignored too, so \"READY for review.\" matches."
+msgstr "<0>Büyük/küçük harf fark etmez.</0> Noktalama da yok sayılır, bu nedenle \"READY for review.\" eşleşir."
+
+#: src/renderer/components/dialogs/board-manager/TextMatchPatternsTip.tsx
+#, fuzzy
+msgid "<0>Any text.</0> Use it anywhere. Without one, a pattern must match the whole line."
+msgstr "<0>Herhangi bir metin.</0> Her yerde kullanılabilir. Yoksa desen tüm satırla eşleşmelidir."
+
+#: src/renderer/components/dialogs/board-manager/TextMatchPatternsTip.tsx
+#, fuzzy
+msgid "<0>Not.</0> At the very start, the row runs only when the last line does not match."
+msgstr "<0>Değil.</0> En başta olursa kural yalnızca son satır eşleşmediğinde çalışır."
+
+#: src/renderer/components/dialogs/board-manager/TextMatchPatternsTip.tsx
+#, fuzzy
+msgid "<0>One per line.</0> Runs on any plain line, never on a ! line."
+msgstr "<0>Satır başına bir tane.</0> Herhangi bir düz satırda çalışır, ! satırında asla."
+
+#: src/renderer/components/dialogs/AddProjectDialogs.tsx
+#, fuzzy
+msgid "A folder inside your home on the host, such as ~/code/api"
+msgstr "Ana makinedeki ev dizininizde bir klasör, örneğin ~/code/api"
+
+#: src/renderer/components/dialogs/git/useGitActions.tsx
+#: src/renderer/components/dialogs/git/useStagingActions.tsx
+#, fuzzy
+msgid "A git action is running"
+msgstr "Bir git işlemi çalışıyor"
+
+#: src/renderer/components/dialogs/task-detail/changes/DiffViewer.tsx
+#, fuzzy
+msgid "A narrow pane renders inline"
+msgstr "Dar bölmede satır içi gösterilir"
+
+#: src/renderer/components/dialogs/board-manager/ProfileNameDialog.tsx
+#, fuzzy
+msgid "A profile named \"{trimmed}\" already exists."
+msgstr "\"{trimmed}\" adlı bir profil zaten var."
+
+#: src/renderer/components/dialogs/board-manager/form-layout.tsx
+#, fuzzy
+msgid "About {label}"
+msgstr "{label} hakkında"
+
+#: src/renderer/components/dialogs/board-manager/EditAutomationDialog.tsx
+#, fuzzy
+msgid "Action"
+msgstr "Eylem"
+
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgctxt "column header"
+msgid "Active"
+msgstr "Etkin"
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedHeaderStrip.tsx
+#, fuzzy
+msgctxt "completed task metric"
+msgid "Active"
+msgstr "Aktif"
+
+#: src/renderer/components/dialogs/task-detail/completed/SummaryTab.tsx
+#, fuzzy
+msgctxt "route timeline legend"
+msgid "Active {activeText}"
+msgstr "Etkin {activeText}"
+
+#: src/renderer/components/dialogs/board-manager/AutomationsPane.tsx
+#: src/renderer/components/dialogs/board-manager/EditAutomationDialog.tsx
+#, fuzzy
+msgid "Add automation"
+msgstr "Otomasyon ekle"
+
+#: src/renderer/components/dialogs/board-manager/ColumnRail.tsx
+#, fuzzy
+msgid "Add column"
+msgstr "Sütun ekle"
+
+#: src/renderer/components/dialogs/board-manager/ConditionList.tsx
+#, fuzzy
+msgid "Add condition"
+msgstr "Koşul ekle"
+
+#: src/renderer/components/dialogs/AddProjectDialogs.tsx
+#, fuzzy
+msgid "Add project"
+msgstr "Proje ekle"
+
+#. placeholder {0}: host?.host.name ?? ''
+#: src/renderer/components/dialogs/AddProjectDialogs.tsx
+#, fuzzy
+msgid "Add project on {0}"
+msgstr "{0} üzerinde proje ekle"
+
+#: src/renderer/components/dialogs/task-detail/changes/file-status.ts
+#, fuzzy
+msgctxt "file status"
+msgid "Added"
+msgstr "Eklendi"
+
+#: src/renderer/components/dialogs/task-detail/changes/ImageDiffView.tsx
+#, fuzzy
+msgctxt "image compare mode"
+msgid "After"
+msgstr "Sonra"
+
+#: src/renderer/components/dialogs/task-detail/changes/ImageDiffView.tsx
+#, fuzzy
+msgid "After image opacity"
+msgstr "Sonraki görüntünün opaklığı"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "After Plan Mode"
+msgstr "Plan modundan sonra"
+
+#: src/renderer/components/dialogs/task-detail/changes/ImageDiffView.tsx
+#, fuzzy
+msgid "After, faded"
+msgstr "Sonra, soluk"
+
+#: src/renderer/components/dialogs/AdvancedOverridesSection.tsx
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Agent"
+msgstr "Ajan"
+
+#: src/renderer/components/dialogs/board-manager/ColumnsOverview.tsx
+#, fuzzy
+msgctxt "board overview column header"
+msgid "Agent"
+msgstr "Ajan"
+
+#: src/renderer/components/dialogs/board-manager/ColumnsOverview.tsx
+#, fuzzy
+msgctxt "board overview group"
+msgid "Agent"
+msgstr "Ajan"
+
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+msgctxt "column header"
+msgid "Agent"
+msgstr ""
+
+#: src/renderer/components/dialogs/board-manager/ConditionList.tsx
+#, fuzzy
+msgctxt "condition group"
+msgid "Agent"
+msgstr "Ajan"
+
+#: src/renderer/components/dialogs/AdvancedOverridesSection.tsx
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Agent default"
+msgstr "Ajan varsayılanı"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Agent is driving"
+msgstr "Ajan kontrol ediyor"
+
+#: src/renderer/components/dialogs/AdvancedOverridesSection.tsx
+#, fuzzy
+msgid "Agent Override"
+msgstr "Ajan geçersiz kılma"
+
+#: src/renderer/components/dialogs/completed-tasks/useCompletedColumns.tsx
+#, fuzzy
+msgctxt "column header"
+msgid "Agent runtime"
+msgstr "Ajan çalışma süresi"
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedHeaderStrip.tsx
+#, fuzzy
+msgctxt "completed task metric"
+msgid "Agent runtime"
+msgstr "Ajan çalışma süresi"
+
+#: src/renderer/components/dialogs/board-manager/ColumnRail.tsx
+#, fuzzy
+msgid "Agent: {agentOverrideLabel}"
+msgstr "Ajan: {agentOverrideLabel}"
+
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+msgctxt "completed task card"
+msgid "Agents"
+msgstr ""
+
+#: src/renderer/components/dialogs/board-manager/ColumnRail.tsx
+#, fuzzy
+msgid "All columns"
+msgstr "Tüm sütunlar"
+
+#: src/renderer/components/dialogs/board-manager/ConditionList.tsx
+#, fuzzy
+msgid "All tests pass"
+msgstr "Tüm testler geçiyor"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Already up to date"
+msgstr "Zaten güncel"
+
+#: src/renderer/components/dialogs/board-manager/EditAutomationDialog.tsx
+#, fuzzy
+msgid "Already used on this column."
+msgstr "Bu sütunda zaten kullanılıyor."
+
+#: src/renderer/components/dialogs/board-manager/AutomationsPane.tsx
+#, fuzzy
+msgid "Always first and never deleted; turn it off or set a Condition to let the column's own message go first."
+msgstr "Her zaman ilk sıradadır ve asla silinmez; önce sütunun kendi mesajının gönderilmesi için bunu kapatın veya bir Koşul belirleyin."
+
+#: src/renderer/components/dialogs/board-manager/ConditionList.tsx
+#, fuzzy
+msgid "An agent checks your statement"
+msgstr "Bir ajan ifadenizi denetler"
+
+#: src/renderer/components/dialogs/AdvancedOverridesSection.tsx
+#, fuzzy
+msgid "An alternate set of per-column agent, model, and effort settings"
+msgstr "Sütun başına alternatif ajan, model ve efor ayarları kümesi"
+
+#: src/renderer/components/dialogs/board-manager/ConditionList.tsx
+#, fuzzy
+msgid "An Automation agent reads this statement against the turn and answers yes or no, after the variables are filled in."
+msgstr "Değişkenler doldurulduktan sonra bir Otomasyon ajanı bu ifadeyi tura göre değerlendirir ve evet ya da hayır yanıtı verir."
+
+#: src/renderer/components/dialogs/IconPickerDialog.tsx
+#, fuzzy
+msgid "Another column uses this icon"
+msgstr "Bu simgeyi başka bir sütun kullanıyor"
+
+#: src/renderer/components/dialogs/board-manager/TextMatchPatternsTip.tsx
+#, fuzzy
+msgid "Any case. Punctuation is ignored too."
+msgstr "Büyük/küçük harf fark etmez. Noktalama da yok sayılır."
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Approve each plan for you. Questions the agent asks still wait."
+msgstr "Her planı sizin yerinize onaylar. Ajanın sorduğu sorular yine bekler."
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgctxt "task action"
+msgid "Archive"
+msgstr "Arşivle"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgctxt "task status"
+msgid "Archived"
+msgstr "Arşivlendi"
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedHeaderStrip.tsx
+#, fuzzy
+msgctxt "completed task metric"
+msgid "Artifacts"
+msgstr "Yapıtlar"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgctxt "plan approval"
+msgid "Automatic"
+msgstr "Otomatik"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Automation needs a name"
+msgstr "Otomasyonun bir adı olmalı"
+
+#: src/renderer/components/dialogs/board-manager/AutomationsPane.tsx
+#: src/renderer/components/dialogs/board-manager/ColumnsOverview.tsx
+#, fuzzy
+msgid "Automations"
+msgstr "Otomasyonlar"
+
+#: src/renderer/components/dialogs/board-manager/AutomationsPane.tsx
+#, fuzzy
+msgid "Automations are shared by every profile. Switch to Default to edit them."
+msgstr "Otomasyonlar tüm profiller tarafından paylaşılır. Düzenlemek için Varsayılan profile geçin."
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Automations changed on:"
+msgstr "Otomasyonların değiştiği yerler:"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "automations on {savedAutomationColumns, plural, one {# column} other {# columns}}"
+msgstr "{savedAutomationColumns, plural, one {# sütundaki otomasyonlar} other {# sütundaki otomasyonlar}}"
+
+#: src/renderer/components/dialogs/git/useGitActions.tsx
+#, fuzzy
+msgid "Available when the agent finishes its turn"
+msgstr "Ajan turunu bitirdiğinde kullanılabilir"
+
+#: src/renderer/components/dialogs/git/useGitActions.tsx
+#, fuzzy
+msgid "Available when the agent stops"
+msgstr "Ajan durduğunda kullanılabilir"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx
+#, fuzzy
+msgid "Back to all changes"
+msgstr "Tüm değişikliklere dön"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx
+#, fuzzy
+msgid "Back to Branch"
+msgstr "Dala dön"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx
+#, fuzzy
+msgid "Back to Working"
+msgstr "Çalışma ağacına dön"
+
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgid "Background calls"
+msgstr "Arka plan çağrıları"
+
+#: src/renderer/components/dialogs/TaskBranchRow.tsx
+#, fuzzy
+msgid "Base branch"
+msgstr "Temel dal"
+
+#: src/renderer/components/dialogs/BranchPicker.tsx
+#, fuzzy
+msgid "Base branch: {displayBranch}"
+msgstr "Temel dal: {displayBranch}"
+
+#: src/renderer/components/dialogs/BranchPicker.tsx
+#, fuzzy
+msgid "Base commit: {baseCommitSha}"
+msgstr "Temel commit: {baseCommitSha}"
+
+#: src/renderer/components/dialogs/BranchPicker.tsx
+#, fuzzy
+msgid "Base tag: {displayBranch}"
+msgstr "Temel etiket: {displayBranch}"
+
+#: src/renderer/components/dialogs/task-detail/graph/CommitGraphPanel.tsx
+#, fuzzy
+msgid "Base: {baseBranch}"
+msgstr "Temel: {baseBranch}"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "Based on {baseLabel}, not the project default"
+msgstr "{baseLabel} temel alındı, proje varsayılanı değil"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "Based on {baseLabel}, the project default"
+msgstr "{baseLabel} temel alındı, proje varsayılanı"
+
+#: src/renderer/components/dialogs/task-detail/changes/ImageDiffView.tsx
+#, fuzzy
+msgctxt "image compare mode"
+msgid "Before"
+msgstr "Önce"
+
+#: src/renderer/components/dialogs/task-detail/completed/SummaryTab.tsx
+#, fuzzy
+msgid "binary"
+msgstr "ikili"
+
+#: src/renderer/components/dialogs/task-detail/changes/DiffViewer.tsx
+#, fuzzy
+msgid "Binary file - cannot display diff"
+msgstr "İkili dosya - fark gösterilemiyor"
+
+#: src/renderer/components/dialogs/task-detail/changes/DiffViewOptionsMenu.tsx
+#, fuzzy
+msgid "Blame is unavailable for this file"
+msgstr "Bu dosya için blame bilgisi kullanılamıyor"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Board Profile changes will also be discarded."
+msgstr "Pano profili değişiklikleri de atılacak."
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Board saved"
+msgstr "Pano kaydedildi"
+
+#: src/renderer/components/dialogs/TaskBranchRow.tsx
+#, fuzzy
+msgid "Branch"
+msgstr "Dal"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgctxt "git area"
+msgid "Branch"
+msgstr "Dal"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesNextStep.tsx
+#, fuzzy
+msgid "Branch not published"
+msgstr "Dal yayımlanmadı"
+
+#: src/renderer/components/dialogs/AddProjectDialogs.tsx
+#, fuzzy
+msgid "Browse"
+msgstr "Gözat"
+
+#: src/renderer/components/dialogs/board-manager/AutomationsPane.tsx
+#: src/renderer/components/dialogs/board-manager/EditAutomationDialog.tsx
+#, fuzzy
+msgid "Built-in"
+msgstr "Yerleşik"
+
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgctxt "column header"
+msgid "Cache read"
+msgstr "Önbellek okuma"
+
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgctxt "column header"
+msgid "Call"
+msgstr "Çağrı"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Can't fast-forward"
+msgstr "Hızlı ileri alınamıyor"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Can't pull from {baseBranch}"
+msgstr "{baseBranch} dalından çekilemiyor"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Can't remove \"{name}\""
+msgstr "\"{name}\" kaldırılamıyor"
+
+#: src/renderer/components/dialogs/AddProjectDialogs.tsx
+#: src/renderer/components/dialogs/BaseDialog.tsx
+#: src/renderer/components/dialogs/board-manager/ProfileNameDialog.tsx
+#: src/renderer/components/dialogs/ConfirmDialog.tsx
+#: src/renderer/components/dialogs/DialogFooterActions.tsx
+#, fuzzy
+msgid "Cancel"
+msgstr "İptal"
+
+#: src/renderer/components/dialogs/LeftoverProcessesDialog.tsx
+#, fuzzy
+msgid "Change in Settings"
+msgstr "Ayarlardan değiştir"
+
+#: src/renderer/components/dialogs/task-detail/changes/ImageDiffView.tsx
+#, fuzzy
+msgid "Changed pixels"
+msgstr "Değişen pikseller"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "Changes"
+msgstr "Değişiklikler"
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedHeaderStrip.tsx
+#, fuzzy
+msgctxt "completed task metric"
+msgid "Changes"
+msgstr "Değişiklikler"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx
+#: src/renderer/components/dialogs/task-detail/completed/CompletedTaskView.tsx
+#, fuzzy
+msgctxt "tab"
+msgid "Changes"
+msgstr "Değişiklikler"
+
+#: src/renderer/components/dialogs/TaskChangesDialog.tsx
+#, fuzzy
+msgid "Changes - #{displayId} {taskTitle}"
+msgstr "Değişiklikler - #{displayId} {taskTitle}"
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedChangesTab.tsx
+#, fuzzy
+msgid "Changes are open in their own window"
+msgstr "Değişiklikler kendi penceresinde açık"
+
+#: src/renderer/components/dialogs/BranchPicker.tsx
+#, fuzzy
+msgid "Checking <0>{trimmedQuery}</0>..."
+msgstr "<0>{trimmedQuery}</0> denetleniyor..."
+
+#: src/renderer/components/dialogs/AddProjectDialogs.tsx
+#, fuzzy
+msgid "Choose"
+msgstr "Seç"
+
+#: src/renderer/components/dialogs/AddProjectDialogs.tsx
+#, fuzzy
+msgid "Choose a folder on this machine"
+msgstr "Bu makinede bir klasör seçin"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Choose icon"
+msgstr "Simge seç"
+
+#: src/renderer/components/dialogs/IconPickerDialog.tsx
+#, fuzzy
+msgid "Choose Icon"
+msgstr "Simge seç"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Choose icon: {chosenIconName}"
+msgstr "Simge seç: {chosenIconName}"
+
+#: src/renderer/components/dialogs/Combobox.tsx
+#: src/renderer/components/dialogs/ModelCombobox.tsx
+#, fuzzy
+msgid "Clear"
+msgstr "Temizle"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#: src/renderer/components/dialogs/LeftoverProcessesDialog.tsx
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgctxt "button"
+msgid "Close"
+msgstr "Kapat"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Close browser"
+msgstr "Tarayıcıyı kapat"
+
+#: src/renderer/components/dialogs/BaseDialog.tsx
+#, fuzzy
+msgid "Close dialog"
+msgstr "İletişim kutusunu kapat"
+
+#: src/renderer/components/dialogs/Combobox.tsx
+#: src/renderer/components/dialogs/FontCombobox.tsx
+#: src/renderer/components/dialogs/ModelCombobox.tsx
+#, fuzzy
+msgid "Close dropdown"
+msgstr "Açılır listeyi kapat"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Close find"
+msgstr "Bulmayı kapat"
+
+#: src/renderer/components/dialogs/NewTaskDialog.tsx
+#, fuzzy
+msgid "Closing now will discard this new task and its unsaved changes."
+msgstr "Şimdi kapatırsanız bu yeni görev ve kaydedilmemiş değişiklikleri silinecek."
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Closing now will discard unsaved changes in:"
+msgstr "Şimdi kapatırsanız şuralardaki kaydedilmemiş değişiklikler atılacak:"
+
+#: src/renderer/components/dialogs/NewTaskDialog.tsx
+#, fuzzy
+msgid "Closing now will discard your changes to this task."
+msgstr "Şimdi kapatırsanız bu görevdeki değişiklikleriniz silinecek."
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "Collapse all"
+msgstr "Tümünü daralt"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx
+#, fuzzy
+msgid "Collapse to split view"
+msgstr "Bölünmüş görünüme daralt"
+
+#: src/renderer/components/dialogs/task-detail/changes/DiffViewOptionsMenu.tsx
+#, fuzzy
+msgid "Collapse unchanged"
+msgstr "Değişmeyenleri daralt"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Color"
+msgstr "Renk"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Color {presetColor}"
+msgstr "Renk {presetColor}"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Color {presetColor} (selected)"
+msgstr "Renk {presetColor} (seçili)"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgctxt "column name fallback"
+msgid "column"
+msgstr "sütun"
+
+#: src/renderer/components/dialogs/task-detail/useTaskActions.ts
+#, fuzzy
+msgctxt "unnamed column fallback"
+msgid "column"
+msgstr "sütun"
+
+#: src/renderer/components/dialogs/board-manager/ColumnsOverview.tsx
+#, fuzzy
+msgctxt "board overview column header"
+msgid "Column"
+msgstr "Sütun"
+
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgctxt "column header"
+msgid "Column"
+msgstr "Sütun"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Column Manager"
+msgstr "Sütun yöneticisi"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Column name"
+msgstr "Sütun adı"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Column needs a name"
+msgstr "Sütunun bir adı olmalı"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Column order changes will also be discarded."
+msgstr "Sütun sırası değişiklikleri de atılacak."
+
+#: src/renderer/components/dialogs/AdvancedOverridesSection.tsx
+#, fuzzy
+msgid "Column Settings"
+msgstr "Sütun ayarları"
+
+#: src/renderer/components/dialogs/board-manager/ColumnRail.tsx
+#, fuzzy
+msgid "Columns"
+msgstr "Sütunlar"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Columns share the task's main conversation unless you give this one its own. An isolated column starts a new conversation on every entry, which suits a code review or any pass that should not inherit the work before it."
+msgstr "Bu sütuna kendi konuşmasını vermediğiniz sürece sütunlar görevin ana konuşmasını paylaşır. Yalıtılmış bir sütun her girişte yeni bir konuşma başlatır; bu, kod incelemesi veya önceki çalışmayı devralmaması gereken herhangi bir geçiş için uygundur."
+
+#: src/renderer/components/dialogs/task-detail/QueuedPlaceholder.tsx
+msgid "Command Terminal"
+msgstr "Komut terminali"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Commands"
+msgstr "Komutlar"
+
+#: src/renderer/components/dialogs/git/CommitDialog.tsx
+#: src/renderer/components/dialogs/task-detail/changes/ChangesNextStep.tsx
+#, fuzzy
+msgctxt "git action"
+msgid "Commit"
+msgstr "Commit et"
+
+#: src/renderer/components/dialogs/git/CommitDialog.tsx
+#, fuzzy
+msgid "Commit changes"
+msgstr "Değişiklikleri commit et"
+
+#: src/renderer/components/dialogs/task-detail/graph/CommitGraphSvg.tsx
+#, fuzzy
+msgid "Commit graph"
+msgstr "Commit grafiği"
+
+#: src/renderer/components/dialogs/git/useGitActions.tsx
+#, fuzzy
+msgid "Commit or discard the changes first"
+msgstr "Önce değişiklikleri commit edin veya atın"
+
+#: src/renderer/components/dialogs/git/GitMenuItems.tsx
+#, fuzzy
+msgid "Commit..."
+msgstr "Commit oluştur..."
+
+#: src/renderer/components/dialogs/task-detail/completed/SummaryTab.tsx
+#, fuzzy
+msgid "Commits"
+msgstr "Commit'ler"
+
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgctxt "column header"
+msgid "Compactions"
+msgstr "Sıkıştırmalar"
+
+#: src/renderer/components/dialogs/task-detail/changes/ImageDiffView.tsx
+#, fuzzy
+msgid "Comparing pixels"
+msgstr "Pikseller karşılaştırılıyor"
+
+#: src/renderer/components/dialogs/completed-tasks/useCompletedColumns.tsx
+#, fuzzy
+msgctxt "column header"
+msgid "Completed"
+msgstr "Tamamlanma"
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedHeaderStrip.tsx
+#, fuzzy
+msgctxt "task status"
+msgid "Completed"
+msgstr "Tamamlandı"
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedTaskView.tsx
+#, fuzzy
+msgid "Completed task"
+msgstr "Tamamlanan görev"
+
+#: src/renderer/components/dialogs/CompletedTasksDialog.tsx
+#, fuzzy
+msgid "Completed Tasks ({archivedTotalCount})"
+msgstr "Tamamlanan görevler ({archivedTotalCount})"
+
+#: src/renderer/components/dialogs/board-manager/EditAutomationDialog.tsx
+#, fuzzy
+msgid "Condition"
+msgstr "Koşul"
+
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgid "Condition check"
+msgstr "Koşul denetimi"
+
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgid "Condition: {condition}"
+msgstr "Koşul: {condition}"
+
+#: src/renderer/components/dialogs/ConfirmDialog.tsx
+#, fuzzy
+msgid "Confirm"
+msgstr "Onayla"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPullRequestSection.tsx
+#, fuzzy
+msgid "Conflicts with {base}"
+msgstr "{base} ile çakışıyor"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPullRequestSection.tsx
+#, fuzzy
+msgid "Conflicts with the base branch"
+msgstr "Temel dal ile çakışıyor"
+
+#: src/renderer/components/dialogs/git/useGitActions.tsx
+#, fuzzy
+msgid "Connect {blockProvider} in Backlog > Import Tasks"
+msgstr "{blockProvider} hesabını Backlog > Görevleri içe aktar bölümünden bağlayın"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPullRequestSection.tsx
+#, fuzzy
+msgid "Connect {signInHost} in Backlog > Import Tasks"
+msgstr "Backlog > Görevleri içe aktar bölümünden {signInHost} bağlantısını kurun"
+
+#: src/renderer/components/dialogs/AddProjectDialogs.tsx
+#, fuzzy
+msgid "Connected"
+msgstr "Bağlı"
+
+#: src/renderer/components/dialogs/AddProjectDialogs.tsx
+#, fuzzy
+msgid "Connecting…"
+msgstr "Bağlanıyor…"
+
+#: src/renderer/components/dialogs/board-manager/ColumnsOverview.tsx
+#, fuzzy
+msgctxt "board overview column header"
+msgid "Conversation"
+msgstr "Konuşma"
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedTaskView.tsx
+#, fuzzy
+msgctxt "tab"
+msgid "Conversation"
+msgstr "Konuşma"
+
+#: src/renderer/components/dialogs/task-detail/changes/file-status.ts
+#, fuzzy
+msgctxt "file status"
+msgid "Copied"
+msgstr "Kopyalandı"
+
+#: src/renderer/components/dialogs/task-detail/completed/report-parts.tsx
+#, fuzzy
+msgid "Copy conversation ID"
+msgstr "Konuşma kimliğini kopyala"
+
+#: src/renderer/components/dialogs/board-manager/AddAutomationPicker.tsx
+#, fuzzy
+msgid "Copy existing"
+msgstr "Mevcut olanı kopyala"
+
+#: src/renderer/components/dialogs/task-detail/completed/report-parts.tsx
+#, fuzzy
+msgid "Copy isolated conversation ID"
+msgstr "Yalıtılmış konuşma kimliğini kopyala"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "Copy path"
+msgstr "Yolu kopyala"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Copy task ID"
+msgstr "Görev kimliğini kopyala"
+
+#: src/renderer/components/dialogs/completed-tasks/useCompletedColumns.tsx
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgctxt "column header"
+msgid "Cost"
+msgstr "Maliyet"
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedHeaderStrip.tsx
+#, fuzzy
+msgctxt "completed task metric"
+msgid "Cost"
+msgstr "Maliyet"
+
+#: src/renderer/components/dialogs/task-detail/changes/ImageDiffView.tsx
+#, fuzzy
+msgid "Could not compare pixels"
+msgstr "Pikseller karşılaştırılamadı"
+
+#: src/renderer/components/dialogs/task-detail/changes/ImageDiffView.tsx
+#, fuzzy
+msgid "Could not read"
+msgstr "Okunamadı"
+
+#: src/renderer/components/dialogs/task-detail/changes/DiffViewer.tsx
+#, fuzzy
+msgid "Could not read this image"
+msgstr "Bu görüntü okunamadı"
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedTaskView.tsx
+#, fuzzy
+msgid "Could not read this task's record"
+msgstr "Bu görevin kaydı okunamadı"
+
+#: src/renderer/components/dialogs/task-detail/useAttachments.ts
+#, fuzzy
+msgid "Couldn't add \"{filename}\""
+msgstr "\"{filename}\" eklenemedi"
+
+#: src/renderer/components/dialogs/task-detail/useTaskActions.ts
+#, fuzzy
+msgid "Couldn't archive task"
+msgstr "Görev arşivlenemedi"
+
+#: src/renderer/components/dialogs/NewTaskDialog.tsx
+#: src/renderer/components/dialogs/task-detail/useAttachments.ts
+#, fuzzy
+msgid "Couldn't attach file"
+msgstr "Dosya eklenemedi"
+
+#: src/renderer/components/dialogs/git/useGitActions.tsx
+#, fuzzy
+msgid "Couldn't commit"
+msgstr "Commit yapılamadı"
+
+#: src/renderer/components/dialogs/image-compress.ts
+#, fuzzy
+msgid "Couldn't compress image"
+msgstr "Görüntü sıkıştırılamadı"
+
+#: src/renderer/components/dialogs/git/useGitActions.tsx
+#, fuzzy
+msgid "Couldn't create pull request"
+msgstr "Pull request oluşturulamadı"
+
+#: src/renderer/components/dialogs/NewTaskDialog.tsx
+#, fuzzy
+msgid "Couldn't create task"
+msgstr "Görev oluşturulamadı"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Couldn't delete \"{deletedColumnName}\""
+msgstr "\"{deletedColumnName}\" silinemedi"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Couldn't delete \"{deletedColumnName}\": {reasonText}"
+msgstr "\"{deletedColumnName}\" silinemedi: {reasonText}"
+
+#: src/renderer/components/dialogs/git/useStagingActions.tsx
+#, fuzzy
+msgid "Couldn't discard changes"
+msgstr "Değişiklikler atılamadı"
+
+#: src/renderer/components/dialogs/task-detail/useTaskActions.ts
+#, fuzzy
+msgid "Couldn't enable worktree"
+msgstr "Çalışma ağacı etkinleştirilemedi"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Couldn't fetch {baseBranch}"
+msgstr "{baseBranch} dalı getirilemedi"
+
+#: src/renderer/components/dialogs/task-detail/useTaskActions.ts
+#, fuzzy
+msgid "Couldn't move task"
+msgstr "Görev taşınamadı"
+
+#: src/renderer/components/dialogs/attachment-utils.ts
+#, fuzzy
+msgid "Couldn't open \"{filename}\""
+msgstr "\"{filename}\" açılamadı"
+
+#: src/renderer/components/dialogs/task-detail/changes/open-file-window.ts
+#, fuzzy
+msgid "Couldn't open file diff"
+msgstr "Dosya farkı açılamadı"
+
+#: src/renderer/components/dialogs/git/useGitActions.tsx
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Couldn't pull"
+msgstr "Çekilemedi"
+
+#: src/renderer/components/dialogs/git/useGitActions.tsx
+#, fuzzy
+msgid "Couldn't push"
+msgstr "Push yapılamadı"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Couldn't refresh pull request"
+msgstr "Pull request yenilenemedi"
+
+#: src/renderer/components/dialogs/ProjectPathMissingDialog.tsx
+#, fuzzy
+msgid "Couldn't relocate project"
+msgstr "Proje yeniden konumlandırılamadı"
+
+#: src/renderer/components/dialogs/task-detail/useAttachments.ts
+#, fuzzy
+msgid "Couldn't remove attachment"
+msgstr "Ek kaldırılamadı"
+
+#: src/renderer/components/dialogs/task-detail/useTaskActions.ts
+#, fuzzy
+msgid "Couldn't reset session"
+msgstr "Oturum sıfırlanamadı"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Couldn't resolve PR"
+msgstr "PR çözümlenemedi"
+
+#: src/renderer/components/dialogs/task-detail/useTaskActions.ts
+#, fuzzy
+msgid "Couldn't run {commandName}"
+msgstr "{commandName} çalıştırılamadı"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Couldn't save"
+msgstr "Kaydedilemedi"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Couldn't save automations on \"{columnName}\""
+msgstr "\"{columnName}\" üzerindeki otomasyonlar kaydedilemedi"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Couldn't save automations on \"{columnName}\": {reasonText}"
+msgstr "\"{columnName}\" üzerindeki otomasyonlar kaydedilemedi: {reasonText}"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Couldn't save profiles"
+msgstr "Profiller kaydedilemedi"
+
+#: src/renderer/components/dialogs/task-detail/useTaskActions.ts
+#, fuzzy
+msgid "Couldn't save task"
+msgstr "Görev kaydedilemedi"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx
+#, fuzzy
+msgid "Couldn't send the comment"
+msgstr "Yorum gönderilemedi"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx
+#, fuzzy
+msgid "Couldn't send the failed checks"
+msgstr "Başarısız denetimler gönderilemedi"
+
+#: src/renderer/components/dialogs/task-detail/useTaskActions.ts
+#, fuzzy
+msgid "Couldn't send to backlog"
+msgstr "Bekleme listesine gönderilemedi"
+
+#: src/renderer/components/dialogs/git/useStagingActions.tsx
+#, fuzzy
+msgid "Couldn't stage changes"
+msgstr "Değişiklikler hazırlanamadı"
+
+#: src/renderer/components/dialogs/task-detail/useTaskActions.ts
+#, fuzzy
+msgid "Couldn't switch branch"
+msgstr "Dal değiştirilemedi"
+
+#: src/renderer/components/dialogs/git/useStagingActions.tsx
+#, fuzzy
+msgid "Couldn't unstage changes"
+msgstr "Değişiklikler hazırlıktan çıkarılamadı"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Counts tasks whose agent is working or waiting on you. Max concurrent sessions in Settings still applies."
+msgstr "Ajanı çalışan veya sizi bekleyen görevleri sayar. Ayarlar'daki Maksimum eşzamanlı oturum sınırı yine geçerlidir."
+
+#: src/renderer/components/dialogs/board-manager/ProfileNameDialog.tsx
+#: src/renderer/components/dialogs/NewTaskDialog.tsx
+#, fuzzy
+msgid "Create"
+msgstr "Oluştur"
+
+#: src/renderer/components/dialogs/git/CreatePullRequestDialog.tsx
+#: src/renderer/components/dialogs/task-detail/changes/ChangesNextStep.tsx
+#, fuzzy
+msgid "Create pull request"
+msgstr "Pull request oluştur"
+
+#: src/renderer/components/dialogs/git/GitMenuItems.tsx
+#, fuzzy
+msgid "Create pull request..."
+msgstr "Pull request oluştur..."
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "created {savedCreates, plural, one {# column} other {# columns}}"
+msgstr "{savedCreates, plural, one {# sütun oluşturuldu} other {# sütun oluşturuldu}}"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Custom color"
+msgstr "Özel renk"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgctxt "board overview value"
+msgid "Default"
+msgstr "Varsayılan"
+
+#: src/renderer/components/dialogs/board-manager/ProfileBar.tsx
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgctxt "board profile"
+msgid "Default"
+msgstr "Varsayılan"
+
+#: src/renderer/components/dialogs/Combobox.tsx
+#: src/renderer/components/dialogs/ModelCombobox.tsx
+#, fuzzy
+msgctxt "placeholder"
+msgid "Default"
+msgstr "Varsayılan"
+
+#: src/renderer/components/dialogs/AdvancedOverridesSection.tsx
+#, fuzzy
+msgctxt "profile option"
+msgid "Default"
+msgstr "Varsayılan"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Default ({iconRoleName})"
+msgstr "Varsayılan ({iconRoleName})"
+
+#: src/renderer/components/dialogs/completed-tasks/BulkToolbar.tsx
+#: src/renderer/components/dialogs/CompletedTasksDialog.tsx
+#, fuzzy
+msgid "Delete"
+msgstr "Sil"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgctxt "task action"
+msgid "Delete"
+msgstr "Sil"
+
+#: src/renderer/components/dialogs/board-manager/AutomationsPane.tsx
+#, fuzzy
+msgid "Delete {name}"
+msgstr "Sil: {name}"
+
+#: src/renderer/components/dialogs/CompletedTasksDialog.tsx
+#, fuzzy
+msgid "Delete completed task"
+msgstr "Tamamlanan görevi sil"
+
+#: src/renderer/components/dialogs/completed-tasks/RowActions.tsx
+#, fuzzy
+msgid "Delete task"
+msgstr "Görevi sil"
+
+#: src/renderer/components/dialogs/board-manager/ProfileBar.tsx
+#, fuzzy
+msgid "Delete this profile"
+msgstr "Bu profili sil"
+
+#: src/renderer/components/dialogs/task-detail/changes/file-status.ts
+#, fuzzy
+msgctxt "file status"
+msgid "Deleted"
+msgstr "Silindi"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "deleted {savedDeletes, plural, one {# column} other {# columns}}"
+msgstr "{savedDeletes, plural, one {# sütun silindi} other {# sütun silindi}}"
+
+#: src/renderer/components/dialogs/CompletedTasksDialog.tsx
+#, fuzzy
+msgid "Deleting {deleteCompleted} of {deleteTotal}"
+msgstr "Siliniyor: {deleteCompleted} / {deleteTotal}"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#: src/renderer/components/dialogs/git/CreatePullRequestDialog.tsx
+#, fuzzy
+msgid "Description"
+msgstr "Açıklama"
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedTaskView.tsx
+#, fuzzy
+msgctxt "tab"
+msgid "Description"
+msgstr "Açıklama"
+
+#: src/renderer/components/dialogs/task-detail/changes/CommitSelectionBar.tsx
+#, fuzzy
+msgid "Deselect commit"
+msgstr "Commit seçimini kaldır"
+
+#: src/renderer/components/dialogs/task-detail/completed/agent-kind-labels.ts
+msgctxt "agent kind"
+msgid "Design"
+msgstr ""
+
+#: src/renderer/components/dialogs/task-detail/changes/ImageDiffView.tsx
+#, fuzzy
+msgctxt "image compare mode"
+msgid "Diff"
+msgstr "Fark"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "Diff scope"
+msgstr "Fark kapsamı"
+
+#: src/renderer/components/dialogs/AddProjectDialogs.tsx
+#, fuzzy
+msgid "Directory"
+msgstr "Dizin"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#: src/renderer/components/dialogs/git/useStagingActions.tsx
+#: src/renderer/components/dialogs/NewTaskDialog.tsx
+#, fuzzy
+msgid "Discard"
+msgstr "At"
+
+#: src/renderer/components/dialogs/git/useStagingActions.tsx
+#, fuzzy
+msgid "Discard changes to {pendingName}?"
+msgstr "{pendingName} dosyasındaki değişiklikler atılsın mı?"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "Discard changes..."
+msgstr "Değişiklikleri at..."
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#: src/renderer/components/dialogs/NewTaskDialog.tsx
+#, fuzzy
+msgid "Discard unsaved changes?"
+msgstr "Kaydedilmemiş değişiklikler atılsın mı?"
+
+#: src/renderer/components/dialogs/ConfirmDialog.tsx
+#, fuzzy
+msgid "Don't ask again"
+msgstr "Bir daha sorma"
+
+#: src/renderer/components/dialogs/board-manager/EditAutomationDialog.tsx
+#, fuzzy
+msgctxt "button"
+msgid "Done"
+msgstr "Bitti"
+
+#: src/renderer/components/dialogs/board-manager/ColumnsOverview.tsx
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgctxt "column role"
+msgid "Done"
+msgstr "Tamamlandı"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx
+#, fuzzy
+msgid "Double-click to reset"
+msgstr "Sıfırlamak için çift tıklayın"
+
+#: src/renderer/components/dialogs/git/CreatePullRequestDialog.tsx
+#, fuzzy
+msgid "Draft a description"
+msgstr "Açıklama taslağı hazırla"
+
+#: src/renderer/components/dialogs/git/CommitDialog.tsx
+#, fuzzy
+msgid "Draft again"
+msgstr "Yeniden taslak oluştur"
+
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgid "Draft commit or PR text"
+msgstr "Commit veya PR metni taslağı hazırla"
+
+#: src/renderer/components/dialogs/git/CreatePullRequestDialog.tsx
+#, fuzzy
+msgctxt "pull request state"
+msgid "Draft PR"
+msgstr "Taslak PR"
+
+#: src/renderer/components/dialogs/git/CreatePullRequestDialog.tsx
+#, fuzzy
+msgid "Drafting a description..."
+msgstr "Açıklama taslağı hazırlanıyor..."
+
+#: src/renderer/components/dialogs/git/CommitDialog.tsx
+#, fuzzy
+msgid "Drafting a message..."
+msgstr "Mesaj taslağı oluşturuluyor..."
+
+#: src/renderer/components/dialogs/board-manager/ColumnRail.tsx
+#, fuzzy
+msgid "Drag to reorder"
+msgstr "Yeniden sıralamak için sürükleyin"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx
+#: src/renderer/components/dialogs/task-detail/TaskDetailBody.tsx
+#, fuzzy
+msgid "Drag to resize"
+msgstr "Yeniden boyutlandırmak için sürükleyin"
+
+#: src/renderer/components/dialogs/task-detail/changes/ImageDiffView.tsx
+#, fuzzy
+msgid "Drag to reveal the new image"
+msgstr "Yeni görüntüyü göstermek için sürükleyin"
+
+#: src/renderer/components/dialogs/NewTaskDialog.tsx
+#: src/renderer/components/dialogs/task-detail/TaskDetailEditForm.tsx
+#, fuzzy
+msgid "Drop files here"
+msgstr "Dosyaları buraya bırakın"
+
+#: src/renderer/components/dialogs/board-manager/ProfileNameDialog.tsx
+#, fuzzy
+msgid "Duplicate profile"
+msgstr "Profili çoğalt"
+
+#: src/renderer/components/dialogs/board-manager/ProfileBar.tsx
+#, fuzzy
+msgid "Duplicate this profile"
+msgstr "Bu profili çoğalt"
+
+#: src/renderer/components/dialogs/board-manager/ProfileNameDialog.tsx
+#, fuzzy
+msgid "e.g. Simple or Complex"
+msgstr "ör. Basit veya Karmaşık"
+
+#: src/renderer/components/dialogs/AdvancedOverridesSection.tsx
+#, fuzzy
+msgid "Each column applies its own settings as the task moves."
+msgstr "Görev ilerledikçe her sütun kendi ayarlarını uygular."
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgctxt "task action"
+msgid "Edit"
+msgstr "Düzenle"
+
+#: src/renderer/components/dialogs/board-manager/AutomationsPane.tsx
+#, fuzzy
+msgid "Edit {name}"
+msgstr "Düzenle: {name}"
+
+#: src/renderer/components/dialogs/AdvancedOverridesSection.tsx
+#, fuzzy
+msgid "Edit agent defaults in Settings"
+msgstr "Ajan varsayılanlarını Ayarlar'da düzenleyin"
+
+#: src/renderer/components/dialogs/board-manager/EditAutomationDialog.tsx
+#, fuzzy
+msgid "Edit automation"
+msgstr "Otomasyonu düzenle"
+
+#: src/renderer/components/dialogs/AdvancedOverridesSection.tsx
+#, fuzzy
+msgid "Edit profiles in Edit Columns"
+msgstr "Profilleri Sütunları Düzenle'de düzenleyin"
+
+#: src/renderer/components/dialogs/AdvancedOverridesSection.tsx
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Effort"
+msgstr "Efor"
+
+#: src/renderer/components/dialogs/board-manager/ColumnsOverview.tsx
+#, fuzzy
+msgctxt "board overview column header"
+msgid "Effort"
+msgstr "Efor"
+
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgctxt "column header"
+msgid "Effort"
+msgstr "Efor"
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedHeaderStrip.tsx
+#, fuzzy
+msgctxt "completed task metric"
+msgid "Elapsed"
+msgstr "Geçen süre"
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedHeaderStrip.tsx
+#, fuzzy
+msgctxt "completed task metric"
+msgid "Ended"
+msgstr "Bitiş"
+
+#: src/renderer/components/dialogs/LeftoverProcessesDialog.tsx
+#, fuzzy
+msgctxt "process state"
+msgid "Ended"
+msgstr "Sonlandı"
+
+#: src/renderer/components/dialogs/BranchPicker.tsx
+#, fuzzy
+msgid "Enter"
+msgstr "Enter"
+
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgctxt "call outcome"
+msgid "Error"
+msgstr "Hata"
+
+#: src/renderer/components/dialogs/board-manager/ConditionList.tsx
+#, fuzzy
+msgctxt "condition kind"
+msgid "Evaluation"
+msgstr "Değerlendirme"
+
+#: src/renderer/components/dialogs/board-manager/TextMatchPatternsTip.tsx
+#, fuzzy
+msgid "Examples"
+msgstr "Örnekler"
+
+#: src/renderer/components/dialogs/board-manager/TextMatchPatternsTip.tsx
+#, fuzzy
+msgid "Examples: {examples}"
+msgstr "Örnekler: {examples}"
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedHeaderStrip.tsx
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgid "Exited ({exitCode})"
+msgstr "Çıkıldı ({exitCode})"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "Expand all"
+msgstr "Tümünü genişlet"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx
+#, fuzzy
+msgid "Expand changes"
+msgstr "Değişiklikleri genişlet"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgctxt "column header"
+msgid "Extension"
+msgstr "Uzantı"
+
+#: src/renderer/components/dialogs/task-detail/changes/ImageDiffView.tsx
+#, fuzzy
+msgid "Fade between the two images"
+msgstr "İki görüntü arasında soldurarak geçiş yap"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx
+#, fuzzy
+msgid "Failed to load diff"
+msgstr "Fark yüklenemedi"
+
+#: src/renderer/components/dialogs/task-detail/changes/DiffErrorBoundary.tsx
+#, fuzzy
+msgid "Failed to load diff viewer"
+msgstr "Fark görüntüleyici yüklenemedi"
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedChangesTab.tsx
+#: src/renderer/components/dialogs/task-detail/TaskDetailBody.tsx
+#: src/renderer/components/dialogs/TaskChangesDialog.tsx
+#, fuzzy
+msgid "Failed to load the Changes panel"
+msgstr "Değişiklikler paneli yüklenemedi"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Fast-forwarded {commitCount, plural, one {# commit} other {# commits}}."
+msgstr "{commitCount, plural, one {# commit hızlı ileri alındı.} other {# commit hızlı ileri alındı.}}"
+
+#: src/renderer/components/dialogs/attachment-utils.ts
+#, fuzzy
+msgctxt "file type"
+msgid "File"
+msgstr "Dosya"
+
+#: src/renderer/components/dialogs/NewTaskDialog.tsx
+#: src/renderer/components/dialogs/task-detail/useAttachments.ts
+#, fuzzy
+msgid "File too large"
+msgstr "Dosya çok büyük"
+
+#: src/renderer/components/dialogs/completed-tasks/useCompletedColumns.tsx
+#, fuzzy
+msgctxt "column header"
+msgid "Files"
+msgstr "Dosyalar"
+
+#: src/renderer/components/dialogs/task-detail/completed/SummaryTab.tsx
+#, fuzzy
+msgid "Files changed"
+msgstr "Değişen dosyalar"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "Filter files..."
+msgstr "Dosyaları filtrele..."
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Find in terminal"
+msgstr "Terminalde bul"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "Flat list"
+msgstr "Düz liste"
+
+#: src/renderer/components/dialogs/board-manager/EditAutomationDialog.tsx
+#, fuzzy
+msgid "Frequency"
+msgstr "Sıklık"
+
+#: src/renderer/components/dialogs/git/useGitActions.tsx
+#, fuzzy
+msgid "From {pushRepository}, {pushBranch}"
+msgstr "Kaynak: {pushRepository}, {pushBranch}"
+
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgid "From session totals"
+msgstr "Oturum toplamlarından"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "General"
+msgstr "Genel"
+
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgid "Generate title"
+msgstr "Başlık oluştur"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Git could not reach origin."
+msgstr "Git, origin'e ulaşamadı."
+
+#: src/renderer/components/dialogs/task-detail/changes/ImageDiffView.tsx
+#, fuzzy
+msgid "Git LFS pointer"
+msgstr "Git LFS işaretçisi"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Hand off context when the agent changes"
+msgstr "Ajan değiştiğinde bağlamı aktar"
+
+#: src/renderer/components/dialogs/board-manager/ColumnsOverview.tsx
+#, fuzzy
+msgctxt "board overview column header"
+msgid "Handoff"
+msgstr "Devir"
+
+#: src/renderer/components/dialogs/task-detail/HandoffTimeline.tsx
+#, fuzzy
+msgid "Handoff Chain"
+msgstr "Devir zinciri"
+
+#: src/renderer/components/dialogs/git/useGitActions.tsx
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx
+#, fuzzy
+msgid "Held for the next agent"
+msgstr "Sonraki ajan için bekletiliyor"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Hex color value"
+msgstr "Onaltılık renk değeri"
+
+#: src/renderer/components/dialogs/task-detail/ArtifactsHeaderButton.tsx
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Hide artifacts"
+msgstr "Yapıtları gizle"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Hide browser"
+msgstr "Tarayıcıyı gizle"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Hide changes"
+msgstr "Değişiklikleri gizle"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Hide description"
+msgstr "Açıklamayı gizle"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Hide shell"
+msgstr "Kabuğu gizle"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Hide workflow"
+msgstr "İş akışını gizle"
+
+#: src/renderer/components/dialogs/task-detail/changes/ImageDiffView.tsx
+#, fuzzy
+msgid "Highlight the pixels that changed"
+msgstr "Değişen pikselleri vurgula"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesHistorySection.tsx
+#, fuzzy
+msgid "History"
+msgstr "Geçmiş"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "History: {historyFileName}"
+msgstr "Geçmiş: {historyFileName}"
+
+#: src/renderer/components/dialogs/board-manager/ConditionList.tsx
+#, fuzzy
+msgid "How Evaluation works"
+msgstr "Değerlendirme nasıl çalışır"
+
+#: src/renderer/components/dialogs/board-manager/EditAutomationDialog.tsx
+#, fuzzy
+msgid "How many times it can run on a task."
+msgstr "Bir görevde kaç kez çalışabileceği."
+
+#: src/renderer/components/dialogs/AdvancedOverridesSection.tsx
+#, fuzzy
+msgid "How this task runs"
+msgstr "Bu görev nasıl çalışır"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Icon"
+msgstr "Simge"
+
+#: src/renderer/components/dialogs/IconPickerDialog.tsx
+#, fuzzy
+msgid "Icons failed to load. Restart Kangentic to try again."
+msgstr "Simgeler yüklenemedi. Tekrar denemek için Kangentic'i yeniden başlatın."
+
+#: src/renderer/components/dialogs/ProjectPathMissingDialog.tsx
+#, fuzzy
+msgid "If it was moved or renamed, locate the new folder to keep all tasks and board history."
+msgstr "Klasör taşındıysa veya yeniden adlandırıldıysa tüm görevleri ve pano geçmişini korumak için yeni klasörü bulun."
+
+#: src/renderer/components/dialogs/task-detail/changes/DiffViewOptionsMenu.tsx
+#, fuzzy
+msgid "Ignore whitespace"
+msgstr "Boşlukları yoksay"
+
+#: src/renderer/components/dialogs/attachment-utils.ts
+#, fuzzy
+msgctxt "file type"
+msgid "Image"
+msgstr "Görüntü"
+
+#: src/renderer/components/dialogs/task-detail/changes/ImageDiffView.tsx
+#, fuzzy
+msgid "Image comparison"
+msgstr "Görüntü karşılaştırma"
+
+#: src/renderer/components/dialogs/task-detail/changes/ImageDiffView.tsx
+#, fuzzy
+msgid "Image preview"
+msgstr "Görüntü önizlemesi"
+
+#: src/renderer/components/dialogs/image-compress.ts
+#, fuzzy
+msgid "Image sent at lower quality"
+msgstr "Görüntü daha düşük kalitede gönderildi"
+
+#: src/renderer/components/dialogs/AddProjectDialogs.tsx
+#, fuzzy
+msgid "In a git repository, each task gets its own worktree on the host. Otherwise tasks share the folder."
+msgstr "Bir git deposunda her görev, ana makinede kendi çalışma ağacını alır. Aksi takdirde görevler klasörü paylaşır."
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedChangesEmpty.tsx
+#, fuzzy
+msgid "Indexing is off, so no commits are linked"
+msgstr "Dizinleme kapalı olduğundan hiçbir commit bağlanmadı"
+
+#: src/renderer/components/dialogs/board-manager/ProfileNameDialog.tsx
+#, fuzzy
+msgid "Inherits every column's settings from {sourceName}."
+msgstr "Tüm sütun ayarlarını {sourceName} profilinden devralır."
+
+#: src/renderer/components/dialogs/task-detail/changes/DiffViewer.tsx
+#, fuzzy
+msgctxt "image compare mode"
+msgid "Inline"
+msgstr "Satır içi"
+
+#: src/renderer/components/dialogs/task-detail/changes/DiffViewOptionsMenu.tsx
+#, fuzzy
+msgid "Inline when narrow"
+msgstr "Darken satır içi"
+
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+msgctxt "column header"
+msgid "Input"
+msgstr ""
+
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgctxt "column header"
+msgid "Input with cache"
+msgstr "Önbellekli girdi"
+
+#: src/renderer/components/dialogs/task-detail/completed/agent-kind-labels.ts
+msgctxt "agent kind"
+msgid "Isolated"
+msgstr ""
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgctxt "session target"
+msgid "Isolated"
+msgstr "Yalıtılmış"
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedHeaderStrip.tsx
+#, fuzzy
+msgctxt "completed task metric"
+msgid "Issues"
+msgstr "Sorunlar"
+
+#: src/renderer/components/dialogs/image-compress.ts
+#, fuzzy
+msgid "It was still large after compression."
+msgstr "Sıkıştırmadan sonra hâlâ büyüktü."
+
+#: src/renderer/components/dialogs/attachment-utils.ts
+#, fuzzy
+msgctxt "file type"
+msgid "JSON File"
+msgstr "JSON dosyası"
+
+#: src/renderer/components/dialogs/attachment-utils.ts
+#, fuzzy
+msgctxt "file type"
+msgid "Jupyter Notebook"
+msgstr "Jupyter Notebook"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#: src/renderer/components/dialogs/NewTaskDialog.tsx
+#, fuzzy
+msgid "Keep editing"
+msgstr "Düzenlemeye devam et"
+
+#: src/renderer/components/dialogs/task-detail/completed/SummaryTab.tsx
+#, fuzzy
+msgid "Knowledge Graph indexing is off"
+msgstr "Bilgi Grafiği dizinleme kapalı"
+
+#: src/renderer/components/dialogs/PriorityLabelsRow.tsx
+#, fuzzy
+msgid "Labels"
+msgstr "Etiketler"
+
+#: src/renderer/components/dialogs/board-manager/ConditionList.tsx
+#, fuzzy
+msgctxt "condition kind"
+msgid "Labels"
+msgstr "Etiketler"
+
+#: src/renderer/components/dialogs/task-detail/completed/SummaryTab.tsx
+#, fuzzy
+msgid "Last message"
+msgstr "Son ileti"
+
+#: src/renderer/components/dialogs/completed-tasks/useCompletedColumns.tsx
+#, fuzzy
+msgctxt "column header"
+msgid "Lines"
+msgstr "Satırlar"
+
+#: src/renderer/components/dialogs/BranchPicker.tsx
+#, fuzzy
+msgid "Loading branches..."
+msgstr "Dallar yükleniyor..."
+
+#: src/renderer/components/dialogs/IconPickerDialog.tsx
+#, fuzzy
+msgid "Loading icons"
+msgstr "Simgeler yükleniyor"
+
+#: src/renderer/components/dialogs/BranchPicker.tsx
+#, fuzzy
+msgctxt "a branch only this machine has"
+msgid "local"
+msgstr "yerel"
+
+#: src/renderer/components/dialogs/ProjectPathMissingDialog.tsx
+#, fuzzy
+msgid "Locate Folder..."
+msgstr "Klasörü bul..."
+
+#: src/renderer/components/dialogs/task-detail/completed/agent-kind-labels.ts
+msgctxt "agent kind"
+msgid "Main"
+msgstr ""
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgctxt "session target"
+msgid "Main"
+msgstr "Ana"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Main continues the task's conversation, and Isolated starts a new one on every entry."
+msgstr "Ana, görevin konuşmasını sürdürür; Yalıtılmış ise her girişte yeni bir konuşma başlatır."
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgctxt "plan approval"
+msgid "Manual"
+msgstr "Manuel"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "Mark as not viewed"
+msgstr "Görüntülenmedi olarak işaretle"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "Mark as viewed"
+msgstr "Görüntülendi olarak işaretle"
+
+#: src/renderer/components/dialogs/dialog-maximize.tsx
+#, fuzzy
+msgid "Maximize dialog"
+msgstr "İletişim kutusunu büyüt"
+
+#: src/renderer/components/dialogs/board-manager/EditAutomationDialog.tsx
+#, fuzzy
+msgid "Maximum runs"
+msgstr "Maksimum çalışma"
+
+#: src/renderer/components/dialogs/board-manager/EditAutomationDialog.tsx
+#, fuzzy
+msgid "Message"
+msgstr "Mesaj"
+
+#: src/renderer/components/dialogs/git/CommitDialog.tsx
+#, fuzzy
+msgctxt "commit message"
+msgid "Message"
+msgstr "Mesaj"
+
+#: src/renderer/components/dialogs/task-detail/changes/LineCommentField.tsx
+#, fuzzy
+msgid "Message the agent"
+msgstr "Ajana mesaj gönder"
+
+#: src/renderer/components/dialogs/task-detail/changes/LineCommentField.tsx
+#, fuzzy
+msgid "Message the agent about the picked lines"
+msgstr "Seçilen satırlar hakkında ajana mesaj gönder"
+
+#: src/renderer/components/dialogs/AdvancedOverridesSection.tsx
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Model"
+msgstr "Model"
+
+#: src/renderer/components/dialogs/board-manager/ColumnsOverview.tsx
+#, fuzzy
+msgctxt "board overview column header"
+msgid "Model"
+msgstr "Model"
+
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgctxt "column header"
+msgid "Model"
+msgstr "Model"
+
+#: src/renderer/components/dialogs/task-detail/changes/file-status.ts
+#, fuzzy
+msgctxt "file status"
+msgid "Modified"
+msgstr "Değiştirildi"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Move to"
+msgstr "Taşı"
+
+#: src/renderer/components/dialogs/AddProjectDialogs.tsx
+#: src/renderer/components/dialogs/board-manager/EditAutomationDialog.tsx
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Name"
+msgstr "Ad"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgctxt "column header"
+msgid "Name"
+msgstr "Ad"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Name it before saving."
+msgstr "Kaydetmeden önce bir ad verin."
+
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgid "Name terminal"
+msgstr "Terminali adlandır"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Name, description, color, and icon are shared by every profile. Switch to Default to edit them."
+msgstr "Ad, açıklama, renk ve simge tüm profillerde ortaktır. Düzenlemek için Varsayılan'a geçin."
+
+#: src/renderer/components/dialogs/board-manager/ConditionList.tsx
+#, fuzzy
+msgid "Needs an Automation agent."
+msgstr "Bir Otomasyon ajanı gerekir."
+
+#: src/renderer/components/dialogs/task-detail/changes/ImageDiffView.tsx
+#, fuzzy
+msgid "Needs both images"
+msgstr "Her iki görüntü de gerekli"
+
+#: src/renderer/components/dialogs/task-detail/QueuedPlaceholder.tsx
+msgid "Needs you"
+msgstr "Sizi bekliyor"
+
+#: src/renderer/components/dialogs/board-manager/AddAutomationPicker.tsx
+#, fuzzy
+msgid "New automation"
+msgstr "Yeni otomasyon"
+
+#: src/renderer/components/dialogs/board-manager/ProfileBar.tsx
+#: src/renderer/components/dialogs/board-manager/ProfileNameDialog.tsx
+#, fuzzy
+msgid "New profile"
+msgstr "Yeni profil"
+
+#: src/renderer/components/dialogs/NewTaskDialog.tsx
+#, fuzzy
+msgid "New Task"
+msgstr "Yeni görev"
+
+#: src/renderer/components/dialogs/task-detail/changes/DiffViewer.tsx
+#, fuzzy
+msgid "Next change"
+msgstr "Sonraki değişiklik"
+
+#: src/renderer/components/dialogs/board-manager/EditAutomationDialog.tsx
+#, fuzzy
+msgid "Next column"
+msgstr "Sonraki sütun"
+
+#: src/renderer/components/dialogs/task-detail/QueuedPlaceholder.tsx
+#, fuzzy
+msgid "Next in line"
+msgstr "Sıradaki"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailBody.tsx
+#, fuzzy
+msgid "No active session"
+msgstr "Etkin oturum yok"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailBody.tsx
+#, fuzzy
+msgid "No active session. Drag this task into a column that starts an agent."
+msgstr "Etkin oturum yok. Bu görevi bir ajan başlatan bir sütuna sürükleyin."
+
+#: src/renderer/components/dialogs/task-detail/completed/SummaryTab.tsx
+#, fuzzy
+msgctxt "route timeline legend"
+msgid "No agent {noAgentText}"
+msgstr "Ajan yok {noAgentText}"
+
+#: src/renderer/components/dialogs/AdvancedOverridesSection.tsx
+#, fuzzy
+msgid "No agent CLI detected yet"
+msgstr "Henüz ajan CLI'ı algılanmadı"
+
+#: src/renderer/components/dialogs/task-detail/completed/RouteTimeline.tsx
+#, fuzzy
+msgid "No agent for {lengthText}, {fromText} to {toText}"
+msgstr "{lengthText} boyunca ajan yok, {fromText} - {toText}"
+
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgid "No agent runs on record"
+msgstr "Kayıtlı ajan çalıştırması yok"
+
+#: src/renderer/components/dialogs/BranchPicker.tsx
+#, fuzzy
+msgid "No branches found"
+msgstr "Dal bulunamadı"
+
+#: src/renderer/components/dialogs/BranchPicker.tsx
+#, fuzzy
+msgid "No branches match \"{query}\""
+msgstr "\"{query}\" ile eşleşen dal yok"
+
+#: src/renderer/components/dialogs/TaskChangesDialog.tsx
+#, fuzzy
+msgid "No changes on this branch"
+msgstr "Bu dalda değişiklik yok"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "no changes to save"
+msgstr "kaydedilecek değişiklik yok"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx
+#, fuzzy
+msgid "No changes vs {baseLabel}"
+msgstr "{baseLabel} ile karşılaştırıldığında değişiklik yok"
+
+#: src/renderer/components/dialogs/task-detail/CommandSearchList.tsx
+#, fuzzy
+msgid "No commands or skills found"
+msgstr "Komut veya beceri bulunamadı"
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedChangesEmpty.tsx
+#, fuzzy
+msgid "No commits for this task"
+msgstr "Bu görev için commit yok"
+
+#: src/renderer/components/dialogs/task-detail/graph/CommitGraphPanel.tsx
+#, fuzzy
+msgid "No commits on this branch yet."
+msgstr "Bu dalda henüz commit yok."
+
+#: src/renderer/components/dialogs/CompletedTasksDialog.tsx
+#, fuzzy
+msgid "No completed tasks yet"
+msgstr "Henüz tamamlanan görev yok"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "No conversation history for this task yet"
+msgstr "Bu görev için henüz konuşma geçmişi yok"
+
+#: src/renderer/components/dialogs/task-detail/open-task-conversation.ts
+#, fuzzy
+msgid "No conversation yet"
+msgstr "Henüz konuşma yok"
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedTaskView.tsx
+#, fuzzy
+msgid "No description"
+msgstr "Açıklama yok"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx
+#, fuzzy
+msgid "No files changed"
+msgstr "Değişen dosya yok"
+
+#: src/renderer/components/dialogs/AddProjectDialogs.tsx
+#, fuzzy
+msgid "No folders here."
+msgstr "Burada klasör yok."
+
+#: src/renderer/components/dialogs/FontCombobox.tsx
+#, fuzzy
+msgid "No fonts match \"{typedFilter}\""
+msgstr "\"{typedFilter}\" ile eşleşen yazı tipi yok"
+
+#: src/renderer/components/dialogs/task-detail/graph/CommitGraphPanel.tsx
+#, fuzzy
+msgid "No git history available."
+msgstr "Kullanılabilir git geçmişi yok."
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "No history found"
+msgstr "Geçmiş bulunamadı"
+
+#: src/renderer/components/dialogs/IconPickerDialog.tsx
+#, fuzzy
+msgid "No icons match \"{query}\""
+msgstr "\"{query}\" ile eşleşen simge yok"
+
+#: src/renderer/components/dialogs/Combobox.tsx
+#, fuzzy
+msgid "No matches"
+msgstr "Eşleşme yok"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "No matching files"
+msgstr "Eşleşen dosya yok"
+
+#: src/renderer/components/dialogs/ModelCombobox.tsx
+#, fuzzy
+msgid "No models match \"{filterText}\""
+msgstr "\"{filterText}\" ile eşleşen model yok"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "No origin remote"
+msgstr "origin uzak deposu yok"
+
+#: src/renderer/components/dialogs/task-detail/changes/ImageDiffView.tsx
+#, fuzzy
+msgid "No pixel changes"
+msgstr "Piksel değişikliği yok"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "No PR found"
+msgstr "PR bulunamadı"
+
+#: src/renderer/components/dialogs/AdvancedOverridesSection.tsx
+#, fuzzy
+msgid "No profiles yet - create one in Edit Columns"
+msgstr "Henüz profil yok - Sütunları Düzenle'de bir tane oluşturun"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesNextStep.tsx
+#, fuzzy
+msgid "No pull request"
+msgstr "Pull request yok"
+
+#: src/renderer/components/dialogs/CompletedTasksDialog.tsx
+#, fuzzy
+msgid "No tasks match \"{searchQuery}\""
+msgstr "\"{searchQuery}\" ile eşleşen görev yok"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx
+#, fuzzy
+msgid "No uncommitted changes"
+msgstr "Commit edilmemiş değişiklik yok"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "None"
+msgstr "Hiçbiri"
+
+#: src/renderer/components/dialogs/IconPickerDialog.tsx
+#, fuzzy
+msgctxt "icon option"
+msgid "None"
+msgstr "Yok"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "None is available for this repository."
+msgstr "Bu depo için kullanılabilir çözümleyici yok."
+
+#: src/renderer/components/dialogs/BranchPicker.tsx
+#, fuzzy
+msgid "Not a branch, tag or commit SHA"
+msgstr "Dal, etiket veya commit SHA'sı değil"
+
+#: src/renderer/components/dialogs/task-detail/changes/ImageDiffView.tsx
+#, fuzzy
+msgid "Not image data"
+msgstr "Görüntü verisi değil"
+
+#: src/renderer/components/dialogs/task-detail/changes/ImageDiffView.tsx
+#, fuzzy
+msgid "not readable"
+msgstr "okunamıyor"
+
+#: src/renderer/components/dialogs/task-detail/changes/ImageDiffView.tsx
+#, fuzzy
+msgid "Not readable"
+msgstr "Okunamıyor"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Nothing matches branch \"{searchedBranch}\"."
+msgstr "\"{searchedBranch}\" dalıyla eşleşen bir şey yok."
+
+#: src/renderer/components/dialogs/board-manager/AddAutomationPicker.tsx
+#, fuzzy
+msgid "Nothing matches that."
+msgstr "Eşleşen sonuç yok."
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Nothing matches this task."
+msgstr "Bu görevle eşleşen bir şey yok."
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Nothing new on {baseBranch}."
+msgstr "{baseBranch} dalında yeni bir şey yok."
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Nothing runs at a turn end in {terminalName}."
+msgstr "{terminalName} içinde tur sonunda hiçbir şey çalışmaz."
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Nothing to pull"
+msgstr "Çekilecek bir şey yok"
+
+#: src/renderer/components/dialogs/board-manager/ColumnsOverview.tsx
+#, fuzzy
+msgid "On enter"
+msgstr "Girişte"
+
+#: src/renderer/components/dialogs/board-manager/ColumnsOverview.tsx
+#, fuzzy
+msgid "On exit"
+msgstr "Çıkışta"
+
+#: src/renderer/components/dialogs/board-manager/EditAutomationDialog.tsx
+#, fuzzy
+msgid "On exit, this column's automations share {exitBudgetSeconds, plural, one {# second} other {# seconds}} in total. Put longer work on enter."
+msgstr "{exitBudgetSeconds, plural, one {Çıkışta bu sütunun otomasyonları toplam # saniyeyi paylaşır. Uzun işleri girişe koyun.} other {Çıkışta bu sütunun otomasyonları toplam # saniyeyi paylaşır. Uzun işleri girişe koyun.}}"
+
+#: src/renderer/components/dialogs/board-manager/EditAutomationDialog.tsx
+#, fuzzy
+msgid "On task enter, a task's first agent only"
+msgstr "Görev girişinde, yalnızca görevin ilk ajanı"
+
+#: src/renderer/components/dialogs/board-manager/ColumnsOverview.tsx
+#, fuzzy
+msgid "On turn end"
+msgstr "Tur sonunda"
+
+#: src/renderer/components/dialogs/board-manager/ColumnsOverview.tsx
+#, fuzzy
+msgctxt "board overview column header"
+msgid "One at a time"
+msgstr "Tek seferde bir"
+
+#: src/renderer/components/dialogs/board-manager/TextMatchPatternsTip.tsx
+#, fuzzy
+msgid "One pattern per line. Runs on any plain line, never on a ! line."
+msgstr "Satır başına bir desen. Herhangi bir düz satırda çalışır, ! satırında asla."
+
+#: src/renderer/components/dialogs/AdvancedOverridesSection.tsx
+#, fuzzy
+msgid "Only one agent CLI detected - install another to choose"
+msgstr "Yalnızca bir ajan CLI'ı algılandı - seçim için başka birini yükleyin"
+
+#: src/renderer/components/dialogs/AddProjectDialogs.tsx
+#, fuzzy
+msgid "Only the first folders are shown. Type the rest in the Directory field."
+msgstr "Yalnızca ilk klasörler gösteriliyor. Diğerlerini Dizin alanına yazın."
+
+#: src/renderer/components/dialogs/board-manager/ProfileNameDialog.tsx
+#, fuzzy
+msgid "Only the label changes. Tasks already using this profile stay on it."
+msgstr "Yalnızca etiket değişir. Bu profili kullanan görevler onu kullanmaya devam eder."
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgctxt "pull request state"
+msgid "open"
+msgstr "açık"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPullRequestSection.tsx
+#, fuzzy
+msgid "Open {name} in browser"
+msgstr "{name} öğesini tarayıcıda aç"
+
+#: src/renderer/components/dialogs/task-detail/graph/CommitGraphPanel.tsx
+#, fuzzy
+msgid "Open {shortHash} on {providerName}"
+msgstr "{shortHash} öğesini {providerName} üzerinde aç"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPullRequestSection.tsx
+#, fuzzy
+msgid "Open all checks in browser"
+msgstr "Tüm denetimleri tarayıcıda aç"
+
+#: src/renderer/components/dialogs/Combobox.tsx
+#: src/renderer/components/dialogs/FontCombobox.tsx
+#: src/renderer/components/dialogs/ModelCombobox.tsx
+#, fuzzy
+msgid "Open dropdown"
+msgstr "Açılır listeyi aç"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Open Folder"
+msgstr "Klasörü aç"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "Open in editor"
+msgstr "Düzenleyicide aç"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "Open in new window"
+msgstr "Yeni pencerede aç"
+
+#: src/renderer/components/dialogs/task-detail/graph/CommitGraphPanel.tsx
+#, fuzzy
+msgid "Open on {providerName}"
+msgstr "{providerName} üzerinde aç"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Open project folder"
+msgstr "Proje klasörünü aç"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Open pull request"
+msgstr "Pull request'i aç"
+
+#: src/renderer/components/dialogs/task-detail/changes/DiffViewOptionsMenu.tsx
+#, fuzzy
+msgid "Open settings"
+msgstr "Ayarları aç"
+
+#: src/renderer/components/dialogs/task-detail/completed/SummaryTab.tsx
+#, fuzzy
+msgid "Open Settings"
+msgstr "Ayarlar'ı aç"
+
+#: src/renderer/components/dialogs/AdvancedOverridesSection.tsx
+#, fuzzy
+msgid "Open that board to edit its profiles"
+msgstr "Profillerini düzenlemek için o panoyu açın"
+
+#: src/renderer/components/dialogs/task-detail/QueuedPlaceholder.tsx
+#, fuzzy
+msgid "Open the board to change this"
+msgstr "Bunu değiştirmek için panoyu açın"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPullRequestSection.tsx
+#, fuzzy
+msgid "Open the pull request in browser"
+msgstr "Pull request'i tarayıcıda aç"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Open worktree"
+msgstr "Çalışma ağacını aç"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Open Worktree"
+msgstr "Çalışma ağacını aç"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Open worktree folder"
+msgstr "Çalışma ağacı klasörünü aç"
+
+#: src/renderer/components/dialogs/task-detail/completed/report-parts.tsx
+#, fuzzy
+msgid "Opens this part of the conversation"
+msgstr "Konuşmanın bu bölümünü açar"
+
+#: src/renderer/components/dialogs/git/CreatePullRequestDialog.tsx
+#, fuzzy
+msgctxt "pull request description"
+msgid "Optional"
+msgstr "İsteğe bağlı"
+
+#: src/renderer/components/dialogs/board-manager/EditAutomationDialog.tsx
+#, fuzzy
+msgid "Other tasks open on the column's next message that matches them."
+msgstr "Diğer görevler, sütunda kendileriyle eşleşen bir sonraki mesajla başlar."
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Other tasks wait below it and start from the top down."
+msgstr "Diğer görevler altında bekler ve yukarıdan aşağıya başlar."
+
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgctxt "column header"
+msgid "Outcome"
+msgstr "Sonuç"
+
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgctxt "column header"
+msgid "Output"
+msgstr "Çıktı"
+
+#: src/renderer/components/dialogs/task-detail/changes/ImageDiffView.tsx
+#, fuzzy
+msgctxt "image compare mode"
+msgid "Overlay"
+msgstr "Bindirme"
+
+#: src/renderer/components/dialogs/board-manager/ColumnRail.tsx
+#, fuzzy
+msgid "Overview"
+msgstr "Genel bakış"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Page crashed"
+msgstr "Sayfa çöktü"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Page kept"
+msgstr "Sayfa korundu"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Page ran out of memory"
+msgstr "Sayfanın belleği tükendi"
+
+#: src/renderer/components/dialogs/AddProjectDialogs.tsx
+#, fuzzy
+msgid "Path"
+msgstr "Yol"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "Path copied"
+msgstr "Yol kopyalandı"
+
+#: src/renderer/components/dialogs/board-manager/TextMatchPatternsTip.tsx
+#, fuzzy
+msgid "Patterns"
+msgstr "Desenler"
+
+#: src/renderer/components/dialogs/board-manager/TextMatchPatternsTip.tsx
+#, fuzzy
+msgid "Patterns. {plain}"
+msgstr "Desenler. {plain}"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Pause session"
+msgstr "Oturumu duraklat"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailBody.tsx
+#, fuzzy
+msgid "Paused while idle."
+msgstr "Boştayken duraklatıldı."
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailBody.tsx
+#, fuzzy
+msgid "Pausing agent..."
+msgstr "Ajan duraklatılıyor..."
+
+#: src/renderer/components/dialogs/attachment-utils.ts
+#, fuzzy
+msgctxt "file type"
+msgid "PDF Document"
+msgstr "PDF belgesi"
+
+#: src/renderer/components/dialogs/AdvancedOverridesSection.tsx
+#, fuzzy
+msgid "Permission"
+msgstr "İzin"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Permissions"
+msgstr "İzinler"
+
+#: src/renderer/components/dialogs/board-manager/ColumnsOverview.tsx
+#, fuzzy
+msgctxt "board overview column header"
+msgid "Permissions"
+msgstr "İzinler"
+
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgctxt "column header"
+msgid "Permissions"
+msgstr "İzinler"
+
+#: src/renderer/components/dialogs/board-manager/ConditionList.tsx
+#, fuzzy
+msgid "Pick levels..."
+msgstr "Düzey seçin..."
+
+#: src/renderer/components/dialogs/AdvancedOverridesSection.tsx
+#, fuzzy
+msgid "Pinned for the whole task, ignoring column settings."
+msgstr "Sütun ayarları yok sayılarak tüm görev için sabitlendi."
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Plan approval"
+msgstr "Plan onayı"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Plan approval is shared by every profile. Switch to Default to change it."
+msgstr "Plan onayı tüm profillerde ortaktır. Değiştirmek için Varsayılan'a geçin."
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Pop out of tiling"
+msgstr "Döşemeden ayır"
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedHeaderStrip.tsx
+#: src/renderer/components/dialogs/task-detail/graph/CommitGraphPanel.tsx
+#, fuzzy
+msgid "PR #{prNumber}"
+msgstr "PR #{prNumber}"
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedHeaderStrip.tsx
+#, fuzzy
+msgid "PR #{prNumber} ({prLabel})"
+msgstr "PR #{prNumber} ({prLabel})"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "PR host unreachable"
+msgstr "PR sunucusuna ulaşılamıyor"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "PR linked"
+msgstr "PR bağlandı"
+
+#: src/renderer/components/dialogs/task-detail/changes/DiffViewer.tsx
+#, fuzzy
+msgid "Preview image"
+msgstr "Görüntüyü önizle"
+
+#: src/renderer/components/dialogs/task-detail/changes/DiffViewer.tsx
+#, fuzzy
+msgid "Preview rendered markdown"
+msgstr "İşlenmiş markdown'ı önizle"
+
+#: src/renderer/components/dialogs/task-detail/changes/ImageDiffView.tsx
+#, fuzzy
+msgid "Previews stop at {previewLimit} per image"
+msgstr "Önizlemeler görüntü başına {previewLimit} ile sınırlıdır"
+
+#: src/renderer/components/dialogs/task-detail/changes/DiffViewer.tsx
+#, fuzzy
+msgid "Previous change"
+msgstr "Önceki değişiklik"
+
+#: src/renderer/components/dialogs/PriorityLabelsRow.tsx
+#, fuzzy
+msgid "Priority"
+msgstr "Öncelik"
+
+#: src/renderer/components/dialogs/board-manager/ConditionList.tsx
+#, fuzzy
+msgctxt "condition kind"
+msgid "Priority"
+msgstr "Öncelik"
+
+#: src/renderer/components/dialogs/AdvancedOverridesSection.tsx
+#: src/renderer/components/dialogs/board-manager/ProfileBar.tsx
+#, fuzzy
+msgid "Profile"
+msgstr "Profil"
+
+#: src/renderer/components/dialogs/board-manager/ProfileBar.tsx
+msgid "Profiles haven't loaded yet"
+msgstr ""
+
+#: src/renderer/components/dialogs/WorktreePlacementControl.tsx
+#, fuzzy
+msgctxt "placement option"
+msgid "Project"
+msgstr "Proje"
+
+#: src/renderer/components/dialogs/task-detail/changes/BranchContextParts.tsx
+#, fuzzy
+msgid "Project folder"
+msgstr "Proje klasörü"
+
+#: src/renderer/components/dialogs/ProjectPathMissingDialog.tsx
+#, fuzzy
+msgid "Project Folder Not Found"
+msgstr "Proje klasörü bulunamadı"
+
+#: src/renderer/components/dialogs/ProjectPathMissingDialog.tsx
+#, fuzzy
+msgid "Project relocated"
+msgstr "Proje yeniden konumlandırıldı"
+
+#: src/renderer/components/dialogs/board-manager/ConditionList.tsx
+#, fuzzy
+msgctxt "condition kind"
+msgid "Prompt"
+msgstr "İstem"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Prompts"
+msgstr "İstemler"
+
+#: src/renderer/components/dialogs/git/GitMenuItems.tsx
+#: src/renderer/components/dialogs/task-detail/changes/ChangesNextStep.tsx
+#, fuzzy
+msgid "Publish branch"
+msgstr "Dalı yayımla"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesNextStep.tsx
+#, fuzzy
+msgctxt "git action"
+msgid "Pull"
+msgstr "Pull et"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Pull from {pullBaseLabel}"
+msgstr "{pullBaseLabel} dalından çek"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Pull from pull request"
+msgstr "Pull request'ten çek"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPullRequestSection.tsx
+#: src/renderer/components/dialogs/task-detail/TaskDetailEditForm.tsx
+#, fuzzy
+msgid "Pull request"
+msgstr "Pull request"
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedHeaderStrip.tsx
+#, fuzzy
+msgctxt "completed task metric"
+msgid "Pull request"
+msgstr "Pull request"
+
+#: src/renderer/components/dialogs/git/useGitActions.tsx
+#, fuzzy
+msgid "Pull request created"
+msgstr "Pull request oluşturuldu"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesNextStep.tsx
+#, fuzzy
+msgid "Pull request has newer commits"
+msgstr "Pull request'te daha yeni commit'ler var"
+
+#: src/renderer/components/dialogs/git/git-badge.tsx
+#, fuzzy
+msgid "Pull request ready"
+msgstr "Pull request hazır"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Pulled from {baseBranch}"
+msgstr "{baseBranch} dalından çekildi"
+
+#: src/renderer/components/dialogs/git/GitMenuItems.tsx
+#: src/renderer/components/dialogs/task-detail/changes/ChangesNextStep.tsx
+#, fuzzy
+msgctxt "git action"
+msgid "Push"
+msgstr "Push et"
+
+#: src/renderer/components/dialogs/git/CommitDialog.tsx
+#, fuzzy
+msgid "Push after committing"
+msgstr "Commit'ten sonra push et"
+
+#: src/renderer/components/dialogs/task-detail/QueuedPlaceholder.tsx
+#, fuzzy
+msgid "Queued"
+msgstr "Kuyrukta"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Queued (click to pause)"
+msgstr "Sırada (duraklatmak için tıklayın)"
+
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgctxt "call outcome"
+msgid "Ran"
+msgstr "Çalıştı"
+
+#: src/renderer/components/dialogs/board-manager/TextMatchPatternsTip.tsx
+#, fuzzy
+msgid "Read once each time the agent ends its turn, from its final message."
+msgstr "Ajan her turunu bitirdiğinde son mesajından bir kez okunur."
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Rebase or merge it in the session instead."
+msgstr "Bunun yerine oturumda rebase veya merge yapın."
+
+#: src/renderer/components/dialogs/git/useGitActions.tsx
+#, fuzzy
+msgid "Reconnect it in Backlog > Import Tasks"
+msgstr "Backlog > Görevleri içe aktar bölümünden yeniden bağlayın"
+
+#: src/renderer/components/dialogs/AddProjectDialogs.tsx
+#, fuzzy
+msgid "Reconnecting…"
+msgstr "Yeniden bağlanıyor…"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Refresh pull request"
+msgstr "Pull request'i yenile"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Removal staged"
+msgstr "Kaldırma hazırlandı"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Remove"
+msgstr "Kaldır"
+
+#: src/renderer/components/dialogs/AttachmentChipStrip.tsx
+#, fuzzy
+msgid "Remove {filename}"
+msgstr "{filename} öğesini kaldır"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Remove column"
+msgstr "Sütunu kaldır"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Remove column \"{removeTargetName}\""
+msgstr "\"{removeTargetName}\" sütununu kaldır"
+
+#: src/renderer/components/dialogs/board-manager/ConditionList.tsx
+#, fuzzy
+msgid "Remove condition"
+msgstr "Koşulu kaldır"
+
+#: src/renderer/components/dialogs/AdvancedOverridesSection.tsx
+#, fuzzy
+msgid "Removed profile"
+msgstr "Kaldırılan profil"
+
+#: src/renderer/components/dialogs/board-manager/ProfileNameDialog.tsx
+#, fuzzy
+msgid "Rename"
+msgstr "Yeniden adlandır"
+
+#: src/renderer/components/dialogs/board-manager/ProfileNameDialog.tsx
+#, fuzzy
+msgid "Rename profile"
+msgstr "Profili yeniden adlandır"
+
+#: src/renderer/components/dialogs/board-manager/ProfileBar.tsx
+#, fuzzy
+msgid "Rename this profile"
+msgstr "Bu profili yeniden adlandır"
+
+#: src/renderer/components/dialogs/task-detail/changes/file-status.ts
+#, fuzzy
+msgctxt "file status"
+msgid "Renamed"
+msgstr "Yeniden adlandırıldı"
+
+#: src/renderer/components/dialogs/board-manager/ConditionList.tsx
+#, fuzzy
+msgctxt "condition kind"
+msgid "Reply"
+msgstr "Yanıt"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Reset"
+msgstr "Sıfırla"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailBody.tsx
+#, fuzzy
+msgid "Reset session"
+msgstr "Oturumu sıfırla"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Reset to agent default"
+msgstr "Ajan varsayılanına sıfırla"
+
+#: src/renderer/components/dialogs/board-manager/EditAutomationDialog.tsx
+#, fuzzy
+msgid "Reset to default"
+msgstr "Varsayılana sıfırla"
+
+#: src/renderer/components/dialogs/board-manager/AutomationsPane.tsx
+#, fuzzy
+msgid "Reset to default message"
+msgstr "Varsayılan mesaja sıfırla"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Reset to project default"
+msgstr "Proje varsayılanına sıfırla"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Reset to project setting"
+msgstr "Proje ayarına sıfırla"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx
+#, fuzzy
+msgid "Resize file list"
+msgstr "Dosya listesini yeniden boyutlandır"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx
+#, fuzzy
+msgid "Resize history"
+msgstr "Geçmişi yeniden boyutlandır"
+
+#: src/renderer/components/dialogs/git/useGitActions.tsx
+#, fuzzy
+msgid "Resolve the conflicts first"
+msgstr "Önce çakışmaları çözün"
+
+#: src/renderer/components/dialogs/completed-tasks/BulkToolbar.tsx
+#, fuzzy
+msgctxt "task action"
+msgid "Restore"
+msgstr "Geri yükle"
+
+#: src/renderer/components/dialogs/dialog-maximize.tsx
+#, fuzzy
+msgid "Restore dialog"
+msgstr "İletişim kutusunu geri yükle"
+
+#: src/renderer/components/dialogs/completed-tasks/RestorePopover.tsx
+#, fuzzy
+msgid "Restore to"
+msgstr "Şuraya geri yükle"
+
+#: src/renderer/components/dialogs/completed-tasks/RowActions.tsx
+#, fuzzy
+msgid "Restore to board"
+msgstr "Panoya geri yükle"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailBody.tsx
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Resume session"
+msgstr "Oturumu sürdür"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailBody.tsx
+#, fuzzy
+msgid "Resuming agent..."
+msgstr "Ajan sürdürülüyor..."
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx
+#: src/renderer/components/dialogs/task-detail/changes/DiffErrorBoundary.tsx
+#: src/renderer/components/dialogs/task-detail/completed/CompletedChangesTab.tsx
+#, fuzzy
+msgid "Retry"
+msgstr "Yeniden dene"
+
+#: src/renderer/components/dialogs/task-detail/completed/SummaryTab.tsx
+#, fuzzy
+msgctxt "completed task card"
+msgid "Route"
+msgstr "Rota"
+
+#: src/renderer/components/dialogs/board-manager/TextMatchPatternsTip.tsx
+#, fuzzy
+msgid "Rules"
+msgstr "Kurallar"
+
+#: src/renderer/components/dialogs/WorktreePlacementControl.tsx
+#, fuzzy
+msgid "Run in a new worktree"
+msgstr "Yeni bir çalışma ağacında çalıştır"
+
+#: src/renderer/components/dialogs/WorktreePlacementControl.tsx
+#, fuzzy
+msgid "Run in the project folder"
+msgstr "Proje klasöründe çalıştır"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Run one agent in this column at a time"
+msgstr "Bu sütunda aynı anda tek ajan çalıştır"
+
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgctxt "completed task card"
+msgid "Runs"
+msgstr "Çalıştırmalar"
+
+#: src/renderer/components/dialogs/board-manager/ConditionList.tsx
+#, fuzzy
+msgid "Runs for every task."
+msgstr "Her görev için çalışır."
+
+#: src/renderer/components/dialogs/board-manager/EditAutomationDialog.tsx
+#, fuzzy
+msgid "Runs only when all match."
+msgstr "Yalnızca tümü eşleştiğinde çalışır."
+
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgctxt "column header"
+msgid "Runtime"
+msgstr "Çalışma süresi"
+
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgid "Runtime: no activity was recorded for this run"
+msgstr "Çalışma süresi: bu çalıştırma için etkinlik kaydedilmedi"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Same-agent moves (e.g. Claude to Claude) resume natively via the agent's own session id and ignore this setting."
+msgstr "Aynı ajan içindeki taşımalar (ör. Claude'dan Claude'a) ajanın kendi oturum kimliğiyle doğrudan devam eder ve bu ayarı yok sayar."
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgctxt "button"
+msgid "Save"
+msgstr "Kaydet"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Save stopped partway"
+msgstr "Kaydetme yarıda kaldı"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "saved {savedUpdates, plural, one {# column} other {# columns}}"
+msgstr "{savedUpdates, plural, one {# sütun kaydedildi} other {# sütun kaydedildi}}"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "saved automations"
+msgstr "otomasyonlar kaydedildi"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "saved profiles"
+msgstr "profiller kaydedildi"
+
+#: src/renderer/components/dialogs/board-manager/AddAutomationPicker.tsx
+#, fuzzy
+msgid "Search automations"
+msgstr "Otomasyonlarda ara"
+
+#: src/renderer/components/dialogs/BranchPicker.tsx
+#, fuzzy
+msgid "Search branches..."
+msgstr "Dallarda ara..."
+
+#: src/renderer/components/dialogs/task-detail/CommandSearchList.tsx
+#, fuzzy
+msgid "Search commands & skills..."
+msgstr "Komut ve beceri ara..."
+
+#: src/renderer/components/dialogs/IconPickerDialog.tsx
+#, fuzzy
+msgid "Search icons..."
+msgstr "Simgelerde ara..."
+
+#: src/renderer/components/dialogs/CompletedTasksDialog.tsx
+#, fuzzy
+msgid "Search tasks..."
+msgstr "Görevlerde ara..."
+
+#: src/renderer/components/dialogs/BranchPicker.tsx
+#, fuzzy
+msgid "Search, or type a tag or commit"
+msgstr "Arayın veya bir etiket ya da commit yazın"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx
+#, fuzzy
+msgid "Select a commit to see its changes"
+msgstr "Değişikliklerini görmek için bir commit seçin"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx
+#, fuzzy
+msgid "Select a file to view changes"
+msgstr "Değişiklikleri görüntülemek için bir dosya seçin"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Send a saved prompt"
+msgstr "Kayıtlı prompt gönder"
+
+#: src/renderer/components/dialogs/board-manager/AutomationsPane.tsx
+#: src/renderer/components/dialogs/board-manager/EditAutomationDialog.tsx
+#, fuzzy
+msgid "Send first message"
+msgstr "İlk mesajı gönder"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPullRequestSection.tsx
+#, fuzzy
+msgid "Send to agent"
+msgstr "Ajana gönder"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Send to Backlog"
+msgstr "Backlog'a gönder"
+
+#: src/renderer/components/dialogs/task-detail/changes/LineCommentField.tsx
+#, fuzzy
+msgid "Send to the agent"
+msgstr "Ajana gönder"
+
+#: src/renderer/components/dialogs/image-compress.ts
+#, fuzzy
+msgid "Sending the original instead."
+msgstr "Bunun yerine orijinali gönderiliyor."
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPullRequestSection.tsx
+#, fuzzy
+msgid "Sending..."
+msgstr "Gönderiliyor..."
+
+#: src/renderer/components/dialogs/board-manager/AutomationsPane.tsx
+#, fuzzy
+msgid "Sends the task's title, description and attachments"
+msgstr "Görevin başlığını, açıklamasını ve eklerini gönderir"
+
+#: src/renderer/components/dialogs/task-detail/useTaskActions.ts
+#, fuzzy
+msgid "Sent to backlog"
+msgstr "Bekleme listesine gönderildi"
+
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgctxt "column header"
+msgid "Session"
+msgstr "Oturum"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailBody.tsx
+#, fuzzy
+msgid "Session could not be resumed."
+msgstr "Oturum sürdürülemedi."
+
+#: src/renderer/components/dialogs/completed-tasks/StaleTaskWarning.tsx
+#, fuzzy
+msgid "Session may be expired"
+msgstr "Oturumun süresi dolmuş olabilir"
+
+#: src/renderer/components/dialogs/completed-tasks/StaleTaskWarning.tsx
+#, fuzzy
+msgid "Session may need to be re-created"
+msgstr "Oturumun yeniden oluşturulması gerekebilir"
+
+#: src/renderer/components/dialogs/board-manager/ColumnsOverview.tsx
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+msgid "Sessions"
+msgstr "Oturumlar"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Sessions don't run in {roleName} columns, so {label} doesn't apply."
+msgstr "Oturumlar {roleName} sütunlarında çalışmaz, bu nedenle {label} geçerli değildir."
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Sessions don't run in {terminalName} columns."
+msgstr "Oturumlar {terminalName} sütunlarında çalışmaz."
+
+#: src/renderer/components/dialogs/board-manager/ConditionList.tsx
+#, fuzzy
+msgid "Set up"
+msgstr "Ayarla"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Share the task's conversation with the other columns."
+msgstr "Görevin konuşmasını diğer sütunlarla paylaş."
+
+#: src/renderer/components/dialogs/task-detail/completed/SummaryTab.tsx
+#, fuzzy
+msgid "Show all"
+msgstr "Tümünü göster"
+
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgid "Show all {callCount}"
+msgstr "Tümünü göster ({callCount})"
+
+#: src/renderer/components/dialogs/task-detail/ArtifactsHeaderButton.tsx
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Show artifacts"
+msgstr "Yapıtları göster"
+
+#: src/renderer/components/dialogs/task-detail/changes/DiffViewOptionsMenu.tsx
+#, fuzzy
+msgid "Show blame"
+msgstr "Blame bilgisini göster"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Show browser"
+msgstr "Tarayıcıyı göster"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Show changes"
+msgstr "Değişiklikleri göster"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Show description"
+msgstr "Açıklamayı göster"
+
+#: src/renderer/components/dialogs/task-detail/changes/DiffViewer.tsx
+#, fuzzy
+msgid "Show diff"
+msgstr "Farkı göster"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "Show in Explorer"
+msgstr "Dosya Gezgini'nde göster"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "Show in Finder"
+msgstr "Finder'da göster"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "Show in folder"
+msgstr "Klasörde göster"
+
+#: src/renderer/components/dialogs/task-detail/completed/SummaryTab.tsx
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgid "Show less"
+msgstr "Daha az göster"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Show shell"
+msgstr "Kabuğu göster"
+
+#: src/renderer/components/dialogs/task-detail/changes/DiffViewer.tsx
+#, fuzzy
+msgid "Show text diff"
+msgstr "Metin farkını göster"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Show workflow"
+msgstr "İş akışını göster"
+
+#: src/renderer/components/dialogs/attachment-utils.ts
+#, fuzzy
+msgid "Showing it in the file manager instead."
+msgstr "Bunun yerine dosya yöneticisinde gösteriliyor."
+
+#: src/renderer/components/dialogs/task-detail/graph/CommitGraphPanel.tsx
+#, fuzzy
+msgid "Showing latest {commitCount, plural, one {# commit} other {# commits}}."
+msgstr "{commitCount, plural, one {Son # commit gösteriliyor.} other {Son # commit gösteriliyor.}}"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesHistorySection.tsx
+#, fuzzy
+msgid "Showing the latest {commitCount, plural, one {# commit} other {# commits}}"
+msgstr "{commitCount, plural, one {Son # commit gösteriliyor} other {Son # commit gösteriliyor}}"
+
+#: src/renderer/components/dialogs/task-detail/changes/DiffViewer.tsx
+#: src/renderer/components/dialogs/task-detail/changes/ImageDiffView.tsx
+#, fuzzy
+msgid "Side by side"
+msgstr "Yan yana"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgctxt "column header"
+msgid "Size"
+msgstr "Boyut"
+
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgctxt "call outcome"
+msgid "Skipped"
+msgstr "Atlandı"
+
+#: src/renderer/components/dialogs/task-detail/changes/ImageDiffView.tsx
+#, fuzzy
+msgctxt "image compare mode"
+msgid "Slider"
+msgstr "Kaydırıcı"
+
+#: src/renderer/components/dialogs/task-detail/changes/ImageDiffView.tsx
+#, fuzzy
+msgid "Slider position"
+msgstr "Kaydırıcı konumu"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "Sort: by extension"
+msgstr "Sırala: uzantıya göre"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "Sort: by name"
+msgstr "Sırala: ada göre"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "Sort: by size"
+msgstr "Sırala: boyuta göre"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "Sort: by status"
+msgstr "Sırala: duruma göre"
+
+#: src/renderer/components/dialogs/task-detail/changes/DiffViewer.tsx
+#: src/renderer/components/dialogs/task-detail/changes/ImageDiffView.tsx
+#, fuzzy
+msgctxt "image compare mode"
+msgid "Stacked"
+msgstr "Alt alta"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgctxt "git action"
+msgid "Stage"
+msgstr "Hazırla"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "Stage all"
+msgstr "Tümünü hazırla"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesNextStep.tsx
+#, fuzzy
+msgid "Stage file"
+msgstr "Dosyayı hazırla"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "Staged Changes"
+msgstr "Hazırlanan değişiklikler"
+
+#: src/renderer/components/dialogs/board-manager/ColumnsOverview.tsx
+#, fuzzy
+msgctxt "board overview column header"
+msgid "Start"
+msgstr "Başlangıç"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Start a new conversation on every entry."
+msgstr "Her girişte yeni bir konuşma başlat."
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Start an agent automatically when a task enters this column."
+msgstr "Bir görev bu sütuna girdiğinde otomatik olarak bir ajan başlat."
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Start an agent here"
+msgstr "Burada ajan başlat"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Start an agent here is off."
+msgstr "Burada ajan başlat kapalı."
+
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgctxt "column header"
+msgid "Started"
+msgstr "Başlangıç"
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedHeaderStrip.tsx
+#, fuzzy
+msgctxt "completed task metric"
+msgid "Started"
+msgstr "Başlangıç"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailBody.tsx
+#, fuzzy
+msgid "Starting agent..."
+msgstr "Ajan başlatılıyor..."
+
+#: src/renderer/components/dialogs/board-manager/EditAutomationDialog.tsx
+#, fuzzy
+msgid "Starts over when you move the task or it leaves Done, not when an agent or an automation moves it elsewhere."
+msgstr "Görevi siz taşıdığınızda veya görev Tamamlandı sütunundan çıktığında sıfırlanır; bir ajan ya da otomasyon onu başka yere taşıdığında sıfırlanmaz."
+
+#: src/renderer/components/dialogs/BranchPicker.tsx
+#, fuzzy
+msgid "Starts with a dash, so git would read it as an option"
+msgstr "Tireyle başlıyor, git bunu bir seçenek olarak okur"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgctxt "column header"
+msgid "Status"
+msgstr "Durum"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailBody.tsx
+#, fuzzy
+msgid "Stays paused until resumed."
+msgstr "Sürdürülene kadar duraklatılmış kalır."
+
+#: src/renderer/components/dialogs/LeftoverProcessesDialog.tsx
+#, fuzzy
+msgctxt "leftover section"
+msgid "Still running"
+msgstr "Hâlâ çalışıyor"
+
+#: src/renderer/components/dialogs/LeftoverProcessesDialog.tsx
+#, fuzzy
+msgctxt "process action"
+msgid "Stop"
+msgstr "Durdur"
+
+#: src/renderer/components/dialogs/LeftoverProcessesDialog.tsx
+#, fuzzy
+msgid "Stop {label}"
+msgstr "{label} öğesini durdur"
+
+#: src/renderer/components/dialogs/AddProjectDialogs.tsx
+#, fuzzy
+msgid "Stopped"
+msgstr "Durduruldu"
+
+#: src/renderer/components/dialogs/LeftoverProcessesDialog.tsx
+#, fuzzy
+msgctxt "leftover section"
+msgid "Stopped"
+msgstr "Durduruldu"
+
+#: src/renderer/components/dialogs/LeftoverProcessesDialog.tsx
+#, fuzzy
+msgctxt "process state"
+msgid "Stopped"
+msgstr "Durduruldu"
+
+#: src/renderer/components/dialogs/LeftoverProcessesDialog.tsx
+#, fuzzy
+msgctxt "process state"
+msgid "Stopping"
+msgstr "Durduruluyor"
+
+#: src/renderer/components/dialogs/LeftoverProcessesDialog.tsx
+#, fuzzy
+msgid "Stopping leftover processes is off, so these kept running."
+msgstr "Artık işlemleri durdurma kapalı olduğundan bunlar çalışmaya devam etti."
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedTaskView.tsx
+#, fuzzy
+msgctxt "tab"
+msgid "Summary"
+msgstr "Özet"
+
+#: src/renderer/components/dialogs/task-detail/completed/SummaryTab.tsx
+#, fuzzy
+msgid "Summary pending"
+msgstr "Özet bekleniyor"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "Switch to flat list"
+msgstr "Düz listeye geç"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "Switch to tree"
+msgstr "Ağaca geç"
+
+#: src/renderer/components/dialogs/board-manager/ConditionList.tsx
+#, fuzzy
+msgctxt "condition group"
+msgid "Task"
+msgstr "Görev"
+
+#: src/renderer/components/dialogs/task-detail/useTaskActions.ts
+#, fuzzy
+msgid "Task archived"
+msgstr "Görev arşivlendi"
+
+#: src/renderer/components/dialogs/NewTaskDialog.tsx
+#, fuzzy
+msgid "Task created"
+msgstr "Görev oluşturuldu"
+
+#: src/renderer/components/dialogs/task-detail/useTaskActions.ts
+#, fuzzy
+msgid "Task deleted"
+msgstr "Görev silindi"
+
+#: src/renderer/components/dialogs/task-detail/useCopyDisplayId.ts
+#, fuzzy
+msgid "Task ID copied"
+msgstr "Görev kimliği kopyalandı"
+
+#: src/renderer/components/dialogs/task-detail/useTaskActions.ts
+#, fuzzy
+msgid "Task moved"
+msgstr "Görev taşındı"
+
+#: src/renderer/components/dialogs/task-detail/completed/SummaryTab.tsx
+#, fuzzy
+msgid "Task summaries are off"
+msgstr "Görev özetleri kapalı"
+
+#: src/renderer/components/dialogs/task-detail/completed/SummaryTab.tsx
+#, fuzzy
+msgid "Task summary"
+msgstr "Görev özeti"
+
+#: src/renderer/components/dialogs/NewTaskDialog.tsx
+#: src/renderer/components/dialogs/task-detail/TaskDetailEditForm.tsx
+#, fuzzy
+msgid "Task title"
+msgstr "Görev başlığı"
+
+#: src/renderer/components/dialogs/attachment-utils.ts
+#, fuzzy
+msgctxt "file type"
+msgid "Text File"
+msgstr "Metin dosyası"
+
+#: src/renderer/components/dialogs/board-manager/PatternLinesField.tsx
+#, fuzzy
+msgid "Text match"
+msgstr "Metin eşleşmesi"
+
+#: src/renderer/components/dialogs/board-manager/ConditionList.tsx
+#, fuzzy
+msgctxt "condition group"
+msgid "Text match"
+msgstr "Metin eşleşmesi"
+
+#: src/renderer/components/dialogs/board-manager/PatternLinesField.tsx
+#, fuzzy
+msgid "Text match, line {lineNumber}"
+msgstr "Metin eşleşmesi, satır {lineNumber}"
+
+#: src/renderer/components/dialogs/AdvancedOverridesSection.tsx
+#, fuzzy
+msgid "The agent CLI this task runs on"
+msgstr "Bu görevin çalıştığı ajan CLI'ı"
+
+#: src/renderer/components/dialogs/board-manager/ConditionList.tsx
+#, fuzzy
+msgid "The agent's last line"
+msgstr "Ajanın son satırı"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "The base is the commit {baseLabel}, which does not move."
+msgstr "Temel, {baseLabel} commit'idir ve değişmez."
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "The base is the commit {shortBase}, which does not move"
+msgstr "Temel, {shortBase} commit'idir ve değişmez"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "The base is the tag {baseLabel}, which does not move."
+msgstr "Temel, {baseLabel} etiketidir ve değişmez."
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "The base is the tag {shortBase}, which does not move"
+msgstr "Temel, {shortBase} etiketidir ve değişmez"
+
+#: src/renderer/components/dialogs/NewTaskDialog.tsx
+#, fuzzy
+msgid "The description is too long to start an agent with."
+msgstr "Açıklama, bir ajan başlatmak için çok uzun."
+
+#: src/renderer/components/dialogs/ProjectPathMissingDialog.tsx
+#, fuzzy
+msgid "The folder could not be used."
+msgstr "Klasör kullanılamadı."
+
+#: src/renderer/components/dialogs/ProjectPathMissingDialog.tsx
+#, fuzzy
+msgid "The folder for <0>\"{projectName}\"</0> no longer exists:"
+msgstr "<0>\"{projectName}\"</0> projesinin klasörü artık mevcut değil:"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "The new agent picks up the previous agent's conversation instead of starting from the task description."
+msgstr "Yeni ajan, görev açıklamasından başlamak yerine önceki ajanın konuşmasından devam eder."
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx
+#, fuzzy
+msgid "The next agent on this task gets the failed checks in its first message."
+msgstr "Bu görevdeki sonraki ajan, başarısız denetimleri ilk mesajında alır."
+
+#: src/renderer/components/dialogs/git/useGitActions.tsx
+#, fuzzy
+msgid "The next agent on this task gets the failure in its first message."
+msgstr "Bu görevdeki sonraki ajan, hatayı ilk mesajında alır."
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "The PR host returned an error."
+msgstr "PR sunucusu bir hata döndürdü."
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedChangesTab.tsx
+#, fuzzy
+msgid "The task's changes could not be read"
+msgstr "Görevin değişiklikleri okunamadı"
+
+#: src/renderer/components/dialogs/task-detail/completed/useTaskReport.ts
+#, fuzzy
+msgid "The task's changes could not be read."
+msgstr "Görevin değişiklikleri okunamadı."
+
+#: src/renderer/components/dialogs/board-manager/ConditionList.tsx
+#, fuzzy
+msgid "The task's labels"
+msgstr "Görevin etiketleri"
+
+#: src/renderer/components/dialogs/board-manager/ConditionList.tsx
+#, fuzzy
+msgid "The task's priority level"
+msgstr "Görevin öncelik düzeyi"
+
+#: src/renderer/components/dialogs/task-detail/changes/open-file-window.ts
+#, fuzzy
+msgid "The window could not be created."
+msgstr "Pencere oluşturulamadı."
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "The worktree has uncommitted changes."
+msgstr "Çalışma ağacında commit edilmemiş değişiklikler var."
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "There is no remote to fetch {baseBranch} from."
+msgstr "{baseBranch} dalının alınacağı bir uzak depo yok."
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "These columns are staged for removal and will be kept:"
+msgstr "Şu sütunlar kaldırılmak üzere hazırlandı ve korunacak:"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "These columns are staged for removal. Discarding keeps them:"
+msgstr "Şu sütunlar kaldırılmak üzere hazırlandı. Vazgeçmek onları korur:"
+
+#: src/renderer/components/dialogs/CompletedTasksDialog.tsx
+#, fuzzy
+msgid "This action cannot be undone."
+msgstr "Bu işlem geri alınamaz."
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx
+#, fuzzy
+msgid "This commit changed no files"
+msgstr "Bu commit hiçbir dosyayı değiştirmedi"
+
+#: src/renderer/components/dialogs/AddProjectDialogs.tsx
+#, fuzzy
+msgid "This computer"
+msgstr "Bu bilgisayar"
+
+#: src/renderer/components/dialogs/AddProjectDialogs.tsx
+#, fuzzy
+msgid "This directory is not on the host."
+msgstr "Bu dizin ana makinede değil."
+
+#: src/renderer/components/dialogs/board-manager/AutomationsPane.tsx
+#, fuzzy
+msgid "This is handled by the column's settings now. Remove it to use them."
+msgstr "Bu artık sütun ayarları tarafından yönetiliyor. Ayarları kullanmak için bunu kaldırın."
+
+#: src/renderer/components/dialogs/BranchPicker.tsx
+#, fuzzy
+msgid "This project is not a git repository"
+msgstr "Bu proje bir git deposu değil"
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedConversationTab.tsx
+#, fuzzy
+msgid "This task has no conversation history"
+msgstr "Bu görevin konuşma geçmişi yok"
+
+#: src/renderer/components/dialogs/task-detail/open-task-conversation.ts
+#, fuzzy
+msgid "This task has no conversation history."
+msgstr "Bu görevin konuşma geçmişi yok."
+
+#: src/renderer/components/dialogs/task-detail/changes/BranchContextParts.tsx
+#, fuzzy
+msgid "This task has no worktree of its own"
+msgstr "Bu görevin kendi çalışma ağacı yok"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "This task is archived. It does not appear on the board."
+msgstr "Bu görev arşivlendi. Panoda görünmez."
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedChangesEmpty.tsx
+#, fuzzy
+msgid "This task's commits are not in this clone"
+msgstr "Bu görevin commit'leri bu klonda değil"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesPanel.tsx
+#, fuzzy
+msgid "This task's next agent gets your comment first."
+msgstr "Bu görevin sonraki ajanı önce yorumunuzu alır."
+
+#: src/renderer/components/dialogs/board-manager/AutomationTypePicker.tsx
+#, fuzzy
+msgid "This type is retired and cannot be chosen."
+msgstr "Bu tür kullanımdan kaldırıldı ve seçilemez."
+
+#: src/renderer/components/dialogs/CompletedTasksDialog.tsx
+#, fuzzy
+msgid "This will permanently delete the task, its session history, and any associated worktree."
+msgstr "Bu işlem görevi, oturum geçmişini ve ilişkili tüm çalışma ağaçlarını kalıcı olarak siler."
+
+#: src/renderer/components/dialogs/task-detail/completed/SummaryTab.tsx
+#, fuzzy
+msgid "Timeline: active {activeText}, waiting {waitingText}, no agent {noAgentText}"
+msgstr "Zaman çizelgesi: etkin {activeText}, bekleme {waitingText}, ajan yok {noAgentText}"
+
+#: src/renderer/components/dialogs/completed-tasks/useCompletedColumns.tsx
+#, fuzzy
+msgctxt "column header"
+msgid "Title"
+msgstr "Başlık"
+
+#: src/renderer/components/dialogs/git/CreatePullRequestDialog.tsx
+#, fuzzy
+msgctxt "pull request"
+msgid "Title"
+msgstr "Başlık"
+
+#: src/renderer/components/dialogs/git/useGitActions.tsx
+#, fuzzy
+msgid "To {pushRepository}, {pushBranch}"
+msgstr "Hedef: {pushRepository}, {pushBranch}"
+
+#: src/renderer/components/dialogs/board-manager/ColumnsOverview.tsx
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgctxt "column role"
+msgid "To Do"
+msgstr "Yapılacak"
+
+#: src/renderer/components/dialogs/task-detail/ArtifactsHeaderButton.tsx
+#, fuzzy
+msgid "Toggle artifacts"
+msgstr "Yapıtları göster/gizle"
+
+#: src/renderer/components/dialogs/task-detail/ArtifactsHeaderButton.tsx
+#, fuzzy
+msgid "Toggle artifacts, Designer waiting"
+msgstr "Yapıtları göster/gizle, Tasarımcı bekliyor"
+
+#: src/renderer/components/dialogs/task-detail/ArtifactsHeaderButton.tsx
+#, fuzzy
+msgid "Toggle artifacts, Designer working"
+msgstr "Yapıtları göster/gizle, Tasarımcı çalışıyor"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Toggle browser"
+msgstr "Tarayıcıyı aç/kapat"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Toggle changes"
+msgstr "Değişiklikleri aç/kapat"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Toggle shell"
+msgstr "Kabuğu aç/kapat"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Toggle workflow"
+msgstr "İş akışını aç/kapat"
+
+#: src/renderer/components/dialogs/completed-tasks/useCompletedColumns.tsx
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgctxt "column header"
+msgid "Tokens"
+msgstr "Token'lar"
+
+#: src/renderer/components/dialogs/task-detail/changes/ImageDiffView.tsx
+#, fuzzy
+msgid "Too large to preview"
+msgstr "Önizleme için çok büyük"
+
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgctxt "column header"
+msgid "Tool calls"
+msgstr "Araç çağrıları"
+
+#: src/renderer/components/dialogs/completed-tasks/useCompletedColumns.tsx
+#, fuzzy
+msgctxt "column header"
+msgid "Tools"
+msgstr "Araçlar"
+
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgctxt "table total row"
+msgid "Total"
+msgstr "Toplam"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "Tree view"
+msgstr "Ağaç görünümü"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "Tree view only"
+msgstr "Yalnızca ağaç görünümü"
+
+#: src/renderer/components/dialogs/board-manager/EditAutomationDialog.tsx
+#, fuzzy
+msgid "Trigger"
+msgstr "Tetikleyici"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Try again in a moment."
+msgstr "Birazdan tekrar deneyin."
+
+#: src/renderer/components/dialogs/board-manager/ConditionList.tsx
+#, fuzzy
+msgid "Turn end only"
+msgstr "Yalnızca tur sonunda"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Turn on \"Start an agent here\" in the Agent section to enable {label}."
+msgstr "{label} özelliğini etkinleştirmek için Ajan bölümünde \"Burada ajan başlat\" seçeneğini açın."
+
+#: src/renderer/components/dialogs/board-manager/EditAutomationDialog.tsx
+#, fuzzy
+msgid "Type"
+msgstr "Tür"
+
+#: src/renderer/components/dialogs/BranchPicker.tsx
+#, fuzzy
+msgid "Type a branch, tag or commit"
+msgstr "Bir dal, etiket veya commit yazın"
+
+#: src/renderer/components/dialogs/task-detail/changes/ImageDiffView.tsx
+#, fuzzy
+msgid "Under 0.1% of pixels changed"
+msgstr "Piksellerin %0,1'inden azı değişti"
+
+#: src/renderer/components/dialogs/AddProjectDialogs.tsx
+#, fuzzy
+msgid "Unreachable"
+msgstr "Erişilemiyor"
+
+#: src/renderer/components/dialogs/board-manager/AutomationsPane.tsx
+#, fuzzy
+msgid "Unsaved"
+msgstr "Kaydedilmedi"
+
+#: src/renderer/components/dialogs/board-manager/ColumnRail.tsx
+#: src/renderer/components/dialogs/board-manager/ColumnsOverview.tsx
+#, fuzzy
+msgid "unsaved changes"
+msgstr "kaydedilmemiş değişiklikler"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgctxt "git action"
+msgid "Unstage"
+msgstr "Hazırlıktan çıkar"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "Unstage all"
+msgstr "Tümünü hazırlıktan çıkar"
+
+#: src/renderer/components/dialogs/task-detail/changes/ChangesNextStep.tsx
+#, fuzzy
+msgid "Unstage file"
+msgstr "Dosyayı hazırlıktan çıkar"
+
+#: src/renderer/components/dialogs/board-manager/ColumnRail.tsx
+#: src/renderer/components/dialogs/board-manager/ColumnsOverview.tsx
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Untitled"
+msgstr "Adsız"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Untitled column"
+msgstr "Adsız sütun"
+
+#: src/renderer/components/dialogs/task-detail/changes/file-status.ts
+#, fuzzy
+msgctxt "file status"
+msgid "Untracked"
+msgstr "İzlenmiyor"
+
+#: src/renderer/components/dialogs/task-detail/QueuedPlaceholder.tsx
+#, fuzzy
+msgid "Up to {maxConcurrent, plural, one {# agent runs} other {# agents run}} at a time"
+msgstr "{maxConcurrent, plural, one {Aynı anda en fazla # aracı çalışır} other {Aynı anda en fazla # aracı çalışır}}"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "updated the column order"
+msgstr "sütun sırası güncellendi"
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedTaskView.tsx
+#, fuzzy
+msgctxt "tab"
+msgid "Usage"
+msgstr "Kullanım"
+
+#: src/renderer/components/dialogs/BranchPicker.tsx
+#, fuzzy
+msgid "Use <0>{trimmedQuery}</0>"
+msgstr "<0>{trimmedQuery}</0> kullan"
+
+#: src/renderer/components/dialogs/board-manager/ConditionList.tsx
+#, fuzzy
+msgctxt "condition mode"
+msgid "Used by the other {name} line"
+msgstr "Diğer {name} satırında kullanılıyor"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "View conversation"
+msgstr "Konuşmayı görüntüle"
+
+#: src/renderer/components/dialogs/completed-tasks/RowActions.tsx
+#, fuzzy
+msgid "View details"
+msgstr "Ayrıntıları görüntüle"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgid "View history"
+msgstr "Geçmişi görüntüle"
+
+#: src/renderer/components/dialogs/task-detail/changes/DiffViewOptionsMenu.tsx
+#, fuzzy
+msgid "View options"
+msgstr "Görünüm seçenekleri"
+
+#: src/renderer/components/dialogs/task-detail/completed/RouteTimeline.tsx
+#, fuzzy
+msgid "Waited {lengthText} on you, {fromText} to {toText}"
+msgstr "{lengthText} boyunca sizi bekledi, {fromText} - {toText}"
+
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgctxt "column header"
+msgid "Waiting"
+msgstr "Bekleme"
+
+#: src/renderer/components/dialogs/task-detail/completed/CompletedHeaderStrip.tsx
+#, fuzzy
+msgctxt "completed task metric"
+msgid "Waiting"
+msgstr "Bekleme"
+
+#: src/renderer/components/dialogs/task-detail/completed/SummaryTab.tsx
+#, fuzzy
+msgctxt "route timeline legend"
+msgid "Waiting {waitingText}"
+msgstr "Bekleme {waitingText}"
+
+#: src/renderer/components/dialogs/board-manager/EditAutomationDialog.tsx
+#, fuzzy
+msgid "What a task's first agent opens on; a workflow task needs the Workflow variable to run on its own."
+msgstr "Görevin ilk ajanının başlarken aldığı mesaj; iş akışı görevinin kendi başına çalışması için Workflow değişkeni gerekir."
+
+#: src/renderer/components/dialogs/board-manager/AutomationsPane.tsx
+#, fuzzy
+msgid "What happens when a task enters this column, each time its agent finishes a turn here, and when it leaves, in this order."
+msgstr "Bir görev bu sütuna girdiğinde, ajanı burada her turu bitirdiğinde ve sütundan çıktığında bu sırayla gerçekleşenler."
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "What is this column for?"
+msgstr "Bu sütun ne için?"
+
+#: src/renderer/components/dialogs/board-manager/EditAutomationDialog.tsx
+#, fuzzy
+msgid "What runs. Each type brings its own fields."
+msgstr "Ne çalışacağı. Her türün kendi alanları vardır."
+
+#: src/renderer/components/dialogs/board-manager/ConditionList.tsx
+#, fuzzy
+msgid "What you sent this turn"
+msgstr "Bu turda gönderdikleriniz"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "When a task enters this column and the assigned agent differs from the one that ran in the previous column, Kangentic injects the previous session's transcript as the first message, so the new agent continues with full context instead of starting from the task description alone."
+msgstr "Bir görev bu sütuna girdiğinde atanan ajan önceki sütunda çalışandan farklıysa, Kangentic önceki oturumun dökümünü ilk mesaj olarak ekler; böylece yeni ajan yalnızca görev açıklamasından başlamak yerine tüm bağlamla devam eder."
+
+#: src/renderer/components/dialogs/WorktreePlacementControl.tsx
+#, fuzzy
+msgid "Where the agent runs"
+msgstr "Ajanın çalışacağı yer"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Where the task goes when the agent exits Plan mode."
+msgstr "Ajan Plan modundan çıktığında görevin gideceği yer."
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Whether you approve each plan or Kangentic does. A workflow task can override it for itself."
+msgstr "Her planı sizin mi yoksa Kangentic'in mi onaylayacağı. Bir iş akışı görevi bunu kendisi için geçersiz kılabilir."
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Which conversation this column uses"
+msgstr "Bu sütunun kullandığı konuşma"
+
+#: src/renderer/components/dialogs/task-detail/changes/open-file-window.ts
+#, fuzzy
+msgid "Window limit reached"
+msgstr "Pencere sınırına ulaşıldı"
+
+#: src/renderer/components/dialogs/board-manager/ConditionList.tsx
+#, fuzzy
+msgctxt "condition mode"
+msgid "With"
+msgstr "Olan"
+
+#: src/renderer/components/dialogs/board-manager/ConditionList.tsx
+#, fuzzy
+msgctxt "condition mode"
+msgid "Without"
+msgstr "Olmayan"
+
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgid "Workflow step"
+msgstr "İş akışı adımı"
+
+#: src/renderer/components/dialogs/task-detail/QueuedPlaceholder.tsx
+#, fuzzy
+msgctxt "Agent status"
+msgid "Working"
+msgstr "Çalışıyor"
+
+#: src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx
+#, fuzzy
+msgctxt "git area"
+msgid "Working"
+msgstr "Çalışma alanı"
+
+#: src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx
+#, fuzzy
+msgid "Working..."
+msgstr "Çalışıyor..."
+
+#: src/renderer/components/dialogs/WorktreePlacementControl.tsx
+#, fuzzy
+msgctxt "placement option"
+msgid "Worktree"
+msgstr "Çalışma ağacı"
+
+#: src/renderer/components/dialogs/task-detail/changes/DiffViewOptionsMenu.tsx
+#, fuzzy
+msgid "Wrap long lines"
+msgstr "Uzun satırları kaydır"
+
+#: src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx
+#, fuzzy
+msgid "Write summary"
+msgstr "Özet yaz"
+
+#: src/renderer/components/dialogs/attachment-utils.ts
+#, fuzzy
+msgctxt "file type"
+msgid "XML File"
+msgstr "XML dosyası"
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "You approve each plan in the agent's terminal."
+msgstr "Her planı ajanın terminalinde siz onaylarsınız."
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Your Board Profile changes will be discarded."
+msgstr "Pano profili değişiklikleriniz atılacak."
+
+#: src/renderer/components/dialogs/BoardManagerDialog.tsx
+#, fuzzy
+msgid "Your column order changes will be discarded."
+msgstr "Sütun sırası değişiklikleriniz atılacak."

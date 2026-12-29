@@ -1,0 +1,9 @@
+[application]
+name = "kangentic-demo-page"
+
+[web.app]
+title = "Kangentic demo"
+
+[web.wasm_opt]
+# The demo's build runs `wasm-opt` itself, on the page that visitors get.
+level = "0"

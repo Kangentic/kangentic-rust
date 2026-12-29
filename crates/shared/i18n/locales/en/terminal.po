@@ -1,0 +1,357 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-10-27 11:54-0400\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: en\n"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+msgid "{cachedTokenText} cached (system) · {conversationTokenText} conversation"
+msgstr "{cachedTokenText} cached (system) · {conversationTokenText} conversation"
+
+#: src/renderer/components/terminal/ContextBarPopover.tsx
+msgid "{contextLabel} context window"
+msgstr "{contextLabel} context window"
+
+#: src/renderer/components/terminal/ContextBarOverflow.tsx
+msgid "{count, plural, one {Show # more} other {Show # more}}"
+msgstr "{count, plural, one {Show # more} other {Show # more}}"
+
+#: src/renderer/components/terminal/rate-limit-meter.tsx
+msgid "{days}d"
+msgstr "{days}d"
+
+#: src/renderer/components/terminal/rate-limit-meter.tsx
+msgid "{days}d {hours}h"
+msgstr "{days}d {hours}h"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+msgid "{limit}+"
+msgstr "{limit}+"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+msgid "{limit}+ on screen"
+msgstr "{limit}+ on screen"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+msgid "{lineCount, plural, one {No matches in the last # line} other {No matches in the last # lines}}"
+msgstr "{lineCount, plural, one {No matches in the last # line} other {No matches in the last # lines}}"
+
+#: src/renderer/components/terminal/rate-limit-meter.tsx
+msgid "{minutes}m"
+msgstr "{minutes}m"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+msgid "{pct}% context"
+msgstr "{pct}% context"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+msgid "{position} of {total}"
+msgstr "{position} of {total}"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+msgid "{position} of {total} on screen"
+msgstr "{position} of {total} on screen"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+msgid "{remainingPercent}% remaining"
+msgstr "{remainingPercent}% remaining"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "{toolName} interrupted"
+msgstr "{toolName} interrupted"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+msgid "{total} on screen"
+msgstr "{total} on screen"
+
+#: src/renderer/components/terminal/ContextBarOverflow.tsx
+msgid "+{count}"
+msgstr "+{count}"
+
+#: src/renderer/components/terminal/TerminalPanel.tsx
+msgid "Activity"
+msgstr "Activity"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+msgid "Agent active time"
+msgstr "Agent active time"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "All"
+msgstr "All"
+
+#: src/renderer/components/terminal/ProfilePicker.tsx
+msgid "Board Profile - the per-column agent, model, and effort this task follows"
+msgstr "Board Profile - the per-column agent, model, and effort this task follows"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+msgid "Close find"
+msgstr "Close find"
+
+#: src/renderer/components/terminal/TerminalPanel.tsx
+msgid "Collapse terminal panel"
+msgstr "Collapse terminal panel"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Compacting context..."
+msgstr "Compacting context..."
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Config changed"
+msgstr "Config changed"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+msgid "Context tokens used / total window size"
+msgstr "Context tokens used / total window size"
+
+#: src/renderer/components/terminal/ProfilePicker.tsx
+msgid "Custom"
+msgstr "Custom"
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+#: src/renderer/components/terminal/ProfilePicker.tsx
+msgctxt "Default value"
+msgid "Default"
+msgstr "Default"
+
+#: src/renderer/components/terminal/FileDropOverlay.tsx
+msgid "Drop files to insert path"
+msgstr "Drop files to insert path"
+
+#: src/renderer/components/terminal/ProfilePicker.tsx
+msgid "Each column's own settings"
+msgstr "Each column's own settings"
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+msgid "Effort"
+msgstr "Effort"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+msgid "Elapsed session time"
+msgstr "Elapsed session time"
+
+#: src/renderer/components/terminal/TerminalPanel.tsx
+msgid "Expand terminal panel"
+msgstr "Expand terminal panel"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+msgctxt "terminal find field"
+msgid "Find"
+msgstr "Find"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+msgid "Find in terminal"
+msgstr "Find in terminal"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+msgid "Find on screen"
+msgstr "Find on screen"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Idle (no activity detected)"
+msgstr "Idle (no activity detected)"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Idle (waiting for input)"
+msgstr "Idle (waiting for input)"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+msgid "Input / output tokens"
+msgstr "Input / output tokens"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+msgid "Loading conversation"
+msgstr "Loading conversation"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+msgid "Model"
+msgstr "Model"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Model done"
+msgstr "Model done"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+msgid "Newer match"
+msgstr "Newer match"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "No activity yet for {filteredLabel}..."
+msgstr "No activity yet for {filteredLabel}..."
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+msgid "No matches on screen"
+msgstr "No matches on screen"
+
+#: src/renderer/components/terminal/ToolBreakdownPopover.tsx
+msgid "No tool calls yet"
+msgstr "No tool calls yet"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Notice"
+msgstr "Notice"
+
+#: src/renderer/components/terminal/rate-limit-meter.tsx
+msgctxt "when a usage window resets"
+msgid "now"
+msgstr "now"
+
+#: src/renderer/components/terminal/TerminalFindBar.tsx
+msgid "Older match"
+msgstr "Older match"
+
+#: src/renderer/components/terminal/QueuedContextBar.tsx
+msgid "Pause this task to change it"
+msgstr "Pause this task to change it"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Plan approved automatically"
+msgstr "Plan approved automatically"
+
+#: src/renderer/components/terminal/ProfilePicker.tsx
+msgid "Profile - applies from the next column"
+msgstr "Profile - applies from the next column"
+
+#: src/renderer/components/terminal/ProfilePicker.tsx
+msgid "Profile unavailable"
+msgstr "Profile unavailable"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+msgid "Rate limits"
+msgstr "Rate limits"
+
+#: src/renderer/components/terminal/rate-limit-meter.tsx
+msgid "Resets {resetMoment}"
+msgstr "Resets {resetMoment}"
+
+#: src/renderer/components/terminal/rate-limit-meter.tsx
+msgid "Resets in {duration}"
+msgstr "Resets in {duration}"
+
+#: src/renderer/components/terminal/rate-limit-meter.tsx
+msgid "Resets now"
+msgstr "Resets now"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+msgid "Resuming agent..."
+msgstr "Resuming agent..."
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Retrying"
+msgstr "Retrying"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Selecting tool..."
+msgstr "Selecting tool..."
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Service error"
+msgstr "Service error"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+msgid "Session API cost"
+msgstr "Session API cost"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Session ended"
+msgstr "Session ended"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Session started"
+msgstr "Session started"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+msgid "Starting agent..."
+msgstr "Starting agent..."
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Subagent"
+msgstr "Subagent"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Subagent done"
+msgstr "Subagent done"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Task done"
+msgstr "Task done"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Teammate idle"
+msgstr "Teammate idle"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Thinking..."
+msgstr "Thinking..."
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+msgid "This agent does not support changing the effort level from Kangentic"
+msgstr "This agent does not support changing the effort level from Kangentic"
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+msgid "This agent does not support changing the model from Kangentic"
+msgstr "This agent does not support changing the model from Kangentic"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Tool"
+msgstr "Tool"
+
+#: src/renderer/components/terminal/ToolBreakdownPopover.tsx
+msgid "Tool calls"
+msgstr "Tool calls"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+msgid "Tool calls across every run of this session"
+msgstr "Tool calls across every run of this session"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+msgid "Tool calls: {toolCallCountText}"
+msgstr "Tool calls: {toolCallCountText}"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+msgid "Updated {timeAgo}"
+msgstr "Updated {timeAgo}"
+
+#: src/renderer/components/terminal/ContextBarPopover.tsx
+msgid "Use column default <0>({swimlaneDefaultText})</0>"
+msgstr "Use column default <0>({swimlaneDefaultText})</0>"
+
+#: src/renderer/components/terminal/ContextBar.tsx
+msgid "v{taskAgentVersionNumber}"
+msgstr "v{taskAgentVersionNumber}"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Waiting for agent activity..."
+msgstr "Waiting for agent activity..."
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Waiting for input"
+msgstr "Waiting for input"
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+msgid "Waiting for the agent to report. Showing the model this session was started with. Click to change."
+msgstr "Waiting for the agent to report. Showing the model this session was started with. Click to change."
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+msgid "Waiting for the agent to report. Showing the model this session was started with. This agent does not support changing it from Kangentic."
+msgstr "Waiting for the agent to report. Showing the model this session was started with. This agent does not support changing it from Kangentic."
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+msgid "Waiting for the agent to report. Showing your configured default. Click to change."
+msgstr "Waiting for the agent to report. Showing your configured default. Click to change."
+
+#: src/renderer/components/terminal/ModelEffortPicker.tsx
+msgid "Waiting for the agent to report. Showing your configured default. This agent does not support changing it from Kangentic."
+msgstr "Waiting for the agent to report. Showing your configured default. This agent does not support changing it from Kangentic."
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Worktree"
+msgstr "Worktree"
+
+#: src/renderer/components/terminal/ActivityLog.tsx
+msgid "Worktree removed"
+msgstr "Worktree removed"

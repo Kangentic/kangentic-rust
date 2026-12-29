@@ -18,7 +18,7 @@ import { loadDemoRecordings, validatedFollowUp, type DemoFollowUp } from '../cap
 import { SCENES, WORKFLOW_AGENT_TERMINAL, WORKFLOW_DARK_MODE, WORKFLOW_DARK_MODE_REQUEST, newWorkflowIdOf } from '../captures/scenes';
 
 const FIXTURES = path.resolve(__dirname, '..', 'captures', 'fixtures', 'demo');
-const VITE_CONFIG = path.resolve(__dirname, '..', '..', 'demo', 'vite.config.mts');
+const VITE_CONFIG = path.resolve(__dirname, '..', '..', 'demo', 'assets.mts');
 
 interface CaptureRig {
   claudeVersionOf(output: string): string | null;

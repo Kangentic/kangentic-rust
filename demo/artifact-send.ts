@@ -7,8 +7,7 @@
  * get there. A drawn mark's line names its shapes, so it never matches a recording of element
  * marks, which is right: the agent never answered a drawing.
  */
-import { checkedNotes } from '../src/main/artifacts/local/artifact-note-input';
-import { formatNote } from '../src/main/artifacts/local/artifact-messages';
+import { checkedNotes, formatNote } from './from-app/artifact-notes';
 
 /** A recorded Send as the web build indexes it (demo/vite.config.mts). */
 export interface RecordedArtifactSend {

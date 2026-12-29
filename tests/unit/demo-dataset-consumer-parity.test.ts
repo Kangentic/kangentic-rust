@@ -1,7 +1,7 @@
 /**
  * The sample install has TWO consumers, and a field wired into one of them reaches nobody else.
  *
- * `buildDemoPreConfig` seeds both the web demo (demo/vite.config.mts, deployed to Pages on every
+ * `buildDemoPreConfig` seeds both the web demo (demo/assets.mts, deployed to Pages on every
  * release) and the marketing captures (tests/captures/helpers/marketing-fixture.ts, the PNGs the
  * site ships). They are built by different commands on different schedules, so a field added to one
  * call site and forgotten at the other produces two marketing artifacts that disagree, with nothing
@@ -19,7 +19,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
-const DEMO_CONFIG = path.join(REPO_ROOT, 'demo', 'vite.config.mts');
+const DEMO_CONFIG = path.join(REPO_ROOT, 'demo', 'assets.mts');
 const MARKETING_FIXTURE = path.join(REPO_ROOT, 'tests', 'captures', 'helpers', 'marketing-fixture.ts');
 const DATASET = path.join(REPO_ROOT, 'tests', 'captures', 'helpers', 'demo-dataset.ts');
 
@@ -109,7 +109,7 @@ describe('optionKeys', () => {
 });
 
 describe('both sample-install consumers are seeded from the same options', () => {
-  const demoKeys = optionKeys(callBody(fs.readFileSync(DEMO_CONFIG, 'utf-8'), 'demo/vite.config.mts'));
+  const demoKeys = optionKeys(callBody(fs.readFileSync(DEMO_CONFIG, 'utf-8'), 'demo/assets.mts'));
   const marketingKeys = optionKeys(callBody(fs.readFileSync(MARKETING_FIXTURE, 'utf-8'), 'marketing-fixture.ts'));
   const declared = declaredOptions();
 
@@ -120,7 +120,7 @@ describe('both sample-install consumers are seeded from the same options', () =>
     expect(declared.size).toBeGreaterThan(5);
     // Both call sites put a comment above these, and the scan once missed them both.
     for (const commented of ['knowledgeGraph', 'sceneRowData']) {
-      expect(demoKeys.has(commented), `demo/vite.config.mts: ${commented} not read`).toBe(true);
+      expect(demoKeys.has(commented), `demo/assets.mts: ${commented} not read`).toBe(true);
       expect(marketingKeys.has(commented), `marketing-fixture.ts: ${commented} not read`).toBe(true);
     }
   });
@@ -128,7 +128,7 @@ describe('both sample-install consumers are seeded from the same options', () =>
   it('passes only options buildDemoPreConfig declares', () => {
     const unknownInDemo = [...demoKeys].filter((key) => !declared.has(key));
     const unknownInMarketing = [...marketingKeys].filter((key) => !declared.has(key));
-    expect(unknownInDemo, 'demo/vite.config.mts passes an option the dataset does not declare').toEqual([]);
+    expect(unknownInDemo, 'demo/assets.mts passes an option the dataset does not declare').toEqual([]);
     expect(unknownInMarketing, 'marketing-fixture.ts passes an option the dataset does not declare').toEqual([]);
   });
 
@@ -146,7 +146,7 @@ describe('both sample-install consumers are seeded from the same options', () =>
     expect(
       missingFromDemo,
       'the marketing captures seed these and the web demo does not. Add them to buildSeedScript in '
-      + 'demo/vite.config.mts, or to MARKETING_ONLY_OPTIONS with the reason',
+      + 'demo/assets.mts, or to MARKETING_ONLY_OPTIONS with the reason',
     ).toEqual([]);
   });
 
