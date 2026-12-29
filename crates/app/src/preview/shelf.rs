@@ -167,16 +167,18 @@ impl Shelf {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::Cell;
+
     use super::*;
 
     const TOOLS: &str = "a compiler";
 
-    /// Two worktrees with the same sources, and the shelf between them.
-    struct Port(tempfile::TempDir);
+    /// Two worktrees with the same sources, and the shelf between them, with how many builds it got.
+    struct Port(tempfile::TempDir, Cell<u64>);
 
     impl Port {
         fn new() -> Self {
-            let port = Self(tempfile::tempdir().unwrap());
+            let port = Self(tempfile::tempdir().unwrap(), Cell::new(0));
             for worktree in ["1", "2"] {
                 port.write(worktree, "one", "one");
                 port.write(worktree, "two", "two");
@@ -225,6 +227,16 @@ mod tests {
                 is_final: false,
             };
             self.shelf(worktree).keep(id, &[part], &made_from).unwrap();
+            // Two builds in a row can get one time from Linux.
+            self.1.set(self.1.get() + 1);
+            let time = SystemTime::UNIX_EPOCH + Duration::from_secs(self.1.get());
+            for entry in fs::read_dir(self.at("shared").join(id)).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_file() {
+                    let file = fs::File::options().write(true).open(path).unwrap();
+                    file.set_modified(time).unwrap();
+                }
+            }
         }
 
         /// What it holds, and how many files differ.
@@ -311,7 +323,6 @@ mod tests {
         for number in 0..MOST + 2 {
             port.write("1", "one", &format!("change {number}"));
             port.build("1", &number.to_string());
-            std::thread::sleep(Duration::from_millis(20));
         }
         let mut left: Vec<_> = fs::read_dir(port.at("shared"))
             .unwrap()
