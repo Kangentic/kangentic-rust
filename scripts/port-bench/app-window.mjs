@@ -6,11 +6,15 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
+import path from 'node:path';
 import { attachToPage, freePort, sleep } from './cdp.mjs';
+import { commandLineOf, endProcesses, executableOf, identify, programProcesses, readProcesses } from './system.mjs';
 import { openWebKitWindow } from './webdriver.mjs';
 
 const LONGEST_START_MS = 60_000;
 const LONGEST_END_MS = 15_000;
+/** The program gives its core 15 s to end, and says so when it did not. */
+const LONGEST_STOP_MS = 30_000;
 
 export const KEYS = {
   Enter: { key: 'Enter', code: 'Enter', keyCode: 13, text: '\r' },
@@ -29,14 +33,96 @@ export const withDebugging = (env, port) => ({
     `--disable-features=CalculateNativeWinOcclusion --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --remote-debugging-port=${port}`,
 });
 
-/** Ends the core for a script that is over, and says how that went. It throws nothing, which would hide why the script failed. */
+/** What the script has opened and not ended yet, by its data folder. */
+const opened = new Map();
+let endsWithTheScript = false;
+
+/** The script can also end by an error in its own last steps, or by a signal. What it opened ends then too. A process that Windows ends by force hears nothing. */
+function rememberToEnd(program, env) {
+  if (!endsWithTheScript) {
+    endsWithTheScript = true;
+    process.once('exit', () => {
+      for (const one of [...opened.values()]) {
+        for (const kill of one.kills) quietly(kill);
+        console.log(stopAtTheEnd(one.program, one.env));
+      }
+    });
+    for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.once(signal, () => process.exit(1));
+  }
+  const data = env.KANGENTIC_DATA_DIR;
+  if (!opened.has(data)) opened.set(data, { program, env, windows: [], kills: [] });
+  return opened.get(data);
+}
+
+function quietly(kill) {
+  try { kill(); } catch { /* It ended by itself in between. */ }
+}
+
+/**
+ * The processes that belong to one data folder, with all they started. A build for developers runs its core from a copy inside
+ * the folder. Any other core is known by the window that started it, one of `windows`. No other program of the computer is among them.
+ */
+export function programsOfFolder(processes, { program, data, windows }, { pathOf = executableOf, commandOf = commandLineOf } = {}) {
+  const copies = path.join(data, 'core').toLowerCase() + path.sep;
+  const name = path.basename(program, '.exe').toLowerCase();
+  const isOurs = (entry) => entry.name.toLowerCase().startsWith(name) && (
+    pathOf(entry.pid)?.toLowerCase().startsWith(copies)
+    || (windows.some((window) => entry.parentPid === window.pid && entry.startedAt >= window.startedAt) && / core [\da-f]+-/.test(commandOf(entry.pid)))
+  );
+  const found = new Map();
+  for (const root of processes.filter(isOurs)) {
+    for (const entry of programProcesses(processes, root, { agentHosts: [] }).program) found.set(entry.pid, entry);
+  }
+  return [...found.values()];
+}
+
+/** Gives what is left of a data folder at each call, also of what was there at an earlier one and has lost its core since. */
+function watchLeft(program, env) {
+  const seen = new Map();
+  const key = ({ pid, startedAt }) => `${pid}:${startedAt}`;
+  const windows = opened.get(env.KANGENTIC_DATA_DIR)?.windows ?? [];
+  return () => {
+    const { KANGENTIC_DATA_DIR: folder } = env;
+    const processes = readProcesses();
+    const data = fs.existsSync(folder) ? fs.realpathSync.native(folder) : folder;
+    for (const entry of programsOfFolder(processes, { program, data, windows })) seen.set(key(entry), entry);
+    const now = new Set(processes.map(key));
+    return [...seen.values()].filter((entry) => now.has(key(entry)));
+  };
+}
+
+const pause = (milliseconds) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
+
+/**
+ * Ends the core for a script that is over, and says how that went. It asks first. What is still there after 15 s is ended by its
+ * number and the time it started. It throws nothing, which would hide why the script failed, and it waits for nothing that needs
+ * the script to go on, so it also works in the last moment of one.
+ */
 export function stopAtTheEnd(program, env) {
+  const said = [];
   try {
-    return execFileSync(program, ['stop'], { env, encoding: 'utf8' }).trim();
+    const left = watchLeft(program, env);
+    opened.delete(env.KANGENTIC_DATA_DIR);
+    left();
+    try {
+      said.push(execFileSync(program, ['stop'], { env, encoding: 'utf8', timeout: LONGEST_STOP_MS }).trim());
+    } catch (error) {
+      process.exitCode = 1;
+      said.push(`the core was not stopped: ${error.message}`);
+    }
+    const deadline = Date.now() + LONGEST_END_MS;
+    while (left().length > 0 && Date.now() < deadline) pause(200);
+    // A window that is ended after its core has started another one.
+    for (let round = 0; round < 3 && left().length > 0; round += 1) {
+      process.exitCode = 1;
+      said.push(`ended what was left: ${endProcesses(left()).map(({ name, pid }) => `${name} ${pid}`).join(', ')}`);
+      pause(1_000);
+    }
   } catch (error) {
     process.exitCode = 1;
-    return `the core was not stopped: ${error.message}`;
+    said.push(`nobody looked for what is left: ${error.message}`);
   }
+  return said.join('\n');
 }
 
 async function openWebView2(program, args, env) {
@@ -56,10 +142,14 @@ async function openWebView2(program, args, env) {
 /** Opens the window, and waits until its board can be used. It never takes the keyboard from the program in front. */
 export async function openWindow({ program, env, args = [] }) {
   const given = ['--unfocused', ...args];
-  const opened = process.platform === 'linux'
+  const own = rememberToEnd(program, env);
+  const parts = process.platform === 'linux'
     ? await openWebKitWindow({ executable: program, args: given, env })
     : await openWebView2(program, given, env);
-  const window = new AppWindow(opened);
+  own.kills.push(parts.kill);
+  const root = identify(parts.pid);
+  if (root) own.windows.push(root);
+  const window = new AppWindow(parts);
   try {
     await window.boardIsThere();
   } catch (error) {

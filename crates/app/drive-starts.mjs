@@ -26,7 +26,7 @@ import { attachToPage, sleep } from '../../scripts/port-bench/cdp.mjs';
 import { removeFolder } from '../../scripts/port-bench/folders.mjs';
 import { findWaitingWindow } from '../../scripts/port-bench/programs.mjs';
 import {
-  askToClose, commandLineOf, foregroundPid, hasShownWindow, identify, readProcesses, sendToWindow, windowsOf,
+  askToClose, commandLineOf, endProcesses, foregroundPid, hasShownWindow, identify, readProcesses, sendToWindow, windowsOf,
 } from '../../scripts/port-bench/system.mjs';
 import { processesOf } from '../../scripts/port-bench/webdriver.mjs';
 
@@ -70,7 +70,7 @@ async function theNextWindowWaits() {
   const own = { kind: 'port', executable: program };
   const waiting = await until('a window that waits', () => findWaitingWindow(own, core), 30_000);
   const isGone = () => identify(waiting.root.pid)?.startedAt !== waiting.root.startedAt;
-  endWaiting = () => { if (!isGone()) process.kill(waiting.root.pid); };
+  endWaiting = () => endProcesses([waiting.root]);
   // It is there before its page is, and the page has the port of the first one.
   await sleep(2_000);
   assert.equal(hasShownWindow(waiting.root.pid), false, 'nobody sees it');

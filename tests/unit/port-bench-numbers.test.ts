@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { programsOfFolder } from '../../scripts/port-bench/app-window.mjs';
 import { pageOfProgram } from '../../scripts/port-bench/cdp.mjs';
 import {
   drawsAtFullRate, droppedShare, growthOf, growthTable, kindOfProcess, ladderTable, lostPictures, median, middleStep, partsByKind, partsTable, passesStep, runOrder, startCell, startSteps, summarizeFrames, summarizeRuns,
@@ -208,6 +209,39 @@ describe('the process tree', () => {
       agentHosts: [], coreExecutable: path.join('bench', 'app.exe'), pathOf: (pid: number) => paths.get(pid) ?? null,
     });
     expect(names(split.program)).toEqual([1, 2]);
+  });
+
+  describe('at the end of a script', () => {
+    const data = path.join('Temp', 'drive-1', 'data');
+    const inside = path.join(data, 'core', 'app-1f-2.exe');
+    const other = path.join('Temp', 'drive-12', 'data', 'core', 'app-1f-2.exe');
+    const left = (processes: ReturnType<typeof entry>[], paths: Record<number, string>, commands: Record<number, string> = {}, windows: { pid: number; startedAt: bigint }[] = []) => (
+      names(programsOfFolder(processes, { program: path.join('build', 'app.exe'), data, windows }, {
+        pathOf: (pid: number) => paths[pid] ?? null, commandOf: (pid: number) => commands[pid] ?? '',
+      })));
+
+    it('finds what runs from the folder and all that it started, and nothing of another folder', () => {
+      const processes = [
+        entry(1, 0, 'app-1f-2.exe', 10), entry(2, 1, 'app-1f-2.exe', 11), entry(3, 1, 'app.exe', 12), entry(4, 3, 'browser.exe', 13),
+        // Another script's, the user's own app, a program with no path, and one that got the number of a parent later.
+        entry(5, 0, 'app-1f-2.exe', 10), entry(6, 0, 'app.exe', 10), entry(7, 0, 'app.exe', 10), entry(8, 1, 'editor.exe', 3),
+      ];
+      expect(left(processes, { 1: inside.toUpperCase(), 2: inside, 3: path.join('build', 'app.exe'), 5: other, 6: path.join('daily', 'app.exe') })).toEqual([1, 2, 3, 4]);
+    });
+
+    it('still finds a helper whose core is gone', () => {
+      expect(left([entry(2, 1, 'app-1f-2.exe', 11)], { 2: inside })).toEqual([2]);
+    });
+
+    it('knows a core outside of the folder by the window that started it, and takes no other one', () => {
+      const installed = path.join('Programs', 'app.exe');
+      const processes = [entry(20, 9, 'app.exe', 11), entry(21, 20, 'app.exe', 12), entry(22, 8, 'app.exe', 11), entry(23, 9, 'app.exe', 11), entry(24, 9, 'app.exe', 4)];
+      const paths = Object.fromEntries(processes.map(({ pid }) => [pid, installed]));
+      const core = '"app.exe" core 1f-2';
+      const commands = { 20: core, 21: 'app.exe terminals', 22: core, 23: 'app.exe --unfocused', 24: core };
+      expect(left(processes, paths, commands, [{ pid: 9, startedAt: 10n }])).toEqual([20, 21]);
+      expect(left(processes, paths, commands)).toEqual([]);
+    });
   });
 });
 

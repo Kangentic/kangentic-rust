@@ -20,6 +20,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
+import { stopAtTheEnd } from '../../scripts/port-bench/app-window.mjs';
 import { attachToPage, freePort, sleep } from '../../scripts/port-bench/cdp.mjs';
 import { removeFolder } from '../../scripts/port-bench/folders.mjs';
 import { openWebKitWindow } from '../../scripts/port-bench/webdriver.mjs';
@@ -628,7 +629,7 @@ try {
   }
   throw error;
 } finally {
-  say(stopCore());
+  say(stopAtTheEnd(program, env));
   // The core runs from a copy of the program, of some 200 MB. The rest is of use only after a failure.
   const used = passed && pictures !== home ? home : passed ? data : path.join(data, 'core');
   // What Windows still holds must not hide why the drive failed.
