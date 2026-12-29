@@ -12,6 +12,7 @@
 //   node scripts/port-ci.mjs app-page          builds the page that the program shows into dist/port-ci/app-page, for the end to end tests
 //   node scripts/port-ci.mjs programs          builds the programs of those tests into dist/port-ci/programs. On Linux only
 //   node scripts/port-ci.mjs canvas-page       builds the page that shows canvases into dist/port-ci/app-page
+//   node scripts/port-ci.mjs app-pages         builds these two pages side by side
 //   node scripts/port-ci.mjs original          builds the frozen Electron code into .vite/build, where the end to end tests look for it
 //   node scripts/port-ci.mjs end-to-end <2/10> the second of ten parts of the end to end tests, in the test container
 //   node scripts/port-ci.mjs recordings <1/2> [names]
@@ -164,7 +165,8 @@ async function specs(words) {
 const page = () => play([{ label: 'the page of the screen tests', command: 'node', args: ['scripts/port-ci/page.mjs', 'tests', PAGE], stopsTheRest: true }]);
 
 /** The page the program shows, in the folder that port-box.mjs takes it from. */
-const appPage = () => play([{ label: 'the page of the app', command: 'node', args: ['scripts/port-ci/page.mjs', 'app', path.join(APP_PAGE, 'screens')] }]);
+const APP_PAGE_STEP = { label: 'the page of the app', command: 'node', args: ['scripts/port-ci/page.mjs', 'app', path.join(APP_PAGE, 'screens')] };
+const appPage = () => play([APP_PAGE_STEP]);
 
 /** Without a page inside: the tests play it from its folder. The build of the app then puts an empty one there. */
 async function programs() {
@@ -181,7 +183,15 @@ async function programs() {
 const original = () => play([{ label: 'the frozen Electron code', command: 'node', args: ['scripts/build.js'] }]);
 
 /** The page that shows an agent's canvases. It lies beside the other one there, and has a screen file of its own. */
-const canvasPage = () => play([{ label: 'the page for canvases', command: 'cargo', args: ['run', '-p', 'kangentic-artifact-viewer', '--example', 'build-page', '--', CANVAS_PAGE] }]);
+const CANVAS_PAGE_STEP = { label: 'the page for canvases', command: 'cargo', args: ['run', '-p', 'kangentic-artifact-viewer', '--example', 'build-page', '--', CANVAS_PAGE] };
+const canvasPage = () => play([CANVAS_PAGE_STEP]);
+
+/** Each in a target folder of its own, because Cargo lets one build at a time into a folder. */
+export const appPagesSteps = () => [
+  { ...APP_PAGE_STEP, besideOthers: true },
+  { ...CANVAS_PAGE_STEP, besideOthers: true, environment: { CARGO_TARGET_DIR: path.join(ROOT, 'target', 'canvas-page') } },
+];
+const appPages = () => play(appPagesSteps());
 
 /** Container and all. It says itself why a file failed. */
 function endToEnd(words) {
@@ -327,6 +337,7 @@ const JOBS = {
   'app-page': appPage,
   programs,
   'canvas-page': canvasPage,
+  'app-pages': appPages,
   original,
   screens,
   specs,

@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { chosen, chosenCommands, groupSteps, linuxPackages, longestFirst, play, recordingPart, run, rustVersion } from '../../scripts/port-ci.mjs';
+import { appPagesSteps, chosen, chosenCommands, groupSteps, linuxPackages, longestFirst, play, recordingPart, run, rustVersion } from '../../scripts/port-ci.mjs';
 import { annotate, annotation } from '../../scripts/port-ci/annotate.mjs';
 import { dropUnused, makeFront } from '../../scripts/port-ci/before-sccache.mjs';
 import { conflictsIn } from '../../scripts/port-ci/desktop.mjs';
@@ -105,7 +105,7 @@ describe('the answers of the compiler', () => {
     const front = makeFront(root);
     const says = path.join(root, 'says.mjs');
     fs.writeFileSync(says, 'console.log(JSON.stringify([process.argv.slice(2), Object.keys(process.env).filter((name) => name.startsWith("CARGO_T"))]));');
-    const cargo = { CARGO_TERM_COLOR: 'always', CARGO_TARGET_TMPDIR: 'x' };
+    const cargo = { CARGO_TERM_COLOR: 'always', CARGO_TARGET_DIR: 'x', CARGO_TARGET_TMPDIR: 'x' };
     const ask = (keeper: string, words: string[]) => spawnSync(front, words, { encoding: 'utf8', env: { ...process.env, ...cargo, PORT_CI_SCCACHE: keeper } });
     // Node stands for sccache, and then for the compiler.
     expect(JSON.parse(ask(process.execPath, [says, '--test']).stdout)).toEqual([['--test'], ['CARGO_TARGET_TMPDIR']]);
@@ -188,7 +188,7 @@ describe('the workflow file', () => {
     expect(jobs.map(({ id }) => id)).toEqual([
       'plan', 'checks', 'lint', 'unit-tests-linux', 'unit-tests-windows', 'electron-parity', 'build-ui-page', 'build-app', 'build-app-pages', 'ui-tests', 'agent-tests', 'e2e-tests', 'rust-app',
     ]);
-    expect([copiesOf(jobOf('unit-tests-linux')), copiesOf(jobOf('unit-tests-windows'))]).toEqual([5, 8]);
+    expect([copiesOf(jobOf('unit-tests-linux')), copiesOf(jobOf('unit-tests-windows'))]).toEqual([4, 10]);
     expect(copiesOf(jobOf('lint'))).toBe(2);
     expect(cacheJobs.map(({ id }) => id)).toEqual(['compiled', 'compiled-pages', 'image']);
     expect(jobsIn(partWorkflow).map(({ id }) => id)).toEqual(['linux', 'windows']);
@@ -281,6 +281,19 @@ describe('the workflow file', () => {
     const ofOurs = [...`${cacheWorkflow}\n${setupAction}`.matchAll(/^ *path: (\S+)\n *key: (?:rust-ours|\$\{\{ steps\.ours)/gm)].map((match) => match[1]);
     expect(ofOurs).toHaveLength(5);
     expect(new Set(ofOurs).size).toBe(1);
+  });
+
+  it('takes the frozen Electron code of main only when all that it is built from is the same', () => {
+    const entries = [...`${workflow}\n${cacheWorkflow}`.matchAll(/^ {10}path: (\S+)\n {10}key: electron-code-\$\{\{ hashFiles\((.*)\) \}\}$/gm)].map((match) => [match[1], match[2]]);
+    expect(entries).toHaveLength(2);
+    expect(entries[0]).toEqual(entries[1]);
+    const names = [...entries[0][1].matchAll(/'([^']+)'/g)].map((match) => match[1]);
+    // What the build reads: its sources, the packages it bundles, its own scripts, and its settings.
+    expect(names).toEqual(expect.arrayContaining(['src/**', 'packages/**', 'scripts/**/*.js', 'package-lock.json', 'tsconfig.json', 'vite.config.mts', 'lingui.config.ts']));
+    for (const name of names) expect(fs.existsSync(path.join(ROOT, name.replace(/\*.*$/, ''))), name).toBe(true);
+    // An older one could be of other code, so nothing but the very one counts, and without it the job builds.
+    expect(workflow).not.toContain('restore-keys');
+    expect(jobOf('build-ui-page').body).toContain("if: steps.original.outputs.cache-hit != 'true'\n        run: node scripts/port-ci.mjs original\n");
   });
 
   it('takes under each name only what a job of main keeps under it', () => {
@@ -679,6 +692,18 @@ describe('the programs of the end to end tests', () => {
     expect(downloads['canvas-page']).toBe(`${variable('PORT_BOX_PAGES')}/viewer`);
     expect(jobOf('build-ui-page').body).toMatch(/path: \.vite\/build\n {10}include-hidden-files: true/);
     expect(downloads.original).toBe('.vite/build');
+  });
+});
+
+describe('the two pages of the app', () => {
+  it('are built at once, each in a folder that no other build waits for', () => {
+    const steps = appPagesSteps();
+    expect(steps.map(({ besideOthers }) => besideOthers)).toEqual([true, true]);
+    expect(new Set(steps.map((step) => ('environment' in step ? step.environment.CARGO_TARGET_DIR : 'target'))).size).toBe(2);
+  });
+
+  it('are built by main in the same words, so their answers are found', () => {
+    for (const text of [jobOf('build-app-pages').body, cacheWorkflow]) expect(text).toContain('run: node scripts/port-ci.mjs app-pages\n');
   });
 });
 

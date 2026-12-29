@@ -1,7 +1,7 @@
 //! Stands before `sccache`, so that it recognizes what it was asked before.
 //!
 //! `sccache` takes each variable that begins with `CARGO_` for a part of the question. Some say only how Cargo was called: which
-//! crates somebody named, or whether its text has colors. The compiler answers the same with and without them, so they are left out.
+//! crates somebody named, where it builds, or whether its text has colors. The compiler answers the same with and without them, so they are left out.
 //! Cargo sets two of them only for the crates that a command names, `CARGO_PRIMARY_PACKAGE` and `CARGO_SBOM_PATH`.
 //!
 //! Cargo writes the words into a file and says `@file` when Windows does not take that many, as for `web-sys`. `sccache` reads the
@@ -87,6 +87,7 @@ fn says_only_how_cargo_was_called(name: &str) -> bool {
         "CARGO_PRIMARY_PACKAGE",
         "CARGO_SBOM_PATH",
         "CARGO_INCREMENTAL",
+        "CARGO_TARGET_DIR",
     ]
     .contains(&name)
         || ["CARGO_TERM_", "CARGO_NET_", "CARGO_PROFILE_"]

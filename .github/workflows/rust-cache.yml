@@ -101,7 +101,7 @@ jobs:
           path: dist/port-ci/sccache
           key: ${{ steps.ours.outputs.cache-primary-key }}
 
-  # The same for the crates as a page has them, outside libraries included.
+  # The same for the crates as a page has them, outside libraries included. And the frozen Electron code, which needs the npm packages too.
   compiled-pages:
     name: Compiled code (pages)
     runs-on: ubuntu-24.04
@@ -115,21 +115,34 @@ jobs:
           path: dist/port-ci/sccache
           key: rust-ours-pages-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/**', '.cargo/config.toml', 'scripts/port-box/setup.sh', 'scripts/port-ci/steps.mjs', 'scripts/port-ci/libraries.mjs', 'scripts/port-ci/*.rs') }}
           lookup-only: true
-      - if: steps.ours.outputs.cache-hit != 'true'
+      - name: Look for the frozen Electron code
+        id: original
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .vite/build
+          key: electron-code-${{ hashFiles('src/**', 'packages/**', 'scripts/**/*.js', 'package.json', 'package-lock.json', 'tsconfig.json', 'vite.config.mts', 'lingui.config.ts') }}
+          lookup-only: true
+      - if: steps.ours.outputs.cache-hit != 'true' || steps.original.outputs.cache-hit != 'true'
         uses: ./.github/actions/rust-setup
         with:
           rust: 'true'
           ours: pages
           page-tools: 'true'
+      - name: Build the frozen Electron code
+        if: steps.original.outputs.cache-hit != 'true'
+        run: node scripts/port-ci.mjs original
+      - name: Save it
+        if: steps.original.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .vite/build
+          key: ${{ steps.original.outputs.cache-primary-key }}
       - name: Page of the screen tests
         if: steps.ours.outputs.cache-hit != 'true'
         run: node scripts/port-ci.mjs page
-      - name: Page of the app
+      - name: Page of the app and page for canvases
         if: steps.ours.outputs.cache-hit != 'true'
-        run: node scripts/port-ci.mjs app-page
-      - name: Page for canvases
-        if: steps.ours.outputs.cache-hit != 'true'
-        run: node scripts/port-ci.mjs canvas-page
+        run: node scripts/port-ci.mjs app-pages
       - name: Drop the answers that nothing asked for
         if: steps.ours.outputs.cache-hit != 'true'
         run: node scripts/port-ci.mjs drop-unused
