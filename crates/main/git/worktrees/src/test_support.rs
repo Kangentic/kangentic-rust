@@ -948,6 +948,10 @@ impl Processes for Programs {
     fn signal(&self, target: SignalTarget, signal: Option<Signal>) -> Result<(), SignalError> {
         SystemProcesses.signal(target, signal)
     }
+
+    fn end_tree(&self, pid: u32) -> Child {
+        SystemProcesses.end_tree(pid)
+    }
 }
 
 /// The same, where a program is started by these.
