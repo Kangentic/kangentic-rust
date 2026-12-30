@@ -661,6 +661,38 @@ mod tests {
         assert_ne!(checkout.keep().id, kept.id);
     }
 
+    /// Else `--live` starts no program that was kept, and a changed comment can ask for a restart.
+    /// `scripts/port-preview.mjs` reads the list by these names too.
+    #[test]
+    fn the_code_of_the_sources_is_kept_with_the_list() {
+        const PART: &str = "crates/screen/src/part.rs";
+        let checkout = Checkout::new();
+        checkout.write(PART, "fn part() {}");
+        let made_from = || {
+            let mut contents = Contents::of(checkout.0.path());
+            MadeFrom::read(&mut contents, &checkout.sources(), TOOLS).with_code(checkout.0.path())
+        };
+        let built = built_page(&checkout.at("built")).unwrap();
+        let parts = parts_of(&built.folder, is_code).unwrap();
+        checkout
+            .kept()
+            .keep(&built.id, &parts, &made_from())
+            .unwrap();
+        let list = fs::read(checkout.at("kept").join(LIST)).unwrap();
+        let list: serde_json::Value = serde_json::from_slice(&list).unwrap();
+        let code = list
+            .pointer("/made_from/code")
+            .and_then(|code| code.get(PART));
+        assert!(code.is_some_and(serde_json::Value::is_string), "{list}");
+
+        let kept = checkout.find(TOOLS).unwrap().made_from;
+        assert!(kept.knows_code());
+        checkout.write(PART, "// More.\nfn part() {}");
+        assert!(kept.other_code(&made_from()).is_empty());
+        checkout.write(PART, "fn part() { 1 }");
+        assert_eq!(kept.other_code(&made_from()), [PART]);
+    }
+
     /// Else a new worktree keeps nothing of its first build, and finds nothing of another one right.
     #[test]
     fn what_the_build_writes_itself_is_no_source() {
